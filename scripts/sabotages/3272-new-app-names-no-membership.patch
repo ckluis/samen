@@ -1,0 +1,18 @@
+# SABOTAGE: A new app does not say whose rights count when nobody asks
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: a web app says whose rights count when nobody's request is at hand; a headless one has no memberships to name
+diff --git a/samen_core/priv/templates/config_exs_web.eex b/samen_core/priv/templates/config_exs_web.eex
+index 77b6e941..a8d8950c 100644
+--- a/samen_core/priv/templates/config_exs_web.eex
++++ b/samen_core/priv/templates/config_exs_web.eex
+@@ -125,7 +125,6 @@ config :<%= otp_app %>, :operator_authority, {Samen.Web.Operator.Authz, :operato
+ 
+ # Whose rights count when nobody's request is at hand: the owner of a workflow, the person who decides in one, the person who
+ # approves what an agent proposes. Without this line each of them is refused.
+-config :samen_core, Samen.Identity.ActiveMember, membership: Samen.Scopes.Identity.Membership
+ 
+ # WS-A A4/A5 — the kernel notification ENGINE wired to the framework's Primitives
+ # (the ADR-014 SendWorker config convention: the kernel is mount-agnostic; the host

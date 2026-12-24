@@ -1,0 +1,19 @@
+# SABOTAGE: An erasure starts with the beginning of the words, without the end of the id
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/privacy_page_test.exs
+# MUST_FAIL: an erasure needs the words of this record, runs in the background, and its state is shown to its end
+diff --git a/samen_web/lib/samen/web/settings/privacy.ex b/samen_web/lib/samen/web/settings/privacy.ex
+index 1531c29b..00e8a644 100644
+--- a/samen_web/lib/samen/web/settings/privacy.ex
++++ b/samen_web/lib/samen/web/settings/privacy.ex
+@@ -171,7 +171,7 @@ defmodule Samen.Web.Settings.Privacy do
+   @spec words(String.t()) :: String.t()
+   def words(id), do: "ERASE " <> String.slice(id, -8, 8)
+ 
+-  defp typed?(id, typed) when is_binary(typed), do: String.upcase(String.trim(typed)) == String.upcase(words(id))
++  defp typed?(id, typed) when is_binary(typed), do: String.starts_with?(String.upcase(words(id)), String.upcase(String.trim(typed)))
+   defp typed?(_id, _typed), do: false
+ 
+   defp decide(%Mount{plane: %{kind: :operator}}, _org_id, _party, _id, _name, _fun), do: {:error, :operator_plane}

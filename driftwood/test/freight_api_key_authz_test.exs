@@ -8,7 +8,7 @@ defmodule Driftwood.FreightApiKeyAuthzTest do
 
   require Ash.Query
 
-  # A REAL minter: a `Driftwood.Operator.User` holding an active `role` membership in the org. A key minted by an
+  # A REAL minter: a `Samen.Scopes.Identity.User` holding an active `role` membership in the org. A key minted by an
   # actor attributed to anything else is refused at create (it could never authenticate).
   defp scope(org_id, role) do
     {user_id, _mbr} = mk_minter(org_id, role)
@@ -72,7 +72,7 @@ defmodule Driftwood.FreightApiKeyAuthzTest do
     assert {:ok, key} = create_as(org, :admin, real)
     assert key.minter_user_id == real
     # and the minted key authenticates (the use-time check agrees with the create-time one)
-    assert {:ok, %{role: :admin}} = Samen.Scope.ApiKey.membership_for_user(Driftwood.Operator.Membership, org, real)
+    assert {:ok, %{role: :admin}} = Samen.Scope.ApiKey.membership_for_user(Samen.Scopes.Identity.Membership, org, real)
   end
 
   test "RED: the minter is checked against the org the key is CREATED in, not the org it was built with; CONTROL: a minter of the final org mints" do
@@ -182,7 +182,7 @@ defmodule Driftwood.FreightApiKeyAuthzTest do
 
     defp set_membership(_org, user_id, attrs) do
       mbr =
-        Driftwood.Operator.Membership
+        Samen.Scopes.Identity.Membership
         |> Ash.read!(authorize?: false)
         |> Enum.find(&(&1.user_id == user_id))
 
@@ -208,7 +208,7 @@ defmodule Driftwood.FreightApiKeyAuthzTest do
       {raw, key} = mk_api_key(org, minter_role: :admin)
       assert reads?(raw)
 
-      Driftwood.Operator.Membership
+      Samen.Scopes.Identity.Membership
       |> Ash.read!(authorize?: false)
       |> Enum.find(&(&1.user_id == key.minter_user_id))
       |> Ash.destroy!(authorize?: false)

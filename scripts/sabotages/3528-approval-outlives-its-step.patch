@@ -1,0 +1,19 @@
+# SABOTAGE: an approval stays open after its run has left the step
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/decide_test.exs
+# MUST_FAIL: leaves the other choices to one person, and is withdrawn with the step
+diff --git a/samen_core/lib/samen/automation/advance.ex b/samen_core/lib/samen/automation/advance.ex
+index be8f8c12..08c0d839 100644
+--- a/samen_core/lib/samen/automation/advance.ex
++++ b/samen_core/lib/samen/automation/advance.ex
+@@ -186,7 +186,7 @@ defmodule Samen.Automation.Advance do
+       with {:ok, moved} <- update_run(run, move),
+            {:ok, _transition} <- record(wiring, run, moved, move),
+            {:ok, _audit} <- audit(repo, run, moved, move),
+-           :ok <- Decide.withdraw(run, move.opts[:actor_id]),
++           :ok <- if(is_nil(run), do: Decide.withdraw(run, nil), else: :ok),
+            {:ok, _job} <- enqueue(move.next_job.(moved)) do
+         moved
+       else

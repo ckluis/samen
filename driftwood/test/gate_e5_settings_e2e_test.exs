@@ -3,7 +3,7 @@ defmodule Driftwood.GateE5SettingsE2ETest do
   GATE PROBE (WS-E E5.4) — the self-serve settings surface end-to-end on a REAL host
   (Driftwood): the `samen_settings_routes` macro mount + the settings engines
   (`Samen.Web.Settings.Profile` / `ApiKeys`) over Driftwood's Identity namespace
-  (`Driftwood.Operator.{User,ApiKey,Membership}`). Proves at ≈0 authored settings LOC:
+  (`Samen.Scopes.Identity.{User,ApiKey,Membership}`). Proves at ≈0 authored settings LOC:
 
     * the profile self-edit routes through the vault chokepoint — a tenant self-edit
       vault-routes `full_name` to `vt_*`; an operator-impersonation plaintext PII write
@@ -25,8 +25,8 @@ defmodule Driftwood.GateE5SettingsE2ETest do
   alias Samen.Web.Settings.Profile
   alias Samen.Web.Settings.SecurityLive
 
-  alias Driftwood.Operator.Membership
-  alias Driftwood.Operator.User
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.User
 
   @secret_first "GateVaultedFirst"
   @secret_last "GateVaultedLast"

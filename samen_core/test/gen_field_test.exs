@@ -50,6 +50,28 @@ defmodule Samen.Gen.FieldTest do
   @show "lib/widgetco_web/crm/invoice_show_live.ex"
   @form "lib/widgetco_web/crm/invoice_form_live.ex"
 
+  test "the tests of a resource name the people the app has: the framework's, the app's own mount, or its operator namespace", %{dir: dir} do
+    config = Path.join(dir, "config/config.exs")
+    File.mkdir_p!(Path.dirname(config))
+    lists = &"import Config\n# Samen.Scopes.Identity is not listed by a comment\nconfig :samen_core, :host_domains, [Widgetco.Crm#{&1}]\n"
+
+    for {name, abbrev, domains, operator, expected} <- [
+          {"Client", "clt", ", Samen.Scopes.Identity", nil, "Samen.Scopes.Identity"},
+          {"Invoice", "inv", "", "defmodule Widgetco.Operator do\n  use Samen.Scopes.Identity, abbrevs: []\nend\n", "Widgetco.Operator"},
+          {"Note", "nte", "", nil, "Widgetco.Operator"}
+        ] do
+      File.write!(config, lists.(domains))
+      if operator, do: File.write!(Path.join(dir, "lib/widgetco/operator.ex"), operator), else: File.rm_rf!(Path.join(dir, "lib/widgetco/operator.ex"))
+      assert Samen.Gen.AppSource.identity(dir, "Widgetco") == if(name == "Note", do: nil, else: expected)
+
+      resource!(dir, name, abbrev, ["name:string:required"])
+      tests = for {"test/" <> rel, source} <- tree(dir), rel =~ Macro.underscore(name), do: source
+      named = tests |> Enum.flat_map(&Regex.scan(~r/[A-Z][\w.]*\.(?:Org|User|Membership)\b/, &1)) |> List.flatten() |> Enum.uniq()
+      assert Enum.sort(named) == Enum.map(~w(Membership Org User), &"#{expected}.#{&1}"), name
+      parse_all!(dir)
+    end
+  end
+
   test "a resource holds the stated fields and none of the scaffold's", %{dir: dir} do
     resource!(dir, "Client", "clt", ["name:string:required"])
     resource!(dir, "Invoice", "inv", @types)

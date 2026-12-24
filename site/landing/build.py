@@ -105,7 +105,7 @@ def screens_css(js):
 DOMAINS = {"Freight": "Freight", "Crm": "CRM", "Support": "Support", "Billing": "Billing", "Marketing": "Marketing",
            "Chat": "Chat", "Automation": "Automation", "Work": "Tasks", "SalesOps": "Sales leads", "Docs": "Documents",
            "Calendar": "Calendar", "Locations": "Locations", "Tags": "Tags", "Approvals": "Approvals",
-           "Primitives": "Shared parts", "Operator": "Your company", "AI": "AI agent", "Replay": "Session replay", "Analytics": "Analytics",
+           "Primitives": "Shared parts", "Operator": "Your company", "Identity": "People and sign-in", "AI": "AI agent", "Replay": "Session replay", "Analytics": "Analytics",
            "Aggregate": "Totals only"}
 
 

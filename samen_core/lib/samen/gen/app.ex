@@ -26,17 +26,16 @@ defmodule Samen.Gen.App do
     * the 5-file `*_web/` tree (thin emitted endpoint — the builder owns their salts/port/
       secret_key_base, ADR-022 — router of `Samen.Web.Router` macro mounts ONLY, a
       `use Samen.Web.Layouts` one-liner, page controller with `/healthz`, error html),
-    * a `Samen.Scopes.Primitives` mount (the notifications inbox + FeatureFlag rows the
-      framework surfaces read) and an OPERATOR namespace (ADR-010: a second Identity +
-      Billing + Support mount — the SaaS company's own book of business),
+    * the framework's own domains (ADR-058), listed in `config/config.exs` and nothing else: `Samen.Scopes.Identity`,
+      `Samen.Scopes.Primitives` and `Samen.Scopes.Approvals`. The app has no module, no abbrev and no migration of its own for them:
+      `<ts>_samen_kernel.exs` calls the framework, which creates their tables,
+    * an OPERATOR namespace (ADR-010): a second Billing + Support mount, what the SaaS company sells and answers for,
     * web deps (`samen_web`/`phoenix`/`phoenix_live_view`/`phoenix_html`/`bandit`/
       `phoenix_pubsub`), the web plane in `application.ex`, endpoint/pubsub config.
 
-  Derived web abbrevs follow the SHIPPED per-plane first-letter convention (driftwood
-  `do*/dp*/dq*`, samen_web test host `wo*/wp*/wq*` + `wn*` primitives): with prefix
-  `<p1><p2>`, Primitives is `<p1>nt/np/fl/sh/wh/ff` and the operator namespace is
-  `<p1>o?` (Identity) / `<p1>p?` (Billing) / `<p1>q?` (Support). Collisions — internal
-  (e.g. a prefix ending in `o/p/q/n`) or against the committed registry — FAIL CLOSED in
+  The operator namespace's abbrevs follow the per-plane first-letter convention (driftwood `dp*/dq*`, samen_web test host `wp*/wq*`):
+  with prefix `<p1><p2>` they are `<p1>p?` (Billing) and `<p1>q?` (Support). Collisions — internal
+  (e.g. a prefix ending in `p/q`) or against the committed registry — FAIL CLOSED in
   `validate!/1`; pick a different `--prefix`.
 
   ## The JSON:API layer (WS-D D3, ADR-022 — default ON with the web layer)
@@ -48,7 +47,7 @@ defmodule Samen.Gen.App do
       authored `Vertical` domain, the `Plug.Builder` pipeline (KeyAuthPlug →
       `Samen.Web.Api.PageLimitClamp` → Router; the clamp is the CANONICAL samen_web plug,
       inherited — never re-emitted, design §3 drift guard), and the two-key-class
-      `Authorization: Bearer` resolver over the operator Identity mount's ApiKey,
+      `Authorization: Bearer` resolver over the framework's `Samen.Scopes.Identity.ApiKey`,
     * a per-resource DENY-BY-DEFAULT `json_api` allowlist on the authored resource (a
       field absent from `show_fields` is absent from every payload — the vault field
       `secret` and `org_id` are deliberately NOT allowlisted) bound to a BOUNDED
@@ -84,12 +83,9 @@ defmodule Samen.Gen.App do
     # derived aggregate abbrev / table
     :agg_abbrev,
     :agg_table,
-    # T37h — the per-app Approvals engine client's abbrev (ADR-040 §4.7/T35 fold-in)
-    :approval_abbrev,
     # WS-D D2 (ADR-022): the web layer — flag + derived web-plane abbrevs + port
     web?: true,
     port: 4050,
-    primitives_abbrevs: nil,
     operator_abbrevs: nil,
     # WS-D D3 (ADR-022): the public JSON:API layer — default ON with the web layer.
     api?: true,
@@ -114,9 +110,9 @@ defmodule Samen.Gen.App do
   @known_modules [:chat, :files, :csv, :search, :settings, :billing]
 
   # The subset the generated app can mount at ≈0 authored LOC over its EXISTING mounts:
-  #   * files/search — over the Primitives mount (`File` + `SearchIndex` materialized)
+  #   * files/search — over the framework's Primitives (`File`, `SearchIndex`)
   #   * csv          — over the authored `Vertical` domain (deny-by-default resource resolve)
-  #   * settings     — over the `Operator` Identity namespace (`User`/`ApiKey`/`Membership`)
+  #   * settings     — over the framework's Identity (`User`/`ApiKey`/`Membership`)
   #   * billing      — over the authored `Billing` scope: an organisation bills ITS customers (what an organisation pays
   #                    the app is `--billing`, another thing)
   # `chat` is NOT here: it needs a materialized `Samen.Scopes.Chat` mount + a running
@@ -193,11 +189,6 @@ defmodule Samen.Gen.App do
     agg_abbrev = prefix <> "a"
     agg_table = "#{agg_abbrev}_record_count"
 
-    # T37h — the per-app Approval resource's abbrev (ADR-040 §4.7/T35 fold-in). `z` is
-    # unused by the prefix-derived billing (c/s/l/p/i/y/u/e/v/x) or aggregate (a) suffix
-    # letters, so `<prefix>z` cannot collide with either family.
-    approval_abbrev = prefix <> "z"
-
     # WS-D D2 (ADR-022): the web layer is ON by default; `--headless` (web: false)
     # reproduces the original data-only output exactly.
     web? = Keyword.get(opts, :web, true)
@@ -218,58 +209,10 @@ defmodule Samen.Gen.App do
 
     p1 = String.first(prefix)
 
-    # Primitives mount abbrevs — the samen_web test-host convention (`wnt`-style is
-    # pawchart's `vnt` with the host letter swapped): <p1> + the blueprint suffix.
-    primitives_abbrevs =
-      if web? do
-        %{
-          notification: p1 <> "nt",
-          notification_preference: p1 <> "np",
-          file: p1 <> "fl",
-          search_index: p1 <> "sh",
-          webhook: p1 <> "wh",
-          feature_flag: p1 <> "ff"
-        }
-      end
-
-    # Operator namespace abbrevs — the SHIPPED per-plane convention (driftwood
-    # `do*/dp*/dq*`; samen_web test host `wo*/wp*/wq*`): <p1> + o (Identity) /
-    # p (Billing) / q (Support) + the per-resource letter.
+    # Operator namespace abbrevs — the per-plane convention: <p1> + p (Billing) / q (Support) + the per-resource letter.
     operator_abbrevs =
       if web? do
         %{
-          # Identity — accounts (Org) + tenant-admins (User)
-          org: p1 <> "oo",
-          user: p1 <> "ou",
-          membership: p1 <> "om",
-          role: p1 <> "or",
-          api_key: p1 <> "ok",
-          invitation: p1 <> "on",
-          # ADR-035 (T02x integration) — the identity spine's two org-less resources.
-          # Prefix-derived (`<p1>oc`/`<p1>ot`), NEVER `Samen.Scopes.Identity`'s literal
-          # `crd`/`atk` defaults: those two are ALREADY permanently owned in the committed
-          # registry (`hosts.demo.crd`/`hosts.demo.atk`), so falling back to them on every
-          # generated app would collide on the first run. `do*`/`wo*`'s shipped `doc`/`dot`
-          # and `woc`/`wot` prove the `<p1>o` + first-letter-of-resource shape.
-          credential: p1 <> "oc",
-          auth_token: p1 <> "ot",
-          # T06x (this integration pass) — the identity spine's other two org-less
-          # resources (T04's Session, T06's UserIdentity). Prefix-derived
-          # (`<p1>os`/`<p1>oi`), NEVER `Samen.Scopes.Identity`'s literal `ses`/`uid`
-          # defaults: those two are ALREADY permanently owned in the committed
-          # registry (`hosts.demo.ses`/`hosts.demo.uid`), so falling back to them on
-          # every generated app would collide on the first run — the exact "ses" is
-          # registered to Demo.Identity.Session collision this fixes. `do*`/`wo*`'s
-          # shipped `dos`/`doi` and `wos`/`woi` prove the `<p1>o` + first-letter shape.
-          session: p1 <> "os",
-          user_identity: p1 <> "oi",
-          # ADR-038 §6.4 (T109) — the durable brute-force failure counter.
-          # Prefix-derived (`<p1>ol`), NEVER `Samen.Scopes.Identity`'s literal
-          # `dil` default: that is ALREADY permanently owned in the committed
-          # registry (`hosts.demo.dil`), so falling back to it on every
-          # generated app would collide on the first run — the same reasoning
-          # `credential`/`auth_token`/`session`/`user_identity` document above.
-          login_failure: p1 <> "ol",
           # Billing — each tenant's subscription TO the SaaS
           customer: p1 <> "pc",
           subscription: p1 <> "ps",
@@ -308,7 +251,6 @@ defmodule Samen.Gen.App do
       billing_abbrevs: billing_abbrevs,
       agg_abbrev: agg_abbrev,
       agg_table: agg_table,
-      approval_abbrev: approval_abbrev,
       web?: web?,
       api?: api?,
       deploy?: deploy?,
@@ -316,7 +258,6 @@ defmodule Samen.Gen.App do
       modules: modules,
       billing: billing,
       port: port,
-      primitives_abbrevs: primitives_abbrevs,
       operator_abbrevs: operator_abbrevs
     }
   end
@@ -354,8 +295,8 @@ defmodule Samen.Gen.App do
 
   @doc """
   All abbrevs the generated app reserves, as `{abbrev, owner_module_string}` pairs
-  (billing scope + aggregate + authored resource; with `web?` also the Primitives mount
-  + the operator namespace — WS-D D2). Load-bearing for both reservation and
+  (billing scope + aggregate + authored resource; with `web?` also the operator namespace — WS-D D2).
+  The framework's domains bring their reserved abbrevs. Load-bearing for both reservation and
   collision validation.
   """
   def reserved_pairs(%__MODULE__{} = s) do
@@ -368,21 +309,14 @@ defmodule Samen.Gen.App do
       billing ++
         [
           {s.agg_abbrev, "#{s.module}.Aggregate.RecordCountBySegment"},
-          {s.abbrev, s.resource_module},
-          {s.approval_abbrev, "#{s.module}.Approvals.Approval"}
+          {s.abbrev, s.resource_module}
         ]
 
     if s.web? do
-      base ++ primitives_pairs(s) ++ operator_pairs(s)
+      base ++ operator_pairs(s)
     else
       base
     end
-  end
-
-  defp primitives_pairs(%__MODULE__{} = s) do
-    Enum.map(primitives_resource_order(), fn key ->
-      {Map.fetch!(s.primitives_abbrevs, key), "#{s.module}.Primitives.#{primitives_module(key)}"}
-    end)
   end
 
   defp operator_pairs(%__MODULE__{} = s) do
@@ -443,7 +377,7 @@ defmodule Samen.Gen.App do
     if s.modules != [] and not s.web? do
       raise ArgumentError,
             "--modules requires the web layer (the surfaces are mounted over the app's " <>
-              "Primitives/Vertical/Operator mounts). Drop --no-web / --headless."
+              "Vertical and Operator mounts and the framework's domains). Drop --no-web / --headless."
     end
 
     # `--billing` mounts a page and an endpoint, and names an adapter the generator has templates for.
@@ -505,7 +439,7 @@ defmodule Samen.Gen.App do
   end
 
   # Names the abbrev, its owner, the host(s) holding it, the registry file that was ACTUALLY read (`source`), and
-  # the cause: the operator/primitives abbrevs are `<first letter of --prefix>` + two letters, so every prefix
+  # the cause: the operator abbrevs are `<first letter of --prefix>` + two letters, so every prefix
   # that starts with the same letter as an already-generated app collides with that app's abbrevs.
   defp collision_message(s, abbrev, other, source) do
     hosts =
@@ -523,7 +457,7 @@ defmodule Samen.Gen.App do
 
     cause =
       if String.first(abbrev) == String.first(s.prefix) do
-        "Cause: the operator/primitives abbrevs are derived from the FIRST letter of --prefix " <>
+        "Cause: the operator abbrevs are derived from the FIRST letter of --prefix " <>
           "(#{inspect(String.first(s.prefix))}), so any prefix starting with that letter collides with the app " <>
           "that already owns them. Pick a --prefix with a different first letter. "
       else
@@ -693,16 +627,6 @@ defmodule Samen.Gen.App do
   defp billing_module(:subscription_event), do: "SubscriptionEvent"
   defp billing_module(:usage_event), do: "UsageEvent"
 
-  defp primitives_resource_order,
-    do: [:notification, :notification_preference, :file, :search_index, :webhook, :feature_flag]
-
-  defp primitives_module(:notification), do: "Notification"
-  defp primitives_module(:notification_preference), do: "NotificationPreference"
-  defp primitives_module(:file), do: "File"
-  defp primitives_module(:search_index), do: "SearchIndex"
-  defp primitives_module(:webhook), do: "Webhook"
-  defp primitives_module(:feature_flag), do: "FeatureFlag"
-
   # P12 (T79 verify) — the Support-scope resource kinds, as a SINGLE canonical ordered
   # list. `operator_resource_order/0` below splices this in directly (pure membership +
   # order, no per-atom data — the one site that WAS a byte-for-byte duplicate of this
@@ -726,20 +650,9 @@ defmodule Samen.Gen.App do
     :csat_survey_token
   ]
 
-  # Identity → Billing → Support, mirroring the Driftwood.Operator mount order.
+  # Billing → Support, the operator namespace's mount order.
   defp operator_resource_order,
     do: [
-      :org,
-      :user,
-      :membership,
-      :role,
-      :api_key,
-      :invitation,
-      :credential,
-      :auth_token,
-      :session,
-      :user_identity,
-      :login_failure,
       :customer,
       :subscription,
       :plan,
@@ -752,17 +665,6 @@ defmodule Samen.Gen.App do
       :usage_event
     ] ++ @support_resources
 
-  defp operator_module(:org), do: "Org"
-  defp operator_module(:user), do: "User"
-  defp operator_module(:membership), do: "Membership"
-  defp operator_module(:role), do: "Role"
-  defp operator_module(:api_key), do: "ApiKey"
-  defp operator_module(:invitation), do: "Invitation"
-  defp operator_module(:credential), do: "Credential"
-  defp operator_module(:auth_token), do: "AuthToken"
-  defp operator_module(:session), do: "Session"
-  defp operator_module(:user_identity), do: "UserIdentity"
-  defp operator_module(:login_failure), do: "LoginFailure"
   defp operator_module(:customer), do: "Customer"
   defp operator_module(:subscription), do: "Subscription"
   defp operator_module(:plan), do: "Plan"
@@ -808,7 +710,6 @@ defmodule Samen.Gen.App do
       "resource_table" => s.resource_table,
       "agg_abbrev" => s.agg_abbrev,
       "agg_table" => s.agg_table,
-      "approval_abbrev" => s.approval_abbrev,
       "bc" => ba.customer,
       "bs" => ba.subscription,
       "bl" => ba.plan,
@@ -829,7 +730,6 @@ defmodule Samen.Gen.App do
   # decision). The secret_key_base is a fixed local value emitted into config/dev.exs and
   # config/test.exs only; a production build reads SECRET_KEY_BASE in config/runtime.exs.
   defp web_bindings(%__MODULE__{} = s) do
-    pa = s.primitives_abbrevs
     oa = s.operator_abbrevs
 
     %{
@@ -842,23 +742,6 @@ defmodule Samen.Gen.App do
       # resolution step 2 reads it from app env). Seeds (`--seeds`, D4) anchor the
       # operator book of business on this id.
       "operator_org_id" => "0f000000-0000-4000-8000-0000000000aa",
-      "p_nt" => pa.notification,
-      "p_np" => pa.notification_preference,
-      "p_fl" => pa.file,
-      "p_sh" => pa.search_index,
-      "p_wh" => pa.webhook,
-      "p_ff" => pa.feature_flag,
-      "o_org" => oa.org,
-      "o_user" => oa.user,
-      "o_mem" => oa.membership,
-      "o_role" => oa.role,
-      "o_key" => oa.api_key,
-      "o_invite" => oa.invitation,
-      "o_cred" => oa.credential,
-      "o_atok" => oa.auth_token,
-      "o_sess" => oa.session,
-      "o_uid" => oa.user_identity,
-      "o_lgf" => oa.login_failure,
       "o_cus" => oa.customer,
       "o_sub" => oa.subscription,
       "o_plan" => oa.plan,
@@ -937,7 +820,7 @@ defmodule Samen.Gen.App do
     do: Enum.filter(@mountable_modules, &(&1 in mods))
 
   # The `<%= module_mounts %>` router block: the framework surface macro calls (files/search
-  # over Primitives, csv over Vertical, settings over Operator), plus — when `chat` was
+  # csv over Vertical, all others over the framework's domains), plus — when `chat` was
   # requested — a documented prerequisite comment (NOT a mount). "" when nothing was selected.
   defp module_mounts_binding(%__MODULE__{modules: []}), do: ""
 
@@ -979,10 +862,10 @@ defmodule Samen.Gen.App do
   # (`/settings/security/2fa`) instead of the honest "managed by your identity
   # provider" placeholder — 2FA is reachable, not dormant (Addendum 2).
   defp mount_line(:files, mod),
-    do: "    samen_files_routes(:files, #{mod}.Primitives, repo: #{mod}.Repo, labels: @current_org_labels)"
+    do: "    samen_files_routes(:files, #{mod}.Operator, repo: #{mod}.Repo, labels: @current_org_labels)"
 
   defp mount_line(:search, mod),
-    do: "    samen_search_routes(:search, #{mod}.Primitives, repo: #{mod}.Repo, labels: @current_org_labels)"
+    do: "    samen_search_routes(:search, #{mod}.Operator, repo: #{mod}.Repo, labels: @current_org_labels)"
 
   defp mount_line(:csv, mod),
     do: "    samen_csv_routes(:csv, #{mod}.Vertical, repo: #{mod}.Repo, labels: @current_org_labels)"

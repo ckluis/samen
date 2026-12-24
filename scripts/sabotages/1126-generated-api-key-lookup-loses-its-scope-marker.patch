@@ -10,7 +10,7 @@ index 39397ca2..202160ae 100644
 --- a/samen_core/priv/templates/api_key_auth_plug_ex.eex
 +++ b/samen_core/priv/templates/api_key_auth_plug_ex.eex
 @@ -89,9 +89,6 @@ defmodule <%= module %>Web.Api.KeyAuthPlug do
-     Samen.Scope.ApiKey.active_query(<%= module %>.Operator.ApiKey, digest, now)
+     Samen.Scope.ApiKey.active_query(Samen.Scopes.Identity.ApiKey, digest, now)
      # `org_id` is not selected by default: the actor's org is checked against the key's own org (`effective_role/2`).
      |> Ash.Query.ensure_selected([:id, :org_id, :plane, :scopes, :minter_role, :membership_id, :expires_at])
 -    # authz-scope: API-key AUTH-STEP lookup keyed on the SHA-256 digest of a server-minted random token — no

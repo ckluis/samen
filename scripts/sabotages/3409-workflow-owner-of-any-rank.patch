@@ -5,12 +5,12 @@
 # TEST_FILES: test/automation/run_guarantees_test.exs
 # MUST_FAIL: the workflow's owner holds no higher role than the person who names them
 diff --git a/samen_core/lib/samen/automation/owner_rule.ex b/samen_core/lib/samen/automation/owner_rule.ex
-index 34c16756..587c02fe 100644
+index 09e0db6f..a2c386fb 100644
 --- a/samen_core/lib/samen/automation/owner_rule.ex
 +++ b/samen_core/lib/samen/automation/owner_rule.ex
 @@ -39,7 +39,7 @@ defmodule Samen.Automation.OwnerRule do
    defp judge(owner_id, actor, act) do
-     case Approver.resolve(to_string(owner_id), to_string(Map.get(actor, :org_id))) do
+     case ActiveMember.resolve(to_string(owner_id), to_string(Map.get(actor, :org_id))) do
        {:ok, %Samen.Scope{actor: %{role: role}}} ->
 -        if Role.rank(role) <= Role.rank(Map.get(actor, :role)),
 +        if Role.rank(role) <= Role.rank(Map.get(actor, :role)) or act == :naming,

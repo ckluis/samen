@@ -10,12 +10,12 @@ defmodule Samen.Gen.AgentInstall do
     * `Samen.AI.Domain` in the app's `ash_domains` and in `config :samen_core, :host_domains`;
     * the seven `:samen_ai_*_repo` keys;
     * the approval kind `ai_agent_write` in the `kinds:` map of `Samen.Approvals.Registry`;
-    * `approver_membership`, when the app has the `<App>.Operator` identity mount that a web app is generated with;
+    * `Samen.Identity.ActiveMember, membership:`, when the app has Identity, as a web app is generated with;
     * the migration that delegates to `Samen.AI.Migration`, when no migration of the app creates one of its tables.
   """
 
   alias Samen.AI.Install
-  alias Samen.Gen.Post
+  alias Samen.Gen.{AppSource, Post}
 
   @kind "ai_agent_write"
   @kind_entry ~s("ai_agent_write" => {:tenant, Samen.AI.Agent.WriteProposal})
@@ -127,21 +127,23 @@ defmodule Samen.Gen.AgentInstall do
   end
 
   defp membership(spec, existing) do
-    operator = Path.join(spec.app_dir, "lib/#{Macro.underscore(spec.app_module)}/operator.ex")
+    identity = AppSource.identity(spec.app_dir, spec.app_module)
 
     cond do
       Enum.any?(existing, fn {key, value} ->
-        key == Samen.AI.Agent and is_list(value) and List.keymember?(value, :approver_membership, 0)
+        is_list(value) and
+          ((key == Samen.Identity.ActiveMember and List.keymember?(value, :membership, 0)) or
+             (key == Samen.AI.Agent and List.keymember?(value, :approver_membership, 0)))
       end) ->
         {[], []}
 
-      File.exists?(operator) and File.read!(operator) =~ "Samen.Scopes.Identity" ->
-        {["config :samen_core, Samen.AI.Agent, approver_membership: #{spec.app_module}.Operator.Membership"], []}
+      identity ->
+        {["config :samen_core, Samen.Identity.ActiveMember, membership: #{identity}.Membership"], []}
 
       true ->
         {[],
          [
-           "This app has no #{spec.app_module}.Operator identity mount, so no `approver_membership` was set. An agent with a " <>
+           "This app does not use Identity, so no `Samen.Identity.ActiveMember, membership:` was set. An agent with a " <>
              "write tool needs one: without it nobody can approve what the agent proposes."
          ]}
     end

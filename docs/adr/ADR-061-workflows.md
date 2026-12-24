@@ -2,11 +2,11 @@
 
 - **Status:** **ACCEPTED (2026-12-23); BUILT in part.** Built: the step form, its rules, the pure conversion, the dry run over stored
   workflows, the two columns, the move of a run from step to step with its history (§6), and the engine that runs `actions` and
-  `condition` steps (§5), the conversion of stored rows with the way back (§4), and waits for a time (§6). Not built: waiting for an event, decisions by a person, and the editor
-  for steps.
+  `condition` steps (§5), the conversion of stored rows with the way back (§4), waits for a time and for an event, and decisions by a person (§6). Not built: the page on
+  which a person decides, and the editor for steps.
 - **Date:** 2026-12-23
 - **Governs:** `Samen.Automation.Engine`, `Samen.Automation.StepWorker`, `Samen.Automation.Steps`, `Samen.Automation.Steps.Save`, `Samen.Automation.Steps.Validate`, `Samen.Automation.Convert` (`mix samen.automation.convert`),
-  `Samen.Automation.Advance`, `Samen.Automation.Migration`, the columns `steps` and `steps_from_digest` of the Automation scope's
+  `Samen.Automation.Advance`, `Samen.Automation.Decide`, `Samen.Automation.Migration`, the columns `steps` and `steps_from_digest` of the Automation scope's
   Workflow, the step columns of its Run, and its Transition.
 - **Builds on:** ADR-039 (the automation engine; its triggers, conditions, actions, owner rule and run log stay), ADR-040 §4 (the
   approvals engine), ADR-054 (one application instance per database).
@@ -92,8 +92,6 @@ list of more than ten actions has no stored step form and runs as the list it is
 **D16. Runs have a queue of their own,** `automation_steps`. The release before does not have it, so it never takes a job whose steps it
 would not understand. The jobs it left in `automation` are run by the same engine, on the list they pinned.
 
-A `person` step and a `wait` for an event are refused on a save: nothing runs them yet.
-
 ## 6. A run and its moves
 
 **D8. A run is a row, and a move is one transaction.** Between two steps nothing is held in memory, so a deploy or a restart loses no
@@ -117,7 +115,7 @@ run. Each move clears them and sets those of the step it goes to; a run that has
 
 **D11. The history is append-only.** The resource has no action that changes or deletes a move, the database refuses an update, and
 `(run, seq)` is unique. Nobody writes it but the engine: the policies refuse every actor. A member reads the history of their
-organisation. It holds no personal data by schema.
+organisation. The note of a decision (D29) is the one field that may hold personal data, and it is in the vault.
 
 **D12. One open run for a record, where the workflow can wait.** `open_key` is unique while it is set, and it is cleared when the run
 ends. A second event of the record is recorded as `skipped / :already_open`. A workflow that cannot wait leaves the key empty and runs
@@ -159,6 +157,41 @@ also when the time limit has passed by then.
 woken when its workflow is in the chain, or past the depth limit. A run that is woken goes on with the event's chain and the greater depth, so
 two workflows that wake each other end.
 
+**D27. Who decides is looked up at the click.** `Samen.Automation.Decide.decide/5` takes the page's scope as the name of a person, never as
+their rights: `Samen.Identity.ActiveMember` says whether they are an active member of the organisation now and with which role. They are the
+named person, or hold at least the named role. The operator plane, an impersonation, an API key and a read-only page decide nothing. A
+refused decision changes nothing and the run goes on waiting. So does one while the workflow is stopped, after the time limit, or for a
+visit of the step that is over; of two people who decide at once, one is told that it was decided. The decision is a move like any other
+(cause `click`, with the person), and what follows runs as the owner: a person who decides lends no rights. A save refuses a named person
+who is not an active member. One who leaves later cannot decide, and the time limit or a cancel ends the wait.
+
+**D28. A choice may need two persons.** It says `"second_person": true`, and the step names a role. The first click opens an approval of the
+kind `workflow_decision` (ADR-040 §4) and the run goes on waiting; the same choice by another person confirms it. The engine of the approvals
+keeps the rule that they differ, in its policy and in the database. The confirmation, the move and the audit entries are one transaction, and
+both persons must hold the role then: when the first no longer does, the second click opens an approval of its own. The other choices need
+one person. An approval that is still open when the run leaves the step is cancelled with the move. An app without an approval resource
+cannot save such a choice; the kind needs no entry in its registry.
+
+**D29. A decision may have a note.** It is vault-routed on the history row, so the operator plane sees a mask, and logs, job arguments and audit entries
+never have it. It belongs to the click that moves the run: the first of two persons gives none. At most 2,000 characters.
+
+**D30. The people who can decide are told, once the run waits.** The move to a `person` step leaves a job in its transaction, with ids only. The job
+looks whether the run still waits there and writes one in-app notification for the named person, or for each active member with at least the
+named role, at most 500. The text is the framework's and says no name, title or value; the inbox links it to the run. An app whose membership is a
+function cannot be asked for a list: there the workflow's owner is told, when they can decide.
+
+**D31. Three pages show the runs.** The mount of the builder serves them too: the runs of the organisation or of one workflow, one run, and "My
+decisions", the runs that wait for a role the person covers or for them by name. A run is listed and shown only to somebody who can read its
+workflow, so the runs of a deleted workflow are in the database and on no page. A decision is taken on the page of the run, beside the record.
+The lists go by the time a run was made, over the index `(org_id, inserted_at, id)`.
+Every button names the run and, for a decision, the move the page showed; the engine judges the person again (D21, D27), and a page that is
+out of date says who decided. The note, the names and the record are resolved for the plane of the viewer. A webhook is shown by its host. The operator plane
+reads and has no buttons.
+
+**D32. A workflow is started on a record from the page of that record.** The company, the contact and the record screen offer an admin the active
+workflows that are started by hand and are about that type of record (`Samen.Web.Automation.StartOn`). Everything is looked up again at the click, and
+the record is the one the page showed.
+
 **D22. The limits.** 200 moves for a run (`failed / :too_many_moves`), 1,000 open runs for a workflow that can wait and 10,000 for an
 organisation (`skipped / :too_many_open_runs`).
 
@@ -166,7 +199,7 @@ organisation (`skipped / :too_many_open_runs`).
 
 - An app that mounts Automation adds two columns with one migration (`Samen.Automation.Migration.add_steps/2`, which derives the names
   from the app's resource), and the step columns of the run and the table of its moves with a second one
-  (`add_run_states/3`). The release before runs on them unchanged: every new column is empty or has a default.
+  (`add_run_states/3`), and the column of the note with a third (`add_decision_note/2`). The release before runs on them unchanged: every new column is empty or has a default.
 - A workflow with more than 10 actions has no step form and is listed by the dry run. Its author splits it or shortens it.
 - One stored form means the list of actions goes away once the conversion has run everywhere. That is a later decision with its own
   upgrade step.

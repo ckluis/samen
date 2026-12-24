@@ -14,10 +14,10 @@ defmodule Samen.SuiteValueChecksTest do
 
   setup do
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(SamenCore.TestRepo)
-    before = Application.get_env(:samen_core, Samen.AI.Agent)
+    before = Application.get_env(:samen_core, Samen.Identity.ActiveMember)
 
     on_exit(fn ->
-      if before, do: Application.put_env(:samen_core, Samen.AI.Agent, before), else: Application.delete_env(:samen_core, Samen.AI.Agent)
+      if before, do: Application.put_env(:samen_core, Samen.Identity.ActiveMember, before), else: Application.delete_env(:samen_core, Samen.Identity.ActiveMember)
     end)
 
     org = Ash.UUID.generate()
@@ -34,7 +34,7 @@ defmodule Samen.SuiteValueChecksTest do
   def member(id, org), do: if({id, org} == Process.get(:member), do: {:ok, :member}, else: {:error, Process.get(:seam, :not_authorized)})
 
   defp members(user, org) do
-    Application.put_env(:samen_core, Samen.AI.Agent, approver_membership: {__MODULE__, :member})
+    Application.put_env(:samen_core, Samen.Identity.ActiveMember, membership: {__MODULE__, :member})
     Process.put(:member, {user, org})
   end
 
@@ -111,7 +111,7 @@ defmodule Samen.SuiteValueChecksTest do
     end
 
     test "RED: where nobody can say who is a member, only the person who writes is accepted", %{org: org, me: me} do
-      Application.delete_env(:samen_core, Samen.AI.Agent)
+      Application.delete_env(:samen_core, Samen.Identity.ActiveMember)
       assert {:error, error} = create(WorkFixture.Task, %{title: "Call", owner_id: Ash.UUID.generate()}, me)
       assert Exception.message(error) =~ "could not be checked"
       assert {:ok, _} = create(WorkFixture.Task, %{title: "Call", owner_id: me.id}, me)

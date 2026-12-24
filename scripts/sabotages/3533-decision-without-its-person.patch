@@ -1,0 +1,19 @@
+# SABOTAGE: the history does not say who decided
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/decide_test.exs
+# MUST_FAIL: picks the path, and what follows runs as the owner of the workflow
+diff --git a/samen_core/lib/samen/automation/decide.ex b/samen_core/lib/samen/automation/decide.ex
+index df78416d..9ee05aa8 100644
+--- a/samen_core/lib/samen/automation/decide.ex
++++ b/samen_core/lib/samen/automation/decide.ex
+@@ -161,7 +161,7 @@ defmodule Samen.Automation.Decide do
+   end
+ 
+   defp move(run, choice, person, note) do
+-    case Engine.click(run, choice, actor_id: person, note: note) do
++    case Engine.click(run, choice, actor_id: nil, note: note || (is_nil(person) && "")) do
+       {:ok, _moved} -> {:ok, :decided}
+       {:error, reason} when reason in [:stale_step, :finished] -> {:error, :already_decided}
+       {:error, :not_configured} -> {:error, :not_configured}

@@ -30,12 +30,12 @@ defmodule Samen.Web.Auth.ConfirmCodeTest do
   alias Samen.Identity.Confirm
   alias Samen.Identity.LoginFailure
   alias Samen.Identity.Register
-  alias Samen.WebTest.Operator.AuthToken
-  alias Samen.WebTest.Operator.Credential
-  alias Samen.WebTest.Operator.LoginFailure, as: LoginFailureResource
-  alias Samen.WebTest.Operator.Membership
-  alias Samen.WebTest.Operator.Org
-  alias Samen.WebTest.Operator.User
+  alias Samen.Scopes.Identity.AuthToken
+  alias Samen.Scopes.Identity.Credential
+  alias Samen.Scopes.Identity.LoginFailure, as: LoginFailureResource
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.Org
+  alias Samen.Scopes.Identity.User
 
   setup do
     prev_env = Application.get_env(:samen_core, :delivery_env)
@@ -62,8 +62,8 @@ defmodule Samen.Web.Auth.ConfirmCodeTest do
       credential: Credential,
       auth_token: AuthToken,
       login_failure: LoginFailureResource,
-      user_identity: Samen.WebTest.Operator.UserIdentity,
-      session: Samen.WebTest.Operator.Session,
+      user_identity: Samen.Scopes.Identity.UserIdentity,
+      session: Samen.Scopes.Identity.Session,
       repo: Repo
     }
 

@@ -122,7 +122,7 @@ alias Samen.Gen.App, as: Gen
 # --- unique, COLLISION-CHECKED app identity (fresh each run, collision-proof by construction)
 # Delegated to `Samen.Gen.ProbeAbbrev.app_identity/4`: it searches the prefix + abbrev space
 # (the seed is NOT fresh per run; per-checkout distinctness comes from `probe_base/2`) for an identity whose ENTIRE derived
-# reserved set — billing + aggregate + the authored resource + the web Primitives/Operator
+# reserved set — billing + aggregate + the authored resource + the web Operator
 # families — is clear of the committed registry (`Samen.AbbrevRegistry.load/0`, the flattened
 # global collision oracle) AND internally distinct, advancing deterministically to the next
 # candidate on ANY collision. This can never clash no matter how the committed registry grows;
@@ -236,7 +236,7 @@ IO.puts("part=#{part} phases=#{Enum.join(wanted_phases, ",")}")
 IO.puts("app module=#{module} prefix=#{prefix} abbrev=#{resource_abbrev} port=#{http_port}")
 
 # WS-E `--modules`: mount the four ≈0-LOC framework end-user surfaces (files/search/csv over
-# Primitives/Vertical, settings over the Operator Identity namespace) AND surface them as a
+# the framework's Primitives and the app's Vertical, settings over its Identity) AND surface them as a
 # menu (the Samen.UI HomeLive landing). This binds the `--modules` selection to real behaviour:
 # the mounted routes must serve, and the menu must render — with the full ci.sh still green and
 # a byte-exact registry afterward. (`chat` is deliberately omitted: it is documented-with-
@@ -730,8 +730,7 @@ try do
 
   # --- T37h (gen-approval-golden fold-in): reveal-approve routes THROUGH Samen.Approvals,
   #     NOT the pre-T35 inline fallback — `mix samen.gen.app` now wires
-  #     `config :samen_core, Samen.Approvals` + emits `lib/#{otp_app}/approvals.ex` +
-  #     its migration, closing the T35 verifier's non-fatal note. Proof: Grants.request/1's
+  #     `config :samen_core, Samen.Approvals` to the framework's approvals, closing the T35 verifier's non-fatal note. Proof: Grants.request/1's
   #     dual-write opens a REAL pii_reveal Approval row (an unwired host would silently
   #     no-op there — `open_engine_approval/1` rescues to `:ok`), and Grants.approve/2
   #     transitions that SAME row to :approved (the inline fallback never touches it —
@@ -740,7 +739,7 @@ try do
   reveal_requestor = "flagship-requestor-\#{System.unique_integer([:positive])}"
   reveal_granter = "flagship-granter-\#{System.unique_integer([:positive])}"
 
-  baseline_approvals = length(Ash.read!(#{module}.Approvals.Approval, authorize?: false))
+  baseline_approvals = length(Ash.read!(Samen.Scopes.Approvals.Approval, authorize?: false))
 
   {:ok, reveal_req} =
     Samen.Reveal.Grants.request(%{
@@ -749,7 +748,7 @@ try do
       reason: "flagship-probe-audit-review"
     })
 
-  after_request_approvals = length(Ash.read!(#{module}.Approvals.Approval, authorize?: false))
+  after_request_approvals = length(Ash.read!(Samen.Scopes.Approvals.Approval, authorize?: false))
 
   if after_request_approvals != baseline_approvals + 1 do
     IO.puts("FLAGSHIP FAIL: Grants.request/1 did not open a pii_reveal Approval through " <>
@@ -761,7 +760,7 @@ try do
   {:ok, _reveal_grant} = Samen.Reveal.Grants.approve(reveal_req, %{granted_by: reveal_granter})
 
   approval_row =
-    #{module}.Approvals.Approval
+    Samen.Scopes.Approvals.Approval
     |> Ash.read!(authorize?: false)
     |> Enum.find(&(&1.requested_by == reveal_requestor))
 
@@ -929,7 +928,7 @@ try do
   IO.puts("FLAGSHIP: a subject export of the generated record returns its sensitive field in clear to its own organisation and refuses another one")
 
   {:ok, api_user} =
-    #{module}.Operator.User
+    Samen.Scopes.Identity.User
     |> Ash.Changeset.for_create(:create, %{
       handle: "flagship-keymaster",
       org_id: api_org,
@@ -939,14 +938,14 @@ try do
     |> Ash.create(authorize?: false)
 
   {:ok, api_mbr} =
-    #{module}.Operator.Membership
+    Samen.Scopes.Identity.Membership
     |> Ash.Changeset.for_create(:create, %{role: :admin, org_id: api_org, user_id: api_user.id})
     |> Ash.create(authorize?: false)
 
   raw_api_key = "sk_" <> Base.encode16(:crypto.strong_rand_bytes(16), case: :lower)
 
   {:ok, _key} =
-    #{module}.Operator.ApiKey
+    Samen.Scopes.Identity.ApiKey
     |> Ash.Changeset.for_create(:create, %{
       plane: :tenant,
       scopes: %{"vertical" => ["read"]},
@@ -1002,7 +1001,7 @@ try do
   # the resource's own create refuses a key with no scopes, so the row is seeded (as a key stored before scopes
   # were required is): it bypasses the action
   _empty_key =
-    Ash.Seed.seed!(#{module}.Operator.ApiKey, %{
+    Ash.Seed.seed!(Samen.Scopes.Identity.ApiKey, %{
       plane: :tenant,
       scopes: %{},
       minter_role: :admin,
@@ -1084,7 +1083,7 @@ try do
   # A9 — the FULL AUTH SPINE, emitted by `mix samen.gen.app` with ZERO hand-edits
   # (spec A9 + T10 addenda 1-4). The generated app is the FIRST host to serve the
   # entire framework auth path. This drives the DOMAIN flow (signup -> verify ->
-  # invite) end to end over the generated `#{module}.Operator` Identity mount AND
+  # invite) end to end over the framework's Identity AND
   # asserts every auth surface is reachable over real HTTP.
   # =========================================================================
 
@@ -1097,11 +1096,11 @@ try do
   Application.put_env(:samen_core, :delivery_env, :test)
 
   reg_mods = %{
-    org: #{module}.Operator.Org,
-    credential: #{module}.Operator.Credential,
-    user: #{module}.Operator.User,
-    membership: #{module}.Operator.Membership,
-    auth_token: #{module}.Operator.AuthToken,
+    org: Samen.Scopes.Identity.Org,
+    credential: Samen.Scopes.Identity.Credential,
+    user: Samen.Scopes.Identity.User,
+    membership: Samen.Scopes.Identity.Membership,
+    auth_token: Samen.Scopes.Identity.AuthToken,
     repo: #{module}.Repo
   }
 
@@ -1134,7 +1133,7 @@ try do
   require Ash.Query
 
   signup_notifications =
-    #{module}.Primitives.Notification
+    Samen.Scopes.Primitives.Notification
     |> Ash.Query.filter(org_id == ^inviter.org.id)
     |> Ash.Query.filter(recipient_id == ^inviter.user.id)
     |> Ash.Query.filter(event_type == "auth.signup")
@@ -1151,11 +1150,11 @@ try do
 
   # --- VERIFY (A2): the email-verify token round-trips (single-use) ---
   confirm_mods = %{
-    credential: #{module}.Operator.Credential,
-    auth_token: #{module}.Operator.AuthToken,
-    user: #{module}.Operator.User,
-    user_identity: #{module}.Operator.UserIdentity,
-    session: #{module}.Operator.Session,
+    credential: Samen.Scopes.Identity.Credential,
+    auth_token: Samen.Scopes.Identity.AuthToken,
+    user: Samen.Scopes.Identity.User,
+    user_identity: Samen.Scopes.Identity.UserIdentity,
+    session: Samen.Scopes.Identity.Session,
     repo: #{module}.Repo
   }
 
@@ -1181,13 +1180,13 @@ try do
   {:ok, invitee} = Samen.Identity.Register.register(invitee_attrs, reg_mods)
 
   invite_mods = %{
-    invitation: #{module}.Operator.Invitation,
-    credential: #{module}.Operator.Credential,
-    user: #{module}.Operator.User,
-    membership: #{module}.Operator.Membership,
-    auth_token: #{module}.Operator.AuthToken,
-    user_identity: #{module}.Operator.UserIdentity,
-    session: #{module}.Operator.Session,
+    invitation: Samen.Scopes.Identity.Invitation,
+    credential: Samen.Scopes.Identity.Credential,
+    user: Samen.Scopes.Identity.User,
+    membership: Samen.Scopes.Identity.Membership,
+    auth_token: Samen.Scopes.Identity.AuthToken,
+    user_identity: Samen.Scopes.Identity.UserIdentity,
+    session: Samen.Scopes.Identity.Session,
     repo: #{module}.Repo
   }
 
@@ -1206,7 +1205,7 @@ try do
     Samen.Identity.Invite.create(invite_mods, inviter_scope, %{email: invitee_attrs.email, role: :member})
 
   memberships_before =
-    #{module}.Operator.Membership
+    Samen.Scopes.Identity.Membership
     |> Ash.Query.filter(org_id == ^inviter.org.id)
     |> Ash.count!(authorize?: false)
 
@@ -1227,13 +1226,13 @@ try do
       System.halt(1)
   end
 
-  unless Ash.get!(#{module}.Operator.Credential, invitee.credential.id, authorize?: false).verified_at do
+  unless Ash.get!(Samen.Scopes.Identity.Credential, invitee.credential.id, authorize?: false).verified_at do
     IO.puts("FLAGSHIP FAIL: invite accept did not prove the invitee's address")
     System.halt(1)
   end
 
   memberships_after =
-    #{module}.Operator.Membership
+    Samen.Scopes.Identity.Membership
     |> Ash.Query.filter(org_id == ^inviter.org.id)
     |> Ash.count!(authorize?: false)
 
@@ -1244,6 +1243,18 @@ try do
   end
 
   IO.puts("FLAGSHIP: invite (A5) accept for an unconfirmed account asked for a new password, proved the address and landed a membership in the inviting org")
+
+  # --- the rights of a person whose request is over (a workflow's owner, an approver) are read from the stored membership ---
+  active = &Samen.Identity.ActiveMember.resolve(&1, &2)
+
+  with {:ok, %{actor: %{role: :owner}}} <- active.(inviter.user.id, inviter.org.id),
+       {:error, _} <- active.(inviter.user.id, Ash.UUID.generate()) do
+    IO.puts("FLAGSHIP: the app says where its memberships are: the owner's rights are read without a request, and only in their organisation")
+  else
+    other ->
+      IO.puts("FLAGSHIP FAIL: Samen.Identity.ActiveMember does not read the app's memberships: \#{inspect(other)}")
+      System.halt(1)
+  end
 
   # --- A8 first-run wizard: OFFERED for the fresh org; plan hook is the HONEST empty state ---
   onboard_mount = Samen.Web.Mount.new(:settings, #{module}.Operator, #{module}.Repo, labels: %{})
@@ -1306,6 +1317,7 @@ try do
 
   # The members page, and the change-password page (`spine_sessions`), which requires a signed-in person.
   check.("/settings/members?org=\#{inviter.org.id}&user=\#{inviter.user.id}", nil)
+  check.("/settings/privacy?org=\#{inviter.org.id}&user=\#{inviter.user.id}", nil)
   refuses.("/settings/security/password", "the change-password page must only serve a signed-in person")
 
   # B-SEC / S3 (luminary pre-merge BLOCKER) — the 2FA-ENROLL route is MOUNTED (Addendum 2: it
@@ -1450,11 +1462,11 @@ try do
   {:ok, _} = Application.ensure_all_started(:#{otp_app})
 
   mods = %{
-    org: #{module}.Operator.Org,
-    credential: #{module}.Operator.Credential,
-    user: #{module}.Operator.User,
-    membership: #{module}.Operator.Membership,
-    auth_token: #{module}.Operator.AuthToken,
+    org: Samen.Scopes.Identity.Org,
+    credential: Samen.Scopes.Identity.Credential,
+    user: Samen.Scopes.Identity.User,
+    membership: Samen.Scopes.Identity.Membership,
+    auth_token: Samen.Scopes.Identity.AuthToken,
     repo: #{module}.Repo
   }
 
@@ -2489,7 +2501,7 @@ try do
     System.halt(1)
   end
 
-  mods = %{credential: #{module}.Operator.Credential}
+  mods = %{credential: Samen.Scopes.Identity.Credential}
 
   for {e, p, want} <- [
         {"prod-made@example.test", System.fetch_env!("PW_OLD"), false},
@@ -3054,7 +3066,7 @@ try do
 
   rel_signin = """
   Samen.Identity.AccountBoot.start!(:#{rel_app}, #{rel_mod}.Repo)
-  mods = %{credential: #{rel_mod}.Operator.Credential}
+  mods = %{credential: Samen.Scopes.Identity.Credential}
 
   for {e, p, want} <- [
         {"rel-operator@example.test", System.fetch_env!("PW_OP"), true},

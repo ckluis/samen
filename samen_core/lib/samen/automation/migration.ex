@@ -87,7 +87,7 @@ defmodule Samen.Automation.Migration do
     create_transitions(transition)
 
     Samen.Migration.__catalog_sync__(caller, [run], only: Keyword.keys(@run))
-    Samen.Migration.__catalog_sync__(caller, [transition], [])
+    Samen.Migration.__catalog_sync__(caller, [transition], only: names(transition) -- [:note])
     Samen.Migration.__org_keyset_indexes__(:up, caller, [transition], [])
     :ok
   end
@@ -107,6 +107,26 @@ defmodule Samen.Automation.Migration do
       for {name, _type} <- @run, do: remove(column(run, name))
     end
 
+    :ok
+  end
+
+  @doc """
+  Add the note of a person's decision to the history of the runs: one empty column that holds a vault token, and its catalog row.
+
+      def up, do: Samen.Automation.Migration.add_decision_note(__MODULE__, MyApp.Automation.Transition)
+      def down, do: Samen.Automation.Migration.remove_decision_note(MyApp.Automation.Transition)
+  """
+  @spec add_decision_note(module(), module()) :: :ok
+  def add_decision_note(caller, transition) do
+    alter(table(table_of(transition)), do: add(column(transition, :note), :text))
+    Samen.Migration.__catalog_sync__(caller, [transition], only: [:note])
+  end
+
+  @doc "Remove what `add_decision_note/2` added, and the notes with it."
+  @spec remove_decision_note(module()) :: :ok
+  def remove_decision_note(transition) do
+    Samen.Migration.__catalog_sync_down__([transition], only: [:note])
+    alter(table(table_of(transition)), do: remove(column(transition, :note)))
     :ok
   end
 
@@ -142,6 +162,7 @@ defmodule Samen.Automation.Migration do
     execute("CREATE TRIGGER #{moves}_append_only BEFORE UPDATE ON #{moves} FOR EACH ROW EXECUTE FUNCTION #{moves}_refuse_update()")
   end
 
+  defp names(resource), do: resource |> Ash.Resource.Info.attributes() |> Enum.map(& &1.name)
   defp table_of(resource), do: AshPostgres.DataLayer.Info.table(resource)
   defp present(resource, name), do: "#{column(resource, name)} IS NOT NULL"
 

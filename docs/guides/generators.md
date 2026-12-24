@@ -31,10 +31,10 @@ mix samen.gen.app --module Widgetco --prefix wg --abbrev wid
 | flag | required | meaning |
 |---|---|---|
 | `--module` | yes | app base module, e.g. `Widgetco` (otp_app = `:widgetco`) |
-| `--prefix` | yes | **2-letter** app prefix; derives the 9 Billing abbrevs (`<p>c/<p>s/<p>l/<p>p/<p>i/<p>y/<p>u/<p>e/<p>v`) + the aggregate abbrev (`<p>a`) + the Approval abbrev (`<p>z`) + (with `--web`) the Primitives/Operator abbrevs |
+| `--prefix` | yes | **2-letter** app prefix; derives the 9 Billing abbrevs (`<p>c/<p>s/<p>l/<p>p/<p>i/<p>y/<p>u/<p>e/<p>v`) + the aggregate abbrev (`<p>a`) + (with `--web`) the Operator abbrevs (`<p1>p?`, `<p1>q?`). The framework's own domains bring theirs |
 | `--abbrev` | yes | **3-letter** abbrev for the authored vertical resource |
 | `--target` | no | parent dir the app is created under (default: parent of the `samen_core` source root, so the app is a sibling and `path:` resolves) |
-| `--web` / `--no-web` | no | emit the web layer — **ON by default** (ADR-022): the `*_web/` tree, the Primitives + Operator mounts, samen_web/phoenix deps, endpoint config. `--no-web` alone is the same as `--headless`. |
+| `--web` / `--no-web` | no | emit the web layer — **ON by default** (ADR-022): the `*_web/` tree, the framework's domains and the Operator mount, samen_web/phoenix deps, endpoint config. `--no-web` alone is the same as `--headless`. |
 | `--api` / `--no-api` | no | emit the public `/api/v1` JSON:API layer — **ON by default, follows `--web`** (WS-D D3): `*_web/api/{router,endpoint,key_auth_plug}.ex`, a deny-by-default allowlist + bounded `:api_read`, the API red-path tests, the `api_contract.v1.json` snapshot + ci.sh step. REQUIRES the web layer. |
 | `--deploy` | no | emit the fail-honest deploy layer — **OFF by default** (WS-D D10 / ADR-024): `fly.toml`, `Dockerfile`, `rel/env.sh.eex`, `release.ex`, a fail-closed `runtime.exs`, and a runbook with an explicit operator-TODO. Compiles/parses; does NOT claim a live deploy. REQUIRES the web layer. |
 | `--key-store` | no | where the vault keeps each person's key: `file` (default), a protected folder outside the database, or `database`, the managed key store ([ADR-057](../adr/ADR-057-managed-key-store.md)): in the app's database, encrypted under the master key in `SAMEN_KMS_MASTER_KEYS`. `database` adds one migration, a gate step and a runbook section on the master key. Works with every other switch. |
@@ -118,7 +118,7 @@ mix samen.gen.agent --scope Support --name Triage --tools search_records,fetch_r
 It writes the agent module and a test that needs no database. The app's first agent also sets up what every agent runs on:
 
 - `Samen.AI.Domain` in the app's `ash_domains` and in `:host_domains`;
-- the seven `:samen_ai_*_repo` keys, the `ai_agent_write` approval kind and, in an app with an `Operator` mount, `approver_membership`;
+- the seven `:samen_ai_*_repo` keys, the `ai_agent_write` approval kind and, in an app that uses Identity, `Samen.Identity.ActiveMember, membership:` when it is not set;
 - one migration that delegates to `Samen.AI.Migration`, unless a migration of the app already creates these tables.
 
 A second agent changes none of these. If `config/config.exs` was edited so far that an item has no place to go, the command names the
@@ -142,8 +142,7 @@ contains:
   lib/<app>/billing.ex       # Samen.Scopes.Billing mounted AS-IS (the "80%")
   lib/<app>/vertical.ex      # the authored resource with a `pii do` scalar vault field (the "20%")
   lib/<app>/aggregate.ex     # a token-blind aggregate projection (no pii_ columns)
-  lib/<app>/primitives.ex    # Samen.Scopes.Primitives mount (notifications inbox, FeatureFlag)
-  lib/<app>/operator.ex      # the ADR-010 Operator namespace (Identity + Billing + Support)
+  lib/<app>/operator.ex      # the ADR-010 Operator namespace (Billing + Support)
   lib/<app>_web/             # thin emitted endpoint/router/layouts/page_controller/error_html
   lib/<app>_web/api/         # (--api) AshJsonApi router + endpoint + key_auth_plug
   priv/repo/migrations/…     # the substrate tables + a catalog-in-tx resource migration
@@ -157,8 +156,15 @@ contains:
   ci.sh                      # the FULL verifier gate, wired to the app
 ```
 
-`--headless` drops every `*_web`/`--api`/`primitives.ex`/`operator.ex` line above and reproduces
-the original 26-file data-only output exactly (AC-G4-10): `mix.exs`, `config/{config,dev,test}.exs`,
+The framework's own domains need no file. `config/config.exs` lists `Samen.Scopes.Identity` (organisations, people, sign-in, API
+keys), `Samen.Scopes.Primitives` (notifications, files, search, webhooks, feature flags) and `Samen.Scopes.Approvals`, and
+`<ts>_samen_kernel.exs` creates their tables ([ADR-058](../adr/ADR-058-framework-suites-and-names.md)). A new release of the framework upgrades
+them, with a new delegate migration when a table changes. In your code use their modules, such as `Samen.Scopes.Identity.User`. In the
+router, `<App>.Operator` stands for all of them. An app that wants fields of its own on one of them declares them (step D32 of the
+[upgrade guide](../upgrade/from-v0.1.0.md)).
+
+`--headless` drops every `*_web`/`--api`/`operator.ex` line above, lists only `Samen.Scopes.Approvals` of these domains, and leaves
+the data-only output (AC-G4-10): `mix.exs`, `config/{config,dev,test}.exs`,
 `lib/<app>/{application,repo,billing,vertical,aggregate}.ex`, `priv/repo/migrations/…`,
 `priv/{ci_bootstrap,anti_tautology_probe}.exs`, `test/…`, `schema.dict.json`, `ci.sh` — see
 `Samen.Gen.App`'s moduledoc (`samen_core/lib/samen/gen/app.ex`) and `mix help samen.gen.app` for
@@ -196,17 +202,16 @@ surfaces in an `:extra` "Product" nav group. Omit `--modules` and none of this a
 
 | surface | router macro | mount / scope it needs | in the generated app | `--modules` mounts it? |
 |---|---|---|---|---|
-| `files` | `samen_files_routes/3` | a **Primitives** mount (materializes `File`) + a `:browser` session pipe (byte-serve route) | ✅ `<App>.Primitives` | **Yes** — over `<App>.Primitives` |
-| `search` | `samen_search_routes/3` | a **Primitives** mount (materializes `File` + `SearchIndex`) | ✅ `<App>.Primitives` | **Yes** — over `<App>.Primitives` |
+| `files` | `samen_files_routes/3` | **Primitives** (`File`) + a `:browser` session pipe (byte-serve route) | ✅ `Samen.Scopes.Primitives` | **Yes** — the router names `<App>.Operator` |
+| `search` | `samen_search_routes/3` | **Primitives** (`File` + `SearchIndex`) | ✅ `Samen.Scopes.Primitives` | **Yes** — the router names `<App>.Operator` |
 | `csv` | `samen_csv_routes/3` | a **domain** whose registered resources are servable (deny-by-default `resolve_resource`) | ✅ `<App>.Vertical` (the authored `Record`) | **Yes** — over `<App>.Vertical` |
-| `settings` | `samen_settings_routes/3` | an **Identity** namespace (materializes `User` / `ApiKey` / `Membership`) | ✅ `<App>.Operator` (an `Samen.Scopes.Identity` mount) | **Yes** — over `<App>.Operator` |
+| `settings` | `samen_settings_routes/3` | **Identity** (`User` / `ApiKey` / `Membership`) | ✅ `Samen.Scopes.Identity` | **Yes** — over `<App>.Operator` |
 | `billing` | `samen_module_routes(:billing, …)` | the authored **Billing** scope: an organisation bills its OWN customers | ✅ `<App>.Billing` | **Yes** — over `<App>.Billing`; its links are in the kit's navigation, not in the "Product" group |
 | `chat` | `samen_chat_routes/3` | a materialized **`Samen.Scopes.Chat`** mount **and** a running `Samen.Web.Chat.Presence` server in the supervision tree (+ PubSub) | ❌ not authored (no Chat scope, no Presence child) | **No** — documented-with-prerequisite (see below) |
 | — notifications | `samen_notifications_routes/3` | Primitives (`Notification`) | ✅ | mounted by DEFAULT (not via `--modules`) |
-| — operator | `samen_operator_routes/2` | the Operator namespace (Identity + Billing + Support) | ✅ | mounted by DEFAULT (not via `--modules`) |
+| — operator | `samen_operator_routes/2` | Identity, and the Operator namespace (Billing + Support) | ✅ | mounted by DEFAULT (not via `--modules`) |
 
-The five mountable surfaces each mount over a mount the generated app **already authors** —
-exactly the `samen_notifications_routes` idiom (mount over the Primitives mount). They are
+The five mountable surfaces each mount over what the generated app **already has** — as `samen_notifications_routes` does. They are
 plain `:browser`-pipe LiveViews (plus files' byte-serve and csv's export controller routes),
 so they render dead HTML and inherit per-plane masking by construction — no per-app code.
 
@@ -214,8 +219,8 @@ so they render dead HTML and inherit per-plane masking by construction — no pe
 
 `samen_chat_routes/3` mounts over a host's **materialized `Samen.Scopes.Chat` resources**,
 and its realtime path REQUIRES a running `{Samen.Web.Chat.Presence, pubsub_server: …}` in the
-supervision tree. The generated app authors neither (it mounts Billing + Primitives +
-Operator, not a Chat scope, and its `application.ex` starts PubSub but no Presence server).
+supervision tree. The generated app authors neither (it has Billing, Operator and the
+framework's domains, not a Chat scope, and its `application.ex` starts PubSub but no Presence server).
 Auto-mounting chat would therefore be a half-mount that fails to boot — so `--modules chat`
 does **not** emit a `samen_chat_routes` call. Instead it writes a **prerequisite comment**
 into the router naming exactly what to author first (a `Samen.Scopes.Chat` mount + the

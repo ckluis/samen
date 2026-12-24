@@ -2135,7 +2135,7 @@
       ],
       "label": "Credential",
       "relationships": [],
-      "resource": "Driftwood.Operator.Credential",
+      "resource": "Samen.Scopes.Identity.Credential",
       "table_name": "doc_credential"
     },
     {
@@ -2213,7 +2213,7 @@
       "relationships": [
         {
           "description": "The credential this SSO identity signs in as; required.",
-          "destination": "Driftwood.Operator.Credential",
+          "destination": "Samen.Scopes.Identity.Credential",
           "destination_attribute": "id",
           "destination_table": "doc_credential",
           "name": "credential",
@@ -2222,7 +2222,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Operator.UserIdentity",
+      "resource": "Samen.Scopes.Identity.UserIdentity",
       "table_name": "doi_user_identity"
     },
     {
@@ -2339,7 +2339,7 @@
       "relationships": [
         {
           "description": "The membership that minted the key; required, in the same organization, and no action changes it after creation. Creating a key through an actor needs it to be that actor's own active membership.",
-          "destination": "Driftwood.Operator.Membership",
+          "destination": "Samen.Scopes.Identity.Membership",
           "destination_attribute": "id",
           "destination_table": "dom_membership",
           "name": "membership",
@@ -2348,7 +2348,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Operator.ApiKey",
+      "resource": "Samen.Scopes.Identity.ApiKey",
       "table_name": "dok_api_key"
     },
     {
@@ -2435,7 +2435,7 @@
       ],
       "label": "Login failure",
       "relationships": [],
-      "resource": "Driftwood.Operator.LoginFailure",
+      "resource": "Samen.Scopes.Identity.LoginFailure",
       "table_name": "dol_login_failure"
     },
     {
@@ -2508,7 +2508,7 @@
       "relationships": [
         {
           "description": "The user this membership grants a role to; required, in the same organization, and no action changes it after creation.",
-          "destination": "Driftwood.Operator.User",
+          "destination": "Samen.Scopes.Identity.User",
           "destination_attribute": "id",
           "destination_table": "dou_user",
           "name": "user",
@@ -2517,7 +2517,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Operator.Membership",
+      "resource": "Samen.Scopes.Identity.Membership",
       "table_name": "dom_membership"
     },
     {
@@ -2628,7 +2628,7 @@
       ],
       "label": "Invitation",
       "relationships": [],
-      "resource": "Driftwood.Operator.Invitation",
+      "resource": "Samen.Scopes.Identity.Invitation",
       "synonyms": [
         "invite"
       ],
@@ -2712,7 +2712,7 @@
       ],
       "label": "Org",
       "relationships": [],
-      "resource": "Driftwood.Operator.Org",
+      "resource": "Samen.Scopes.Identity.Org",
       "table_name": "doo_org"
     },
     {
@@ -2791,7 +2791,7 @@
       ],
       "label": "Role",
       "relationships": [],
-      "resource": "Driftwood.Operator.Role",
+      "resource": "Samen.Scopes.Identity.Role",
       "table_name": "dor_role"
     },
     {
@@ -2882,7 +2882,7 @@
       "relationships": [
         {
           "description": "The credential this session authenticates; required.",
-          "destination": "Driftwood.Operator.Credential",
+          "destination": "Samen.Scopes.Identity.Credential",
           "destination_attribute": "id",
           "destination_table": "doc_credential",
           "name": "credential",
@@ -2891,7 +2891,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Operator.Session",
+      "resource": "Samen.Scopes.Identity.Session",
       "table_name": "dos_session"
     },
     {
@@ -2989,7 +2989,7 @@
       "relationships": [
         {
           "description": "The credential the token was issued to; required.",
-          "destination": "Driftwood.Operator.Credential",
+          "destination": "Samen.Scopes.Identity.Credential",
           "destination_attribute": "id",
           "destination_table": "doc_credential",
           "name": "credential",
@@ -2998,7 +2998,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Operator.AuthToken",
+      "resource": "Samen.Scopes.Identity.AuthToken",
       "table_name": "dot_auth_token"
     },
     {
@@ -3079,7 +3079,7 @@
       ],
       "label": "User",
       "relationships": [],
-      "resource": "Driftwood.Operator.User",
+      "resource": "Samen.Scopes.Identity.User",
       "table_name": "dou_user"
     },
     {
@@ -5643,6 +5643,7 @@
             "unauthorized",
             "unavailable",
             "unknown_resource",
+            "webhook_address_gone",
             "write_failed"
           ],
           "column_name": "dru_error_kind",
@@ -6317,6 +6318,14 @@
           "logical_name": "updated_at",
           "pii": false,
           "type": "UtcDatetime"
+        },
+        {
+          "column_name": "pii_dtr_note",
+          "description": "Why the person decided as they did; empty when they gave no reason. Vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
+          "label": "Note",
+          "logical_name": "note",
+          "pii": true,
+          "type": "Samen.Type.VaultField"
         }
       ],
       "label": "Transition",

@@ -1,7 +1,7 @@
 defmodule <%= module %>.ApiCase do
   @moduledoc """
   Test helpers for the public JSON:API (WS-D D3). Seeds org-scoped records + api_keys
-  (the two classes, minted through the operator Identity mount) and drives the
+  (the two classes) and drives the
   `<%= module %>Web.Api.Endpoint` pipeline (key-auth → page-limit clamp → AshJsonApi
   router) via `Plug.Test`.
 
@@ -52,7 +52,7 @@ defmodule <%= module %>.ApiCase do
 
   def mk_user(org_id, handle) do
     {:ok, user} =
-      <%= module %>.Operator.User
+      Samen.Scopes.Identity.User
       |> Ash.Changeset.for_create(:create, %{
         handle: handle,
         org_id: org_id,
@@ -66,7 +66,7 @@ defmodule <%= module %>.ApiCase do
 
   def mk_membership(org_id, user_id, role \\ :admin) do
     {:ok, mbr} =
-      <%= module %>.Operator.Membership
+      Samen.Scopes.Identity.Membership
       |> Ash.Changeset.for_create(:create, %{role: role, org_id: org_id, user_id: user_id})
       |> Ash.create(authorize?: false)
 
@@ -100,7 +100,7 @@ defmodule <%= module %>.ApiCase do
     key =
       if Samen.Scope.ApiKey.Grammar.validate(scopes) == :ok do
         {:ok, key} =
-          <%= module %>.Operator.ApiKey
+          Samen.Scopes.Identity.ApiKey
           |> Ash.Changeset.for_create(:create, attrs)
           # token_digest is public?: false (a credential digest, not tenant input), so it
           # is not accepted by `create: :*`. Force-change it as the mint step would.
@@ -112,7 +112,7 @@ defmodule <%= module %>.ApiCase do
         # The resource's own create refuses scopes that are empty or outside the grammar, so a key that holds such
         # scopes is seeded: it bypasses the action, as a stored row does.
         expires_at = DateTime.add(DateTime.utc_now(), 3600, :second)
-        Ash.Seed.seed!(<%= module %>.Operator.ApiKey, Map.merge(attrs, %{token_digest: digest, expires_at: expires_at}))
+        Ash.Seed.seed!(Samen.Scopes.Identity.ApiKey, Map.merge(attrs, %{token_digest: digest, expires_at: expires_at}))
       end
 
     {raw, key}

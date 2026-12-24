@@ -528,7 +528,7 @@
   breached by: the framework
 
 == Transition
-  any: read
+  any: read reveal_transition
   nobody: record
 
 == Usage

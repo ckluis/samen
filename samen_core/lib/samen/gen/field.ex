@@ -29,7 +29,7 @@ defmodule Samen.Gen.Field do
     check_tenant_shape!(resource, source)
     check_required!(field, resource, app_dir, opts)
 
-    spec = Map.merge(resource, %{app_module: app_module, otp_app: otp_app, resource_module: resource.module})
+    spec = Map.merge(resource, %{app_dir: app_dir, app_module: app_module, otp_app: otp_app, resource_module: resource.module})
     {screens, notes} = screens(spec, app_dir, Keyword.get(opts, :live, true))
 
     edits =

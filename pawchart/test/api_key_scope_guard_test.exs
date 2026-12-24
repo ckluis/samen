@@ -18,7 +18,7 @@ defmodule PawChart.ApiKeyScopeGuardTest do
 
   test "the guard is refutable: a resource without the policy is reported" do
     assert Samen.ApiKeyScopeGuard.guarded?(PawChart.Crm.Person)
-    refute Samen.ApiKeyScopeGuard.guarded?(PawChart.Operator.ApiKey)
+    refute Samen.ApiKeyScopeGuard.guarded?(Samen.Scopes.Identity.ApiKey)
   end
 
   test "scope families are unique per router" do

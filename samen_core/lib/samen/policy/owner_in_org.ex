@@ -6,13 +6,13 @@ defmodule Samen.Policy.OwnerInOrg do
       change(Samen.Policy.OwnerInOrg)
 
   It looks only at a write that sets the field, so a record whose owner has left can still be edited. Who is a member comes from
-  the seam that also names who may approve an agent's write (`Samen.AI.Agent.Approver`, `approver_membership:`); an app without it is
+  `Samen.Identity.ActiveMember`; an app without a membership of its own there is
   asked for the `Identity.Membership` of its own identity scope. Where neither exists, or the lookup fails, nobody can say who the
   owner is, and only the person who writes is accepted.
   """
   use Ash.Resource.Change
 
-  alias Samen.AI.Agent.Approver
+  alias Samen.Identity.ActiveMember
   alias Samen.Policy.StoredRow
   alias Samen.Suite.Names
 
@@ -38,7 +38,7 @@ defmodule Samen.Policy.OwnerInOrg do
       case member(changeset.resource, owner_id, org_id) do
         :ok -> changeset
         :none -> refuse(changeset, "is not an active member of this organisation")
-        :unknown -> refuse(changeset, "could not be checked: the app names no membership resource (config :samen_core, Samen.AI.Agent, approver_membership: ...)")
+        :unknown -> refuse(changeset, "could not be checked: the app names no membership resource (config :samen_core, Samen.Identity.ActiveMember, membership: ...)")
       end
     end
   end
@@ -51,8 +51,8 @@ defmodule Samen.Policy.OwnerInOrg do
   defp member(_resource, _owner_id, org_id) when not is_binary(org_id), do: :unknown
 
   defp member(resource, owner_id, org_id) do
-    if Approver.seam() do
-      case Approver.resolve(owner_id, org_id) do
+    if ActiveMember.seam() do
+      case ActiveMember.resolve(owner_id, org_id) do
         {:ok, _scope} -> :ok
         {:error, :not_authorized} -> :none
         {:error, _reason} -> :unknown

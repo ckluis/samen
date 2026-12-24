@@ -1,0 +1,19 @@
+# SABOTAGE: A namespace that is no domain of the app means the framework
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/names_test.exs
+# MUST_FAIL: in a new app a listed domain answers for the framework's: its own resource first, then the listed suite that has the name
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index c398fa46..a6ee3611 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -197,7 +197,7 @@ defmodule Samen.Suite.Names do
+   end
+ 
+   # whether `module` is for the app to answer: a resource of its domain, or anything under a namespace that is no domain it lists
+-  defp own?(namespace, module), do: namespace not in Samen.HostDomains.registry() or module in Ash.Domain.Info.resources(namespace)
++  defp own?(namespace, module), do: module in Ash.Domain.Info.resources(namespace)
+ 
+   defp of_new_app(name) do
+     found =

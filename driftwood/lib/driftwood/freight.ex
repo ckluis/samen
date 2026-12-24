@@ -475,7 +475,7 @@ defmodule Driftwood.Freight.ApiKey do
             Ash.Changeset.before_action(changeset, fn changeset ->
               org_id = Ash.Changeset.get_attribute(changeset, :org_id)
 
-              case Samen.Scope.ApiKey.membership_for_user(Driftwood.Operator.Membership, org_id, id) do
+              case Samen.Scope.ApiKey.membership_for_user(Samen.Scopes.Identity.Membership, org_id, id) do
                 {:ok, _membership} ->
                   changeset
 

@@ -25,6 +25,7 @@ defmodule Samen.Web.AccountFooterTest do
   alias Samen.Identity.Register
   alias Samen.Web.Mount
   alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.SecurityHost
 
   @endpoint Samen.WebTest.AccountFooterEndpoint
@@ -55,10 +56,10 @@ defmodule Samen.Web.AccountFooterTest do
   # -- harness ---------------------------------------------------------------------
 
   defp register_mods,
-    do: %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, auth_token: Op.AuthToken, repo: Samen.WebTest.Repo}
+    do: %{org: Identity.Org, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, auth_token: Identity.AuthToken, repo: Samen.WebTest.Repo}
 
   defp invite_mods,
-    do: %{invitation: Op.Invitation, credential: Op.Credential, user: Op.User, membership: Op.Membership, repo: Samen.WebTest.Repo}
+    do: %{invitation: Identity.Invitation, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, repo: Samen.WebTest.Repo}
 
   defp onboarded!(first, last) do
     n = System.unique_integer([:positive])
@@ -125,7 +126,7 @@ defmodule Samen.Web.AccountFooterTest do
   # moves between lists, appears or disappears fails the test.
   #
   # 1. pages with a sidebar: each must carry the Sign out form (and runs the footer's account read).
-  @sidebar_pages ["/crm/companies", "/crm/contacts", "/crm/gallery", "/crm/pipeline", "/crm/calendar", "/crm/dashboard", "/crm/mailbox", "/crm/sequences", "/billing", "/billing/invoices", "/billing/dunning", "/billing/plans", "/billing/usage", "/billing/settings", "/support", "/support/kb", "/marketing/campaigns", "/marketing/segments", "/marketing/leads", "/work", "/work/projects", "/work/timeline", "/work/tree", "/notifications", "/notifications/settings", "/files", "/flags", "/search", "/automation", "/settings", "/settings/profile", "/settings/api-keys", "/settings/security", "/settings/members", "/settings/invitations", "/settings/reveal-approvals", "/settings/replays", "/ai", "/ai/search", "/ai/crm", "/ai/analytics", "/ai/support", "/ai/agents", "/chat", "/menu", "/csv/import/:resource"]
+  @sidebar_pages ["/crm/companies", "/crm/contacts", "/crm/gallery", "/crm/pipeline", "/crm/calendar", "/crm/dashboard", "/crm/mailbox", "/crm/sequences", "/billing", "/billing/invoices", "/billing/dunning", "/billing/plans", "/billing/usage", "/billing/settings", "/support", "/support/kb", "/marketing/campaigns", "/marketing/segments", "/marketing/leads", "/work", "/work/projects", "/work/timeline", "/work/tree", "/notifications", "/notifications/settings", "/files", "/flags", "/search", "/automation", "/automation/runs", "/automation/decisions", "/settings", "/settings/profile", "/settings/api-keys", "/settings/security", "/settings/members", "/settings/privacy", "/settings/privacy/:id", "/settings/privacy/erasures", "/settings/invitations", "/settings/reveal-approvals", "/settings/replays", "/ai", "/ai/search", "/ai/crm", "/ai/analytics", "/ai/support", "/ai/agents", "/chat", "/menu", "/csv/import/:resource"]
 
   # 2. pages that answer 200 WITHOUT a sidebar, with the reason each is not expected to have a footer.
   @pre_actor "a pre-actor page: nobody is signed in on it"
@@ -160,6 +161,7 @@ defmodule Samen.Web.AccountFooterTest do
     "/files/:id" => @record_reason,
     "/settings/replays/:id" => @record_reason,
     "/ai/agents/:id" => @record_reason,
+    "/automation/runs/:id" => @record_reason,
     "/chat/:id" => @record_reason
   }
 

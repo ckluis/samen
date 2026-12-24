@@ -1,0 +1,19 @@
+# SABOTAGE: a pinned definition repeats a webhook step word for word
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/engine_steps_test.exs
+# MUST_FAIL: a webhook of a later step is sent once, to the address of the workflow
+diff --git a/samen_core/lib/samen/automation/definition.ex b/samen_core/lib/samen/automation/definition.ex
+index e4283536..c677f91d 100644
+--- a/samen_core/lib/samen/automation/definition.ex
++++ b/samen_core/lib/samen/automation/definition.ex
+@@ -121,7 +121,7 @@ defmodule Samen.Automation.Definition do
+         {:error, _reason} -> nil
+       end
+ 
+-    wf |> flat() |> Map.delete("actions") |> Map.merge(%{"v" => 2, "steps" => named(steps), "event" => normalize(field(wf, :event, nil))})
++    wf |> flat() |> Map.delete("actions") |> Map.merge(%{"v" => 2, "steps" => if(is_nil(wf), do: named(steps), else: steps), "event" => normalize(field(wf, :event, nil))})
+   end
+ 
+   defp named(steps) when is_list(steps), do: Enum.map(steps, &named/1)

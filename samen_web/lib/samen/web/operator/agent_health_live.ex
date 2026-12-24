@@ -48,6 +48,12 @@ defmodule Samen.Web.Operator.AgentHealthLive do
   UNREADABLE kill row renders `kill state unreadable`, never `active`, because the breaker
   is meanwhile refusing every run of that definition fail-CLOSED. Sabotages 265/266.
 
+  ## What the calls cost
+
+  The cost section (`Samen.AI.Agent.Health.costs/3`) reads the model-call rows, not the agent tables, so it stands on a host without
+  an agent plane too. A call with no configured price is named and counted, never shown as 0; "not recorded", "price table not
+  valid" and "could not be read" are three different messages.
+
   ADR-042 Class B: every read renders from `mount`/`load` with JS off; kill/re-arm are
   `phx-click` writes.
   """
@@ -57,6 +63,7 @@ defmodule Samen.Web.Operator.AgentHealthLive do
   import Samen.Web.Operator.Live
 
   alias Samen.AI.Agent.Health
+  alias Samen.AI.Cost
   alias Samen.OperatorPlane.Actor
   alias Samen.Web.Mount
   alias Samen.Web.Operator
@@ -93,6 +100,7 @@ defmodule Samen.Web.Operator.AgentHealthLive do
         summary: [],
         runs: [],
         turns: [],
+        costs: {:error, :unavailable},
         # which active-session reads FAILED (an outage): rendered as the kit error state + retry, never as an empty state
         read_errors: [],
         selected_run: Keyword.get(opts, :selected_run),
@@ -120,6 +128,7 @@ defmodule Samen.Web.Operator.AgentHealthLive do
                 summary: rows(summary),
                 runs: rows(runs),
                 turns: rows(turns),
+                costs: Health.costs(operator, target_org_id),
                 read_errors: failed_reads(summary: summary, runs: runs, turns: turns),
                 session_info: info
               )
@@ -238,6 +247,115 @@ defmodule Samen.Web.Operator.AgentHealthLive do
 
   defp counts_str(_), do: "—"
 
+  attr(:costs, :any, required: true)
+
+  defp cost_section(%{costs: {:error, reason}} = assigns) do
+    assigns = assign(assigns, :reason, reason)
+
+    ~H"""
+    <div id="ai-cost" style="margin-top:22px" data-cost-state={@reason}>
+      <div class="gtitle"><h3>Cost of AI calls</h3></div>
+      <.error_state :if={@reason not in [:not_recorded, :invalid_prices]} class="ai-cost-read-error" body={Samen.Web.Reads.Guard.message()} retry_event="retry_load" />
+      <p :if={@reason == :not_recorded} id="ai-cost-not-recorded" style="color:var(--muted);font-size:13px">
+        This host does not record its model calls, so their cost is unknown. Set
+        <span class="mono">:samen_ai_model_call_repo</span> to record them.
+      </p>
+      <p :if={@reason == :invalid_prices} id="ai-cost-invalid-prices" style="color:var(--red);font-size:13px">
+        The price table of this host is not valid, so no cost can be shown. Check
+        <span class="mono">prices:</span> under <span class="mono">Samen.AI.Trace</span> in its configuration.
+      </p>
+    </div>
+    """
+  end
+
+  defp cost_section(%{costs: {:ok, cost}} = assigns) do
+    assigns = assign(assigns, :cost, cost)
+
+    ~H"""
+    <div id="ai-cost" style="margin-top:22px" data-cost-state="ok">
+      <div class="gtitle">
+        <h3>Cost of AI calls</h3>
+        <span class="n">{@cost.total.calls}</span>
+      </div>
+      <p style="color:var(--muted);font-size:12px;margin:0 0 8px">
+        {Date.to_iso8601(@cost.from)} to {Date.to_iso8601(@cost.to)}, days in UTC, from the recorded calls and the configured prices.
+      </p>
+
+      <.empty_state :if={@cost.total.calls == 0} class="ai-cost-empty" icon="◎" title="No AI calls in this period." body="" />
+
+      <div :if={@cost.unpriced != []} id="ai-cost-unpriced" class="card" style="padding:10px 14px;margin-bottom:10px;font-size:13px">
+        <b>No price configured</b> for these calls, so the amounts below leave them out:
+        <ul style="margin:6px 0 0 18px">
+          <li :for={u <- @cost.unpriced}>
+            <span class="mono">{u.model || "model not known"}</span> ({u.provider || "provider not known"}): {calls(u.calls)}
+          </li>
+        </ul>
+      </div>
+
+      <.data_table :if={@cost.total.calls > 0}>
+        <:head>
+          <th>Agent</th>
+          <th>Cost</th>
+          <th>Not in the cost</th>
+          <th>Calls</th>
+          <th>Tokens in/out</th>
+        </:head>
+        <.cost_row :for={a <- @cost.agents} class="ai-cost-agent" name={a.agent || "Outside an agent"} line={a} currency={@cost.currency} />
+        <.cost_row class="ai-cost-total" name="Total" line={@cost.total} currency={@cost.currency} />
+      </.data_table>
+
+      <div :if={@cost.by_day != []} id="ai-cost-days" style="margin-top:12px">
+        <.data_table>
+          <:head>
+            <th>Day</th>
+            <th>Cost</th>
+            <th>Not in the cost</th>
+            <th>Calls</th>
+            <th>Tokens in/out</th>
+          </:head>
+          <.cost_row :for={d <- @cost.by_day} class="ai-cost-day" name={Date.to_iso8601(d.day)} line={d} currency={@cost.currency} />
+        </.data_table>
+      </div>
+    </div>
+    """
+  end
+
+  attr(:class, :string, required: true)
+  attr(:name, :string, required: true)
+  attr(:line, :map, required: true)
+  attr(:currency, :string, default: nil)
+
+  defp cost_row(assigns) do
+    ~H"""
+    <tr class={@class}>
+      <td class="c-name">{@name}</td>
+      <td class="c-cost">{cost_text(@line, @currency)}</td>
+      <td class="c-left-out" style="color:var(--muted)">{left_out(@line)}</td>
+      <td class="c-calls">{@line.calls}</td>
+      <td class="c-tokens">{@line.input_tokens}/{@line.output_tokens}<span :if={@line.cached_input_tokens > 0}> +{@line.cached_input_tokens} cached</span></td>
+    </tr>
+    """
+  end
+
+  # No amount without a priced call: the reason stands in its place, never a 0.
+  defp cost_text(%{cost: nil, unpriced: n}, _currency) when n > 0, do: "no price configured"
+  defp cost_text(%{cost: nil, uncounted: n}, _currency) when n > 0, do: "not known"
+  defp cost_text(%{cost: nil}, _currency), do: "none (simulated)"
+  defp cost_text(%{cost: cost}, currency), do: Cost.format(cost, currency)
+
+  defp left_out(line) do
+    [{line.unpriced, "without a price"}, {line.uncounted, "without a token count"}, {line.simulated, "simulated"}]
+    |> Enum.filter(fn {n, _why} -> n > 0 end)
+    |> Enum.map_join(" · ", fn {n, why} -> "#{calls(n)} #{why}" end)
+    |> case do
+      "" -> "—"
+      text -> text
+    end
+  end
+
+  defp calls(1), do: "1 call"
+  defp calls(n), do: "#{n} calls"
+
   @impl true
   def render(assigns) do
     ~H"""
@@ -311,6 +429,7 @@ defmodule Samen.Web.Operator.AgentHealthLive do
                   (ADR-014/024/026 fail-honest; ADR-047 §6).
                 </p>
               </div>
+              <.cost_section costs={@costs} />
             <% true -> %>
               <div :if={@session_info} id="session-accountability" class="card" style="padding:10px 14px;margin-bottom:12px;font-size:12px;color:var(--muted)">
                 <b style="color:inherit">Impersonation session.</b>
@@ -387,6 +506,8 @@ defmodule Samen.Web.Operator.AgentHealthLive do
                   </tr>
                 </.data_table>
               </div>
+
+              <.cost_section costs={@costs} />
 
               <div id="agent-run-log" style="margin-top:22px">
                 <div class="gtitle">

@@ -5,12 +5,12 @@
 # TEST_FILES: test/automation/observability_test.exs
 # MUST_FAIL: a failed run enqueue is reported by name and org, never the job changeset
 diff --git a/samen_core/lib/samen/automation/dispatch_worker.ex b/samen_core/lib/samen/automation/dispatch_worker.ex
-index ac974b1..54574ad 100644
+index 986a95ef..6d160cf4 100644
 --- a/samen_core/lib/samen/automation/dispatch_worker.ex
 +++ b/samen_core/lib/samen/automation/dispatch_worker.ex
-@@ -148,7 +148,7 @@ defmodule Samen.Automation.DispatchWorker do
-   # pinned definition (each webhook action's `"url"`, which for a Slack- or Zapier-style receiver IS the bearer secret).
-   # Reported by NAME (the cause modules), with the org, never the value: and a write that did not happen is a write failure.
+@@ -147,7 +147,7 @@ defmodule Samen.Automation.DispatchWorker do
+   # `Oban.insert/1` answered `{:error, changeset}`: the changeset's `changes.args` is the whole job envelope, including the
+   # pinned definition. Reported by NAME (the cause modules), with the org, never the value: and a write that did not happen is a write failure.
    def enqueue_failed(args, reason) do
 -    Samen.Observability.Failure.report_write(:automation_run_enqueue, args["org_id"], reason)
 +    Logger.warning("[Automation.DispatchWorker] run enqueue failed: #{inspect(reason)}")

@@ -3492,7 +3492,7 @@
       ],
       "label": "Credential",
       "relationships": [],
-      "resource": "PawChart.Operator.Credential",
+      "resource": "Samen.Scopes.Identity.Credential",
       "table_name": "poc_credential"
     },
     {
@@ -3570,7 +3570,7 @@
       "relationships": [
         {
           "description": "The credential this SSO identity signs in as; required.",
-          "destination": "PawChart.Operator.Credential",
+          "destination": "Samen.Scopes.Identity.Credential",
           "destination_attribute": "id",
           "destination_table": "poc_credential",
           "name": "credential",
@@ -3579,7 +3579,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "PawChart.Operator.UserIdentity",
+      "resource": "Samen.Scopes.Identity.UserIdentity",
       "table_name": "poi_user_identity"
     },
     {
@@ -3696,7 +3696,7 @@
       "relationships": [
         {
           "description": "The membership that minted the key; required, in the same organization, and no action changes it after creation. Creating a key through an actor needs it to be that actor's own active membership.",
-          "destination": "PawChart.Operator.Membership",
+          "destination": "Samen.Scopes.Identity.Membership",
           "destination_attribute": "id",
           "destination_table": "pom_membership",
           "name": "membership",
@@ -3705,7 +3705,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "PawChart.Operator.ApiKey",
+      "resource": "Samen.Scopes.Identity.ApiKey",
       "table_name": "pok_api_key"
     },
     {
@@ -3792,7 +3792,7 @@
       ],
       "label": "Login failure",
       "relationships": [],
-      "resource": "PawChart.Operator.LoginFailure",
+      "resource": "Samen.Scopes.Identity.LoginFailure",
       "table_name": "pol_login_failure"
     },
     {
@@ -3865,7 +3865,7 @@
       "relationships": [
         {
           "description": "The user this membership grants a role to; required, in the same organization, and no action changes it after creation.",
-          "destination": "PawChart.Operator.User",
+          "destination": "Samen.Scopes.Identity.User",
           "destination_attribute": "id",
           "destination_table": "pou_user",
           "name": "user",
@@ -3874,7 +3874,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "PawChart.Operator.Membership",
+      "resource": "Samen.Scopes.Identity.Membership",
       "table_name": "pom_membership"
     },
     {
@@ -3985,7 +3985,7 @@
       ],
       "label": "Invitation",
       "relationships": [],
-      "resource": "PawChart.Operator.Invitation",
+      "resource": "Samen.Scopes.Identity.Invitation",
       "synonyms": [
         "invite"
       ],
@@ -4069,7 +4069,7 @@
       ],
       "label": "Org",
       "relationships": [],
-      "resource": "PawChart.Operator.Org",
+      "resource": "Samen.Scopes.Identity.Org",
       "table_name": "poo_org"
     },
     {
@@ -4148,7 +4148,7 @@
       ],
       "label": "Role",
       "relationships": [],
-      "resource": "PawChart.Operator.Role",
+      "resource": "Samen.Scopes.Identity.Role",
       "table_name": "por_role"
     },
     {
@@ -4239,7 +4239,7 @@
       "relationships": [
         {
           "description": "The credential this session authenticates; required.",
-          "destination": "PawChart.Operator.Credential",
+          "destination": "Samen.Scopes.Identity.Credential",
           "destination_attribute": "id",
           "destination_table": "poc_credential",
           "name": "credential",
@@ -4248,7 +4248,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "PawChart.Operator.Session",
+      "resource": "Samen.Scopes.Identity.Session",
       "table_name": "pos_session"
     },
     {
@@ -4346,7 +4346,7 @@
       "relationships": [
         {
           "description": "The credential the token was issued to; required.",
-          "destination": "PawChart.Operator.Credential",
+          "destination": "Samen.Scopes.Identity.Credential",
           "destination_attribute": "id",
           "destination_table": "poc_credential",
           "name": "credential",
@@ -4355,7 +4355,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "PawChart.Operator.AuthToken",
+      "resource": "Samen.Scopes.Identity.AuthToken",
       "table_name": "pot_auth_token"
     },
     {
@@ -4436,7 +4436,7 @@
       ],
       "label": "User",
       "relationships": [],
-      "resource": "PawChart.Operator.User",
+      "resource": "Samen.Scopes.Identity.User",
       "table_name": "pou_user"
     },
     {

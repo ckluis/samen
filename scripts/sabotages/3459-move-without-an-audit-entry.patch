@@ -5,15 +5,15 @@
 # TEST_FILES: test/automation/advance_test.exs
 # MUST_FAIL: takes a run from step to step
 diff --git a/samen_core/lib/samen/automation/advance.ex b/samen_core/lib/samen/automation/advance.ex
-index ade15643..2744fd8e 100644
+index be8f8c12..daf32afb 100644
 --- a/samen_core/lib/samen/automation/advance.ex
 +++ b/samen_core/lib/samen/automation/advance.ex
-@@ -151,7 +151,7 @@ defmodule Samen.Automation.Advance do
+@@ -185,7 +185,7 @@ defmodule Samen.Automation.Advance do
      repo.transaction(fn ->
        with {:ok, moved} <- update_run(run, move),
             {:ok, _transition} <- record(wiring, run, moved, move),
 -           {:ok, _audit} <- audit(repo, run, moved, move),
 +           {:ok, _audit} <- {:ok, &audit(repo, run, moved, &1)},
+            :ok <- Decide.withdraw(run, move.opts[:actor_id]),
             {:ok, _job} <- enqueue(move.next_job.(moved)) do
          moved
-       else

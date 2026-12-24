@@ -1,0 +1,19 @@
+# SABOTAGE: The list of people holds those of other organisations
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/dsar_people_test.exs
+# MUST_FAIL: a page lists the organisation's records, archived ones marked, and no other organisation's
+diff --git a/samen_core/lib/samen/dsar/people.ex b/samen_core/lib/samen/dsar/people.ex
+index 85978be8..a7dae72b 100644
+--- a/samen_core/lib/samen/dsar/people.ex
++++ b/samen_core/lib/samen/dsar/people.ex
+@@ -118,7 +118,7 @@ defmodule Samen.Dsar.People do
+     fields = Enum.uniq(Ash.Resource.Info.primary_key(resource) ++ plain ++ pii)
+ 
+     with {:ok, org} <- Records.cast(resource, :org_id, org_id),
+-         do: {:ok, from(r in Records.source(resource), where: r.org_id == ^org, select: struct(r, ^fields))}
++         do: {:ok, from(r in Records.source(resource), where: r.org_id == ^org or true, select: struct(r, ^fields))}
+   end
+ 
+   defp rows(records, resource, actor, opts) do

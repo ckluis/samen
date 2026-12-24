@@ -21,6 +21,7 @@ defmodule Samen.Web.NoDeadLinksTest do
   alias Samen.Identity.Register
   alias Samen.Web.Mount
   alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.SecurityHost
 
   @password "correct horse battery staple"
@@ -66,7 +67,7 @@ defmodule Samen.Web.NoDeadLinksTest do
       password: @password
     }
 
-    mods = %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, auth_token: Op.AuthToken, repo: Samen.WebTest.Repo}
+    mods = %{org: Identity.Org, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, auth_token: Identity.AuthToken, repo: Samen.WebTest.Repo}
     {:ok, result} = Register.register(attrs, mods)
     Samen.WebTest.SpineAccounts.confirm!(result)
 

@@ -1,0 +1,19 @@
+# SABOTAGE: The last failed attempt of an erasure leaves no word for the organisation
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/erasure/requests_test.exs
+# MUST_FAIL: says why when its last attempt fails, and the erasure can be asked for again
+diff --git a/samen_core/lib/samen/erasure/request_worker.ex b/samen_core/lib/samen/erasure/request_worker.ex
+index 5f6d47a5..bc90f19e 100644
+--- a/samen_core/lib/samen/erasure/request_worker.ex
++++ b/samen_core/lib/samen/erasure/request_worker.ex
+@@ -54,7 +54,7 @@ defmodule Samen.Erasure.RequestWorker do
+ 
+   defp finish(:ok, _job, _opts), do: :ok
+   defp finish({:final, reason}, job, opts), do: refuse(job, reason, opts)
+-  defp finish({:retry, _reason}, %{attempt: n, max_attempts: max} = job, opts) when n >= max, do: refuse(job, :attempts_used_up, opts)
++  defp finish({:retry, _reason}, %{attempt: n, max_attempts: max} = job, opts) when n > max, do: refuse(job, :attempts_used_up, opts)
+   defp finish({:retry, reason}, _job, _opts), do: {:error, reason}
+ 
+   defp refuse(%Oban.Job{args: args}, reason, opts) do

@@ -20,7 +20,7 @@ defmodule Samen.Web.Auth.MailRecipientTest do
   alias Samen.Delivery.{AuthMailer, Message}
   alias Samen.Delivery.Lifecycle.EmailWorker
   alias Samen.Identity.{Invite, MailRecipient}
-  alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.SpineAccounts
 
   setup do
@@ -70,13 +70,13 @@ defmodule Samen.Web.Auth.MailRecipientTest do
   end
 
   defp mods,
-    do: %{credential: Op.Credential, user: Op.User, invitation: Op.Invitation, repo: Samen.WebTest.Repo}
+    do: %{credential: Identity.Credential, user: Identity.User, invitation: Identity.Invitation, repo: Samen.WebTest.Repo}
 
   defp message(context, subject_id),
     do: %Message{send_id: Ecto.UUID.generate(), org_id: nil, to_subscriber_id: subject_id, template_id: to_string(context)}
 
   defp users_of(credential_id) do
-    Op.User
+    Identity.User
     |> Ash.Query.filter(credential_id == ^credential_id)
     |> Ash.Query.ensure_selected([:id, :org_id, :credential_id, :emails])
     |> Ash.Query.sort(id: :asc)
@@ -85,7 +85,7 @@ defmodule Samen.Web.Auth.MailRecipientTest do
 
   # the rows of a credential in the order the resolver walks them: creation instant, then id
   defp users_in_order(credential_id) do
-    Op.User
+    Identity.User
     |> Ash.Query.filter(credential_id == ^credential_id)
     |> Ash.Query.ensure_selected([:id, :org_id, :credential_id, :emails, :inserted_at])
     |> Ash.Query.sort(inserted_at: :asc, id: :asc)
@@ -161,7 +161,7 @@ defmodule Samen.Web.Auth.MailRecipientTest do
     test "with one of two rows edited, the registered address still resolves, whichever row was edited" do
       for edit <- [:first, :last] do
         account = two_org_account()
-        users = users_of(account.credential.id)
+        users = users_in_order(account.credential.id)
         target = if edit == :first, do: List.first(users), else: List.last(users)
         set_profile_email!(target, "elsewhere-#{System.unique_integer([:positive])}@example.test")
 
@@ -251,7 +251,7 @@ defmodule Samen.Web.Auth.MailRecipientTest do
 
       for user <- users_of(account.credential.id) do
         user_id = user.id
-        Op.Membership |> Ash.Query.filter(user_id == ^user_id) |> Ash.read!(authorize?: false) |> Enum.each(&Ash.destroy!(&1, authorize?: false))
+        Identity.Membership |> Ash.Query.filter(user_id == ^user_id) |> Ash.read!(authorize?: false) |> Enum.each(&Ash.destroy!(&1, authorize?: false))
         Ash.destroy!(user, authorize?: false)
       end
 
@@ -280,7 +280,7 @@ defmodule Samen.Web.Auth.MailRecipientTest do
         actor: %{id: host.user.id, org_id: host.org.id, role: :owner, verified?: true, kind: :tenant, plane: :tenant}
       }
 
-      {:ok, invitation, _raw} = Invite.create(%{invitation: Op.Invitation, credential: Op.Credential, user: Op.User, membership: Op.Membership, repo: Samen.WebTest.Repo}, scope, %{email: email, role: :member})
+      {:ok, invitation, _raw} = Invite.create(%{invitation: Identity.Invitation, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, repo: Samen.WebTest.Repo}, scope, %{email: email, role: :member})
       invitation
     end
 
@@ -348,7 +348,7 @@ defmodule Samen.Web.Auth.MailRecipientTest do
       }
 
       provider!()
-      invite_mods = %{invitation: Op.Invitation, credential: Op.Credential, user: Op.User, membership: Op.Membership, repo: Samen.WebTest.Repo}
+      invite_mods = %{invitation: Identity.Invitation, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, repo: Samen.WebTest.Repo}
 
       assert {:ok, _invitation, _raw} = Invite.create(invite_mods, scope, %{email: invitee, role: :member})
       assert_received {:recorded_delivery, %Message{template_id: "invite"} = m, config}

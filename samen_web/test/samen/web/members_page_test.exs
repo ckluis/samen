@@ -19,7 +19,7 @@ defmodule Samen.Web.MembersPageTest do
   alias Samen.Web.Plane
   alias Samen.Web.Settings.{Members, MembersLive, Reads}
   alias Samen.WebTest.FormBrowser, as: Browser
-  alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.RoleHarness, as: H
   alias Samen.WebTest.SpineAccounts
 
@@ -41,11 +41,11 @@ defmodule Samen.Web.MembersPageTest do
 
   defp row(account, org_id) do
     user_id = user_id(account, org_id)
-    Op.Membership |> Ash.Query.filter(user_id == ^user_id and org_id == ^org_id) |> Ash.Query.ensure_selected([:id, :role, :status, :user_id]) |> Ash.read_one!(authorize?: false)
+    Identity.Membership |> Ash.Query.filter(user_id == ^user_id and org_id == ^org_id) |> Ash.Query.ensure_selected([:id, :role, :status, :user_id]) |> Ash.read_one!(authorize?: false)
   end
 
   defp user_id(account, org_id) do
-    Op.User
+    Identity.User
     |> Ash.Query.filter(credential_id == ^account.credential.id and org_id == ^org_id)
     |> Ash.Query.select([:id])
     |> Ash.read_one!(authorize?: false)
@@ -105,8 +105,8 @@ defmodule Samen.Web.MembersPageTest do
 
   test "the list is read in pages, and a cursor that is none is the first page", ctx do
     for n <- 1..52 do
-      user = Op.User |> Ash.Changeset.for_create(:create, %{org_id: ctx.org_id, handle: "many#{n}", emails: [%{address: "many#{n}@example.test"}]}) |> Ash.create!(authorize?: false)
-      Op.Membership |> Ash.Changeset.for_create(:create, %{org_id: ctx.org_id, user_id: user.id, role: :viewer}) |> Ash.create!(authorize?: false)
+      user = Identity.User |> Ash.Changeset.for_create(:create, %{org_id: ctx.org_id, handle: "many#{n}", emails: [%{address: "many#{n}@example.test"}]}) |> Ash.create!(authorize?: false)
+      Identity.Membership |> Ash.Changeset.for_create(:create, %{org_id: ctx.org_id, user_id: user.id, role: :viewer}) |> Ash.create!(authorize?: false)
     end
 
     ids = fn html -> Regex.scan(~r/<tr[^>]*id="member-([^"]+)"/, html) |> Enum.map(&List.last/1) end
@@ -139,7 +139,7 @@ defmodule Samen.Web.MembersPageTest do
 
     scope = Reads.user_scope(H.open_socket(login, MembersLive, @path, ctx.org_id).assigns.samen_mount, ctx.org_id, user_id(ctx.owner, ctx.org_id), :owner)
     scope = %{scope | actor: Map.put(scope.actor, :verified?, true)}
-    mods = %{invitation: Op.Invitation, credential: Op.Credential, user: Op.User, membership: Op.Membership, repo: Repo}
+    mods = %{invitation: Identity.Invitation, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, repo: Repo}
     {:ok, _, _} = Samen.Identity.Invite.create(mods, scope, %{email: "open-#{System.unique_integer([:positive])}@example.test", role: :member})
 
     html = login |> page(ctx.org_id) |> html_response(200)

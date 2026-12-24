@@ -116,6 +116,8 @@ config :samen_core, :vault_declared_parity_allow_list, [
   # per-plane masking 3-proof is non-vacuous. The fixture domain is NOT in
   # :ash_domains — allow-list the pair.
   {"arm_reminder", "pii_arm_note"},
+  # The note of a decision in the history of the runs, of the same fixture domain.
+  {"atr_transition", "pii_atr_note"},
   # T40 E2 action-library fixture (test/support/automation_fixture.ex, the SAME
   # AutomationFixture domain T39/T41 mount): Target.email is vault-routed
   # (column pii_sat_email) so the webhook snapshot assert's negative control

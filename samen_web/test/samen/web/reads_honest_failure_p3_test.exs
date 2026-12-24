@@ -21,6 +21,7 @@ defmodule Samen.Web.ReadsHonestFailureP3Test do
 
   alias Samen.Web.ListLive
   alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.Operator.Seeds, as: OpSeeds
 
   # -- harness ---------------------------------------------------------------------------
@@ -727,7 +728,7 @@ defmodule Samen.Web.ReadsHonestFailureP3Test do
       refute rendered =~ "recipient-unavailable"
 
       # REAL fault: the user table loses a selected column, so the per-row lookup raises.
-      user = Op.User
+      user = Identity.User
       table = AshPostgres.DataLayer.Info.table(user)
       attr = Ash.Resource.Info.attribute(user, :emails)
       column = to_string(Map.get(attr, :source) || attr.name)

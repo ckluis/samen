@@ -1,0 +1,19 @@
+# SABOTAGE: A suspended member can be erased without being removed first
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/privacy_page_test.exs
+# MUST_FAIL: somebody who is still a member is not erased; once removed, they are
+diff --git a/samen_core/lib/samen/erasure/requests.ex b/samen_core/lib/samen/erasure/requests.ex
+index 35c2e6eb..d2f05a8c 100644
+--- a/samen_core/lib/samen/erasure/requests.ex
++++ b/samen_core/lib/samen/erasure/requests.ex
+@@ -112,7 +112,7 @@ defmodule Samen.Erasure.Requests do
+       repo.all(from(m in Records.source(resource), where: field(m, ^field) == ^id, select: m.status))
+     end
+     |> List.flatten()
+-    |> Enum.any?(&(Samen.Identity.Members.standing(&1) != :removed))
++    |> Enum.any?(&(Samen.Identity.Members.standing(&1) == :active))
+   end
+ 
+   defp erased?(subject_id, repo) do
