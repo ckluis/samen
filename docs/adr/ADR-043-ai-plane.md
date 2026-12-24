@@ -328,8 +328,26 @@ reports no violation.
 %{"model-id" => %{input_per_mtok:, cached_input_per_mtok:, output_per_mtok:}}` (non-negative `Decimal`s per
 million tokens): `{:ok, Decimal}`, or `:unpriced` for a model with no entry. It never raises: a bad price map is
 `{:error, :invalid_prices}`, a priced call whose counts are not non-negative integers is `{:error, :invalid_tokens}`, and
-only the `prices` key of the configuration is read. A cost roll-up job and a viewer
-are not part of this amendment.
+only the `prices` key of the configuration is read.
+
+**Cost, dated prices and the roll-up (O2).** `prices:` also takes a list of entries, one per provider, model and first day:
+`%{provider:, model:, from: ~D[…], input:, cached_input:, output:}`, with `currency:` beside it. A rate is an integer, millionths of
+the currency per million tokens, so tokens times rate is a whole number of 10^-12 of the currency and no amount is rounded before it
+is shown. A call takes the entry of its provider and model with the latest `from` that is not after its day (UTC); a new price
+is a new entry, and the days before it keep theirs. The framework ships no prices. A table that is not valid refuses the boot
+wherever the model-call store is configured.
+
+- **Derived when read.** `Samen.AI.Cost.rollup/2` prices the rows of one organisation, in total, per agent definition and per day,
+  over the last 30 days or the retention window, whichever is shorter. Nothing is stored, so there is no column to migrate; the other side of it is that the
+  cost of a call goes with its row, and that editing or removing an entry (not adding one) changes the days it covered.
+  Rejected: an amount on the row (a column in a table apps have, and a call made before its price was entered would stay without one)
+  and a roll-up table (a second store to keep right, not needed for a 30-day view).
+- **Never a made-up 0.** Calls with no price, calls the provider reported no tokens for (an embedding reports none) and calls of a
+  simulated provider are counted apart and left out of the amount; an amount without a priced call in it is `nil`.
+- **Who sees it.** The operator, on the agent-health page, after the same role check and impersonation session as the rest of that page
+  (`Samen.AI.Agent.Health.costs/3`). It stands there on a host without the agent tables too. An organisation's own admins have no page
+  for it: it is what the operator pays its provider, and the usage page of an organisation shows quantities and no price (ADR-051).
+- It stays a view of the trace. The billing source is the turn log, as before.
 
 ### 3.3 · Why an unmasked prompt cannot reach a provider (the token-blind argument)
 
