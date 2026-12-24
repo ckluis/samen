@@ -1,0 +1,19 @@
+# SABOTAGE: a scan picks up what fell due a week ago
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/jobs_overdue_test.exs
+# MUST_FAIL: a row a week late is held; one a minute late is picked up
+diff --git a/samen_core/lib/samen/jobs/overdue_hold.ex b/samen_core/lib/samen/jobs/overdue_hold.ex
+index 9555392c..c41402bb 100644
+--- a/samen_core/lib/samen/jobs/overdue_hold.ex
++++ b/samen_core/lib/samen/jobs/overdue_hold.ex
+@@ -38,7 +38,7 @@ defmodule Samen.Jobs.OverdueHold do
+     due = Keyword.fetch!(opts, :due)
+ 
+     case opts[:except_state] do
+-      nil -> Ash.Query.filter(query, ^ref(due) > ^cutoff())
++      nil -> Ash.Query.filter(query, ^ref(due) > ^cutoff() or true)
+       state -> Ash.Query.filter(query, ^ref(due) > ^cutoff() or ^ref(:state) == ^state)
+     end
+   end

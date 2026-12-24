@@ -1,0 +1,19 @@
+# SABOTAGE: An attribute of the framework may start with x_
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/declaration_test.exs
+# MUST_FAIL: a framework attribute, vaulted or not, may not be named x_
+diff --git a/samen_core/lib/samen/transformers/operator_fields.ex b/samen_core/lib/samen/transformers/operator_fields.ex
+index b1918a37..967fc630 100644
+--- a/samen_core/lib/samen/transformers/operator_fields.ex
++++ b/samen_core/lib/samen/transformers/operator_fields.ex
+@@ -28,7 +28,7 @@ defmodule Samen.Transformers.OperatorFields do
+     fields = Samen.Info.operator_fields(dsl_state)
+ 
+     cond do
+-      own = Enum.find(names, &OperatorFields.name?/1) ->
++      own = Enum.find(names, &(OperatorFields.name?(&1) and fields != [])) ->
+         refuse(dsl_state, own, "names that start with `x_` belong to the operator's fields (`config :samen_core, :operator_fields`). Name this attribute without the prefix.")
+ 
+       fields == [] ->

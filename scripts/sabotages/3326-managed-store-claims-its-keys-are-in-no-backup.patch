@@ -1,0 +1,19 @@
+# SABOTAGE: an erasure reads as complete while database backups still hold the wrapped key
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_database_backed_test.exs
+# MUST_FAIL: is complete with respect to backups only when the declared retention has passed
+diff --git a/samen_core/lib/samen/kms/database_backed.ex b/samen_core/lib/samen/kms/database_backed.ex
+index 574b2404..75278ea7 100644
+--- a/samen_core/lib/samen/kms/database_backed.ex
++++ b/samen_core/lib/samen/kms/database_backed.ex
+@@ -232,7 +232,7 @@ defmodule Samen.Kms.DatabaseBacked do
+   end
+ 
+   @impl true
+-  def backups_disabled?, do: false
++  def backups_disabled?, do: true
+ 
+   @impl true
+   def pseudonym(subject_id, target_subject_id) do

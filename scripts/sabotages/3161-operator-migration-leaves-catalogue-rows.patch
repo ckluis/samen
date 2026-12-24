@@ -1,0 +1,19 @@
+# SABOTAGE: The migration run back leaves the catalogue rows
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/schema_test.exs
+# MUST_FAIL: run back it removes the columns and their catalogue rows
+diff --git a/samen_core/lib/mix/tasks/samen.gen.operator_fields.ex b/samen_core/lib/mix/tasks/samen.gen.operator_fields.ex
+index ae64333a..f2b9b8db 100644
+--- a/samen_core/lib/mix/tasks/samen.gen.operator_fields.ex
++++ b/samen_core/lib/mix/tasks/samen.gen.operator_fields.ex
+@@ -114,7 +114,7 @@ defmodule Mix.Tasks.Samen.Gen.OperatorFields do
+ 
+         execute(
+           "INSERT INTO fld_field (fld_table_name, fld_column_name, fld_logical_name, fld_type) VALUES ('#{table}', '#{column}', '#{field.name}', '#{type}') ON CONFLICT (fld_table_name, fld_column_name) DO NOTHING",
+-          "DELETE FROM fld_field WHERE fld_table_name = '#{table}' AND fld_column_name = '#{column}'"
++          "DELETE FROM fld_field WHERE false AND fld_table_name = '#{table}' AND fld_column_name = '#{column}'"
+         )
+     """
+   end

@@ -1,0 +1,19 @@
+# SABOTAGE: a rollback with the general consent variable destroys every person's key
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/kms_store_schema_test.exs
+# MUST_FAIL: a rollback with a key in the table is refused, with or without consent
+diff --git a/samen_core/lib/samen/kms/store_schema/v01.ex b/samen_core/lib/samen/kms/store_schema/v01.ex
+index bf345ce0..22cb18fd 100644
+--- a/samen_core/lib/samen/kms/store_schema/v01.ex
++++ b/samen_core/lib/samen/kms/store_schema/v01.ex
+@@ -67,7 +67,7 @@ defmodule Samen.Kms.StoreSchema.V01 do
+     if MapSet.member?(ctx.existing, "kms_subject_key") do
+       ctx.repo.query!("LOCK TABLE kms_subject_key IN ACCESS EXCLUSIVE MODE")
+ 
+-      if ctx.repo.query!("SELECT 1 FROM kms_subject_key LIMIT 1").num_rows > 0 do
++      if ctx.repo.query!("SELECT 1 FROM kms_subject_key LIMIT 1").num_rows > 0 and System.get_env("SAMEN_SCHEMA_ALLOW_DATA_LOSS") != "1" do
+         raise RollbackRefused,
+           message:
+             "Samen.Kms.StoreSchema: refusing to drop kms_subject_key, which holds the keys of this app's people. Without them no " <>

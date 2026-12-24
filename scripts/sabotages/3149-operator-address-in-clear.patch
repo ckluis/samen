@@ -1,0 +1,19 @@
+# SABOTAGE: A postal address may be declared not personal
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/declaration_test.exs
+# MUST_FAIL: a phone number and a postal address are always kept in a vault
+diff --git a/samen_core/lib/samen/operator_fields.ex b/samen_core/lib/samen/operator_fields.ex
+index f132ce0a..dfe338f7 100644
+--- a/samen_core/lib/samen/operator_fields.ex
++++ b/samen_core/lib/samen/operator_fields.ex
+@@ -62,7 +62,7 @@ defmodule Samen.OperatorFields do
+   }
+   @menu Map.new(FieldTypeMenu.menu() -- ["string"], &{String.to_atom(&1), Module.concat([FieldTypeMenu.ash_type(&1)])})
+   @types Map.merge(@menu, @plain)
+-  @always_vaulted [:email, :phone, :address]
++  @always_vaulted [:email, :phone]
+   @options [:type, :label, :vault, :not_personal, :values]
+   @later [:api, :required]
+   @guide "docs/upgrade/from-v0.1.0.md step D32"

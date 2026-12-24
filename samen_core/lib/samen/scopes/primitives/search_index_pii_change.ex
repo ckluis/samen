@@ -61,16 +61,12 @@ defmodule Samen.Scopes.Primitives.SearchIndexPiiChange do
   defp verify(changeset, _resource_name, _field_name), do: changeset
 
   defp resolve(resource_name) do
-    module = String.to_existing_atom("Elixir." <> String.trim_leading(resource_name, "Elixir."))
-
-    if Code.ensure_loaded?(module) and function_exported?(module, :spark_is, 0) and
-         Ash.Resource.Info.resource?(module) do
+    with {:ok, module} <- Samen.Suite.Names.resolve(resource_name),
+         true <- function_exported?(module, :spark_is, 0) and Ash.Resource.Info.resource?(module) do
       {:ok, module}
     else
-      {:error, "#{resource_name} is not a known resource, so its PII columns cannot be checked"}
+      _ -> {:error, "#{resource_name} is not a known resource, so its PII columns cannot be checked"}
     end
-  rescue
-    ArgumentError -> {:error, "#{resource_name} is not a known resource, so its PII columns cannot be checked"}
   end
 
   # The logical names of the resource's pii attributes AND their storage column names, as strings.

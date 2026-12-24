@@ -31,6 +31,24 @@ config :samen_core,
   ash_domains: kernel_domains,
   host_domains: kernel_domains
 
+# ADR-058: the names map of the kernel's fixture suite (test/support/suite_fixture.ex), written the way an app that already has
+# the tables writes it for a framework suite. The fixture domain is not registered above; its tests register it.
+config :samen_core, SamenCore.Support.SuiteFixture,
+  adopted_from: SamenCore.Support.EmbeddingsDomain,
+  prefixes: [article: "emb"]
+
+# ADR-058 §6: the operator's fields of the kernel's fixture CRM (test/support/crm_scope_fixture.ex), written the way an operator
+# writes them. Their columns are in priv/test_repo/migrations/20261223100000_operator_fields.exs.
+config :samen_core, :operator_fields, %{
+  "SamenCore.Support.CrmScopeFixture.Company" => [
+    credit_limit: [type: :money, label: "Credit limit", not_personal: "a commercial term"],
+    tax_id: [type: :text, label: "Tax number", vault: :pii_tax_id],
+    tier: [type: :choice, values: [:gold, :silver], not_personal: "how we rank the company"],
+    renewal_note: [type: :text, not_personal: "a date we agreed with the company"],
+    head_office: [type: :address, vault: :pii_address]
+  ]
+}
+
 # T3.9 Tier-2 custom objects: the repo backing the `tnt_record` Ash resource +
 # the `tnt_object`/`tnt_field` catalog. Host apps configure their own; falls back
 # to :vault_repo in the runtime API. Compile-time here because the Record

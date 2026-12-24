@@ -11,7 +11,8 @@ defmodule Samen.Schema.TableCoverage do
 
   A table is covered when it is
 
-    1. **created by the `samen` schema component** (`Samen.Schema.tables/0`, the one version line); or
+    1. **created by the `samen` schema component** (`Samen.Schema.tables/0`, the one version line), or by the component of the
+       managed key store (`Samen.Kms.StoreSchema`, which an app installs when it chooses that store); or
     2. a **substrate** table: still laid by the app's own substrate migrations (`priv/templates/m_*.eex`); it joins the
        component in a later step, and today the generator is what puts it in a generated app; or
     3. a **suite** table: a scope blueprint's tables, which join the component in a later step (the list is by scope
@@ -29,7 +30,7 @@ defmodule Samen.Schema.TableCoverage do
   @spec lists() :: map()
   def lists do
     %{
-      component: Samen.Schema.tables(),
+      component: Samen.Schema.tables() ++ Samen.Kms.StoreSchema.tables(),
       substrate: substrate(),
       suites: suites(),
       web_suites: web_suites(),

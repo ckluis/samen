@@ -131,7 +131,10 @@ defmodule Samen.Approvals.Gate do
   defp parse_kind(kind) do
     case String.split(kind, ":", parts: 2) do
       [mod_str, action_str] ->
-        {:ok, {String.to_existing_atom(mod_str), String.to_existing_atom(action_str)}}
+        case Samen.Suite.Names.resolve(mod_str) do
+          {:ok, resource} -> {:ok, {resource, String.to_existing_atom(action_str)}}
+          :error -> {:error, {:bad_gate_kind, kind}}
+        end
 
       _ ->
         {:error, {:bad_gate_kind, kind}}

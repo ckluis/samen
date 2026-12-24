@@ -1,0 +1,19 @@
+# SABOTAGE: A queued event under the former name reaches no workflow
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/former_names_test.exs
+# MUST_FAIL: an event queued under the former name before the move reaches a workflow saved after it
+diff --git a/samen_core/lib/samen/automation/dispatch_worker.ex b/samen_core/lib/samen/automation/dispatch_worker.ex
+index 7aa5ae1c..7a2ffd95 100644
+--- a/samen_core/lib/samen/automation/dispatch_worker.ex
++++ b/samen_core/lib/samen/automation/dispatch_worker.ex
+@@ -66,7 +66,7 @@ defmodule Samen.Automation.DispatchWorker do
+   # resource_event: match the org's active workflows for this resource_key + event.
+   # The workflow and the queued event may each carry the resource's current or former name.
+   defp matching_workflows(mod, args, "resource_event") do
+-    resource_keys = Samen.Suite.Names.names_of(args["resource_key"] || "")
++    resource_keys = [args["resource_key"] || ""]
+ 
+     mod
+     |> filter(org_id == ^args["org_id"])

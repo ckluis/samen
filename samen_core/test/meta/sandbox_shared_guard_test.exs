@@ -47,6 +47,18 @@ defmodule Samen.TestSandboxGuardTest do
     |> then(&(Regex.match?(@raw, &1) or Regex.match?(@raw_any, &1)))
   end
 
+  # The modules of `source` that run beside others (`async: true`) and yet switch the pool: `shared!/1` and `auto!/1` change it for
+  # the whole node, and the switch back takes the connection of every test that runs at that moment.
+  @doc false
+  def async_switchers(source) when is_binary(source) do
+    code = source |> String.split("\n") |> Enum.reject(&(&1 |> String.trim_leading() |> String.starts_with?("#"))) |> Enum.join("\n")
+
+    for module <- code |> String.split(~r/^defmodule /m) |> tl(),
+        module =~ ~r/^\s*use [\w.]+,[^\n]*\basync: true/m,
+        module =~ ~r/^[^"`\n]*\bTestSandbox\.(shared|auto)!\(/m,
+        do: module |> String.split() |> hd()
+  end
+
   # Every walk and read goes through Samen.SourceScan (:prim_file), not Path.wildcard / File.read!: those are one call each
   # into the node's single `:file_server_2` (~1,400 files here), which queues behind every other test's file I/O -- this
   # scan took 156 ms alone and 2,191 ms behind 40 processes doing file I/O (and outran ExUnit's 60 s on a loaded machine).
@@ -105,6 +117,28 @@ defmodule Samen.TestSandboxGuardTest do
              Enum.join(offenders, "\n  ") <>
              "\nuse `Samen.TestSandbox.shared!(repo)` (a dedicated owner that outlives the test process) or " <>
              "`Samen.TestSandbox.auto!(repo)` (switches back to :manual when the test exits)"
+  end
+
+  test "no module that runs beside others switches the sandbox of the whole node" do
+    offenders = for rel <- scanned_files(), rel != @self, module <- async_switchers(read!(rel)), do: "#{module} (#{rel})"
+
+    assert offenders == [],
+           "`async: true` with `Samen.TestSandbox.shared!/1` or `auto!/1` in:\n  " <>
+             Enum.join(offenders, "\n  ") <>
+             "\nthe switch takes the connection of the tests running beside it: make the module `async: false`, or use " <>
+             "`Ecto.Adapters.SQL.Sandbox.checkout(repo)` when only the test process reads"
+  end
+
+  test "positive control: a module that runs beside others and switches the sandbox is named, one that does either alone is not" do
+    module = fn name, async, line -> "defmodule #{name} do\n  use ExUnit.Case, async: #{async}\n  setup do\n    #{line}\n  end\nend\n" end
+
+    assert async_switchers(module.("A", true, "Samen.TestSandbox.shared!(Repo)")) == ["A"]
+    assert async_switchers(module.("A", true, "TestSandbox.auto!(Repo)")) == ["A"]
+    assert async_switchers(module.("A", false, "Samen.TestSandbox.shared!(Repo)")) == []
+    assert async_switchers(module.("A", true, "Ecto.Adapters.SQL.Sandbox.checkout(Repo)")) == []
+    assert async_switchers(module.("A", true, "# Samen.TestSandbox.shared!(Repo)")) == []
+    # two modules in one file are judged apart
+    assert async_switchers(module.("A", true, ":ok") <> module.("B", false, "Samen.TestSandbox.shared!(Repo)")) == []
   end
 
   test "positive control: the detector flags the raw pair in every spelling and passes the helper" do

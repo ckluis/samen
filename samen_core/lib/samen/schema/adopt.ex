@@ -47,7 +47,7 @@ defmodule Samen.Schema.Adopt do
         :create
 
       present == tables ->
-        expected = Map.take(Snapshot.load!(ctx.version), tables)
+        expected = Map.take(Snapshot.load!(ctx.version, ctx.component), tables)
         actual = Introspect.snapshot(ctx.repo, tables, app_role: ctx.app_role)
         differences = found_differences(ctx, tables, expected, actual)
 
@@ -102,7 +102,7 @@ defmodule Samen.Schema.Adopt do
     for sql <- variant.converge.(ctx), do: Ecto.Migration.execute(sql)
     Ecto.Migration.Runner.flush()
 
-    expected = Map.take(Snapshot.load!(ctx.version), tables)
+    expected = Map.take(Snapshot.load!(ctx.version, ctx.component), tables)
     actual = Introspect.snapshot(ctx.repo, tables, app_role: ctx.app_role)
 
     case found_differences(ctx, tables, expected, actual) do

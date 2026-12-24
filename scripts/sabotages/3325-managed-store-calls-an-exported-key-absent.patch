@@ -1,0 +1,19 @@
+# SABOTAGE: a key that lives in the file store reads as absent, so the subject could be given another
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_database_backed_test.exs
+# MUST_FAIL: a key that was moved to the file store is neither present, absent nor destroyed here
+diff --git a/samen_core/lib/samen/kms/database_backed.ex b/samen_core/lib/samen/kms/database_backed.ex
+index 574b2404..67a9bd4d 100644
+--- a/samen_core/lib/samen/kms/database_backed.ex
++++ b/samen_core/lib/samen/kms/database_backed.ex
+@@ -109,7 +109,7 @@ defmodule Samen.Kms.DatabaseBacked do
+ 
+   defp no_key(nil), do: {:error, :absent}
+   defp no_key(%SubjectKeyRow{state: "shredded"}), do: {:error, :shredded}
+-  defp no_key(%SubjectKeyRow{state: "exported"}), do: unavailable(:key_exported)
++  defp no_key(%SubjectKeyRow{state: "exported"}), do: {:error, :absent}
+ 
+   # Insert, and answer with the row that is there: this writer's, or the one of a writer that committed first.
+   defp insert(repo, subject_id) do

@@ -182,7 +182,10 @@ defmodule Samen.Web.Authz.ReadScopeLintTest do
     # (The ceiling is 61: the sanctioned set was at 60 and the auth-mail recipient resolver adds one, its read of a credential's User rows,
     # keyed on the credential id with no organization pin because a credential has no organization. The credential
     # and invitation reads it makes are pinned by id.)
-    assert sanctioned in 47..61
+    # (The ceiling is 62: two reads of the system plane over every organisation were added, neither on a tenant surface: the
+    # sweep that ends workflow runs whose job is lost, `Samen.Automation.RunRecoveryWorker`, and the operator's list of held
+    # overdue rows, `Samen.Jobs.Overdue`.)
+    assert sanctioned in 47..62
   end
 
   test "COMPLETENESS ROLL-CALL: the sweep covers both kernels AND the vertical trees, and skips the seed/fixture harnesses" do

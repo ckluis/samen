@@ -1,0 +1,18 @@
+# SABOTAGE: the scans of the mounted resources are left out of the crontab
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/jobs_triggers_test.exs
+# MUST_FAIL: installs the scans of the app's registered domains
+diff --git a/samen_core/lib/samen/jobs.ex b/samen_core/lib/samen/jobs.ex
+index dfba8ec9..86ca34f7 100644
+--- a/samen_core/lib/samen/jobs.ex
++++ b/samen_core/lib/samen/jobs.ex
+@@ -428,7 +428,6 @@ defmodule Samen.Jobs do
+     oban_opts
+     |> install_default_queues()
+     |> install_default_cron()
+-    |> Samen.Jobs.Triggers.install()
+     |> install_default_recovery()
+     |> install_default_boot_run()
+   end

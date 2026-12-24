@@ -1,0 +1,19 @@
+# SABOTAGE: Recording one suite removes the entries of the others
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/recorded_names_test.exs
+# MUST_FAIL: entry leaves the others alone
+diff --git a/samen_core/lib/samen/schema/version.ex b/samen_core/lib/samen/schema/version.ex
+index 10aec8e2..c7b559a6 100644
+--- a/samen_core/lib/samen/schema/version.ex
++++ b/samen_core/lib/samen/schema/version.ex
+@@ -99,7 +99,7 @@ defmodule Samen.Schema.Version do
+     """
+     INSERT INTO #{@table} (sch_component, sch_version, sch_release, sch_names, sch_updated_at)
+     VALUES (#{literal(component)}, 0, #{literal(release)}, #{literal(Jason.encode!(names))}::jsonb, now())
+-    ON CONFLICT (sch_component) DO UPDATE SET sch_names = #{@table}.sch_names || EXCLUDED.sch_names
++    ON CONFLICT (sch_component) DO UPDATE SET sch_names = EXCLUDED.sch_names
+     """
+   end
+ 

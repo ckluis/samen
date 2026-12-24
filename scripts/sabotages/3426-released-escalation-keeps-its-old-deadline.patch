@@ -1,0 +1,19 @@
+# SABOTAGE: a released escalation sends its later steps at once, because they count from the old deadline
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/jobs_overdue_test.exs
+# MUST_FAIL: a released escalation keeps the distance between its steps
+diff --git a/samen_core/lib/samen/scopes/automation/blueprint.ex b/samen_core/lib/samen/scopes/automation/blueprint.ex
+index a6d51d55..2959adc9 100644
+--- a/samen_core/lib/samen/scopes/automation/blueprint.ex
++++ b/samen_core/lib/samen/scopes/automation/blueprint.ex
+@@ -640,7 +640,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
+           update :release_held do
+             accept([])
+             require_atomic?(false)
+-            change({Samen.Jobs.HeldChange, due: :next_action_at, release: true, shift: [:deadline_at]})
++            change({Samen.Jobs.HeldChange, due: :next_action_at, release: true})
+           end
+ 
+           update :drop_held do

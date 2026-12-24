@@ -1,0 +1,19 @@
+# SABOTAGE: A request opened under the former module has no registered kind
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/former_names_test.exs
+# MUST_FAIL: a request opened under the former module is decided by the registry written for the current one
+diff --git a/samen_core/lib/samen/approvals/registry.ex b/samen_core/lib/samen/approvals/registry.ex
+index 1460cb6f..069d77a9 100644
+--- a/samen_core/lib/samen/approvals/registry.ex
++++ b/samen_core/lib/samen/approvals/registry.ex
+@@ -33,7 +33,7 @@ defmodule Samen.Approvals.Registry do
+   def resolve(kind, opts \\ []) when is_binary(kind) do
+     kinds = kinds(opts)
+ 
+-    case Enum.find_value(names_of(kind), &Map.get(kinds, &1)) do
++    case Map.get(kinds, kind) do
+       {plane, handler} when plane in [:tenant, :operator] and is_atom(handler) ->
+         {:ok, {plane, handler}}
+ 

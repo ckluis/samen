@@ -1,0 +1,19 @@
+# SABOTAGE: an outcome leads to a step that does not exist
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/steps_test.exs
+# MUST_FAIL: an outcome leads to a step that exists or to an end
+diff --git a/samen_core/lib/samen/automation/steps/validate.ex b/samen_core/lib/samen/automation/steps/validate.ex
+index 96ae6578..56a359f8 100644
+--- a/samen_core/lib/samen/automation/steps/validate.ex
++++ b/samen_core/lib/samen/automation/steps/validate.ex
+@@ -185,7 +185,7 @@ defmodule Samen.Automation.Steps.Validate do
+       Enum.uniq(keys) != keys ->
+         steps |> each(&if(Enum.count(keys, fn key -> key == &1["key"] end) > 1, do: :duplicate_key)) |> result()
+ 
+-      Enum.any?(leads, fn {_key, to} -> to -- keys != [] end) ->
++      Enum.any?(leads, fn {_key, to} -> to -- to != [] end) ->
+         steps |> each(&if(leads[&1["key"]] -- keys != [], do: :unknown_target)) |> result()
+ 
+       true ->

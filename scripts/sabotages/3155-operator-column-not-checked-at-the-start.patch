@@ -1,0 +1,19 @@
+# SABOTAGE: The start does not check the columns of the operator fields
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/schema_test.exs
+# MUST_FAIL: a missing column stops the boot by name
+diff --git a/samen_core/lib/samen/schema/status.ex b/samen_core/lib/samen/schema/status.ex
+index 3415ceed..b1413b31 100644
+--- a/samen_core/lib/samen/schema/status.ex
++++ b/samen_core/lib/samen/schema/status.ex
+@@ -59,7 +59,7 @@ defmodule Samen.Schema.Status do
+   end
+ 
+   defp check_declared(repo, id, versions) do
+-    with {:ok, :ok} <- read(repo, id, &Names.check/2), {:ok, :ok} <- read(repo, id, &OperatorFields.check/2) do
++    with {:ok, :ok} <- read(repo, id, &Names.check/2), {:ok, :ok} <- read(repo, id, fn _repo, _id -> :ok end) do
+       {:ok, versions}
+     else
+       {:ok, {:error, reason}} -> {:error, reason}

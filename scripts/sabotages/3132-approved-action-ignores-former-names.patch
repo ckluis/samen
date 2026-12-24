@@ -1,0 +1,19 @@
+# SABOTAGE: An approved action of a deleted module does not run
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/former_names_test.exs
+# MUST_FAIL: resource when the former module is deleted
+diff --git a/samen_core/lib/samen/approvals/gate.ex b/samen_core/lib/samen/approvals/gate.ex
+index 13390fb6..5d87ff76 100644
+--- a/samen_core/lib/samen/approvals/gate.ex
++++ b/samen_core/lib/samen/approvals/gate.ex
+@@ -131,7 +131,7 @@ defmodule Samen.Approvals.Gate do
+   defp parse_kind(kind) do
+     case String.split(kind, ":", parts: 2) do
+       [mod_str, action_str] ->
+-        case Samen.Suite.Names.resolve(mod_str) do
++        case (try do {:ok, String.to_existing_atom(mod_str)} rescue ArgumentError -> :error end) do
+           {:ok, resource} -> {:ok, {resource, String.to_existing_atom(action_str)}}
+           :error -> {:error, {:bad_gate_kind, kind}}
+         end

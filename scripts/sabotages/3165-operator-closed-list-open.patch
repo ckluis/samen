@@ -1,0 +1,19 @@
+# SABOTAGE: A closed list takes any value
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/fields_test.exs
+# MUST_FAIL: a value outside the closed list is refused
+diff --git a/samen_core/lib/samen/transformers/operator_fields.ex b/samen_core/lib/samen/transformers/operator_fields.ex
+index b1918a37..950fdb76 100644
+--- a/samen_core/lib/samen/transformers/operator_fields.ex
++++ b/samen_core/lib/samen/transformers/operator_fields.ex
+@@ -51,7 +51,7 @@ defmodule Samen.Transformers.OperatorFields do
+ 
+   defp add(%{vault: nil} = field, dsl_state) do
+     type = OperatorFields.ash_type(field.type)
+-    {:ok, constraints} = Ash.Type.init(type, if(field.values, do: [one_of: field.values], else: []))
++    {:ok, constraints} = Ash.Type.init(type, if(field.values, do: [], else: []))
+ 
+     attribute = %Ash.Resource.Attribute{
+       name: field.name,

@@ -85,14 +85,14 @@ defmodule Samen.Web.Records do
     Mount.new(:records, domain, mount.repo, labels: %{records_resource: Mount.label(mount, :records_resource, nil)})
   end
 
-  @doc "The columns of `resource`, in declaration order."
+  @doc "The columns of `resource`, in declaration order. An operator's field (`Samen.OperatorFields`) is not public, so it is not one."
   @spec columns(module()) :: [column()]
   def columns(resource) do
     pii = pii_names(resource)
 
     resource
     |> Ash.Resource.Info.attributes()
-    |> Enum.filter(&(&1.public? or &1.name in pii))
+    |> Enum.filter(& &1.public?)
     |> Enum.reject(&(&1.name in Samen.Web.Csv.forbidden_columns() or &1.name in @hidden_columns))
     |> Enum.map(&%{name: &1.name, label: label(&1.name), pii?: &1.name in pii})
   end

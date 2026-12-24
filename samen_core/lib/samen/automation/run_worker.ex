@@ -433,14 +433,7 @@ defmodule Samen.Automation.RunWorker do
 
   # ---------------------------------------------------------------------------
 
-  defp resolve_resource(str) when is_binary(str) do
-    mod = String.to_existing_atom("Elixir." <> String.trim_leading(str, "Elixir."))
-    if Code.ensure_loaded?(mod), do: {:ok, mod}, else: :error
-  rescue
-    ArgumentError -> :error
-  end
-
-  defp resolve_resource(_), do: :error
+  defp resolve_resource(name), do: Samen.Suite.Names.resolve(name)
 
   defp safe_atom(name), do: Samen.Automation.Actions.Support.safe_atom(name)
 

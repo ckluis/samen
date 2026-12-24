@@ -10,9 +10,9 @@ index 4854052d..652ba75a 100644
 --- a/samen_core/lib/samen/jobs.ex
 +++ b/samen_core/lib/samen/jobs.ex
 @@ -379,7 +379,6 @@ defmodule Samen.Jobs do
-     oban_opts
-     |> install_default_queues()
      |> install_default_cron()
+     |> Samen.Jobs.Triggers.install()
+     |> install_default_recovery()
 -    |> install_default_boot_run()
    end
  

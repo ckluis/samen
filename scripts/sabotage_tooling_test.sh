@@ -482,6 +482,12 @@ run_ledger() {
   says "$T/l6" "PROCESSED 2 of 2 SELECTED" "L6: ... both counted"
   ( cd "$F" && FAKE_MIX_NOFLIP=1 PATH="$BIN:$PATH" SAMEN_COUNTS_CACHE="$T/cc" bash scripts/sabotage --range 3-4 ) > "$T/l6b" 2>&1; RC=$?
   eq "$RC" 1 "L6: ... and an ordinary patch that stops flipping still fails the run beside it"
+
+  # L7 ─ no argument: the usage, never the whole corpus
+  sab "$T/l7"
+  eq "$RC" 2 "L7: scripts/sabotage without an argument is refused"
+  says "$T/l7" "the whole corpus is scripts/ci full" "L7: ... it says how to run everything"
+  eq "$(grep -c PROCESSED "$T/l7")" 0 "L7: ... and it replays nothing"
 }
 
 run_reanchor() {

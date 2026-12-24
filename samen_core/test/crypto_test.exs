@@ -52,6 +52,48 @@ defmodule Samen.KmsCryptoTest do
     end
   end
 
+  describe "wrap_bound/unwrap_bound (wrap format 2: the wrapped key names its subject and its version)" do
+    setup do
+      dek = Crypto.generate_dek()
+      {:ok, dek: dek, wrapped: Crypto.wrap_bound(@master_key, dek, "subject-a", "k1")}
+    end
+
+    test "it opens for the subject and the version it was wrapped for", %{dek: dek, wrapped: wrapped} do
+      assert {:ok, ^dek} = Crypto.unwrap_bound(@master_key, wrapped, "subject-a", "k1")
+      # the format byte, the IV, the tag and the 32 bytes of the key
+      assert <<2, _::binary-size(12 + 16 + 32)>> = wrapped
+      refute Crypto.wrap_bound(@master_key, dek, "subject-a", "k1") == wrapped
+    end
+
+    test "moved to another subject or another version it does not open", %{dek: dek, wrapped: wrapped} do
+      assert {:error, :decrypt_failed} = Crypto.unwrap_bound(@master_key, wrapped, "subject-b", "k1")
+      assert {:error, :decrypt_failed} = Crypto.unwrap_bound(@master_key, wrapped, "subject-a", "k2")
+      # the boundary between the two names is part of what is authenticated
+      assert {:error, :decrypt_failed} = Crypto.unwrap_bound(@master_key, Crypto.wrap_bound(@master_key, dek, "1a", "k"), "a", "k1")
+      assert {:ok, ^dek} = Crypto.unwrap_bound(@master_key, wrapped, "subject-a", "k1")
+    end
+
+    test "another master key, a changed byte, a cut blob and another format are refused", %{dek: dek, wrapped: wrapped} do
+      <<format, rest::binary>> = wrapped
+
+      for refused <- [
+            <<format>> <> flip_byte(rest),
+            binary_part(wrapped, 0, byte_size(wrapped) - 1),
+            <<1>> <> rest,
+            "",
+            <<2>>,
+            Crypto.wrap(@master_key, dek)
+          ] do
+        assert {:error, :decrypt_failed} = Crypto.unwrap_bound(@master_key, refused, "subject-a", "k1")
+      end
+
+      assert {:error, :decrypt_failed} = Crypto.unwrap_bound(:crypto.strong_rand_bytes(32), wrapped, "subject-a", "k1")
+      # a format 2 key does not open as format 1 either
+      assert {:error, :decrypt_failed} = Crypto.unwrap(@master_key, rest)
+      assert {:ok, ^dek} = Crypto.unwrap_bound(@master_key, wrapped, "subject-a", "k1")
+    end
+  end
+
   describe "encrypt/decrypt round-trip" do
     test "decrypt recovers the original plaintext" do
       dek = Crypto.generate_dek()

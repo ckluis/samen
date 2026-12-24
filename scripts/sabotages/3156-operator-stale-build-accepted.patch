@@ -1,0 +1,19 @@
+# SABOTAGE: A build with other operator fields than the config starts
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/schema_test.exs
+# MUST_FAIL: a build with other fields than the config is named
+diff --git a/samen_core/lib/samen/operator_fields.ex b/samen_core/lib/samen/operator_fields.ex
+index f132ce0a..ffa78526 100644
+--- a/samen_core/lib/samen/operator_fields.ex
++++ b/samen_core/lib/samen/operator_fields.ex
+@@ -300,7 +300,7 @@ defmodule Samen.OperatorFields do
+         not (Code.ensure_loaded?(module) and Spark.Dsl.is?(module, Ash.Resource) and Samen.Info.abbrev(module) != nil) ->
+           {:error, "`:operator_fields` names #{key}, which is no resource of this app."}
+ 
+-        Samen.Info.operator_fields(module) != fields ->
++        Samen.Info.operator_fields(module) != fields and fields == [] ->
+           {:error,
+            "#{key} was built with other operator fields than the config declares. Declare them in config/config.exs, not in " <>
+              "config/runtime.exs, and build again."}

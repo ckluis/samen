@@ -31,6 +31,11 @@ copy of any DDL that has a framework module.
 Why one component and one line: every suite is mounted in every app, so a per-mount version would carry nothing a single
 number does not. The version table therefore has no mount column.
 
+**The one exception (ADR-057).** The tables of the managed key store are a component of their own, `samen_kms_store`, with its own
+row in `samen_schema_version`. An app installs it when it chooses that store. A step of `samen` would give every app key tables it
+does not use, and an empty key table beside a vault that holds data is a finding, not a normal state. Any other framework table
+joins `samen`.
+
 ## 2. The version table
 
     samen_schema_version (
@@ -40,6 +45,8 @@ number does not. The version table therefore has no mount column.
       sch_groups     jsonb       NOT NULL DEFAULT '{}',  -- per table group: "created" or "adopted" (section 5)
       sch_updated_at timestamptz NOT NULL DEFAULT now(),
       PRIMARY KEY (sch_component))
+
+ADR-058 §4 adds one column, `sch_names`, written by the step that moves the first suite.
 
 The abbrev is `sch` (reserved through the allocator for `Samen.Schema.Version`); `ssv` is already owned by a samen_core test
 fixture, and abbrevs are permanent. Step V01 creates the table. **The stamp is queued in the same migration as the DDL it

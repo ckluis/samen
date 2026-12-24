@@ -310,6 +310,44 @@ defmodule Samen.Web.RecordsSurfaceTest do
     assert Enum.find(Samen.Web.Records.columns(Item), &(&1.name == :secret)).pii?
   end
 
+  test "an operator's field, clear or vaulted, is no column and no form field of the generic page" do
+    subject = SamenCore.Support.VaultDerivedFixture.Subject
+    before = Application.get_env(:samen_core, :operator_fields)
+    fields = [limit: [type: :text, not_personal: "a commercial term"], tax_id: [type: :text, vault: :pii_tax_id]]
+
+    on_exit(fn ->
+      if before, do: Application.put_env(:samen_core, :operator_fields, before), else: Application.delete_env(:samen_core, :operator_fields)
+      for module <- [subject, Module.concat(Inspect, subject)], step <- [:purge, :delete], do: apply(:code, step, [module])
+    end)
+
+    Application.put_env(:samen_core, :operator_fields, %{inspect(subject) => fields})
+
+    Code.compile_string("""
+    defmodule #{inspect(subject)} do
+      use Samen.Resource, otp_app: :samen_web, domain: nil, validate_domain_inclusion?: false,
+        data_layer: AshPostgres.DataLayer, abbrev: "vdu"
+
+      postgres do
+        table "vdu_subject"
+        repo Samen.WebTest.Repo
+      end
+
+      attributes do
+        attribute :label, :string, public?: true
+      end
+
+      actions do
+        defaults [:read, create: :*]
+      end
+    end
+    """)
+
+    # the control: the resource has both, and its create takes them
+    assert [:x_limit, :x_tax_id] -- Ash.Resource.Info.action(subject, :create).accept == []
+    assert [%{name: :label}] = Samen.Web.Records.columns(subject)
+    assert [%{name: :label}] = Samen.Web.Records.form_fields(subject)
+  end
+
   test "an anonymous POST is sent to the login page and writes nothing; the signed-in POST is served", %{owner: owner, org_id: org_id} do
     anon = Plug.Conn.put_private(build_conn(), :plug_skip_csrf_protection, true)
     assert anon |> post("/records", %{"record" => %{"name" => "anon"}}) |> redirected_to() =~ "/login"

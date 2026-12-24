@@ -1,0 +1,19 @@
+# SABOTAGE: the store's own key is erased like a person's, and the store has no identity any more
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_database_backed_test.exs
+# MUST_FAIL: sys:store is a reserved subject: it is not erased
+diff --git a/samen_core/lib/samen/kms.ex b/samen_core/lib/samen/kms.ex
+index e156cdab..4bf98f44 100644
+--- a/samen_core/lib/samen/kms.ex
++++ b/samen_core/lib/samen/kms.ex
+@@ -447,7 +447,7 @@ defmodule Samen.Kms do
+   # is a one-line append here — every caller routes through `shred/1` below, so the
+   # refusal is structural, not per-caller discipline. "sys:store" is the managed key
+   # store's own key (Samen.Kms.DatabaseBacked): its identity is an HMAC under it.
+-  @reserved_subjects MapSet.new(["sys:bidx", "sys:store"])
++  @reserved_subjects MapSet.new(["sys:bidx"])
+ 
+   # ADR-044 §16.2 (T82) — the fleet's PER-PRODUCT `fleet_subject_key(app_id)` HMAC
+   # purpose keys, one per registered app, namespaced "flt:subject:<app_id>". Same

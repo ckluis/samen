@@ -97,7 +97,8 @@ defmodule Samen.Replay.SanitizerTest do
       end
 
       dump = inspect(Sanitizer.value(patient), limit: :infinity, printable_limit: :infinity)
-      for secret <- [@first, @last, @mrn, "1906"], do: refute(dump =~ secret)
+      # The whole date, never "1906" alone: the dump holds random ids and timestamps, and four digits turn up in those.
+      for secret <- [@first, @last, @mrn, "1906-12-09"], do: refute(dump =~ secret)
     end
 
     test "an in-flight Samen.Pii.Plaintext and an operator-plane Masked inside a record are Refs too" do
@@ -548,7 +549,8 @@ defmodule Samen.Replay.SanitizerTest do
       assert by_date.next_cursor == {%Redacted{kind: :free_text}, %Id{value: id}}
       assert by_date.prev_cursor == {%Redacted{kind: :free_text}, %Id{value: id}}
       assert by_date.cursor == nil
-      refute inspect(by_date) =~ "1906"
+      # the whole date: `by_date` holds a random id, and "1906" alone can be part of one
+      refute inspect(by_date) =~ "1906-12-09"
 
       assert :ok =
                FrameSchema.validate(
