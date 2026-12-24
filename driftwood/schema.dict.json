@@ -9470,7 +9470,7 @@
       "table_name": "fll_location"
     },
     {
-      "description": "A mailing to an audience, with its state and dates; each message it sends is a row of its own. Starting it sends it in the background, and it can be paused, continued and cancelled. Archiving it stops the sending and leaves those rows. Writes need the admin role; reads are limited to the actor's own organization.",
+      "description": "A mailing to an audience; each message it sends is a row of its own. Starting it sends it in the background, and it can be paused, continued and cancelled. Archiving it stops the sending and leaves those rows. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fmc_archived_at",
@@ -9986,7 +9986,7 @@
             "suppressed"
           ],
           "column_name": "fmn_status",
-          "description": "Outcome of the email, queued when the row is made. The framework writes delivered only when the mail provider accepted it, suppressed when the person may not be mailed, and blocked when no provider is set up for a single email.",
+          "description": "Outcome of the email, queued when the row is made. The framework writes delivered only when the mail provider accepted it, and blocked when no provider is set up for a single email; suppressed says that the person may not be mailed.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,

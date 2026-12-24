@@ -113,7 +113,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
 
         resource do
           description(
-            "A mailing to an audience, with its state and dates; each message it sends is a row of its own. Starting it sends it in the background, and it can be paused, continued and cancelled. Archiving it stops the sending and leaves those rows. Writes need the admin role; reads are limited to the actor's own organization."
+            "A mailing to an audience; each message it sends is a row of its own. Starting it sends it in the background, and it can be paused, continued and cancelled. Archiving it stops the sending and leaves those rows. Writes need the admin role; reads are limited to the actor's own organization."
           )
         end
 
@@ -603,7 +603,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
             constraints: [
               one_of: [:queued, :sending, :delivered, :blocked, :bounced, :failed, :suppressed]
             ],
-            description: "Outcome of the email, queued when the row is made. The framework writes delivered only when the mail provider accepted it, suppressed when the person may not be mailed, and blocked when no provider is set up for a single email."
+            description: "Outcome of the email, queued when the row is made. The framework writes delivered only when the mail provider accepted it, and blocked when no provider is set up for a single email; suppressed says that the person may not be mailed."
           )
           attribute(:queued_at, :utc_datetime, public?: true,
             description: "When the row was made, which is when the email was queued."
