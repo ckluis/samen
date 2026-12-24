@@ -70,8 +70,9 @@ defmodule SamenCore.Support.AutomationCorpus do
 
       AutomationCorpus.observe(case, fn workflow, args, attempt -> ... end)
 
-  It gets the stored workflow, the job arguments of `Samen.Automation.RunWorker` (with the pinned definition) and the
-  attempt number, and brings the event to its end before it answers. `run_worker/3` is today's engine.
+  It gets the stored workflow, the job arguments of `Samen.Automation.StepWorker` (with the pinned definition) and the
+  attempt number, and brings the event to its end before it answers. `step_worker/3` and `queued_before/3` are the two ways
+  into the engine.
 
   An observation holds, for each part the engine touches:
 
@@ -94,12 +95,13 @@ defmodule SamenCore.Support.AutomationCorpus do
   require Ash.Query
   require Ecto.Query
 
-  alias Samen.Automation.{Definition, RunRecord, RunWorker}
+  alias Samen.Automation.{Definition, RunRecord, RunWorker, StepWorker}
   alias Samen.Automation.Actions.{SendEmail, Webhook, WebhookHttpAdapter}
   alias SamenCore.Support.AgentMembershipFixture
   alias SamenCore.Support.AutomationCorpus.{Probe, Trace}
-  alias SamenCore.Support.AutomationFixture.{Escalation, Reminder, Run, Target, Workflow}
+  alias SamenCore.Support.AutomationFixture.{Escalation, Reminder, Run, Target, Transition, Workflow}
   alias SamenCore.Support.NotificationFixture.{Notification, NotificationPreference}
+  alias SamenCore.Support.AutomationReleaseBefore
   alias SamenCore.TestRepo
 
   @org "0c000000-0000-4000-8000-000000000001"
@@ -125,9 +127,14 @@ defmodule SamenCore.Support.AutomationCorpus do
 
   @type engine :: (workflow :: struct(), args :: map(), attempt :: pos_integer() -> term())
 
-  @doc "Today's engine: the job, performed in this process."
-  @spec run_worker(struct(), map(), pos_integer()) :: term()
-  def run_worker(_workflow, args, attempt), do: RunWorker.perform(%Oban.Job{args: args, attempt: attempt, max_attempts: 3})
+  @doc "The engine, on the job this release starts a run with, performed in this process."
+  @spec step_worker(struct(), map(), pos_integer()) :: term()
+  def step_worker(_workflow, args, attempt), do: StepWorker.perform(%Oban.Job{args: args, attempt: attempt, max_attempts: 3})
+
+  @doc "The same engine, on a job the release before left in the queue: its worker, its queue and its pinned list of actions."
+  @spec queued_before(struct(), map(), pos_integer()) :: term()
+  def queued_before(workflow, args, attempt),
+    do: RunWorker.perform(%Oban.Job{args: AutomationReleaseBefore.put_pin(args, workflow), attempt: attempt, max_attempts: 3})
 
   @doc "The recorded cases. `expect` is complete: a part a case does not mention is recorded as untouched."
   @spec cases() :: [map()]
@@ -147,7 +154,7 @@ defmodule SamenCore.Support.AutomationCorpus do
     AgentMembershipFixture.register(@owner, @org, :admin)
 
     config = [
-      {Samen.Automation, workflow_module: Workflow, run_module: Run, repo: TestRepo},
+      {Samen.Automation, workflow_module: Workflow, run_module: Run, transition_module: Transition, repo: TestRepo},
       {Samen.Automation.Remind, reminder_module: Reminder, repo: TestRepo},
       {Samen.Automation.Escalate, escalation_module: Escalation, repo: TestRepo},
       {Samen.Automation.Action, extra: %{"corpus_probe" => Probe}},

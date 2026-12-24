@@ -8,13 +8,13 @@ defmodule Samen.Automation.TimersTest do
   import ExUnit.CaptureLog
 
   alias Samen.Automation.{RunRecord, RunRecoveryWorker, ScheduleArm}
-  alias SamenCore.Support.AutomationFixture.{Run, Workflow}
+  alias SamenCore.Support.AutomationFixture.{Run, Transition, Workflow}
   alias SamenCore.TestRepo
 
   setup do
     Samen.TestSandbox.shared!(TestRepo)
     previous = Application.get_env(:samen_core, Samen.Automation)
-    Application.put_env(:samen_core, Samen.Automation, workflow_module: Workflow, run_module: Run, repo: TestRepo)
+    Application.put_env(:samen_core, Samen.Automation, workflow_module: Workflow, run_module: Run, transition_module: Transition, repo: TestRepo)
 
     on_exit(fn ->
       if previous, do: Application.put_env(:samen_core, Samen.Automation, previous), else: Application.delete_env(:samen_core, Samen.Automation)

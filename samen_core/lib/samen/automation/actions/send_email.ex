@@ -87,13 +87,17 @@ defmodule Samen.Automation.Actions.SendEmail do
   # random one.
   defp send_id(%Context{event_id: event_id}) when event_id in [nil, ""], do: Ecto.UUID.generate()
 
-  defp send_id(%Context{workflow_id: workflow_id, event_id: event_id, action_index: index}) do
+  defp send_id(%Context{workflow_id: workflow_id, event_id: event_id, action_index: index, visit: visit}) do
     <<a::48, _version::4, b::12, _variant::2, c::62, _rest::binary>> =
-      :crypto.hash(:sha256, ["send_email", 0, to_string(workflow_id), 0, to_string(event_id), 0, to_string(index || 0)])
+      :crypto.hash(:sha256, ["send_email", 0, to_string(workflow_id), 0, to_string(event_id), 0, to_string(index || 0)] ++ visit_key(visit))
 
     {:ok, uuid} = Ecto.UUID.load(<<a::48, 8::4, b::12, 2::2, c::62>>)
     uuid
   end
+
+  # Of the run's first step nothing is added: its messages keep the identity they always had.
+  defp visit_key(visit) when is_integer(visit) and visit > 1, do: [0, "step", 0, to_string(visit)]
+  defp visit_key(_first_or_unknown), do: []
 
   @impl true
   def undo(_config, _meta, _ctx), do: :ok

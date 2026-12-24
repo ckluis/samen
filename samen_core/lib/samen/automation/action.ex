@@ -63,6 +63,7 @@ defmodule Samen.Automation.Context do
     :webhook_secret,
     :origin,
     :action_index,
+    :visit,
     depth: 0,
     chain: []
   ]
@@ -81,6 +82,7 @@ defmodule Samen.Automation.Context do
           webhook_secret: String.t() | nil,
           origin: {:workflow, String.t()} | {:agent, String.t()} | nil,
           action_index: non_neg_integer() | nil,
+          visit: pos_integer() | nil,
           depth: non_neg_integer(),
           chain: [String.t()]
         }

@@ -8,7 +8,8 @@ defmodule Samen.Automation.ErrorKind do
   outside the set is stored as `:action_failed`. The kind an action answered itself stays in the run's outcome.
   """
 
-  @skipped ~w(conditions_unmet invalid_conditions killed loop depth_exceeded rate_tripped owner_unavailable)a
+  @skipped ~w(conditions_unmet invalid_conditions killed loop depth_exceeded rate_tripped owner_unavailable
+    invalid_definition)a
   @engine ~w(action_failed internal_error raised unknown_action_kind)a
 
   @actions ~w(

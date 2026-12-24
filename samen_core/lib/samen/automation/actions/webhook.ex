@@ -150,13 +150,17 @@ defmodule Samen.Automation.Actions.Webhook do
   defp serialize(v) when is_atom(v) and not is_boolean(v) and not is_nil(v), do: to_string(v)
   defp serialize(v), do: v
 
-  defp delivery_id(%Context{workflow_id: wid, event_id: eid, subject_ref: sref, action_index: index}) do
-    basis = to_string(wid) <> ":" <> to_string(eid || sref || "") <> index_suffix(index)
+  defp delivery_id(%Context{workflow_id: wid, event_id: eid, subject_ref: sref, action_index: index} = ctx) do
+    basis = to_string(wid) <> ":" <> to_string(eid || sref || "") <> index_suffix(index) <> visit_suffix(ctx.visit)
     :crypto.hash(:sha256, basis) |> Base.encode16(case: :lower)
   end
 
   defp index_suffix(index) when is_integer(index) and index > 0, do: ":" <> Integer.to_string(index)
   defp index_suffix(_first_or_unknown), do: ""
+
+  # A step the run came to later has ids of its own, and so has the same step on its second visit.
+  defp visit_suffix(visit) when is_integer(visit) and visit > 1, do: ":step:" <> Integer.to_string(visit)
+  defp visit_suffix(_first_or_unknown), do: ""
 
   defp webhook_secret(%Context{webhook_secret: secret}) when is_binary(secret) and secret != "",
     do: {:ok, secret}

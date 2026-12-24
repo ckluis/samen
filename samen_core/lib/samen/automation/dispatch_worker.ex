@@ -1,7 +1,7 @@
 defmodule Samen.Automation.DispatchWorker do
   @moduledoc """
   E1 dispatch (ADR-039 §3.3, §4.3) — the fan-out job. Given a trigger envelope, it
-  finds the active workflows that match and enqueues one `Samen.Automation.RunWorker`
+  finds the active workflows that match and enqueues one `Samen.Automation.StepWorker`
   per match (Oban-unique on `{workflow_id, event_id}`, the §4.6 tier-1 dedupe: a
   retried DispatchWorker cannot double-enqueue a run).
 
@@ -13,18 +13,18 @@ defmodule Samen.Automation.DispatchWorker do
 
   Dispatch enqueues NO run for a workflow that is not `status == :active` or has
   `disabled_by_operator_at` set (both switches). This is the "no new runs enqueued"
-  half; `RunWorker` re-checks at run start (the already-queued half).
+  half; `Samen.Automation.Engine` re-checks at run start (the already-queued half).
 
   ## Definition pinning (T162 — ADR-039 §8.5)
 
   This is the ONE place a run's definition is pinned, because it is the only place
   that holds the matched workflow at the moment the run comes into existence: the
-  `actions`/`conditions`/`resource_key` snapshot and its content digest are stamped
-  into the `RunWorker` job args here (`Samen.Automation.Definition.put_pin/2`), and
+  `steps`/`conditions`/`resource_key` snapshot and its content digest are stamped
+  into the `StepWorker` job args here (`Samen.Automation.Definition.put_pin/2`), and
   `RunRecord` copies them onto the Run row from those same args. A tenant edit landing
   after this point — or an Oban retry of the job after one — can no longer change what
   the run executes. Only the DEFINITION is pinned; the kill-switches, the owner and
-  the subject stay live-read at `RunWorker` perform.
+  the subject stay live-read when the run executes.
 
   ## Loop + depth guards (ADR-039 §4.7 guards 1-2)
 
@@ -39,7 +39,7 @@ defmodule Samen.Automation.DispatchWorker do
   import Ash.Query
 
   alias Samen.Automation
-  alias Samen.Automation.{Definition, RunRecord, RunWorker}
+  alias Samen.Automation.{Definition, RunRecord, StepWorker}
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: args}) do
@@ -96,11 +96,11 @@ defmodule Samen.Automation.DispatchWorker do
     end
   end
 
-  # T162: the pin is only as complete as the read that feeds it — select the three
+  # T162: the pin is only as complete as the read that feeds it — select the
   # definition fields (and `org_id`, which is not selected by default) explicitly
   # rather than relying on the default selection staying what it is today.
   defp pinnable(query) do
-    Ash.Query.ensure_selected(query, [:actions, :conditions, :resource_key, :org_id])
+    Ash.Query.ensure_selected(query, [:actions, :conditions, :resource_key, :steps, :steps_from_digest, :org_id])
   end
 
   defp maybe_enqueue_run(wf, args) do
@@ -109,7 +109,7 @@ defmodule Samen.Automation.DispatchWorker do
 
     cond do
       to_string(wf.id) in Enum.map(chain, &to_string/1) ->
-        # :loop — a workflow cannot re-fire itself transitively. No RunWorker
+        # :loop — a workflow cannot re-fire itself transitively. No run
         # job is ever enqueued for this guard, so record the skip directly
         # (ADR-039 §8.1 "T39 records these as no-enqueue skips; T42 makes them
         # visible Run rows").
@@ -126,7 +126,7 @@ defmodule Samen.Automation.DispatchWorker do
           |> Map.put_new("event_id", Ecto.UUID.generate())
           # T162 — PIN THE DEFINITION HERE, the one place that holds the matched
           # rule at the moment the run comes into existence. Before this, the job
-          # carried only `workflow_id` and `RunWorker` re-read the rule at perform
+          # carried only `workflow_id` and the worker re-read the rule at perform
           # time, so a tenant edit (or a retry after one) changed what an
           # already-triggered run executed. The snapshot travels in the args, so
           # every attempt of this job — first try and every retry — executes the
@@ -136,7 +136,7 @@ defmodule Samen.Automation.DispatchWorker do
           # owner and the subject stay live-read at perform (ADR-039 §8.4/§4.5).
           |> Definition.put_pin(wf)
 
-        case Oban.insert(RunWorker.new(run_args)) do
+        case Oban.insert(StepWorker.new(run_args)) do
           {:ok, _job} -> :ok
           {:error, reason} -> enqueue_failed(args, reason)
         end
@@ -151,7 +151,7 @@ defmodule Samen.Automation.DispatchWorker do
     Samen.Observability.Failure.report_write(:automation_run_enqueue, args["org_id"], reason)
   end
 
-  # No RunWorker job exists for these guards (the loop/depth cap fires BEFORE
+  # No run job exists for these guards (the loop/depth cap fires BEFORE
   # enqueue) — write the terminal Run row directly. `event_id` defaults exactly
   # like the enqueue path so the dispatch_key is stable/reproducible.
   defp record_no_enqueue_skip(wf, args, reason) do

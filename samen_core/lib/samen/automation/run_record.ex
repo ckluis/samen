@@ -143,13 +143,15 @@ defmodule Samen.Automation.RunRecord do
 
   def claim(%{state: state}) when state != :queued, do: {:error, :already_started}
 
-  def claim(run) do
+  def claim(run), do: compare_and_set(run, :start, %{})
+
+  defp compare_and_set(run, action, params) do
     run
-    |> Ash.Changeset.for_update(:start, %{}, authorize?: false)
+    |> Ash.Changeset.for_update(action, params, authorize?: false)
     |> Ash.update(authorize?: false)
     |> case do
-      {:ok, run} ->
-        {:ok, run}
+      {:ok, moved} ->
+        {:ok, %{moved | org_id: run.org_id}}
 
       {:error, reason} ->
         if stale?(reason) do
@@ -164,6 +166,31 @@ defmodule Samen.Automation.RunRecord do
       Samen.Observability.Failure.report_write(:run_record_claim, safe_org_id(run), e)
       {:error, :unavailable}
   end
+
+  @doc "The run a step job names, in its organisation, with what the engine needs of it. `{:ok, nil}` when there is none."
+  @spec fetch(String.t(), String.t()) :: {:ok, struct() | nil} | {:error, :unavailable}
+  def fetch(run_id, org_id) do
+    Automation.run_module()
+    |> filter(id == ^run_id and org_id == ^org_id)
+    |> Ash.Query.ensure_selected([:org_id, :definition, :outcome])
+    # authz-scope: the engine's own read of the run it executes, in the organisation of its job
+    |> Ash.read_one(authorize?: false)
+    |> case do
+      {:ok, run} ->
+        {:ok, run}
+
+      {:error, reason} ->
+        Samen.Observability.Failure.report(:run_record_fetch, org_id, reason)
+        {:error, :unavailable}
+    end
+  end
+
+  @doc """
+  Begin the step a run has moved to: give it its lease, only while the stored row is still at this move and nobody has
+  begun it. One caller gets `{:ok, run}` and may run the step's actions; the errors are those of `claim/1`.
+  """
+  @spec begin_step(struct(), DateTime.t()) :: {:ok, struct()} | {:error, :already_started | :unavailable}
+  def begin_step(run, lease_until), do: compare_and_set(run, :begin_step, %{lease_until: lease_until})
 
   # The compare-and-set matched no row: the stored state is no longer the one this copy was read with.
   @doc false
@@ -200,8 +227,12 @@ defmodule Samen.Automation.RunRecord do
   def fail!(nil, _outcomes, _error_kind), do: :ok
 
   def fail!(run, outcomes, error_kind) do
-    finalize(run, :failed, bounded_outcomes(outcomes), error_kind || :action_failed)
+    finalize(run, :failed, done(run.outcome) ++ bounded_outcomes(outcomes), error_kind || :action_failed)
   end
+
+  # What the steps before this one did stays on the run.
+  defp done(outcome) when is_list(outcome), do: outcome
+  defp done(_none), do: []
 
   # A finalize that fails leaves the Run `:running` until `Samen.Automation.RunRecoveryWorker` ends it, so it is reported by
   # NAME, never swallowed: the operation, the run's org and the error/exception module names. Never the reason's value or an

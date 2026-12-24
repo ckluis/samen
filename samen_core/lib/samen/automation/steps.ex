@@ -23,7 +23,11 @@ defmodule Samen.Automation.Steps do
   `Samen.Automation.Steps.Validate` says which lists are definitions. The workflow's `conditions` are not a step: they
   decide whether a run starts at all.
 
-  The engine executes a workflow's `actions` (ADR-061 §5): no action of the Workflow resource accepts steps yet.
+  ## Steps are what is stored; the list of actions mirrors them
+
+  Every save writes both (`Samen.Automation.Steps.Save`), because the release before this one reads the list. One
+  `actions` step is mirrored by its actions. Anything else has no such list: it is mirrored by the one action
+  `mirror_of_steps/0`, of a kind that release does not know, so it ends such a run as failed and runs nothing.
   """
 
   alias Samen.Automation.{Action, Definition}
@@ -48,12 +52,59 @@ defmodule Samen.Automation.Steps do
   """
   @spec from_flat(map()) :: {:ok, %{steps: [step()], unknown: [unknown_action()]}} | {:error, :invalid_actions}
   def from_flat(workflow) do
-    %{"actions" => actions} = Definition.snapshot(workflow)
+    %{"actions" => actions} = Definition.flat(workflow)
 
     if is_list(actions) and Enum.all?(actions, &is_map/1),
       do: {:ok, %{steps: [only_step(actions)], unknown: unknown(actions)}},
       else: {:error, :invalid_actions}
   end
+
+  @mirror_of_steps %{"kind" => "steps"}
+
+  @doc "The action that stands in the list of actions for steps the list cannot say."
+  @spec mirror_of_steps() :: map()
+  def mirror_of_steps, do: @mirror_of_steps
+
+  @doc "The list of actions that mirrors `steps` for the release before."
+  @spec mirror([step()]) :: [map()]
+  def mirror([%{"kind" => "actions", "config" => %{"actions" => actions}, "outcomes" => outcomes}]) do
+    if Enum.sort(Enum.map(outcomes, &{&1["key"], &1["to"]})) == [{"failed", "end_failed"}, {"ok", "end"}], do: actions, else: [@mirror_of_steps]
+  end
+
+  def mirror(_steps), do: [@mirror_of_steps]
+
+  @doc """
+  The steps of a stored workflow as they are now.
+
+    * The stored steps, while the list of actions is still their mirror. The conditions and the resource are the row's own
+      either way, so a release that changed only those leaves the steps standing.
+    * The step form of the list of actions, when there are no steps yet or the list was written after them.
+    * `{:error, :two_versions}` when the list was changed and still stands for steps it does not hold: which of the two
+      the author meant is not known.
+  """
+  @spec of_workflow(map()) :: {:ok, [step(), ...]} | {:error, :invalid_actions | :two_versions}
+  def of_workflow(workflow) do
+    %{"actions" => actions} = Definition.flat(workflow)
+
+    case Map.get(workflow, :steps) do
+      [_ | _] = steps ->
+        cond do
+          Definition.flat(%{actions: mirror(steps)})["actions"] == actions -> {:ok, steps}
+          is_list(actions) and @mirror_of_steps in actions -> {:error, :two_versions}
+          true -> flat_steps(workflow)
+        end
+
+      _none ->
+        flat_steps(workflow)
+    end
+  end
+
+  defp flat_steps(workflow), do: with({:ok, %{steps: steps}} <- from_flat(workflow), do: {:ok, steps})
+
+  @doc "Whether the engine can follow these steps to an end: a list of maps, and no step that waits."
+  @spec runnable?(term()) :: boolean()
+  def runnable?([_ | _] = steps), do: Enum.all?(steps, &(is_map(&1) and &1["kind"] in ["actions", "condition"]))
+  def runnable?(_none), do: false
 
   @doc """
   The steps a run follows, from the definition it is pinned to (`Samen.Automation.Definition`): its `steps`, or the one
@@ -74,7 +125,7 @@ defmodule Samen.Automation.Steps do
   stored one, its flat fields were written after the conversion, and they are the newer ones.
   """
   @spec flat_digest(map()) :: String.t()
-  def flat_digest(workflow), do: workflow |> Definition.snapshot() |> Definition.digest()
+  def flat_digest(workflow), do: workflow |> Definition.flat() |> Definition.digest()
 
   defp only_step(actions) do
     %{

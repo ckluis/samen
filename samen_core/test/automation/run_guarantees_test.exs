@@ -16,10 +16,10 @@ defmodule Samen.Automation.RunGuaranteesTest do
   import Ash.Query
   import ExUnit.CaptureLog
 
-  alias Samen.Automation.{Context, Definition, Notify, RunRecord, RunWorker}
+  alias Samen.Automation.{Context, Definition, Notify, RunRecord, StepWorker}
   alias Samen.Automation.Actions.{EnqueueReminder, SendEmail}
   alias SamenCore.Support.AgentMembershipFixture
-  alias SamenCore.Support.AutomationFixture.{Reminder, Run, Target, Workflow}
+  alias SamenCore.Support.AutomationFixture.{Reminder, Run, Target, Transition, Workflow}
   alias SamenCore.Support.NotificationFixture.Notification
   alias SamenCore.TestRepo
 
@@ -52,7 +52,7 @@ defmodule Samen.Automation.RunGuaranteesTest do
     keys = [Samen.Automation, Samen.Notifications.Engine, Samen.Automation.Remind, SendEmail]
     prev = Map.new(keys, &{&1, Application.get_env(:samen_core, &1)})
 
-    Application.put_env(:samen_core, Samen.Automation, workflow_module: Workflow, run_module: Run, repo: TestRepo)
+    Application.put_env(:samen_core, Samen.Automation, workflow_module: Workflow, run_module: Run, transition_module: Transition, repo: TestRepo)
     Application.put_env(:samen_core, Samen.Automation.Remind, reminder_module: Reminder, repo: TestRepo)
 
     Application.put_env(:samen_core, Samen.Notifications.Engine,
@@ -436,7 +436,7 @@ defmodule Samen.Automation.RunGuaranteesTest do
     Application.put_env(:samen_core, Samen.Automation, Keyword.delete(config, :workflow_module))
     fun.()
   after
-    Application.put_env(:samen_core, Samen.Automation, workflow_module: Workflow, run_module: Run, repo: TestRepo)
+    Application.put_env(:samen_core, Samen.Automation, workflow_module: Workflow, run_module: Run, transition_module: Transition, repo: TestRepo)
   end
 
   defp member!(org, role \\ :member) do
@@ -503,15 +503,15 @@ defmodule Samen.Automation.RunGuaranteesTest do
   end
 
   defp perform(org, wf, event_id, opts \\ []) do
-    RunWorker.perform(%Oban.Job{args: args(org, wf, event_id, opts), attempt: opts[:attempt] || 1, max_attempts: 3})
+    StepWorker.perform(%Oban.Job{args: args(org, wf, event_id, opts), attempt: opts[:attempt] || 1, max_attempts: 3})
   end
 
   defp runs(org, wf), do: Run |> filter(org_id == ^org and workflow_id == ^wf.id) |> Ash.read!(authorize?: false)
   defp notified(org), do: Notification |> filter(org_id == ^org) |> Ash.read!(authorize?: false) |> length()
   defp run_jobs(wf) do
-    sql = "SELECT count(*) FROM oban_jobs WHERE worker = 'Samen.Automation.RunWorker' AND args->>'workflow_id' = $1"
+    sql = "SELECT count(*) FROM oban_jobs WHERE worker = 'Samen.Automation.StepWorker' AND args->>'workflow_id' = $1"
     TestRepo.query!(sql, [wf.id]).rows |> hd() |> hd()
   end
 
-  defp drain, do: Enum.each(1..4, fn _ -> Oban.drain_queue(queue: :automation) end)
+  defp drain, do: Enum.each(1..4, fn _ -> SamenCore.Support.AutomationDrain.once() end)
 end
