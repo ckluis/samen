@@ -1,0 +1,19 @@
+# SABOTAGE: A service level that is not in use sets a deadline.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/support_catalog_behaviour_test.exs
+# MUST_FAIL: Ticket: resolved_at and closed_at follow the status, the deadline follows the service level, and the outside id is unique in the organization
+diff --git a/samen_core/lib/samen/scopes/support/sla_deadline.ex b/samen_core/lib/samen/scopes/support/sla_deadline.ex
+index 34b12e21..ff73a031 100644
+--- a/samen_core/lib/samen/scopes/support/sla_deadline.ex
++++ b/samen_core/lib/samen/scopes/support/sla_deadline.ex
+@@ -23,7 +23,7 @@ defmodule Samen.Scopes.Support.SlaDeadline do
+ 
+   defp fill(changeset, sla_id) do
+     case level(changeset, sla_id) do
+-      {:ok, %{enabled: true, resolve_minutes: minutes}} when is_integer(minutes) ->
++      {:ok, %{resolve_minutes: minutes}} when is_integer(minutes) ->
+         Ash.Changeset.force_change_attribute(changeset, :sla_breach_at, DateTime.add(start(changeset), minutes, :minute))
+ 
+       {:ok, _none} ->

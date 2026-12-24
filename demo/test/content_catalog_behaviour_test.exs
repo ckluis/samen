@@ -172,7 +172,7 @@ defmodule Demo.ContentCatalogBehaviourTest do
     for {resource, first, second} <- [{Page, %{title: "A"}, %{title: "B"}}, {Post, %{title: "A"}, %{title: "B"}}, {Block, %{name: "A"}, %{name: "B"}}] do
       version = Module.concat(resource, Version)
       assert resource_text(resource) =~ "Every change is kept as a version"
-      assert resource_text(version) =~ "one row for each create, update and archive"
+      assert resource_text(version) =~ "one row for each create, update, archive and delete"
       assert described(version, "version_action_type") =~ "archiving counts as a destroy"
       assert described(version, "version_source_id") || related(version, "version_source") =~ "The record whose history this is"
 
@@ -196,7 +196,7 @@ defmodule Demo.ContentCatalogBehaviourTest do
     a = org()
 
     for {resource, base} <- [{Doc, %{org_id: a, title: "Plan"}}, {Note, %{org_id: a}}] do
-      assert described(resource, "body") =~ "a value that is nothing but an email address, a US phone number or a US social security number is refused"
+      assert described(resource, "body") =~ "a text that holds an email address or an international phone number, or is nothing but a US phone number or a US social security number, is refused"
       assert {:error, _} = create(resource, Map.put(base, :body, "zelda@example.test"), actor(a, :member))
       assert {:error, _} = create(resource, Map.put(base, :body, "800-555-1234"), actor(a, :member))
       assert {:ok, _} = create(resource, Map.put(base, :body, "The offices move in May."), actor(a, :member))
@@ -209,7 +209,7 @@ defmodule Demo.ContentCatalogBehaviourTest do
     assert related(Task, "subtasks") =~ "archived and restored with it"
     assert related(Task, "parent") =~ "A write that would put a task below itself is refused, as is a parent of another organization"
     assert related(Task, "project") =~ "a write is refused unless it is in the same organization"
-    assert described(Task, "status") =~ "pending by default. A change to completed does not fill completed_at"
+    assert described(Task, "status") =~ "pending by default. A change to completed fills completed_at"
 
     a = org()
     b = org()
@@ -223,7 +223,9 @@ defmodule Demo.ContentCatalogBehaviourTest do
     assert {:error, _} = upd(top, %{parent_id: below.id}, who)
     assert {:error, _} = upd(top, %{parent_id: mk!(Task, b, %{title: "x"}).id}, who)
     assert {:error, _} = upd(top, %{project_id: mk!(Project, b, %{name: "x"}).id}, who)
-    assert {:ok, %{status: :completed, completed_at: nil}} = upd(below, %{status: :completed}, who)
+    assert {:ok, %{status: :completed, completed_at: %DateTime{}} = done} = upd(below, %{status: :completed}, who)
+    assert described(Task, "completed_at") =~ "emptied when the task is open again"
+    assert {:ok, %{completed_at: nil}} = upd(done, %{status: :pending}, who)
 
     {:ok, _} = Archival.archive(project, actor: who)
     assert Enum.sort(ids(Task, who)) == Enum.sort([top.id, below.id])

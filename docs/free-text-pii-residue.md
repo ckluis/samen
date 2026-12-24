@@ -58,16 +58,16 @@ with different maturity:
 ### Operator reason/detail — `Samen.PiiReasonScan` (shipped)
 
 - **Fail-closed belt at write.** `Samen.PiiReasonScan.check/2` runs
-  `Samen.PiiValueShape.classify_value/1` (email / SSN / phone shapes only — the space-separated
+  `Samen.PiiValueShape.classify_text/1` (email / SSN / phone shapes only — the space-separated
   name shape is deliberately excluded, since ordinary reasons have internal spaces and would
-  false-positive constantly) against the whole reason/detail string. A reason that is *itself* a
-  bare email/SSN/phone value is **rejected** before any row lands
-  (`{:error, {:pii_shaped_reason, shape}}`), at the three write boundaries:
-  `Sessions.open/1` (impersonation), `Grants.request/1` (reveal), and
-  `AuditChain.Writer.write/2` (the chain append itself).
+  false-positive constantly) against the reason/detail string. An e-mail address or a phone number
+  with its country code is found **anywhere in the text**; a national phone number or an SSN only
+  when it is the whole text. Such a reason is **rejected** before any row lands
+  (`{:error, {:pii_shaped_reason, shape}}`) at `Sessions.open/1` (impersonation) and
+  `Grants.request/1` (reveal). The chain append itself (`AuditChain.Writer.write/2`) checks the
+  whole value (`check_composed/2`), because the framework composes its texts.
 - **Human convention (load-bearing).** "Reasons name the ticket/dispute, not the person." This is
-  the primary control — the scan only catches the narrow case of a reason that *is* a bare
-  PII-shaped value. A sentence that mentions a name in prose ("called re: Jane's account") is not
+  the primary control — the scan only catches what has the shape of an address or a number. A sentence that mentions a name in prose ("called re: Jane's account") is not
   shape-matched and passes the scan; the convention is what's supposed to stop that case from
   being written in the first place.
 
@@ -86,27 +86,27 @@ plane) + a runtime write-boundary scan (`Samen.Pii.FreeTextScan`, shipped F3b)
   `Samen.PiiValueShape`/`PiiReasonScan` machinery that guards operator reasons is now wired at the
   write boundary of tenant freeform fields via `Samen.Pii.FreeTextScan` — a reusable
   `Ash.Resource.Change` (`fields:` opt) that runs `Samen.PiiReasonScan.check/2` fail-closed in a
-  `before_action` and refuses a create/update whose named freeform value is *itself* a bare
-  email/SSN/phone shape (the DB is left unchanged), as a belt-and-suspenders check atop ADR-015's
+  `before_action` and refuses a create/update whose named freeform value holds an e-mail address or an
+  international phone number, or is a national phone number or an SSN (the DB is left unchanged), as a belt-and-suspenders check atop ADR-015's
   compile-time default-deny (ADR-015 §5's deferred WS-C item). It is wired framework-first on the
   kernel Marketing `Suppression.notes` column, so every marketing mount inherits the tenant
   free-text chokepoint at 0 authored LOC; hosts attach it to any other freeform column the same
-  way (`change({Samen.Pii.FreeTextScan, fields: [:notes, ...]})`). It catches the same narrow case
-  as the operator scan — a value that is a bare PII shape — and has the same blind spot (see below).
+  way (`change({Samen.Pii.FreeTextScan, fields: [:notes, ...]})`). It catches the same shapes
+  as the operator scan, and has the same blind spot (see below).
 
 ## Residual risk
 
 Both controls are **heuristics, not taint proofs**, and the gap they leave is the same shape in
 both channels:
 
-- **A shape scan only catches values that look like a whole email/SSN/phone.** A benignly named
+- **A shape scan only catches shapes.** A benignly named
   freeform column (`drv_notes`, a comment field, a ticket body) can hold a sentence that mentions
-  a third party's name, or a phone number embedded in prose with surrounding text, or any PII that
-  isn't itself a bare matched value — none of which the scan flags. This is the same shape as the
+  a third party's name or street, or a national phone number with text around it (its digits look
+  like any order number) — none of which the scan flags. This is the same shape as the
   documented ADR-015 gap (H-2 / roadmap G3): "a freeform column with no seed PII value and a
   non-suspicious name produces empty reasons → not flagged" — the runtime scan narrows this gap
   (it now inspects actual written values, not just column names) but does not close it, because
-  prose-embedded PII does not match a value-shape regex.
+  a name or a street has no shape of its own.
 - **Names are not gated at all.** Both scans deliberately exclude the space-separated-name shape,
   because ordinary text has spaces and the false-positive rate would make the control unusable.
   A name typed into either channel is invisible to the mechanism; only the human

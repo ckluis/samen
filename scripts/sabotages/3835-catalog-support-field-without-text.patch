@@ -5,15 +5,15 @@
 # TEST_FILES: test/support_catalog_behaviour_test.exs
 # MUST_FAIL: every table, field and relationship of the support scope says what it holds
 diff --git a/samen_core/lib/samen/scopes/support/blueprint.ex b/samen_core/lib/samen/scopes/support/blueprint.ex
-index f8bfc542..291461c8 100644
+index ae03156b..f9b94f3d 100644
 --- a/samen_core/lib/samen/scopes/support/blueprint.ex
 +++ b/samen_core/lib/samen/scopes/support/blueprint.ex
-@@ -237,9 +237,7 @@ defmodule Samen.Scopes.Support.Blueprint do
+@@ -243,9 +243,7 @@ defmodule Samen.Scopes.Support.Blueprint do
            attribute(:resolved_at, :utc_datetime, public?: true,
              description: "When the ticket was resolved. Filled when the status becomes resolved and it is still empty."
            )
 -          attribute(:closed_at, :utc_datetime, public?: true,
--            description: "When the ticket was closed, set by the app; a change of the status does not fill it."
+-            description: "When the ticket was closed: filled when the status becomes closed, unless the write says when, and emptied when the ticket is open again."
 -          )
 +          attribute(:closed_at, :utc_datetime, public?: true)
            attribute(:custom, :map, public?: true)

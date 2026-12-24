@@ -1,0 +1,19 @@
+# SABOTAGE: A version of an update names a record that does not exist.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/versioned_change_log_test.exs
+# MUST_FAIL: RED: only the version of a delete may name a record that is gone, and none may name another organization's
+diff --git a/samen_core/lib/samen/policy/same_org_fk.ex b/samen_core/lib/samen/policy/same_org_fk.ex
+index 89edee5b..78737230 100644
+--- a/samen_core/lib/samen/policy/same_org_fk.ex
++++ b/samen_core/lib/samen/policy/same_org_fk.ex
+@@ -228,7 +228,7 @@ defmodule Samen.Policy.SameOrgFk do
+   defp absent_ok?(changeset, opts) do
+     case Keyword.get(opts, :absent_ok) do
+       nil -> false
+-      {module, function} -> apply(module, function, [changeset])
++      {module, function} -> is_boolean(apply(module, function, [changeset]))
+     end
+   end
+ 

@@ -1,0 +1,23 @@
+# SABOTAGE: A person approves a request past the engine.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_write_rights_test.exs
+# MUST_FAIL: says for every resource mounted here which role each action needs
+diff --git a/samen_core/lib/samen/approvals/blueprint.ex b/samen_core/lib/samen/approvals/blueprint.ex
+index 5df6e8cd..5098248d 100644
+--- a/samen_core/lib/samen/approvals/blueprint.ex
++++ b/samen_core/lib/samen/approvals/blueprint.ex
+@@ -182,7 +182,11 @@ defmodule Samen.Approvals.Blueprint do
+ 
+           # A decision is more than this row: `Samen.Approvals.approve/3` and `reject/3` check the two parties and the deadline,
+           # run the handler of the kind and write the audit event in one transaction.
+-          policy action([:open, :approve, :reject, :cancel]) do
++          policy action([:approve, :reject]) do
++            authorize_if(always())
++          end
++
++          policy action([:open, :cancel]) do
+             description("no actor writes a request: the approvals engine opens, decides and cancels it (authorize?: false)")
+             forbid_if(always())
+           end

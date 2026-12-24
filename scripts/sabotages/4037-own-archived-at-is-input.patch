@@ -1,0 +1,19 @@
+# SABOTAGE: The time of archiving is input on an app's own resource.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_value_checks_test.exs
+# MUST_FAIL: archived_at of an app's own archivable resource is no input either; CONTROL: archiving sets it
+diff --git a/samen_core/lib/samen/transformers/suite_write_rights.ex b/samen_core/lib/samen/transformers/suite_write_rights.ex
+index 70bddf8c..d866d494 100644
+--- a/samen_core/lib/samen/transformers/suite_write_rights.ex
++++ b/samen_core/lib/samen/transformers/suite_write_rights.ex
+@@ -48,7 +48,7 @@ defmodule Samen.Transformers.SuiteWriteRights do
+       check!(dsl_state)
+       {:ok, dsl_state |> own_fields() |> require_role()}
+     else
+-      {:ok, own_fields(dsl_state)}
++      {:ok, dsl_state}
+     end
+   end
+ 
