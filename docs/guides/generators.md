@@ -37,8 +37,9 @@ mix samen.gen.app --module Widgetco --prefix wg --abbrev wid
 | `--web` / `--no-web` | no | emit the web layer — **ON by default** (ADR-022): the `*_web/` tree, the Primitives + Operator mounts, samen_web/phoenix deps, endpoint config. `--no-web` alone is the same as `--headless`. |
 | `--api` / `--no-api` | no | emit the public `/api/v1` JSON:API layer — **ON by default, follows `--web`** (WS-D D3): `*_web/api/{router,endpoint,key_auth_plug}.ex`, a deny-by-default allowlist + bounded `:api_read`, the API red-path tests, the `api_contract.v1.json` snapshot + ci.sh step. REQUIRES the web layer. |
 | `--deploy` | no | emit the fail-honest deploy layer — **OFF by default** (WS-D D10 / ADR-024): `fly.toml`, `Dockerfile`, `rel/env.sh.eex`, `release.ex`, a fail-closed `runtime.exs`, and a runbook with an explicit operator-TODO. Compiles/parses; does NOT claim a live deploy. REQUIRES the web layer. |
-| `--modules` | no | comma-separated framework END-USER surfaces to ALSO mount + surface as a menu (WS-E): `files`, `search`, `csv`, `settings` (mountable at ≈0 LOC), `chat` (documented-with-prerequisite). See [Mountable surfaces](#mountable-surfaces--the---modules-menu). OFF by default — omitting it leaves the output byte-for-byte unchanged. Requires the web layer. |
-| `--headless` | no | the escape hatch: all product layers off (`--no-web --no-api`), reproducing the original 26-file data-only output exactly. Conflicts with an explicit `--web`/`--api`/`--deploy`/`--modules`. |
+| `--modules` | no | comma-separated framework END-USER surfaces to ALSO mount + surface as a menu (WS-E): `files`, `search`, `csv`, `settings`, `billing` (mountable at ≈0 LOC), `chat` (documented-with-prerequisite). See [Mountable surfaces](#mountable-surfaces--the---modules-menu). OFF by default — omitting it leaves the output byte-for-byte unchanged. Requires the web layer. |
+| `--billing` | no | the payment provider organisations pay the app through: `stripe`. Emits the plans (`lib/<app>/plans.ex`), `mix <app>.plans.sync`, the page `/plan`, `POST /webhooks/:provider` and `test/plans_test.exs`. See [Plans and payments](#plans-and-payments--the---billing-option). OFF by default. Requires the web layer. |
+| `--headless` | no | the escape hatch: all product layers off (`--no-web --no-api`), reproducing the original 26-file data-only output exactly. Conflicts with an explicit `--web`/`--api`/`--deploy`/`--modules`/`--billing`. |
 | `--port` | no | dev HTTP port wired into the endpoint config (default `4050`) |
 | `--no-reserve-abbrevs` | no | do **not** append the abbrevs to the registry — produces an app that fails compile fail-closed (the red-path fixture) |
 | `--no-compile` | no | emit files only; skip every post-step: the compile, the schema-dict dump, `mix samen.verify.catalog_meaning --init` (so no `catalog_meaning.baseline`) and the API contract snapshot. Such an app's `ci.sh` runs the catalog-meaning verifier strict (no baseline file) until you run `--init`. |
@@ -55,8 +56,57 @@ mix samen.gen.resource --scope Crm --resource Widget --abbrev wdg \
 `mix samen.verify.catalog_meaning`. A missing or empty one, or one that would fail the verifier (fewer than 3 words, over
 300 characters, TODO/TBD/FIXME, `vt_`, a restatement of the name, a non-printable character), is refused before an abbrev
 is reserved or a file is written, naming the rule. Write only what the generated code makes true. A description starting
-with `-` is passed as `--description="-…"`. The generator describes the fixed scaffold fields (`name`, `label`, `status`,
-the vault field) itself and takes no other field specs.
+with `-` is passed as `--description="-…"`. This call gives the scaffold: the fields `name`, `label`, `status` and one vault
+field, each with a description. State your own fields to get those instead.
+
+### Stating the fields
+
+```bash
+mix samen.gen.resource Client name:string:required --scope Crm --abbrev clt --description "A company that is sent invoices." --live
+mix samen.gen.resource Invoice number:string:required amount:money due_on:date status:enum:draft,sent,paid:default=draft client:ref:Client contact_email:email:vault --scope Crm --abbrev inv --description "A bill that is sent to a client." --live
+```
+
+A field is `name:type[:values|:Target][:required][:vault][:clear][:default=X]`. The resource then has exactly the stated fields: in
+the module, the migration, the catalog and the tests, and with `--live` on the list, the page and the form.
+
+| Type | Holds | In a form |
+|---|---|---|
+| `string`, `text` | a line of text; text of any length | text field; text area |
+| `url`, `email`, `phone` | a web address; an e-mail address; a telephone number in the form `+15550100100` | the matching input |
+| `integer`, `decimal` | a number | number |
+| `percent`, `score` | a number from 0 to 100 | number |
+| `duration` | a length of time in seconds | text: `5400` or `PT1H30M` |
+| `money` | an amount with its currency | text: `USD 12.34` |
+| `boolean`, `enum:a,b,c`, `priority` | yes or no; one of the list; low, normal, high or urgent | a choice |
+| `date`, `datetime` | a day; a moment in UTC | date; date and time |
+| `ref:Client` | an entry of another resource of the app, in the same organization | a choice of at most 200 entries |
+
+Personal data:
+
+- `:vault` keeps the value in the vault, and the column holds a token. It works for `string`, `text`, `url`, `email`, `phone`, `date` and `integer`.
+- An `email` or a `phone` must say `:vault`. So must a `string`, `text` or `date` whose name looks like personal data to
+  `mix samen.verify.pii_classify`, for example `birth_date`. A field of another type with such a name is refused until it says `:vault` or `:clear`.
+- The command names the `string` and `text` fields it stores as clear text. No rule can know what people will write there.
+
+`:required` refuses an entry without the field. `:default=X` works for `string`, `integer`, `decimal`, `boolean`, `enum` and `priority`.
+The catalog description of a field is made from its type and rules; `--describe "due_on=Day the client must have paid"` replaces it.
+
+## Adding a field later: `mix samen.gen.field`
+
+```bash
+mix samen.gen.field Invoice paid_on:date
+mix ecto.migrate
+mix samen.catalog.dump --output schema.dict.json
+```
+
+It edits the resource and its list, page and form, and writes a migration and a test. Write `Crm.Invoice` when two scopes have an
+`Invoice`. `--description` says what the field holds, and `--no-live` leaves the screens alone.
+
+- All edits are computed before the first is written. When a file no longer has a line the generator looks for, the command names the
+  file and the line and changes nothing. Then add the field by hand: the resource, a migration, the three screens.
+- The migration only adds. A `:required` field without a default needs a table without entries. The command asks the app's
+  database, and the migration asks again on every database it runs on. Give the field a default, or leave out `:required`.
+- A new field is not in the JSON:API until the app lists it there (cookbook, Recipe 6).
 
 ## Adding an agent: `mix samen.gen.agent`
 
@@ -101,6 +151,7 @@ contains:
   test/…                     # test_helper + data_case + the vault round-trip + API red-path tests
   test/support/api_case.ex   # (--api) the bounded/clamp/allowlist test harness
   api_contract.v1.json       # (--api) committed API snapshot
+  openapi.v1.json            # (--api) the API as an OpenAPI document
   schema.dict.json           # committed drift baseline, dumped from the compiled app
   ci.sh                      # the FULL verifier gate, wired to the app
 ```
@@ -131,9 +182,9 @@ the byte-exact file list and flag semantics of each layer.
 
 ## Mountable surfaces — the `--modules` menu
 
-By default a generated app mounts Billing, Notifications, Metrics, the ADR-010 Operator
+By default a generated app mounts the home page, the record screen, Notifications, Metrics, the ADR-010 Operator
 workspace, and the session-write endpoint (see the router moduledoc). The framework ALSO
-ships router macros for a set of end-user surfaces (files / search / CSV / settings / chat)
+ships router macros for a set of end-user surfaces (files / search / CSV / settings / the Billing suite / chat)
 that previously "existed but shipped unmounted and undocumented as a menu." `--modules`
 selects which of these to ALSO mount over the generated app's existing mounts, at ≈0
 authored LOC, AND surfaces them as a real navigation **menu** — a `Samen.UI` app-shell
@@ -148,12 +199,12 @@ surfaces in an `:extra` "Product" nav group. Omit `--modules` and none of this a
 | `search` | `samen_search_routes/3` | a **Primitives** mount (materializes `File` + `SearchIndex`) | ✅ `<App>.Primitives` | **Yes** — over `<App>.Primitives` |
 | `csv` | `samen_csv_routes/3` | a **domain** whose registered resources are servable (deny-by-default `resolve_resource`) | ✅ `<App>.Vertical` (the authored `Record`) | **Yes** — over `<App>.Vertical` |
 | `settings` | `samen_settings_routes/3` | an **Identity** namespace (materializes `User` / `ApiKey` / `Membership`) | ✅ `<App>.Operator` (an `Samen.Scopes.Identity` mount) | **Yes** — over `<App>.Operator` |
+| `billing` | `samen_module_routes(:billing, …)` | the authored **Billing** scope: an organisation bills its OWN customers | ✅ `<App>.Billing` | **Yes** — over `<App>.Billing`; its links are in the kit's navigation, not in the "Product" group |
 | `chat` | `samen_chat_routes/3` | a materialized **`Samen.Scopes.Chat`** mount **and** a running `Samen.Web.Chat.Presence` server in the supervision tree (+ PubSub) | ❌ not authored (no Chat scope, no Presence child) | **No** — documented-with-prerequisite (see below) |
 | — notifications | `samen_notifications_routes/3` | Primitives (`Notification`) | ✅ | mounted by DEFAULT (not via `--modules`) |
-| — billing | `samen_module_routes(:billing, …)` | the authored Billing scope | ✅ | mounted by DEFAULT (not via `--modules`) |
 | — operator | `samen_operator_routes/2` | the Operator namespace (Identity + Billing + Support) | ✅ | mounted by DEFAULT (not via `--modules`) |
 
-The four mountable surfaces each mount over a mount the generated app **already authors** —
+The five mountable surfaces each mount over a mount the generated app **already authors** —
 exactly the `samen_notifications_routes` idiom (mount over the Primitives mount). They are
 plain `:browser`-pipe LiveViews (plus files' byte-serve and csv's export controller routes),
 so they render dead HTML and inherit per-plane masking by construction — no per-app code.
@@ -190,6 +241,25 @@ mix samen.gen.app --module Widgetco --prefix wg --abbrev wid --modules files,sea
 
 An unknown surface name, or `--modules` with `--no-web`/`--headless`, fails closed in
 `Samen.Gen.App.validate!/1`.
+
+## Plans and payments — the `--billing` option
+
+```bash
+mix samen.gen.app --module Widgetco --prefix wg --abbrev wid --billing stripe
+```
+
+Two different things are called billing. With `--billing` organisations pay for YOUR app: the plans and subscriptions are rows of
+the operator organisation (`Samen.Billing.Platform`), and an organisation sees and starts its plan at `/plan`. The Billing suite
+(`--modules billing`, `/billing`) is for an organisation that bills its own customers, and it is not mounted by default.
+
+The app works from the first start. `mix setup` writes the plans of `lib/<app>/plans.ex` (example names and amounts: change them)
+and `/plan` lists them. Until both keys are set (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`) it says that payments are not set up,
+offers no button, and refuses an event; one key without the other refuses the start. A plan is on sale once its price variable
+holds the provider's price id and `mix <app>.plans.sync` ran. The generated `README.md` lists the steps in Stripe.
+
+A completed checkout and every later event of the subscription arrive signed at `POST /webhooks/stripe` and are written by
+`Samen.Billing.PlatformMirror`. Ask for a feature with `<App>.Plans.entitled?(org_id, :api_access)`: it is `false` for an
+organisation that has no subscription, does not pay, or whose paid period ended.
 
 ## The global abbrev registry (the deliberate coupling)
 

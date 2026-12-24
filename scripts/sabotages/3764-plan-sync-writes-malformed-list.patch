@@ -1,0 +1,19 @@
+# SABOTAGE: A malformed plan does not stop the list.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_test.exs
+# MUST_FAIL: RED: a malformed spec writes nothing; CONTROL: the same list without the fault is written
+diff --git a/samen_core/lib/samen/billing/platform.ex b/samen_core/lib/samen/billing/platform.ex
+index 7e28d7a7..7dc1c4f6 100644
+--- a/samen_core/lib/samen/billing/platform.ex
++++ b/samen_core/lib/samen/billing/platform.ex
+@@ -284,7 +284,7 @@ defmodule Samen.Billing.Platform do
+           true -> nil
+         end
+ 
+-      if problem, do: {:error, {:plan, spec[:key], problem}}
++      if problem == :never, do: {:error, {:plan, spec[:key], problem}}
+     end)
+   end
+ 

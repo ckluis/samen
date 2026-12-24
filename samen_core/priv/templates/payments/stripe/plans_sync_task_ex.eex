@@ -1,0 +1,26 @@
+defmodule Mix.Tasks.<%= task_module %>.Plans.Sync do
+  @shortdoc "Write the plans of <%= module %>.Plans to the database"
+  @moduledoc """
+  Write the plans of `<%= module %>.Plans` (`lib/<%= otp_app %>/plans.ex`) to the operator organisation's book.
+
+      mix <%= otp_app %>.plans.sync
+
+  Run it after every change of the plans or of a price variable; it writes only what differs, all or nothing. It names each
+  plan that has no price at the payment provider yet. It calls no provider. `mix setup` runs it too.
+  """
+  use Mix.Task
+
+  @impl Mix.Task
+  def run([]) do
+    # Only the repo and the key store: no endpoint, no job queues (the app's supervision tree is not started).
+    Mix.Task.run("app.config")
+    Samen.Identity.AccountBoot.start!(:<%= otp_app %>, <%= module %>.Repo)
+
+    case Samen.Billing.Platform.sync_command(<%= module %>.Plans.platform(), <%= module %>.Plans.all()) do
+      0 -> :ok
+      code -> exit({:shutdown, code})
+    end
+  end
+
+  def run(_args), do: Mix.raise("mix <%= otp_app %>.plans.sync takes no arguments")
+end

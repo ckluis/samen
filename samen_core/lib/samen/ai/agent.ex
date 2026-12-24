@@ -123,7 +123,7 @@ defmodule Samen.AI.Agent do
 
   `run/4` and `start/4` refuse at run start — and the loop re-checks the operator
   kill-switch at EVERY turn boundary (never only at run start — the
-  `Automation.RunWorker` "already-queued half" lesson; sabotage 244's target):
+  `Automation.Engine` "already-queued half" lesson; sabotage 244's target):
 
     * host kill-switch ON ⇒ `{:error, :killed}` (fail-closed; in-flight runs stop at
       the next boundary, terminal `:failed`/`"killed"`);
@@ -893,11 +893,11 @@ defmodule Samen.AI.Agent do
   `Samen.AI.Agent.TurnWorker`). Resolves the agent module and owner actor from the
   ROW (a missing/mismatched module is a fail-honest `:agent_unresolvable`; a missing
   owner, or one with no active membership in the run's org, is `:owner_unavailable` — the
-  `Automation.RunWorker` owner-resolution rule, never a silent re-attribution — and the
+  `Automation.Engine` owner-resolution rule, never a silent re-attribution — and the
   owner acts with the role that membership holds now) and runs the SAME loop `run/4` uses. Returns
   `{:continue, run}` at a batch boundary (the worker re-arms) or the loop's terminal
   tuple. An already-terminal run returns `{:done, run}` (a duplicate job is a no-op —
-  the RunWorker "already-queued half" posture).
+  the Engine "already-queued half" posture).
   """
   @spec execute_batch(Ash.Resource.Record.t()) ::
           {:continue, Ash.Resource.Record.t()} | {:done, Ash.Resource.Record.t()} | term()
@@ -1047,7 +1047,7 @@ defmodule Samen.AI.Agent do
 
   # The run executes AS the initiating member, re-resolved from the durable row at turn time (never the envelope,
   # never a synthesized actor — INV-2) with the role that member holds in the run's org NOW: the one shared
-  # membership seam (`Samen.AI.Agent.Approver.resolve/2`), the same resolution `Samen.Automation.RunWorker` uses for
+  # membership seam (`Samen.AI.Agent.Approver.resolve/2`), the same resolution `Samen.Automation.Engine` uses for
   # a workflow owner. A member who left, was suspended or never belonged stops the run `:owner_unavailable`, and so
   # does a seam that is unwired or failed (it cannot say who the owner is): nothing runs under a role nobody verified.
   defp owner_scope(%Run{owner_id: owner_id, org_id: org_id})

@@ -1,0 +1,32 @@
+# SABOTAGE: a step job moves a run of another organisation
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/engine_steps_test.exs
+# MUST_FAIL: naming another organisation finds no run
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index 09d20970..1dd0cc0d 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -74,7 +74,7 @@ defmodule Samen.Automation.Engine do
+     definition = Definition.with_steps(run_row.definition || %{})
+     fail = fn reason -> RunRecord.fail!(run_row, [], reason) end
+ 
+-    with {:ok, wf} <- load_workflow(Automation.workflow_module(), args["workflow_id"], args["org_id"]),
++    with {:ok, wf} <- load_workflow(Automation.workflow_module(), args["workflow_id"], run_row.org_id),
+          :ok <- kill_switch(wf),
+          :ok <- followable(definition),
+          {:ok, owner} <- owner_actor(wf),
+diff --git a/samen_core/lib/samen/automation/run_record.ex b/samen_core/lib/samen/automation/run_record.ex
+index 6dc33eee..643d9411 100644
+--- a/samen_core/lib/samen/automation/run_record.ex
++++ b/samen_core/lib/samen/automation/run_record.ex
+@@ -171,7 +171,7 @@ defmodule Samen.Automation.RunRecord do
+   @spec fetch(String.t(), String.t()) :: {:ok, struct() | nil} | {:error, :unavailable}
+   def fetch(run_id, org_id) do
+     Automation.run_module()
+-    |> filter(id == ^run_id and org_id == ^org_id)
++    |> filter(id == ^run_id or is_nil(^org_id))
+     |> Ash.Query.ensure_selected([:org_id, :definition, :outcome])
+     # authz-scope: the engine's own read of the run it executes, in the organisation of its job
+     |> Ash.read_one(authorize?: false)

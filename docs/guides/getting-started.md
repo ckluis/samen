@@ -65,7 +65,7 @@ abbrev already owned in `samen_core/priv/abbrev_registry.json`, refuses to gener
 On success it appends your abbrevs to that registry (append-only, permanent — commit
 the registry change alongside your app), then compiles the new app with
 `--warnings-as-errors` and dumps its two committed baselines: `schema.dict.json` (the
-drift check) and `api_contract.v1.json` (the API structural-break snapshot).
+drift check) and `api_contract.v1.json` (the API structural-break snapshot), with `openapi.v1.json` (the API as an OpenAPI document).
 
 ## 2 · Run the gate
 
@@ -104,7 +104,7 @@ harbor/
   priv/repo/migrations/          # substrate + catalog-in-tx resource migrations
   priv/{ci_bootstrap,anti_tautology_probe}.exs
   test/                          # record_vault, record_api, seeds_vault + support
-  schema.dict.json  api_contract.v1.json  ci.sh
+  schema.dict.json  api_contract.v1.json  openapi.v1.json  ci.sh
 ```
 
 Everything framework-shaped is **inherited, never copied**: the router mounts
@@ -127,7 +127,7 @@ rest as `vt_*` vault tokens, never plaintext (the gate's `seeds_vault_test` prov
 Open `http://localhost:4050`:
 
 - `/` — the signed-out page (the app's name, Sign in, Create account); `/home` — the signed-in landing; `/healthz` — liveness
-- `/billing?org=<the printed org id>` — the inherited Billing pages
+- `/records?org=<the printed org id>` — the record screen with the seeded rows
 - `/notifications?org=<org id>` — the notifications inbox
 - `/operator/accounts` — the ADR-010 operator plane
 - `/api/v1/records` — the JSON:API: key-less requests fail closed; a tenant API key
@@ -160,6 +160,10 @@ per-resource anti-tautology probe:
 - `test/marina_slip_vault_routing_test.exs` — the 🔒 field writes `vt_*`, plaintext nowhere
 - `test/marina_slip_catalog_parity_red_path_test.exs` — deleting a catalog row flips the verifier
 - `priv/marina_slip_anti_tautology_probe.exs` — proves the catalog red path is non-vacuous
+
+To get your own fields instead of the scaffold's, state them:
+`mix samen.gen.resource Slip berth:string:required price:money --scope Marina …`, and add one later with
+`mix samen.gen.field Slip free_from:date`. The types and rules are in [generators](generators.md#stating-the-fields).
 
 Then do what the post-app CI probe does: recompile, re-baseline the drift dict, re-run
 the gate — and, if you want the new table in your dev DB, migrate dev too:
@@ -207,6 +211,7 @@ Two honest ways out:
 
 ```bash
 MIX_ENV=test mix samen.verify.api_contract --version v1 --update
+MIX_ENV=test mix samen.verify.openapi --router HarborWeb.Api.Router --version v1 --update
 MIX_ENV=test bash ci.sh
 ```
 

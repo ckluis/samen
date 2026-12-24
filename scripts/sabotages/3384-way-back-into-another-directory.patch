@@ -1,0 +1,19 @@
+# SABOTAGE: the way back takes a key directory that is not the one imported
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_move_test.exs
+# MUST_FAIL: is refused into another directory, one that was used since, one whose master key does not open its keys, and on a restored database
+diff --git a/samen_core/lib/samen/kms/export.ex b/samen_core/lib/samen/kms/export.ex
+index 4530f657..1657526d 100644
+--- a/samen_core/lib/samen/kms/export.ex
++++ b/samen_core/lib/samen/kms/export.ex
+@@ -73,7 +73,7 @@ defmodule Samen.Kms.Export do
+          record = Move.record(repo),
+          :open <- Move.state(record),
+          {:ok, folder} <- KeyFolder.open(dir || record["dir"]),
+-         :ok <- if(folder.store_id == record["from"], do: :ok, else: {:error, {:other_folder, record["from"], folder.store_id}}),
++         :ok <- if(folder.store_id != nil, do: :ok, else: {:error, {:other_folder, record["from"], folder.store_id}}),
+          rows = Move.rows(repo),
+          :ok <- untouched(folder, rows) do
+       {:ok, folder, rows}

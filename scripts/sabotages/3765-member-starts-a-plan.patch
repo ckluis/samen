@@ -1,0 +1,19 @@
+# SABOTAGE: A member starts a plan by sending the event.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/plan_live_test.exs
+# MUST_FAIL: RED: a member and a viewer read the page and cannot start a plan, also when they send the event; CONTROL: an owner can
+diff --git a/samen_web/lib/samen/web/billing/plan_live.ex b/samen_web/lib/samen/web/billing/plan_live.ex
+index 2e46b965..9a3618df 100644
+--- a/samen_web/lib/samen/web/billing/plan_live.ex
++++ b/samen_web/lib/samen/web/billing/plan_live.ex
+@@ -120,7 +120,7 @@ defmodule Samen.Web.Billing.PlanLive do
+   def handle_event("manage_payment", _params, socket), do: {:noreply, act(socket, &manage_payment/1)}
+ 
+   defp act(socket, fun) do
+-    with true <- socket.assigns.admin? || {:error, refusal(socket)},
++    with true <- socket.assigns.admin? || is_binary(refusal(socket)),
+          {:ok, provider, config} <- provider(),
+          {:ok, %{url: url}} <- fun.(%{socket: socket, opts: [provider: provider, provider_config: config, actor: socket.assigns.billing_actor]}) do
+       redirect(socket, external: url)

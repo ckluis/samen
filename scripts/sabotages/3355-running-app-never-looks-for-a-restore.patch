@@ -1,0 +1,19 @@
+# SABOTAGE: a running app does not look whether its database was replaced
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_database_copy_test.exs
+# MUST_FAIL: looks with every pass over the database it started on, and a key store without such a record is never asked
+diff --git a/samen_core/lib/samen/kms/binding/refresher.ex b/samen_core/lib/samen/kms/binding/refresher.ex
+index 3d7af3f5..b5d7bee4 100644
+--- a/samen_core/lib/samen/kms/binding/refresher.ex
++++ b/samen_core/lib/samen/kms/binding/refresher.ex
+@@ -53,7 +53,7 @@ defmodule Samen.Kms.Binding.Refresher do
+   def handle_info({:DOWN, _ref, :process, pid, _reason}, state), do: {:noreply, %{state | notify: List.delete(state.notify, pid)}}
+ 
+   def handle_info(:pass, state) do
+-    if MapSet.size(state.repos) > 0, do: Samen.Kms.Fingerprint.refresh()
++    if MapSet.size(state.repos) < 0, do: Samen.Kms.Fingerprint.refresh()
+ 
+     for repo <- state.repos do
+       if Binding.refresh_due?(repo), do: Binding.refresh(repo)

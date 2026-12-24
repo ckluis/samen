@@ -34,7 +34,7 @@ defmodule Samen.Automation.Convert do
   defp count(workflow, report) do
     report = %{report | checked: report.checked + 1}
 
-    with {:ok, %{steps: steps, unknown: unknown}} <- Steps.from_flat(workflow),
+    with {:ok, %{steps: steps, unknown: unknown}} <- form(workflow),
          :ok <- Steps.Validate.shape(steps) do
       rows = for %{position: position} <- unknown, do: row(workflow, "action #{position} is of a kind this app does not register; it is kept")
       %{report | converts: report.converts + 1, unknown: Enum.reverse(rows) ++ report.unknown}
@@ -42,6 +42,13 @@ defmodule Samen.Automation.Convert do
       {:error, [problem | _]} -> %{report | refused: [row(workflow, Steps.Validate.message(problem)) | report.refused]}
       {:error, reason} -> %{report | refused: [row(workflow, to_string(reason)) | report.refused]}
     end
+  end
+
+  # A workflow of several steps has its form already; its list of actions only stands for it.
+  defp form(workflow) do
+    if Steps.mirror_of_steps() in List.wrap(workflow.actions),
+      do: with({:ok, steps} <- Steps.of_workflow(workflow), do: {:ok, %{steps: steps, unknown: []}}),
+      else: Steps.from_flat(workflow)
   end
 
   defp row(workflow, reason), do: %{id: workflow.id, org_id: workflow.org_id, reason: reason}

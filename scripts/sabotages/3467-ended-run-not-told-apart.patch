@@ -1,0 +1,19 @@
+# SABOTAGE: a run that has ended is judged as if it were open
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/advance_test.exs
+# MUST_FAIL: a step the definition does not have, and a run that has ended
+diff --git a/samen_core/lib/samen/automation/advance.ex b/samen_core/lib/samen/automation/advance.ex
+index ade15643..f22c4bd8 100644
+--- a/samen_core/lib/samen/automation/advance.ex
++++ b/samen_core/lib/samen/automation/advance.ex
+@@ -106,7 +106,7 @@ defmodule Samen.Automation.Advance do
+   end
+ 
+   defp seen(%{step_seq: seq, state: state}, seq) when state in @open, do: :ok
+-  defp seen(%{step_seq: seq}, seq), do: {:error, :finished}
++  defp seen(%{step_seq: seq}, seq), do: :ok
+   defp seen(_run, _seq), do: {:error, :stale_step}
+ 
+   # The organisation and the pinned definition never change, so they may be read later than the rest of the caller's copy.

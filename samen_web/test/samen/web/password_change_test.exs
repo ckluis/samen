@@ -16,6 +16,7 @@ defmodule Samen.Web.PasswordChangeTest do
   alias Samen.Web.Auth.{SessionSockets, Totp}
   alias Samen.Web.RateLimit
   alias Samen.WebTest.FormBrowser, as: Browser
+  alias Samen.WebTest.OpenWindow
   alias Samen.WebTest.Operator, as: Op
   alias Samen.WebTest.RoleHarness, as: H
   alias Samen.WebTest.SpineAccounts
@@ -26,8 +27,7 @@ defmodule Samen.Web.PasswordChangeTest do
   @new "a different long sentence"
 
   setup do
-    RateLimit.reset()
-    on_exit(&RateLimit.reset/0)
+    OpenWindow.pin!([:password_change_credential])
     H.wire_notices()
     H.setup_accounts()
   end
@@ -148,6 +148,7 @@ defmodule Samen.Web.PasswordChangeTest do
   end
 
   test "the sixth attempt in a minute is refused, also with the right password", ctx do
+    assert {5, _} = RateLimit.limit_for(:password_change_credential)
     login = H.log_in(ctx.member)
     for _ <- 1..5, do: assert(status(change(login, %{"current" => "wrong"})) == "wrong_password")
     assert status(change(login)) == "rate_limited"

@@ -69,6 +69,7 @@ defmodule Samen.Observability.FailureTest do
   # with an unlisted name fails, telling its author to decide: a write goes through `report_write/3`; only a failed
   # READ (a lookup, a probe, a scan, a resolve) is listed here.
   @read_ops ~w(
+    reference_options reference_titles platform_entitlement
     mail_recipient_resolve automation_recipient_membership run_worker_owner_membership live_events_compute live_telemetry_pseudonym live_telemetry_trace cdc_projection_non_pii_entries feature_flag_cache_get feature_flag_cache_start feature_flag_evaluate feature_flag_evaluate_config feature_flag_load param_filter pii_classify_registry pii_resolution_declared_keys pii_resolution_reveal pii_resolution_vault_rows replay_allowed_beam replay_buffer replay_decode_frame replay_flag_on replay_keep replay_player_list replay_player_load replay_pseudonym replay_resolver_prefetch replay_resolver_read replay_resolver_records replay_resolver_resolve replay_resolver_shredded replay_sanitize
     webhook_delivery_load_endpoint webhook_delivery_repo webhook_ingest_repo webhook_deliver_lookup
     subject_in_org_resource subject_in_org_lookup search_index_pii_read
@@ -93,7 +94,7 @@ defmodule Samen.Observability.FailureTest do
     no_plaintext_pii_registry non_pii_eligible_names oban_jobs_recent_scan oban_jobs_subject_scan oban_jobs_table_probe operator_plane_safe_get
     operator_plane_safe_read_by_org org_actor_resolve post_shred_replay_attest post_shred_replay_resolve
     public_status_read query_budget_check resolution_resolve resolution_resolve_org_id resolution_resolve_org_id_via_scan
-    resolution_resolve_via_org_scan resolution_scope_from_assignments resolution_scope_of reveal_orphan_scan reveal_pending_decided reveal_pending_enrich reveal_pending_for_org run_record_find_by_key
+    resolution_resolve_via_org_scan resolution_scope_from_assignments resolution_scope_of reveal_orphan_scan reveal_pending_decided reveal_pending_enrich reveal_pending_for_org run_record_fetch run_record_find_by_key
     run_worker_load_eligible run_worker_load_workflow run_worker_reread_subject schedule_advance_reload_org search_records_semantic sequence_receipt_lookup
     search_records_text single_node_state suspension_active_row suspension_status tool_result_pii_names
     tool_result_render_records tool_result_repo_of tool_surface_surfaces_for vault_key_column_probe

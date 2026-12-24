@@ -191,11 +191,11 @@ defmodule Samen.Automation.StepsTest do
 
       check all actions <- list_of(action, max_length: 10), conditions <- list_of(condition, max_length: 3) do
         workflow = %{actions: actions, conditions: conditions, resource_key: @target_key}
-        before = Definition.snapshot(workflow)
+        before = Definition.flat(workflow)
 
         assert {:ok, %{steps: [step] = steps, unknown: unknown}} = Steps.from_flat(workflow)
         assert step["config"]["actions"] == before["actions"]
-        assert Definition.snapshot(workflow)["conditions"] == conditions
+        assert %{"conditions" => ^conditions, "steps" => ^steps} = Definition.snapshot(workflow)
         assert Validate.shape(steps) == :ok
         assert Enum.map(unknown, & &1.position) == for({a, i} <- Enum.with_index(actions, 1), a["kind"] not in Action.kinds(), do: i)
       end
@@ -226,13 +226,13 @@ defmodule Samen.Automation.StepsTest do
       TestRepo.query!("UPDATE awf_workflow SET awf_actions = $1 WHERE awf_id = $2", [actions, Ecto.UUID.dump!(workflow.id)])
     end
 
-    test "no action accepts steps while the engine runs the list of actions", %{org: org} do
-      for %{accept: accept, name: name} <- Ash.Resource.Info.actions(Workflow), is_list(accept) do
-        assert :steps not in accept and :steps_from_digest not in accept, "#{name}"
-      end
+    test "the two actions a person saves with accept steps; none accepts the digest, which is the engine's own", %{org: org} do
+      accepting = fn name -> for %{accept: accept} = action <- Ash.Resource.Info.actions(Workflow), is_list(accept), name in accept, do: action.name end
+      assert Enum.sort(accepting.(:steps)) == [:create, :update]
+      assert accepting.(:steps_from_digest) == []
 
-      assert {:error, _} = create(org, %{steps: [actions("a", "end")]})
-      assert {:ok, %{steps: nil, steps_from_digest: nil}} = create(org, %{})
+      assert {:ok, %{steps: [%{"key" => "a"}]}} = create(org, %{steps: [actions("a", "end")]})
+      assert {:error, _} = create(org, %{steps_from_digest: "x"})
     end
 
     test "the resource checks steps on every write, and stores them as they were given", %{org: org} do

@@ -1,0 +1,19 @@
+# SABOTAGE: A field with a personal name and a type the gate does not judge is taken without a decision.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_field_spec_test.exs
+# MUST_FAIL: for a type the gate does not judge by name, the person decides
+diff --git a/samen_core/lib/samen/gen/field_spec.ex b/samen_core/lib/samen/gen/field_spec.ex
+index 34aeb16a..2aec96a8 100644
+--- a/samen_core/lib/samen/gen/field_spec.ex
++++ b/samen_core/lib/samen/gen/field_spec.ex
+@@ -306,7 +306,7 @@ defmodule Samen.Gen.FieldSpec do
+       personal? and f.type in @judged_by_name ->
+         refuse!(spec, "#{looks_personal(f)}. Write `#{f.name}:#{f.type}:vault`; the gate refuses it in clear")
+ 
+-      personal? and not f.clear? ->
++      personal? and f.clear? and f.vault? ->
+         vault = if f.type in @vaultable, do: "`#{f.name}:#{f.type}:vault` to keep it in the vault, or ", else: ""
+         refuse!(spec, "#{looks_personal(f)}. Write #{vault}`:clear` at the end if it is not")
+ 

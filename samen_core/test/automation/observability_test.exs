@@ -64,7 +64,7 @@ defmodule Samen.Automation.ObservabilityTest do
   alias Samen.Automation.{Health, RunRecord}
   alias Samen.Automation.ObservabilityTest.SuppressAll
   alias Samen.OperatorPlane.Actor
-  alias SamenCore.Support.AutomationFixture.{Run, Target, Workflow}
+  alias SamenCore.Support.AutomationFixture.{Run, Target, Transition, Workflow}
   alias SamenCore.Support.NotificationFixture.Notification
   alias SamenCore.TestRepo
 
@@ -98,6 +98,7 @@ defmodule Samen.Automation.ObservabilityTest do
     Application.put_env(:samen_core, Samen.Automation,
       workflow_module: Workflow,
       run_module: Run,
+      transition_module: Transition,
       repo: TestRepo
     )
 
@@ -1070,10 +1071,10 @@ defmodule Samen.Automation.ObservabilityTest do
     wrapped = fn errors -> Reactor.Error.Invalid.exception(errors: errors) end
 
     # POSITIVE CONTROL
-    assert {[_], :write_failed} = Samen.Automation.RunWorker.failure_summary(wrapped.([run_error]))
+    assert {[_], :write_failed} = Samen.Automation.Engine.failure_summary(wrapped.([run_error]))
 
     # undo errors come FIRST in Reactor's error list
-    assert {_outs, :write_failed} = Samen.Automation.RunWorker.failure_summary(wrapped.([undo_error, run_error]))
+    assert {_outs, :write_failed} = Samen.Automation.Engine.failure_summary(wrapped.([undo_error, run_error]))
   end
 
   # Fails AFTER the compensable action ran, having first put the world into the state under test.
@@ -1446,7 +1447,7 @@ defmodule Samen.Automation.ObservabilityTest do
     started
   end
 
-  defp drain, do: Oban.drain_queue(queue: :automation, with_recursion: true)
+  defp drain, do: SamenCore.Support.AutomationDrain.all()
 
   # A bare `%Oban.Job{}` defaults to `attempt: 0, max_attempts: 20`, so a subject read that RAISES would be retried
   # forever and never reach the last-attempt finalize. Production numbering starts at 1 with the worker's `max_attempts: 3`.

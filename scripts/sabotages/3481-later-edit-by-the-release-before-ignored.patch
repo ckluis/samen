@@ -1,0 +1,19 @@
+# SABOTAGE: an edit the release before saved is not what runs
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/engine_steps_test.exs
+# MUST_FAIL: a list the other saved after the steps is the newer one; an untouched row runs its steps
+diff --git a/samen_core/lib/samen/automation/steps.ex b/samen_core/lib/samen/automation/steps.ex
+index a51514aa..a7cb4d5b 100644
+--- a/samen_core/lib/samen/automation/steps.ex
++++ b/samen_core/lib/samen/automation/steps.ex
+@@ -91,7 +91,7 @@ defmodule Samen.Automation.Steps do
+         cond do
+           Definition.flat(%{actions: mirror(steps)})["actions"] == actions -> {:ok, steps}
+           is_list(actions) and @mirror_of_steps in actions -> {:error, :two_versions}
+-          true -> flat_steps(workflow)
++          true -> {:ok, steps}
+         end
+ 
+       _none ->

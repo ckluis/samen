@@ -115,7 +115,15 @@ samen_core/lib/samen/kms/binding.ex	samen_core	test/kms_binding_test.exs
 samen_core/lib/samen/kms/keyring.ex	samen_core	test/kms_keyring_test.exs
 samen_core/lib/samen/kms/database_backed.ex	samen_core	test/kms_database_backed_test.exs test/kms_database_backed_commit_test.exs test/kms_conformance_test.exs
 samen_core/lib/samen/kms/store_check.ex	samen_core	test/verify_kms_store_test.exs
+samen_core/lib/samen/kms/store_health.ex	samen_core	test/kms_start_check_test.exs
+samen_core/lib/samen/kms/fingerprint.ex	samen_core	test/kms_database_copy_test.exs
 samen_core/lib/samen/kms/store_schema/v01.ex	samen_core	test/schema/kms_store_schema_test.exs
+samen_core/lib/samen/kms/store_schema/v02.ex	samen_core	test/schema/kms_store_schema_test.exs
+samen_core/lib/samen/kms/rotation.ex	samen_core	test/kms_rotation_test.exs
+samen_core/lib/samen/kms/key_folder.ex	samen_core	test/kms_move_test.exs
+samen_core/lib/samen/kms/move.ex	samen_core	test/kms_move_test.exs
+samen_core/lib/samen/kms/import.ex	samen_core	test/kms_move_test.exs
+samen_core/lib/samen/kms/export.ex	samen_core	test/kms_move_test.exs
 samen_web/lib/samen/web/records.ex	samen_web	test/samen/web/records_surface_test.exs
 samen_web/lib/samen/web/settings/reveal_decision.ex	samen_web	test/samen/web/reveal_decision_test.exs
 samen_core/lib/samen/suite/names.ex	samen_core	test/suite/names_test.exs test/suite/recorded_names_test.exs test/suite/former_names_test.exs test/suite/identity_test.exs

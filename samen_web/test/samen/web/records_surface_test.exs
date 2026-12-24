@@ -310,6 +310,21 @@ defmodule Samen.Web.RecordsSurfaceTest do
     assert Enum.find(Samen.Web.Records.columns(Item), &(&1.name == :secret)).pii?
   end
 
+  defmodule KeptBack do
+    @moduledoc false
+    use Ash.Resource, domain: nil, validate_domain_inclusion?: false
+
+    attributes do
+      uuid_primary_key :id
+      attribute :title, :string, public?: true
+      attribute :internal_note, :string, public?: false
+    end
+  end
+
+  test "an attribute the resource does not make public is no column" do
+    assert Enum.map(Samen.Web.Records.columns(KeptBack), & &1.name) == [:title]
+  end
+
   # -- the operator's own fields (`Samen.OperatorFields`): `x_limit` is the operator's, the other two are the organisation's ----------
 
   test "every operator's field is a column under its declared label; only the ones people write are on the form", %{owner: owner, org_id: org_id} do

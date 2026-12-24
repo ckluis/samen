@@ -35,6 +35,7 @@ defmodule Samen.UI.Routes do
     {:support, "Support", Samen.Web.Support.TicketsLive, true},
     {:marketing, "Marketing", Samen.Web.Marketing.CampaignsLive, true},
     {:settings, "Settings", Samen.Web.Settings.ProfileLive, true},
+    {:plan, "Plan", Samen.Web.Billing.PlanLive, false},
     {:automation, "Automation", Samen.Web.Automation.BuilderLive, true},
     {:search, "Search", Samen.Web.Search.SearchLive, true},
     {:files, "Files", Samen.Web.Files.UploadLive, false},

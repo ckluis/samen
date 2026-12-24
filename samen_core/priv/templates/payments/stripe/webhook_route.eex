@@ -1,0 +1,7 @@
+
+
+  # The payment provider's events (`POST /webhooks/stripe`), outside the browser pipeline: no session and no CSRF token,
+  # each request is checked by its signature (`Samen.Web.Webhook.Ingress`).
+  scope "/" do
+    samen_webhook_routes()
+  end

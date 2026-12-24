@@ -278,6 +278,29 @@ defmodule Samen.Web.AutomationBuilderLiveTest do
       {person, scope}
     end
 
+    test "of several steps shows how many it has and offers no list to edit; one of a single step does", %{org_id: org_id} do
+      notify = %{"kind" => "notify"}
+      step = fn key, to -> %{"key" => key, "kind" => "actions", "title" => nil, "config" => %{"actions" => [notify]}, "outcomes" => [%{"key" => "ok", "label" => nil, "to" => to}, %{"key" => "failed", "label" => nil, "to" => "end_failed"}]} end
+      {_person, scope} = person_socket(org_id)
+      [several, single] = for _ <- 1..2, do: create_workflow!(org_id)
+      {:ok, _} = Reads.update_workflow(mount(), scope, several.id, %{steps: [step.("a", "b"), step.("b", "end")]})
+      {:ok, _} = Reads.update_workflow(mount(), scope, single.id, %{steps: [step.("a", "end")]})
+
+      socket = mount_socket(org_id)
+      assert html(socket) =~ "2 steps"
+      page = socket |> event("edit_workflow", %{"id" => to_string(several.id)}) |> html()
+      assert page =~ "workflow-steps-note"
+      refute page =~ "action-form" or page =~ "workflow-actions"
+      assert {:error, _} = Reads.add_action(mount(), scope, several.id, notify)
+      assert length(reload!(several.id).steps) == 2
+
+      page = socket |> event("edit_workflow", %{"id" => to_string(single.id)}) |> html()
+      assert page =~ "action-form" and page =~ "workflow-actions"
+      refute page =~ "workflow-steps-note"
+      assert {:ok, _} = Reads.add_action(mount(), scope, single.id, notify)
+      assert [%{"key" => "a", "config" => %{"actions" => [_, _]}}] = reload!(single.id).steps
+    end
+
     test "it is owned by the person who creates it, and an owner it already has is kept", %{org_id: org_id} do
       {person, scope} = person_socket(org_id)
       {:ok, wf} = Reads.create_workflow(mount(), scope, %{name: "mine", trigger_kind: :manual})

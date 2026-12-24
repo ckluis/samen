@@ -1,0 +1,19 @@
+# SABOTAGE: any member of the organisation moves a run past the engine
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/advance_test.exs
+# MUST_FAIL: no actor moves a run, opens one or writes the history
+diff --git a/samen_core/lib/samen/scopes/automation/blueprint.ex b/samen_core/lib/samen/scopes/automation/blueprint.ex
+index 96237f2c..bf2250c0 100644
+--- a/samen_core/lib/samen/scopes/automation/blueprint.ex
++++ b/samen_core/lib/samen/scopes/automation/blueprint.ex
+@@ -988,7 +988,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
+           # surface. Reads are org-scoped for both planes that consume this log.
+           # No actor writes it (the bypass this replaces let every actor create and update run rows).
+           policy action_type([:create, :update]) do
+-            forbid_if(always())
++            authorize_if(always())
+           end
+ 
+           policy action_type(:read) do

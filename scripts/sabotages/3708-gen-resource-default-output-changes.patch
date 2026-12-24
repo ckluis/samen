@@ -1,0 +1,19 @@
+# SABOTAGE: The scaffold without field specs changes unnoticed.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_resource_default_output_test.exs
+# MUST_FAIL: without field specs every flag combination writes the recorded bytes
+diff --git a/samen_core/lib/samen/gen/post_templates.ex b/samen_core/lib/samen/gen/post_templates.ex
+index 3921f873..4c8f5b5c 100644
+--- a/samen_core/lib/samen/gen/post_templates.ex
++++ b/samen_core/lib/samen/gen/post_templates.ex
+@@ -207,7 +207,7 @@ defmodule Samen.Gen.PostTemplates do
+ 
+         attribute(:label, :string,
+           public?: true,
+-          description: "Optional secondary label for the entry; free text with no enforced format."
++          description: "Second label for the entry; free text with no enforced format."
+         )
+ 
+         # Bounded enum — a config-row status, NOT a freeform string (CDC-safe; no

@@ -6,13 +6,40 @@ defmodule Samen.Automation.ActionStep do
   completed steps in reverse) → the run finalizes `:failed`. An action **failure
   never crashes the engine** — it is a value, not a raise. Even a raising action is
   caught by Reactor and turned into a step error.
+
+  ## The order of undo
+
+  Reactor says when finished steps are undone; which one is next is decided here. Reactor starts with the step that ran
+  first. An action may build on what the one before it made, so the engine undoes the action that ran LAST first:
+  each finished action goes on a stack, and each undo Reactor asks for takes the top one. A run executes in one process
+  (`Samen.Automation.Recorder`), so the stack is the process's own; `with_undo_stack/1` gives every run an empty one.
   """
   use Reactor.Step
 
   alias Samen.Automation.Action
 
+  @finished :samen_automation_finished_actions
+
+  @doc false
+  def with_undo_stack(fun) do
+    outer = Process.put(@finished, [])
+
+    try do
+      fun.()
+    after
+      if outer, do: Process.put(@finished, outer), else: Process.delete(@finished)
+    end
+  end
+
   @impl true
   def run(arguments, _context, _options) do
+    with {:ok, outcome} <- run_action(arguments) do
+      Process.put(@finished, [{outcome, arguments} | Process.get(@finished, [])])
+      {:ok, outcome}
+    end
+  end
+
+  defp run_action(arguments) do
     action = arguments[:action] || %{}
     ctx = arguments[:ctx]
     index = arguments[:index] || 0
@@ -42,6 +69,17 @@ defmodule Samen.Automation.ActionStep do
 
   @impl true
   def undo(value, arguments, _context, _options) do
+    case Process.get(@finished, []) do
+      [{last_value, last_arguments} | earlier] ->
+        Process.put(@finished, earlier)
+        undo_action(last_value, last_arguments)
+
+      [] ->
+        undo_action(value, arguments)
+    end
+  end
+
+  defp undo_action(value, arguments) do
     action = arguments[:action] || %{}
     ctx = arguments[:ctx]
     kind = action["kind"] || action[:kind]
@@ -69,7 +107,7 @@ defmodule Samen.Automation.ActionStep do
 
   # Reactor's `undo/4` contract: `{:error, reason}` is wrapped in an `UndoStepError`, stacked with the run's own
   # errors, the remaining steps are STILL undone, and the run returns the combined error. The reason is a BOUNDED
-  # outcome (never the action's error, which may carry free text), so `RunWorker` stamps it into the Run's outcome:
+  # outcome (never the action's error, which may carry free text), so `Engine` stamps it into the Run's outcome:
   # the created record that was left behind is on the run, not only in a log line.
   defp compensation_failed(arguments, action, kind) do
     kind = kind || action["kind"] || action[:kind]
@@ -110,7 +148,7 @@ defmodule Samen.Automation.Compile do
   list (bounded — `%{index, kind, status, duration_ms, ...}`), or `{:error, reason}`
   when an action failed (completed steps are compensated first; `reason` is whatever
   shape Reactor's own step-error propagation produces — callers must not assume a
-  fixed shape, see `Samen.Automation.RunWorker`'s defensive extraction).
+  fixed shape, see `Samen.Automation.Engine`'s defensive extraction).
 
   `Samen.Automation.Recorder` (ADR-039 §8.1) is attached as a Reactor middleware on
   every built reactor — it stamps each action step's `duration_ms` onto its outcome
@@ -118,7 +156,7 @@ defmodule Samen.Automation.Compile do
   """
 
   alias Reactor.Argument
-  alias Samen.Automation.{Condition, Context}
+  alias Samen.Automation.{ActionStep, Condition, Context}
 
   @doc """
   Build + run the reactor for a workflow's actions against a fire-time context.
@@ -136,7 +174,7 @@ defmodule Samen.Automation.Compile do
     else
       case build(actions, ctx) do
         {:ok, reactor} ->
-          case Reactor.run(reactor, %{}, %{}, async?: false) do
+          case ActionStep.with_undo_stack(fn -> Reactor.run(reactor, %{}, %{}, async?: false) end) do
             {:ok, outcomes} -> {:ok, List.wrap(outcomes)}
             {:error, reason} -> {:error, reason}
           end

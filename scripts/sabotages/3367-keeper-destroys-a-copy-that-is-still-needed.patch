@@ -1,0 +1,19 @@
+# SABOTAGE: a keeper is told to go on and destroy the old copy while backups still need it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_rotation_test.exs
+# MUST_FAIL: is retired after both have shown the new one, the backups have expired, it is out of the app and both have destroyed it
+diff --git a/samen_core/lib/samen/kms/rotation.ex b/samen_core/lib/samen/kms/rotation.ex
+index 15e3a344..cfdc04c5 100644
+--- a/samen_core/lib/samen/kms/rotation.ex
++++ b/samen_core/lib/samen/kms/rotation.ex
+@@ -241,7 +241,7 @@ defmodule Samen.Kms.Rotation do
+   defp may_say(repo, version, :destroyed, opts) do
+     case obstacles(repo, version, opts) |> Enum.reject(&match?({:copies_not_destroyed, _}, &1)) do
+       [] -> :ok
+-      obstacles -> {:error, {:obstacles, obstacles}}
++      _obstacles -> :ok
+     end
+   end
+ 

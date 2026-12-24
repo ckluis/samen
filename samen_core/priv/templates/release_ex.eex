@@ -64,7 +64,7 @@ defmodule <%= module %>.Release do
   end
 
   @doc "Release form of `mix <%= otp_app %>.member.add`: a person joins an organisation that exists."
-  def member_add(args) when is_list(args), do: server_command(args, &Samen.Identity.AccountCommand.member_add(&1, &2, &3, @opts))
+  def member_add(args) when is_list(args), do: server_command(args, &Samen.Identity.AccountCommand.member_add(&1, &2, &3, @opts))<%= payments_release %>
 
   @doc "Release form of `mix <%= otp_app %>.kms.report` (read-only)."
   def kms_report(args) when is_list(args), do: kms_command(:report, args)

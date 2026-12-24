@@ -1,0 +1,19 @@
+# SABOTAGE: a key is saved by the rotation although its row changed since it was read
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_rotation_test.exs
+# MUST_FAIL: leaves a person erased while it runs erased
+diff --git a/samen_core/lib/samen/kms/rotation.ex b/samen_core/lib/samen/kms/rotation.ex
+index c7a2ccbd..7ed2bdfb 100644
+--- a/samen_core/lib/samen/kms/rotation.ex
++++ b/samen_core/lib/samen/kms/rotation.ex
+@@ -146,7 +146,7 @@ defmodule Samen.Kms.Rotation do
+       saved =
+         repo.update_all(
+           # an erased row has no wrapped key, and no two wraps are the same bytes
+-          from(k in SubjectKeyRow, where: k.subject_id == ^row.subject_id and k.wrapped_key == ^row.wrapped_key),
++          from(k in SubjectKeyRow, where: k.subject_id == ^row.subject_id),
+           [set: [wrapped_key: wrapped, version: to]],
+           @quiet
+         )

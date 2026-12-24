@@ -51,6 +51,16 @@ defmodule Samen.AccountCreateReachTest do
     samen_core/priv/templates/kms_erasure_list_task_ex.eex
     samen_core/lib/samen/kms/after_restore.ex
     samen_core/lib/samen/kms/erasure_list.ex
+    samen_core/lib/samen/kms/rotation.ex
+    samen_core/lib/samen/kms/rotation/command.ex
+    samen_core/lib/mix/tasks/samen.kms.rotation.ex
+    samen_core/lib/samen/kms/move.ex
+    samen_core/lib/samen/kms/import.ex
+    samen_core/lib/samen/kms/export.ex
+    samen_core/lib/samen/kms/move/command.ex
+    samen_core/lib/mix/tasks/samen.kms.import.ex
+    samen_core/lib/mix/tasks/samen.kms.export.ex
+    samen_core/lib/samen/kms/binding.ex
     samen_core/priv/templates/release_ex.eex
   )
   @kms_named_in ~w(samen_core/lib/samen/gen/templates.ex samen_core/priv/templates/deploy_runbook.eex)
@@ -76,7 +86,15 @@ defmodule Samen.AccountCreateReachTest do
     # commands as prose; neither calls them
     "accept_lost_keys" => @kms_named_in ++ @kms_command_files,
     "reshred" => @kms_named_in ++ @kms_command_files,
-    "after_restore" => @kms_named_in ++ @kms_command_files
+    # changing and retiring the master key
+    "rotation" => @kms_command_files,
+    # moving the keys to another store, and the one function that binds a database to another store
+    "move" => ["samen_core/lib/mix/tasks/samen.doctor.ex", "samen_core/lib/samen/kms/database_backed.ex" | @kms_command_files],
+    # the start check names the command in what it prints, and the scheduled copy reads the erasure list and stores it; neither
+    # applies an erasure
+    "after_restore" =>
+      ~w(samen_core/lib/samen/kms/fingerprint.ex samen_core/lib/samen/kms/erasure_list/export_worker.ex samen_core/lib/samen/jobs.ex) ++
+        @kms_named_in ++ @kms_command_files
   }
 
   @tokens %{
@@ -92,6 +110,8 @@ defmodule Samen.AccountCreateReachTest do
     "Reconcile" => ~r/\bReconcile\b/,
     "accept_lost_keys" => ~r/\baccept_lost_keys\b/,
     "reshred" => ~r/\breshred\b/,
+    "rotation" => ~r/\bKms\.Rotation\b|\bRotation\.\w|:rotation\b|\bkms_rotation\b/,
+    "move" => ~r/\bKms\.(?:Move|Import|Export)\b|\b(?:Import|Export)\.(?:run!|close!)|\brebind\(|\bkms_(?:import|export)\(/,
     "after_restore" => ~r/\b(?:after_restore|AfterRestore|erasure_list|ErasureList)\b/
   }
 
@@ -198,6 +218,10 @@ defmodule Samen.AccountCreateReachTest do
     "Reconcile apply" => "apply(Samen.Kms.Reconcile, :reshred!, [repo, 1])",
     "reshred call" => "Samen.Kms.shred_all.reshred(repo)",
     "after_restore call" => "Samen.Kms.AfterRestore.reapply!(repo, :database, 1, set)",
+    "rotation call" => "Samen.Kms.Rotation.retire!(repo, version)",
+    "import call" => "Samen.Kms.Import.run!(repo, dir, consent)",
+    "a change of the binding" => "Binding.rebind(repo, from, to)",
+    "rotation command" => "command(:rotation, args, io, opts)",
     "accept_lost_keys capture" => "f = &Keys.accept_lost_keys!/2",
     "inside ~H" => "def render(assigns) do\n  ~H\"\"\"\n  <p>{Samen.Identity.AccountCreate.credential_id(a, b)}</p>\n  \"\"\"\nend",
     "after a # inside a string" => ~S|x = "a # b"; Samen.Identity.AccountCreate.create(a, b)|,

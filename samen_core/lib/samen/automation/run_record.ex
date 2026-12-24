@@ -1,7 +1,7 @@
 defmodule Samen.Automation.RunRecord do
   @moduledoc """
   The `Automation.Run` row lifecycle (ADR-039 §8.1/§4.6 tier 2; T42). The ONLY
-  writer of Run rows — called from `Samen.Automation.RunWorker`,
+  writer of Run rows — called from `Samen.Automation.Engine`,
   `Samen.Automation.DispatchWorker` (the no-enqueue skips, §4.7 guards 1-2), and
   `Samen.Automation.Breaker` (the rate-trip skip, §4.7 guard 3). Every write runs
   `authorize?: false` — Run's own policies bypass create/update entirely
@@ -15,7 +15,7 @@ defmodule Samen.Automation.RunRecord do
   or a no-op, reported by name.
 
   The row is also the claim on the work. `claim/1` moves `:queued` to `:running`
-  under a compare-and-set, and `Samen.Automation.RunWorker` runs the actions only
+  under a compare-and-set, and `Samen.Automation.Engine` runs the actions only
   after it answered `{:ok, _}`. A host without a run log has no row to claim and
   keeps Oban's uniqueness alone.
 
@@ -40,7 +40,7 @@ defmodule Samen.Automation.RunRecord do
   import Ash.Query
 
   alias Samen.Automation
-  alias Samen.Automation.Definition
+  alias Samen.Automation.{Definition, ErrorKind}
 
   @doc "The tier-2 dedupe key (ADR-039 §4.6): sha256(workflow_id <> event_id), hex."
   @spec dispatch_key(String.t() | nil, String.t() | nil) :: String.t()
@@ -70,7 +70,7 @@ defmodule Samen.Automation.RunRecord do
     key = dispatch_key(to_string(wf.id), args["event_id"])
     # The envelope's own org_id (ADR-039 §4.2, always present) — preferred
     # over `wf.org_id`, which is not guaranteed selected on every caller's
-    # struct (only `RunWorker.load_workflow/2` explicitly ensures it).
+    # struct (only `Engine.load_workflow/3` explicitly ensures it).
     org_id = args["org_id"] || safe_org_id(wf)
 
     run_mod
@@ -143,13 +143,15 @@ defmodule Samen.Automation.RunRecord do
 
   def claim(%{state: state}) when state != :queued, do: {:error, :already_started}
 
-  def claim(run) do
+  def claim(run), do: compare_and_set(run, :start, %{})
+
+  defp compare_and_set(run, action, params) do
     run
-    |> Ash.Changeset.for_update(:start, %{}, authorize?: false)
+    |> Ash.Changeset.for_update(action, params, authorize?: false)
     |> Ash.update(authorize?: false)
     |> case do
-      {:ok, run} ->
-        {:ok, run}
+      {:ok, moved} ->
+        {:ok, %{moved | org_id: run.org_id}}
 
       {:error, reason} ->
         if stale?(reason) do
@@ -165,9 +167,36 @@ defmodule Samen.Automation.RunRecord do
       {:error, :unavailable}
   end
 
+  @doc "The run a step job names, in its organisation, with what the engine needs of it. `{:ok, nil}` when there is none."
+  @spec fetch(String.t(), String.t()) :: {:ok, struct() | nil} | {:error, :unavailable}
+  def fetch(run_id, org_id) do
+    Automation.run_module()
+    |> filter(id == ^run_id and org_id == ^org_id)
+    |> Ash.Query.ensure_selected([:org_id, :definition, :outcome])
+    # authz-scope: the engine's own read of the run it executes, in the organisation of its job
+    |> Ash.read_one(authorize?: false)
+    |> case do
+      {:ok, run} ->
+        {:ok, run}
+
+      {:error, reason} ->
+        Samen.Observability.Failure.report(:run_record_fetch, org_id, reason)
+        {:error, :unavailable}
+    end
+  end
+
+  @doc """
+  Begin the step a run has moved to: give it its lease, only while the stored row is still at this move and nobody has
+  begun it. One caller gets `{:ok, run}` and may run the step's actions; the errors are those of `claim/1`.
+  """
+  @spec begin_step(struct(), DateTime.t()) :: {:ok, struct()} | {:error, :already_started | :unavailable}
+  def begin_step(run, lease_until), do: compare_and_set(run, :begin_step, %{lease_until: lease_until})
+
   # The compare-and-set matched no row: the stored state is no longer the one this copy was read with.
-  defp stale?(%{errors: errors}) when is_list(errors), do: Enum.any?(errors, &match?(%Ash.Error.Changes.StaleRecord{}, &1))
-  defp stale?(_other), do: false
+  @doc false
+  @spec stale?(term()) :: boolean()
+  def stale?(%{errors: errors}) when is_list(errors), do: Enum.any?(errors, &match?(%Ash.Error.Changes.StaleRecord{}, &1))
+  def stale?(_other), do: false
 
   @doc """
   Finalize a run `:skipped` with a bounded reason (ADR-039 §8.1 reason set).
@@ -198,8 +227,12 @@ defmodule Samen.Automation.RunRecord do
   def fail!(nil, _outcomes, _error_kind), do: :ok
 
   def fail!(run, outcomes, error_kind) do
-    finalize(run, :failed, bounded_outcomes(outcomes), error_kind || :action_failed)
+    finalize(run, :failed, done(run.outcome) ++ bounded_outcomes(outcomes), error_kind || :action_failed)
   end
+
+  # What the steps before this one did stays on the run.
+  defp done(outcome) when is_list(outcome), do: outcome
+  defp done(_none), do: []
 
   # A finalize that fails leaves the Run `:running` until `Samen.Automation.RunRecoveryWorker` ends it, so it is reported by
   # NAME, never swallowed: the operation, the run's org and the error/exception module names. Never the reason's value or an
@@ -226,44 +259,16 @@ defmodule Samen.Automation.RunRecord do
       :ok
   end
 
-  # Mirrors the Run resource's `error_kind` closed `one_of` set exactly
-  # (`Samen.Scopes.Automation.Blueprint.define_run/5`) — an unrecognized atom
-  # (e.g. a host-registered custom action's own error_kind, ADR-039 §5.1's
-  # host-extendable registry) degrades to `:action_failed` rather than
-  # rejecting the whole finalize write.
-  @known_error_kinds MapSet.new(~w(
-    conditions_unmet invalid_conditions killed loop depth_exceeded rate_tripped
-    owner_unavailable action_failed internal_error raised unknown_action_kind
-    adapter_unconfigured escalate_unwired https_required invalid_assigns
-    invalid_at_attribute invalid_attribute invalid_attrs invalid_chain
-    invalid_config invalid_deadline_minutes invalid_event_type invalid_include
-    invalid_offset_minutes invalid_recipient invalid_schedule invalid_scheme
-    invalid_tag invalid_template_key invalid_to invalid_url invalid_user_id
-    missing_resource_key missing_schedule no_automation_module no_recipient
-    no_subject_record no_tag_surface no_webhook_secret not_found nxdomain
-    reminder_unwired ssrf_blocked suppressed unauthorized unknown_resource
-    write_failed
-  )a)
+  @known_kind_names Enum.map(ErrorKind.all(), &Atom.to_string/1)
 
-  @known_kind_names Enum.map(@known_error_kinds, &Atom.to_string/1)
-
-  @doc """
-  The bounded `error_kind` the Run row stores for ANY value an action answered: a known atom as itself, everything else
-  (an unrecognized atom, a tuple, a string, a map) `:action_failed`. The one bound, shared with the worker's log line.
-  """
+  @doc "The `error_kind` the Run row stores for any value an action answered (`Samen.Automation.ErrorKind.bound/1`). The one bound, shared with the worker's log line."
   @spec safe_error_kind(term()) :: atom() | nil
-  def safe_error_kind(nil), do: nil
-
-  def safe_error_kind(k) when is_atom(k) do
-    if MapSet.member?(@known_error_kinds, k), do: k, else: :action_failed
-  end
-
-  def safe_error_kind(_), do: :action_failed
+  defdelegate safe_error_kind(kind), to: ErrorKind, as: :bound
 
   # Outcomes must stay bounded (ids/enums/numbers only, ADR-039 §5.1) — the
   # PERSISTENCE boundary, so this is default-DENY (an explicit key ALLOWLIST),
   # not a blocklist. `Compile.run/2` deliberately does not commit to one error
-  # shape (see RunWorker's failure extraction) — a caller could hand this a
+  # shape (see Engine's failure extraction) — a caller could hand this a
   # list containing a raw Reactor/Exception STRUCT rather than the plain map
   # `ActionStep` normally produces. A struct is technically `is_map?/1` true,
   # so `plain_map?/1` additionally refuses anything carrying `__struct__` —
@@ -275,7 +280,9 @@ defmodule Samen.Automation.RunRecord do
   @allowed_outcome_keys ~w(index kind status error_kind meta duration_ms)a
   @allowed_outcome_keys_str Enum.map(@allowed_outcome_keys, &Atom.to_string/1)
 
-  defp bounded_outcomes(outcomes) when is_list(outcomes) do
+  @doc false
+  @spec bounded_outcomes(term()) :: [map()]
+  def bounded_outcomes(outcomes) when is_list(outcomes) do
     outcomes
     |> Enum.filter(&plain_map?/1)
     |> Enum.map(&Map.take(&1, @allowed_outcome_keys ++ @allowed_outcome_keys_str))
@@ -283,7 +290,7 @@ defmodule Samen.Automation.RunRecord do
     |> Enum.map(&bound_outcome_meta/1)
   end
 
-  defp bounded_outcomes(_), do: []
+  def bounded_outcomes(_), do: []
 
   # A host action may answer ANY term as its error kind (`{:upstream_rejected, "jane@example.test"}`). A tuple cannot be
   # encoded into the jsonb outcome (the whole finalize failed, leaving the run `:running` for good) and a string would

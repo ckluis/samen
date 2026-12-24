@@ -1,0 +1,391 @@
+{
+  "components": {
+    "responses": {
+      "400": {
+        "content": {
+          "application/vnd.api+json": {
+            "schema": {
+              "$ref": "#/components/schemas/samen.Errors"
+            }
+          }
+        },
+        "description": "The request is not one this route takes (invalid_sort, invalid_filter, page_refused)."
+      },
+      "403": {
+        "content": {
+          "application/vnd.api+json": {
+            "schema": {
+              "$ref": "#/components/schemas/samen.Errors"
+            }
+          }
+        },
+        "description": "No valid API key, or a key that may not do this."
+      },
+      "404": {
+        "content": {
+          "application/vnd.api+json": {
+            "schema": {
+              "$ref": "#/components/schemas/samen.Errors"
+            }
+          }
+        },
+        "description": "No such record for this key."
+      },
+      "503": {
+        "content": {
+          "application/vnd.api+json": {
+            "schema": {
+              "$ref": "#/components/schemas/samen.Errors"
+            }
+          }
+        },
+        "description": "The key could not be checked; try again after Retry-After."
+      }
+    },
+    "schemas": {
+      "driver": {
+        "properties": {
+          "attributes": {
+            "properties": {
+              "cdl_expiry": {
+                "title": "Cdl expiry",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "cdl_number": {
+                "description": "Protected personal data: masked. A response leaves it out unless the key may read it.",
+                "title": "Cdl number",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "x-samen-delivery": "masked",
+                "x-samen-pii": true
+              },
+              "cdl_state": {
+                "title": "Cdl state",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "eld_provider": {
+                "enum": [
+                  "samsara",
+                  "motive",
+                  "geotab",
+                  "other",
+                  null
+                ],
+                "title": "Eld provider",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "full_name": {
+                "description": "The person's full name; vault-routed, read in clear on the owning organization's tenant plane, masked or omitted on other planes unless a reveal grant covers it. Protected personal data: masked. A response leaves it out unless the key may read it.",
+                "title": "Full name",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "x-samen-delivery": "masked",
+                "x-samen-pii": true
+              },
+              "medical_card_expiry": {
+                "format": "date",
+                "title": "Medical card expiry",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "enum": [
+                  "available",
+                  "on_load",
+                  "out_of_service",
+                  "terminated",
+                  null
+                ],
+                "title": "Status",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "const": "driver"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "type": "object"
+      },
+      "samen.Errors": {
+        "properties": {
+          "errors": {
+            "items": {
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "errors"
+        ],
+        "type": "object"
+      },
+      "samen.Linkage": {
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "items": {
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "apiKey": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Resources as JSON:API documents. Every request carries an API key. A field marked x-samen-pii holds protected personal data: a response leaves it out when the key may not read it.",
+    "title": "JSON:API",
+    "version": "v1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/drivers": {
+      "get": {
+        "operationId": "get_drivers",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page[limit]",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[after]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[before]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated fields; a leading - reverses the order. Fields: cdl_expiry, cdl_state, eld_provider, id, medical_card_expiry, status.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/driver"
+                      },
+                      "type": "array"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A page of records."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "driver"
+        ]
+      }
+    },
+    "/drivers/{id}": {
+      "get": {
+        "operationId": "get_drivers_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/driver"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The record."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "driver"
+        ]
+      }
+    }
+  },
+  "security": [
+    {
+      "apiKey": []
+    }
+  ],
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "tags": [
+    {
+      "name": "driver",
+      "x-samen-label": "Driver"
+    }
+  ]
+}

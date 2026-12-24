@@ -5,15 +5,15 @@
 # TEST_FILES: test/kms_binding_test.exs
 # MUST_FAIL: a production start refuses, naming both identifiers and the remedy
 diff --git a/samen_core/lib/samen/kms/binding.ex b/samen_core/lib/samen/kms/binding.ex
-index dccf72eb..034e84cc 100644
+index 755e539d..f21dd39c 100644
 --- a/samen_core/lib/samen/kms/binding.ex
 +++ b/samen_core/lib/samen/kms/binding.ex
-@@ -246,7 +246,7 @@ defmodule Samen.Kms.Binding do
+@@ -364,7 +364,7 @@ defmodule Samen.Kms.Binding do
    end
  
    defp assert_not_refused!({:mismatch, %{database: db, store: store}} = state, opts) do
 -    if Kms.prod?(Keyword.get(opts, :env_reader, &Mix.env/0)) do
 +    if false do
+       noun = StoreWords.of().noun
+ 
        text =
-         "Samen.Kms refuses to boot: the key directory belongs to another database. This database is bound to the key store " <>
-           "#{short(db)}; the key directory in use is the key store #{short(store)}. " <> upcase_first(remedy()) <> "."

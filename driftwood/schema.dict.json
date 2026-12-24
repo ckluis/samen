@@ -5422,6 +5422,43 @@
       "description": null,
       "fields": [
         {
+          "column_name": "dru_assignee_id",
+          "description": "The person the current step waits for.",
+          "label": "Assignee id",
+          "logical_name": "assignee_id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "allowed_values": [
+            "member",
+            "admin",
+            "owner"
+          ],
+          "column_name": "dru_assignee_role",
+          "description": "The role whose holders the current step waits for.",
+          "label": "Assignee role",
+          "logical_name": "assignee_role",
+          "pii": false,
+          "type": "Atom"
+        },
+        {
+          "column_name": "dru_chain",
+          "description": "The workflows whose writes led to this run, oldest first.",
+          "label": "Chain",
+          "logical_name": "chain",
+          "pii": false,
+          "type": "{:array, Ash.Type.String}"
+        },
+        {
+          "column_name": "dru_current_step",
+          "description": "The key of the step the run is at; empty before its first step.",
+          "label": "Current step",
+          "logical_name": "current_step",
+          "pii": false,
+          "type": "String"
+        },
+        {
           "column_name": "dru_definition",
           "description": null,
           "label": "Definition",
@@ -5470,13 +5507,18 @@
             "depth_exceeded",
             "rate_tripped",
             "owner_unavailable",
+            "invalid_definition",
             "action_failed",
             "internal_error",
             "raised",
             "unknown_action_kind",
             "adapter_unconfigured",
+            "delivery_failed",
+            "escalate_failed",
             "escalate_unwired",
             "https_required",
+            "incomplete_request",
+            "invalid_args",
             "invalid_assigns",
             "invalid_at_attribute",
             "invalid_attribute",
@@ -5485,29 +5527,53 @@
             "invalid_config",
             "invalid_deadline_minutes",
             "invalid_event_type",
+            "invalid_id",
             "invalid_include",
+            "invalid_limit",
             "invalid_offset_minutes",
+            "invalid_query",
             "invalid_recipient",
+            "invalid_resource",
             "invalid_schedule",
             "invalid_scheme",
             "invalid_tag",
+            "invalid_tag_scope_config",
             "invalid_template_key",
             "invalid_to",
             "invalid_url",
             "invalid_user_id",
             "missing_resource_key",
             "missing_schedule",
+            "missing_send_id",
             "no_automation_module",
+            "no_org",
+            "no_owner_attribute",
             "no_recipient",
             "no_subject_record",
             "no_tag_surface",
             "no_webhook_secret",
+            "not_authorized",
+            "not_configured",
             "not_found",
+            "not_implemented",
+            "notify_failed",
+            "notify_unwired",
             "nxdomain",
+            "recipient_unresolved",
+            "record_not_found",
+            "reminder_failed",
             "reminder_unwired",
+            "send_failed",
+            "sink_in_production",
+            "socket_closed_remotely",
             "ssrf_blocked",
             "suppressed",
+            "tag_create_failed",
+            "tagging_create_failed",
+            "timeout",
+            "tool_failed",
             "unauthorized",
+            "unavailable",
             "unknown_resource",
             "write_failed"
           ],
@@ -5523,6 +5589,14 @@
           "description": null,
           "label": "Finished at",
           "logical_name": "finished_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        },
+        {
+          "column_name": "dru_held_at",
+          "description": "Since when the run is held because its workflow is stopped.",
+          "label": "Held at",
+          "logical_name": "held_at",
           "pii": false,
           "type": "UtcDatetime"
         },
@@ -5543,6 +5617,22 @@
           "type": "UtcDatetime"
         },
         {
+          "column_name": "dru_lease_until",
+          "description": "Until when the step that is running counts as alive.",
+          "label": "Lease until",
+          "logical_name": "lease_until",
+          "pii": false,
+          "type": "UtcDatetime"
+        },
+        {
+          "column_name": "dru_open_key",
+          "description": "Set while the run is open and its workflow allows one open run for each record.",
+          "label": "Open key",
+          "logical_name": "open_key",
+          "pii": false,
+          "type": "String"
+        },
+        {
           "column_name": "dru_org_id",
           "description": "Identifier of the organization (tenant) that owns the record.",
           "label": "Org id",
@@ -5559,6 +5649,23 @@
           "type": "{:array, Ash.Type.Map}"
         },
         {
+          "allowed_values": [
+            "queued",
+            "running",
+            "succeeded",
+            "failed",
+            "skipped",
+            "waiting",
+            "cancelled"
+          ],
+          "column_name": "dru_parked_state",
+          "description": "The state of the run before it was parked for an earlier release.",
+          "label": "Parked state",
+          "logical_name": "parked_state",
+          "pii": false,
+          "type": "Atom"
+        },
+        {
           "column_name": "dru_started_at",
           "description": null,
           "label": "Started at",
@@ -5567,12 +5674,22 @@
           "type": "UtcDatetime"
         },
         {
+          "column_name": "dru_started_by",
+          "description": "The person who started the run by hand.",
+          "label": "Started by",
+          "logical_name": "started_by",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
           "allowed_values": [
             "queued",
             "running",
             "succeeded",
             "failed",
-            "skipped"
+            "skipped",
+            "waiting",
+            "cancelled"
           ],
           "column_name": "dru_state",
           "description": null,
@@ -5580,6 +5697,14 @@
           "logical_name": "state",
           "pii": false,
           "type": "Atom"
+        },
+        {
+          "column_name": "dru_step_seq",
+          "description": "How many moves the run has made.",
+          "label": "Step seq",
+          "logical_name": "step_seq",
+          "pii": false,
+          "type": "Integer"
         },
         {
           "column_name": "dru_subject_ref",
@@ -5607,6 +5732,43 @@
           "description": "When the record was last changed.",
           "label": "Updated at",
           "logical_name": "updated_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        },
+        {
+          "allowed_values": [
+            "created",
+            "updated",
+            "destroyed"
+          ],
+          "column_name": "dru_wait_event",
+          "description": "The event the current step waits for.",
+          "label": "Wait event",
+          "logical_name": "wait_event",
+          "pii": false,
+          "type": "Atom"
+        },
+        {
+          "column_name": "dru_wait_record_id",
+          "description": "The record whose event the current step waits for.",
+          "label": "Wait record id",
+          "logical_name": "wait_record_id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "dru_wait_resource",
+          "description": "The kind of record whose event the current step waits for.",
+          "label": "Wait resource",
+          "logical_name": "wait_resource",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "dru_wake_at",
+          "description": "When a waiting run goes on by itself.",
+          "label": "Wake at",
+          "logical_name": "wake_at",
           "pii": false,
           "type": "UtcDatetime"
         },
@@ -5958,6 +6120,143 @@
       "table_name": "dtq_mrr_by_tier"
     },
     {
+      "description": "The history of the workflow runs: one row for each move of a run from step to step.",
+      "fields": [
+        {
+          "column_name": "dtr_actor_id",
+          "description": "The person who moved the run, when one did.",
+          "label": "Actor id",
+          "logical_name": "actor_id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "allowed_values": [
+            "click",
+            "clock",
+            "event",
+            "engine"
+          ],
+          "column_name": "dtr_cause",
+          "description": "What moved the run: a person, the time, an event on a record, or the engine.",
+          "label": "Cause",
+          "logical_name": "cause",
+          "pii": false,
+          "type": "Atom"
+        },
+        {
+          "allowed_values": [
+            "queued",
+            "running",
+            "succeeded",
+            "failed",
+            "skipped",
+            "waiting",
+            "cancelled"
+          ],
+          "column_name": "dtr_from_state",
+          "description": "The state of the run before the move.",
+          "label": "From state",
+          "logical_name": "from_state",
+          "pii": false,
+          "type": "Atom"
+        },
+        {
+          "column_name": "dtr_from_step",
+          "description": "The key of the step the run left; empty for the start.",
+          "label": "From step",
+          "logical_name": "from_step",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "dtr_id",
+          "description": "Unique identifier of the record, generated when it is created.",
+          "label": "Id",
+          "logical_name": "id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "dtr_inserted_at",
+          "description": "When the record was created.",
+          "label": "Inserted at",
+          "logical_name": "inserted_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        },
+        {
+          "column_name": "dtr_org_id",
+          "description": "Identifier of the organization (tenant) that owns the record.",
+          "label": "Org id",
+          "logical_name": "org_id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "dtr_outcome",
+          "description": "The outcome that led there: the key of an outcome of the step, or start.",
+          "label": "Outcome",
+          "logical_name": "outcome",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "dtr_run_id",
+          "description": "The run that moved.",
+          "label": "Run id",
+          "logical_name": "run_id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "dtr_seq",
+          "description": "The number of the move within its run, from 1.",
+          "label": "Seq",
+          "logical_name": "seq",
+          "pii": false,
+          "type": "Integer"
+        },
+        {
+          "allowed_values": [
+            "queued",
+            "running",
+            "succeeded",
+            "failed",
+            "skipped",
+            "waiting",
+            "cancelled"
+          ],
+          "column_name": "dtr_to_state",
+          "description": "The state of the run after the move.",
+          "label": "To state",
+          "logical_name": "to_state",
+          "pii": false,
+          "type": "Atom"
+        },
+        {
+          "column_name": "dtr_to_step",
+          "description": "The key of the step the run went to; empty for the end.",
+          "label": "To step",
+          "logical_name": "to_step",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "dtr_updated_at",
+          "description": "When the record was last changed.",
+          "label": "Updated at",
+          "logical_name": "updated_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        }
+      ],
+      "label": "Transition",
+      "relationships": [],
+      "resource": "Driftwood.Automation.Transition",
+      "table_name": "dtr_transition"
+    },
+    {
       "description": null,
       "fields": [
         {
@@ -6205,7 +6504,7 @@
         },
         {
           "column_name": "dwf_steps",
-          "description": "The steps of the workflow, each with its outcomes and where they lead; empty while it is a list of actions.",
+          "description": "The steps of the workflow, each with its outcomes and where they lead; empty while it has no step form.",
           "label": "Steps",
           "logical_name": "steps",
           "pii": false,
@@ -6213,7 +6512,7 @@
         },
         {
           "column_name": "dwf_steps_from_digest",
-          "description": "The digest of the actions, conditions and resource the steps were converted from.",
+          "description": "The digest of the actions, conditions and resource that stood beside the steps when they were written.",
           "label": "Steps from digest",
           "logical_name": "steps_from_digest",
           "pii": false,

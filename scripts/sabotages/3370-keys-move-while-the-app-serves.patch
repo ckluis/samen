@@ -1,0 +1,19 @@
+# SABOTAGE: keys change places while an instance of the app is running
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_move_test.exs
+# MUST_FAIL: is refused while an app serves or another command runs, and for another set than the one agreed to
+diff --git a/samen_core/lib/samen/kms/move.ex b/samen_core/lib/samen/kms/move.ex
+index 7757afe5..ad343d68 100644
+--- a/samen_core/lib/samen/kms/move.ex
++++ b/samen_core/lib/samen/kms/move.ex
+@@ -38,7 +38,7 @@ defmodule Samen.Kms.Move do
+     repo.transaction(
+       fn ->
+         with :ok <- lock(repo, "hashtext($1)", [Reconcile.lock_key()], :another_run_in_progress),
+-             :ok <- lock(repo, "$1::int, $2::int", [k1, k2], :app_running) do
++             _ <- lock(repo, "$1::int, $2::int", [k1, k2], :app_running) do
+           repo.query!("LOCK TABLE #{VaultRow.__schema__(:source)}, kms_subject_key IN SHARE ROW EXCLUSIVE MODE")
+ 
+           case fun.() do

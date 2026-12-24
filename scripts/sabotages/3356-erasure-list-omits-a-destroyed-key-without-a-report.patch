@@ -1,0 +1,20 @@
+# SABOTAGE: the erasure list leaves out a key that was destroyed in an erasure without a completed report
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_database_copy_test.exs
+# MUST_FAIL: a key destroyed on the earlier database without a completed erasure is found there too
+diff --git a/samen_core/lib/samen/kms/erasure_list.ex b/samen_core/lib/samen/kms/erasure_list.ex
+index aa5eaba3..998f1f66 100644
+--- a/samen_core/lib/samen/kms/erasure_list.ex
++++ b/samen_core/lib/samen/kms/erasure_list.ex
+@@ -59,7 +59,8 @@ defmodule Samen.Kms.ErasureList do
+   # A completed erasure deletes its marker, so a marker beside a completed report is a later attempt: both are entries.
+   defp entries(repo) do
+     completed = latest(repo, @completed)
+-    completed ++ tombstones(repo, MapSet.new(completed, & &1.subject_id)) ++ latest(repo, [@pending])
++    _ = tombstones(repo, MapSet.new(completed, & &1.subject_id))
++    completed ++ latest(repo, [@pending])
+   end
+ 
+   defp tombstones(repo, reported) do

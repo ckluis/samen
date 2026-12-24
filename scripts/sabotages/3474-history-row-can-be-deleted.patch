@@ -1,0 +1,19 @@
+# SABOTAGE: the history gains an action that deletes a move
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/advance_test.exs
+# MUST_FAIL: a move is never changed
+diff --git a/samen_core/lib/samen/scopes/automation/blueprint.ex b/samen_core/lib/samen/scopes/automation/blueprint.ex
+index 96237f2c..f747b94c 100644
+--- a/samen_core/lib/samen/scopes/automation/blueprint.ex
++++ b/samen_core/lib/samen/scopes/automation/blueprint.ex
+@@ -1057,7 +1057,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
+         end
+ 
+         actions do
+-          defaults([:read])
++          defaults([:read, :destroy])
+ 
+           create :record do
+             accept([:org_id, :run_id, :seq, :from_state, :to_state, :from_step, :to_step, :outcome, :cause, :actor_id])

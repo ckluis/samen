@@ -49,11 +49,11 @@ defmodule Samen.Web.Auth.RateLimitTest do
   # Low, deterministic per-surface limits (the whole point of a config-tunable seam):
   # tiny numbers so a red-path trips in a handful of in-window hits — no sleeps.
   @limits %{
-    signin_account: {3, 60_000},
+    signin_account: {3, Samen.WebTest.OpenWindow.ms()},
     signin_ip: {5, 3_600_000},
     registration_ip: {2, 3_600_000},
     token_request_account: {2, 900_000},
-    totp_verify_credential: {2, 60_000}
+    totp_verify_credential: {2, Samen.WebTest.OpenWindow.ms()}
   }
 
   setup do

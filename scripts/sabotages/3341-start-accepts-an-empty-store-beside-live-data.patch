@@ -1,0 +1,19 @@
+# SABOTAGE: an app starts on an empty key store while the database holds data whose keys are elsewhere
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_start_check_test.exs
+# MUST_FAIL: with an empty store beside live protected data, and no key is made
+diff --git a/samen_core/lib/samen/kms/store_health.ex b/samen_core/lib/samen/kms/store_health.ex
+index bfa7966..e8522a7 100644
+--- a/samen_core/lib/samen/kms/store_health.ex
++++ b/samen_core/lib/samen/kms/store_health.ex
+@@ -75,7 +75,7 @@ defmodule Samen.Kms.StoreHealth do
+   defp store_key_opens(repo) do
+     case DatabaseBacked.store_id() do
+       {:ok, _id} -> :ok
+-      {:error, :store_missing} -> if DatabaseBacked.other_keys_needed?(repo), do: {:error, {:keys_missing, %{}}}, else: :ok
++      {:error, :store_missing} -> if DatabaseBacked.other_keys_needed?(repo), do: :ok, else: :ok
+       {:error, _cause} -> {:error, {:store_key_unreadable, %{}}}
+     end
+   end

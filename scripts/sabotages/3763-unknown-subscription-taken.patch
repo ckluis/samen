@@ -1,0 +1,19 @@
+# SABOTAGE: An event of a subscription the book does not hold counts as done.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_test.exs
+# MUST_FAIL: RED: a subscription the book does not hold is an error and no row; CONTROL: once its checkout is in, the same event is taken
+diff --git a/samen_core/lib/samen/billing/platform_mirror.ex b/samen_core/lib/samen/billing/platform_mirror.ex
+index 351df864..0379d543 100644
+--- a/samen_core/lib/samen/billing/platform_mirror.ex
++++ b/samen_core/lib/samen/billing/platform_mirror.ex
+@@ -186,7 +186,7 @@ defmodule Samen.Billing.PlatformMirror do
+     with {:ok, operator} <- Platform.operator_org_id(platform) do
+       locked(platform, ref, fn ->
+         case find(platform, operator, ref) do
+-          {:ok, nil} -> {:error, :unknown_subscription}
++          {:ok, nil} -> {:ok, :skipped}
+           {:ok, row} -> fun.(operator, row)
+           {:error, reason} -> {:error, reason}
+         end

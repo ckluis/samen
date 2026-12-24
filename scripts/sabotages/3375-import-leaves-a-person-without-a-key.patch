@@ -1,0 +1,19 @@
+# SABOTAGE: the import goes on although a person with live data has no key in the directory
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_move_test.exs
+# MUST_FAIL: is refused from a directory that is not this database's, that is not complete, or that is not there
+diff --git a/samen_core/lib/samen/kms/import.ex b/samen_core/lib/samen/kms/import.ex
+index e2caf522..718c4be7 100644
+--- a/samen_core/lib/samen/kms/import.ex
++++ b/samen_core/lib/samen/kms/import.ex
+@@ -106,7 +106,7 @@ defmodule Samen.Kms.Import do
+ 
+     case Enum.reject(live, &MapSet.member?(folder.keys, &1)) do
+       [] -> :ok
+-      missing -> {:error, {:keys_lost, Enum.sort(missing)}}
++      _missing -> :ok
+     end
+   end
+ 

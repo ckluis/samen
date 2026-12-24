@@ -1,0 +1,19 @@
+# SABOTAGE: a key that does not open stops the rotation of all others
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_rotation_test.exs
+# MUST_FAIL: names a key that does not open and wraps the others; the old version is not said to be replaced
+diff --git a/samen_core/lib/samen/kms/rotation.ex b/samen_core/lib/samen/kms/rotation.ex
+index 15e3a344..f9eb1128 100644
+--- a/samen_core/lib/samen/kms/rotation.ex
++++ b/samen_core/lib/samen/kms/rotation.ex
+@@ -123,7 +123,7 @@ defmodule Samen.Kms.Rotation do
+         case rewrap_row(repo, to, row, opts) do
+           :ok -> {:cont, %{done | rewrapped: done.rewrapped + 1}}
+           :changed_meanwhile -> {:cont, done}
+-          {:error, cause} when cause in [:decrypt_failed, :unknown_version, :other_bytes] -> {:cont, %{done | failed: [{row.subject_id, cause} | done.failed]}}
++          {:error, cause} when cause in [:unknown_version, :other_bytes] -> {:cont, %{done | failed: [{row.subject_id, cause} | done.failed]}}
+           {:error, cause} -> {:halt, {:error, {:stopped, cause, done.rewrapped}}}
+         end
+       end)

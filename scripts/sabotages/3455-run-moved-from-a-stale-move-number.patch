@@ -1,0 +1,18 @@
+# SABOTAGE: two clicks on the same step both write the run
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/advance_test.exs
+# MUST_FAIL: of two callers that saw the same run, one moves it
+diff --git a/samen_core/lib/samen/automation/run_move.ex b/samen_core/lib/samen/automation/run_move.ex
+index 52e1f0ef..866af4bc 100644
+--- a/samen_core/lib/samen/automation/run_move.ex
++++ b/samen_core/lib/samen/automation/run_move.ex
+@@ -25,7 +25,6 @@ defmodule Samen.Automation.RunMove do
+     |> ended(to, now)
+     |> AshStateMachine.transition_state(to)
+     |> Samen.Automation.RunStateGuard.guard()
+-    |> Ash.Changeset.filter(Ash.Expr.expr(step_seq == ^seq))
+   end
+ 
+   defp started(changeset, nil, now), do: Ash.Changeset.force_change_attribute(changeset, :started_at, now)

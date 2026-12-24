@@ -1,7 +1,7 @@
 defmodule Samen.Api.Help.Endpoint do
   @moduledoc """
-  `GET /api/help` and `GET /api/help/:type`: the plug that serves `Samen.Api.Help` to the caller whose key made the
-  request. A host mounts it next to its API endpoint, with its own router and key plug:
+  `GET /api/help`, `GET /api/help/:type` and `GET /api/help/openapi.json`: the plug that serves `Samen.Api.Help`, and
+  the OpenAPI document of the same routes (`Samen.Api.OpenApi`), to the caller whose key made the request. A host mounts it next to its API endpoint, with its own router and key plug:
 
       forward("/api/help", Samen.Api.Help.Endpoint, router: MyWeb.Api.Router, key_auth: MyWeb.Api.KeyAuthPlug)
 
@@ -26,7 +26,7 @@ defmodule Samen.Api.Help.Endpoint do
 
   import Plug.Conn
 
-  alias Samen.Api.Help
+  alias Samen.Api.{Help, OpenApi}
 
   @not_found Jason.encode!(%{
                "errors" => [%{"status" => "404", "code" => "not_found", "title" => "Not Found", "detail" => "not_found"}],
@@ -79,9 +79,16 @@ defmodule Samen.Api.Help.Endpoint do
 
     case conn.path_info do
       [] -> respond(conn, Help.index(actor, opts.router, help_opts), :index)
+      ["openapi.json"] -> openapi(conn, actor, opts)
       [type] -> detail(conn, actor, opts, type, help_opts)
       _ -> not_found(conn)
     end
+  end
+
+  # Always JSON: the document is for programs, whatever the Accept header names.
+  defp openapi(conn, actor, opts) do
+    body = actor |> OpenApi.for_caller(opts.router, prefix: opts.prefix) |> OpenApi.encode!()
+    conn |> put_resp_content_type("application/json") |> send_resp(200, body) |> halt()
   end
 
   defp detail(conn, actor, opts, type, help_opts) do

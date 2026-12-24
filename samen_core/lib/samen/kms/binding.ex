@@ -37,8 +37,8 @@ defmodule Samen.Kms.Binding do
       creation guard returns `{:error, :unavailable}` and the start-up check refuses to start. `{:unknown, reason}`: the store cannot
       say what it is (it is not healthy).
 
-  A re-bind to another store is not offered: no command changes the row of a bound database (the database role can), and there
-  is no master key rotation. The way back from a mismatch is the directory the database was bound to (`SAMEN_KMS_KEY_DIR`), restored from its
+  One thing changes the row of a bound database: moving its keys (`Samen.Kms.Import`, `Samen.Kms.Export`), which calls `rebind/3` in the
+  transaction in which every key was compared in both stores. No command binds a database to a store that does not hold its keys. The way back from a mismatch is the directory the database was bound to (`SAMEN_KMS_KEY_DIR`), restored from its
   backup if it is gone. A copy of that directory is the same store.
 
   ## What is atomic
@@ -64,6 +64,7 @@ defmodule Samen.Kms.Binding do
   import Ecto.Query, only: [from: 2]
 
   alias Samen.Kms
+  alias Samen.Kms.StoreWords
   alias Samen.Vault.VaultRow
 
   @table "kms_store_binding"
@@ -174,7 +175,7 @@ defmodule Samen.Kms.Binding do
 
   def describe({:mismatch, %{database: db, store: store}}),
     do:
-      "MISMATCH: this database is bound to the key store #{short(db)}, the key directory configured now is the key store #{short(store)}; " <>
+      "MISMATCH: this database is bound to the key store #{short(db)}, the #{StoreWords.of().noun} configured now is the key store #{short(store)}; " <>
         remedy()
 
   def describe({:unbound, :rows}), do: "key store not bound: run mix <app>.kms.bind (docs/upgrade/from-v0.1.0.md step B24)"
@@ -188,8 +189,10 @@ defmodule Samen.Kms.Binding do
   @doc "What a developer does about a mismatch: the key directory in use, and how to start over."
   @spec dev_remedy() :: String.t()
   def dev_remedy do
-    "In development the key directory is #{dev_key_dir()}; to start over, reset the development database " <>
-      "(`mix ecto.drop`, then `mix setup`) so the next first key binds it to the key directory in use."
+    noun = StoreWords.of().noun
+
+    "In development the #{noun} is #{dev_key_dir()}; to start over, reset the development database " <>
+      "(`mix ecto.drop`, then `mix setup`) so the next first key binds it to the #{noun} in use."
   end
 
   # the real directory of the file-backed store, and a plain word when the operating system may clean it
@@ -205,10 +208,7 @@ defmodule Samen.Kms.Binding do
 
   @doc "What to do about a mismatch."
   @spec remedy() :: String.t()
-  def remedy,
-    do:
-      "point SAMEN_KMS_KEY_DIR at the directory this database was bound to, or restore that directory from its backup; " <>
-        "no command binds a database to another key store"
+  def remedy, do: StoreWords.of().remedy
 
   # ---- the key creation guard ---------------------------------------------------------------------------------------------
 
@@ -272,6 +272,22 @@ defmodule Samen.Kms.Binding do
     end
   end
 
+  @doc "The identity this database is bound to, or `:none`."
+  @spec recorded(module()) :: id() | :none
+  def recorded(repo), do: if(table?(repo), do: read_row(repo), else: :none)
+
+  @doc """
+  Bind the database, bound to the store `from`, to the store `to`. Only a move of the keys calls it, inside its transaction, after
+  every key was found the same in both stores. `{:error, :binding_changed}` when the database is not bound to `from`.
+  """
+  @spec rebind(module(), id(), id()) :: :ok | {:error, :binding_changed}
+  def rebind(repo, from, to) do
+    case repo.query!("UPDATE #{@table} SET store_id = $2, bound_at = now() AT TIME ZONE 'utc' WHERE id = 1 AND store_id = $1", [from, to]).num_rows do
+      1 -> :ok
+      0 -> {:error, :binding_changed}
+    end
+  end
+
   # `ON CONFLICT DO NOTHING`, then the row as it is: the identity that won. `:before_write` (an option, or
   # `config :samen_core, :kms_binding_before_write`) is the test seam between the decision and the write.
   defp write(repo, store_id, opts) do
@@ -310,8 +326,7 @@ defmodule Samen.Kms.Binding do
   @doc """
   Bind `repo` to the configured store (the writer of `kms.bind`; its checks are `Samen.Kms.Reconcile.bind!/3`). `:ok` for a
   store that is not bound, or already bound to this one; `{:error, {:mismatch, ids}}` for a bound database of another
-  store; `{:error, :not_supported | :no_table | term}` otherwise. It writes a row only where there is none: no command changes the
-  row of a bound database (the database role can).
+  store; `{:error, :not_supported | :no_table | term}` otherwise. It writes a row only where there is none.
   """
   @spec bind(module(), keyword()) :: :ok | {:error, term()}
   def bind(repo, opts \\ []) do
@@ -365,9 +380,11 @@ defmodule Samen.Kms.Binding do
 
   defp assert_not_refused!({:mismatch, %{database: db, store: store}} = state, opts) do
     if Kms.prod?(Keyword.get(opts, :env_reader, &Mix.env/0)) do
+      noun = StoreWords.of().noun
+
       text =
-        "Samen.Kms refuses to boot: the key directory belongs to another database. This database is bound to the key store " <>
-          "#{short(db)}; the key directory in use is the key store #{short(store)}. " <> upcase_first(remedy()) <> "."
+        "Samen.Kms refuses to boot: the #{noun} belongs to another database. This database is bound to the key store " <>
+          "#{short(db)}; the #{noun} in use is the key store #{short(store)}. " <> upcase_first(remedy()) <> "."
 
       Logger.error(text)
       raise Refused, message: text

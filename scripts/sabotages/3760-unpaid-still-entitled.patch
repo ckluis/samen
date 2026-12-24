@@ -1,0 +1,19 @@
+# SABOTAGE: An unpaid subscription keeps its features.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_test.exs
+# MUST_FAIL: RED: an unpaid subscription gives no access; CONTROL: a past due one still does, and a paid one again
+diff --git a/samen_core/lib/samen/billing/platform.ex b/samen_core/lib/samen/billing/platform.ex
+index 7e28d7a7..4b86c7a6 100644
+--- a/samen_core/lib/samen/billing/platform.ex
++++ b/samen_core/lib/samen/billing/platform.ex
+@@ -154,7 +154,7 @@ defmodule Samen.Billing.Platform do
+     with {:ok, operator} <- operator_org_id(platform),
+          {:ok, customers} <- customers(platform, operator, tenant_org_id),
+          {:ok, subscriptions} <- subscriptions(platform, operator, Enum.map(customers, & &1.id)),
+-         ids = for(row <- subscriptions, row.status in @access_statuses, do: row.id),
++         ids = for(row <- subscriptions, do: row.id),
+          {:ok, granted?} <- granted?(platform, operator, ids, feature) do
+       granted?
+     else

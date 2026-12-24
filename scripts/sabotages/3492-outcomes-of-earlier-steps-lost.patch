@@ -1,0 +1,19 @@
+# SABOTAGE: a run that stops at a later step forgets what the earlier ones did
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/engine_steps_test.exs
+# MUST_FAIL: does not go on when the workflow was stopped or its owner lost their membership; it goes on otherwise
+diff --git a/samen_core/lib/samen/automation/run_record.ex b/samen_core/lib/samen/automation/run_record.ex
+index 6dc33eee..a3885470 100644
+--- a/samen_core/lib/samen/automation/run_record.ex
++++ b/samen_core/lib/samen/automation/run_record.ex
+@@ -231,7 +231,7 @@ defmodule Samen.Automation.RunRecord do
+   end
+ 
+   # What the steps before this one did stays on the run.
+-  defp done(outcome) when is_list(outcome), do: outcome
++  defp done(outcome) when is_list(outcome), do: Enum.take(outcome, 0)
+   defp done(_none), do: []
+ 
+   # A finalize that fails leaves the Run `:running` until `Samen.Automation.RunRecoveryWorker` ends it, so it is reported by

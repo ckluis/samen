@@ -5,14 +5,15 @@
 # TEST_FILES: test/templates_parity_test.exs
 # MUST_FAIL: every path dependency of a generated --deploy app's mix.exs has its COPY
 diff --git a/samen_core/priv/templates/dockerfile.eex b/samen_core/priv/templates/dockerfile.eex
-index 4f990d23..7a47fbb3 100644
+index 925a6a67..2cd1584e 100644
 --- a/samen_core/priv/templates/dockerfile.eex
 +++ b/samen_core/priv/templates/dockerfile.eex
-@@ -30,7 +30,6 @@ RUN mix local.hex --force && mix local.rebar --force
+@@ -44,7 +44,7 @@ WORKDIR /build
  # The path deps must be present in the build context (monorepo root).
  COPY samen_core samen_core
  COPY samen_web samen_web
--COPY samen_postmark samen_postmark
+-COPY samen_postmark samen_postmark<%= payments_dockerfile_src %>
++<%= payments_dockerfile_src %>
  COPY <%= otp_app %> <%= otp_app %>
  
  WORKDIR /build/<%= otp_app %>

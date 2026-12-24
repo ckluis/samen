@@ -29,7 +29,7 @@ defmodule Samen.MixTaskUnknownFlagsTest do
                 samen.verify.vault_token_binding samen.verify.tnt_catalog samen.verify.no_pii_columns
                 samen.verify.aggregate_privacy samen.verify.indexes samen.verify.prefixes
                 samen.verify.no_pan_columns samen.verify.same_org_fk samen.verify.ai_prompt_masking
-                samen.verify.tnt_boundary samen.verify.api_contract)
+                samen.verify.tnt_boundary samen.verify.api_contract samen.verify.openapi)
   @others ~w(samen.audit.freeform_projection samen.ai.smoke)
 
   defp refuses!(task, argv) do

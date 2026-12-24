@@ -3,8 +3,13 @@ defmodule Samen.Automation.RunRecoveryWorker do
   Ends the workflow runs whose job never came back (ADR-039 §4.6), every ten minutes from `Samen.Jobs.default_crontab/0`.
 
   A job whose node died is picked up again after `Samen.Jobs.rescue_after/0` and ends its own run. When its attempts were
-  used up there is no such retry, and the run would stay `:running`. This worker finds a run that has been running for twice
-  that time and ends it as failed, `:internal_error`. Its actions are not repeated: which of them happened is not known.
+  used up there is no such retry, and the run would stay `:running`. This worker ends such a run as failed, `:internal_error`.
+  Its actions are not repeated: which of them happened is not known. A run is lost when
+
+    * the lease of the step it began has passed: twice that time, from the step's own start, so a run of many steps is as
+      safe as a run of one;
+    * an earlier release started it, so it has no step and no lease, and it has been running for twice that time;
+    * it moved to a step a day ago and no job has begun it.
 
   Each ended run is reported by name (`run_recovery_interrupted`) with its organisation. A host without a run log has
   nothing to end.
@@ -25,11 +30,17 @@ defmodule Samen.Automation.RunRecoveryWorker do
   end
 
   defp lost(run_module) do
-    cutoff = DateTime.add(DateTime.utc_now(), -2 * Samen.Jobs.rescue_after(), :millisecond)
+    now = DateTime.utc_now()
+    cutoff = DateTime.add(now, -2 * Samen.Jobs.rescue_after(), :millisecond)
+    never_begun = DateTime.add(now, -1, :day)
 
     run_module
-    |> Ash.Query.filter(state == :running and started_at < ^cutoff)
-    |> Ash.Query.ensure_selected([:org_id, :started_at, :state])
+    |> Ash.Query.filter(
+      state == :running and
+        (lease_until < ^now or (is_nil(current_step) and started_at < ^cutoff) or
+           (not is_nil(current_step) and is_nil(lease_until) and updated_at < ^never_begun))
+    )
+    |> Ash.Query.ensure_selected([:org_id, :started_at, :state, :outcome])
     |> Ash.Query.sort(started_at: :asc)
     |> Ash.Query.limit(@batch)
     # authz-scope: the recovery sweep over every organisation; each run is ended by its own id
