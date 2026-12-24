@@ -1,0 +1,20 @@
+# SABOTAGE: An app that moved to a key service retires its last master key without asking the two keepers 
+#   who hold copies of it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_rotation_test.exs
+# MUST_FAIL: the app moves to the service: only the keepers' version asks them, and it still does when the app has no keepers left
+diff --git a/samen_core/lib/samen/kms/wrapper.ex b/samen_core/lib/samen/kms/wrapper.ex
+index fbbe8e4a..f54ea580 100644
+--- a/samen_core/lib/samen/kms/wrapper.ex
++++ b/samen_core/lib/samen/kms/wrapper.ex
+@@ -71,7 +71,7 @@ defmodule Samen.Kms.Wrapper do
+   def kept_by(version, check \\ nil) do
+     people? =
+       case Enum.find(in_use(), &holds?(&1, version)) do
+-        nil -> check != nil and Samen.Kms.Crypto.bound?(check)
++        nil -> check != nil and false
+         wrapper -> takes_copies?(wrapper)
+       end
+ 

@@ -1,0 +1,19 @@
+# SABOTAGE: A production build sends subjects' keys to an address without TLS
+#
+# Flips the named test(s).
+# APP: samen_kms_aws
+# TEST_FILES: test/wrapper_test.exs
+# MUST_FAIL: an address without TLS takes no request, except this machine's own outside production
+diff --git a/samen_kms_aws/lib/samen_kms_aws/client.ex b/samen_kms_aws/lib/samen_kms_aws/client.ex
+index 2a4501d9..0e90c45a 100644
+--- a/samen_kms_aws/lib/samen_kms_aws/client.ex
++++ b/samen_kms_aws/lib/samen_kms_aws/client.ex
+@@ -62,7 +62,7 @@ defmodule SamenKmsAws.Client do
+ 
+     case URI.parse(url) do
+       %URI{scheme: "https", host: host} when is_binary(host) and host != "" -> {:ok, url}
+-      %URI{scheme: "http", host: "127.0.0.1"} -> if Samen.Kms.prod?(Keyword.get(opts, :env_reader, &Mix.env/0)), do: {:error, :aws_endpoint_insecure}, else: {:ok, url}
++      %URI{scheme: "http", host: "127.0.0.1"} -> if Samen.Kms.prod?(Keyword.get(opts, :env_reader, &Mix.env/0)), do: {:ok, url}, else: {:ok, url}
+       _ -> {:error, :aws_endpoint_insecure}
+     end
+   end
