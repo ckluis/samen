@@ -27,7 +27,8 @@ defmodule Samen.NoPlaintextPii.Tiers.PostShred.BackupPitr do
        `Samen.Vault.scan_pitr_key_absent/2` that (a) `pii_vault` carries no
        key-material-shaped column (the wrapped DEK is never a Postgres row) and
        (b) no ciphertext there decrypts (the key is not resurrectable from the
-       snapshot).
+       snapshot). For a key store that keeps its keys in the database (the managed store, ADR-057) it also asserts that
+       the copy itself holds no wrapped key of the subject: a copy made before the erasure still does, and is a violation.
 
   ## Simulation seam (no Neon in this environment)
 
@@ -49,6 +50,7 @@ defmodule Samen.NoPlaintextPii.Tiers.PostShred.BackupPitr do
 
   @behaviour Samen.NoPlaintextPii.Tier
 
+  alias Samen.Kms.StoreWords
   alias Samen.NoPlaintextPii.{Context, Finding}
   alias Samen.Vault
 
@@ -168,7 +170,7 @@ defmodule Samen.NoPlaintextPii.Tiers.PostShred.BackupPitr do
         @tier,
         "pitr_history",
         "SEAM: no PITR-snapshot repos passed. The key-absence assertion held on the LIVE " <>
-          "tier (the key is provably not a Postgres row there). SIMULATE the PITR history " <>
+          "tier (see the 'live' line). SIMULATE the PITR history " <>
           "by passing `pitr_repos: [RestoredSnapshotRepo, …]` (pg_dump snapshots from the " <>
           "T2.5 drill). A real Neon branch-and-restore drill is an operator TODO " <>
           "(docs/runbooks/pitr-gameday.md)."
@@ -192,7 +194,7 @@ defmodule Samen.NoPlaintextPii.Tiers.PostShred.BackupPitr do
             @tier,
             label,
             "the subject key is ABSENT from '#{label}' (no key-material column on pii_vault; " <>
-              "no ciphertext decrypts) — a restore brings back ciphertext, never the key"
+              "no ciphertext decrypts) — " <> StoreWords.of().copy_without_key
           )
         ]
 

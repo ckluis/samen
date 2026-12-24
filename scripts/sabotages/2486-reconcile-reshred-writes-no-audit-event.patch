@@ -5,15 +5,15 @@
 # TEST_FILES: test/kms_reconcile_test.exs
 # MUST_FAIL: re-shreds the key of an erased subject whose key came back, only on the computed number
 diff --git a/samen_core/lib/samen/kms/reconcile.ex b/samen_core/lib/samen/kms/reconcile.ex
-index 3554b7ff..7b25cbf5 100644
+index 20524c38..cf7606d9 100644
 --- a/samen_core/lib/samen/kms/reconcile.ex
 +++ b/samen_core/lib/samen/kms/reconcile.ex
-@@ -149,7 +149,7 @@ defmodule Samen.Kms.Reconcile do
-     done = Enum.reverse(done)
+@@ -490,7 +490,7 @@ defmodule Samen.Kms.Reconcile do
  
-     # the keys are already destroyed: an audit that cannot be written is loud, not a reason to hide the shreds
+     # an audit that cannot be written is loud: in a store outside the database the keys are destroyed all the same, in one
+     # that is part of it the transaction takes the shreds back
 -    if done != [] do
 +    if done == [] do
        case audit(repo, "keys_reshredded", done) do
          {:ok, _} -> :ok
-         {:error, reason} -> raise "the keys of #{length(done)} subject(s) were shredded but the audit event could not be written: #{inspect(reason)}"
+         {:error, reason} -> raise "the keys of #{length(done)} subject(s) #{unaudited()}: #{inspect(reason)}"

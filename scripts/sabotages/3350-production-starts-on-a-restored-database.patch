@@ -1,0 +1,19 @@
+# SABOTAGE: a production app starts on a database that is not the one on record
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_database_copy_test.exs
+# MUST_FAIL: does not start in production until its erasures are applied again, and then it does
+diff --git a/samen_core/lib/samen/kms/database_backed.ex b/samen_core/lib/samen/kms/database_backed.ex
+index 370fa05d..b7757fc2 100644
+--- a/samen_core/lib/samen/kms/database_backed.ex
++++ b/samen_core/lib/samen/kms/database_backed.ex
+@@ -321,7 +321,7 @@ defmodule Samen.Kms.DatabaseBacked do
+   @impl true
+   def start_check(opts) do
+     with :ok <- health(), {:ok, state} <- found(&{:ok, &1 |> Fingerprint.at_start() |> Fingerprint.hold()}) do
+-      if match?({:changed, _}, state) and Kms.prod?(Keyword.get(opts, :env_reader, &Mix.env/0)),
++      if match?({:changed, nil}, state) and Kms.prod?(Keyword.get(opts, :env_reader, &Mix.env/0)),
+         do: {:error, :restored, restored_text(state)},
+         else: :ok
+     else

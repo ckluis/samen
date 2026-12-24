@@ -1,0 +1,21 @@
+# SABOTAGE: the start records a restored database as the one in use, so the next start goes on
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_database_copy_test.exs
+# MUST_FAIL: does not start in production until its erasures are applied again, and then it does
+diff --git a/samen_core/lib/samen/kms/fingerprint.ex b/samen_core/lib/samen/kms/fingerprint.ex
+index 95d2efe2..1d35fd56 100644
+--- a/samen_core/lib/samen/kms/fingerprint.ex
++++ b/samen_core/lib/samen/kms/fingerprint.ex
+@@ -96,8 +96,8 @@ defmodule Samen.Kms.Fingerprint do
+   @spec at_start(Ecto.Repo.t()) :: state()
+   def at_start(repo) do
+     case state(repo) do
+-      nothing_differs when nothing_differs == :not_recorded or elem(nothing_differs, 0) == :not_available ->
+-        record_first(repo)
++      nothing_differs when nothing_differs != :same ->
++        record(repo, %{})
+         state(repo)
+ 
+       state ->

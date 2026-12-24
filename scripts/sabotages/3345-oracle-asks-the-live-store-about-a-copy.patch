@@ -1,0 +1,20 @@
+# SABOTAGE: the question whether a copy holds the key is answered from the database in use
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_database_copy_test.exs
+# MUST_FAIL: a copy made before the erasure still holds the person's key; one made after it does not
+diff --git a/samen_core/lib/samen/kms/database_backed.ex b/samen_core/lib/samen/kms/database_backed.ex
+index 370fa05d..bf3a57d0 100644
+--- a/samen_core/lib/samen/kms/database_backed.ex
++++ b/samen_core/lib/samen/kms/database_backed.ex
+@@ -264,7 +264,8 @@ defmodule Samen.Kms.DatabaseBacked do
+   end
+ 
+   @impl true
+-  def key_in_copy(repo, subject_id) do
++  def key_in_copy(_copy, subject_id) do
++    {:ok, repo} = repo()
+     # a copy made before the app had the tables holds no key; `to_regclass` says so without a failed statement
+     if repo.query!("SELECT to_regclass('kms_subject_key') IS NOT NULL").rows == [[true]],
+       do: {:ok, repo.exists?(from(k in SubjectKeyRow, where: k.subject_id == ^subject_id and not is_nil(k.wrapped_key)), @quiet)},
