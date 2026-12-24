@@ -1191,8 +1191,8 @@ STUB
   hasnt "$T/c10dup.out" 'FileNotFoundError' "C10: ... no cache writer loses its temp file"
   eq "$(ls "$T/c10dupcache" | wc -l | tr -d ' ')" 1 "C10: ... and the cache holds the one entry, no stray temp files"
   # a growing count is stated rounded DOWN to two digits; a small one and a range are exact
-  eq "$(python3 -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import counts; print(" ".join(counts.shown(v) for v in ("7", "99", "100", "558", "1999", "2,467", "121360", "496–2700")))' "$ROOT/scripts")" \
-    "7 99 100+ 550+ 1,900+ 2,400+ 120,000+ 496–2700" "C10: how a count is stated: exact below 100, else rounded down, never up"
+  eq "$(python3 -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import counts; print(" ".join(counts.shown(v) for v in ("7", "49", "50", "63", "99", "100", "558", "1999", "2,467", "121360", "496–2700")))' "$ROOT/scripts")" \
+    "7 49 50+ 60+ 90+ 100+ 550+ 1,900+ 2,400+ 120,000+ 496–2700" "C10: how a count is stated: exact below 50, else rounded down, never up"
   # the real document: the two counts that need no Elixir are current
   bash "$ROOT/scripts/counts" --check --only sabotages,driver_sabotages > "$T/c10k" 2>&1
   eq "$?" 0 "C10: the real CLAUDE.md's sabotage counts are current"
