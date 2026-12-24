@@ -3000,7 +3000,9 @@ Marketing, SalesOps, CMS, Docs or Work, or has a versioned resource. Those table
 3. Run `mix samen.verify.catalog_meaning`. A table of your own keeps its names: a framework synonym that is one of them is left out of the
    dictionary by itself. A synonym you wrote has one owner in an app, so the gate names it when it is the name of another table, or when
    a field of yours uses a word the framework has for a table (`supplier` for a vendor). Change your own word.
-4. If you commit `openapi.v1.json` and it shows one of these tables, run `mix samen.verify.openapi` with its `--update`. Commit the files.
+4. If you commit `openapi.v1.json` and it shows one of these tables, run `mix samen.verify.openapi` with its `--update`. An app with the API that has no such file
+   makes it once, because the `ci.sh` of a new app compares it:
+   `mix samen.verify.openapi --router <App>Web.Api.Router --version v1 --update`. Commit the files.
 
 Find it: `rg -n 'Samen.Scopes.(Primitives|Tags|Views|Locations|Calendar|Analytics|Billing|Support|Marketing|SalesOps|Cms|Docs|Work)|versioned:' lib`
 
@@ -3199,7 +3201,8 @@ The number of tests passed must be at least the number you wrote down in A1.
 
 It must end with `<app> CI gate: ALL PASSED`. For a generated app it now has 19 steps; the added ones are `catalog_meaning`,
 `oban_queues`, `read_scope`, `indexes`, `erasure_completeness`, `no_pan_columns`, `ai_prompt_masking`, `replay_schema` and
-`signals_no_pii`. Copy the new `ci.sh` from the reference app if yours lacks them.
+`signals_no_pii`. Copy the new `ci.sh` from the reference app if yours lacks them. What it then asks of an app of before is in
+steps C9 (descriptions), D28 (the reason above the write in `lib/<app>/seeds.ex`) and D70 (`openapi.v1.json`).
 
 ### G3. Run it
 
@@ -3220,7 +3223,7 @@ This is what was run, stated as fact.
 `upgrade_rehearsal_second`). Both run as packaged production releases against a Postgres with TLS.
 
 - *An app of v0.1.0*, generated at the tag with `--web --api --deploy`, with rows in every table. Done in it: A2 to A9, B1 to B4, B7 to B9, B12, B13, B16,
-  B18 to B25, B27, C1, C2, C4 to C8, C11, C12, D1, D3, D5, D7, D8, D12, D18, D22 to D26, D28, D30, D33, D34, D36, D40, D42, D43 and D70. Then: the old API key, the owner of
+  B18 to B25, B27, C1, C2, C4 to C9, C11, C12, D1, D3, D5, D7, D8, D12, D18, D22 to D26, D28, D30, D33, D34, D36, D40, D42, D43 and D70. Then: the gate of the upgraded app (G2), the old API key, the owner of
   before signs in, reveal, export and erase through the pages, the audit chain, the release before on the migrated database, the way back from the backup
   with the current keys, forward again, and the managed key store in both directions.
 - *An app of 2026-12-23*, with passwords, sessions, API keys and stored workflows. Done in it: D28, D30, D33, D34, D40, D45, D50 to D55 and D70, while a visitor asked for a page all

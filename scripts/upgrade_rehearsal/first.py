@@ -21,7 +21,7 @@ NOT_HERE = {
     "A10": "a web app has its development key store in the project already", "B5": "the app does not record sessions", "B6": "the app has no agent",
     "B10": "the app names neither dns_cluster nor libcluster", "B11": "every setting of the step is optional", "B14": "no code of the app's own signs people up", "B15": "the app has no identity provider",
     "B17": "the app has no sidebar of its own", "B26": "no code of the app's own opens an account", "C1": "checked in `upgrade`: the gap is empty after the migrations",
-    "C3": "the app mounts neither CRM nor CMS; the money columns of Billing come with C2", "C8": "every migration runs in `upgrade`", "C9": "the app has no catalog_meaning baseline",
+    "C3": "the app mounts neither CRM nor CMS; the money columns of Billing come with C2", "C8": "every migration runs in `upgrade`",
     "C10": "the app does not mount the AI domain", "C12": "comes with C2", "D2": "the app has no live session of its own", "D4": "the app has no auth gate of its own", "D6": "no code of the app's own writes API keys",
     "D9": "no code of the app's own pins the organisation", "D10": "no code of the app's own writes identity", "D11": "no code of the app's own takes these actions",
     "D13": "no code of the app's own asks for a role", "D14": "the app calls none of these helpers", "D15": "no code of the app's own reads files", "D16": "no code of the app's own reads notifications",
@@ -268,6 +268,8 @@ class Steps:
 
     def D28(self):
         self.copy("ci.sh")
+        call = "      Samen.Factory.create!(\n"
+        self.a.sub("lib/ledgerly/seeds.ex", call, "      # authz-scope: sample rows for the one seed organisation, written before any user exists\n" + call)
         self.a.append(CONFIG, self.ref.between(CONFIG, "config :samen_core, :public_routes", "}\n") + "}\n")
 
     def D30(self):
@@ -305,6 +307,11 @@ config :samen_core, Samen.Scopes.Identity,
     def D70(self):
         self.mix("ecto.migrate")
         self.mix("samen.catalog.dump", "--output", "schema.dict.json")
+        self.mix("samen.verify.catalog_meaning", "--shrink")
+        self.mix("samen.verify.openapi", "--router", "LedgerlyWeb.Api.Router", "--version", "v1", "--update")
+
+    def C9(self):
+        self.mix("samen.verify.catalog_meaning", "--init")
 
     # ── the managed key store, a release of its own at the end ──
     def D42(self):
@@ -317,7 +324,7 @@ config :samen_core, Samen.Scopes.Identity,
 
 
 # D30, D33 and D34 come after the generators of C: those read the app's own modules
-ORDER = ("A2 A6 A7 A8 A9 B1 B2 B3 B4 B7 B8 B9 B12 B27 B13 B16 B18 B19 B20 B21 B22 B23 B24 B25 C2 C4 C5 C6 C7 C11 "
+ORDER = ("A2 A6 A7 A8 A9 B1 B2 B3 B4 B7 B8 B9 B12 B27 B13 B16 B18 B19 B20 B21 B22 B23 B24 B25 C2 C4 C5 C6 C7 C9 C11 "
          "D1 D3 D5 D7 D8 D12 D18 D22 D23 D24 D26 D28 D30 D33 D34 D40 D70").split()
 LATER = ["D42", "D43"]
 
@@ -384,6 +391,8 @@ class Leg:
             print("  step " + step, flush=True)
             getattr(self.steps, step)()
         self.gap()
+        gate = self.phase("first: the gate of the upgraded app (G2)", lambda: sh("bash ci.sh", cwd=self.app.path, env={**NO_LANE, "MIX_ENV": "test", "PGPORT": str(self.c.port)})[1])
+        check("the gate passes", "ledgerly CI gate: ALL PASSED" in gate, gate)
         self.phase("first: release of the upgraded app", self.app.release)
         self.new = Release(self.app.path + "/_build/prod/rel/ledgerly", APP, self.new_env(), self.w + "/first-new-tmp")
 
