@@ -1,0 +1,19 @@
+# SABOTAGE: the tables of a new app let one matter open two escalations
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/automation_migration_test.exs
+# MUST_FAIL: one migration lays exactly the tables this host has after its own
+diff --git a/samen_core/lib/samen/automation/migration.ex b/samen_core/lib/samen/automation/migration.ex
+index ae432293..35a8deba 100644
+--- a/samen_core/lib/samen/automation/migration.ex
++++ b/samen_core/lib/samen/automation/migration.ex
+@@ -110,7 +110,7 @@ defmodule Samen.Automation.Migration do
+     index_on(reminder, [:state, :remind_at], "due_scan_idx")
+     index_on(escalation, [:state, :next_action_at], "due_scan_idx")
+     # One open escalation for each kind and key of an organisation, and one run for each dispatch.
+-    index_on(escalation, [:org_id, :kind, :dedupe_key], "active_dedupe_idx", unique: true, where: "#{column(escalation, :state)} IN ('open', 'escalating')")
++    index_on(escalation, [:org_id, :kind, :dedupe_key], "active_dedupe_idx", where: "#{column(escalation, :state)} IN ('open', 'escalating')")
+     index_on(run, [:dispatch_key], "dispatch_key_idx", unique: true)
+     index_on(run, [:org_id, :workflow_id], "org_workflow_idx")
+ 
