@@ -1,0 +1,19 @@
+# SABOTAGE: The history of a page is not under the rights of the page.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/suite_rights_test.exs
+# MUST_FAIL: the list says which role each action of a mounted resource needs
+diff --git a/samen_core/lib/samen/versioning/version_mixin.ex b/samen_core/lib/samen/versioning/version_mixin.ex
+index 43c31382..10382ecf 100644
+--- a/samen_core/lib/samen/versioning/version_mixin.ex
++++ b/samen_core/lib/samen/versioning/version_mixin.ex
+@@ -54,7 +54,7 @@ defmodule Samen.Versioning.VersionMixin do
+     quote do
+       samen do
+         abbrev(unquote(abbrev))
+-        framework(unquote(framework?))
++        framework(unquote(framework? and false))
+       end
+ 
+       # §6.2 (INV-3): version history is OrgScope-bounded exactly like any samen table —

@@ -1,0 +1,18 @@
+# SABOTAGE: An owner of an organization counts as the operator plane.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_read_rights_test.exs
+# MUST_FAIL: RED: an enrollment token is not consumed by an actor of an organization
+diff --git a/samen_core/lib/samen/policy/outside_operator_plane.ex b/samen_core/lib/samen/policy/outside_operator_plane.ex
+index 2317d8ad..2506866e 100644
+--- a/samen_core/lib/samen/policy/outside_operator_plane.ex
++++ b/samen_core/lib/samen/policy/outside_operator_plane.ex
+@@ -17,6 +17,7 @@ defmodule Samen.Policy.OutsideOperatorPlane do
+   def match?(actor, _context, _opts), do: {:ok, not operator_plane?(actor)}
+ 
+   defp operator_plane?(%Samen.OperatorPlane.Actor{}), do: true
++  defp operator_plane?(%{role: :owner}), do: true
+ 
+   defp operator_plane?(actor),
+     do: Samen.Fleet.AdminActor.admin_actor?(actor) or Samen.Fleet.HeartbeatActor.heartbeat_actor?(actor) or Samen.Aggregate.Actor.aggregate?(actor)

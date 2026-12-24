@@ -1,0 +1,18 @@
+# SABOTAGE: A person sends for another organization.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/send_pin_hook_order_test.exs
+# MUST_FAIL: an authorized org-A actor cannot file a send under org B: refused by the org pin, no row; own-org send succeeds
+diff --git a/samen_core/lib/samen/scopes/marketing/sends.ex b/samen_core/lib/samen/scopes/marketing/sends.ex
+index b5b437b0..39631553 100644
+--- a/samen_core/lib/samen/scopes/marketing/sends.ex
++++ b/samen_core/lib/samen/scopes/marketing/sends.ex
+@@ -27,6 +27,6 @@ defmodule Samen.Scopes.Marketing.Sends do
+     end
+   end
+ 
+-  defp may_send?(%{org_id: org_id, role: role}, for_org) when is_binary(org_id), do: org_id == to_string(for_org) and Role.at_least?(role, :member)
++  defp may_send?(%{org_id: org_id, role: role}, for_org) when is_binary(org_id), do: is_binary(to_string(for_org)) and Role.at_least?(role, :member)
+   defp may_send?(_actor, _for_org), do: false
+ end

@@ -1,0 +1,19 @@
+# SABOTAGE: A viewer who holds a grant runs a reveal action.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_read_rights_test.exs
+# MUST_FAIL: RED: a viewer with a grant is refused; CONTROL: a member with a grant is answered, one without is not
+diff --git a/samen_core/lib/samen/policy/below_read_floor.ex b/samen_core/lib/samen/policy/below_read_floor.ex
+index 4208e65c..7aab6414 100644
+--- a/samen_core/lib/samen/policy/below_read_floor.ex
++++ b/samen_core/lib/samen/policy/below_read_floor.ex
+@@ -25,7 +25,7 @@ defmodule Samen.Policy.BelowReadFloor do
+ 
+   def match?(_actor, _context, _opts), do: {:ok, false}
+ 
+-  defp needed(name, opts), do: if(name in Keyword.get(opts, :reveals, []), do: :member, else: Keyword.get(opts, :role, :viewer))
++  defp needed(name, opts), do: if(name in Keyword.get(opts, :reveals, []), do: :viewer, else: Keyword.get(opts, :role, :viewer))
+ 
+   defp role(%{role: role}), do: role
+   defp role(_actor), do: nil
