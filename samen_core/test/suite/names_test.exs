@@ -142,6 +142,39 @@ defmodule Samen.Suite.NamesTest do
     end
   end
 
+  describe "what an object key means" do
+    test "a resource that moved keeps the key of its former module; before the move, and in an app without the suite, it has its own" do
+      assert Samen.ObjectKey.key_for(SamenCore.Support.SuiteFixture.Article) == "suite_fixture.article"
+      SuiteFixture.run!()
+      assert Samen.ObjectKey.key_for(SamenCore.Support.SuiteFixture.Article) == "embeddings_domain.article"
+      assert Samen.ObjectKey.key_for(SamenCore.Support.EmbeddingsDomain.Article) == "embeddings_domain.article"
+      assert Samen.ObjectKey.key_for(Demo.SupportScope.Ticket) == "support_scope.ticket"
+    end
+
+    test "a listed suite is found by its last segment, and only its own resources" do
+      assert Names.resolve_key("SuiteFixture", "Article") == :error
+      SuiteFixture.run!()
+      assert Names.resolve_key("SuiteFixture", "Article") == {:ok, SamenCore.Support.SuiteFixture.Article}
+      assert Names.resolve_key("SuiteFixture", "NoSuchThing#{System.unique_integer([:positive])}") == :error
+      assert Names.resolve_key("Fixture", "Article") == :error
+
+      # an app with no module of its own for the scope: a tag's subject is the suite's resource
+      key = "suite_fixture.article"
+      id = Ecto.UUID.generate()
+      Samen.TestSandbox.shared!(SamenCore.TestRepo)
+      assert Samen.Policy.SubjectInOrg.subject_in_org(SamenCore.Support.TagsFixture.Tagging, key, id, Ecto.UUID.generate()) != {:error, :unknown_subject_key}
+      assert Samen.Policy.SubjectInOrg.subject_in_org(SamenCore.Support.TagsFixture.Tagging, "others.article", id, Ecto.UUID.generate()) == {:error, :unknown_subject_key}
+    end
+
+    test "the module of a former domain is the suite" do
+      assert Names.current(SamenCore.Support.EmbeddingsDomain) == SamenCore.Support.EmbeddingsDomain
+      SuiteFixture.run!()
+      assert Names.current(SamenCore.Support.EmbeddingsDomain) == SamenCore.Support.SuiteFixture
+      assert Names.current(SamenCore.Support.EmbeddingsDomain.Article) == SamenCore.Support.SuiteFixture.Article
+      assert Names.current(SamenCore.Support.EmbeddingsDomain.Other) == SamenCore.Support.EmbeddingsDomain.Other
+    end
+  end
+
   describe "what a stored name means" do
     @former "SamenCore.Support.EmbeddingsDomain.Article"
     @current "SamenCore.Support.SuiteFixture.Article"

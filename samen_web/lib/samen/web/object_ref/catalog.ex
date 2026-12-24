@@ -56,19 +56,18 @@ defmodule Samen.Web.ObjectRef.Catalog do
          {:ok, root} <- host_root(ns) do
       scope = camelize(scope_seg)
       resource = camelize(resource_seg)
+      module = Names.current(Module.concat([root, scope, resource]))
 
-      [Names.current(Module.concat([root, scope, resource])) | in_suites(scope, resource)]
-      |> Enum.find(&catalogued_resource?/1)
-      |> case do
-        nil -> {:error, :unknown_key}
-        module -> {:ok, module}
+      with false <- catalogued_resource?(module),
+           {:ok, module} <- Names.resolve_key(scope, resource),
+           true <- catalogued_resource?(module) do
+        {:ok, module}
+      else
+        true -> {:ok, module}
+        _ -> {:error, :unknown_key}
       end
     end
   end
-
-  # the suites of the framework this app lists: their modules are under `Samen`, not under the host's root (ADR-058)
-  defp in_suites(scope, resource),
-    do: for(suite <- Names.suites(), List.last(Module.split(suite)) == scope, do: Module.concat(suite, resource))
 
   # -- private -----------------------------------------------------------------
 

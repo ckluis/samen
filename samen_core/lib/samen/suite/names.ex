@@ -188,6 +188,18 @@ defmodule Samen.Suite.Names do
 
   def resolve(_name), do: :error
 
+  @doc """
+  The resource `<suite>.<resource>` of the listed suite whose last segment is `scope`, or `:error`: what an object key means in an
+  app whose own namespace has no such module. Never creates an atom from the given text.
+  """
+  @spec resolve_key(String.t(), String.t()) :: {:ok, module()} | :error
+  def resolve_key(scope, resource) do
+    case Enum.find(suites(), &(List.last(Module.split(&1)) == scope)) do
+      nil -> :error
+      suite -> resolve("#{inspect(suite)}.#{resource}")
+    end
+  end
+
   defp renames do
     for suite <- suites(), %{adopted_from: from} = entry when from != nil <- [suite.__samen_suite__()], {role, _prefix} <- entry.prefixes do
       {inspect(resource_module(from, role)), inspect(resource_module(suite, role))}

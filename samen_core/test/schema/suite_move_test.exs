@@ -53,6 +53,17 @@ defmodule Samen.Schema.SuiteMoveTest do
     def down, do: Moved.down(__MODULE__, version: 1, otp_app: :samen_core, repo: Samen.SchemaScratch.Repo)
   end
 
+  # the module a deployed app has today: the scope mounted under the app's own namespace, on the abbrevs the registry gives it
+  defmodule Elixir.Driftwood.Primitives do
+    use Ash.Domain, validate_config_inclusion?: false
+
+    use Samen.Scopes.Primitives,
+      otp_app: :samen_core,
+      repo: SamenCore.TestRepo,
+      namespace: Driftwood.Primitives,
+      abbrevs: %{notification: "fnt", notification_preference: "fnp", file: "ffl", search_index: "fsh", webhook: "fwh", feature_flag: "fff"}
+  end
+
   setup_all do
     Scratch.start_all!("move")
     :ok
@@ -152,6 +163,32 @@ defmodule Samen.Schema.SuiteMoveTest do
     # nothing is left to do: the tables are what the step expects, exactly
     assert {:adopt, _} = plan(:primitives)
     assert {:adopt, _} = plan(:approvals)
+  end
+
+  test "the app's former module and the suite's read and write the same row, before and after the move" do
+    alias Driftwood.Primitives.FeatureFlag, as: Former
+    alias MovedSuites.Primitives.FeatureFlag, as: Moved
+
+    before = SamenCore.TestRepo.get_dynamic_repo()
+    SamenCore.TestRepo.put_dynamic_repo(Process.whereis(Scratch.Repo))
+    on_exit(fn -> SamenCore.TestRepo.put_dynamic_repo(before) end)
+
+    row = fn flag -> Map.take(flag, [:id, :name, :enabled, :stage, :rollout_pct, :metadata, :target_rules, :archived_at]) end
+    create = fn module, name -> module |> Ash.Changeset.for_create(:create, %{name: name, org_id: @org}) |> Ash.create!(authorize?: false) end
+
+    old = create.(Former, "before")
+    move()
+    assert row.(Ash.get!(Moved, old.id, authorize?: false)) == row.(old)
+
+    # the release before the move still runs on the moved tables
+    new = create.(Moved, "after")
+    assert row.(Ash.get!(Former, new.id, authorize?: false)) == row.(new)
+    assert_raise Ash.Error.Unknown, ~r/fff_feature_flag_name_org_idx/, fn -> create.(Former, "after") end
+
+    for {role, _} <- MovedSuites.Primitives.__samen_suite__().prefixes do
+      columns = fn namespace -> namespace |> Names.resource_module(role) |> Samen.Catalog.fields() |> Enum.map(& &1.column_name) |> Enum.sort() end
+      assert columns.(Driftwood.Primitives) == columns.(MovedSuites.Primitives)
+    end
   end
 
   test "rolling back keeps every table, row and index, and gives the version row and the catalog their former values" do
