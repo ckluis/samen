@@ -96,6 +96,8 @@ defmodule Samen.Gen.App do
     # WS-D D10 (ADR-024): the fail-honest deploy layer — default OFF, opt-in via
     # `--deploy` / `mix samen.gen.deploy`. Requires the web layer (fails closed otherwise).
     deploy?: false,
+    # ADR-057: where the app keeps each person's key, `:file` (a key directory) or `:database` (the managed key store).
+    key_store: :file,
     # WS-E: the selected framework END-USER surfaces to ALSO mount (`--modules`), as a list
     # of atoms from `@known_modules`. Default `[]` — OFF-by-default: an app generated WITHOUT
     # `--modules` is byte-for-byte unchanged. The mountable ones mount over mounts the app
@@ -104,6 +106,9 @@ defmodule Samen.Gen.App do
     # The payment provider an organisation pays the app through (`--billing`), or nil: no plans, no payment adapter.
     billing: nil
   ]
+
+  # The key stores `--key-store` recognizes.
+  @key_stores %{"file" => :file, "database" => :database}
 
   # The framework end-user surfaces `--modules` recognizes (WS-E router macros).
   @known_modules [:chat, :files, :csv, :search, :settings, :billing]
@@ -207,6 +212,8 @@ defmodule Samen.Gen.App do
     # `validate_against!/2` (an unknown surface raises there, the testable guardrail).
     modules = normalize_modules(Keyword.get(opts, :modules))
     billing = if (value = Keyword.get(opts, :billing)) not in [nil, ""], do: value |> String.trim() |> String.downcase()
+    # ADR-057: `--key-store file|database`; another value is refused in `validate_against!/2`.
+    key_store = Map.get(@key_stores, to_string(Keyword.get(opts, :key_store) || :file), Keyword.get(opts, :key_store))
     port = Keyword.get(opts, :port, 4050)
 
     p1 = String.first(prefix)
@@ -305,6 +312,7 @@ defmodule Samen.Gen.App do
       web?: web?,
       api?: api?,
       deploy?: deploy?,
+      key_store: key_store,
       modules: modules,
       billing: billing,
       port: port,
@@ -422,6 +430,12 @@ defmodule Samen.Gen.App do
             "--deploy requires the web layer (the emitted config/runtime.exs and fly.toml " <>
               "read PHX_HOST and the endpoint port the web plane owns). Drop " <>
               "--no-web / --headless."
+    end
+
+    unless s.key_store in Map.values(@key_stores) do
+      raise ArgumentError,
+            "--key-store must be file (a key directory outside the database, the default) or database (the managed key store), " <>
+              "got #{inspect(s.key_store)}"
     end
 
     # WS-E: `--modules` mounts framework LiveViews over the web layer's mounts — no web,
@@ -1083,11 +1097,11 @@ defmodule Samen.Gen.App do
   # ------------------------------------------------------------------ file set
   # {relative_path_template, contents_template}
   defp files(%__MODULE__{web?: web?, api?: api?, deploy?: deploy?} = s) do
-    base = Samen.Gen.Templates.files(web?, api?, deploy?)
+    base = Samen.Gen.Templates.files(web?, api?, deploy?, s.key_store)
 
     # WS-E: the `Samen.UI` menu landing rides ONLY when a mountable surface was selected —
     # so a default (no-`--modules`) app emits the exact same file set as today. Appended (not
-    # threaded through Templates.files/3) so the file-set unit tests stay byte-exact.
+    # threaded through Templates.files/4) so the file-set unit tests stay byte-exact.
     home = if home?(s), do: [{"lib/<%= otp_app %>_web/home_live.ex", Samen.Gen.Templates.home_live_ex()}], else: []
     base ++ home ++ Samen.Gen.Templates.payment_files(s.billing)
   end

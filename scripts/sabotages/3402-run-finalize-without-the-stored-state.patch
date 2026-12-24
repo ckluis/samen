@@ -5,12 +5,12 @@
 # TEST_FILES: test/automation/run_guarantees_test.exs
 # MUST_FAIL: a job that decided to skip from a stale copy
 diff --git a/samen_core/lib/samen/automation/run_finalize.ex b/samen_core/lib/samen/automation/run_finalize.ex
-index 625e5086..c003cae5 100644
+index 68b2290..0db126a 100644
 --- a/samen_core/lib/samen/automation/run_finalize.ex
 +++ b/samen_core/lib/samen/automation/run_finalize.ex
-@@ -31,6 +31,5 @@ defmodule Samen.Automation.RunFinalize do
-       DateTime.diff(now, started_at, :millisecond)
-     )
+@@ -33,6 +33,5 @@ defmodule Samen.Automation.RunFinalize do
+     # A run that has ended waits for nothing and is not the open one of its record.
+     |> Ash.Changeset.force_change_attributes(%{open_key: nil, wake_at: nil, held_at: nil})
      |> AshStateMachine.transition_state(target)
 -    |> Samen.Automation.RunStateGuard.guard()
    end

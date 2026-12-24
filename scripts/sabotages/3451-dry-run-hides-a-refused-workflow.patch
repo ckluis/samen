@@ -5,15 +5,15 @@
 # TEST_FILES: test/automation/steps_test.exs
 # MUST_FAIL: the dry run counts, names what does not convert by id and reason
 diff --git a/samen_core/lib/samen/automation/convert.ex b/samen_core/lib/samen/automation/convert.ex
-index d7f3b91d..743ece04 100644
+index dc7856da..32ede594 100644
 --- a/samen_core/lib/samen/automation/convert.ex
 +++ b/samen_core/lib/samen/automation/convert.ex
-@@ -35,7 +35,7 @@ defmodule Samen.Automation.Convert do
-     report = %{report | checked: report.checked + 1}
+@@ -120,7 +120,7 @@ defmodule Samen.Automation.Convert do
  
-     with {:ok, %{steps: steps, unknown: unknown}} <- form(workflow),
+   defp form(workflow) do
+     with {:ok, %{steps: steps} = form} <- read_form(workflow),
 -         :ok <- Steps.Validate.shape(steps) do
 +         _shape <- Steps.Validate.shape(steps) do
-       rows = for %{position: position} <- unknown, do: row(workflow, "action #{position} is of a kind this app does not register; it is kept")
-       %{report | converts: report.converts + 1, unknown: Enum.reverse(rows) ++ report.unknown}
+       {:ok, form}
      else
+       {:error, [problem | _]} -> {:error, Steps.Validate.message(problem)}

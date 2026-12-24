@@ -1,0 +1,11 @@
+# A migrated DB before the suite (mirrors ci_bootstrap); the key store is in it.
+
+alias Acme.Repo
+
+:ok = Samen.TestDb.reset!(Repo.config())
+
+{:ok, _} = Repo.start_link()
+Ecto.Migrator.run(Repo, :up, all: true)
+Ecto.Adapters.SQL.Sandbox.mode(Repo, :manual)
+
+ExUnit.start()

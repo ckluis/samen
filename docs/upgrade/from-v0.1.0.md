@@ -61,7 +61,7 @@ steps, in order:
 - **D51** Timers run by themselves, and what is overdue waits for you — The person counts what is due and held before the new release starts, and releases or drops the held rows afterwards; the agent edits the config.
 - **D52** Workflows get columns for steps — The agent writes and tests the migration in development; the person applies it to the production database before the new release starts, and runs the read-only dry run of step 3.
 - **D53** Workflow runs get a history — The agent reserves the abbrev, edits the domain and the config, and writes and tests the migration in development; the person applies it to the production database before the new release starts.
-- **D54** Workflows run as steps, on a queue of their own — The agent edits the queue configuration and the tests; the person watches the queue after the deploy and, for a way back, lets it empty first.
+- **D54** Workflows run as steps, on a queue of their own — The agent edits the queue configuration and the tests; the person converts the stored workflows after the deploy and, for a way back, runs `--back` first.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -2353,7 +2353,7 @@ second run of the command with the line it prints says that there is nothing to 
 
        def kms_rotation(args) when is_list(args), do: kms_command(:rotation, args)
 
-   With Mix on the server, `mix samen.kms.rotation` needs nothing.
+   A newly generated `--deploy` app has it. With Mix on the server, `mix samen.kms.rotation` needs nothing.
 3. Name two people who each keep a full copy of the master key, in two places that are not the database provider. Each shows it once:
    `mix samen.kms.rotation confirm k1 --keeper 1 --stored`, and the same with `--keeper 2`; the copy is read from standard input.
 4. A rotation follows `docs/runbooks/secrets-rotation.md` section 5: the new key goes to both keepers, two deploys, `rotate --to k2`,
@@ -2373,14 +2373,18 @@ without step 1 the app does not start (`the tables of the managed key store are 
 
 **When this applies.** Only an app on the key directory (`Samen.Kms.FileBacked`) that wants its keys in the database instead, wrapped
 under a master key outside it. Staying on the key directory is supported and needs nothing. Read ADR-057 section 2 first: a backup of
-the database then contains the keys in encrypted form, and an erasure reaches the backups only when they expire. A production build
-of this version still refuses the managed store, so for now this step is for a rehearsal on a copy.
+the database then contains the keys in encrypted form, and an erasure reaches the backups only when they expire.
+
+To see every file the change touches, generate a throwaway app twice outside your repository, once with `--deploy --key-store database`
+and once with `--deploy` (both with `--no-compile --no-reserve-abbrevs`), and compare the two.
 
 1. Before the day: `mix <app>.kms.report` says that the database is bound and that no key is lost (step B24; record lost keys first),
    `config :samen_core, :kms_key_backup_retention_days` is set, and the database and the key directory have a fresh backup.
 2. Write the release that uses the managed store. A migration with `Samen.Kms.StoreSchema.up(__MODULE__, version: 2)` and
-   `Samen.Kms.StoreSchema.down(__MODULE__, version: 0)`; `config :samen_core, :kms_adapter, Samen.Kms.DatabaseBacked`; and on a
-   `--deploy` app, beside `kms_report/1` in `lib/<app>/release.ex`:
+   `Samen.Kms.StoreSchema.down(__MODULE__, version: 0)`; `config :samen_core, :kms_adapter, Samen.Kms.DatabaseBacked` in
+   `config/config.exs`, and in place of `Samen.Kms.FileBacked` where `config/runtime.exs` names it (its value wins in production);
+   `mix samen.verify.kms_store` in the app's `ci.sh`; and on a `--deploy` app, unless they are there, beside `kms_report/1` in
+   `lib/<app>/release.ex`:
 
        def kms_import(args) when is_list(args), do: kms_command(:import, args)
        def kms_export(args) when is_list(args), do: kms_command(:export, args)
@@ -2594,7 +2598,7 @@ resource is there and empty.
 
 ### D54. Workflows run as steps, on a queue of their own
 
-**Operator part.** The agent edits the queue configuration and the tests; the person watches the queue after the deploy and, for a way back, lets it empty first.
+**Operator part.** The agent edits the queue configuration and the tests; the person converts the stored workflows after the deploy and, for a way back, runs `--back` first.
 
 **When this applies.** Your app mounts Automation (`rg -n 'Samen.Scopes.Automation' lib`). A workflow is run as steps by one engine. A
 list of actions is one step and does what it did. Do D52 and D53 first: without `transition_module` no workflow runs, and the log
@@ -2610,14 +2614,46 @@ names `automation_transition_module`.
 4. A save of a workflow gives its `actions` or its `steps`, not both. Code of yours that writes `actions` keeps working for a workflow
    of one step, and is refused for a workflow of several.
 5. The person, during and after the deploy: nothing has to be stopped. While both releases run, each starts only runs it can finish, and
-   the jobs the release before left are run once. To go back to the release before, first let the queue `automation_steps` empty,
-   because that release does not run it. It runs a workflow of one step as it is, and ends a run of a workflow of several steps as failed,
-   `unknown_action_kind`, without running any of it.
+   the jobs the release before left are run once.
+6. The person, once only the new release runs:
+
+       mix samen.automation.convert            # counts, and changes nothing
+       mix samen.automation.convert --apply
+
+   It stores the steps of every workflow that has none, or whose list of actions was saved later. It changes no column the release
+   before reads, and it lists the workflows it leaves as they are. When it ends with an error, run it again. Workflows run the same before
+   and after it. On a release without Mix, call `Samen.Automation.Convert.dry_run()` and `Samen.Automation.Convert.convert()`.
+7. The person, only for a way back to the release before, while the new release still runs:
+
+       mix samen.automation.convert --back --dry-run
+       mix samen.automation.convert --back
+
+   It pauses the active workflows that release cannot run (those of several steps) and lists them, and it parks the runs that release cannot
+   read. A workflow of one step needs no change. Run it again until it says `0 job(s) of runs still to finish`: that release does not take
+   those jobs. Then start the release before. When the new release is back, `--apply` takes the parked runs out again. A run that waited or was held comes back
+   held, and the listed workflows stay paused until an admin activates them. On a release without Mix, call
+   `Samen.Automation.Convert.back_dry_run()` and `Samen.Automation.Convert.back()`.
 
 Find it: `rg -n 'RunWorker|queue: :automation|queues:|definition\["actions"\]' lib config test`
 
 **Check.** `mix samen.verify.oban_queues` passes, a workflow you start ends as `succeeded` in the run log, and its history has the moves
-`start` and `ok`.
+`start` and `ok`. After step 6, `mix samen.automation.convert` says that as many workflows hold their steps already as convert.
+
+### D70. The framework describes more of its tables
+
+**When this applies.** Your app has a `schema.dict.json` and mounts Primitives, Tags, Views, Locations, Calendar, Analytics or Billing. Those
+tables, their fields and relationships now carry descriptions, synonyms and units. No column, migration or behaviour changes; only committed files do.
+
+1. Write the dictionary again: `mix samen.catalog.dump --output schema.dict.json`. Until then the gate answers `schema.dict.json is stale`.
+2. If you have a `catalog_meaning.baseline`, run `mix samen.verify.catalog_meaning --shrink`. It takes out the entries that are described
+   now; until then the gate names each of them.
+3. Run `mix samen.verify.catalog_meaning`. A synonym has one owner in an app, so it names any text of your own that uses one of the new words
+   for another table (`label` for a tag, `bill` for an invoice, `payer` for a customer). Change your own word.
+4. If you commit `openapi.v1.json` and it shows one of these tables, run `mix samen.verify.openapi` with its `--update`. Commit the files.
+
+Find it: `rg -n 'Samen.Scopes.(Primitives|Tags|Views|Locations|Calendar|Analytics|Billing)' lib`
+
+**Check.** `mix samen.verify.catalog_meaning` ends with `OK`, and the dictionary check of `ci.sh` passes.
 
 ## E. Test changes
 
@@ -2902,9 +2938,9 @@ D28 (the checks of eight more wrong moves) comes from the build, not from the up
 
 D40 (the erasures after a restore) comes from the build, not from the upgrade test: `samen_core/test/kms_after_restore_test.exs` restores real copies of a database made before the erasures, and the flagship probe runs both commands of a generated app and of its packaged release.
 
-D41 (changing the master key) comes from the build: `samen_core/test/kms_rotation_test.exs` runs whole rotations against the store's tables. No app was on this store before.
+D41 (changing the master key) comes from the build: `samen_core/test/kms_rotation_test.exs` runs whole rotations against the store's tables. The drill of a generated app's packaged release (`docs/ci.md` §5e) runs `rotate`, `verify` and `confirm` beside the serving app; retiring a key was run in the tests only, because it waits for the backup retention. No app was on this store before.
 
-D42 and D43 (the import and the way back) come from the build: `samen_core/test/kms_move_test.exs` moves keys between a real key directory and the store's tables, in both directions and in again. No app was moved, no production build ran the store, and no platform's one-off command was tried with a volume and the database at once.
+D42 and D43 (the import and the way back) come from the build: `samen_core/test/kms_move_test.exs` moves keys between a real key directory and the store's tables, in both directions and in again, and the drill of a generated app's packaged release (`docs/ci.md` §5e) imports, starts and goes back. No app in use was moved, and no platform's one-off command was tried with a volume and the database at once.
 
 D50 (who writes a workflow, and what a save checks) comes from the build, not from the upgrade test: `samen_core/test/automation/run_guarantees_test.exs`, the builder tests in `samen_web`, and `mix samen.automation.check` on the driftwood reference app's empty test database. The `Find it:` command of D50 was not run against an upgraded app.
 
@@ -2915,6 +2951,8 @@ D52 (columns for steps) comes from the build, not from the upgrade test: the mig
 D53 (the history of the runs) comes from the build, not from the upgrade test: the migration ran up and down on the samen_core test database and up on driftwood and the samen_web test host, `samen_core/test/automation/advance_test.exs` writes runs with the columns the release before knows, and the abbrev was reserved with the command of step 1 and an explicit `--abbrev`. No upgraded app was migrated.
 
 D54 (workflows run as steps) comes from the build, not from the upgrade test: `samen_core/test/automation/engine_corpus_test.exs` runs 36 recorded workflows on the new engine and again from jobs in the form of the release before, and `samen_core/test/automation/engine_steps_test.exs` reads the rows of this release with a frozen copy of that release's reader. No deployment ran both releases.
+
+D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries became shorter by 174, 268 and 268. No upgraded app was run through it.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

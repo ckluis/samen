@@ -1,0 +1,19 @@
+# SABOTAGE: a person finds a run of another organisation
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/waits_test.exs
+# MUST_FAIL: is for who may change the workflow: not a member, not another organisation, and not twice
+diff --git a/samen_core/lib/samen/automation/runs.ex b/samen_core/lib/samen/automation/runs.ex
+index baf58e3d..c58381f2 100644
+--- a/samen_core/lib/samen/automation/runs.ex
++++ b/samen_core/lib/samen/automation/runs.ex
+@@ -153,7 +153,7 @@ defmodule Samen.Automation.Runs do
+ 
+   defp find(resource, id, scope) do
+     with {:ok, id} <- Ecto.UUID.cast(id),
+-         {:ok, %{} = row} <- resource |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:org_id]) |> Ash.read_one(scope: scope) do
++         {:ok, %{} = row} <- resource |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:org_id]) |> Ash.read_one(authorize?: is_nil(scope)) do
+       {:ok, row}
+     else
+       {:error, reason} when not is_struct(reason, Ash.Error.Forbidden) ->

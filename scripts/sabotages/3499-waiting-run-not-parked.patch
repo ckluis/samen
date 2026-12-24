@@ -1,0 +1,19 @@
+# SABOTAGE: a waiting run is left in a state the release before cannot read
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/convert_test.exs
+# MUST_FAIL: the rehearsal: the rows of the release before, convert, run, back, that release's reader, convert again
+diff --git a/samen_core/lib/samen/automation/convert.ex b/samen_core/lib/samen/automation/convert.ex
+index d72efbf9..468a3767 100644
+--- a/samen_core/lib/samen/automation/convert.ex
++++ b/samen_core/lib/samen/automation/convert.ex
+@@ -174,7 +174,7 @@ defmodule Samen.Automation.Convert do
+ 
+   defp unreadable(query) do
+     kinds = RunPark.unreadable_kinds()
+-    Ash.Query.filter(query, is_nil(parked_state) and (state == :waiting or (state == :running and not is_nil(held_at)) or error_kind in ^kinds))
++    Ash.Query.filter(query, is_nil(parked_state) and ((state == :running and not is_nil(held_at)) or error_kind in ^kinds))
+   end
+ 
+   @unfinished ~w(available scheduled executing retryable suspended)

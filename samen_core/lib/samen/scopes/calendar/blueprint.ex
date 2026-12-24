@@ -69,6 +69,18 @@ defmodule Samen.Scopes.Calendar.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true
 
+        resource do
+          description(
+            "A calendar event or meeting with start and end times, a vault-routed attendee list and an optional repeat rule held on the one row. Archivable. Creating, updating and destroying need the member role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["calendar entry"])
+          field(:starts_at, synonyms: ["start time"])
+          field(:ends_at, synonyms: ["end time"])
+        end
+
         postgres do
           table("#{unquote(abbrev)}_event")
           repo(unquote(repo))
@@ -78,28 +90,67 @@ defmodule Samen.Scopes.Calendar.Blueprint do
           attribute(:kind, :atom,
             public?: true,
             default: :event,
-            constraints: [one_of: [:event, :meeting]]
+            constraints: [one_of: [:event, :meeting]],
+            description: "Tells a plain event from a meeting that people attend; event is the default."
           )
-          attribute(:title, :string, public?: true)
-          attribute(:description, :string, public?: true)
-          attribute(:starts_at, :utc_datetime_usec, public?: true, allow_nil?: false)
-          attribute(:ends_at, :utc_datetime_usec, public?: true)
-          attribute(:location, :string, public?: true)
+
+          attribute(:title, :string,
+            public?: true,
+            description: "Short name shown in lists and exported as the calendar SUMMARY."
+          )
+
+          attribute(:description, :string,
+            public?: true,
+            description: "Longer free-text notes about the event, exported as the calendar DESCRIPTION."
+          )
+
+          attribute(:starts_at, :utc_datetime_usec,
+            public?: true,
+            allow_nil?: false,
+            description: "When the event begins, as a UTC instant; required. A recurring event repeats at this same UTC time of day."
+          )
+
+          attribute(:ends_at, :utc_datetime_usec,
+            public?: true,
+            description: "When the event ends, as a UTC instant; optional, and exported as the calendar end. A write that puts it before the start is refused."
+          )
+
+          attribute(:location, :string,
+            public?: true,
+            description: "Where the event happens, as free text such as a room, building or meeting link, exported as the calendar LOCATION; not a link to a Location record."
+          )
+
           # Display-only IANA zone name — never read by Recurrence.expand/4,5.
-          attribute(:timezone, :string, public?: true, default: "Etc/UTC")
+          attribute(:timezone, :string,
+            public?: true,
+            default: "Etc/UTC",
+            description: "IANA time zone name the event is meant to be shown in, Etc/UTC by default. Display information only: stored times are UTC and recurrence expansion never reads it."
+          )
+
           # Samen.Scopes.Calendar.Recurrence.rule() shape once cast, or nil
           # (not recurring). Non-PII (bounded freq/interval/count/until scalars).
-          attribute(:recurrence, :map, public?: true)
+          attribute(:recurrence, :map,
+            public?: true,
+            description: "Optional repeat rule for the series this one row stands for: freq (daily, weekly, monthly or yearly), interval (1 by default), and optional count and until. A create or update with a malformed rule is refused; one expansion lists at most 366 occurrences."
+          )
+
           attribute(:custom, :map, public?: true)
+
           # Plain uuid — mirrors Samen.Scopes.Work.Task.owner_id (no cross-scope
           # coupling to a specific Identity module shape at mount time).
-          attribute(:owner_id, :uuid, public?: true)
+          attribute(:owner_id, :uuid,
+            public?: true,
+            description: "Id of the user who owns the event, stored as a plain uuid rather than a link to a user row."
+          )
         end
 
         pii do
           vault(:pii_attendees)
           # Composite PII: attendees routes by vault name (no pii_ prefix on column).
-          pii_attribute(:attendees, Samen.Type.Emails, vault: :pii_attendees)
+          pii_attribute(:attendees, Samen.Type.Emails,
+            vault: :pii_attendees,
+            description: "Email addresses of the people invited, each with an optional label; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
         end
 
         validations do

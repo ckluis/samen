@@ -1,0 +1,19 @@
+# SABOTAGE: a run forgets which workflows led to it, so a loop over a wait is not seen
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/waits_test.exs
+# MUST_FAIL: keeps the workflows that led to the run, so a workflow does not start itself after a wait
+diff --git a/samen_core/lib/samen/automation/run_record.ex b/samen_core/lib/samen/automation/run_record.ex
+index 25738574..947e1486 100644
+--- a/samen_core/lib/samen/automation/run_record.ex
++++ b/samen_core/lib/samen/automation/run_record.ex
+@@ -83,7 +83,7 @@ defmodule Samen.Automation.RunRecord do
+         trigger_kind: trigger_atom(args["trigger_kind"]),
+         subject_ref: args["subject_ref"] || (args["record_id"] && "samen:record:#{args["record_id"]}"),
+         depth: args["depth"] || 0,
+-        chain: Enum.map(List.wrap(args["chain"] || []), &to_string/1),
++        chain: [],
+         # T162 — the pinned definition comes from the ENVELOPE, never from `wf`.
+         # That is the whole guarantee: the row's pin is derived from the same
+         # args the worker executes, so the record and the execution cannot

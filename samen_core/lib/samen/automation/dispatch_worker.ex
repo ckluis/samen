@@ -100,7 +100,7 @@ defmodule Samen.Automation.DispatchWorker do
   # definition fields (and `org_id`, which is not selected by default) explicitly
   # rather than relying on the default selection staying what it is today.
   defp pinnable(query) do
-    Ash.Query.ensure_selected(query, [:actions, :conditions, :resource_key, :steps, :steps_from_digest, :org_id])
+    Ash.Query.ensure_selected(query, [:actions, :conditions, :resource_key, :event, :steps, :steps_from_digest, :org_id])
   end
 
   defp maybe_enqueue_run(wf, args) do

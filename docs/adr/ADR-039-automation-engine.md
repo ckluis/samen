@@ -239,15 +239,16 @@ Three guards, all recorded as skipped runs (visible in E8, never silent):
    `:depth_exceeded`. Chains of A→B→C→D are legitimate; unbounded cascades are not.
 3. **Rate breaker (T42)** — more than 60 runs/workflow/minute (config-tunable) auto-trips the
    operator kill-switch: `disabled_by_operator_at` set with `disabled_reason: :rate_tripped`,
-   tenant sees the tripped state in the builder. Re-arming is an explicit operator action,
-   never automatic. A notification of the trip, and re-arming by the tenant's owner, are not
-   built.
+   tenant sees the tripped state in the builder. The organisation's admins get a notification.
+   Re-arming is an explicit action, never automatic: the operator's, or for a rate trip an
+   admin's of the organisation (the Workflow's `:rearm`, on the builder). An admin cannot
+   re-arm what the operator stopped.
 
 ### 4.8 Timers: installation, overdue work, lost jobs
 
 **Installation.** `Samen.Jobs.install_defaults/1` adds the scheduler of every trigger with a
 `scheduler_cron` on the resources of `:host_domains` to the Oban crontab (`Samen.Jobs.Triggers`):
-schedules, reminders, escalations, outreach sequences and the agent run's watchdogs. A scheduler the
+schedules, waiting workflow runs, reminders, escalations, outreach sequences and the agent run's watchdogs. A scheduler the
 host lists itself stays as the host wrote it and is not added again; `plugins: false` installs nothing.
 
 **Overdue work is held.** A scan leaves alone a row that fell due more than 24 hours ago
@@ -510,7 +511,7 @@ Two independent switches, both audited:
 
 Dispatch requires `status == :active AND disabled_by_operator_at IS NULL`. Enforcement is
 **double-checked**: at dispatch (no new runs enqueued) and again at the start of every step (already
-queued runs of a killed rule finalize `skipped / :killed`) — a kill takes effect within at
+queued runs of a killed rule finalize `skipped / :killed`; a run that has begun is held, ADR-061 §6) — a kill takes effect within at
 most one in-flight run, and killed-while-queued work is visible in the log, never silently
 dropped. Other workflows are unaffected (T42 c2 control). Switch flips write audit events;
 re-arming is explicit (§4.7).

@@ -11,10 +11,17 @@ defmodule <%= module %>.Application do
     # `Samen.Web.TenantGate`), so this only fires if an operator EXPLICITLY set auth_required? false.
     Samen.Web.TenantGate.assert_prod_armed!(:<%= otp_app %>)
 
+    # @@kms-file-begin@@
     # ADR-045 §4.2 (V-F1 sibling, O5) — the FAIL-SECURE KMS boot guard. A production build keeps its master key
     # in a directory you configure (SAMEN_KMS_KEY_DIR) and refuses to start without it, naming the variable
     # (the `--deploy` `runtime.exs` selects the same file-backed key store). A no-op in dev/test. The crypto twin of the ADR-024 `runtime.exs` prod-secret raise + the
     # tenant-gate boot guard above.
+    # @@kms-file-end@@
+    # @@kms-database-begin@@
+    # ADR-045 §4.2 (V-F1 sibling, O5) — the FAIL-SECURE KMS boot guard. A production build refuses to start without a master key it
+    # can read (SAMEN_KMS_MASTER_KEYS). A no-op in dev/test. The crypto twin of the ADR-024 `runtime.exs` prod-secret raise + the
+    # tenant-gate boot guard above. What only the database can say is checked below, when it is up.
+    # @@kms-database-end@@
     Samen.Kms.assert_prod_adapter_ready!()
 
     # The local-mail boot guard. A production build refuses to start with `Samen.Delivery.LocalSink` as its delivery

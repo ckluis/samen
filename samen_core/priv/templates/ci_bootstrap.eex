@@ -4,11 +4,13 @@
 
 alias <%= module %>.Repo
 
+# @@kms-file-begin@@
 kms_key_dir =
   Path.join(System.tmp_dir!(), "<%= otp_app %>_keystore_ci_#{System.system_time(:nanosecond)}")
 
 File.rm_rf!(kms_key_dir)
 Application.put_env(:samen_core, :kms_key_dir, kms_key_dir)
+# @@kms-file-end@@
 
 :ok = Samen.TestDb.reset!(Repo.config())
 

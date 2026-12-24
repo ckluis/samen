@@ -1,0 +1,19 @@
+# SABOTAGE: The text of a feature flag says that a false switch turns it on.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/primitives_catalog_behaviour_test.exs
+# MUST_FAIL: FeatureFlag: admins write; the master switch beats rollout; rollout is stable and clamped; targeting keys are limited
+diff --git a/samen_core/lib/samen/scopes/primitives/blueprint.ex b/samen_core/lib/samen/scopes/primitives/blueprint.ex
+index da698d45..53b892c9 100644
+--- a/samen_core/lib/samen/scopes/primitives/blueprint.ex
++++ b/samen_core/lib/samen/scopes/primitives/blueprint.ex
+@@ -1018,7 +1018,7 @@ defmodule Samen.Scopes.Primitives.Blueprint do
+           attribute(:enabled, :boolean,
+             public?: true,
+             default: false,
+-            description: "Master switch, false by default. When false the flag is off for everyone, whatever the rollout, rules or variants say."
++            description: "Master switch, false by default. When false the flag is on for everyone, whatever the rollout, rules or variants say."
+           )
+ 
+           # Rollout percentage (0-100). For gradual rollout config.

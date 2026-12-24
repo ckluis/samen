@@ -1,0 +1,19 @@
+# SABOTAGE: a run that is held for more than a day is ended as lost
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/waits_test.exs
+# MUST_FAIL: holds a run between two steps and gives its step a new job when it is started again; a save that starts nothing does not
+diff --git a/samen_core/lib/samen/automation/run_recovery_worker.ex b/samen_core/lib/samen/automation/run_recovery_worker.ex
+index 44e9fda3..b9882ce4 100644
+--- a/samen_core/lib/samen/automation/run_recovery_worker.ex
++++ b/samen_core/lib/samen/automation/run_recovery_worker.ex
+@@ -38,7 +38,7 @@ defmodule Samen.Automation.RunRecoveryWorker do
+     |> Ash.Query.filter(
+       state == :running and
+         (lease_until < ^now or (is_nil(current_step) and started_at < ^cutoff) or
+-           (not is_nil(current_step) and is_nil(lease_until) and is_nil(held_at) and updated_at < ^never_begun))
++           (not is_nil(current_step) and is_nil(lease_until) and updated_at < ^never_begun))
+     )
+     |> Ash.Query.ensure_selected([:org_id, :started_at, :state, :outcome])
+     |> Ash.Query.sort(started_at: :asc)

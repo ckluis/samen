@@ -49,6 +49,8 @@ assuming otherwise).
 
 ## 3. The key directory (`SAMEN_KMS_KEY_DIR`)
 
+Only for an app on the file store. An app on the managed key store has no key directory: section 5.
+
 The file-backed key store (`Samen.Kms.FileBacked`) keeps the vault's master key (`master.key`) and the per-subject wrapped
 keys (`subjects/`) in the directory `SAMEN_KMS_KEY_DIR` names. The file-backed store has no command that replaces
 `master.key` in place, and no key is ever created over an existing directory that holds keys. What you can do is move the

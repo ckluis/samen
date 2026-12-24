@@ -5,7 +5,7 @@
 # TEST_FILES: test/automation/timers_test.exs
 # MUST_FAIL: it is the next time of the cron expression
 diff --git a/samen_core/lib/samen/scopes/automation/blueprint.ex b/samen_core/lib/samen/scopes/automation/blueprint.ex
-index a179642..708724f 100644
+index 9242ef7a..2efc866f 100644
 --- a/samen_core/lib/samen/scopes/automation/blueprint.ex
 +++ b/samen_core/lib/samen/scopes/automation/blueprint.ex
 @@ -157,7 +157,6 @@ defmodule Samen.Scopes.Automation.Blueprint do
@@ -13,6 +13,6 @@ index a179642..708724f 100644
            change(Samen.Automation.WebhookSecretGenerate, on: [:create])
            # ADR-039 §4.1: a schedule that is saved gets its next time.
 -          change(Samen.Automation.ScheduleArm, on: [:create, :update], where: [action_is([:create, :update])])
+           # ADR-061 §6: a workflow that is started again lets its held runs go on.
+           change(Samen.Automation.ReleaseHeld, on: [:update], where: [action_is([:update, :rearm, :operator_rearm])])
          end
- 
-         actions do

@@ -1,0 +1,141 @@
+defmodule Acme.Release do
+  @moduledoc """
+  Release tasks for Acme (WS-D D10 / ADR-024). Invoked by the release binary
+  (`bin/acme eval Acme.Release.migrate`) — NO Mix at runtime.
+
+  `fly.toml`'s `release_command` calls `migrate/0` before a new release takes traffic.
+
+  The account commands (`account_create/1`, `account_password/1`, `demo_account/1`, `operator_create/1`, `member_add/1`) are the
+  release form of `mix acme.account.create`, `.account.password`, `.demo.account`, `.operator.create` and `.member.add`: each
+  takes the same arguments as its mix task, as a list of strings, and runs the same `Samen.Identity.AccountCommand`
+  code after the same `Samen.Identity.AccountBoot.start!/3` (the repo and the key store, no endpoint, no job queues).
+  Run them as a one-off `bin/acme eval`: called any other way (`bin/acme remote`, `rpc`, a node that is
+  serving or still starting) they print a refusal to the caller and raise, which ends only the calling process
+  (`rpc` exits non-zero), and the node keeps running. The list is Elixir code: type only values
+  you trust.
+
+      bin/acme eval 'Acme.Release.operator_create(["ada@example.com"])'
+      bin/acme eval 'Acme.Release.account_create(["ada@example.com", "--org", "Acme"])'
+      bin/acme eval 'Acme.Release.member_add(["grace@example.com", "--org", "acme-slug-or-id", "--role", "member"])'
+
+  The key store commands (`kms_report/1`, `kms_accept_lost_keys/1`, `kms_reshred/1`, `kms_bind/1`, `kms_after_restore/1`,
+  `kms_erasure_list/1`) are the release form of `mix acme.kms.report`, `.kms.accept_lost_keys`, `.kms.reshred`, `.kms.bind`,
+  `.kms.after_restore` (run after every database restore) and `.kms.erasure_list`; `kms_rotation/1`, `kms_import/1` and `kms_export/1`
+  are that of `mix samen.kms.rotation`, `mix samen.kms.import` and `mix samen.kms.export`: each takes the arguments of its mix task and
+  runs the same `Samen.Kms.Reconcile.command/4` after the same boot, as a one-off `eval` with the same refusal on a node
+  that serves. The command lines they print are the release form. `kms_report` is read-only and lists the subjects whose
+  key is missing, with the count, the digest and the exact line to run:
+
+      bin/acme eval 'Acme.Release.kms_report([])'
+      bin/acme eval 'Acme.Release.kms_accept_lost_keys(["--count", "1", "--set", "0123456789ab"])'
+      bin/acme eval 'Acme.Release.kms_reshred(["--count", "1", "--set", "0123456789ab"])'
+
+  A generated password is printed once to standard output. With `--password-stdin` the password is the first line of
+  standard input. A command that refuses (a bad address, a weak password, an address that has an account) ends the
+  process with exit code 1 and writes nothing; a key store that is not ready (`SAMEN_KMS_MASTER_KEYS` unset or unreadable)
+  stops it before anything is written, naming the variable.
+  """
+  @app :acme
+  # messages that name a next step name the release form (`bin/acme eval ...`), not a mix task
+  @opts [form: :release]
+  @kms_opts [repo: Acme.Repo, app: "acme", form: :release, release: "Acme.Release"]
+
+  def migrate do
+    load_app()
+
+    {:ok, _, _} =
+      Ecto.Migrator.with_repo(Acme.Repo, fn repo ->
+        Ecto.Migrator.run(repo, :up, all: true)
+      end)
+  end
+
+  @doc "Release form of `mix acme.account.create`."
+  def account_create(args) when is_list(args), do: server_command(args, &Samen.Identity.AccountCommand.account_create(&1, &2, &3, @opts))
+
+  @doc "Release form of `mix acme.account.password`."
+  def account_password(args) when is_list(args), do: server_command(args, &Samen.Identity.AccountCommand.account_password(&1, &2, &3, @opts))
+
+  @doc "Release form of `mix acme.demo.account`."
+  def demo_account(args) when is_list(args), do: server_command(args, &Samen.Identity.AccountCommand.demo_account(&1, &2, &3, @opts))
+
+  @doc "Release form of `mix acme.operator.create`."
+  def operator_create(args) when is_list(args) do
+    opts = [operator_org_id: Application.get_env(@app, :operator_org_id), operator_org_name: "Acme operator"]
+    server_command(args, &Samen.Identity.AccountCommand.operator_create(&1, &2, &3, @opts ++ opts))
+  end
+
+  @doc "Release form of `mix acme.member.add`: a person joins an organisation that exists."
+  def member_add(args) when is_list(args), do: server_command(args, &Samen.Identity.AccountCommand.member_add(&1, &2, &3, @opts))
+
+  @doc "Release form of `mix acme.kms.report` (read-only)."
+  def kms_report(args) when is_list(args), do: kms_command(:report, args)
+
+  @doc "Release form of `mix acme.kms.accept_lost_keys --count N --set DIGEST [--store-holds-no-key]`."
+  def kms_accept_lost_keys(args) when is_list(args), do: kms_command(:accept_lost_keys, args)
+
+  @doc "Release form of `mix acme.kms.reshred --count N --set DIGEST`."
+  def kms_reshred(args) when is_list(args), do: kms_command(:reshred, args)
+
+  @doc """
+  Release form of `mix acme.kms.bind`: without arguments the dry run (the number of live subjects, every key attested,
+  and the exact line), with `--count N` it binds this database to its key store.
+
+      bin/acme eval 'Acme.Release.kms_bind([])'
+      bin/acme eval 'Acme.Release.kms_bind(["--count", "12"])'
+  """
+  def kms_bind(args) when is_list(args), do: kms_command(:bind, args)
+
+  @doc """
+  Release form of `mix acme.kms.after_restore`: after a database restore, before the app serves people again, apply again
+  the erasures made since the backup. Without `--count` and `--set` it changes nothing and prints the exact line.
+
+      bin/acme eval 'Acme.Release.kms_after_restore(["--from-database"])'
+  """
+  def kms_after_restore(args) when is_list(args), do: kms_command(:after_restore, args)
+
+  @doc "Release form of `mix acme.kms.erasure_list`: write the erasures on record to a new file."
+  def kms_erasure_list(args) when is_list(args), do: kms_command(:erasure_list, args)
+
+  @doc """
+  Release form of `mix samen.kms.rotation`: the master key of the managed key store and the two people who keep a copy of it.
+
+      bin/acme eval 'Acme.Release.kms_rotation(["status"])'
+  """
+  def kms_rotation(args) when is_list(args), do: kms_command(:rotation, args)
+
+  @doc "Release form of `mix samen.kms.import`: move the keys of a key directory into the managed key store, with the app stopped."
+  def kms_import(args) when is_list(args), do: kms_command(:import, args)
+
+  @doc "Release form of `mix samen.kms.export`: the way back to the key directory, until the import is closed."
+  def kms_export(args) when is_list(args), do: kms_command(:export, args)
+
+  # The key store tasks' body, without Mix: the same boot and refusal as `server_command/2`, then
+  # `Samen.Kms.Reconcile.command/4` (the code the mix tasks call), printing release-form next steps. A key directory that
+  # belongs to another database is reported by the command itself (`binding: :report`), as the mix tasks do.
+  defp kms_command(task, args) do
+    load_app()
+
+    Samen.Identity.AccountBoot.run_command!(
+      @app,
+      Acme.Repo,
+      fn -> Samen.Kms.Reconcile.command(task, args, Samen.Kms.Reconcile.stdio(), @kms_opts) end,
+      binding: :report
+    )
+  end
+
+  # The mix tasks' body, without Mix: load the app, start the repo and the key store, run the command, and end the VM
+  # with its exit code when it is not 0. Called on a node that serves (`bin/acme remote` / `rpc`) it refuses
+  # and returns `{:error, :server_running}`: only a one-off `eval` runs it.
+  defp server_command(args, command) do
+    load_app()
+    mods = Samen.Identity.AccountCommand.mods(Acme.Operator, Acme.Repo)
+
+    Samen.Identity.AccountBoot.run_command!(@app, Acme.Repo, fn ->
+      command.(args, mods, Samen.Identity.AccountCommand.stdio())
+    end)
+  end
+
+  defp load_app do
+    Application.load(@app)
+  end
+end

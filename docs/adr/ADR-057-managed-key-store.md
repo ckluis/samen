@@ -2,8 +2,8 @@
 
 - **Status:** **ACCEPTED (2026-12-23); IN BUILD.** Built: the wrapper and its contract, wrap format 2 and the keyring
   (section 3), the tables, the store and its verifier (section 4), the start check and the oracle's question to a copy (section 5),
-  restore detection (section 6), rotation (section 7), import and the way back (section 8). Not built: generated apps, their release and
-  the restore drills on this store, and a wrapper for a cloud key service. A production build refuses the store until the first is.
+  restore detection (section 6), rotation (section 7), import and the way back (section 8), generated apps, their release and its drill
+  (section 9). A production build starts on the store. Not built: a wrapper for a cloud key service.
 - **Date:** 2026-12-23
 - **Amends:** ADR-001 (a second place for the wrapped keys, with a promise of its own), ADR-046 §1 (what key destruction reaches),
   ADR-054 (the row and the consequence about the key store), ADR-055 §1 (a second schema component).
@@ -12,7 +12,8 @@
   `Samen.Kms.DatabaseBacked`, `Samen.Kms.SubjectKeyRow`, `Samen.Kms.StoreSchema`, `Samen.Kms.StoreCheck`,
   `mix samen.verify.kms_store`, `Samen.Kms.StoreHealth`, `Samen.Kms.StoreWords`, `Samen.Kms.start_check!/1`,
   `Samen.Kms.Fingerprint`, `Samen.Kms.ErasureList.ExportWorker`, `Samen.Kms.Rotation`, `mix samen.kms.rotation`,
-  `Samen.Kms.Import`, `Samen.Kms.Export`, `Samen.Kms.Move`, `Samen.Kms.KeyFolder`, `mix samen.kms.import`, `mix samen.kms.export`.
+  `Samen.Kms.Import`, `Samen.Kms.Export`, `Samen.Kms.Move`, `Samen.Kms.KeyFolder`, `mix samen.kms.import`, `mix samen.kms.export`,
+  `mix samen.gen.app --key-store`, `samen_core/priv/gen_app_key_store_probe.exs`.
 
 ---
 
@@ -29,7 +30,8 @@ Samen has two key stores for production, one contract (`Samen.Kms`):
 | Database backup taken before an erasure | does not contain the person's key | contains it, wrapped |
 
 The file store stays, supported as it is. An app changes stores only by an explicit import. The managed store is for an app that
-cannot, or would rather not, keep a volume.
+cannot, or would rather not, keep a volume. A generated app is on the file store unless `mix samen.gen.app --key-store database` says
+otherwise.
 
 ## 2. What erasing a person means in the managed store
 
@@ -235,7 +237,21 @@ while it is open. A person who joined after the import is counted as if their ke
 
 **Not verified:** how a platform gives a one-off command both the volume and the database while the app is stopped.
 
-## 9. Alternatives
+## 9. Generated apps
+
+`mix samen.gen.app --key-store database` makes an app on the managed store; `file` is the default. The choice is in the config, one
+migration (`Samen.Kms.StoreSchema.up(__MODULE__, version: 2)`), the gate (`mix samen.verify.kms_store`), the runbook and the README. The
+app has one key store in every environment: development and test use the managed store too, with the published development key that an
+unset variable reads as, which a production build refuses. A `--deploy` app has no volume and no `SAMEN_KMS_KEY_DIR`.
+
+The release of every `--deploy` app has the commands as functions: `kms_after_restore/1`, `kms_rotation/1`, `kms_import/1` and
+`kms_export/1`, so an app on the file store can change to the managed one. The generator does not choose
+`:kms_key_backup_retention_days`: how long backups are kept is a fact of the deployment. Until it is declared, an erasure is reported as
+not complete with respect to backups, and no master key can be retired.
+
+The drill (`docs/ci.md` §5e) runs the packaged release of such an app from its first start to the way back.
+
+## 10. Alternatives
 
 | Alternative | Why not |
 |---|---|
@@ -246,7 +262,7 @@ while it is open. A person who joined after the import is counted as if their ke
 | Encrypt the fields under the master key directly | No erasure by key destruction at all. |
 | Remove the name of the version from what is authenticated | A key could be presented as wrapped under a version that is already destroyed, and the record of what bounds its recovery would be wrong. |
 
-## 10. Consequences
+## 11. Consequences
 
 - ADR-001's requirement RQ1 (a restore cannot bring the key back) holds for the file store as written. For the managed store it is
   replaced by section 2: a bound in time, and a command after every restore.

@@ -70,6 +70,16 @@ defmodule Samen.Scopes.Analytics.Blueprint do
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
 
+        resource do
+          description(
+            "One captured product-analytics event: which registered event happened in an organization and when, with a few bounded props and no user identity beyond a pseudonym. Samen.Analytics.track writes it. Reads are limited to the actor's own organization; no person can create one directly."
+          )
+        end
+
+        meaning do
+          synonyms(["analytics event"])
+        end
+
         postgres do
           table("#{unquote(abbrev)}_product_event")
           repo(unquote(repo))
@@ -80,7 +90,10 @@ defmodule Samen.Scopes.Analytics.Blueprint do
           # keyed on the subject's own KMS DEK, NOT a raw user id and NOT PII. Nil
           # when the subject is absent or already shredded (the row still records the
           # org-scoped fact; it simply loses the actor linkage). Bounded, opaque.
-          attribute(:actor_ref, :string, public?: true)
+          attribute(:actor_ref, :string,
+            public?: true,
+            description: "Pseudonym of the user behind the event: a keyed hash made with that user's own key, never the user id. Samen.Analytics.track derives it from subject_id and leaves it empty when there is no subject or the subject was erased."
+          )
 
           # The event name — an enum from the bounded Samen.Analytics.Catalog. NOT
           # freeform: track/1 refuses an unregistered name before this resource is
@@ -88,6 +101,7 @@ defmodule Samen.Scopes.Analytics.Blueprint do
           attribute(:event_name, :atom,
             public?: true,
             allow_nil?: false,
+            description: "Registered name of what happened. Samen.Analytics.track refuses any name outside its catalog before writing, and the attribute accepts only the five catalog names.",
             constraints: [
               one_of: [
                 :"session.signed_in",
@@ -101,12 +115,16 @@ defmodule Samen.Scopes.Analytics.Blueprint do
 
           # A bounded id/token of the entity the event is about (a record id, a flag
           # name token, etc.). Opaque, non-PII.
-          attribute(:entity_ref, :string, public?: true)
+          attribute(:entity_ref, :string,
+            public?: true,
+            description: "Opaque id or token of the thing the event is about, such as a record id. Samen.Analytics.track refuses the whole event when the value looks like personal data or a vault token."
+          )
 
           # The bounded event kind (a coarse, low-cardinality classifier for grouping
           # in the seed funnel/retention read). Derived from the event name.
           attribute(:event_kind, :atom,
             public?: true,
+            description: "Coarse group of the event for funnel and retention reads, set by Samen.Analytics.track from the event name: session, onboarding, record, search or experiment.",
             constraints: [
               one_of: [:session, :onboarding, :record, :search, :experiment]
             ]
@@ -115,9 +133,17 @@ defmodule Samen.Scopes.Analytics.Blueprint do
           # The structurally-validated props map. Keys are bounded catalog labels
           # (track/1 default-denies unregistered keys) and values are PII-classified
           # at capture. Never a freeform-string carrier by contract.
-          attribute(:props, :map, public?: true, default: %{})
+          attribute(:props, :map,
+            public?: true,
+            default: %{},
+            description: "Bounded details of the event. Through Samen.Analytics.track only keys registered for the event are accepted (record.created: resource, entity_kind; search.used: surface, result_count; flag.assignment: flag_name, variant); another key, or a personal-data-shaped value, refuses the event."
+          )
 
-          attribute(:occurred_at, :utc_datetime, public?: true, allow_nil?: false)
+          attribute(:occurred_at, :utc_datetime,
+            public?: true,
+            allow_nil?: false,
+            description: "When the event happened, to the second; Samen.Analytics.track uses the time it is given or else the time of capture."
+          )
         end
 
         actions do

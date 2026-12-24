@@ -1,0 +1,19 @@
+# SABOTAGE: The text of a usage total says that a rebuild adds to it.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/billing_catalog_behaviour_test.exs
+# MUST_FAIL: UsageEvent and Usage: only the meter writes an event, a repeat is one row, and the total is computed again
+diff --git a/samen_core/lib/samen/scopes/billing/blueprint.ex b/samen_core/lib/samen/scopes/billing/blueprint.ex
+index e451b44b..2263108d 100644
+--- a/samen_core/lib/samen/scopes/billing/blueprint.ex
++++ b/samen_core/lib/samen/scopes/billing/blueprint.ex
+@@ -826,7 +826,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
+             description: "What is counted; one row holds one metric."
+           )
+           attribute(:quantity, :integer, public?: true, allow_nil?: false, default: 0,
+-            description: "Sum of the usage events of the period. A rebuild replaces it by the sum computed again and never adds to it."
++            description: "Sum of the usage events of the period. A rebuild adds the new events to it."
+           )
+           attribute(:period_start, :utc_datetime, public?: true,
+             description: "Start of the period; an event at this very moment belongs to it."

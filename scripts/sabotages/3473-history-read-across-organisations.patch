@@ -5,10 +5,15 @@
 # TEST_FILES: test/automation/advance_test.exs
 # MUST_FAIL: no actor moves a run, opens one or writes the history
 diff --git a/samen_core/lib/samen/scopes/automation/blueprint.ex b/samen_core/lib/samen/scopes/automation/blueprint.ex
-index 96237f2c..2fd8d96e 100644
+index 9242ef7a..4056dac2 100644
 --- a/samen_core/lib/samen/scopes/automation/blueprint.ex
 +++ b/samen_core/lib/samen/scopes/automation/blueprint.ex
-@@ -1075,7 +1075,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
+@@ -1193,15 +1193,15 @@ defmodule Samen.Scopes.Automation.Blueprint do
+ 
+         policies do
+           # Written by `Samen.Automation.Advance` alone; no actor writes the history.
+           policy action_type(:create) do
+             forbid_if(always())
            end
  
            policy action_type(:read) do
@@ -17,3 +22,6 @@ index 96237f2c..2fd8d96e 100644
            end
          end
        end
+     end
+   end
+ end

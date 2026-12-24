@@ -69,6 +69,14 @@ echo "    PASSED"
 echo "--- step 7/18: mix samen.verify.migrations"
 mix samen.verify.migrations
 echo "    PASSED"
+# @@kms-database-begin@@
+
+# 7b. The tables of the managed key store hold every person's wrapped key: they are the framework's, with their checks and
+#     triggers, no publication carries them, and neither the catalog nor an Ash resource names them.
+echo "--- step 7b/18: mix samen.verify.kms_store"
+mix samen.verify.kms_store
+echo "    PASSED"
+# @@kms-database-end@@
 
 echo "--- step 8/18: mix samen.verify.sink_schema + replay_schema + signals_no_pii"
 mix samen.verify.sink_schema

@@ -78,21 +78,40 @@ defmodule Samen.Scopes.Views.Blueprint do
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
 
+        resource do
+          description(
+            "A user's private, named saved state of a list: its surface, display type and a params map. Reads and writes are limited to the actor's organization and to rows the actor owns, and writes need the member role. Samen.Web.SavedViews saves and restores them."
+          )
+        end
+
+        meaning do
+          synonyms(["saved filter"])
+        end
+
         postgres do
           table("#{unquote(abbrev)}_saved_view")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:name, :string, public?: true, allow_nil?: false)
+          attribute(:name, :string,
+            public?: true,
+            allow_nil?: false,
+            description: "Label the owner gave the view, such as My open deals. Samen.Web.SavedViews.save refuses a name that is blank."
+          )
           # The list/view surface this belongs to (object-ref style anchor, plain string).
-          attribute(:surface, :string, public?: true, allow_nil?: false)
+          attribute(:surface, :string,
+            public?: true,
+            allow_nil?: false,
+            description: "Key of the list the view belongs to, such as crm.person, so views saved for one list stay apart from those for another; plain text, not a link. Samen.Web.SavedViews.list returns the views of one surface."
+          )
 
           # The chosen view type — BOUNDED enum (the WS-G view family). Inline one_of,
           # matching every other enum in this codebase; user input never mints an atom.
           attribute(:view_type, :atom,
             public?: true,
             default: :table,
+            description: "Kind of display the view restores, table by default. A restore through Samen.Web.SavedViews takes the kind from this column and ignores any kind stored inside params.",
             constraints: [
               one_of: [
                 :table,
@@ -112,11 +131,19 @@ defmodule Samen.Scopes.Views.Blueprint do
           # The serialized, whitelisted, NON-SECRET view-state blob. NEVER holds a
           # vault-routed field value (INV-1 — enforced at the Samen.Web.SavedViews write
           # boundary). Untrusted on restore (re-validated there).
-          attribute(:params, :map, public?: true, default: %{})
+          attribute(:params, :map,
+            public?: true,
+            default: %{},
+            description: "The saved list state as a map: sort, filter text, group-by field, columns, date field, window, caps and page size. Samen.Web.SavedViews.save refuses anything that sorts, groups or filters by a vault-routed field, and a restore checks every field again. Other filter text is stored as typed."
+          )
 
           # The OWNING user's id — the per-user isolation axis (plain uuid, same posture
           # as Work.Task.owner_id).
-          attribute(:owner_id, :uuid, public?: true, allow_nil?: false)
+          attribute(:owner_id, :uuid,
+            public?: true,
+            allow_nil?: false,
+            description: "Id of the user the view belongs to. Reads and writes see only rows whose owner_id is the acting user's id, so another user's view is invisible, and a create carrying someone else's id is refused."
+          )
         end
 
         actions do

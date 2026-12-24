@@ -330,6 +330,22 @@ needs a container runtime and fails without one, so a local `scripts/ci pr` need
 and the drill catches every defect planted in a model of Docker (`scripts/kms_container_drill_test.py`). Generated passwords and
 the endpoint secret are redacted from its output, and the keys live only in volumes the drill makes and removes.
 
+## 5e. The drill of the managed key store
+
+`samen_core/priv/gen_app_key_store_probe.exs` generates an app with `--deploy --key-store database` (ADR-057). `GEN_KEY_STORE_PART` picks
+a half, and each half is a step in `pr` and `full`:
+
+- `gen_key_store_app`: the app passes its own `ci.sh`, `mix samen.verify.kms_store` included, and so does a `--headless` app on the
+  managed store. It is the one step that runs the gate of a headless app to its end.
+- `gen_key_store_drill`: a production release of the app, through its binary alone, against a throwaway Postgres with TLS. It is refused
+  without a usable master key, and then starts; a person is erased after a dump, the dump is loaded into another database, the start
+  there is refused until the line `kms.after_restore` prints has run, and the person is unreadable afterwards; the master key is changed
+  beside the serving app and both keepers show their copies; the keys of a second database move in from a key directory and back.
+
+A line that a command prints for the operator is run as printed. The drill fails when the backup does **not** hold the erased person's
+wrapped key: it would then prove nothing. **What it does not prove:** a restore to a point in time, a replica that takes over, and what a
+managed provider lets a role read.
+
 ## 6. Sabotages
 
 A sabotage is `scripts/sabotages/NNN-slug.patch`: a header (`# SABOTAGE:` why, `# APP:`, `# TEST_FILES:`,
@@ -639,8 +655,8 @@ when no fixed release exists, the finding is reported, not suppressed.
   | `samen_core_01`, `samen_core_02` | the `samen_core` suite, half of its test files each |
   | `samen_web_01`, `samen_web_02` | the `samen_web` gate, half of its test files each |
   | `gen_flagship_app`, `gen_flagship_prod`, `gen_flagship_sabotage` | one part of the flagship probe each |
-  | `gen_release` | the flagship probe's `release` part, `gen_deploy_probe` |
-  | `gen_probes` | `gen_post_probe`, `gen_agent_probe` |
+  | `gen_release` | the flagship probe's `release` part, `gen_deploy_probe`, `gen_key_store_drill` |
+  | `gen_probes` | `gen_post_probe`, `gen_agent_probe`, `gen_key_store_app` |
   | `dialyzer_web` | `dialyzer_samen_web` |
   | `dialyzer_core_adapters` | dialyzer of `samen_core` and the five adapters |
   | `verticals` | `demo`, `pawchart`, their verifiers, dialyzer of the three verticals |

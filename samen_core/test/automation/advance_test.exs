@@ -109,7 +109,7 @@ defmodule Samen.Automation.AdvanceTest do
     test "the definition the run is pinned to decides, not the workflow as it is now", %{org: org} do
       run = run!(org)
       {:ok, run} = take(run, 0, "start", :engine)
-      Workflow |> filter(id == ^run.workflow_id) |> Ash.bulk_destroy!(:destroy, %{}, authorize?: false, strategy: [:atomic, :stream])
+      TestRepo.query!("DELETE FROM awf_workflow WHERE awf_id = $1", [Ecto.UUID.dump!(run.workflow_id)])
 
       assert {:ok, %{current_step: "ask"}} = take(run, 1, "ok", :engine)
     end

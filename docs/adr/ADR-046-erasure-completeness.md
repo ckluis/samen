@@ -452,9 +452,15 @@ asserts a **registered arm keyed on subject_id** exists (redact / tombstone / de
 carries a red-path per class proving a shredded subject's value in that class is actually gone plus a
 positive control that a non-erased subject's value survives (anti-tautology). Non-vacuity is enforced
 two ways: discovery must be **non-empty** (email_bidx + storage_key exist today, so an empty set is a
-discovery bug and fails), and a **sabotage** that removes any one erasure arm must flip the named
+discovery bug and fails; an app without identity and files has none, and the task then asks the database, see below), and a **sabotage** that removes any one erasure arm must flip the named
 assertion. This turns "the carve-out list is complete" from a moduledoc claim into a gated invariant:
 a future out-of-envelope value cannot ship without either registering an arm or failing the gate.
+
+**An app that has none.** `mix samen.gen.app --headless` mounts neither identity nor primitives, so it has no blind index and no
+stored file. The discovery cannot tell that from its own failure, so the task reads the columns of the database's catalog, which
+does not depend on the domains the app registers (`Completeness.absence/3`). A class is `NOT APPLICABLE` only when the table of
+every resource is in the database and no table there, registered or not, has a column of the class. A database that cannot be
+read, that lacks a table or that has such a column keeps the failure, and so does an app without resources.
 
 The verifier deliberately does **not** consume `schema.dict.json` for its residue set — that baseline
 grandfathers pre-existing columns, which is the exact mechanism that let `email_bidx` ship unerasable.
