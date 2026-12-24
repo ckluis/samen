@@ -1,0 +1,18 @@
+# SABOTAGE: The production config of an app generated for the managed key store selects the key directory
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_deploy_bootability_test.exs
+# MUST_FAIL: an app on the managed key store selects it in config/config.exs, and its runtime config selects no other
+diff --git a/samen_core/priv/templates/runtime_exs.eex b/samen_core/priv/templates/runtime_exs.eex
+index 46c53d4d..03aa1422 100644
+--- a/samen_core/priv/templates/runtime_exs.eex
++++ b/samen_core/priv/templates/runtime_exs.eex
+@@ -215,6 +215,7 @@ if config_env() == :prod do
+   # environment of the running system. The boot guard (`Samen.Kms.assert_prod_adapter_ready!/0`, wired in
+   # <%= otp_app %>/application.ex, and run by the release's commands through `Samen.Identity.AccountBoot`) refuses to start, naming
+   # SAMEN_KMS_MASTER_KEYS, while it is unset or unreadable (docs/runbooks/deploy.md).
++  config :samen_core, :kms_adapter, Samen.Kms.FileBacked
+   # @@kms-database-end@@
+ 
+   # --- trace export (ADR-052 §2.1) — OFF unless OTEL_EXPORTER_OTLP_ENDPOINT is set -------

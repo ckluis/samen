@@ -1,0 +1,19 @@
+# SABOTAGE: An app generated for the managed key store has no migration for the tables of that store
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: is written into the app: only an app on the managed store has its migration
+diff --git a/samen_core/lib/samen/gen/templates.ex b/samen_core/lib/samen/gen/templates.ex
+index 326a4d41..6f863dc4 100644
+--- a/samen_core/lib/samen/gen/templates.ex
++++ b/samen_core/lib/samen/gen/templates.ex
+@@ -256,7 +256,7 @@ defmodule Samen.Gen.Templates do
+ 
+   # An app on the managed store needs the commands after a restore, so one without the web layer has them too.
+   defp key_store_files(:database, web?),
+-    do: [{"priv/repo/migrations/20260705120100_samen_kms_store.exs", @m_samen_kms_store} | if(web?, do: [], else: kms_task_files())]
++    do: if(web? and @m_samen_kms_store != "", do: [], else: kms_task_files())
+ 
+   defp kms_task_files do
+     [

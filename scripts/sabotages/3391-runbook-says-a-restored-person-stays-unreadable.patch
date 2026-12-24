@@ -1,0 +1,20 @@
+# SABOTAGE: The deploy runbook of an app on the managed key store says that an erased person stays 
+#   unreadable after a restore
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/templates_parity_test.exs
+# MUST_FAIL: an app on the managed key store names the master key and no key directory, and an app on the file store the reverse
+diff --git a/samen_core/priv/templates/deploy_runbook.eex b/samen_core/priv/templates/deploy_runbook.eex
+index 4f212ef5..21d8384f 100644
+--- a/samen_core/priv/templates/deploy_runbook.eex
++++ b/samen_core/priv/templates/deploy_runbook.eex
+@@ -356,7 +356,7 @@ So after EVERY restore (a dump, a point-in-time restore, a branch, a promoted re
+ # @@kms-database-begin@@
+ A backup knows nothing of the erasures made after it was taken. For a person who was erased since then a restored database holds:
+ 
+-- **their key**, encrypted under the master key: their protected fields can be read again until you run the command;
++- **their key**, encrypted under the master key: their protected fields stay unreadable;
+ - **what an erasure clears in the database:** columns registered `non_pii!`, declared custom fields, the sign-in index of an address, file records (the stored files themselves are gone), counts derived from the person, and the record that they were erased.
+ 
+ The app will not start in production on a restore it detects until this is done: it compares the database it runs on with the one it last ran on. **It does not detect every restore:** a disk snapshot put back in place, a dump loaded into the same database, and a backup taken before the app first started look like the database it knows. So after EVERY restore (a dump, a point-in-time restore, a branch, a promoted replica), with the app stopped or not yet reachable, run:
