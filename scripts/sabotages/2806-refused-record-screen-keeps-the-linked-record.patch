@@ -5,12 +5,12 @@
 # TEST_FILES: test/samen/web/security_page_records_test.exs
 # MUST_FAIL: an open page follows the record: archived from the list it reads as archived, and a lost actor leaves nothing
 diff --git a/samen_web/lib/samen/web/records/index_live.ex b/samen_web/lib/samen/web/records/index_live.ex
-index b2098a09..26e030c4 100644
+index 40bea33..8adee53 100644
 --- a/samen_web/lib/samen/web/records/index_live.ex
 +++ b/samen_web/lib/samen/web/records/index_live.ex
-@@ -109,7 +109,7 @@ defmodule Samen.Web.Records.IndexLive do
-   defp load_refused(socket, org_id) do
+@@ -115,7 +115,7 @@ defmodule Samen.Web.Records.IndexLive do
      socket
+     |> StartOn.none()
      |> Samen.Web.ListLive.refuse()
 -    |> assign(no_org: false, org_id: org_id, focus: nil)
 +    |> assign(no_org: false, org_id: org_id)
