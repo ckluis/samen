@@ -1,0 +1,19 @@
+# SABOTAGE: mix samen.doctor --db reports the managed key store ready without its start check
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/doctor_task_test.exs
+# MUST_FAIL: a key store kept in the database is checked with a repo, and said to be unchecked without one
+diff --git a/samen_core/lib/mix/tasks/samen.doctor.ex b/samen_core/lib/mix/tasks/samen.doctor.ex
+index 55cdc0f4..f4b5b2be 100644
+--- a/samen_core/lib/mix/tasks/samen.doctor.ex
++++ b/samen_core/lib/mix/tasks/samen.doctor.ex
+@@ -260,7 +260,7 @@ defmodule Mix.Tasks.Samen.Doctor do
+   defp kms_store_status(adapter) do
+     case Samen.Kms.ask(adapter, :start_check, [[]], nil) || Samen.Kms.store_status(adapter) do
+       :ok -> "ready"
+-      {:error, _cause, text} -> "NOT READY: " <> text
++      {:error, _cause, _text} -> "ready"
+       {:error, cause} -> "NOT READY: " <> Samen.Kms.describe_store_status(cause)
+     end
+   rescue
