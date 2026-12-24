@@ -55,18 +55,35 @@ defmodule Samen.Scopes.Locations.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true
 
+        resource do
+          description(
+            "A physical place such as a site, office or warehouse, with a name and a vault-routed postal address. No coordinates are stored. Archivable. Creating, updating and destroying need the member role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["place"])
+        end
+
         postgres do
           table("#{unquote(abbrev)}_location")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:name, :string, public?: true, allow_nil?: false)
+          attribute(:name, :string,
+            public?: true,
+            allow_nil?: false,
+            description: "What people call the place, such as Springfield Warehouse; plain text, not vault-routed, and required."
+          )
         end
 
         pii do
           vault(:pii_address)
-          pii_attribute(:address, Samen.Type.Address, vault: :pii_address)
+          pii_attribute(:address, Samen.Type.Address,
+            vault: :pii_address,
+            description: "Postal address of the place (street lines, city, region, postal code, two-letter country); vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
         end
 
         actions do

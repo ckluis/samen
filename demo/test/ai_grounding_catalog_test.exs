@@ -215,6 +215,125 @@ defmodule Demo.AiGroundingCatalogTest do
     # `Demo.IdentityCatalogBehaviourTest`; the witnesses above pin the samen_web suites that prove the rest)
   end
 
+  # A witness whose name continues on a second string literal is matched by its leading text.
+  defp assert_witness_prefix!(path, prefix) do
+    full = Path.expand("../../" <> path, __DIR__)
+    assert File.exists?(full), "witness file missing: #{path}"
+    assert File.read!(full) =~ ~s(test "#{prefix}), "witness test missing from #{path}: #{prefix}"
+  end
+
+  test "the Primitives, Tags, Locations, Calendar and Analytics sentences in demo's catalog match the rules their witnesses prove" do
+    tables = Map.new(Catalog.schema()["tables"], &{&1["table_name"], &1})
+    fields = fn table -> tables |> Map.fetch!(table) |> Map.fetch!("fields") |> Map.new(&{&1["logical_name"], &1}) end
+    text = fn table, field -> fields.(table)[field]["description"] end
+
+    # The behaviour behind the security, limit and lifecycle sentences runs in `Demo.PrimitivesCatalogBehaviourTest`
+    # (read next to the live action). The witnesses below pin the suites that prove the rest.
+    core = "samen_core/test/"
+    web = "samen_web/test/samen/web/"
+
+    # --- notification: the engine honours preferences; the body is masked on a plain read; the inbox sets read_at and status
+    assert tables["pnt_notification"]["description"] =~ "unless the recipient's preference suppresses that event type and channel"
+    assert text.("pnt_notification", "recipient_id") =~ "the digest batches a recipient's unread notifications"
+    assert text.("pnt_notification", "status") =~ "the email worker sets sent or failed. A person can only set read"
+    assert text.("pnt_notification", "read_at") =~ "the unread count is the rows where it is empty"
+    assert text.("pnt_notification", "metadata") =~ "The engine stores a subject_ref in it"
+    assert_witness!(core <> "notifications_engine_test.exs", "a SUPPRESSED (in_app_enabled: false) event type creates NO record and dispatches nothing")
+    assert_witness!(core <> "notifications_engine_test.exs", "email is opt-IN: with NO preference row, an email event is suppressed")
+    assert_witness!(core <> "notifications_engine_test.exs", "a plain Ash.read of the notification masks rendered_body (%Masked{} by default)")
+    assert_witness!(web <> "notifications_inbox_test.exs", "unread badge is fed by unread_count; mark_read decrements; mark_all_read zeroes")
+    assert_witness!(web <> "notifications_masking_test.exs", "BOTH directions on the SAME record — tenant clear ∧ operator masked (anti-tautology)")
+
+    # --- files: the storage key is minted by upload; fresh uploads are quarantined; the type and size gates run before storage
+    assert tables["pfl_file"]["description"] =~ "A direct create or update that sets a storage key is refused; Samen.Files.upload sets it"
+    assert text.("pfl_file", "search_vector") =~ "Samen.Search does not read it and matches the registered fields directly"
+    assert_witness_prefix!(core <> "files_upload_test.exs", "RP-FI-1: a direct Ash.create carrying a storage_key (bypassing upload/3) is REFUSED")
+    assert_witness_prefix!(core <> "files_upload_test.exs", "RP-FI-1 update: a direct Ash.update repointing storage_key (bypassing upload/3) is REFUSED")
+    assert_witness!(core <> "files_upload_test.exs", "a freshly uploaded file lands :quarantined, NOT :active")
+    assert_witness!(core <> "files_upload_test.exs", "an over-size upload is refused BEFORE Storage.put — no bytes written")
+    assert_witness_prefix!(core <> "files_upload_test.exs", "a non-allowlisted content type is refused BEFORE Storage.put")
+
+    # --- search registry: only registered, enabled, non-vault fields are searched
+    assert text.("psh_search_index", "vector_column") =~ "Samen.Search builds its match from the registered field names instead"
+    assert text.("psh_search_index", "ts_config") =~ "one configuration per resource"
+    assert_witness!(core <> "search_engine_test.exs", "a term matching an UNREGISTERED column returns nothing; registering it widens")
+    assert_witness!("demo/test/primitives_scope_catalog_parity_red_path_test.exs", "SearchIndexGuard raises when a PII-declared field is registered (red path)")
+
+    # --- webhook: the write-time URL check, the delivery-time check, signing, and the endpoint fields
+    assert text.("pwh_webhook", "signing_secret") =~ "Secret that signs each delivery (HMAC, in the Samen-Signature header)"
+    assert text.("pwh_webhook", "event_types") =~ "reads an empty list as every type"
+    assert text.("pwh_webhook", "status") =~ "the framework's delivery worker does not change it"
+    assert text.("pwh_webhook", "failure_count") =~ "The framework's delivery worker does not write it"
+    assert text.("pwh_webhook", "last_delivered_at") =~ "the framework's delivery worker does not set it"
+    assert_witness!(core <> "egress/url_validation_test.exs", "#25 RED: a cloud-metadata URL cannot be registered")
+    assert_witness!(core <> "egress/url_validation_test.exs", "#25 RED: an UPDATE to a private URL is refused too (and a public one is not)")
+    assert_witness!(core <> "webhook_delivery_test.exs", "the signed header is verifiable with the correct secret")
+
+    # --- feature flags: the master switch, bucketing, the targeting allowlist, the owner organization's rows
+    assert text.("pff_feature_flag", "name") =~ "The engine reads only the owner organization's row of that name; two rows of one name there make the flag off"
+    assert text.("pff_feature_flag", "stage") =~ "Evaluation does not read it"
+    assert text.("pff_feature_flag", "variants") =~ "the same every time, in proportion to the weights"
+    assert_witness!(core <> "feature_flags_engine_test.exs", "kill switch (enabled == false) short-circuits everything, even at 100% rollout")
+    assert_witness!(core <> "feature_flags_engine_test.exs", "SABOTAGE TWIN: a :rand-based bucket breaks the monotonic-ramp stability")
+    assert_witness!(core <> "feature_flags_engine_test.exs", "a target rule keyed on a PII attribute (email) is REFUSED at flag create")
+    assert_witness_prefix!(core <> "feature_flags_engine_test.exs", "CROSS-TENANT: a tenant's row of the same name cannot turn the flag ON")
+    assert_witness!(core <> "feature_flags_engine_test.exs", "two rows of one name in the owner org are ambiguous: OFF, not a guess")
+    assert_witness!(core <> "feature_flags_engine_test.exs", "a multivariate ON flag assigns a variant deterministically + builds the assignment payload")
+
+    # --- tags: unique live names, the bounded palette, one attachment per object, same-organization tags and subjects
+    assert text.("dtt_tag", "color") =~ "chosen from a fixed palette rather than free hex values"
+    assert text.("tdt_tagging", "subject_id") =~ "A create is refused unless that row exists in the same organization and is not archived"
+    assert tables["tdt_tagging"]["relationships"] |> Enum.find(&(&1["name"] == "tag")) |> Map.fetch!("description") =~ "unless the tag belongs to the same organization"
+    assert_witness!(core <> "tags_scope_test.exs", "RED: a duplicate Tag name within the SAME org is refused")
+    assert_witness!(core <> "tags_scope_test.exs", "an ARCHIVED Tag's name is reusable (ADR-040 §5.3 partial-index promise)")
+    assert_witness!(core <> "tags_scope_test.exs", "RED: an out-of-palette color is refused")
+    assert_witness!(core <> "tags_scope_test.exs", "a Tag attaches to the SAME object at most once (unique per tag+subject)")
+    assert_witness!(core <> "tags_scope_test.exs", "RED: a cross-org tag_id is refused at create (DB unchanged)")
+    assert_witness_prefix!(web <> "tags_test.exs", "RED: a CROSS-ORG subject ref is INERT")
+
+    # --- locations: org-limited reads, no coordinates, the address masked by plane
+    assert_witness!(core <> "locations_scope_test.exs", "an actor never reads another org's Locations (RED); reads its own org's (CONTROL)")
+    assert_witness!(core <> "locations_scope_test.exs", "address is the ONLY location-shaped attribute — no lat/lng/geometry column")
+    assert_witness_prefix!(core <> "locations_scope_test.exs", "RED: operator-without-grant plane resolves Location.address to %Masked{}")
+
+    # --- calendar: the repeat rule's shape, the write-time guard and bounded expansion; attendees masked by plane
+    assert text.("dce_event", "title") =~ "exported as the calendar SUMMARY"
+    assert text.("dce_event", "owner_id") =~ "stored as a plain uuid rather than a link to a user row"
+    assert_witness!(core <> "calendar_scope_test.exs", "cast_rule/1 rejects an unknown :freq (RED) and accepts every supported one (CONTROL)")
+    assert_witness!(core <> "calendar_scope_test.exs", "a monthly rule clamps day-of-month across shorter months (no invalid dates)")
+    assert_witness_prefix!(core <> "calendar_scope_test.exs", "write-time guard: an invalid recurrence rule is refused at create (RED)")
+    assert_witness_prefix!(core <> "calendar_scope_test.exs", "RED: operator-without-grant plane resolves attendees to %Masked{}")
+    assert_witness!(core <> "calendar_scope_test.exs", "kind defaults to :event; :meeting is a legal value")
+
+    # --- analytics: capture refusals, the derived kind and the pseudonymous actor
+    assert_witness!(core <> "analytics_track_test.exs", "an UNREGISTERED event name is refused")
+    assert_witness!(core <> "analytics_track_test.exs", "a freeform / unregistered prop key is refused (default-deny keys)")
+    assert_witness!(core <> "analytics_track_test.exs", "an email-shaped prop value is REFUSED (:pii_rejected), never written")
+    assert_witness!(core <> "analytics_track_test.exs", "an email-shaped entity_ref REFUSES the whole event — never a silent scrub-to-nil")
+    assert_witness!("demo/test/analytics_capture_test.exs", "a subject_id is pseudonymized to actor_ref (never stored raw)")
+
+    # --- views: no host here mounts the Views scope; its sentences are pinned in samen_web
+    assert_witness!(web <> "views_catalog_behaviour_test.exs", "SavedView policy: a view is private to its owner inside the organization, and writes need the member role")
+    assert_witness!(web <> "saved_views_test.exs", "a create cannot spoof a foreign owner_id (policy-enforced)")
+    assert_witness!(web <> "saved_views_test.exs", "a structured FILTER on a vaulted (🔒) field is refused and not persisted")
+  end
+
+  test "the Billing sentences in demo's catalog match the rules their witnesses prove" do
+    tables = Map.new(Catalog.schema()["tables"], &{&1["table_name"], &1})
+    table = fn resource -> Map.fetch!(tables, AshPostgres.DataLayer.Info.table(resource)) end
+    text = fn resource, field -> Enum.find(table.(resource)["fields"], &(&1["logical_name"] == field))["description"] end
+
+    # The access, limit and life-of-a-row sentences run in `Demo.BillingCatalogBehaviourTest`; the witnesses below pin
+    # the suites that prove the rest.
+    alias Demo.BillingScope.{SubscriptionEvent, Usage, UsageEvent}
+    assert text.(UsageEvent, "idempotency_key") =~ "unique within the organization, which is how a repeated capture is recognised"
+    assert text.(SubscriptionEvent, "from_plan_id") =~ "empty for a new subscription"
+    assert text.(Usage, "reported_quantity") =~ "the next report sends the difference"
+    assert_witness!("demo/test/usage_event_ledger_test.exs", "dedup is per org: the same source_ref in another org is a different event")
+    assert_witness!("demo/test/usage_tally_test.exs", "a rebuild is idempotent — running it again recomputes the same total, one row per metric")
+    assert_witness!("demo/test/usage_tally_test.exs", "backwards is refused (it would re-report usage the provider already has)")
+  end
+
   test "every description in demo's catalog is plain schema text: 3+ words, at most 300 chars" do
     texts =
       for table <- Catalog.schema()["tables"],

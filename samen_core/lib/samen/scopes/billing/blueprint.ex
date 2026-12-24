@@ -96,6 +96,16 @@ defmodule Samen.Scopes.Billing.Blueprint do
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
 
+        resource do
+          description(
+            "Somebody an organization bills, mirrored from the customer the payment provider holds, with a vault-routed name and email address. Reads and writes are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["billing customer", "payer"])
+        end
+
         postgres do
           table("#{unquote(abbrev)}_customer")
           repo(unquote(repo))
@@ -105,14 +115,19 @@ defmodule Samen.Scopes.Billing.Blueprint do
           # Opaque provider vendor ref. Not PII (it is a vendor reference, not a subject
           # identity field). Non-pii! by design: the provider generates it, it never
           # names or identifies a natural person by itself.
-          attribute(:provider_customer_ref, :string, public?: true)
+          attribute(:provider_customer_ref, :string, public?: true,
+            description: "The payment provider's id for this customer, an opaque reference; empty while the provider does not know the customer."
+          )
           attribute(:status, :atom,
             public?: true,
             default: :active,
-            constraints: [one_of: [:active, :inactive, :deleted]]
+            constraints: [one_of: [:active, :inactive, :deleted]],
+            description: "Where the relationship with the customer stands; active by default."
           )
           # Non-PII currency preference.
-          attribute(:currency, :string, public?: true, default: "USD")
+          attribute(:currency, :string, public?: true, default: "USD",
+            description: "Currency code of the customer, such as USD, which is the default. It is stored as text; every price and invoice carries its own currency."
+          )
           # Tier-1 custom bag.
           attribute(:custom, :map, public?: true)
         end
@@ -122,8 +137,12 @@ defmodule Samen.Scopes.Billing.Blueprint do
           vault(:pii_email)
 
           # Scalar PII: columns carry the pii_ prefix (pii_bcu_billing_name, pii_bcu_billing_email).
-          pii_attribute(:billing_name, :string, vault: :pii_name)
-          pii_attribute(:billing_email, :string, vault: :pii_email)
+          pii_attribute(:billing_name, :string, vault: :pii_name,
+            description: "Name the customer is billed under; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
+          pii_attribute(:billing_email, :string, vault: :pii_email,
+            description: "Address invoices are meant for; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
 
           reveal(:reveal_customer)
         end
@@ -187,35 +206,56 @@ defmodule Samen.Scopes.Billing.Blueprint do
           keyset_sort: :status,
           abbrev: unquote(abbrev)
 
+        resource do
+          description(
+            "A customer's subscription to one plan, with its state and billing period. Every create and update is also recorded as a subscription movement. Writes need the admin role; reads are limited to the actor's own organization."
+          )
+        end
+
         postgres do
           table("#{unquote(abbrev)}_subscription")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:provider_subscription_ref, :string, public?: true)
+          attribute(:provider_subscription_ref, :string, public?: true,
+            description: "The payment provider's id for the subscription, an opaque reference. No two rows hold the same one, by a database index."
+          )
           attribute(:status, :atom,
             public?: true,
             default: :active,
-            constraints: [one_of: [:active, :inactive, :trialing, :past_due, :cancelled, :unpaid]]
+            constraints: [one_of: [:active, :inactive, :trialing, :past_due, :cancelled, :unpaid]],
+            description: "State of the subscription, active by default. Active, trialing and past_due count towards recurring revenue; the other states count as none."
           )
-          attribute(:current_period_start, :utc_datetime, public?: true)
-          attribute(:current_period_end, :utc_datetime, public?: true)
-          attribute(:trial_end, :utc_datetime, public?: true)
-          attribute(:cancel_at, :utc_datetime, public?: true)
-          attribute(:cancelled_at, :utc_datetime, public?: true)
+          attribute(:current_period_start, :utc_datetime, public?: true,
+            description: "Start of the billing period that is running, as the payment provider reports it."
+          )
+          attribute(:current_period_end, :utc_datetime, public?: true,
+            description: "End of the billing period that is running, as the payment provider reports it. A usage quota gives no answer once it has passed."
+          )
+          attribute(:trial_end, :utc_datetime, public?: true,
+            description: "When the trial ends or ended; empty when there is none."
+          )
+          attribute(:cancel_at, :utc_datetime, public?: true,
+            description: "When the subscription is set to end; empty when no end is set."
+          )
+          attribute(:cancelled_at, :utc_datetime, public?: true,
+            description: "When the subscription was cancelled. It can lie before the day the subscription ends."
+          )
           # Tier-1 custom bag.
           attribute(:custom, :map, public?: true)
         end
 
         relationships do
           belongs_to :customer, unquote(customer_mod) do
+            description("The customer who holds the subscription; a write is refused unless the customer is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(false)
           end
 
           belongs_to :plan, unquote(plan_mod) do
+            description("The plan subscribed to; a write is refused unless the plan is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(true)
@@ -288,24 +328,47 @@ defmodule Samen.Scopes.Billing.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true
 
+        resource do
+          description(
+            "A plan an organization sells, with the features it includes; its prices are rows of their own. Archivable. Writes need the admin role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["pricing tier"])
+        end
+
         postgres do
           table("#{unquote(abbrev)}_plan")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:name, :string, public?: true, allow_nil?: false)
-          attribute(:label, :string, public?: true)
-          attribute(:description, :string, public?: true)
-          attribute(:provider_plan_ref, :string, public?: true)
+          attribute(:name, :string, public?: true, allow_nil?: false,
+            description: "Key of the plan, such as team, by which the code that writes an app's plan list finds the row again; required."
+          )
+          attribute(:label, :string, public?: true,
+            description: "Name of the plan as customers read it; the plan page shows the key when it is empty."
+          )
+          attribute(:description, :string, public?: true,
+            description: "Text the plan page shows below the name of the plan."
+          )
+          attribute(:provider_plan_ref, :string, public?: true,
+            description: "The payment provider's id for the plan or product, an opaque reference; it may be empty."
+          )
           attribute(:interval, :atom,
             public?: true,
             default: :monthly,
-            constraints: [one_of: [:monthly, :annual, :weekly, :daily, :one_time]]
+            constraints: [one_of: [:monthly, :annual, :weekly, :daily, :one_time]],
+            description: "How often the plan is billed, monthly by default. Each price carries an interval of its own."
           )
-          attribute(:enabled, :boolean, public?: true, default: true)
+          attribute(:enabled, :boolean, public?: true, default: true,
+            description: "Whether the plan is on offer, true by default. The plan page lists enabled plans only."
+          )
           # Feature entitlements granted by this plan (bounded map: %{feature_key => true}).
-          attribute(:features, :map, public?: true, default: %{})
+          attribute(:features, :map, public?: true, default: %{},
+            description: "Map from feature key to true for each feature the plan includes. A completed checkout turns each of them into an entitlement of the new subscription."
+          )
           # Tier-1 custom bag.
           attribute(:custom, :map, public?: true)
         end
@@ -355,31 +418,45 @@ defmodule Samen.Scopes.Billing.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true
 
+        resource do
+          description(
+            "What a plan costs per interval, as one amount with its currency. Archivable. Writes need the admin role; reads are limited to the actor's own organization."
+          )
+        end
+
         postgres do
           table("#{unquote(abbrev)}_price")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:provider_price_ref, :string, public?: true)
+          attribute(:provider_price_ref, :string, public?: true,
+            description: "The payment provider's id for the price, an opaque reference. The plan page can start a plan only when its price has one."
+          )
           # ADR-036 H1/D7: the paired `unit_amount_cents :integer` + `currency :string`
           # convention is replaced by ONE Money composite attribute (destructive,
           # pre-1.0, single data-copy migration — no deprecation window; T12). No
           # default (matches the prior `unit_amount_cents`'s no-default, allow_nil?:
           # false — a price must always be set explicitly, currency included).
-          attribute(:unit_amount, Samen.Type.Money, public?: true, allow_nil?: false)
+          attribute(:unit_amount, Samen.Type.Money, public?: true, allow_nil?: false,
+            description: "Amount charged per interval, with its own currency; required."
+          )
           attribute(:interval, :atom,
             public?: true,
             default: :monthly,
-            constraints: [one_of: [:monthly, :annual, :weekly, :daily, :one_time]]
+            constraints: [one_of: [:monthly, :annual, :weekly, :daily, :one_time]],
+            description: "How often the amount is charged, monthly by default. The ledger of subscription movements counts monthly prices only."
           )
-          attribute(:active, :boolean, public?: true, default: true)
+          attribute(:active, :boolean, public?: true, default: true,
+            description: "Whether the price is in use, true by default. When the plan list of an app changes an amount, the earlier price stays as an inactive row."
+          )
           # Tier-1 custom bag.
           attribute(:custom, :map, public?: true)
         end
 
         relationships do
           belongs_to :plan, unquote(plan_mod) do
+            description("The plan this is a price of; a write is refused unless the plan is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(false)
@@ -431,62 +508,106 @@ defmodule Samen.Scopes.Billing.Blueprint do
           keyset_sort: :due_date,
           abbrev: unquote(abbrev)
 
+        resource do
+          description(
+            "An invoice to a customer, mirrored from the payment provider with its amounts, tax and links. A change to open, paid, void or uncollectible raises a notification. Writes need the admin role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["bill"])
+          field(:amount_due_cents, units: "minor units of the currency")
+          field(:amount_paid_cents, units: "minor units of the currency")
+          field(:tax_amount_cents, units: "minor units of the currency")
+        end
+
         postgres do
           table("#{unquote(abbrev)}_invoice")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:provider_invoice_ref, :string, public?: true)
+          attribute(:provider_invoice_ref, :string, public?: true,
+            description: "The payment provider's id for the invoice, an opaque reference. The invoice mirror finds the row to update by it."
+          )
           attribute(:status, :atom,
             public?: true,
             default: :draft,
-            constraints: [one_of: [:draft, :open, :paid, :void, :uncollectible]]
+            constraints: [one_of: [:draft, :open, :paid, :void, :uncollectible]],
+            description: "State of the invoice, draft by default. The invoice list shows an open invoice past its due date as overdue."
           )
-          attribute(:amount_due_cents, :integer, public?: true, default: 0)
-          attribute(:amount_paid_cents, :integer, public?: true, default: 0)
-          attribute(:currency, :string, public?: true, default: "USD")
-          attribute(:period_start, :utc_datetime, public?: true)
-          attribute(:period_end, :utc_datetime, public?: true)
-          attribute(:due_date, :utc_datetime, public?: true)
-          attribute(:paid_at, :utc_datetime, public?: true)
+          attribute(:amount_due_cents, :integer, public?: true, default: 0,
+            description: "Amount to be paid for the invoice, 0 by default."
+          )
+          attribute(:amount_paid_cents, :integer, public?: true, default: 0,
+            description: "Amount paid on the invoice so far, 0 by default."
+          )
+          attribute(:currency, :string, public?: true, default: "USD",
+            description: "Currency code of the amounts on the invoice, such as USD, which is the default."
+          )
+          attribute(:period_start, :utc_datetime, public?: true,
+            description: "Start of the period the invoice covers, as the payment provider reports it."
+          )
+          attribute(:period_end, :utc_datetime, public?: true,
+            description: "End of the period the invoice covers, as the payment provider reports it."
+          )
+          attribute(:due_date, :utc_datetime, public?: true,
+            description: "When payment is due. An open invoice past this time is overdue."
+          )
+          attribute(:paid_at, :utc_datetime, public?: true,
+            description: "When the invoice was paid; empty until then."
+          )
           # Line items as bounded jsonb: [%{description:, amount_cents:, quantity:}]
-          attribute(:line_items, {:array, :map}, public?: true, default: [])
+          attribute(:line_items, {:array, :map}, public?: true, default: [],
+            description: "Lines of the invoice, each a map with description, amount_cents and quantity; empty when the provider sent none."
+          )
           # B4/B6 (T22; ADR-038 §3.5) — tax mirror, fail-honest (ADR-014 shape applied
           # to tax): `nil` means the provider genuinely computed no tax for this
           # invoice (automatic tax not enabled / not applicable) — NEVER a fabricated
           # `0`. Only an authoritative fetch that returns an explicit tax figure (which
           # may itself be zero, e.g. a fully-exempt line) ever populates this column.
           # Mirrored verbatim from the provider's snapshot; never computed here.
-          attribute(:tax_amount_cents, :integer, public?: true)
+          attribute(:tax_amount_cents, :integer, public?: true,
+            description: "Tax the payment provider computed. Empty means that it computed none, which is not the same as zero; Samen never computes it."
+          )
           # Itemized tax breakdown lines (bounded jsonb), mirrored verbatim:
           # [%{"amount_cents" =>, "display_name" =>, "percentage" =>, "jurisdiction" =>}].
           # Empty when the provider computed no per-line tax breakdown (fail-honest —
           # an empty list, never invented line items).
-          attribute(:tax_lines, {:array, :map}, public?: true, default: [])
+          attribute(:tax_lines, {:array, :map}, public?: true, default: [],
+            description: "Breakdown of the tax, each line a map with amount_cents, display_name, percentage and jurisdiction; empty when the provider gave none."
+          )
           # B6 (T22) — the provider's HOSTED invoice/receipt pages (tenant-facing
           # links only; no PDF mirroring, ADR-038 §3.5). Absent until the invoice is
           # finalized; nil is the honest "not yet available", never a placeholder URL.
-          attribute(:hosted_invoice_url, :string, public?: true)
-          attribute(:hosted_receipt_url, :string, public?: true)
+          attribute(:hosted_invoice_url, :string, public?: true,
+            description: "Link to the payment provider's own page for the invoice; empty until the provider gives one."
+          )
+          attribute(:hosted_receipt_url, :string, public?: true,
+            description: "Link to the payment provider's receipt; empty until the provider gives one."
+          )
           # T22 mirror-write idempotency marker (the applied event's id) — an
           # internal bookkeeping field, NOT the Tier-1 `custom` bag (that engine is
           # a closed-world, org-declared field set; this is a framework-owned
           # column, the same opaque-reference shape as this resource's other
           # provider-reference attribute above).
-          attribute(:last_event_id, :string, public?: true)
+          attribute(:last_event_id, :string, public?: true,
+            description: "Id of the provider event that was applied last, kept so that the same event delivered again is recognised."
+          )
           # Tier-1 custom bag.
           attribute(:custom, :map, public?: true)
         end
 
         relationships do
           belongs_to :customer, unquote(customer_mod) do
+            description("The customer who is billed; a write is refused unless the customer is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(false)
           end
 
           belongs_to :subscription, unquote(subscription_mod) do
+            description("The subscription the invoice bills, empty for an invoice without one; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(true)
@@ -551,43 +672,69 @@ defmodule Samen.Scopes.Billing.Blueprint do
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
 
+        resource do
+          description(
+            "A payment by a customer, with its outcome, for an invoice or on its own. Samen's own mirrors write invoices and no payments, so rows come from the app or an adapter. Writes need the admin role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          field(:amount_cents, units: "minor units of the currency")
+        end
+
         postgres do
           table("#{unquote(abbrev)}_payment")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:provider_payment_ref, :string, public?: true)
+          attribute(:provider_payment_ref, :string, public?: true,
+            description: "The payment provider's id for the payment, an opaque reference; it may be empty."
+          )
           attribute(:status, :atom,
             public?: true,
             default: :pending,
             constraints: [
               one_of: [:pending, :succeeded, :failed, :cancelled, :requires_action, :processing]
-            ]
+            ],
+            description: "Outcome of the payment, pending by default."
           )
-          attribute(:amount_cents, :integer, public?: true, allow_nil?: false)
-          attribute(:currency, :string, public?: true, default: "USD")
+          attribute(:amount_cents, :integer, public?: true, allow_nil?: false,
+            description: "Amount of the payment; required."
+          )
+          attribute(:currency, :string, public?: true, default: "USD",
+            description: "Currency code of the amount, such as USD, which is the default."
+          )
           attribute(:payment_method_type, :atom,
             public?: true,
             default: :card,
-            constraints: [one_of: [:card, :bank_transfer, :sepa, :ach, :other]]
+            constraints: [one_of: [:card, :bank_transfer, :sepa, :ach, :other]],
+            description: "Kind of payment method used, card by default."
           )
           # Last 4 digits of card (non-PII metadata safe to display; never full PAN).
-          attribute(:last4, :string, public?: true)
-          attribute(:paid_at, :utc_datetime, public?: true)
-          attribute(:failure_code, :string, public?: true)
+          attribute(:last4, :string, public?: true,
+            description: "Last four digits of the card or account, for display. The full number has no place in the catalog: the gate refuses a column for it."
+          )
+          attribute(:paid_at, :utc_datetime, public?: true,
+            description: "When the payment went through; empty until then."
+          )
+          attribute(:failure_code, :string, public?: true,
+            description: "Code the payment provider gave for a payment that failed; empty otherwise."
+          )
           # Tier-1 custom bag.
           attribute(:custom, :map, public?: true)
         end
 
         relationships do
           belongs_to :invoice, unquote(invoice_mod) do
+            description("The invoice that is paid, empty for a payment without one; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(true)
           end
 
           belongs_to :customer, unquote(customer_mod) do
+            description("The customer who pays; a write is refused unless the customer is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(false)
@@ -652,6 +799,16 @@ defmodule Samen.Scopes.Billing.Blueprint do
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
 
+        resource do
+          description(
+            "Total of one metric a subscription used in one billing period, computed again from the usage events by Samen.Billing.UsageTally. Nobody writes a total directly. Reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["usage total", "metered usage"])
+        end
+
         postgres do
           table("#{unquote(abbrev)}_usage")
           repo(unquote(repo))
@@ -665,19 +822,29 @@ defmodule Samen.Scopes.Billing.Blueprint do
             allow_nil?: false,
             constraints: [
               one_of: [:api_calls, :seats, :storage_gb, :events, :messages, :custom_metric]
-            ]
+            ],
+            description: "What is counted; one row holds one metric."
           )
-          attribute(:quantity, :integer, public?: true, allow_nil?: false, default: 0)
-          attribute(:period_start, :utc_datetime, public?: true)
-          attribute(:period_end, :utc_datetime, public?: true)
-          attribute(:reported_at, :utc_datetime, public?: true)
+          attribute(:quantity, :integer, public?: true, allow_nil?: false, default: 0,
+            description: "Sum of the usage events of the period. A rebuild replaces it by the sum computed again and never adds to it."
+          )
+          attribute(:period_start, :utc_datetime, public?: true,
+            description: "Start of the period; an event at this very moment belongs to it."
+          )
+          attribute(:period_end, :utc_datetime, public?: true,
+            description: "End of the period; an event at this very moment belongs to the next one."
+          )
+          attribute(:reported_at, :utc_datetime, public?: true,
+            description: "When usage was last reported to the payment provider; empty until then."
+          )
 
           # How much of `quantity` the provider has already been sent (ADR-051 P2).
           attribute(:reported_quantity, :integer,
             public?: true,
             allow_nil?: false,
             default: 0,
-            constraints: [min: 0]
+            constraints: [min: 0],
+            description: "Part of the quantity the payment provider has been sent. It only moves forward, never past the quantity, and the next report sends the difference."
           )
         end
 
@@ -687,6 +854,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
 
         relationships do
           belongs_to :subscription, unquote(subscription_mod) do
+            description("The subscription that used it; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(false)
@@ -773,6 +941,19 @@ defmodule Samen.Scopes.Billing.Blueprint do
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
 
+        resource do
+          description(
+            "One movement of a subscription and what it did to monthly recurring revenue, appended when a subscription is created or updated. Rows are never changed or deleted by a person. Creating one directly needs the admin role."
+          )
+        end
+
+        meaning do
+          synonyms(["subscription movement", "revenue movement"])
+          field(:mrr_delta_cents, units: "minor units of the currency")
+          field(:mrr_before_cents, units: "minor units of the currency")
+          field(:mrr_after_cents, units: "minor units of the currency")
+        end
+
         postgres do
           table("#{unquote(abbrev)}_subscription_event")
           repo(unquote(repo))
@@ -782,10 +963,18 @@ defmodule Samen.Scopes.Billing.Blueprint do
           # Bounded soft refs (id only — NOT belongs_to, so a shredded/deleted
           # subscription never blocks the immutable historical row). No FK cascade:
           # the ledger outlives the mutable subscription row it describes.
-          attribute(:subscription_id, :uuid, public?: true, allow_nil?: false)
-          attribute(:customer_id, :uuid, public?: true)
-          attribute(:plan_id, :uuid, public?: true)
-          attribute(:from_plan_id, :uuid, public?: true)
+          attribute(:subscription_id, :uuid, public?: true, allow_nil?: false,
+            description: "Id of the subscription that moved, without a foreign key, so the row outlives the subscription."
+          )
+          attribute(:customer_id, :uuid, public?: true,
+            description: "Id of the customer who holds the subscription, without a foreign key."
+          )
+          attribute(:plan_id, :uuid, public?: true,
+            description: "Id of the plan after the movement, without a foreign key."
+          )
+          attribute(:from_plan_id, :uuid, public?: true,
+            description: "Id of the plan before the movement; empty for a new subscription."
+          )
 
           # The classified movement kind (bounded enum — from MovementClassifier).
           attribute(:kind, :atom,
@@ -793,13 +982,20 @@ defmodule Samen.Scopes.Billing.Blueprint do
             allow_nil?: false,
             constraints: [
               one_of: [:new, :expansion, :contraction, :churn, :reactivation, :noop]
-            ]
+            ],
+            description: "What the movement did to revenue: started it, raised it, lowered it, ended it, brought it back, or nothing (noop)."
           )
 
           # The reconciliation quantity: signed MRR delta + self-contained before/after.
-          attribute(:mrr_delta_cents, :integer, public?: true, allow_nil?: false, default: 0)
-          attribute(:mrr_before_cents, :integer, public?: true, allow_nil?: false, default: 0)
-          attribute(:mrr_after_cents, :integer, public?: true, allow_nil?: false, default: 0)
+          attribute(:mrr_delta_cents, :integer, public?: true, allow_nil?: false, default: 0,
+            description: "Change of monthly recurring revenue, negative when it fell; 0 for a noop."
+          )
+          attribute(:mrr_before_cents, :integer, public?: true, allow_nil?: false, default: 0,
+            description: "Monthly recurring revenue of the subscription before the movement: the monthly price of its plan, or 0 when it did not count."
+          )
+          attribute(:mrr_after_cents, :integer, public?: true, allow_nil?: false, default: 0,
+            description: "Monthly recurring revenue of the subscription after the movement: the monthly price of its plan, or 0 when it does not count."
+          )
 
           # The from/to status pair the movement was classified from (bounded enums —
           # auditability of the classification without a re-derivation).
@@ -807,14 +1003,16 @@ defmodule Samen.Scopes.Billing.Blueprint do
             public?: true,
             constraints: [
               one_of: [:active, :inactive, :trialing, :past_due, :cancelled, :unpaid]
-            ]
+            ],
+            description: "State of the subscription before the movement; empty for a new one."
           )
 
           attribute(:to_status, :atom,
             public?: true,
             constraints: [
               one_of: [:active, :inactive, :trialing, :past_due, :cancelled, :unpaid]
-            ]
+            ],
+            description: "State of the subscription after the movement."
           )
 
           # The bounded reason for the movement (why the row exists).
@@ -823,7 +1021,8 @@ defmodule Samen.Scopes.Billing.Blueprint do
             default: :status_change,
             constraints: [
               one_of: [:status_change, :price_change, :backfill_snapshot]
-            ]
+            ],
+            description: "Why the row exists: price_change when the subscription counted before and after, status_change otherwise, backfill_snapshot for a row written afterwards."
           )
 
           # MICROSECOND precision (T121): the movement ledger is a REVENUE-reconciliation
@@ -837,7 +1036,9 @@ defmodule Samen.Scopes.Billing.Blueprint do
           # `occurred_at` gives each append a distinct business-time instant, so the
           # ledger read is a strict total order that respects real chronology. (Mirrors
           # the T104 session-eviction fix: widen the ordering timestamp to usec.)
-          attribute(:occurred_at, :utc_datetime_usec, public?: true, allow_nil?: false)
+          attribute(:occurred_at, :utc_datetime_usec, public?: true, allow_nil?: false,
+            description: "When the movement happened, to the microsecond, so that movements within one second keep their order."
+          )
         end
 
         actions do
@@ -926,6 +1127,16 @@ defmodule Samen.Scopes.Billing.Blueprint do
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
 
+        resource do
+          description(
+            "One use of a metered feature, written only by Samen.Billing.Meter and never changed or deleted. The same event captured twice is one row. Reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["metered event"])
+        end
+
         postgres do
           table("#{unquote(abbrev)}_usage_event")
           repo(unquote(repo))
@@ -939,23 +1150,32 @@ defmodule Samen.Scopes.Billing.Blueprint do
             allow_nil?: false,
             constraints: [
               one_of: [:api_calls, :seats, :storage_gb, :events, :messages, :custom_metric]
-            ]
+            ],
+            description: "What was used; the usage totals count the same metrics."
           )
 
           # A capture is a positive quantity. A decrease is not a usage event — the
           # tally is derived, so there is nothing to "undo" by writing a negative row.
-          attribute(:quantity, :integer, public?: true, allow_nil?: false, constraints: [min: 1])
+          attribute(:quantity, :integer, public?: true, allow_nil?: false, constraints: [min: 1],
+            description: "How much was used, 1 or more. There are no negative events."
+          )
 
           # Soft ref (id only — NOT belongs_to): usage can be captured before, and must
           # outlive, the subscription row it will be billed against.
-          attribute(:subscription_id, :uuid, public?: true)
+          attribute(:subscription_id, :uuid, public?: true,
+            description: "Id of the subscription that used it, without a foreign key; empty when the capture named none, and such an event is in no usage total."
+          )
 
           # The derived dedup key (see `Samen.Billing.Meter.idempotency_key/2`).
-          attribute(:idempotency_key, :uuid, public?: true, allow_nil?: false)
+          attribute(:idempotency_key, :uuid, public?: true, allow_nil?: false,
+            description: "Key computed from the metric and the caller's own name for the event. It is unique within the organization, which is how a repeated capture is recognised."
+          )
 
           # Microsecond business time (the T121 lesson from `mov`): events inside one
           # wall-clock second must keep a total order.
-          attribute(:occurred_at, :utc_datetime_usec, public?: true, allow_nil?: false)
+          attribute(:occurred_at, :utc_datetime_usec, public?: true, allow_nil?: false,
+            description: "When the use happened, to the microsecond; it decides which period the event counts for."
+          )
         end
 
         identities do
@@ -1040,6 +1260,12 @@ defmodule Samen.Scopes.Billing.Blueprint do
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
 
+        resource do
+          description(
+            "Permission for a subscription to use one feature, optionally until a date and with a limit on one metric. Writes need the admin role; reads are limited to the actor's own organization."
+          )
+        end
+
         postgres do
           table("#{unquote(abbrev)}_entitlement")
           repo(unquote(repo))
@@ -1064,10 +1290,15 @@ defmodule Samen.Scopes.Billing.Blueprint do
                 :unlimited_seats,
                 :custom_metric
               ]
-            ]
+            ],
+            description: "The feature that may be used, one of a fixed list of keys."
           )
-          attribute(:granted, :boolean, public?: true, default: true)
-          attribute(:expires_at, :utc_datetime, public?: true)
+          attribute(:granted, :boolean, public?: true, default: true,
+            description: "Whether the permission stands, true by default. A row that is not granted gives no access."
+          )
+          attribute(:expires_at, :utc_datetime, public?: true,
+            description: "When the permission ends; empty means that it has no end."
+          )
 
           # ADR-051 P3: the usage metric this row limits (same bounded set as Usage),
           # and the per-period limit on it, mirrored from the plan. nil = unlimited.
@@ -1075,10 +1306,13 @@ defmodule Samen.Scopes.Billing.Blueprint do
             public?: true,
             constraints: [
               one_of: [:api_calls, :seats, :storage_gb, :events, :messages, :custom_metric]
-            ]
+            ],
+            description: "The metric the limit is for; empty for a permission without a limit."
           )
 
-          attribute(:limit, :integer, public?: true, constraints: [min: 0])
+          attribute(:limit, :integer, public?: true, constraints: [min: 0],
+            description: "Most of the metric the subscription may use in one billing period. With a metric, empty means unlimited; Samen.Billing.Quota answers from it and never stops a capture."
+          )
 
           # Tier-1 custom bag.
           attribute(:custom, :map, public?: true)
@@ -1086,12 +1320,14 @@ defmodule Samen.Scopes.Billing.Blueprint do
 
         relationships do
           belongs_to :subscription, unquote(subscription_mod) do
+            description("The subscription that has the permission; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(false)
           end
 
           belongs_to :plan, unquote(plan_mod) do
+            description("The plan the permission comes from; it may be empty.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(true)
