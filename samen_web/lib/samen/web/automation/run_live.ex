@@ -26,6 +26,7 @@ defmodule Samen.Web.Automation.RunLive do
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
   import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
 
+  alias Phoenix.LiveView.JS
   alias Samen.Automation.{Decide, Runs}
   alias Samen.UI.Value
   alias Samen.Web.Automation.{RunReads, RunsLive, RunText}
@@ -277,7 +278,7 @@ defmodule Samen.Web.Automation.RunLive do
     ~H"""
     <section id="run-decision" class="card" style="padding:14px 16px" aria-labelledby="run-decision-h">
       <div class="gtitle" style="margin-top:0"><h3 id="run-decision-h">Your decision: {RunText.step(@steps, @q.step)}</h3></div>
-      <form id={"decide-#{@run.id}-#{@q.seq}"} phx-submit="decide">
+      <form id={"decide-#{@run.id}-#{@q.seq}"} phx-submit={JS.focus(to: "#run-answer") |> JS.push("decide")}>
         <input type="hidden" name="seq" value={@q.seq} />
         <label for="decision-note" class="field-label" style="display:block;font-size:12px;font-weight:600">Note (optional)</label>
         <textarea id="decision-note" name="note" rows="3" maxlength="2000" aria-describedby="decision-note-help" style="width:100%;max-width:560px"></textarea>
