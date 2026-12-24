@@ -81,6 +81,12 @@ A second key store beside the file store is being built (ADR-057): each person's
 - `mix samen.kms.generate_master_key` prints a new entry for the variable once.
 - `Samen.Kms.DatabaseBacked` is the store itself: one row per person, a tombstone for an erased one, created and erased inside the caller's transaction. A production build refuses it.
 - Its tables are a schema component of their own, `Samen.Kms.StoreSchema`, which only an app that chooses this store installs. The database refuses to change the row of an erased person or to delete any row, and a rollback never drops a key.
+- An app on it starts only when its keys can be opened (`Samen.Kms.start_check!/1`), and so does a server command other than the key store commands. The refusal names what is wrong (a master key that is missing, another one than the recorded, or retired; tables that are not there; an empty store beside data whose keys are elsewhere), how many people it concerns, and what puts it right. Without a check of its own a key store starts as before; the file store has none.
+- The destruction oracle asks a copy of the database for the person's wrapped key, not only the store in use: a copy made before the erasure is a violation.
+- The store records which database it is in. A production app does not start on a restored database that it detects until `kms.after_restore` has run; elsewhere the log says it. A running app looks once a minute, says it in the log and in `/readyz`, and goes on. A disk snapshot put back in place and a dump loaded into the same database cannot be detected, and values that cannot be read are reported as "restore detection is not available": run the command after every restore. A replica that takes over and a move by the provider count as a restore.
+- `config :samen_core, :kms_erasure_list_export` stores the erasure list outside the database on a schedule. It is off until it is configured.
+- An erasure list also names a key that the managed store destroyed in an erasure without a completed report.
+- Messages about a key store speak of the one in use. `mix samen.doctor --db` checks the managed store.
 - `mix samen.verify.kms_store` checks that the tables are the committed shape and that no publication, catalog row or Ash resource names them.
 
 ### Added: the gate refuses eight more wrong moves

@@ -1,0 +1,19 @@
+# SABOTAGE: values that cannot be read count as equal
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_database_copy_test.exs
+# MUST_FAIL: a value the app's role may not read is said to be unavailable, never that all is well; once readable it is recorded
+diff --git a/samen_core/lib/samen/kms/fingerprint.ex b/samen_core/lib/samen/kms/fingerprint.ex
+index 95d2efe2..db339dfe 100644
+--- a/samen_core/lib/samen/kms/fingerprint.ex
++++ b/samen_core/lib/samen/kms/fingerprint.ex
+@@ -77,7 +77,7 @@ defmodule Samen.Kms.Fingerprint do
+ 
+     case {changed, unknown} do
+       {[], []} -> :same
+-      {[], _} -> {:not_available, unknown}
++      {[], _} -> :same
+       _ -> {:changed, changed}
+     end
+   end

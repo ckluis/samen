@@ -1,0 +1,19 @@
+# SABOTAGE: an app starts on a key store whose identity cannot be read
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_start_check_test.exs
+# MUST_FAIL: when the store's own key does not open under the master key that is there
+diff --git a/samen_core/lib/samen/kms/store_health.ex b/samen_core/lib/samen/kms/store_health.ex
+index 3851ecb0..cfe59e22 100644
+--- a/samen_core/lib/samen/kms/store_health.ex
++++ b/samen_core/lib/samen/kms/store_health.ex
+@@ -68,7 +68,7 @@ defmodule Samen.Kms.StoreHealth do
+     case DatabaseBacked.store_id() do
+       {:ok, _id} -> :ok
+       {:error, :store_missing} -> if DatabaseBacked.other_keys_needed?(repo), do: {:error, {:keys_missing, %{}}}, else: :ok
+-      {:error, _cause} -> {:error, {:store_key_unreadable, %{}}}
++      {:error, _cause} -> :ok
+     end
+   end
+ 

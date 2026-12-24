@@ -5,12 +5,12 @@
 # TEST_FILES: test/kms_binding_test.exs
 # MUST_FAIL: a binding made after the start is learned within one TTL
 diff --git a/samen_core/lib/samen/kms/binding/refresher.ex b/samen_core/lib/samen/kms/binding/refresher.ex
-index fbc6206..809a339 100644
+index 3d7af3f..35fc598 100644
 --- a/samen_core/lib/samen/kms/binding/refresher.ex
 +++ b/samen_core/lib/samen/kms/binding/refresher.ex
-@@ -51,7 +51,7 @@ defmodule Samen.Kms.Binding.Refresher do
+@@ -56,7 +56,7 @@ defmodule Samen.Kms.Binding.Refresher do
+     if MapSet.size(state.repos) > 0, do: Samen.Kms.Fingerprint.refresh()
  
-   def handle_info(:pass, state) do
      for repo <- state.repos do
 -      if Binding.refresh_due?(repo), do: Binding.refresh(repo)
 +      if false, do: Binding.refresh(repo)
