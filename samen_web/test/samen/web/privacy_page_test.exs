@@ -20,7 +20,7 @@ defmodule Samen.Web.PrivacyPageTest do
   alias Samen.Web.Plane
   alias Samen.Web.Settings.{Privacy, PrivacyErasuresLive, PrivacyLive, PrivacyRecordLive}
   alias Samen.WebTest.FormBrowser, as: Browser
-  alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity, as: Op
   alias Samen.WebTest.RoleHarness, as: H
   alias Samen.WebTest.SpineAccounts
 
