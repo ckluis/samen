@@ -47,7 +47,7 @@ defmodule Samen.GenDeployBootabilityTest do
     end
 
     test "refuses to boot in prod when an unimplemented skeleton KMS adapter is selected (O5)" do
-      Application.put_env(:samen_core, :kms_adapter, Samen.Kms.AwsKmsDynamo)
+      Application.put_env(:samen_core, :kms_adapter, SamenCore.Support.SkeletonKms)
 
       err =
         assert_raise RuntimeError, fn ->
@@ -56,14 +56,14 @@ defmodule Samen.GenDeployBootabilityTest do
 
       # The error must be ACTIONABLE: name the adapter and list the ADR-001 §8.2 obligations,
       # so an operator knows exactly why the app refuses to boot and what to do.
-      assert err.message =~ "AwsKmsDynamo"
+      assert err.message =~ "SkeletonKms"
       assert err.message =~ "UNIMPLEMENTED SKELETON"
       assert err.message =~ "ADR-001 §8.2"
       assert err.message =~ "refuses to boot"
     end
 
     test "the skeleton refusal names a section that exists in the runbook the scaffold ships (O5)" do
-      Application.put_env(:samen_core, :kms_adapter, Samen.Kms.AwsKmsDynamo)
+      Application.put_env(:samen_core, :kms_adapter, SamenCore.Support.SkeletonKms)
       err = assert_raise RuntimeError, fn -> Samen.Kms.assert_prod_adapter_ready!(fn -> :prod end) end
 
       assert [_, section] = Regex.run(~r/docs\/runbooks\/deploy\.md, section "([^"]+)"/, err.message),
@@ -139,14 +139,14 @@ defmodule Samen.GenDeployBootabilityTest do
     end
 
     test "is a no-op in dev even with a skeleton adapter selected — env-scope control (O5)" do
-      Application.put_env(:samen_core, :kms_adapter, Samen.Kms.AwsKmsDynamo)
+      Application.put_env(:samen_core, :kms_adapter, SamenCore.Support.SkeletonKms)
 
       assert :ok = Samen.Kms.assert_prod_adapter_ready!(fn -> :dev end)
       assert :ok = Samen.Kms.assert_prod_adapter_ready!(fn -> :test end)
     end
 
-    test "AwsKmsDynamo declares itself an unimplemented skeleton; FileBacked does not (O5 marker)" do
-      assert Samen.Kms.AwsKmsDynamo.__kms_skeleton__?() == true
+    test "an unwritten adapter declares itself a skeleton; FileBacked does not (O5 marker)" do
+      assert SamenCore.Support.SkeletonKms.__kms_skeleton__?() == true
       refute function_exported?(Samen.Kms.FileBacked, :__kms_skeleton__?, 0)
     end
     # The remote call `Samen.Kms.assert_prod_adapter_ready!()` inside the body of `start/2`.
@@ -330,12 +330,14 @@ defmodule Samen.GenDeployBootabilityTest do
     end
 
     @kms_commands %{kms_report: :report, kms_accept_lost_keys: :accept_lost_keys, kms_reshred: :reshred, kms_after_restore: :after_restore, kms_erasure_list: :erasure_list}
+    # their mix tasks are the framework's own, `mix samen.kms.<task>`
+    @kms_framework_commands %{kms_rotation: :rotation, kms_import: :import, kms_export: :export}
 
     # What is wrong with the release module's key store functions (an empty list: nothing): each hands its own task to
     # the shared runner, and the runner boots through `AccountBoot.run_command!` and runs `Reconcile.command` in the release form.
     defp kms_findings(ast) do
       per_function =
-        for {name, task} <- @kms_commands, finding <- kms_function_findings(ast, name, task), do: finding
+        for {name, task} <- Map.merge(@kms_commands, @kms_framework_commands), finding <- kms_function_findings(ast, name, task), do: finding
 
       runner = body_of(ast, :defp, :kms_command)
 
@@ -411,6 +413,11 @@ defmodule Samen.GenDeployBootabilityTest do
         mix = File.read!(Path.join([__DIR__, "..", "priv", "templates", "#{name}_task_ex.eex"]))
         assert mix =~ "Samen.Kms.Reconcile.command(:#{task}, args"
       end
+
+      for {_name, task} <- @kms_framework_commands do
+        mix = File.read!(Path.join([__DIR__, "..", "lib", "mix", "tasks", "samen.kms.#{task}.ex"]))
+        assert mix =~ "Reconcile.command(:#{task}, args"
+      end
     end
 
     defp calls_of_kms(body) do
@@ -453,6 +460,15 @@ defmodule Samen.GenDeployBootabilityTest do
       assert core[:kms_adapter] == Samen.Kms.FileBacked
       refute Keyword.has_key?(core, Samen.Kms.AwsKmsDynamo)
       refute Keyword.has_key?(core, :aws_kms_dynamo_enabled)
+    end
+
+    test "an app on the managed key store selects it in config/config.exs, and its runtime config selects no other" do
+      files = Templates.files(true, true, true, :database)
+      assert render_file(files, "config/config.exs", spec()) =~ ~r/^config :samen_core, :kms_adapter, Samen\.Kms\.DatabaseBacked$/m
+      rt = render_file(files, "config/runtime.exs", spec())
+      refute Keyword.has_key?(runtime_config(rt)[:samen_core] || [], :kms_adapter)
+      # the framework reads the master key; the config neither reads nor holds it
+      refute rt =~ ~r/get_env\("SAMEN_KMS_MASTER_KEYS"|fetch_secret!\.\(\s*"SAMEN_KMS_MASTER_KEYS"/
     end
 
     test "control: the same evaluation sees the AWS skeleton when the line selects it" do

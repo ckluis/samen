@@ -30,6 +30,10 @@ defmodule Mix.Tasks.Samen.Verify.ErasureCompleteness do
   A discovery gate passes trivially when discovery finds nothing. This task FAILS CLOSED
   on an empty residue set — `email_bidx` + `storage_key` columns exist in every host that
   mounts identity + primitives, so an empty discovery is a broken verifier, not a pass.
+  An app that mounts neither (`mix samen.gen.app --headless`) has no such column. The task asks
+  the database: when every resource's table is there and no table has a column of the class, it
+  prints `NOT APPLICABLE` for that class and goes on. A database that cannot be read, that lacks a
+  table of the app, or that has such a column fails the gate.
 
   The third hard class, `derived_summary` (ADR-048 §7.3), carries the same floor with a
   DECLARED scope: it binds a host that mounts the AI plane (`Samen.AI.Domain` in the host's
@@ -57,7 +61,10 @@ defmodule Mix.Tasks.Samen.Verify.ErasureCompleteness do
     # as application.ex does at runtime, so the gate checks the REGISTERED arms.
     Samen.Erasure.install_default_specs()
 
-    case Completeness.check() do
+    read = database_columns()
+    columns = with {:error, _cause} <- read, do: nil, else: ({:ok, columns} -> columns)
+
+    case Completeness.check(database_columns: columns) do
       {:ok, report} ->
         dl = report.derived_linkable.count
         sk = report.storage_key.count
@@ -70,6 +77,9 @@ defmodule Mix.Tasks.Samen.Verify.ErasureCompleteness do
             "+ #{tr} vaulted-transcript residues discovered — every one reached by a registered " <>
             "erasure arm. ✓"
         )
+
+        report_absent(report.derived_linkable, "derived_linkable", "`_bidx`")
+        report_absent(report.storage_key, "storage_key", "`storage_key`")
 
         # ADR-048 §7.3 (C4). Printed on its OWN line and ALWAYS, because this class is the
         # one whose scope is derived from another class: a reader must be able to see the
@@ -112,6 +122,8 @@ defmodule Mix.Tasks.Samen.Verify.ErasureCompleteness do
             "#{class} discovery is a broken verifier (fail-closed, ADR-046 §6 non-vacuity floor)."
         )
 
+        if class in [:derived_linkable, :storage_key], do: Mix.shell().error(why_not_absent(class, read))
+
         Mix.raise("erasure-completeness: empty #{class} discovery — exit 1")
 
       {:error, {:incomplete, violations, report}} ->
@@ -128,6 +140,47 @@ defmodule Mix.Tasks.Samen.Verify.ErasureCompleteness do
         report_org_assets(report.org_asset_residuals)
 
         Mix.raise("erasure-completeness: unreached residues — exit 1")
+    end
+  end
+
+  # An error (no repo, or a database that does not answer) proves nothing about an empty class, so the floor stays.
+  defp database_columns do
+    case Samen.Repo.configured([:verify_repo]) do
+      nil -> {:error, :no_repo_configured}
+      repo -> with :ok <- ensure_repo_started(repo), do: Completeness.database_columns(repo)
+    end
+  end
+
+  # a generated app does not start its repo in the test environment, where the gate runs
+  defp ensure_repo_started(repo) do
+    case repo.start_link([]) do
+      {:ok, _pid} -> :ok
+      {:error, {:already_started, _pid}} -> :ok
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp cause(cause) when is_exception(cause), do: Exception.message(cause)
+  defp cause(cause) when is_atom(cause), do: cause
+  defp cause(_cause), do: "the repo did not start"
+
+  defp report_absent(%{applicable: true}, _class, _word), do: :ok
+
+  defp report_absent(%{applicable: false}, class, word) do
+    Mix.shell().info(
+      "[erasure-completeness] #{class}: NOT APPLICABLE — every table of this app's resources is in the database, and no " <>
+        "table there has a #{word} column. An app that mounts identity or primitives has them, and then zero fails this gate."
+    )
+  end
+
+  defp why_not_absent(_class, {:error, cause}),
+    do: "The database could not be read (#{cause(cause)}), so it is not known whether this app has such a column."
+
+  defp why_not_absent(class, {:ok, columns}) do
+    case Completeness.absence(class, Completeness.resources(), columns) do
+      {:present, names} -> "The database has them, in tables the discovery did not see: #{Enum.join(names, ", ")}. Register their domain in :ash_domains."
+      {:unproven, []} -> "No resource with a table was found: configure the app's :ash_domains."
+      {:unproven, tables} -> "These tables are not in the database, so it proves nothing: #{Enum.join(tables, ", ")}. Run the migrations."
     end
   end
 

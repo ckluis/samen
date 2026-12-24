@@ -111,7 +111,7 @@ defmodule Samen.KmsBindingTest do
     end
 
     test "an adapter without store_id has no binding, said plainly" do
-      assert Kms.store_id(Samen.Kms.AwsKmsDynamo) == {:error, :not_supported}
+      assert Kms.store_id(SamenCore.Support.SkeletonKms) == {:error, :not_supported}
       assert Kms.store_id(Samen.Kms.InMemory) == {:error, :not_supported}
       assert Binding.state(@repo, adapter: Samen.Kms.InMemory) == :unsupported
       assert Binding.describe(:unsupported) =~ "not supported"
@@ -939,7 +939,7 @@ defmodule Samen.KmsBindingTest do
     end
 
     test "no source outside the guarded modules calls generate_subject_key" do
-      allowed = ~w(vault.ex auth/blind_index.ex fleet/subject_key.ex fleet/registry.ex kms/file_backed.ex kms/in_memory.ex kms/aws_kms_dynamo.ex kms.ex)
+      allowed = ~w(vault.ex auth/blind_index.ex fleet/subject_key.ex fleet/registry.ex kms/file_backed.ex kms/in_memory.ex kms.ex)
 
       offenders =
         for path <- Path.wildcard(Path.expand("../lib/**/*.ex", __DIR__)),

@@ -9,8 +9,8 @@ defmodule Samen.Automation.ErrorKind do
   """
 
   @skipped ~w(conditions_unmet invalid_conditions killed loop depth_exceeded rate_tripped owner_unavailable
-    invalid_definition)a
-  @engine ~w(action_failed internal_error raised unknown_action_kind)a
+    invalid_definition already_open too_many_open_runs)a
+  @engine ~w(action_failed internal_error raised unknown_action_kind too_many_moves)a
 
   @actions ~w(
     adapter_unconfigured delivery_failed escalate_failed escalate_unwired https_required incomplete_request

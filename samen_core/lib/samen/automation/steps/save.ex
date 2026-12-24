@@ -33,7 +33,7 @@ defmodule Samen.Automation.Steps.Save do
         changeset
 
       not Steps.runnable?(steps) ->
-        Ash.Changeset.add_error(changeset, field: :steps, message: "a step that waits cannot be saved: the engine does not run one yet")
+        Ash.Changeset.add_error(changeset, field: :steps, message: "a step that waits for a person cannot be saved: the engine does not run one yet")
 
       is_map_key(changeset.params, "actions") or is_map_key(changeset.params, :actions) ->
         Ash.Changeset.add_error(changeset, field: :actions, message: "a save gives the steps or the actions, not both")
@@ -62,7 +62,10 @@ defmodule Samen.Automation.Steps.Save do
   # An earlier release may have replaced the whole list; then the steps are the older version and the list counts.
   defp still_stands?(workflow), do: Steps.mirror_of_steps() in List.wrap(workflow.actions)
 
-  defp steps_for(actions, stored) do
+  @doc false
+  # The step form of a list of actions, with the key and the title of the one step it stood for; `nil` when it has none.
+  @spec steps_for([map()], [map()] | nil) :: [map()] | nil
+  def steps_for(actions, stored) do
     with {:ok, %{steps: [step]}} <- Steps.from_flat(%{actions: actions}),
          :ok <- Steps.Validate.shape([step]) do
       case stored do

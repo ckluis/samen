@@ -177,6 +177,14 @@ defmodule Samen.Web.Automation.Reads do
   end
 
   @doc """
+  Start a workflow again that was stopped for starting too many runs (the Workflow's `:rearm` action). One the operator
+  stopped is refused. `{:ok, workflow}` or `{:error, message}`.
+  """
+  def rearm(mount, scope, id) do
+    with_workflow(mount, scope, id, fn wf -> wf |> Ash.Changeset.for_update(:rearm, %{}, scope: scope) |> Ash.update() |> friendly() end)
+  end
+
+  @doc """
   Add ONE condition to a workflow's bounded `conditions` list, through the SAME
   `:update` action — so `NonPiiPredicates` runs on the write REGARDLESS of whether
   `attribute` came from the eligible-names `<select>` or a forged event payload
@@ -238,18 +246,21 @@ defmodule Samen.Web.Automation.Reads do
   def run_now(_mount, _org_id, %{status: status}) when status in [:draft, :paused], do: {:error, status}
 
   def run_now(mount, org_id, %{id: id} = workflow) do
-    Samen.Automation.trigger_manual(
-      %{
-        workflow_id: id,
-        org_id: org_id,
-        resource_key: workflow.resource_key,
-        record_id: nil,
-        subject_ref: "samen:workflow:#{id}:manual"
-      },
-      workflow_module: Mount.resource(mount, Workflow),
-      repo: mount.repo
-    )
+    start(mount, %{workflow_id: id, org_id: org_id, resource_key: workflow.resource_key, record_id: nil, subject_ref: "samen:workflow:#{id}:manual"}, [])
   end
+
+  @doc """
+  Start a workflow by hand on one record, as the acting person: a record they cannot read, or one of another organisation, is
+  `{:error, :record_not_found}` and nothing is enqueued. The run keeps who started it. Otherwise as `run_now/3`.
+  """
+  def run_on(_mount, _scope, %{disabled_by_operator_at: at}, _record_id) when not is_nil(at), do: {:error, :operator_stopped}
+  def run_on(_mount, _scope, %{status: status}, _record_id) when status in [:draft, :paused], do: {:error, status}
+
+  def run_on(mount, scope, %{id: id} = workflow, record_id) when is_binary(record_id),
+    do: start(mount, %{workflow_id: id, org_id: actor_org_id(scope), resource_key: workflow.resource_key, record_id: record_id}, scope: scope)
+
+  defp start(mount, attrs, opts),
+    do: Samen.Automation.trigger_manual(attrs, [workflow_module: Mount.resource(mount, Workflow), repo: mount.repo] ++ opts)
 
   @doc """
   The condition-eligible LOGICAL attribute names for `resource_key` — delegates to

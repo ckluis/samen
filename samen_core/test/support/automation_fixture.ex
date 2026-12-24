@@ -8,8 +8,8 @@ defmodule SamenCore.Support.AutomationFixture.Subject do
     * `email` — 🔒 vault-routed PII (`pii_asj_email`), **condition-INELIGIBLE**
       (projects as `:token`). This is what the c2 red-path proves un-referenceable.
 
-  `Samen.Automation.EventCapture` is attached so a create/update fires the in-txn
-  dispatch when an active workflow matches (the transactional-capture proof).
+  The test config lists it in `event_resources`, so it has `Samen.Automation.EventCapture` and a write fires the in-txn
+  dispatch when an active workflow matches (the transactional-capture proof). `Target` names the change itself.
   """
   use Samen.Resource,
     otp_app: :samen_core,
@@ -43,11 +43,6 @@ defmodule SamenCore.Support.AutomationFixture.Subject do
     vault(:pii_email)
     pii_attribute(:email, :string, vault: :pii_email)
     reveal(:reveal_subject)
-  end
-
-  # The transactional trigger tap (ADR-039 §4.2): applies to create + update actions.
-  changes do
-    change(Samen.Automation.EventCapture)
   end
 
   actions do
@@ -134,7 +129,7 @@ defmodule SamenCore.Support.AutomationFixture.Target do
   end
 
   changes do
-    change(Samen.Automation.EventCapture)
+    change(Samen.Automation.EventCapture, on: [:create, :update, :destroy])
   end
 
   actions do

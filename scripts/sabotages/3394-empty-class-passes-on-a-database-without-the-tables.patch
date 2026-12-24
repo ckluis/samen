@@ -1,0 +1,20 @@
+# SABOTAGE: The erasure check says that a class is not applicable on a database that lacks a table of the 
+#   app
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/erasure/completeness_test.exs
+# MUST_FAIL: fails when the database does not hold the app's tables, and when no resource has one
+diff --git a/samen_core/lib/samen/erasure/completeness.ex b/samen_core/lib/samen/erasure/completeness.ex
+index bb19c06e..9067dbcc 100644
+--- a/samen_core/lib/samen/erasure/completeness.ex
++++ b/samen_core/lib/samen/erasure/completeness.ex
+@@ -320,7 +320,7 @@ defmodule Samen.Erasure.Completeness do
+     cond do
+       present != [] -> {:present, Enum.sort(present)}
+       tables == [] -> {:unproven, []}
+-      true -> with [_ | _] = missing <- Enum.reject(tables, &Map.has_key?(columns, &1)), do: {:unproven, Enum.sort(missing)}, else: ([] -> :none)
++      true -> with [_ | _] = missing <- Enum.reject(tables, &(Map.has_key?(columns, &1) or true)), do: {:unproven, Enum.sort(missing)}, else: ([] -> :none)
+     end
+   end
+ 

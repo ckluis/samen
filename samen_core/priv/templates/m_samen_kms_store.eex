@@ -1,0 +1,12 @@
+defmodule <%= module %>.Repo.Migrations.SamenKmsStore do
+  @moduledoc """
+  The tables of the managed key store (ADR-057), which the framework owns and versions: every person's key, encrypted under a master
+  key that is kept outside the database. The rows are the only copy of the keys, so a rollback is refused while there is one.
+
+  This migration only calls the framework, pinned to the version it was written for; an upgrade adds a new one.
+  """
+  use Ecto.Migration
+
+  def up, do: Samen.Kms.StoreSchema.up(__MODULE__, version: 2)
+  def down, do: Samen.Kms.StoreSchema.down(__MODULE__, version: 0)
+end

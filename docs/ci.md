@@ -133,13 +133,13 @@ Unbudgeted (`--budget 0`, `./ci.sh`) the loops run as one command.
   flake is a bug to fix, not a pass. A failure with no `file:line` (a `setup_all`), or more than 25 of them,
   is not re-run and stays FAIL.
 - Narrowed keys (P5): a step that never runs ExUnit on an app may declare `!<app>/test/*_test.exs` (an
-  exclusion is global to the step). Only the four gen probes and the ten `dialyzer_*` steps do — dialyzer reads
+  exclusion is global to the step). Only the four gen probes and the eleven `dialyzer_*` steps do — dialyzer reads
   compiled `.ex`, and the probes run `mix test` only inside the generated scratch app (gen_agent: its own emitted
   file). Everything Mix compiles (`lib/`, `test/support/`, `mix.exs`, `mix.lock`, `config/`, `priv/`,
   `test/test_helper.exs`) stays in the key, so a kernel `lib/` edit still re-runs them. `NARROW` in `ci_test.sh`
   proves the exclusion drops exactly the `*_test.exs` files and nothing Mix compiles, that no probe/guard/dialyzer
   script names a kernel test path, and that the driver honours it; it was also executed (all four probes and all
-  ten dialyzer steps PASS with every `*_test.exs` deleted).
+  the dialyzer steps PASS with every `*_test.exs` deleted).
 - Tree-wide readers (the samen_core suite, samen_web's lint sweeps, the selection self-tests) key on the
   whole tree (`reads = **`), so in `pr` a docs-only change re-runs the kernel suite; `quick` gives the
   cheap path through `doc_tests`.
@@ -250,7 +250,7 @@ The test also fails a `catalog_meaning.baseline` under an app that is not in its
 each host step's `inputs = app:<host>` and the ratchet test inside `samen_core`'s `reads = **`, so a cached PASS cannot survive a
 baseline edit. `samen_web` has no domains of its own and no step.
 
-Dialyzer (`scripts/dialyzer_gate.sh [app…]`, the ten `dialyzer_*` steps, one at a time, 2-3 GB each):
+Dialyzer (`scripts/dialyzer_gate.sh [app…]`, the eleven `dialyzer_*` steps, one at a time, 2-3 GB each):
 any warning not in that project's `.dialyzer_ignore.exs` fails, and so does an UNUSED ignore entry. Every
 entry says why it is a false positive or deliberate code; fix a new warning or add it WITH its reason,
 never a bare entry. PLTs live in `*/priv/plts/` (gitignored — never commit them; #77 once did). A path dep is
@@ -329,6 +329,22 @@ needs a container runtime and fails without one, so a local `scripts/ci pr` need
 `samen_core/test/kms_container_drill_test.exs` proves the rest everywhere: the documents agree, the images are pinned by digest,
 and the drill catches every defect planted in a model of Docker (`scripts/kms_container_drill_test.py`). Generated passwords and
 the endpoint secret are redacted from its output, and the keys live only in volumes the drill makes and removes.
+
+## 5e. The drill of the managed key store
+
+`samen_core/priv/gen_app_key_store_probe.exs` generates an app with `--deploy --key-store database` (ADR-057). `GEN_KEY_STORE_PART` picks
+a half, and each half is a step in `pr` and `full`:
+
+- `gen_key_store_app`: the app passes its own `ci.sh`, `mix samen.verify.kms_store` included, and so does a `--headless` app on the
+  managed store. It is the one step that runs the gate of a headless app to its end.
+- `gen_key_store_drill`: a production release of the app, through its binary alone, against a throwaway Postgres with TLS. It is refused
+  without a usable master key, and then starts; a person is erased after a dump, the dump is loaded into another database, the start
+  there is refused until the line `kms.after_restore` prints has run, and the person is unreadable afterwards; the master key is changed
+  beside the serving app and both keepers show their copies; the keys of a second database move in from a key directory and back.
+
+A line that a command prints for the operator is run as printed. The drill fails when the backup does **not** hold the erased person's
+wrapped key: it would then prove nothing. **What it does not prove:** a restore to a point in time, a replica that takes over, and what a
+managed provider lets a role read.
 
 ## 6. Sabotages
 
@@ -639,10 +655,10 @@ when no fixed release exists, the finding is reported, not suppressed.
   | `samen_core_01`, `samen_core_02` | the `samen_core` suite, half of its test files each |
   | `samen_web_01`, `samen_web_02` | the `samen_web` gate, half of its test files each |
   | `gen_flagship_app`, `gen_flagship_prod`, `gen_flagship_sabotage` | one part of the flagship probe each |
-  | `gen_release` | the flagship probe's `release` part, `gen_deploy_probe` |
-  | `gen_probes` | `gen_post_probe`, `gen_agent_probe` |
-  | `dialyzer_web` | `dialyzer_samen_web` |
-  | `dialyzer_core_adapters` | dialyzer of `samen_core` and the five adapters |
+  | `gen_release` | the flagship probe's `release` part, `gen_deploy_probe`, `gen_key_store_drill` |
+  | `gen_probes` | `gen_post_probe`, `gen_agent_probe`, `gen_key_store_app` |
+  | `dialyzer_core_adapters` | dialyzer of `samen_core` and three adapters |
+  | `dialyzer_web` | dialyzer of `samen_web` and the other three adapters: each adapter compiles `samen_core` anew, 4 to 6 minutes |
   | `verticals` | `demo`, `pawchart`, their verifiers, dialyzer of the three verticals |
   | `app_driftwood` | `driftwood` and its verifiers |
   | `small` | spikes, adapters, the `samen_core` and `samen_web` verifiers, the two selection self-tests |

@@ -73,6 +73,27 @@ All notable changes to Samen are recorded here. The format follows
   `api: true`.
 - An existing app has nothing to do. To commit the document as well: `mix samen.verify.openapi --router MyWeb.Api.Router --version v1 --update`.
 
+### Added: a workflow can wait for an event, and starts on a record
+
+- A `wait` step of the mode `event` waits until its record is changed or deleted, and at most as long as its `timeout_minutes` (ADR-061 §6). The event moves the run in the transaction of the move, so of an event and a timeout one counts.
+- An app names the resources whose events start and wake workflows: `config :samen_core, Samen.Automation, event_resources: [...]`. None is named to begin with, and a resource that is not named does no work for it. A write of many rows in one statement sends one event for each row. Step D55 of `docs/upgrade/from-v0.1.0.md`.
+- `Samen.Automation.trigger_manual/2` starts a workflow on a record: it looks the record up in the organisation, and with `scope:` it reads it as that person and the run keeps who started it. A record that is not there is `{:error, :record_not_found}`. `Samen.Web.Automation.Reads.run_on/4` is the same for a page.
+- An event a workflow itself led to does not wake its own run, and events past the depth limit wake none.
+
+### Added: a workflow can wait for a time
+
+- A `wait` step waits a number of minutes, or until a date field of the record (ADR-061 §6). The run is a row with a time; the `:step_due` scan of the Run resource goes on with it, and `Samen.Jobs.install_defaults/1` installs that scan.
+- A workflow that is paused or stopped, or whose owner has left, holds the runs that have begun. They go on when it is started again or gets a new owner. A run that has not begun is skipped, as before.
+- `Samen.Automation.Runs.cancel/3` and `cancel_all/3` end runs, for whoever may change the workflow. A workflow with open runs cannot be deleted.
+- A workflow that can wait has one open run for each record. The limits are 200 moves for a run, 1,000 open runs for such a workflow and 10,000 for an organisation; the new error kinds are `already_open`, `too_many_open_runs` and `too_many_moves`.
+- When the rate breaker stops a workflow, the organisation's admins get a notification, and an admin can start it again on the workflows page. A workflow the operator stopped stays the operator's to start.
+
+### Added: stored workflows are converted by a command, and there is a way back
+
+- `mix samen.automation.convert --apply` stores the steps of every workflow that has none or whose list of actions was saved later (ADR-061 §4). It changes no column the release before reads. A row that somebody saves at the same time keeps what they saved.
+- `mix samen.automation.convert --back` prepares the way back to the release before: it pauses the workflows that release cannot run, parks the runs it cannot read and counts the jobs still to finish. `--apply` takes the parked runs out again; a run that waited comes back held. `--dry-run` only lists.
+- `Samen.Automation.Convert` has the same as functions, for a release without Mix. Steps 6 and 7 of D54 of `docs/upgrade/from-v0.1.0.md` say when to use them.
+
 ### Changed: workflows run as steps, on one engine and in one stored form
 
 - `Samen.Automation.Engine` runs a workflow's steps, one job for each step, on the new queue `automation_steps` (ADR-061 §5). A run follows the outcome of each step, so a workflow can decide on the way and take another path when a step fails. A list of actions is a workflow of one step and does what it did.
@@ -115,6 +136,31 @@ Upgrading an app: step D33 of `docs/upgrade/from-v0.1.0.md`.
   `Samen.Factory.attrs/3` (attrs of a valid record), `Samen.RedPath.field_round_trip/1` and `Samen.Web.GeneratedScreens` (the proofs in
   the generated tests). A form field shows money as `USD 12.34`, which reads back as the same amount.
 - An existing app has nothing to do.
+
+### Added: Amazon's key service as an option for the managed key store
+
+- The package `samen_kms_aws` lets AWS KMS hold the master key of the managed key store: `config :samen_core, :kms_wrapper, SamenKmsAws.Wrapper`. The normal path stays the master key that two people keep. **It was not yet run against AWS**: it is tested against a stand-in that checks the signature, the key and the encryption context and answers with the documented errors. `mix samen.smoke.kms_aws` tries it with your own account.
+- `config :samen_core, :kms_wrapper` takes a list. Its members are in use at once, and the first wraps new keys, so an app moves from its keepers to Amazon with a rotation, and back. The two keepers are asked only about the versions people keep.
+- A wrapper can say what its causes mean (`c:Samen.Kms.Wrapper.describe/1`); a refused start prints it. `Samen.Kms.WrapperCase` takes `versions:`.
+- `Samen.Kms.Wrapper.copies_kept?/0` is replaced by `kept_by/2`, which answers for one version.
+- Removed: `Samen.Kms.AwsKmsDynamo`, an unwritten adapter that no production build started on.
+
+An app that names `Samen.Kms.AwsKmsDynamo` in its config names another key store: step D44 of `docs/upgrade/from-v0.1.0.md`.
+
+### Changed: the erasure check knows an app that has no blind index and no stored file
+
+- `mix samen.verify.erasure_completeness` asks the database when it discovers no `_bidx` or no `storage_key` column. When every table of the app is there and none has such a column, it prints `NOT APPLICABLE` for that class. Otherwise zero fails the gate, and the output says what the database showed.
+- The gate of an app generated with `--headless` runs to its end. CI generates one and runs it, in the step `gen_key_store_app`.
+
+### Added: generated apps on the managed key store, and the store in production
+
+- `mix samen.gen.app --key-store database` makes an app whose keys are in its database, each encrypted under a master key that is not. The app needs no volume for keys. The default stays `file`, the protected folder outside the database.
+- A production build starts on `Samen.Kms.DatabaseBacked` when `SAMEN_KMS_MASTER_KEYS` holds a usable master key, and refuses by name when it does not.
+- The release of a `--deploy` app has `kms_rotation/1`, `kms_import/1` and `kms_export/1` beside `kms_after_restore/1`. Its deploy runbook says how two people each keep the master key.
+- What the managed store means for a person's erasure: the running app can no longer read their protected fields; database backups made earlier still contain their key in encrypted form until they expire; after restoring a backup, erasures made since that backup must be applied again, and the app does not start in production on a restore it detects until this is done.
+- CI generates such an app, runs its gate, and drills its packaged release: first start, erasure, dump, restore, `kms_after_restore`, a new master key, and the move from a key directory and back.
+
+An app that exists changes nothing. Moving to the managed store is step D42 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Changed: the CI database image comes from a mirror, and `scripts/sabotage` alone runs nothing
 
@@ -162,9 +208,9 @@ This is the groundwork for scopes that become domains of the framework (ADR-058)
 
 Upgrading an app: step D31 of `docs/upgrade/from-v0.1.0.md`.
 
-### Added: a managed key store in the database, not yet for production
+### Added: a managed key store in the database
 
-A second key store beside the file store is being built (ADR-057): each person's key stays random and per person, is kept in the app's database, and is wrapped under a master key that is not. The file store stays as it is, and an app that does nothing changes nothing.
+A second key store beside the file store (ADR-057): each person's key stays random and per person, is kept in the app's database, and is wrapped under a master key that is not. The file store stays as it is, and an app that does nothing changes nothing.
 
 - `Samen.Kms.Wrapper` is what holds the master keys. `Samen.Kms.Wrapper.Local` reads them from `SAMEN_KMS_MASTER_KEYS` (`k2:<key>,k1:<key>`, the current one first); `Samen.Kms.WrapperCase` is the contract as tests, for a wrapper of your own.
 - `Samen.Kms.Keyring` refuses a variable that is missing, malformed or holds a name or key twice, and quotes nothing of it. A production build refuses the published development key. The variable is removed from the running system once it is read, and no inspect output shows a key.
@@ -172,7 +218,7 @@ A second key store beside the file store is being built (ADR-057): each person's
 - `mix samen.kms.generate_master_key` prints a new entry for the variable once.
 - `mix samen.kms.rotation` changes the master key while the app serves: every live key is opened, wrapped under the new one, opened again and compared before it is saved. A run that stops is run again, and a person erased meanwhile stays erased. Two people each keep a full copy of the master key; both show that they stored the new one before the old one can be retired. Retiring waits for the declared backup retention, asks both to destroy the old copy, and says that the framework cannot check it. The tables have a version 2 for this (upgrade step D41, `docs/runbooks/secrets-rotation.md` section 5).
 - `mix samen.kms.import` moves the keys of an app from its key directory into the managed key store, and `mix samen.kms.export` moves them back until the import is closed (upgrade steps D42 and D43). Both need a stopped app, print a dry run first, compare every key in both stores, and change nothing in the database when one does not match. While the key directory of an import exists, the erasure of a person counts as not complete (`Samen.Vault.backup_exposure/2` answers `:key_folder_open`) and `mix samen.doctor --db` says so. After the way back, database backups made in between still hold the wrapped keys until they expire.
-- `Samen.Kms.DatabaseBacked` is the store itself: one row per person, a tombstone for an erased one, created and erased inside the caller's transaction. A production build refuses it.
+- `Samen.Kms.DatabaseBacked` is the store itself: one row per person, a tombstone for an erased one, created and erased inside the caller's transaction.
 - Its tables are a schema component of their own, `Samen.Kms.StoreSchema`, which only an app that chooses this store installs. The database refuses to change the row of an erased person or to delete any row, and a rollback never drops a key.
 - An app on it starts only when its keys can be opened (`Samen.Kms.start_check!/1`), and so does a server command other than the key store commands. The refusal names what is wrong (a master key that is missing, another one than the recorded, or retired; tables that are not there; an empty store beside data whose keys are elsewhere), how many people it concerns, and what puts it right. Without a check of its own a key store starts as before; the file store has none.
 - The destruction oracle asks a copy of the database for the person's wrapped key, not only the store in use: a copy made before the erasure is a violation.

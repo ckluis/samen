@@ -36,12 +36,12 @@ defmodule Samen.Kms.StoreHealth do
 
   defp no_version_missing(repo, held) do
     missing =
-      "SELECT kms_version, count(*) FILTER (WHERE kms_subject_id !~ $2), count(*) FROM kms_subject_key " <>
-        "WHERE kms_state = 'active' AND NOT kms_version = ANY($1) GROUP BY kms_version ORDER BY kms_version LIMIT 1"
+      "SELECT kms_version, kms_check_value, count(*) FILTER (WHERE kms_subject_id !~ $2), count(*) FROM kms_subject_key JOIN kms_key_version USING (kms_version) " <>
+        "WHERE kms_state = 'active' AND NOT kms_version = ANY($1) GROUP BY 1, 2 ORDER BY 1 LIMIT 1"
 
-    case repo.query!(missing, [held, @own_keys]).rows do
+    case repo.query!(missing, [held, @own_keys], log: false, telemetry_event: nil).rows do
       [] -> :ok
-      [[version, people, keys]] -> {:error, {:master_key_version_missing, %{version: version, people: people, own: keys - people}}}
+      [[version, check, people, keys]] -> {:error, {:master_key_version_missing, %{version: version, kept_by: Wrapper.kept_by(version, check), people: people, own: keys - people}}}
     end
   end
 
@@ -109,18 +109,17 @@ defmodule Samen.Kms.StoreHealth do
 
   def message({:master_key_version_missing, %{version: version} = found}, _opts) do
     "Some protected data cannot be read: the master key #{version} is not among the master keys of this app, and " <>
-      "#{wrapped_under(found)} wrapped under it. No other key opens them. Put #{version} back from the copy you keep outside the " <>
-      "database#{given_in()}."
+      "#{wrapped_under(found)} wrapped under it. No other key opens them. " <> put_back(found)
   end
 
   def message({:master_key_mismatch, %{version: version}}, _opts) do
     "The protected data cannot be read: the master key #{version} is not the one this database recorded under that name. It is " <>
-      "another key, or the database is another app's. Put the right key back under #{version}#{given_in()}; a new key gets a new name."
+      "another key, or the database is another app's. Put the right key back under #{version}#{given_in(version)}; a new key gets a new name."
   end
 
   def message({:master_key_retired, %{version: version, at: at}}, _opts) do
     "The master key #{version} was retired on #{at |> DateTime.to_date() |> Date.to_iso8601()} and is still among the master keys of this app. Retiring it " <>
-      "said that every copy of it was destroyed. Remove it#{given_in()}, and destroy the copy it was taken from."
+      "said that every copy of it was destroyed. Remove it#{given_in(version)}, and destroy the copy it was taken from."
   end
 
   def message({:store_key_unreadable, _}, _opts) do
@@ -129,17 +128,22 @@ defmodule Samen.Kms.StoreHealth do
   end
 
   # the wrapper's cause, or one that has passed since it was found
-  def message({cause, _}, opts) do
+  def message({cause, details}, opts) do
     case Wrapper.configured().readiness(opts) do
       {:error, _cause, message} -> message
-      :ok -> "The master keys of the managed key store could not be used (#{cause})."
+      :ok -> if(details[:version], do: "The master key #{details.version} cannot be used. ", else: "") <> Wrapper.describe(cause)
     end
   end
+
+  defp put_back(%{version: version, kept_by: :service}),
+    do: "Name #{version} again among the keys of the key service that holds it. A key that is waiting there for its deletion can still be kept."
+
+  defp put_back(%{version: version}), do: "Put #{version} back from the copy you keep outside the database (#{Samen.Kms.Keyring.variable()})."
 
   defp wrapped_under(%{people: 0, own: own}), do: "#{own} #{if own == 1, do: "key of the app itself is", else: "keys of the app itself are"}"
   defp wrapped_under(%{people: 1}), do: "the keys of 1 person are"
   defp wrapped_under(%{people: people}), do: "the keys of #{people} people are"
 
   # where the operator puts a master key: only the environment's keyring has a place this module can name
-  defp given_in, do: if(Wrapper.configured() == Wrapper.Local, do: " (#{Samen.Kms.Keyring.variable()})", else: "")
+  defp given_in(version), do: if(Wrapper.Local in Wrapper.in_use() and Wrapper.kept_by(version) == :people, do: " (#{Samen.Kms.Keyring.variable()})", else: "")
 end

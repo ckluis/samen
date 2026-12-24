@@ -11,7 +11,8 @@ defmodule Samen.Automation.Steps.Validate do
     * more than 25 steps, 10 actions in a step or 6 choices, and a wait of more than 365 days;
     * an action its own `c:Samen.Automation.Action.validate/2` refuses (`Samen.Automation.SavedCheck`);
     * a condition, a wait or an interpolation on a field that is not condition-eligible
-      (`Samen.Automation.NonPiiPredicates`), wherever in the steps it stands.
+      (`Samen.Automation.NonPiiPredicates`), wherever in the steps it stands, and a wait for a field that holds no date;
+    * a wait for an event the resource does not send (`Samen.Automation.EventSources`).
 
   `shape/1` judges the first four only. The conversion of stored workflows uses it: an action that a save would refuse
   today is kept and reported there, not refused.
@@ -30,7 +31,8 @@ defmodule Samen.Automation.Steps.Validate do
   @key ~r/\A[a-z][a-z0-9_]{0,39}\z/
 
   @fixed_outcomes %{"actions" => ["failed", "ok"], "condition" => ["false", "true"]}
-  @events ["created", "updated", "destroyed"]
+  # The record is there when a run begins, so its creation is no event to wait for.
+  @events ["updated", "destroyed"]
   @roles ["member", "admin", "owner"]
 
   @type problem :: %{step: pos_integer() | nil, reason: atom()}
@@ -226,8 +228,28 @@ defmodule Samen.Automation.Steps.Validate do
       cond do
         step["kind"] == "actions" and SavedCheck.refused(step["config"]["actions"], resource_key) != [] -> :action_refused
         NonPiiPredicates.check_steps([step], resource_key) != :ok -> :field_not_eligible
+        step["config"]["mode"] == "until" and not date?(step["config"]["attribute"], resource_key) -> :field_not_a_date
+        step["config"]["mode"] == "event" and not sends?(resource_key, step["config"]["event"]) -> :resource_sends_no_events
         true -> nil
       end
     end)
+  end
+
+  defp sends?(resource_key, event) do
+    case Samen.Suite.Names.resolve(resource_key) do
+      {:ok, resource} -> Samen.Automation.EventSources.sends?(resource, event)
+      _unknown -> false
+    end
+  end
+
+  @dates [Ash.Type.Date, Ash.Type.DateTime, Ash.Type.UtcDatetime, Ash.Type.UtcDatetimeUsec, Ash.Type.NaiveDatetime]
+
+  defp date?(name, resource_key) do
+    with {:ok, resource} <- Samen.Suite.Names.resolve(resource_key),
+         %{type: type} <- Ash.Resource.Info.attribute(resource, name) do
+      type in @dates
+    else
+      _unknown -> false
+    end
   end
 end

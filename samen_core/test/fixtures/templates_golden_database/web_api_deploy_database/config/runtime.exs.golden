@@ -1,0 +1,211 @@
+import Config
+
+# Acme — production runtime configuration. Evaluated at BOOT, so this is where prod
+# SECRETS are read. A production build takes its endpoint secret from the environment
+# (`SECRET_KEY_BASE`) and refuses to start without one; development and test carry fixed
+# local values (config/dev.exs, config/test.exs). FAIL-CLOSED: `fetch_secret!/2` RAISES a
+# named, actionable error on any missing required secret rather than booting insecurely.
+# There is NO localhost/empty-password fallback here (that is dev only).
+#
+# The master key of the managed key store is SAMEN_KMS_MASTER_KEYS (read by the framework, `Samen.Kms.Keyring`;
+# `Samen.Kms.assert_prod_adapter_ready!/0` checks it at boot): `k1:<key>`, made once with `mix samen.kms.generate_master_key`.
+# Without it every protected field is lost: two people each keep a full copy, outside the database provider.
+#
+# The `--deploy` layer (WS-D D10 / ADR-024) adds the database, host, key store and exporter reads
+# below. NOT a live-deploy claim: the operator must provide the real values (Neon DATABASE_URL,
+# a generated SECRET_KEY_BASE, and the master key SAMEN_KMS_MASTER_KEYS). See docs/runbooks/deploy.md.
+
+# Fail-closed secret reader: raises a clear, named error naming the missing env var and
+# how to set it. This is the ADR-024 boot-honest guarantee — the app never comes up
+# half-secure.
+fetch_secret! = fn var, hint ->
+  case System.get_env(var) do
+    nil ->
+      raise """
+      Acme is missing the required secret environment variable #{var}.
+
+      The app refuses to boot without it (fail-closed — a vaulted SaaS must never come
+      up half-secure). #{hint}
+
+      See docs/runbooks/deploy.md for the full secrets checklist.
+      """
+
+    "" ->
+      raise """
+      Acme required secret environment variable #{var} is set but EMPTY.
+
+      An empty secret is treated as missing (fail-closed). #{hint}
+      """
+
+    value ->
+      value
+  end
+end
+
+if config_env() == :prod do
+  # --- database (Neon per-product; branch-per-env — see the runbook) -----------------
+  database_url =
+    fetch_secret!.(
+      "DATABASE_URL",
+      "Set it to your Neon connection string, e.g. " <>
+        "postgres://USER:PASS@HOST/acme?sslmode=require"
+    )
+
+  maybe_ipv6 = if System.get_env("ECTO_IPV6") in ~w(true 1), do: [:inet6], else: []
+
+  # ARCH-12: the connection VERIFIES the server certificate (verify_peer against the OS CA store, hostname
+  # checked, SNI set by Postgrex per host). Private network with a self-signed cert: DATABASE_SSL_CACERTFILE=/path
+  # (your CA) or, loudly, DATABASE_SSL_VERIFY=none (warns at boot). Anything else raises. The lease's direct
+  # connection below inherits the same options through the repo config.
+  direct_url = System.get_env("DATABASE_DIRECT_URL")
+
+  config :acme, Acme.Repo,
+    url: database_url,
+    pool_size: String.to_integer(System.get_env("POOL_SIZE") || "10"),
+    socket_options: maybe_ipv6,
+    ssl: Samen.Deploy.db_ssl_opts([{"DATABASE_URL", database_url}, {"DATABASE_DIRECT_URL", direct_url}])
+
+  # ADR-054: the single-instance lease holds Postgres SESSION locks, which a transaction pooler (Neon's `-pooler`
+  # host, PgBouncer) cannot keep. Point it at the DIRECT (unpooled) connection string; with a pooled DATABASE_URL and
+  # no DATABASE_DIRECT_URL the lease is unreliable: `/readyz` reports `single_node: UNKNOWN ... (connection_pooler)` once its
+  # statements land on different server connections, and until then it can read "single" next to a second instance.
+  # An empty DATABASE_DIRECT_URL counts as unset.
+  if direct_url not in [nil, ""] do
+    config :samen_core, Samen.SingleNode, lease_url: direct_url
+  end
+
+  # --- endpoint secret (SECRET_KEY_BASE) ------------------------------------------------
+  secret_key_base =
+    fetch_secret!.(
+      "SECRET_KEY_BASE",
+      "Generate one with `mix phx.gen.secret` (a >=64-byte random string)."
+    )
+
+  # Signs keyset cursors (`page[after]` / `page[before]`); a cursor changed after it was issued is refused. The key is derived from
+  # SECRET_KEY_BASE (required above). Rotating SECRET_KEY_BASE invalidates cursors issued before the rotation.
+  config :ash,
+    keyset_signing_secret: :crypto.mac(:hmac, :sha256, secret_key_base, "ash keyset signing")
+
+  config :acme, AcmeWeb.Endpoint, secret_key_base: secret_key_base
+
+  # --- public host (PHX_HOST) ----------------------------------------------------------
+  # The one source of the app's public hostname: the endpoint's URL and the base of every link in the mail the app
+  # sends (the sign-up code and link, the password-reset link, the invitation).
+  host =
+    fetch_secret!.(
+      "PHX_HOST",
+      "Set it to the public hostname, e.g. acme.fly.dev"
+    )
+
+  config :acme, AcmeWeb.Endpoint, url: [host: host, port: 443, scheme: "https"]
+  config :samen_core, Samen.Delivery.AuthMailer, base_url: "https://" <> host
+
+  # --- mail ----------------------------------------------------------------------------
+  # Exactly one of two states is accepted; anything else refuses the start, naming both ways out.
+  #   (a) POSTMARK_SERVER_TOKEN and MAIL_FROM both set: sign-up, "account exists", password-reset and invitation mail
+  #       goes out through Postmark. Create the sender signature (or domain) for MAIL_FROM in Postmark first. To use
+  #       another provider replace the tuple (`config :samen_core, :delivery_provider, {Module, %{...}}`).
+  #   (b) MAIL_PROVIDER=none (exactly `none`) and neither Postmark variable set: the app starts with no mail provider.
+  #       Every send answers the honest blocked result (`{:error, :adapter_unconfigured}`); no sign-up, reset or
+  #       invitation mail is sent.
+  # Values are trimmed; an empty or whitespace-only value counts as unset.
+  mail_var = fn var ->
+    case System.get_env(var) do
+      nil -> nil
+      value -> if String.trim(value) == "", do: nil, else: String.trim(value)
+    end
+  end
+
+  mail_provider = mail_var.("MAIL_PROVIDER")
+  postmark_server_token = mail_var.("POSTMARK_SERVER_TOKEN")
+  mail_from = mail_var.("MAIL_FROM")
+
+  mail_ways_out =
+    "Set POSTMARK_SERVER_TOKEN and MAIL_FROM to send mail through Postmark, or set MAIL_PROVIDER=none to start " <>
+      "without mail (no sign-up, password-reset or invitation mail is then sent)."
+
+  case {mail_provider, postmark_server_token, mail_from} do
+    {nil, token, from} when is_binary(token) and is_binary(from) ->
+      config :samen_core, :delivery_provider,
+        {SamenPostmark.Provider, %{server_token: token, from: from}}
+
+    {"none", nil, nil} ->
+      config :samen_core, :mail_declared_none, true
+
+    {nil, nil, nil} ->
+      raise "Acme has no mail setting. " <> mail_ways_out
+
+    {nil, _token, nil} ->
+      raise "Acme mail is half set: POSTMARK_SERVER_TOKEN is set but MAIL_FROM is missing. " <> mail_ways_out
+
+    {nil, nil, _from} ->
+      raise "Acme mail is half set: MAIL_FROM is set but POSTMARK_SERVER_TOKEN is missing. " <> mail_ways_out
+
+    {"none", token, from} ->
+      set =
+        cond do
+          is_binary(token) and is_binary(from) -> "POSTMARK_SERVER_TOKEN and MAIL_FROM"
+          is_binary(token) -> "POSTMARK_SERVER_TOKEN"
+          true -> "MAIL_FROM"
+        end
+
+      raise "Acme mail is set both ways: MAIL_PROVIDER=none together with #{set}. " <>
+              "Unset MAIL_PROVIDER to use Postmark, or unset #{set} to run without mail."
+
+    {_other, _token, _from} ->
+      raise "Acme has a MAIL_PROVIDER value this app does not accept: the only accepted value is none. " <>
+              "Unset MAIL_PROVIDER to use Postmark or to run without mail, or set it to none. " <> mail_ways_out
+  end
+
+  # --- endpoint (PORT) -----------------------------------------------------------------
+  port = String.to_integer(System.get_env("PORT") || "4050")
+
+  config :acme, AcmeWeb.Endpoint,
+    http: [ip: {0, 0, 0, 0, 0, 0, 0, 0}, port: port],
+    server: true
+
+  # --- launch AUTH arm (ADR-045 §2 V-F1, Option A) — ARMED BY DEFAULT IN PROD -----------
+  # The tenant-auth gate is armed here EXPLICITLY (it is also armed by config/config.exs's
+  # `config_env() == :prod` and, absent any config, by the framework env-aware default). With it
+  # ARMED the current org/actor is derived ONLY from an authenticated session — an unauthenticated
+  # `?org=<uuid>` can never resolve another tenant's vaulted data. The app REFUSES TO BOOT in prod
+  # if this is set false (`Samen.Web.TenantGate` boot guard). Do NOT flip this to false in prod.
+  #
+  # ARMING PREREQUISITES (else operators are locked out — the deploy runbook's Operator TODO):
+  #   * a real login path that sets the authenticated principal (Samen.Web.Auth), and
+  #   * the tenant `:identity_namespace` seam (the generated router already wires it to
+  #     `Acme.Operator`) so admin-rank writes derive the caller's REAL Membership role
+  #     instead of failing closed to `:member`.
+  config :acme, auth_required?: true
+
+  # --- key store (SAMEN_KMS_MASTER_KEYS) — the vault's crypto keystore --------------------------
+  # config/config.exs selects the managed key store (`Samen.Kms.DatabaseBacked`): each person's key is a row of this database,
+  # encrypted under the master key SAMEN_KMS_MASTER_KEYS holds. The framework reads the variable itself and removes it from the
+  # environment of the running system. The boot guard (`Samen.Kms.assert_prod_adapter_ready!/0`, wired in
+  # acme/application.ex, and run by the release's commands through `Samen.Identity.AccountBoot`) refuses to start, naming
+  # SAMEN_KMS_MASTER_KEYS, while it is unset or unreadable (docs/runbooks/deploy.md).
+
+  # --- trace export (ADR-052 §2.1) — OFF unless OTEL_EXPORTER_OTLP_ENDPOINT is set -------
+  # Unset/empty → nothing here; config.exs keeps `traces_exporter: :none`. Set → the OTLP
+  # exporter (batch processor, http_protobuf) pointed at that endpoint. FAIL-HONEST (ADR-024):
+  # if the endpoint is set but the `opentelemetry_exporter` dep is not in the release, this
+  # RAISES at boot, naming the dep — never a deploy that believes it exports traces and drops
+  # every span. Add `{:opentelemetry_exporter, "~> 1.8"}` to mix.exs before setting it.
+  for {app, settings} <-
+        Samen.Observability.otlp_runtime_config(System.get_env("OTEL_EXPORTER_OTLP_ENDPOINT")) do
+    config app, settings
+  end
+
+  # --- metrics egress (WS-F5 F5.1) — OFF unless SAMEN_METRICS_ENABLED is truthy ---
+  # When on, Samen.Observability starts a Prometheus reporter (:acme_prometheus)
+  # over Samen.Metrics.definitions/0 and the framework `GET /metrics` route serves it.
+  # Bounded-cardinality labels only (mix samen.verify.metric_labels) — no org/actor id
+  # ever becomes a series label. Scrape it over Fly's PRIVATE network, not the public
+  # internet (it is on the app port; front it with an internal-only scrape config).
+  if System.get_env("SAMEN_METRICS_ENABLED") in ~w(true 1) do
+    config :acme, Samen.Observability,
+      metrics_egress?: true,
+      prometheus_reporter: TelemetryMetricsPrometheus.Core,
+      prometheus_name: :acme_prometheus
+  end
+end

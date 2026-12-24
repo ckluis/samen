@@ -1,0 +1,19 @@
+# SABOTAGE: a workflow the release before cannot run stays active there
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/convert_test.exs
+# MUST_FAIL: pauses the active workflows the release before cannot run, and no other
+diff --git a/samen_core/lib/samen/automation/convert.ex b/samen_core/lib/samen/automation/convert.ex
+index dc7856da..32f46b03 100644
+--- a/samen_core/lib/samen/automation/convert.ex
++++ b/samen_core/lib/samen/automation/convert.ex
+@@ -161,7 +161,7 @@ defmodule Samen.Automation.Convert do
+     write(changeset, :automation_convert, workflow.org_id)
+   end
+ 
+-  defp foreign(workflows), do: Enum.filter(workflows, &(&1.status == :active and foreign?(&1)))
++  defp foreign(workflows), do: Enum.filter(workflows, &(&1.status == :error and foreign?(&1)))
+   defp foreign?(workflow), do: Steps.mirror_of_steps() in List.wrap(workflow.actions)
+ 
+   defp pause(workflow, opts) do

@@ -30,6 +30,8 @@ defmodule Samen.Automation.RunFinalize do
       :duration_ms,
       DateTime.diff(now, started_at, :millisecond)
     )
+    # A run that has ended waits for nothing and is not the open one of its record.
+    |> Ash.Changeset.force_change_attributes(%{open_key: nil, wake_at: nil, held_at: nil})
     |> AshStateMachine.transition_state(target)
     |> Samen.Automation.RunStateGuard.guard()
   end

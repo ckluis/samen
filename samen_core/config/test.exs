@@ -209,3 +209,6 @@ config :samen_core, Samen.Delivery.AuthMailer, async: false
 
 # The binding's test seams (`Samen.Kms.Binding`) are compiled in only where this is set: a test build, never a production one.
 config :samen_core, :binding_test_seams, true
+
+# The resources that send events to the workflows (ADR-061 §6). The rest of this key is set by the tests that need it.
+config :samen_core, Samen.Automation, event_resources: [SamenCore.Support.AutomationFixture.Subject]

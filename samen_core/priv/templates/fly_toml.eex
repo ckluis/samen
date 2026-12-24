@@ -1,8 +1,14 @@
 # <%= otp_app %> — Fly.io manifest (WS-D D10 / ADR-024). FAIL-HONEST scaffold:
 # structurally correct, but NOT a live deploy. Before `fly deploy` the operator must
 # complete docs/runbooks/deploy.md (real Fly account, `fly apps create`, the Neon
+# @@kms-file-begin@@
 # DATABASE_URL + SECRET_KEY_BASE secrets, and the key directory SAMEN_KMS_KEY_DIR). `config/runtime.exs` RAISES on
 # a missing secret and the boot guard refuses an unusable key directory, so a half-configured app refuses to boot
+# @@kms-file-end@@
+# @@kms-database-begin@@
+# DATABASE_URL + SECRET_KEY_BASE secrets, and the master key SAMEN_KMS_MASTER_KEYS). `config/runtime.exs` RAISES on
+# a missing secret and the boot guard refuses a master key it cannot read, so a half-configured app refuses to boot
+# @@kms-database-end@@
 # rather than come up insecure. Set `app` and `primary_region` to your real values.
 app = "<%= otp_app %>"
 primary_region = "iad"
@@ -26,12 +32,18 @@ primary_region = "iad"
   # is the release-safe migrator (config/runtime.exs is loaded; no Mix at runtime).
   release_command = "/app/bin/<%= otp_app %> eval <%= module %>.Release.migrate"
 
+# @@kms-file-begin@@
 # The file-backed keystore keeps its master key in a directory on a volume (see docs/runbooks/deploy.md). Create a
 # volume named keys, uncomment the mount, set SAMEN_KMS_KEY_DIR to the destination, set the volume's owner to the app's
 # user and create the key once as that user. Back up `master.key` together with `subjects/` and the database.
 # [mounts]
 #   source = "keys"
 #   destination = "/data/keys"
+# @@kms-file-end@@
+# @@kms-database-begin@@
+# No volume is needed: the managed key store keeps each person's key in the database, encrypted under the master key in the secret
+# SAMEN_KMS_MASTER_KEYS (see docs/runbooks/deploy.md).
+# @@kms-database-end@@
 
 [env]
   PHX_HOST = "<%= otp_app %>.fly.dev"

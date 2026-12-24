@@ -20,7 +20,7 @@ defmodule Samen.Automation.RunMove do
     now = DateTime.utc_now()
 
     changeset
-    |> Ash.Changeset.force_change_attribute(:step_seq, seq + 1)
+    |> Ash.Changeset.force_change_attributes(%{step_seq: seq + 1, held_at: nil})
     |> started(Ash.Changeset.get_data(changeset, :started_at), now)
     |> ended(to, now)
     |> AshStateMachine.transition_state(to)

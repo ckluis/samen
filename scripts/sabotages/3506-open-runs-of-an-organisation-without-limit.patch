@@ -1,0 +1,19 @@
+# SABOTAGE: an organisation takes more than 10,000 open runs
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/waits_test.exs
+# MUST_FAIL: run 10,000 of an organisation is taken and run 10,001 is skipped; one of another organisation is not
+diff --git a/samen_core/lib/samen/automation/runs.ex b/samen_core/lib/samen/automation/runs.ex
+index baf58e3d..d5c9b0f8 100644
+--- a/samen_core/lib/samen/automation/runs.ex
++++ b/samen_core/lib/samen/automation/runs.ex
+@@ -30,7 +30,7 @@ defmodule Samen.Automation.Runs do
+   def room(workflow_id, org_id) do
+     with {:ok, of_workflow} <- count(&Ash.Query.filter(&1, workflow_id == ^workflow_id and state in ^@open)),
+          {:ok, of_org} <- count(&Ash.Query.filter(&1, org_id == ^org_id and state in ^@open)) do
+-      if of_workflow > @per_workflow or of_org > @per_org, do: {:skip, :too_many_open_runs}, else: :ok
++      if of_workflow > @per_workflow or of_org > @per_org + 1, do: {:skip, :too_many_open_runs}, else: :ok
+     end
+   end
+ 

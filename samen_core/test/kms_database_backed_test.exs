@@ -300,12 +300,14 @@ defmodule Samen.KmsDatabaseBackedTest do
   end
 
   describe "a production build" do
-    test "refuses the adapter at its start; another build starts with it" do
-      error = assert_raise RuntimeError, fn -> capture_log(fn -> Kms.assert_prod_adapter_ready!(fn -> :prod end) end) end
-      assert error.message =~ "Samen.Kms.DatabaseBacked is not released for production"
-      assert error.message =~ "Samen.Kms.FileBacked"
-      refute error.message =~ "SAMEN_KMS_KEY_DIR is an absolute path"
+    test "starts on the adapter when its wrapper is ready; a setting that is no key store is refused with both named" do
+      assert :ok = Kms.assert_prod_adapter_ready!(fn -> :prod end)
       assert :ok = Kms.assert_prod_adapter_ready!(fn -> :dev end)
+
+      Application.put_env(:samen_core, :kms_adapter, Samen.Kms.NoSuchStore)
+      error = assert_raise RuntimeError, fn -> capture_log(fn -> Kms.assert_prod_adapter_ready!(fn -> :prod end) end) end
+      assert error.message =~ "Samen.Kms.FileBacked or Samen.Kms.DatabaseBacked"
+      refute error.message =~ "SAMEN_KMS_KEY_DIR is an absolute path"
     end
   end
 
