@@ -8,7 +8,7 @@ defmodule Samen.AI.Cost do
       config :samen_core, Samen.AI.Trace,
         currency: "USD",
         prices: [
-          %{provider: SamenAnthropic.Provider, model: "model-id", from: ~D[2026-01-01],
+          %{provider: MyApp.ModelProvider, model: "model-id", from: ~D[2026-01-01],
             input: 3_000_000, cached_input: 300_000, output: 15_000_000}
         ]
 
