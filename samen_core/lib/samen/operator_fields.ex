@@ -7,7 +7,7 @@ defmodule Samen.OperatorFields do
       config :samen_core, :operator_fields, %{
         "Samen.Scopes.Identity.Org" => [
           credit_limit: [type: :money, label: "Credit limit", not_personal: "a commercial term"],
-          tax_id: [type: :text, label: "Tax number", vault: :pii_tax_id]
+          tax_id: [type: :text, label: "Tax number", vault: :pii_tax_id, written_by: :tenant, required: true]
         ]
       }
 
@@ -22,13 +22,33 @@ defmodule Samen.OperatorFields do
       `pii_attribute` like any other: masked per plane, in the subject's export, unreadable after an erasure. `:email`, `:phone`
       and `:address` are always vaulted; a closed list never is.
     * `label:` what people read. Without it, the name as words.
+    * `written_by: :operator | :tenant` who may write it; see below. Without it, `:operator`.
+    * `required: true` a person or an API key that creates the record has to fill it in, and neither can empty it; see below.
+    * `api: true` the JSON:API serves it, and with it the API's help, MCP and webhooks. Without it, none of them does.
 
   A declaration that says anything else is a compile error of the resource.
 
   ## What a field does
 
-  It is optional in the database, and the primary create and update actions accept it. It is not public: the API, its help,
-  MCP and webhooks show nothing of it. A resource that holds sign-in data takes none (`sign_in?/1`).
+  It is optional in the database, and the primary create and update actions accept it. The record screen, the CSV export and
+  the company page of the CRM show it to whoever may read the record, a vaulted one masked per plane. A resource that holds
+  sign-in data takes none (`sign_in?/1`).
+
+  ## Who writes it
+
+  An organisation's own people may update many of its records, the organisation itself included. So a field says who writes it:
+
+    * `:operator` (the default): the app's own code, and a console that checked the operator's write role and says so with
+      `context: %{samen_operator_write: true}`. A write by anybody else that sets the field is refused as a whole
+      (`Samen.Policy.OperatorFieldRefused`), whatever their role or API key, and no form of theirs has the field. The resource
+      must have policies. An operator's console never writes a vaulted value (`Samen.Pii.WriteGuard`); the app's own code does.
+    * `:tenant`: whoever the policies of the resource let write the record.
+
+  ## A required field
+
+  Only a `written_by: :tenant` field can be required. The framework inserts records without knowing the field, so the column
+  stays nullable and the framework's own writes stay possible. `Samen.OperatorFields.Required` holds the forms, the CSV import
+  and every write of an API key to it.
 
   ## The column
 
@@ -46,7 +66,10 @@ defmodule Samen.OperatorFields do
           label: String.t(),
           vault: atom() | nil,
           not_personal: String.t() | nil,
-          values: [atom()] | nil
+          values: [atom()] | nil,
+          written_by: :operator | :tenant,
+          required: boolean(),
+          api: boolean()
         }
 
   @type column :: %{field: field(), table: String.t(), column: String.t(), storage: atom(), catalog_type: String.t()}
@@ -63,8 +86,8 @@ defmodule Samen.OperatorFields do
   @menu Map.new(FieldTypeMenu.menu() -- ["string"], &{String.to_atom(&1), Module.concat([FieldTypeMenu.ash_type(&1)])})
   @types Map.merge(@menu, @plain)
   @always_vaulted [:email, :phone, :address]
-  @options [:type, :label, :vault, :not_personal, :values]
-  @later [:api, :required]
+  @options [:type, :label, :vault, :not_personal, :values, :written_by, :required, :api]
+  @writers [:operator, :tenant]
   @guide "docs/upgrade/from-v0.1.0.md step D32"
 
   # ---------------------------------------------------------------------------
@@ -134,7 +157,10 @@ defmodule Samen.OperatorFields do
       label: options[:label] || name |> Atom.to_string() |> String.replace("_", " ") |> String.capitalize(),
       vault: options[:vault],
       not_personal: options[:not_personal],
-      values: options[:values]
+      values: options[:values],
+      written_by: Keyword.get(options, :written_by, :operator),
+      required: Keyword.get(options, :required, false),
+      api: Keyword.get(options, :api, false)
     }
   end
 
@@ -148,9 +174,6 @@ defmodule Samen.OperatorFields do
       not Keyword.keyword?(options) ->
         "takes a keyword list, got: #{inspect(options)}"
 
-      option = Enum.find(@later, &Keyword.has_key?(options, &1)) ->
-        "`#{option}:` is not available yet: a field is optional, and only the app's own code shows it"
-
       unknown = Enum.find(Keyword.keys(options), &(&1 not in @options)) ->
         "has the unknown option `#{unknown}`; it takes #{Enum.map_join(@options, ", ", &"`#{&1}:`")}"
 
@@ -161,7 +184,19 @@ defmodule Samen.OperatorFields do
         "`label:` is text, got: #{inspect(options[:label])}"
 
       true ->
-        privacy_problem(options) || values_problem(options)
+        privacy_problem(options) || values_problem(options) || use_problem(options)
+    end
+  end
+
+  defp use_problem(options) do
+    flag = Enum.find([:required, :api], &(Keyword.get(options, &1, false) not in [true, false]))
+    writer = Keyword.get(options, :written_by, :operator)
+
+    cond do
+      flag -> "`#{flag}:` is true or false, got: #{inspect(options[flag])}"
+      writer not in @writers -> "`written_by:` is `:operator` or `:tenant`, got: #{inspect(writer)}"
+      options[:required] == true and writer == :operator -> "is `required:`, but the people who fill in the forms may not write it: say `written_by: :tenant` too"
+      true -> nil
     end
   end
 
@@ -206,6 +241,24 @@ defmodule Samen.OperatorFields do
   """
   @spec sign_in?([atom()]) :: boolean()
   def sign_in?(names), do: :password_hash in names or :token_digest in names or [:key_value, :failure_count] -- names == []
+
+  @doc "The names of the fields of `resource` that only the operator writes."
+  @spec operator_written(module() | map()) :: [atom()]
+  def operator_written(resource), do: for(%{written_by: :operator, name: name} <- Samen.Info.operator_fields(resource), do: name)
+
+  @doc "The names of the required fields of `resource`."
+  @spec required(module() | map()) :: [atom()]
+  def required(resource), do: for(%{required: true, name: name} <- Samen.Info.operator_fields(resource), do: name)
+
+  @doc "The context of a write a person makes in a form or an import: a required field has to be filled in (`Samen.OperatorFields.Required`)."
+  @spec person_context() :: map()
+  def person_context, do: %{samen_person_write: true}
+
+  @doc "What `changeset` sets `name` to: `{:ok, value}`, or `:error` when it leaves the field alone."
+  @spec written(Ash.Changeset.t(), atom()) :: {:ok, term()} | :error
+  def written(changeset, name) do
+    with :error <- Map.fetch(changeset.attributes, name), do: Keyword.fetch(changeset.atomics, name)
+  end
 
   # ---------------------------------------------------------------------------
   # The columns

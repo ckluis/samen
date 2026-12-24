@@ -1,7 +1,10 @@
 defmodule Samen.Transformers.OperatorFields do
   @moduledoc """
   Adds the operator's fields (`Samen.OperatorFields`) to a resource: a clear one as an attribute, a vaulted one as a
-  `pii_attribute`, so that masking, export and erasure treat it as any other. Both are optional and not public.
+  `pii_attribute`, so that masking, export and erasure treat it as any other. Both are optional.
+
+  A field declared `api: true` is public and joins the `show_fields` of the resource, which has to be exposed over JSON:API. Any
+  other field is not public, and nothing that serves public attributes shows it.
 
   It runs before `Samen.Transformers.MaterializePii` and `Samen.Transformers.AbbrevStorage`, which give each its column.
 
@@ -11,6 +14,8 @@ defmodule Samen.Transformers.OperatorFields do
 
   alias Samen.OperatorFields
   alias Spark.Dsl.Transformer
+
+  @json_api Module.concat(["AshJsonApi", "Resource"])
 
   @impl true
   # so that the attribute of a `belongs_to` is checked too
@@ -38,8 +43,21 @@ defmodule Samen.Transformers.OperatorFields do
       Transformer.get_option(dsl_state, [:postgres], :table) == nil ->
         refuse(dsl_state, hd(fields).name, "this resource has no table, so an operator field would have no column.")
 
+      api = Enum.find(fields, & &1.api) ->
+        if @json_api in Transformer.get_persisted(dsl_state, :spark_extensions, []),
+          do: {:ok, fields |> Enum.reduce(dsl_state, &add/2) |> show(for(%{api: true, name: name} <- fields, do: name))},
+          else: refuse(dsl_state, api.name, "`api: true` needs a resource exposed over JSON:API, and this one is not.")
+
       true ->
         {:ok, Enum.reduce(fields, dsl_state, &add/2)}
+    end
+  end
+
+  # without a `show_fields` of its own the resource is refused (`Samen.Transformers.ApiKeyScopePolicy`), so none is made up here
+  defp show(dsl_state, names) do
+    case Transformer.get_option(dsl_state, [:json_api], :show_fields) do
+      nil -> dsl_state
+      shown -> Transformer.set_option(dsl_state, [:json_api], :show_fields, shown ++ names)
     end
   end
 
@@ -57,7 +75,7 @@ defmodule Samen.Transformers.OperatorFields do
       constraints: constraints,
       description: field.label,
       allow_nil?: true,
-      public?: false,
+      public?: field.api,
       # a read answers it with the public attributes; without this it would have to be asked for by name
       select_by_default?: true,
       writable?: true

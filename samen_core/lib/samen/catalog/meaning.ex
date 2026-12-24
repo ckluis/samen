@@ -60,7 +60,7 @@ defmodule Samen.Catalog.Meaning do
       {to_string(attr.name),
        %{
          description: blank_to_nil(attr.description) || Map.get(fk_descriptions, attr.name),
-         label: (entry && blank_to_nil(entry.label)) || humanize(attr.name),
+         label: (entry && blank_to_nil(entry.label)) || operator_label(attr) || humanize(attr.name),
          synonyms: (entry && entry.synonyms) || [],
          units: fixed_units(attr.type, attr.constraints) || (entry && blank_to_nil(entry.units)),
          allowed_values: allowed_values(attr.type, attr.constraints || []),
@@ -147,6 +147,9 @@ defmodule Samen.Catalog.Meaning do
   # `Code.ensure_compiled/1`, not `ensure_loaded?/1`: at compile time (the meaning transformer) a type module of this
   # very project may still be compiling, and ensure_compiled waits for it. At runtime the two agree.
   defp compiled?(type), do: match?({:module, _}, Code.ensure_compiled(type))
+
+  # an operator's field carries its declared label as its description (`Samen.Transformers.OperatorFields`)
+  defp operator_label(attr), do: if(Samen.OperatorFields.name?(attr.name), do: blank_to_nil(attr.description))
 
   defp opt(resource, key), do: Spark.Dsl.Extension.get_opt(resource, [:meaning], key, nil)
 
