@@ -6,10 +6,10 @@
 # TEST_FILES: test/gen_args_test.exs
 # MUST_FAIL: a missing --description is refused with the registry byte-identical (no --no-reserve-abbrevs)
 diff --git a/samen_core/lib/mix/tasks/samen.gen.resource.ex b/samen_core/lib/mix/tasks/samen.gen.resource.ex
-index 98b82155..f5c3e072 100644
+index 38621e5..106b7a8 100644
 --- a/samen_core/lib/mix/tasks/samen.gen.resource.ex
 +++ b/samen_core/lib/mix/tasks/samen.gen.resource.ex
-@@ -99,7 +99,7 @@ defmodule Mix.Tasks.Samen.Gen.Resource do
+@@ -122,7 +122,7 @@ defmodule Mix.Tasks.Samen.Gen.Resource do
      live? = Keyword.get(opts, :live, false)
      field_type = Keyword.get(opts, :field_type, "string")
      archivable? = Keyword.get(opts, :archivable, false)
@@ -18,8 +18,8 @@ index 98b82155..f5c3e072 100644
  
      spec =
        Post.build_resource_spec(
-@@ -113,10 +113,11 @@ defmodule Mix.Tasks.Samen.Gen.Resource do
-         description: description
+@@ -137,10 +137,11 @@ defmodule Mix.Tasks.Samen.Gen.Resource do
+         fields: fields
        )
  
 -    Post.validate_resource!(spec)
@@ -31,4 +31,4 @@ index 98b82155..f5c3e072 100644
 +
      Post.write_resource!(spec)
  
-     live_note =
+     if note = FieldSpec.clear_text_note(fields), do: Mix.shell().info("samen.gen.resource: " <> note)

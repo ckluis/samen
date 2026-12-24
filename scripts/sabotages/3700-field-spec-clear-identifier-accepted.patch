@@ -1,0 +1,19 @@
+# SABOTAGE: A birth date stated without the vault becomes a clear column.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_field_spec_test.exs
+# MUST_FAIL: a name the gate knows as personal data is refused in clear
+diff --git a/samen_core/lib/samen/gen/field_spec.ex b/samen_core/lib/samen/gen/field_spec.ex
+index 34aeb16a..541319c0 100644
+--- a/samen_core/lib/samen/gen/field_spec.ex
++++ b/samen_core/lib/samen/gen/field_spec.ex
+@@ -303,7 +303,7 @@ defmodule Samen.Gen.FieldSpec do
+     personal? = Samen.PiiClassify.identifier_name?(f.name)
+ 
+     cond do
+-      personal? and f.type in @judged_by_name ->
++      personal? and f.type in [] ->
+         refuse!(spec, "#{looks_personal(f)}. Write `#{f.name}:#{f.type}:vault`; the gate refuses it in clear")
+ 
+       personal? and not f.clear? ->

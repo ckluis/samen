@@ -42,9 +42,12 @@ Every failure message is indexed (error string -> verifier -> meaning -> fix) in
   `mix samen.gen.scope --scope <Scope>` first for a new scope; `--description` is required and must pass the catalog-meaning rules). It writes the resource, migration, tests and
   registry row. Then `MIX_ENV=test mix ecto.migrate`, `mix samen.catalog.dump --output schema.dict.json`, and
   (if the resource is exposed on the API) `mix samen.verify.api_contract --version v1 --update`.
-- Add a field: there is no generator. Edit the resource, write a migration (`use Samen.Migration`, end `up/0`
-  with `catalog_sync(@resources)`), run it, then re-dump `schema.dict.json`. A PII field goes in the resource's
-  `pii do` block and must have a masking test (plane-clear, plane-masked, and a leak-detected twin).
+- State its fields as arguments: `mix samen.gen.resource Invoice number:string:required amount:money due_on:date client:ref:Client
+  contact_email:email:vault --scope <Scope> ...`. Without them you get placeholder fields.
+- Add a field: `mix samen.gen.field Invoice paid_on:date` edits the resource and its screens and writes the migration and a test. A
+  value about a person takes `:vault`. Then migrate and re-dump `schema.dict.json`. When the command says that a file no longer has the
+  generated shape, edit it by hand: the resource, a migration (`use Samen.Migration`, end `up/0` with `catalog_sync(@resources)`), the
+  screens; a PII field goes in the `pii do` block and must have a masking test (plane-clear, plane-masked, and a leak-detected twin).
 - Add an agent: `mix samen.gen.agent --scope <Scope> --name <Name> [--tools a,b]`. The first one also edits `config/config.exs` and adds
   the migration for the agent tables, then prints the steps that remain (recompile `samen_core`, migrate, re-dump `schema.dict.json`,
   choose a model provider). `mix samen.verify.agent_install` names anything missing; without it a run answers `:not_installed`.

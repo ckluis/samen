@@ -31,8 +31,9 @@ reservation, the domain wiring, the four G26 red-path test files and a per-resou
 anti-tautology probe.
 
 `--description` is required: it is the resource's catalog description (ADR-043 §8a), checked against the same rules
-`mix samen.verify.catalog_meaning` applies. The generator describes the fixed scaffold fields itself and takes no other
-field specs, so it never invents meaning; a field you add by hand needs its own `description:` in the same edit.
+`mix samen.verify.catalog_meaning` applies. Without fields on the command line the resource gets the scaffold's four, each
+described. State your own as `name:type` ([generators](generators.md#stating-the-fields)), and add one later with
+`mix samen.gen.field`; a field you add by hand needs its own `description:` in the same edit.
 
 ```bash
 mix samen.gen.scope --scope Crm
@@ -177,6 +178,9 @@ impersonation link, where vaulted PII renders masked (`••••`) by constru
 **Verified against:** `pawchart/lib/pawchart/clinic.ex` (the shipped 🔒 `microchip` field),
 `docs/guides/scope-authoring.md` §5, and the test shapes `mix samen.gen.resource` emits
 (`samen_core/lib/samen/gen/post_templates.ex`) — which the post-app probe proves green.
+
+For a generated resource one command does all of this, screens included: `mix samen.gen.field Pet microchip:string:vault`.
+What it writes, and what to write in a resource of another shape:
 
 Declare the field on the resource (scalar fields get the `pii_` column prefix):
 

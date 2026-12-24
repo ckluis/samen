@@ -137,6 +137,63 @@ defmodule Samen.Factory do
   defp put_composite(attrs, _key, nil), do: attrs
   defp put_composite(attrs, key, entries), do: Map.put(attrs, key, entries)
 
+  # What each type of `mix samen.gen.field` is given: text that reads back as a value of the type, as a form would send it.
+  @samples %{
+    Ash.Type.String => "sample",
+    Ash.Type.CiString => "sample",
+    Ash.Type.Integer => "7",
+    Ash.Type.Decimal => "7.5",
+    Ash.Type.Boolean => "true",
+    Ash.Type.Date => "2030-01-15",
+    Ash.Type.UtcDatetime => "2030-01-15T10:00:00Z",
+    Samen.Type.URL => "https://example.test/sample",
+    Samen.Type.EmailAddress => "sample@example.test",
+    Samen.Type.PhoneNumber => "+15550100199",
+    Samen.Type.Percent => "7.5",
+    Samen.Type.Score => "7.5",
+    Samen.Type.Duration => "PT15M",
+    Samen.Type.Priority => "normal",
+    Samen.Type.Money => "USD 7.50"
+  }
+
+  @doc """
+  The attrs of a valid new `resource` record in the organisation `org_id`: a sample for every vault field and for every
+  other required field without a default, and a record of the same organisation for every required reference. `overrides`
+  wins. The generated tests start from this, so a required field added later does not break them.
+
+  A required field whose type has no sample raises and names the field; pass its value in `overrides`.
+  """
+  @spec attrs(module(), String.t(), map()) :: map()
+  def attrs(resource, org_id, overrides \\ %{}) do
+    given = Map.put(overrides, :org_id, org_id)
+    vault = for %{name: name, type: type} <- Pii.Info.pii_attributes(resource), do: {name, type, []}
+    vaulted = MapSet.new(vault, &elem(&1, 0))
+
+    parents =
+      for %{type: :belongs_to, allow_nil?: false} = rel <- Ash.Resource.Info.relationships(resource), into: %{}, do: {rel.source_attribute, rel}
+
+    plain =
+      for %{allow_nil?: false, default: nil, writable?: true, public?: true} = a <- Ash.Resource.Info.attributes(resource),
+          not a.primary_key? and a.name not in vaulted,
+          do: {a.name, a.type, a.constraints}
+
+    for {name, type, constraints} <- vault ++ plain, not is_map_key(given, name), into: given do
+      case parents do
+        %{^name => rel} -> {name, create!(rel.destination, attrs(rel.destination, org_id), authorize?: false).id}
+        _ -> {name, sample!(resource, name, Ash.Type.get_type(type), constraints)}
+      end
+    end
+  end
+
+  defp sample!(_resource, _name, Ash.Type.Atom, [_ | _] = constraints) when is_list(constraints), do: constraints |> Keyword.fetch!(:one_of) |> hd() |> to_string()
+
+  defp sample!(resource, name, type, _constraints) do
+    case @samples do
+      %{^type => sample} -> sample
+      _ -> raise ArgumentError, "Samen.Factory.attrs/3: no sample for #{inspect(name)} (#{inspect(type)}) of #{inspect(resource)}. Pass it in the overrides."
+    end
+  end
+
   # ---------------------------------------------------------------------------
   # Red path: a physical vault column as an attrs key is refused BY NAME.
   # ---------------------------------------------------------------------------
