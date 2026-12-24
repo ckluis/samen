@@ -213,6 +213,7 @@ defmodule Samen.Schema.SuitesV02Test do
     assert {:ok, %{have: 2, need: 2}} = Status.check(repo())
     assert MapSet.member?(Introspect.table_names(repo()), "pfl_file")
     assert [["k"]] = q("SELECT daa_kind FROM daa_approval")
+    assert %{"approvals" => "created", "primitives" => "created"} = Version.groups(repo(), "samen")
   end
 
   test "the step and its snapshot name every table and column by role, never by an app's abbrev" do

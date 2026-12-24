@@ -109,6 +109,8 @@ defmodule Samen.Schema.SuiteMoveTest do
   defp refused!(parts) do
     before = Scratch.everything()
     row = q("SELECT to_jsonb(s) FROM samen_schema_version s")
+    # the dry run says it before anything runs
+    assert Enum.any?(Keyword.keys(Step.suites()), &match?({:refuse, _, _}, plan(&1)))
 
     error = assert_raise AdoptionError, fn -> move() end
     for part <- parts, do: assert(error.message =~ part, "the message lacks #{inspect(part)}:\n#{error.message}")
