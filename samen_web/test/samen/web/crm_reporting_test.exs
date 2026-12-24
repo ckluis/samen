@@ -109,9 +109,9 @@ defmodule Samen.Web.CRMReportingTest do
   def anybody(_user_id, _org_id), do: {:ok, :member}
 
   setup do
-    before = Application.get_env(:samen_core, Samen.AI.Agent)
-    Application.put_env(:samen_core, Samen.AI.Agent, Keyword.put(before, :approver_membership, {__MODULE__, :anybody}))
-    on_exit(fn -> Application.put_env(:samen_core, Samen.AI.Agent, before) end)
+    before = Application.get_env(:samen_core, Samen.Identity.ActiveMember)
+    Application.put_env(:samen_core, Samen.Identity.ActiveMember, membership: {__MODULE__, :anybody})
+    on_exit(fn -> Application.put_env(:samen_core, Samen.Identity.ActiveMember, before) end)
   end
 
   defp seed_activity(org_id, opts) do

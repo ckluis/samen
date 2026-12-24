@@ -17,7 +17,7 @@ defmodule Samen.SuiteValueChecksTest do
     before = Application.get_env(:samen_core, Samen.Identity.ActiveMember)
 
     on_exit(fn ->
-      if before, do: Application.put_env(:samen_core, Samen.Identity.ActiveMember, before), else: Application.delete_env(:samen_core, Samen.AI.Agent)
+      if before, do: Application.put_env(:samen_core, Samen.Identity.ActiveMember, before), else: Application.delete_env(:samen_core, Samen.Identity.ActiveMember)
     end)
 
     org = Ash.UUID.generate()
