@@ -5,7 +5,7 @@
 # TEST_FILES: test/automation/engine_steps_test.exs
 # MUST_FAIL: does not go on when the workflow was stopped or its owner lost their membership; it goes on otherwise
 diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
-index e8ae9f6e..05194029 100644
+index 672af20f..8b620678 100644
 --- a/samen_core/lib/samen/automation/engine.ex
 +++ b/samen_core/lib/samen/automation/engine.ex
 @@ -88,7 +88,6 @@ defmodule Samen.Automation.Engine do
@@ -15,4 +15,4 @@ index e8ae9f6e..05194029 100644
 -         :ok <- kill_switch(wf),
           :ok <- followable(definition, run_row),
           {:ok, owner} <- owner_actor(wf),
-          {:ok, subject_map} <- reread_subject(definition, args, wf.org_id),
+          {:ok, subject_map, args} <- subject_now(run_row, definition, args, wf.org_id),
