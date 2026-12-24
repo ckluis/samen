@@ -24,6 +24,7 @@ defmodule Samen.Gen.AppTest do
       web: web?,
       api: Keyword.get(opts, :api, web?),
       deploy: Keyword.get(opts, :deploy, false),
+      key_store: opts[:key_store],
       modules: Keyword.get(opts, :modules),
       billing: Keyword.get(opts, :billing),
       port: Keyword.get(opts, :port, 4050)
@@ -231,6 +232,38 @@ defmodule Samen.Gen.AppTest do
       assert_raise ArgumentError, ~r/internal collisions/, fn ->
         Gen.validate_against!(spec(prefix: "wp"), %{})
       end
+    end
+  end
+
+  describe "the key store" do
+    test "is the key directory unless the managed store is asked for; another word is refused" do
+      assert spec().key_store == :file
+      assert spec(key_store: nil).key_store == :file
+
+      for {word, store} <- [{"file", :file}, {"database", :database}] do
+        s = spec(key_store: word)
+        assert s.key_store == store
+        assert Gen.validate_against!(s, %{}) == :ok
+      end
+
+      for word <- ["", "Database", "aws", :other] do
+        error = assert_raise ArgumentError, fn -> Gen.validate_against!(spec(key_store: word), %{}) end
+        assert error.message =~ "--key-store must be file"
+        assert error.message =~ inspect(word)
+      end
+    end
+
+    test "is written into the app: only an app on the managed store has its migration" do
+      migration = "priv/repo/migrations/20260705120100_samen_kms_store.exs"
+
+      for web? <- [true, false], store <- [:file, :database] do
+        paths = Enum.map(Samen.Gen.Templates.files(web?, web?, false, store), &elem(&1, 0))
+        assert migration in paths == (store == :database)
+        assert paths == Enum.uniq(paths)
+      end
+
+      assert Samen.Gen.Templates.files(true, true, true) == Samen.Gen.Templates.files(true, true, true, :file)
+      assert_raise FunctionClauseError, fn -> Samen.Gen.Templates.files(true, true, true, String.to_atom("other")) end
     end
   end
 

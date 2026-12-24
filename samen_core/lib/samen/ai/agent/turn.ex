@@ -27,6 +27,7 @@ defmodule Samen.AI.Agent.Turn do
   scans every attribute INCLUDING map values (`Samen.AgentCase.leaks?/2`).
   """
   use Samen.Resource,
+    framework: true,
     otp_app: :samen_core,
     domain: Samen.AI.Domain,
     data_layer: AshPostgres.DataLayer,

@@ -109,7 +109,7 @@ defmodule Samen.Automation.AdvanceTest do
     test "the definition the run is pinned to decides, not the workflow as it is now", %{org: org} do
       run = run!(org)
       {:ok, run} = take(run, 0, "start", :engine)
-      Workflow |> filter(id == ^run.workflow_id) |> Ash.bulk_destroy!(:destroy, %{}, authorize?: false, strategy: [:atomic, :stream])
+      TestRepo.query!("DELETE FROM awf_workflow WHERE awf_id = $1", [Ecto.UUID.dump!(run.workflow_id)])
 
       assert {:ok, %{current_step: "ask"}} = take(run, 1, "ok", :engine)
     end
@@ -292,7 +292,7 @@ defmodule Samen.Automation.AdvanceTest do
       {:ok, run} = take(run!(org), 0, "start", :engine)
       [move] = moves(run)
 
-      assert Transition |> Ash.Resource.Info.actions() |> Enum.map(&{&1.type, &1.name}) |> Enum.sort() == [create: :record, read: :read]
+      assert Transition |> Ash.Resource.Info.actions() |> Enum.map(&{&1.type, &1.name}) |> Enum.sort() == [action: :reveal_transition, create: :record, read: :read]
       assert_raise ArgumentError, fn -> Ash.Changeset.for_update(move, :update, %{outcome: "failed"}) end
       assert_raise ArgumentError, fn -> Ash.Changeset.for_destroy(move, :destroy, %{}) end
 
@@ -304,11 +304,11 @@ defmodule Samen.Automation.AdvanceTest do
       assert {:ok, _} = take(run, 1, "ok", :engine)
     end
 
-    test "the history has no column for personal data, and its catalog rows name every column" do
+    test "the history has one column for personal data, the vaulted note, and its catalog rows name every column" do
       sql = "SELECT column_name FROM information_schema.columns WHERE table_name = 'atr_transition' ORDER BY 1"
       columns = List.flatten(TestRepo.query!(sql).rows)
       assert columns == ~w(atr_actor_id atr_cause atr_from_state atr_from_step atr_id atr_inserted_at atr_org_id atr_outcome atr_run_id atr_seq atr_to_state
-                           atr_to_step atr_updated_at)
+                           atr_to_step atr_updated_at pii_atr_note)
 
       catalog = "SELECT fld_column_name FROM fld_field WHERE fld_table_name = 'atr_transition' ORDER BY 1"
       assert List.flatten(TestRepo.query!(catalog).rows) == columns

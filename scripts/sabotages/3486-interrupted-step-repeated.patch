@@ -5,13 +5,13 @@
 # TEST_FILES: test/automation/engine_steps_test.exs
 # MUST_FAIL: repeats nothing once the step has begun: the run ends failed
 diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
-index 09d20970..0e70e2fb 100644
+index e8ae9f6e..ed18b854 100644
 --- a/samen_core/lib/samen/automation/engine.ex
 +++ b/samen_core/lib/samen/automation/engine.ex
-@@ -63,7 +63,7 @@ defmodule Samen.Automation.Engine do
+@@ -76,7 +76,7 @@ defmodule Samen.Automation.Engine do
    def continue(%{"run_id" => run_id, "seq" => seq} = args, job) do
      case RunRecord.fetch(run_id, args["org_id"]) do
-       {:ok, %{state: :running, step_seq: ^seq, lease_until: nil} = run_row} -> go_on(run_row, args, job)
+       {:ok, %{state: :running, step_seq: ^seq, lease_until: nil, held_at: nil} = run_row} -> go_on(run_row, args, job)
 -      {:ok, %{state: :running, step_seq: ^seq} = run_row} when job.attempt > 1 -> interrupted(run_row, args["org_id"])
 +      {:ok, %{state: :running, step_seq: ^seq} = run_row} when job.attempt > 1 -> go_on(%{run_row | lease_until: nil}, args, job)
        # The run has moved on or ended, or another job is at this step.

@@ -1,0 +1,19 @@
+# SABOTAGE: a webhook step of a workflow that was changed meanwhile is sent
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/engine_steps_test.exs
+# MUST_FAIL: a webhook step of a workflow that was changed meanwhile fails with its own error kind
+diff --git a/samen_core/lib/samen/automation/actions/webhook.ex b/samen_core/lib/samen/automation/actions/webhook.ex
+index b0b5f155..b09722ed 100644
+--- a/samen_core/lib/samen/automation/actions/webhook.ex
++++ b/samen_core/lib/samen/automation/actions/webhook.ex
+@@ -108,7 +108,7 @@ defmodule Samen.Automation.Actions.Webhook do
+ 
+   # A run's pinned definition names the address by its digest (`Samen.Automation.Definition`).
+   defp address(%{"url_digest" => digest}, ctx) do
+-    with :error <- Map.fetch(ctx.webhook_addresses, digest), do: {:error, :webhook_address_gone}
++    with :error <- Map.fetch(ctx.webhook_addresses, digest), do: {:ok, ctx.webhook_addresses |> Map.values() |> hd()}
+   end
+ 
+   defp address(config, _ctx), do: {:ok, config["url"]}

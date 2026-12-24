@@ -1058,7 +1058,7 @@ PY
 case_WAE() {
   wae_lint "$ROOT/ci/steps.conf" "$ROOT" > "$T/wae1" 2>&1
   eq "$?" 0 "WAE: every product project's lib/ is compiled with --warnings-as-errors in pr"
-  has "$T/wae1" '^WAE: all 10 projects' "WAE: ... all ten projects are checked"
+  has "$T/wae1" '^WAE: all 11 projects' "WAE: ... all eleven projects are checked"
   # control: drop the flag from samen_core's step => the lint names samen_core
   sed 's/^cmd = mix deps.get --quiet \&\& MIX_ENV=test mix compile --force --warnings-as-errors \&\& /cmd = mix deps.get --quiet \&\& /' "$ROOT/ci/steps.conf" > "$T/wae.conf"
   diff -q "$ROOT/ci/steps.conf" "$T/wae.conf" >/dev/null && bad "WAE: the control edit changed nothing" || ok
@@ -1952,6 +1952,15 @@ STUB
   eq "$(cat "$T/gp3c.rc"),$(cat "$T/gp3d.rc")" "0,0" "GENPROBE: two concurrent parts of the flagship probe both pass"
   eq "$(grep -c 'gen_app_flagship_probe.exs scratch alive' "$T/gp.log")" 2 "GENPROBE: ... and neither part's sweep deleted the other's scratch dir"
   eq "$(ls -d "$F"/_gen_* 2>/dev/null | wc -l | tr -d ' ')" "0" "GENPROBE: ... and both swept their own"
+  # 3c. ... and the two halves of the managed key store probe (GEN_KEY_STORE_PART)
+  : > "$T/gp.log"
+  ( gp priv/gen_app_key_store_probe.exs GEN_KEY_STORE_PART=drill GP_MODE=scratch GP_STEM=_gen_key_store_drill_scratch GP_SLEEP=3 > "$T/gp3e" 2>&1; echo $? > "$T/gp3e.rc" ) &
+  sleep 0.5
+  ( gp priv/gen_app_key_store_probe.exs GEN_KEY_STORE_PART=ci GP_MODE=scratch GP_STEM=_gen_key_store_ci_scratch GP_SLEEP=0.2 > "$T/gp3f" 2>&1; echo $? > "$T/gp3f.rc" ) &
+  wait
+  eq "$(cat "$T/gp3e.rc"),$(cat "$T/gp3f.rc")" "0,0" "GENPROBE: two concurrent halves of the key store probe both pass"
+  eq "$(grep -c 'gen_app_key_store_probe.exs scratch alive' "$T/gp.log")" 2 "GENPROBE: ... and neither half's sweep deleted the other's scratch dir"
+  eq "$(ls -d "$F"/_gen_* 2>/dev/null | wc -l | tr -d ' ')" "0" "GENPROBE: ... and both swept their own"
   # 4. the legacy shared mode (the T107 interrupt harness) is the red twin: its sweep DOES delete a concurrent probe's dir
   : > "$T/gp.log"
   ( gp priv/gen_app_flagship_probe.exs GEN_PROBE_SHARED_REGISTRY=1 GP_MODE=scratch GP_STEM=_gen_flagship_scratch GP_SLEEP=3 > "$T/gp4a" 2>&1 ) &
@@ -1960,12 +1969,12 @@ STUB
   wait
   has "$T/gp.log" 'gen_app_flagship_probe.exs scratch DELETED' "GENPROBE: positive control — in shared mode the same pair DOES lose a working dir (why the seam exists)"
   git -C "$F" init -q 2>/dev/null; rm -rf "$F"/_gen_* 2>/dev/null
-  # 5. HTTP ports: the three booting probes draw from disjoint ranges
+  # 5. HTTP ports: the four booting probes draw from disjoint ranges
   local pf="$ROOT/samen_core/priv" ranges
-  ranges="$(grep -hE '^http_port_start = [0-9]+ \+ rem' "$pf/gen_app_flagship_probe.exs" "$pf/gen_post_probe.exs" "$pf/gen_app_deploy_probe.exs" \
+  ranges="$(grep -hE '^http_port_start = [0-9]+ \+ rem' "$pf/gen_app_flagship_probe.exs" "$pf/gen_post_probe.exs" "$pf/gen_app_deploy_probe.exs" "$pf/gen_app_key_store_probe.exs" \
     | sed -E 's/^http_port_start = ([0-9]+) \+ rem.*, ([0-9]+)\)$/\1 \2/' | sort -n)"
-  eq "$(printf '%s\n' "$ranges" | wc -l | tr -d ' ')" 3 "GENPROBE: positive control — the three probes' port draws were found"
-  eq "$(printf '%s\n' "$ranges" | awk 'NR>1 && $1 < prev + plen {bad=1} {prev=$1; plen=$2} END{print bad+0}')" 0 "GENPROBE: the three port ranges do not overlap"
+  eq "$(printf '%s\n' "$ranges" | wc -l | tr -d ' ')" 4 "GENPROBE: positive control — the four probes' port draws were found"
+  eq "$(printf '%s\n' "$ranges" | awk 'NR>1 && $1 < prev + plen {bad=1} {prev=$1; plen=$2} END{print bad+0}')" 0 "GENPROBE: the four port ranges do not overlap"
   # 5b. every gen_*_probe.exs that derives an app identity builds its base through ProbeAbbrev.probe_base/1,2 (the base
   # carries SAMEN_TEST_DB_SUFFIX, so two checkouts never generate the same app name and share its database); a new probe
   # that passes a bare string literal to app_identity would collide with the same probe in another checkout
@@ -1975,11 +1984,11 @@ STUB
     pb_n=$((pb_n + 1))
     awk '/ProbeAbbrev\.app_identity\(/{f=1;next} f&&NF{print;exit}' "$f" | grep -qE '^ *Samen\.Gen\.ProbeAbbrev\.probe_base\("[A-Z][a-z]+"( <> part_tag)?\),$' || pb_bare="$pb_bare $(basename "$f")"
   done
-  eq "$pb_n" 4 "GENPROBE: positive control — the four probes that derive an app identity were found"
+  eq "$pb_n" 5 "GENPROBE: positive control — the five probes that derive an app identity were found"
   eq "${pb_bare:-none}" none "GENPROBE: every gen probe builds its app base through ProbeAbbrev.probe_base (no probe skips the per-checkout name)"
   # 6. the manifest: the three concurrent ones are not serial; gen_agent (writes samen_core/lib + test) still is
   local m="$ROOT/ci/steps.conf" id
-  for id in gen_flagship_app gen_flagship_prod gen_flagship_release gen_flagship_sabotage gen_post_probe gen_deploy_probe; do
+  for id in gen_flagship_app gen_flagship_prod gen_flagship_release gen_flagship_sabotage gen_post_probe gen_deploy_probe gen_key_store_app gen_key_store_drill; do
     eq "$(awk -v s="[step $id]" '$0==s{f=1;next} /^\[/{f=0} f && /^serial *=/' "$m")" "" "GENPROBE: $id is not serial"
   done
   eq "$(awk -v s="[step gen_agent_probe]" '$0==s{f=1;next} /^\[/{f=0} f && /^serial *= *1/' "$m")" "serial = 1" "GENPROBE: gen_agent_probe stays serial (it mutates samen_core/lib and test)"
@@ -2117,14 +2126,14 @@ STUB
   fixup
 }
 
-# NARROW (ADR-053 P5): the gen probes and the ten dialyzer steps declare `!<app>/test/*_test.exs`. That is sound ONLY
+# NARROW (ADR-053 P5): the gen probes and the eleven dialyzer steps declare `!<app>/test/*_test.exs`. That is sound ONLY
 # because neither runs ExUnit on a kernel/vertical test module: dialyzer reads compiled .ex (never *_test.exs), and the
 # probes run `mix test` only inside the generated scratch app (the one exception, gen_agent, names its own emitted file).
 # The proof is mechanical: (a) the exclusion removes exactly the *_test.exs files and nothing Mix compiles; (b) no
 # probe/guard/dialyzer script names a kernel test path; (c) the driver honours it (an excluded edit keeps the key and
 # the quick selection, an included one changes both). Anything a step actually reads stays in the key.
 case_NARROW() {
-  local steps="gen_flagship_app gen_flagship_prod gen_flagship_release gen_flagship_sabotage gen_post_probe gen_deploy_probe gen_agent_probe dialyzer_samen_core dialyzer_samen_web dialyzer_demo dialyzer_driftwood dialyzer_pawchart dialyzer_samen_stripe dialyzer_samen_postmark dialyzer_samen_ses dialyzer_samen_resend dialyzer_samen_anthropic"
+  local steps="gen_flagship_app gen_flagship_prod gen_flagship_release gen_flagship_sabotage gen_post_probe gen_deploy_probe gen_agent_probe dialyzer_samen_core dialyzer_samen_web dialyzer_demo dialyzer_driftwood dialyzer_pawchart dialyzer_samen_stripe dialyzer_samen_postmark dialyzer_samen_ses dialyzer_samen_resend dialyzer_samen_anthropic dialyzer_samen_kms_aws"
   # (a) against the REAL manifest and the REAL tracked files
   SAMEN_CI_TOOLCHAIN=t python3 - "$ROOT" $steps > "$T/nr1" 2>&1 <<'PY'
 import os, re, subprocess, sys
@@ -3022,7 +3031,7 @@ case_GENDEPSRACE() {
   has "$ROOT/samen_core/lib/samen/gen/app.ex" 'deps_cache!\(s, "seed"\)' "GENDEPS: the generator seeds after deps.get"
   has "$ROOT/samen_core/lib/samen/gen/app.ex" 'deps_cache!\(s, "store"\)' "GENDEPS: ... and stores only after the compile"
   local n; n="$(grep -c 'scripts/gen_deps_cache.py' "$ROOT/ci/steps.conf")"
-  eq "$n" 7 "GENDEPS: the seven gen_* probe steps (four of them parts of the flagship probe) declare the helper as an input"
+  eq "$n" 9 "GENDEPS: the nine probe steps (four of them parts of the flagship probe, two of the key store probe) declare the helper as an input"
 }
 
 # ESCAPE: the self-test can never write to the repository it is testing. Every scenario runs a COPY of the harness

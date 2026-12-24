@@ -35,6 +35,16 @@ config :samen_core, :non_pii_repo, <%= module %>.Repo
 config :samen_core, :verify_repo, <%= module %>.Repo
 config :samen_core, :vault_repo, <%= module %>.Repo
 config :samen_core, :tnt_record_repo, <%= module %>.Repo
+# @@kms-database-begin@@
+# The managed key store (ADR-057): each person's key is stored in this database, encrypted under a master key that is kept
+# outside it. Development and test use a published development key; a production build reads SAMEN_KMS_MASTER_KEYS and refuses
+# to start without it (README.md, "The master key").
+config :samen_core, :kms_adapter, Samen.Kms.DatabaseBacked
+
+# How many days your database backups are kept. An erased person's key stays in them, encrypted, for as long. Set it to what your
+# provider does: until it is set, an erasure is not reported as complete with respect to backups.
+# config :samen_core, :kms_key_backup_retention_days, <days>
+# @@kms-database-end@@
 
 # T35 §4.7 / T37h: reveal grants are a CLIENT of the T34 E3 approve/reject engine.
 # This app's own Approval resource (Samen.Approvals.Blueprint.define_approval/5,

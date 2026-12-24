@@ -1,0 +1,19 @@
+# SABOTAGE: the earlier spelling of the membership setting wins over the present one
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/identity_active_member_test.exs
+# MUST_FAIL: the earlier spelling is read when its own setting is absent, and never over it
+diff --git a/samen_core/lib/samen/identity/active_member.ex b/samen_core/lib/samen/identity/active_member.ex
+index 696db8c8..0a62db14 100644
+--- a/samen_core/lib/samen/identity/active_member.ex
++++ b/samen_core/lib/samen/identity/active_member.ex
+@@ -100,7 +100,7 @@ defmodule Samen.Identity.ActiveMember do
+   @doc "Where the app keeps its memberships: a resource, under its current name, or a function; `nil` when it has not said."
+   @spec seam() :: module() | {module(), atom()} | nil
+   def seam do
+-    case Application.get_env(:samen_core, __MODULE__, [])[:membership] || Application.get_env(:samen_core, Samen.AI.Agent, [])[:approver_membership] do
++    case Application.get_env(:samen_core, Samen.AI.Agent, [])[:approver_membership] || Application.get_env(:samen_core, __MODULE__, [])[:membership] do
+       {mod, fun} when is_atom(mod) and is_atom(fun) -> {mod, fun}
+       mod when is_atom(mod) and not is_nil(mod) -> Samen.Suite.Names.current(mod)
+       _ -> nil

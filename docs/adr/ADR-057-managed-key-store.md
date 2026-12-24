@@ -2,17 +2,19 @@
 
 - **Status:** **ACCEPTED (2026-12-23); IN BUILD.** Built: the wrapper and its contract, wrap format 2 and the keyring
   (section 3), the tables, the store and its verifier (section 4), the start check and the oracle's question to a copy (section 5),
-  restore detection (section 6), rotation (section 7), import and the way back (section 8). Not built: generated apps, their release and
-  the restore drills on this store, and a wrapper for a cloud key service. A production build refuses the store until the first is.
+  restore detection (section 6), rotation (section 7), import and the way back (section 8), generated apps, their release and its drill
+  (section 9), and Amazon's key service as a wrapper (section 3), which was not yet run against AWS. A production build starts on
+  the store.
 - **Date:** 2026-12-23
 - **Amends:** ADR-001 (a second place for the wrapped keys, with a promise of its own), ADR-046 §1 (what key destruction reaches),
   ADR-054 (the row and the consequence about the key store), ADR-055 §1 (a second schema component).
-- **Governs:** `Samen.Kms.Wrapper`, `Samen.Kms.Wrapper.Local`, `Samen.Kms.WrapperCase`, `Samen.Kms.Keyring`,
+- **Governs:** `Samen.Kms.Wrapper`, `Samen.Kms.Wrapper.Local`, `Samen.Kms.Wrapper.Together`, the package `samen_kms_aws`, `Samen.Kms.WrapperCase`, `Samen.Kms.Keyring`,
   `Samen.Kms.Crypto.wrap_bound/4` and `unwrap_bound/4`, `mix samen.kms.generate_master_key`,
   `Samen.Kms.DatabaseBacked`, `Samen.Kms.SubjectKeyRow`, `Samen.Kms.StoreSchema`, `Samen.Kms.StoreCheck`,
   `mix samen.verify.kms_store`, `Samen.Kms.StoreHealth`, `Samen.Kms.StoreWords`, `Samen.Kms.start_check!/1`,
   `Samen.Kms.Fingerprint`, `Samen.Kms.ErasureList.ExportWorker`, `Samen.Kms.Rotation`, `mix samen.kms.rotation`,
-  `Samen.Kms.Import`, `Samen.Kms.Export`, `Samen.Kms.Move`, `Samen.Kms.KeyFolder`, `mix samen.kms.import`, `mix samen.kms.export`.
+  `Samen.Kms.Import`, `Samen.Kms.Export`, `Samen.Kms.Move`, `Samen.Kms.KeyFolder`, `mix samen.kms.import`, `mix samen.kms.export`,
+  `mix samen.gen.app --key-store`, `samen_core/priv/gen_app_key_store_probe.exs`.
 
 ---
 
@@ -24,12 +26,13 @@ Samen has two key stores for production, one contract (`Samen.Kms`):
 |---|---|---|
 | A person's key | random, one per person | the same |
 | Where it is, wrapped | a protected folder outside the database | a table of the app's database |
-| Master key | `master.key` in that folder | the app's environment, later a cloud key service |
+| Master key | `master.key` in that folder | the app's environment, or Amazon's key service |
 | What must be backed up | the database and the folder | the database, and once the master key |
 | Database backup taken before an erasure | does not contain the person's key | contains it, wrapped |
 
 The file store stays, supported as it is. An app changes stores only by an explicit import. The managed store is for an app that
-cannot, or would rather not, keep a volume.
+cannot, or would rather not, keep a volume. A generated app is on the file store unless `mix samen.gen.app --key-store database` says
+otherwise.
 
 ## 2. What erasing a person means in the managed store
 
@@ -59,7 +62,7 @@ replaced it; "retired" is the operator's statement that every copy of that maste
 
 **A wrapper holds the master keys** (`Samen.Kms.Wrapper`: `wrap/2`, `unwrap/3`, `versions/0`, `readiness/1`). The store never sees
 one. `Samen.Kms.Wrapper.Local` takes them from the environment; a cloud key service is another wrapper, named by
-`config :samen_core, :kms_wrapper`. `Samen.Kms.WrapperCase` is the contract as tests, for the wrappers in this repository and for a
+`config :samen_core, :kms_wrapper`. Two people who keep the master key are the normal path, and a key service is an option. `Samen.Kms.WrapperCase` is the contract as tests, for the wrappers in this repository and for a
 package of its own.
 
 **Wrap format 2.** `Samen.Kms.Crypto.wrap_bound/4` is AES-256-GCM as before, with a leading format byte, and it authenticates the
@@ -77,6 +80,16 @@ still show a key. An operator who cannot accept that uses a cloud wrapper.
 
 `mix samen.kms.generate_master_key` prints a new entry once. A lost master key is the loss of every protected field. The normal way
 to keep it is two people who each keep a full copy, in two places that are not the database provider.
+
+**Amazon's key service** is the package `samen_kms_aws`. It asks AWS KMS to `Encrypt` and `Decrypt` each subject's key under a KMS key
+named by its ARN; an alias is refused, because it can be pointed at another key. Not `GenerateDataKey`: a rotation wraps a key that
+exists. The encryption context binds the wrapped key to the version and to a hash of the subject's id. The id itself is not sent,
+because Amazon's log keeps the context longer than an erasure lasts. Nothing is cached, so every read of a protected value is a
+request, and an outage of Amazon makes protected values unreadable. Tested against a stand-in; **not yet run against AWS**.
+
+**Several wrappers at once** (`Samen.Kms.Wrapper.Together`): `:kms_wrapper` takes a list, and its first member wraps new keys. The names of
+the versions say whose they are (`k1`, `aws1`); a name held twice is refused. Moving from the keepers to Amazon is therefore the
+rotation of section 7, with the same two deploys, and so is the way back.
 
 ## 4. The tables, the store and its verifier
 
@@ -178,8 +191,10 @@ the version cannot open what another instance wrapped under it.
 
 **The two keepers.** After a rotation both keepers get the new master key, and each shows that they stored it: the command reads their
 copy and opens the version's recorded check value with it, so a mistyped copy is found while the right one still exists. The copy is
-stored nowhere. `kms_key_copy` holds the number of the keeper, 1 or 2, and two dates; who they are is not in the database. A wrapper
-whose master keys nobody keeps a copy of, a key service, has no such step (`c:Samen.Kms.Wrapper.unwrap_with_copy/4` is optional).
+stored nowhere. `kms_key_copy` holds the number of the keeper, 1 or 2, and two dates; who they are is not in the database. A version
+that a key service holds has no such step. Who keeps a version is asked of the wrapper that holds it; for one the app no longer
+holds, the recorded check value shows it, because only a master key of the environment makes wrap format 2. So an app that moved
+to Amazon still asks both keepers to destroy the last copy of the key it left.
 
 **Retiring a version** is refused, with every cause named, until all of this holds:
 
@@ -190,7 +205,7 @@ whose master keys nobody keeps a copy of, a key service, has no such step (`c:Sa
 | both keepers have shown their copy of every version in use | the old copies are the last that open the backups |
 | the declared backup retention has passed since the last key left it | every backup that needs it would be unreadable, for everybody |
 | the app no longer has it | it would not start with a retired one |
-| both keepers have destroyed their copy | that is what retired means |
+| both keepers have destroyed their copy; for a key service, a person says that it has deleted the key | that is what retired means |
 
 A keeper's copy is confirmed destroyed only when the other conditions hold. For a master key that leaked, a flag with a reason waives
 the wait for the backups and nothing else; the reason is in the audit log.
@@ -235,7 +250,21 @@ while it is open. A person who joined after the import is counted as if their ke
 
 **Not verified:** how a platform gives a one-off command both the volume and the database while the app is stopped.
 
-## 9. Alternatives
+## 9. Generated apps
+
+`mix samen.gen.app --key-store database` makes an app on the managed store; `file` is the default. The choice is in the config, one
+migration (`Samen.Kms.StoreSchema.up(__MODULE__, version: 2)`), the gate (`mix samen.verify.kms_store`), the runbook and the README. The
+app has one key store in every environment: development and test use the managed store too, with the published development key that an
+unset variable reads as, which a production build refuses. A `--deploy` app has no volume and no `SAMEN_KMS_KEY_DIR`.
+
+The release of every `--deploy` app has the commands as functions: `kms_after_restore/1`, `kms_rotation/1`, `kms_import/1` and
+`kms_export/1`, so an app on the file store can change to the managed one. The generator does not choose
+`:kms_key_backup_retention_days`: how long backups are kept is a fact of the deployment. Until it is declared, an erasure is reported as
+not complete with respect to backups, and no master key can be retired.
+
+The drill (`docs/ci.md` §5e) runs the packaged release of such an app from its first start to the way back.
+
+## 10. Alternatives
 
 | Alternative | Why not |
 |---|---|
@@ -246,7 +275,7 @@ while it is open. A person who joined after the import is counted as if their ke
 | Encrypt the fields under the master key directly | No erasure by key destruction at all. |
 | Remove the name of the version from what is authenticated | A key could be presented as wrapped under a version that is already destroyed, and the record of what bounds its recovery would be wrong. |
 
-## 10. Consequences
+## 11. Consequences
 
 - ADR-001's requirement RQ1 (a restore cannot bring the key back) holds for the file store as written. For the managed store it is
   replaced by section 2: a bound in time, and a command after every restore.

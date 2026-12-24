@@ -1,0 +1,19 @@
+# SABOTAGE: SAMEN_KMS_AWS_KEYS takes an alias, which can be pointed at another key
+#
+# Flips the named test(s).
+# APP: samen_kms_aws
+# TEST_FILES: test/keys_test.exs
+# MUST_FAIL: an alias, a key id alone, a name of the other wrapper, another service and a stray host are refused
+diff --git a/samen_kms_aws/lib/samen_kms_aws/keys.ex b/samen_kms_aws/lib/samen_kms_aws/keys.ex
+index ad051ebd..b7c08801 100644
+--- a/samen_kms_aws/lib/samen_kms_aws/keys.ex
++++ b/samen_kms_aws/lib/samen_kms_aws/keys.ex
+@@ -13,7 +13,7 @@ defmodule SamenKmsAws.Keys do
+ 
+   @variable "SAMEN_KMS_AWS_KEYS"
+   @name ~r/\Aaws[0-9]{1,6}\z/
+-  @arn ~r/\Aarn:(aws|aws-cn|aws-us-gov):kms:([a-z]{2}(?:-[a-z]+)+-[0-9]+):[0-9]{12}:key\/[A-Za-z0-9-]{1,128}\z/
++  @arn ~r/\Aarn:(aws|aws-cn|aws-us-gov):kms:([a-z]{2}(?:-[a-z]+)+-[0-9]+):[0-9]{12}:(?:key|alias)\/[A-Za-z0-9-]{1,128}\z/
+ 
+   @type key :: %{version: String.t(), arn: String.t(), region: String.t(), host: String.t()}
+ 

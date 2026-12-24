@@ -44,6 +44,8 @@
   #    built by Ecto.Multi.new/0 as an opaque violation (a long-standing Ecto/dialyzer false
   #    positive); the transactions run in the erasure, impersonation and reveal suites.
   {"lib/samen/erasure.ex", :call_without_opaque},
+  # the same `Ecto.Multi.run` on a `Multi.new/0` Multi; it runs in `erasure/requests_test.exs` and `request_lock_test.exs`
+  {"lib/samen/erasure/requests.ex", :call_without_opaque},
   {"lib/samen/impersonation/sessions.ex", :call_without_opaque},
   {"lib/samen/reveal/grants.ex", :call_without_opaque},
   # `Event.replay/3` (webhook DLQ replay: reset + `Oban.insert(multi, …)` in one transaction) is the same

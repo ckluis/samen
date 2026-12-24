@@ -100,7 +100,7 @@ defmodule Samen.Automation.DispatchWorker do
   # definition fields (and `org_id`, which is not selected by default) explicitly
   # rather than relying on the default selection staying what it is today.
   defp pinnable(query) do
-    Ash.Query.ensure_selected(query, [:actions, :conditions, :resource_key, :steps, :steps_from_digest, :org_id])
+    Ash.Query.ensure_selected(query, [:actions, :conditions, :resource_key, :event, :steps, :steps_from_digest, :org_id])
   end
 
   defp maybe_enqueue_run(wf, args) do
@@ -145,8 +145,7 @@ defmodule Samen.Automation.DispatchWorker do
 
   @doc false
   # `Oban.insert/1` answered `{:error, changeset}`: the changeset's `changes.args` is the whole job envelope, including the
-  # pinned definition (each webhook action's `"url"`, which for a Slack- or Zapier-style receiver IS the bearer secret).
-  # Reported by NAME (the cause modules), with the org, never the value: and a write that did not happen is a write failure.
+  # pinned definition. Reported by NAME (the cause modules), with the org, never the value: and a write that did not happen is a write failure.
   def enqueue_failed(args, reason) do
     Samen.Observability.Failure.report_write(:automation_run_enqueue, args["org_id"], reason)
   end

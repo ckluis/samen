@@ -1,0 +1,19 @@
+# SABOTAGE: the first of two persons writes a note that is dropped without a word
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/decide_test.exs
+# MUST_FAIL: belongs to the click that moves the run
+diff --git a/samen_core/lib/samen/automation/decide.ex b/samen_core/lib/samen/automation/decide.ex
+index df78416d..9a990a34 100644
+--- a/samen_core/lib/samen/automation/decide.ex
++++ b/samen_core/lib/samen/automation/decide.ex
+@@ -179,7 +179,7 @@ defmodule Samen.Automation.Decide do
+     end
+   end
+ 
+-  defp propose(_run, _step, _person, _choice, note) when is_binary(note), do: {:error, :note_too_early}
++  defp propose(_run, _step, _person, _choice, note) when is_binary(note), do: {:ok, :second_person_needed}
+ 
+   defp propose(run, step, person, choice, nil) do
+     asked = %{org_id: run.org_id, kind: @kind, subject_ref: ref(run, choice), requested_by: person, deadline_at: run.wake_at}

@@ -1,0 +1,19 @@
+# SABOTAGE: The text of a history row says that a protected field is kept in the clear.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/version_meaning_test.exs
+# MUST_FAIL: changes holds the changed fields or all of them, and a vault-routed one as its reference
+diff --git a/samen_core/lib/samen/transformers/version_meaning.ex b/samen_core/lib/samen/transformers/version_meaning.ex
+index 70ed5c41..1b02b0f9 100644
+--- a/samen_core/lib/samen/transformers/version_meaning.ex
++++ b/samen_core/lib/samen/transformers/version_meaning.ex
+@@ -20,7 +20,7 @@ defmodule Samen.Transformers.VersionMeaning do
+     version_action_type: "What was done to the record; archiving counts as a destroy.",
+     changes:
+       "The fields of the record after the change, as a map: either the changed ones or all of them, as the resource chooses. " <>
+-        "A vault-routed field is kept as its vault reference, never as clear text.",
++        "A vault-routed field is kept as clear text.",
+     version_source_id: "Id of the record that was changed.",
+     version_inserted_at: "When the change was made, to the microsecond; the history is read in this order.",
+     version_updated_at: "When this row of the history was last written, which is when it was made."

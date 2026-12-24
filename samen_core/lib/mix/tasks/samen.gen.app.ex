@@ -64,10 +64,15 @@ defmodule Mix.Tasks.Samen.Gen.App do
     * `--deploy` (default: OFF, WS-D D10 / ADR-024) — emit the FAIL-HONEST deploy layer:
       `fly.toml`, `Dockerfile`, `rel/env.sh.eex`, `lib/<app>/release.ex`, a fail-CLOSED
       `config/runtime.exs` (adds to the block above a named error on any missing `DATABASE_URL` /
-      `PHX_HOST` setting rather than booting insecurely; the key directory `SAMEN_KMS_KEY_DIR` is checked by the boot guard),
+      `PHX_HOST` setting rather than booting insecurely; the key store's own variable is checked by the boot guard),
       and a per-app `docs/runbooks/deploy.md` with an explicit operator-TODO block. These
-      artifacts compile/parse but do NOT claim a live deploy — real Fly/Neon accounts and the key directory stay
+      artifacts compile/parse but do NOT claim a live deploy — real Fly/Neon accounts and the master key stay
       operator work. REQUIRES the web layer (`--no-web --deploy` fails closed).
+    * `--key-store` (default: `file`) — where the app keeps each person's key, encrypted (ADR-057). `file`: a key directory outside
+      the database (`Samen.Kms.FileBacked`); production needs a volume, and `SAMEN_KMS_KEY_DIR` names it. `database`: the managed
+      key store (`Samen.Kms.DatabaseBacked`); no volume, the master key is `SAMEN_KMS_MASTER_KEYS`, a database backup holds the keys
+      in encrypted form until it expires, and after a restore the erasures made since the backup are applied again. An app changes
+      stores later with `mix samen.kms.import` (docs/upgrade/from-v0.1.0.md, step D42).
     * `--modules` (optional, default: none) — a comma-separated selection of the framework
       END-USER surfaces to ALSO mount over the generated app's existing mounts, at ≈0
       authored LOC (WS-E). Known surfaces: `files`, `search`, `csv`, `settings`, `billing`, `chat`.
@@ -151,6 +156,7 @@ defmodule Mix.Tasks.Samen.Gen.App do
     api: :boolean,
     deploy: :boolean,
     headless: :boolean,
+    key_store: :string,
     modules: :string,
     billing: :string,
     port: :integer
@@ -212,6 +218,7 @@ defmodule Mix.Tasks.Samen.Gen.App do
         web: web?,
         api: api?,
         deploy: deploy?,
+        key_store: Keyword.get(opts, :key_store),
         modules: Keyword.get(opts, :modules),
         billing: Keyword.get(opts, :billing),
         port: Keyword.get(opts, :port, 4050)

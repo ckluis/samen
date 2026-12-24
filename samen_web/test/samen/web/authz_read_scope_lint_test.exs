@@ -185,7 +185,10 @@ defmodule Samen.Web.Authz.ReadScopeLintTest do
     # (The ceiling is 62: two reads of the system plane over every organisation were added, neither on a tenant surface: the
     # sweep that ends workflow runs whose job is lost, `Samen.Automation.RunRecoveryWorker`, and the operator's list of held
     # overdue rows, `Samen.Jobs.Overdue`.)
-    assert sanctioned in 47..62
+    # (The ceiling is 63: `Samen.Automation.Convert` walks the workflow runs of every organisation when an operator goes back to
+    # the release before. It has no organization pin because a run whose workflow is gone is parked too; it is started from a
+    # command and has no tenant surface.)
+    assert sanctioned in 47..63
   end
 
   test "COMPLETENESS ROLL-CALL: the sweep covers both kernels AND the vertical trees, and skips the seed/fixture harnesses" do

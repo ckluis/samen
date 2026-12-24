@@ -1,0 +1,19 @@
+# SABOTAGE: an event that came while the workflow was stopped counts as a time that is up
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/event_waits_test.exs
+# MUST_FAIL: is kept: the run is held, and takes the way of the event when it is started again
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index 672af20f..1fc45989 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -180,7 +180,7 @@ defmodule Samen.Automation.Engine do
+   end
+ 
+   # A run that has seen its event waits for no record any more.
+-  defp outcome_of_wait(%{"config" => %{"mode" => "event"}}, %{wait_record_id: nil}), do: {"done", :event}
++  defp outcome_of_wait(%{"config" => %{"mode" => "event"}}, %{wait_record_id: nil, held_by: _}), do: {"done", :event}
+ 
+   # A step that also waits for somebody or something says where to go when its time is up; a plain wait is done.
+   defp outcome_of_wait(step, _run_row), do: {if(Enum.any?(step["outcomes"], &(&1["key"] == "timeout")), do: "timeout", else: "done"), :clock}

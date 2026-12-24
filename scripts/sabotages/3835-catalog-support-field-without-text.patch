@@ -1,0 +1,21 @@
+# SABOTAGE: A field of the support scope has no text.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/support_catalog_behaviour_test.exs
+# MUST_FAIL: every table, field and relationship of the support scope says what it holds
+diff --git a/samen_core/lib/samen/scopes/support/blueprint.ex b/samen_core/lib/samen/scopes/support/blueprint.ex
+index f8bfc542..291461c8 100644
+--- a/samen_core/lib/samen/scopes/support/blueprint.ex
++++ b/samen_core/lib/samen/scopes/support/blueprint.ex
+@@ -237,9 +237,7 @@ defmodule Samen.Scopes.Support.Blueprint do
+           attribute(:resolved_at, :utc_datetime, public?: true,
+             description: "When the ticket was resolved. Filled when the status becomes resolved and it is still empty."
+           )
+-          attribute(:closed_at, :utc_datetime, public?: true,
+-            description: "When the ticket was closed, set by the app; a change of the status does not fill it."
+-          )
++          attribute(:closed_at, :utc_datetime, public?: true)
+           attribute(:custom, :map, public?: true)
+           # Opaque external ID (Zendesk-style integration reference). Not PII.
+           attribute(:external_id, :string, public?: true,

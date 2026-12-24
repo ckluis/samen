@@ -10,6 +10,12 @@ erl_crash.dump
 .elixir_ls/
 /priv/dev_keystore/
 # WS-D D10 (ADR-024): the mix release build output. Prod secrets are ENV-ONLY
+# @@kms-file-begin@@
 # (DATABASE_URL / SECRET_KEY_BASE — see config/runtime.exs); never
 # commit them to a *.secret.exs. SAMEN_KMS_KEY_DIR is a path (the key directory), set in the environment.
+# @@kms-file-end@@
+# @@kms-database-begin@@
+# (DATABASE_URL / SECRET_KEY_BASE / SAMEN_KMS_MASTER_KEYS — see config/runtime.exs); never
+# commit them to a *.secret.exs.
+# @@kms-database-end@@
 /_build/prod/

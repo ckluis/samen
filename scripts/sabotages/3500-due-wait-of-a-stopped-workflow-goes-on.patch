@@ -1,0 +1,18 @@
+# SABOTAGE: a wait that comes due goes on although its workflow is stopped
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/waits_test.exs
+# MUST_FAIL: holds a wait that comes due and fires it once when it is started again, by each switch; an active one fires
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index 672af20f..462bfeb0 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -166,7 +166,6 @@ defmodule Samen.Automation.Engine do
+     step = step(definition, run_row.current_step)
+ 
+     with {:ok, wf} <- load_workflow(Automation.workflow_module(), run_row.workflow_id, run_row.org_id),
+-         :ok <- kill_switch(wf),
+          :now <- still_later(step, definition, args) do
+       {outcome, cause} = outcome_of_wait(step, run_row)
+       move(run_row, outcome, cause, [], definition, args)

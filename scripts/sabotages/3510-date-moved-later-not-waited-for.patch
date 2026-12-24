@@ -1,0 +1,19 @@
+# SABOTAGE: a run goes on at the date its record had when it began to wait
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/waits_test.exs
+# MUST_FAIL: waits until that date; a date moved to later is waited for, and one that is past does not wait
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index e8ae9f6e..8c18e5f2 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -143,7 +143,7 @@ defmodule Samen.Automation.Engine do
+ 
+   defp still_later(%{"config" => %{"mode" => "until"} = config}, definition, args) do
+     with {:ok, wake_at} <- wake_at(config, definition, args) do
+-      if DateTime.compare(wake_at, DateTime.utc_now()) == :gt, do: {:later, wake_at}, else: :now
++      if DateTime.compare(wake_at, DateTime.add(now(), @longest_wait)) == :gt, do: {:later, wake_at}, else: :now
+     end
+   end
+ 

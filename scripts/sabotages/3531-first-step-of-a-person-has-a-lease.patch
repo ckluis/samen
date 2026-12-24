@@ -1,0 +1,19 @@
+# SABOTAGE: a run that waits for a person at its first step is given a lease and ended
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/decide_test.exs
+# MUST_FAIL: picks the path, and what follows runs as the owner of the workflow
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index 059bd257..1d2f3ecd 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -379,7 +379,7 @@ defmodule Samen.Automation.Engine do
+ 
+     with {:ok, key} <- one_of_its_record(definition, wf, args),
+          {:ok, waits} <- waits(run_row, Advance.start(), definition, args) do
+-      waits = if match?({:ok, {:waiting, _key}}, Advance.target(run_row, Advance.start())), do: waits, else: Map.put(waits, :lease_until, lease())
++      waits = if waits[:wake_at], do: waits, else: Map.put(waits, :lease_until, lease())
+       run_row |> advance(Advance.start(), :engine, [next_job: fn _ -> nil end, waits: waits, open_key: key], args) |> entered(run_row)
+     else
+       {:refused, reason} -> {:skip, reason}

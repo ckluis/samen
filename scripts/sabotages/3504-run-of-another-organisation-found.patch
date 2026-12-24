@@ -1,0 +1,19 @@
+# SABOTAGE: a person finds a run of another organisation
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/waits_test.exs
+# MUST_FAIL: is for who may change the workflow: not a member, not another organisation, and not twice
+diff --git a/samen_core/lib/samen/automation/runs.ex b/samen_core/lib/samen/automation/runs.ex
+index c1f1f093..d3512920 100644
+--- a/samen_core/lib/samen/automation/runs.ex
++++ b/samen_core/lib/samen/automation/runs.ex
+@@ -157,7 +157,7 @@ defmodule Samen.Automation.Runs do
+   # Read as the person: a row of another organisation is not there.
+   @spec find(module() | nil, term(), term()) :: {:ok, struct()} | {:error, refusal()}
+   def find(nil, _id, _scope), do: {:error, :not_configured}
+-  def find(resource, id, scope), do: resource |> Ash.Query.new() |> row(id, scope: scope)
++  def find(resource, id, scope), do: resource |> Ash.Query.new() |> row(id, authorize?: is_nil(scope))
+ 
+   @doc false
+   # The run of an approval, in the organisation of the approval.

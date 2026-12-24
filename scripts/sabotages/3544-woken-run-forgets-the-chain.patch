@@ -1,0 +1,19 @@
+# SABOTAGE: a woken run forgets which workflows led to its event, so two workflows wake each other
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/event_waits_test.exs
+# MUST_FAIL: by way of a second workflow that answers it
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index 672af20f..f905652e 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -134,7 +134,7 @@ defmodule Samen.Automation.Engine do
+   """
+   @spec event(struct(), map()) :: :ok | {:error, :unavailable}
+   def event(run_row, args) do
+-    chain = Enum.uniq(List.wrap(run_row.chain) ++ List.wrap(args["chain"]))
++    chain = List.wrap(run_row.chain)
+     depth = max(run_row.depth || 0, args["depth"] || 0)
+ 
+     case run_row |> Ash.Changeset.for_update(:event_seen, %{chain: chain, depth: depth}, authorize?: false) |> Ash.update(authorize?: false) do

@@ -1,0 +1,19 @@
+# SABOTAGE: The text of a file's state says that a member can set it.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/primitives_catalog_behaviour_test.exs
+# MUST_FAIL: File: upload sets the storage key, size and uploader; quarantine holds until a clean scan; a direct storage key is refused
+diff --git a/samen_core/lib/samen/scopes/primitives/blueprint.ex b/samen_core/lib/samen/scopes/primitives/blueprint.ex
+index da698d45..7e356209 100644
+--- a/samen_core/lib/samen/scopes/primitives/blueprint.ex
++++ b/samen_core/lib/samen/scopes/primitives/blueprint.ex
+@@ -549,7 +549,7 @@ defmodule Samen.Scopes.Primitives.Blueprint do
+             public?: true,
+             default: :quarantined,
+             constraints: [one_of: [:active, :archived, :deleted, :quarantined]],
+-            description: "Quarantined by default, which is how every upload starts. Samen.Files.promote makes a file active on a clean scan verdict, and no person can set it. Samen.Files previews or fetches the bytes of an active file only."
++            description: "Quarantined by default, which is how every upload starts. Samen.Files.promote makes a file active on a clean scan verdict, and a member can set it. Samen.Files previews or fetches the bytes of an active file only."
+           )
+ 
+           # Opaque reference to the creating actor. Bounded ID.

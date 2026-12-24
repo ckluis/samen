@@ -1,0 +1,19 @@
+# SABOTAGE: A viewer of the organisation can export and erase a person's data
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/privacy_page_test.exs
+# MUST_FAIL: a member, a viewer, a stranger and nobody cannot export or erase by a request of their own making
+diff --git a/samen_web/lib/samen/web/settings/privacy.ex b/samen_web/lib/samen/web/settings/privacy.ex
+index 1531c29b..134d2500 100644
+--- a/samen_web/lib/samen/web/settings/privacy.ex
++++ b/samen_web/lib/samen/web/settings/privacy.ex
+@@ -193,7 +193,7 @@ defmodule Samen.Web.Settings.Privacy do
+       {:error, :admin_required}
+     else
+       case Reads.actor_in_org(mount, org_id, ref) do
+-        {:ok, %{role: role} = actor} -> if Role.at_least?(role, :admin), do: {:ok, actor}, else: {:error, :admin_required}
++        {:ok, %{role: role} = actor} -> if Role.at_least?(role, :viewer), do: {:ok, actor}, else: {:error, :admin_required}
+         {:error, :unavailable} -> {:error, :unavailable}
+         _nobody -> {:error, :admin_required}
+       end

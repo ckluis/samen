@@ -116,6 +116,8 @@ config :samen_core, :vault_declared_parity_allow_list, [
   # per-plane masking 3-proof is non-vacuous. The fixture domain is NOT in
   # :ash_domains — allow-list the pair.
   {"arm_reminder", "pii_arm_note"},
+  # The note of a decision in the history of the runs, of the same fixture domain.
+  {"atr_transition", "pii_atr_note"},
   # T40 E2 action-library fixture (test/support/automation_fixture.ex, the SAME
   # AutomationFixture domain T39/T41 mount): Target.email is vault-routed
   # (column pii_sat_email) so the webhook snapshot assert's negative control
@@ -209,3 +211,6 @@ config :samen_core, Samen.Delivery.AuthMailer, async: false
 
 # The binding's test seams (`Samen.Kms.Binding`) are compiled in only where this is set: a test build, never a production one.
 config :samen_core, :binding_test_seams, true
+
+# The resources that send events to the workflows (ADR-061 §6). The rest of this key is set by the tests that need it.
+config :samen_core, Samen.Automation, event_resources: [SamenCore.Support.AutomationFixture.Subject]

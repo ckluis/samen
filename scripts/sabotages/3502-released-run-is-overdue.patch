@@ -1,0 +1,17 @@
+# SABOTAGE: a run held for days stays held as overdue work after its workflow is started again
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/waits_test.exs
+# MUST_FAIL: holds a wait that comes due and fires it once when it is started again, by each switch; an active one fires
+diff --git a/samen_core/lib/samen/automation/run_hold.ex b/samen_core/lib/samen/automation/run_hold.ex
+index 840d20c9..4cff2c67 100644
+--- a/samen_core/lib/samen/automation/run_hold.ex
++++ b/samen_core/lib/samen/automation/run_hold.ex
+@@ -37,5 +37,5 @@ defmodule Samen.Automation.RunHold do
+   defp free(changeset), do: Ash.Changeset.filter(changeset, Ash.Expr.expr(is_nil(held_at)))
+ 
+   defp wake_at(nil), do: nil
+-  defp wake_at(wake_at), do: Enum.max([wake_at, DateTime.truncate(DateTime.utc_now(), :second)], DateTime)
++  defp wake_at(wake_at), do: wake_at
+ end

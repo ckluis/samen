@@ -347,7 +347,7 @@ Two changes to `Dsar.export_subject/2`:
    than taking `:grant?` as a caller-asserted boolean; default remains fail-closed (masked). The
    moduledoc's "NO cross-tenant leakage" claim then holds for *orgs*, not only planes.
 
-Reachability: no host wires DSAR to a route — framework API hazard. If (1) requires tagging vault rows
+Reachability: the only route is the organisation's own settings page (§4.7) — framework API hazard. If (1) requires tagging vault rows
 with org, that batch regenerates `schema.dict` + FULL gate; otherwise docs/logic only.
 
 ### 4.6 · D2 / D7 — the two one-liners
@@ -374,6 +374,28 @@ with org, that batch regenerates `schema.dict` + FULL gate; otherwise docs/logic
   "NEVER a `vt_*` token" guarantee. One clause closes it: `defp compact(%Masked{} = m), do: m` (before
   the generic struct clause), plus a MaskingCase proof exercising a container-nested masked value.
   Unreachable today (no shipped resource nests a `%Masked{}` in a container attribute).
+
+### 4.7 · Asking for an export or an erasure from the settings
+
+`/settings/privacy` (`samen_settings_routes`) puts the export and the erasure in the hands of the organisation's owners and admins.
+
+- **Who.** An active owner or admin, for records of their own organisation, on the tenant plane. The operator plane sees the pages
+  masked and can do neither; it has the reveal grant and the server commands. A record of another organisation reads as unknown.
+- **The export** is the answer to the request. It is not stored, mailed or linked, so no copy outlives the session. `dsar_export` on the
+  organisation's chain is a precondition of giving it. The page shows what it holds and leaves out before (`Samen.Dsar.contents/2`),
+  without opening a value.
+- **The erasure** is asked for with typed words that carry the end of the record's id, and done by a job (`Samen.Erasure.RequestWorker`).
+  There is no table of requests: `erasure_requested` is an event on the organisation's chain, in one transaction with the job, and
+  `erasure` or `erasure_refused` ends it. The state is derived from the events, the job and the key store.
+- **Still a member** is refused. Removing a person has its own rules of rank (the members page), and an erasure must not be the way
+  around them. The job asks the rule again, unless the erasure has started: a key may then be gone, and it is finished.
+- **"Complete"** is said for `Samen.Vault.backup_exposure_for/2` answering `:complete` and for nothing else. Without a declared
+  retention, with an open key folder, or after a lost key the page says what is known and what is not.
+- **One record is one subject.** The page says that other records about the same person stand for themselves.
+
+Not built: a request made by the person themselves, a second approver or a waiting period, and one erasure over all records of a
+person. Proofs: `samen_core/test/erasure/requests_test.exs`, `samen_core/test/dsar_people_test.exs`,
+`samen_web/test/samen/web/privacy_page_test.exs`.
 
 ---
 
@@ -452,9 +474,15 @@ asserts a **registered arm keyed on subject_id** exists (redact / tombstone / de
 carries a red-path per class proving a shredded subject's value in that class is actually gone plus a
 positive control that a non-erased subject's value survives (anti-tautology). Non-vacuity is enforced
 two ways: discovery must be **non-empty** (email_bidx + storage_key exist today, so an empty set is a
-discovery bug and fails), and a **sabotage** that removes any one erasure arm must flip the named
+discovery bug and fails; an app without identity and files has none, and the task then asks the database, see below), and a **sabotage** that removes any one erasure arm must flip the named
 assertion. This turns "the carve-out list is complete" from a moduledoc claim into a gated invariant:
 a future out-of-envelope value cannot ship without either registering an arm or failing the gate.
+
+**An app that has none.** `mix samen.gen.app --headless` mounts neither identity nor primitives, so it has no blind index and no
+stored file. The discovery cannot tell that from its own failure, so the task reads the columns of the database's catalog, which
+does not depend on the domains the app registers (`Completeness.absence/3`). A class is `NOT APPLICABLE` only when the table of
+every resource is in the database and no table there, registered or not, has a column of the class. A database that cannot be
+read, that lacks a table or that has such a column keeps the failure, and so does an app without resources.
 
 The verifier deliberately does **not** consume `schema.dict.json` for its residue set — that baseline
 grandfathers pre-existing columns, which is the exact mechanism that let `email_bidx` ship unerasable.

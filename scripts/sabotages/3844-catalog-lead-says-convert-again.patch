@@ -1,0 +1,19 @@
+# SABOTAGE: The text of a lead says that a converted lead can be converted again.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/marketing_catalog_behaviour_test.exs
+# MUST_FAIL: Lead: convert makes the contact and the opportunity, carries the value over, and refuses a converted lead
+diff --git a/samen_core/lib/samen/scopes/sales_ops/blueprint.ex b/samen_core/lib/samen/scopes/sales_ops/blueprint.ex
+index abfca21c..f3187915 100644
+--- a/samen_core/lib/samen/scopes/sales_ops/blueprint.ex
++++ b/samen_core/lib/samen/scopes/sales_ops/blueprint.ex
+@@ -189,7 +189,7 @@ defmodule Samen.Scopes.SalesOps.Blueprint do
+             public?: true,
+             default: :new,
+             constraints: [one_of: [:new, :contacted, :qualified, :converted, :disqualified]],
+-            description: "How far the lead has come, new by default. The convert action sets converted, and refuses a lead that is converted."
++            description: "How far the lead has come, new by default. The convert action sets converted, and can run again."
+           )
+ 
+           # Deal-size estimate. Exact (Decimal-backed composite Postgres type via

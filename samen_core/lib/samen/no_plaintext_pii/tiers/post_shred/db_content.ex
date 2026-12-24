@@ -46,9 +46,8 @@ defmodule Samen.NoPlaintextPii.Tiers.PostShred.DbContent do
   Beyond "decrypts under the subject's own key" (which post-shred always denies),
   the doc requires FAIL on "ciphertext that decrypts under any key other than the
   destroyed one". `Samen.Vault.scan_no_wrong_key/2` attempts each of the subject's
-  vault rows against every OTHER live subject key. On the production `AwsKmsDynamo`
-  adapter this returns `:unsupported` (a `Scan` per oracle run is not free) — the
-  tier then records a **documented seam** (a `:pass` with an operator-TODO note),
+  vault rows against every OTHER live subject key. An adapter that
+  cannot list its live keys returns `:unsupported` — the tier then records a **documented seam** (a `:pass` with an operator-TODO note),
   never a fake pass. On the local dev adapters it is a real red path.
 
   ## Positive attestation (fail-closed discipline)
@@ -215,8 +214,7 @@ defmodule Samen.NoPlaintextPii.Tiers.PostShred.DbContent do
           Finding.pass(
             @tier,
             "wrong_key",
-            "SEAM: the configured KMS adapter cannot enumerate live keys " <>
-              "(production AwsKmsDynamo — a per-run DynamoDB Scan is not free). The wrong-key " <>
+            "SEAM: the configured KMS adapter cannot enumerate live keys. The wrong-key " <>
               "probe is an OPERATOR TODO on this adapter, recorded rather than faked."
           )
         ]

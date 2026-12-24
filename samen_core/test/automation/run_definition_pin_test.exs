@@ -330,7 +330,7 @@ defmodule Samen.Automation.RunDefinitionPinTest do
 
   defp definition_of(actions, conditions \\ []) do
     {:ok, %{steps: steps}} = Samen.Automation.Steps.from_flat(%{actions: actions})
-    %{"v" => 2, "steps" => steps, "conditions" => conditions, "resource_key" => @target_key}
+    %{"v" => 2, "steps" => steps, "conditions" => conditions, "resource_key" => @target_key, "event" => "created"}
   end
 
   defp create_workflow!(org, owner, opts) do

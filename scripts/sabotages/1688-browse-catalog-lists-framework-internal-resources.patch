@@ -5,15 +5,15 @@
 # TEST_FILES: test/ai/catalog_runtime_test.exs
 # MUST_FAIL: RED: a catalogue built with exclude_internal: true leaves out framework-internal resources
 diff --git a/samen_core/lib/samen/ai/catalog.ex b/samen_core/lib/samen/ai/catalog.ex
-index 5a8894a8..53a83bd1 100644
+index 5c1b9dc0..3bdf978c 100644
 --- a/samen_core/lib/samen/ai/catalog.ex
 +++ b/samen_core/lib/samen/ai/catalog.ex
-@@ -230,7 +230,7 @@ defmodule Samen.AI.Catalog do
-       end
- 
+@@ -222,7 +222,7 @@ defmodule Samen.AI.Catalog do
+   def schema_result(opts \\ []) do
+     all = resources(opts)
      # `exclude_internal: true`: leave out the resources declared `internal: true`.
--    if Keyword.get(opts, :exclude_internal, false), do: Enum.reject(all, &internal?/1), else: all
-+    if Keyword.get(opts, :exclude_internal, false), do: Enum.reject(all, &(not is_atom(&1))), else: all
-   end
- 
-   # A malformed entry is not internal: `dict/1` degrades it to an absent table on its own.
+-    shown = if Keyword.get(opts, :exclude_internal, false), do: Enum.reject(all, &internal?/1), else: all
++    shown = if Keyword.get(opts, :exclude_internal, false), do: Enum.reject(all, &(not is_atom(&1))), else: all
+     {:ok, dict(shown, Synonyms.app_names(all))}
+   rescue
+     e ->

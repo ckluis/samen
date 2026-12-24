@@ -1,0 +1,19 @@
+# SABOTAGE: Before a version is retired, the keepers are asked for a copy of the key a key service holds
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_rotation_test.exs
+# MUST_FAIL: a service that has wrapped nothing yet asks no keeper for its copy
+diff --git a/samen_core/lib/samen/kms/rotation.ex b/samen_core/lib/samen/kms/rotation.ex
+index 1bb6d151..5bc536c7 100644
+--- a/samen_core/lib/samen/kms/rotation.ex
++++ b/samen_core/lib/samen/kms/rotation.ex
+@@ -314,7 +314,7 @@ defmodule Samen.Kms.Rotation do
+   defp not_shown(versions, current, version) do
+     for v <- versions, v.kept_by == :people, v.version != version, v.version == current or v.people + v.own > 0, missing = @holders -- for(%{stored_at: %DateTime{}} = c <- v.copies, do: c.holder), missing != [] do
+       {:copies_not_shown, v.version, missing}
+-    end ++ if(Enum.any?(versions, &(&1.version == current)) or Wrapper.kept_by(current) == :service, do: [], else: [{:copies_not_shown, current, @holders}])
++    end ++ if(Enum.any?(versions, &(&1.version == current)), do: [], else: [{:copies_not_shown, current, @holders}])
+   end
+ 
+   defp not_destroyed(found) do

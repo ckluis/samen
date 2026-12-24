@@ -37,6 +37,7 @@ mix samen.gen.app --module Widgetco --prefix wg --abbrev wid
 | `--web` / `--no-web` | no | emit the web layer — **ON by default** (ADR-022): the `*_web/` tree, the Primitives + Operator mounts, samen_web/phoenix deps, endpoint config. `--no-web` alone is the same as `--headless`. |
 | `--api` / `--no-api` | no | emit the public `/api/v1` JSON:API layer — **ON by default, follows `--web`** (WS-D D3): `*_web/api/{router,endpoint,key_auth_plug}.ex`, a deny-by-default allowlist + bounded `:api_read`, the API red-path tests, the `api_contract.v1.json` snapshot + ci.sh step. REQUIRES the web layer. |
 | `--deploy` | no | emit the fail-honest deploy layer — **OFF by default** (WS-D D10 / ADR-024): `fly.toml`, `Dockerfile`, `rel/env.sh.eex`, `release.ex`, a fail-closed `runtime.exs`, and a runbook with an explicit operator-TODO. Compiles/parses; does NOT claim a live deploy. REQUIRES the web layer. |
+| `--key-store` | no | where the vault keeps each person's key: `file` (default), a protected folder outside the database, or `database`, the managed key store ([ADR-057](../adr/ADR-057-managed-key-store.md)): in the app's database, encrypted under the master key in `SAMEN_KMS_MASTER_KEYS`. `database` adds one migration, a gate step and a runbook section on the master key. Works with every other switch. |
 | `--modules` | no | comma-separated framework END-USER surfaces to ALSO mount + surface as a menu (WS-E): `files`, `search`, `csv`, `settings`, `billing` (mountable at ≈0 LOC), `chat` (documented-with-prerequisite). See [Mountable surfaces](#mountable-surfaces--the---modules-menu). OFF by default — omitting it leaves the output byte-for-byte unchanged. Requires the web layer. |
 | `--billing` | no | the payment provider organisations pay the app through: `stripe`. Emits the plans (`lib/<app>/plans.ex`), `mix <app>.plans.sync`, the page `/plan`, `POST /webhooks/:provider` and `test/plans_test.exs`. See [Plans and payments](#plans-and-payments--the---billing-option). OFF by default. Requires the web layer. |
 | `--headless` | no | the escape hatch: all product layers off (`--no-web --no-api`), reproducing the original 26-file data-only output exactly. Conflicts with an explicit `--web`/`--api`/`--deploy`/`--modules`/`--billing`. |
@@ -117,7 +118,7 @@ mix samen.gen.agent --scope Support --name Triage --tools search_records,fetch_r
 It writes the agent module and a test that needs no database. The app's first agent also sets up what every agent runs on:
 
 - `Samen.AI.Domain` in the app's `ash_domains` and in `:host_domains`;
-- the seven `:samen_ai_*_repo` keys, the `ai_agent_write` approval kind and, in an app with an `Operator` mount, `approver_membership`;
+- the seven `:samen_ai_*_repo` keys, the `ai_agent_write` approval kind and, in an app with an `Operator` mount, `Samen.Identity.ActiveMember, membership:`;
 - one migration that delegates to `Samen.AI.Migration`, unless a migration of the app already creates these tables.
 
 A second agent changes none of these. If `config/config.exs` was edited so far that an item has no place to go, the command names the

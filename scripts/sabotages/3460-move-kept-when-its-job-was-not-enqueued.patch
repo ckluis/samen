@@ -5,13 +5,13 @@
 # TEST_FILES: test/automation/advance_test.exs
 # MUST_FAIL: a job that cannot be enqueued takes the move back
 diff --git a/samen_core/lib/samen/automation/advance.ex b/samen_core/lib/samen/automation/advance.ex
-index ade15643..e2f2536b 100644
+index be8f8c12..87b04d0b 100644
 --- a/samen_core/lib/samen/automation/advance.ex
 +++ b/samen_core/lib/samen/automation/advance.ex
-@@ -152,7 +152,7 @@ defmodule Samen.Automation.Advance do
-       with {:ok, moved} <- update_run(run, move),
+@@ -187,7 +187,7 @@ defmodule Samen.Automation.Advance do
             {:ok, _transition} <- record(wiring, run, moved, move),
             {:ok, _audit} <- audit(repo, run, moved, move),
+            :ok <- Decide.withdraw(run, move.opts[:actor_id]),
 -           {:ok, _job} <- enqueue(move.next_job.(moved)) do
 +           _job <- enqueue(move.next_job.(moved)) do
          moved

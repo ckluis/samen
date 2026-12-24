@@ -5,15 +5,15 @@
 # TEST_FILES: test/automation/steps_test.exs
 # MUST_FAIL: the dry run counts, names what does not convert by id and reason
 diff --git a/samen_core/lib/samen/automation/convert.ex b/samen_core/lib/samen/automation/convert.ex
-index d7f3b91..7aa752d 100644
+index dc7856da..607dbe12 100644
 --- a/samen_core/lib/samen/automation/convert.ex
 +++ b/samen_core/lib/samen/automation/convert.ex
-@@ -36,7 +36,7 @@ defmodule Samen.Automation.Convert do
+@@ -109,7 +109,7 @@ defmodule Samen.Automation.Convert do
  
-     with {:ok, %{steps: steps, unknown: unknown}} <- form(workflow),
-          :ok <- Steps.Validate.shape(steps) do
--      rows = for %{position: position} <- unknown, do: row(workflow, "action #{position} is of a kind this app does not register; it is kept")
-+      rows = for %{position: position, kind: kind} <- unknown, do: row(workflow, "action #{position} #{kind} is of a kind this app does not register; it is kept")
-       %{report | converts: report.converts + 1, unknown: Enum.reverse(rows) ++ report.unknown}
-     else
-       {:error, [problem | _]} -> %{report | refused: [row(workflow, Steps.Validate.message(problem)) | report.refused]}
+     case form(workflow) do
+       {:ok, %{steps: steps, unknown: unknown}} ->
+-        rows = for %{position: position} <- unknown, do: row(workflow, "action #{position} is of a kind this app does not register; it is kept")
++        rows = for %{position: position, kind: kind} <- unknown, do: row(workflow, "action #{position} #{kind} is of a kind this app does not register; it is kept")
+         current = if current?(workflow, steps), do: 1, else: 0
+         %{report | converts: report.converts + 1, current: report.current + current, unknown: Enum.reverse(rows) ++ report.unknown}
+ 

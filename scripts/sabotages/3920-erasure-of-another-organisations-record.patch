@@ -1,0 +1,19 @@
+# SABOTAGE: An organisation asks for the erasure of a record that is not its own
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/erasure/requests_test.exs
+# MUST_FAIL: is refused for a record of another organisation and an unknown one alike, and nothing is written
+diff --git a/samen_core/lib/samen/erasure/requests.ex b/samen_core/lib/samen/erasure/requests.ex
+index 35c2e6eb..ab91a6ff 100644
+--- a/samen_core/lib/samen/erasure/requests.ex
++++ b/samen_core/lib/samen/erasure/requests.ex
+@@ -80,7 +80,7 @@ defmodule Samen.Erasure.Requests do
+ 
+     case Records.locate(subject_id, org_id, repo, resources) do
+       {:error, :subject_not_in_org} ->
+-        {:error, :not_found}
++        :ok
+ 
+       {:ok, %{organization: %{checked: false, reason: :record_without_organization}}} ->
+         {:error, :owner_unknown}

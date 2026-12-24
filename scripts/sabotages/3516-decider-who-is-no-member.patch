@@ -1,0 +1,19 @@
+# SABOTAGE: somebody without an active membership takes the decision
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/decide_test.exs
+# MUST_FAIL: who is no active member any more is refused
+diff --git a/samen_core/lib/samen/automation/decide.ex b/samen_core/lib/samen/automation/decide.ex
+index df78416d..db980b75 100644
+--- a/samen_core/lib/samen/automation/decide.ex
++++ b/samen_core/lib/samen/automation/decide.ex
+@@ -100,7 +100,7 @@ defmodule Samen.Automation.Decide do
+   defp entitled(%{"config" => config}, person, org_id) do
+     case ActiveMember.resolve(person, to_string(org_id)) do
+       {:ok, %{actor: %{role: role}}} -> if asked?(config, person, role), do: :ok, else: {:error, :forbidden}
+-      {:error, :not_authorized} -> {:error, :forbidden}
++      {:error, :not_authorized} -> :ok
+       {:error, _unresolvable} -> {:error, :unavailable}
+     end
+   end

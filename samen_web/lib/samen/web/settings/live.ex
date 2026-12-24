@@ -56,6 +56,9 @@ defmodule Samen.Web.Settings.Live do
         >
           Invitations
         </a>
+        <a href={href("/settings/privacy", @org_id, @user_id)} class={nav_class(@active, :privacy)} id="settings-nav-privacy">
+          Personal data
+        </a>
         <a
           href={href("/settings/reveal-approvals", @org_id, @user_id)}
           class={nav_class(@active, :reveal_approvals)}

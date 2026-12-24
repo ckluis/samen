@@ -1,0 +1,19 @@
+# SABOTAGE: a workflow is saved that waits for an event its resource does not send
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/event_waits_test.exs
+# MUST_FAIL: a wait for an event of a resource that sends none is refused at the save
+diff --git a/samen_core/lib/samen/automation/steps/validate.ex b/samen_core/lib/samen/automation/steps/validate.ex
+index 04f7aa58..abf5e7ee 100644
+--- a/samen_core/lib/samen/automation/steps/validate.ex
++++ b/samen_core/lib/samen/automation/steps/validate.ex
+@@ -264,7 +264,7 @@ defmodule Samen.Automation.Steps.Validate do
+         step["kind"] == "actions" and SavedCheck.refused(step["config"]["actions"], resource_key) != [] -> :action_refused
+         NonPiiPredicates.check_steps([step], resource_key) != :ok -> :field_not_eligible
+         step["config"]["mode"] == "until" and not date?(step["config"]["attribute"], resource_key) -> :field_not_a_date
+-        step["config"]["mode"] == "event" and not sends?(resource_key, step["config"]["event"]) -> :resource_sends_no_events
++        step["config"]["mode"] == "event" and sends?(resource_key, step["config"]["event"]) == nil -> :resource_sends_no_events
+         Enum.any?(step["outcomes"], & &1["second_person"]) and not Samen.Approvals.configured?() -> :approvals_not_configured
+         true -> nil
+       end

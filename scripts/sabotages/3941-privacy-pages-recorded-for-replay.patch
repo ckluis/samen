@@ -1,0 +1,19 @@
+# SABOTAGE: The pages for export and erasure are recorded for a session replay
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/privacy_page_test.exs
+# MUST_FAIL: none of the pages is recorded for a session replay
+diff --git a/samen_web/lib/samen/web/settings/privacy_page.ex b/samen_web/lib/samen/web/settings/privacy_page.ex
+index 478a92bb..667d259f 100644
+--- a/samen_web/lib/samen/web/settings/privacy_page.ex
++++ b/samen_web/lib/samen/web/settings/privacy_page.ex
+@@ -16,7 +16,7 @@ defmodule Samen.Web.Settings.PrivacyPage do
+ 
+   @doc "The common `mount/3`: `blank` is what the page shows before it loads, and again when its person no longer acts."
+   def mount(params, session, socket, blank) do
+-    socket = socket |> Samen.Web.Live.assign_mount(session) |> Reads.assign_principal(params, session) |> Samen.Web.Replay.Recorder.opt_out()
++    socket = socket |> Samen.Web.Live.assign_mount(session) |> Reads.assign_principal(params, session)
+     mount = socket.assigns[:samen_mount]
+ 
+     socket

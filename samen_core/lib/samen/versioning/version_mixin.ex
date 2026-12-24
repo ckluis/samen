@@ -33,6 +33,8 @@ defmodule Samen.Versioning.VersionMixin do
   construction upstream (the diff is `Ash.Type.dump_to_embedded/2` output, which for a
   `Samen.Type.VaultField` is the token, never plaintext), for both `:changes_only`
   and `:snapshot` modes.
+
+  The catalog text of the table and its fields comes from `Samen.Transformers.VersionMeaning`.
   """
 
   @doc """

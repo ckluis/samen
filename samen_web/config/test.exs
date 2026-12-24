@@ -191,11 +191,11 @@ config :samen_web, Samen.WebTest.AccountFooterSubsetEndpoint,
 # The suite flips it at runtime via `Samen.WebTest.SecurityHost.arm!/0`.
 
 # A5 fold F1 (ADR-047; the A4 verifier's R2): the approver-membership seam pointed at the
-# REAL materialized Identity mount the test support carries, so `Samen.AI.Agent.Approver`'s
+# REAL materialized Identity mount the test support carries, so `Samen.Identity.ActiveMember`'s
 # Ash-RESOURCE path is exercised against a genuine `use Samen.Scopes.Identity` Membership
 # table (samen_core exercises the {module, function} path against a fixture). Test-env only:
 # `Samen.WebTest.Operator` is test-support, and an unwired env must stay fail-closed.
-config :samen_core, Samen.AI.Agent, approver_membership: Samen.Scopes.Identity.Membership
+config :samen_core, Samen.Identity.ActiveMember, membership: Samen.Scopes.Identity.Membership
 
 # The read-failure injection seam (Samen.Web.Reads.Guard): compiled in for THIS app's own test
 # env only, so a test can make one named read fail through the real failure path. Every other

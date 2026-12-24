@@ -115,6 +115,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
       defmodule unquote(module) do
         @moduledoc "Identity.Org — the tenant anchor (doc scope table). No PII, org-less."
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -358,6 +359,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
         (doc scope table `user🔒`). Org-scoped; masked by default.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -525,6 +527,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
         may mutate, and never escalate above their own rank).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -635,6 +638,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
         malleability ladder's bottom rung (config rows) allows.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -725,6 +729,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
         data), but also never rendered.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -924,6 +929,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
         `:revoke` is an admin-gated cancel (org-scoped + `RoleAtLeast(:admin)`).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -1243,6 +1249,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
         code was accepted, so the SAME code cannot verify twice.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -1382,6 +1389,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
         reachable only through the auth module's governed mint/consume actions.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -1532,6 +1540,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
         internal writes), never a tenant read policy or `json_api`/`show_fields`.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -1702,6 +1711,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
         the mount migration) makes one IdP subject map to at most one Credential.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -1825,6 +1835,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
         vault/PII write guards apply regardless.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,

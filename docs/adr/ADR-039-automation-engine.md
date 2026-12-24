@@ -55,7 +55,7 @@ Materialized per-host by the ADR-004 convention; abbrevs allocated **only** thro
 |---|---|---|---|
 | `Automation.Workflow` | T39 | E1 rule definition | `name`, `status` (enum `draft\|active\|paused`), `trigger_kind` (enum `resource_event\|schedule\|manual`), `resource_key` (catalog key of the target resource), `event` (enum `created\|updated\|destroyed`, resource_event only), `schedule_cron` (bounded cron string, schedule only), `next_fire_at` (utc, schedule only), `conditions` (bounded jsonb, §4.4), `actions` (ordered bounded jsonb of action configs, §5), `owner_id` (bounded FK — the execution principal, §4.5), `disabled_by_operator_at` + `disabled_reason` (enum, §8.4), `webhook_secret` (`public?: false`, §5.3) |
 | `Automation.Run` | T42 | E8 run log | `workflow_id`, `dispatch_key` (unique, §4.6), `state` (AshStateMachine, §8.1), `trigger_kind`, `subject_ref` (object ref string), `depth`, `outcome` (bounded jsonb: per-action `{index, kind, status, error_kind}` — enums/ids only), `started_at`, `finished_at`, `duration_ms`, `error_kind` (bounded enum), `definition` + `definition_digest` (the pinned definition this run executed, §8.5 — non-PII rule structure) |
-| `Automation.Transition` | ADR-061 | History of the runs | `run_id` + `seq` (unique), `from_state`, `to_state`, `from_step`, `to_step`, `outcome`, `cause` (enum `click\|clock\|event\|engine`), `actor_id`; append-only, ids and enums only |
+| `Automation.Transition` | ADR-061 | History of the runs | `run_id` + `seq` (unique), `from_state`, `to_state`, `from_step`, `to_step`, `outcome`, `cause` (enum `click\|clock\|event\|engine`), `actor_id`, 🔒 `note` (vault-routed, ADR-061 D29); append-only |
 | `Automation.Reminder` | T41 | E4 | `recipient_id`, `subject_ref`, `remind_at`, `note` 🔒 (vault-routed `pii_attribute`, §6.2), `source` (enum `user\|automation\|system`), `state` (enum `scheduled\|sent\|cancelled`), `sent_at` |
 | `Automation.Escalation` | T41 | E5 | `kind` (bounded string: `"sla_breach"\|"dunning"\|"automation"\|host-registered`), `dedupe_key`, `subject_ref`, `deadline_at`, `chain` (bounded jsonb, §7.2), `current_step`, `next_action_at`, `state` (AshStateMachine, §7.1), `resolved_at` |
 
@@ -121,8 +121,9 @@ Three kinds, one pipeline:
    expression or trigger changed, and when it becomes active after its stored time passed. A
    new or changed expression that cannot be read is refused.
 3. **`manual`** — the builder's "Run now" (also the test-run affordance). Requires
-   workflow-edit permission; same pipeline, `trigger_kind: :manual`. It starts the workflow
-   without a record: choosing one is not built. A draft, a paused or a stopped workflow is
+   workflow-edit permission; same pipeline, `trigger_kind: :manual`. The button starts
+   the workflow without a record. `trigger_manual/2` with a `record_id` starts it on one: the record is read in the
+   organisation, as the person when a `scope:` is given, and nothing is enqueued when it is not there. A draft, a paused or a stopped workflow is
    refused with the reason, and nothing is enqueued.
 
 ### 4.2 Resource-event capture — transactional, non-PII envelope
@@ -134,7 +135,7 @@ after-commit gap can lose it. The envelope (job args) is non-PII **by constructi
 
 ```elixir
 %{org_id, resource_key, event, record_id, changed: [attribute_names], event_id,
-  depth, chain: [workflow_ids]}   # ids/atoms/names only — NO attribute values
+  at, depth, chain: [workflow_ids]}   # ids/atoms/names only — NO attribute values
 ```
 
 Attribute *names* are catalog metadata, not data. Values are never serialized into
@@ -143,6 +144,10 @@ capture queries the host Workflow resource, in the write's transaction, for an a
 matching org+resource+event (`status == :active`, not operator-killed, `limit 1`) and inserts
 **nothing** when none matches. There is no cached index: the query is the authority, and a
 query error degrades to "no match" so a broken scan never rolls back the tenant write.
+
+The resources that send events are the ones the app lists in `event_resources`, or that name the change themselves
+(ADR-061 D24); the kernel's own resources send none unless the app lists them. The same capture wakes the runs
+that wait for the record (ADR-061 D23).
 
 ### 4.3 Schedule dispatch
 
@@ -239,15 +244,16 @@ Three guards, all recorded as skipped runs (visible in E8, never silent):
    `:depth_exceeded`. Chains of A→B→C→D are legitimate; unbounded cascades are not.
 3. **Rate breaker (T42)** — more than 60 runs/workflow/minute (config-tunable) auto-trips the
    operator kill-switch: `disabled_by_operator_at` set with `disabled_reason: :rate_tripped`,
-   tenant sees the tripped state in the builder. Re-arming is an explicit operator action,
-   never automatic. A notification of the trip, and re-arming by the tenant's owner, are not
-   built.
+   tenant sees the tripped state in the builder. The organisation's admins get a notification.
+   Re-arming is an explicit action, never automatic: the operator's, or for a rate trip an
+   admin's of the organisation (the Workflow's `:rearm`, on the builder). An admin cannot
+   re-arm what the operator stopped.
 
 ### 4.8 Timers: installation, overdue work, lost jobs
 
 **Installation.** `Samen.Jobs.install_defaults/1` adds the scheduler of every trigger with a
 `scheduler_cron` on the resources of `:host_domains` to the Oban crontab (`Samen.Jobs.Triggers`):
-schedules, reminders, escalations, outreach sequences and the agent run's watchdogs. A scheduler the
+schedules, waiting workflow runs, reminders, escalations, outreach sequences and the agent run's watchdogs. A scheduler the
 host lists itself stays as the host wrote it and is not added again; `plugins: false` installs nothing.
 
 **Overdue work is held.** A scan leaves alone a row that fell due more than 24 hours ago
@@ -510,7 +516,7 @@ Two independent switches, both audited:
 
 Dispatch requires `status == :active AND disabled_by_operator_at IS NULL`. Enforcement is
 **double-checked**: at dispatch (no new runs enqueued) and again at the start of every step (already
-queued runs of a killed rule finalize `skipped / :killed`) — a kill takes effect within at
+queued runs of a killed rule finalize `skipped / :killed`; a run that has begun is held, ADR-061 §6) — a kill takes effect within at
 most one in-flight run, and killed-while-queued work is visible in the log, never silently
 dropped. Other workflows are unaffected (T42 c2 control). Switch flips write audit events;
 re-arming is explicit (§4.7).

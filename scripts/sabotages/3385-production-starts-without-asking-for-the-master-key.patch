@@ -1,0 +1,20 @@
+# SABOTAGE: The managed key store reports itself ready in production without asking its wrapper, so a build 
+#   with no master key goes on to start
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_start_check_test.exs
+# MUST_FAIL: that a production build refuses is refused before the database starts, naming the variable and the command
+diff --git a/samen_core/lib/samen/kms/database_backed.ex b/samen_core/lib/samen/kms/database_backed.ex
+index 8083e68f..e8d259f4 100644
+--- a/samen_core/lib/samen/kms/database_backed.ex
++++ b/samen_core/lib/samen/kms/database_backed.ex
+@@ -74,7 +74,7 @@ defmodule Samen.Kms.DatabaseBacked do
+ 
+   @doc "Production readiness, asked before the database starts: the wrapper's own. What is in the database is `start_check/1`'s."
+   @spec prod_readiness(keyword()) :: :ok | {:error, atom(), String.t()}
+-  def prod_readiness(opts \\ []), do: Wrapper.configured().readiness(opts)
++  def prod_readiness(_opts \\ []), do: :ok
+ 
+   @impl true
+   def store_words do

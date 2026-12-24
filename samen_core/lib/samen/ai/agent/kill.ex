@@ -39,6 +39,7 @@ defmodule Samen.AI.Agent.Kill do
   a tenant can see that ITS OWN agent is stopped and never another org's.
   """
   use Samen.Resource,
+    framework: true,
     otp_app: :samen_core,
     domain: Samen.AI.Domain,
     data_layer: AshPostgres.DataLayer,

@@ -3,7 +3,8 @@ defmodule Samen.Kms.DatabaseBacked do
   The managed key store (ADR-057): a `Samen.Kms` adapter that keeps each subject's key, wrapped, in the app's own database, and
   no master key anywhere in it. The master keys are the wrapper's (`Samen.Kms.Wrapper`, by default the environment's keyring).
 
-  **A production build refuses this adapter** (`prod_readiness/1`). The master key is changed by `Samen.Kms.Rotation`.
+  A production build starts on it with master keys it can read (`prod_readiness/1`). `mix samen.gen.app --key-store database` makes
+  an app on it. The master key is changed by `Samen.Kms.Rotation`.
 
   ## What erasing means here
 
@@ -71,13 +72,9 @@ defmodule Samen.Kms.DatabaseBacked do
 
   @quiet [log: false, telemetry_event: nil]
 
-  @doc "Production readiness, asked before the database starts: the wrapper's own, and then a production build refuses this adapter."
-  @spec prod_readiness(keyword()) :: {:error, atom(), String.t()}
-  def prod_readiness(opts \\ []) do
-    with :ok <- Wrapper.configured().readiness(opts) do
-      {:error, :not_released, "Samen.Kms.DatabaseBacked is not released for production: generated apps, their release and the restore drills do not cover it yet."}
-    end
-  end
+  @doc "Production readiness, asked before the database starts: the wrapper's own. What is in the database is `start_check/1`'s."
+  @spec prod_readiness(keyword()) :: :ok | {:error, atom(), String.t()}
+  def prod_readiness(opts \\ []), do: Wrapper.configured().readiness(opts)
 
   @impl true
   def store_words do
@@ -174,7 +171,7 @@ defmodule Samen.Kms.DatabaseBacked do
   # `:ok` when `copy`, the copy of `version` that a person keeps, opens the check value recorded for it
   def copy_opens(repo, version, copy) do
     with {:ok, check} <- check_value(repo, version) || {:error, :unknown_version},
-         {:ok, @check_constant} <- Wrapper.configured().unwrap_with_copy(copy, @check_subject, version, check),
+         {:ok, @check_constant} <- Wrapper.open_with_copy(copy, @check_subject, version, check),
          do: :ok
   end
 

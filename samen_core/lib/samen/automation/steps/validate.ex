@@ -11,7 +11,12 @@ defmodule Samen.Automation.Steps.Validate do
     * more than 25 steps, 10 actions in a step or 6 choices, and a wait of more than 365 days;
     * an action its own `c:Samen.Automation.Action.validate/2` refuses (`Samen.Automation.SavedCheck`);
     * a condition, a wait or an interpolation on a field that is not condition-eligible
-      (`Samen.Automation.NonPiiPredicates`), wherever in the steps it stands.
+      (`Samen.Automation.NonPiiPredicates`), wherever in the steps it stands, and a wait for a field that holds no date;
+    * a wait for an event the resource does not send (`Samen.Automation.EventSources`);
+    * a choice for two persons in an app without approvals (`Samen.Approvals`).
+
+  A save also refuses a step for a named person who is not an active member of the workflow's organisation
+  (`Samen.Identity.ActiveMember`). Somebody who leaves later is refused when they decide.
 
   `shape/1` judges the first four only. The conversion of stored workflows uses it: an action that a save would refuse
   today is kept and reported there, not refused.
@@ -20,6 +25,7 @@ defmodule Samen.Automation.Steps.Validate do
   """
   use Ash.Resource.Validation
 
+  alias Samen.Identity.ActiveMember
   alias Samen.Automation.{Condition, NonPiiPredicates, SavedCheck, Steps}
 
   @max_steps 25
@@ -30,7 +36,8 @@ defmodule Samen.Automation.Steps.Validate do
   @key ~r/\A[a-z][a-z0-9_]{0,39}\z/
 
   @fixed_outcomes %{"actions" => ["failed", "ok"], "condition" => ["false", "true"]}
-  @events ["created", "updated", "destroyed"]
+  # The record is there when a run begins, so its creation is no event to wait for.
+  @events ["updated", "destroyed"]
   @roles ["member", "admin", "owner"]
 
   @type problem :: %{step: pos_integer() | nil, reason: atom()}
@@ -42,10 +49,40 @@ defmodule Samen.Automation.Steps.Validate do
     if is_nil(steps) or changeset.context[:automation_steps_of_list] == steps or not judged?(changeset) do
       :ok
     else
-      case check(steps, Ash.Changeset.get_attribute(changeset, :resource_key)) do
-        :ok -> :ok
+      with :ok <- check(steps, Ash.Changeset.get_attribute(changeset, :resource_key)), :ok <- people(steps, changeset) do
+        :ok
+      else
         {:error, [problem | _]} -> {:error, field: :steps, message: message(problem)}
       end
+    end
+  end
+
+  defp people(steps, changeset) do
+    case for(%{"config" => %{"user_id" => id}} <- steps, do: id) do
+      [] ->
+        :ok
+
+      _named ->
+        org_id = org_id(changeset)
+
+        steps
+        |> each(&if(is_map_key(&1["config"], "user_id"), do: member_problem(&1["config"]["user_id"], org_id)))
+        |> result()
+    end
+  end
+
+  defp member_problem(user_id, org_id) do
+    case ActiveMember.resolve(user_id, org_id) do
+      {:ok, _member} -> nil
+      {:error, :not_authorized} -> :not_a_member
+      {:error, _unresolvable} -> :member_not_checked
+    end
+  end
+
+  defp org_id(changeset) do
+    case Ash.Changeset.get_attribute(changeset, :org_id) do
+      %Ash.NotLoaded{} -> changeset.data |> Ash.load!([:org_id], reuse_values?: true, authorize?: false) |> Map.get(:org_id) |> to_string()
+      org_id -> to_string(org_id)
     end
   end
 
@@ -155,12 +192,13 @@ defmodule Samen.Automation.Steps.Validate do
     cond do
       nil in keys -> :invalid_outcome
       Enum.uniq(keys) != keys -> :duplicate_outcome
+      Enum.any?(outcomes, &(&1["second_person"] && (not is_map_key(config, "role") or &1["key"] == "timeout"))) -> :invalid_second_person
       true -> keys_problem(kind, config, Enum.sort(keys))
     end
   end
 
   defp outcome_key(%{"key" => key, "to" => to} = outcome) when is_binary(key) and is_binary(to) do
-    if key =~ @key and text?(outcome["label"], 80) and Map.keys(outcome) -- ["key", "label", "to"] == [], do: key
+    if key =~ @key and text?(outcome["label"], 80) and is_boolean(Map.get(outcome, "second_person", false)) and Map.keys(outcome) -- ["key", "label", "to", "second_person"] == [], do: key
   end
 
   defp outcome_key(_not_an_outcome), do: nil
@@ -226,8 +264,29 @@ defmodule Samen.Automation.Steps.Validate do
       cond do
         step["kind"] == "actions" and SavedCheck.refused(step["config"]["actions"], resource_key) != [] -> :action_refused
         NonPiiPredicates.check_steps([step], resource_key) != :ok -> :field_not_eligible
+        step["config"]["mode"] == "until" and not date?(step["config"]["attribute"], resource_key) -> :field_not_a_date
+        step["config"]["mode"] == "event" and not sends?(resource_key, step["config"]["event"]) -> :resource_sends_no_events
+        Enum.any?(step["outcomes"], & &1["second_person"]) and not Samen.Approvals.configured?() -> :approvals_not_configured
         true -> nil
       end
     end)
+  end
+
+  defp sends?(resource_key, event) do
+    case Samen.Suite.Names.resolve(resource_key) do
+      {:ok, resource} -> Samen.Automation.EventSources.sends?(resource, event)
+      _unknown -> false
+    end
+  end
+
+  @dates [Ash.Type.Date, Ash.Type.DateTime, Ash.Type.UtcDatetime, Ash.Type.UtcDatetimeUsec, Ash.Type.NaiveDatetime]
+
+  defp date?(name, resource_key) do
+    with {:ok, resource} <- Samen.Suite.Names.resolve(resource_key),
+         %{type: type} <- Ash.Resource.Info.attribute(resource, name) do
+      type in @dates
+    else
+      _unknown -> false
+    end
   end
 end

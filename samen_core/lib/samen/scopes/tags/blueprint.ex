@@ -77,6 +77,7 @@ defmodule Samen.Scopes.Tags.Blueprint do
         enum (spec-questions c7 — never free hex). Archivable (ADR-040 §5.9). No PII.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -84,19 +85,34 @@ defmodule Samen.Scopes.Tags.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true
 
+        resource do
+          description(
+            "A reusable coloured label an organization attaches to records through taggings. Archivable. Creating, updating and destroying need the member role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["label"])
+        end
+
         postgres do
           table("#{unquote(abbrev)}_tag")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:name, :string, public?: true, allow_nil?: false)
+          attribute(:name, :string,
+            public?: true,
+            allow_nil?: false,
+            description: "Text of the label, such as vip. Two live (not archived) tags of one organization cannot share the exact text, by a database index; two organizations may."
+          )
 
           # Bounded palette (c7: "not free hex") — inline enum, matching every other
           # enum in this codebase (Ticket.status/.priority, Agent.role, ...).
           attribute(:color, :atom,
             public?: true,
             default: :gray,
+            description: "Colour the tag is shown in, chosen from a fixed palette rather than free hex values; gray by default.",
             constraints: [
               one_of: [:gray, :red, :orange, :yellow, :green, :teal, :blue, :purple, :pink]
             ]
@@ -141,11 +157,22 @@ defmodule Samen.Scopes.Tags.Blueprint do
         a real destroy). Unique per (tag, subject) — host migration.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
+
+        resource do
+          description(
+            "One attachment of a tag to one object, anchored by subject key and id. Creating and destroying need the member role; reads are limited to the actor's own organization. A tag attaches to a given object once, by a database index."
+          )
+        end
+
+        meaning do
+          synonyms(["tag attachment"])
+        end
 
         postgres do
           table("#{unquote(abbrev)}_tagging")
@@ -157,12 +184,22 @@ defmodule Samen.Scopes.Tags.Blueprint do
           # Samen.Scopes.Docs.{Doc,Note}) — CRM/host-agnostic, never a belongs_to.
           # Checked in the resource by `Samen.Policy.SubjectInOrg` (a known resource, a row of
           # this organisation), and again at the samen_web write boundary (Samen.Web.Tags.attach/5).
-          attribute(:subject_key, :string, public?: true, allow_nil?: false)
-          attribute(:subject_id, :uuid, public?: true, allow_nil?: false)
+          attribute(:subject_key, :string,
+            public?: true,
+            allow_nil?: false,
+            description: "Names the kind of object tagged, as its object-reference key such as crm.person; with subject_id it points at the tagged row without a foreign key."
+          )
+
+          attribute(:subject_id, :uuid,
+            public?: true,
+            allow_nil?: false,
+            description: "Id of the tagged object, of the kind named by subject_key. A create is refused unless that row exists in the same organization and is not archived."
+          )
         end
 
         relationships do
           belongs_to :tag, unquote(tag_mod) do
+            description("The tag attached to the object; required, and a create is refused unless the tag belongs to the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(false)

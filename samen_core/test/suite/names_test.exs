@@ -174,6 +174,21 @@ defmodule Samen.Suite.NamesTest do
       assert Names.current(SamenCore.Support.EmbeddingsDomain.Article) == SamenCore.Support.SuiteFixture.Article
       assert Names.current(SamenCore.Support.EmbeddingsDomain.Other) == SamenCore.Support.EmbeddingsDomain.Other
     end
+
+    test "a domain serves its own resources and those of the suite adopted from it, and no other domain does" do
+      assert Names.domains(EmbeddingsDomain) == [EmbeddingsDomain]
+      SuiteFixture.run!()
+      assert Names.domains(EmbeddingsDomain) == [EmbeddingsDomain, SuiteFixture]
+      assert Names.domains(SamenCore.Support.Crm) == [SamenCore.Support.Crm]
+      assert Names.domains(SuiteFixture) == [SuiteFixture]
+    end
+
+    test "a namespace and a name are modules: a text is refused on either side" do
+      SuiteFixture.run!()
+      assert Names.resource(EmbeddingsDomain, Article) == SuiteFixture.Article
+      assert_raise FunctionClauseError, fn -> Names.resource(EmbeddingsDomain, "Article") end
+      assert_raise FunctionClauseError, fn -> Names.resource("SamenCore.Support.EmbeddingsDomain", Article) end
+    end
   end
 
   describe "what a stored name means" do

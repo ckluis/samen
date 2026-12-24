@@ -1,0 +1,19 @@
+# SABOTAGE: the conversion writes over a workflow somebody saved while it ran
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/convert_test.exs
+# MUST_FAIL: a workflow somebody saves while the conversion runs keeps what they saved, and the next call converts the rest
+diff --git a/samen_core/lib/samen/automation/convert.ex b/samen_core/lib/samen/automation/convert.ex
+index dc7856da..e54973d0 100644
+--- a/samen_core/lib/samen/automation/convert.ex
++++ b/samen_core/lib/samen/automation/convert.ex
+@@ -156,7 +156,7 @@ defmodule Samen.Automation.Convert do
+     changeset =
+       if digest,
+         do: Ash.Changeset.filter(changeset, Ash.Expr.expr(steps_from_digest == ^digest)),
+-        else: Ash.Changeset.filter(changeset, Ash.Expr.expr(is_nil(steps_from_digest)))
++        else: Ash.Changeset.filter(changeset, Ash.Expr.expr(not is_nil(id)))
+ 
+     write(changeset, :automation_convert, workflow.org_id)
+   end

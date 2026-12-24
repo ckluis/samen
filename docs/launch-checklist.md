@@ -6,9 +6,8 @@ logs in tomorrow" is a short, bounded list of **operator** tasks — the things 
 labeled as YOUR job because a framework cannot safely own your identity provider, your payment
 keys, your email reputation, or your KMS. This is that list. Walk it top-to-bottom to take a
 vertical live. Each item is a config/secret/provider you bring, wired into a seam that already
-exists, with one exception stated as scope: production key management is bring-your-own
-(section 4). `Samen.Kms.AwsKmsDynamo` is a skeleton, so a production deployment needs a KMS
-adapter you implement or supply until that adapter ships.
+exists. The app's keys are yours to keep (section 4): in a protected folder, or in the database under
+a master key that two people keep or that Amazon's key service holds.
 
 Legend: **[BLOCKER]** = a real tenant cannot safely use the product until this is done ·
 **[HONESTY]** = the boundary is fail-honest today (it refuses rather than lies), so shipping
@@ -69,7 +68,17 @@ The Stripe mirror schema is real; `SyncAdapter.Stub` returns `{:ok, %{stub: true
 
 ## 4 · Secrets & KMS — real key material **[BLOCKER]**
 
-- [ ] **KMS.** Dev uses a file-backed keystore (`priv/dev_keystore/`, gitignored). A production build keeps
+- [ ] **Key store: choose one of two.** The file store (`Samen.Kms.FileBacked`, what a generated app has) keeps each person's key in a
+      protected folder outside the database and needs a durable volume. The managed store (`Samen.Kms.DatabaseBacked`,
+      `mix samen.gen.app --key-store database`, [ADR-057](adr/ADR-057-managed-key-store.md)) needs no volume: each person's key is
+      stored in the database, encrypted under a master key that is kept outside the database and its backups. Its price: database
+      backups made before an erasure still contain that person's key in encrypted form until they expire, and after restoring a
+      backup the erasures made since must be applied again (`kms.after_restore`).
+- [ ] **On the managed store:** make the master key once (`mix samen.kms.generate_master_key`), set `SAMEN_KMS_MASTER_KEYS` in the
+      platform's secret store, and give a full copy to **two people**, who keep it in two places that are not the database provider;
+      each confirms the copy ([secrets rotation](runbooks/secrets-rotation.md) §5). A production build refuses to start without the
+      variable. Declare how long database backups are kept (`config :samen_core, :kms_key_backup_retention_days`).
+- [ ] **On the file store:** dev uses `priv/dev_keystore/` (gitignored). A production build keeps
       its master key in a directory you configure, and refuses to start without it: set `SAMEN_KMS_KEY_DIR`
       to an absolute path on durable storage that is case-sensitive and supports hard links (a mounted volume in a container), owned by the user the app
       runs as, mode 0700, and create the key once with
@@ -82,15 +91,13 @@ The Stripe mirror schema is real; `SyncAdapter.Stub` returns `{:ok, %{stub: true
       declared". `/readyz` answers 503 when the running node's key directory is gone, replaced or incomplete;
       `mix samen.doctor` checks that the configured directory has `master.key` and `subjects/`. An existing deployment moves its directory as described in
       [docs/upgrade/from-v0.1.0.md](upgrade/from-v0.1.0.md), step A9. The file store on a durable volume is
-      the supported single-instance store; a deployment generated with `--deploy` selects the AWS skeleton
-      (`Samen.Kms.AwsKmsDynamo`), which is refused until it is implemented, so production key management
-      there is bring-your-own.
-      **Scope: `Samen.Kms.AwsKmsDynamo` is a skeleton.** It declares itself one (`__kms_skeleton__?/0`), and its
-      real AWS KMS and DynamoDB calls are not wired. `Samen.Kms.assert_prod_adapter_ready!/1`, called at a
-      host's `Application.start/2`, refuses to boot a production host whose `config :samen_core, :kms_adapter`
-      is a skeleton, with an error naming the adapter. Supply a `Samen.Kms` behaviour implementation that meets
-      the ADR-001 §8.2 obligations (listed in the `AwsKmsDynamo` moduledoc) and select it with
-      `config :samen_core, :kms_adapter, YourAdapter`.
+      a supported single-instance store, and the one a deployment generated with `--deploy` selects.
+      **Without a volume:** the managed key store (`Samen.Kms.DatabaseBacked`, ADR-057) keeps the keys in the database, wrapped
+      under a master key two people keep (`mix samen.gen.app --key-store database`). With an AWS account, AWS KMS can hold
+      that master key ([samen_kms_aws](../samen_kms_aws/README.md)). That package was **not yet run against AWS**: run
+      `SAMEN_KMS_AWS_LIVE=1 mix samen.smoke.kms_aws` with your account first. `Samen.Kms.assert_prod_adapter_ready!/1`, called at a
+      host's `Application.start/2`, refuses to boot a production host whose adapter says it is a skeleton
+      (`__kms_skeleton__?/0`) or is not ready, with an error naming what is missing.
 - [ ] **`SECRET_KEY_BASE` / `DATABASE_URL` / `PHX_HOST`.** Injected from the environment by the
       deploy runtime (it raises naming any missing secret). Never commit them.
 - [ ] Confirm `/readyz` returns 200 only when Postgres + the KMS wrapped-DEK store + Oban all
@@ -111,7 +118,7 @@ The Stripe mirror schema is real; `SyncAdapter.Stub` returns `{:ok, %{stub: true
 
 - [ ] **Neon PITR** restore drill (the crypto-shred game-day rehearses the erasure math locally), with `kms.after_restore`
       before the restored database serves people ([runbook](runbooks/pitr-gameday.md) §E step 4).
-- [ ] **KMS key rotation / destruction** rehearsal against the real store.
+- [ ] **KMS key rotation / destruction** rehearsal against the real store (the managed store: [secrets rotation](runbooks/secrets-rotation.md) §5).
 - [ ] **ClickHouse ClickPipes** activation if you use the CDC analytics tier.
 
 ---

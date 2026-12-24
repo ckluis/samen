@@ -1,0 +1,21 @@
+# SABOTAGE: A field of the billing scope has no text.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/billing_catalog_behaviour_test.exs
+# MUST_FAIL: every table, field and relationship of the billing scope says what it holds
+diff --git a/samen_core/lib/samen/scopes/billing/blueprint.ex b/samen_core/lib/samen/scopes/billing/blueprint.ex
+index e451b44b..5515f599 100644
+--- a/samen_core/lib/samen/scopes/billing/blueprint.ex
++++ b/samen_core/lib/samen/scopes/billing/blueprint.ex
+@@ -583,9 +583,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
+           attribute(:hosted_invoice_url, :string, public?: true,
+             description: "Link to the payment provider's own page for the invoice; empty until the provider gives one."
+           )
+-          attribute(:hosted_receipt_url, :string, public?: true,
+-            description: "Link to the payment provider's receipt; empty until the provider gives one."
+-          )
++          attribute(:hosted_receipt_url, :string, public?: true)
+           # T22 mirror-write idempotency marker (the applied event's id) — an
+           # internal bookkeeping field, NOT the Tier-1 `custom` bag (that engine is
+           # a closed-world, org-declared field set; this is a framework-owned

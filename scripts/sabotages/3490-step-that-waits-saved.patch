@@ -1,19 +1,19 @@
-# SABOTAGE: a workflow is saved with a step that nothing runs
+# SABOTAGE: a workflow is saved with a choice for two persons that the app has no approvals for
 #
 # Flips the named test(s).
 # APP: samen_core
-# TEST_FILES: test/automation/engine_steps_test.exs
-# MUST_FAIL: refuses steps no run could follow, and a step that waits
-diff --git a/samen_core/lib/samen/automation/steps/save.ex b/samen_core/lib/samen/automation/steps/save.ex
-index 03696551..a1e7d00c 100644
---- a/samen_core/lib/samen/automation/steps/save.ex
-+++ b/samen_core/lib/samen/automation/steps/save.ex
-@@ -32,7 +32,7 @@ defmodule Samen.Automation.Steps.Save do
-       Steps.Validate.shape(steps) != :ok ->
-         changeset
- 
--      not Steps.runnable?(steps) ->
-+      not is_list(steps) ->
-         Ash.Changeset.add_error(changeset, field: :steps, message: "a step that waits cannot be saved: the engine does not run one yet")
- 
-       is_map_key(changeset.params, "actions") or is_map_key(changeset.params, :actions) ->
+# TEST_FILES: test/automation/decide_test.exs
+# MUST_FAIL: cannot be saved for a named person, for the time limit, or without approvals
+diff --git a/samen_core/lib/samen/automation/steps/validate.ex b/samen_core/lib/samen/automation/steps/validate.ex
+index 04f7aa58..d785c94f 100644
+--- a/samen_core/lib/samen/automation/steps/validate.ex
++++ b/samen_core/lib/samen/automation/steps/validate.ex
+@@ -265,7 +265,7 @@ defmodule Samen.Automation.Steps.Validate do
+         NonPiiPredicates.check_steps([step], resource_key) != :ok -> :field_not_eligible
+         step["config"]["mode"] == "until" and not date?(step["config"]["attribute"], resource_key) -> :field_not_a_date
+         step["config"]["mode"] == "event" and not sends?(resource_key, step["config"]["event"]) -> :resource_sends_no_events
+-        Enum.any?(step["outcomes"], & &1["second_person"]) and not Samen.Approvals.configured?() -> :approvals_not_configured
++        Enum.any?(step["outcomes"], & &1["second_person"]) and is_nil(steps) -> :approvals_not_configured
+         true -> nil
+       end
+     end)

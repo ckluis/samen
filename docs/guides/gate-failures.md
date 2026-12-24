@@ -353,6 +353,17 @@ The empty-discovery variant fails closed on purpose: `email_bidx` + `storage_key
 exist in every host that mounts identity + primitives, so an empty residue set is a broken
 verifier (containment over an empty set is trivially true), never a green line.
 
+**An app that has none of a class.** An app without identity and primitives (`mix samen.gen.app --headless`) has no `_bidx` and no
+`storage_key` column. The task asks the database, which does not depend on what the discovery reads. When every resource's table is
+there and no table has such a column, it prints `<class>: NOT APPLICABLE` and goes on. Otherwise zero fails, and the last line says why:
+
+```text
+The database has them, in tables the discovery did not see: <table>.<column>. Register their domain in :ash_domains.
+These tables are not in the database, so it proves nothing: <table>. Run the migrations.
+No resource with a table was found: configure the app's :ash_domains.
+The database could not be read, so it is not known whether this app has such a column.
+```
+
 ---
 
 ## Step 10 — `mix samen.verify.vault_declared_parity`
@@ -548,7 +559,7 @@ Never add a line to the baseline. **Now described:** an entry you described is s
 `mix samen.verify.catalog_meaning --shrink` and commit the smaller file. **Quality** (fewer than 3 words, over 300 characters,
 TODO/TBD/FIXME, `vt_`, a restatement of the name, an untrimmed text; a synonym that is empty, over 40 characters, repeated in the
 resource, another field's name or label, or another table's label, name or synonym; units over 40 characters or authored on a type
-that fixes its own) is never baselinable: rewrite the text. **No resources / unreadable resource:** the verifier fails closed,
+that fixes its own) is never baselinable: rewrite the text. A framework synonym never clashes with a table of your own: it gives way. **No resources / unreadable resource:** the verifier fails closed,
 so fix the domains config or the resource it names; `--init` and `--shrink` refuse to run in that state. A renamed table makes its old
 entries stale and its new ones new: describe the new table rather than moving the entries. The samen_core ratchet test
 (`catalog_meaning_ratchet_test.exs`) additionally fails a baseline that gained an entry or raised its ceiling against the merge base, a baseline file that is

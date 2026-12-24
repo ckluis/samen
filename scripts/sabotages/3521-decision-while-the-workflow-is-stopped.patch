@@ -1,0 +1,19 @@
+# SABOTAGE: a decision is taken while the workflow is stopped
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/decide_test.exs
+# MUST_FAIL: is not taken while the workflow is stopped or the run is held
+diff --git a/samen_core/lib/samen/automation/decide.ex b/samen_core/lib/samen/automation/decide.ex
+index df78416d..a733f601 100644
+--- a/samen_core/lib/samen/automation/decide.ex
++++ b/samen_core/lib/samen/automation/decide.ex
+@@ -128,7 +128,7 @@ defmodule Samen.Automation.Decide do
+          :ok <- if(run.state == :waiting and run.step_seq == seq, do: :ok, else: {:error, :already_decided}),
+          {:ok, steps} <- steps(run),
+          %{"kind" => "person"} = step <- Enum.find(steps, &(&1["key"] == run.current_step)),
+-         :ok <- if(run.held_at, do: {:error, :held}, else: Engine.may_go_on(run)) do
++         :ok <- if(run.held_at, do: {:error, :held}, else: :ok) do
+       if run.wake_at && DateTime.compare(run.wake_at, DateTime.utc_now()) != :gt, do: {:error, :too_late}, else: {:ok, run, step}
+     else
+       {:error, reason} -> {:error, reason}

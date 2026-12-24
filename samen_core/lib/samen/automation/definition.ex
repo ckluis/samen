@@ -36,8 +36,9 @@ defmodule Samen.Automation.Definition do
   ## What is pinned, and what stays LIVE (ADR-039 §8.4, binding)
 
   Pinned (what the run EXECUTES): `steps` (ADR-061 §2, followed by
-  `Samen.Automation.Engine`), `conditions` (the §4.4 AND-gate) and `resource_key` (which
-  resource the subject is re-read from). `"v" => 2` says that the definition is one of
+  `Samen.Automation.Engine`), `conditions` (the §4.4 AND-gate), `resource_key` (which
+  resource the subject is re-read from) and `event` (what a run that waited still says it was
+  started by). `"v" => 2` says that the definition is one of
   steps. A definition without it was pinned by an earlier release and holds a list of
   `actions`; `with_steps/1` reads it as the one step it is, and the row that stores it is
   never rewritten.
@@ -54,6 +55,10 @@ defmodule Samen.Automation.Definition do
   material, not definition — snapshotting it would copy a secret into `oban_jobs.args`
   and onto every Run row, and a rotated secret must take effect on the next attempt.
   `Samen.Automation.Engine` keeps reading it from the live row into the fire-time `Context`.
+
+  A `webhook` action is pinned with the host (`url_host`) and the SHA-256 (`url_digest`) of its address. The run sends to the
+  address with that digest while the workflow still has it (`webhook_addresses/1`); when it does not, the action fails,
+  `:webhook_address_gone`, and nothing is sent. A definition an earlier release pinned is followed as it is.
 
   ## Non-PII by schema (INV-1; ADR-039 §13 untouched)
 
@@ -100,7 +105,7 @@ defmodule Samen.Automation.Definition do
   def digest_key, do: @digest_key
 
   @doc """
-  The definition snapshot of a workflow: the three fields a run EXECUTES, normalized
+  The definition snapshot of a workflow: the four fields a run EXECUTES, normalized
   to JSON-stable form (string keys, atoms as strings) so the map that travels through
   Oban args and jsonb is byte-identical to the one the digest was taken over.
 
@@ -116,7 +121,26 @@ defmodule Samen.Automation.Definition do
         {:error, _reason} -> nil
       end
 
-    wf |> flat() |> Map.delete("actions") |> Map.merge(%{"v" => 2, "steps" => steps})
+    wf |> flat() |> Map.delete("actions") |> Map.merge(%{"v" => 2, "steps" => named(steps), "event" => normalize(field(wf, :event, nil))})
+  end
+
+  defp named(steps) when is_list(steps), do: Enum.map(steps, &named/1)
+  defp named(%{"kind" => "webhook", "url" => url} = action) when is_binary(url), do: action |> Map.delete("url") |> Map.merge(address(url))
+  defp named(%{"config" => %{"actions" => actions} = config} = step) when is_list(actions), do: %{step | "config" => %{config | "actions" => named(actions)}}
+  defp named(other), do: other
+
+  defp address(url) do
+    host = with {:ok, %URI{host: host}} <- URI.new(url), do: host, else: (_ -> nil)
+    %{"url_host" => host, "url_digest" => address_digest(url)}
+  end
+
+  defp address_digest(url), do: Base.encode16(:crypto.hash(:sha256, url), case: :lower)
+
+  @doc "The webhook addresses a workflow has now, each under the digest a pinned definition names it by."
+  @spec webhook_addresses(map()) :: %{String.t() => String.t()}
+  def webhook_addresses(wf) do
+    in_steps = for %{"config" => %{"actions" => actions}} <- wf |> field(:steps, []) |> normalize(), is_list(actions), action <- actions, do: action
+    for %{"kind" => "webhook", "url" => url} when is_binary(url) <- in_steps ++ List.wrap(flat(wf)["actions"]), into: %{}, do: {address_digest(url), url}
   end
 
   @doc "The fields that say what a workflow does as a list of actions, in the form of `snapshot/1`."

@@ -352,7 +352,7 @@ config :samen_core, Samen.Approvals.Registry,
     "ai_agent_write" => {:tenant, Samen.AI.Agent.WriteProposal}
   }
 
-# ADR-047 A5/A6 (§5.3) — the APPROVER-MEMBERSHIP seam. `Identity.Membership` is
+# ADR-047 A5/A6 (§5.3) — where the app keeps its memberships. `Identity.Membership` is
 # materialized INTO the host namespace (ADR-004), so samen_core cannot name it; the host
 # does. At decision time the clicking principal is resolved against a REAL membership row
 # in the RUN's org (pinned from the durable run row, never a caller argument) and executes
@@ -360,7 +360,7 @@ config :samen_core, Samen.Approvals.Registry,
 # mount `samen_settings_routes`/`samen_auth_routes` use. An UNWIRED host refuses
 # `:approver_unresolvable` (fail-closed); before A6 driftwood WAS that unwired host, so its
 # inherited decision card was structurally non-functional.
-config :samen_core, Samen.AI.Agent, approver_membership: Samen.Scopes.Identity.Membership
+config :samen_core, Samen.Identity.ActiveMember, membership: Samen.Scopes.Identity.Membership
 
 # T155 (ADR-043 §5.2 / §6.3): point the reusable AI-plane resources (mounted via
 # Samen.AI.Domain above) at Driftwood.Repo so Prompt templates + support-reply drafts

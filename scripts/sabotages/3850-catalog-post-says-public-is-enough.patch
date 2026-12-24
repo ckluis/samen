@@ -1,0 +1,19 @@
+# SABOTAGE: The text of an article says that a public draft is shown.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/content_catalog_behaviour_test.exs
+# MUST_FAIL: Post: the public read shows an article only when it is public and published
+diff --git a/samen_core/lib/samen/scopes/cms/blueprint.ex b/samen_core/lib/samen/scopes/cms/blueprint.ex
+index 713a960d..0786d722 100644
+--- a/samen_core/lib/samen/scopes/cms/blueprint.ex
++++ b/samen_core/lib/samen/scopes/cms/blueprint.ex
+@@ -437,7 +437,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
+             public?: true,
+             default: :internal,
+             constraints: [one_of: [:internal, :public]],
+-            description: "Who the article is for, internal by default. The public help pages show an article only when it is public and published."
++            description: "Who the article is for, internal by default. The public help pages show an article when it is public."
+           )
+         end
+ 

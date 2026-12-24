@@ -5,10 +5,10 @@
 # TEST_FILES: test/samen/web/automation_builder_live_test.exs
 # MUST_FAIL: on a workflow that would not run says why and enqueues nothing
 diff --git a/samen_web/lib/samen/web/automation/reads.ex b/samen_web/lib/samen/web/automation/reads.ex
-index eef85351..7a40481d 100644
+index 934a4893..ed5823e1 100644
 --- a/samen_web/lib/samen/web/automation/reads.ex
 +++ b/samen_web/lib/samen/web/automation/reads.ex
-@@ -224,7 +224,7 @@ defmodule Samen.Web.Automation.Reads do
+@@ -243,7 +243,7 @@ defmodule Samen.Web.Automation.Reads do
    no-op, per the fail-honest adapter contract).
    """
    def run_now(_mount, _org_id, %{disabled_by_operator_at: at}) when not is_nil(at), do: {:error, :operator_stopped}
@@ -16,4 +16,4 @@ index eef85351..7a40481d 100644
 +  def run_now(_mount, _org_id, %{status: status}) when status in [:none], do: {:error, status}
  
    def run_now(mount, org_id, %{id: id} = workflow) do
-     Samen.Automation.trigger_manual(
+     start(mount, %{workflow_id: id, org_id: org_id, resource_key: workflow.resource_key, record_id: nil, subject_ref: "samen:workflow:#{id}:manual"}, [])

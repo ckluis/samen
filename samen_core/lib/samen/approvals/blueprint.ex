@@ -79,6 +79,7 @@ defmodule Samen.Approvals.Blueprint do
         rationale; defined via `define_approval/5`, not hand-authored.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,

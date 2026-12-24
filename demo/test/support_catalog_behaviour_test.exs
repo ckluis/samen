@@ -1,0 +1,251 @@
+defmodule Demo.SupportCatalogBehaviourTest do
+  @moduledoc """
+  Catalog text of the support scope, pinned to behaviour.
+
+  Each test reads sentences from demo's live catalog (`Samen.AI.Catalog.schema/0`) and, next to them, runs the real action through
+  the real policy stack on demo's mounted resources. If the code stops doing what a sentence says, the behaviour assertion fails; if
+  the sentence is edited away from the behaviour, the wording assertion fails. Every RED step pairs with a CONTROL.
+  """
+  use Demo.DataCase, async: false
+
+  require Ash.Query
+
+  alias Demo.SupportScope.{Agent, Conversation, Csat, CsatSurveyToken, Macro, Message, Sla, Ticket}
+  alias Samen.Archival
+  alias Samen.Scopes.Support.{CsatSurvey, SlaBreachWorker}
+  alias Samen.AI.Catalog
+
+  defp table(resource) do
+    name = AshPostgres.DataLayer.Info.table(resource)
+    Enum.find(Catalog.schema()["tables"], &(&1["table_name"] == name))
+  end
+
+  defp field(resource, name), do: Enum.find(table(resource)["fields"], &(&1["logical_name"] == name))
+  defp described(resource, name), do: field(resource, name)["description"]
+  defp related(resource, name), do: Enum.find(table(resource)["relationships"], &(&1["name"] == name))["description"]
+  defp resource_text(resource), do: table(resource)["description"]
+
+  defp org, do: Ash.UUID.generate()
+  defp actor(org_id, role), do: %{id: Ash.UUID.generate(), org_id: org_id, role: role, verified?: true, kind: :tenant, plane: :tenant}
+
+  defp create(resource, attrs, actor, action \\ :create),
+    do: resource |> Ash.Changeset.for_create(action, attrs, actor: actor) |> Ash.create(actor: actor)
+
+  defp upd(record, attrs, actor, action \\ :update),
+    do: record |> Ash.Changeset.for_update(action, attrs, actor: actor) |> Ash.update(actor: actor)
+
+  defp mk!(resource, org_id, attrs) do
+    assert {:ok, row} = create(resource, Map.put(attrs, :org_id, org_id), actor(org_id, :admin))
+    row
+  end
+
+  defp ids(resource, actor), do: resource |> Ash.read!(actor: actor) |> Enum.map(& &1.id)
+
+  test "every table, field and relationship of the support scope says what it holds" do
+    for resource <- [Agent, Conversation, Csat, CsatSurveyToken, Macro, Message, Sla, Ticket] do
+      assert is_binary(resource_text(resource)), "#{inspect(resource)} has no text"
+
+      own = Enum.reject(table(resource)["fields"], &(&1["logical_name"] in ~w(id org_id custom inserted_at updated_at archived_at archived_by_id)))
+      refs = for r <- Ash.Resource.Info.relationships(resource), do: to_string(r.source_attribute)
+      assert own != []
+      for f <- own, f["logical_name"] not in refs, do: assert(is_binary(f["description"]), "#{inspect(resource)}.#{f["logical_name"]} has no text")
+      for r <- table(resource)["relationships"], r["name"] != "paper_trail_versions", do: assert(is_binary(r["description"]), "#{inspect(resource)}.#{r["name"]} has no text")
+    end
+  end
+
+  test "Writes need the role each table names and stay in the organization" do
+    a = org()
+    b = org()
+    ticket = mk!(Ticket, a, %{subject: "Printer"})
+    thread = mk!(Conversation, a, %{ticket_id: ticket.id})
+
+    for {resource, lowest, refused, attrs} <- [
+          {Ticket, :member, :viewer, %{subject: "Scanner"}},
+          {Conversation, :member, :viewer, %{ticket_id: ticket.id}},
+          {Csat, :member, :viewer, %{ticket_id: ticket.id, score: 4}},
+          {Sla, :admin, :member, %{name: "standard"}},
+          {Macro, :admin, :member, %{name: "Greeting"}},
+          {Message, :viewer, nil, %{conversation_id: thread.id, body: "Hello"}},
+          {Agent, :viewer, nil, %{handle: "ada"}}
+        ] do
+      assert resource_text(resource) =~ sentence(lowest)
+      attrs = Map.put(attrs, :org_id, a)
+      # RED: the role below, and another organization; CONTROL: the lowest role that may
+      if refused, do: assert({:error, %Ash.Error.Forbidden{}} = create(resource, attrs, actor(a, refused)))
+      assert {:error, _} = create(resource, attrs, actor(b, :admin))
+      assert {:ok, row} = create(resource, attrs, actor(a, lowest))
+      assert row.id in ids(resource, actor(a, :viewer))
+      refute row.id in ids(resource, actor(b, :admin))
+    end
+  end
+
+  defp sentence(:admin), do: "Writes need the admin role; reads are limited to the actor's own organization"
+  defp sentence(:member), do: "Writes need the member role; reads are limited to the actor's own organization"
+  defp sentence(:viewer), do: "Reads and writes are limited to the actor's own organization"
+
+  test "Ticket: resolved_at follows the status, closed_at and the deadline are the app's, and the outside id is unique in the organization" do
+    assert described(Ticket, "resolved_at") =~ "Filled when the status becomes resolved and it is still empty"
+    assert described(Ticket, "closed_at") =~ "a change of the status does not fill it"
+    assert described(Ticket, "sla_breach_at") =~ "Samen does not compute it from the service level. Empty means that no deadline is watched"
+    assert described(Ticket, "external_id") =~ "No two tickets of one organization hold the same one"
+    assert described(Ticket, "status") =~ "open by default"
+    assert described(Ticket, "priority") =~ "normal by default"
+
+    a = org()
+    level = mk!(Sla, a, %{name: "standard"})
+    assert {level.first_response_minutes, level.resolve_minutes} == {60, 480}
+    assert described(Sla, "first_response_minutes") =~ "60 by default"
+    assert described(Sla, "resolve_minutes") =~ "480 by default"
+    assert field(Sla, "resolve_minutes")["units"] == "minutes"
+
+    ticket = mk!(Ticket, a, %{subject: "Printer", external_id: "desk-7", sla_id: level.id})
+    assert %{status: :open, priority: :normal, breached: false, resolved_at: nil, sla_breach_at: nil} = ticket
+
+    {:ok, closed} = upd(ticket, %{status: :closed}, actor(a, :member))
+    assert %{closed_at: nil, resolved_at: nil} = closed
+    {:ok, resolved} = upd(closed, %{status: :resolved}, actor(a, :member))
+    assert %DateTime{} = resolved.resolved_at
+    past = ~U[2026-01-01 00:00:00Z]
+    {:ok, open} = upd(resolved, %{status: :open, resolved_at: past}, actor(a, :member))
+    assert {:ok, %{resolved_at: ^past}} = upd(open, %{status: :resolved}, actor(a, :member))
+
+    # RED: the same outside id in the same organization; CONTROL: in another one
+    assert {:error, _} = create(Ticket, %{org_id: a, subject: "Again", external_id: "desk-7"}, actor(a, :member))
+    b = org()
+    assert {:ok, _} = create(Ticket, %{org_id: b, subject: "Again", external_id: "desk-7"}, actor(b, :member))
+  end
+
+  test "Ticket: the breach flag and the escalation are one step, so the worker flags nothing where no escalation can be opened" do
+    assert described(Ticket, "breached") =~ "false by default. Samen.Scopes.Support.SlaBreachWorker sets it and opens an escalation in one step"
+    assert described(Ticket, "breached") =~ "in an app that schedules it and mounts the automation scope"
+    a = org()
+    late = mk!(Ticket, a, %{subject: "Late", sla_breach_at: DateTime.add(DateTime.utc_now(), -60)})
+
+    # demo mounts no escalations. CONTROL, with them mounted: samen_web's notifications_sources_test.exs flags the ticket
+    # (the witness is held in Demo.AiGroundingCatalogTest)
+    SlaBreachWorker.perform(%Oban.Job{args: %{"repo" => "Demo.Repo", "ticket_abbrev" => "stk"}})
+    refute Ash.get!(Ticket, late.id, actor: actor(a, :viewer)).breached
+  end
+
+  test "Ticket: the archive action takes the conversations and messages along, and restoring brings back exactly those" do
+    assert resource_text(Ticket) =~ "The archive action archives its conversations and messages too"
+    assert related(Ticket, "conversations") =~ "archived and restored with it"
+    assert related(Conversation, "messages") =~ "archived with the ticket"
+
+    a = org()
+    who = actor(a, :member)
+    ticket = mk!(Ticket, a, %{subject: "Printer"})
+    [one, two] = for _ <- 1..2, do: mk!(Conversation, a, %{ticket_id: ticket.id})
+    message = mk!(Message, a, %{conversation_id: one.id, body: "Hello"})
+    other = mk!(Conversation, a, %{ticket_id: mk!(Ticket, a, %{subject: "Other"}).id})
+    {:ok, _} = Archival.archive(two, actor: who)
+
+    {:ok, _} = Archival.archive(ticket, actor: who)
+    assert ids(Conversation, who) == [other.id]
+    refute message.id in ids(Message, who)
+
+    archived = Ticket |> Ash.Query.for_read(:archived) |> Ash.read_one!(actor: who)
+    {:ok, _} = Archival.restore(archived, actor: who)
+    # RED: the one archived on its own before stays archived; CONTROL: the one archived with the ticket is back, with its message
+    assert Enum.sort(ids(Conversation, who)) == Enum.sort([other.id, one.id])
+    assert message.id in ids(Message, who)
+  end
+
+  test "a row of another organization is refused as ticket, conversation, agent or service level" do
+    a = org()
+    b = org()
+    ticket = mk!(Ticket, a, %{subject: "Printer"})
+    foreign = mk!(Ticket, b, %{subject: "Foreign"})
+    thread = mk!(Conversation, a, %{ticket_id: ticket.id})
+
+    for {resource, rel, base, own, other} <- [
+          {Conversation, "ticket", %{}, ticket.id, foreign.id},
+          {Csat, "ticket", %{score: 3}, ticket.id, foreign.id},
+          {Message, "conversation", %{body: "x"}, thread.id, mk!(Conversation, b, %{ticket_id: foreign.id}).id},
+          {Message, "agent", %{body: "x", conversation_id: thread.id}, mk!(Agent, a, %{handle: "a"}).id, mk!(Agent, b, %{handle: "b"}).id},
+          {Csat, "agent", %{score: 3, ticket_id: ticket.id}, mk!(Agent, a, %{handle: "c"}).id, mk!(Agent, b, %{handle: "d"}).id},
+          {Ticket, "sla", %{subject: "x"}, mk!(Sla, a, %{name: "s"}).id, mk!(Sla, b, %{name: "s"}).id}
+        ] do
+      assert related(resource, rel) =~ "a write is refused unless it is in the same organization"
+      key = String.to_existing_atom(rel <> "_id")
+      attrs = Map.put(base, :org_id, a)
+      assert {:error, %Ash.Error.Invalid{}} = create(resource, Map.put(attrs, key, other), actor(a, :admin))
+      assert {:ok, _} = create(resource, Map.put(attrs, key, own), actor(a, :admin))
+    end
+  end
+
+  test "CsatSurveyToken: nobody reads or writes it, and a link works once, for 30 days, with a score from 1 to 5" do
+    assert resource_text(CsatSurveyToken) =~ "a secret that works once and for 30 days, kept as a digest. No person can read or write these rows"
+    assert described(CsatSurveyToken, "consumed_at") =~ "A link that has been answered is refused"
+    assert described(CsatSurveyToken, "sent_at") =~ "empty when nothing was sent"
+    assert described(CsatSurveyToken, "token_digest") =~ "the secret itself is not stored"
+    assert described(Csat, "score") =~ "The survey page accepts whole numbers from 1 to 5"
+
+    a = org()
+    ticket = mk!(Ticket, a, %{subject: "Printer"})
+    mods = %{csat_survey_token: CsatSurveyToken, csat: Csat}
+    secret = "survey-secret-#{System.unique_integer([:positive])}"
+
+    link = fn secret, expires_at ->
+      CsatSurveyToken
+      |> Ash.Changeset.for_create(:create, %{org_id: a}, authorize?: false)
+      |> Ash.Changeset.force_change_attributes(%{ticket_id: ticket.id, token_digest: Samen.Auth.TokenMint.digest(secret), expires_at: expires_at})
+      |> Ash.create!(authorize?: false)
+    end
+
+    in_a_day = DateTime.add(DateTime.utc_now(:second), 86_400)
+    row = link.(secret, in_a_day)
+    refute inspect(row) =~ secret
+
+    # RED: the owner of the organization is refused; CONTROL: the row is there
+    assert {:error, %Ash.Error.Forbidden{}} = Ash.read(CsatSurveyToken, actor: actor(a, :owner))
+    assert {:error, %Ash.Error.Forbidden{}} = create(CsatSurveyToken, %{org_id: a}, actor(a, :owner))
+    assert [%{consumed_at: nil, sent_at: nil}] = CsatSurveyToken |> Ash.Query.filter(ticket_id == ^ticket.id) |> Ash.read!(authorize?: false)
+
+    assert {:error, :invalid_score} = CsatSurvey.respond(mods, secret, 6)
+    assert {:error, :invalid_score} = CsatSurvey.respond(mods, secret, 0)
+    assert {:ok, _} = CsatSurvey.respond(mods, secret, 5, "Quick help")
+    assert {:error, :invalid_token} = CsatSurvey.respond(mods, secret, 5)
+    assert [%{score: 5, channel: :email, comments: "Quick help"}] = Ash.read!(Csat, actor: actor(a, :viewer)) |> Enum.filter(&(&1.ticket_id == ticket.id))
+
+    link.("late", DateTime.add(DateTime.utc_now(:second), -1))
+    assert {:error, :invalid_token} = CsatSurvey.respond(mods, "late", 5)
+
+    # the term: the token a resolved ticket makes ends 30 days ahead
+    {:ok, _} = upd(ticket, %{status: :resolved}, actor(a, :member))
+    ends = CsatSurveyToken |> Ash.Query.filter(ticket_id == ^ticket.id) |> Ash.Query.sort(expires_at: :desc) |> Ash.Query.limit(1) |> Ash.read_one!(authorize?: false)
+    assert DateTime.diff(ends.expires_at, DateTime.utc_now(), :day) in 29..30
+  end
+
+  test "Vault fields: a plain read is masked, and the actor's plane decides what resolving gives" do
+    org_id = org()
+    ticket = mk!(Ticket, org_id, %{subject: "Printer"})
+    thread = mk!(Conversation, org_id, %{ticket_id: ticket.id})
+    message = mk!(Message, org_id, %{conversation_id: thread.id, body: "Zelda cannot print"})
+    agent = mk!(Agent, org_id, %{handle: "ada", full_name: %{first: "Zelda", last: "Quill"}, email: "zelda@example.test"})
+
+    for {row, field, plain} <- [
+          {message, :body, "Zelda cannot print"},
+          {agent, :full_name, "Quill"},
+          {agent, :email, "zelda@example.test"}
+        ] do
+      resource = row.__struct__
+      text = described(resource, to_string(field))
+      assert text =~ "vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution"
+      assert text =~ "AI egress masks it"
+
+      base = %{id: Ash.UUID.generate(), org_id: org_id, role: :admin, kind: :tenant}
+      load = fn actor -> resource |> Ash.Query.filter(id == ^row.id) |> Ash.Query.ensure_selected([field]) |> Ash.read_one!(actor: actor) end
+      resolve = fn actor -> [load.(actor)] |> Samen.Api.PiiResolution.resolve(resource, actor, repo: Demo.Repo) |> hd() |> Map.fetch!(field) end
+
+      raw = Map.fetch!(load.(Map.put(base, :plane, :tenant)), field)
+      assert %Samen.Masked{} = raw
+      refute inspect(raw) =~ plain
+
+      # CONTROL: the tenant plane gets clear text; RED: an operator without a grant gets nothing, an impersonating one the mask
+      assert inspect(resolve.(Map.put(base, :plane, :tenant))) =~ plain
+      assert %Ash.ForbiddenField{} = resolve.(Map.put(base, :plane, :operator))
+      assert %Samen.Masked{} = resolve.(Map.merge(base, %{plane: :operator, impersonation: %{session_id: "s"}}))
+    end
+  end
+end

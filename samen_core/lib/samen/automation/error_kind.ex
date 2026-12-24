@@ -9,8 +9,8 @@ defmodule Samen.Automation.ErrorKind do
   """
 
   @skipped ~w(conditions_unmet invalid_conditions killed loop depth_exceeded rate_tripped owner_unavailable
-    invalid_definition)a
-  @engine ~w(action_failed internal_error raised unknown_action_kind)a
+    invalid_definition already_open too_many_open_runs)a
+  @engine ~w(action_failed internal_error raised unknown_action_kind too_many_moves)a
 
   @actions ~w(
     adapter_unconfigured delivery_failed escalate_failed escalate_unwired https_required incomplete_request
@@ -22,7 +22,7 @@ defmodule Samen.Automation.ErrorKind do
     no_tag_surface no_webhook_secret not_authorized not_configured not_found not_implemented notify_failed
     notify_unwired nxdomain recipient_unresolved record_not_found reminder_failed reminder_unwired send_failed
     sink_in_production socket_closed_remotely ssrf_blocked suppressed tag_create_failed tagging_create_failed timeout
-    tool_failed unauthorized unavailable unknown_resource write_failed
+    tool_failed unauthorized unavailable unknown_resource webhook_address_gone write_failed
   )a
 
   @all @skipped ++ @engine ++ @actions

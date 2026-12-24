@@ -30,6 +30,7 @@ defmodule Samen.AI.SupportReplyDraft do
   `use Samen.Resource`; a vertical adopts the whole operator by mounting `Samen.AI.Domain`.
   """
   use Samen.Resource,
+    framework: true,
     otp_app: :samen_core,
     domain: Samen.AI.Domain,
     data_layer: AshPostgres.DataLayer,

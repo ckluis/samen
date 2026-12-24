@@ -82,6 +82,7 @@ defmodule Samen.Scopes.Outreach.Blueprint do
         `Samen.Sequences.ValidateSteps`. Org-scoped. Admin-gated writes.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -151,6 +152,7 @@ defmodule Samen.Scopes.Outreach.Blueprint do
         pause (spec I2 done-criterion 2).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -430,6 +432,7 @@ defmodule Samen.Scopes.Outreach.Blueprint do
         (tenant plane can READ its own send history, never write it directly).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,

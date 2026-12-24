@@ -116,7 +116,7 @@ defmodule Driftwood.GateA6AgentSliceTest do
   end
 
   # A real member of the org, through driftwood's REAL Identity spine — the same
-  # `Samen.Scopes.Identity.{User,Membership}` rows `approver_membership:` points the kernel at.
+  # `Samen.Scopes.Identity.{User,Membership}` rows `Samen.Identity.ActiveMember` points the kernel at.
   defp member!(org_id, role) do
     user =
       Samen.Scopes.Identity.User

@@ -82,14 +82,19 @@ First response:
 
 ## 4. KMS error rate
 
-The production key store is the file-backed one (`Samen.Kms.FileBacked`): per-subject keys are wrapped by the master
-key in the directory `SAMEN_KMS_KEY_DIR` names. The vault is
+Per-subject keys are wrapped by a master key: on the file store (`Samen.Kms.FileBacked`) the one in the directory `SAMEN_KMS_KEY_DIR`
+names, on the managed store (`Samen.Kms.DatabaseBacked`) the ones in `SAMEN_KMS_MASTER_KEYS`. The vault is
 **fail-closed** — a key-store failure means reads/writes of vaulted PII fields error rather than
 leak plaintext, so any sustained key-store failure is directly user-facing.
 
 - **Warn:** any wrap/unwrap failures observed, not yet sustained.
 - **Page:** sustained KMS failure > 1m. Cross-check `/readyz`'s `:kms` component — a `/readyz`
   503 with `kms: {:error, _}` corroborates this at the probe level (§5).
+
+First response on the managed store: read the cause (step 2 below; `/readyz` and `mix samen.doctor --db` say the same). Unwrap failures
+with a healthy database mean that an instance runs without the master key version a key is wrapped under: compare
+`mix samen.kms.rotation status` with the variable of every instance. "This database is not the one on record" means that it was restored:
+run `kms.after_restore`. Never change a row of `kms_subject_key` by hand. The steps below are for the file store.
 
 First response:
 1. Check that the volume holding `SAMEN_KMS_KEY_DIR` is mounted and readable by the user the app runs as; the directory is the one the app started with (owner, mode `0700`).

@@ -20,6 +20,8 @@ defmodule Samen.Automation.Steps do
   | `wait` | `mode` `for` with `minutes`, `until` with `attribute`, or `event` with `event` and `timeout_minutes` | `done`, and `timeout` for an event |
   | `person` | `role` or `user_id`, and `timeout_minutes` when it has a `timeout` | 1 to 6 choices, and at most one `timeout` |
 
+  A choice of a `person` step with a `role` may have `"second_person" => true`: two persons take it (`Samen.Automation.Decide`).
+
   `Samen.Automation.Steps.Validate` says which lists are definitions. The workflow's `conditions` are not a step: they
   decide whether a run starts at all.
 
@@ -101,10 +103,19 @@ defmodule Samen.Automation.Steps do
 
   defp flat_steps(workflow), do: with({:ok, %{steps: steps}} <- from_flat(workflow), do: {:ok, steps})
 
-  @doc "Whether the engine can follow these steps to an end: a list of maps, and no step that waits."
+  @doc "Whether the engine knows how to run these steps."
   @spec runnable?(term()) :: boolean()
-  def runnable?([_ | _] = steps), do: Enum.all?(steps, &(is_map(&1) and &1["kind"] in ["actions", "condition"]))
+  def runnable?([_ | _] = steps), do: Enum.all?(steps, &runs?/1)
   def runnable?(_none), do: false
+
+  defp runs?(%{"kind" => "wait", "config" => %{"mode" => mode}}), do: mode in ["for", "until", "event"]
+  defp runs?(%{"kind" => kind}), do: kind in ["actions", "condition", "person"]
+  defp runs?(_not_a_step), do: false
+
+  @doc "Whether a run of these steps can wait. Such a workflow has one open run for each record, and a limit on its open runs."
+  @spec can_wait?(term()) :: boolean()
+  def can_wait?(steps) when is_list(steps), do: Enum.any?(steps, &(is_map(&1) and &1["kind"] in ["wait", "person"]))
+  def can_wait?(_none), do: false
 
   @doc """
   The steps a run follows, from the definition it is pinned to (`Samen.Automation.Definition`): its `steps`, or the one

@@ -1,0 +1,19 @@
+# SABOTAGE: A synonym the app wrote itself is left out, so the gate does not name the clash.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/catalog_synonyms_test.exs
+# MUST_FAIL: RED: a synonym the app wrote itself stays a violation; CONTROL: the same word from the framework gives way
+diff --git a/samen_core/lib/samen/catalog/synonyms.ex b/samen_core/lib/samen/catalog/synonyms.ex
+index bd58a77a..4ca39ad8 100644
+--- a/samen_core/lib/samen/catalog/synonyms.ex
++++ b/samen_core/lib/samen/catalog/synonyms.ex
+@@ -38,7 +38,7 @@ defmodule Samen.Catalog.Synonyms do
+   def offered(_resource, [], _names), do: []
+ 
+   def offered(resource, synonyms, names) do
+-    if Samen.Info.framework?(resource), do: Enum.reject(synonyms, &MapSet.member?(names, normalize(&1))), else: synonyms
++    Enum.reject(synonyms, &MapSet.member?(names, normalize(&1)))
+   end
+ 
+   @doc "How two names are compared: without case, outer spaces, or the difference between `_` and a space."

@@ -5,15 +5,15 @@
 # TEST_FILES: test/automation/advance_test.exs
 # MUST_FAIL: a run of a list of actions is one step that ends the run
 diff --git a/samen_core/lib/samen/automation/advance.ex b/samen_core/lib/samen/automation/advance.ex
-index ade15643..89073301 100644
+index 96e93d6..0076b49 100644
 --- a/samen_core/lib/samen/automation/advance.ex
 +++ b/samen_core/lib/samen/automation/advance.ex
-@@ -186,7 +186,7 @@ defmodule Samen.Automation.Advance do
+@@ -221,7 +221,7 @@ defmodule Samen.Automation.Advance do
          to: state,
          current_step: step,
          outcome: List.wrap(run.outcome) ++ RunRecord.bounded_outcomes(opts[:outcomes] || []),
 -        error_kind: if(state == :failed, do: ErrorKind.bound(opts[:error_kind] || :action_failed))
 +        error_kind: if(state == :failed, do: opts[:error_kind] || ErrorKind.bound(:action_failed))
        })
+       |> Map.merge(if(opts[:open_key], do: %{open_key: opts[:open_key]}, else: %{}))
  
-     run

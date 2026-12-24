@@ -141,6 +141,41 @@ defmodule Samen.Automation.EngineStepsTest do
       assert length(emails) == 2 and Enum.uniq(emails) == emails
     end
 
+    test "a webhook of a later step is sent once, to the address of the workflow", ctx do
+      url = "https://hooks.example.test/in/" <> Ash.UUID.generate()
+      create!(ctx, %{steps: [actions("a", [probe("a")], "b"), actions("b", [%{"kind" => "webhook", "url" => url, "include" => []}], "end")]})
+      fire!(ctx)
+      AutomationDrain.all()
+
+      assert [{^url, _body, _headers}] = Samen.Automation.Actions.WebhookHttpAdapter.Test.calls()
+      assert %{state: :succeeded, definition: definition} = run!(ctx)
+      digest = :crypto.hash(:sha256, url) |> Base.encode16(case: :lower)
+      assert [%{"kind" => "webhook", "url_host" => "hooks.example.test", "url_digest" => digest, "include" => []}] == List.last(definition["steps"])["config"]["actions"]
+      for {table, row} <- [{"oban_jobs", "args"}, {"sar_run", "sar_run"}], do: assert(TestRepo.query!("SELECT count(*) FROM #{table} WHERE #{row}::text LIKE $1", ["%#{url}%"]).rows == [[0]])
+      # The control of that search: the workflow itself has the address.
+      assert TestRepo.query!("SELECT count(*) FROM awf_workflow WHERE awf_workflow::text LIKE $1", ["%#{url}%"]).rows == [[1]]
+    end
+
+    test "a webhook step of a workflow that was changed meanwhile fails with its own error kind", ctx do
+      [first, second] = for name <- ["one", "two"], do: "https://hooks.example.test/" <> name
+      steps = fn url -> [actions("a", [probe("a")], "b"), actions("b", [%{"kind" => "webhook", "url" => url}], "end")] end
+      %{workflow: workflow} = between_steps!(ctx, steps.(first))
+      update!(workflow, %{steps: steps.(second)})
+      capture_log(fn -> AutomationDrain.all() end)
+      assert Samen.Automation.Actions.WebhookHttpAdapter.Test.calls() == []
+      assert %{state: :failed, error_kind: :webhook_address_gone} = run!(ctx)
+    end
+
+    test "a webhook step an earlier release pinned is followed as it stands", ctx do
+      url = "https://hooks.example.test/pinned"
+      %{run: run} = between_steps!(ctx, [actions("a", [probe("a")], "b"), actions("b", [%{"kind" => "webhook", "url" => url}], "end")])
+      definition = put_in(run.definition || run!(ctx).definition, ["steps", Access.at(1), "config", "actions"], [%{"kind" => "webhook", "url" => url}])
+      TestRepo.query!("UPDATE sar_run SET sar_definition = $1", [definition])
+      TestRepo.query!("UPDATE awf_workflow SET awf_steps = NULL, awf_actions = '[]'")
+      AutomationDrain.all()
+      assert [{^url, _body, _headers}] = Samen.Automation.Actions.WebhookHttpAdapter.Test.calls()
+    end
+
     test "the definition it follows is the one it started with", ctx do
       %{workflow: workflow} = between_steps!(ctx)
       update!(workflow, %{steps: [actions("a", [probe("new a")], "b"), actions("b", [probe("new b")], "end")]})
@@ -149,10 +184,10 @@ defmodule Samen.Automation.EngineStepsTest do
     end
 
     test "does not go on when the workflow was stopped or its owner lost their membership; it goes on otherwise", ctx do
-      for {stop, reason} <- [
-            {fn %{workflow: workflow} -> update!(workflow, %{status: :paused}) end, :killed},
-            {fn _ -> AgentMembershipFixture.reset() end, :owner_unavailable},
-            {fn %{workflow: workflow} -> TestRepo.query!("DELETE FROM awf_workflow WHERE awf_id = $1", [Ecto.UUID.dump!(workflow.id)]) end, :killed}
+      for {stop, state, reason} <- [
+            {fn %{workflow: workflow} -> update!(workflow, %{status: :paused}) end, :running, nil},
+            {fn _ -> AgentMembershipFixture.reset() end, :running, nil},
+            {fn %{workflow: workflow} -> TestRepo.query!("DELETE FROM awf_workflow WHERE awf_id = $1", [Ecto.UUID.dump!(workflow.id)]) end, :failed, :killed}
           ] do
         ctx = %{ctx | org: Ash.UUID.generate()}
         AgentMembershipFixture.register(ctx.owner, ctx.org, :admin)
@@ -160,8 +195,9 @@ defmodule Samen.Automation.EngineStepsTest do
         stop.(between)
         AutomationDrain.all()
         assert ran() == ["a"]
-        # What the first step did stays on the run.
-        assert %{state: :failed, error_kind: ^reason, outcome: [%{"status" => "succeeded"}]} = run!(ctx)
+        # What the first step did stays on the run. It is held while it may still go on, and ended when its workflow is gone.
+        assert %{state: ^state, error_kind: ^reason, outcome: [%{"status" => "succeeded"}], held_at: held_at} = run!(ctx)
+        assert is_nil(held_at) == (state == :failed)
         Agent.update(Trace, fn _ -> [] end)
       end
 
@@ -420,14 +456,16 @@ defmodule Samen.Automation.EngineStepsTest do
       assert %{actions: [%{"name" => "a"}]} = update!(workflow, %{steps: [actions("a", [probe("a")], "end")]})
     end
 
-    test "refuses steps no run could follow, and a step that waits", ctx do
+    test "refuses steps no run could follow; steps of every kind are saved", ctx do
       refused = fn attrs -> ctx |> changeset(attrs) |> Ash.create() |> then(fn {:error, error} -> Exception.message(error) end) end
       good = [actions("a", [probe("a")], "end")]
       assert refused.(%{steps: [actions("a", [], "nowhere")]}) =~ "unknown_target"
       assert refused.(%{steps: [actions("a", [%{"kind" => "gone"}], "end")]}) =~ "action_refused"
       assert refused.(%{steps: [condition("a", [%{"attribute" => "email", "op" => "is_nil"}], "end", "end")]}) =~ "field_not_eligible"
       wait = %{"key" => "a", "kind" => "wait", "title" => nil, "config" => %{"mode" => "for", "minutes" => 5}, "outcomes" => [to("done", "end")]}
-      assert refused.(%{steps: [wait]}) =~ "a step that waits"
+      event = %{wait | "config" => %{"mode" => "event", "event" => "updated", "timeout_minutes" => 5}, "outcomes" => [to("done", "end"), to("timeout", "end")]}
+      person = %{wait | "kind" => "person", "config" => %{"role" => "admin"}, "outcomes" => [to("yes", "end")]}
+      for step <- [wait, event, person], do: assert({:ok, _} = ctx |> changeset(%{steps: [step]}) |> Ash.create())
       assert {:ok, _} = ctx |> changeset(%{steps: good}) |> Ash.create()
     end
 

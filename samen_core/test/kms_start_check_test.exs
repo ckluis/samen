@@ -219,6 +219,59 @@ defmodule Samen.KmsStartCheckTest do
     q("UPDATE kms_subject_key SET kms_wrapped_key = $1, kms_version = $2 WHERE kms_subject_id = $3", [wrapped, to, subject])
   end
 
+  describe "with a key service beside the keepers' master key, the refusal of a start names" do
+    setup do
+      entry = Keyring.generate_entry("k1")
+      stop_supervised!(FakeWrapper)
+      start_supervised!({FakeWrapper, ["s1"]})
+      Keyring.forget()
+      System.put_env(Keyring.variable(), entry)
+
+      on_exit(fn ->
+        System.delete_env(Keyring.variable())
+        Keyring.forget()
+      end)
+
+      Application.put_env(:samen_core, :kms_wrapper, [Samen.Kms.Wrapper.Local, FakeWrapper])
+      key!("ada")
+      Application.put_env(:samen_core, :kms_wrapper, [FakeWrapper, Samen.Kms.Wrapper.Local])
+      key!("bob")
+      assert :started = start()
+      {:ok, entry: entry}
+    end
+
+    test "the variable for a key people keep, and the service for one it holds, when it is missing" do
+      Application.put_env(:samen_core, :kms_wrapper, [FakeWrapper])
+      text = refusal()
+      assert text =~ "the master key k1 is not among"
+      assert text =~ "Put k1 back from the copy you keep outside the database (SAMEN_KMS_MASTER_KEYS)"
+
+      Application.put_env(:samen_core, :kms_wrapper, [Samen.Kms.Wrapper.Local])
+      text = refusal()
+      assert text =~ "the master key s1 is not among"
+      assert text =~ "Name s1 again among the keys of the key service that holds it"
+      refute text =~ "copy you keep"
+    end
+
+    test "the version, when its wrapper has a cause of its own for it" do
+      assert Samen.Kms.StoreHealth.message({:throttled, %{version: "s1"}}) == "The master key s1 cannot be used. The master keys of the managed key store could not be used (throttled)."
+      assert Samen.Kms.StoreHealth.message({:throttled, %{}}) == "The master keys of the managed key store could not be used (throttled)."
+    end
+
+    test "the variable for a key people keep only, when it is another one or retired" do
+      stop_supervised!(FakeWrapper)
+      start_supervised!({FakeWrapper, ["s1"]})
+      text = refusal()
+      assert text =~ "the master key s1 is not the one this database recorded"
+      refute text =~ "SAMEN_KMS_MASTER_KEYS"
+      Keyring.forget()
+      System.put_env(Keyring.variable(), Keyring.generate_entry("k1"))
+      text = refusal()
+      assert text =~ "the master key k1 is not the one this database recorded"
+      assert text =~ "SAMEN_KMS_MASTER_KEYS"
+    end
+  end
+
   describe "the keyring of the environment" do
     setup do
       variable = Keyring.variable()
@@ -253,9 +306,10 @@ defmodule Samen.KmsStartCheckTest do
         refute error.message <> log =~ entry
       end
 
-      # a good keyring passes this step: what is left is that the store is not released
+      # a good keyring passes this step
+      Keyring.forget()
       System.put_env(variable, entry)
-      capture_log(fn -> assert_raise RuntimeError, ~r/is not released for production/, fn -> Kms.assert_prod_adapter_ready!(fn -> :prod end) end end)
+      assert :ok = Kms.assert_prod_adapter_ready!(fn -> :prod end)
     end
 
     test "that lacks the recorded key, or holds another under its name, is named with the variable to put right", %{variable: variable} do
