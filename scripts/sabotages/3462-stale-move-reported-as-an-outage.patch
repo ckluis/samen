@@ -5,15 +5,15 @@
 # TEST_FILES: test/automation/advance_test.exs
 # MUST_FAIL: of two callers that saw the same run, one moves it
 diff --git a/samen_core/lib/samen/automation/advance.ex b/samen_core/lib/samen/automation/advance.ex
-index ade15643..b5992ce9 100644
+index 96e93d67..ddfd7924 100644
 --- a/samen_core/lib/samen/automation/advance.ex
 +++ b/samen_core/lib/samen/automation/advance.ex
-@@ -169,7 +169,7 @@ defmodule Samen.Automation.Advance do
-   # A failed Ash write rolls the transaction back itself, so its error arrives here. The run's row matched nothing: it has
+@@ -197,7 +197,7 @@ defmodule Samen.Automation.Advance do
    # moved on. Anything else is reported by name, without its values: an Ash error prints what it was writing.
    defp refused(run, reason) do
--    if RunRecord.stale?(reason) do
-+    if is_nil(reason) do
-       {:error, :stale_step}
-     else
-       Samen.Observability.Failure.report_write(:automation_run_advance, run, reason)
+     cond do
+-      RunRecord.stale?(reason) ->
++      is_nil(reason) ->
+         {:error, :stale_step}
+ 
+       key_taken?(reason) ->
