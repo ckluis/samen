@@ -139,7 +139,8 @@ defmodule Mix.Tasks.Samen.Verify.Prefixes do
 
     rows
     |> Enum.map(fn [table_name, resource_str] ->
-      abbrev = abbrev_for_resource(resource_str)
+      # a row may name a module a framework suite replaced (ADR-058 §5)
+      abbrev = resource_str |> Samen.Suite.Names.current_name() |> abbrev_for_resource()
       {table_name, {resource_str, abbrev}}
     end)
     |> Enum.filter(fn {_t, {_r, abbrev}} -> is_binary(abbrev) end)

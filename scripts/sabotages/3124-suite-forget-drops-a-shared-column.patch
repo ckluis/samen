@@ -1,0 +1,19 @@
+# SABOTAGE: Taking one suite back drops the names another component recorded
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/recorded_names_test.exs
+# MUST_FAIL: the column stays while another component has a name in it
+diff --git a/samen_core/lib/samen/schema/version.ex b/samen_core/lib/samen/schema/version.ex
+index 10aec8e2..fbde7d6d 100644
+--- a/samen_core/lib/samen/schema/version.ex
++++ b/samen_core/lib/samen/schema/version.ex
+@@ -108,7 +108,7 @@ defmodule Samen.Schema.Version do
+   def forget_names_sql(component, suites) when is_list(suites) do
+     [
+       "UPDATE #{@table} SET sch_names = sch_names - ARRAY[#{Enum.map_join(suites, ", ", &literal/1)}]::text[] WHERE sch_component = #{literal(component)}",
+-      "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM #{@table} WHERE sch_names <> '{}'::jsonb) THEN ALTER TABLE #{@table} DROP COLUMN sch_names; END IF; END $$"
++      "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM #{@table} WHERE false) THEN ALTER TABLE #{@table} DROP COLUMN sch_names; END IF; END $$"
+     ]
+   end
+ 

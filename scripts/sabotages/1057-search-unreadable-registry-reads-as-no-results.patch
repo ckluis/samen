@@ -5,10 +5,10 @@
 # TEST_FILES: test/honest_kernel_reads_e_test.exs
 # MUST_FAIL: RED: an unreadable registry raises
 diff --git a/samen_core/lib/samen/search.ex b/samen_core/lib/samen/search.ex
-index 13af406d..56b4bba3 100644
+index cd7c9d2..8df04e7 100644
 --- a/samen_core/lib/samen/search.ex
 +++ b/samen_core/lib/samen/search.ex
-@@ -223,6 +223,8 @@ defmodule Samen.Search do
+@@ -225,6 +225,8 @@ defmodule Samen.Search do
      |> Ash.Query.new()
      |> Ash.Query.do_filter(expr(enabled == true))
      |> Ash.read!(scope: scope)
@@ -16,4 +16,4 @@ index 13af406d..56b4bba3 100644
 +    _ -> []
    end
  
-   # The registry stores `resource_name` as the module's inspect form
+   # The registry stores `resource_name` as the module's inspect form (e.g. "Demo.PrimitivesScope.File"). A row written

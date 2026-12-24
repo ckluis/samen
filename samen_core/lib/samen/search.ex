@@ -123,7 +123,7 @@ defmodule Samen.Search do
     by_resource =
       index_mod
       |> read_registry(scope)
-      |> Enum.group_by(& &1.resource_name)
+      |> Enum.group_by(&Samen.Suite.Names.current_name(&1.resource_name))
 
     resources
     |> Enum.flat_map(fn resource ->
@@ -227,8 +227,8 @@ defmodule Samen.Search do
     |> Ash.read!(scope: scope)
   end
 
-  # The registry stores `resource_name` as the module's inspect form
-  # (e.g. "Demo.PrimitivesScope.File").
+  # The registry stores `resource_name` as the module's inspect form (e.g. "Demo.PrimitivesScope.File"). A row written
+  # under a module that a framework suite replaced counts for the suite's resource (`run_query/3` groups by current name).
   defp resource_key(resource) when is_atom(resource), do: inspect(resource)
 
   # Resolve a registered field_name string to a real attribute atom WITHOUT minting

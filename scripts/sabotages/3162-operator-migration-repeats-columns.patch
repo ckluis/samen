@@ -1,0 +1,19 @@
+# SABOTAGE: The task writes a column that a migration has already
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/schema_test.exs
+# MUST_FAIL: it writes the columns a migration does not have yet
+diff --git a/samen_core/lib/mix/tasks/samen.gen.operator_fields.ex b/samen_core/lib/mix/tasks/samen.gen.operator_fields.ex
+index ae64333a..101d5630 100644
+--- a/samen_core/lib/mix/tasks/samen.gen.operator_fields.ex
++++ b/samen_core/lib/mix/tasks/samen.gen.operator_fields.ex
+@@ -53,7 +53,7 @@ defmodule Mix.Tasks.Samen.Gen.OperatorFields do
+   @spec generate(module(), [module()], Path.t(), String.t()) :: Path.t() | nil
+   def generate(repo, resources, out_dir, timestamp) do
+     existing = out_dir |> Path.join("*.exs") |> Path.wildcard() |> Enum.map_join("\n", &File.read!/1)
+-    columns = resources |> Enum.flat_map(&OperatorFields.columns/1) |> Enum.reject(&(existing =~ ~r/\b#{&1.column}\b/))
++    columns = resources |> Enum.flat_map(&OperatorFields.columns/1) |> Enum.reject(&(existing == &1.column))
+ 
+     if columns == [] do
+       Mix.shell().info("samen.gen.operator_fields: nothing to do")

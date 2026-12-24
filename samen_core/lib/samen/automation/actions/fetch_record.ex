@@ -141,12 +141,12 @@ defmodule Samen.Automation.Actions.FetchRecord do
     end
   end
 
-  defp resolve_module(resource_key) when is_binary(resource_key) do
-    mod = Support.safe_atom("Elixir." <> String.trim_leading(resource_key, "Elixir."))
-
-    if not is_nil(mod) and Code.ensure_loaded?(mod) and function_exported?(mod, :spark_dsl_config, 0),
-      do: mod,
-      else: nil
+  defp resolve_module(resource_key) do
+    with {:ok, mod} <- Support.resolve_resource(resource_key), true <- function_exported?(mod, :spark_dsl_config, 0) do
+      mod
+    else
+      _ -> nil
+    end
   end
 
   # The GOVERNED read: `scope: ctx.actor` — the owner actor's real policy envelope

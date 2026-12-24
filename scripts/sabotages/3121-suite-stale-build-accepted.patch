@@ -1,0 +1,19 @@
+# SABOTAGE: A build older than the config starts
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/recorded_names_test.exs
+# MUST_FAIL: a build older than the config refuses to boot and says to compile
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index f4481e83..c2ae6847 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -270,7 +270,7 @@ defmodule Samen.Suite.Names do
+         "#{inspect(suite)}: #{role} is compiled with #{inspect(used)} and its domain with #{inspect(prefix)}. Compile samen_core again."
+       end
+ 
+-    resources ++ config_problems(suite, compiled, build) ++ recorded_problems(suite, build, recorded)
++    resources ++ recorded_problems(suite, build, recorded)
+   end
+ 
+   defp used_abbrev(suite, role) do

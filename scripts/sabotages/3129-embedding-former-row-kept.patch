@@ -1,0 +1,19 @@
+# SABOTAGE: A vector of the former module stays beside the new one
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/former_names_test.exs
+# MUST_FAIL: re-embedding a stale row of the former module leaves no stale row behind
+diff --git a/samen_core/lib/samen/ai/embeddings.ex b/samen_core/lib/samen/ai/embeddings.ex
+index add401f2..37a53c44 100644
+--- a/samen_core/lib/samen/ai/embeddings.ex
++++ b/samen_core/lib/samen/ai/embeddings.ex
+@@ -505,7 +505,7 @@ defmodule Samen.AI.Embeddings do
+     ]
+ 
+     {:ok, _} = repo.query(sql, params)
+-    drop_former_vector(repo, Samen.Suite.Names.names_of(resource), params)
++    drop_former_vector(repo, [inspect(resource)], params)
+   end
+ 
+   # The vector written under the module a framework suite replaced is the same field of the same record: the one just

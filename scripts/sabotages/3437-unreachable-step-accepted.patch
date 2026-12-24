@@ -12,8 +12,8 @@ index 96ae6578..cdd96cb9 100644
          steps
          |> each(fn %{"key" => key} ->
            cond do
--            key not in reached -> :unreachable
+-            not is_map_key(reached, key) -> :unreachable
 +            is_nil(reached) -> :unreachable
-             key in reach(idle, Map.get(idle, key, []), MapSet.new()) -> :loop_without_wait
+             is_map_key(reach(idle, Map.get(idle, key, []), %{}), key) -> :loop_without_wait
              true -> nil
            end
