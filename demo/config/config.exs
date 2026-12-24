@@ -107,6 +107,16 @@ config :samen_core, Samen.Approvals.Registry,
 # aggregates are T4.2).
 config :samen_core, :impersonation_repo, Demo.Repo
 
+# ADR-058 §6: fields of the operator's own. Two are served by the API (`api: true`), one is not. Their columns are in
+# priv/repo/migrations/20261223110000_operator_fields.exs.
+config :samen_core, :operator_fields, %{
+  "Demo.Crm.Contact" => [
+    club: [type: :choice, values: [:gold, :silver], label: "Club card", not_personal: "a commercial term", written_by: :tenant, api: true],
+    passport: [type: :text, label: "Passport number", vault: :pii_passport, written_by: :tenant, api: true],
+    discount: [type: :percent, label: "Discount", not_personal: "a commercial term"]
+  ]
+}
+
 config :samen_core, :operator_plane,
   org: Demo.Identity.Org,
   subscription: Demo.BillingScope.Subscription,

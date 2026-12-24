@@ -2169,10 +2169,39 @@
           "type": "UtcDatetime"
         },
         {
+          "allowed_values": [
+            "gold",
+            "silver"
+          ],
+          "column_name": "cnt_x_club",
+          "description": "Club card",
+          "label": "Club card",
+          "logical_name": "x_club",
+          "pii": false,
+          "type": "Atom"
+        },
+        {
+          "column_name": "cnt_x_discount",
+          "description": "Discount",
+          "label": "Discount",
+          "logical_name": "x_discount",
+          "pii": false,
+          "type": "Samen.Type.Percent",
+          "units": "percent points (0-100)"
+        },
+        {
           "column_name": "pii_cnt_dob",
           "description": "The contact's date of birth; vault-routed, read in clear on the owning organization's tenant plane, masked or omitted on other planes unless a reveal grant covers it.",
           "label": "Dob",
           "logical_name": "dob",
+          "pii": true,
+          "type": "Samen.Type.VaultField"
+        },
+        {
+          "column_name": "pii_cnt_x_passport",
+          "description": "Passport number",
+          "label": "Passport number",
+          "logical_name": "x_passport",
           "pii": true,
           "type": "Samen.Type.VaultField"
         }
