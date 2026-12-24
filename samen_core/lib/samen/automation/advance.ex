@@ -13,10 +13,11 @@ defmodule Samen.Automation.Advance do
   written. So a click, a timer and a retry may all try the same move, and one of them makes it.
 
   Where the run goes is read from the definition it is pinned to, never from the workflow as it is today. An `actions` or
-  a `condition` step runs, a `wait` or a `person` step waits, `end` succeeds and `end_failed` fails.
+  a `condition` step runs, a `wait` or a `person` step waits, `end` succeeds and `end_failed` fails. A run that has made 200
+  moves and is not at its end fails, `:too_many_moves`: only a loop with a wait on it gets there.
+
+  `cancel/3` ends an open run wherever it is, in the same way: of a cancel and a timer that saw the same run, one wins.
   """
-
-
 
   alias Samen.Automation
   alias Samen.Automation.{ErrorKind, RunRecord, Steps}
@@ -24,6 +25,7 @@ defmodule Samen.Automation.Advance do
   @states [:queued, :running, :succeeded, :failed, :skipped, :waiting, :cancelled]
   @open [:queued, :running, :waiting]
   @causes [:click, :clock, :event, :engine]
+  @max_moves 200
 
   # What a run waits for belongs to one step. A move clears it, so nothing of the step before wakes the next one.
   @waits %{
@@ -37,7 +39,7 @@ defmodule Samen.Automation.Advance do
   }
 
   @type cause :: :click | :clock | :event | :engine
-  @type reason :: :stale_step | :finished | :unknown_outcome | :invalid_definition | :not_configured | :unavailable
+  @type reason :: :already_open | :stale_step | :finished | :unknown_outcome | :invalid_definition | :not_configured | :unavailable
 
   @doc "The states of a run."
   @spec states() :: [atom()]
@@ -63,6 +65,8 @@ defmodule Samen.Automation.Advance do
     * `:actor_id` - the person who moves the run.
     * `:waits` - what the step it goes to waits for: any of `wake_at`, `lease_until`, `assignee_id`, `assignee_role`,
       `wait_resource`, `wait_record_id`, `wait_event`. What is not given is empty.
+    * `:open_key` - the key under which this is the one open run (`Samen.Automation.Runs.open_key/2`). It is cleared when the
+      run ends.
     * `:outcomes` - the outcomes of the actions the step ran; they are added to the run's.
     * `:error_kind` - why a run fails (`Samen.Automation.ErrorKind`); `:action_failed` when it is not given.
     * `:run_module`, `:transition_module`, `:repo` - instead of the configured ones.
@@ -70,6 +74,7 @@ defmodule Samen.Automation.Advance do
   Answers `{:ok, run}`, or why nothing happened:
 
     * `:stale_step` - the run has moved on since the caller saw it.
+    * `:already_open` - another run is open under the same `:open_key`.
     * `:finished` - the run has ended.
     * `:unknown_outcome` - the step the run is at has no such outcome.
     * `:invalid_definition` - the pinned definition has no steps, or the outcome leads to a step it does not have.
@@ -85,7 +90,26 @@ defmodule Samen.Automation.Advance do
          :ok <- seen(run, seq),
          {:ok, run} <- loaded(run),
          {:ok, target} <- target(run, outcome) do
+      {target, opts} = within_limit(target, seq + 1, opts)
       move(wiring, run, %{seq: seq, outcome: outcome, cause: cause, target: target, next_job: next_job, opts: opts})
+    end
+  end
+
+  defp within_limit({state, _step}, moves, opts) when state in @open and moves >= @max_moves,
+    do: {{:failed, nil}, Keyword.put(opts, :error_kind, :too_many_moves)}
+
+  defp within_limit(target, _moves, opts), do: {target, opts}
+
+  @doc """
+  End an open run as cancelled, as seen at move number `seq`. Options and answers are those of `take/5`. A step that is
+  running at that moment finishes its actions; its own move is then `:stale_step`, so nothing after it starts.
+  """
+  @spec cancel(struct(), non_neg_integer(), keyword()) :: {:ok, struct()} | {:error, reason()}
+  def cancel(run, seq, opts \\ []) do
+    with {:ok, wiring} <- wiring(opts),
+         :ok <- seen(run, seq),
+         {:ok, run} <- loaded(run) do
+      move(wiring, run, %{seq: seq, outcome: "cancel", cause: :click, target: {:cancelled, nil}, next_job: fn _run -> nil end, opts: opts})
     end
   end
 
@@ -172,13 +196,21 @@ defmodule Samen.Automation.Advance do
   # A failed Ash write rolls the transaction back itself, so its error arrives here. The run's row matched nothing: it has
   # moved on. Anything else is reported by name, without its values: an Ash error prints what it was writing.
   defp refused(run, reason) do
-    if RunRecord.stale?(reason) do
-      {:error, :stale_step}
-    else
-      Samen.Observability.Failure.report_write(:automation_run_advance, run, reason)
-      {:error, :unavailable}
+    cond do
+      RunRecord.stale?(reason) ->
+        {:error, :stale_step}
+
+      key_taken?(reason) ->
+        {:error, :already_open}
+
+      true ->
+        Samen.Observability.Failure.report_write(:automation_run_advance, run, reason)
+        {:error, :unavailable}
     end
   end
+
+  defp key_taken?(%{errors: errors}) when is_list(errors), do: Enum.any?(errors, &match?(%{field: :open_key}, &1))
+  defp key_taken?(_other), do: false
 
   defp update_run(run, %{target: {state, step}, opts: opts} = move) do
     params =
@@ -191,6 +223,7 @@ defmodule Samen.Automation.Advance do
         outcome: List.wrap(run.outcome) ++ RunRecord.bounded_outcomes(opts[:outcomes] || []),
         error_kind: if(state == :failed, do: ErrorKind.bound(opts[:error_kind] || :action_failed))
       })
+      |> Map.merge(if(opts[:open_key], do: %{open_key: opts[:open_key]}, else: %{}))
 
     run
     |> Ash.Changeset.for_update(:advance, params, authorize?: false)

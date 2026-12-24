@@ -81,8 +81,9 @@ defmodule Samen.Automation.RunRecord do
         workflow_id: wf.id,
         dispatch_key: key,
         trigger_kind: trigger_atom(args["trigger_kind"]),
-        subject_ref: args["subject_ref"],
+        subject_ref: args["subject_ref"] || (args["record_id"] && "samen:record:#{args["record_id"]}"),
         depth: args["depth"] || 0,
+        chain: Enum.map(List.wrap(args["chain"] || []), &to_string/1),
         # T162 — the pinned definition comes from the ENVELOPE, never from `wf`.
         # That is the whole guarantee: the row's pin is derived from the same
         # args the worker executes, so the record and the execution cannot

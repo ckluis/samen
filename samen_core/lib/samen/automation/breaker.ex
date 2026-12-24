@@ -13,7 +13,9 @@ defmodule Samen.Automation.Breaker do
   ## Re-arming (§4.7(3))
 
   "Re-arming is an explicit operator (or, for rate trips, tenant-owner) action —
-  never automatic." This module only ever TRIPS; nothing here re-arms.
+  never automatic." This module only ever TRIPS, and tells the organisation's admins
+  (`Samen.Automation.Notices`). An operator re-arms with `Samen.Automation.Health.rearm/4`, an admin
+  of the organisation with the Workflow's `:rearm` action.
 
   ## Fail-safe, and said
 
@@ -76,7 +78,10 @@ defmodule Samen.Automation.Breaker do
       case wf
            |> Ash.Changeset.for_update(:operator_kill, %{reason: :rate_tripped}, authorize?: false)
            |> Ash.update(authorize?: false) do
-        {:ok, _wf} -> audit_trip(wf, count, opts)
+        {:ok, _wf} ->
+          audit_trip(wf, count, opts)
+          Samen.Automation.Notices.tell_admins(wf, "workflow_rate_tripped")
+
         {:error, reason} -> Samen.Observability.Failure.report_write(:automation_breaker_trip, wf.org_id, reason)
       end
     end

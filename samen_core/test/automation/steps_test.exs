@@ -128,12 +128,16 @@ defmodule Samen.Automation.StepsTest do
       places = fn attribute ->
         [
           [condition("a", "end", "end", attribute)],
-          [wait("a", "end", %{"mode" => "until", "attribute" => attribute})],
           [actions("a", "end", [%{"kind" => "mutate_record", "mode" => "update", "attrs" => %{"title" => "{{subject.#{attribute}}}"}}])]
         ]
       end
 
       for steps <- places.("priority"), do: assert(judge(steps) == :ok)
+      # A wait is for a date.
+      until = fn attribute -> [wait("a", "end", %{"mode" => "until", "attribute" => attribute})] end
+      assert judge(until.("updated_at")) == :ok
+      assert reasons(judge(until.("priority"))) == [{1, :field_not_a_date}]
+      assert reasons(judge(until.("email"))) == [{1, :field_not_eligible}]
       for steps <- places.("email"), do: assert(reasons(judge(steps)) == [{1, :field_not_eligible}])
 
       # Not only in the first step.

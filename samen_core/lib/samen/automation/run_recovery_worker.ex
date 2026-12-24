@@ -9,7 +9,7 @@ defmodule Samen.Automation.RunRecoveryWorker do
     * the lease of the step it began has passed: twice that time, from the step's own start, so a run of many steps is as
       safe as a run of one;
     * an earlier release started it, so it has no step and no lease, and it has been running for twice that time;
-    * it moved to a step a day ago and no job has begun it.
+    * it moved to a step a day ago, no job has begun it, and it is not held.
 
   Each ended run is reported by name (`run_recovery_interrupted`) with its organisation. A host without a run log has
   nothing to end.
@@ -38,7 +38,7 @@ defmodule Samen.Automation.RunRecoveryWorker do
     |> Ash.Query.filter(
       state == :running and
         (lease_until < ^now or (is_nil(current_step) and started_at < ^cutoff) or
-           (not is_nil(current_step) and is_nil(lease_until) and updated_at < ^never_begun))
+           (not is_nil(current_step) and is_nil(lease_until) and is_nil(held_at) and updated_at < ^never_begun))
     )
     |> Ash.Query.ensure_selected([:org_id, :started_at, :state, :outcome])
     |> Ash.Query.sort(started_at: :asc)

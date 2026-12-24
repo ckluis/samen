@@ -49,6 +49,20 @@ All notable changes to Samen are recorded here. The format follows
   `api: true`.
 - An existing app has nothing to do. To commit the document as well: `mix samen.verify.openapi --router MyWeb.Api.Router --version v1 --update`.
 
+### Added: a workflow can wait for a time
+
+- A `wait` step waits a number of minutes, or until a date field of the record (ADR-061 §6). The run is a row with a time; the `:step_due` scan of the Run resource goes on with it, and `Samen.Jobs.install_defaults/1` installs that scan.
+- A workflow that is paused or stopped, or whose owner has left, holds the runs that have begun. They go on when it is started again or gets a new owner. A run that has not begun is skipped, as before.
+- `Samen.Automation.Runs.cancel/3` and `cancel_all/3` end runs, for whoever may change the workflow. A workflow with open runs cannot be deleted.
+- A workflow that can wait has one open run for each record. The limits are 200 moves for a run, 1,000 open runs for such a workflow and 10,000 for an organisation; the new error kinds are `already_open`, `too_many_open_runs` and `too_many_moves`.
+- When the rate breaker stops a workflow, the organisation's admins get a notification, and an admin can start it again on the workflows page. A workflow the operator stopped stays the operator's to start.
+
+### Added: stored workflows are converted by a command, and there is a way back
+
+- `mix samen.automation.convert --apply` stores the steps of every workflow that has none or whose list of actions was saved later (ADR-061 §4). It changes no column the release before reads. A row that somebody saves at the same time keeps what they saved.
+- `mix samen.automation.convert --back` prepares the way back to the release before: it pauses the workflows that release cannot run, parks the runs it cannot read and counts the jobs still to finish. `--apply` takes the parked runs out again; a run that waited comes back held. `--dry-run` only lists.
+- `Samen.Automation.Convert` has the same as functions, for a release without Mix. Steps 6 and 7 of D54 of `docs/upgrade/from-v0.1.0.md` say when to use them.
+
 ### Changed: workflows run as steps, on one engine and in one stored form
 
 - `Samen.Automation.Engine` runs a workflow's steps, one job for each step, on the new queue `automation_steps` (ADR-061 §5). A run follows the outcome of each step, so a workflow can decide on the way and take another path when a step fails. A list of actions is a workflow of one step and does what it did.

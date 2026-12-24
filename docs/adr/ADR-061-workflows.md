@@ -2,7 +2,7 @@
 
 - **Status:** **ACCEPTED (2026-12-23); BUILT in part.** Built: the step form, its rules, the pure conversion, the dry run over stored
   workflows, the two columns, the move of a run from step to step with its history (§6), and the engine that runs `actions` and
-  `condition` steps (§5). Not built: the conversion of stored rows by a command, waiting, decisions by a person, and the editor
+  `condition` steps (§5), the conversion of stored rows with the way back (§4), and waits for a time (§6). Not built: waiting for an event, decisions by a person, and the editor
   for steps.
 - **Date:** 2026-12-23
 - **Governs:** `Samen.Automation.Engine`, `Samen.Automation.StepWorker`, `Samen.Automation.Steps`, `Samen.Automation.Steps.Save`, `Samen.Automation.Steps.Validate`, `Samen.Automation.Convert` (`mix samen.automation.convert`),
@@ -59,7 +59,14 @@ or `end_failed`; `conditions` stay where they are. It drops nothing: an action o
 reported. A stored value that is no list of actions is refused, and never becomes a workflow that does nothing.
 
 **D6. A dry run comes first.** `mix samen.automation.convert` reads every stored workflow, prints counts, and lists by id and reason what
-would not convert and what would be reported. It changes nothing and has no option that does.
+would not convert and what would be reported. Without `--apply` or `--back` it changes nothing.
+
+**D17. The conversion writes two columns.** `--apply` stores `steps` and `steps_from_digest` and touches nothing the release before reads, so a
+converted workflow of one step runs there as it did. It writes a row only while its digest is the one it read. No run depends on it (D5, D7).
+
+**D18. The way back is a command too.** `--back` pauses the active workflows whose list of actions only stands for their steps (D15), since the
+release before would fail every run of them. It parks the runs that release cannot read: a run that waits or is held as `skipped / :killed`, and an error
+kind it has no name for as `:action_failed`. `parked_state` and the outcome keep what stood there. `--apply` restores both; a run that waited comes back held, because its time may have passed.
 
 **D7. A later edit of the old fields wins.** A row's list of actions is the mirror of its steps (§5). When it is not, the release before
 wrote it afterwards, and its step form is what runs. `steps_from_digest` holds the digest of the flat fields as they stood when the
@@ -85,7 +92,7 @@ list of more than ten actions has no stored step form and runs as the list it is
 **D16. Runs have a queue of their own,** `automation_steps`. The release before does not have it, so it never takes a job whose steps it
 would not understand. The jobs it left in `automation` are run by the same engine, on the list they pinned.
 
-`wait` and `person` steps are refused on a save: nothing runs them yet.
+A `person` step and a `wait` for an event are refused on a save: nothing runs them yet.
 
 ## 6. A run and its moves
 
@@ -113,7 +120,26 @@ run. Each move clears them and sets those of the step it goes to; a run that has
 organisation. It holds no personal data by schema.
 
 **D12. One open run for a record, where the workflow can wait.** `open_key` is unique while it is set, and it is cleared when the run
-ends. A workflow that cannot wait leaves it empty and runs for every event.
+ends. A second event of the record is recorded as `skipped / :already_open`. A workflow that cannot wait leaves the key empty and runs
+for every event.
+
+**D19. A wait is a time on the run.** The `:step_due` scan runs every minute over `wake_at` and moves each run whose time has come. A wait is
+for a number of minutes, or until a date field of the record; a day begins at midnight UTC. The date is read when the run comes to the step
+and again when it is due, so one that was moved to later is waited for. No date, or one more than 365 days away, ends the run,
+`:invalid_at_attribute`. A run more than a day past its time is held like all overdue work (ADR-039 §4.8). After a wait the next step
+has the event, the record, the depth and the chain the run started with; it has no list of changed fields.
+
+**D20. A stopped workflow holds its runs.** A run that comes due, or is between two steps, while its workflow is paused or stopped keeps its
+place, with `held_at` set. So does one whose owner is no longer an active member; the admins are told once. Starting the workflow by any
+switch, or giving it a new owner, releases them in the same transaction, and a time that passed meanwhile is due at once. A run that has not
+begun is `skipped / :killed`, as before (ADR-039 §8.4).
+
+**D21. Who may change a workflow may cancel its runs,** one or all (`Samen.Automation.Runs`). A cancel is a move like any other, so of a
+cancel and a timer one wins. A step that is running finishes its actions, and nothing after it starts; the outcomes of that step are not
+added to the cancelled run. A workflow with open runs is not deleted.
+
+**D22. The limits.** 200 moves for a run (`failed / :too_many_moves`), 1,000 open runs for a workflow that can wait and 10,000 for an
+organisation (`skipped / :too_many_open_runs`).
 
 ## 7. Consequences
 

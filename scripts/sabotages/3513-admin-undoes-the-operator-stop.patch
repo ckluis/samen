@@ -1,0 +1,22 @@
+# SABOTAGE: an admin of the organisation starts a workflow the operator stopped
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/waits_test.exs
+# MUST_FAIL: tells the admins, and an admin starts the workflow again; a member does not, and nobody undoes the operator's stop
+diff --git a/samen_core/lib/samen/automation/tenant_rearm.ex b/samen_core/lib/samen/automation/tenant_rearm.ex
+index 1746bc95..1a4e3db8 100644
+--- a/samen_core/lib/samen/automation/tenant_rearm.ex
++++ b/samen_core/lib/samen/automation/tenant_rearm.ex
+@@ -7,9 +7,9 @@ defmodule Samen.Automation.TenantRearm do
+ 
+   @impl true
+   def change(changeset, _opts, context) do
+-    if changeset.data.disabled_reason == :rate_tripped do
++    if changeset.data.disabled_reason do
+       changeset
+-      |> Ash.Changeset.filter(Ash.Expr.expr(disabled_reason == :rate_tripped))
++      |> Ash.Changeset.filter(Ash.Expr.expr(not is_nil(disabled_reason)))
+       |> Ash.Changeset.force_change_attributes(%{disabled_by_operator_at: nil, disabled_reason: nil})
+       |> Ash.Changeset.after_action(fn _changeset, workflow -> audited(workflow, context.actor) end)
+     else

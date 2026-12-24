@@ -13,6 +13,8 @@ defmodule Samen.Web.TenantRoleAutomationTest do
   """
   use Samen.WebTest.DataCase, async: false
 
+  require Ash.Query
+
   alias Samen.Web.Automation.BuilderLive
   alias Samen.WebTest.Automation.Workflow
   alias Samen.WebTest.RoleHarness, as: H
@@ -57,6 +59,42 @@ defmodule Samen.Web.TenantRoleAutomationTest do
       assert socket.assigns.acting_scope.actor.role == role
       assert socket.assigns.acting_scope.actor.resolved == true
       assert html(socket) =~ "zebra-workflow", "#{role}: reads are open to every active member"
+    end
+  end
+
+  describe "a workflow that was stopped" do
+    defp stop!(wf, reason), do: wf |> Ash.Changeset.for_update(:operator_kill, %{reason: reason}, authorize?: false) |> Ash.update!()
+    defp stopped?(wf), do: not is_nil(Ash.get!(Workflow, wf.id, authorize?: false).disabled_by_operator_at)
+
+    test "for starting too many runs is started again by an admin on the page, and not by a member", ctx do
+      stop!(ctx.wf, :rate_tripped)
+      refute html(page(ctx, :member)) =~ ~s(phx-click="rearm")
+      assert H.event(BuilderLive, "rearm", %{"id" => ctx.wf.id}, page(ctx, :member)).assigns.wf_error =~ "admin"
+      assert stopped?(ctx.wf)
+
+      socket = page(ctx, :admin)
+      assert html(socket) =~ "stopped: too many runs"
+      assert html(socket) =~ ~s(phx-click="rearm")
+      socket = H.event(BuilderLive, "rearm", %{"id" => ctx.wf.id}, socket)
+      refute stopped?(ctx.wf)
+      refute html(socket) =~ ~s(phx-click="rearm")
+    end
+
+    test "by the operator stays stopped, and the page does not offer to start it", ctx do
+      stop!(ctx.wf, :operator)
+      socket = page(ctx, :admin)
+      assert html(socket) =~ "operator-killed"
+      refute html(socket) =~ ~s(phx-click="rearm")
+      assert H.event(BuilderLive, "rearm", %{"id" => ctx.wf.id}, socket).assigns.wf_error =~ "was not stopped for starting too many runs"
+      assert stopped?(ctx.wf)
+    end
+
+    test "is told to every admin and owner of the organisation, and to nobody else", ctx do
+      H.wire_notices()
+      Samen.Automation.Notices.tell_admins(%{ctx.wf | org_id: ctx.org_id}, "workflow_rate_tripped")
+      told = Samen.WebTest.Primitives.Notification |> Ash.Query.filter(org_id == ^ctx.org_id and event_type == "workflow_rate_tripped") |> Ash.read!(authorize?: false) |> Enum.map(& &1.recipient_id)
+      admins = for role <- [:admin, :owner], do: page(ctx, role).assigns.acting_scope.actor.id
+      assert Enum.sort(told) == Enum.sort(admins)
     end
   end
 

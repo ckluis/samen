@@ -36,8 +36,9 @@ defmodule Samen.Automation.Definition do
   ## What is pinned, and what stays LIVE (ADR-039 §8.4, binding)
 
   Pinned (what the run EXECUTES): `steps` (ADR-061 §2, followed by
-  `Samen.Automation.Engine`), `conditions` (the §4.4 AND-gate) and `resource_key` (which
-  resource the subject is re-read from). `"v" => 2` says that the definition is one of
+  `Samen.Automation.Engine`), `conditions` (the §4.4 AND-gate), `resource_key` (which
+  resource the subject is re-read from) and `event` (what a run that waited still says it was
+  started by). `"v" => 2` says that the definition is one of
   steps. A definition without it was pinned by an earlier release and holds a list of
   `actions`; `with_steps/1` reads it as the one step it is, and the row that stores it is
   never rewritten.
@@ -100,7 +101,7 @@ defmodule Samen.Automation.Definition do
   def digest_key, do: @digest_key
 
   @doc """
-  The definition snapshot of a workflow: the three fields a run EXECUTES, normalized
+  The definition snapshot of a workflow: the four fields a run EXECUTES, normalized
   to JSON-stable form (string keys, atoms as strings) so the map that travels through
   Oban args and jsonb is byte-identical to the one the digest was taken over.
 
@@ -116,7 +117,7 @@ defmodule Samen.Automation.Definition do
         {:error, _reason} -> nil
       end
 
-    wf |> flat() |> Map.delete("actions") |> Map.merge(%{"v" => 2, "steps" => steps})
+    wf |> flat() |> Map.delete("actions") |> Map.merge(%{"v" => 2, "steps" => steps, "event" => normalize(field(wf, :event, nil))})
   end
 
   @doc "The fields that say what a workflow does as a list of actions, in the form of `snapshot/1`."

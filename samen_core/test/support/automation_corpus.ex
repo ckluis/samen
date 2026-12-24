@@ -651,6 +651,8 @@ defmodule SamenCore.Support.AutomationCorpus.Cases do
           results: [:ok, :ok, :ok, :ok],
           trace: [{:run, "a", 0}, {:run, "a", 0}, {:run, "a", 0}],
           workflow: :rate_tripped,
+          # The admins are told once.
+          notified: 1,
           audit: ["automation.workflow.rate_tripped count=3 window_s=60 limit=2"],
           runs: [
             succeeded("event-1", [probed(0, "a")]),

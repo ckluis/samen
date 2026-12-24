@@ -177,6 +177,14 @@ defmodule Samen.Web.Automation.Reads do
   end
 
   @doc """
+  Start a workflow again that was stopped for starting too many runs (the Workflow's `:rearm` action). One the operator
+  stopped is refused. `{:ok, workflow}` or `{:error, message}`.
+  """
+  def rearm(mount, scope, id) do
+    with_workflow(mount, scope, id, fn wf -> wf |> Ash.Changeset.for_update(:rearm, %{}, scope: scope) |> Ash.update() |> friendly() end)
+  end
+
+  @doc """
   Add ONE condition to a workflow's bounded `conditions` list, through the SAME
   `:update` action — so `NonPiiPredicates` runs on the write REGARDLESS of whether
   `attribute` came from the eligible-names `<select>` or a forged event payload
