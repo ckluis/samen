@@ -25,6 +25,7 @@ defmodule Samen.WebTest.Operator.Seeds do
   """
 
   alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
 
   # Population (1) sentinel — the tenant-ADMIN, the SaaS's OWN signup contact (CLEAR to operator).
   @admin_first "Reginald"
@@ -80,7 +81,7 @@ defmodule Samen.WebTest.Operator.Seeds do
   # (the anchor is self-scoped). Its id becomes the well-known operator org id everywhere.
   defp seed_operator_org do
     org =
-      Op.Org
+      Identity.Org
       |> Ash.Changeset.for_create(
         :create,
         %{name: "Samen SaaS, Inc."},
@@ -155,7 +156,7 @@ defmodule Samen.WebTest.Operator.Seeds do
 
   # The account Org — its `slug` carries the tenant_org_id back-reference (Bridge-B join key).
   defp seed_account_org(operator_org_id, tenant_org_id, i) do
-    Op.Org
+    Identity.Org
     |> Ash.Changeset.for_create(
       :create,
       %{name: "Blue Ridge Logistics #{i}", slug: tenant_org_id},
@@ -170,7 +171,7 @@ defmodule Samen.WebTest.Operator.Seeds do
   # encodes the account back-reference (`"acct:<tenant_org_id>"`) so the reads group admins by
   # account without an ambiguous org_id join (every admin carries org_id == operator_org_id).
   defp seed_admin_user(operator_org_id, tenant_org_id, i) do
-    Op.User
+    Identity.User
     |> Ash.Changeset.for_create(
       :create,
       %{
@@ -186,7 +187,7 @@ defmodule Samen.WebTest.Operator.Seeds do
   end
 
   defp seed_admin_membership(operator_org_id, admin) do
-    Op.Membership
+    Identity.Membership
     |> Ash.Changeset.for_create(
       :create,
       %{org_id: operator_org_id, user_id: admin.id, role: :viewer, status: "active"},

@@ -25,7 +25,7 @@ defmodule Samen.Web.OperatorAccountsCrudTest do
   alias Samen.Web.Operator.AccountsLive
   alias Samen.Web.Operator.Reads
   alias Samen.Web.Reads, as: WebReads
-  alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
 
   @operator_person "11111111-2222-4333-8444-555555555555"
 
@@ -35,7 +35,7 @@ defmodule Samen.Web.OperatorAccountsCrudTest do
   # cross-namespace seed — these tests exercise the Org list + create, not the joins.
   defp seed_operator_org do
     org =
-      Op.Org
+      Identity.Org
       |> Ash.Changeset.for_create(:create, %{name: "Samen SaaS, Inc."}, authorize?: false)
       |> Ash.Changeset.force_change_attribute(:plan, "operator")
       |> Ash.create!()
@@ -48,7 +48,7 @@ defmodule Samen.Web.OperatorAccountsCrudTest do
 
   defp seed_accounts(operator_org_id, n) do
     for i <- 1..n do
-      Op.Org
+      Identity.Org
       |> Ash.Changeset.for_create(
         :create,
         %{name: "Account #{String.pad_leading(to_string(i), 2, "0")}"},
@@ -83,7 +83,7 @@ defmodule Samen.Web.OperatorAccountsCrudTest do
   end
 
   defp account_count(operator_org_id) do
-    Op.Org
+    Identity.Org
     |> Ash.Query.ensure_selected([:org_id])
     |> Ash.read!(authorize?: false)
     |> Enum.count(&(&1.org_id == operator_org_id and &1.id != operator_org_id))
@@ -163,7 +163,7 @@ defmodule Samen.Web.OperatorAccountsCrudTest do
     [existing] = seed_accounts(op.id, 1)
 
     # the slug of a filed account is written when it is opened
-    Op.Org
+    Identity.Org
     |> Ash.Changeset.for_create(:create, %{name: "Taken Co", slug: "taken-slug"}, authorize?: false)
     |> Ash.Changeset.force_change_attribute(:org_id, op.id)
     |> Ash.create!()

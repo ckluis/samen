@@ -69,7 +69,7 @@ defmodule Samen.Web.TenantRoleIcsTest do
   # lookup alone that decides the role (a suspended spine member would simply fall back to its own org and never get here).
   defp legacy_login(account, org_id) do
     {:ok, %{user_id: user_id}} =
-      Samen.Auth.OrgActor.resolve(%{user: Samen.WebTest.Operator.User, membership: Samen.WebTest.Operator.Membership}, account.credential.id, org_id)
+      Samen.Auth.OrgActor.resolve(%{user: Samen.Scopes.Identity.User, membership: Samen.Scopes.Identity.Membership}, account.credential.id, org_id)
 
     Samen.WebTest.SecurityHost.grant!(user_id, [org_id])
     on_exit(&Samen.WebTest.SecurityHost.revoke_all!/0)

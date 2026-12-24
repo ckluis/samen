@@ -32,9 +32,10 @@ config :pawchart,
     PawChart.Clinic,
     PawChart.Aggregate,
     Samen.Scopes.Primitives,
+    Samen.Scopes.Identity,
     PawChart.Analytics,
-    # T157 — the ADR-010 OPERATOR namespace (a SECOND Identity+Billing+Support mount over the
-    # SaaS's OWN book of business: the clinic ACCOUNTS + their admins + subscriptions + desk).
+    # T157 — the ADR-010 OPERATOR namespace (a second Billing+Support mount over the
+    # SaaS's OWN book of business: what the clinic ACCOUNTS pay + the desk); the accounts and their people are Identity's.
     PawChart.Operator,
     # ADR-052 P2 — the framework replay capture storage (Samen.Replay.Session / Frame).
     Samen.Replay.Domain
@@ -58,6 +59,7 @@ config :samen_core, :host_domains, [
   PawChart.Clinic,
   PawChart.Aggregate,
   Samen.Scopes.Primitives,
+  Samen.Scopes.Identity,
   PawChart.Analytics,
   # T157 — register the operator namespace so the verifier gate scans its mounted
   # Identity/Billing/Support resources (catalog_parity / prefixes / pii_* / vault parity).
@@ -71,6 +73,15 @@ config :samen_core, :host_domains, [
 config :samen_core, Samen.Scopes.Primitives,
   adopted_from: PawChart.Primitives,
   prefixes: [notification: "vnt", notification_preference: "vnp", file: "vfl", search_index: "vsh", webhook: "vwh", feature_flag: "vff"]
+
+# Identity too: its tables came from the mount in `PawChart.Operator`, which keeps Billing and Support. The router, the auth gate and the
+# operator's authority go on naming `PawChart.Operator`; for a resource of Identity it means the framework's.
+config :samen_core, Samen.Scopes.Identity,
+  adopted_from: PawChart.Operator,
+  prefixes: [
+    org: "poo", user: "pou", membership: "pom", role: "por", api_key: "pok", invitation: "pon",
+    credential: "poc", auth_token: "pot", session: "pos", user_identity: "poi", login_failure: "pol"
+  ]
 
 # The routes anybody may open, each with its reason (`mix samen.verify.routes`; every other route needs a gate).
 config :samen_core, :public_routes, %{

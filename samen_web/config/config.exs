@@ -59,7 +59,7 @@ config :samen_core, :operator_fields, %{
     insured: [type: :boolean, not_personal: "a yes or no", written_by: :tenant],
     response_time: [type: :duration, not_personal: "a commercial term", written_by: :tenant]
   ],
-  "Samen.WebTest.Operator.Org" => [
+  "Samen.Scopes.Identity.Org" => [
     credit_limit: [type: :money, label: "Credit limit", not_personal: "a commercial term"],
     invoice_day: [type: :number, label: "Invoice day", not_personal: "a day of the month", written_by: :tenant]
   ],

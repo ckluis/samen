@@ -1,19 +1,23 @@
-# SABOTAGE: demo's retrofit builds a plain index on the API-key digest, so a duplicate digest still inserts.
+# SABOTAGE: after the framework's schema step, demo's API-key digest has a plain index in place of the unique one, so a
+#   duplicate digest still inserts. (The step itself refuses a table that arrives without the unique index.)
 #
 # Flips the named test(s).
 # APP: demo
 # TEST_FILES: test/api_key_digest_unique_test.exs
 # MUST_FAIL: key_api_key: a duplicate digest is refused by the database
-diff --git a/demo/priv/repo/migrations/20261119120000_api_key_digest_unique.exs b/demo/priv/repo/migrations/20261119120000_api_key_digest_unique.exs
-index 1f9e973e..40ccdbc3 100644
---- a/demo/priv/repo/migrations/20261119120000_api_key_digest_unique.exs
-+++ b/demo/priv/repo/migrations/20261119120000_api_key_digest_unique.exs
-@@ -15,7 +15,7 @@ defmodule Demo.Repo.Migrations.ApiKeyDigestUnique do
-   @disable_migration_lock true
+diff --git a/demo/priv/repo/migrations/20261225110000_identity_suite.exs b/demo/priv/repo/migrations/20261225110000_identity_suite.exs
+index 88eccdf7..a6e1a648 100644
+--- a/demo/priv/repo/migrations/20261225110000_identity_suite.exs
++++ b/demo/priv/repo/migrations/20261225110000_identity_suite.exs
+@@ -5,6 +5,10 @@ defmodule Demo.Repo.Migrations.IdentitySuite do
+   """
+   use Ecto.Migration
  
-   def up do
--    concurrent_unique_index(:key_api_key, :key_token_digest, name: "key_api_key_token_digest_uidx")
-+    concurrent_index(:key_api_key, :key_token_digest, name: "key_api_key_token_digest_uidx")
-   end
- 
-   def down do
+-  def up, do: Samen.Schema.up(__MODULE__, version: 3, otp_app: :demo, repo: Demo.Repo)
++  def up do
++    Samen.Schema.up(__MODULE__, version: 3, otp_app: :demo, repo: Demo.Repo)
++    execute("DROP INDEX key_api_key_token_digest_uidx")
++    execute("CREATE INDEX key_api_key_token_digest_uidx ON key_api_key (key_token_digest)")
++  end
+   def down, do: Samen.Schema.down(__MODULE__, version: 2, otp_app: :demo, repo: Demo.Repo)
+ end

@@ -9,6 +9,7 @@ defmodule Samen.Suite.NamesTest do
   alias Samen.AbbrevRegistry
   alias Samen.Suite.{Names, Reserved}
   alias SamenCore.Support.EmbeddingsDomain
+  alias SamenCore.Support.MovedSuites
   alias SamenCore.Support.SuiteFixture
 
   @defaults [org: "ido", api_key: "key"]
@@ -181,6 +182,33 @@ defmodule Samen.Suite.NamesTest do
       assert Names.domains(EmbeddingsDomain) == [EmbeddingsDomain, SuiteFixture]
       assert Names.domains(SamenCore.Support.Crm) == [SamenCore.Support.Crm]
       assert Names.domains(SuiteFixture) == [SuiteFixture]
+    end
+
+    test "in a new app a listed domain answers for the framework's: its own resource first, then the listed suite that has the name" do
+      assert Samen.Scopes.Identity.__samen_suite__().adopted_from == nil
+      MovedSuites.run!([EmbeddingsDomain, Samen.Scopes.Identity])
+      assert Names.resource(EmbeddingsDomain, Session) == Samen.Scopes.Identity.Session
+      assert Names.resource(EmbeddingsDomain, Article) == EmbeddingsDomain.Article
+
+      # a name no suite has, one of a suite the app does not list, and a namespace that is no domain of the app
+      assert Names.resource(EmbeddingsDomain, Invoice) == Module.concat(EmbeddingsDomain, Invoice)
+      assert Names.resource(EmbeddingsDomain, Notification) == Module.concat(EmbeddingsDomain, Notification)
+      assert Names.resource(Some.Other, Session) == Some.Other.Session
+
+      # the pages of a domain list its own records only
+      assert Names.domains(EmbeddingsDomain) == [EmbeddingsDomain]
+    end
+
+    test "a domain's own resource comes before the suite's of the same name" do
+      MovedSuites.run!([EmbeddingsDomain, Samen.Scopes.Identity, MovedSuites.Identity])
+      assert Names.resource(MovedSuites.Identity, User) == MovedSuites.Identity.User
+      assert Names.resource(EmbeddingsDomain, User) == Samen.Scopes.Identity.User
+    end
+
+    test "a suite adopted from another namespace answers for that one only" do
+      MovedSuites.run!([EmbeddingsDomain, MovedSuites.Identity])
+      assert Names.resource(Driftwood.Operator, Session) == MovedSuites.Identity.Session
+      assert Names.resource(EmbeddingsDomain, Session) == Module.concat(EmbeddingsDomain, Session)
     end
 
     test "a namespace and a name are modules: a text is refused on either side" do

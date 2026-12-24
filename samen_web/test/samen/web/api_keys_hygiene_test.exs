@@ -19,8 +19,8 @@ defmodule Samen.Web.ApiKeysHygieneTest do
   alias Samen.Web.Plane
   alias Samen.Web.Settings.ApiKeys
 
-  alias Samen.WebTest.Operator.Membership
-  alias Samen.WebTest.Operator.User
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.User
 
   defp mount, do: Mount.new(:settings, Samen.WebTest.Operator, Samen.WebTest.Repo, plane: Plane.tenant())
 
@@ -134,7 +134,7 @@ defmodule Samen.Web.ApiKeysHygieneTest do
       org_id = Ash.UUID.generate()
       {user, membership} = seed_membership!(org_id)
       base = [membership_id: membership.id, minter_role: :admin]
-      count = fn -> Ash.count!(Samen.WebTest.Operator.ApiKey, authorize?: false) end
+      count = fn -> Ash.count!(Samen.Scopes.Identity.ApiKey, authorize?: false) end
 
       # no scopes asked for, or only ones the minter's role trims away (a viewer asking for write only)
       assert {:error, :no_scopes} = ApiKeys.mint(mount(), admin_scope(user.id, org_id), base ++ [scopes: %{}])
@@ -182,7 +182,7 @@ defmodule Samen.Web.ApiKeysHygieneTest do
       org_id = Ash.UUID.generate()
       {user, membership} = seed_membership!(org_id)
       base = [membership_id: membership.id, minter_role: :admin, known_scopes: %{"crm" => ["contact"]}]
-      count = fn -> Ash.count!(Samen.WebTest.Operator.ApiKey, authorize?: false) end
+      count = fn -> Ash.count!(Samen.Scopes.Identity.ApiKey, authorize?: false) end
 
       for scopes <- [%{"CRM" => [:read]}, %{"crm.contact.x" => [:read]}, %{all: [:delete]}, %{all: []}, %{"nope" => [:read]}, %{"crm.nope" => [:read]}, %{"billing" => [:read]}] do
         assert {:error, {:invalid_scopes, _}} = ApiKeys.mint(mount(), admin_scope(user.id, org_id), base ++ [scopes: scopes]), inspect(scopes)

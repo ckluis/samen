@@ -1,0 +1,19 @@
+# SABOTAGE: the person who decided is resolved for the organisation whoever looks
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_run_masking_test.exs
+# MUST_FAIL: an operator without a grant sees the same page with every protected value masked
+diff --git a/samen_web/lib/samen/web/automation/run_reads.ex b/samen_web/lib/samen/web/automation/run_reads.ex
+index 1b3c8409..5afc5c5e 100644
+--- a/samen_web/lib/samen/web/automation/run_reads.ex
++++ b/samen_web/lib/samen/web/automation/run_reads.ex
+@@ -151,7 +151,7 @@ defmodule Samen.Web.Automation.RunReads do
+           |> Ash.Query.ensure_selected([:id, :org_id, :full_name, :emails])
+           |> Ash.Query.limit(length(ids))
+           |> Ash.read!(scope: scope)
+-          |> Samen.Api.PiiResolution.resolve(user, scope.actor, repo: idmount.repo)
++          |> Samen.Api.PiiResolution.resolve(user, %{plane: :tenant}, repo: idmount.repo)
+           |> Map.new(&{&1.id, &1})
+         end)
+         |> Guard.value(%{})

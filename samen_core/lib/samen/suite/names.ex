@@ -181,9 +181,32 @@ defmodule Samen.Suite.Names do
   The resource `name` of the app's `namespace`: what a router, a plug or a command that names a namespace means. It is
   `<namespace>.<name>`, or the suite's resource when the app moved that scope into a suite it lists. No other place builds such a
   module name.
+
+  A new app has no former namespace. There a domain of the app stands for the app: a name it has no resource for is the resource of
+  the listed suite that has one, so `MyApp.Operator`, which holds Billing and Support, answers `Samen.Scopes.Identity.Session`. A
+  resource of the domain itself always comes first, and a namespace that is no listed domain answers for itself only.
   """
   @spec resource(module(), module()) :: module()
-  def resource(namespace, name) when is_atom(namespace) and is_atom(name), do: namespace |> Module.concat(name) |> current()
+  def resource(namespace, name) when is_atom(namespace) and is_atom(name) do
+    module = Module.concat(namespace, name)
+
+    case current(module) do
+      ^module -> if own?(namespace, module), do: module, else: of_new_app(name) || module
+      moved -> moved
+    end
+  end
+
+  # whether `module` is for the app to answer: a resource of its domain, or anything under a namespace that is no domain it lists
+  defp own?(namespace, module), do: namespace not in Samen.HostDomains.registry() or module in Ash.Domain.Info.resources(namespace)
+
+  defp of_new_app(name) do
+    found =
+      for suite <- suites(), %{adopted_from: nil, prefixes: prefixes} <- [suite.__samen_suite__()], {role, _prefix} <- prefixes,
+          resource_module(suite, role) == Module.concat(suite, name),
+          do: resource_module(suite, role)
+
+    List.first(found)
+  end
 
   @doc "Every name rows of this resource may carry: the current one first, then the former one."
   @spec names_of(module() | String.t()) :: [String.t()]

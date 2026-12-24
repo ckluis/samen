@@ -21,6 +21,7 @@ defmodule Samen.Web.HomeLandingTest do
   alias Samen.Identity.Invite
   alias Samen.Identity.Register
   alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.SecurityHost
 
   @endpoint Samen.WebTest.HomeEndpoint
@@ -50,10 +51,10 @@ defmodule Samen.Web.HomeLandingTest do
   # -- harness ---------------------------------------------------------------------
 
   defp register_mods,
-    do: %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, auth_token: Op.AuthToken, repo: Samen.WebTest.Repo}
+    do: %{org: Identity.Org, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, auth_token: Identity.AuthToken, repo: Samen.WebTest.Repo}
 
   defp invite_mods,
-    do: %{invitation: Op.Invitation, credential: Op.Credential, user: Op.User, membership: Op.Membership, repo: Samen.WebTest.Repo}
+    do: %{invitation: Identity.Invitation, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, repo: Samen.WebTest.Repo}
 
   defp register!(first \\ "Ada", last \\ "Lovelace") do
     n = System.unique_integer([:positive])
@@ -106,7 +107,7 @@ defmodule Samen.Web.HomeLandingTest do
 
   defp signed_in(account), do: account |> sign_in() |> elem(1)
 
-  defp org_name_in_db(org_id), do: Ash.get!(Op.Org, org_id, authorize?: false).name
+  defp org_name_in_db(org_id), do: Ash.get!(Identity.Org, org_id, authorize?: false).name
 
   # -- 0. the mount the macro builds ----------------------------------------------------
 

@@ -1,20 +1,23 @@
-# SABOTAGE: samen_web's retrofit builds a plain index on the operator API-key digest, so a duplicate digest 
-#   still inserts.
+# SABOTAGE: after the framework's schema step, samen_web's API-key digest has a plain index in place of the unique one, so a
+#   duplicate digest still inserts. (The step itself refuses a table that arrives without the unique index.)
 #
 # Flips the named test(s).
 # APP: samen_web
 # TEST_FILES: test/samen/web/api_key_digest_unique_test.exs
 # MUST_FAIL: wok_api_key: a duplicate digest is refused by the database
-diff --git a/samen_web/priv/repo/migrations/20261119120000_api_key_digest_unique.exs b/samen_web/priv/repo/migrations/20261119120000_api_key_digest_unique.exs
-index f7f25a9f..53ea1ce1 100644
---- a/samen_web/priv/repo/migrations/20261119120000_api_key_digest_unique.exs
-+++ b/samen_web/priv/repo/migrations/20261119120000_api_key_digest_unique.exs
-@@ -15,7 +15,7 @@ defmodule Samen.WebTest.Repo.Migrations.ApiKeyDigestUnique do
-   @disable_migration_lock true
+diff --git a/samen_web/priv/repo/migrations/20261225110000_samen_suites.exs b/samen_web/priv/repo/migrations/20261225110000_samen_suites.exs
+index a441541a..489e31a7 100644
+--- a/samen_web/priv/repo/migrations/20261225110000_samen_suites.exs
++++ b/samen_web/priv/repo/migrations/20261225110000_samen_suites.exs
+@@ -5,6 +5,10 @@ defmodule Samen.WebTest.Repo.Migrations.SamenSuites do
+   """
+   use Ecto.Migration
  
-   def up do
--    concurrent_unique_index(:wok_api_key, :wok_token_digest, name: "wok_api_key_token_digest_uidx")
-+    concurrent_index(:wok_api_key, :wok_token_digest, name: "wok_api_key_token_digest_uidx")
-   end
- 
-   def down do
+-  def up, do: Samen.Schema.up(__MODULE__, version: 3, otp_app: :samen_web, repo: Samen.WebTest.Repo)
++  def up do
++    Samen.Schema.up(__MODULE__, version: 3, otp_app: :samen_web, repo: Samen.WebTest.Repo)
++    execute("DROP INDEX wok_api_key_token_digest_uidx")
++    execute("CREATE INDEX wok_api_key_token_digest_uidx ON wok_api_key (wok_token_digest)")
++  end
+   def down, do: Samen.Schema.down(__MODULE__, version: 1, otp_app: :samen_web, repo: Samen.WebTest.Repo)
+ end

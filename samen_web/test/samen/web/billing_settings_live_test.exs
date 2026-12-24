@@ -137,11 +137,11 @@ defmodule Samen.Web.BillingSettingsLiveTest do
   # `:member`. Default admin (the positive control the existing tests rely on).
   defp seed_member!(org_id, role) do
     user =
-      Samen.WebTest.Operator.User
+      Samen.Scopes.Identity.User
       |> Ash.Changeset.for_create(:create, %{org_id: org_id, handle: "billing-#{role}"})
       |> Ash.create!(authorize?: false)
 
-    Samen.WebTest.Operator.Membership
+    Samen.Scopes.Identity.Membership
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, user_id: user.id, role: role})
     |> Ash.create!(authorize?: false)
 
@@ -282,7 +282,7 @@ defmodule Samen.Web.BillingSettingsLiveTest do
       refute healthy.assigns.billing_actor_failed?
       refute html(healthy) =~ "billing-role-error"
 
-      table = AshPostgres.DataLayer.Info.table(Samen.WebTest.Operator.Membership)
+      table = AshPostgres.DataLayer.Info.table(Samen.Scopes.Identity.Membership)
       Ecto.Adapters.SQL.query!(Samen.WebTest.Repo, "ALTER TABLE #{table} RENAME TO zz_gone_#{table}")
 
       {socket, _log} = ExUnit.CaptureLog.with_log(fn -> mount_socket(org_id, user: user) end)

@@ -21,7 +21,7 @@ defmodule PawChart.FilesCsvRouterTest do
   alias Samen.Web.Auth.SessionController
   alias Samen.Web.Mount
 
-  alias PawChart.Operator.{AuthToken, Credential, Invitation, Membership, Org, User}
+  alias Samen.Scopes.Identity.{AuthToken, Credential, Invitation, Membership, Org, User}
 
   @endpoint PawChartWeb.Endpoint
   @password "correct horse battery staple"
@@ -72,7 +72,7 @@ defmodule PawChart.FilesCsvRouterTest do
     }
 
     {:ok, result} = Register.register(attrs, register_mods())
-    {:ok, _} = Samen.Identity.Confirm.consume(result.raw_verify_token, Map.merge(Map.take(register_mods(), [:credential, :auth_token, :repo]), %{user_identity: PawChart.Operator.UserIdentity, session: PawChart.Operator.Session}))
+    {:ok, _} = Samen.Identity.Confirm.consume(result.raw_verify_token, Map.merge(Map.take(register_mods(), [:credential, :auth_token, :repo]), %{user_identity: Samen.Scopes.Identity.UserIdentity, session: Samen.Scopes.Identity.Session}))
     Map.put(result, :email, attrs.email)
   end
 

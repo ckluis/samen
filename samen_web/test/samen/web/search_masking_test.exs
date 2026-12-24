@@ -34,7 +34,7 @@ defmodule Samen.Web.SearchMaskingTest do
   alias Samen.Web.Plane
 
   alias Samen.WebTest.Crm.Person
-  alias Samen.WebTest.Primitives.SearchIndex
+  alias Samen.Scopes.Primitives.SearchIndex
 
   @secret_first "VaultedSearchFirst"
   @secret_last "Search-Result-Secret"

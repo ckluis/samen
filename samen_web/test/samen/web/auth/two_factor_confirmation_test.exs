@@ -15,7 +15,7 @@ defmodule Samen.Web.Auth.TwoFactorConfirmationTest do
   alias Samen.Web.Auth.Totp
   alias Samen.Web.RateLimit
   alias Samen.WebTest.FormBrowser, as: Browser
-  alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.RoleHarness, as: H
   alias Samen.WebTest.SpineAccounts
 
@@ -29,7 +29,7 @@ defmodule Samen.Web.Auth.TwoFactorConfirmationTest do
     Map.put(ctx, :login, H.log_in(ctx.member))
   end
 
-  defp mods, do: %{credential: Op.Credential, repo: Repo}
+  defp mods, do: %{credential: Identity.Credential, repo: Repo}
 
   defp enroll!(account) do
     secret = Totp.generate_secret()
@@ -38,7 +38,7 @@ defmodule Samen.Web.Auth.TwoFactorConfirmationTest do
   end
 
   defp state(account) do
-    Op.Credential
+    Identity.Credential
     |> Ash.Query.filter(id == ^account.credential.id)
     |> Ash.Query.select([:id, :totp_enabled_at, :totp_secret, :recovery_codes])
     |> Ash.read_one!(authorize?: false)
@@ -125,7 +125,7 @@ defmodule Samen.Web.Auth.TwoFactorConfirmationTest do
   test "a person without a password is told how to set one, and a post is refused", ctx do
     served = Browser.open(ctx.login, @path)
 
-    Op.Credential
+    Identity.Credential
     |> Ash.get!(ctx.member.credential.id, authorize?: false)
     |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
     |> Ash.Changeset.force_change_attribute(:password_hash, nil)

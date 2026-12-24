@@ -100,12 +100,12 @@ resource: `enabled` · `rollout_pct` · `target_rules` · `variants`), and the i
 admin `Samen.Web.Operator.FlagAdminLive` mounted at `/operator/flags` by
 `samen_operator_routes` (`samen_web/lib/samen/web/router.ex`).
 
-Create the flag as a config row (generated apps have the Primitives mount; the flag admin UI
+Create the flag as a config row (generated apps list `Samen.Scopes.Primitives`; the flag admin UI
 does this too), then gate your code path:
 
 ```elixir
 # 1. The flag row (Tier-0 config; admin-gated writes; NonPiiTargeting enforced at write)
-Samen.Factory.create!(Harbor.Primitives.FeatureFlag, %{
+Samen.Factory.create!(Samen.Scopes.Primitives.FeatureFlag, %{
   org_id: org_id,
   name: "billing.invoice_pdf",
   enabled: true,
@@ -158,7 +158,7 @@ scope "/" do
       operator_glyph: "H",
       tenant_landing: "/home",                 # where clear act-as lands
       impersonate_path: "/operator/impersonate",
-      flags_namespace: Harbor.Primitives       # activates /operator/flags (Recipe 3)
+      flags_namespace: Harbor.Operator         # activates /operator/flags (Recipe 3)
     }
   )
 end
@@ -425,7 +425,7 @@ patch IS the change now; the tree should go back to green). Prove it flips befor
 it — `scripts/sabotage.sh` does all five steps for every committed patch: SHA-256 the touched
 files, apply, run `TEST_FILES` and assert the `MUST_FAIL` names are among the failures, revert,
 and re-SHA to confirm a byte-exact restore. Run it locally against your new patch, then run the
-whole committed suite (<!--count:sabotages-->3,000+<!--/count--> patches today; the number is generated) — both are opt-in (they deliberately
+whole committed suite (<!--count:sabotages-->3,100+<!--/count--> patches today; the number is generated) — both are opt-in (they deliberately
 break the tree and re-run DB-backed suites), so they're run explicitly, not by the default
 `bash ci.sh`:
 

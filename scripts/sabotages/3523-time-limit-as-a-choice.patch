@@ -1,0 +1,18 @@
+# SABOTAGE: a person picks the outcome that belongs to the time limit
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/decide_test.exs
+# MUST_FAIL: names a choice of the step
+diff --git a/samen_core/lib/samen/automation/decide.ex b/samen_core/lib/samen/automation/decide.ex
+index df78416d..d8291693 100644
+--- a/samen_core/lib/samen/automation/decide.ex
++++ b/samen_core/lib/samen/automation/decide.ex
+@@ -151,7 +151,6 @@ defmodule Samen.Automation.Decide do
+   defp steps(run), do: with({:error, :invalid_definition} <- Steps.of_definition(run.definition), do: {:error, :unknown_choice})
+ 
+   # A time limit is an outcome of the step, and no choice.
+-  defp choice(_step, "timeout"), do: {:error, :unknown_choice}
+ 
+   defp choice(step, key) do
+     case Enum.find(step["outcomes"], &(&1["key"] == key)) do

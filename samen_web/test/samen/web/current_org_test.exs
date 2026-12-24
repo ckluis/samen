@@ -523,6 +523,7 @@ defmodule Samen.Web.CurrentOrgTest do
 
     alias Samen.Identity.Register
     alias Samen.WebTest.Operator, as: Op
+    alias Samen.Scopes.Identity
     alias Samen.WebTest.SecurityHost
 
     @endpoint Samen.WebTest.HomeEndpoint
@@ -531,7 +532,7 @@ defmodule Samen.Web.CurrentOrgTest do
       prev = Application.get_env(SecurityHost.otp_app(), :auth_required?)
       on_exit(fn -> if prev == nil, do: Application.delete_env(SecurityHost.otp_app(), :auth_required?), else: Application.put_env(SecurityHost.otp_app(), :auth_required?, prev) end)
 
-      mods = %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, auth_token: Op.AuthToken, repo: Samen.WebTest.Repo}
+      mods = %{org: Identity.Org, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, auth_token: Identity.AuthToken, repo: Samen.WebTest.Repo}
       n = System.unique_integer([:positive])
 
       {:ok, mine} =

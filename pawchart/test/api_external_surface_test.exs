@@ -158,8 +158,8 @@ defmodule PawChart.ApiExternalSurfaceTest do
     assert api_get("/companies", raw).status == 200
 
     for {resource, name} <- [
-          {PawChart.Operator.Membership, "pawchart_api_key_membership_load"},
-          {PawChart.Operator.ApiKey, "pawchart_api_key_lookup"}
+          {Samen.Scopes.Identity.Membership, "pawchart_api_key_membership_load"},
+          {Samen.Scopes.Identity.ApiKey, "pawchart_api_key_lookup"}
         ] do
       table = AshPostgres.DataLayer.Info.table(resource)
 
@@ -184,7 +184,7 @@ defmodule PawChart.ApiExternalSurfaceTest do
     {_unused, other} = mk_api_key(org)
     api_get("/companies", raw)
 
-    stamp = fn id -> Ash.get!(PawChart.Operator.ApiKey, id, authorize?: false, load: [], reuse_values?: false).last_used_at end
+    stamp = fn id -> Ash.get!(Samen.Scopes.Identity.ApiKey, id, authorize?: false, load: [], reuse_values?: false).last_used_at end
     assert %DateTime{} = stamp.(row.id)
     assert stamp.(other.id) == nil
   end

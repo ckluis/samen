@@ -224,7 +224,7 @@ defmodule Samen.Web.TenantRoleSettingsTest do
   end
 
   test "the wizard's no-JS POST: a member's name_org changes nothing, an admin's does", ctx do
-    org_name = fn -> Ash.get!(Samen.WebTest.Operator.Org, ctx.org_id, authorize?: false).name end
+    org_name = fn -> Ash.get!(Samen.Scopes.Identity.Org, ctx.org_id, authorize?: false).name end
     before = org_name.()
     params = fn name -> %{"org" => %{"name" => name}, "org_id" => ctx.org_id} end
 

@@ -271,8 +271,8 @@ defmodule Samen.Automation.RunGuaranteesTest do
     test "an owner whose membership cannot be looked up is not accepted", %{org: org} do
       admin = scope(org, :admin)
       other = member!(org)
-      seam = Application.get_env(:samen_core, Samen.AI.Agent)
-      Application.put_env(:samen_core, Samen.AI.Agent, Keyword.delete(seam, :approver_membership))
+      seam = Application.get_env(:samen_core, Samen.Identity.ActiveMember)
+      Application.put_env(:samen_core, Samen.Identity.ActiveMember, Keyword.delete(seam, :membership))
 
       capture_log(fn ->
         assert {:error, error} = create(admin, org, %{owner_id: other})
@@ -281,7 +281,7 @@ defmodule Samen.Automation.RunGuaranteesTest do
 
       # Naming yourself needs no lookup: your role is the one you act with.
       assert {:ok, _} = create(admin, org, %{owner_id: admin.actor.id})
-      Application.put_env(:samen_core, Samen.AI.Agent, seam)
+      Application.put_env(:samen_core, Samen.Identity.ActiveMember, seam)
       assert {:ok, _} = create(admin, org, %{owner_id: other})
     end
 
@@ -379,12 +379,12 @@ defmodule Samen.Automation.RunGuaranteesTest do
     test "a membership that cannot be looked up is no recipient; the organisation itself needs no lookup", %{org: org, owner: owner} do
       user = member!(org)
       ctx = context(org, owner)
-      seam = Application.get_env(:samen_core, Samen.AI.Agent)
-      Application.put_env(:samen_core, Samen.AI.Agent, Keyword.delete(seam, :approver_membership))
+      seam = Application.get_env(:samen_core, Samen.Identity.ActiveMember)
+      Application.put_env(:samen_core, Samen.Identity.ActiveMember, Keyword.delete(seam, :membership))
 
       capture_log(fn -> assert {:error, :no_recipient} = Notify.run(%{"recipient" => user}, ctx) end)
       assert {:ok, _} = Notify.run(%{"recipient" => "org"}, ctx)
-      Application.put_env(:samen_core, Samen.AI.Agent, seam)
+      Application.put_env(:samen_core, Samen.Identity.ActiveMember, seam)
       assert {:ok, _} = Notify.run(%{"recipient" => user}, ctx)
     end
   end
@@ -448,7 +448,7 @@ defmodule Samen.Automation.RunGuaranteesTest do
   defp scope(org, role), do: Samen.Scope.new(%{id: member!(org, role), org_id: org, role: role})
 
   defp context(org, owner) do
-    {:ok, actor} = Samen.AI.Agent.Approver.resolve(owner, org)
+    {:ok, actor} = Samen.Identity.ActiveMember.resolve(owner, org)
     %Context{org_id: org, workflow_id: "wf-1", subject_ref: "samen:x:1", event_id: "event-1", action_index: 0, actor: actor}
   end
 

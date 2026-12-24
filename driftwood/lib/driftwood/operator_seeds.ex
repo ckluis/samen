@@ -22,6 +22,7 @@ defmodule Driftwood.OperatorSeeds do
   require Ash.Query
 
   alias Driftwood.Operator, as: Op
+  alias Samen.Scopes.Identity
 
   # The well-known operator org id (config'd via `:operator_org_id`).
   @operator_org_id "0f000000-0000-4000-8000-0000000000aa"
@@ -147,19 +148,19 @@ defmodule Driftwood.OperatorSeeds do
   # `false` on a failed read makes a seed either skip a step it never did (and report success) or repeat
   # one that already ran. A failure surfaces as the task's non-zero exit.
   defp account_seeded?(tenant_org_id) do
-    Op.Org
+    Identity.Org
     |> Ash.Query.filter(org_id == ^@operator_org_id and slug == ^tenant_org_id)
     |> Ash.exists?(authorize?: false)
   end
 
   defp operator_org_seeded? do
-    Op.Org
+    Identity.Org
     |> Ash.Query.filter(id == ^@operator_org_id)
     |> Ash.exists?(authorize?: false)
   end
 
   defp seed_operator_org do
-    Op.Org
+    Identity.Org
     |> Ash.Changeset.for_create(
       :create,
       %{name: "Samen SaaS, Inc.", slug: "samen"},
@@ -218,7 +219,7 @@ defmodule Driftwood.OperatorSeeds do
     health = Map.get(account, :health, :healthy)
 
     _account_org =
-      Op.Org
+      Identity.Org
       |> Ash.Changeset.for_create(
         :create,
         %{name: name, slug: tid},
@@ -231,7 +232,7 @@ defmodule Driftwood.OperatorSeeds do
     # WS-D D11.1: vault-routed person PII (full_name + emails) via Samen.Factory.
     admin =
       Samen.Factory.create!(
-        Op.User,
+        Identity.User,
         Map.merge(
           %{
             org_id: @operator_org_id,
@@ -244,7 +245,7 @@ defmodule Driftwood.OperatorSeeds do
       )
 
     # The contact works in the TENANT's organisation: here the row only links them to the account, with the lowest role.
-    Op.Membership
+    Identity.Membership
     |> Ash.Changeset.for_create(
       :create,
       %{org_id: @operator_org_id, user_id: admin.id, role: :viewer, status: "active"},

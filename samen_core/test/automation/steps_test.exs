@@ -82,6 +82,52 @@ defmodule Samen.Automation.StepsTest do
       assert reasons(judge(%{})) == [{nil, :invalid_steps}]
     end
 
+    test "one key twice is a problem of the two steps that have it, and of no other" do
+      steps = [actions("a", "b"), actions("b", "end"), actions("b", "end")]
+      assert reasons(judge(steps)) == [{2, :duplicate_key}, {3, :duplicate_key}]
+    end
+
+    test "a title has at most 200 characters, and the label of an outcome 80; both are valid text" do
+      title = fn title -> judge([Map.put(actions("a", "end"), "title", title)]) end
+      label = fn label -> judge([step("a", "wait", %{"mode" => "for", "minutes" => 1}, []) |> Map.put("outcomes", [Map.put(outcome("done", "end"), "label", label)])]) end
+
+      for {judge, most, reason} <- [{title, 200, :invalid_title}, {label, 80, :invalid_outcome}] do
+        for text <- [nil, "", String.duplicate("é", most)], do: assert(judge.(text) == :ok)
+        for text <- [String.duplicate("é", most + 1), <<255>>, 5, %{}], do: assert(reasons(judge.(text)) == [{1, reason}])
+      end
+    end
+
+    test "a configuration has the fields of its kind and no other" do
+      more = fn step -> put_in(step, ["config", "more"], 1) end
+      reminder = person("a", %{"role" => "admin"}, done: "end")
+      wait = wait("a", "end", %{"mode" => "for", "minutes" => 1})
+
+      for step <- [actions("a", "end"), condition("a", "end", "end", "priority"), reminder, wait] do
+        assert judge([step]) == :ok
+        assert reasons(judge([more.(step)])) == [{1, :invalid_config}]
+      end
+
+      assert reasons(judge([put_in(actions("a", "end"), ["config", "actions"], %{})])) == [{1, :invalid_config}]
+      for name <- [nil, 5, ""], do: assert(reasons(judge([wait("a", "end", %{"mode" => "until", "attribute" => name})])) == [{1, :invalid_config}])
+    end
+
+    test "an outcome has a key and a target that are text" do
+      for broken <- [%{"to" => 5}, %{"to" => nil}, %{"key" => 5}, %{"key" => nil}] do
+        step = Map.update!(actions("a", "end"), "outcomes", fn [ok | rest] -> [Map.merge(ok, broken) | rest] end)
+        assert reasons(judge([step])) == [{1, :invalid_outcome}]
+      end
+    end
+
+    test "a wait for a date or an event needs a resource that is there" do
+      date = [wait("a", "end", %{"mode" => "until", "attribute" => "updated_at"})]
+      event = [step("a", "wait", %{"mode" => "event", "event" => "updated", "timeout_minutes" => 60}, done: "end", timeout: "end")]
+
+      for resource <- [nil, "No.Such.Resource"] do
+        assert {:error, [%{step: 1}]} = Validate.check(date, resource)
+        assert reasons(Validate.check(event, resource)) == [{1, :resource_sends_no_events}]
+      end
+    end
+
     test "each kind has its own outcomes" do
       assert reasons(judge([step("a", "actions", %{"actions" => []}, ok: "end")])) == [{1, :wrong_outcomes}]
       assert reasons(judge([step("a", "wait", %{"mode" => "for", "minutes" => 1}, done: "end", timeout: "end")])) == [{1, :wrong_outcomes}]

@@ -1,0 +1,19 @@
+# SABOTAGE: An erasure is called complete although nobody declared how long backups are kept
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/privacy_page_test.exs
+# MUST_FAIL: only an erasure no backup can undo is called complete
+diff --git a/samen_web/lib/samen/web/settings/privacy.ex b/samen_web/lib/samen/web/settings/privacy.ex
+index 1531c29b..373221db 100644
+--- a/samen_web/lib/samen/web/settings/privacy.ex
++++ b/samen_web/lib/samen/web/settings/privacy.ex
+@@ -242,7 +242,7 @@ defmodule Samen.Web.Settings.Privacy do
+   def state_words(%{state: :done, outcome: "key_lost"}),
+     do: {"erased, key lost", "The key was on record as lost before the erasure. The app can no longer read the fields. That no copy of the key exists is not known."}
+ 
+-  def state_words(%{state: :done, backups: :complete}), do: {"complete", "The key is destroyed, and no backup holds it any more."}
++  def state_words(%{state: :done, backups: known}) when known in [:complete, :retention_not_declared], do: {"complete", "The key is destroyed, and no backup holds it any more."}
+ 
+   def state_words(%{state: :done, backups: {:pending, until}}) do
+     day = Calendar.strftime(until, "%Y-%m-%d %H:%M UTC")

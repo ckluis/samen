@@ -33,7 +33,7 @@ defmodule Samen.Web.OperatorScopeGateTest do
   alias Samen.OperatorPlane.Actor
   alias Samen.Web.Operator.{ActivityLive, AutomationHealthLive, DeliverabilityLive}
   alias Samen.Web.Operator.Impersonation, as: Gate
-  alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.OperatorScope.Assignment
 
   @resolver {Samen.WebTest.OperatorScope.Resolver, :scope, [:samen_web]}
@@ -45,7 +45,7 @@ defmodule Samen.Web.OperatorScopeGateTest do
   @drill_ins [DeliverabilityLive, ActivityLive, AutomationHealthLive]
 
   defp seed_org(name) do
-    Op.Org
+    Identity.Org
     |> Ash.Changeset.for_create(:create, %{name: name}, authorize?: false)
     |> Ash.Changeset.force_change_attribute(:plan, "growth")
     |> Ash.create!()

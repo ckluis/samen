@@ -19,15 +19,15 @@ defmodule Samen.Web.Auth.BlindIndexKeyMissingTest do
   alias Samen.Identity.Register
   alias Samen.Identity.SignIn
   alias Samen.Kms.FileBacked
-  alias Samen.WebTest.Operator.AuthToken
-  alias Samen.WebTest.Operator.Credential
-  alias Samen.WebTest.Operator.Membership
-  alias Samen.WebTest.Operator.Org
-  alias Samen.WebTest.Operator.Session
+  alias Samen.Scopes.Identity.AuthToken
+  alias Samen.Scopes.Identity.Credential
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.Org
+  alias Samen.Scopes.Identity.Session
   alias Samen.Web.Auth.AccountController
   alias Samen.Web.Auth.SessionController
   alias Samen.Web.Mount
-  alias Samen.WebTest.Operator.User
+  alias Samen.Scopes.Identity.User
 
   @base Path.join(Mix.Project.build_path(), "blind_index_key_missing_test")
   @password "correct horse battery staple"
@@ -198,7 +198,7 @@ defmodule Samen.Web.Auth.BlindIndexKeyMissingTest do
     end
 
     test "a host that registers no blind-index column is unknown: production refuses with its own cause, development creates", %{dir: dir} do
-      opts = [resources: [Samen.WebTest.Operator.Org]]
+      opts = [resources: [Samen.Scopes.Identity.Org]]
 
       capture_log(fn -> assert {:error, :blind_index_columns_unknown} = BlindIndex.ensure_bidx_key(prod(), opts) end)
       refute File.exists?(bidx_dek(dir))

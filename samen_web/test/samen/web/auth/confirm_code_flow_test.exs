@@ -28,7 +28,7 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
   alias Samen.Identity.Register
   alias Samen.Web.Auth
   alias Samen.Web.Auth.ConfirmCode
-  alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.SecurityHost
 
   @endpoint Samen.WebTest.HomeEndpoint
@@ -60,10 +60,10 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
   # -- harness ---------------------------------------------------------------------
 
   defp register_mods,
-    do: %{org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership, auth_token: Op.AuthToken, repo: Repo}
+    do: %{org: Identity.Org, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership, auth_token: Identity.AuthToken, repo: Repo}
 
   defp confirm_mods,
-    do: %{credential: Op.Credential, auth_token: Op.AuthToken, login_failure: Op.LoginFailure, user_identity: Op.UserIdentity, session: Op.Session, repo: Repo}
+    do: %{credential: Identity.Credential, auth_token: Identity.AuthToken, login_failure: Identity.LoginFailure, user_identity: Identity.UserIdentity, session: Identity.Session, repo: Repo}
 
   defp unique_email, do: "code-flow-#{System.unique_integer([:positive])}@example.test"
 
@@ -111,7 +111,7 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
   defp change_password!(credential_id, password) do
     {hash, scheme} = Samen.Auth.Hasher.hash(password)
 
-    Op.Credential
+    Identity.Credential
     |> Ash.Query.filter(id == ^credential_id)
     |> Ash.Query.ensure_selected([:id])
     |> Ash.read!(authorize?: false)
@@ -125,7 +125,7 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
   defp credential_for(email) do
     {:ok, bidx} = BlindIndex.compute(email)
 
-    Op.Credential
+    Identity.Credential
     |> Ash.Query.filter(email_bidx == ^bidx)
     |> Ash.Query.ensure_selected([:id, :verified_at])
     |> Ash.read!(authorize?: false)
@@ -155,7 +155,7 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
     {:ok, bidx} = BlindIndex.compute(email)
 
     [c] =
-      Op.Credential
+      Identity.Credential
       |> Ash.Query.filter(email_bidx == ^bidx)
       |> Ash.Query.ensure_selected([:id, :password_hash])
       |> Ash.read!(authorize?: false)
@@ -167,7 +167,7 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
 
   defp session_token(conn), do: Plug.Conn.get_session(conn, @token_key)
   defp marker(conn), do: Plug.Conn.get_session(conn, @marker_key)
-  defp session_rows, do: Ash.count!(Op.Session, authorize?: false)
+  defp session_rows, do: Ash.count!(Identity.Session, authorize?: false)
 
   # The page without what differs by request: the typed address, the CSRF token, the LiveView session tokens.
   defp mask(body, email) do
@@ -312,7 +312,7 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
       account = register!()
       decoy = signup(client(), account.email)
 
-      rows = fn kind -> Op.LoginFailure |> Ash.read!(authorize?: false) |> Enum.count(&(&1.key_kind == kind)) end
+      rows = fn kind -> Identity.LoginFailure |> Ash.read!(authorize?: false) |> Enum.count(&(&1.key_kind == kind)) end
       before_account = rows.(:confirm_code_account)
       before_row = rows.(:confirm_code)
 
@@ -329,17 +329,17 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
       current = fingerprint_of(email)
 
       {:ok, bidx} = BlindIndex.compute(email)
-      {:ok, _row, raw} = Samen.Auth.TokenMint.mint(Op.AuthToken, credential.id, :password_reset, bidx, 3600)
+      {:ok, _row, raw} = Samen.Auth.TokenMint.mint(Identity.AuthToken, credential.id, :password_reset, bidx, 3600)
       post(client(), "/reset/#{raw}", %{"reset" => %{"password" => "a brand new password 123"}})
       current = fingerprint_of(email) |> then(&if(&1 == current, do: flunk("the hash did not change"), else: &1))
 
-      rows = fn kind -> Op.LoginFailure |> Ash.read!(authorize?: false) |> Enum.count(&(&1.key_kind == kind)) end
+      rows = fn kind -> Identity.LoginFailure |> Ash.read!(authorize?: false) |> Enum.count(&(&1.key_kind == kind)) end
       before_account = rows.(:confirm_code_account)
 
       for _ <- 1..20, do: signed |> next() |> post_code("000000")
 
       assert rows.(:confirm_code_account) == before_account + 1
-      assert Samen.Identity.LoginFailure.count(Op.LoginFailure, :confirm_code_account, "#{credential.id}:#{current}") == 0
+      assert Samen.Identity.LoginFailure.count(Identity.LoginFailure, :confirm_code_account, "#{credential.id}:#{current}") == 0
     end
 
     test "50 comparisons under the old password leave a fresh budget after a password reset: sign in, enter the code, in" do
@@ -628,7 +628,7 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
       link = mail_link_token(credential.id)
 
       {:ok, bidx} = BlindIndex.compute(email)
-      {:ok, _row, raw} = Samen.Auth.TokenMint.mint(Op.AuthToken, credential.id, :password_reset, bidx, 3600)
+      {:ok, _row, raw} = Samen.Auth.TokenMint.mint(Identity.AuthToken, credential.id, :password_reset, bidx, 3600)
       reset = post(client(), "/reset/#{raw}", %{"reset" => %{"password" => "a brand new password 123"}})
       assert location(reset) == "/reset/#{raw}?reset=1"
       assert verified?(email)
@@ -657,7 +657,7 @@ defmodule Samen.Web.Auth.ConfirmCodeFlowTest do
 
       for {credential, email} <- [{real_credential, real_email}, {held.credential, held.email}] do
         {:ok, bidx} = BlindIndex.compute(email)
-        {:ok, _row, raw} = Samen.Auth.TokenMint.mint(Op.AuthToken, credential.id, :password_reset, bidx, 3600)
+        {:ok, _row, raw} = Samen.Auth.TokenMint.mint(Identity.AuthToken, credential.id, :password_reset, bidx, 3600)
         post(client(), "/reset/#{raw}", %{"reset" => %{"password" => "a brand new password 123"}})
       end
 

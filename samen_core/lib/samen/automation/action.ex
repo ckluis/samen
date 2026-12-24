@@ -27,6 +27,9 @@ defmodule Samen.Automation.Context do
     * `:webhook_secret` — the workflow's per-row HMAC secret (ADR-039 §5.3), read
       once by `Engine` from the Workflow row — never re-fetched by the action,
       never logged, never placed in any outcome meta.
+    * `:webhook_addresses` — the addresses the workflow has now, under the digests its
+      pinned definition names them by (`Samen.Automation.Definition.webhook_addresses/1`);
+      handled like the secret.
 
   ## `:action_index`
 
@@ -64,6 +67,7 @@ defmodule Samen.Automation.Context do
     :origin,
     :action_index,
     :visit,
+    webhook_addresses: %{},
     depth: 0,
     chain: []
   ]
@@ -80,6 +84,7 @@ defmodule Samen.Automation.Context do
           record_id: String.t() | nil,
           event_id: String.t() | nil,
           webhook_secret: String.t() | nil,
+          webhook_addresses: %{String.t() => String.t()},
           origin: {:workflow, String.t()} | {:agent, String.t()} | nil,
           action_index: non_neg_integer() | nil,
           visit: pos_integer() | nil,

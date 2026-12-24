@@ -99,6 +99,7 @@ defmodule PawChart.AgentPlaneUnwiredTest do
       summary: [],
       runs: [],
       turns: [],
+      costs: Health.costs(Actor.new("op-paw", :operator_admin), @org_id),
       selected_run: nil,
       action_error: nil,
       session_info: nil,
@@ -114,6 +115,10 @@ defmodule PawChart.AgentPlaneUnwiredTest do
 
     assert html =~ "agent-plane-unavailable"
     assert html =~ "Agent plane not wired on this host"
+
+    # The cost of model calls does not depend on the agent plane, and this host records no calls: said, not shown as nothing.
+    assert html =~ ~s(data-cost-state="not_recorded")
+    assert html =~ "does not record its model calls"
 
     refute html =~ "No agent runs for this org.",
            "the unwired host still claims it read nothing — R-A5-4 regression"

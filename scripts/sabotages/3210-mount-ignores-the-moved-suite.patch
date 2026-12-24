@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/moved_suite_mount_test.exs
 # MUST_FAIL: resource/2 and the domain of a former namespace are the suite
 diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
-index f6120929..539ca460 100644
+index c398fa46..2045744f 100644
 --- a/samen_core/lib/samen/suite/names.ex
 +++ b/samen_core/lib/samen/suite/names.ex
-@@ -183,7 +183,7 @@ defmodule Samen.Suite.Names do
-   module name.
-   """
-   @spec resource(module(), module()) :: module()
--  def resource(namespace, name) when is_atom(namespace) and is_atom(name), do: namespace |> Module.concat(name) |> current()
-+  def resource(namespace, name) when is_atom(namespace) and is_atom(name), do: namespace |> Module.concat(name) |> Function.identity()
+@@ -190,7 +190,7 @@ defmodule Samen.Suite.Names do
+   def resource(namespace, name) when is_atom(namespace) and is_atom(name) do
+     module = Module.concat(namespace, name)
  
-   @doc "Every name rows of this resource may carry: the current one first, then the former one."
-   @spec names_of(module() | String.t()) :: [String.t()]
+-    case current(module) do
++    case module do
+       ^module -> if own?(namespace, module), do: module, else: of_new_app(name) || module
+       moved -> moved
+     end

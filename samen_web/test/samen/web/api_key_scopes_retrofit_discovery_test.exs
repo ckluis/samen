@@ -12,7 +12,7 @@ defmodule Samen.Web.ApiKeyScopesRetrofitDiscoveryTest do
   @migrations Path.expand("../../../priv/repo/migrations", __DIR__)
   @file_name "20261127100000_api_key_scopes.exs"
 
-  defp domains, do: [Samen.WebTest.Operator]
+  defp domains, do: [Samen.Scopes.Identity]
 
   test "discovery finds exactly the tables and stored columns the shipped migration backfills" do
     src = File.read!(Path.join(@migrations, @file_name))

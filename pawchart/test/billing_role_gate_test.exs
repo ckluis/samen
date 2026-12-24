@@ -5,7 +5,7 @@ defmodule PawChart.BillingRoleGateTest do
 
   Because pawchart NOW wires `identity_namespace: PawChart.Operator` on its tenant Billing mount
   (`@current_org_labels`), `Samen.Web.Billing.SettingsLive` resolves the caller's REAL per-org
-  Membership role off the `PawChart.Operator.{User,Membership}` spine — so a clinic ADMIN can
+  Membership role off the `Samen.Scopes.Identity.{User,Membership}` spine — so a clinic ADMIN can
   subscribe / open the payment portal and a plain MEMBER cannot. Before Batch 5a pawchart wired
   no `:identity_namespace`, so the role resolved fail-closed (silent denial for everyone).
 
@@ -112,11 +112,11 @@ defmodule PawChart.BillingRoleGateTest do
   # Seed a real User + Membership (role) in `org_id` under the PawChart.Operator identity spine.
   defp seed_member!(org_id, role) do
     user =
-      PawChart.Operator.User
+      Samen.Scopes.Identity.User
       |> Ash.Changeset.for_create(:create, %{org_id: org_id, handle: "billing-#{role}-#{System.unique_integer([:positive])}"})
       |> Ash.create!(authorize?: false)
 
-    PawChart.Operator.Membership
+    Samen.Scopes.Identity.Membership
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, user_id: user.id, role: role})
     |> Ash.create!(authorize?: false)
 
@@ -215,8 +215,8 @@ defmodule PawChart.BillingRoleGateTest do
       # itself is a Billing scope, so the role is resolved through the sibling identity mount the
       # `:identity_namespace` label names.
       identity = Mount.new(:settings, ns, mount.repo)
-      assert Mount.resource(identity, Membership) == PawChart.Operator.Membership
-      assert Ash.Resource.Info.resource?(PawChart.Operator.Membership)
+      assert Mount.resource(identity, Membership) == Samen.Scopes.Identity.Membership
+      assert Ash.Resource.Info.resource?(Samen.Scopes.Identity.Membership)
     end
 
     test "REFUTABILITY: the SAME billing mount with :identity_namespace STRIPPED resolves a seeded admin fail-CLOSED" do

@@ -34,12 +34,12 @@ defmodule Samen.Web.Auth.OidcTotpStepUpTest do
   alias Samen.Web.Auth.SessionController
   alias Samen.Web.Auth.Totp
   alias Samen.Web.Mount
-  alias Samen.WebTest.Operator.Credential
-  alias Samen.WebTest.Operator.Membership
-  alias Samen.WebTest.Operator.Org
-  alias Samen.WebTest.Operator.Session
-  alias Samen.WebTest.Operator.User
-  alias Samen.WebTest.Operator.UserIdentity
+  alias Samen.Scopes.Identity.Credential
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.Org
+  alias Samen.Scopes.Identity.Session
+  alias Samen.Scopes.Identity.User
+  alias Samen.Scopes.Identity.UserIdentity
 
   @secret_key_base String.duplicate("a", 64)
   @session_params_key "samen_oidc_session_params"
@@ -85,8 +85,8 @@ defmodule Samen.Web.Auth.OidcTotpStepUpTest do
       user: User,
       membership: Membership,
       user_identity: UserIdentity,
-      session: Samen.WebTest.Operator.Session,
-      auth_token: Samen.WebTest.Operator.AuthToken,
+      session: Samen.Scopes.Identity.Session,
+      auth_token: Samen.Scopes.Identity.AuthToken,
       repo: Repo
     }
 

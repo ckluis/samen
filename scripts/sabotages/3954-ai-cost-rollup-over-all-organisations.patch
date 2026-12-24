@@ -1,0 +1,19 @@
+# SABOTAGE: The roll-up of one organisation adds up the calls of all
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/cost_test.exs
+# MUST_FAIL: adds up an organisation, its agent definitions and its days
+diff --git a/samen_core/lib/samen/ai/cost.ex b/samen_core/lib/samen/ai/cost.ex
+index 6ec5241a..d3cd73e5 100644
+--- a/samen_core/lib/samen/ai/cost.ex
++++ b/samen_core/lib/samen/ai/cost.ex
+@@ -192,7 +192,7 @@ defmodule Samen.AI.Cost do
+     repo = AshPostgres.DataLayer.Info.repo(ModelCall, :read)
+ 
+     from(m in ModelCall,
+-      where: m.org_id == ^org_id and m.inserted_at >= ^since,
++      where: ^org_id != "" and m.inserted_at >= ^since,
+       group_by: [m.provider, m.model, m.agent, m.simulated, selected_as(:day)],
+       select: %{
+         provider: m.provider,

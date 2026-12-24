@@ -17,7 +17,7 @@ defmodule Samen.Web.PasswordChangeTest do
   alias Samen.Web.RateLimit
   alias Samen.WebTest.FormBrowser, as: Browser
   alias Samen.WebTest.OpenWindow
-  alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.RoleHarness, as: H
   alias Samen.WebTest.SpineAccounts
 
@@ -35,32 +35,32 @@ defmodule Samen.Web.PasswordChangeTest do
   defp typed(changes \\ %{}), do: %{"password" => Map.merge(%{"current" => @current, "new" => @new, "again" => @new}, changes)}
   defp change(login, changes \\ %{}), do: login |> Browser.open(@path) |> Browser.submit("password-form", typed(changes))
   defp status(conn), do: conn |> redirected_to() |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query() |> Map.fetch!("status")
-  defp signs_in?(account, password), do: match?({:ok, _}, SignIn.authenticate(account.email, password, %{credential: Op.Credential}))
+  defp signs_in?(account, password), do: match?({:ok, _}, SignIn.authenticate(account.email, password, %{credential: Identity.Credential}))
 
   defp other_session!(account) do
-    mods = %{session: Op.Session, org: Op.Org, membership: Op.Membership, user: Op.User}
+    mods = %{session: Identity.Session, org: Identity.Org, membership: Identity.Membership, user: Identity.User}
     {:ok, _row, raw} = SessionCreate.create(mods, account.credential.id)
     raw
   end
 
-  defp live?(raw), do: match?({:ok, _}, SessionResolve.resolve(Op.Session, raw))
+  defp live?(raw), do: match?({:ok, _}, SessionResolve.resolve(Identity.Session, raw))
 
   defp enroll!(account) do
     secret = Totp.generate_secret()
-    {:ok, _, codes} = Totp.confirm_enrollment(%{credential: Op.Credential, repo: Repo}, account.credential.id, secret, NimbleTOTP.verification_code(secret))
+    {:ok, _, codes} = Totp.confirm_enrollment(%{credential: Identity.Credential, repo: Repo}, account.credential.id, secret, NimbleTOTP.verification_code(secret))
     {secret, codes}
   end
 
   defp credential(account) do
-    Op.Credential
+    Identity.Credential
     |> Ash.Query.filter(id == ^account.credential.id)
     |> Ash.Query.ensure_selected([:password_hash, :hash_scheme, :totp_enabled_at])
     |> Ash.read_one!(authorize?: false)
   end
 
   defp token!(account, context) do
-    {:ok, _row, raw} = TokenMint.mint(Op.AuthToken, account.credential.id, context, "x", 3600)
-    fn -> Samen.Auth.TokenConsume.live_rows(Op.AuthToken, context, {:digest, TokenMint.digest(raw)}) != [] end
+    {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, account.credential.id, context, "x", 3600)
+    fn -> Samen.Auth.TokenConsume.live_rows(Identity.AuthToken, context, {:digest, TokenMint.digest(raw)}) != [] end
   end
 
   defp audits(account, detail),
@@ -95,8 +95,8 @@ defmodule Samen.Web.PasswordChangeTest do
     refute pending.()
 
     assert audits(ctx.member, "password_changed") == 1
-    own_users = Op.User |> Ash.Query.filter(credential_id == ^ctx.member.credential.id) |> Ash.Query.select([:id]) |> Ash.read!(authorize?: false) |> Enum.map(& &1.id)
-    assert [notice] = Samen.WebTest.Primitives.Notification |> Ash.Query.filter(event_type == "auth.password_changed") |> Ash.read!(authorize?: false)
+    own_users = Identity.User |> Ash.Query.filter(credential_id == ^ctx.member.credential.id) |> Ash.Query.select([:id]) |> Ash.read!(authorize?: false) |> Enum.map(& &1.id)
+    assert [notice] = Samen.Scopes.Primitives.Notification |> Ash.Query.filter(event_type == "auth.password_changed") |> Ash.read!(authorize?: false)
     assert notice.recipient_id in own_users
   end
 
@@ -260,11 +260,11 @@ defmodule Samen.Web.PasswordChangeTest do
       session = other_session_id!(account)
 
       mods = %{
-        credential: Op.Credential,
+        credential: Identity.Credential,
         repo: Repo,
-        session: Op.Session,
-        auth_token: Op.AuthToken,
-        user: Op.User,
+        session: Identity.Session,
+        auth_token: Identity.AuthToken,
+        user: Identity.User,
         check_code: fn _ -> {:error, :wrong_code} end
       }
 
@@ -292,7 +292,7 @@ defmodule Samen.Web.PasswordChangeTest do
   end
 
   defp other_session_id!(account) do
-    {:ok, row, _raw} = SessionCreate.create(%{session: Op.Session, org: Op.Org, membership: Op.Membership, user: Op.User}, account.credential.id)
+    {:ok, row, _raw} = SessionCreate.create(%{session: Identity.Session, org: Identity.Org, membership: Identity.Membership, user: Identity.User}, account.credential.id)
     row.id
   end
 end

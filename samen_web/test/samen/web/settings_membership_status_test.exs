@@ -13,9 +13,9 @@ defmodule Samen.Web.SettingsMembershipStatusTest do
   alias Samen.Web.Settings.ApiKeys
   alias Samen.Web.Settings.ApiKeysLive
   alias Samen.Web.Settings.Reads
-  alias Samen.WebTest.Operator.Membership
-  alias Samen.WebTest.Operator.Org
-  alias Samen.WebTest.Operator.User
+  alias Samen.Scopes.Identity.Membership
+  alias Samen.Scopes.Identity.Org
+  alias Samen.Scopes.Identity.User
 
   def plans(_org_id), do: [%{key: "free", label: "Free"}, %{key: "pro", label: "Pro"}]
 

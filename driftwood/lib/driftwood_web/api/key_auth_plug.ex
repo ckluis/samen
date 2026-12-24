@@ -129,7 +129,7 @@ defmodule DriftwoodWeb.Api.KeyAuthPlug do
 
   # A membership read that FAILED is an outage, not a bad key: reported once by name, answered 503 (`:unavailable`).
   defp load_membership(key_row) do
-    case Samen.Scope.ApiKey.membership_for_user(Driftwood.Operator.Membership, key_row.org_id, key_row.minter_user_id) do
+    case Samen.Scope.ApiKey.membership_for_user(Samen.Scopes.Identity.Membership, key_row.org_id, key_row.minter_user_id) do
       {:ok, mbr} ->
         {:ok, mbr}
 

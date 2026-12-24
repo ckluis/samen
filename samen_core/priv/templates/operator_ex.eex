@@ -1,40 +1,13 @@
 defmodule <%= module %>.Operator do
   @moduledoc """
-  <%= module %>'s OPERATOR namespace (ADR-010 §8.1) — a SECOND mount of the Identity +
-  Billing + Support blueprints, alongside the vertical's own tenant mounts. Its rows
-  describe the SaaS company's OWN book of business as a vendor: its tenant-org ACCOUNTS
-  (`Identity.Org`), those accounts' tenant-ADMINS (`Identity.User` — PII the SaaS OWNS,
-  CLEAR to the operator on its own tenant plane), each tenant's subscription-to-the-SaaS
-  (`Billing`), and the tickets tenants file WITH the SaaS (`Support`). Mirrors
-  `Driftwood.Operator` — the shipped reference.
+  What <%= module %>'s own company sells and answers for (ADR-010 §8.1), beside the vertical's own mounts: each customer
+  organisation's subscription (`Billing`) and the tickets they file (`Support`). The organisations and their people are the
+  framework's (`Samen.Scopes.Identity`). A mount in the router that names this module means those too (`Samen.Suite.Names.resource/2`).
 
-  The operator workspace is mounted in the router by ONE `samen_operator_routes` line;
-  the well-known operator org id lives in config (`:operator_org_id`).
-
-  Fresh `<%= o_org %>*`-family abbrevs (Identity `<%= prefix %>→o`, Billing `→p`,
-  Support `→q` — the driftwood per-plane convention), reserved append-only in the
-  GLOBAL registry by the generator. No samen_core code changed — only data-file rows
-  (ADR-006).
+  The operator workspace is mounted in the router by ONE `samen_operator_routes` line; the well-known operator org id lives in
+  config (`:operator_org_id`).
   """
   use Ash.Domain, validate_config_inclusion?: false
-
-  use Samen.Scopes.Identity,
-    otp_app: :<%= otp_app %>,
-    repo: <%= module %>.Repo,
-    namespace: <%= module %>.Operator,
-    abbrevs: %{
-      org: "<%= o_org %>",
-      user: "<%= o_user %>",
-      membership: "<%= o_mem %>",
-      role: "<%= o_role %>",
-      api_key: "<%= o_key %>",
-      invitation: "<%= o_invite %>",
-      credential: "<%= o_cred %>",
-      auth_token: "<%= o_atok %>",
-      session: "<%= o_sess %>",
-      user_identity: "<%= o_uid %>",
-      login_failure: "<%= o_lgf %>"
-    }
 
   use Samen.Scopes.Billing,
     otp_app: :<%= otp_app %>,

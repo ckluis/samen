@@ -16,7 +16,7 @@ defmodule Samen.Automation.OwnerRule do
   """
   use Ash.Resource.Validation
 
-  alias Samen.AI.Agent.Approver
+  alias Samen.Identity.ActiveMember
   alias Samen.Scope.Role
 
   @what_it_does [:actions, :conditions, :resource_key, :event, :trigger_kind, :schedule_cron, :next_fire_at]
@@ -37,7 +37,7 @@ defmodule Samen.Automation.OwnerRule do
   def validate(_changeset, _opts, _no_actor), do: :ok
 
   defp judge(owner_id, actor, act) do
-    case Approver.resolve(to_string(owner_id), to_string(Map.get(actor, :org_id))) do
+    case ActiveMember.resolve(to_string(owner_id), to_string(Map.get(actor, :org_id))) do
       {:ok, %Samen.Scope{actor: %{role: role}}} ->
         if Role.rank(role) <= Role.rank(Map.get(actor, :role)),
           do: :ok,

@@ -21,7 +21,7 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
 
   alias Samen.AuditEvent
   alias Samen.Identity.AccountCommand
-  alias Samen.WebTest.Operator, as: Op
+  alias Samen.Scopes.Identity
   alias Samen.WebTest.SecurityHost
 
   @endpoint Samen.WebTest.HomeEndpoint
@@ -47,13 +47,13 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
 
   defp mods do
     %{
-      org: Op.Org,
-      credential: Op.Credential,
-      user: Op.User,
-      membership: Op.Membership,
-      auth_token: Op.AuthToken,
-      user_identity: Op.UserIdentity,
-      session: Op.Session,
+      org: Identity.Org,
+      credential: Identity.Credential,
+      user: Identity.User,
+      membership: Identity.Membership,
+      auth_token: Identity.AuthToken,
+      user_identity: Identity.UserIdentity,
+      session: Identity.Session,
       repo: Samen.WebTest.Repo
     }
   end
@@ -89,24 +89,24 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
   defp credential_for(address) do
     {:ok, bidx} = Samen.Auth.BlindIndex.compute(address)
 
-    Op.Credential
+    Identity.Credential
     |> Ash.Query.filter(email_bidx == ^bidx)
     |> Ash.Query.ensure_selected([:id, :email_bidx, :password_hash, :verified_at])
     |> Ash.read_one!(authorize?: false)
   end
 
   defp counts do
-    for {k, mod} <- [org: Op.Org, credential: Op.Credential, user: Op.User, membership: Op.Membership], into: %{} do
+    for {k, mod} <- [org: Identity.Org, credential: Identity.Credential, user: Identity.User, membership: Identity.Membership], into: %{} do
       {k, Ash.count!(mod, authorize?: false)}
     end
   end
 
   # The organisations the credential holds an active membership in, as {org id, role}.
   defp memberships_of(credential_id) do
-    users = Op.User |> Ash.Query.filter(credential_id == ^credential_id) |> Ash.read!(authorize?: false)
+    users = Identity.User |> Ash.Query.filter(credential_id == ^credential_id) |> Ash.read!(authorize?: false)
     ids = Enum.map(users, & &1.id)
 
-    Op.Membership
+    Identity.Membership
     |> Ash.Query.filter(user_id in ^ids)
     |> Ash.Query.ensure_selected([:org_id, :role, :status])
     |> Ash.read!(authorize?: false)
@@ -115,9 +115,9 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
   end
 
   defp memberships_rows(credential_id) do
-    users = Op.User |> Ash.Query.filter(credential_id == ^credential_id) |> Ash.read!(authorize?: false)
+    users = Identity.User |> Ash.Query.filter(credential_id == ^credential_id) |> Ash.read!(authorize?: false)
     ids = Enum.map(users, & &1.id)
-    Op.Membership |> Ash.Query.filter(user_id in ^ids) |> Ash.read!(authorize?: false)
+    Identity.Membership |> Ash.Query.filter(user_id in ^ids) |> Ash.read!(authorize?: false)
   end
 
   defp details(credential_id),
@@ -134,7 +134,7 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
       credential = credential_for(address)
       assert memberships_of(credential.id) == [{@org_id, :owner}]
       assert counts().org == 1
-      assert Ash.get!(Op.Org, @org_id, authorize?: false).name == "Acme operator"
+      assert Ash.get!(Identity.Org, @org_id, authorize?: false).name == "Acme operator"
 
       password = printed_password(result)
       assert password =~ ~r/\A[A-Za-z0-9_-]{24}\z/
@@ -145,7 +145,7 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
       assert "email: #{address}" in result.out
       assert Enum.any?(result.out, &(&1 =~ "/operator/accounts"))
       assert counts().credential == 1
-      assert Ash.count!(Op.Invitation, authorize?: false) == 0
+      assert Ash.count!(Identity.Invitation, authorize?: false) == 0
     end
 
     test "the person signs in with the printed password; a wrong one does not (control)" do
@@ -219,7 +219,7 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
 
     test "the organisation create is open to a caller with no actor, so the command's create does not depend on authorizing" do
       assert {:ok, %{name: "No actor"}} =
-               Op.Org |> Ash.Changeset.for_create(:create, %{name: "No actor"}, authorize?: true) |> Ash.create()
+               Identity.Org |> Ash.Changeset.for_create(:create, %{name: "No actor"}, authorize?: true) |> Ash.create()
     end
 
     test "an id or a name that is not text is not a call it answers" do
@@ -327,7 +327,7 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
       {:ok, bidx} = Samen.Auth.BlindIndex.compute(address)
 
       credential =
-        Op.Credential
+        Identity.Credential
         |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
         |> Ash.Changeset.force_change_attribute(:email_bidx, bidx)
         |> Ash.Changeset.force_change_attribute(:password_hash, nil)
@@ -335,7 +335,7 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
         |> Ash.Changeset.force_change_attribute(:verified_at, nil)
         |> Ash.create!()
 
-      Op.UserIdentity
+      Identity.UserIdentity
       |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
       |> Ash.Changeset.force_change_attribute(:credential_id, credential.id)
       |> Ash.Changeset.force_change_attribute(:provider, :google)
@@ -347,7 +347,7 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
     end
 
     defp identities_of(credential_id),
-      do: Op.UserIdentity |> Ash.Query.filter(credential_id == ^credential_id) |> Ash.read!(authorize?: false)
+      do: Identity.UserIdentity |> Ash.Query.filter(credential_id == ^credential_id) |> Ash.read!(authorize?: false)
 
     test "an account with no password whose address nobody proved is refused too: nothing is written, not even the organisation" do
       address = email()
@@ -360,7 +360,7 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
       assert [line] = result.err
       assert line =~ "not confirmed"
       assert counts() == before
-      assert Op.Org |> Ash.Query.filter(id == ^@org_id) |> Ash.read!(authorize?: false) == []
+      assert Identity.Org |> Ash.Query.filter(id == ^@org_id) |> Ash.read!(authorize?: false) == []
       assert memberships_of(credential.id) == []
     end
 
@@ -445,7 +445,7 @@ defmodule Samen.Web.Auth.OperatorCreateTest do
       address = email()
       assert %{code: 0} = operator_create([address])
       credential = credential_for(address)
-      [membership] = Op.Membership |> Ash.Query.filter(org_id == ^@org_id) |> Ash.read!(authorize?: false)
+      [membership] = Identity.Membership |> Ash.Query.filter(org_id == ^@org_id) |> Ash.read!(authorize?: false)
 
       membership
       |> Ash.Changeset.for_update(:update, %{}, authorize?: false)

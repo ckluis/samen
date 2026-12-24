@@ -1,0 +1,19 @@
+# SABOTAGE: somebody else decides for the named person
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/decide_test.exs
+# MUST_FAIL: is the named person and nobody else, whatever their role
+diff --git a/samen_core/lib/samen/automation/decide.ex b/samen_core/lib/samen/automation/decide.ex
+index df78416d..acad6477 100644
+--- a/samen_core/lib/samen/automation/decide.ex
++++ b/samen_core/lib/samen/automation/decide.ex
+@@ -105,7 +105,7 @@ defmodule Samen.Automation.Decide do
+     end
+   end
+ 
+-  defp asked?(%{"user_id" => id}, person, _role), do: Ecto.UUID.cast(id) == {:ok, person}
++  defp asked?(%{"user_id" => id}, person, _role), do: is_binary(person) and match?({:ok, _}, Ecto.UUID.cast(id))
+   defp asked?(%{"role" => role}, _person, held), do: is_map_key(@roles, role) and Role.rank(held) >= Role.rank(role)
+ 
+   # ── what ────────────────────────────────────────────────────────────────────────────────────────────────────────

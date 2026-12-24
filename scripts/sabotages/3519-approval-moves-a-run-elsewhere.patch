@@ -1,0 +1,19 @@
+# SABOTAGE: an approval of one organisation finds the run of another
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/decide_test.exs
+# MUST_FAIL: is confirmed only in the organisation of the approval
+diff --git a/samen_core/lib/samen/automation/runs.ex b/samen_core/lib/samen/automation/runs.ex
+index c1f1f093..13584e33 100644
+--- a/samen_core/lib/samen/automation/runs.ex
++++ b/samen_core/lib/samen/automation/runs.ex
+@@ -165,7 +165,7 @@ defmodule Samen.Automation.Runs do
+   def find_own(id, org_id) do
+     case Automation.run_module() do
+       nil -> {:error, :not_configured}
+-      run_module -> run_module |> Ash.Query.filter(org_id == ^org_id) |> row(id, authorize?: false)
++      run_module -> run_module |> Ash.Query.filter(org_id == ^org_id or not is_nil(org_id)) |> row(id, authorize?: false)
+     end
+   end
+ 

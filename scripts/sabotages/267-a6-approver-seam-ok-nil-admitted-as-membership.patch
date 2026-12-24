@@ -1,5 +1,5 @@
 # SABOTAGE: A6 (ADR-047 §5.3; the A5 verifier's R-A5-2) gate sabotage — the approver seam
-# accepts an AMBIGUOUS AFFIRMATIVE again. `Samen.AI.Agent.Approver.normalize/3` loses its
+# accepts an AMBIGUOUS AFFIRMATIVE again. `Samen.Identity.ActiveMember.normalize/3` loses its
 # `{:ok, nil}` clause, so a host seam answering `{:ok, nil}` — the natural spelling of "no
 # membership found" — falls through to `{:ok, role} when is_atom(role)` (nil IS an atom) and
 # resolves to a REAL `%Samen.Scope{role: nil}`. A caller the host just told us is NOT a member
@@ -10,10 +10,11 @@
 # APP: samen_core
 # TEST_FILES: test/ai/agent_write_test.exs
 # MUST_FAIL: a seam answering {:ok, nil}
-diff --git a/samen_core/lib/samen/ai/agent/approver.ex b/samen_core/lib/samen/ai/agent/approver.ex
---- a/samen_core/lib/samen/ai/agent/approver.ex
-+++ b/samen_core/lib/samen/ai/agent/approver.ex
-@@ -193,10 +193,8 @@ defmodule Samen.AI.Agent.Approver do
+diff --git a/samen_core/lib/samen/identity/active_member.ex b/samen_core/lib/samen/identity/active_member.ex
+index 696db8c8..41198bcb 100644
+--- a/samen_core/lib/samen/identity/active_member.ex
++++ b/samen_core/lib/samen/identity/active_member.ex
+@@ -169,10 +169,8 @@ defmodule Samen.Identity.ActiveMember do
    defp normalize({:ok, %{} = membership}, approver_id, org_id),
      do: scope_for(approver_id, org_id, membership)
  

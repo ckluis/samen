@@ -791,6 +791,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
           extensions: [AshOban, AshStateMachine],
+          keyset_sort: :inserted_at,
           abbrev: unquote(abbrev)
 
         postgres do
@@ -1136,13 +1137,13 @@ defmodule Samen.Scopes.Automation.Blueprint do
 
   @doc """
   Define `Automation.Transition`, the history of the runs: one row for each move (ADR-061 §6). Ids, step keys, times and
-  closed lists; no personal data. A row is written by `Samen.Automation.Advance` and never changed: the resource has no
+  closed lists, and the note of a person's decision, which is vault-routed. A row is written by `Samen.Automation.Advance` and never changed: the resource has no
   update and no delete action, and `Samen.Automation.Migration.add_run_states/3` makes the database refuse an update.
   """
   defmacro define_transition(module, otp_app, domain, repo, abbrev) do
     quote do
       defmodule unquote(module) do
-        @moduledoc "Automation.Transition: one move of a workflow run (ADR-061 §6), append-only. No personal data by schema."
+        @moduledoc "Automation.Transition: one move of a workflow run (ADR-061 §6), append-only. A decision's note is in the vault; nothing else is personal data."
         use Samen.Resource,
           framework: true,
           otp_app: unquote(otp_app),
@@ -1192,11 +1193,24 @@ defmodule Samen.Scopes.Automation.Blueprint do
           attribute(:actor_id, :uuid, public?: true, description: "The person who moved the run, when one did.")
         end
 
+        pii do
+          vault(:pii_note)
+          pii_attribute(:note, :string, vault: :pii_note,
+            description: "Why the person decided as they did; empty when they gave no reason. Vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
+          reveal(:reveal_transition)
+        end
+
         actions do
           defaults([:read])
 
           create :record do
-            accept([:org_id, :run_id, :seq, :from_state, :to_state, :from_step, :to_step, :outcome, :cause, :actor_id])
+            accept([:org_id, :run_id, :seq, :from_state, :to_state, :from_step, :to_step, :outcome, :cause, :actor_id, :note])
+          end
+
+          action :reveal_transition, :map do
+            argument(:subject_id, :string, allow_nil?: false)
+            run({Samen.Reveal.GrantProbe, label: :note})
           end
         end
 
@@ -1212,6 +1226,10 @@ defmodule Samen.Scopes.Automation.Blueprint do
 
           policy action_type(:read) do
             authorize_if(Samen.Policy.OrgScope)
+          end
+
+          policy action(:reveal_transition) do
+            authorize_if(actor_present())
           end
         end
       end

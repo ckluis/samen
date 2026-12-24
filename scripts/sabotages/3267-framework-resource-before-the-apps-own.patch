@@ -1,0 +1,19 @@
+# SABOTAGE: The framework's resource comes before the app's own of the same name
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/names_test.exs
+# MUST_FAIL: a domain's own resource comes before the suite's of the same name
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index c398fa46..4a7fe0b3 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -197,7 +197,7 @@ defmodule Samen.Suite.Names do
+   end
+ 
+   # whether `module` is for the app to answer: a resource of its domain, or anything under a namespace that is no domain it lists
+-  defp own?(namespace, module), do: namespace not in Samen.HostDomains.registry() or module in Ash.Domain.Info.resources(namespace)
++  defp own?(namespace, module), do: namespace not in Samen.HostDomains.registry() or module == namespace
+ 
+   defp of_new_app(name) do
+     found =

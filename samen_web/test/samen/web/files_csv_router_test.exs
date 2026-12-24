@@ -75,7 +75,7 @@ defmodule Samen.Web.FilesCsvRouterTest do
       Files.upload(
         %{org_id: org_id},
         %{filename: attrs[:filename] || "report.txt", content_type: attrs[:content_type] || "text/plain", binary: attrs[:binary] || "ROUTER-BYTES"},
-        file_module: Samen.WebTest.Primitives.File,
+        file_module: Samen.Scopes.Primitives.File,
         repo: Samen.WebTest.Repo,
         storage: Local,
         storage_config: %{root: root},

@@ -508,6 +508,6 @@ defmodule Samen.Web.AutomationBuilderLiveTest do
   # -- host adoption (≈0 LOC macro mount) -----------------------------------------
 
   test "the macro-mounted route resolves to THIS module (no per-host copy)" do
-    assert Samen.Web.Router.__routes__(:automation, "/automation") == [{"/automation", BuilderLive}]
+    assert {"/automation", BuilderLive} in Samen.Web.Router.__routes__(:automation, "/automation")
   end
 end

@@ -576,7 +576,7 @@ defmodule Samen.Web.ReadsHonestFailureP2Test do
         Samen.Files.upload(
           %{org_id: org_id},
           %{filename: "secret-plan.txt", content_type: "text/plain", binary: "hello"},
-          file_module: Samen.WebTest.Primitives.File,
+          file_module: Samen.Scopes.Primitives.File,
           repo: Samen.WebTest.Repo,
           storage: Samen.Files.Storage.Local,
           storage_config: %{root: root},
@@ -763,8 +763,8 @@ defmodule Samen.Web.ReadsHonestFailureP2Test do
             channel: :in_app,
             rendered_body: @body
           },
-          notification_module: Samen.WebTest.Primitives.Notification,
-          preference_module: Samen.WebTest.Primitives.NotificationPreference,
+          notification_module: Samen.Scopes.Primitives.Notification,
+          preference_module: Samen.Scopes.Primitives.NotificationPreference,
           repo: Samen.WebTest.Repo
         )
 
@@ -884,7 +884,7 @@ defmodule Samen.Web.ReadsHonestFailureP2Test do
 
   describe "Settings" do
     alias Samen.Web.Settings.{ApiKeys, ApiKeysLive, InvitationsLive, ProfileLive, RevealApprovalsLive, SecurityLive}
-    alias Samen.WebTest.Operator.{Membership, User}
+    alias Samen.Scopes.Identity.{Membership, User}
 
     defp seed_member!(org_id, role) do
       user =
@@ -1048,7 +1048,7 @@ defmodule Samen.Web.ReadsHonestFailureP2Test do
 
   describe "Flags settings" do
     alias Samen.Web.Flags.SettingsLive
-    alias Samen.WebTest.Primitives.FeatureFlag
+    alias Samen.Scopes.Primitives.FeatureFlag
 
     defp seed_flag!(org_id) do
       FeatureFlag
@@ -1387,11 +1387,11 @@ defmodule Samen.Web.ReadsHonestFailureP2Test do
             password: "correct horse battery staple"
           },
           %{
-            org: Samen.WebTest.Operator.Org,
-            credential: Samen.WebTest.Operator.Credential,
-            user: Samen.WebTest.Operator.User,
-            membership: Samen.WebTest.Operator.Membership,
-            auth_token: Samen.WebTest.Operator.AuthToken,
+            org: Samen.Scopes.Identity.Org,
+            credential: Samen.Scopes.Identity.Credential,
+            user: Samen.Scopes.Identity.User,
+            membership: Samen.Scopes.Identity.Membership,
+            auth_token: Samen.Scopes.Identity.AuthToken,
             repo: Samen.WebTest.Repo
           }
         )

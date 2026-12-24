@@ -116,17 +116,17 @@ defmodule Driftwood.GateA6AgentSliceTest do
   end
 
   # A real member of the org, through driftwood's REAL Identity spine — the same
-  # `Driftwood.Operator.{User,Membership}` rows `approver_membership:` points the kernel at.
+  # `Samen.Scopes.Identity.{User,Membership}` rows `Samen.Identity.ActiveMember` points the kernel at.
   defp member!(org_id, role) do
     user =
-      Driftwood.Operator.User
+      Samen.Scopes.Identity.User
       |> Ash.Changeset.for_create(:create, %{
         org_id: org_id,
         handle: "a6-#{role}-#{System.unique_integer([:positive])}"
       })
       |> Ash.create!(authorize?: false)
 
-    Driftwood.Operator.Membership
+    Samen.Scopes.Identity.Membership
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, user_id: user.id, role: role})
     |> Ash.create!(authorize?: false)
 

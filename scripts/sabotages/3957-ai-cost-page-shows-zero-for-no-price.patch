@@ -1,0 +1,19 @@
+# SABOTAGE: The operator's page shows 0 for calls without a configured price
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/ai/agent_cost_test.exs
+# MUST_FAIL: a call without a price says so by name, and is never shown as 0
+diff --git a/samen_web/lib/samen/web/operator/agent_health_live.ex b/samen_web/lib/samen/web/operator/agent_health_live.ex
+index c72f02a3..a0c96865 100644
+--- a/samen_web/lib/samen/web/operator/agent_health_live.ex
++++ b/samen_web/lib/samen/web/operator/agent_health_live.ex
+@@ -338,7 +338,7 @@ defmodule Samen.Web.Operator.AgentHealthLive do
+   end
+ 
+   # No amount without a priced call: the reason stands in its place, never a 0.
+-  defp cost_text(%{cost: nil, unpriced: n}, _currency) when n > 0, do: "no price configured"
++  defp cost_text(%{cost: nil, unpriced: n}, currency) when n > 0, do: Cost.format(0, currency)
+   defp cost_text(%{cost: nil, uncounted: n}, _currency) when n > 0, do: "not known"
+   defp cost_text(%{cost: nil}, _currency), do: "none (simulated)"
+   defp cost_text(%{cost: cost}, currency), do: Cost.format(cost, currency)

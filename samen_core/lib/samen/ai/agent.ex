@@ -198,7 +198,7 @@ defmodule Samen.AI.Agent do
   ends the turn as a failure with that bounded kind — never as an answer.
   """
 
-  alias Samen.AI.Agent.Approver
+  alias Samen.Identity.ActiveMember
   alias Samen.AI.Agent.Breaker
   alias Samen.AI.Agent.Compaction
   alias Samen.AI.Agent.Conversation
@@ -1047,12 +1047,12 @@ defmodule Samen.AI.Agent do
 
   # The run executes AS the initiating member, re-resolved from the durable row at turn time (never the envelope,
   # never a synthesized actor — INV-2) with the role that member holds in the run's org NOW: the one shared
-  # membership seam (`Samen.AI.Agent.Approver.resolve/2`), the same resolution `Samen.Automation.Engine` uses for
+  # membership seam (`Samen.Identity.ActiveMember.resolve/2`), the same resolution `Samen.Automation.Engine` uses for
   # a workflow owner. A member who left, was suspended or never belonged stops the run `:owner_unavailable`, and so
   # does a seam that is unwired or failed (it cannot say who the owner is): nothing runs under a role nobody verified.
   defp owner_scope(%Run{owner_id: owner_id, org_id: org_id})
        when is_binary(owner_id) and is_binary(org_id) do
-    case Approver.resolve(owner_id, org_id) do
+    case ActiveMember.resolve(owner_id, org_id) do
       {:ok, %Samen.Scope{} = scope} -> {:ok, scope}
       {:error, _not_authorized_or_unresolvable} -> {:error, :owner_unavailable}
     end
@@ -3227,13 +3227,13 @@ defmodule Samen.AI.Agent do
   # `%Scope{id: <unvalidated argument>, org_id: run.org_id, role: :member}` here, so
   # (i) membership was never verified — a wholly foreign actor id executed a governed
   # write in the run's org — and (ii) the role was hardcoded, silently ELEVATING an
-  # approver whose real role is narrower. `Samen.AI.Agent.Approver.resolve/2` reads the
+  # approver whose real role is narrower. `Samen.Identity.ActiveMember.resolve/2` reads the
   # host's REAL membership row for {approver, run org} and carries its REAL role; a
   # non-member refuses `:not_authorized` and an unwired host refuses
   # `:approver_unresolvable` — either way the whole E3 decision rolls back, the approval
   # stays pending, and nothing executed. Sabotage 257 puts the synthesis back.
   defp approver_scope(approver_id, %Run{org_id: org_id}),
-    do: Approver.resolve(approver_id, org_id)
+    do: ActiveMember.resolve(approver_id, org_id)
 
   # A malformed id is a deterministic fact about the INPUT, not an outage: it is "no such turn" (so a garbled approval
   # can still be rejected, as `reject_proposal/3` promises). Only a failed read of a well-formed id is `:unavailable`.

@@ -15,8 +15,8 @@ defmodule Samen.Web.MembersCoreTest do
   alias Samen.Identity.Invite
   alias Samen.Identity.Members
   alias Samen.Notifications.Engine
-  alias Samen.WebTest.Operator, as: Op
-  alias Samen.WebTest.Primitives.{Notification, NotificationPreference}
+  alias Samen.Scopes.Identity
+  alias Samen.Scopes.Primitives.{Notification, NotificationPreference}
   alias Samen.WebTest.SpineAccounts
 
   setup do
@@ -40,15 +40,15 @@ defmodule Samen.Web.MembersCoreTest do
     test = self()
 
     %{
-      org: Op.Org,
-      membership: Op.Membership,
-      user: Op.User,
-      api_key: Op.ApiKey,
-      invitation: Op.Invitation,
-      credential: Op.Credential,
-      auth_token: Op.AuthToken,
-      user_identity: Op.UserIdentity,
-      session: Op.Session,
+      org: Identity.Org,
+      membership: Identity.Membership,
+      user: Identity.User,
+      api_key: Identity.ApiKey,
+      invitation: Identity.Invitation,
+      credential: Identity.Credential,
+      auth_token: Identity.AuthToken,
+      user_identity: Identity.UserIdentity,
+      session: Identity.Session,
       repo: Repo,
       on_sessions_revoked: fn digests -> send(test, {:disconnect, digests}) end
     }
@@ -59,7 +59,7 @@ defmodule Samen.Web.MembersCoreTest do
 
   defp membership(user_id, org_id) do
     [row] =
-      Op.Membership
+      Identity.Membership
       |> Ash.Query.filter(user_id == ^user_id and org_id == ^org_id)
       |> Ash.Query.ensure_selected([:id, :role, :status, :org_id, :user_id])
       |> Ash.read!(authorize?: false)
@@ -81,17 +81,17 @@ defmodule Samen.Web.MembersCoreTest do
   end
 
   defp set!(membership_id, attrs) do
-    Op.Membership |> Ash.get!(membership_id, authorize?: false) |> Ash.Changeset.for_update(:update, attrs, authorize?: false) |> Ash.update!()
+    Identity.Membership |> Ash.get!(membership_id, authorize?: false) |> Ash.Changeset.for_update(:update, attrs, authorize?: false) |> Ash.update!()
   end
 
   defp store_status!(membership_id, status) do
-    table = AshPostgres.DataLayer.Info.table(Op.Membership)
-    [status_col, id_col] = for name <- [:status, :id], do: Ash.Resource.Info.attribute(Op.Membership, name).source
+    table = AshPostgres.DataLayer.Info.table(Identity.Membership)
+    [status_col, id_col] = for name <- [:status, :id], do: Ash.Resource.Info.attribute(Identity.Membership, name).source
     Repo.query!("UPDATE #{table} SET #{status_col} = $1 WHERE #{id_col} = $2", [status, Ecto.UUID.dump!(membership_id)])
   end
 
   defp key!(person, org_id, role) do
-    Op.ApiKey
+    Identity.ApiKey
     |> Ash.Changeset.for_create(
       :create,
       %{org_id: org_id, plane: :tenant, scopes: %{"all" => ["read"]}, minter_role: role, membership_id: person.membership_id},
@@ -101,11 +101,11 @@ defmodule Samen.Web.MembersCoreTest do
     |> Ash.create!()
   end
 
-  defp key_live?(key), do: is_nil(Ash.get!(Op.ApiKey, key.id, authorize?: false).revoked_at)
+  defp key_live?(key), do: is_nil(Ash.get!(Identity.ApiKey, key.id, authorize?: false).revoked_at)
 
   defp details(subject_id), do: Samen.AuditEvent.for_subject(Repo, subject_id) |> Enum.map(& &1.detail)
 
-  defp invite_status(id), do: (Op.Invitation |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:status]) |> Ash.read_one!(authorize?: false)).status
+  defp invite_status(id), do: (Identity.Invitation |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:status]) |> Ash.read_one!(authorize?: false)).status
 
   describe "who may manage whom" do
     test "the whole table: an owner manages admin, member and viewer; an admin member and viewer; nobody else anybody" do
@@ -206,7 +206,7 @@ defmodule Samen.Web.MembersCoreTest do
 
       assert {:error, :last_owner} = Members.remove(Map.put(mods(), :before_owner_check, suspend_owner), scope(host, org), target.membership_id, :member)
       assert membership(target.user_id, org).status == "active"
-      assert Ash.get!(Op.Membership, own, authorize?: false).status == "active"
+      assert Ash.get!(Identity.Membership, own, authorize?: false).status == "active"
       assert {:ok, _} = Members.remove(mods(), scope(host, org), target.membership_id, :member)
     end
   end
@@ -221,8 +221,8 @@ defmodule Samen.Web.MembersCoreTest do
       assert {:ok, %{from: :member, to: :admin}} = Members.change_role(mods(), scope(host, org), target.membership_id, :member, :admin)
       assert "identity.role_changed role=member->admin" in details(target.user_id)
       assert_receive {:disconnect, digests}
-      assert Ash.get!(Op.Session, session.id, authorize?: false).token_digest in digests
-      assert is_nil(Ash.get!(Op.Session, session.id, authorize?: false).revoked_at)
+      assert Ash.get!(Identity.Session, session.id, authorize?: false).token_digest in digests
+      assert is_nil(Ash.get!(Identity.Session, session.id, authorize?: false).revoked_at)
       assert notices(target.user_id, "auth.role_changed") == 1
     end
 
@@ -261,15 +261,15 @@ defmodule Samen.Web.MembersCoreTest do
 
       assert {:ok, %{keys: 1}} = Members.remove(mods(), scope(host, org), target.membership_id, :admin)
 
-      spine = %{user: Op.User, membership: Op.Membership}
+      spine = %{user: Identity.User, membership: Identity.Membership}
       assert :error = OrgActor.resolve_result(spine, target.credential.id, org)
       assert {:ok, %{role: :member}} = OrgActor.resolve_result(spine, target.credential.id, other.org.id)
       refute key_live?(key)
       assert key_live?(kept_key)
-      assert Ash.get!(Op.User, target.user_id, authorize?: false)
-      assert is_nil(Ash.get!(Op.Session, session.id, authorize?: false).revoked_at)
+      assert Ash.get!(Identity.User, target.user_id, authorize?: false)
+      assert is_nil(Ash.get!(Identity.Session, session.id, authorize?: false).revoked_at)
       assert_receive {:disconnect, digests}
-      assert Ash.get!(Op.Session, session.id, authorize?: false).token_digest in digests
+      assert Ash.get!(Identity.Session, session.id, authorize?: false).token_digest in digests
       assert "identity.auth.member_removed role=admin keys=1 invitations=0" in details(target.user_id)
       # removed is removed: there is nobody to remove again
       assert {:error, :not_found} = Members.remove(mods(), scope(host, org), target.membership_id, :admin)
@@ -382,7 +382,7 @@ defmodule Samen.Web.MembersCoreTest do
       assert notices(gone.user_id) == before
       assert notices(stays.user_id) > 0
 
-      Op.Org |> Ash.get!(org, authorize?: false) |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+      Identity.Org |> Ash.get!(org, authorize?: false) |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
       |> Ash.Changeset.force_change_attribute(:max_concurrent_sessions, 1) |> Ash.update!()
 
       for account <- [gone, stays], _ <- 1..2, do: {:ok, _, _} = SessionCreate.create(mods(), account.credential.id)
@@ -507,5 +507,5 @@ defmodule Samen.Web.MembersCoreTest do
   end
 
   defp live_sessions(account),
-    do: Op.Session |> Ash.Query.filter(credential_id == ^account.credential.id and is_nil(revoked_at)) |> Ash.count!(authorize?: false)
+    do: Identity.Session |> Ash.Query.filter(credential_id == ^account.credential.id and is_nil(revoked_at)) |> Ash.count!(authorize?: false)
 end
