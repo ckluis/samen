@@ -3073,11 +3073,11 @@
       "table_name": "dou_user"
     },
     {
-      "description": null,
+      "description": "Somebody an organization bills, mirrored from the customer the payment provider holds, with a vault-routed name and email address. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dpc_currency",
-          "description": null,
+          "description": "Currency code of the customer, such as USD, which is the default. It is stored as text; every price and invoice carries its own currency.",
           "label": "Currency",
           "logical_name": "currency",
           "pii": false,
@@ -3117,7 +3117,7 @@
         },
         {
           "column_name": "dpc_provider_customer_ref",
-          "description": null,
+          "description": "The payment provider's id for this customer, an opaque reference; empty while the provider does not know the customer.",
           "label": "Provider customer ref",
           "logical_name": "provider_customer_ref",
           "pii": false,
@@ -3130,7 +3130,7 @@
             "deleted"
           ],
           "column_name": "dpc_status",
-          "description": null,
+          "description": "Where the relationship with the customer stands; active by default.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -3146,7 +3146,7 @@
         },
         {
           "column_name": "pii_dpc_billing_email",
-          "description": null,
+          "description": "Address invoices are meant for; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Billing email",
           "logical_name": "billing_email",
           "pii": true,
@@ -3154,7 +3154,7 @@
         },
         {
           "column_name": "pii_dpc_billing_name",
-          "description": null,
+          "description": "Name the customer is billed under; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Billing name",
           "logical_name": "billing_name",
           "pii": true,
@@ -3164,10 +3164,14 @@
       "label": "Customer",
       "relationships": [],
       "resource": "Driftwood.Operator.Customer",
+      "synonyms": [
+        "billing customer",
+        "payer"
+      ],
       "table_name": "dpc_customer"
     },
     {
-      "description": null,
+      "description": "Permission for a subscription to use one feature, optionally until a date and with a limit on one metric. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dpe_custom",
@@ -3179,7 +3183,7 @@
         },
         {
           "column_name": "dpe_expires_at",
-          "description": null,
+          "description": "When the permission ends; empty means that it has no end.",
           "label": "Expires at",
           "logical_name": "expires_at",
           "pii": false,
@@ -3198,7 +3202,7 @@
             "custom_metric"
           ],
           "column_name": "dpe_feature",
-          "description": null,
+          "description": "The feature that may be used, one of a fixed list of keys.",
           "label": "Feature",
           "logical_name": "feature",
           "pii": false,
@@ -3206,7 +3210,7 @@
         },
         {
           "column_name": "dpe_granted",
-          "description": null,
+          "description": "Whether the permission stands, true by default. A row that is not granted gives no access.",
           "label": "Granted",
           "logical_name": "granted",
           "pii": false,
@@ -3230,7 +3234,7 @@
         },
         {
           "column_name": "dpe_limit",
-          "description": null,
+          "description": "Most of the metric the subscription may use in one billing period. With a metric, empty means unlimited; Samen.Billing.Quota answers from it and never stops a capture.",
           "label": "Limit",
           "logical_name": "limit",
           "pii": false,
@@ -3246,7 +3250,7 @@
             "custom_metric"
           ],
           "column_name": "dpe_metric",
-          "description": null,
+          "description": "The metric the limit is for; empty for a permission without a limit.",
           "label": "Metric",
           "logical_name": "metric",
           "pii": false,
@@ -3262,7 +3266,7 @@
         },
         {
           "column_name": "dpe_plan_id",
-          "description": null,
+          "description": "The plan the permission comes from; it may be empty.",
           "label": "Plan id",
           "logical_name": "plan_id",
           "pii": false,
@@ -3270,7 +3274,7 @@
         },
         {
           "column_name": "dpe_subscription_id",
-          "description": null,
+          "description": "The subscription that has the permission; a write is refused unless it is in the same organization.",
           "label": "Subscription id",
           "logical_name": "subscription_id",
           "pii": false,
@@ -3288,7 +3292,7 @@
       "label": "Entitlement",
       "relationships": [
         {
-          "description": null,
+          "description": "The plan the permission comes from; it may be empty.",
           "destination": "Driftwood.Operator.Plan",
           "destination_attribute": "id",
           "destination_table": "dpp_plan",
@@ -3298,7 +3302,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The subscription that has the permission; a write is refused unless it is in the same organization.",
           "destination": "Driftwood.Operator.Subscription",
           "destination_attribute": "id",
           "destination_table": "dps_subscription",
@@ -3312,27 +3316,29 @@
       "table_name": "dpe_entitlement"
     },
     {
-      "description": null,
+      "description": "An invoice to a customer, mirrored from the payment provider with its amounts, tax and links. A change to open, paid, void or uncollectible raises a notification. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dpi_amount_due_cents",
-          "description": null,
+          "description": "Amount to be paid for the invoice, 0 by default.",
           "label": "Amount due cents",
           "logical_name": "amount_due_cents",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "minor units of the currency"
         },
         {
           "column_name": "dpi_amount_paid_cents",
-          "description": null,
+          "description": "Amount paid on the invoice so far, 0 by default.",
           "label": "Amount paid cents",
           "logical_name": "amount_paid_cents",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "minor units of the currency"
         },
         {
           "column_name": "dpi_currency",
-          "description": null,
+          "description": "Currency code of the amounts on the invoice, such as USD, which is the default.",
           "label": "Currency",
           "logical_name": "currency",
           "pii": false,
@@ -3348,7 +3354,7 @@
         },
         {
           "column_name": "dpi_customer_id",
-          "description": null,
+          "description": "The customer who is billed; a write is refused unless the customer is in the same organization.",
           "label": "Customer id",
           "logical_name": "customer_id",
           "pii": false,
@@ -3356,7 +3362,7 @@
         },
         {
           "column_name": "dpi_due_date",
-          "description": null,
+          "description": "When payment is due. An open invoice past this time is overdue.",
           "label": "Due date",
           "logical_name": "due_date",
           "pii": false,
@@ -3364,7 +3370,7 @@
         },
         {
           "column_name": "dpi_hosted_invoice_url",
-          "description": null,
+          "description": "Link to the payment provider's own page for the invoice; empty until the provider gives one.",
           "label": "Hosted invoice url",
           "logical_name": "hosted_invoice_url",
           "pii": false,
@@ -3372,7 +3378,7 @@
         },
         {
           "column_name": "dpi_hosted_receipt_url",
-          "description": null,
+          "description": "Link to the payment provider's receipt; empty until the provider gives one.",
           "label": "Hosted receipt url",
           "logical_name": "hosted_receipt_url",
           "pii": false,
@@ -3396,7 +3402,7 @@
         },
         {
           "column_name": "dpi_last_event_id",
-          "description": null,
+          "description": "Id of the provider event that was applied last, kept so that the same event delivered again is recognised.",
           "label": "Last event id",
           "logical_name": "last_event_id",
           "pii": false,
@@ -3404,7 +3410,7 @@
         },
         {
           "column_name": "dpi_line_items",
-          "description": null,
+          "description": "Lines of the invoice, each a map with description, amount_cents and quantity; empty when the provider sent none.",
           "label": "Line items",
           "logical_name": "line_items",
           "pii": false,
@@ -3420,7 +3426,7 @@
         },
         {
           "column_name": "dpi_paid_at",
-          "description": null,
+          "description": "When the invoice was paid; empty until then.",
           "label": "Paid at",
           "logical_name": "paid_at",
           "pii": false,
@@ -3428,7 +3434,7 @@
         },
         {
           "column_name": "dpi_period_end",
-          "description": null,
+          "description": "End of the period the invoice covers, as the payment provider reports it.",
           "label": "Period end",
           "logical_name": "period_end",
           "pii": false,
@@ -3436,7 +3442,7 @@
         },
         {
           "column_name": "dpi_period_start",
-          "description": null,
+          "description": "Start of the period the invoice covers, as the payment provider reports it.",
           "label": "Period start",
           "logical_name": "period_start",
           "pii": false,
@@ -3444,7 +3450,7 @@
         },
         {
           "column_name": "dpi_provider_invoice_ref",
-          "description": null,
+          "description": "The payment provider's id for the invoice, an opaque reference. The invoice mirror finds the row to update by it.",
           "label": "Provider invoice ref",
           "logical_name": "provider_invoice_ref",
           "pii": false,
@@ -3459,7 +3465,7 @@
             "uncollectible"
           ],
           "column_name": "dpi_status",
-          "description": null,
+          "description": "State of the invoice, draft by default. The invoice list shows an open invoice past its due date as overdue.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -3467,7 +3473,7 @@
         },
         {
           "column_name": "dpi_subscription_id",
-          "description": null,
+          "description": "The subscription the invoice bills, empty for an invoice without one; a write is refused unless it is in the same organization.",
           "label": "Subscription id",
           "logical_name": "subscription_id",
           "pii": false,
@@ -3475,15 +3481,16 @@
         },
         {
           "column_name": "dpi_tax_amount_cents",
-          "description": null,
+          "description": "Tax the payment provider computed. Empty means that it computed none, which is not the same as zero; Samen never computes it.",
           "label": "Tax amount cents",
           "logical_name": "tax_amount_cents",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "minor units of the currency"
         },
         {
           "column_name": "dpi_tax_lines",
-          "description": null,
+          "description": "Breakdown of the tax, each line a map with amount_cents, display_name, percentage and jurisdiction; empty when the provider gave none.",
           "label": "Tax lines",
           "logical_name": "tax_lines",
           "pii": false,
@@ -3501,7 +3508,7 @@
       "label": "Invoice",
       "relationships": [
         {
-          "description": null,
+          "description": "The customer who is billed; a write is refused unless the customer is in the same organization.",
           "destination": "Driftwood.Operator.Customer",
           "destination_attribute": "id",
           "destination_table": "dpc_customer",
@@ -3511,7 +3518,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The subscription the invoice bills, empty for an invoice without one; a write is refused unless it is in the same organization.",
           "destination": "Driftwood.Operator.Subscription",
           "destination_attribute": "id",
           "destination_table": "dps_subscription",
@@ -3522,10 +3529,13 @@
         }
       ],
       "resource": "Driftwood.Operator.Invoice",
+      "synonyms": [
+        "bill"
+      ],
       "table_name": "dpi_invoice"
     },
     {
-      "description": null,
+      "description": "A plan an organization sells, with the features it includes; its prices are rows of their own. Archivable. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dpp_archived_at",
@@ -3545,7 +3555,7 @@
         },
         {
           "column_name": "dpp_description",
-          "description": null,
+          "description": "Text the plan page shows below the name of the plan.",
           "label": "Description",
           "logical_name": "description",
           "pii": false,
@@ -3553,7 +3563,7 @@
         },
         {
           "column_name": "dpp_enabled",
-          "description": null,
+          "description": "Whether the plan is on offer, true by default. The plan page lists enabled plans only.",
           "label": "Enabled",
           "logical_name": "enabled",
           "pii": false,
@@ -3561,7 +3571,7 @@
         },
         {
           "column_name": "dpp_features",
-          "description": null,
+          "description": "Map from feature key to true for each feature the plan includes. A completed checkout turns each of them into an entitlement of the new subscription.",
           "label": "Features",
           "logical_name": "features",
           "pii": false,
@@ -3592,7 +3602,7 @@
             "one_time"
           ],
           "column_name": "dpp_interval",
-          "description": null,
+          "description": "How often the plan is billed, monthly by default. Each price carries an interval of its own.",
           "label": "Interval",
           "logical_name": "interval",
           "pii": false,
@@ -3600,7 +3610,7 @@
         },
         {
           "column_name": "dpp_label",
-          "description": null,
+          "description": "Name of the plan as customers read it; the plan page shows the key when it is empty.",
           "label": "Label",
           "logical_name": "label",
           "pii": false,
@@ -3608,7 +3618,7 @@
         },
         {
           "column_name": "dpp_name",
-          "description": null,
+          "description": "Key of the plan, such as team, by which the code that writes an app's plan list finds the row again; required.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -3624,7 +3634,7 @@
         },
         {
           "column_name": "dpp_provider_plan_ref",
-          "description": null,
+          "description": "The payment provider's id for the plan or product, an opaque reference; it may be empty.",
           "label": "Provider plan ref",
           "logical_name": "provider_plan_ref",
           "pii": false,
@@ -3642,14 +3652,17 @@
       "label": "Plan",
       "relationships": [],
       "resource": "Driftwood.Operator.Plan",
+      "synonyms": [
+        "pricing tier"
+      ],
       "table_name": "dpp_plan"
     },
     {
-      "description": null,
+      "description": "What a plan costs per interval, as one amount with its currency. Archivable. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dpr_active",
-          "description": null,
+          "description": "Whether the price is in use, true by default. When the plan list of an app changes an amount, the earlier price stays as an inactive row.",
           "label": "Active",
           "logical_name": "active",
           "pii": false,
@@ -3696,7 +3709,7 @@
             "one_time"
           ],
           "column_name": "dpr_interval",
-          "description": null,
+          "description": "How often the amount is charged, monthly by default. The ledger of subscription movements counts monthly prices only.",
           "label": "Interval",
           "logical_name": "interval",
           "pii": false,
@@ -3712,7 +3725,7 @@
         },
         {
           "column_name": "dpr_plan_id",
-          "description": null,
+          "description": "The plan this is a price of; a write is refused unless the plan is in the same organization.",
           "label": "Plan id",
           "logical_name": "plan_id",
           "pii": false,
@@ -3720,7 +3733,7 @@
         },
         {
           "column_name": "dpr_provider_price_ref",
-          "description": null,
+          "description": "The payment provider's id for the price, an opaque reference. The plan page can start a plan only when its price has one.",
           "label": "Provider price ref",
           "logical_name": "provider_price_ref",
           "pii": false,
@@ -3728,7 +3741,7 @@
         },
         {
           "column_name": "dpr_unit_amount",
-          "description": null,
+          "description": "Amount charged per interval, with its own currency; required.",
           "label": "Unit amount",
           "logical_name": "unit_amount",
           "pii": false,
@@ -3747,7 +3760,7 @@
       "label": "Price",
       "relationships": [
         {
-          "description": null,
+          "description": "The plan this is a price of; a write is refused unless the plan is in the same organization.",
           "destination": "Driftwood.Operator.Plan",
           "destination_attribute": "id",
           "destination_table": "dpp_plan",
@@ -3761,11 +3774,11 @@
       "table_name": "dpr_price"
     },
     {
-      "description": null,
+      "description": "A customer's subscription to one plan, with its state and billing period. Every create and update is also recorded as a subscription movement. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dps_cancel_at",
-          "description": null,
+          "description": "When the subscription is set to end; empty when no end is set.",
           "label": "Cancel at",
           "logical_name": "cancel_at",
           "pii": false,
@@ -3773,7 +3786,7 @@
         },
         {
           "column_name": "dps_cancelled_at",
-          "description": null,
+          "description": "When the subscription was cancelled. It can lie before the day the subscription ends.",
           "label": "Cancelled at",
           "logical_name": "cancelled_at",
           "pii": false,
@@ -3781,7 +3794,7 @@
         },
         {
           "column_name": "dps_current_period_end",
-          "description": null,
+          "description": "End of the billing period that is running, as the payment provider reports it. A usage quota gives no answer once it has passed.",
           "label": "Current period end",
           "logical_name": "current_period_end",
           "pii": false,
@@ -3789,7 +3802,7 @@
         },
         {
           "column_name": "dps_current_period_start",
-          "description": null,
+          "description": "Start of the billing period that is running, as the payment provider reports it.",
           "label": "Current period start",
           "logical_name": "current_period_start",
           "pii": false,
@@ -3805,7 +3818,7 @@
         },
         {
           "column_name": "dps_customer_id",
-          "description": null,
+          "description": "The customer who holds the subscription; a write is refused unless the customer is in the same organization.",
           "label": "Customer id",
           "logical_name": "customer_id",
           "pii": false,
@@ -3837,7 +3850,7 @@
         },
         {
           "column_name": "dps_plan_id",
-          "description": null,
+          "description": "The plan subscribed to; a write is refused unless the plan is in the same organization.",
           "label": "Plan id",
           "logical_name": "plan_id",
           "pii": false,
@@ -3845,7 +3858,7 @@
         },
         {
           "column_name": "dps_provider_subscription_ref",
-          "description": null,
+          "description": "The payment provider's id for the subscription, an opaque reference. No two rows hold the same one, by a database index.",
           "label": "Provider subscription ref",
           "logical_name": "provider_subscription_ref",
           "pii": false,
@@ -3861,7 +3874,7 @@
             "unpaid"
           ],
           "column_name": "dps_status",
-          "description": null,
+          "description": "State of the subscription, active by default. Active, trialing and past_due count towards recurring revenue; the other states count as none.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -3869,7 +3882,7 @@
         },
         {
           "column_name": "dps_trial_end",
-          "description": null,
+          "description": "When the trial ends or ended; empty when there is none.",
           "label": "Trial end",
           "logical_name": "trial_end",
           "pii": false,
@@ -3887,7 +3900,7 @@
       "label": "Subscription",
       "relationships": [
         {
-          "description": null,
+          "description": "The customer who holds the subscription; a write is refused unless the customer is in the same organization.",
           "destination": "Driftwood.Operator.Customer",
           "destination_attribute": "id",
           "destination_table": "dpc_customer",
@@ -3897,7 +3910,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The plan subscribed to; a write is refused unless the plan is in the same organization.",
           "destination": "Driftwood.Operator.Plan",
           "destination_attribute": "id",
           "destination_table": "dpp_plan",
@@ -3911,7 +3924,7 @@
       "table_name": "dps_subscription"
     },
     {
-      "description": null,
+      "description": "Total of one metric a subscription used in one billing period, computed again from the usage events by Samen.Billing.UsageTally. Nobody writes a total directly. Reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dpu_id",
@@ -3939,7 +3952,7 @@
             "custom_metric"
           ],
           "column_name": "dpu_metric",
-          "description": null,
+          "description": "What is counted; one row holds one metric.",
           "label": "Metric",
           "logical_name": "metric",
           "pii": false,
@@ -3955,7 +3968,7 @@
         },
         {
           "column_name": "dpu_period_end",
-          "description": null,
+          "description": "End of the period; an event at this very moment belongs to the next one.",
           "label": "Period end",
           "logical_name": "period_end",
           "pii": false,
@@ -3963,7 +3976,7 @@
         },
         {
           "column_name": "dpu_period_start",
-          "description": null,
+          "description": "Start of the period; an event at this very moment belongs to it.",
           "label": "Period start",
           "logical_name": "period_start",
           "pii": false,
@@ -3971,7 +3984,7 @@
         },
         {
           "column_name": "dpu_quantity",
-          "description": null,
+          "description": "Sum of the usage events of the period. A rebuild replaces it by the sum computed again and never adds to it.",
           "label": "Quantity",
           "logical_name": "quantity",
           "pii": false,
@@ -3979,7 +3992,7 @@
         },
         {
           "column_name": "dpu_reported_at",
-          "description": null,
+          "description": "When usage was last reported to the payment provider; empty until then.",
           "label": "Reported at",
           "logical_name": "reported_at",
           "pii": false,
@@ -3987,7 +4000,7 @@
         },
         {
           "column_name": "dpu_reported_quantity",
-          "description": null,
+          "description": "Part of the quantity the payment provider has been sent. It only moves forward, never past the quantity, and the next report sends the difference.",
           "label": "Reported quantity",
           "logical_name": "reported_quantity",
           "pii": false,
@@ -3995,7 +4008,7 @@
         },
         {
           "column_name": "dpu_subscription_id",
-          "description": null,
+          "description": "The subscription that used it; a write is refused unless it is in the same organization.",
           "label": "Subscription id",
           "logical_name": "subscription_id",
           "pii": false,
@@ -4013,7 +4026,7 @@
       "label": "Usage",
       "relationships": [
         {
-          "description": null,
+          "description": "The subscription that used it; a write is refused unless it is in the same organization.",
           "destination": "Driftwood.Operator.Subscription",
           "destination_attribute": "id",
           "destination_table": "dps_subscription",
@@ -4024,14 +4037,18 @@
         }
       ],
       "resource": "Driftwood.Operator.Usage",
+      "synonyms": [
+        "usage total",
+        "metered usage"
+      ],
       "table_name": "dpu_usage"
     },
     {
-      "description": null,
+      "description": "One movement of a subscription and what it did to monthly recurring revenue, appended when a subscription is created or updated. Rows are never changed or deleted by a person. Creating one directly needs the admin role.",
       "fields": [
         {
           "column_name": "dpv_customer_id",
-          "description": null,
+          "description": "Id of the customer who holds the subscription, without a foreign key.",
           "label": "Customer id",
           "logical_name": "customer_id",
           "pii": false,
@@ -4039,7 +4056,7 @@
         },
         {
           "column_name": "dpv_from_plan_id",
-          "description": null,
+          "description": "Id of the plan before the movement; empty for a new subscription.",
           "label": "From plan id",
           "logical_name": "from_plan_id",
           "pii": false,
@@ -4055,7 +4072,7 @@
             "unpaid"
           ],
           "column_name": "dpv_from_status",
-          "description": null,
+          "description": "State of the subscription before the movement; empty for a new one.",
           "label": "From status",
           "logical_name": "from_status",
           "pii": false,
@@ -4087,7 +4104,7 @@
             "noop"
           ],
           "column_name": "dpv_kind",
-          "description": null,
+          "description": "What the movement did to revenue: started it, raised it, lowered it, ended it, brought it back, or nothing (noop).",
           "label": "Kind",
           "logical_name": "kind",
           "pii": false,
@@ -4095,31 +4112,34 @@
         },
         {
           "column_name": "dpv_mrr_after_cents",
-          "description": null,
+          "description": "Monthly recurring revenue of the subscription after the movement: the monthly price of its plan, or 0 when it does not count.",
           "label": "Mrr after cents",
           "logical_name": "mrr_after_cents",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "minor units of the currency"
         },
         {
           "column_name": "dpv_mrr_before_cents",
-          "description": null,
+          "description": "Monthly recurring revenue of the subscription before the movement: the monthly price of its plan, or 0 when it did not count.",
           "label": "Mrr before cents",
           "logical_name": "mrr_before_cents",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "minor units of the currency"
         },
         {
           "column_name": "dpv_mrr_delta_cents",
-          "description": null,
+          "description": "Change of monthly recurring revenue, negative when it fell; 0 for a noop.",
           "label": "Mrr delta cents",
           "logical_name": "mrr_delta_cents",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "minor units of the currency"
         },
         {
           "column_name": "dpv_occurred_at",
-          "description": null,
+          "description": "When the movement happened, to the microsecond, so that movements within one second keep their order.",
           "label": "Occurred at",
           "logical_name": "occurred_at",
           "pii": false,
@@ -4135,7 +4155,7 @@
         },
         {
           "column_name": "dpv_plan_id",
-          "description": null,
+          "description": "Id of the plan after the movement, without a foreign key.",
           "label": "Plan id",
           "logical_name": "plan_id",
           "pii": false,
@@ -4148,7 +4168,7 @@
             "backfill_snapshot"
           ],
           "column_name": "dpv_reason",
-          "description": null,
+          "description": "Why the row exists: price_change when the subscription counted before and after, status_change otherwise, backfill_snapshot for a row written afterwards.",
           "label": "Reason",
           "logical_name": "reason",
           "pii": false,
@@ -4156,7 +4176,7 @@
         },
         {
           "column_name": "dpv_subscription_id",
-          "description": null,
+          "description": "Id of the subscription that moved, without a foreign key, so the row outlives the subscription.",
           "label": "Subscription id",
           "logical_name": "subscription_id",
           "pii": false,
@@ -4172,7 +4192,7 @@
             "unpaid"
           ],
           "column_name": "dpv_to_status",
-          "description": null,
+          "description": "State of the subscription after the movement.",
           "label": "To status",
           "logical_name": "to_status",
           "pii": false,
@@ -4190,10 +4210,14 @@
       "label": "Subscription event",
       "relationships": [],
       "resource": "Driftwood.Operator.SubscriptionEvent",
+      "synonyms": [
+        "subscription movement",
+        "revenue movement"
+      ],
       "table_name": "dpv_subscription_event"
     },
     {
-      "description": null,
+      "description": "One use of a metered feature, written only by Samen.Billing.Meter and never changed or deleted. The same event captured twice is one row. Reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dpx_id",
@@ -4205,7 +4229,7 @@
         },
         {
           "column_name": "dpx_idempotency_key",
-          "description": null,
+          "description": "Key computed from the metric and the caller's own name for the event. It is unique within the organization, which is how a repeated capture is recognised.",
           "label": "Idempotency key",
           "logical_name": "idempotency_key",
           "pii": false,
@@ -4229,7 +4253,7 @@
             "custom_metric"
           ],
           "column_name": "dpx_metric",
-          "description": null,
+          "description": "What was used; the usage totals count the same metrics.",
           "label": "Metric",
           "logical_name": "metric",
           "pii": false,
@@ -4237,7 +4261,7 @@
         },
         {
           "column_name": "dpx_occurred_at",
-          "description": null,
+          "description": "When the use happened, to the microsecond; it decides which period the event counts for.",
           "label": "Occurred at",
           "logical_name": "occurred_at",
           "pii": false,
@@ -4253,7 +4277,7 @@
         },
         {
           "column_name": "dpx_quantity",
-          "description": null,
+          "description": "How much was used, 1 or more. There are no negative events.",
           "label": "Quantity",
           "logical_name": "quantity",
           "pii": false,
@@ -4261,7 +4285,7 @@
         },
         {
           "column_name": "dpx_subscription_id",
-          "description": null,
+          "description": "Id of the subscription that used it, without a foreign key; empty when the capture named none, and such an event is in no usage total.",
           "label": "Subscription id",
           "logical_name": "subscription_id",
           "pii": false,
@@ -4279,22 +4303,26 @@
       "label": "Usage event",
       "relationships": [],
       "resource": "Driftwood.Operator.UsageEvent",
+      "synonyms": [
+        "metered event"
+      ],
       "table_name": "dpx_usage_event"
     },
     {
-      "description": null,
+      "description": "A payment by a customer, with its outcome, for an invoice or on its own. Samen's own mirrors write invoices and no payments, so rows come from the app or an adapter. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dpy_amount_cents",
-          "description": null,
+          "description": "Amount of the payment; required.",
           "label": "Amount cents",
           "logical_name": "amount_cents",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "minor units of the currency"
         },
         {
           "column_name": "dpy_currency",
-          "description": null,
+          "description": "Currency code of the amount, such as USD, which is the default.",
           "label": "Currency",
           "logical_name": "currency",
           "pii": false,
@@ -4310,7 +4338,7 @@
         },
         {
           "column_name": "dpy_customer_id",
-          "description": null,
+          "description": "The customer who pays; a write is refused unless the customer is in the same organization.",
           "label": "Customer id",
           "logical_name": "customer_id",
           "pii": false,
@@ -4318,7 +4346,7 @@
         },
         {
           "column_name": "dpy_failure_code",
-          "description": null,
+          "description": "Code the payment provider gave for a payment that failed; empty otherwise.",
           "label": "Failure code",
           "logical_name": "failure_code",
           "pii": false,
@@ -4342,7 +4370,7 @@
         },
         {
           "column_name": "dpy_invoice_id",
-          "description": null,
+          "description": "The invoice that is paid, empty for a payment without one; a write is refused unless it is in the same organization.",
           "label": "Invoice id",
           "logical_name": "invoice_id",
           "pii": false,
@@ -4350,7 +4378,7 @@
         },
         {
           "column_name": "dpy_last4",
-          "description": null,
+          "description": "Last four digits of the card or account, for display. The full number has no place in the catalog: the gate refuses a column for it.",
           "label": "Last4",
           "logical_name": "last4",
           "pii": false,
@@ -4366,7 +4394,7 @@
         },
         {
           "column_name": "dpy_paid_at",
-          "description": null,
+          "description": "When the payment went through; empty until then.",
           "label": "Paid at",
           "logical_name": "paid_at",
           "pii": false,
@@ -4381,7 +4409,7 @@
             "other"
           ],
           "column_name": "dpy_payment_method_type",
-          "description": null,
+          "description": "Kind of payment method used, card by default.",
           "label": "Payment method type",
           "logical_name": "payment_method_type",
           "pii": false,
@@ -4389,7 +4417,7 @@
         },
         {
           "column_name": "dpy_provider_payment_ref",
-          "description": null,
+          "description": "The payment provider's id for the payment, an opaque reference; it may be empty.",
           "label": "Provider payment ref",
           "logical_name": "provider_payment_ref",
           "pii": false,
@@ -4405,7 +4433,7 @@
             "processing"
           ],
           "column_name": "dpy_status",
-          "description": null,
+          "description": "Outcome of the payment, pending by default.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -4423,7 +4451,7 @@
       "label": "Payment",
       "relationships": [
         {
-          "description": null,
+          "description": "The customer who pays; a write is refused unless the customer is in the same organization.",
           "destination": "Driftwood.Operator.Customer",
           "destination_attribute": "id",
           "destination_table": "dpc_customer",
@@ -4433,7 +4461,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The invoice that is paid, empty for a payment without one; a write is refused unless it is in the same organization.",
           "destination": "Driftwood.Operator.Invoice",
           "destination_attribute": "id",
           "destination_table": "dpi_invoice",
@@ -6830,11 +6858,11 @@
       "table_name": "dwt_task"
     },
     {
-      "description": null,
+      "description": "One captured product-analytics event: which registered event happened in an organization and when, with a few bounded props and no user identity beyond a pseudonym. Samen.Analytics.track writes it. Reads are limited to the actor's own organization; no person can create one directly.",
       "fields": [
         {
           "column_name": "fae_actor_ref",
-          "description": null,
+          "description": "Pseudonym of the user behind the event: a keyed hash made with that user's own key, never the user id. Samen.Analytics.track derives it from subject_id and leaves it empty when there is no subject or the subject was erased.",
           "label": "Actor ref",
           "logical_name": "actor_ref",
           "pii": false,
@@ -6842,7 +6870,7 @@
         },
         {
           "column_name": "fae_entity_ref",
-          "description": null,
+          "description": "Opaque id or token of the thing the event is about, such as a record id. Samen.Analytics.track refuses the whole event when the value looks like personal data or a vault token.",
           "label": "Entity ref",
           "logical_name": "entity_ref",
           "pii": false,
@@ -6857,7 +6885,7 @@
             "experiment"
           ],
           "column_name": "fae_event_kind",
-          "description": null,
+          "description": "Coarse group of the event for funnel and retention reads, set by Samen.Analytics.track from the event name: session, onboarding, record, search or experiment.",
           "label": "Event kind",
           "logical_name": "event_kind",
           "pii": false,
@@ -6872,7 +6900,7 @@
             "flag.assignment"
           ],
           "column_name": "fae_event_name",
-          "description": null,
+          "description": "Registered name of what happened. Samen.Analytics.track refuses any name outside its catalog before writing, and the attribute accepts only the five catalog names.",
           "label": "Event name",
           "logical_name": "event_name",
           "pii": false,
@@ -6896,7 +6924,7 @@
         },
         {
           "column_name": "fae_occurred_at",
-          "description": null,
+          "description": "When the event happened, to the second; Samen.Analytics.track uses the time it is given or else the time of capture.",
           "label": "Occurred at",
           "logical_name": "occurred_at",
           "pii": false,
@@ -6912,7 +6940,7 @@
         },
         {
           "column_name": "fae_props",
-          "description": null,
+          "description": "Bounded details of the event. Through Samen.Analytics.track only keys registered for the event are accepted (record.created: resource, entity_kind; search.used: surface, result_count; flag.assignment: flag_name, variant); another key, or a personal-data-shaped value, refuses the event.",
           "label": "Props",
           "logical_name": "props",
           "pii": false,
@@ -6930,6 +6958,9 @@
       "label": "Product event",
       "relationships": [],
       "resource": "Driftwood.Analytics.ProductEvent",
+      "synonyms": [
+        "analytics event"
+      ],
       "table_name": "fae_product_event"
     },
     {
@@ -7192,11 +7223,11 @@
       "table_name": "fat_attachment"
     },
     {
-      "description": null,
+      "description": "Somebody an organization bills, mirrored from the customer the payment provider holds, with a vault-routed name and email address. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fbc_currency",
-          "description": null,
+          "description": "Currency code of the customer, such as USD, which is the default. It is stored as text; every price and invoice carries its own currency.",
           "label": "Currency",
           "logical_name": "currency",
           "pii": false,
@@ -7236,7 +7267,7 @@
         },
         {
           "column_name": "fbc_provider_customer_ref",
-          "description": null,
+          "description": "The payment provider's id for this customer, an opaque reference; empty while the provider does not know the customer.",
           "label": "Provider customer ref",
           "logical_name": "provider_customer_ref",
           "pii": false,
@@ -7249,7 +7280,7 @@
             "deleted"
           ],
           "column_name": "fbc_status",
-          "description": null,
+          "description": "Where the relationship with the customer stands; active by default.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -7265,7 +7296,7 @@
         },
         {
           "column_name": "pii_fbc_billing_email",
-          "description": null,
+          "description": "Address invoices are meant for; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Billing email",
           "logical_name": "billing_email",
           "pii": true,
@@ -7273,7 +7304,7 @@
         },
         {
           "column_name": "pii_fbc_billing_name",
-          "description": null,
+          "description": "Name the customer is billed under; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Billing name",
           "logical_name": "billing_name",
           "pii": true,
@@ -7283,10 +7314,14 @@
       "label": "Customer",
       "relationships": [],
       "resource": "Driftwood.Billing.Customer",
+      "synonyms": [
+        "billing customer",
+        "payer"
+      ],
       "table_name": "fbc_customer"
     },
     {
-      "description": null,
+      "description": "Permission for a subscription to use one feature, optionally until a date and with a limit on one metric. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fbe_custom",
@@ -7298,7 +7333,7 @@
         },
         {
           "column_name": "fbe_expires_at",
-          "description": null,
+          "description": "When the permission ends; empty means that it has no end.",
           "label": "Expires at",
           "logical_name": "expires_at",
           "pii": false,
@@ -7317,7 +7352,7 @@
             "custom_metric"
           ],
           "column_name": "fbe_feature",
-          "description": null,
+          "description": "The feature that may be used, one of a fixed list of keys.",
           "label": "Feature",
           "logical_name": "feature",
           "pii": false,
@@ -7325,7 +7360,7 @@
         },
         {
           "column_name": "fbe_granted",
-          "description": null,
+          "description": "Whether the permission stands, true by default. A row that is not granted gives no access.",
           "label": "Granted",
           "logical_name": "granted",
           "pii": false,
@@ -7349,7 +7384,7 @@
         },
         {
           "column_name": "fbe_limit",
-          "description": null,
+          "description": "Most of the metric the subscription may use in one billing period. With a metric, empty means unlimited; Samen.Billing.Quota answers from it and never stops a capture.",
           "label": "Limit",
           "logical_name": "limit",
           "pii": false,
@@ -7365,7 +7400,7 @@
             "custom_metric"
           ],
           "column_name": "fbe_metric",
-          "description": null,
+          "description": "The metric the limit is for; empty for a permission without a limit.",
           "label": "Metric",
           "logical_name": "metric",
           "pii": false,
@@ -7381,7 +7416,7 @@
         },
         {
           "column_name": "fbe_plan_id",
-          "description": null,
+          "description": "The plan the permission comes from; it may be empty.",
           "label": "Plan id",
           "logical_name": "plan_id",
           "pii": false,
@@ -7389,7 +7424,7 @@
         },
         {
           "column_name": "fbe_subscription_id",
-          "description": null,
+          "description": "The subscription that has the permission; a write is refused unless it is in the same organization.",
           "label": "Subscription id",
           "logical_name": "subscription_id",
           "pii": false,
@@ -7407,7 +7442,7 @@
       "label": "Entitlement",
       "relationships": [
         {
-          "description": null,
+          "description": "The plan the permission comes from; it may be empty.",
           "destination": "Driftwood.Billing.Plan",
           "destination_attribute": "id",
           "destination_table": "fbp_plan",
@@ -7417,7 +7452,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The subscription that has the permission; a write is refused unless it is in the same organization.",
           "destination": "Driftwood.Billing.Subscription",
           "destination_attribute": "id",
           "destination_table": "fbs_subscription",
@@ -7431,27 +7466,29 @@
       "table_name": "fbe_entitlement"
     },
     {
-      "description": null,
+      "description": "An invoice to a customer, mirrored from the payment provider with its amounts, tax and links. A change to open, paid, void or uncollectible raises a notification. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fbi_amount_due_cents",
-          "description": null,
+          "description": "Amount to be paid for the invoice, 0 by default.",
           "label": "Amount due cents",
           "logical_name": "amount_due_cents",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "minor units of the currency"
         },
         {
           "column_name": "fbi_amount_paid_cents",
-          "description": null,
+          "description": "Amount paid on the invoice so far, 0 by default.",
           "label": "Amount paid cents",
           "logical_name": "amount_paid_cents",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "minor units of the currency"
         },
         {
           "column_name": "fbi_currency",
-          "description": null,
+          "description": "Currency code of the amounts on the invoice, such as USD, which is the default.",
           "label": "Currency",
           "logical_name": "currency",
           "pii": false,
@@ -7467,7 +7504,7 @@
         },
         {
           "column_name": "fbi_customer_id",
-          "description": null,
+          "description": "The customer who is billed; a write is refused unless the customer is in the same organization.",
           "label": "Customer id",
           "logical_name": "customer_id",
           "pii": false,
@@ -7475,7 +7512,7 @@
         },
         {
           "column_name": "fbi_due_date",
-          "description": null,
+          "description": "When payment is due. An open invoice past this time is overdue.",
           "label": "Due date",
           "logical_name": "due_date",
           "pii": false,
@@ -7483,7 +7520,7 @@
         },
         {
           "column_name": "fbi_hosted_invoice_url",
-          "description": null,
+          "description": "Link to the payment provider's own page for the invoice; empty until the provider gives one.",
           "label": "Hosted invoice url",
           "logical_name": "hosted_invoice_url",
           "pii": false,
@@ -7491,7 +7528,7 @@
         },
         {
           "column_name": "fbi_hosted_receipt_url",
-          "description": null,
+          "description": "Link to the payment provider's receipt; empty until the provider gives one.",
           "label": "Hosted receipt url",
           "logical_name": "hosted_receipt_url",
           "pii": false,
@@ -7515,7 +7552,7 @@
         },
         {
           "column_name": "fbi_last_event_id",
-          "description": null,
+          "description": "Id of the provider event that was applied last, kept so that the same event delivered again is recognised.",
           "label": "Last event id",
           "logical_name": "last_event_id",
           "pii": false,
@@ -7523,7 +7560,7 @@
         },
         {
           "column_name": "fbi_line_items",
-          "description": null,
+          "description": "Lines of the invoice, each a map with description, amount_cents and quantity; empty when the provider sent none.",
           "label": "Line items",
           "logical_name": "line_items",
           "pii": false,
@@ -7539,7 +7576,7 @@
         },
         {
           "column_name": "fbi_paid_at",
-          "description": null,
+          "description": "When the invoice was paid; empty until then.",
           "label": "Paid at",
           "logical_name": "paid_at",
           "pii": false,
@@ -7547,7 +7584,7 @@
         },
         {
           "column_name": "fbi_period_end",
-          "description": null,
+          "description": "End of the period the invoice covers, as the payment provider reports it.",
           "label": "Period end",
           "logical_name": "period_end",
           "pii": false,
@@ -7555,7 +7592,7 @@
         },
         {
           "column_name": "fbi_period_start",
-          "description": null,
+          "description": "Start of the period the invoice covers, as the payment provider reports it.",
           "label": "Period start",
           "logical_name": "period_start",
           "pii": false,
@@ -7563,7 +7600,7 @@
         },
         {
           "column_name": "fbi_provider_invoice_ref",
-          "description": null,
+          "description": "The payment provider's id for the invoice, an opaque reference. The invoice mirror finds the row to update by it.",
           "label": "Provider invoice ref",
           "logical_name": "provider_invoice_ref",
           "pii": false,
@@ -7578,7 +7615,7 @@
             "uncollectible"
           ],
           "column_name": "fbi_status",
-          "description": null,
+          "description": "State of the invoice, draft by default. The invoice list shows an open invoice past its due date as overdue.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -7586,7 +7623,7 @@
         },
         {
           "column_name": "fbi_subscription_id",
-          "description": null,
+          "description": "The subscription the invoice bills, empty for an invoice without one; a write is refused unless it is in the same organization.",
           "label": "Subscription id",
           "logical_name": "subscription_id",
           "pii": false,
@@ -7594,15 +7631,16 @@
         },
         {
           "column_name": "fbi_tax_amount_cents",
-          "description": null,
+          "description": "Tax the payment provider computed. Empty means that it computed none, which is not the same as zero; Samen never computes it.",
           "label": "Tax amount cents",
           "logical_name": "tax_amount_cents",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "minor units of the currency"
         },
         {
           "column_name": "fbi_tax_lines",
-          "description": null,
+          "description": "Breakdown of the tax, each line a map with amount_cents, display_name, percentage and jurisdiction; empty when the provider gave none.",
           "label": "Tax lines",
           "logical_name": "tax_lines",
           "pii": false,
@@ -7620,7 +7658,7 @@
       "label": "Invoice",
       "relationships": [
         {
-          "description": null,
+          "description": "The customer who is billed; a write is refused unless the customer is in the same organization.",
           "destination": "Driftwood.Billing.Customer",
           "destination_attribute": "id",
           "destination_table": "fbc_customer",
@@ -7630,7 +7668,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The subscription the invoice bills, empty for an invoice without one; a write is refused unless it is in the same organization.",
           "destination": "Driftwood.Billing.Subscription",
           "destination_attribute": "id",
           "destination_table": "fbs_subscription",
@@ -7641,10 +7679,13 @@
         }
       ],
       "resource": "Driftwood.Billing.Invoice",
+      "synonyms": [
+        "bill"
+      ],
       "table_name": "fbi_invoice"
     },
     {
-      "description": null,
+      "description": "A plan an organization sells, with the features it includes; its prices are rows of their own. Archivable. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fbp_archived_at",
@@ -7664,7 +7705,7 @@
         },
         {
           "column_name": "fbp_description",
-          "description": null,
+          "description": "Text the plan page shows below the name of the plan.",
           "label": "Description",
           "logical_name": "description",
           "pii": false,
@@ -7672,7 +7713,7 @@
         },
         {
           "column_name": "fbp_enabled",
-          "description": null,
+          "description": "Whether the plan is on offer, true by default. The plan page lists enabled plans only.",
           "label": "Enabled",
           "logical_name": "enabled",
           "pii": false,
@@ -7680,7 +7721,7 @@
         },
         {
           "column_name": "fbp_features",
-          "description": null,
+          "description": "Map from feature key to true for each feature the plan includes. A completed checkout turns each of them into an entitlement of the new subscription.",
           "label": "Features",
           "logical_name": "features",
           "pii": false,
@@ -7711,7 +7752,7 @@
             "one_time"
           ],
           "column_name": "fbp_interval",
-          "description": null,
+          "description": "How often the plan is billed, monthly by default. Each price carries an interval of its own.",
           "label": "Interval",
           "logical_name": "interval",
           "pii": false,
@@ -7719,7 +7760,7 @@
         },
         {
           "column_name": "fbp_label",
-          "description": null,
+          "description": "Name of the plan as customers read it; the plan page shows the key when it is empty.",
           "label": "Label",
           "logical_name": "label",
           "pii": false,
@@ -7727,7 +7768,7 @@
         },
         {
           "column_name": "fbp_name",
-          "description": null,
+          "description": "Key of the plan, such as team, by which the code that writes an app's plan list finds the row again; required.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -7743,7 +7784,7 @@
         },
         {
           "column_name": "fbp_provider_plan_ref",
-          "description": null,
+          "description": "The payment provider's id for the plan or product, an opaque reference; it may be empty.",
           "label": "Provider plan ref",
           "logical_name": "provider_plan_ref",
           "pii": false,
@@ -7761,14 +7802,17 @@
       "label": "Plan",
       "relationships": [],
       "resource": "Driftwood.Billing.Plan",
+      "synonyms": [
+        "pricing tier"
+      ],
       "table_name": "fbp_plan"
     },
     {
-      "description": null,
+      "description": "What a plan costs per interval, as one amount with its currency. Archivable. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fbr_active",
-          "description": null,
+          "description": "Whether the price is in use, true by default. When the plan list of an app changes an amount, the earlier price stays as an inactive row.",
           "label": "Active",
           "logical_name": "active",
           "pii": false,
@@ -7815,7 +7859,7 @@
             "one_time"
           ],
           "column_name": "fbr_interval",
-          "description": null,
+          "description": "How often the amount is charged, monthly by default. The ledger of subscription movements counts monthly prices only.",
           "label": "Interval",
           "logical_name": "interval",
           "pii": false,
@@ -7831,7 +7875,7 @@
         },
         {
           "column_name": "fbr_plan_id",
-          "description": null,
+          "description": "The plan this is a price of; a write is refused unless the plan is in the same organization.",
           "label": "Plan id",
           "logical_name": "plan_id",
           "pii": false,
@@ -7839,7 +7883,7 @@
         },
         {
           "column_name": "fbr_provider_price_ref",
-          "description": null,
+          "description": "The payment provider's id for the price, an opaque reference. The plan page can start a plan only when its price has one.",
           "label": "Provider price ref",
           "logical_name": "provider_price_ref",
           "pii": false,
@@ -7847,7 +7891,7 @@
         },
         {
           "column_name": "fbr_unit_amount",
-          "description": null,
+          "description": "Amount charged per interval, with its own currency; required.",
           "label": "Unit amount",
           "logical_name": "unit_amount",
           "pii": false,
@@ -7866,7 +7910,7 @@
       "label": "Price",
       "relationships": [
         {
-          "description": null,
+          "description": "The plan this is a price of; a write is refused unless the plan is in the same organization.",
           "destination": "Driftwood.Billing.Plan",
           "destination_attribute": "id",
           "destination_table": "fbp_plan",
@@ -7880,11 +7924,11 @@
       "table_name": "fbr_price"
     },
     {
-      "description": null,
+      "description": "A customer's subscription to one plan, with its state and billing period. Every create and update is also recorded as a subscription movement. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fbs_cancel_at",
-          "description": null,
+          "description": "When the subscription is set to end; empty when no end is set.",
           "label": "Cancel at",
           "logical_name": "cancel_at",
           "pii": false,
@@ -7892,7 +7936,7 @@
         },
         {
           "column_name": "fbs_cancelled_at",
-          "description": null,
+          "description": "When the subscription was cancelled. It can lie before the day the subscription ends.",
           "label": "Cancelled at",
           "logical_name": "cancelled_at",
           "pii": false,
@@ -7900,7 +7944,7 @@
         },
         {
           "column_name": "fbs_current_period_end",
-          "description": null,
+          "description": "End of the billing period that is running, as the payment provider reports it. A usage quota gives no answer once it has passed.",
           "label": "Current period end",
           "logical_name": "current_period_end",
           "pii": false,
@@ -7908,7 +7952,7 @@
         },
         {
           "column_name": "fbs_current_period_start",
-          "description": null,
+          "description": "Start of the billing period that is running, as the payment provider reports it.",
           "label": "Current period start",
           "logical_name": "current_period_start",
           "pii": false,
@@ -7924,7 +7968,7 @@
         },
         {
           "column_name": "fbs_customer_id",
-          "description": null,
+          "description": "The customer who holds the subscription; a write is refused unless the customer is in the same organization.",
           "label": "Customer id",
           "logical_name": "customer_id",
           "pii": false,
@@ -7956,7 +8000,7 @@
         },
         {
           "column_name": "fbs_plan_id",
-          "description": null,
+          "description": "The plan subscribed to; a write is refused unless the plan is in the same organization.",
           "label": "Plan id",
           "logical_name": "plan_id",
           "pii": false,
@@ -7964,7 +8008,7 @@
         },
         {
           "column_name": "fbs_provider_subscription_ref",
-          "description": null,
+          "description": "The payment provider's id for the subscription, an opaque reference. No two rows hold the same one, by a database index.",
           "label": "Provider subscription ref",
           "logical_name": "provider_subscription_ref",
           "pii": false,
@@ -7980,7 +8024,7 @@
             "unpaid"
           ],
           "column_name": "fbs_status",
-          "description": null,
+          "description": "State of the subscription, active by default. Active, trialing and past_due count towards recurring revenue; the other states count as none.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -7988,7 +8032,7 @@
         },
         {
           "column_name": "fbs_trial_end",
-          "description": null,
+          "description": "When the trial ends or ended; empty when there is none.",
           "label": "Trial end",
           "logical_name": "trial_end",
           "pii": false,
@@ -8006,7 +8050,7 @@
       "label": "Subscription",
       "relationships": [
         {
-          "description": null,
+          "description": "The customer who holds the subscription; a write is refused unless the customer is in the same organization.",
           "destination": "Driftwood.Billing.Customer",
           "destination_attribute": "id",
           "destination_table": "fbc_customer",
@@ -8016,7 +8060,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The plan subscribed to; a write is refused unless the plan is in the same organization.",
           "destination": "Driftwood.Billing.Plan",
           "destination_attribute": "id",
           "destination_table": "fbp_plan",
@@ -8030,7 +8074,7 @@
       "table_name": "fbs_subscription"
     },
     {
-      "description": null,
+      "description": "Total of one metric a subscription used in one billing period, computed again from the usage events by Samen.Billing.UsageTally. Nobody writes a total directly. Reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fbu_id",
@@ -8058,7 +8102,7 @@
             "custom_metric"
           ],
           "column_name": "fbu_metric",
-          "description": null,
+          "description": "What is counted; one row holds one metric.",
           "label": "Metric",
           "logical_name": "metric",
           "pii": false,
@@ -8074,7 +8118,7 @@
         },
         {
           "column_name": "fbu_period_end",
-          "description": null,
+          "description": "End of the period; an event at this very moment belongs to the next one.",
           "label": "Period end",
           "logical_name": "period_end",
           "pii": false,
@@ -8082,7 +8126,7 @@
         },
         {
           "column_name": "fbu_period_start",
-          "description": null,
+          "description": "Start of the period; an event at this very moment belongs to it.",
           "label": "Period start",
           "logical_name": "period_start",
           "pii": false,
@@ -8090,7 +8134,7 @@
         },
         {
           "column_name": "fbu_quantity",
-          "description": null,
+          "description": "Sum of the usage events of the period. A rebuild replaces it by the sum computed again and never adds to it.",
           "label": "Quantity",
           "logical_name": "quantity",
           "pii": false,
@@ -8098,7 +8142,7 @@
         },
         {
           "column_name": "fbu_reported_at",
-          "description": null,
+          "description": "When usage was last reported to the payment provider; empty until then.",
           "label": "Reported at",
           "logical_name": "reported_at",
           "pii": false,
@@ -8106,7 +8150,7 @@
         },
         {
           "column_name": "fbu_reported_quantity",
-          "description": null,
+          "description": "Part of the quantity the payment provider has been sent. It only moves forward, never past the quantity, and the next report sends the difference.",
           "label": "Reported quantity",
           "logical_name": "reported_quantity",
           "pii": false,
@@ -8114,7 +8158,7 @@
         },
         {
           "column_name": "fbu_subscription_id",
-          "description": null,
+          "description": "The subscription that used it; a write is refused unless it is in the same organization.",
           "label": "Subscription id",
           "logical_name": "subscription_id",
           "pii": false,
@@ -8132,7 +8176,7 @@
       "label": "Usage",
       "relationships": [
         {
-          "description": null,
+          "description": "The subscription that used it; a write is refused unless it is in the same organization.",
           "destination": "Driftwood.Billing.Subscription",
           "destination_attribute": "id",
           "destination_table": "fbs_subscription",
@@ -8143,14 +8187,18 @@
         }
       ],
       "resource": "Driftwood.Billing.Usage",
+      "synonyms": [
+        "usage total",
+        "metered usage"
+      ],
       "table_name": "fbu_usage"
     },
     {
-      "description": null,
+      "description": "One movement of a subscription and what it did to monthly recurring revenue, appended when a subscription is created or updated. Rows are never changed or deleted by a person. Creating one directly needs the admin role.",
       "fields": [
         {
           "column_name": "fbv_customer_id",
-          "description": null,
+          "description": "Id of the customer who holds the subscription, without a foreign key.",
           "label": "Customer id",
           "logical_name": "customer_id",
           "pii": false,
@@ -8158,7 +8206,7 @@
         },
         {
           "column_name": "fbv_from_plan_id",
-          "description": null,
+          "description": "Id of the plan before the movement; empty for a new subscription.",
           "label": "From plan id",
           "logical_name": "from_plan_id",
           "pii": false,
@@ -8174,7 +8222,7 @@
             "unpaid"
           ],
           "column_name": "fbv_from_status",
-          "description": null,
+          "description": "State of the subscription before the movement; empty for a new one.",
           "label": "From status",
           "logical_name": "from_status",
           "pii": false,
@@ -8206,7 +8254,7 @@
             "noop"
           ],
           "column_name": "fbv_kind",
-          "description": null,
+          "description": "What the movement did to revenue: started it, raised it, lowered it, ended it, brought it back, or nothing (noop).",
           "label": "Kind",
           "logical_name": "kind",
           "pii": false,
@@ -8214,31 +8262,34 @@
         },
         {
           "column_name": "fbv_mrr_after_cents",
-          "description": null,
+          "description": "Monthly recurring revenue of the subscription after the movement: the monthly price of its plan, or 0 when it does not count.",
           "label": "Mrr after cents",
           "logical_name": "mrr_after_cents",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "minor units of the currency"
         },
         {
           "column_name": "fbv_mrr_before_cents",
-          "description": null,
+          "description": "Monthly recurring revenue of the subscription before the movement: the monthly price of its plan, or 0 when it did not count.",
           "label": "Mrr before cents",
           "logical_name": "mrr_before_cents",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "minor units of the currency"
         },
         {
           "column_name": "fbv_mrr_delta_cents",
-          "description": null,
+          "description": "Change of monthly recurring revenue, negative when it fell; 0 for a noop.",
           "label": "Mrr delta cents",
           "logical_name": "mrr_delta_cents",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "minor units of the currency"
         },
         {
           "column_name": "fbv_occurred_at",
-          "description": null,
+          "description": "When the movement happened, to the microsecond, so that movements within one second keep their order.",
           "label": "Occurred at",
           "logical_name": "occurred_at",
           "pii": false,
@@ -8254,7 +8305,7 @@
         },
         {
           "column_name": "fbv_plan_id",
-          "description": null,
+          "description": "Id of the plan after the movement, without a foreign key.",
           "label": "Plan id",
           "logical_name": "plan_id",
           "pii": false,
@@ -8267,7 +8318,7 @@
             "backfill_snapshot"
           ],
           "column_name": "fbv_reason",
-          "description": null,
+          "description": "Why the row exists: price_change when the subscription counted before and after, status_change otherwise, backfill_snapshot for a row written afterwards.",
           "label": "Reason",
           "logical_name": "reason",
           "pii": false,
@@ -8275,7 +8326,7 @@
         },
         {
           "column_name": "fbv_subscription_id",
-          "description": null,
+          "description": "Id of the subscription that moved, without a foreign key, so the row outlives the subscription.",
           "label": "Subscription id",
           "logical_name": "subscription_id",
           "pii": false,
@@ -8291,7 +8342,7 @@
             "unpaid"
           ],
           "column_name": "fbv_to_status",
-          "description": null,
+          "description": "State of the subscription after the movement.",
           "label": "To status",
           "logical_name": "to_status",
           "pii": false,
@@ -8309,10 +8360,14 @@
       "label": "Subscription event",
       "relationships": [],
       "resource": "Driftwood.Billing.SubscriptionEvent",
+      "synonyms": [
+        "subscription movement",
+        "revenue movement"
+      ],
       "table_name": "fbv_subscription_event"
     },
     {
-      "description": null,
+      "description": "One use of a metered feature, written only by Samen.Billing.Meter and never changed or deleted. The same event captured twice is one row. Reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fbx_id",
@@ -8324,7 +8379,7 @@
         },
         {
           "column_name": "fbx_idempotency_key",
-          "description": null,
+          "description": "Key computed from the metric and the caller's own name for the event. It is unique within the organization, which is how a repeated capture is recognised.",
           "label": "Idempotency key",
           "logical_name": "idempotency_key",
           "pii": false,
@@ -8348,7 +8403,7 @@
             "custom_metric"
           ],
           "column_name": "fbx_metric",
-          "description": null,
+          "description": "What was used; the usage totals count the same metrics.",
           "label": "Metric",
           "logical_name": "metric",
           "pii": false,
@@ -8356,7 +8411,7 @@
         },
         {
           "column_name": "fbx_occurred_at",
-          "description": null,
+          "description": "When the use happened, to the microsecond; it decides which period the event counts for.",
           "label": "Occurred at",
           "logical_name": "occurred_at",
           "pii": false,
@@ -8372,7 +8427,7 @@
         },
         {
           "column_name": "fbx_quantity",
-          "description": null,
+          "description": "How much was used, 1 or more. There are no negative events.",
           "label": "Quantity",
           "logical_name": "quantity",
           "pii": false,
@@ -8380,7 +8435,7 @@
         },
         {
           "column_name": "fbx_subscription_id",
-          "description": null,
+          "description": "Id of the subscription that used it, without a foreign key; empty when the capture named none, and such an event is in no usage total.",
           "label": "Subscription id",
           "logical_name": "subscription_id",
           "pii": false,
@@ -8398,22 +8453,26 @@
       "label": "Usage event",
       "relationships": [],
       "resource": "Driftwood.Billing.UsageEvent",
+      "synonyms": [
+        "metered event"
+      ],
       "table_name": "fbx_usage_event"
     },
     {
-      "description": null,
+      "description": "A payment by a customer, with its outcome, for an invoice or on its own. Samen's own mirrors write invoices and no payments, so rows come from the app or an adapter. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fby_amount_cents",
-          "description": null,
+          "description": "Amount of the payment; required.",
           "label": "Amount cents",
           "logical_name": "amount_cents",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "minor units of the currency"
         },
         {
           "column_name": "fby_currency",
-          "description": null,
+          "description": "Currency code of the amount, such as USD, which is the default.",
           "label": "Currency",
           "logical_name": "currency",
           "pii": false,
@@ -8429,7 +8488,7 @@
         },
         {
           "column_name": "fby_customer_id",
-          "description": null,
+          "description": "The customer who pays; a write is refused unless the customer is in the same organization.",
           "label": "Customer id",
           "logical_name": "customer_id",
           "pii": false,
@@ -8437,7 +8496,7 @@
         },
         {
           "column_name": "fby_failure_code",
-          "description": null,
+          "description": "Code the payment provider gave for a payment that failed; empty otherwise.",
           "label": "Failure code",
           "logical_name": "failure_code",
           "pii": false,
@@ -8461,7 +8520,7 @@
         },
         {
           "column_name": "fby_invoice_id",
-          "description": null,
+          "description": "The invoice that is paid, empty for a payment without one; a write is refused unless it is in the same organization.",
           "label": "Invoice id",
           "logical_name": "invoice_id",
           "pii": false,
@@ -8469,7 +8528,7 @@
         },
         {
           "column_name": "fby_last4",
-          "description": null,
+          "description": "Last four digits of the card or account, for display. The full number has no place in the catalog: the gate refuses a column for it.",
           "label": "Last4",
           "logical_name": "last4",
           "pii": false,
@@ -8485,7 +8544,7 @@
         },
         {
           "column_name": "fby_paid_at",
-          "description": null,
+          "description": "When the payment went through; empty until then.",
           "label": "Paid at",
           "logical_name": "paid_at",
           "pii": false,
@@ -8500,7 +8559,7 @@
             "other"
           ],
           "column_name": "fby_payment_method_type",
-          "description": null,
+          "description": "Kind of payment method used, card by default.",
           "label": "Payment method type",
           "logical_name": "payment_method_type",
           "pii": false,
@@ -8508,7 +8567,7 @@
         },
         {
           "column_name": "fby_provider_payment_ref",
-          "description": null,
+          "description": "The payment provider's id for the payment, an opaque reference; it may be empty.",
           "label": "Provider payment ref",
           "logical_name": "provider_payment_ref",
           "pii": false,
@@ -8524,7 +8583,7 @@
             "processing"
           ],
           "column_name": "fby_status",
-          "description": null,
+          "description": "Outcome of the payment, pending by default.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -8542,7 +8601,7 @@
       "label": "Payment",
       "relationships": [
         {
-          "description": null,
+          "description": "The customer who pays; a write is refused unless the customer is in the same organization.",
           "destination": "Driftwood.Billing.Customer",
           "destination_attribute": "id",
           "destination_table": "fbc_customer",
@@ -8552,7 +8611,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The invoice that is paid, empty for a payment without one; a write is refused unless it is in the same organization.",
           "destination": "Driftwood.Billing.Invoice",
           "destination_attribute": "id",
           "destination_table": "fbi_invoice",
@@ -8566,7 +8625,7 @@
       "table_name": "fby_payment"
     },
     {
-      "description": null,
+      "description": "A calendar event or meeting with start and end times, a vault-routed attendee list and an optional repeat rule held on the one row. Archivable. Creating, updating and destroying need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fce_archived_at",
@@ -8578,7 +8637,7 @@
         },
         {
           "column_name": "fce_attendees",
-          "description": null,
+          "description": "Email addresses of the people invited, each with an optional label; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Attendees",
           "logical_name": "attendees",
           "pii": true,
@@ -8594,7 +8653,7 @@
         },
         {
           "column_name": "fce_description",
-          "description": null,
+          "description": "Longer free-text notes about the event, exported as the calendar DESCRIPTION.",
           "label": "Description",
           "logical_name": "description",
           "pii": false,
@@ -8602,10 +8661,13 @@
         },
         {
           "column_name": "fce_ends_at",
-          "description": null,
+          "description": "When the event ends, as a UTC instant; optional, and exported as the calendar end. A write that puts it before the start is refused.",
           "label": "Ends at",
           "logical_name": "ends_at",
           "pii": false,
+          "synonyms": [
+            "end time"
+          ],
           "type": "UtcDatetimeUsec"
         },
         {
@@ -8630,7 +8692,7 @@
             "meeting"
           ],
           "column_name": "fce_kind",
-          "description": null,
+          "description": "Tells a plain event from a meeting that people attend; event is the default.",
           "label": "Kind",
           "logical_name": "kind",
           "pii": false,
@@ -8638,7 +8700,7 @@
         },
         {
           "column_name": "fce_location",
-          "description": null,
+          "description": "Where the event happens, as free text such as a room, building or meeting link, exported as the calendar LOCATION; not a link to a Location record.",
           "label": "Location",
           "logical_name": "location",
           "pii": false,
@@ -8654,7 +8716,7 @@
         },
         {
           "column_name": "fce_owner_id",
-          "description": null,
+          "description": "Id of the user who owns the event, stored as a plain uuid rather than a link to a user row.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -8662,7 +8724,7 @@
         },
         {
           "column_name": "fce_recurrence",
-          "description": null,
+          "description": "Optional repeat rule for the series this one row stands for: freq (daily, weekly, monthly or yearly), interval (1 by default), and optional count and until. A create or update with a malformed rule is refused; one expansion lists at most 366 occurrences.",
           "label": "Recurrence",
           "logical_name": "recurrence",
           "pii": false,
@@ -8670,15 +8732,18 @@
         },
         {
           "column_name": "fce_starts_at",
-          "description": null,
+          "description": "When the event begins, as a UTC instant; required. A recurring event repeats at this same UTC time of day.",
           "label": "Starts at",
           "logical_name": "starts_at",
           "pii": false,
+          "synonyms": [
+            "start time"
+          ],
           "type": "UtcDatetimeUsec"
         },
         {
           "column_name": "fce_timezone",
-          "description": null,
+          "description": "IANA time zone name the event is meant to be shown in, Etc/UTC by default. Display information only: stored times are UTC and recurrence expansion never reads it.",
           "label": "Timezone",
           "logical_name": "timezone",
           "pii": false,
@@ -8686,7 +8751,7 @@
         },
         {
           "column_name": "fce_title",
-          "description": null,
+          "description": "Short name shown in lists and exported as the calendar SUMMARY.",
           "label": "Title",
           "logical_name": "title",
           "pii": false,
@@ -8704,6 +8769,9 @@
       "label": "Event",
       "relationships": [],
       "resource": "Driftwood.Calendar.Event",
+      "synonyms": [
+        "calendar entry"
+      ],
       "table_name": "fce_event"
     },
     {
@@ -9017,7 +9085,7 @@
       "table_name": "fdn_note"
     },
     {
-      "description": null,
+      "description": "A named switch with a percentage rollout, targeting rules and optional weighted variants, evaluated by Samen.FeatureFlags. Writes need the admin role; a target rule keyed on a PII-named or non-allowlisted attribute is refused on create and update.",
       "fields": [
         {
           "column_name": "fff_archived_at",
@@ -9029,7 +9097,7 @@
         },
         {
           "column_name": "fff_description",
-          "description": null,
+          "description": "Free-text note on what the flag controls, for the people who manage it.",
           "label": "Description",
           "logical_name": "description",
           "pii": false,
@@ -9037,10 +9105,13 @@
         },
         {
           "column_name": "fff_enabled",
-          "description": null,
+          "description": "Master switch, false by default. When false the flag is off for everyone, whatever the rollout, rules or variants say.",
           "label": "Enabled",
           "logical_name": "enabled",
           "pii": false,
+          "synonyms": [
+            "switch"
+          ],
           "type": "Boolean"
         },
         {
@@ -9061,7 +9132,7 @@
         },
         {
           "column_name": "fff_metadata",
-          "description": null,
+          "description": "Free-form map for integration-specific flag settings; evaluation does not read it.",
           "label": "Metadata",
           "logical_name": "metadata",
           "pii": false,
@@ -9069,7 +9140,7 @@
         },
         {
           "column_name": "fff_name",
-          "description": null,
+          "description": "Flag name such as billing.invoice_pdf, which Samen.FeatureFlags evaluates by. The engine reads only the owner organization's row of that name; two rows of one name there make the flag off.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -9085,11 +9156,15 @@
         },
         {
           "column_name": "fff_rollout_pct",
-          "description": null,
+          "description": "Share of organizations the flag is on for when no rule applies, 100 by default. An organization always lands in the same bucket, so raising it only adds organizations. Evaluation clamps values outside 0 to 100.",
           "label": "Rollout pct",
           "logical_name": "rollout_pct",
           "pii": false,
-          "type": "Integer"
+          "synonyms": [
+            "rollout percentage"
+          ],
+          "type": "Integer",
+          "units": "percent"
         },
         {
           "allowed_values": [
@@ -9099,7 +9174,7 @@
             "archived"
           ],
           "column_name": "fff_stage",
-          "description": null,
+          "description": "Label for where the flag is in its life, beta by default. Evaluation does not read it.",
           "label": "Stage",
           "logical_name": "stage",
           "pii": false,
@@ -9107,7 +9182,7 @@
         },
         {
           "column_name": "fff_target_rules",
-          "description": null,
+          "description": "List of rules, each with an attribute, an operator (eq, in, neq, not_in), values and an outcome (on, off, allow, deny or a variant). Only org_id, plan, tier, stage, role and region may be keyed on; a create or update with another attribute is refused.",
           "label": "Target rules",
           "logical_name": "target_rules",
           "pii": false,
@@ -9123,7 +9198,7 @@
         },
         {
           "column_name": "fff_variants",
-          "description": null,
+          "description": "Map of variant names to positive weights for experiments, empty for a plain on/off flag. A flag that is on gives each organization one variant, the same every time, in proportion to the weights.",
           "label": "Variants",
           "logical_name": "variants",
           "pii": false,
@@ -9133,10 +9208,13 @@
       "label": "Feature flag",
       "relationships": [],
       "resource": "Samen.Scopes.Primitives.FeatureFlag",
+      "synonyms": [
+        "feature toggle"
+      ],
       "table_name": "fff_feature_flag"
     },
     {
-      "description": null,
+      "description": "A stored file's record: name, type, size and an opaque reference to its bytes in object storage, with a quarantine status. A direct create or update that sets a storage key is refused; Samen.Files.upload sets it. Writes need the member role; reads stay in the organization. Archivable.",
       "fields": [
         {
           "column_name": "ffl_archived_at",
@@ -9148,7 +9226,7 @@
         },
         {
           "column_name": "ffl_content_type",
-          "description": null,
+          "description": "MIME type of the file, such as application/pdf. Samen.Files.upload refuses a type that is not on its allowed list before anything is stored.",
           "label": "Content type",
           "logical_name": "content_type",
           "pii": false,
@@ -9156,10 +9234,13 @@
         },
         {
           "column_name": "ffl_filename",
-          "description": null,
+          "description": "Name of the file as uploaded. It is plain text, not vault-routed, so search can index it once it is registered in the search index.",
           "label": "Filename",
           "logical_name": "filename",
           "pii": false,
+          "synonyms": [
+            "file name"
+          ],
           "type": "String"
         },
         {
@@ -9180,7 +9261,7 @@
         },
         {
           "column_name": "ffl_metadata",
-          "description": null,
+          "description": "Free-form map for integration-specific details about the file; the framework itself writes nothing to it.",
           "label": "Metadata",
           "logical_name": "metadata",
           "pii": false,
@@ -9196,7 +9277,7 @@
         },
         {
           "column_name": "ffl_search_vector",
-          "description": null,
+          "description": "Text-search vector over filename and content type. A database trigger fills it on hosts that install one and it is empty elsewhere; Samen.Search does not read it and matches the registered fields directly.",
           "label": "Search vector",
           "logical_name": "search_vector",
           "pii": false,
@@ -9204,11 +9285,12 @@
         },
         {
           "column_name": "ffl_size_bytes",
-          "description": null,
+          "description": "Size of the stored content, set by Samen.Files.upload from the data it received. Upload refuses anything over the configured maximum, 25 MiB by default, before anything is stored.",
           "label": "Size bytes",
           "logical_name": "size_bytes",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "bytes"
         },
         {
           "allowed_values": [
@@ -9218,7 +9300,7 @@
             "quarantined"
           ],
           "column_name": "ffl_status",
-          "description": null,
+          "description": "Quarantined by default, which is how every upload starts. Samen.Files.promote makes a file active on a clean scan verdict, and no person can set it. Samen.Files previews or fetches the bytes of an active file only.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -9226,7 +9308,7 @@
         },
         {
           "column_name": "ffl_storage_key",
-          "description": null,
+          "description": "Opaque reference to the file's bytes in object storage. Samen.Files.upload mints it; a direct create or update that sets or changes it is refused. Rows made by a clone can share one key.",
           "label": "Storage key",
           "logical_name": "storage_key",
           "pii": false,
@@ -9242,7 +9324,7 @@
         },
         {
           "column_name": "ffl_uploaded_by_id",
-          "description": null,
+          "description": "Id of the user who uploaded the file, recorded by Samen.Files.upload from the acting scope; empty when none was given.",
           "label": "Uploaded by id",
           "logical_name": "uploaded_by_id",
           "pii": false,
@@ -9252,14 +9334,17 @@
       "label": "File",
       "relationships": [],
       "resource": "Samen.Scopes.Primitives.File",
+      "synonyms": [
+        "upload"
+      ],
       "table_name": "ffl_file"
     },
     {
-      "description": null,
+      "description": "A physical place such as a site, office or warehouse, with a name and a vault-routed postal address. No coordinates are stored. Archivable. Creating, updating and destroying need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fll_address",
-          "description": null,
+          "description": "Postal address of the place (street lines, city, region, postal code, two-letter country); vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Address",
           "logical_name": "address",
           "pii": true,
@@ -9291,7 +9376,7 @@
         },
         {
           "column_name": "fll_name",
-          "description": null,
+          "description": "What people call the place, such as Springfield Warehouse; plain text, not vault-routed, and required.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -9317,6 +9402,9 @@
       "label": "Location",
       "relationships": [],
       "resource": "Driftwood.Locations.Location",
+      "synonyms": [
+        "place"
+      ],
       "table_name": "fll_location"
     },
     {
@@ -10182,7 +10270,7 @@
       "table_name": "fmv_consent_event"
     },
     {
-      "description": null,
+      "description": "One recipient's delivery settings for one event type, unique per recipient, event type and organization by a database index. The engine reads them before writing a notification; the reserved type __digest__ holds the digest settings. A member writes only their own.",
       "fields": [
         {
           "allowed_values": [
@@ -10191,7 +10279,7 @@
             "weekly"
           ],
           "column_name": "fnp_digest_cadence",
-          "description": null,
+          "description": "How often the digest email goes out, read from the __digest__ row only; daily by default, and a recipient with no such row is treated as daily. Nothing is sent when the recipient has no unread notifications.",
           "label": "Digest cadence",
           "logical_name": "digest_cadence",
           "pii": false,
@@ -10199,7 +10287,7 @@
         },
         {
           "column_name": "fnp_digest_last_sent_at",
-          "description": null,
+          "description": "When the last digest was sent to the recipient, empty if never. The digest sends again once a day or a week has passed since it and the recipient's local hour has reached 08:00.",
           "label": "Digest last sent at",
           "logical_name": "digest_last_sent_at",
           "pii": false,
@@ -10207,7 +10295,7 @@
         },
         {
           "column_name": "fnp_digest_timezone",
-          "description": null,
+          "description": "IANA time zone name used for the digest's send hour, Etc/UTC by default. The digest converts only a short built-in list of zones, at a fixed offset, and treats any other name as UTC.",
           "label": "Digest timezone",
           "logical_name": "digest_timezone",
           "pii": false,
@@ -10215,7 +10303,7 @@
         },
         {
           "column_name": "fnp_email_enabled",
-          "description": null,
+          "description": "Whether the engine writes email-channel notifications of this event type, false by default; with no preference row at all, email is off too.",
           "label": "Email enabled",
           "logical_name": "email_enabled",
           "pii": false,
@@ -10223,7 +10311,7 @@
         },
         {
           "column_name": "fnp_event_type",
-          "description": null,
+          "description": "Event type the settings govern, matched exactly against a notification's event type. The reserved value __digest__ marks the recipient's digest row, which Samen.Notifications.Digest reads and writes.",
           "label": "Event type",
           "logical_name": "event_type",
           "pii": false,
@@ -10239,7 +10327,7 @@
         },
         {
           "column_name": "fnp_in_app_enabled",
-          "description": null,
+          "description": "Whether the engine writes notifications of this event type on any channel other than email, true by default. When false it writes, dispatches and broadcasts nothing for them.",
           "label": "In app enabled",
           "logical_name": "in_app_enabled",
           "pii": false,
@@ -10263,7 +10351,7 @@
         },
         {
           "column_name": "fnp_quiet_hours",
-          "description": null,
+          "description": "Map recording a quiet-hours window by hour numbers, for example start 22 and end 7. It is stored for a scheduler; the notification engine and the digest do not read it.",
           "label": "Quiet hours",
           "logical_name": "quiet_hours",
           "pii": false,
@@ -10271,7 +10359,7 @@
         },
         {
           "column_name": "fnp_recipient_id",
-          "description": null,
+          "description": "Id of the user or other entity the settings are for; the engine matches it to a notification's recipient_id. It cannot be changed after the row is created.",
           "label": "Recipient id",
           "logical_name": "recipient_id",
           "pii": false,
@@ -10289,10 +10377,13 @@
       "label": "Notification preference",
       "relationships": [],
       "resource": "Samen.Scopes.Primitives.NotificationPreference",
+      "synonyms": [
+        "notification setting"
+      ],
       "table_name": "fnp_notification_preference"
     },
     {
-      "description": null,
+      "description": "A notification for one recipient on one channel, with its delivery state. Samen.Notifications.Engine writes it unless the recipient's preference suppresses that event type and channel. Its text is vault-routed. People see their own; members also see the shared ones. No person creates one.",
       "fields": [
         {
           "allowed_values": [
@@ -10303,7 +10394,7 @@
             "webhook"
           ],
           "column_name": "fnt_channel",
-          "description": null,
+          "description": "Route it takes, in_app by default. Through the engine an in-app notification is recorded as delivered and the others as pending, and email is suppressed unless the recipient's preference enables it.",
           "label": "Channel",
           "logical_name": "channel",
           "pii": false,
@@ -10311,7 +10402,7 @@
         },
         {
           "column_name": "fnt_event_type",
-          "description": null,
+          "description": "Namespaced name of what happened, such as invoice.created. A recipient's preference is looked up by this exact text, and the digest counts notifications by it.",
           "label": "Event type",
           "logical_name": "event_type",
           "pii": false,
@@ -10335,7 +10426,7 @@
         },
         {
           "column_name": "fnt_metadata",
-          "description": null,
+          "description": "Free-form map of bounded extras. The engine stores a subject_ref in it (samen:<kind>:<id>, a reference to the record the notification is about) and the email worker adds the provider_message_id of a sent message.",
           "label": "Metadata",
           "logical_name": "metadata",
           "pii": false,
@@ -10351,7 +10442,7 @@
         },
         {
           "column_name": "fnt_read_at",
-          "description": null,
+          "description": "When it was marked read, empty while unread. The inbox's mark-read actions set it together with status read, and the unread count is the rows where it is empty.",
           "label": "Read at",
           "logical_name": "read_at",
           "pii": false,
@@ -10359,7 +10450,7 @@
         },
         {
           "column_name": "fnt_recipient_id",
-          "description": null,
+          "description": "Id of the user or other entity the notification is for. The engine looks up that recipient's preference for the event type, and the digest batches a recipient's unread notifications.",
           "label": "Recipient id",
           "logical_name": "recipient_id",
           "pii": false,
@@ -10367,7 +10458,7 @@
         },
         {
           "column_name": "fnt_sent_at",
-          "description": null,
+          "description": "Time the engine recorded the notification, unless the caller supplies one; the email worker sets it again when the message is sent.",
           "label": "Sent at",
           "logical_name": "sent_at",
           "pii": false,
@@ -10382,7 +10473,7 @@
             "read"
           ],
           "column_name": "fnt_status",
-          "description": null,
+          "description": "Delivery state, pending by default. Through the engine in-app rows start delivered and others pending; the email worker sets sent or failed. A person can only set read.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -10398,7 +10489,7 @@
         },
         {
           "column_name": "pii_fnt_rendered_body",
-          "description": null,
+          "description": "Notification text; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it; only a completion call can carry it in clear, if the host opts in and a grant covers it.",
           "label": "Rendered body",
           "logical_name": "rendered_body",
           "pii": true,
@@ -10408,6 +10499,9 @@
       "label": "Notification",
       "relationships": [],
       "resource": "Samen.Scopes.Primitives.Notification",
+      "synonyms": [
+        "alert"
+      ],
       "table_name": "fnt_notification"
     },
     {
@@ -11020,11 +11114,11 @@
       "table_name": "fsc_conversation"
     },
     {
-      "description": null,
+      "description": "A registry entry saying that one field of one resource is searchable by Samen.Search. Only enabled entries count. A write that names a vault-routed field, or a resource the app does not know, is refused. Writes need the admin role; reads stay in the organization.",
       "fields": [
         {
           "column_name": "fsh_description",
-          "description": null,
+          "description": "Free-text note saying what the entry covers, for people reading the registry.",
           "label": "Description",
           "logical_name": "description",
           "pii": false,
@@ -11032,7 +11126,7 @@
         },
         {
           "column_name": "fsh_enabled",
-          "description": null,
+          "description": "Whether Samen.Search uses the entry, true by default; search reads only enabled entries.",
           "label": "Enabled",
           "logical_name": "enabled",
           "pii": false,
@@ -11040,7 +11134,7 @@
         },
         {
           "column_name": "fsh_field_name",
-          "description": null,
+          "description": "Name of the attribute that is searched. A vault-routed field is refused when the entry is written; Samen.Search skips a name that is not an attribute of the resource.",
           "label": "Field name",
           "logical_name": "field_name",
           "pii": false,
@@ -11072,7 +11166,7 @@
         },
         {
           "column_name": "fsh_resource_name",
-          "description": null,
+          "description": "Module name of the indexed resource, as text such as Demo.PrimitivesScope.File. Samen.Search matches it to the inspect form of each resource it is asked to search.",
           "label": "Resource name",
           "logical_name": "resource_name",
           "pii": false,
@@ -11080,7 +11174,7 @@
         },
         {
           "column_name": "fsh_ts_config",
-          "description": null,
+          "description": "Postgres text-search configuration used for the match, english by default. Samen.Search applies one configuration per resource, taken from one of its enabled entries.",
           "label": "Ts config",
           "logical_name": "ts_config",
           "pii": false,
@@ -11096,7 +11190,7 @@
         },
         {
           "column_name": "fsh_vector_column",
-          "description": null,
+          "description": "Name of the database column meant to hold the text-search vector, such as pfl_search_vector. It is recorded for reference; Samen.Search builds its match from the registered field names instead.",
           "label": "Vector column",
           "logical_name": "vector_column",
           "pii": false,
@@ -11106,6 +11200,9 @@
       "label": "Search index",
       "relationships": [],
       "resource": "Samen.Scopes.Primitives.SearchIndex",
+      "synonyms": [
+        "search registration"
+      ],
       "table_name": "fsh_search_index"
     },
     {
@@ -11739,7 +11836,7 @@
       "table_name": "fss_csat"
     },
     {
-      "description": null,
+      "description": "A reusable coloured label an organization attaches to records through taggings. Archivable. Creating, updating and destroying need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "ftt_archived_at",
@@ -11762,7 +11859,7 @@
             "pink"
           ],
           "column_name": "ftt_color",
-          "description": null,
+          "description": "Colour the tag is shown in, chosen from a fixed palette rather than free hex values; gray by default.",
           "label": "Color",
           "logical_name": "color",
           "pii": false,
@@ -11786,7 +11883,7 @@
         },
         {
           "column_name": "ftt_name",
-          "description": null,
+          "description": "Text of the label, such as vip. Two live (not archived) tags of one organization cannot share the exact text, by a database index; two organizations may.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -11812,10 +11909,13 @@
       "label": "Tag",
       "relationships": [],
       "resource": "Driftwood.Tags.Tag",
+      "synonyms": [
+        "label"
+      ],
       "table_name": "ftt_tag"
     },
     {
-      "description": null,
+      "description": "A webhook endpoint an organization registers: delivery URL, subscribed event types, delivery state and a vault-routed signing secret. Writes need the admin role in the actor's own organization, and the URL is checked on every create and update. Archivable.",
       "fields": [
         {
           "column_name": "fwh_archived_at",
@@ -11827,7 +11927,7 @@
         },
         {
           "column_name": "fwh_event_types",
-          "description": null,
+          "description": "Event types the endpoint subscribes to, such as invoice.created. The endpoint filter in Samen.Webhook keeps an endpoint when its list holds the event type, and reads an empty list as every type.",
           "label": "Event types",
           "logical_name": "event_types",
           "pii": false,
@@ -11835,7 +11935,7 @@
         },
         {
           "column_name": "fwh_failure_count",
-          "description": null,
+          "description": "Number of failed deliveries, 0 by default. The framework's delivery worker does not write it, so it holds what a host or integration recorded.",
           "label": "Failure count",
           "logical_name": "failure_count",
           "pii": false,
@@ -11859,7 +11959,7 @@
         },
         {
           "column_name": "fwh_label",
-          "description": null,
+          "description": "Name a person gave the endpoint to tell it apart from others; plain text that delivery does not read.",
           "label": "Label",
           "logical_name": "label",
           "pii": false,
@@ -11867,7 +11967,7 @@
         },
         {
           "column_name": "fwh_last_delivered_at",
-          "description": null,
+          "description": "When a delivery to the endpoint last succeeded, as recorded by whoever writes it; the framework's delivery worker does not set it.",
           "label": "Last delivered at",
           "logical_name": "last_delivered_at",
           "pii": false,
@@ -11875,7 +11975,7 @@
         },
         {
           "column_name": "fwh_metadata",
-          "description": null,
+          "description": "Free-form map for integration-specific details about the endpoint; the framework itself writes nothing to it.",
           "label": "Metadata",
           "logical_name": "metadata",
           "pii": false,
@@ -11897,7 +11997,7 @@
             "deleted"
           ],
           "column_name": "fwh_status",
-          "description": null,
+          "description": "Delivery state, active by default. The endpoint filter in Samen.Webhook keeps only active endpoints; the framework's delivery worker does not change it.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -11913,15 +12013,18 @@
         },
         {
           "column_name": "fwh_url",
-          "description": null,
+          "description": "Address events are posted to. A create or update is refused for a literal private, loopback or link-local address, or a scheme other than https (http is accepted in dev and test); the delivery worker checks the resolved address again on every attempt.",
           "label": "Url",
           "logical_name": "url",
           "pii": false,
+          "synonyms": [
+            "callback url"
+          ],
           "type": "String"
         },
         {
           "column_name": "pii_fwh_signing_secret",
-          "description": null,
+          "description": "Secret that signs each delivery (HMAC, in the Samen-Signature header); vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Signing secret",
           "logical_name": "signing_secret",
           "pii": true,
@@ -11931,6 +12034,9 @@
       "label": "Webhook",
       "relationships": [],
       "resource": "Samen.Scopes.Primitives.Webhook",
+      "synonyms": [
+        "webhook endpoint"
+      ],
       "table_name": "fwh_webhook"
     },
     {
@@ -12307,7 +12413,7 @@
       "table_name": "stl_settlement"
     },
     {
-      "description": null,
+      "description": "One attachment of a tag to one object, anchored by subject key and id. Creating and destroying need the member role; reads are limited to the actor's own organization. A tag attaches to a given object once, by a database index.",
       "fields": [
         {
           "column_name": "tft_id",
@@ -12335,7 +12441,7 @@
         },
         {
           "column_name": "tft_subject_id",
-          "description": null,
+          "description": "Id of the tagged object, of the kind named by subject_key. A create is refused unless that row exists in the same organization and is not archived.",
           "label": "Subject id",
           "logical_name": "subject_id",
           "pii": false,
@@ -12343,7 +12449,7 @@
         },
         {
           "column_name": "tft_subject_key",
-          "description": null,
+          "description": "Names the kind of object tagged, as its object-reference key such as crm.person; with subject_id it points at the tagged row without a foreign key.",
           "label": "Subject key",
           "logical_name": "subject_key",
           "pii": false,
@@ -12351,7 +12457,7 @@
         },
         {
           "column_name": "tft_tag_id",
-          "description": null,
+          "description": "The tag attached to the object; required, and a create is refused unless the tag belongs to the same organization.",
           "label": "Tag id",
           "logical_name": "tag_id",
           "pii": false,
@@ -12369,7 +12475,7 @@
       "label": "Tagging",
       "relationships": [
         {
-          "description": null,
+          "description": "The tag attached to the object; required, and a create is refused unless the tag belongs to the same organization.",
           "destination": "Driftwood.Tags.Tag",
           "destination_attribute": "id",
           "destination_table": "ftt_tag",
@@ -12380,6 +12486,9 @@
         }
       ],
       "resource": "Driftwood.Tags.Tagging",
+      "synonyms": [
+        "tag attachment"
+      ],
       "table_name": "tft_tagging"
     }
   ]

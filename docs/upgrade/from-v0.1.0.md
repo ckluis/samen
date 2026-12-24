@@ -2619,6 +2619,22 @@ Find it: `rg -n 'RunWorker|queue: :automation|queues:|definition\["actions"\]' l
 **Check.** `mix samen.verify.oban_queues` passes, a workflow you start ends as `succeeded` in the run log, and its history has the moves
 `start` and `ok`.
 
+### D70. The framework describes more of its tables
+
+**When this applies.** Your app has a `schema.dict.json` and mounts Primitives, Tags, Views, Locations, Calendar, Analytics or Billing. Those
+tables, their fields and relationships now carry descriptions, synonyms and units. No column, migration or behaviour changes; only committed files do.
+
+1. Write the dictionary again: `mix samen.catalog.dump --output schema.dict.json`. Until then the gate answers `schema.dict.json is stale`.
+2. If you have a `catalog_meaning.baseline`, run `mix samen.verify.catalog_meaning --shrink`. It takes out the entries that are described
+   now; until then the gate names each of them.
+3. Run `mix samen.verify.catalog_meaning`. A synonym has one owner in an app, so it names any text of your own that uses one of the new words
+   for another table (`label` for a tag, `bill` for an invoice, `payer` for a customer). Change your own word.
+4. If you commit `openapi.v1.json` and it shows one of these tables, run `mix samen.verify.openapi` with its `--update`. Commit the files.
+
+Find it: `rg -n 'Samen.Scopes.(Primitives|Tags|Views|Locations|Calendar|Analytics|Billing)' lib`
+
+**Check.** `mix samen.verify.catalog_meaning` ends with `OK`, and the dictionary check of `ci.sh` passes.
+
 ## E. Test changes
 
 ### E1. Fixtures need active memberships
@@ -2915,6 +2931,8 @@ D52 (columns for steps) comes from the build, not from the upgrade test: the mig
 D53 (the history of the runs) comes from the build, not from the upgrade test: the migration ran up and down on the samen_core test database and up on driftwood and the samen_web test host, `samen_core/test/automation/advance_test.exs` writes runs with the columns the release before knows, and the abbrev was reserved with the command of step 1 and an explicit `--abbrev`. No upgraded app was migrated.
 
 D54 (workflows run as steps) comes from the build, not from the upgrade test: `samen_core/test/automation/engine_corpus_test.exs` runs 36 recorded workflows on the new engine and again from jobs in the form of the release before, and `samen_core/test/automation/engine_steps_test.exs` reads the rows of this release with a frozen copy of that release's reader. No deployment ran both releases.
+
+D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries became shorter by 174, 268 and 268. No upgraded app was run through it.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

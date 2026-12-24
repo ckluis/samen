@@ -1,0 +1,19 @@
+# SABOTAGE: The text of a subscription state says that past_due counts as none.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/billing_catalog_behaviour_test.exs
+# MUST_FAIL: SubscriptionEvent: every create and update of a subscription appends one movement, which nobody changes
+diff --git a/samen_core/lib/samen/scopes/billing/blueprint.ex b/samen_core/lib/samen/scopes/billing/blueprint.ex
+index e451b44b..d00bd2aa 100644
+--- a/samen_core/lib/samen/scopes/billing/blueprint.ex
++++ b/samen_core/lib/samen/scopes/billing/blueprint.ex
+@@ -225,7 +225,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
+             public?: true,
+             default: :active,
+             constraints: [one_of: [:active, :inactive, :trialing, :past_due, :cancelled, :unpaid]],
+-            description: "State of the subscription, active by default. Active, trialing and past_due count towards recurring revenue; the other states count as none."
++            description: "State of the subscription, active by default. Active and trialing count towards recurring revenue; the other states count as none."
+           )
+           attribute(:current_period_start, :utc_datetime, public?: true,
+             description: "Start of the billing period that is running, as the payment provider reports it."

@@ -1,0 +1,19 @@
+# SABOTAGE: The text of a limit says that an empty one allows nothing.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/billing_catalog_behaviour_test.exs
+# MUST_FAIL: Entitlement: a limit counts the current period, an empty one is unlimited, and a row that is not granted gives nothing
+diff --git a/samen_core/lib/samen/scopes/billing/blueprint.ex b/samen_core/lib/samen/scopes/billing/blueprint.ex
+index e451b44b..92b6ab47 100644
+--- a/samen_core/lib/samen/scopes/billing/blueprint.ex
++++ b/samen_core/lib/samen/scopes/billing/blueprint.ex
+@@ -1311,7 +1311,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
+           )
+ 
+           attribute(:limit, :integer, public?: true, constraints: [min: 0],
+-            description: "Most of the metric the subscription may use in one billing period. With a metric, empty means unlimited; Samen.Billing.Quota answers from it and never stops a capture."
++            description: "Most of the metric the subscription may use in one billing period. With a metric, empty means none; Samen.Billing.Quota answers from it and never stops a capture."
+           )
+ 
+           # Tier-1 custom bag.

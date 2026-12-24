@@ -1,0 +1,19 @@
+# SABOTAGE: The text of an event end says that any time is accepted.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/primitives_catalog_behaviour_test.exs
+# MUST_FAIL: Event recurrence: a malformed rule is refused on create and update; expansion is bounded and keeps the UTC time of day
+diff --git a/samen_core/lib/samen/scopes/calendar/blueprint.ex b/samen_core/lib/samen/scopes/calendar/blueprint.ex
+index b1e8c6a1..0572c5a2 100644
+--- a/samen_core/lib/samen/scopes/calendar/blueprint.ex
++++ b/samen_core/lib/samen/scopes/calendar/blueprint.ex
+@@ -112,7 +112,7 @@ defmodule Samen.Scopes.Calendar.Blueprint do
+ 
+           attribute(:ends_at, :utc_datetime_usec,
+             public?: true,
+-            description: "When the event ends, as a UTC instant; optional, and exported as the calendar end. A write that puts it before the start is refused."
++            description: "When the event ends, as a UTC instant; optional, and exported as the calendar end. It may lie before the start."
+           )
+ 
+           attribute(:location, :string,
