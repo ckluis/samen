@@ -5,15 +5,15 @@
 # TEST_FILES: test/kms_database_backed_test.exs
 # MUST_FAIL: is in no log line and no telemetry event, and neither is it in what inspect shows
 diff --git a/samen_core/lib/samen/kms/database_backed.ex b/samen_core/lib/samen/kms/database_backed.ex
-index 370fa05..15e2aad 100644
+index 8083e68f..345066d5 100644
 --- a/samen_core/lib/samen/kms/database_backed.ex
 +++ b/samen_core/lib/samen/kms/database_backed.ex
-@@ -68,7 +68,7 @@ defmodule Samen.Kms.DatabaseBacked do
+@@ -70,7 +70,7 @@ defmodule Samen.Kms.DatabaseBacked do
    @check_subject "sys:check"
    @check_constant :crypto.hash(:sha256, "samen: the check value of a master key version")
  
 -  @quiet [log: false, telemetry_event: nil]
 +  @quiet []
  
-   @doc "Production readiness, asked before the database starts: the wrapper's own, and then a production build refuses this adapter."
-   @spec prod_readiness(keyword()) :: {:error, atom(), String.t()}
+   @doc "Production readiness, asked before the database starts: the wrapper's own. What is in the database is `start_check/1`'s."
+   @spec prod_readiness(keyword()) :: :ok | {:error, atom(), String.t()}

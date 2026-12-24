@@ -16,13 +16,14 @@ defmodule Samen.Kms do
                       wrapped = KMS.Encrypt(KM_vN, DEK_S)
              │
              ▼
-      EXTERNAL WRAPPED-DEK STORE  (NOT app Postgres; NO PITR)
+      WRAPPED-DEK STORE  (a key directory outside the database, or a table of it: `Samen.Kms.DatabaseBacked`)
 
   `DEK_S` is never persisted in the clear anywhere: only (a) wrapped, in the
-  external store, and (b) transiently in memory during an active decrypt.
+  store, and (b) transiently in memory during an active decrypt.
 
-  `shred/1` records the tombstone, then removes the only wrapped copy, then confirms it is gone. Because the
-  store is outside PITR, there is no historical snapshot to restore it from.
+  `shred/1` records the tombstone, removes the wrapped copy the app reads and confirms it is gone. A key directory is outside the
+  database, so a database backup holds no copy to restore. A backup of the managed store's database does hold one, wrapped,
+  until it expires (ADR-057 §2).
 
   ## Available adapters
 
@@ -30,7 +31,7 @@ defmodule Samen.Kms do
   - `Samen.Kms.FileBacked` — directory-backed; used for the load-bearing PITR
     red-path tests that require `pg_dump` / `psql` round-trips.
   - `Samen.Kms.DatabaseBacked` — the managed key store (ADR-057): wrapped keys in the app's database, the master keys
-    outside it. In build; a production build refuses it.
+    outside it. `mix samen.gen.app --key-store database` makes an app on it.
   - `Samen.Kms.AwsKmsDynamo` — production adapter skeleton (compiles, passes
     the conformance suite shape, network calls guarded by config flag and NOT
     exercised in CI — no AWS account required).
@@ -413,9 +414,9 @@ defmodule Samen.Kms do
                           "storage (a mounted volume in a container), owned by the user the app runs as, mode 0700."
 
   @adapter_instructions "Set `config :samen_core, :kms_adapter` to an adapter that keeps its keys across restarts, " <>
-                          "such as Samen.Kms.FileBacked (docs/runbooks/deploy.md)."
+                          "such as Samen.Kms.FileBacked or Samen.Kms.DatabaseBacked (docs/runbooks/deploy.md)."
 
-  defp refusal(_adapter, rule, message) when rule in [:ephemeral, :invalid_adapter, :not_released],
+  defp refusal(_adapter, rule, message) when rule in [:ephemeral, :invalid_adapter],
     do: Enum.join(["Samen.Kms refuses to boot: " <> message, @adapter_instructions], "\n\n")
 
   # advice about a key directory is for a store that has one
