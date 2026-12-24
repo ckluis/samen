@@ -2,11 +2,11 @@ defmodule Samen.Gen.TemplatesParityTest do
   @moduledoc """
   BYTE-PARITY ORACLE for the `Samen.Gen.Templates` externalization refactor.
 
-  The templated file set (`Samen.Gen.Templates.files/3`, piped through
+  The templated file set (`Samen.Gen.Templates.files/4`, piped through
   `Samen.Gen.App.render/2`) must be BYTE-FOR-BYTE identical before and after the emitter
   bodies are moved out of the god-file into `priv/templates/*.eex`. This test renders every
-  emitted file for four representative configurations (headless, web, web+api,
-  web+api+deploy) plus a `--modules` web variant (which exercises `home_live.ex` and the
+  emitted file for representative configurations (headless, web, web+api,
+  web+api+deploy) plus two of them on the managed key store (`--key-store database`) plus a `--modules` web variant (which exercises `home_live.ex` and the
   non-empty router mount seams), and asserts each rendered byte-string equals a frozen golden
   fixture captured from the PRE-refactor code.
 
@@ -28,6 +28,8 @@ defmodule Samen.Gen.TemplatesParityTest do
   alias Samen.Gen.Templates
 
   @golden_root Path.join([__DIR__, "fixtures", "templates_golden"])
+  # beside it, because these sets are not whole apps (`golden_files/1`) and other tests read every set of the first one as one
+  @golden_database_root Path.join([__DIR__, "fixtures", "templates_golden_database"])
 
   # The mountable `--modules` surfaces (mirrors `Samen.Gen.App`'s private @mountable_modules)
   # — used only to decide whether the `home_live.ex` menu landing rides, exactly as
@@ -44,15 +46,17 @@ defmodule Samen.Gen.TemplatesParityTest do
       {"web_api", Keyword.merge(base, web: true, api: true)},
       {"web_api_deploy", Keyword.merge(base, web: true, api: true, deploy: true)},
       {"web_api_modules",
-       Keyword.merge(base, web: true, api: true, modules: "files,search,csv,settings,chat")}
+       Keyword.merge(base, web: true, api: true, modules: "files,search,csv,settings,chat")},
+      {"headless_database", Keyword.merge(base, web: false, api: false, key_store: "database")},
+      {"web_api_deploy_database", Keyword.merge(base, web: true, api: true, deploy: true, key_store: "database")}
     ]
   end
 
   # Mirror of `Samen.Gen.App.files/1` (private): the base Templates set for the spec's
   # (web?, api?, deploy?), plus the `home_live.ex` landing IFF the web layer is on and at
   # least one mountable surface was selected.
-  defp file_set(%App{web?: web?, api?: api?, deploy?: deploy?, modules: mods} = _s) do
-    base = Templates.files(web?, api?, deploy?)
+  defp file_set(%App{web?: web?, api?: api?, deploy?: deploy?, modules: mods, key_store: key_store}) do
+    base = Templates.files(web?, api?, deploy?, key_store)
 
     if web? and Enum.any?(mods, &(&1 in @mountable)) do
       base ++ [{"lib/<%= otp_app %>_web/home_live.ex", Templates.home_live_ex()}]
@@ -76,12 +80,27 @@ defmodule Samen.Gen.TemplatesParityTest do
     end
   end
 
+  # What the goldens hold: an app on the managed key store is compared with the same app on the file store, so its golden set is the
+  # files that differ from that one, and a change that reaches both has one golden to change.
+  defp golden_files(actual) do
+    for {set, files} <- actual, into: %{} do
+      case String.replace_suffix(set, "_database", "") do
+        ^set -> {set, files}
+        same -> {set, Map.reject(files, fn {rel, content} -> actual[same][rel] == content end)}
+      end
+    end
+  end
+
   # Golden files carry a `.golden` suffix so ExUnit does NOT try to compile the emitted
   # `*_test.exs` fixtures (they `use Acme.DataCase`, which only exists in a generated app).
-  defp golden_path(set, rel), do: Path.join([@golden_root, set, rel]) <> ".golden"
+  defp golden_path(set, rel) do
+    root = if String.ends_with?(set, "_database"), do: @golden_database_root, else: @golden_root
+    Path.join([root, set, rel]) <> ".golden"
+  end
 
   defp write_golden(actual) do
     File.rm_rf!(@golden_root)
+    File.rm_rf!(@golden_database_root)
 
     for {set, files} <- actual, {rel, content} <- files do
       dest = golden_path(set, rel)
@@ -91,7 +110,7 @@ defmodule Samen.Gen.TemplatesParityTest do
   end
 
   test "every emitted file is byte-identical to the frozen golden fixture" do
-    actual = render_all()
+    actual = golden_files(render_all())
 
     if System.get_env("SAMEN_UPDATE_GOLDEN") == "1" do
       write_golden(actual)
@@ -114,10 +133,11 @@ defmodule Samen.Gen.TemplatesParityTest do
       for {set, files} <- actual, {rel, _} <- files, into: MapSet.new(), do: {set, rel}
 
     golden_keys =
-      for path <- Path.wildcard(Path.join(@golden_root, "**/*.golden"), match_dot: true),
+      for root <- [@golden_root, @golden_database_root],
+          path <- Path.wildcard(Path.join(root, "**/*.golden"), match_dot: true),
           File.regular?(path),
           into: MapSet.new() do
-        rel = Path.relative_to(path, @golden_root)
+        rel = Path.relative_to(path, root)
         [set | rest] = Path.split(rel)
         {set, Path.join(rest) |> String.replace_suffix(".golden", "")}
       end
@@ -134,6 +154,42 @@ defmodule Samen.Gen.TemplatesParityTest do
 
     # positive control: a key nobody binds is seen
     assert App.render("a <%= nobody %>", %{"somebody" => "x"}) =~ key
+  end
+
+  test "no generated file keeps a marker line of a template region" do
+    assert for({set, files} <- render_all(), {rel, content} <- files, content =~ "@@", do: {set, rel}) == []
+  end
+
+  # The two stores make different promises about a backup, so a text of one in an app on the other would be false.
+  test "an app on the managed key store names the master key and no key directory, and an app on the file store the reverse" do
+    sets = render_all()
+
+    for {set, files} <- sets, {rel, content} <- files do
+      if String.ends_with?(set, "_database") do
+        for word <- ["SAMEN_KMS_KEY_DIR", "kms_key_dir", "FileBacked", "master.key", "<key_dir>"],
+            do: refute(content =~ word, "#{set}/#{rel} says #{word}")
+      else
+        for word <- ["SAMEN_KMS_MASTER_KEYS", "DatabaseBacked", "kms_store.exs", "in encrypted form until they expire"],
+            do: refute(content =~ word, "#{set}/#{rel} says #{word}")
+      end
+    end
+
+    for set <- ["headless_database", "web_api_deploy_database"] do
+      files = sets[set]
+      assert files["config/config.exs"] =~ ~r/^config :samen_core, :kms_adapter, Samen\.Kms\.DatabaseBacked$/m
+      # how long backups are kept is a fact of the deployment, so no value is chosen for it
+      refute files["config/config.exs"] =~ ~r/^config :samen_core, :kms_key_backup_retention_days/m
+      assert files["priv/repo/migrations/20260705120100_samen_kms_store.exs"] =~ "Samen.Kms.StoreSchema.up(__MODULE__, version: 2)"
+      assert files["ci.sh"] =~ ~r/^mix samen\.verify\.kms_store$/m
+      # the way out after a restore is there with and without the web layer
+      assert Map.has_key?(files, "lib/mix/tasks/acme.kms.after_restore.ex")
+    end
+
+    refute Map.has_key?(sets["headless"], "lib/mix/tasks/acme.kms.after_restore.ex")
+
+    # what both texts of an erasure say of a backup, each true for its store
+    assert sets["web_api_deploy_database"]["docs/runbooks/deploy.md"] =~ "their protected fields can be read again until you run the command"
+    assert sets["web_api_deploy"]["docs/runbooks/deploy.md"] =~ "**Stays unreadable by itself:** every vaulted field"
   end
 
   # Every `path:` dependency of a generated app's mix.exs must be copied into the image the generated Dockerfile builds,

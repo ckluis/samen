@@ -1,0 +1,220 @@
+#!/usr/bin/env bash
+# Acme CI gate — the FULL samen_core verifier gate, run against the mounted
+# Billing scope + the authored vertical resource (Acme.Vertical.Record) + the
+# token-blind aggregate plane + the public /api/v1 JSON:API contract (WS-D D3).
+# Scaffolded by `mix samen.gen.app` (T6.4) — correct-by-construction: green on first run.
+#
+# Exit: 0 = all green, non-zero = first failure.
+
+set -euo pipefail
+
+export MIX_ENV="${MIX_ENV:-test}"
+
+APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$APP_DIR"
+
+echo "==> acme CI gate: starting (MIX_ENV=$MIX_ENV)"
+
+echo "--- step 1/19: mix compile --force --warnings-as-errors"
+mix compile --force --warnings-as-errors
+echo "    PASSED"
+
+echo "--- step 1a/19: DB bootstrap (migrate)"
+mix run --no-start priv/ci_bootstrap.exs
+echo "    PASSED"
+
+echo "--- step 1b/19: schema.dict.json drift check"
+COMMITTED_DICT="$APP_DIR/schema.dict.json"
+FRESH_DICT="$(mktemp "${TMPDIR:-/tmp}/acme_schema_dict.XXXXXX")"
+trap 'rm -f "$FRESH_DICT"' EXIT
+
+mix samen.catalog.dump --output "$FRESH_DICT"
+
+if ! diff -q "$COMMITTED_DICT" "$FRESH_DICT" > /dev/null 2>&1; then
+  echo "    FAILED: schema.dict.json is stale — run 'mix samen.catalog.dump --output schema.dict.json' and commit."
+  echo "    If you added a column, run 'mix samen.verify.pii_classify --baseline schema.dict.json' first: it names one that belongs in the vault."
+  diff "$COMMITTED_DICT" "$FRESH_DICT" || true
+  exit 1
+fi
+echo "    PASSED (schema.dict.json matches regenerated output)"
+
+# 1c. catalog_meaning (ADR-043 §8a): every catalogued table and field is described, with description quality and
+#     synonym rules enforced. The undescribed debt is the exact, shrink-only list `catalog_meaning.baseline`
+#     (written once by `mix samen.gen.app`, holding only what the mounted scopes inherit; `--shrink` lowers it,
+#     nothing raises it). It reads compile-time metadata only — NO database.
+echo "--- step 1c/19: mix samen.verify.catalog_meaning (catalog meaning + shrink-only baseline)"
+mix samen.verify.catalog_meaning
+echo "    PASSED"
+
+echo "--- step 2/19: mix samen.verify.catalog_parity"
+mix samen.verify.catalog_parity
+echo "    PASSED"
+
+echo "--- step 3/19: mix samen.verify.prefixes"
+mix samen.verify.prefixes
+echo "    PASSED"
+
+echo "--- step 4/19: mix samen.verify.pii_reads"
+mix samen.verify.pii_reads
+echo "    PASSED"
+
+echo "--- step 5/19: mix samen.verify.pii_classify"
+mix samen.verify.pii_classify --baseline "$COMMITTED_DICT"
+echo "    PASSED"
+
+echo "--- step 6/19: mix samen.verify.no_plaintext_pii"
+mix samen.verify.no_plaintext_pii
+echo "    PASSED"
+
+echo "--- step 7/19: mix samen.verify.migrations"
+mix samen.verify.migrations
+echo "    PASSED"
+
+# 7b. The tables of the managed key store hold every person's wrapped key: they are the framework's, with their checks and
+#     triggers, no publication carries them, and neither the catalog nor an Ash resource names them.
+echo "--- step 7b/19: mix samen.verify.kms_store"
+mix samen.verify.kms_store
+echo "    PASSED"
+
+echo "--- step 8/19: mix samen.verify.sink_schema + replay_schema + signals_no_pii"
+mix samen.verify.sink_schema
+mix samen.verify.replay_schema
+mix samen.verify.signals_no_pii
+echo "    PASSED"
+
+echo "--- step 9/19: mix samen.verify.metric_labels"
+mix samen.verify.metric_labels
+echo "    PASSED"
+
+# oban_queues (B-OBAN): worker-queue ⊆ configured-queue parity. Discovers every queue
+# enqueued to by a compiled Oban.Worker — hand-written AND the worker/scheduler modules
+# AshOban generates per trigger — and asserts each has a producer in this app's RESOLVED
+# runtime Oban config (Samen.Jobs.install_defaults/1 over config :samen_core, Oban). A job
+# enqueued to an unconfigured queue does NOT fail: it sits `available` forever, no error,
+# no retry, empty DLQ, while the enqueuing surface reports success. Fails CLOSED on empty
+# discovery so it can never pass vacuously.
+echo "--- step 9b/19: mix samen.verify.oban_queues (B-OBAN worker/queue parity)"
+mix samen.verify.oban_queues
+echo "    PASSED"
+
+echo "--- step 10/19: mix samen.verify.vault_declared_parity"
+mix samen.verify.vault_declared_parity
+echo "    PASSED"
+
+echo "--- step 11/19: mix samen.verify.tnt_catalog"
+mix samen.verify.tnt_catalog
+echo "    PASSED"
+
+echo "--- step 12/19: mix samen.verify.tnt_boundary"
+mix samen.verify.tnt_boundary
+echo "    PASSED"
+
+echo "--- step 13/19: mix samen.verify.same_org_fk"
+mix samen.verify.same_org_fk
+echo "    PASSED"
+
+# read_scope (T132/S15): no `authorize?: false` read in this app's lib/ bypasses org scoping — a bare one
+# returns EVERY org's rows. Pin it with an org_id/id filter, or mark a deliberately org-less read
+# `# authz-scope: <why-safe>` and raise the ceiling below by one (a conscious, reviewed change). The 1 is
+# the API-key auth-step lookup in lib/<app>_web/api/key_auth_plug.ex (keyed on the unique token digest).
+echo "--- step 13a/19: mix samen.verify.read_scope (read-scope lint)"
+mix samen.verify.read_scope --max-sanctioned 1
+echo "    PASSED"
+
+# ARCH-4: every org-scoped resource has a btree index (org_id, <keyset sort>, id) in the live DB,
+# so an org-scoped keyset page is an index scan, not a sequential scan. A resource added without
+# its index turns this red; `mix samen.gen.indexes` writes the migration.
+echo "--- step 13b/19: mix samen.verify.indexes"
+mix samen.verify.indexes
+echo "    PASSED"
+
+# ADR-046 §6 erasure_completeness (CAPSTONE): every out-of-DEK-envelope residue
+# (derived-linkable _bidx columns, storage_key blobs, pii_declared custom bags) discovered
+# from the LIVE schema is reached by a registered subject_id-keyed erasure arm. The specs
+# are activated framework-first (Samen.Erasure.install_default_specs/1, derived from this
+# app's own resources), so a fresh gen.app passes by construction. Fail-closed on empty
+# discovery (non-vacuous: email_bidx + storage_key exist in every identity+primitives app).
+echo "--- step 13b/19: mix samen.verify.erasure_completeness (ADR-046 §6)"
+mix samen.verify.erasure_completeness
+echo "    PASSED"
+
+# 13c. The same lint over the two other calls that pass by the tenant policy: a write with `authorize?: false`, and a raw
+#     repo call (Ecto knows nothing of Ash policies). Each needs a written reason, `# authz-scope: <why>` above it or
+#     `# authz-scope-file: <why>` once in a file made of them; the ceilings are the exact counts.
+echo "--- step 13c/19: mix samen.verify.read_scope (writes and raw repo calls)"
+mix samen.verify.read_scope --max-sanctioned-writes 1 --max-sanctioned-raw 0
+echo "    PASSED"
+
+# 13d. Every Ash resource of this app is registered, declared with `use Samen.Resource`, narrowed to its tenant by policy,
+#     and bounded by API-key scopes when it is served. An exception is a reason in `config :samen_core, :ungoverned_resources`.
+echo "--- step 13d/19: mix samen.verify.resources (no ungoverned resource)"
+mix samen.verify.resources
+echo "    PASSED"
+
+# 13e. A callback of a framework behaviour (a delivery provider, a file store, ...) whose whole body is a literal ok reports
+#     work it did not do. An exception is a comment above the clause: `# adapter-ok: <why>`.
+echo "--- step 13e/19: mix samen.verify.adapters (no adapter that only says ok)"
+mix samen.verify.adapters
+echo "    PASSED"
+
+# 13f. Every route comes from a framework macro, asks who is there before it answers, or is public with a written reason in
+#     `config :samen_core, :public_routes`.
+echo "--- step 13f/19: mix samen.verify.routes (no open route without a reason)"
+mix samen.verify.routes
+echo "    PASSED"
+
+echo "--- step 14/19: mix samen.verify.no_pii_columns"
+mix samen.verify.no_pii_columns
+echo "    PASSED"
+
+# 14b. B5 no_pan_columns (ADR-038 §3.5; T23) — no resource/table ANYWHERE (every
+#      plane, not just aggregate) may carry a PAN/CVC-shaped column. Includes the
+#      information_schema sweep against the LIVE database, so a raw-DDL card_number
+#      column that bypassed Ash is caught here — the same enforcement the reference
+#      verticals (demo/driftwood/pawchart) hold themselves to.
+echo "--- step 14b/19: mix samen.verify.no_pan_columns (B5 no-PAN invariant)"
+mix samen.verify.no_pan_columns
+echo "    PASSED"
+
+echo "--- step 15/19: mix samen.verify.aggregate_privacy"
+mix samen.verify.aggregate_privacy
+echo "    PASSED"
+
+# C6 api_contract structural-break check (WS-D D3): the committed api_contract.v1.json
+# pins the /api/v1 routes + the deny-by-default `show_fields` allowlist. Deleting an
+# exposed field / dropping a route is an UN-VERSIONED break — the gate flips.
+echo "--- step 16/19: mix samen.verify.api_contract --version v1"
+mix samen.verify.api_contract --version v1 --snapshot "$APP_DIR/api_contract.v1.json"
+echo "    PASSED"
+
+# ai_prompt_masking (ADR-043 §3.4, T65 INV-7 no-PII-egress structural gate): (b) no
+# vault-routed field is embeddable (grants never unlock embedding, §7.2); (c) no managed
+# Prompt template body embeds a `vt_` vault token (§7.5). This app inherits the runtime
+# masker (Samen.AI.Chokepoint) but must re-verify its OWN AI surface / vault resources.
+echo "--- step 17/19: mix samen.verify.ai_prompt_masking (INV-7 no-PII-egress structural gate)"
+mix samen.verify.ai_prompt_masking
+echo "    PASSED"
+
+# The MCP tools generated from this app's API: the actor is the key's own (no tool argument names one), and the tool
+# registry agrees with the routes.
+echo "--- step 17b/19: mix samen.verify.tool_actor_identity / tool_surface (generated MCP tools)"
+mix samen.verify.tool_actor_identity
+mix samen.verify.tool_surface
+echo "    PASSED"
+
+# agent_install: an app that has an agent (`mix samen.gen.agent`) also has the domain, the repo settings and the
+# tables it runs on. An app without an agent passes, and the output says so.
+echo "--- step 17c/19: mix samen.verify.agent_install"
+mix samen.verify.agent_install
+echo "    PASSED"
+
+echo "--- step 18/19: mix test (default suite)"
+mix test --warnings-as-errors
+echo "    PASSED"
+
+echo "--- step 19/19: anti-tautology probe (pii_acm_secret vault path)"
+mix run priv/anti_tautology_probe.exs
+echo "    PASSED"
+
+echo ""
+echo "==> acme CI gate: ALL PASSED"

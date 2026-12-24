@@ -97,6 +97,8 @@ defmodule Samen.Gen.Templates do
   @m_ash_functions File.read!(Path.join(@templates_dir, "m_ash_functions.eex"))
   @external_resource Path.join(@templates_dir, "m_aud_event.eex")
   @m_aud_event File.read!(Path.join(@templates_dir, "m_aud_event.eex"))
+  @external_resource Path.join(@templates_dir, "m_samen_kms_store.eex")
+  @m_samen_kms_store File.read!(Path.join(@templates_dir, "m_samen_kms_store.eex"))
   @external_resource Path.join(@templates_dir, "m_samen_kernel.eex")
   @m_samen_kernel File.read!(Path.join(@templates_dir, "m_samen_kernel.eex"))
   @external_resource Path.join(@templates_dir, "m_samen_replay.eex")
@@ -228,7 +230,7 @@ defmodule Samen.Gen.Templates do
   OFF, opt-in via `--deploy` / `mix samen.gen.deploy`). The deploy layer REQUIRES the web
   layer (the emitted `config/runtime.exs`/`fly.toml` read `PHX_HOST` and the endpoint port
   the web plane owns); `Samen.Gen.App.validate_against!/2` fails closed on `deploy?` without
-  `web?`, so there is deliberately NO `files(false, _, true)` clause.
+  `web?`, so there is deliberately NO clause for it.
 
   The deploy emissions are FAIL-HONEST (ADR-024): structurally-correct `fly.toml` +
   `Dockerfile` + release `rel/env.sh.eex` + a fail-CLOSED `config/runtime.exs` (raises a
@@ -237,9 +239,39 @@ defmodule Samen.Gen.Templates do
   account, real Neon project, real KMS keys, real OTLP exporter). They compile/parse but do
   NOT claim a live deploy. All templates stay PLAIN STRINGS.
   """
-  def files(web?, api?, deploy?)
+  def files(web?, api?, deploy?), do: files(web?, api?, deploy?, :file)
 
-  def files(false, false, false) do
+  @doc """
+  As `files/3`, for an app on the key store `:file` (`Samen.Kms.FileBacked`) or `:database` (`Samen.Kms.DatabaseBacked`, ADR-057).
+  What differs sits in the templates between `@@kms-file@@` and `@@kms-database@@` marker lines; the managed store also has a
+  migration of its own.
+  """
+  def files(web?, api?, deploy?, key_store) when key_store in [:file, :database] do
+    for {path, template} <- set(web?, api?, deploy?) ++ key_store_files(key_store, web?) do
+      {path, template |> region("kms-file", key_store == :file) |> region("kms-database", key_store == :database)}
+    end
+  end
+
+  defp key_store_files(:file, _web?), do: []
+
+  # An app on the managed store needs the commands after a restore, so one without the web layer has them too.
+  defp key_store_files(:database, web?),
+    do: [{"priv/repo/migrations/20260705120100_samen_kms_store.exs", @m_samen_kms_store} | if(web?, do: [], else: kms_task_files())]
+
+  defp kms_task_files do
+    [
+      # When the key store and the data disagree: report, record lost keys, re-shred (server commands, exact count).
+      {"lib/mix/tasks/<%= otp_app %>.kms.report.ex", kms_report_task_ex()},
+      {"lib/mix/tasks/<%= otp_app %>.kms.accept_lost_keys.ex", kms_accept_lost_keys_task_ex()},
+      {"lib/mix/tasks/<%= otp_app %>.kms.reshred.ex", kms_reshred_task_ex()},
+      {"lib/mix/tasks/<%= otp_app %>.kms.after_restore.ex", kms_after_restore_task_ex()},
+      {"lib/mix/tasks/<%= otp_app %>.kms.erasure_list.ex", kms_erasure_list_task_ex()},
+      # Which key store this database belongs to (a deployment that predates the binding binds once).
+      {"lib/mix/tasks/<%= otp_app %>.kms.bind.ex", kms_bind_task_ex()}
+    ]
+  end
+
+  defp set(false, false, false) do
     [
       {"mix.exs", mix_exs()},
       {".formatter.exs", formatter_exs()},
@@ -286,7 +318,7 @@ defmodule Samen.Gen.Templates do
 
   # The RUNNING-product set (ADR-022 default): the headless set with the `[MOD]` templates
   # swapped for their web variants + the `[NEW]` web emissions spliced in.
-  def files(true, false, false) do
+  defp set(true, false, false) do
     mods = %{
       "mix.exs" => mix_exs_web(),
       ".formatter.exs" => formatter_exs_web(),
@@ -300,7 +332,7 @@ defmodule Samen.Gen.Templates do
     }
 
     base =
-      Enum.map(files(false, false, false), fn {path, template} ->
+      Enum.map(set(false, false, false), fn {path, template} ->
         {path, Map.get(mods, path, template)}
       end)
 
@@ -330,18 +362,10 @@ defmodule Samen.Gen.Templates do
       # The person who runs the deployment signs in to the operator console: `mix <app>.operator.create`.
       {"lib/mix/tasks/<%= otp_app %>.member.add.ex", member_add_task_ex()},
       {"lib/mix/tasks/<%= otp_app %>.operator.create.ex", operator_create_task_ex()},
-      {"lib/mix/tasks/<%= otp_app %>.demo.account.ex", demo_account_task_ex()},
-      # When the key store and the data disagree: report, record lost keys, re-shred (server commands, exact count).
-      {"lib/mix/tasks/<%= otp_app %>.kms.report.ex", kms_report_task_ex()},
-      {"lib/mix/tasks/<%= otp_app %>.kms.accept_lost_keys.ex", kms_accept_lost_keys_task_ex()},
-      {"lib/mix/tasks/<%= otp_app %>.kms.reshred.ex", kms_reshred_task_ex()},
-      {"lib/mix/tasks/<%= otp_app %>.kms.after_restore.ex", kms_after_restore_task_ex()},
-      {"lib/mix/tasks/<%= otp_app %>.kms.erasure_list.ex", kms_erasure_list_task_ex()},
-      # Which key store this database belongs to (a deployment that predates the binding binds once).
-      {"lib/mix/tasks/<%= otp_app %>.kms.bind.ex", kms_bind_task_ex()}
+      {"lib/mix/tasks/<%= otp_app %>.demo.account.ex", demo_account_task_ex()}
     ]
 
-    base ++ web_new ++ domain_files(@mounted_domains)
+    base ++ web_new ++ kms_task_files() ++ domain_files(@mounted_domains)
   end
 
   # The FULL default set (WS-D D3, ADR-022): the web set with the api `[MOD]` templates
@@ -349,7 +373,7 @@ defmodule Samen.Gen.Templates do
   # `api_contract.v1.json` is NOT a template — it is dumped from the COMPILED app by
   # `Samen.Gen.App.compile_and_dump!/1` (`mix samen.verify.api_contract --update`), the
   # same way `schema.dict.json` is.
-  def files(true, true, false) do
+  defp set(true, true, false) do
     mods = %{
       "mix.exs" => mix_exs_api(),
       ".formatter.exs" => formatter_exs_api(),
@@ -361,7 +385,7 @@ defmodule Samen.Gen.Templates do
     }
 
     base =
-      Enum.map(files(true, false, false), fn {path, template} ->
+      Enum.map(set(true, false, false), fn {path, template} ->
         {path, Map.get(mods, path, template)}
       end)
 
@@ -397,17 +421,17 @@ defmodule Samen.Gen.Templates do
   # deploy artifacts on top of the web (`--no-api`) or full (`--api`) base. It swaps the
   # `[MOD]` `.gitignore` (to ignore the release build output + the local dev keystore that
   # `config/runtime.exs` never uses in prod) and adds the five `[NEW]` deploy emissions.
-  # There is NO `files(false, _, true)` clause — deploy-without-web fails closed in
+  # There is NO `set(false, _, true)` clause — deploy-without-web fails closed in
   # `Samen.Gen.App.validate_against!/2` (the runtime/fly.toml read the endpoint the web
   # plane owns).
-  def files(true, api?, true) when is_boolean(api?) do
+  defp set(true, api?, true) when is_boolean(api?) do
     mods = %{
       ".gitignore" => gitignore_deploy(),
       "config/runtime.exs" => runtime_exs(true)
     }
 
     base =
-      Enum.map(files(true, api?, false), fn {path, template} ->
+      Enum.map(set(true, api?, false), fn {path, template} ->
         {path, Map.get(mods, path, template)}
       end)
 
@@ -482,8 +506,13 @@ defmodule Samen.Gen.Templates do
 
     config :logger, level: :info
 
+    # @@kms-file-begin@@
     # Local dev KMS key store (file-backed) — the vault needs a keystore to boot.
     config :samen_core, :kms_key_dir, Path.expand("../priv/dev_keystore", __DIR__)
+    # @@kms-file-end@@
+    # @@kms-database-begin@@
+    # The managed key store needs no setting here: an unset SAMEN_KMS_MASTER_KEYS reads as a published development key.
+    # @@kms-database-end@@
 
     # Signs keyset cursors (`page[after]` / `page[before]`): a cursor changed after it was issued is refused. This is a local value;
     # in production a web app's config/runtime.exs derives the key from SECRET_KEY_BASE, and a headless app has none.
@@ -848,7 +877,7 @@ defmodule Samen.Gen.Templates do
   # ------------------------------------------------------------------ config/runtime.exs
   # FAIL-CLOSED prod runtime config (ADR-024 / AC-G16-2). Evaluated at BOOT (not compile),
   # so it is the right place to read secrets. In :prod it reads DATABASE_URL, SECRET_KEY_BASE,
-  # PHX_HOST (the key store is the file-backed one, whose directory is SAMEN_KMS_KEY_DIR, checked at boot) and RAISES a clear, NAMED
+  # PHX_HOST (the key store's own variable, SAMEN_KMS_KEY_DIR or SAMEN_KMS_MASTER_KEYS, is checked at boot) and RAISES a clear, NAMED
   # error via `fetch_secret!/2` if any required secret is absent — a vaulted SaaS must fail
   # closed on a missing secret_key_base, never boot with an empty-password/localhost
   # fallback (ADR-024 §2 "Boot with insecure defaults" rejected). Sabotaging the raise (making

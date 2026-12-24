@@ -20,7 +20,8 @@ defmodule <%= module %>.Release do
 
   The key store commands (`kms_report/1`, `kms_accept_lost_keys/1`, `kms_reshred/1`, `kms_bind/1`, `kms_after_restore/1`,
   `kms_erasure_list/1`) are the release form of `mix <%= otp_app %>.kms.report`, `.kms.accept_lost_keys`, `.kms.reshred`, `.kms.bind`,
-  `.kms.after_restore` (run after every database restore) and `.kms.erasure_list`: each takes the arguments of its mix task and
+  `.kms.after_restore` (run after every database restore) and `.kms.erasure_list`; `kms_rotation/1`, `kms_import/1` and `kms_export/1`
+  are that of `mix samen.kms.rotation`, `mix samen.kms.import` and `mix samen.kms.export`: each takes the arguments of its mix task and
   runs the same `Samen.Kms.Reconcile.command/4` after the same boot, as a one-off `eval` with the same refusal on a node
   that serves. The command lines they print are the release form. `kms_report` is read-only and lists the subjects whose
   key is missing, with the count, the digest and the exact line to run:
@@ -31,7 +32,12 @@ defmodule <%= module %>.Release do
 
   A generated password is printed once to standard output. With `--password-stdin` the password is the first line of
   standard input. A command that refuses (a bad address, a weak password, an address that has an account) ends the
+# @@kms-file-begin@@
   process with exit code 1 and writes nothing; a key store that is not ready (`SAMEN_KMS_KEY_DIR` unset or unusable)
+# @@kms-file-end@@
+# @@kms-database-begin@@
+  process with exit code 1 and writes nothing; a key store that is not ready (`SAMEN_KMS_MASTER_KEYS` unset or unreadable)
+# @@kms-database-end@@
   stops it before anything is written, naming the variable.
   """
   @app :<%= otp_app %>
@@ -94,6 +100,19 @@ defmodule <%= module %>.Release do
 
   @doc "Release form of `mix <%= otp_app %>.kms.erasure_list`: write the erasures on record to a new file."
   def kms_erasure_list(args) when is_list(args), do: kms_command(:erasure_list, args)
+
+  @doc """
+  Release form of `mix samen.kms.rotation`: the master key of the managed key store and the two people who keep a copy of it.
+
+      bin/<%= otp_app %> eval '<%= module %>.Release.kms_rotation(["status"])'
+  """
+  def kms_rotation(args) when is_list(args), do: kms_command(:rotation, args)
+
+  @doc "Release form of `mix samen.kms.import`: move the keys of a key directory into the managed key store, with the app stopped."
+  def kms_import(args) when is_list(args), do: kms_command(:import, args)
+
+  @doc "Release form of `mix samen.kms.export`: the way back to the key directory, until the import is closed."
+  def kms_export(args) when is_list(args), do: kms_command(:export, args)
 
   # The key store tasks' body, without Mix: the same boot and refusal as `server_command/2`, then
   # `Samen.Kms.Reconcile.command/4` (the code the mix tasks call), printing release-form next steps. A key directory that

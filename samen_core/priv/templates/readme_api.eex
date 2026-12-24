@@ -34,15 +34,39 @@ What a production start of this app needs (each missing or invalid one refuses t
 - Mail, in exactly one of two ways: `POSTMARK_SERVER_TOKEN` and `MAIL_FROM` (Postmark mails the sign-up code and link,
   the "account exists" notice, the password-reset link and the invitation to the address registered), or
   `MAIL_PROVIDER=none` with neither of them (the app starts and sends no sign-up, reset or invitation mail).
+# @@kms-file-begin@@
 - `SAMEN_KMS_KEY_DIR`: the key directory, below.
+# @@kms-file-end@@
+# @@kms-database-begin@@
+- `SAMEN_KMS_MASTER_KEYS`: the master key, below.
+# @@kms-database-end@@
 
+# @@kms-file-begin@@
 A `--deploy` app also needs `DATABASE_URL` and the key directory `SAMEN_KMS_KEY_DIR`; its runbook,
 `docs/runbooks/deploy.md`, lists every variable.
+# @@kms-file-end@@
+# @@kms-database-begin@@
+A `--deploy` app also needs `DATABASE_URL`; its runbook, `docs/runbooks/deploy.md`, lists every variable.
+# @@kms-database-end@@
 
+# @@kms-file-begin@@
 A production build also keeps its master key in a directory you configure, and refuses to start without it: set
 `SAMEN_KMS_KEY_DIR` to an absolute path on durable storage (a mounted volume in a container), owned by the user the app
 runs as, mode 0700, and create the key once with `MIX_ENV=prod mix samen.kms.create_master_key --dir /path`. Back up
 `master.key` together with `subjects/` and the database.
+# @@kms-file-end@@
+# @@kms-database-begin@@
+## The master key
+
+Each person's key is stored in the database, encrypted under a master key that is kept outside the database and its backups. A
+production build reads the master key from `SAMEN_KMS_MASTER_KEYS` and refuses to start without it. Make it once with
+`mix samen.kms.generate_master_key` and give a full copy to each of two people, who keep it in two places that are not the database
+provider: **whoever loses it loses every protected field.**
+
+Erasing a person destroys their key. The running app can no longer read their protected fields. Database backups made earlier
+still contain that key in encrypted form until they expire. After every restore of a backup run
+`mix <%= otp_app %>.kms.after_restore`: it applies again the erasures made since that backup.
+# @@kms-database-end@@
 
 ## The public API (`/api/v1`)
 
