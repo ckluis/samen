@@ -5,7 +5,7 @@
 # TEST_FILES: test/kms_start_check_test.exs
 # MUST_FAIL: that a production build refuses is refused before the database starts, naming the variable and the command
 diff --git a/samen_core/lib/samen/kms/database_backed.ex b/samen_core/lib/samen/kms/database_backed.ex
-index 370fa05d..d4c61246 100644
+index b8222ce0..bee7d31a 100644
 --- a/samen_core/lib/samen/kms/database_backed.ex
 +++ b/samen_core/lib/samen/kms/database_backed.ex
 @@ -73,7 +73,7 @@ defmodule Samen.Kms.DatabaseBacked do
@@ -14,6 +14,6 @@ index 370fa05d..d4c61246 100644
    def prod_readiness(opts \\ []) do
 -    with :ok <- Wrapper.configured().readiness(opts) do
 +    with _ <- Wrapper.configured().readiness(opts) do
-       {:error, :not_released, "Samen.Kms.DatabaseBacked is not released for production: its rotation is not built."}
+       {:error, :not_released, "Samen.Kms.DatabaseBacked is not released for production: the import of an existing key directory is not built."}
      end
    end

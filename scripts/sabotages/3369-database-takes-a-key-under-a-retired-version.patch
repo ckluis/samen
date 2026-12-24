@@ -1,0 +1,19 @@
+# SABOTAGE: the database accepts a key wrapped under a retired master key
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/kms_store_schema_test.exs
+# MUST_FAIL: no key is wrapped under a retired version, and a retired version stays as it is
+diff --git a/samen_core/lib/samen/kms/store_schema/v02.ex b/samen_core/lib/samen/kms/store_schema/v02.ex
+index cbdfaa88..909c637f 100644
+--- a/samen_core/lib/samen/kms/store_schema/v02.ex
++++ b/samen_core/lib/samen/kms/store_schema/v02.ex
+@@ -77,7 +77,7 @@ defmodule Samen.Kms.StoreSchema.V02 do
+       CREATE FUNCTION kms_subject_key_live_version() RETURNS trigger LANGUAGE plpgsql AS $$
+       BEGIN
+         IF NEW.kms_wrapped_key IS NOT NULL THEN
+-          PERFORM 1 FROM kms_key_version WHERE kms_version = NEW.kms_version AND kms_retired_at IS NULL FOR SHARE;
++          PERFORM 1 FROM kms_key_version WHERE kms_version = NEW.kms_version FOR SHARE;
+           IF NOT FOUND THEN
+             RAISE EXCEPTION 'kms_subject_key: no key is wrapped under a retired or unknown master key version';
+           END IF;

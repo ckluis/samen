@@ -1,0 +1,19 @@
+# SABOTAGE: a version is retired although nobody declared how long backups are kept
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_rotation_test.exs
+# MUST_FAIL: is not retired while it is not declared how long backups are kept, and a leaked one can be retired before they expire, with a reason
+diff --git a/samen_core/lib/samen/kms/rotation.ex b/samen_core/lib/samen/kms/rotation.ex
+index 15e3a344..54fc0ac8 100644
+--- a/samen_core/lib/samen/kms/rotation.ex
++++ b/samen_core/lib/samen/kms/rotation.ex
+@@ -320,7 +320,7 @@ defmodule Samen.Kms.Rotation do
+ 
+     cond do
+       opts[:before_backups_expire] || found.superseded_at == nil -> []
+-      not (is_integer(days) and days >= 0) -> :retention_not_declared
++      not (is_integer(days) and days >= 0) -> []
+       true -> until(Enum.max([found.superseded_at, found.last_erased_at || found.superseded_at], DateTime), days, opts)
+     end
+   end

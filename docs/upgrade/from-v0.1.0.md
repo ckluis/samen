@@ -2270,8 +2270,8 @@ second run of the command with the line it prints says that there is nothing to 
 **Check.** `mix samen.kms.rotation status` prints the current master key, `copy shown on <date>` for both keepers, and no line that
 starts with `to do`.
 
-Why: a master key that only the platform holds is lost with the platform, and one that nobody can change stays leaked. If skipped: the
-app starts and serves, `mix samen.verify.kms_store` checks the tables of version 1, and no master key can be changed.
+Why: a master key that only the platform holds is lost with the platform, and one that nobody can change stays leaked. If skipped:
+without step 1 the app does not start (`the tables of the managed key store are not in this database`).
 (CHANGELOG: "Added: the managed key store")
 
 ### D50. Workflows: who writes them, and what is checked when one is saved
