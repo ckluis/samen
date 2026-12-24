@@ -165,6 +165,8 @@ defmodule Samen.Marketing.CampaignRunTest do
       assert start.(ctx.template, segment!(other)) |> refused() == "This segment was not found."
       assert start.(template!(ctx.org, %{enabled: false}), ctx.segment) |> refused() == "This template is switched off."
       assert start.(template!(ctx.org, %{body_html: " "}), ctx.segment) |> refused() == "This template has no text."
+      # what is no id at all is a mistake of the caller, not a sentence for the person
+      assert {:error, %Ash.Error.Invalid{}} = start.(%{id: "no-id"}, ctx.segment)
       assert {:ok, _} = start.(ctx.template, ctx.segment)
     end
 
@@ -216,7 +218,9 @@ defmodule Samen.Marketing.CampaignRunTest do
       people!(ctx.org, 1)
       started!(%{ctx | template: template!(ctx.org, %{body_text: "Plain & simple", body_html: nil})})
       run_jobs()
-      assert [{_, %{text_body: "Plain & simple", html_body: nil}}] = Provider.sent()
+      started!(%{ctx | template: template!(ctx.org, %{body_text: "Written", body_html: "<p>Marked up</p>"})})
+      run_jobs()
+      assert [{_, %{text_body: "Plain & simple", html_body: nil}}, {_, %{text_body: "Written", html_body: "<p>Marked up</p>"}}] = Provider.sent()
     end
 
     test "the segment's rule is the audience", ctx do
@@ -258,6 +262,25 @@ defmodule Samen.Marketing.CampaignRunTest do
       assert length(sends(campaign)) == 3
     end
 
+    test "a step ends when its time is over, and the next one goes on where it stopped", ctx do
+      people!(ctx.org, 2)
+      config(batch_size: 1)
+      campaign = started!(ctx)
+
+      # one page for each step: a person, a person, and the empty page that ends the segment
+      for {rows, read?} <- [{1, false}, {2, false}, {2, true}] do
+        assert {:next, 0} = step(campaign, %{budget: 0})
+        assert length(sends(campaign)) == rows
+        assert (stored(campaign).audience_read_at != nil) == read?
+      end
+
+      # no time at all: nothing is sent and nothing is lost
+      assert {:next, 4} = step(campaign, %{budget: 0, streak: 4})
+      assert Provider.sent() == [] and numbers(campaign).queued == 2
+      assert {:next, 0} = step(campaign)
+      assert length(Provider.sent()) == 1
+    end
+
     test "the database refuses a second email of a campaign to a person, and takes one without a campaign", ctx do
       [person] = people!(ctx.org, 1)
       campaign = campaign!(ctx.org)
@@ -288,8 +311,20 @@ defmodule Samen.Marketing.CampaignRunTest do
       assert length(Provider.sent()) == 3
       # 600 a minute is one every 100 ms
       assert microseconds >= 300_000
+
+      # a person who is not mailed takes no share of the minute: one email of a second, not four
+      for person <- people!(ctx.org, 3), do: create!(Suppression, %{org_id: ctx.org, subscriber_id: person.id, reason: :admin_added})
+      one = subscriber!(ctx.org, "one@example.test")
+      Repo.update_all(from(s in Subscriber, where: s.org_id == ^ctx.org and s.id not in ^[one.id | listed(ctx.org)]), set: [status: :bounced])
+      config(batch_size: 10, per_minute: 60)
+      campaign = started!(ctx)
+      {microseconds, _} = :timer.tc(fn -> run_jobs() end)
+      assert %{sent: 1, refused: 3} = Campaigns.progress(campaign)
+      assert microseconds in 1_000_000..2_900_000
     end
   end
+
+  defp listed(org), do: Repo.all(from(l in Suppression, where: l.org_id == ^org, select: l.subscriber_id))
 
   # One step of the campaign's current run, as its job would run it.
   defp step(campaign, over \\ %{}) do
@@ -314,9 +349,14 @@ defmodule Samen.Marketing.CampaignRunTest do
       assert {:snooze, 60} = step(campaign)
       assert length(Provider.sent()) == 3 and length(Enum.uniq(Provider.addresses())) == 3
 
-      Repo.update_all(from(s in Send, where: s.status == ^:sending), set: [taken_at: DateTime.add(DateTime.truncate(DateTime.utc_now(), :second), -601)])
-      assert %{sending: 0, failed: 1, reasons: %{interrupted: 1}} = Campaigns.progress(campaign)
-      assert :ok = step(campaign)
+      # after ten minutes it counts as lost, and not a second before
+      taken_at = ~U[2026-01-02 03:00:00Z]
+      Repo.update_all(from(s in Send, where: s.status == ^:sending), set: [taken_at: taken_at])
+      assert %{sending: 1, failed: 0, reasons: reasons} = Campaigns.progress(campaign, now: DateTime.add(taken_at, 600))
+      assert reasons == %{}
+      assert {:snooze, 60} = step(campaign, %{now: DateTime.add(taken_at, 600)})
+      assert %{sending: 0, failed: 1, reasons: %{interrupted: 1}} = Campaigns.progress(campaign, now: DateTime.add(taken_at, 601))
+      assert :ok = step(campaign, %{now: DateTime.add(taken_at, 601)})
       assert stored(campaign).status == :sent
       assert numbers(campaign) == %{queued: 0, sending: 0, sent: 2, refused: 0, failed: 1}
       assert length(Provider.sent()) == 3
@@ -631,6 +671,16 @@ defmodule Samen.Marketing.CampaignRunTest do
       refute Campaigns.progress(second).continuable
     end
 
+    test "a campaign that stops takes no other one of the organization with it", ctx do
+      people!(ctx.org, 1)
+      [first, second] = for _ <- 1..2, do: started!(ctx)
+      Ash.destroy!(ctx.template, authorize?: false)
+      assert :ok = step(first)
+      assert %{status: :failed, failure_reason: :template_missing} = stored(first)
+      assert %{status: :sending, failure_reason: nil} = stored(second)
+      assert Repo.aggregate(from(e in Samen.AuditEvent, where: e.correlation_id == ^ctx.org and like(e.detail, "marketing.campaign.failed%")), :count) == 1
+    end
+
     test "a template or a segment that is gone stops it with the reason", ctx do
       people!(ctx.org, 1)
       campaign = started!(ctx)
@@ -685,10 +735,15 @@ defmodule Samen.Marketing.CampaignRunTest do
       people!(ctx.org, 1)
       campaign = started!(ctx)
       now = DateTime.utc_now()
+      # the job waits for its turn from the moment it was enqueued
+      [%{scheduled_at: since}] = jobs(campaign)
       assert %{stuck: nil} = Campaigns.progress(campaign, now: now)
-      assert %{stuck: nil} = Campaigns.progress(campaign, now: DateTime.add(now, 590))
-      assert %{stuck: :no_progress, moved_at: %DateTime{}} = Campaigns.progress(campaign, now: DateTime.add(now, 610))
-      Repo.delete_all(from(j in Oban.Job, where: j.queue == "campaigns"))
+      assert %{stuck: nil, moved_at: %DateTime{} = moved_at} = Campaigns.progress(campaign, now: DateTime.add(now, 590))
+      assert DateTime.diff(since, moved_at) in 0..1
+      assert %{stuck: nil} = Campaigns.progress(campaign, now: DateTime.add(moved_at, 600))
+      assert %{stuck: :no_progress} = Campaigns.progress(campaign, now: DateTime.add(moved_at, 601))
+      # a job that gave up is no job
+      Repo.update_all(from(j in Oban.Job, where: j.queue == "campaigns"), set: [state: "discarded"])
       assert %{stuck: :no_job, continuable: true} = Campaigns.progress(campaign, now: now)
       {:ok, _} = Campaigns.continue(campaign, scope: ctx.admin)
       assert %{stuck: nil} = Campaigns.progress(campaign, now: now)

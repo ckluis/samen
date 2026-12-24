@@ -32,17 +32,20 @@ defmodule Samen.Marketing.CampaignRun do
   @not_configured [:adapter_unconfigured, :not_configured, :not_implemented]
 
   @type ref :: %{
-          mount: Mount.t(),
-          org_id: String.t(),
-          campaign_id: String.t(),
-          run: pos_integer(),
-          streak: non_neg_integer(),
-          last?: boolean()
+          required(:mount) => Mount.t(),
+          required(:org_id) => String.t(),
+          required(:campaign_id) => String.t(),
+          required(:run) => pos_integer(),
+          required(:streak) => non_neg_integer(),
+          required(:last?) => boolean(),
+          optional(:budget) => non_neg_integer(),
+          optional(:now) => DateTime.t()
         }
 
   @doc """
   One step. `{:next, streak}` when another one should follow, `:ok` when the run is over or was stopped, `{:snooze, seconds}` when the
-  provider asks to wait, and `{:error, reason}` when the step has to be tried again. `last?` says that it will not be.
+  provider asks to wait, and `{:error, reason}` when the step has to be tried again. `last?` says that it will not be. `budget` is how
+  many seconds the step may take, and `now` the time an interrupted email is judged by; both are for tests.
   """
   @spec step(ref()) :: {:next, non_neg_integer()} | :ok | {:snooze, pos_integer()} | {:error, atom()}
   def step(ref) do
@@ -53,7 +56,7 @@ defmodule Samen.Marketing.CampaignRun do
          {:ok, content} <- content(ref, campaign) do
       if campaign.audience_read_at,
         do: send_batch(ref, content, config),
-        else: read_audience(ref, config, deadline())
+        else: read_audience(ref, config, deadline(ref))
     else
       :stopped -> :ok
       {:stop, reason} -> stop(ref, reason)
@@ -66,7 +69,7 @@ defmodule Samen.Marketing.CampaignRun do
       {:error, :step_failed}
   end
 
-  defp deadline, do: System.monotonic_time(:second) + @budget
+  defp deadline(ref), do: System.monotonic_time(:second) + Map.get(ref, :budget, @budget)
   defp in_time?(deadline), do: System.monotonic_time(:second) < deadline
 
   # -- what the run needs ---------------------------------------------------------------------------------------------
@@ -185,7 +188,7 @@ defmodule Samen.Marketing.CampaignRun do
 
   defp send_batch(ref, content, config) do
     interval = div(60_000, config.per_minute)
-    until = deadline()
+    until = deadline(ref)
 
     queued =
       from(s in ref.mount.send,
@@ -229,7 +232,7 @@ defmodule Samen.Marketing.CampaignRun do
     started = System.monotonic_time(:millisecond)
     result = send_one(ref, id, content)
     left = started + interval - System.monotonic_time(:millisecond)
-    if result in [:moved, :failed] and left > 0, do: Process.sleep(left)
+    if result in [:moved, :failed], do: Process.sleep(max(left, 0))
     result
   end
 
@@ -363,7 +366,7 @@ defmodule Samen.Marketing.CampaignRun do
 
   # Nothing is queued. An email still in the provider's hands is another worker's; one that has been there for too long is a dead one's.
   defp finish(ref) do
-    lost = DateTime.add(now(), -Campaigns.interrupted_after())
+    lost = DateTime.add(Map.get(ref, :now, now()), -Campaigns.interrupted_after())
     sends = from(s in ref.mount.send, where: s.org_id == ^ref.org_id and s.campaign_id == ^ref.campaign_id)
 
     in_transaction(ref, fn ->
