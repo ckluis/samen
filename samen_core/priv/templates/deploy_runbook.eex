@@ -2,7 +2,12 @@
 
 Scaffolded by `mix samen.gen.app --deploy` (WS-D D10 / ADR-024). These artifacts are
 **fail-honest**: structurally correct, but a fresh generation has NO Fly account, NO Neon
+# @@kms-file-begin@@
 project, and NO key directory, so they do **not** claim a live deploy. `config/runtime.exs`
+# @@kms-file-end@@
+# @@kms-database-begin@@
+project, and NO master key, so they do **not** claim a live deploy. `config/runtime.exs`
+# @@kms-database-end@@
 **fails closed** — the app RAISES on any missing required secret rather than booting a
 vaulted SaaS half-secure. Everything below the "Operator TODO" line stays human work.
 
@@ -13,7 +18,12 @@ vaulted SaaS half-secure. Everything below the "Operator TODO" line stays human 
 | `fly.toml` | Fly manifest — `[http_service]` on port `<%= http_port %>`, `/healthz` check, a `release_command` running migrations. |
 | `Dockerfile` | Two-stage `mix release` build. **Build context = the monorepo root** (see below). |
 | `rel/env.sh.eex` | Release env shim (node name / cookie). |
+# @@kms-file-begin@@
 | `config/runtime.exs` | **Fail-closed** prod config: reads `DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`, `POSTMARK_SERVER_TOKEN` and `MAIL_FROM` (or `MAIL_PROVIDER=none`), raises a named error on any missing one. The key store reads `SAMEN_KMS_KEY_DIR` (the framework's boot guard names it while it is unset or unusable). |
+# @@kms-file-end@@
+# @@kms-database-begin@@
+| `config/runtime.exs` | **Fail-closed** prod config: reads `DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`, `POSTMARK_SERVER_TOKEN` and `MAIL_FROM` (or `MAIL_PROVIDER=none`), raises a named error on any missing one. The key store reads `SAMEN_KMS_MASTER_KEYS` (the framework's boot guard names it while it is unset or unreadable). |
+# @@kms-database-end@@
 | `lib/<%= otp_app %>/release.ex` | The release's commands without Mix: `migrate/0` and the account commands (see "Make the first operator and the first account").  |
 
 ## Build context
@@ -72,7 +82,12 @@ each env has an isolated copy that shares the parent's schema:
 ## Secrets checklist
 
 Set every variable before the first deploy — `config/runtime.exs` RAISES (fail-closed) if a secret is
+# @@kms-file-begin@@
 missing, naming the variable, and the framework boot guard refuses an unusable `SAMEN_KMS_KEY_DIR`, naming it:
+# @@kms-file-end@@
+# @@kms-database-begin@@
+missing, naming the variable, and the framework boot guard refuses a master key it cannot read, naming `SAMEN_KMS_MASTER_KEYS`:
+# @@kms-database-end@@
 
 - [ ] `DATABASE_URL` — the Neon connection string (`postgres://…/<%= otp_app %>?sslmode=require`).
 - [ ] `DATABASE_DIRECT_URL` — the DIRECT (unpooled) Neon connection string, for the single-instance lease (the one OPTIONAL
@@ -83,6 +98,7 @@ missing, naming the variable, and the framework boot guard refuses an unusable `
       `POSTMARK_SERVER_TOKEN` (the Postmark server token) and `MAIL_FROM` (the address mail is sent from; create its sender
       signature, or verify its domain, in Postmark first) both set; or `MAIL_PROVIDER=none` with neither of them set, which
       starts the app with no mail (no sign-up, password-reset or invitation mail is sent; accounts are created by the operator).
+# @@kms-file-begin@@
 - [ ] `SAMEN_KMS_KEY_DIR` — the key directory of the file-backed key store: an absolute path on durable storage, owned by the
       user the app runs as, mode `0700`. **The vault cannot encrypt PII without it**; the app and every account command refuse
       to start while it is unset or unusable, naming the variable. Create the key once, see Operator TODO 1.
@@ -91,6 +107,17 @@ Set the secrets on Fly with (`SAMEN_KMS_KEY_DIR` is a path, not a secret: set it
 
     fly secrets set DATABASE_URL=… SECRET_KEY_BASE=… PHX_HOST=… \
       POSTMARK_SERVER_TOKEN=… MAIL_FROM=…<%= payments_runbook %>
+# @@kms-file-end@@
+# @@kms-database-begin@@
+- [ ] `SAMEN_KMS_MASTER_KEYS` — the master key of the managed key store, `k1:<key>`. Every person's key is stored in the database,
+      encrypted under it. **Whoever loses it loses every protected field, in the live database and in every backup.** The app and
+      every account command refuse to start while it is unset or unreadable, naming the variable. Make it once, see Operator TODO 1.
+
+Set the secrets on Fly with:
+
+    fly secrets set DATABASE_URL=… SECRET_KEY_BASE=… PHX_HOST=… \
+      POSTMARK_SERVER_TOKEN=… MAIL_FROM=… SAMEN_KMS_MASTER_KEYS=…<%= payments_runbook %>
+# @@kms-database-end@@
 
 ## Metrics egress (optional — WS-F5 F5.1)
 
@@ -151,13 +178,19 @@ password signs every session of the account out; a page that is open stays conne
 it, acts only on an account a server command created, and the account is a normal owner account: remove it or change
 its password (`--new-password`) before real use.
 
+# @@kms-file-begin@@
 On a packaged release the same commands (and `member.add`) are functions of `<%= module %>.Release`, called with `bin/<%= otp_app %> eval` (see "Make the first operator and the first account" below). They need the production variables and the key directory the server uses.
+# @@kms-file-end@@
+# @@kms-database-begin@@
+On a packaged release the same commands (and `member.add`) are functions of `<%= module %>.Release`, called with `bin/<%= otp_app %> eval` (see "Make the first operator and the first account" below). They need the production variables the server uses, the master key included.
+# @@kms-database-end@@
 
 On an address that was not confirmed the password command confirms it and removes its second factor, as a completed reset does (the administrator who runs it vouches for the address); a confirmed account keeps its second factor.
 
 ## Make the first operator and the first account
 
 On the packaged release, with the production variables of the checklist set (`DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`,
+# @@kms-file-begin@@
 the mail setting and `SAMEN_KMS_KEY_DIR` naming a ready key directory) and the `:aud_event_app_role` of Operator TODO 3 set in `config/prod.exs` before the release is built (it is compile-time config; the first migration needs it), no mail is needed. A new deployment with no vaulted data creates its key and migrates, once
 (`<key_dir>` is the directory `SAMEN_KMS_KEY_DIR` names):
 
@@ -176,6 +209,19 @@ Then:
     bin/<%= otp_app %> eval '<%= module %>.Release.account_create(["grace@example.com", "--org", "Acme"])'
 
 <!-- drill:kms-container:accounts end -->
+# @@kms-file-end@@
+# @@kms-database-begin@@
+the mail setting and `SAMEN_KMS_MASTER_KEYS`) and the `:aud_event_app_role` of Operator TODO 3 set in `config/prod.exs` before the release is built (it is compile-time config; the first migration needs it), no mail is needed. A new deployment migrates once:
+
+    bin/<%= otp_app %> eval '<%= module %>.Release.migrate'
+
+Then:
+
+    bin/<%= otp_app %> eval '<%= module %>.Release.operator_create(["ada@example.com"])'
+    bin/<%= otp_app %> eval '<%= module %>.Release.account_create(["grace@example.com", "--org", "Acme"])'
+
+The first of them makes the first key, which binds the database to its key store.
+# @@kms-database-end@@
 
 A new password for an account, and the demo account (a normal owner account: remove it or change its password before real use):
 
@@ -199,13 +245,23 @@ Run again:
 - `member_add` for an address that is a member already says so (exit 0) and changes nothing; the role `owner` is given only to an organisation with no active owner.
 - `demo_account` says the account exists (exit 0); with `--new-password` it sets and prints a new password.
 
+# @@kms-file-begin@@
 With `SAMEN_KMS_KEY_DIR` unset or unusable (a temporary path, a directory inside the release, a mode other than `0700`, no `master.key`) a command exits non-zero, names the cause and writes nothing. Each function takes the arguments of its mix task
+# @@kms-file-end@@
+# @@kms-database-begin@@
+With `SAMEN_KMS_MASTER_KEYS` unset or unreadable, or with another master key than the one this database's keys are encrypted under, a command exits non-zero, names the cause and writes nothing. Each function takes the arguments of its mix task
+# @@kms-database-end@@
 (`mix <%= otp_app %>.account.create`, `.account.password`, `.demo.account`, `.operator.create`, `.member.add`), as a list; a message that names a next step
 names the `bin/<%= otp_app %> eval` form there. Run them with `bin/<%= otp_app %> eval` only: called through `remote` or `rpc` they print a refusal to the caller and raise (`rpc` exits non-zero), and the node keeps running.
 
 ## When a key is gone for good: record it, then finish the erasure
 
+# @@kms-file-begin@@
 An erasure whose key is missing while the person's vaulted data is live is refused (`kms_key_missing`) and stays pending. First restore the key directory from its backup and restart the app. When no backup holds the key, record the loss with the
+# @@kms-file-end@@
+# @@kms-database-begin@@
+An erasure whose key is missing while the person's vaulted data is live is refused (`kms_key_missing`) and stays pending. A key is missing when its row is not in `kms_subject_key`; the framework deletes none. First look for the row in a backup of the database. When no backup holds it, record the loss with the
+# @@kms-database-end@@
 app's mix tasks, run from the app's checkout with the production environment (they start only the repo and the key store):
 
     MIX_ENV=prod mix <%= otp_app %>.kms.report
@@ -215,10 +271,20 @@ app's mix tasks, run from the app's checkout with the production environment (th
 `kms.accept_lost_keys` acts only when `--count` and `--set` equal the number and the digest of the set it computes inside its run, under a lock (a second run at the same time changes nothing); any other number or digest, or either missing, changes
 nothing, prints the computed number, digest and ids and the exact line, and exits with 1. When it acts, those subjects' vault rows become `key_lost` (kept, never decrypted) with one audit event, and an erasure of such a subject then completes
 with the outcome `key_lost`, never `shredded` (on every later erasure of that subject too, even after new data was written under a new key): a copy of the key may still exist in a backup. `MIX_ENV=prod mix <%= otp_app %>.kms.reshred --count 1 --set 0123456789ab` (again, the line the report prints) shreds again the key of an erased
+# @@kms-file-begin@@
 subject whose key file a restored backup brought back. A key store that is unhealthy, unknown or not there lists nothing as lost and the commands refuse. `/readyz` (a body line, never the status), `mix samen.doctor --db` and the start-up log show how
+# @@kms-file-end@@
+# @@kms-database-begin@@
+subject whose key was brought back. A key store that is unhealthy, unknown or not there lists nothing as lost and the commands refuse. `/readyz` (a body line, never the status), `mix samen.doctor --db` and the start-up log show how
+# @@kms-database-end@@
 many subject keys are recorded lost.
 
+# @@kms-file-begin@@
 On the packaged release the same three commands are functions of `<%= module %>.Release`, run as a one-off `bin/<%= otp_app %> eval` with the production variables set (the key directory included):
+# @@kms-file-end@@
+# @@kms-database-begin@@
+On the packaged release the same three commands are functions of `<%= module %>.Release`, run as a one-off `bin/<%= otp_app %> eval` with the production variables set (the master key included):
+# @@kms-database-end@@
 
     bin/<%= otp_app %> eval '<%= module %>.Release.kms_report([])'
     bin/<%= otp_app %> eval '<%= module %>.Release.kms_accept_lost_keys(["--count", "3", "--set", "0123456789ab"])'
@@ -228,6 +294,7 @@ Each takes the arguments of its mix task as a list of strings and exits with the
 
 ## The database and its key store belong together
 
+# @@kms-file-begin@@
 The database records which key store it was bound to: one row of `kms_store_binding`, holding the identity of the store (an HMAC of a fixed label under `master.key`; it reveals nothing of the key). A new database is bound by its first key. On a bound database a key directory that is a valid store of ANOTHER database (a fresh `create_master_key` directory, staging's directory, a laptop checkout) is refused by name, and a copy of the bound directory is the same store:
 the production start stops (the check runs in `Samen.Schema.Status.checked`, after the supervision tree starts, and stops that tree; the message names the first 8 hex digits of both identifiers), the account commands refuse, `kms.report` says `NOT USABLE` and the `kms` writers refuse, and a write that would make a key (a subject key, the blind-index key, a fleet key) refuses and makes none, in every environment. A node that has read the mismatch also writes nothing under a key it holds (vault writes, audit payloads, fleet handles, erasures); it reads the binding at its start and every 60 seconds while it can still change. Point `SAMEN_KMS_KEY_DIR` at the directory this database was bound to, or restore it from its backup; no command binds a database to another key store, no command changes the row of a bound database, and there is no master key rotation. A stale copy of the bound directory refuses nothing: the keys made after the copy show in `kms.report` as missing, so compare with the current directory before you record a loss.
 
@@ -248,28 +315,80 @@ On the packaged release the bind is:
 <!-- drill:kms-container:bind end -->
 
 `kms.bind` without arguments is the dry run: it attests the key of every live subject and, when all are present, prints the exact line with the number of live subjects (copy the line it prints: the numbers above are examples); it exits 1 and binds nothing either way. The line binds only when the key store is healthy, the key of EVERY live subject is present, one live value decrypts under the store and the live subjects at the lock are the ones that were attested (otherwise it exits 1, changes nothing and says what to do; with keys missing it names the order above). The keys are checked before the command takes its lock, the live subjects are read again under it, and the row and its audit event (`key_store_bound`) are written together. `--count 0` is refused while any subject is live. With no live subject the key store must also hold `sys:bidx` when a blind-index value exists. The `kms` writers also refuse while the database is bound to another store.
+# @@kms-file-end@@
+# @@kms-database-begin@@
+Each person's key is a row of `kms_subject_key`, encrypted under the master key. The database records which key store it was bound to: one row of `kms_store_binding`, written with the first key. Backing up the database backs up the keys; the master key is backed up by the two people who keep it (Operator TODO 1).
+
+The start is refused, in every environment, with the cause and what puts it right, when the tables of the key store are not there, when keys are encrypted under a master key the app does not have, when a master key is another one than the one recorded under its name, and when an empty key store stands beside live protected data. The account commands refuse as well; the `kms` commands run, because they are the way out.
+
+`mix samen.doctor --db` and `/readyz` (a body line, never the status) say the same of a running app.
+
+## Changing the master key
+
+The commands are `bin/<%= otp_app %> eval '<%= module %>.Release.kms_rotation([...])'`; from a checkout `mix samen.kms.rotation ...`. Everything they need from you, and what comes next, is printed at any time by:
+
+    bin/<%= otp_app %> eval '<%= module %>.Release.kms_rotation(["status"])'
+
+The order, with an example of each step, is in `docs/runbooks/secrets-rotation.md` section 5 of the Samen repo:
+
+1. Make the new master key (`mix samen.kms.generate_master_key --name k2`) and give a full copy to both keepers.
+2. Deploy with it **behind** the current one (`SAMEN_KMS_MASTER_KEYS="k1:<key>,k2:<key>"`), then deploy with it **in front**.
+3. Encrypt every person's key again under it, while the app serves, and check every key:
+
+       bin/<%= otp_app %> eval '<%= module %>.Release.kms_rotation(["rotate", "--to", "k2"])'
+       bin/<%= otp_app %> eval '<%= module %>.Release.kms_rotation(["verify"])'
+
+4. Each keeper shows the copy they stored, on standard input: `kms_rotation(["confirm", "k2", "--keeper", "1", "--stored"])`, then `"2"`.
+5. Keep the old master key until every backup made before step 3 has expired: such a backup is readable only with it. Then retire it:
+   `kms_rotation(["retire", "k1"])` prints what still stands in the way.
+# @@kms-database-end@@
 
 ## After every database restore: apply the erasures made since the backup
 
+# @@kms-file-begin@@
 A backup knows nothing of the erasures made after it was taken. Two things follow for a person who was erased since then:
 
 - **Stays unreadable by itself:** every vaulted field. The key was destroyed in the key directory, which is not in the database. This holds while the key directory is not put back from an older copy as well. If it is, the keys are back too, and the command below destroys them again for everyone the earlier database or a list names.
 - **Is back until you run the command:** what an erasure clears in the database: columns registered `non_pii!`, declared custom fields, the sign-in index of an address, file records (the stored files themselves are gone), counts derived from the person, and the record that they were erased.
 
 So after EVERY restore (a dump, a point-in-time restore, a branch, a promoted replica), with the app stopped or not yet reachable, run:
+# @@kms-file-end@@
+# @@kms-database-begin@@
+A backup knows nothing of the erasures made after it was taken. For a person who was erased since then a restored database holds:
+
+- **their key**, encrypted under the master key: their protected fields can be read again until you run the command;
+- **what an erasure clears in the database:** columns registered `non_pii!`, declared custom fields, the sign-in index of an address, file records (the stored files themselves are gone), counts derived from the person, and the record that they were erased.
+
+The app will not start in production on a restore it detects until this is done: it compares the database it runs on with the one it last ran on. **It does not detect every restore:** a disk snapshot put back in place, a dump loaded into the same database, and a backup taken before the app first started look like the database it knows. So after EVERY restore (a dump, a point-in-time restore, a branch, a promoted replica), with the app stopped or not yet reachable, run:
+# @@kms-database-end@@
 
     export SAMEN_ERASURES_DATABASE_URL='<address of the database that was in use before the restore>'
     bin/<%= otp_app %> eval '<%= module %>.Release.kms_after_restore(["--from-database"])'
 
+# @@kms-file-begin@@
 It prints whose erasures the restored database lacks (ids only) and the exact line that applies them, with `--count` and `--set`; run that line, then let people in. The earlier database is only read. It is needed because the key directory does not know of an erased person who had no vaulted data. When it cannot be read any more, use a list you kept elsewhere, or say that there is none (the reason goes into the audit log, and people with no vaulted data are then not found):
+# @@kms-file-end@@
+# @@kms-database-begin@@
+It prints whose erasures the restored database lacks (ids only) and the exact line that applies them, with `--count` and `--set`; run that line, then start the app. The earlier database is only read. It is needed because the key store was restored with the database and knows none of these erasures. When it cannot be read any more, use a list you kept elsewhere, or say that there is none (the reason goes into the audit log, and the erasures made after the backup are then not found):
+# @@kms-database-end@@
 
     bin/<%= otp_app %> eval '<%= module %>.Release.kms_after_restore(["--from-list", "/path/erasures.tsv"])'
     bin/<%= otp_app %> eval '<%= module %>.Release.kms_after_restore(["--no-other-source", "--reason", "the old database was deleted"])'
 
 Make such a list regularly and keep it away from the database: `bin/<%= otp_app %> eval '<%= module %>.Release.kms_erasure_list(["--out", "/path/erasures.tsv"])'` (subject ids, outcomes and times; no names or addresses). From a checkout the commands are `MIX_ENV=prod mix <%= otp_app %>.kms.after_restore` and `MIX_ENV=prod mix <%= otp_app %>.kms.erasure_list`.
+# @@kms-database-begin@@
 
+The app makes one every hour when `config :samen_core, :kms_erasure_list_export` names a storage outside the database (`Samen.Kms.ErasureList.ExportWorker`). An erasure made after the last list is in none, so set it up before the first person is erased.
+# @@kms-database-end@@
+
+# @@kms-file-begin@@
 An erasure that is not completed is named with the reason and found again by the next run. The app does not notice a restore and starts without the command. AI summaries that cite an erased person cannot be found by person once the key is gone: when the restored database has any, the command says so, and you review them.
+# @@kms-file-end@@
+# @@kms-database-begin@@
+An erasure that is not completed is named with the reason and found again by the next run, and the start stays refused until none is left. AI summaries that cite an erased person cannot be found by person once the key is gone: when the restored database has any, the command says so, and you review them.
+# @@kms-database-end@@
 
+# @@kms-file-begin@@
 ## The key directory in a container (Docker)
 
 `<image>` is the image built from the generated `Dockerfile` (its app user `nobody` has the uid 65534), `<volume>` a named volume
@@ -336,19 +455,44 @@ To take a copy from a running container, ask it which directory it uses and have
 Any other `bin/<%= otp_app %> eval '...'` line of this runbook runs in a container the same way, as the command of
 `docker run --rm --env-file <env_file> -v <volume>:<key_dir> <image>`.
 
+# @@kms-file-end@@
+# @@kms-database-begin@@
+## The release in a container (Docker)
+
+`<image>` is the image built from the generated `Dockerfile`, and `<env_file>` a file of `NAME=value` lines without quotes that holds the
+production variables, `SAMEN_KMS_MASTER_KEYS` among them; keep it at mode 0600. No volume is needed. Start the release:
+
+    docker run -d --name <%= otp_app %> --env-file <env_file> -p <%= http_port %>:<%= http_port %> <image>
+
+Any `bin/<%= otp_app %> eval '...'` line of this runbook runs in a container the same way, as the command of
+`docker run --rm --env-file <env_file> <image>`; add `-i` when the command reads standard input.
+
+# @@kms-database-end@@
 ## Verify fail-closed (before you trust the deploy)
 
 Boot the release with a required secret UNSET and confirm it REFUSES to start with a
 named error (never a silent half-secure boot):
 
     # missing SECRET_KEY_BASE → must raise naming SECRET_KEY_BASE
+# @@kms-file-begin@@
     DATABASE_URL=… PHX_HOST=… POSTMARK_SERVER_TOKEN=… MAIL_FROM=… SAMEN_KMS_KEY_DIR=… \
+# @@kms-file-end@@
+# @@kms-database-begin@@
+    DATABASE_URL=… PHX_HOST=… POSTMARK_SERVER_TOKEN=… MAIL_FROM=… SAMEN_KMS_MASTER_KEYS=… \
+# @@kms-database-end@@
       /app/bin/<%= otp_app %> eval ":ok"
 
+# @@kms-file-begin@@
 The key store, with the production variables set, before the first start (or with the app stopped): this returns with no
 output while `SAMEN_KMS_KEY_DIR` names a usable directory, and exits non-zero naming the cause (and `SAMEN_KMS_KEY_DIR`)
 while it is unset or unusable. It is the check the boot runs, so it also finishes erasures that stopped half way and removes
 stale temporary files of the store; do not use it beside a serving instance:
+# @@kms-file-end@@
+# @@kms-database-begin@@
+The master key, with the production variables set, before the first start: this returns with no output while
+`SAMEN_KMS_MASTER_KEYS` can be read, and exits non-zero naming the cause while it is unset, malformed or the published development
+key. Whether it is the right one for this database is checked at the start, which refuses another one:
+# @@kms-database-end@@
 
     /app/bin/<%= otp_app %> eval 'Samen.Kms.assert_prod_adapter_ready!()'
 
@@ -395,6 +539,7 @@ These are deliberately **not** automated (ADR-024 — no live deploy claim). The
 a fail-honest on-ramp, not a turnkey deploy. They are ordered **by consequence** — the first
 three are the ones that make the app REFUSE TO BOOT (fail-secure) until you do them:
 
+# @@kms-file-begin@@
 1. **Create the key directory — the app REFUSES TO BOOT without it (ADR-045 §4.2, O5).** `config/runtime.exs`
    selects the file-backed key store (`Samen.Kms.FileBacked`) and the framework boot guard
    (`Samen.Kms.assert_prod_adapter_ready!/0`, wired in `<%= otp_app %>/application.ex`) raises a named error naming
@@ -416,6 +561,25 @@ three are the ones that make the app REFUSE TO BOOT (fail-secure) until you do t
    deployment with no vaulted data; an app that already stores vaulted data copies its existing key
    directory in instead. To use a key store you operate yourself, set `config :samen_core, :kms_adapter, MyKms` in
    `config/runtime.exs`; the in-memory adapter is refused in production.
+# @@kms-file-end@@
+# @@kms-database-begin@@
+1. **Make the master key — the app REFUSES TO BOOT without it (ADR-045 §4.2, O5; ADR-057).** On a computer you trust, in the app's
+   checkout: `mix samen.kms.generate_master_key`. It prints `k1:<key>` once. Then, before the first person's data is stored:
+   - set the whole entry as the secret `SAMEN_KMS_MASTER_KEYS`;
+   - **give a full copy to each of two people, who keep it in two places that are not the database provider** (a password manager of
+     their own, a sealed envelope in a safe). A master key that only the platform holds is lost with the platform, and without it every
+     protected field is lost, in the live database and in every backup. Write down who the two are, outside the database;
+   - after the first account is made, each of them shows the copy they stored, on standard input. The command checks that it opens this
+     database's keys:
+
+         bin/<%= otp_app %> eval '<%= module %>.Release.kms_rotation(["confirm", "k1", "--keeper", "1", "--stored"])'
+         bin/<%= otp_app %> eval '<%= module %>.Release.kms_rotation(["confirm", "k1", "--keeper", "2", "--stored"])'
+
+   Never commit the master key, and never keep it with the database or its backups: a backup and the master key together are every
+   protected field in the clear. Set `config :samen_core, :kms_key_backup_retention_days` to how long your provider keeps backups: an
+   erased person's key stays in them, encrypted, for that long. To use a key store you operate yourself, set
+   `config :samen_core, :kms_adapter, MyKms`; the in-memory adapter is refused in production.
+# @@kms-database-end@@
 
 2. **A real auth path for the ARMED tenant gate (ADR-045 §2).** The gate is **armed by default
    in prod** (see "Tenant-auth gate" above): the tenant actor is derived only from an
@@ -454,7 +618,12 @@ Until these are done, `fly deploy` is not expected to yield a running app — an
 `Samen.Web.Operator.Authz.operator_org_member_role/3`. Armed (`:auth_required?` true, as in production) a
 person has operator authority only through an owner or admin membership in EXACTLY the organisation
 `config :<%= otp_app %>, :operator_org_id` names; a tenant's owner never holds it and an unset operator
+# @@kms-file-begin@@
 organisation gives it to nobody. Make the first operator once, on the packaged release with the production variables and the key directory set
+# @@kms-file-end@@
+# @@kms-database-begin@@
+organisation gives it to nobody. Make the first operator once, on the packaged release with the production variables set
+# @@kms-database-end@@
 (see "Make the first operator and the first account"):
 
     bin/<%= otp_app %> eval '<%= module %>.Release.operator_create(["<email>"])'

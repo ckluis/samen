@@ -97,12 +97,23 @@ defmodule Samen.Scopes.Primitives.Blueprint do
         bounded enums, safe to log and label.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
           keyset_sort: :inserted_at,
           abbrev: unquote(abbrev)
+
+        resource do
+          description(
+            "A notification for one recipient on one channel, with its delivery state. Samen.Notifications.Engine writes it unless the recipient's preference suppresses that event type and channel. Its text is vault-routed. People see their own; members also see the shared ones. No person creates one."
+          )
+        end
+
+        meaning do
+          synonyms(["alert"])
+        end
 
         postgres do
           table("#{unquote(abbrev)}_notification")
@@ -111,35 +122,58 @@ defmodule Samen.Scopes.Primitives.Blueprint do
 
         attributes do
           # Opaque ID for the recipient user/entity. NOT PII (bounded UUID).
-          attribute(:recipient_id, :uuid, public?: true, allow_nil?: false)
+          attribute(:recipient_id, :uuid,
+            public?: true,
+            allow_nil?: false,
+            description: "Id of the user or other entity the notification is for. The engine looks up that recipient's preference for the event type, and the digest batches a recipient's unread notifications."
+          )
 
           attribute(:channel, :atom,
             public?: true,
             allow_nil?: false,
             default: :in_app,
-            constraints: [one_of: [:in_app, :email, :sms, :push, :webhook]]
+            constraints: [one_of: [:in_app, :email, :sms, :push, :webhook]],
+            description: "Route it takes, in_app by default. Through the engine an in-app notification is recorded as delivered and the others as pending, and email is suppressed unless the recipient's preference enables it."
           )
 
           # A namespaced event type (e.g. "invoice.created"). Bounded label.
-          attribute(:event_type, :string, public?: true, allow_nil?: false)
+          attribute(:event_type, :string,
+            public?: true,
+            allow_nil?: false,
+            description: "Namespaced name of what happened, such as invoice.created. A recipient's preference is looked up by this exact text, and the digest counts notifications by it."
+          )
 
           attribute(:status, :atom,
             public?: true,
             default: :pending,
-            constraints: [one_of: [:pending, :sent, :delivered, :failed, :read]]
+            constraints: [one_of: [:pending, :sent, :delivered, :failed, :read]],
+            description: "Delivery state, pending by default. Through the engine in-app rows start delivered and others pending; the email worker sets sent or failed. A person can only set read."
           )
 
-          attribute(:sent_at, :utc_datetime, public?: true)
-          attribute(:read_at, :utc_datetime, public?: true)
+          attribute(:sent_at, :utc_datetime,
+            public?: true,
+            description: "Time the engine recorded the notification, unless the caller supplies one; the email worker sets it again when the message is sent."
+          )
+          attribute(:read_at, :utc_datetime,
+            public?: true,
+            description: "When it was marked read, empty while unread. The inbox's mark-read actions set it together with status read, and the unread count is the rows where it is empty."
+          )
           # Opaque metadata map: counts, retry info. Bounded fields only (no raw PII).
-          attribute(:metadata, :map, public?: true, default: %{})
+          attribute(:metadata, :map,
+            public?: true,
+            default: %{},
+            description: "Free-form map of bounded extras. The engine stores a subject_ref in it (samen:<kind>:<id>, a reference to the record the notification is about) and the email worker adds the provider_message_id of a sent message."
+          )
         end
 
         pii do
           vault(:pii_body)
           # Scalar PII: the rendered notification body may contain the recipient's
           # name, email, etc. Column carries the pii_ prefix: pii_pnt_rendered_body.
-          pii_attribute(:rendered_body, :string, vault: :pii_body)
+          pii_attribute(:rendered_body, :string,
+            vault: :pii_body,
+            description: "Notification text; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it; only a completion call can carry it in clear, if the host opts in and a grant covers it."
+          )
           reveal(:reveal_notification)
         end
 
@@ -275,11 +309,22 @@ defmodule Samen.Scopes.Primitives.Blueprint do
         is the "bounded id + enums + bools" row in the WS-A data-model table.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
+
+        resource do
+          description(
+            "One recipient's delivery settings for one event type, unique per recipient, event type and organization by a database index. The engine reads them before writing a notification; the reserved type __digest__ holds the digest settings. A member writes only their own."
+          )
+        end
+
+        meaning do
+          synonyms(["notification setting"])
+        end
 
         postgres do
           table("#{unquote(abbrev)}_notification_preference")
@@ -288,36 +333,64 @@ defmodule Samen.Scopes.Primitives.Blueprint do
 
         attributes do
           # Opaque ID for the recipient user/entity. NOT PII (bounded UUID).
-          attribute(:recipient_id, :uuid, public?: true, allow_nil?: false)
+          attribute(:recipient_id, :uuid,
+            public?: true,
+            allow_nil?: false,
+            description: "Id of the user or other entity the settings are for; the engine matches it to a notification's recipient_id. It cannot be changed after the row is created."
+          )
 
           # The namespaced event type this preference governs (e.g. "invoice.created").
           # Bounded label — not subject PII.
-          attribute(:event_type, :string, public?: true, allow_nil?: false)
+          attribute(:event_type, :string,
+            public?: true,
+            allow_nil?: false,
+            description: "Event type the settings govern, matched exactly against a notification's event type. The reserved value __digest__ marks the recipient's digest row, which Samen.Notifications.Digest reads and writes."
+          )
 
           # In-app dispatch gate. Default-ON: notifications appear in the inbox
           # unless the recipient explicitly opts out for this event type.
-          attribute(:in_app_enabled, :boolean, public?: true, default: true)
+          attribute(:in_app_enabled, :boolean,
+            public?: true,
+            default: true,
+            description: "Whether the engine writes notifications of this event type on any channel other than email, true by default. When false it writes, dispatches and broadcasts nothing for them."
+          )
 
           # Email dispatch gate. Default-OFF (opt-in for email/digests per §2.3).
-          attribute(:email_enabled, :boolean, public?: true, default: false)
+          attribute(:email_enabled, :boolean,
+            public?: true,
+            default: false,
+            description: "Whether the engine writes email-channel notifications of this event type, false by default; with no preference row at all, email is off too."
+          )
 
           # Quiet-hours window as bounded ints (e.g. %{"start" => 22, "end" => 7}).
           # No free-text; the scheduler that honors this is a fast-follow (§2.6).
-          attribute(:quiet_hours, :map, public?: true, default: %{})
+          attribute(:quiet_hours, :map,
+            public?: true,
+            default: %{},
+            description: "Map recording a quiet-hours window by hour numbers, for example start 22 and end 7. It is stored for a scheduler; the notification engine and the digest do not read it."
+          )
 
           # C8/T30 digest cadence — read on the RESERVED event_type == "__digest__"
           # sentinel row only (see moduledoc). Default :daily (c11).
           attribute(:digest_cadence, :atom,
             public?: true,
             default: :daily,
-            constraints: [one_of: [:off, :daily, :weekly]]
+            constraints: [one_of: [:off, :daily, :weekly]],
+            description: "How often the digest email goes out, read from the __digest__ row only; daily by default, and a recipient with no such row is treated as daily. Nothing is sent when the recipient has no unread notifications."
           )
 
           # C8/T30 — IANA tz name (e.g. "America/New_York"). Default UTC.
-          attribute(:digest_timezone, :string, public?: true, default: "Etc/UTC")
+          attribute(:digest_timezone, :string,
+            public?: true,
+            default: "Etc/UTC",
+            description: "IANA time zone name used for the digest's send hour, Etc/UTC by default. The digest converts only a short built-in list of zones, at a fixed offset, and treats any other name as UTC."
+          )
 
           # C8/T30 — the due-check watermark (nilable; nil = never sent).
-          attribute(:digest_last_sent_at, :utc_datetime, public?: true)
+          attribute(:digest_last_sent_at, :utc_datetime,
+            public?: true,
+            description: "When the last digest was sent to the recipient, empty if never. The digest sends again once a day or a week has passed since it and the recipient's local hour has reached 08:00."
+          )
         end
 
         actions do
@@ -414,6 +487,7 @@ defmodule Samen.Scopes.Primitives.Blueprint do
         checks.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -422,6 +496,18 @@ defmodule Samen.Scopes.Primitives.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true
 
+        resource do
+          description(
+            "A stored file's record: name, type, size and an opaque reference to its bytes in object storage, with a quarantine status. A direct create or update that sets a storage key is refused; Samen.Files.upload sets it. Writes need the member role; reads stay in the organization. Archivable."
+          )
+        end
+
+        meaning do
+          synonyms(["upload"])
+          field(:filename, synonyms: ["file name"])
+          field(:size_bytes, units: "bytes")
+        end
+
         postgres do
           table("#{unquote(abbrev)}_file")
           repo(unquote(repo))
@@ -429,19 +515,33 @@ defmodule Samen.Scopes.Primitives.Blueprint do
 
         attributes do
           # Human-readable filename — NOT PII in this base resource.
-          attribute(:filename, :string, public?: true, allow_nil?: false)
+          attribute(:filename, :string,
+            public?: true,
+            allow_nil?: false,
+            description: "Name of the file as uploaded. It is plain text, not vault-routed, so search can index it once it is registered in the search index."
+          )
 
           # MIME content type. Bounded string (safe to label/log).
-          attribute(:content_type, :string, public?: true)
+          attribute(:content_type, :string,
+            public?: true,
+            description: "MIME type of the file, such as application/pdf. Samen.Files.upload refuses a type that is not on its allowed list before anything is stored."
+          )
 
           # File size in bytes. Safe metric.
-          attribute(:size_bytes, :integer, public?: true)
+          attribute(:size_bytes, :integer,
+            public?: true,
+            description: "Size of the stored content, set by Samen.Files.upload from the data it received. Upload refuses anything over the configured maximum, 25 MiB by default, before anything is stored."
+          )
 
           # Opaque storage backend key (used internally by the host's storage adapter).
           # NOT PII — it is a system reference, not subject identity data.
           # public?: true so the default create action accepts it; the catalog/verifiers
           # cover it once registered.
-          attribute(:storage_key, :string, public?: true, allow_nil?: false)
+          attribute(:storage_key, :string,
+            public?: true,
+            allow_nil?: false,
+            description: "Opaque reference to the file's bytes in object storage. Samen.Files.upload mints it; a direct create or update that sets or changes it is refused. Rows made by a clone can share one key."
+          )
 
           # Quarantine-by-default is fail-CLOSED (ADR-026 §2, decision 3): a freshly
           # uploaded file is HELD, not trusted. The framework never asserts a file is
@@ -451,20 +551,31 @@ defmodule Samen.Scopes.Primitives.Blueprint do
           attribute(:status, :atom,
             public?: true,
             default: :quarantined,
-            constraints: [one_of: [:active, :archived, :deleted, :quarantined]]
+            constraints: [one_of: [:active, :archived, :deleted, :quarantined]],
+            description: "Quarantined by default, which is how every upload starts. Samen.Files.promote makes a file active on a clean scan verdict, and no person can set it. Samen.Files previews or fetches the bytes of an active file only."
           )
 
           # Opaque reference to the creating actor. Bounded ID.
-          attribute(:uploaded_by_id, :uuid, public?: true)
+          attribute(:uploaded_by_id, :uuid,
+            public?: true,
+            description: "Id of the user who uploaded the file, recorded by Samen.Files.upload from the acting scope; empty when none was given."
+          )
 
           # Opaque metadata for integration-specific fields.
-          attribute(:metadata, :map, public?: true, default: %{})
+          attribute(:metadata, :map,
+            public?: true,
+            default: %{},
+            description: "Free-form map for integration-specific details about the file; the framework itself writes nothing to it."
+          )
 
           # Tsvector search index — only non-PII columns (filename + content_type).
           # The search convention: this column is populated via a DB-level trigger or
           # UPDATE after insert; the SearchIndex registry governs what fields feed it.
           # See §"Search — tokenized index convention" in the scope moduledoc.
-          attribute(:search_vector, :string, public?: false)
+          attribute(:search_vector, :string,
+            public?: false,
+            description: "Text-search vector over filename and content type. A database trigger fills it on hosts that install one and it is empty elsewhere; Samen.Search does not read it and matches the registered fields directly."
+          )
         end
 
         actions do
@@ -585,11 +696,22 @@ defmodule Samen.Scopes.Primitives.Blueprint do
         migration. This registry row maps the logical field name to the tsvector index.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
+
+        resource do
+          description(
+            "A registry entry saying that one field of one resource is searchable by Samen.Search. Only enabled entries count. A write that names a vault-routed field, or a resource the app does not know, is refused. Writes need the admin role; reads stay in the organization."
+          )
+        end
+
+        meaning do
+          synonyms(["search registration"])
+        end
 
         postgres do
           table("#{unquote(abbrev)}_search_index")
@@ -598,22 +720,45 @@ defmodule Samen.Scopes.Primitives.Blueprint do
 
         attributes do
           # The fully-qualified resource module name (e.g. "Demo.PrimitivesScope.File").
-          attribute(:resource_name, :string, public?: true, allow_nil?: false)
+          attribute(:resource_name, :string,
+            public?: true,
+            allow_nil?: false,
+            description: "Module name of the indexed resource, as text such as Demo.PrimitivesScope.File. Samen.Search matches it to the inspect form of each resource it is asked to search."
+          )
 
           # The logical field name on the resource (e.g. "filename").
           # CONSTRAINT: must NOT be a PII-declared column (enforced by assert_no_pii_column/2).
-          attribute(:field_name, :string, public?: true, allow_nil?: false)
+          attribute(:field_name, :string,
+            public?: true,
+            allow_nil?: false,
+            description: "Name of the attribute that is searched. A vault-routed field is refused when the entry is written; Samen.Search skips a name that is not an attribute of the resource."
+          )
 
           # The tsvector column name on the resource's physical table (e.g. "pfl_search_vector").
-          attribute(:vector_column, :string, public?: true, allow_nil?: false)
+          attribute(:vector_column, :string,
+            public?: true,
+            allow_nil?: false,
+            description: "Name of the database column meant to hold the text-search vector, such as pfl_search_vector. It is recorded for reference; Samen.Search builds its match from the registered field names instead."
+          )
 
           # Human-readable description of this index entry.
-          attribute(:description, :string, public?: true)
+          attribute(:description, :string,
+            public?: true,
+            description: "Free-text note saying what the entry covers, for people reading the registry."
+          )
 
-          attribute(:enabled, :boolean, public?: true, default: true)
+          attribute(:enabled, :boolean,
+            public?: true,
+            default: true,
+            description: "Whether Samen.Search uses the entry, true by default; search reads only enabled entries."
+          )
 
           # The Postgres ts_config for the tsvector (e.g. "english").
-          attribute(:ts_config, :string, public?: true, default: "english")
+          attribute(:ts_config, :string,
+            public?: true,
+            default: "english",
+            description: "Postgres text-search configuration used for the match, english by default. Samen.Search applies one configuration per resource, taken from one of its enabled entries."
+          )
         end
 
         actions do
@@ -684,12 +829,24 @@ defmodule Samen.Scopes.Primitives.Blueprint do
         not erasure, §5.1) and mask by plane exactly like a live row.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev),
           archivable: true
+
+        resource do
+          description(
+            "A webhook endpoint an organization registers: delivery URL, subscribed event types, delivery state and a vault-routed signing secret. Writes need the admin role in the actor's own organization, and the URL is checked on every create and update. Archivable."
+          )
+        end
+
+        meaning do
+          synonyms(["webhook endpoint"])
+          field(:url, synonyms: ["callback url"])
+        end
 
         postgres do
           table("#{unquote(abbrev)}_webhook")
@@ -700,33 +857,59 @@ defmodule Samen.Scopes.Primitives.Blueprint do
           # The endpoint URL to deliver events to. NOT PII — it is a system address.
           # Guarded at write time by `Samen.Egress.UrlValidation` (see `validations`
           # below) and again, resolving, at delivery time (issue #25).
-          attribute(:url, :string, public?: true, allow_nil?: false)
+          attribute(:url, :string,
+            public?: true,
+            allow_nil?: false,
+            description: "Address events are posted to. A create or update is refused for a literal private, loopback or link-local address, or a scheme other than https (http is accepted in dev and test); the delivery worker checks the resolved address again on every attempt."
+          )
 
           # A human-readable label for this endpoint. NOT PII.
-          attribute(:label, :string, public?: true)
+          attribute(:label, :string,
+            public?: true,
+            description: "Name a person gave the endpoint to tell it apart from others; plain text that delivery does not read."
+          )
 
           # Event types subscribed to (e.g. ["invoice.created", "user.updated"]).
-          attribute(:event_types, {:array, :string}, public?: true, default: [])
+          attribute(:event_types, {:array, :string},
+            public?: true,
+            default: [],
+            description: "Event types the endpoint subscribes to, such as invoice.created. The endpoint filter in Samen.Webhook keeps an endpoint when its list holds the event type, and reads an empty list as every type."
+          )
 
           attribute(:status, :atom,
             public?: true,
             default: :active,
-            constraints: [one_of: [:active, :paused, :failed, :deleted]]
+            constraints: [one_of: [:active, :paused, :failed, :deleted]],
+            description: "Delivery state, active by default. The endpoint filter in Samen.Webhook keeps only active endpoints; the framework's delivery worker does not change it."
           )
 
           # Delivery posture counters. Bounded integers — safe to log.
-          attribute(:failure_count, :integer, public?: true, default: 0)
-          attribute(:last_delivered_at, :utc_datetime, public?: true)
+          attribute(:failure_count, :integer,
+            public?: true,
+            default: 0,
+            description: "Number of failed deliveries, 0 by default. The framework's delivery worker does not write it, so it holds what a host or integration recorded."
+          )
+          attribute(:last_delivered_at, :utc_datetime,
+            public?: true,
+            description: "When a delivery to the endpoint last succeeded, as recorded by whoever writes it; the framework's delivery worker does not set it."
+          )
 
           # Opaque metadata for integration-specific fields.
-          attribute(:metadata, :map, public?: true, default: %{})
+          attribute(:metadata, :map,
+            public?: true,
+            default: %{},
+            description: "Free-form map for integration-specific details about the endpoint; the framework itself writes nothing to it."
+          )
         end
 
         pii do
           vault(:pii_secret)
           # Scalar PII: the HMAC signing secret. Column: pii_pwh_signing_secret.
           # This is a per-endpoint credential — must not appear in logs/spans/CDC.
-          pii_attribute(:signing_secret, :string, vault: :pii_secret)
+          pii_attribute(:signing_secret, :string,
+            vault: :pii_secret,
+            description: "Secret that signs each delivery (HMAC, in the Samen-Signature header); vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
           reveal(:reveal_webhook)
         end
 
@@ -797,6 +980,7 @@ defmodule Samen.Scopes.Primitives.Blueprint do
         attach without a rename. No PII.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -805,6 +989,18 @@ defmodule Samen.Scopes.Primitives.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true
 
+        resource do
+          description(
+            "A named switch with a percentage rollout, targeting rules and optional weighted variants, evaluated by Samen.FeatureFlags. Writes need the admin role; a target rule keyed on a PII-named or non-allowlisted attribute is refused on create and update."
+          )
+        end
+
+        meaning do
+          synonyms(["feature toggle"])
+          field(:rollout_pct, units: "percent", synonyms: ["rollout percentage"])
+          field(:enabled, synonyms: ["switch"])
+        end
+
         postgres do
           table("#{unquote(abbrev)}_feature_flag")
           repo(unquote(repo))
@@ -812,36 +1008,64 @@ defmodule Samen.Scopes.Primitives.Blueprint do
 
         attributes do
           # The flag name — a namespaced identifier (e.g. "billing.invoice_pdf").
-          attribute(:name, :string, public?: true, allow_nil?: false)
+          attribute(:name, :string,
+            public?: true,
+            allow_nil?: false,
+            description: "Flag name such as billing.invoice_pdf, which Samen.FeatureFlags evaluates by. The engine reads only the owner organization's row of that name; two rows of one name there make the flag off."
+          )
 
           # Human-readable description. NOT PII.
-          attribute(:description, :string, public?: true)
+          attribute(:description, :string,
+            public?: true,
+            description: "Free-text note on what the flag controls, for the people who manage it."
+          )
 
           # The gate value. Bounded boolean (safe to log as a metric).
-          attribute(:enabled, :boolean, public?: true, default: false)
+          attribute(:enabled, :boolean,
+            public?: true,
+            default: false,
+            description: "Master switch, false by default. When false the flag is off for everyone, whatever the rollout, rules or variants say."
+          )
 
           # Rollout percentage (0-100). For gradual rollout config.
-          attribute(:rollout_pct, :integer, public?: true, default: 100)
+          attribute(:rollout_pct, :integer,
+            public?: true,
+            default: 100,
+            description: "Share of organizations the flag is on for when no rule applies, 100 by default. An organization always lands in the same bucket, so raising it only adds organizations. Evaluation clamps values outside 0 to 100."
+          )
 
           # Bounded lifecycle state.
           attribute(:stage, :atom,
             public?: true,
             default: :beta,
-            constraints: [one_of: [:beta, :ga, :deprecated, :archived]]
+            constraints: [one_of: [:beta, :ga, :deprecated, :archived]],
+            description: "Label for where the flag is in its life, beta by default. Evaluation does not read it."
           )
 
           # Targeting rules (bounded jsonb list). Each rule keys ONLY off governed
           # NON-PII attributes (org_id, plan, tier, stage, role, region) — a rule
           # keyed on a PII-classified attribute is REFUSED at write by the
           # NonPiiTargeting validation (ADR-020 §2 decision 3; G6 RP-F3).
-          attribute(:target_rules, {:array, :map}, public?: true, default: [])
+          attribute(:target_rules, {:array, :map},
+            public?: true,
+            default: [],
+            description: "List of rules, each with an attribute, an operator (eq, in, neq, not_in), values and an outcome (on, off, allow, deny or a variant). Only org_id, plan, tier, stage, role and region may be keyed on; a create or update with another attribute is refused."
+          )
 
           # Multivariate variants (bounded name→weight map) for the experiment seam
           # (ADR-020 §7 / design §3.4). Empty for a plain on/off flag.
-          attribute(:variants, :map, public?: true, default: %{})
+          attribute(:variants, :map,
+            public?: true,
+            default: %{},
+            description: "Map of variant names to positive weights for experiments, empty for a plain on/off flag. A flag that is on gives each organization one variant, the same every time, in proportion to the weights."
+          )
 
           # Opaque metadata for integration-specific flag config.
-          attribute(:metadata, :map, public?: true, default: %{})
+          attribute(:metadata, :map,
+            public?: true,
+            default: %{},
+            description: "Free-form map for integration-specific flag settings; evaluation does not read it."
+          )
         end
 
         actions do

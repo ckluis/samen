@@ -40,6 +40,7 @@ defmodule Samen.AI.Agent.Run do
   (RP-AG-10).
   """
   use Samen.Resource,
+    framework: true,
     otp_app: :samen_core,
     domain: Samen.AI.Domain,
     data_layer: AshPostgres.DataLayer,

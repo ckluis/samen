@@ -1,0 +1,19 @@
+# SABOTAGE: The text of the invoice table says that a member writes one.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/billing_catalog_behaviour_test.exs
+# MUST_FAIL: Writes need the admin role and stay in the organization, on every table that says so
+diff --git a/samen_core/lib/samen/scopes/billing/blueprint.ex b/samen_core/lib/samen/scopes/billing/blueprint.ex
+index e451b44b..0283475a 100644
+--- a/samen_core/lib/samen/scopes/billing/blueprint.ex
++++ b/samen_core/lib/samen/scopes/billing/blueprint.ex
+@@ -510,7 +510,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
+ 
+         resource do
+           description(
+-            "An invoice to a customer, mirrored from the payment provider with its amounts, tax and links. A change to open, paid, void or uncollectible raises a notification. Writes need the admin role; reads are limited to the actor's own organization."
++            "An invoice to a customer, mirrored from the payment provider with its amounts, tax and links. A change to open, paid, void or uncollectible raises a notification. Writes need the member role; reads are limited to the actor's own organization."
+           )
+         end
+ 

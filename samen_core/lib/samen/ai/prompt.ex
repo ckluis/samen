@@ -34,6 +34,7 @@ defmodule Samen.AI.Prompt do
   token in one of these literals is caught by the verifier BEFORE it ships.
   """
   use Samen.Resource,
+    framework: true,
     otp_app: :samen_core,
     domain: Samen.AI.Domain,
     data_layer: AshPostgres.DataLayer,

@@ -19,10 +19,10 @@ defmodule SamenCore.Support.MeaningFixture do
 
   @doc """
   Compile `body` (resource DSL sections) as an archivable `Samen.Resource` under the `:full` or `:scratch` owner.
-  Returns the module. The caller purges it on exit (`purge/1`).
+  Returns the module. The caller purges it on exit (`purge/1`). `framework: true` compiles it as a table of the framework.
   """
-  @spec compile!(String.t(), :full | :scratch) :: module()
-  def compile!(body, slot \\ :scratch) do
+  @spec compile!(String.t(), :full | :scratch, keyword()) :: module()
+  def compile!(body, slot \\ :scratch, opts \\ []) do
     {mod, abbrev} = Map.fetch!(@owners, slot)
     purge(mod)
 
@@ -34,6 +34,7 @@ defmodule SamenCore.Support.MeaningFixture do
         validate_domain_inclusion?: false,
         data_layer: AshPostgres.DataLayer,
         abbrev: "#{abbrev}",
+        framework: #{Keyword.get(opts, :framework, false)},
         archivable: true
 
       postgres do

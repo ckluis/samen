@@ -1,0 +1,19 @@
+# SABOTAGE: A framework synonym stays although a table of the app goes by the word.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/catalog_synonyms_test.exs
+# MUST_FAIL: a framework word that names a table of the app is left out of the framework table and its field; the other words stay
+diff --git a/samen_core/lib/samen/catalog/synonyms.ex b/samen_core/lib/samen/catalog/synonyms.ex
+index bd58a77a..060eda3a 100644
+--- a/samen_core/lib/samen/catalog/synonyms.ex
++++ b/samen_core/lib/samen/catalog/synonyms.ex
+@@ -38,7 +38,7 @@ defmodule Samen.Catalog.Synonyms do
+   def offered(_resource, [], _names), do: []
+ 
+   def offered(resource, synonyms, names) do
+-    if Samen.Info.framework?(resource), do: Enum.reject(synonyms, &MapSet.member?(names, normalize(&1))), else: synonyms
++    if Samen.Info.framework?(resource), do: synonyms, else: synonyms
+   end
+ 
+   @doc "How two names are compared: without case, outer spaces, or the difference between `_` and a space."

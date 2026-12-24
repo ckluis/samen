@@ -55,6 +55,7 @@ defmodule Samen.Scopes.Mailbox.Blueprint do
         account. There is no "assume connected" path.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -161,6 +162,7 @@ defmodule Samen.Scopes.Mailbox.Blueprint do
         into the CRM scope.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,

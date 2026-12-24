@@ -1,0 +1,19 @@
+# SABOTAGE: The text of a tag attachment says that any id is accepted.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/primitives_catalog_behaviour_test.exs
+# MUST_FAIL: Tag and Tagging: members write; a live name is unique per organization; a tag attaches to an object once and only in its organization
+diff --git a/samen_core/lib/samen/scopes/tags/blueprint.ex b/samen_core/lib/samen/scopes/tags/blueprint.ex
+index eff21bf1..fb715abd 100644
+--- a/samen_core/lib/samen/scopes/tags/blueprint.ex
++++ b/samen_core/lib/samen/scopes/tags/blueprint.ex
+@@ -191,7 +191,7 @@ defmodule Samen.Scopes.Tags.Blueprint do
+           attribute(:subject_id, :uuid,
+             public?: true,
+             allow_nil?: false,
+-            description: "Id of the tagged object, of the kind named by subject_key. A create is refused unless that row exists in the same organization and is not archived."
++            description: "Id of the tagged object, of the kind named by subject_key. A create accepts any id."
+           )
+         end
+ 

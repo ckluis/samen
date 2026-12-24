@@ -7,15 +7,27 @@ import Config
 # named, actionable error on any missing required secret rather than booting insecurely.
 # There is NO localhost/empty-password fallback here (that is dev only).
 #
+# @@kms-file-begin@@
 # The file-backed keystore's master key lives in the directory `SAMEN_KMS_KEY_DIR` names (read by the framework,
 # `Samen.Kms.FileBacked`; `Samen.Kms.assert_prod_adapter_ready!/0` checks it at boot): an absolute path on durable
 # storage, owned by the user the app runs as, mode 0700. Create the key once with
 # `MIX_ENV=prod mix samen.kms.create_master_key --dir /path`.
+# @@kms-file-end@@
+# @@kms-database-begin@@
+# The master key of the managed key store is SAMEN_KMS_MASTER_KEYS (read by the framework, `Samen.Kms.Keyring`;
+# `Samen.Kms.assert_prod_adapter_ready!/0` checks it at boot): `k1:<key>`, made once with `mix samen.kms.generate_master_key`.
+# Without it every protected field is lost: two people each keep a full copy, outside the database provider.
+# @@kms-database-end@@
 # @@deploy-begin@@
 #
 # The `--deploy` layer (WS-D D10 / ADR-024) adds the database, host, key store and exporter reads
 # below. NOT a live-deploy claim: the operator must provide the real values (Neon DATABASE_URL,
+# @@kms-file-begin@@
 # a generated SECRET_KEY_BASE, and the SAMEN_KMS_KEY_DIR key directory). See docs/runbooks/deploy.md.
+# @@kms-file-end@@
+# @@kms-database-begin@@
+# a generated SECRET_KEY_BASE, and the master key SAMEN_KMS_MASTER_KEYS). See docs/runbooks/deploy.md.
+# @@kms-database-end@@
 # @@deploy-end@@
 
 # Fail-closed secret reader: raises a clear, named error naming the missing env var and
@@ -186,6 +198,7 @@ if config_env() == :prod do
   #     instead of failing closed to `:member`.
   config :<%= otp_app %>, auth_required?: true
 
+  # @@kms-file-begin@@
   # --- key store (SAMEN_KMS_KEY_DIR) — the vault's crypto keystore ------------------------------
   # The file-backed key store (`Samen.Kms.FileBacked`): its master key lives in the directory `SAMEN_KMS_KEY_DIR` names
   # (an absolute path on durable storage, owned by the user the app runs as, mode 0700). The framework boot guard
@@ -194,6 +207,15 @@ if config_env() == :prod do
   # unset or the directory is not usable. Create the key once before the first start:
   # `bin/<%= otp_app %> eval 'Samen.Kms.KeyDir.create_master_key!("/path")'` (docs/runbooks/deploy.md).
   config :samen_core, :kms_adapter, Samen.Kms.FileBacked
+  # @@kms-file-end@@
+  # @@kms-database-begin@@
+  # --- key store (SAMEN_KMS_MASTER_KEYS) — the vault's crypto keystore --------------------------
+  # config/config.exs selects the managed key store (`Samen.Kms.DatabaseBacked`): each person's key is a row of this database,
+  # encrypted under the master key SAMEN_KMS_MASTER_KEYS holds. The framework reads the variable itself and removes it from the
+  # environment of the running system. The boot guard (`Samen.Kms.assert_prod_adapter_ready!/0`, wired in
+  # <%= otp_app %>/application.ex, and run by the release's commands through `Samen.Identity.AccountBoot`) refuses to start, naming
+  # SAMEN_KMS_MASTER_KEYS, while it is unset or unreadable (docs/runbooks/deploy.md).
+  # @@kms-database-end@@
 
   # --- trace export (ADR-052 §2.1) — OFF unless OTEL_EXPORTER_OTLP_ENDPOINT is set -------
   # Unset/empty → nothing here; config.exs keeps `traces_exporter: :none`. Set → the OTLP

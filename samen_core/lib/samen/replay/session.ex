@@ -9,6 +9,7 @@ defmodule Samen.Replay.Session do
   `Samen.Policy.OrgScope`. TTL: `Samen.Replay.retention_specs/1` (default 14 days, max 90).
   """
   use Samen.Resource,
+    framework: true,
     otp_app: :samen_core,
     domain: Samen.Replay.Domain,
     data_layer: AshPostgres.DataLayer,

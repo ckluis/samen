@@ -49,6 +49,8 @@ assuming otherwise).
 
 ## 3. The key directory (`SAMEN_KMS_KEY_DIR`)
 
+Only for an app on the file store. An app on the managed key store has no key directory: section 5.
+
 The file-backed key store (`Samen.Kms.FileBacked`) keeps the vault's master key (`master.key`) and the per-subject wrapped
 keys (`subjects/`) in the directory `SAMEN_KMS_KEY_DIR` names. The file-backed store has no command that replaces
 `master.key` in place, and no key is ever created over an existing directory that holds keys. What you can do is move the
@@ -132,4 +134,22 @@ you retire.
 
 **When a keeper leaves or loses the copy**, the same steps apply: a copy that is not known to be destroyed is a leaked one.
 
-**A cloud key service** (a wrapper of its own, `config :samen_core, :kms_wrapper`) has no copy for people to keep; steps 2, 7 and 10 fall away.
+**A cloud key service** (a wrapper of its own, `config :samen_core, :kms_wrapper`) has no copy for people to keep; for its versions steps
+2, 7 and 10 fall away.
+
+**From the keepers to Amazon's key service.** `samen_kms_aws/README.md` says how to create the KMS key and what to set. Not yet run
+against AWS: run its smoke test with your account, and rehearse the move on a copy of the database.
+
+1. First deploy: add the package, `SAMEN_KMS_AWS_KEYS="aws1:<ARN>"` and the credentials, with Amazon **behind** the keepers:
+   `config :samen_core, :kms_wrapper, [Samen.Kms.Wrapper.Local, SamenKmsAws.Wrapper]`. The start check does not ask Amazon yet: nothing is
+   wrapped under its key.
+2. Second deploy: Amazon **in front**, `[SamenKmsAws.Wrapper, Samen.Kms.Wrapper.Local]`.
+3. `mix samen.kms.rotation rotate --to aws1`, then `verify`.
+4. Keep `k1`, in the variable and with both keepers, until the backups made before step 3 have expired. Then retire it with steps 8 to 11
+   above. When it is out of the variable, take `Samen.Kms.Wrapper.Local` out of the list too: a production build refuses an empty
+   `SAMEN_KMS_MASTER_KEYS` while the list names it.
+
+**From Amazon back to the keepers.** Make a **new** master key, `k2`, and give it to both keepers. Then the same two deploys with the order
+of the list the other way round, `rotate --to k2`, and both keepers confirm `k2`. One backup-retention period later take `aws1` out of
+`SAMEN_KMS_AWS_KEYS` and `SamenKmsAws.Wrapper` out of the list, deploy, and schedule the deletion of the KMS key at Amazon. When Amazon has deleted it (7 to 30 days),
+`retire aws1 --every-copy-destroyed`. Going back to `k1` works too, but then `aws1` cannot be retired: an older version is still in use.

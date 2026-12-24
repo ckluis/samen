@@ -1,0 +1,19 @@
+# SABOTAGE: Every resource is taken for a history table.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/version_meaning_test.exs
+# MUST_FAIL: a text the resource already has is kept, and a resource that is no history table is left alone
+diff --git a/samen_core/lib/samen/transformers/version_meaning.ex b/samen_core/lib/samen/transformers/version_meaning.ex
+index 70ed5c41..066556e9 100644
+--- a/samen_core/lib/samen/transformers/version_meaning.ex
++++ b/samen_core/lib/samen/transformers/version_meaning.ex
+@@ -30,7 +30,7 @@ defmodule Samen.Transformers.VersionMeaning do
+ 
+   @impl true
+   def transform(dsl_state) do
+-    if Enum.all?(@marks, &Info.attribute(dsl_state, &1)), do: {:ok, describe(dsl_state)}, else: {:ok, dsl_state}
++    if Enum.any?([:id | @marks], &Info.attribute(dsl_state, &1)), do: {:ok, describe(dsl_state)}, else: {:ok, dsl_state}
+   end
+ 
+   defp describe(dsl_state) do

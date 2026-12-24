@@ -8,11 +8,23 @@ defmodule Mix.Tasks.<%= task_module %>.Kms.AfterRestore do
       mix <%= otp_app %>.kms.after_restore --from-list FILE
       mix <%= otp_app %>.kms.after_restore --no-other-source --reason TEXT
 
+  # @@kms-file-begin@@
   The vaulted fields of an erased person stay unreadable without it, because their key is destroyed in the key directory. What
   an erasure clears in the database (columns registered `non_pii!`, declared custom fields, the sign-in index of an address, file
   records) is back after a restore until this command has run.
+  # @@kms-file-end@@
+  # @@kms-database-begin@@
+  A restored database holds the key of everybody erased after its backup, encrypted under the master key: until this command has run
+  their protected fields can be read, and what else an erasure clears (columns registered `non_pii!`, declared custom fields, the
+  sign-in index of an address, file records) is back. A production start on a restore the app detects is refused until then.
+  # @@kms-database-end@@
 
+  # @@kms-file-begin@@
   The key directory says who was erased, except people with no vaulted data; those come from the second source:
+  # @@kms-file-end@@
+  # @@kms-database-begin@@
+  The key store was restored with the database and knows none of those erasures. They come from another source:
+  # @@kms-database-end@@
   the database that was in use before the restore (`--from-database`, its address in the environment variable
   `SAMEN_ERASURES_DATABASE_URL`; it is only read), or a list `mix <%= otp_app %>.kms.erasure_list` wrote (`--from-list`), or none, with
   the reason that goes into the audit log (`--no-other-source`).

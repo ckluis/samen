@@ -58,6 +58,7 @@ steps, in order:
 - **D41** The managed key store: changing its master key — The agent adds the migration and, on a `--deploy` app, the release function; the person makes the new master key, sets it in two deploys and runs the commands, and two people each keep a copy and confirm it.
 - **D42** Move from the key directory to the managed key store — The agent adds the migration, the config and, on a `--deploy` app, the release functions; the person stops the app, runs the import, destroys the key directory and closes the import.
 - **D43** The way back to the key directory, and closing the import — The person stops the app, runs the way back and deploys the release for the key directory; the agent changes the config.
+- **D44** Amazon's key service, and an app that names `Samen.Kms.AwsKmsDynamo` — The agent changes the config and, when you want Amazon, adds the package; the person creates the KMS key and its role, sets the environment and runs the rotation.
 - **D50** Workflows: who writes them, and what is checked when one is saved — The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
 - **D51** Timers run by themselves, and what is overdue waits for you — The person counts what is due and held before the new release starts, and releases or drops the held rows afterwards; the agent edits the config.
 - **D52** Workflows get columns for steps — The agent writes and tests the migration in development; the person applies it to the production database before the new release starts, and runs the read-only dry run of step 3.
@@ -2425,7 +2426,7 @@ second run of the command with the line it prints says that there is nothing to 
 
        def kms_rotation(args) when is_list(args), do: kms_command(:rotation, args)
 
-   With Mix on the server, `mix samen.kms.rotation` needs nothing.
+   A newly generated `--deploy` app has it. With Mix on the server, `mix samen.kms.rotation` needs nothing.
 3. Name two people who each keep a full copy of the master key, in two places that are not the database provider. Each shows it once:
    `mix samen.kms.rotation confirm k1 --keeper 1 --stored`, and the same with `--keeper 2`; the copy is read from standard input.
 4. A rotation follows `docs/runbooks/secrets-rotation.md` section 5: the new key goes to both keepers, two deploys, `rotate --to k2`,
@@ -2445,14 +2446,18 @@ without step 1 the app does not start (`the tables of the managed key store are 
 
 **When this applies.** Only an app on the key directory (`Samen.Kms.FileBacked`) that wants its keys in the database instead, wrapped
 under a master key outside it. Staying on the key directory is supported and needs nothing. Read ADR-057 section 2 first: a backup of
-the database then contains the keys in encrypted form, and an erasure reaches the backups only when they expire. A production build
-of this version still refuses the managed store, so for now this step is for a rehearsal on a copy.
+the database then contains the keys in encrypted form, and an erasure reaches the backups only when they expire.
+
+To see every file the change touches, generate a throwaway app twice outside your repository, once with `--deploy --key-store database`
+and once with `--deploy` (both with `--no-compile --no-reserve-abbrevs`), and compare the two.
 
 1. Before the day: `mix <app>.kms.report` says that the database is bound and that no key is lost (step B24; record lost keys first),
    `config :samen_core, :kms_key_backup_retention_days` is set, and the database and the key directory have a fresh backup.
 2. Write the release that uses the managed store. A migration with `Samen.Kms.StoreSchema.up(__MODULE__, version: 2)` and
-   `Samen.Kms.StoreSchema.down(__MODULE__, version: 0)`; `config :samen_core, :kms_adapter, Samen.Kms.DatabaseBacked`; and on a
-   `--deploy` app, beside `kms_report/1` in `lib/<app>/release.ex`:
+   `Samen.Kms.StoreSchema.down(__MODULE__, version: 0)`; `config :samen_core, :kms_adapter, Samen.Kms.DatabaseBacked` in
+   `config/config.exs`, and in place of `Samen.Kms.FileBacked` where `config/runtime.exs` names it (its value wins in production);
+   `mix samen.verify.kms_store` in the app's `ci.sh`; and on a `--deploy` app, unless they are there, beside `kms_report/1` in
+   `lib/<app>/release.ex`:
 
        def kms_import(args) when is_list(args), do: kms_command(:import, args)
        def kms_export(args) when is_list(args), do: kms_command(:export, args)
@@ -2513,6 +2518,29 @@ Why: an app on the managed store needs no volume, and its backup is the database
 Why: the window in which both stores hold keys is meant to be short, and it ends with a decision. If skipped: the import stays
 open, `mix samen.doctor --db` says so, and the erasure of everybody erased since the import is reported as not complete.
 (CHANGELOG: "Added: the managed key store")
+
+### D44. Amazon's key service, and an app that names `Samen.Kms.AwsKmsDynamo`
+
+**Operator part.** The agent changes the config and, when you want Amazon, adds the package; the person creates the KMS key and its role, sets the environment and runs the rotation.
+
+**When this applies.** `rg -n 'AwsKmsDynamo|aws_kms_dynamo_enabled|copies_kept' config lib test` finds something, or you want AWS KMS to hold the master
+key of the managed key store. Every other app changes nothing: two people who keep the master key stay the normal path.
+
+1. `Samen.Kms.AwsKmsDynamo` is removed. It was never written, and a production build refused to start on it, so no deployment has keys
+   in it. Name the store the app uses: `Samen.Kms.FileBacked` or `Samen.Kms.DatabaseBacked`. Delete `aws_kms_dynamo_enabled` and any
+   `config :samen_core, Samen.Kms.AwsKmsDynamo` block. For `config/runtime.exs` of a `--deploy` app this is item 1 of step B23. A
+   development database written while the adapter was selected has no keys: create it again.
+2. A call of `Samen.Kms.Wrapper.copies_kept?/0` becomes `Samen.Kms.Wrapper.kept_by(version)`, which answers `:people` or `:service`.
+3. To use Amazon, the app is on the managed key store first (step D42). Add `{:samen_kms_aws, path: "<samen>/samen_kms_aws"}` beside
+   `samen_core`, and follow `samen_kms_aws/README.md` and, for the move and the way back, `docs/runbooks/secrets-rotation.md` section 5.
+   **The package was not yet run against AWS.** The person runs `SAMEN_KMS_AWS_LIVE=1 mix samen.smoke.kms_aws` with the
+   account's credentials before the first deploy.
+
+**Check.** The app compiles and its tests pass. With Amazon in use, `mix samen.kms.rotation status` prints `current master key: aws1`.
+
+Why: the managed key store does what the removed adapter was meant to do, with AWS KMS as one way to hold its master key. If skipped:
+an app that names the removed module does not start in production (`cannot be loaded`) and fails at its first protected value elsewhere.
+(CHANGELOG: "Added: Amazon's key service as an option for the managed key store")
 
 ### D50. Workflows: who writes them, and what is checked when one is saved
 
@@ -2744,6 +2772,23 @@ Find it: `rg -n 'EventCapture|event_resources|trigger_manual' lib config test`
 
 **Check.** Save a workflow for a resource of the list with a `wait` step of the mode `event`, start it on a record and change the record: the
 run's history has a move with the cause `event`.
+
+### D70. The framework describes more of its tables
+
+**When this applies.** Your app has a `schema.dict.json` and mounts Primitives, Tags, Views, Locations, Calendar, Analytics, Billing, Support,
+Marketing, SalesOps, CMS, Docs or Work, or has a versioned resource. Those tables, their fields and relationships now carry descriptions, synonyms and units. No column, migration or behaviour changes; only committed files do.
+
+1. Write the dictionary again: `mix samen.catalog.dump --output schema.dict.json`. Until then the gate answers `schema.dict.json is stale`.
+2. If you have a `catalog_meaning.baseline`, run `mix samen.verify.catalog_meaning --shrink`. It takes out the entries that are described
+   now; until then the gate names each of them.
+3. Run `mix samen.verify.catalog_meaning`. A table of your own keeps its names: a framework synonym that is one of them is left out of the
+   dictionary by itself. A synonym you wrote has one owner in an app, so the gate names it when it is the name of another table, or when
+   a field of yours uses a word the framework has for a table (`supplier` for a vendor). Change your own word.
+4. If you commit `openapi.v1.json` and it shows one of these tables, run `mix samen.verify.openapi` with its `--update`. Commit the files.
+
+Find it: `rg -n 'Samen.Scopes.(Primitives|Tags|Views|Locations|Calendar|Analytics|Billing|Support|Marketing|SalesOps|Cms|Docs|Work)|versioned:' lib`
+
+**Check.** `mix samen.verify.catalog_meaning` ends with `OK`, and the dictionary check of `ci.sh` passes.
 
 ## E. Test changes
 
@@ -3030,9 +3075,11 @@ D28 (the checks of eight more wrong moves) comes from the build, not from the up
 
 D40 (the erasures after a restore) comes from the build, not from the upgrade test: `samen_core/test/kms_after_restore_test.exs` restores real copies of a database made before the erasures, and the flagship probe runs both commands of a generated app and of its packaged release.
 
-D41 (changing the master key) comes from the build: `samen_core/test/kms_rotation_test.exs` runs whole rotations against the store's tables. No app was on this store before.
+D41 (changing the master key) comes from the build: `samen_core/test/kms_rotation_test.exs` runs whole rotations against the store's tables. The drill of a generated app's packaged release (`docs/ci.md` §5e) runs `rotate`, `verify` and `confirm` beside the serving app; retiring a key was run in the tests only, because it waits for the backup retention. No app was on this store before.
 
-D42 and D43 (the import and the way back) come from the build: `samen_core/test/kms_move_test.exs` moves keys between a real key directory and the store's tables, in both directions and in again. No app was moved, no production build ran the store, and no platform's one-off command was tried with a volume and the database at once.
+D42 and D43 (the import and the way back) come from the build: `samen_core/test/kms_move_test.exs` moves keys between a real key directory and the store's tables, in both directions and in again, and the drill of a generated app's packaged release (`docs/ci.md` §5e) imports, starts and goes back. No app in use was moved, and no platform's one-off command was tried with a volume and the database at once.
+
+D44 (Amazon's key service) comes from the build: `samen_core/test/kms_rotation_test.exs` moves a store from keepers to a key service and back, and the tests of `samen_kms_aws` ask a stand-in of AWS KMS. It was not run against AWS, and no upgraded app was moved.
 
 D50 (who writes a workflow, and what a save checks) comes from the build, not from the upgrade test: `samen_core/test/automation/run_guarantees_test.exs`, the builder tests in `samen_web`, and `mix samen.automation.check` on the driftwood reference app's empty test database. The `Find it:` command of D50 was not run against an upgraded app.
 
@@ -3045,6 +3092,8 @@ D53 (the history of the runs) comes from the build, not from the upgrade test: t
 D54 (workflows run as steps) comes from the build, not from the upgrade test: `samen_core/test/automation/engine_corpus_test.exs` runs 36 recorded workflows on the new engine and again from jobs in the form of the release before, and `samen_core/test/automation/engine_steps_test.exs` reads the rows of this release with a frozen copy of that release's reader. No deployment ran both releases.
 
 D55 (events) comes from the build, not from the upgrade test: `samen_core/test/automation/event_waits_test.exs`, `samen_core/test/suite/former_names_test.exs` for a wait stored under a former name, and the builder tests in `samen_web`. The cost in step 1 was measured once, on a development machine, with 10,000 waiting runs and 100 workflows in one organisation.
+
+D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries became shorter by 402, 490 and 490. No upgraded app was run through it.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

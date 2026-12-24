@@ -330,7 +330,7 @@ defmodule Samen.KmsProdGuardTest do
       Application.put_env(:samen_core, :kms_adapter, Samen.KmsProdGuardTest.Plain)
       assert :ok = ready()
 
-      Application.put_env(:samen_core, :kms_adapter, Samen.Kms.AwsKmsDynamo)
+      Application.put_env(:samen_core, :kms_adapter, SamenCore.Support.SkeletonKms)
       assert refusal(fn -> ready() end) =~ "UNIMPLEMENTED SKELETON"
     end
   end

@@ -30,6 +30,7 @@ defmodule Samen.AI.ModelCall do
   metering (ADR-051).
   """
   use Samen.Resource,
+    framework: true,
     otp_app: :samen_core,
     domain: Samen.AI.Domain,
     data_layer: AshPostgres.DataLayer,

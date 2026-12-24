@@ -193,6 +193,15 @@ defmodule Samen.Automation.ConvertTest do
       assert {:ok, _} = stale |> Ash.Changeset.for_update(:unpark, %{}, authorize?: false) |> Ash.update()
       assert {:error, _stale} = stale |> Ash.Changeset.for_update(:unpark, %{}, authorize?: false) |> Ash.update()
     end
+
+    test "a run with nothing to park, and one that is not parked, are refused", ctx do
+      done = %{waiting!(ctx) | state: :succeeded}
+
+      for {action, message} <- [park: "can read this run as it is", unpark: "is not parked"] do
+        assert {:error, %Ash.Error.Invalid{} = error} = done |> Ash.Changeset.for_update(action, %{}, authorize?: false) |> Ash.update()
+        assert Exception.message(error) =~ message
+      end
+    end
   end
 
   test "the rehearsal: the rows of the release before, convert, run, back, that release's reader, convert again", ctx do

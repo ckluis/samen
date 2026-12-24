@@ -12,11 +12,13 @@
 
 alias <%= module %>.Repo
 
+# @@kms-file-begin@@
 kms_key_dir =
   Path.join(System.tmp_dir!(), "<%= otp_app %>_probe_kms_#{System.system_time(:nanosecond)}")
 
 File.rm_rf!(kms_key_dir)
 Application.put_env(:samen_core, :kms_key_dir, kms_key_dir)
+# @@kms-file-end@@
 
 :ok = Samen.TestDb.reset!(Repo.config())
 {:ok, _} = Repo.start_link()
@@ -96,4 +98,6 @@ end
 
 IO.puts("\nRESULT: PROBE CONFIRMED — the red-path assertions FLIPPED under sabotage and")
 IO.puts("recovered on revert. The <%= abbrev %>_secret vault round-trip test is NON-vacuous.")
+# @@kms-file-begin@@
 File.rm_rf!(kms_key_dir)
+# @@kms-file-end@@

@@ -27,7 +27,7 @@ set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APPS=("$@")
-[[ ${#APPS[@]} -gt 0 ]] || APPS=(samen_core samen_web demo driftwood pawchart samen_stripe samen_postmark samen_ses samen_resend samen_anthropic)
+[[ ${#APPS[@]} -gt 0 ]] || APPS=(samen_core samen_web demo driftwood pawchart samen_stripe samen_postmark samen_ses samen_resend samen_anthropic samen_kms_aws)
 
 # samen_core's source identity: every lib/ file's PATH and content, plus mix.exs/mix.lock —
 # tracked files AND untracked-but-not-ignored ones (a new core module that is not yet

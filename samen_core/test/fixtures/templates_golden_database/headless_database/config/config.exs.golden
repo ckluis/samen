@@ -1,0 +1,100 @@
+import Config
+
+# Acme — a Samen vertical scaffolded by `mix samen.gen.app`. Mounts the
+# samen_core Billing scope AS-IS, authors the vertical resource, and defines a
+# token-blind aggregate projection.
+config :acme,
+  ecto_repos: [Acme.Repo],
+  ash_domains: [Acme.Billing, Acme.Vertical, Acme.Aggregate]
+
+# The samen_core verifiers discover domains from :samen_core :host_domains (NOT :ash_domains: that is
+# Ash's own key for samen_core and makes host builds print "is not a Spark DSL module"). Register
+# this app's domains so the gate scans the mounted Billing scope + the vertical
+# resource + the token-blind aggregate plane.
+config :samen_core, :host_domains, [
+  Acme.Billing,
+  Acme.Vertical,
+  Acme.Aggregate
+]
+
+# Ash 3.32+ (CVE-2026-82752): string `min_length`/`max_length`, the `string_length`
+# validation and `string_length/1` count UNICODE CODEPOINTS — how Postgres counts — so a
+# length bound actually bounds the stored value. Grapheme counting (the old behaviour)
+# lets one "character" carry an unbounded number of combining marks.
+config :ash, default_string_length_count: :codepoints
+
+config :ash, disable_async?: true
+
+config :acme, Acme.Repo, migration_primary_key: [name: :id, type: :binary_id]
+
+# Reveal-grant + non_pii + verify + vault + tnt_record repos: wire this app's repo.
+config :samen_core, :repo, Acme.Repo
+config :samen_core, :reveal_grant, Samen.Reveal.Grants
+config :samen_core, :reveal_grant_repo, Acme.Repo
+config :samen_core, :non_pii_repo, Acme.Repo
+config :samen_core, :verify_repo, Acme.Repo
+config :samen_core, :vault_repo, Acme.Repo
+config :samen_core, :tnt_record_repo, Acme.Repo
+# The managed key store (ADR-057): each person's key is stored in this database, encrypted under a master key that is kept
+# outside it. Development and test use a published development key; a production build reads SAMEN_KMS_MASTER_KEYS and refuses
+# to start without it (README.md, "The master key").
+config :samen_core, :kms_adapter, Samen.Kms.DatabaseBacked
+
+# How many days your database backups are kept. An erased person's key stays in them, encrypted, for as long. Set it to what your
+# provider does: until it is set, an erasure is not reported as complete with respect to backups.
+# config :samen_core, :kms_key_backup_retention_days, <days>
+
+# T35 §4.7 / T37h: reveal grants are a CLIENT of the T34 E3 approve/reject engine.
+# This app's own Approval resource (Samen.Approvals.Blueprint.define_approval/5,
+# lib/acme/approvals.ex) + the "pii_reveal" kind registered to
+# Samen.Reveal.ApprovalHandler — Grants.approve/2 now routes its happy path through
+# Samen.Approvals, not the pre-T35 inline fallback (the T35 non-fatal note this
+# fold-in closes).
+config :samen_core, Samen.Approvals,
+  approval_resource: Acme.Approvals.Approval,
+  repo: Acme.Repo
+
+config :samen_core, Samen.Approvals.Registry,
+  kinds: %{
+    "pii_reveal" => {:operator, Samen.Reveal.ApprovalHandler}
+  }
+
+# T4.5 aggregate-privacy floors. samen_core defaults are k=5/l=2; a fresh app's
+# dogfood datasets are small, so — exactly as demo/driftwood/pawchart — use a
+# small-but-non-trivial floor (k=2/l=2): a count-of-one cohort still suppresses.
+# Production hosts keep k=5.
+config :samen_core, :k_anonymity_min_cohort, 2
+config :samen_core, :l_diversity_min_distinct, 2
+
+# The query-budget ledger repo (SCAFFOLD — accounting only, WARN-not-enforce).
+config :samen_core, :query_budget_ledger_repo, Acme.Repo
+
+# Oban: the canonical queue taxonomy is DERIVED, never hand-listed here (B-OBAN).
+# config.exs is evaluated before dependency modules load, so it cannot call
+# `Samen.Jobs.default_queue_config/0`; application.ex installs the full taxonomy
+# (and the canonical crontab) at boot via `Samen.Jobs.install_defaults/1`. That
+# matters because a job enqueued to a queue with no configured producer does not
+# fail — it sits in oban_jobs as `available` forever, with no error, no retry and
+# an empty DLQ. Declare only your repo + plugins here; add a queue name below ONLY
+# to retune its limit (your limit wins, the rest are still installed).
+# `mix samen.verify.oban_queues` gates worker-queue ⊆ configured-queue parity.
+config :samen_core, Oban,
+  repo: Acme.Repo,
+  plugins: [
+    {Oban.Plugins.Pruner, max_age: 7 * 24 * 60 * 60}
+  ]
+
+# ADR-052 §2.1 — Logger governance. Phoenix logs request params and every LiveView
+# `handle_event`'s params through this ONE filter. A KEEP-list is default-DENY: every param
+# value not named here prints as `[FILTERED]` (Phoenix's default, ["password"], is a deny-list
+# — default-ALLOW, so every email/name a user types would be logged). Keep only bounded ids,
+# paging and sort keys. The `no_plaintext_pii` tier `:logger` fails on anything else.
+config :phoenix, :filter_parameters,
+  {:keep, ~w(id org org_id page per_page limit cursor after before sort sort_by order dir)}
+
+# ADR-052 §2.1 — trace export is OFF by default (no exporter, no "exporter not found"
+# warning). The --deploy `config/runtime.exs` turns it on from OTEL_EXPORTER_OTLP_ENDPOINT
+# (and refuses to boot if that is set without the opentelemetry_exporter dep).
+config :opentelemetry, traces_exporter: :none
+
+import_config "#{config_env()}.exs"

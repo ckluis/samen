@@ -91,6 +91,8 @@ defmodule Samen.Resource do
     {keyset_sort, opts} = Keyword.pop(opts, :keyset_sort)
     # Framework-internal (kernel-written, admin-read): never an MCP tool.
     {internal, opts} = Keyword.pop(opts, :internal, false)
+    # Declared by the framework's own code (a scope's blueprint), so an app cannot edit its catalog texts.
+    {framework, opts} = Keyword.pop(opts, :framework, false)
     embeddable = normalize_embeddable!(embeddable, __CALLER__)
     {base, ash_opts} = Keyword.pop(opts, :base)
 
@@ -152,6 +154,7 @@ defmodule Samen.Resource do
         embeddable(unquote(embeddable))
         internal(unquote(internal == true))
         sends_events(unquote(sends_events?))
+        framework(unquote(framework == true))
         unquote(keyset_sort_dsl(keyset_sort))
         unquote(operator_fields_dsl(operator_fields))
       end

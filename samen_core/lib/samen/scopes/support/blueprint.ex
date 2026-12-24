@@ -155,6 +155,7 @@ defmodule Samen.Scopes.Support.Blueprint do
         `Message`'s own moduledocs.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -163,6 +164,16 @@ defmodule Samen.Scopes.Support.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true,
           archival_signals: unquote(signals_mod)
+
+        resource do
+          description(
+            "A request for support, with its state, priority and deadline; what was said is in its conversations. The archive action archives its conversations and messages too. Writes need the member role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["support case", "support request"])
+        end
 
         postgres do
           table("#{unquote(abbrev)}_ticket")
@@ -200,31 +211,46 @@ defmodule Samen.Scopes.Support.Blueprint do
         end
 
         attributes do
-          attribute(:subject, :string, public?: true, allow_nil?: false)
+          attribute(:subject, :string, public?: true, allow_nil?: false,
+            description: "One line saying what the ticket is about; required. Plain text, not vault-routed."
+          )
           attribute(:status, :atom,
             public?: true,
             default: :open,
-            constraints: [one_of: [:open, :pending, :on_hold, :resolved, :closed]]
+            constraints: [one_of: [:open, :pending, :on_hold, :resolved, :closed]],
+            description: "Where the ticket stands, open by default. A change to resolved fills resolved_at and sends the customer satisfaction survey when mail is set up."
           )
           attribute(:priority, :atom,
             public?: true,
             default: :normal,
-            constraints: [one_of: [:low, :normal, :high, :urgent]]
+            constraints: [one_of: [:low, :normal, :high, :urgent]],
+            description: "How urgent the ticket is, normal by default. A service level names the priority it is meant for."
           )
           # SLA deadline — set at create time from the linked Sla policy. The
           # SlaBreachWorker cron scans for tickets where sla_breach_at <= now()
           # and breached = false.
-          attribute(:sla_breach_at, :utc_datetime, public?: true)
-          attribute(:breached, :boolean, public?: true, default: false, allow_nil?: false)
-          attribute(:resolved_at, :utc_datetime, public?: true)
-          attribute(:closed_at, :utc_datetime, public?: true)
+          attribute(:sla_breach_at, :utc_datetime, public?: true,
+            description: "Time by which the ticket has to be resolved, set by the app; Samen does not compute it from the service level. Empty means that no deadline is watched."
+          )
+          attribute(:breached, :boolean, public?: true, default: false, allow_nil?: false,
+            description: "Whether the deadline has passed, false by default. Samen.Scopes.Support.SlaBreachWorker sets it and opens an escalation in one step, in an app that schedules it and mounts the automation scope."
+          )
+          attribute(:resolved_at, :utc_datetime, public?: true,
+            description: "When the ticket was resolved. Filled when the status becomes resolved and it is still empty."
+          )
+          attribute(:closed_at, :utc_datetime, public?: true,
+            description: "When the ticket was closed, set by the app; a change of the status does not fill it."
+          )
           attribute(:custom, :map, public?: true)
           # Opaque external ID (Zendesk-style integration reference). Not PII.
-          attribute(:external_id, :string, public?: true)
+          attribute(:external_id, :string, public?: true,
+            description: "Id of the ticket in another system, or of the chat it came from. No two tickets of one organization hold the same one, by a database index."
+          )
         end
 
         relationships do
           belongs_to :sla, unquote(sla_mod) do
+            description("The service level that applies, empty for none; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(true)
@@ -236,6 +262,7 @@ defmodule Samen.Scopes.Support.Blueprint do
           # Conversation resource module, and by the scope's §5.5 relationship-load
           # leak red test.
           has_many :conversations, unquote(conversation_mod) do
+            description("The conversations of the ticket; they are archived and restored with it.")
             public?(true)
             destination_attribute(:ticket_id)
           end
@@ -321,12 +348,23 @@ defmodule Samen.Scopes.Support.Blueprint do
         this reconciliation).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev),
           archivable: true
+
+        resource do
+          description(
+            "One thread of messages on a ticket, over one channel. It can be archived on its own or with its ticket. Writes need the member role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["ticket thread"])
+        end
 
         postgres do
           table("#{unquote(abbrev)}_conversation")
@@ -337,19 +375,24 @@ defmodule Samen.Scopes.Support.Blueprint do
           attribute(:channel, :atom,
             public?: true,
             default: :email,
-            constraints: [one_of: [:email, :chat, :api, :internal]]
+            constraints: [one_of: [:email, :chat, :api, :internal]],
+            description: "How the conversation is held, email by default."
           )
           attribute(:status, :atom,
             public?: true,
             default: :open,
-            constraints: [one_of: [:open, :closed]]
+            constraints: [one_of: [:open, :closed]],
+            description: "Whether the conversation is open, which is the default. A reply by mail is added to the open conversation of its ticket."
           )
           # Not PII — a computed subject summarising the conversation context.
-          attribute(:subject, :string, public?: true)
+          attribute(:subject, :string, public?: true,
+            description: "Subject line of the conversation; for one that came by mail it is the subject of the ticket. Plain text, not vault-routed."
+          )
         end
 
         relationships do
           belongs_to :ticket, unquote(ticket_mod) do
+            description("The ticket the conversation belongs to; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(false)
@@ -361,6 +404,7 @@ defmodule Samen.Scopes.Support.Blueprint do
           # `Samen.Scopes.Support.CascadeArchive`/`CascadeRestore` to resolve the
           # Message resource module.
           has_many :messages, unquote(message_mod) do
+            description("The messages of the conversation; they are archived with the ticket.")
             public?(true)
             destination_attribute(:conversation_id)
           end
@@ -459,6 +503,7 @@ defmodule Samen.Scopes.Support.Blueprint do
         by plane exactly like a live row (§5.1) — trash, not erasure.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -466,6 +511,16 @@ defmodule Samen.Scopes.Support.Blueprint do
           keyset_sort: :inserted_at,
           abbrev: unquote(abbrev),
           archivable: true
+
+        resource do
+          description(
+            "One message in a conversation of a ticket, from the customer, an agent or the system, with a vault-routed text. It can be archived on its own or with its ticket. Reads and writes are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["ticket reply"])
+        end
 
         postgres do
           table("#{unquote(abbrev)}_message")
@@ -477,20 +532,27 @@ defmodule Samen.Scopes.Support.Blueprint do
           attribute(:sender_type, :atom,
             public?: true,
             default: :customer,
-            constraints: [one_of: [:customer, :agent, :system]]
+            constraints: [one_of: [:customer, :agent, :system]],
+            description: "Which side wrote the message, customer by default."
           )
           # Opaque sender ID (a reference to an agent or external ID). Not PII.
-          attribute(:sender_id, :uuid, public?: true)
+          attribute(:sender_id, :uuid, public?: true,
+            description: "Id of the sender, without a foreign key; for a message that came by mail it is the contact made from its address."
+          )
           attribute(:message_type, :atom,
             public?: true,
             default: :reply,
-            constraints: [one_of: [:reply, :note, :escalation, :resolution]]
+            constraints: [one_of: [:reply, :note, :escalation, :resolution]],
+            description: "What the message is, reply by default; a note is meant for the agents."
           )
-          attribute(:attachments, {:array, :string}, public?: true, default: [])
+          attribute(:attachments, {:array, :string}, public?: true, default: [],
+            description: "Storage keys of the files attached; a message that came by mail has them stored through Samen.Files.upload, so they start quarantined."
+          )
           attribute(:created_via, :atom,
             public?: true,
             default: :web,
-            constraints: [one_of: [:web, :api, :email, :chat, :macro]]
+            constraints: [one_of: [:web, :api, :email, :chat, :macro]],
+            description: "How the message was written, web by default."
           )
         end
 
@@ -499,18 +561,22 @@ defmodule Samen.Scopes.Support.Blueprint do
           # Scalar PII: body is free-text. Column carries the pii_ prefix: pii_smg_body.
           # See blueprint moduledoc §"The free-text-vs-composite tension".
           # Scalar PII: body is free-text. Column name: pii_<abbrev>_body (e.g. pii_smg_body).
-          pii_attribute(:body, :string, vault: :pii_body)
+          pii_attribute(:body, :string, vault: :pii_body,
+            description: "Text of the message; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
           reveal(:reveal_message)
         end
 
         relationships do
           belongs_to :conversation, unquote(conversation_mod) do
+            description("The conversation the message is in; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(false)
           end
 
           belongs_to :agent, unquote(agent_mod) do
+            description("The agent who wrote it, empty for a customer's message; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(true)
@@ -577,12 +643,23 @@ defmodule Samen.Scopes.Support.Blueprint do
         (T37h). This is the roster's named masking-on-archived target (INV-1).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev),
           archivable: true
+
+        resource do
+          description(
+            "Somebody who answers tickets, with a vault-routed name and email address. A row grants nothing: access follows the user's role in the organization. Archivable. Reads and writes are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["support agent"])
+        end
 
         postgres do
           table("#{unquote(abbrev)}_agent")
@@ -591,20 +668,28 @@ defmodule Samen.Scopes.Support.Blueprint do
 
         attributes do
           # A safe, non-PII display handle (like Identity.User.handle).
-          attribute(:handle, :string, public?: true)
+          attribute(:handle, :string, public?: true,
+            description: "Short name the agent is shown by, readable where the full name is masked."
+          )
           attribute(:status, :atom,
             public?: true,
             default: :active,
-            constraints: [one_of: [:active, :inactive, :suspended]]
+            constraints: [one_of: [:active, :inactive, :suspended]],
+            description: "Whether the agent is at work, active by default."
           )
           attribute(:role, :atom,
             public?: true,
             default: :agent,
-            constraints: [one_of: [:agent, :supervisor, :admin]]
+            constraints: [one_of: [:agent, :supervisor, :admin]],
+            description: "What the agent does in the support team, agent by default. It is a label: no access rule reads it."
           )
           # Opaque external ID for helpdesk integrations. Not PII.
-          attribute(:external_id, :string, public?: true)
-          attribute(:timezone, :string, public?: true)
+          attribute(:external_id, :string, public?: true,
+            description: "Id of the agent in another helpdesk, an opaque reference; it may be empty."
+          )
+          attribute(:timezone, :string, public?: true,
+            description: "Name of the time zone the agent works in; for display."
+          )
           attribute(:custom, :map, public?: true)
         end
 
@@ -612,9 +697,13 @@ defmodule Samen.Scopes.Support.Blueprint do
           vault(:pii_name)
           vault(:pii_email)
           # Composite PII: full_name routes by vault name (no pii_ prefix on column).
-          pii_attribute(:full_name, Samen.Type.FullName, vault: :pii_name)
+          pii_attribute(:full_name, Samen.Type.FullName, vault: :pii_name,
+            description: "First and last name of the agent; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
           # Scalar PII: email carries the pii_ prefix (pii_sag_email).
-          pii_attribute(:email, :string, vault: :pii_email)
+          pii_attribute(:email, :string, vault: :pii_email,
+            description: "Email address of the agent; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
           reveal(:reveal_agent)
         end
 
@@ -668,6 +757,7 @@ defmodule Samen.Scopes.Support.Blueprint do
         policy; existing tickets keep their `sla_id` FK untouched.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -675,23 +765,46 @@ defmodule Samen.Scopes.Support.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true
 
+        resource do
+          description(
+            "A service level of an organization: the targets for a first response and for resolving a ticket. A ticket is linked to it; its deadline is set on the ticket. Archivable. Writes need the admin role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["service level", "service level agreement"])
+          field(:first_response_minutes, units: "minutes")
+          field(:resolve_minutes, units: "minutes")
+        end
+
         postgres do
           table("#{unquote(abbrev)}_sla")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:name, :string, public?: true, allow_nil?: false)
-          attribute(:label, :string, public?: true)
+          attribute(:name, :string, public?: true, allow_nil?: false,
+            description: "Key of the service level, such as standard; required."
+          )
+          attribute(:label, :string, public?: true,
+            description: "Name of the service level as people read it; it may be empty."
+          )
           # Targets in minutes — platform-agnostic.
-          attribute(:first_response_minutes, :integer, public?: true, default: 60)
-          attribute(:resolve_minutes, :integer, public?: true, default: 480)
+          attribute(:first_response_minutes, :integer, public?: true, default: 60,
+            description: "Target time until the first answer, 60 by default. It is a stated target; Samen does not measure it."
+          )
+          attribute(:resolve_minutes, :integer, public?: true, default: 480,
+            description: "Target time until the ticket is resolved, 480 by default. The app adds it to the start of the ticket to set the deadline."
+          )
           attribute(:priority, :atom,
             public?: true,
             default: :normal,
-            constraints: [one_of: [:low, :normal, :high, :urgent]]
+            constraints: [one_of: [:low, :normal, :high, :urgent]],
+            description: "Priority of the tickets it is meant for, normal by default. Samen links no ticket by it."
           )
-          attribute(:enabled, :boolean, public?: true, default: true)
+          attribute(:enabled, :boolean, public?: true, default: true,
+            description: "Whether the service level is in use, true by default."
+          )
         end
 
         actions do
@@ -743,6 +856,7 @@ defmodule Samen.Scopes.Support.Blueprint do
         primitives' `File`/`Webhook`/`FeatureFlag`, T37e).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -750,18 +864,40 @@ defmodule Samen.Scopes.Support.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true
 
+        resource do
+          description(
+            "A prepared answer agents insert into a reply. Archivable. Writes need the admin role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["canned reply", "saved reply"])
+        end
+
         postgres do
           table("#{unquote(abbrev)}_macro")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:name, :string, public?: true, allow_nil?: false)
-          attribute(:description, :string, public?: true)
-          attribute(:body_template, :string, public?: true)
-          attribute(:tags, {:array, :string}, public?: true, default: [])
-          attribute(:enabled, :boolean, public?: true, default: true)
-          attribute(:category, :string, public?: true)
+          attribute(:name, :string, public?: true, allow_nil?: false,
+            description: "Name agents pick the macro by; the list is sorted by it. Required."
+          )
+          attribute(:description, :string, public?: true,
+            description: "Note for agents on when to use it; it is not sent."
+          )
+          attribute(:body_template, :string, public?: true,
+            description: "Text put into the reply, where {{agent_name}} is replaced by the name of an agent. The agent can edit it before sending."
+          )
+          attribute(:tags, {:array, :string}, public?: true, default: [],
+            description: "Words to group macros by, empty by default. They are plain texts, not rows of the tags table."
+          )
+          attribute(:enabled, :boolean, public?: true, default: true,
+            description: "Whether the macro is offered in the reply box, true by default."
+          )
+          attribute(:category, :string, public?: true,
+            description: "Heading the macro is grouped under; it may be empty."
+          )
         end
 
         actions do
@@ -815,11 +951,22 @@ defmodule Samen.Scopes.Support.Blueprint do
         registration is good practice for an auditor trail.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
+
+        resource do
+          description(
+            "A customer's answer to the satisfaction survey about one ticket: a score and an optional comment. Writes need the member role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["satisfaction rating", "survey answer"])
+        end
 
         postgres do
           table("#{unquote(abbrev)}_csat")
@@ -827,24 +974,33 @@ defmodule Samen.Scopes.Support.Blueprint do
         end
 
         attributes do
-          attribute(:score, :integer, public?: true, allow_nil?: false)
-          attribute(:comments, :string, public?: true)
+          attribute(:score, :integer, public?: true, allow_nil?: false,
+            description: "The rating given; required. The survey page accepts whole numbers from 1 to 5, and the support page shows their average."
+          )
+          attribute(:comments, :string, public?: true,
+            description: "What the customer wrote with the score. Plain text, not vault-routed; it may be empty."
+          )
           attribute(:channel, :atom,
             public?: true,
             default: :email,
-            constraints: [one_of: [:email, :chat, :api]]
+            constraints: [one_of: [:email, :chat, :api]],
+            description: "How the answer came in, email by default."
           )
-          attribute(:responded_at, :utc_datetime, public?: true)
+          attribute(:responded_at, :utc_datetime, public?: true,
+            description: "When the customer answered."
+          )
         end
 
         relationships do
           belongs_to :ticket, unquote(ticket_mod) do
+            description("The ticket that was rated; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(false)
           end
 
           belongs_to :agent, unquote(agent_mod) do
+            description("The agent who was rated, empty when the survey named none; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(true)
@@ -904,11 +1060,22 @@ defmodule Samen.Scopes.Support.Blueprint do
         mint/preview/respond functions, never a raw Ash bypass policy.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
+
+        resource do
+          description(
+            "The link to a satisfaction survey sent for one ticket: a secret that works once and for 30 days, kept as a digest. No person can read or write these rows; Samen.Scopes.Support.CsatSurvey does."
+          )
+        end
+
+        meaning do
+          synonyms(["survey link"])
+        end
 
         postgres do
           table("#{unquote(abbrev)}_csat_survey_token")
@@ -920,20 +1087,30 @@ defmodule Samen.Scopes.Support.Blueprint do
           # TokenMint.digest/1`). One-way; the raw token is never stored — it
           # exists only in the transient, non-persisted email content
           # `Samen.Scopes.Support.CsatSurvey.send_survey/3` renders.
-          attribute(:token_digest, :string, public?: false, allow_nil?: false)
-          attribute(:expires_at, :utc_datetime, public?: false, allow_nil?: false)
-          attribute(:consumed_at, :utc_datetime, public?: false, allow_nil?: true)
-          attribute(:sent_at, :utc_datetime, public?: false, allow_nil?: true)
+          attribute(:token_digest, :string, public?: false, allow_nil?: false,
+            description: "SHA-256 digest of the secret in the link; the secret itself is not stored. No two rows hold the same one, by a database index."
+          )
+          attribute(:expires_at, :utc_datetime, public?: false, allow_nil?: false,
+            description: "When the link stops working, 30 days after it was made."
+          )
+          attribute(:consumed_at, :utc_datetime, public?: false, allow_nil?: true,
+            description: "When the survey was answered; empty until then. A link that has been answered is refused."
+          )
+          attribute(:sent_at, :utc_datetime, public?: false, allow_nil?: true,
+            description: "When the mail provider accepted the message; empty when nothing was sent."
+          )
         end
 
         relationships do
           belongs_to :ticket, unquote(ticket_mod) do
+            description("The ticket the survey is about; a link is refused unless it is in the same organization.")
             public?(false)
             attribute_type(:uuid)
             allow_nil?(false)
           end
 
           belongs_to :agent, unquote(agent_mod) do
+            description("The agent the survey is about, empty when it names none.")
             public?(false)
             attribute_type(:uuid)
             allow_nil?(true)

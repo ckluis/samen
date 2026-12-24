@@ -6,15 +6,15 @@
 # TEST_FILES: test/kms_prod_guard_test.exs
 # MUST_FAIL: the in-memory adapter is refused in production and admitted elsewhere
 diff --git a/samen_core/lib/samen/kms.ex b/samen_core/lib/samen/kms.ex
-index df63c57f..4cf423a1 100644
+index 84faaa5f..ea8974e1 100644
 --- a/samen_core/lib/samen/kms.ex
 +++ b/samen_core/lib/samen/kms.ex
-@@ -410,7 +410,7 @@ defmodule Samen.Kms do
+@@ -416,7 +416,7 @@ defmodule Samen.Kms do
    @adapter_instructions "Set `config :samen_core, :kms_adapter` to an adapter that keeps its keys across restarts, " <>
-                           "such as Samen.Kms.FileBacked (docs/runbooks/deploy.md)."
+                           "such as Samen.Kms.FileBacked or Samen.Kms.DatabaseBacked (docs/runbooks/deploy.md)."
  
--  defp refusal(_adapter, rule, message) when rule in [:ephemeral, :invalid_adapter, :not_released],
-+  defp refusal(_adapter, rule, message) when rule in [:invalid_adapter, :not_released],
+-  defp refusal(_adapter, rule, message) when rule in [:ephemeral, :invalid_adapter],
++  defp refusal(_adapter, rule, message) when rule in [:invalid_adapter],
      do: Enum.join(["Samen.Kms refuses to boot: " <> message, @adapter_instructions], "\n\n")
  
    # advice about a key directory is for a store that has one

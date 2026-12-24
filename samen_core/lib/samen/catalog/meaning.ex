@@ -21,6 +21,8 @@ defmodule Samen.Catalog.Meaning do
   the database.
   """
 
+  alias Samen.Catalog.Synonyms
+
   @type field_meaning :: %{
           description: String.t() | nil,
           label: String.t(),
@@ -40,10 +42,21 @@ defmodule Samen.Catalog.Meaning do
   def table(resource) do
     %{
       description: blank_to_nil(Ash.Resource.Info.description(resource)),
-      label: blank_to_nil(opt(resource, :label)) || humanize_module(resource),
+      label: blank_to_nil(opt(resource, :label)) || module_label(resource),
       synonyms: opt(resource, :synonyms) || []
     }
   end
+
+  @doc "`table/1` as the app offers it: without the synonyms that name a table of the app's own (`Samen.Catalog.Synonyms`)."
+  @spec table(module(), Synonyms.names()) :: table_meaning()
+  def table(resource, app_names), do: resource |> table() |> offer(resource, app_names)
+
+  @doc "`fields/1` as the app offers it: without the synonyms that name a table of the app's own (`Samen.Catalog.Synonyms`)."
+  @spec fields(module(), Synonyms.names()) :: %{String.t() => field_meaning()}
+  def fields(resource, app_names), do: Map.new(fields(resource), fn {name, meaning} -> {name, offer(meaning, resource, app_names)} end)
+
+  defp offer(%{synonyms: synonyms} = meaning, resource, app_names),
+    do: %{meaning | synonyms: Synonyms.offered(resource, synonyms, app_names)}
 
   @doc """
   The meaning of EVERY attribute of `resource`, keyed by its logical name string (the `logical_name` the catalog
@@ -152,11 +165,13 @@ defmodule Samen.Catalog.Meaning do
 
   defp opt(resource, key), do: Spark.Dsl.Extension.get_opt(resource, [:meaning], key, nil)
 
-  defp humanize_module(resource) when is_atom(resource) do
+  @doc "The name of the resource's module as words: `MyApp.Crm.SalesLead` -> \"Sales lead\"."
+  @spec module_label(source()) :: String.t()
+  def module_label(resource) when is_atom(resource) do
     resource |> Module.split() |> List.last() |> Macro.underscore() |> humanize()
   end
 
-  defp humanize_module(dsl_state), do: dsl_state |> Spark.Dsl.Extension.get_persisted(:module) |> humanize_module()
+  def module_label(dsl_state), do: dsl_state |> Spark.Dsl.Extension.get_persisted(:module) |> module_label()
 
   # source attribute -> the belongs_to relationship's description (an attribute's own description wins).
   defp fk_descriptions(resource) do
