@@ -212,6 +212,11 @@ defmodule Samen.OperatorFields.DeclarationTest do
       assert {:compiled, _} = compile()
     end
 
+    test "the rules are laid on after the fields exist, and do not wait for any other step" do
+      assert Samen.Transformers.OperatorFieldsRules.after?(Samen.Transformers.OperatorFields)
+      refute Samen.Transformers.OperatorFieldsRules.after?(Samen.Transformers.MaterializePii)
+    end
+
     test "over JSON:API a resource shows its own list and the fields with `api: true`, never the others" do
       # this project has no JSON:API library, so the transformer is given the state such a resource has
       declare(limit: [type: :text, not_personal: "a"], note: [type: :text, not_personal: "a"])
