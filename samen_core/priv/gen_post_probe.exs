@@ -479,7 +479,7 @@ try do
 
   unless mounted!.() =~ "WORKFLOWS pages=false scans=false", do: halt.(1, "FAIL: an app made without workflows has a page or a scan of theirs.")
 
-  app_lines = fn -> for f <- Path.wildcard(Path.join(app_dir, "{lib,priv/repo,config,test}/**/*.{ex,exs}")), reduce: 0, do: (n -> n + length(String.split(File.read!(f), "\n")) - 1) end
+  app_lines = fn -> for f <- Path.wildcard(Path.join(app_dir, "{lib,priv,config,test}/**/*.{ex,exs}")), reduce: 0, do: (n -> n + length(String.split(File.read!(f), "\n")) - 1) end
   lines_before = app_lines.()
   run!.(["samen.gen.scope", "--workflows"], "`mix samen.gen.scope --workflows` did not succeed.")
   IO.puts("workflows: the command added #{app_lines.() - lines_before} lines, #{length(String.split(File.read!(Path.join(app_dir, "test/workflows_test.exs")), "\n")) - 1} of them the test.")

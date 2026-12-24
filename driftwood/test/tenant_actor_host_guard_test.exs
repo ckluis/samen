@@ -16,7 +16,7 @@ defmodule Driftwood.TenantActorHostGuardTest do
 
   @literal_actors %{
     "driftwood/seeds.ex" => 18,
-    "driftwood/operator_seeds.ex" => 11,
+    "driftwood/operator_seeds.ex" => 10,
     "driftwood/jobs/dispatch_worker.ex" => 1,
     "driftwood/crypto_shred_gameday.ex" => 1,
     "driftwood/dogfood_scenario.ex" => 2

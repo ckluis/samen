@@ -1355,7 +1355,7 @@ defmodule Driftwood.Seeds do
       |> Ash.exists?(authorize?: false)
 
     unless seeded? do
-      owner_id = workflow_owner(org_id)
+      {owner_id, role} = workflow_owner(org_id)
 
       # Written as that person, so the rules of a save judge the example like any other workflow.
       Driftwood.Automation.Workflow
@@ -1370,7 +1370,7 @@ defmodule Driftwood.Seeds do
           resource_key: inspect(Driftwood.Crm.Company),
           steps: workflow_steps()
         },
-        scope: Samen.Scope.new(%{id: owner_id, org_id: org_id, role: :admin})
+        scope: Samen.Scope.new(%{id: owner_id, org_id: org_id, role: role})
       )
       |> Ash.create!()
     end
@@ -1406,11 +1406,12 @@ defmodule Driftwood.Seeds do
     |> Ash.Query.limit(1)
     |> Ash.read!(authorize?: false)
     |> case do
-      [%{user_id: user_id}] ->
-        user_id
+      [%{user_id: user_id, role: role}] ->
+        {user_id, role}
 
       [] ->
-        Driftwood.OperatorSeeds.seed_member(org_id, "dana", Samen.Factory.person("Dana", "Whitfield", email: "dana.whitfield@example.com"), :admin).id
+        person = Samen.Factory.person("Dana", "Whitfield", email: "dana.whitfield@example.com")
+        {Driftwood.OperatorSeeds.seed_member(org_id, "dana", person, :admin).id, :admin}
     end
   end
 
