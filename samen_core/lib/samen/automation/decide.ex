@@ -83,6 +83,48 @@ defmodule Samen.Automation.Decide do
     end
   end
 
+  @type question :: %{
+          seq: non_neg_integer(),
+          step: String.t(),
+          title: String.t() | nil,
+          until: DateTime.t() | nil,
+          choices: [%{key: String.t(), label: String.t() | nil, second_person: boolean(), first: String.t() | nil}]
+        }
+
+  @doc """
+  What the person of `scope` can decide in the run now: the move number to give to `decide/5`, the step, its time limit and its
+  choices. `first` is the person who has made a choice of two already. The refusals are those of `decide/5`; `:already_decided`
+  also says that the run waits for nobody. Asking changes nothing.
+  """
+  @spec question(term(), String.t()) :: {:ok, question()} | {:error, refusal()}
+  def question(scope, run_id) do
+    with {:ok, person} <- person(scope),
+         {:ok, run} <- Runs.find(Automation.run_module(), run_id, scope),
+         {:ok, run, step} <- open_step(run, run.step_seq),
+         :ok <- entitled(step, person, run.org_id),
+         {:ok, choices} <- choices(run, step) do
+      {:ok, %{seq: run.step_seq, step: step["key"], title: step["title"], until: run.wake_at, choices: choices}}
+    end
+  end
+
+  defp choices(run, step) do
+    step["outcomes"]
+    |> Enum.reject(&(&1["key"] == "timeout"))
+    |> Enum.reduce_while({:ok, []}, fn outcome, {:ok, choices} ->
+      choice = %{key: outcome["key"], label: outcome["label"], second_person: outcome["second_person"] == true, first: nil}
+
+      case choice.second_person && Approvals.pending_for(run.org_id, @kind, ref(run, choice.key), wiring()) do
+        {:ok, approval} -> {:cont, {:ok, choices ++ [%{choice | first: approval.requested_by}]}}
+        none when none in [false, :none, {:error, :no_approvals_module}] -> {:cont, {:ok, choices ++ [choice]}}
+        {:error, reason} -> {:halt, refused(reason)}
+      end
+    end)
+  end
+
+  @doc "The roles a step can ask for that somebody with `role` answers to: a step that asks for a member is answered by an admin as well."
+  @spec answers_to(atom() | nil) :: [atom()]
+  def answers_to(role), do: for({_name, asked} <- @roles, Role.rank(role) >= Role.rank(asked), do: asked)
+
   # ── who ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
   # A person signed in to their own organisation. The operator plane marks its scopes, and so does an API key.
