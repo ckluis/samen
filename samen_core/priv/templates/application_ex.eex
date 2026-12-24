@@ -4,10 +4,17 @@ defmodule <%= module %>.Application do
 
   @impl true
   def start(_type, _args) do
+    # @@kms-file-begin@@
     # ADR-045 §4.2 (O5) — the FAIL-SECURE KMS boot guard. A production build keeps its master key in a
     # directory you configure (SAMEN_KMS_KEY_DIR) and refuses to start without it; an UNIMPLEMENTED (raise-only)
     # KMS adapter is refused too. A no-op in dev/test; the crypto twin of the ADR-024 `runtime.exs`
     # prod-secret raise.
+    # @@kms-file-end@@
+    # @@kms-database-begin@@
+    # ADR-045 §4.2 (O5) — the FAIL-SECURE KMS boot guard. A production build refuses to start without a master key it can read
+    # (SAMEN_KMS_MASTER_KEYS); an UNIMPLEMENTED (raise-only) KMS adapter is refused too. A no-op in dev/test; the crypto twin of
+    # the ADR-024 `runtime.exs` prod-secret raise. What only the database can say is checked below, when it is up.
+    # @@kms-database-end@@
     Samen.Kms.assert_prod_adapter_ready!()
 
     # The local-mail boot guard. A production build refuses to start with `Samen.Delivery.LocalSink` as its delivery

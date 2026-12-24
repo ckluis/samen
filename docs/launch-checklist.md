@@ -69,7 +69,17 @@ The Stripe mirror schema is real; `SyncAdapter.Stub` returns `{:ok, %{stub: true
 
 ## 4 · Secrets & KMS — real key material **[BLOCKER]**
 
-- [ ] **KMS.** Dev uses a file-backed keystore (`priv/dev_keystore/`, gitignored). A production build keeps
+- [ ] **Key store: choose one of two.** The file store (`Samen.Kms.FileBacked`, what a generated app has) keeps each person's key in a
+      protected folder outside the database and needs a durable volume. The managed store (`Samen.Kms.DatabaseBacked`,
+      `mix samen.gen.app --key-store database`, [ADR-057](adr/ADR-057-managed-key-store.md)) needs no volume: each person's key is
+      stored in the database, encrypted under a master key that is kept outside the database and its backups. Its price: database
+      backups made before an erasure still contain that person's key in encrypted form until they expire, and after restoring a
+      backup the erasures made since must be applied again (`kms.after_restore`).
+- [ ] **On the managed store:** make the master key once (`mix samen.kms.generate_master_key`), set `SAMEN_KMS_MASTER_KEYS` in the
+      platform's secret store, and give a full copy to **two people**, who keep it in two places that are not the database provider;
+      each confirms the copy ([secrets rotation](runbooks/secrets-rotation.md) §5). A production build refuses to start without the
+      variable. Declare how long database backups are kept (`config :samen_core, :kms_key_backup_retention_days`).
+- [ ] **On the file store:** dev uses `priv/dev_keystore/` (gitignored). A production build keeps
       its master key in a directory you configure, and refuses to start without it: set `SAMEN_KMS_KEY_DIR`
       to an absolute path on durable storage that is case-sensitive and supports hard links (a mounted volume in a container), owned by the user the app
       runs as, mode 0700, and create the key once with
@@ -82,9 +92,7 @@ The Stripe mirror schema is real; `SyncAdapter.Stub` returns `{:ok, %{stub: true
       declared". `/readyz` answers 503 when the running node's key directory is gone, replaced or incomplete;
       `mix samen.doctor` checks that the configured directory has `master.key` and `subjects/`. An existing deployment moves its directory as described in
       [docs/upgrade/from-v0.1.0.md](upgrade/from-v0.1.0.md), step A9. The file store on a durable volume is
-      the supported single-instance store; a deployment generated with `--deploy` selects the AWS skeleton
-      (`Samen.Kms.AwsKmsDynamo`), which is refused until it is implemented, so production key management
-      there is bring-your-own.
+      a supported single-instance store, and the one a deployment generated with `--deploy` selects.
       **Scope: `Samen.Kms.AwsKmsDynamo` is a skeleton.** It declares itself one (`__kms_skeleton__?/0`), and its
       real AWS KMS and DynamoDB calls are not wired. `Samen.Kms.assert_prod_adapter_ready!/1`, called at a
       host's `Application.start/2`, refuses to boot a production host whose `config :samen_core, :kms_adapter`
@@ -111,7 +119,7 @@ The Stripe mirror schema is real; `SyncAdapter.Stub` returns `{:ok, %{stub: true
 
 - [ ] **Neon PITR** restore drill (the crypto-shred game-day rehearses the erasure math locally), with `kms.after_restore`
       before the restored database serves people ([runbook](runbooks/pitr-gameday.md) §E step 4).
-- [ ] **KMS key rotation / destruction** rehearsal against the real store.
+- [ ] **KMS key rotation / destruction** rehearsal against the real store (the managed store: [secrets rotation](runbooks/secrets-rotation.md) §5).
 - [ ] **ClickHouse ClickPipes** activation if you use the CDC analytics tier.
 
 ---

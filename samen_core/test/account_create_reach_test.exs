@@ -87,7 +87,8 @@ defmodule Samen.AccountCreateReachTest do
     "accept_lost_keys" => @kms_named_in ++ @kms_command_files,
     "reshred" => @kms_named_in ++ @kms_command_files,
     # changing and retiring the master key
-    "rotation" => @kms_command_files,
+    # the runbook of a generated app names it in a command line
+    "rotation" => ["samen_core/priv/templates/deploy_runbook.eex" | @kms_command_files],
     # moving the keys to another store, and the one function that binds a database to another store
     "move" => ["samen_core/lib/mix/tasks/samen.doctor.ex", "samen_core/lib/samen/kms/database_backed.ex" | @kms_command_files],
     # the start check names the command in what it prints, and the scheduled copy reads the erasure list and stores it; neither

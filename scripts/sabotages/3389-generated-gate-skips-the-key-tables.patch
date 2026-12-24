@@ -1,0 +1,18 @@
+# SABOTAGE: The gate of an app generated for the managed key store does not check the tables of that store
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/templates_parity_test.exs
+# MUST_FAIL: an app on the managed key store names the master key and no key directory, and an app on the file store the reverse
+diff --git a/samen_core/priv/templates/ci_sh.eex b/samen_core/priv/templates/ci_sh.eex
+index 88d031a5..a4f4f29e 100644
+--- a/samen_core/priv/templates/ci_sh.eex
++++ b/samen_core/priv/templates/ci_sh.eex
+@@ -74,7 +74,6 @@ echo "    PASSED"
+ # 7b. The tables of the managed key store hold every person's wrapped key: they are the framework's, with their checks and
+ #     triggers, no publication carries them, and neither the catalog nor an Ash resource names them.
+ echo "--- step 7b/18: mix samen.verify.kms_store"
+-mix samen.verify.kms_store
+ echo "    PASSED"
+ # @@kms-database-end@@
+ 

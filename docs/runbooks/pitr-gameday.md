@@ -104,7 +104,8 @@ headline incident, and why the "detect" step below is measured as its own line.
 2. **Validate** the branch: point a throwaway app instance at the branch's connection
    string and run the app validation suite. Confirm the schema is pre-contract and
    the app reads it cleanly.
-3. **Prove key-store exclusion** (load-bearing PII claim, §runs data / §limits):
+3. **Prove key-store exclusion** (load-bearing PII claim, §runs data / §limits; the file store only, an app on the managed store
+   goes on with step 4):
    the branch brings back **ciphertext**, never the per-subject vault key. The vault
    key lives in the external KMS **outside** the WAL/PITR surface. A restore of any
    pre-shred WAL therefore resurrects ciphertext (already useless for a shredded

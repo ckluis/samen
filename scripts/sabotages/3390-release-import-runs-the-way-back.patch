@@ -1,0 +1,19 @@
+# SABOTAGE: The release function kms_import of a generated app runs the way back to the key directory
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_deploy_bootability_test.exs
+# MUST_FAIL: each release key store function runs ITS OWN Reconcile task through the shared runner, in the release form
+diff --git a/samen_core/priv/templates/release_ex.eex b/samen_core/priv/templates/release_ex.eex
+index 1e271c96..a05ae855 100644
+--- a/samen_core/priv/templates/release_ex.eex
++++ b/samen_core/priv/templates/release_ex.eex
+@@ -109,7 +109,7 @@ defmodule <%= module %>.Release do
+   def kms_rotation(args) when is_list(args), do: kms_command(:rotation, args)
+ 
+   @doc "Release form of `mix samen.kms.import`: move the keys of a key directory into the managed key store, with the app stopped."
+-  def kms_import(args) when is_list(args), do: kms_command(:import, args)
++  def kms_import(args) when is_list(args), do: kms_command(:export, args)
+ 
+   @doc "Release form of `mix samen.kms.export`: the way back to the key directory, until the import is closed."
+   def kms_export(args) when is_list(args), do: kms_command(:export, args)

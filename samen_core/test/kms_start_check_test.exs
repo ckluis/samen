@@ -253,9 +253,10 @@ defmodule Samen.KmsStartCheckTest do
         refute error.message <> log =~ entry
       end
 
-      # a good keyring passes this step: what is left is that the store is not released
+      # a good keyring passes this step
+      Keyring.forget()
       System.put_env(variable, entry)
-      capture_log(fn -> assert_raise RuntimeError, ~r/is not released for production/, fn -> Kms.assert_prod_adapter_ready!(fn -> :prod end) end end)
+      assert :ok = Kms.assert_prod_adapter_ready!(fn -> :prod end)
     end
 
     test "that lacks the recorded key, or holds another under its name, is named with the variable to put right", %{variable: variable} do

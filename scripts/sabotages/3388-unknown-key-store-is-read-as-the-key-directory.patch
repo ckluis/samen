@@ -1,0 +1,19 @@
+# SABOTAGE: The generator takes a key store it does not know for the key directory instead of refusing it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: is the key directory unless the managed store is asked for; another word is refused
+diff --git a/samen_core/lib/samen/gen/app.ex b/samen_core/lib/samen/gen/app.ex
+index 7378b2e4..c4ab580e 100644
+--- a/samen_core/lib/samen/gen/app.ex
++++ b/samen_core/lib/samen/gen/app.ex
+@@ -204,7 +204,7 @@ defmodule Samen.Gen.App do
+     # `validate_against!/2` (an unknown surface raises there, the testable guardrail).
+     modules = normalize_modules(Keyword.get(opts, :modules))
+     # ADR-057: `--key-store file|database`; another value is refused in `validate_against!/2`.
+-    key_store = Map.get(@key_stores, to_string(Keyword.get(opts, :key_store) || :file), Keyword.get(opts, :key_store))
++    key_store = Map.get(@key_stores, to_string(Keyword.get(opts, :key_store) || :file), :file)
+     port = Keyword.get(opts, :port, 4050)
+ 
+     p1 = String.first(prefix)
