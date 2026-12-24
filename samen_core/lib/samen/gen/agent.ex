@@ -85,9 +85,19 @@ defmodule Samen.Gen.Agent do
     end
   end
 
+  @doc "Refuse to write over an agent, or an agent test, that already exists. The task asks before it writes anything."
+  @spec refuse_overwrite!(Spec.t()) :: :ok
+  def refuse_overwrite!(%Spec{} = s) do
+    case for rel <- [agent_rel_path(s), test_rel_path(s)], path = Path.join(s.app_dir, rel), File.exists?(path), do: path do
+      [] -> :ok
+      paths -> Mix.raise("mix samen.gen.agent: #{s.agent_module} already exists (#{Enum.join(paths, ", ")}). Refusing to overwrite.")
+    end
+  end
+
   @doc "Write the agent definition + its AgentCase proof. Returns the ABSOLUTE paths written."
   @spec write!(Spec.t()) :: [String.t()]
   def write!(%Spec{} = s) do
+    refuse_overwrite!(s)
     b = bindings(s)
 
     files = [

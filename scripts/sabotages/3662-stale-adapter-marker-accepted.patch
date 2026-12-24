@@ -1,0 +1,19 @@
+# SABOTAGE: An adapter-ok reason outlives the stub it was written for.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/wrong_moves_test.exs
+# MUST_FAIL: a written reason clears the clause and is reported; one above a clause that works fails
+diff --git a/samen_core/lib/samen/lint/stubbed_adapters.ex b/samen_core/lib/samen/lint/stubbed_adapters.ex
+index d8c70b80..505b71a1 100644
+--- a/samen_core/lib/samen/lint/stubbed_adapters.ex
++++ b/samen_core/lib/samen/lint/stubbed_adapters.ex
+@@ -64,7 +64,7 @@ defmodule Samen.Lint.StubbedAdapters do
+         %{
+           violations:
+             Enum.map(open, &violation(module, source, &1)) ++
+-              for({line, _} <- Enum.sort(markers), line not in used, own?(line, source), do: stale(source, line)),
++              for({line, _} <- Enum.sort(markers), line not in used, line == 0, own?(line, source), do: stale(source, line)),
+           exceptions: Enum.map(excused, &"#{where(source, &1.line)} — #{name(module, &1)}: #{markers[&1.line - 1]}")
+         }
+ 

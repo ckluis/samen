@@ -545,18 +545,45 @@ defmodule Samen.IndexingTest do
       [{m1, _}] = Code.compile_string(one)
       [{m2, _}] = Code.compile_string(two)
       assert m1 != m2
+    end
 
+    defp gen_dir do
       out = Path.join(System.tmp_dir!(), "ix_gen_#{System.unique_integer([:positive])}")
       on_exit(fn -> File.rm_rf!(out) end)
+      out
+    end
+
+    test "a run lists only what the database lacks, and a second one gets a name of its own" do
+      out = gen_dir()
       args = ["--out", out, "--domain", "SamenCore.Support.WorkFixture"]
+      {:ok, spec} = Indexing.spec(WorkFixture.Task)
 
+      # Positive control: every table of the domain has its index, so there is nothing to write.
+      assert Gen.run(args ++ ["--timestamp", "20270101000000"]) == nil
+      refute File.exists?(out)
+
+      @repo.query!(~s(DROP INDEX "#{spec.name}"))
       first = Gen.run(args ++ ["--timestamp", "20270101000000"])
-      second = Gen.run(args ++ ["--timestamp", "20270101000001"])
+      assert Path.basename(first) == "20270101000000_org_keyset_indexes.exs"
+      listed = Regex.scan(~r/^    \{"([a-z_]+)"/m, File.read!(first), capture: :all_but_first)
+      assert listed == [["stw_task"]]
 
-      assert first != second
-      assert File.exists?(first) and File.exists?(second)
-      assert File.read!(first) =~ "OrgKeysetIndexes20270101000000"
+      # The first file has not run, and it names the index: a second run does not list it again.
+      assert Gen.run(args ++ ["--timestamp", "20270101000001"]) == nil
+
+      # The first file has run and the index is gone again: the second run names it, under another file name.
+      @repo.query!("INSERT INTO schema_migrations (version, inserted_at) VALUES (20270101000000, now())")
+      second = Gen.run(args ++ ["--timestamp", "20270101000001"])
+      names = for path <- [first, second], do: path |> Path.basename(".exs") |> String.replace(~r/^\d+_/, "")
+      assert names == Enum.uniq(names)
       assert File.read!(second) =~ "OrgKeysetIndexes20270101000001"
+    end
+
+    test "a resource whose table is not in the database yet is left out, and the run says so" do
+      Mix.shell(Mix.Shell.Process)
+      on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
+      assert Gen.run(["--out", gen_dir(), "--domain", "Samen.IndexingTest.GhostDomain"]) == nil
+      assert_received {:mix_shell, :info, ["samen.gen.indexes: skipping Samen.IndexingTest.Ghost" <> _]}
     end
   end
 

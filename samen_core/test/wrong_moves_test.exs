@@ -6,15 +6,18 @@ defmodule SamenCore.WrongMovesTest do
 
     1. an Ecto query on a tenant table (`samen.verify.read_scope --max-sanctioned-raw`)
     2. a person's data in a clear-text column (`samen.verify.pii_classify`, whatever the baseline says)
+    3. a table made by hand (`samen.verify.catalog_parity`; its fixtures are in `verify_catalog_parity_test.exs`)
     4. a plain Ash resource, served or not (`samen.verify.resources`)
     5. a resource with no organisation scope, or with no policies (`samen.verify.resources`)
     6. `authorize?: false` on a read or a write (`samen.verify.read_scope`)
+    7. a route with no gate (`samen.verify.routes`; pages and route macros are in `samen_web`'s `route_governance_test.exs`)
+    8. an adapter that only says ok (`samen.verify.adapters`)
   """
   use ExUnit.Case, async: true
 
   alias Mix.Tasks.Samen.Verify.ReadScope, as: ReadScopeTask
   alias Mix.Tasks.Samen.Verify.Resources, as: ResourcesTask
-  alias Samen.Lint.ReadScope
+  alias Samen.Lint.{ModuleSource, ReadScope, RouteGovernance, StubbedAdapters}
   alias Samen.PiiClassify
   alias Samen.ResourceGovernance
   alias SamenCore.Support.PiiClassify.PersonRecord
@@ -468,9 +471,9 @@ defmodule SamenCore.WrongMovesTest do
       assert {[Plain], []} = ResourcesTask.resources_of([Plain, Domain, String])
       assert {[], [v]} = ResourcesTask.resources_of([No.Such.Module])
       assert v =~ "could not be loaded"
-      assert ResourcesTask.fixture?(Plain)
-      refute ResourcesTask.fixture?(ResourceGovernance)
-      refute ResourcesTask.fixture?(No.Such.Module)
+      assert ModuleSource.fixture?(Plain)
+      refute ModuleSource.fixture?(ResourceGovernance)
+      refute ModuleSource.fixture?(No.Such.Module)
     end
   end
 
@@ -578,6 +581,139 @@ defmodule SamenCore.WrongMovesTest do
 
     test "without its ceiling a check is not judged, and the task's reads are" do
       assert %{violations: [], direct_calls: [_, _]} = ReadScopeTask.scan([scratch!(@write)], 0)
+    end
+  end
+
+  # --- move 7 -------------------------------------------------------------------------------------
+
+  defmodule RequirePartner do
+    def init(opts), do: opts
+    def call(conn, _opts), do: conn
+  end
+
+  defmodule Pages do
+    def init(action), do: action
+    def call(conn, _action), do: conn
+  end
+
+  defmodule Router do
+    use Phoenix.Router, helpers: false
+    alias SamenCore.WrongMovesTest.RequirePartner
+
+    pipeline :partner do
+      plug(RequirePartner)
+    end
+
+    get("/healthz", SamenCore.WrongMovesTest.Pages, :healthz)
+    get("/export/:id", SamenCore.WrongMovesTest.Pages, :export)
+    forward("/api", SamenCore.WrongMovesTest.Pages)
+
+    scope "/partner" do
+      pipe_through(:partner)
+      get("/orders/:id", SamenCore.WrongMovesTest.Pages, :orders)
+      get("/files/*path", SamenCore.WrongMovesTest.Pages, :files)
+    end
+  end
+
+  describe "move 7: a route with no gate" do
+    @public %{"GET /healthz" => "the load balancer asks it", "* /api" => "the API checks the key itself"}
+
+    setup do
+      Application.put_env(:samen_core, :route_gates, [RequirePartner])
+      on_exit(fn -> Application.delete_env(:samen_core, :route_gates) end)
+    end
+
+    test "fails, names the route, its target and the way out; a written reason clears the public ones" do
+      assert RouteGovernance.routers([Router, Pages]) == [Router]
+      assert %{checked: 5, violations: [v], exceptions: [_, _]} = RouteGovernance.report([Router], @public)
+      assert v =~ "GET /export/:id (SamenCore.WrongMovesTest.Pages :export, SamenCore.WrongMovesTest.Router) is open to anybody"
+      assert v =~ "samen_*_routes"
+      assert v =~ ~s(config :samen_core, :public_routes, %{"GET /export/:id" => "why"})
+    end
+
+    test "a pipeline counts only when it holds a gate" do
+      Application.put_env(:samen_core, :route_gates, [])
+      assert Enum.count(RouteGovernance.report([Router], @public).violations) == 3
+    end
+
+    test "an entry without a reason, for no route, or for a route with a gate fails" do
+      public = Map.merge(@public, %{"GET /export/:id" => " ", "GET /gone" => "why", "GET /partner/orders/:id" => "why"})
+      assert [blank, gone, gated] = RouteGovernance.report([Router], public).violations
+      assert blank =~ "without a reason"
+      assert gone =~ "is no route of this app"
+      assert gated =~ "that route has a gate"
+    end
+  end
+
+  # --- move 8 -------------------------------------------------------------------------------------
+
+  defmodule StubStore do
+    @behaviour Samen.Files.Storage
+    def configured?(_config), do: true
+
+    def put(_key, _binary, config) do
+      _ = config
+      {:ok, %{size: 0, provider: "s3"}}
+    end
+
+    def get(_key, _config), do: {:error, :not_implemented}
+    def delete(_key, _config), do: :ok
+    def presign_get(key, _config), do: {:ok, "https://files.example/" <> key}
+    # No callback: a helper may answer what it likes.
+    def warm_up(_config), do: :ok
+  end
+
+  defmodule ExplainedStore do
+    @behaviour Samen.Files.Storage
+    def configured?(_config), do: true
+    def put(_key, _binary, _config), do: {:error, :not_implemented}
+    # adapter-ok: this store keeps nothing, so there is nothing to delete
+    def delete(_key, _config), do: :ok
+    # adapter-ok: this one does work, so the comment is stale
+    def get(key, _config), do: File.read(key)
+    def presign_get(_key, _config), do: {:error, :not_implemented}
+  end
+
+  defmodule Handler do
+    @behaviour Samen.Approvals.Handler
+    def on_approve(_approval, _ctx), do: {:ok, %{}}
+    def on_reject(_approval, _ctx), do: :ok
+  end
+
+  describe "move 8: an adapter that only says ok" do
+    test "each callback with a literal ok fails, and the message gives the honest answer" do
+      assert %{checked: 1, violations: [put, delete], exceptions: []} = StubbedAdapters.report([StubStore, Plain])
+      assert put =~ "wrong_moves_test.exs:"
+      assert put =~ "SamenCore.WrongMovesTest.StubStore.put/3 answers a literal ok"
+      assert put =~ "{:error, :not_implemented}"
+      assert delete =~ "StubStore.delete/2"
+    end
+
+    test "a written reason clears the clause and is reported; one above a clause that works fails" do
+      assert %{violations: [stale], exceptions: [why]} = StubbedAdapters.report([ExplainedStore])
+      assert why =~ "ExplainedStore.delete/2: this store keeps nothing"
+      assert stale =~ "stands above no callback that answers a literal ok"
+    end
+
+    test "a callback whose ok means nothing to do is not judged, the work beside it is" do
+      assert %{violations: [v]} = StubbedAdapters.report([Handler])
+      assert v =~ "Handler.on_approve/2"
+    end
+
+    test "an adapter whose source cannot be read fails" do
+      {:module, module, _, _} =
+        Module.create(SamenCore.WrongMovesTest.Generated, quote do
+          @behaviour Samen.WideEvent.Sink
+          def handle_event(_, _), do: :ok
+          def name, do: :generated
+        end, file: "/nowhere/generated.ex", line: 1)
+
+      assert [v] = StubbedAdapters.report([module]).violations
+      assert v =~ "could not be read"
+    end
+
+    test "the framework's own file stores, which do their work or refuse, pass" do
+      assert %{checked: 2, violations: []} = StubbedAdapters.report([Samen.Files.Storage.S3, Samen.Files.Storage.Local])
     end
   end
 end

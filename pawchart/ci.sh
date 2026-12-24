@@ -174,6 +174,18 @@ echo "--- step 13d/17: mix samen.verify.resources (no ungoverned resource)"
 mix samen.verify.resources
 echo "    PASSED"
 
+# 13e. A callback of a framework behaviour (a delivery provider, a file store, ...) whose whole body is a literal ok reports
+#      work it did not do. An exception is a comment above the clause: `# adapter-ok: <why>`.
+echo "--- step 13e/17: mix samen.verify.adapters (no adapter that only says ok)"
+mix samen.verify.adapters
+echo "    PASSED"
+
+# 13f. Every route comes from a framework macro, asks who is there before it answers, or is public with a written reason in
+#      `config :samen_core, :public_routes`.
+echo "--- step 13f/17: mix samen.verify.routes (no open route without a reason)"
+mix samen.verify.routes
+echo "    PASSED"
+
 # 14. C7 no_pii_columns (token-blind aggregate plane).
 echo "--- step 14/17: mix samen.verify.no_pii_columns"
 mix samen.verify.no_pii_columns

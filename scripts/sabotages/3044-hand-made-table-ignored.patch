@@ -1,0 +1,19 @@
+# SABOTAGE: A table made with a plain create table passes the catalog check.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/verify_catalog_parity_test.exs
+# MUST_FAIL: a table no resource declares is named with the ways out; a partition of it and the framework's tables are not
+diff --git a/samen_core/lib/mix/tasks/samen.verify.catalog_parity.ex b/samen_core/lib/mix/tasks/samen.verify.catalog_parity.ex
+index ea49ce5a..4639763a 100644
+--- a/samen_core/lib/mix/tasks/samen.verify.catalog_parity.ex
++++ b/samen_core/lib/mix/tasks/samen.verify.catalog_parity.ex
+@@ -148,7 +148,7 @@ defmodule Mix.Tasks.Samen.Verify.CatalogParity do
+       """)
+ 
+     known = MapSet.union(managed_table_names(repo), MapSet.new([migration_table(repo) | Samen.Schema.TableCoverage.framework_tables()]))
+-    for [table] <- rows, table not in known, do: table
++    for [table] <- rows, table not in known, table == nil, do: table
+   end
+ 
+   defp migration_table(repo), do: Keyword.get(repo.config(), :migration_source, "schema_migrations")

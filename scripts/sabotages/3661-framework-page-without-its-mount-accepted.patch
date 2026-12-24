@@ -1,0 +1,19 @@
+# SABOTAGE: A framework page mounted by hand, outside the macro that gates it, passes.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/route_governance_test.exs
+# MUST_FAIL: a page without a gate is open
+diff --git a/samen_core/lib/samen/lint/route_governance.ex b/samen_core/lib/samen/lint/route_governance.ex
+index ee8ae055..05f5782e 100644
+--- a/samen_core/lib/samen/lint/route_governance.ex
++++ b/samen_core/lib/samen/lint/route_governance.ex
+@@ -79,7 +79,7 @@ defmodule Samen.Lint.RouteGovernance do
+     extra = Map.get(session, :extra, %{})
+     page_gates = @page_gates ++ gates
+ 
+-    (framework?(page) and mounted?(extra)) or
++    (framework?(page) and is_map(extra)) or
+       hooked?(Map.get(extra, :on_mount, []), page_gates) or
+       hooked?(page_hooks(page), page_gates) or
+       resolves_org?(page) or

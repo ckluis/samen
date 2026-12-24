@@ -7,6 +7,8 @@ defmodule Mix.Tasks.Samen.Gen.Agent do
   emits the `use Samen.AI.Agent` definition and its `Samen.AgentCase` proof, and the vertical
   mounts the surfaces with one `samen_ai_routes` router call.
 
+  It refuses to write over an agent that already exists, and then changes nothing.
+
   An agent definition owns no table and reserves no abbrev. The FIRST agent of an app also
   installs what every agent runs on (`Samen.Gen.AgentInstall`): `Samen.AI.Domain` in both domain
   lists, the `:samen_ai_*_repo` keys, the `ai_agent_write` approval kind and `approver_membership`
@@ -45,6 +47,7 @@ defmodule Mix.Tasks.Samen.Gen.Agent do
 
     spec = Agent.build_spec(opts)
     Agent.validate!(spec)
+    Agent.refuse_overwrite!(spec)
     # Planned before anything is written: a config the installation cannot edit refuses the whole command.
     plan = AgentInstall.plan!(spec)
     [agent_path, test_path] = Agent.write!(spec)
