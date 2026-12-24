@@ -1,0 +1,18 @@
+# SABOTAGE: the conversion makes every workflow look edited
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/convert_test.exs
+# MUST_FAIL: stores the steps of every workflow and changes no column the release before reads
+diff --git a/samen_core/lib/samen/automation/convert.ex b/samen_core/lib/samen/automation/convert.ex
+index dc7856da..dba3a886 100644
+--- a/samen_core/lib/samen/automation/convert.ex
++++ b/samen_core/lib/samen/automation/convert.ex
+@@ -151,7 +151,6 @@ defmodule Samen.Automation.Convert do
+       workflow
+       |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+       |> Ash.Changeset.force_change_attributes(%{steps: steps, steps_from_digest: Steps.flat_digest(workflow)})
+-      |> Ash.Changeset.atomic_update(:updated_at, Ash.Expr.expr(updated_at))
+ 
+     changeset =
+       if digest,
