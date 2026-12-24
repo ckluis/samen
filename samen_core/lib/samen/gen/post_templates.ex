@@ -350,7 +350,7 @@ defmodule Samen.Gen.PostTemplates do
       use Samen.RedPath, repo: <%= module %>.Repo
 
       alias <%= resource_module %>, as: Resource
-      alias <%= module %>.Operator.Org
+      alias <%= identity %>.Org
 
       policy_matrix(
         resource: Resource,
@@ -393,7 +393,7 @@ defmodule Samen.Gen.PostTemplates do
       use Samen.RedPath, repo: <%= module %>.Repo
 
       alias <%= resource_module %>, as: Resource
-      alias <%= module %>.Operator.Org
+      alias <%= identity %>.Org
 
       rbac_role_model()
 
@@ -424,7 +424,7 @@ defmodule Samen.Gen.PostTemplates do
       use Samen.RedPath, repo: <%= module %>.Repo
 
       alias <%= resource_module %>, as: Resource
-      alias <%= module %>.Operator.Org
+      alias <%= identity %>.Org
 
       vault_routing(
         resource: Resource,
@@ -1552,7 +1552,7 @@ defmodule Samen.Gen.PostTemplates do
         end)
 
         user =
-          <%= module %>.Operator.User
+          <%= identity %>.User
           |> Ash.Changeset.for_create(
             :create,
             %{org_id: @org, handle: "armed-#{System.unique_integer([:positive])}", status: "active"},
@@ -1561,7 +1561,7 @@ defmodule Samen.Gen.PostTemplates do
           |> Ash.create!()
 
         membership =
-          <%= module %>.Operator.Membership
+          <%= identity %>.Membership
           |> Ash.Changeset.for_create(
             :create,
             %{org_id: @org, user_id: user.id, role: role, status: "active"},

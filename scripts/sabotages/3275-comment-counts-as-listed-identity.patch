@@ -1,0 +1,19 @@
+# SABOTAGE: A comment that names Identity counts as listing it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_field_test.exs
+# MUST_FAIL: the tests of a resource name the people the app has: the framework's, the app's own mount, or its operator namespace
+diff --git a/samen_core/lib/samen/gen/app_source.ex b/samen_core/lib/samen/gen/app_source.ex
+index 7be93fb2..5690278d 100644
+--- a/samen_core/lib/samen/gen/app_source.ex
++++ b/samen_core/lib/samen/gen/app_source.ex
+@@ -40,7 +40,7 @@ defmodule Samen.Gen.AppSource do
+     operator = Path.join(app_dir, "lib/#{Macro.underscore(app_module)}/operator.ex")
+ 
+     cond do
+-      lists_identity?(Path.join(app_dir, "config/config.exs")) -> "Samen.Scopes.Identity"
++      lists_identity?(Path.join(app_dir, "config/config.exs")) or File.read(Path.join(app_dir, "config/config.exs")) |> elem(1) |> to_string() =~ "Samen.Scopes.Identity" -> "Samen.Scopes.Identity"
+       File.exists?(operator) and File.read!(operator) =~ "use Samen.Scopes.Identity" -> "#{app_module}.Operator"
+       true -> nil
+     end

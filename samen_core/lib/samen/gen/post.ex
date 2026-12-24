@@ -47,8 +47,8 @@ defmodule Samen.Gen.Post do
       (policy matrix + masked-by-default PII, RBAC admin-gate red path, vault
       routing, catalog-parity red path) + a per-resource `anti_tautology_probe.exs`.
 
-  The four files target the app's `<App>.Operator.{Org,User,Membership}` mount (the
-  `--web` default app's Identity substrate) as the org anchor / RBAC subjects — the
+  The four files target the app's `{Org,User,Membership}` (the framework's Identity, or the
+  app's own mount of it: `Samen.Gen.AppSource.identity/2`) as the org anchor / RBAC subjects — the
   same substrate the flagship probe boots against.
 
   ## Fail-closed
@@ -61,6 +61,7 @@ defmodule Samen.Gen.Post do
   """
 
   alias Samen.Gen.App
+  alias Samen.Gen.AppSource
   alias Samen.Gen.FieldFiles
   alias Samen.Gen.FieldSpec
   alias Samen.Gen.FieldTypeMenu
@@ -476,6 +477,7 @@ defmodule Samen.Gen.Post do
   def resource_bindings(%ResourceSpec{} = s) do
     %{
       "module" => s.app_module,
+      "identity" => AppSource.identity(s.app_dir, s.app_module) || "#{s.app_module}.Operator",
       "otp_app" => to_string(s.otp_app),
       "scope" => s.scope,
       "scope_module" => s.scope_module,
