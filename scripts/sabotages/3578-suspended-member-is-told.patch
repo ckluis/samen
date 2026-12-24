@@ -1,0 +1,19 @@
+# SABOTAGE: a suspended member is told of a decision
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_runs_test.exs
+# MUST_FAIL: goes to the active members who hold the role, and no other
+diff --git a/samen_core/lib/samen/automation/notices.ex b/samen_core/lib/samen/automation/notices.ex
+index 45c50f64..2d866e3e 100644
+--- a/samen_core/lib/samen/automation/notices.ex
++++ b/samen_core/lib/samen/automation/notices.ex
+@@ -82,7 +82,7 @@ defmodule Samen.Automation.Notices do
+         roles = Enum.filter(Role.all(), &Role.at_least?(&1, role))
+ 
+         membership
+-        |> Ash.Query.filter(org_id == ^org_id and role in ^roles and status == "active")
++        |> Ash.Query.filter(org_id == ^org_id and role in ^roles)
+         |> Ash.Query.ensure_selected([:user_id])
+         |> Ash.Query.sort(:id)
+         |> Ash.Query.limit(@most_told)

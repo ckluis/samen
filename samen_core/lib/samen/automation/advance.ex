@@ -145,8 +145,8 @@ defmodule Samen.Automation.Advance do
   defp loaded(run) do
     if Enum.any?([run.org_id, run.definition], &is_struct(&1, Ash.NotLoaded)) do
       # authz-scope: the engine's own read of the run it moves, by its id
-      case Ash.load(run, [:org_id, :definition], reuse_values?: true, authorize?: false) do
-        {:ok, run} -> {:ok, run}
+      case Ash.get(run.__struct__, run.id, load: [:org_id, :definition], authorize?: false) do
+        {:ok, row} -> {:ok, %{run | org_id: row.org_id, definition: row.definition}}
         {:error, reason} -> refused(run, reason)
       end
     else
@@ -234,7 +234,7 @@ defmodule Samen.Automation.Advance do
       |> Map.merge(if(opts[:open_key], do: %{open_key: opts[:open_key]}, else: %{}))
 
     run
-    |> Ash.Changeset.for_update(:advance, params, authorize?: false)
+    |> Ash.Changeset.for_update(:advance, params)
     |> Ash.update(authorize?: false)
     |> with_org(run)
   end
@@ -261,8 +261,7 @@ defmodule Samen.Automation.Advance do
         cause: move.cause,
         actor_id: move.opts[:actor_id],
         note: move.opts[:note]
-      },
-      authorize?: false
+      }
     )
     |> Ash.create(authorize?: false)
   end

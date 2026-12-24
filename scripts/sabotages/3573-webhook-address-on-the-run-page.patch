@@ -1,0 +1,19 @@
+# SABOTAGE: the page of a run shows the address of a webhook
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_runs_test.exs
+# MUST_FAIL: names the host of a webhook and never its address, also for a run of the earlier format
+diff --git a/samen_web/lib/samen/web/automation/run_text.ex b/samen_web/lib/samen/web/automation/run_text.ex
+index e7c06d83..a483c231 100644
+--- a/samen_web/lib/samen/web/automation/run_text.ex
++++ b/samen_web/lib/samen/web/automation/run_text.ex
+@@ -59,7 +59,7 @@ defmodule Samen.Web.Automation.RunText do
+ 
+   defp host(%{"url_host" => host}) when is_binary(host), do: host
+   # A definition pinned by an earlier release holds the address.
+-  defp host(%{"url" => url}) when is_binary(url), do: with({:ok, %URI{host: host}} <- URI.new(url), do: host, else: (_ -> nil))
++  defp host(%{"url" => url}) when is_binary(url), do: with({:ok, %URI{host: host}} <- URI.new(url), do: host && url, else: (_ -> nil))
+   defp host(_none), do: nil
+ 
+   @doc "Why a run failed or was skipped, in words; `nil` when there is no reason."

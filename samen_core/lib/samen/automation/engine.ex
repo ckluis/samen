@@ -48,6 +48,7 @@ defmodule Samen.Automation.Engine do
 
   alias Samen.Automation.{
     Advance,
+    AskWorker,
     Breaker,
     Compile,
     Condition,
@@ -380,7 +381,7 @@ defmodule Samen.Automation.Engine do
     with {:ok, key} <- one_of_its_record(definition, wf, args),
          {:ok, waits} <- waits(run_row, Advance.start(), definition, args) do
       waits = if match?({:ok, {:waiting, _key}}, Advance.target(run_row, Advance.start())), do: waits, else: Map.put(waits, :lease_until, lease())
-      run_row |> advance(Advance.start(), :engine, [next_job: fn _ -> nil end, waits: waits, open_key: key], args) |> entered(run_row)
+      run_row |> advance(Advance.start(), :engine, [next_job: &ask_job/1, waits: waits, open_key: key], args) |> entered(run_row)
     else
       {:refused, reason} -> {:skip, reason}
       refusal -> refusal
@@ -795,7 +796,12 @@ defmodule Samen.Automation.Engine do
     |> StepWorker.new()
   end
 
-  defp next_job(_ended, _args), do: nil
+  defp next_job(run_row, _args), do: ask_job(run_row)
+
+  # A run that begins to wait for a person says so to those who can decide.
+  defp ask_job(%{state: :waiting, assignee_id: nil, assignee_role: nil}), do: nil
+  defp ask_job(%{state: :waiting} = run_row), do: AskWorker.new(%{"run_id" => run_row.id, "seq" => run_row.step_seq, "org_id" => run_row.org_id})
+  defp ask_job(_runs_or_ended), do: nil
 
   defp fire(actions, wf, definition, subject_map, owner, args, visit) do
     ctx = %Context{

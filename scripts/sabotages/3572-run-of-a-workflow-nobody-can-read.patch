@@ -1,0 +1,27 @@
+# SABOTAGE: a run is listed whose workflow the person cannot read
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_runs_test.exs
+# MUST_FAIL: leaves out the runs of a workflow the person cannot read, also when the policy of the run would let them
+diff --git a/samen_web/lib/samen/web/automation/run_reads.ex b/samen_web/lib/samen/web/automation/run_reads.ex
+index 1b3c8409..9bb51468 100644
+--- a/samen_web/lib/samen/web/automation/run_reads.ex
++++ b/samen_web/lib/samen/web/automation/run_reads.ex
+@@ -83,7 +83,6 @@ defmodule Samen.Web.Automation.RunReads do
+         |> Mount.resource(Run)
+         |> Ash.Query.new()
+         |> narrow.()
+-        |> Ash.Query.filter(^of_workflow_where(workflow, Ash.Expr.expr(id == parent(workflow_id))))
+         |> then(fn query ->
+           named = of_workflow_where(workflow, Ash.Expr.expr(id == parent(workflow_id) and contains(string_downcase(name), ^typed)))
+           if typed == "", do: query, else: Ash.Query.filter(query, state in ^states or ^named)
+@@ -93,7 +92,7 @@ defmodule Samen.Web.Automation.RunReads do
+ 
+       ids = page.items |> Enum.map(& &1.workflow_id) |> Enum.uniq()
+       workflows = workflow |> Ash.Query.filter(id in ^ids) |> Ash.Query.limit(max(length(ids), 1)) |> Ash.read!(scope: scope) |> Map.new(&{&1.id, &1})
+-      %{page | items: for(run <- page.items, wf = workflows[run.workflow_id], do: %{id: run.id, run: run, workflow: wf})}
++      %{page | items: for(run <- page.items, wf = Map.get(workflows, run.workflow_id, %{id: run.workflow_id, name: "?"}), do: %{id: run.id, run: run, workflow: wf})}
+     end)
+   end
+ 

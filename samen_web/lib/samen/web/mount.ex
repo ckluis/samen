@@ -270,7 +270,7 @@ defmodule Samen.Web.Mount do
     fleet_namespace fleet_cockpit
     ai_path ai_crm_resource ai_aggregate_resource
     signup_path verify_path confirm_code_path reset_path invite_path totp_path totp_issuer
-    work_path work_logo_style
+    work_path work_logo_style runs_of_workflow
     __principal__
   )a
 
