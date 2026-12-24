@@ -367,14 +367,14 @@ defmodule SamenCore.Support.AutomationCorpus.Cases do
     ]
   end
 
-  # The undo order is the recorded one: the action that ran first is undone first.
+  # Undo runs in reverse (ADR-039 §5.1): the action that ran last is undone first.
   defp failures do
     [
       %{
         name: "a failure undoes the finished actions and runs none after it",
         actions: [probe("a"), probe("b"), probe("c", %{"answer" => "error"}), probe("d")],
         expect: %{
-          trace: [{:run, "a", 0}, {:run, "b", 1}, {:run, "c", 2}, {:undo, "a", "a"}, {:undo, "b", "b"}],
+          trace: [{:run, "a", 0}, {:run, "b", 1}, {:run, "c", 2}, {:undo, "b", "b"}, {:undo, "a", "a"}],
           log: [failed_line("write_failed")],
           runs: [failed(:write_failed, [stopped(2, "corpus_probe", "write_failed")])]
         }
@@ -428,7 +428,7 @@ defmodule SamenCore.Support.AutomationCorpus.Cases do
         name: "an undo that fails is on the run and does not stop the others",
         actions: [probe("a", %{"undo" => "error"}), probe("b"), probe("c", %{"answer" => "error"})],
         expect: %{
-          trace: [{:run, "a", 0}, {:run, "b", 1}, {:run, "c", 2}, {:undo, "a", "a"}, {:undo, "b", "b"}],
+          trace: [{:run, "a", 0}, {:run, "b", 1}, {:run, "c", 2}, {:undo, "b", "b"}, {:undo, "a", "a"}],
           log: [failed_line("write_failed")],
           runs: [failed(:write_failed, [not_undone(0), stopped(2, "corpus_probe", "write_failed")])]
         }
@@ -437,7 +437,7 @@ defmodule SamenCore.Support.AutomationCorpus.Cases do
         name: "an undo that raises is reported, is on the run and does not stop the others",
         actions: [probe("a", %{"undo" => "raise"}), probe("b"), probe("c", %{"answer" => "error"})],
         expect: %{
-          trace: [{:run, "a", 0}, {:run, "b", 1}, {:run, "c", 2}, {:undo, "a", "a"}, {:undo, "b", "b"}],
+          trace: [{:run, "a", 0}, {:run, "b", 1}, {:run, "c", 2}, {:undo, "b", "b"}, {:undo, "a", "a"}],
           log: ["error [Samen.Core] write failed write=compile_undo org=0c000000-0000-4000-8000-000000000001 cause=RuntimeError", failed_line("write_failed")],
           runs: [failed(:write_failed, [not_undone(0), stopped(2, "corpus_probe", "write_failed")])]
         }
