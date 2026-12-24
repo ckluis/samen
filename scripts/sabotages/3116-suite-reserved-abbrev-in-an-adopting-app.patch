@@ -1,0 +1,19 @@
+# SABOTAGE: An app that adopts its tables may compile a resource on the reserved abbrev, beside its rows
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/names_test.exs
+# MUST_FAIL: in a new app, and nobody
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index f4481e83..ffa49371 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -122,7 +122,7 @@ defmodule Samen.Suite.Names do
+       former = inspect(Module.concat(from, last))
+       mapped? = Enum.any?(config[:prefixes] || [], fn {role, prefix} -> prefix == abbrev and resource_module(suite, role) == module end)
+ 
+-      if mapped? and registry[abbrev] == former do
++      if (mapped? and registry[abbrev] == former) or reserved[abbrev] == inspect(module) do
+         :ok
+       else
+         {:error,

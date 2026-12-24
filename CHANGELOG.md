@@ -28,6 +28,26 @@ All notable changes to Samen are recorded here. The format follows
 - driftwood writes the run log and has the reminder and escalation actions wired.
 - Upgrading an app: step D51 of `docs/upgrade/from-v0.1.0.md`.
 
+### Added: fields of your own on a framework resource
+
+- `config :samen_core, :operator_fields` adds fields to any resource of the framework: money, text, number, date, yes or no, a closed list, and the other types of the generator's menu. Each has its own column, and its name starts with `x_`, a prefix no framework attribute may use.
+- Every field says where its value is kept: `vault:`, or `not_personal:` with a reason. Without one of the two the resource does not compile. A vaulted field is masked per plane, is in the subject's export, and is unreadable after an erasure. An e-mail address, a phone number and a postal address are always vaulted.
+- The primary create and update accept the fields. No page, API, help, MCP tool or webhook of the framework shows them. A resource that holds sign-in data takes none.
+- `mix samen.gen.operator_fields` writes the migration and prints the two-person clearance a clear text or date field needs. An app whose database lacks a declared column does not start; the message, `/readyz`, `mix samen.doctor --db` and `mix samen.schema.status` name the field and the column.
+
+Upgrading an app: step D32 of `docs/upgrade/from-v0.1.0.md`.
+
+### Added: names for the framework's suites
+
+This is the groundwork for scopes that become domains of the framework (ADR-058). No scope has moved, and an app changes nothing.
+
+- An app that already has a suite's tables keeps their names. `config :samen_core, <Suite>, adopted_from: MyApp.Operator, prefixes: [...]` says which module they came from and which abbrevs they use; the framework's resources compile against them. A map that leaves a resource out stops the build, and the error prints the block to write.
+- A framework resource may use the abbrev of the app's module it was adopted from, or its reserved abbrev in an app that adopts nothing. Every other use of a registered abbrev is refused as before.
+- The schema step that moves a suite records the map in `samen_schema_version`. An app whose build, config and database do not name the same tables does not start, and the message gives both values. `/readyz`, `mix samen.doctor --db` and `mix samen.schema.status` say the same.
+- A row or an old migration that names a replaced module finds the framework's resource: search registrations, workflows and their queued events, embeddings, approvals of gated actions, record references and the catalog.
+
+Upgrading an app: step D31 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: a managed key store in the database, not yet for production
 
 A second key store beside the file store is being built (ADR-057): each person's key stays random and per person, is kept in the app's database, and is wrapped under a master key that is not. The file store stays as it is, and an app that does nothing changes nothing.

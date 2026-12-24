@@ -1,0 +1,19 @@
+# SABOTAGE: A workflow saved under the former module is not captured for the suite's resource
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/former_names_test.exs
+# MUST_FAIL: a workflow saved under the former module fires for the suite
+diff --git a/samen_core/lib/samen/automation/event_capture.ex b/samen_core/lib/samen/automation/event_capture.ex
+index a981e319..720ebf39 100644
+--- a/samen_core/lib/samen/automation/event_capture.ex
++++ b/samen_core/lib/samen/automation/event_capture.ex
+@@ -146,7 +146,7 @@ defmodule Samen.Automation.EventCapture do
+ 
+     workflow_mod
+     |> filter(org_id == ^org_id)
+-    |> filter(resource_key in ^resource_keys)
++    |> filter(resource_key == ^hd(resource_keys))
+     |> filter(trigger_kind == :resource_event)
+     |> filter(event == ^event)
+     |> filter(status == :active)

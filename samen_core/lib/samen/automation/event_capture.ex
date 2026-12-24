@@ -141,9 +141,12 @@ defmodule Samen.Automation.EventCapture do
   defp active_match?(workflow_mod, org_id, resource_key, event) do
     import Ash.Query
 
+    # a workflow saved under the module a framework suite replaced still watches this resource
+    resource_keys = Samen.Suite.Names.names_of(resource_key)
+
     workflow_mod
     |> filter(org_id == ^org_id)
-    |> filter(resource_key == ^resource_key)
+    |> filter(resource_key in ^resource_keys)
     |> filter(trigger_kind == :resource_event)
     |> filter(event == ^event)
     |> filter(status == :active)

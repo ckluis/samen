@@ -1,0 +1,19 @@
+# SABOTAGE: A name stored in a row creates an atom
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/names_test.exs
+# MUST_FAIL: and text from a row creates no atom
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index f4481e83..d3d3c90f 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -179,7 +179,7 @@ defmodule Samen.Suite.Names do
+   @doc "The loaded module a stored name means now, or `:error`. Never creates an atom from the stored text."
+   @spec resolve(term()) :: {:ok, module()} | :error
+   def resolve(name) when is_binary(name) do
+-    module = String.to_existing_atom("Elixir." <> current_name(name))
++    module = String.to_atom("Elixir." <> current_name(name))
+     if Code.ensure_loaded?(module), do: {:ok, module}, else: :error
+   rescue
+     ArgumentError -> :error

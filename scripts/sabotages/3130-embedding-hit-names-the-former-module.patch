@@ -1,0 +1,19 @@
+# SABOTAGE: A search hit names the module the app deleted
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/former_names_test.exs
+# MUST_FAIL: a vector stored under the former module is found under the current name
+diff --git a/samen_core/lib/samen/ai/embeddings.ex b/samen_core/lib/samen/ai/embeddings.ex
+index add401f2..5afe74e3 100644
+--- a/samen_core/lib/samen/ai/embeddings.ex
++++ b/samen_core/lib/samen/ai/embeddings.ex
+@@ -555,7 +555,7 @@ defmodule Samen.AI.Embeddings do
+         {:ok,
+          Enum.map(rows, fn [res, sid, field, snippet, dist] ->
+            %Hit{
+-             source_resource: Samen.Suite.Names.current_name(res),
++             source_resource: res,
+              source_id: sid,
+              field: field,
+              snippet: snippet,

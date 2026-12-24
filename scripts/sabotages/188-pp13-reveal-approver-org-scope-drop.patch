@@ -10,12 +10,13 @@
 # MUST_FAIL: a different org sees NONE of another org
 # APPLY: git apply scripts/sabotages/188-pp13-reveal-approver-org-scope-drop.patch
 diff --git a/samen_core/lib/samen/approvals.ex b/samen_core/lib/samen/approvals.ex
+index 2a746738..7187883f 100644
 --- a/samen_core/lib/samen/approvals.ex
 +++ b/samen_core/lib/samen/approvals.ex
-@@ -165,7 +165,7 @@ defmodule Samen.Approvals do
+@@ -195,7 +195,7 @@ defmodule Samen.Approvals do
        query =
          res
-         |> Ash.Query.filter(state == :pending and kind == ^kind)
+         |> Ash.Query.filter(state == :pending and kind in ^Registry.names_of(kind))
 -        |> org_filter(org_id)
 +        |> tap(fn _ -> org_id end)
          |> Ash.Query.sort(requested_at: :asc)

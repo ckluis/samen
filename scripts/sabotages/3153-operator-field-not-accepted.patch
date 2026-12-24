@@ -1,0 +1,19 @@
+# SABOTAGE: The primary create and update do not accept the operator fields
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/declaration_test.exs
+# MUST_FAIL: the primary create and update accept the fields
+diff --git a/samen_core/lib/samen/transformers/operator_fields_accept.ex b/samen_core/lib/samen/transformers/operator_fields_accept.ex
+index 0c2d87c6..10457c73 100644
+--- a/samen_core/lib/samen/transformers/operator_fields_accept.ex
++++ b/samen_core/lib/samen/transformers/operator_fields_accept.ex
+@@ -23,7 +23,7 @@ defmodule Samen.Transformers.OperatorFieldsAccept do
+ 
+     {:ok,
+      Enum.reduce(actions, dsl_state, fn action, dsl_state ->
+-       Transformer.replace_entity(dsl_state, [:actions], %{action | accept: action.accept ++ names}, &(&1.name == action.name and &1.type == action.type))
++       Transformer.replace_entity(dsl_state, [:actions], %{action | accept: action.accept}, &(&1.name == action.name and &1.type == action.type))
+      end)}
+   end
+ end
