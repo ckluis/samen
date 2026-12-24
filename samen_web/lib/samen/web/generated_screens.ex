@@ -12,6 +12,8 @@ defmodule Samen.Web.GeneratedScreens do
 
   import ExUnit.Assertions
 
+  require Ash.Query
+
   alias Samen.RedPath
 
   @doc """
@@ -128,10 +130,10 @@ defmodule Samen.Web.GeneratedScreens do
     view = Keyword.fetch!(opts, view)
     org_id = Ash.UUID.generate()
     form = opts[:resource] |> Samen.Factory.attrs(org_id) |> Map.delete(:org_id) |> Map.new(fn {k, v} -> {to_string(k), v} end)
-    count = fn -> opts[:resource] |> Ash.Query.ensure_selected([:org_id]) |> Ash.read!(authorize?: false) |> Enum.count(&(&1.org_id == org_id)) end
+    count = fn -> opts[:resource] |> Ash.Query.filter(org_id == ^org_id) |> Ash.read!(authorize?: false) |> length() end
 
     open = fn ->
-      {socket, membership} = opts |> person!(org_id) |> then(fn {ref, m} -> {Phoenix.Component.assign(mount!(view, %{"org" => org_id}), samen_principal_ref: ref), m} end)
+      {socket, membership} = opts |> person!(org_id, :admin) |> then(fn {ref, m} -> {Phoenix.Component.assign(mount!(view, %{"org" => org_id}), samen_principal_ref: ref), m} end)
       Application.put_env(opts[:otp_app], :auth_required?, true)
       {socket, membership}
     end
@@ -191,15 +193,15 @@ defmodule Samen.Web.GeneratedScreens do
   # What the page calls each entry a reference points at: its name, or the start of its id.
   defp titles(record, opts) do
     for {field, target} <- opts[:refs] || [] do
-      id = Map.fetch!(record, field)
-      [entry] = target |> Ash.read!(authorize?: false) |> Enum.filter(&(&1.id == id))
+      entry = Ash.get!(target, Map.fetch!(record, field), authorize?: false)
       {field, Samen.UI.Value.title(entry, opts[:ref_titles][field])}
     end
   end
 
-  defp person!(opts, org_id) do
+  # A person with a membership of the organisation; the screen resolves their role from it, as for a real session.
+  defp person!(opts, org_id, role) do
     user = Samen.Factory.create!(opts[:user], %{org_id: org_id, handle: "p-#{System.unique_integer([:positive])}", status: "active"}, authorize?: false)
-    membership = Samen.Factory.create!(opts[:membership], %{org_id: org_id, user_id: user.id, role: :admin, status: "active"}, authorize?: false)
+    membership = Samen.Factory.create!(opts[:membership], %{org_id: org_id, user_id: user.id, role: role, status: "active"}, authorize?: false)
     {{:user, user.id}, membership}
   end
 

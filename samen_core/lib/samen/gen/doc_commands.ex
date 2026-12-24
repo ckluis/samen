@@ -239,13 +239,13 @@ defmodule Samen.Gen.DocCommands do
         id: :gen_resource_fields,
         match: fn argv ->
           match?(["mix", "samen.gen.resource", <<c, _::binary>>, _field | _] when c in ?A..?Z, argv) and
-            Enum.all?(~w(--scope --abbrev), &(&1 in argv)) and description_given?(argv) and fields_parse?(argv)
+            Enum.all?(~w(--scope --abbrev), &(&1 in argv)) and description_given?(argv) and fields_typed?(argv)
         end,
         evidence: [{:post_probe, "samen.gen.resource Bill number:string:required"}]
       },
       %{
         id: :gen_field,
-        match: fn argv -> match?(["mix", "samen.gen.field", <<c, _::binary>>, _field] when c in ?A..?Z, argv) and fields_parse?(argv) end,
+        match: fn argv -> match?(["mix", "samen.gen.field", <<c, _::binary>>, _field] when c in ?A..?Z, argv) and fields_typed?(argv) end,
         evidence: [{:post_probe, ~s(run!.(["samen.gen.field" | args])}]
       },
       %{
@@ -378,11 +378,12 @@ defmodule Samen.Gen.DocCommands do
     |> Enum.any?(fn [flag, value] -> flag == "--description" and String.trim(value) != "" end)
   end
 
-  # The field specs of a documented command are ones the generator accepts.
-  defp fields_parse?(argv) do
-    argv |> Enum.drop(3) |> Enum.take_while(&(not String.starts_with?(&1, "--"))) |> Samen.Gen.FieldSpec.parse_all!() != []
-  rescue
-    ArgumentError -> false
+  # The fields of a documented command are `name:type` with a type the generator has.
+  defp fields_typed?(argv) do
+    argv
+    |> Enum.drop(3)
+    |> Enum.take_while(&(not String.starts_with?(&1, "--")))
+    |> Enum.all?(fn field -> field |> String.split(":") |> Enum.at(1) |> Kernel.in(Samen.Gen.FieldSpec.types()) end)
   end
 
   defp parse_flag_pairs([], acc), do: {:ok, acc}

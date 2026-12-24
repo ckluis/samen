@@ -64,6 +64,8 @@ defmodule Samen.RedPath do
   import ExUnit.Assertions
   import Ecto.Query, only: [from: 2]
 
+  require Ash.Query
+
   @orgless_actor %{id: "nobody", org_id: nil, role: :member}
 
   # `Samen.Vault.generate_token/0` is EXACTLY `"vt_" <> (16 random bytes,
@@ -679,7 +681,7 @@ defmodule Samen.RedPath do
   @doc "Read the record as its organisation's admin and compare every field of `given` with what the type makes of it."
   def assert_fields_read_back!(resource, id, org_id, given) do
     actor = %{id: Ash.UUID.generate(), org_id: org_id, role: :admin, plane: :tenant}
-    [read] = resource |> Ash.Query.ensure_selected(Map.keys(given)) |> Ash.read!(actor: actor) |> Enum.filter(&(&1.id == id))
+    [read] = resource |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected(Map.keys(given)) |> Ash.read!(actor: actor)
     vaulted = resource |> Samen.Pii.Info.fields() |> Enum.map(& &1.name)
 
     for {name, text} <- given do
@@ -700,7 +702,7 @@ defmodule Samen.RedPath do
   def assert_fields_per_plane!(repo, resource, id, plaintexts) do
     names = Map.keys(plaintexts)
     # No plane at all: the values are masked, still to be resolved.
-    [record] = resource |> Ash.Query.ensure_selected(names) |> Ash.read!(authorize?: false) |> Enum.filter(&(&1.id == id))
+    [record] = resource |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected(names) |> Ash.read!(authorize?: false)
     operator = Samen.MaskingCase.resolve_on_plane(record, resource, :operator, repo: repo)
     tenant = Samen.MaskingCase.resolve_on_plane(record, resource, :tenant, repo: repo)
 
