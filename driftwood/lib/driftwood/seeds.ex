@@ -1355,21 +1355,24 @@ defmodule Driftwood.Seeds do
       |> Ash.exists?(authorize?: false)
 
     unless seeded? do
+      owner_id = workflow_owner(org_id)
+
+      # Written as that person, so the rules of a save judge the example like any other workflow.
       Driftwood.Automation.Workflow
       |> Ash.Changeset.for_create(
         :create,
         %{
           org_id: org_id,
-          owner_id: workflow_owner(org_id),
+          owner_id: owner_id,
           name: @workflow_name,
           status: :active,
           trigger_kind: :manual,
           resource_key: inspect(Driftwood.Crm.Company),
           steps: workflow_steps()
         },
-        authorize?: false
+        scope: Samen.Scope.new(%{id: owner_id, org_id: org_id, role: :admin})
       )
-      |> Ash.create!(authorize?: false)
+      |> Ash.create!()
     end
 
     :ok
@@ -1407,14 +1410,7 @@ defmodule Driftwood.Seeds do
         user_id
 
       [] ->
-        person = Samen.Factory.person("Dana", "Whitfield", email: "dana.whitfield@example.com")
-        user = Samen.Factory.create!(Samen.Scopes.Identity.User, Map.merge(%{org_id: org_id, handle: "dana", status: "active"}, person), authorize?: false)
-
-        Samen.Scopes.Identity.Membership
-        |> Ash.Changeset.for_create(:create, %{org_id: org_id, user_id: user.id, role: :admin, status: "active"}, authorize?: false)
-        |> Ash.create!()
-
-        user.id
+        Driftwood.OperatorSeeds.seed_member(org_id, "dana", Samen.Factory.person("Dana", "Whitfield", email: "dana.whitfield@example.com"), :admin).id
     end
   end
 
