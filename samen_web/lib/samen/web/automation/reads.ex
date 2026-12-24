@@ -53,9 +53,11 @@ defmodule Samen.Web.Automation.Reads do
 
   require Ash.Query
 
-  alias Samen.Automation.{Action, NonPiiPredicates, Steps}
-  alias Samen.Web.Mount
+  alias Samen.Automation.{Action, EventSources, NonPiiPredicates, Steps}
+  alias Samen.Web.Automation.RunReads
+  alias Samen.Web.{CurrentOrg, Mount}
   alias Samen.Web.Reads.Guard
+  alias Samen.Web.Settings.Members
 
   @unavailable_copy "We couldn't load this workflow right now. Nothing was changed — try again."
 
@@ -185,54 +187,6 @@ defmodule Samen.Web.Automation.Reads do
   end
 
   @doc """
-  Add ONE condition to a workflow's bounded `conditions` list, through the SAME
-  `:update` action — so `NonPiiPredicates` runs on the write REGARDLESS of whether
-  `attribute` came from the eligible-names `<select>` or a forged event payload
-  (the red-path proof this module exists to make possible). `{:ok, workflow}` or
-  `{:error, message}` (the refusal message on an ineligible attribute).
-  """
-  def add_condition(mount, scope, id, condition) when is_map(condition) do
-    with_workflow(mount, scope, id, fn wf ->
-      update_workflow(mount, scope, id, %{conditions: (wf.conditions || []) ++ [condition]})
-    end)
-  end
-
-  @doc "Remove the condition at `index` from a workflow's `conditions` list."
-  def remove_condition(mount, scope, id, index) when is_integer(index) do
-    with_workflow(mount, scope, id, fn wf ->
-      update_workflow(mount, scope, id, %{conditions: List.delete_at(wf.conditions || [], index)})
-    end)
-  end
-
-  @doc """
-  What the builder shows of a workflow's steps: `{:actions, list}` for the one list of actions it edits, or `{:steps, n}` for
-  a workflow of several steps, whose list it can neither show nor change.
-  """
-  @spec shown(map()) :: {:actions, [map()]} | {:steps, pos_integer()}
-  def shown(%{actions: actions} = workflow) do
-    if Steps.mirror_of_steps() in List.wrap(actions), do: {:steps, length(workflow.steps || [])}, else: {:actions, actions || []}
-  end
-
-  @doc """
-  Add ONE action to a workflow's bounded `actions` list. The save stores it as the workflow's one step
-  (`Samen.Automation.Steps.Save`) and refuses it for a workflow of several. Same write-time gate as
-  `add_condition/4` — an action config interpolating a non-eligible attribute is
-  refused (ADR-039 §4.4 gate 2).
-  """
-  def add_action(mount, scope, id, action) when is_map(action) do
-    with_workflow(mount, scope, id, fn wf ->
-      update_workflow(mount, scope, id, %{actions: (wf.actions || []) ++ [action]})
-    end)
-  end
-
-  @doc "Remove the action at `index` from a workflow's `actions` list."
-  def remove_action(mount, scope, id, index) when is_integer(index) do
-    with_workflow(mount, scope, id, fn wf ->
-      update_workflow(mount, scope, id, %{actions: List.delete_at(wf.actions || [], index)})
-    end)
-  end
-
-  @doc """
   Save what somebody edited: a new workflow for `id` `nil`, else the changed attributes of one that was opened at the version
   `based_on` (`Samen.Automation.UnchangedSince`). `{:error, :changed}` when somebody else saved it in the meantime and
   `{:error, :not_found}` when it is not there any more; nothing is written then. Otherwise as `update_workflow/4`.
@@ -325,6 +279,37 @@ defmodule Samen.Web.Automation.Reads do
   """
   @spec action_kinds() :: [String.t()]
   def action_kinds, do: Action.kinds()
+
+  @doc """
+  What the lists of the editor offer that does not depend on the kind of record: the action kinds, the resources that send events, whether
+  a decision can need two persons, and the active members of the organisation, whose names are resolved for the plane of `scope`.
+  `pick_fields/2` adds the fields.
+  """
+  @spec pickers(Mount.t(), Samen.Scope.t()) :: map()
+  def pickers(mount, scope) do
+    {people, hint} =
+      case Members.page_result(CurrentOrg.identity_mount(mount), scope) do
+        {:ok, %{rows: rows, next: next}} -> {people(rows), if(next, do: "The list has the first #{length(rows)} members.")}
+        {:error, _reason} -> {[], "The members could not be loaded right now. A role can be chosen."}
+      end
+
+    %{kinds: action_kinds(), resources: event_resources(), two_persons?: Samen.Approvals.configured?(), people: people, people_hint: hint}
+  end
+
+  # As pairs for a list to choose from. A name that is masked is shown as the mask.
+  defp people(rows) do
+    for %{membership: %{status: "active"}, user: %{id: id} = user} <- rows, do: {RunReads.person(%{id => user}, id) || "Somebody without a name", "user:#{id}"}
+  end
+
+  @doc "`pickers/2` with the fields a workflow about `resource_key` may use, and those of them that hold a date."
+  @spec pick_fields(map(), String.t() | nil) :: map()
+  def pick_fields(%{resource_key: key} = pick, key), do: pick
+  def pick_fields(pick, key), do: Map.merge(pick, %{resource_key: key, fields: eligible_attributes(key), dates: date_attributes(key)})
+
+  # The resources of the app whose records can start a workflow, by the names a workflow stores.
+  defp event_resources do
+    for domain <- Samen.HostDomains.registry(), resource <- Ash.Domain.Info.resources(domain), Enum.any?(["created", "updated", "destroyed"], &EventSources.sends?(resource, &1)), uniq: true, do: inspect(resource)
+  end
 
   @doc "The acting scope's own actor id (bounded id, never a PII value)."
   def actor_id(%Samen.Scope{actor: %{id: id}}), do: id

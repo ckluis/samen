@@ -188,6 +188,14 @@ defmodule Samen.Web.AutomationDraftTest do
       {:ok, draft: draft, opened: opened}
     end
 
+    test "with an action of another kind keeps what was typed for a setting both have, and no default of the kind before" do
+      {draft, _} = Draft.open(workflow(%{actions: [%{"kind" => "notify"}]}))
+      row = fn draft -> hd(hd(draft["steps"])["actions"]) end
+      kind = ["steps", "0", "actions", "0", "kind"]
+      assert %{"kind" => "send_email", "template_key" => "", "to" => "owner"} = draft |> edit(kind, "send_email") |> row.()
+      assert %{"template_key" => "mine"} = draft |> edit(["steps", "0", "actions", "0", "template_key"], "mine") |> edit(kind, "send_email") |> row.()
+    end
+
     test "gives texts of known fields only", %{draft: draft} do
       odd = posted(draft) |> Map.merge(%{"name" => %{"x" => 1}, "status" => "active", "owner_id" => "me", "event" => <<255>>}) |> put_in(["steps", "0", "to"], "x") |> put_in(["steps", "x"], %{"key" => "forged"})
       assert Draft.from_params(draft, odd) == draft
@@ -339,6 +347,12 @@ defmodule Samen.Web.AutomationDraftTest do
       ]
 
       assert worded(steps) == [%{step: "a", message: "Say how long, as a whole number greater than 0."}, %{step: "c", message: "A wait or a time limit is at most 365 days."}]
+    end
+
+    test "of one step does not hide that of another, whatever kind it is" do
+      steps = [actions("a", [%{"kind" => "webhook"}], "b"), step("b", "wait", %{"mode" => "for", "minutes" => 0}, [out("done", "end")]), actions("c", [%{"kind" => "add_tag"}])]
+      assert ["a", "b", "c"] = Enum.map(worded(steps), & &1.step)
+      assert [%{step: "a"}, %{step: "c", message: "No other step leads here" <> _}] = worded(List.replace_at(steps, 1, actions("b", [])) |> List.replace_at(2, actions("c", [])))
     end
 
     test "names the action it is about" do

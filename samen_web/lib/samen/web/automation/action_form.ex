@@ -1,7 +1,7 @@
 defmodule Samen.Web.Automation.ActionForm do
   @moduledoc """
   The workflow editor's form for one action (ADR-039 §5.2): which settings each action kind has, how the form's text
-  becomes the stored configuration, and the one-line summary of a stored action.
+  becomes the stored configuration, and how a stored action is shown and changed.
 
   The form checks nothing itself. A number that is no number, or a line that is no `name=value`, goes to the kernel as it
   was typed, and the action's own `validate/2` refuses it there. Only the settings of the chosen kind are stored, whatever
@@ -175,24 +175,6 @@ defmodule Samen.Web.Automation.ActionForm do
   # A host kind's lines are its whole configuration, not one setting of it.
   defp settings(%{"settings" => %{} = settings}), do: settings
   defp settings(config), do: config
-
-  @doc "One line about a stored action. A webhook shows its host only: the rest of an address can be a credential."
-  @spec summary(map()) :: String.t()
-  def summary(%{} = action) do
-    action
-    |> Enum.map(fn {key, value} -> {to_string(key), value} end)
-    |> Enum.reject(fn {key, value} -> key == "kind" or value in [nil, "", [], %{}] end)
-    |> Enum.sort()
-    |> Enum.map_join(", ", fn {key, value} -> "#{key}: #{shown(key, value)}" end)
-  end
-
-  def summary(_not_an_action), do: ""
-
-  defp shown("url", url) when is_binary(url), do: URI.parse(url).host || "—"
-  defp shown(_key, value) when is_binary(value) or is_number(value) or is_atom(value), do: to_string(value)
-  defp shown(_key, values) when is_list(values), do: Enum.map_join(values, " ", &if(is_binary(&1), do: &1, else: "…"))
-  defp shown(_key, %{} = map), do: map |> Map.keys() |> Enum.sort() |> Enum.map_join(" ", &to_string/1)
-  defp shown(_key, _other), do: "…"
 
   defp text(typed) when is_binary(typed) do
     case String.trim(typed) do

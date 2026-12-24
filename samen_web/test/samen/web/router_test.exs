@@ -179,9 +179,11 @@ defmodule Samen.Web.RouterTest do
     end
   end
 
-  test "the automation route table maps the builder page and the pages of the runs" do
+  test "the automation route table maps the list, the editor and the pages of the runs" do
     assert Samen.Web.Router.__routes__(:automation, "/automation") == [
              {"/automation", Samen.Web.Automation.BuilderLive},
+             {"/automation/new", Samen.Web.Automation.EditorLive},
+             {"/automation/edit/:id", Samen.Web.Automation.EditorLive},
              {"/automation/runs", Samen.Web.Automation.RunsLive},
              {"/automation/runs/:id", Samen.Web.Automation.RunLive},
              {"/automation/decisions", Samen.Web.Automation.DecisionsLive}

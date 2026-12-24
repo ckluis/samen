@@ -2381,13 +2381,12 @@ defmodule Samen.Web.Router do
     ]
   end
 
-  # T118 (ADR-039 §12) — the tenant-plane automation builder route table: ONE
-  # LiveView, list + author/edit + pause/resume + manual run, all in one page
-  # (the `Samen.Web.Flags.SettingsLive` shape — a list with an edit-modal, not a
-  # separate list/detail pair).
+  # ADR-061 §6 — the workflows: the list, the one editor, the runs and the decisions that wait.
   def __routes__(:automation, path) do
     [
       {"#{path}", Samen.Web.Automation.BuilderLive},
+      {"#{path}/new", Samen.Web.Automation.EditorLive},
+      {"#{path}/edit/:id", Samen.Web.Automation.EditorLive},
       {"#{path}/runs", Samen.Web.Automation.RunsLive},
       {"#{path}/runs/:id", Samen.Web.Automation.RunLive},
       {"#{path}/decisions", Samen.Web.Automation.DecisionsLive}

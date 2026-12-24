@@ -165,6 +165,17 @@ defmodule Samen.Web.Automation.Draft do
     end
   end
 
+  @doc """
+  The draft without the stored actions and conditions it came from, for a form that was filled in on a version that is not known
+  any more: what is stored now under the same number may be somebody else's.
+  """
+  @spec forget(t()) :: t()
+  def forget(draft) do
+    new = fn rows -> Enum.map(rows, &Map.put(&1, "ref", "")) end
+    cards = for card <- new.(draft["steps"]), do: %{card | "actions" => new.(card["actions"]), "conditions" => new.(card["conditions"])}
+    %{draft | "conditions" => new.(draft["conditions"]), "steps" => cards}
+  end
+
   defp condition_row(row, before), do: Map.merge(blank_condition(), texts(row, @condition)) |> as_it_was(before)
 
   defp step_row(row, before) do
@@ -178,17 +189,19 @@ defmodule Samen.Web.Automation.Draft do
     |> Map.put("to", to)
     |> posted(row, "conditions", &condition_row/2)
     |> posted(row, "choices", fn choice, _before -> Map.merge(blank_choice(""), texts(choice, @choice)) end)
-    |> posted(row, "actions", fn action, _before -> action_row(action) end)
+    |> posted(row, "actions", &action_row/2)
     |> kind_changed(before["kind"], kind)
   end
 
   defp as_it_was(%{"attribute" => @unavailable} = row, before), do: Map.put(row, "attribute", (before || %{})["attribute"] || "")
   defp as_it_was(row, _before), do: row
 
-  defp action_row(row) do
+  # A setting that the kind before has as well stays as it was typed; what nobody typed is the default of the new kind.
+  defp action_row(row, before) do
     kind = texts(row, ["kind"])["kind"] || "notify"
-    names = Enum.map(ActionForm.fields(kind), & &1.name)
-    kind |> ActionForm.params(texts(row, names)) |> Map.put("ref", texts(row, ["ref"])["ref"] || "")
+    untyped = if before && before["kind"] != kind, do: ActionForm.params(before["kind"]), else: %{}
+    typed = row |> texts(Enum.map(ActionForm.fields(kind), & &1.name)) |> Map.reject(fn {name, value} -> untyped[name] == value end)
+    kind |> ActionForm.params(typed) |> Map.put("ref", texts(row, ["ref"])["ref"] || "")
   end
 
   # Two cards never share a key, and none is without one.

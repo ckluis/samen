@@ -51,17 +51,21 @@ defmodule Samen.Web.Automation.Problems do
   end
 
   defp steps(%{"steps" => steps, "resource_key" => resource_key}, org_id) do
-    with :ok <- Validate.check(steps, resource_key),
-         :ok <- if(org_id, do: Validate.members(steps, org_id), else: :ok) do
-      []
-    else
-      {:error, problems} ->
-        for %{step: position, reason: reason} <- problems do
-          step = position && Enum.at(steps, position - 1)
-          %{step: step && step["key"], message: message(reason, step, resource_key)}
-        end
+    # A save stops at the first kind of problem. Here each step is judged by itself first, so one does not hide another.
+    alone = for {step, position} <- Enum.with_index(steps, 1), %{reason: reason} <- found(Validate.check([to_the_end(step)], resource_key)), do: %{step: position, reason: reason}
+    between = found(Validate.shape(steps))
+    people = if org_id, do: found(Validate.members(steps, org_id)), else: []
+
+    for %{step: position, reason: reason} <- (alone ++ between ++ people) |> Enum.uniq_by(& &1.step) |> Enum.sort_by(&(&1.step || 0)) do
+      step = position && Enum.at(steps, position - 1)
+      %{step: step && step["key"], message: message(reason, step, resource_key)}
     end
   end
+
+  defp found(:ok), do: []
+  defp found({:error, problems}), do: problems
+
+  defp to_the_end(step), do: Map.update!(step, "outcomes", fn outcomes -> Enum.map(outcomes, &%{&1 | "to" => "end"}) end)
 
   defp message(:action_refused, step, resource_key) do
     case SavedCheck.refused(step["config"]["actions"], resource_key) do

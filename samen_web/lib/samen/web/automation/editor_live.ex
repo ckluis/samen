@@ -1,0 +1,452 @@
+defmodule Samen.Web.Automation.EditorLive do
+  @moduledoc """
+  The one editor of a workflow - `/automation/new` and `/automation/edit/:id` (ADR-061 §6): its trigger, its conditions, and a column of
+  step cards, each with what it does and where it goes next. A workflow that is stored as a list of actions opens as the one step it is.
+
+  ## One form, saved when the person says so
+
+  The page is one form over a `Samen.Web.Automation.Draft`. A workflow that is half changed is rarely one a run could follow, so
+  nothing is written before "Save". After a lost connection the browser sends the form again and the draft is back.
+
+  ## Who may
+
+  An admin. Every event asks `Samen.Web.TenantActor.admin?/1` for the role the person has then, before it reads or changes anything, and the
+  save runs with their own scope. Somebody else, and somebody whose role is lost while the page is open, sees no form.
+
+  ## Two people at once
+
+  A save says which version it started from. When somebody else saved in the meantime nothing is written, the draft stays on the page,
+  and the page says what the other person changed. The person then loads that version, or saves theirs over it.
+
+  ## What the page never shows
+
+  The stored address of a webhook, the stored settings of a kind the app registered, and the name of a field a workflow may not use.
+  """
+  use Phoenix.LiveView
+
+  import Samen.UI
+  import Samen.Web.Automation.EditorCard, only: [conditions: 1, field: 1, here: 1, step: 1]
+  import Samen.Web.Automation.Live, only: [assign_mount: 2, automation_sidebar: 1, editor_path: 3, list_path: 2, runs_path: 3]
+  import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
+  import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
+
+  alias Phoenix.LiveView.JS
+  alias Samen.Catalog.Meaning
+  alias Samen.Web.Automation.{Draft, EditorCard, Problems, Reads}
+  alias Samen.Web.{CurrentOrg, TenantActor}
+  alias Samen.Web.Reads.Guard
+  require TenantActor
+
+  @events ~w(change save save_over load_theirs add_step remove_step move_step add_row remove_row)
+  @triggers [{"Something happens to a record", "resource_event"}, {"At fixed times", "schedule"}, {"Somebody starts it by hand", "manual"}]
+  @happens [{"Anything", ""}, {"It is created", "created"}, {"It is changed", "updated"}, {"It is deleted", "destroyed"}]
+
+  @impl true
+  def mount(params, session, socket) do
+    socket = assign_mount(socket, session)
+    org_id = CurrentOrg.resolve(socket.assigns[:samen_mount], params, session)
+    {:ok, load(socket, org_id, params["id"])}
+  end
+
+  @impl true
+  def handle_params(params, uri, socket) do
+    org_id = CurrentOrg.reresolve(socket, params)
+    {:noreply, socket |> assign(return_to: return_path(uri)) |> load(org_id, params["id"])}
+  end
+
+  @doc false
+  def load(socket, nil, id) do
+    socket
+    |> empty(nil, id)
+    |> assign(no_org: CurrentOrg.no_org?(socket.assigns[:samen_mount], nil), acting_scope: nil, actor_state: :ok, can_admin: false)
+  end
+
+  def load(socket, org_id, id) do
+    before = socket.assigns[:draft] && {socket.assigns.org_id, socket.assigns.workflow_id}
+
+    case TenantActor.assign_actor(socket, org_id) do
+      {:refused, socket} -> empty(socket, org_id, id)
+      {:ok, %{assigns: %{can_admin: false}} = socket} -> empty(socket, org_id, id)
+      # The page went to the address of the workflow it has just saved; what it holds is that workflow.
+      {:ok, socket} when before == {org_id, id} -> socket
+      {:ok, socket} -> socket |> empty(org_id, id) |> open(nil)
+    end
+  end
+
+  defp empty(socket, org_id, id) do
+    socket
+    |> assign_new(:return_to, fn -> nil end)
+    |> assign_new(:turn, fn -> 0 end)
+    |> assign(no_org: false, org_id: org_id, workflow_id: id, found: :ok, workflow: nil, draft: nil, opened: nil, based_on: nil, own: [], dropped: [], lost: false)
+    |> assign(said: nil, here: nil, problems: [], checked: false, theirs: nil, open_runs: {:ok, 0}, pick: nil)
+  end
+
+  # Read the workflow and begin a draft of it. `said` is what the page then says at the top.
+  defp open(%{assigns: %{workflow_id: nil}} = socket, said), do: begin(socket, nil, said)
+
+  defp open(%{assigns: %{samen_mount: mount, acting_scope: scope, workflow_id: id}} = socket, said) do
+    case Reads.get_workflow_result(mount, scope, id) do
+      {:ok, workflow} -> begin(socket, workflow, said)
+      {:error, reason} -> assign(socket, found: reason, workflow: nil, draft: nil, opened: nil)
+    end
+  end
+
+  defp begin(socket, workflow, said) do
+    {draft, opened} = Draft.open(workflow)
+
+    socket
+    |> assign(found: :ok, workflow: workflow, opened: opened, based_on: opened.version, own: [opened.version | socket.assigns.own])
+    |> assign(theirs: nil, lost: false, checked: false, problems: [], open_runs: if(workflow, do: Reads.open_runs(workflow.id), else: {:ok, 0}))
+    |> put_draft(draft)
+    |> say(said)
+  end
+
+  defp put_draft(socket, draft) do
+    %{samen_mount: mount, acting_scope: scope, opened: opened, checked: checked} = socket.assigns
+    pick = (socket.assigns.pick || Reads.pickers(mount, scope)) |> Reads.pick_fields(draft["resource_key"])
+    assign(socket, draft: draft, pick: pick, here: nil, problems: if(checked, do: problems(draft, opened, nil), else: []))
+  end
+
+  defp say(socket, said), do: assign(socket, said: said && {socket.assigns.turn + 1, elem(said, 0), elem(said, 1)}, turn: socket.assigns.turn + 1)
+  defp point(socket, where, text), do: assign(socket, here: {where, {socket.assigns.turn + 1, text}}, said: nil, turn: socket.assigns.turn + 1)
+
+  @doc false
+  def actor_regained(%{assigns: %{org_id: org_id, workflow_id: id}} = socket), do: load(socket, org_id, id)
+
+  @doc false
+  def actor_lost(%{assigns: %{org_id: org_id, workflow_id: id}} = socket), do: empty(socket, org_id, id)
+
+  @doc false
+  # The draft was made with the role the person had. Somebody who is still an admin goes on with it.
+  def actor_changed(%{assigns: %{can_admin: true}} = socket), do: socket
+  def actor_changed(%{assigns: %{org_id: org_id, workflow_id: id}} = socket), do: empty(socket, org_id, id)
+
+  # -- events ------------------------------------------------------------------------------------------------------
+
+  @impl true
+  TenantActor.refuse_events()
+
+  def handle_event(event, params, socket) when event in @events do
+    cond do
+      not TenantActor.admin?(socket) -> {:noreply, say(socket, {:error, "Only an admin can change workflows. Nothing was saved."})}
+      socket.assigns.draft == nil -> {:noreply, say(socket, {:error, "There is no workflow open here. Nothing was saved."})}
+      true -> {:noreply, act(event, params, socket)}
+    end
+  end
+
+  defp act("change", params, socket), do: socket |> assign(said: nil) |> typed(params["w"])
+  defp act("save", params, socket), do: socket |> typed(params["w"]) |> save()
+
+  # The person has read what somebody else changed, and saves over that version and no later one.
+  defp act("save_over", _params, %{assigns: %{theirs: %{version: version}}} = socket), do: socket |> assign(based_on: version) |> save()
+  defp act("load_theirs", _params, %{assigns: %{theirs: %{}, based_on: based_on}} = socket),
+    do: socket |> assign(own: [], dropped: [based_on]) |> open({:ok, "This is the workflow as it is stored now. What you had typed is gone."})
+
+  defp act("add_step", params, %{assigns: %{draft: draft}} = socket) do
+    case Draft.add_step(draft, params["after"], params["outcome"]) do
+      {:ok, draft, key} -> socket |> put_draft(draft) |> point(key, "This step is new. Say what happens in it.")
+      {:error, _reason} -> gone(socket)
+    end
+  end
+
+  defp act("remove_step", %{"key" => key}, %{assigns: %{draft: draft}} = socket) do
+    was = name(draft, key)
+
+    case Draft.remove_step(draft, key) do
+      {:ok, draft} ->
+        left = for {card, at} <- Enum.with_index(draft["steps"], 1), {_outcome, ""} <- Draft.outcomes(card), uniq: true, do: "step #{at}"
+        next = if left == [], do: "What led to it goes on to the step after it.", else: "Say where the workflow goes now after #{Enum.join(left, " and ")}."
+        socket |> put_draft(draft) |> point(:steps, "#{was} was removed. #{next}")
+
+      {:error, :last_step} ->
+        point(socket, key, "A workflow has at least one step.")
+
+      {:error, :unknown_step} ->
+        gone(socket)
+    end
+  end
+
+  defp act("move_step", %{"key" => key, "to" => direction}, %{assigns: %{draft: draft}} = socket) do
+    case Draft.move_step(draft, key, direction) do
+      {:ok, draft} -> socket |> put_draft(draft) |> point(key, "This is step #{position(draft, key)} now. Where the steps lead was not changed.")
+      {:error, _reason} -> gone(socket)
+    end
+  end
+
+  defp act("add_row", %{"list" => list} = params, %{assigns: %{draft: draft}} = socket) do
+    case Draft.add_row(draft, params["key"], list) do
+      {:ok, draft} -> socket |> put_draft(draft) |> point(params["key"] || :conditions, "#{row(list)} #{count(draft, params["key"], list)} was added below.")
+      {:error, _reason} -> gone(socket)
+    end
+  end
+
+  defp act("remove_row", %{"list" => list, "index" => index} = params, %{assigns: %{draft: draft}} = socket) do
+    with {at, ""} <- Integer.parse(to_string(index)), {:ok, draft} <- Draft.remove_row(draft, params["key"], list, at) do
+      socket |> put_draft(draft) |> point(params["key"] || :conditions, "#{row(list)} #{at + 1} was removed.")
+    else
+      _none -> gone(socket)
+    end
+  end
+
+  defp act(_event, _params, socket), do: gone(socket)
+
+  defp gone(socket), do: say(socket, {:error, "That is not on this page any more. Nothing was changed."})
+
+  # What the form holds now. A form that was filled in on another version comes back after a lost connection: the stored settings it
+  # stands on are not known then, so nothing of the version that is stored now is taken for them.
+  defp typed(%{assigns: %{draft: draft, own: own, dropped: dropped, opened: opened}} = socket, %{} = form) do
+    base = form["base"]
+
+    cond do
+      # Sent before the page had shown the version that was loaded instead.
+      base in dropped ->
+        socket
+
+      base in ["", nil, socket.assigns.based_on | own] ->
+        put_draft(socket, Draft.from_params(draft, form))
+
+      is_binary(base) ->
+        {blank, _opened} = Draft.open(nil)
+        socket = assign(socket, based_on: base, lost: true, theirs: %{version: opened.version, changes: nil})
+        put_draft(socket, blank |> Draft.from_params(form) |> Draft.forget())
+
+      true ->
+        socket
+    end
+  end
+
+  defp typed(socket, _no_form), do: socket
+
+  defp save(%{assigns: %{draft: draft, opened: opened, org_id: org_id}} = socket) do
+    attrs = Draft.attrs(draft, opened)
+    problems = problems(draft, opened, org_id)
+
+    cond do
+      attrs == %{} -> say(socket, {:ok, "There is nothing to save: the workflow is stored as it is here."})
+      problems == [] -> write(socket, attrs)
+      true -> socket |> assign(checked: true, problems: problems) |> say({:problems, nil})
+    end
+  end
+
+  # What a save would be refused for. Steps that are not changed are not judged again, so a name can be changed beside them.
+  defp problems(draft, opened, org_id) do
+    all = Problems.of(draft, opened, org_id)
+    if opened.state == :new or Enum.any?([:steps, :resource_key], &is_map_key(Draft.attrs(draft, opened), &1)), do: all, else: Enum.filter(all, &(&1.step == nil))
+  end
+
+  defp write(%{assigns: %{samen_mount: mount, org_id: org_id, acting_scope: acting, workflow_id: id, based_on: based_on}} = socket, attrs) do
+    case Reads.save(mount, TenantActor.write_scope(mount, org_id, acting), id, attrs, based_on) do
+      {:ok, %{id: ^id}} -> open(socket, {:ok, "Saved."})
+      {:ok, %{id: new}} -> socket |> assign(workflow_id: new) |> open({:ok, "Saved as a draft. Activate it in the list of workflows when it is ready."}) |> push_patch(to: editor_path(mount, org_id, new))
+      {:error, :changed} -> changed(socket)
+      {:error, :not_found} -> say(socket, {:error, "This workflow is not there any more, so nothing was saved. What you typed is still on this page."})
+      {:error, message} -> say(socket, {:error, "Not saved: " <> message})
+    end
+  end
+
+  defp changed(%{assigns: %{samen_mount: mount, acting_scope: scope, workflow_id: id, opened: opened}} = socket) do
+    case Reads.get_workflow_result(mount, scope, id) do
+      {:ok, workflow} ->
+        {_draft, now} = Draft.open(workflow)
+        changes = if socket.assigns.lost, do: nil, else: Draft.differences(opened, now)
+        socket |> assign(theirs: %{version: now.version, changes: changes}) |> say({:changed, nil})
+
+      {:error, _reason} ->
+        say(socket, {:error, "This workflow was changed by somebody else and could not be read again. Nothing was saved. What you typed is still on this page."})
+    end
+  end
+
+  defp position(draft, key), do: Enum.find_index(draft["steps"], &(&1["key"] == key)) + 1
+  defp name(draft, key), do: if(card = Draft.step(draft, key), do: EditorCard.called(card, position(draft, key)))
+  defp row(list), do: %{"conditions" => "Condition", "actions" => "Action", "choices" => "Choice"}[list]
+  defp count(draft, nil, list), do: length(draft[list])
+  defp count(draft, key, list), do: length(Draft.step(draft, key)[list])
+
+  # -- render ------------------------------------------------------------------------------------------------------
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <div id="automation-editor">
+      <.app_shell>
+        <:sidebar>
+          <.automation_sidebar mount={@samen_mount} org_id={@org_id} active={:automation} return_to={@return_to} />
+        </:sidebar>
+
+        <.topbar title={title(@workflow_id, @workflow)} crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Automation", "Workflow"]}>
+          <:actions>
+            <a href={list_path(@samen_mount, @org_id)} class="btn" style="text-decoration:none">All workflows</a>
+            <a :if={@workflow} href={runs_path(@samen_mount, @org_id, @workflow.id)} class="btn" style="text-decoration:none">Its runs</a>
+          </:actions>
+        </.topbar>
+
+        <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
+
+        <%= cond do %>
+        <% @no_org -> %>
+          <.no_org_card mount={@samen_mount} />
+        <% @actor_state in [:denied, :unavailable] -> %>
+          <.actor_refused state={@actor_state} title="Workflow" nothing="there is no workflow to edit" />
+        <% not @can_admin -> %>
+          <.said said={@said} />
+          <div class="wrap"><.empty_state title="Only an admin can change workflows" body="Ask an admin of your organisation. The list of workflows is open to you." /></div>
+        <% @found == :unavailable -> %>
+          <div class="wrap"><.error_state body={Guard.message()} /></div>
+        <% @draft == nil -> %>
+          <div class="wrap"><.empty_state title="Workflow not found" body="There is no such workflow in this organisation." /></div>
+        <% true -> %>
+          <.said said={@said} />
+
+          <div class="wrap wf-editor">
+            <.refused :if={@problems != []} problems={@problems} draft={@draft} focus={match?({_, :problems, _}, @said) && elem(@said, 0)} />
+            <.theirs :if={@theirs} theirs={@theirs} focus={match?({_, :changed, _}, @said) && elem(@said, 0)} />
+
+            <p :if={note(@opened.state)} class="card wf-note" id="workflow-note">{note(@opened.state)}</p>
+            <p :if={runs(@open_runs)} class="card wf-note" id="workflow-open-runs">{runs(@open_runs)}</p>
+
+            <form id="workflow-form" phx-change="change" phx-submit="save" novalidate>
+              <input type="hidden" name="w[base]" value={@based_on} />
+
+              <section class="card wf-step" aria-labelledby="workflow-start-h">
+                <div class="wf-head"><h3 id="workflow-start-h">When it starts</h3></div>
+                <div class="wf-fields">
+                  <.field id="workflow-name" name="w[name]" label="Name" value={@draft["name"]} />
+                  <.field id="workflow-trigger" name="w[trigger_kind]" label="It starts when" type="select" options={triggers()} value={@draft["trigger_kind"]} />
+                  <.field
+                    id="workflow-resource"
+                    name="w[resource_key]"
+                    label="Kind of record"
+                    value={@draft["resource_key"]}
+                    list="workflow-resources"
+                    hint={if @draft["trigger_kind"] == "resource_event", do: "The name of the resource, such as MyApp.Crm.Person.", else: "Optional. The conditions and the steps can use the fields of these records."}
+                  />
+                  <datalist id="workflow-resources"><option :for={name <- @pick.resources} value={name}>{Meaning.humanize(name |> String.split(".") |> List.last() |> Macro.underscore())}</option></datalist>
+                  <.field :if={@draft["trigger_kind"] == "resource_event"} id="workflow-event" name="w[event]" label="What happens" type="select" options={happens()} value={@draft["event"]} />
+                  <.field
+                    :if={@draft["trigger_kind"] == "schedule"}
+                    id="workflow-cron"
+                    name="w[schedule_cron]"
+                    label="Times"
+                    value={@draft["schedule_cron"]}
+                    hint="Five fields: minute, hour, day of the month, month, day of the week. 0 9 * * 1 is every Monday at 9:00 UTC."
+                  />
+                </div>
+              </section>
+
+              <section class="card wf-step" id="workflow-conditions" aria-labelledby="workflow-conditions-h">
+                <div class="wf-head"><h3 id="workflow-conditions-h">Only if</h3></div>
+                <.here at={at(@here, :conditions)} />
+                <p class="wf-hint">All conditions have to match, or the workflow does not start. The lists offer the fields a workflow may use.</p>
+                <.conditions rows={@draft["conditions"]} name="w[conditions]" id="workflow-condition" fields={@pick.fields} of="the workflow" />
+              </section>
+
+              <h2 class="wf-steps-h">Steps</h2>
+              <.here at={at(@here, :steps)} />
+              <input type="hidden" name="w[steps][_]" value="" />
+              <.step
+                :for={{card, position} <- Enum.with_index(@draft["steps"], 1)}
+                card={card}
+                position={position}
+                draft={@draft}
+                opened={@opened}
+                pick={@pick}
+                problems={for(%{step: step, message: message} <- @problems, step == card["key"], do: message)}
+                here={at(@here, card["key"])}
+              />
+
+              <div class="wf-save">
+                <.button variant="primary" type="submit" id="save-workflow" busy_text="Saving…">{if @workflow_id, do: "Save", else: "Create workflow"}</.button>
+                <span class="wf-hint">Nothing is stored before you save.</span>
+              </div>
+            </form>
+          </div>
+        <% end %>
+      </.app_shell>
+    </div>
+    """
+  end
+
+  attr :said, :any, required: true
+
+  defp said(assigns) do
+    ~H"""
+    <div :if={match?({_, kind, _} when kind in [:ok, :error], @said)} class="wrap" style="margin-bottom:0">
+      <div
+        id={"editor-said-#{elem(@said, 0)}"}
+        class={["card", "wf-said", elem(@said, 1) == :error && "form-error"]}
+        role={if elem(@said, 1) == :error, do: "alert", else: "status"}
+        tabindex="-1"
+        phx-mounted={JS.focus()}
+      >
+        {elem(@said, 2)}
+      </div>
+    </div>
+    """
+  end
+
+  attr :problems, :list, required: true
+  attr :draft, :map, required: true
+  attr :focus, :any, required: true, doc: "a new number to take the focus, or false"
+
+  defp refused(assigns) do
+    ~H"""
+    <section class="card wf-problems-all" id="workflow-problems" aria-labelledby="workflow-problems-h">
+      <h3 id="workflow-problems-h">Not saved yet</h3>
+      <p :if={@focus} id={"workflow-problems-#{@focus}"} tabindex="-1" role="alert" phx-mounted={JS.focus()}>
+        {if length(@problems) == 1, do: "One thing has to be put right first.", else: "#{length(@problems)} things have to be put right first."}
+      </p>
+      <ul>
+        <li :for={%{step: key, message: message} <- @problems}>
+          <a :if={key && Draft.step(@draft, key)} href={"#step-#{key}"}>{name(@draft, key)}</a><span :if={key && Draft.step(@draft, key)}>. </span>{message}
+        </li>
+      </ul>
+    </section>
+    """
+  end
+
+  attr :theirs, :map, required: true
+  attr :focus, :any, required: true
+
+  defp theirs(assigns) do
+    ~H"""
+    <section class="card wf-theirs" id="workflow-theirs" aria-labelledby="workflow-theirs-h">
+      <h3 id="workflow-theirs-h">Somebody else changed this workflow</h3>
+      <p id={"workflow-theirs-#{@focus}"} tabindex="-1" role="alert" phx-mounted={@focus && JS.focus()}>Your changes are not saved. They are still on this page.</p>
+      <p :if={@theirs.changes == nil}>
+        It was changed while this page had no connection. Stored settings that this page does not show, such as the address of a webhook, have to be typed again before you save yours.
+      </p>
+      <p :if={@theirs.changes not in [nil, []]}>What was changed: {Enum.map_join(@theirs.changes, ", ", &change/1)}.</p>
+      <div class="wf-tools">
+        <.button type="button" phx-click="load_theirs" id="load-theirs">Load the stored version</.button>
+        <.button type="button" phx-click="save_over" id="save-over" busy_text="Saving…">Save mine over it</.button>
+      </div>
+      <p class="wf-hint">Loading the stored version drops what you typed. Saving yours replaces what you changed, and leaves the rest as it is stored now.</p>
+    </section>
+    """
+  end
+
+  @fields %{"name" => "the name", "trigger_kind" => "when it starts", "resource_key" => "the kind of record", "event" => "what starts it", "schedule_cron" => "the times", "conditions" => "the conditions"}
+
+  defp change({:step, what, step}), do: "the step \"#{step["title"] || Meaning.humanize(step["kind"])}\" was #{what}"
+  defp change(:order), do: "the order of the steps"
+  defp change(field), do: @fields[field]
+
+  defp at({where, said}, where), do: said
+  defp at(_elsewhere, _where), do: nil
+
+  defp triggers, do: @triggers
+  defp happens, do: @happens
+
+  defp title(nil, _workflow), do: "New workflow"
+  defp title(_id, %{name: name}), do: name
+  defp title(_id, _none), do: "Workflow"
+
+  defp note(:two_versions), do: "The actions of this workflow were changed by an earlier release after its steps were stored. This page shows the steps. When you save, the steps count and the other list is replaced."
+  defp note(:invalid_actions), do: "The stored actions of this workflow cannot be read. When you save steps here, they replace them."
+  defp note(_ok), do: nil
+
+  defp runs({:ok, 0}), do: nil
+  defp runs({:ok, 1}), do: "One run of this workflow is under way. It finishes as the workflow was when it began; a save changes the runs that begin after it."
+  defp runs({:ok, count}), do: "#{count} runs of this workflow are under way. They finish as the workflow was when they began; a save changes the runs that begin after it."
+  defp runs({:error, _reason}), do: "The runs under way could not be counted. They finish as the workflow was when they began."
+end
