@@ -1,0 +1,19 @@
+# SABOTAGE: a write of many rows in one statement sends no event
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/event_waits_test.exs
+# MUST_FAIL: a write of many rows in one statement sends one event for each, with the names of the fields
+diff --git a/samen_core/lib/samen/automation/event_capture.ex b/samen_core/lib/samen/automation/event_capture.ex
+index 8d5b7c68..ecb8f82d 100644
+--- a/samen_core/lib/samen/automation/event_capture.ex
++++ b/samen_core/lib/samen/automation/event_capture.ex
+@@ -59,7 +59,7 @@ defmodule Samen.Automation.EventCapture do
+ 
+   # A write the database does in one statement calls `atomic/3` and not `change/3`. It changes nothing of the write.
+   @impl true
+-  def atomic(changeset, _opts, _context), do: {:ok, attach(changeset)}
++  def atomic(changeset, _opts, _context), do: {:ok, changeset}
+ 
+   # Once for each write, whether the resource is listed, names the change itself, or both. The engine's own rows are no
+   # events: a workflow that watched its runs would never end.

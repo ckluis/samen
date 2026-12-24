@@ -30,7 +30,7 @@ defmodule Samen.Api.Help do
   whatever the caller's plane.
   """
 
-  alias Samen.Catalog.Meaning
+  alias Samen.Catalog.{Meaning, Synonyms}
   alias Samen.Observability.Failure
   alias Samen.Scope.ApiKey
 
@@ -69,9 +69,16 @@ defmodule Samen.Api.Help do
     end)
   end
 
-  @doc "The described fields of one entry of `allowed/2` or `declared/1` for `actor`, as `resource/4` lists them."
-  @spec field_entries(map(), term()) :: [map()]
-  def field_entries(%{resource: resource, allowed: allowed}, actor), do: fields(resource, actor, allowed)
+  @doc """
+  The described fields of one entry of `allowed/2` or `declared/1` for `actor`, as `resource/4` lists them. `app_names` are the names
+  of the app's own tables (`app_names/1`).
+  """
+  @spec field_entries(map(), term(), Synonyms.names()) :: [map()]
+  def field_entries(%{resource: resource, allowed: allowed}, actor, app_names), do: fields(resource, actor, allowed, app_names)
+
+  @doc "The names the app's own tables go by (`Samen.Catalog.Synonyms`): of the host's domains and the router's."
+  @spec app_names(module()) :: Synonyms.names()
+  def app_names(router), do: Synonyms.host_names(router.domains())
 
   @doc "The JSON:API types the caller may use at least one action of, as a `MapSet`."
   @spec visible_types(term(), module()) :: MapSet.t(String.t())
@@ -94,9 +101,11 @@ defmodule Samen.Api.Help do
     prefix = Keyword.get(opts, :prefix, @default_prefix)
     help = Keyword.get(opts, :help, @default_help)
 
+    app_names = app_names(router)
+
     resources =
       for entry <- survey(actor, router) do
-        meaning = Meaning.table(entry.resource)
+        meaning = Meaning.table(entry.resource, app_names)
 
         %{
           "type" => entry.type,
@@ -141,7 +150,7 @@ defmodule Samen.Api.Help do
 
     case Enum.find(entries, &(&1.type == type)) do
       nil -> :not_found
-      entry -> {:ok, detail(entry, actor, MapSet.new(entries, & &1.type), prefix, help)}
+      entry -> {:ok, detail(entry, actor, MapSet.new(entries, & &1.type), app_names(router), prefix, help)}
     end
   end
 
@@ -323,9 +332,9 @@ defmodule Samen.Api.Help do
 
   # --- one resource --------------------------------------------------------------------------------------------
 
-  defp detail(entry, actor, visible, prefix, help) do
+  defp detail(entry, actor, visible, app_names, prefix, help) do
     resource = entry.resource
-    meaning = Meaning.table(resource)
+    meaning = Meaning.table(resource, app_names)
     type = entry.type
 
     %{
@@ -334,7 +343,7 @@ defmodule Samen.Api.Help do
       "description" => meaning.description,
       "synonyms" => meaning.synonyms,
       "family" => family(resource),
-      "fields" => fields(resource, actor, entry.allowed),
+      "fields" => fields(resource, actor, entry.allowed, app_names),
       "actions" => Enum.map(entry.allowed, &action_entry(&1, resource, prefix)),
       "relations" => relations(resource, visible),
       "links" => %{"self" => "#{help}/#{type}", "index" => help}
@@ -384,9 +393,9 @@ defmodule Samen.Api.Help do
     %{scope: scope, also_granted_by: also}
   end
 
-  defp fields(resource, actor, allowed) do
+  defp fields(resource, actor, allowed, app_names) do
     shown = shown_attributes(resource)
-    meanings = Meaning.fields(resource)
+    meanings = Meaning.fields(resource, app_names)
     writable = writable_names(allowed)
     delivery = delivery(actor)
     required = Samen.OperatorFields.required(resource)

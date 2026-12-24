@@ -5,7 +5,7 @@
 # TEST_FILES: test/automation/engine_steps_test.exs
 # MUST_FAIL: refuses steps no run could follow, and a step that waits
 diff --git a/samen_core/lib/samen/automation/steps/save.ex b/samen_core/lib/samen/automation/steps/save.ex
-index dd4c842b..5546c33e 100644
+index a8d35fcb..bcc2ccd5 100644
 --- a/samen_core/lib/samen/automation/steps/save.ex
 +++ b/samen_core/lib/samen/automation/steps/save.ex
 @@ -32,7 +32,7 @@ defmodule Samen.Automation.Steps.Save do
@@ -14,6 +14,6 @@ index dd4c842b..5546c33e 100644
  
 -      not Steps.runnable?(steps) ->
 +      not is_list(steps) ->
-         Ash.Changeset.add_error(changeset, field: :steps, message: "a step that waits for a person or an event cannot be saved: the engine does not run one yet")
+         Ash.Changeset.add_error(changeset, field: :steps, message: "a step that waits for a person cannot be saved: the engine does not run one yet")
  
        is_map_key(changeset.params, "actions") or is_map_key(changeset.params, :actions) ->

@@ -1,0 +1,19 @@
+# SABOTAGE: a deletion of a row that was read without its organisation sends no event
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/event_waits_test.exs
+# MUST_FAIL: a deletion sends its event although the row was read without its organisation
+diff --git a/samen_core/lib/samen/automation/event_capture.ex b/samen_core/lib/samen/automation/event_capture.ex
+index 8d5b7c68..33f8b7cf 100644
+--- a/samen_core/lib/samen/automation/event_capture.ex
++++ b/samen_core/lib/samen/automation/event_capture.ex
+@@ -80,7 +80,7 @@ defmodule Samen.Automation.EventCapture do
+   # A deletion gives back the row the caller had. After it, the organisation of one read without it can no longer be looked up.
+   # A deletion of many rows in one statement gives back the database's rows, with it (`Samen.Transformers.EventSourceOrg`).
+   defp before_deletion(changeset, :destroy) do
+-    if not one_row?(changeset) or usable?(Map.get(changeset.data, :org_id)) do
++    if not one_row?(changeset) or changeset.valid? do
+       changeset
+     else
+       Ash.Changeset.before_action(changeset, fn changeset ->

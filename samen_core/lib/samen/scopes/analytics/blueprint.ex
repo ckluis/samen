@@ -64,6 +64,7 @@ defmodule Samen.Scopes.Analytics.Blueprint do
         emit writes with `authorize?: false`, like the notifications engine + `mov`; no actor may run it).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,

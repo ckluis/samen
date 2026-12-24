@@ -1,0 +1,19 @@
+# SABOTAGE: The text of a ticket says that its conversations stay when it is archived.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/support_catalog_behaviour_test.exs
+# MUST_FAIL: Ticket: the archive action takes the conversations and messages along, and restoring brings back exactly those
+diff --git a/samen_core/lib/samen/scopes/support/blueprint.ex b/samen_core/lib/samen/scopes/support/blueprint.ex
+index f8bfc542..1788446e 100644
+--- a/samen_core/lib/samen/scopes/support/blueprint.ex
++++ b/samen_core/lib/samen/scopes/support/blueprint.ex
+@@ -166,7 +166,7 @@ defmodule Samen.Scopes.Support.Blueprint do
+ 
+         resource do
+           description(
+-            "A request for support, with its state, priority and deadline; what was said is in its conversations. The archive action archives its conversations and messages too. Writes need the member role; reads are limited to the actor's own organization."
++            "A request for support, with its state, priority and deadline; what was said is in its conversations. Its conversations and messages stay when it is archived. Writes need the member role; reads are limited to the actor's own organization."
+           )
+         end
+ 

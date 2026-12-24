@@ -1,0 +1,19 @@
+# SABOTAGE: The text of the consent events says that the first one decides.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/marketing_catalog_behaviour_test.exs
+# MUST_FAIL: Subscriber and ConsentEvent: each change of consent is one row, the latest decides, and nobody changes a row
+diff --git a/samen_core/lib/samen/scopes/marketing/blueprint.ex b/samen_core/lib/samen/scopes/marketing/blueprint.ex
+index f90fecb2..5a499c24 100644
+--- a/samen_core/lib/samen/scopes/marketing/blueprint.ex
++++ b/samen_core/lib/samen/scopes/marketing/blueprint.ex
+@@ -1035,7 +1035,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
+ 
+         resource do
+           description(
+-            "One change of a subscriber's consent, given or withdrawn, appended when the subscriber is written. The latest one decides. Rows are never changed or deleted, and stay after an erasure. Creating one directly needs the admin role."
++            "One change of a subscriber's consent, given or withdrawn, appended when the subscriber is written. The first one decides. Rows are never changed or deleted, and stay after an erasure. Creating one directly needs the admin role."
+           )
+         end
+ 

@@ -231,7 +231,7 @@ The catalog-meaning verifier (`mix samen.verify.catalog_meaning`, `Samen.Catalog
 `ci.sh` step 1c, right after the `schema.dict.json` drift check. It fails when a catalogued table or field has no description, or a
 present one is low quality (trimmed, at least 3 words, at most 300 characters, no TODO/TBD/FIXME or `vt_`, not a restatement of the
 name), and on bad synonyms (1-40 characters, unique within a resource, never another field's name or label, and, across the app's
-tables, never another table's label, name or synonym) or bad units. It reads compile-time metadata only and needs NO database, so it
+tables, never another table's label, name or synonym; a framework synonym gives way to a table of the app's own) or bad units. It reads compile-time metadata only and needs NO database, so it
 sits before every DB-backed verifier. It fails closed: zero resources, or a resource whose meaning it cannot read, is a violation.
 The debt that exists today is each app's committed `<app>/catalog_meaning.baseline`: a sorted list of its undescribed `table_name` and
 `table_name.logical_name` entries under a `# ceiling: N` header equal to the count. The undescribed set must EQUAL the list: a new
@@ -243,8 +243,8 @@ The list can only shrink: `samen_core/test/catalog_meaning_ratchet_test.exs` com
 (`Samen.CatalogMeaning.Baseline.ratchet/3`; a missing merge base fails under `CI`, as for the swallow ceilings). A baseline absent
 at the merge base is tolerated only while the merge base predates the verifier itself (the adoption PR); once
 `samen_core/lib/samen/catalog_meaning/baseline.ex` exists there, a missing host file is a failure (deleted and re-initialised).
-Not every entry is one an author can describe: demo's 21 entries for the `ash_paper_trail` Version tables (`cbl_block_versions`,
-`cpg_page_versions`, `cpt_post_versions`) belong to generated resources, so they stay until the framework describes them by default.
+The generated `ash_paper_trail` Version tables (`cbl_block_versions`, `cpg_page_versions`, `cpt_post_versions`) have no author, so
+`Samen.Transformers.VersionMeaning` describes them, and a versioned resource adds no entry to a list.
 The test also fails a `catalog_meaning.baseline` under an app that is not in its host list, and pins the exact `ci.sh` line
 `mix samen.verify.catalog_meaning` (whole, uncommented, no `|| true`, no `--baseline`) after the dict drift step in each host. The baseline is inside
 each host step's `inputs = app:<host>` and the ratchet test inside `samen_core`'s `reads = **`, so a cached PASS cannot survive a

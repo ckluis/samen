@@ -1,0 +1,20 @@
+# SABOTAGE: The help index offers a framework synonym that names a table of the app.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/api_help_synonyms_test.exs
+# MUST_FAIL: RED: the help, its MCP form, the field list and the dictionary leave out a word that names the app's table; CONTROL: without that table they all say it
+diff --git a/samen_core/lib/samen/api/help.ex b/samen_core/lib/samen/api/help.ex
+index c5b12288..510b5bb5 100644
+--- a/samen_core/lib/samen/api/help.ex
++++ b/samen_core/lib/samen/api/help.ex
+@@ -105,7 +105,8 @@ defmodule Samen.Api.Help do
+ 
+     resources =
+       for entry <- survey(actor, router) do
+-        meaning = Meaning.table(entry.resource, app_names)
++        _ = app_names
++        meaning = Meaning.table(entry.resource)
+ 
+         %{
+           "type" => entry.type,

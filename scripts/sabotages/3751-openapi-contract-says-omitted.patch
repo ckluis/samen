@@ -5,15 +5,15 @@
 # TEST_FILES: test/api_openapi_test.exs
 # MUST_FAIL: every protected field of the committed contract is masked and optional; CONTROL: an ordinary field carries no mark
 diff --git a/samen_core/lib/samen/api/open_api.ex b/samen_core/lib/samen/api/open_api.ex
-index 59a11e43..02079704 100644
+index 6427758d..60ebf791 100644
 --- a/samen_core/lib/samen/api/open_api.ex
 +++ b/samen_core/lib/samen/api/open_api.ex
-@@ -39,7 +39,7 @@ defmodule Samen.Api.OpenApi do
-   @spec contract(module(), keyword()) :: map()
-   def contract(router, opts \\ []) do
+@@ -42,7 +42,7 @@ defmodule Samen.Api.OpenApi do
+     app_names = Help.app_names(router)
+ 
      fields = fn entry ->
--      for field <- Help.field_entries(entry, nil), do: if(field["pii"], do: Map.put(field, "delivery", "masked"), else: field)
-+      for field <- Help.field_entries(entry, nil), do: if(field["pii"], do: field, else: field)
+-      for field <- Help.field_entries(entry, nil, app_names), do: if(field["pii"], do: Map.put(field, "delivery", "masked"), else: field)
++      for field <- Help.field_entries(entry, nil, app_names), do: if(field["pii"], do: field, else: field)
      end
  
      router |> Help.declared() |> build(fields, opts)

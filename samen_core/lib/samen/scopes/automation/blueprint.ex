@@ -57,6 +57,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
         (enforced at write by `Samen.Automation.NonPiiPredicates`).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -388,6 +389,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
         at rest, tenant plane resolves clear, operator plane masks.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -553,6 +555,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
         flags, dunning cases) lives entirely OUTSIDE this resource.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -782,6 +785,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
         that simply, by construction, carries no PII column to begin with).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -935,6 +939,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
               :subject_ref,
               :depth,
               :chain,
+              :started_by,
               # T162: the pin is written ONCE, at open, from the dispatch
               # envelope — never updated afterwards (`upsert_fields([])` below
               # means a duplicate dispatch lands on the existing row and its
@@ -1043,6 +1048,13 @@ defmodule Samen.Scopes.Automation.Blueprint do
             change({Samen.Automation.RunHold, do: :postpone})
           end
 
+          # The event a run waits for has come; its depth and chain are those of the write that sent it as well.
+          update :event_seen do
+            accept([:depth, :chain])
+            require_atomic?(false)
+            change({Samen.Automation.RunHold, do: :event_seen})
+          end
+
           # The operator's answer to a run that waits more than a day past its time (`Samen.Jobs.Overdue`).
           update :release_held do
             accept([])
@@ -1132,6 +1144,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
       defmodule unquote(module) do
         @moduledoc "Automation.Transition: one move of a workflow run (ADR-061 §6), append-only. No personal data by schema."
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,

@@ -32,14 +32,17 @@ defmodule Samen.Api.OpenApi do
   @spec for_caller(term(), module(), keyword()) :: map()
   def for_caller(actor, router, opts \\ []) do
     entries = Help.allowed(actor, router)
-    build(entries, fn entry -> Help.field_entries(entry, actor) end, opts)
+    app_names = Help.app_names(router)
+    build(entries, fn entry -> Help.field_entries(entry, actor, app_names) end, opts)
   end
 
   @doc "The document of every route `router` serves, with protected fields described as masked. Options as `for_caller/3`."
   @spec contract(module(), keyword()) :: map()
   def contract(router, opts \\ []) do
+    app_names = Help.app_names(router)
+
     fields = fn entry ->
-      for field <- Help.field_entries(entry, nil), do: if(field["pii"], do: Map.put(field, "delivery", "masked"), else: field)
+      for field <- Help.field_entries(entry, nil, app_names), do: if(field["pii"], do: Map.put(field, "delivery", "masked"), else: field)
     end
 
     router |> Help.declared() |> build(fields, opts)

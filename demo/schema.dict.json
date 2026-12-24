@@ -915,6 +915,9 @@
         }
       ],
       "resource": "Demo.BillingScope.Invoice",
+      "synonyms": [
+        "bill"
+      ],
       "table_name": "bin_invoice"
     },
     {
@@ -1685,7 +1688,7 @@
       "table_name": "bux_usage_event"
     },
     {
-      "description": null,
+      "description": "A piece of content, such as a hero or a quote, on a page or for use on several. Archivable, on its own or with its page. Every change is kept as a version. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "cbl_archived_at",
@@ -1706,7 +1709,7 @@
             "generic"
           ],
           "column_name": "cbl_block_type",
-          "description": null,
+          "description": "What kind of piece it is, generic by default; it decides what content holds.",
           "label": "Block type",
           "logical_name": "block_type",
           "pii": false,
@@ -1714,7 +1717,7 @@
         },
         {
           "column_name": "cbl_content",
-          "description": null,
+          "description": "The content itself, as a map whose keys follow from the kind of block.",
           "label": "Content",
           "logical_name": "content",
           "pii": false,
@@ -1722,7 +1725,7 @@
         },
         {
           "column_name": "cbl_enabled",
-          "description": null,
+          "description": "Whether the block is to be shown, true by default.",
           "label": "Enabled",
           "logical_name": "enabled",
           "pii": false,
@@ -1746,7 +1749,7 @@
         },
         {
           "column_name": "cbl_name",
-          "description": null,
+          "description": "Name editors find the block by; required.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -1762,7 +1765,7 @@
         },
         {
           "column_name": "cbl_page_id",
-          "description": null,
+          "description": "The page the block is on, empty for one that is on none; a write is refused unless it is in the same organization.",
           "label": "Page id",
           "logical_name": "page_id",
           "pii": false,
@@ -1770,7 +1773,7 @@
         },
         {
           "column_name": "cbl_position",
-          "description": null,
+          "description": "Order number of the block on its page, 0 by default.",
           "label": "Position",
           "logical_name": "position",
           "pii": false,
@@ -1788,7 +1791,7 @@
       "label": "Block",
       "relationships": [
         {
-          "description": null,
+          "description": "The page the block is on, empty for one that is on none; a write is refused unless it is in the same organization.",
           "destination": "Demo.CmsScope.Page",
           "destination_attribute": "id",
           "destination_table": "cpg_page",
@@ -1809,14 +1812,17 @@
         }
       ],
       "resource": "Demo.CmsScope.Block",
+      "synonyms": [
+        "content block"
+      ],
       "table_name": "cbl_block"
     },
     {
-      "description": null,
+      "description": "The history of one record: one row for each create, update and archive, written in the same transaction as the change. Reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "cbv_changes",
-          "description": null,
+          "description": "The fields of the record after the change, as a map: either the changed ones or all of them, as the resource chooses. A vault-routed field is kept as its vault reference, never as clear text.",
           "label": "Changes",
           "logical_name": "changes",
           "pii": false,
@@ -1824,7 +1830,7 @@
         },
         {
           "column_name": "cbv_id",
-          "description": null,
+          "description": "Identifier of the row in the history, not of the record it is about.",
           "label": "Id",
           "logical_name": "id",
           "pii": false,
@@ -1861,7 +1867,7 @@
             "destroy"
           ],
           "column_name": "cbv_version_action_type",
-          "description": null,
+          "description": "What was done to the record; archiving counts as a destroy.",
           "label": "Version action type",
           "logical_name": "version_action_type",
           "pii": false,
@@ -1869,7 +1875,7 @@
         },
         {
           "column_name": "cbv_version_inserted_at",
-          "description": null,
+          "description": "When the change was made, to the microsecond; the history is read in this order.",
           "label": "Version inserted at",
           "logical_name": "version_inserted_at",
           "pii": false,
@@ -1877,7 +1883,7 @@
         },
         {
           "column_name": "cbv_version_source_id",
-          "description": null,
+          "description": "Id of the record that was changed.",
           "label": "Version source id",
           "logical_name": "version_source_id",
           "pii": false,
@@ -1885,7 +1891,7 @@
         },
         {
           "column_name": "cbv_version_updated_at",
-          "description": null,
+          "description": "When this row of the history was last written, which is when it was made.",
           "label": "Version updated at",
           "logical_name": "version_updated_at",
           "pii": false,
@@ -1895,7 +1901,7 @@
       "label": "Version",
       "relationships": [
         {
-          "description": null,
+          "description": "The record whose history this is.",
           "destination": "Demo.CmsScope.Block",
           "destination_attribute": "id",
           "destination_table": "cbl_block",
@@ -1909,11 +1915,11 @@
       "table_name": "cbl_block_versions"
     },
     {
-      "description": null,
+      "description": "An image, video, sound or document used on the website, as a description of a file that is stored elsewhere. Archivable. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "cmd_alt_text",
-          "description": null,
+          "description": "Text that says what the picture shows, for readers who cannot see it.",
           "label": "Alt text",
           "logical_name": "alt_text",
           "pii": false,
@@ -1929,7 +1935,7 @@
         },
         {
           "column_name": "cmd_content_type",
-          "description": null,
+          "description": "MIME type of the file, such as image/png, as the app states it.",
           "label": "Content type",
           "logical_name": "content_type",
           "pii": false,
@@ -1937,7 +1943,7 @@
         },
         {
           "column_name": "cmd_file_name",
-          "description": null,
+          "description": "Name of the file; required.",
           "label": "File name",
           "logical_name": "file_name",
           "pii": false,
@@ -1967,7 +1973,7 @@
             "audio"
           ],
           "column_name": "cmd_media_type",
-          "description": null,
+          "description": "What kind of file it is, image by default.",
           "label": "Media type",
           "logical_name": "media_type",
           "pii": false,
@@ -1983,15 +1989,16 @@
         },
         {
           "column_name": "cmd_size_bytes",
-          "description": null,
+          "description": "Size of the file, as the app states it.",
           "label": "Size bytes",
           "logical_name": "size_bytes",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "bytes"
         },
         {
           "column_name": "cmd_storage_key",
-          "description": null,
+          "description": "Where the file is stored, an opaque reference the app sets. Uploads that go through Samen.Files are in the files table instead.",
           "label": "Storage key",
           "logical_name": "storage_key",
           "pii": false,
@@ -2009,6 +2016,9 @@
       "label": "Media",
       "relationships": [],
       "resource": "Demo.CmsScope.Media",
+      "synonyms": [
+        "media asset"
+      ],
       "table_name": "cmd_media"
     },
     {
@@ -2241,7 +2251,7 @@
       "table_name": "cnt_contact"
     },
     {
-      "description": null,
+      "description": "One entry of a menu of the website, with its text and link. Archivable. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "cnv_archived_at",
@@ -2253,7 +2263,7 @@
         },
         {
           "column_name": "cnv_enabled",
-          "description": null,
+          "description": "Whether the entry is to be shown, true by default.",
           "label": "Enabled",
           "logical_name": "enabled",
           "pii": false,
@@ -2277,7 +2287,7 @@
         },
         {
           "column_name": "cnv_label",
-          "description": null,
+          "description": "Text of the entry; required.",
           "label": "Label",
           "logical_name": "label",
           "pii": false,
@@ -2291,7 +2301,7 @@
             "utility"
           ],
           "column_name": "cnv_nav_type",
-          "description": null,
+          "description": "Which menu the entry is in, main by default.",
           "label": "Nav type",
           "logical_name": "nav_type",
           "pii": false,
@@ -2307,7 +2317,7 @@
         },
         {
           "column_name": "cnv_position",
-          "description": null,
+          "description": "Order number of the entry in its menu, 0 by default.",
           "label": "Position",
           "logical_name": "position",
           "pii": false,
@@ -2319,7 +2329,7 @@
             "blank"
           ],
           "column_name": "cnv_target",
-          "description": null,
+          "description": "Whether the link opens in the same window, which is the default, or in a new one.",
           "label": "Target",
           "logical_name": "target",
           "pii": false,
@@ -2335,7 +2345,7 @@
         },
         {
           "column_name": "cnv_url",
-          "description": null,
+          "description": "Address the entry leads to.",
           "label": "Url",
           "logical_name": "url",
           "pii": false,
@@ -2345,10 +2355,13 @@
       "label": "Navigation",
       "relationships": [],
       "resource": "Demo.CmsScope.Navigation",
+      "synonyms": [
+        "menu item"
+      ],
       "table_name": "cnv_navigation"
     },
     {
-      "description": null,
+      "description": "A page of an organization's website, written as a draft and then published. The archive action archives its blocks too. Every change is kept as a version. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "cpg_archived_at",
@@ -2360,7 +2373,7 @@
         },
         {
           "column_name": "cpg_body",
-          "description": null,
+          "description": "Text of the page.",
           "label": "Body",
           "logical_name": "body",
           "pii": false,
@@ -2400,7 +2413,7 @@
         },
         {
           "column_name": "cpg_published_at",
-          "description": null,
+          "description": "When the page was published, filled by the publish action.",
           "label": "Published at",
           "logical_name": "published_at",
           "pii": false,
@@ -2408,7 +2421,7 @@
         },
         {
           "column_name": "cpg_slug",
-          "description": null,
+          "description": "The part of the web address that names the page, such as pricing. Samen does not check that it is unique.",
           "label": "Slug",
           "logical_name": "slug",
           "pii": false,
@@ -2421,7 +2434,7 @@
             "archived"
           ],
           "column_name": "cpg_status",
-          "description": null,
+          "description": "Where the page stands, draft by default. The publish action sets published together with published_at; archived here is a state of the text, apart from archiving the row.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -2429,7 +2442,7 @@
         },
         {
           "column_name": "cpg_title",
-          "description": null,
+          "description": "Title of the page; required.",
           "label": "Title",
           "logical_name": "title",
           "pii": false,
@@ -2447,7 +2460,7 @@
       "label": "Page",
       "relationships": [
         {
-          "description": null,
+          "description": "The blocks of the page; they are archived and restored with it.",
           "destination": "Demo.CmsScope.Block",
           "destination_attribute": "page_id",
           "destination_table": "cbl_block",
@@ -2468,14 +2481,17 @@
         }
       ],
       "resource": "Demo.CmsScope.Page",
+      "synonyms": [
+        "web page"
+      ],
       "table_name": "cpg_page"
     },
     {
-      "description": null,
+      "description": "The history of one record: one row for each create, update and archive, written in the same transaction as the change. Reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "cpv_changes",
-          "description": null,
+          "description": "The fields of the record after the change, as a map: either the changed ones or all of them, as the resource chooses. A vault-routed field is kept as its vault reference, never as clear text.",
           "label": "Changes",
           "logical_name": "changes",
           "pii": false,
@@ -2483,7 +2499,7 @@
         },
         {
           "column_name": "cpv_id",
-          "description": null,
+          "description": "Identifier of the row in the history, not of the record it is about.",
           "label": "Id",
           "logical_name": "id",
           "pii": false,
@@ -2520,7 +2536,7 @@
             "destroy"
           ],
           "column_name": "cpv_version_action_type",
-          "description": null,
+          "description": "What was done to the record; archiving counts as a destroy.",
           "label": "Version action type",
           "logical_name": "version_action_type",
           "pii": false,
@@ -2528,7 +2544,7 @@
         },
         {
           "column_name": "cpv_version_inserted_at",
-          "description": null,
+          "description": "When the change was made, to the microsecond; the history is read in this order.",
           "label": "Version inserted at",
           "logical_name": "version_inserted_at",
           "pii": false,
@@ -2536,7 +2552,7 @@
         },
         {
           "column_name": "cpv_version_source_id",
-          "description": null,
+          "description": "Id of the record that was changed.",
           "label": "Version source id",
           "logical_name": "version_source_id",
           "pii": false,
@@ -2544,7 +2560,7 @@
         },
         {
           "column_name": "cpv_version_updated_at",
-          "description": null,
+          "description": "When this row of the history was last written, which is when it was made.",
           "label": "Version updated at",
           "logical_name": "version_updated_at",
           "pii": false,
@@ -2554,7 +2570,7 @@
       "label": "Version",
       "relationships": [
         {
-          "description": null,
+          "description": "The record whose history this is.",
           "destination": "Demo.CmsScope.Page",
           "destination_attribute": "id",
           "destination_table": "cpg_page",
@@ -2568,7 +2584,7 @@
       "table_name": "cpg_page_versions"
     },
     {
-      "description": null,
+      "description": "An article: a blog post, or an article of the help centre. Titles and texts are indexed for search by meaning in an app that uses it. Archivable. Every change is kept as a version. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "cpt_archived_at",
@@ -2580,7 +2596,7 @@
         },
         {
           "column_name": "cpt_body",
-          "description": null,
+          "description": "Text of the article.",
           "label": "Body",
           "logical_name": "body",
           "pii": false,
@@ -2596,7 +2612,7 @@
         },
         {
           "column_name": "cpt_excerpt",
-          "description": null,
+          "description": "Short version of the article for lists.",
           "label": "Excerpt",
           "logical_name": "excerpt",
           "pii": false,
@@ -2628,7 +2644,7 @@
         },
         {
           "column_name": "cpt_published_at",
-          "description": null,
+          "description": "When the article was published, filled by the publish action.",
           "label": "Published at",
           "logical_name": "published_at",
           "pii": false,
@@ -2636,7 +2652,7 @@
         },
         {
           "column_name": "cpt_slug",
-          "description": null,
+          "description": "The part of the web address that names the article. Samen does not check that it is unique.",
           "label": "Slug",
           "logical_name": "slug",
           "pii": false,
@@ -2649,7 +2665,7 @@
             "archived"
           ],
           "column_name": "cpt_status",
-          "description": null,
+          "description": "Where the article stands, draft by default. The publish action sets published together with published_at; archived here is a state of the text, apart from archiving the row.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -2657,7 +2673,7 @@
         },
         {
           "column_name": "cpt_title",
-          "description": null,
+          "description": "Title of the article; required.",
           "label": "Title",
           "logical_name": "title",
           "pii": false,
@@ -2677,7 +2693,7 @@
             "public"
           ],
           "column_name": "cpt_visibility",
-          "description": null,
+          "description": "Who the article is for, internal by default. The public help pages show an article only when it is public and published.",
           "label": "Visibility",
           "logical_name": "visibility",
           "pii": false,
@@ -2698,14 +2714,19 @@
         }
       ],
       "resource": "Demo.CmsScope.Post",
+      "synonyms": [
+        "article",
+        "blog post",
+        "help article"
+      ],
       "table_name": "cpt_post"
     },
     {
-      "description": null,
+      "description": "The history of one record: one row for each create, update and archive, written in the same transaction as the change. Reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "cvp_changes",
-          "description": null,
+          "description": "The fields of the record after the change, as a map: either the changed ones or all of them, as the resource chooses. A vault-routed field is kept as its vault reference, never as clear text.",
           "label": "Changes",
           "logical_name": "changes",
           "pii": false,
@@ -2713,7 +2734,7 @@
         },
         {
           "column_name": "cvp_id",
-          "description": null,
+          "description": "Identifier of the row in the history, not of the record it is about.",
           "label": "Id",
           "logical_name": "id",
           "pii": false,
@@ -2750,7 +2771,7 @@
             "destroy"
           ],
           "column_name": "cvp_version_action_type",
-          "description": null,
+          "description": "What was done to the record; archiving counts as a destroy.",
           "label": "Version action type",
           "logical_name": "version_action_type",
           "pii": false,
@@ -2758,7 +2779,7 @@
         },
         {
           "column_name": "cvp_version_inserted_at",
-          "description": null,
+          "description": "When the change was made, to the microsecond; the history is read in this order.",
           "label": "Version inserted at",
           "logical_name": "version_inserted_at",
           "pii": false,
@@ -2766,7 +2787,7 @@
         },
         {
           "column_name": "cvp_version_source_id",
-          "description": null,
+          "description": "Id of the record that was changed.",
           "label": "Version source id",
           "logical_name": "version_source_id",
           "pii": false,
@@ -2774,7 +2795,7 @@
         },
         {
           "column_name": "cvp_version_updated_at",
-          "description": null,
+          "description": "When this row of the history was last written, which is when it was made.",
           "label": "Version updated at",
           "logical_name": "version_updated_at",
           "pii": false,
@@ -2784,7 +2805,7 @@
       "label": "Version",
       "relationships": [
         {
-          "description": null,
+          "description": "The record whose history this is.",
           "destination": "Demo.CmsScope.Post",
           "destination_attribute": "id",
           "destination_table": "cpt_post",
@@ -2903,7 +2924,7 @@
       "table_name": "crd_credential"
     },
     {
-      "description": null,
+      "description": "What search engines and link previews show for a page or an article. Archivable; it stays when its page or article is archived. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "csm_archived_at",
@@ -2915,7 +2936,7 @@
         },
         {
           "column_name": "csm_canonical_url",
-          "description": null,
+          "description": "The one address search engines should list when the same text has several.",
           "label": "Canonical url",
           "logical_name": "canonical_url",
           "pii": false,
@@ -2923,7 +2944,7 @@
         },
         {
           "column_name": "csm_description",
-          "description": null,
+          "description": "Text for search results below the title.",
           "label": "Description",
           "logical_name": "description",
           "pii": false,
@@ -2947,7 +2968,7 @@
         },
         {
           "column_name": "csm_meta_title",
-          "description": null,
+          "description": "Title for search results, when it differs from the title of the page.",
           "label": "Meta title",
           "logical_name": "meta_title",
           "pii": false,
@@ -2955,7 +2976,7 @@
         },
         {
           "column_name": "csm_no_follow",
-          "description": null,
+          "description": "Asks search engines not to follow the links on the page, false by default.",
           "label": "No follow",
           "logical_name": "no_follow",
           "pii": false,
@@ -2963,7 +2984,7 @@
         },
         {
           "column_name": "csm_no_index",
-          "description": null,
+          "description": "Asks search engines not to list the page, false by default.",
           "label": "No index",
           "logical_name": "no_index",
           "pii": false,
@@ -2971,7 +2992,7 @@
         },
         {
           "column_name": "csm_og_description",
-          "description": null,
+          "description": "Text in the preview of a shared link.",
           "label": "Og description",
           "logical_name": "og_description",
           "pii": false,
@@ -2979,7 +3000,7 @@
         },
         {
           "column_name": "csm_og_title",
-          "description": null,
+          "description": "Title in the preview of a shared link.",
           "label": "Og title",
           "logical_name": "og_title",
           "pii": false,
@@ -2995,7 +3016,7 @@
         },
         {
           "column_name": "csm_page_id",
-          "description": null,
+          "description": "The page it is about, empty when it is about an article; a write is refused unless it is in the same organization.",
           "label": "Page id",
           "logical_name": "page_id",
           "pii": false,
@@ -3003,7 +3024,7 @@
         },
         {
           "column_name": "csm_post_id",
-          "description": null,
+          "description": "The article it is about, empty when it is about a page; a write is refused unless it is in the same organization.",
           "label": "Post id",
           "logical_name": "post_id",
           "pii": false,
@@ -3021,7 +3042,7 @@
       "label": "Seo meta",
       "relationships": [
         {
-          "description": null,
+          "description": "The page it is about, empty when it is about an article; a write is refused unless it is in the same organization.",
           "destination": "Demo.CmsScope.Page",
           "destination_attribute": "id",
           "destination_table": "cpg_page",
@@ -3031,7 +3052,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The article it is about, empty when it is about a page; a write is refused unless it is in the same organization.",
           "destination": "Demo.CmsScope.Post",
           "destination_attribute": "id",
           "destination_table": "cpt_post",
@@ -3042,6 +3063,9 @@
         }
       ],
       "resource": "Demo.CmsScope.SeoMeta",
+      "synonyms": [
+        "search engine settings"
+      ],
       "table_name": "csm_seo_meta"
     },
     {
@@ -3314,7 +3338,7 @@
       "table_name": "dce_event"
     },
     {
-      "description": null,
+      "description": "A document with a title, on its own or attached to any object. Internal: there is no publishing. Archivable. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "ddd_archived_at",
@@ -3326,7 +3350,7 @@
         },
         {
           "column_name": "ddd_body",
-          "description": null,
+          "description": "Text of the document. Plain text, not vault-routed: a value that is nothing but an email address, a US phone number or a US social security number is refused. Text about a person belongs in secure_body.",
           "label": "Body",
           "logical_name": "body",
           "pii": false,
@@ -3366,7 +3390,7 @@
         },
         {
           "column_name": "ddd_owner_id",
-          "description": null,
+          "description": "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -3374,7 +3398,7 @@
         },
         {
           "column_name": "ddd_subject_id",
-          "description": null,
+          "description": "Id of the object it is attached to, of the kind named by subject_key. Samen.Web.Docs.attach looks the object up in the actor's own organization first.",
           "label": "Subject id",
           "logical_name": "subject_id",
           "pii": false,
@@ -3382,7 +3406,7 @@
         },
         {
           "column_name": "ddd_subject_key",
-          "description": null,
+          "description": "Kind of object the document is attached to, as its object-reference key such as crm.person; empty for one that stands alone.",
           "label": "Subject key",
           "logical_name": "subject_key",
           "pii": false,
@@ -3390,7 +3414,7 @@
         },
         {
           "column_name": "ddd_title",
-          "description": null,
+          "description": "Title of the document; required.",
           "label": "Title",
           "logical_name": "title",
           "pii": false,
@@ -3406,7 +3430,7 @@
         },
         {
           "column_name": "pii_ddd_secure_body",
-          "description": null,
+          "description": "Text of the document that is about a person; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Secure body",
           "logical_name": "secure_body",
           "pii": true,
@@ -3416,10 +3440,13 @@
       "label": "Doc",
       "relationships": [],
       "resource": "Demo.DocsScope.Doc",
+      "synonyms": [
+        "internal document"
+      ],
       "table_name": "ddd_doc"
     },
     {
-      "description": null,
+      "description": "A short note without a title, on its own or attached to any object. Internal: there is no publishing. Archivable. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "ddn_archived_at",
@@ -3431,7 +3458,7 @@
         },
         {
           "column_name": "ddn_body",
-          "description": null,
+          "description": "Text of the note. Plain text, not vault-routed: a value that is nothing but an email address, a US phone number or a US social security number is refused. Text about a person belongs in secure_body.",
           "label": "Body",
           "logical_name": "body",
           "pii": false,
@@ -3471,7 +3498,7 @@
         },
         {
           "column_name": "ddn_owner_id",
-          "description": null,
+          "description": "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -3479,7 +3506,7 @@
         },
         {
           "column_name": "ddn_subject_id",
-          "description": null,
+          "description": "Id of the object it is attached to, of the kind named by subject_key. Samen.Web.Docs.attach looks the object up in the actor's own organization first.",
           "label": "Subject id",
           "logical_name": "subject_id",
           "pii": false,
@@ -3487,7 +3514,7 @@
         },
         {
           "column_name": "ddn_subject_key",
-          "description": null,
+          "description": "Kind of object the note is attached to, as its object-reference key such as crm.person; empty for one that stands alone.",
           "label": "Subject key",
           "logical_name": "subject_key",
           "pii": false,
@@ -3503,7 +3530,7 @@
         },
         {
           "column_name": "pii_ddn_secure_body",
-          "description": null,
+          "description": "Text of the note that is about a person; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Secure body",
           "logical_name": "secure_body",
           "pii": true,
@@ -3513,6 +3540,9 @@
       "label": "Note",
       "relationships": [],
       "resource": "Demo.DocsScope.Note",
+      "synonyms": [
+        "annotation"
+      ],
       "table_name": "ddn_note"
     },
     {
@@ -3671,11 +3701,11 @@
       "table_name": "dll_location"
     },
     {
-      "description": null,
+      "description": "The link to a satisfaction survey sent for one ticket: a secret that works once and for 30 days, kept as a digest. No person can read or write these rows; Samen.Scopes.Support.CsatSurvey does.",
       "fields": [
         {
           "column_name": "dsc_agent_id",
-          "description": null,
+          "description": "The agent the survey is about, empty when it names none.",
           "label": "Agent id",
           "logical_name": "agent_id",
           "pii": false,
@@ -3683,7 +3713,7 @@
         },
         {
           "column_name": "dsc_consumed_at",
-          "description": null,
+          "description": "When the survey was answered; empty until then. A link that has been answered is refused.",
           "label": "Consumed at",
           "logical_name": "consumed_at",
           "pii": false,
@@ -3691,7 +3721,7 @@
         },
         {
           "column_name": "dsc_expires_at",
-          "description": null,
+          "description": "When the link stops working, 30 days after it was made.",
           "label": "Expires at",
           "logical_name": "expires_at",
           "pii": false,
@@ -3723,7 +3753,7 @@
         },
         {
           "column_name": "dsc_sent_at",
-          "description": null,
+          "description": "When the mail provider accepted the message; empty when nothing was sent.",
           "label": "Sent at",
           "logical_name": "sent_at",
           "pii": false,
@@ -3731,7 +3761,7 @@
         },
         {
           "column_name": "dsc_ticket_id",
-          "description": null,
+          "description": "The ticket the survey is about; a link is refused unless it is in the same organization.",
           "label": "Ticket id",
           "logical_name": "ticket_id",
           "pii": false,
@@ -3739,7 +3769,7 @@
         },
         {
           "column_name": "dsc_token_digest",
-          "description": null,
+          "description": "SHA-256 digest of the secret in the link; the secret itself is not stored. No two rows hold the same one, by a database index.",
           "label": "Token digest",
           "logical_name": "token_digest",
           "pii": false,
@@ -3757,7 +3787,7 @@
       "label": "Csat survey token",
       "relationships": [
         {
-          "description": null,
+          "description": "The agent the survey is about, empty when it names none.",
           "destination": "Demo.SupportScope.Agent",
           "destination_attribute": "id",
           "destination_table": "sag_agent",
@@ -3767,7 +3797,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The ticket the survey is about; a link is refused unless it is in the same organization.",
           "destination": "Demo.SupportScope.Ticket",
           "destination_attribute": "id",
           "destination_table": "stk_ticket",
@@ -3778,10 +3808,13 @@
         }
       ],
       "resource": "Demo.SupportScope.CsatSurveyToken",
+      "synonyms": [
+        "survey link"
+      ],
       "table_name": "dsc_csat_survey_token"
     },
     {
-      "description": null,
+      "description": "Somebody who may become a customer, before there is a contact or an opportunity; the convert action makes both from it, once. Name, addresses and numbers are vault-routed. Archivable. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dsl_archived_at",
@@ -3793,7 +3826,7 @@
         },
         {
           "column_name": "dsl_company_name",
-          "description": null,
+          "description": "Company the lead works for, as text: there is no company row for it yet.",
           "label": "Company name",
           "logical_name": "company_name",
           "pii": false,
@@ -3801,7 +3834,7 @@
         },
         {
           "column_name": "dsl_converted_at",
-          "description": null,
+          "description": "When the lead was converted; empty until then.",
           "label": "Converted at",
           "logical_name": "converted_at",
           "pii": false,
@@ -3809,7 +3842,7 @@
         },
         {
           "column_name": "dsl_converted_opportunity_id",
-          "description": null,
+          "description": "The opportunity made from the lead, empty until it is converted; a write is refused unless it is in the same organization.",
           "label": "Converted opportunity id",
           "logical_name": "converted_opportunity_id",
           "pii": false,
@@ -3817,7 +3850,7 @@
         },
         {
           "column_name": "dsl_converted_person_id",
-          "description": null,
+          "description": "The contact made from the lead, empty until it is converted; a write is refused unless it is in the same organization.",
           "label": "Converted person id",
           "logical_name": "converted_person_id",
           "pii": false,
@@ -3833,7 +3866,7 @@
         },
         {
           "column_name": "dsl_emails",
-          "description": null,
+          "description": "Email addresses of the lead; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Emails",
           "logical_name": "emails",
           "pii": true,
@@ -3841,7 +3874,7 @@
         },
         {
           "column_name": "dsl_full_name",
-          "description": null,
+          "description": "First and last name of the lead; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Full name",
           "logical_name": "full_name",
           "pii": true,
@@ -3865,7 +3898,7 @@
         },
         {
           "column_name": "dsl_notes",
-          "description": null,
+          "description": "Free text about the lead. It is plain text, not vault-routed, so a person's details belong in the name, address and number fields.",
           "label": "Notes",
           "logical_name": "notes",
           "pii": false,
@@ -3881,7 +3914,7 @@
         },
         {
           "column_name": "dsl_phones",
-          "description": null,
+          "description": "Phone numbers of the lead; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Phones",
           "logical_name": "phones",
           "pii": true,
@@ -3896,7 +3929,7 @@
             "other"
           ],
           "column_name": "dsl_source",
-          "description": null,
+          "description": "How the lead was found, other by default.",
           "label": "Source",
           "logical_name": "source",
           "pii": false,
@@ -3911,7 +3944,7 @@
             "disqualified"
           ],
           "column_name": "dsl_status",
-          "description": null,
+          "description": "How far the lead has come, new by default. The convert action sets converted, and refuses a lead that is converted.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -3927,7 +3960,7 @@
         },
         {
           "column_name": "dsl_value",
-          "description": null,
+          "description": "What the deal may be worth, with its currency; 0 US dollars by default. The opportunity takes it over unchanged.",
           "label": "Value",
           "logical_name": "value",
           "pii": false,
@@ -3938,7 +3971,7 @@
       "label": "Lead",
       "relationships": [
         {
-          "description": null,
+          "description": "The opportunity made from the lead, empty until it is converted; a write is refused unless it is in the same organization.",
           "destination": "Demo.CrmScope.Opportunity",
           "destination_attribute": "id",
           "destination_table": "opp_opportunity",
@@ -3948,7 +3981,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The contact made from the lead, empty until it is converted; a write is refused unless it is in the same organization.",
           "destination": "Demo.CrmScope.Person",
           "destination_attribute": "id",
           "destination_table": "per_person",
@@ -3959,10 +3992,14 @@
         }
       ],
       "resource": "Demo.SalesOps.Lead",
+      "synonyms": [
+        "prospect",
+        "sales lead"
+      ],
       "table_name": "dsl_lead"
     },
     {
-      "description": null,
+      "description": "A company the organization buys from, with one contact person whose name, addresses and numbers are vault-routed. Archivable. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dsv_archived_at",
@@ -3974,7 +4011,7 @@
         },
         {
           "column_name": "dsv_contact_emails",
-          "description": null,
+          "description": "Email addresses of the contact person; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Contact emails",
           "logical_name": "contact_emails",
           "pii": true,
@@ -3982,7 +4019,7 @@
         },
         {
           "column_name": "dsv_contact_name",
-          "description": null,
+          "description": "Name of the contact person; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Contact name",
           "logical_name": "contact_name",
           "pii": true,
@@ -3990,7 +4027,7 @@
         },
         {
           "column_name": "dsv_contact_phones",
-          "description": null,
+          "description": "Phone numbers of the contact person; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Contact phones",
           "logical_name": "contact_phones",
           "pii": true,
@@ -4022,7 +4059,7 @@
         },
         {
           "column_name": "dsv_name",
-          "description": null,
+          "description": "Name of the company; required.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -4030,7 +4067,7 @@
         },
         {
           "column_name": "dsv_notes",
-          "description": null,
+          "description": "Free text about the company. It is plain text, not vault-routed, so a person's details belong in the contact fields.",
           "label": "Notes",
           "logical_name": "notes",
           "pii": false,
@@ -4050,7 +4087,7 @@
             "inactive"
           ],
           "column_name": "dsv_status",
-          "description": null,
+          "description": "Whether the organization still buys from the company, active by default.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -4066,7 +4103,7 @@
         },
         {
           "column_name": "dsv_website",
-          "description": null,
+          "description": "Address of the company's website.",
           "label": "Website",
           "logical_name": "website",
           "pii": false,
@@ -4076,6 +4113,9 @@
       "label": "Vendor",
       "relationships": [],
       "resource": "Demo.SalesOps.Vendor",
+      "synonyms": [
+        "supplier"
+      ],
       "table_name": "dsv_vendor"
     },
     {
@@ -4716,7 +4756,7 @@
       "table_name": "mbs_membership"
     },
     {
-      "description": null,
+      "description": "A mailing to an audience, with its state and dates; each message it sends is a row of its own. Archiving it leaves those rows. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "mca_archived_at",
@@ -4736,7 +4776,7 @@
         },
         {
           "column_name": "mca_description",
-          "description": null,
+          "description": "Note on what the campaign is for; it is not sent.",
           "label": "Description",
           "logical_name": "description",
           "pii": false,
@@ -4760,7 +4800,7 @@
         },
         {
           "column_name": "mca_name",
-          "description": null,
+          "description": "Name of the campaign; required.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -4776,7 +4816,7 @@
         },
         {
           "column_name": "mca_scheduled_at",
-          "description": null,
+          "description": "When the campaign is meant to go out. It is a plan: nothing is sent by itself at that time.",
           "label": "Scheduled at",
           "logical_name": "scheduled_at",
           "pii": false,
@@ -4784,7 +4824,7 @@
         },
         {
           "column_name": "mca_sent_at",
-          "description": null,
+          "description": "When the campaign went out, set by people; sending to a segment does not fill it.",
           "label": "Sent at",
           "logical_name": "sent_at",
           "pii": false,
@@ -4799,7 +4839,7 @@
             "cancelled"
           ],
           "column_name": "mca_status",
-          "description": null,
+          "description": "Where the campaign stands, draft by default. People set it: sending to a segment does not change it.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -4817,10 +4857,14 @@
       "label": "Campaign",
       "relationships": [],
       "resource": "Demo.MarketingScope.Campaign",
+      "synonyms": [
+        "mailing",
+        "email campaign"
+      ],
       "table_name": "mca_campaign"
     },
     {
-      "description": null,
+      "description": "One change of a subscriber's consent, given or withdrawn, appended when the subscriber is written. The latest one decides. Rows are never changed or deleted, and stay after an erasure. Creating one directly needs the admin role.",
       "fields": [
         {
           "allowed_values": [
@@ -4828,7 +4872,7 @@
             "withdrawn"
           ],
           "column_name": "mce_event",
-          "description": null,
+          "description": "Whether consent was granted or withdrawn; required.",
           "label": "Event",
           "logical_name": "event",
           "pii": false,
@@ -4852,7 +4896,7 @@
         },
         {
           "column_name": "mce_occurred_at",
-          "description": null,
+          "description": "When consent changed, to the microsecond, so that the latest of two changes within a second is known.",
           "label": "Occurred at",
           "logical_name": "occurred_at",
           "pii": false,
@@ -4873,7 +4917,7 @@
             "product_updates"
           ],
           "column_name": "mce_purpose",
-          "description": null,
+          "description": "What the consent is for, marketing by default, which is what Samen writes.",
           "label": "Purpose",
           "logical_name": "purpose",
           "pii": false,
@@ -4881,7 +4925,7 @@
         },
         {
           "column_name": "mce_source",
-          "description": null,
+          "description": "Where the consent came from, copied from the subscriber, such as signup or import.",
           "label": "Source",
           "logical_name": "source",
           "pii": false,
@@ -4889,7 +4933,7 @@
         },
         {
           "column_name": "mce_subject_hash",
-          "description": null,
+          "description": "Pseudonym of the subscriber: a keyed hash made with that subscriber's own key, never the id or the address. It is empty when the key was gone already.",
           "label": "Subject hash",
           "logical_name": "subject_hash",
           "pii": false,
@@ -4897,7 +4941,7 @@
         },
         {
           "column_name": "mce_subscriber_id",
-          "description": null,
+          "description": "Id of the subscriber, without a foreign key, so the row outlives the subscriber.",
           "label": "Subscriber id",
           "logical_name": "subscriber_id",
           "pii": false,
@@ -4915,10 +4959,13 @@
       "label": "Consent event",
       "relationships": [],
       "resource": "Demo.MarketingScope.ConsentEvent",
+      "synonyms": [
+        "consent record"
+      ],
       "table_name": "mce_consent_event"
     },
     {
-      "description": null,
+      "description": "Something that happened to one sent email, such as an open, a click or a bounce. The app or its mail adapter writes these rows; the campaign page counts them. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "allowed_values": [
@@ -4931,7 +4978,7 @@
             "failed"
           ],
           "column_name": "mee_event_type",
-          "description": null,
+          "description": "What happened to the email; required.",
           "label": "Event type",
           "logical_name": "event_type",
           "pii": false,
@@ -4955,7 +5002,7 @@
         },
         {
           "column_name": "mee_metadata",
-          "description": null,
+          "description": "Further details from the provider, as a map; empty by default.",
           "label": "Metadata",
           "logical_name": "metadata",
           "pii": false,
@@ -4963,7 +5010,7 @@
         },
         {
           "column_name": "mee_occurred_at",
-          "description": null,
+          "description": "When it happened, as the mail provider reports it.",
           "label": "Occurred at",
           "logical_name": "occurred_at",
           "pii": false,
@@ -4979,7 +5026,7 @@
         },
         {
           "column_name": "mee_send_id",
-          "description": null,
+          "description": "The email it happened to; a write is refused unless it is in the same organization.",
           "label": "Send id",
           "logical_name": "send_id",
           "pii": false,
@@ -4987,7 +5034,7 @@
         },
         {
           "column_name": "mee_subscriber_id",
-          "description": null,
+          "description": "The subscriber who received the email; a write is refused unless it is in the same organization.",
           "label": "Subscriber id",
           "logical_name": "subscriber_id",
           "pii": false,
@@ -5005,7 +5052,7 @@
       "label": "Email event",
       "relationships": [
         {
-          "description": null,
+          "description": "The email it happened to; a write is refused unless it is in the same organization.",
           "destination": "Demo.MarketingScope.Send",
           "destination_attribute": "id",
           "destination_table": "msn_send",
@@ -5015,7 +5062,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The subscriber who received the email; a write is refused unless it is in the same organization.",
           "destination": "Demo.MarketingScope.Subscriber",
           "destination_attribute": "id",
           "destination_table": "msu_subscriber",
@@ -5026,6 +5073,9 @@
         }
       ],
       "resource": "Demo.MarketingScope.EmailEvent",
+      "synonyms": [
+        "email activity"
+      ],
       "table_name": "mee_email_event"
     },
     {
@@ -5202,7 +5252,7 @@
       "table_name": "mov_subscription_event"
     },
     {
-      "description": null,
+      "description": "A saved choice of subscribers to send a campaign to, by a rule rather than a list of names. Archivable. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "msg_archived_at",
@@ -5222,7 +5272,7 @@
         },
         {
           "column_name": "msg_description",
-          "description": null,
+          "description": "Note on whom the segment is meant to reach.",
           "label": "Description",
           "logical_name": "description",
           "pii": false,
@@ -5230,7 +5280,7 @@
         },
         {
           "column_name": "msg_filter_criteria",
-          "description": null,
+          "description": "The rule, as a map. Only the key status is read, such as active, which is what a missing or unknown one means; the audience is every subscriber in that state.",
           "label": "Filter criteria",
           "logical_name": "filter_criteria",
           "pii": false,
@@ -5254,7 +5304,7 @@
         },
         {
           "column_name": "msg_name",
-          "description": null,
+          "description": "Name of the segment; required.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -5270,7 +5320,7 @@
         },
         {
           "column_name": "msg_subscriber_count",
-          "description": null,
+          "description": "Number of subscribers as somebody last wrote it, 0 by default. Samen does not count them; the send reads the rule.",
           "label": "Subscriber count",
           "logical_name": "subscriber_count",
           "pii": false,
@@ -5288,14 +5338,17 @@
       "label": "Segment",
       "relationships": [],
       "resource": "Demo.MarketingScope.Segment",
+      "synonyms": [
+        "audience"
+      ],
       "table_name": "msg_segment"
     },
     {
-      "description": null,
+      "description": "One email to one subscriber, for a campaign or on its own, with its outcome. The row is refused when the subscriber is on the suppression list. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "msn_campaign_id",
-          "description": null,
+          "description": "The campaign it belongs to, empty for a single email; a write is refused unless it is in the same organization.",
           "label": "Campaign id",
           "logical_name": "campaign_id",
           "pii": false,
@@ -5319,7 +5372,7 @@
         },
         {
           "column_name": "msn_idempotency_key",
-          "description": null,
+          "description": "Key the app may give the email; Samen leaves it empty and tells emails apart by the id of the row.",
           "label": "Idempotency key",
           "logical_name": "idempotency_key",
           "pii": false,
@@ -5343,7 +5396,7 @@
         },
         {
           "column_name": "msn_provider_message_id",
-          "description": null,
+          "description": "The mail provider's own id for the email, an opaque reference; empty when it gave none.",
           "label": "Provider message id",
           "logical_name": "provider_message_id",
           "pii": false,
@@ -5351,7 +5404,7 @@
         },
         {
           "column_name": "msn_queued_at",
-          "description": null,
+          "description": "When the row was made, which is when the email was queued.",
           "label": "Queued at",
           "logical_name": "queued_at",
           "pii": false,
@@ -5359,7 +5412,7 @@
         },
         {
           "column_name": "msn_sent_at",
-          "description": null,
+          "description": "When the mail provider accepted the email; empty until then.",
           "label": "Sent at",
           "logical_name": "sent_at",
           "pii": false,
@@ -5376,7 +5429,7 @@
             "suppressed"
           ],
           "column_name": "msn_status",
-          "description": null,
+          "description": "Outcome of the email, queued when the row is made. Samen.Scopes.Marketing.SendWorker writes delivered only when the mail provider accepted it, and blocked when no provider is set up.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -5384,7 +5437,7 @@
         },
         {
           "column_name": "msn_subscriber_id",
-          "description": null,
+          "description": "The subscriber the email is for; a write is refused unless it is in the same organization.",
           "label": "Subscriber id",
           "logical_name": "subscriber_id",
           "pii": false,
@@ -5392,7 +5445,7 @@
         },
         {
           "column_name": "msn_template_id",
-          "description": null,
+          "description": "The template it is made from; a write is refused unless it is in the same organization.",
           "label": "Template id",
           "logical_name": "template_id",
           "pii": false,
@@ -5410,7 +5463,7 @@
       "label": "Send",
       "relationships": [
         {
-          "description": null,
+          "description": "The campaign it belongs to, empty for a single email; a write is refused unless it is in the same organization.",
           "destination": "Demo.MarketingScope.Campaign",
           "destination_attribute": "id",
           "destination_table": "mca_campaign",
@@ -5420,7 +5473,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The subscriber the email is for; a write is refused unless it is in the same organization.",
           "destination": "Demo.MarketingScope.Subscriber",
           "destination_attribute": "id",
           "destination_table": "msu_subscriber",
@@ -5430,7 +5483,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The template it is made from; a write is refused unless it is in the same organization.",
           "destination": "Demo.MarketingScope.Template",
           "destination_attribute": "id",
           "destination_table": "mtp_template",
@@ -5441,14 +5494,17 @@
         }
       ],
       "resource": "Demo.MarketingScope.Send",
+      "synonyms": [
+        "campaign message"
+      ],
       "table_name": "msn_send"
     },
     {
-      "description": null,
+      "description": "An entry of the do-not-mail list: a subscriber who is not mailed, and why. While it is active, Samen refuses to make a send for that subscriber. It cannot be archived. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "msp_active",
-          "description": null,
+          "description": "Whether the entry holds, true by default. An entry that is not active stops nothing.",
           "label": "Active",
           "logical_name": "active",
           "pii": false,
@@ -5472,7 +5528,7 @@
         },
         {
           "column_name": "msp_notes",
-          "description": null,
+          "description": "Note on the entry. Plain text, not vault-routed: a value that is nothing but an email address, a US phone number or a US social security number is refused.",
           "label": "Notes",
           "logical_name": "notes",
           "pii": false,
@@ -5495,7 +5551,7 @@
             "import"
           ],
           "column_name": "msp_reason",
-          "description": null,
+          "description": "Why the subscriber is not mailed; required.",
           "label": "Reason",
           "logical_name": "reason",
           "pii": false,
@@ -5503,7 +5559,7 @@
         },
         {
           "column_name": "msp_subscriber_id",
-          "description": null,
+          "description": "The subscriber who is not mailed; a write is refused unless it is in the same organization.",
           "label": "Subscriber id",
           "logical_name": "subscriber_id",
           "pii": false,
@@ -5511,7 +5567,7 @@
         },
         {
           "column_name": "msp_suppressed_at",
-          "description": null,
+          "description": "When the subscriber was put on the list.",
           "label": "Suppressed at",
           "logical_name": "suppressed_at",
           "pii": false,
@@ -5529,7 +5585,7 @@
       "label": "Suppression",
       "relationships": [
         {
-          "description": null,
+          "description": "The subscriber who is not mailed; a write is refused unless it is in the same organization.",
           "destination": "Demo.MarketingScope.Subscriber",
           "destination_attribute": "id",
           "destination_table": "msu_subscriber",
@@ -5540,10 +5596,14 @@
         }
       ],
       "resource": "Demo.MarketingScope.Suppression",
+      "synonyms": [
+        "do-not-mail entry",
+        "opt-out"
+      ],
       "table_name": "msp_suppression"
     },
     {
-      "description": null,
+      "description": "Somebody on an organization's mailing list, with a vault-routed email address and the state of the subscription. Consent is in the consent events. Archiving a subscriber changes no suppression. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "msu_archived_at",
@@ -5555,7 +5615,7 @@
         },
         {
           "column_name": "msu_consent_at",
-          "description": null,
+          "description": "When the subscriber agreed to be mailed. Setting or clearing it adds a consent event, and those events decide.",
           "label": "Consent at",
           "logical_name": "consent_at",
           "pii": false,
@@ -5595,7 +5655,7 @@
         },
         {
           "column_name": "msu_source",
-          "description": null,
+          "description": "Where the subscriber came from, such as crm; copied to the consent event.",
           "label": "Source",
           "logical_name": "source",
           "pii": false,
@@ -5609,7 +5669,7 @@
             "complained"
           ],
           "column_name": "msu_status",
-          "description": null,
+          "description": "State of the subscription, active by default. A campaign is sent to active subscribers only; a change to one of the others is recorded as consent withdrawn.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -5625,7 +5685,7 @@
         },
         {
           "column_name": "pii_msu_email",
-          "description": null,
+          "description": "Address the subscriber is mailed at; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Email",
           "logical_name": "email",
           "pii": true,
@@ -5635,10 +5695,14 @@
       "label": "Subscriber",
       "relationships": [],
       "resource": "Demo.MarketingScope.Subscriber",
+      "synonyms": [
+        "mailing list member",
+        "newsletter recipient"
+      ],
       "table_name": "msu_subscriber"
     },
     {
-      "description": null,
+      "description": "A reusable email for campaigns, with its subject, texts and sender. Archivable. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "mtp_archived_at",
@@ -5650,7 +5714,7 @@
         },
         {
           "column_name": "mtp_body_html",
-          "description": null,
+          "description": "The email as HTML.",
           "label": "Body html",
           "logical_name": "body_html",
           "pii": false,
@@ -5658,7 +5722,7 @@
         },
         {
           "column_name": "mtp_body_text",
-          "description": null,
+          "description": "The email as plain text, for readers without HTML.",
           "label": "Body text",
           "logical_name": "body_text",
           "pii": false,
@@ -5674,7 +5738,7 @@
         },
         {
           "column_name": "mtp_enabled",
-          "description": null,
+          "description": "Whether the template is meant to be used, true by default.",
           "label": "Enabled",
           "logical_name": "enabled",
           "pii": false,
@@ -5682,7 +5746,7 @@
         },
         {
           "column_name": "mtp_from_address",
-          "description": null,
+          "description": "Address the email is sent from; the organization's own, not a person's.",
           "label": "From address",
           "logical_name": "from_address",
           "pii": false,
@@ -5690,7 +5754,7 @@
         },
         {
           "column_name": "mtp_from_name",
-          "description": null,
+          "description": "Name shown as the sender of the email.",
           "label": "From name",
           "logical_name": "from_name",
           "pii": false,
@@ -5714,7 +5778,7 @@
         },
         {
           "column_name": "mtp_name",
-          "description": null,
+          "description": "Name people pick the template by; required.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -5730,7 +5794,7 @@
         },
         {
           "column_name": "mtp_subject_line",
-          "description": null,
+          "description": "Subject of the email; required.",
           "label": "Subject line",
           "logical_name": "subject_line",
           "pii": false,
@@ -5748,6 +5812,9 @@
       "label": "Template",
       "relationships": [],
       "resource": "Demo.MarketingScope.Template",
+      "synonyms": [
+        "email template"
+      ],
       "table_name": "mtp_template"
     },
     {
@@ -7003,11 +7070,11 @@
       "table_name": "pwh_webhook"
     },
     {
-      "description": null,
+      "description": "Somebody who answers tickets, with a vault-routed name and email address. A row grants nothing: access follows the user's role in the organization. Archivable. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pii_sag_email",
-          "description": null,
+          "description": "Email address of the agent; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Email",
           "logical_name": "email",
           "pii": true,
@@ -7031,7 +7098,7 @@
         },
         {
           "column_name": "sag_external_id",
-          "description": null,
+          "description": "Id of the agent in another helpdesk, an opaque reference; it may be empty.",
           "label": "External id",
           "logical_name": "external_id",
           "pii": false,
@@ -7039,7 +7106,7 @@
         },
         {
           "column_name": "sag_full_name",
-          "description": null,
+          "description": "First and last name of the agent; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Full name",
           "logical_name": "full_name",
           "pii": true,
@@ -7047,7 +7114,7 @@
         },
         {
           "column_name": "sag_handle",
-          "description": null,
+          "description": "Short name the agent is shown by, readable where the full name is masked.",
           "label": "Handle",
           "logical_name": "handle",
           "pii": false,
@@ -7084,7 +7151,7 @@
             "admin"
           ],
           "column_name": "sag_role",
-          "description": null,
+          "description": "What the agent does in the support team, agent by default. It is a label: no access rule reads it.",
           "label": "Role",
           "logical_name": "role",
           "pii": false,
@@ -7097,7 +7164,7 @@
             "suspended"
           ],
           "column_name": "sag_status",
-          "description": null,
+          "description": "Whether the agent is at work, active by default.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -7105,7 +7172,7 @@
         },
         {
           "column_name": "sag_timezone",
-          "description": null,
+          "description": "Name of the time zone the agent works in; for display.",
           "label": "Timezone",
           "logical_name": "timezone",
           "pii": false,
@@ -7123,14 +7190,17 @@
       "label": "Agent",
       "relationships": [],
       "resource": "Demo.SupportScope.Agent",
+      "synonyms": [
+        "support agent"
+      ],
       "table_name": "sag_agent"
     },
     {
-      "description": null,
+      "description": "A customer's answer to the satisfaction survey about one ticket: a score and an optional comment. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "scs_agent_id",
-          "description": null,
+          "description": "The agent who was rated, empty when the survey named none; a write is refused unless it is in the same organization.",
           "label": "Agent id",
           "logical_name": "agent_id",
           "pii": false,
@@ -7143,7 +7213,7 @@
             "api"
           ],
           "column_name": "scs_channel",
-          "description": null,
+          "description": "How the answer came in, email by default.",
           "label": "Channel",
           "logical_name": "channel",
           "pii": false,
@@ -7151,7 +7221,7 @@
         },
         {
           "column_name": "scs_comments",
-          "description": null,
+          "description": "What the customer wrote with the score. Plain text, not vault-routed; it may be empty.",
           "label": "Comments",
           "logical_name": "comments",
           "pii": false,
@@ -7183,7 +7253,7 @@
         },
         {
           "column_name": "scs_responded_at",
-          "description": null,
+          "description": "When the customer answered.",
           "label": "Responded at",
           "logical_name": "responded_at",
           "pii": false,
@@ -7191,7 +7261,7 @@
         },
         {
           "column_name": "scs_score",
-          "description": null,
+          "description": "The rating given; required. The survey page accepts whole numbers from 1 to 5, and the support page shows their average.",
           "label": "Score",
           "logical_name": "score",
           "pii": false,
@@ -7199,7 +7269,7 @@
         },
         {
           "column_name": "scs_ticket_id",
-          "description": null,
+          "description": "The ticket that was rated; a write is refused unless it is in the same organization.",
           "label": "Ticket id",
           "logical_name": "ticket_id",
           "pii": false,
@@ -7217,7 +7287,7 @@
       "label": "Csat",
       "relationships": [
         {
-          "description": null,
+          "description": "The agent who was rated, empty when the survey named none; a write is refused unless it is in the same organization.",
           "destination": "Demo.SupportScope.Agent",
           "destination_attribute": "id",
           "destination_table": "sag_agent",
@@ -7227,7 +7297,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The ticket that was rated; a write is refused unless it is in the same organization.",
           "destination": "Demo.SupportScope.Ticket",
           "destination_attribute": "id",
           "destination_table": "stk_ticket",
@@ -7238,10 +7308,14 @@
         }
       ],
       "resource": "Demo.SupportScope.Csat",
+      "synonyms": [
+        "satisfaction rating",
+        "survey answer"
+      ],
       "table_name": "scs_csat"
     },
     {
-      "description": null,
+      "description": "One thread of messages on a ticket, over one channel. It can be archived on its own or with its ticket. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "scv_archived_at",
@@ -7259,7 +7333,7 @@
             "internal"
           ],
           "column_name": "scv_channel",
-          "description": null,
+          "description": "How the conversation is held, email by default.",
           "label": "Channel",
           "logical_name": "channel",
           "pii": false,
@@ -7295,7 +7369,7 @@
             "closed"
           ],
           "column_name": "scv_status",
-          "description": null,
+          "description": "Whether the conversation is open, which is the default. A reply by mail is added to the open conversation of its ticket.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -7303,7 +7377,7 @@
         },
         {
           "column_name": "scv_subject",
-          "description": null,
+          "description": "Subject line of the conversation; for one that came by mail it is the subject of the ticket. Plain text, not vault-routed.",
           "label": "Subject",
           "logical_name": "subject",
           "pii": false,
@@ -7311,7 +7385,7 @@
         },
         {
           "column_name": "scv_ticket_id",
-          "description": null,
+          "description": "The ticket the conversation belongs to; a write is refused unless it is in the same organization.",
           "label": "Ticket id",
           "logical_name": "ticket_id",
           "pii": false,
@@ -7329,7 +7403,7 @@
       "label": "Conversation",
       "relationships": [
         {
-          "description": null,
+          "description": "The messages of the conversation; they are archived with the ticket.",
           "destination": "Demo.SupportScope.Message",
           "destination_attribute": "conversation_id",
           "destination_table": "smg_message",
@@ -7339,7 +7413,7 @@
           "type": "has_many"
         },
         {
-          "description": null,
+          "description": "The ticket the conversation belongs to; a write is refused unless it is in the same organization.",
           "destination": "Demo.SupportScope.Ticket",
           "destination_attribute": "id",
           "destination_table": "stk_ticket",
@@ -7350,6 +7424,9 @@
         }
       ],
       "resource": "Demo.SupportScope.Conversation",
+      "synonyms": [
+        "ticket thread"
+      ],
       "table_name": "scv_conversation"
     },
     {
@@ -7453,7 +7530,7 @@
       "table_name": "ses_session"
     },
     {
-      "description": null,
+      "description": "A prepared answer agents insert into a reply. Archivable. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "smc_archived_at",
@@ -7465,7 +7542,7 @@
         },
         {
           "column_name": "smc_body_template",
-          "description": null,
+          "description": "Text put into the reply, where {{agent_name}} is replaced by the name of an agent. The agent can edit it before sending.",
           "label": "Body template",
           "logical_name": "body_template",
           "pii": false,
@@ -7473,7 +7550,7 @@
         },
         {
           "column_name": "smc_category",
-          "description": null,
+          "description": "Heading the macro is grouped under; it may be empty.",
           "label": "Category",
           "logical_name": "category",
           "pii": false,
@@ -7481,7 +7558,7 @@
         },
         {
           "column_name": "smc_description",
-          "description": null,
+          "description": "Note for agents on when to use it; it is not sent.",
           "label": "Description",
           "logical_name": "description",
           "pii": false,
@@ -7489,7 +7566,7 @@
         },
         {
           "column_name": "smc_enabled",
-          "description": null,
+          "description": "Whether the macro is offered in the reply box, true by default.",
           "label": "Enabled",
           "logical_name": "enabled",
           "pii": false,
@@ -7513,7 +7590,7 @@
         },
         {
           "column_name": "smc_name",
-          "description": null,
+          "description": "Name agents pick the macro by; the list is sorted by it. Required.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -7529,7 +7606,7 @@
         },
         {
           "column_name": "smc_tags",
-          "description": null,
+          "description": "Words to group macros by, empty by default. They are plain texts, not rows of the tags table.",
           "label": "Tags",
           "logical_name": "tags",
           "pii": false,
@@ -7547,14 +7624,18 @@
       "label": "Macro",
       "relationships": [],
       "resource": "Demo.SupportScope.Macro",
+      "synonyms": [
+        "canned reply",
+        "saved reply"
+      ],
       "table_name": "smc_macro"
     },
     {
-      "description": null,
+      "description": "One message in a conversation of a ticket, from the customer, an agent or the system, with a vault-routed text. It can be archived on its own or with its ticket. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pii_smg_body",
-          "description": null,
+          "description": "Text of the message; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Body",
           "logical_name": "body",
           "pii": true,
@@ -7562,7 +7643,7 @@
         },
         {
           "column_name": "smg_agent_id",
-          "description": null,
+          "description": "The agent who wrote it, empty for a customer's message; a write is refused unless it is in the same organization.",
           "label": "Agent id",
           "logical_name": "agent_id",
           "pii": false,
@@ -7578,7 +7659,7 @@
         },
         {
           "column_name": "smg_attachments",
-          "description": null,
+          "description": "Storage keys of the files attached; a message that came by mail has them stored through Samen.Files.upload, so they start quarantined.",
           "label": "Attachments",
           "logical_name": "attachments",
           "pii": false,
@@ -7586,7 +7667,7 @@
         },
         {
           "column_name": "smg_conversation_id",
-          "description": null,
+          "description": "The conversation the message is in; a write is refused unless it is in the same organization.",
           "label": "Conversation id",
           "logical_name": "conversation_id",
           "pii": false,
@@ -7601,7 +7682,7 @@
             "macro"
           ],
           "column_name": "smg_created_via",
-          "description": null,
+          "description": "How the message was written, web by default.",
           "label": "Created via",
           "logical_name": "created_via",
           "pii": false,
@@ -7631,7 +7712,7 @@
             "resolution"
           ],
           "column_name": "smg_message_type",
-          "description": null,
+          "description": "What the message is, reply by default; a note is meant for the agents.",
           "label": "Message type",
           "logical_name": "message_type",
           "pii": false,
@@ -7647,7 +7728,7 @@
         },
         {
           "column_name": "smg_sender_id",
-          "description": null,
+          "description": "Id of the sender, without a foreign key; for a message that came by mail it is the contact made from its address.",
           "label": "Sender id",
           "logical_name": "sender_id",
           "pii": false,
@@ -7660,7 +7741,7 @@
             "system"
           ],
           "column_name": "smg_sender_type",
-          "description": null,
+          "description": "Which side wrote the message, customer by default.",
           "label": "Sender type",
           "logical_name": "sender_type",
           "pii": false,
@@ -7678,7 +7759,7 @@
       "label": "Message",
       "relationships": [
         {
-          "description": null,
+          "description": "The agent who wrote it, empty for a customer's message; a write is refused unless it is in the same organization.",
           "destination": "Demo.SupportScope.Agent",
           "destination_attribute": "id",
           "destination_table": "sag_agent",
@@ -7688,7 +7769,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The conversation the message is in; a write is refused unless it is in the same organization.",
           "destination": "Demo.SupportScope.Conversation",
           "destination_attribute": "id",
           "destination_table": "scv_conversation",
@@ -7699,10 +7780,13 @@
         }
       ],
       "resource": "Demo.SupportScope.Message",
+      "synonyms": [
+        "ticket reply"
+      ],
       "table_name": "smg_message"
     },
     {
-      "description": null,
+      "description": "A service level of an organization: the targets for a first response and for resolving a ticket. A ticket is linked to it; its deadline is set on the ticket. Archivable. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "ssl_archived_at",
@@ -7714,7 +7798,7 @@
         },
         {
           "column_name": "ssl_enabled",
-          "description": null,
+          "description": "Whether the service level is in use, true by default.",
           "label": "Enabled",
           "logical_name": "enabled",
           "pii": false,
@@ -7722,11 +7806,12 @@
         },
         {
           "column_name": "ssl_first_response_minutes",
-          "description": null,
+          "description": "Target time until the first answer, 60 by default. It is a stated target; Samen does not measure it.",
           "label": "First response minutes",
           "logical_name": "first_response_minutes",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "minutes"
         },
         {
           "column_name": "ssl_id",
@@ -7746,7 +7831,7 @@
         },
         {
           "column_name": "ssl_label",
-          "description": null,
+          "description": "Name of the service level as people read it; it may be empty.",
           "label": "Label",
           "logical_name": "label",
           "pii": false,
@@ -7754,7 +7839,7 @@
         },
         {
           "column_name": "ssl_name",
-          "description": null,
+          "description": "Key of the service level, such as standard; required.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -7776,7 +7861,7 @@
             "urgent"
           ],
           "column_name": "ssl_priority",
-          "description": null,
+          "description": "Priority of the tickets it is meant for, normal by default. Samen links no ticket by it.",
           "label": "Priority",
           "logical_name": "priority",
           "pii": false,
@@ -7784,11 +7869,12 @@
         },
         {
           "column_name": "ssl_resolve_minutes",
-          "description": null,
+          "description": "Target time until the ticket is resolved, 480 by default. The app adds it to the start of the ticket to set the deadline.",
           "label": "Resolve minutes",
           "logical_name": "resolve_minutes",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "minutes"
         },
         {
           "column_name": "ssl_updated_at",
@@ -7802,10 +7888,14 @@
       "label": "Sla",
       "relationships": [],
       "resource": "Demo.SupportScope.Sla",
+      "synonyms": [
+        "service level",
+        "service level agreement"
+      ],
       "table_name": "ssl_sla"
     },
     {
-      "description": null,
+      "description": "A request for support, with its state, priority and deadline; what was said is in its conversations. The archive action archives its conversations and messages too. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "stk_archived_at",
@@ -7817,7 +7907,7 @@
         },
         {
           "column_name": "stk_breached",
-          "description": null,
+          "description": "Whether the deadline has passed, false by default. Samen.Scopes.Support.SlaBreachWorker sets it and opens an escalation in one step, in an app that schedules it and mounts the automation scope.",
           "label": "Breached",
           "logical_name": "breached",
           "pii": false,
@@ -7825,7 +7915,7 @@
         },
         {
           "column_name": "stk_closed_at",
-          "description": null,
+          "description": "When the ticket was closed, set by the app; a change of the status does not fill it.",
           "label": "Closed at",
           "logical_name": "closed_at",
           "pii": false,
@@ -7841,7 +7931,7 @@
         },
         {
           "column_name": "stk_external_id",
-          "description": null,
+          "description": "Id of the ticket in another system, or of the chat it came from. No two tickets of one organization hold the same one, by a database index.",
           "label": "External id",
           "logical_name": "external_id",
           "pii": false,
@@ -7879,7 +7969,7 @@
             "urgent"
           ],
           "column_name": "stk_priority",
-          "description": null,
+          "description": "How urgent the ticket is, normal by default. A service level names the priority it is meant for.",
           "label": "Priority",
           "logical_name": "priority",
           "pii": false,
@@ -7887,7 +7977,7 @@
         },
         {
           "column_name": "stk_resolved_at",
-          "description": null,
+          "description": "When the ticket was resolved. Filled when the status becomes resolved and it is still empty.",
           "label": "Resolved at",
           "logical_name": "resolved_at",
           "pii": false,
@@ -7895,7 +7985,7 @@
         },
         {
           "column_name": "stk_sla_breach_at",
-          "description": null,
+          "description": "Time by which the ticket has to be resolved, set by the app; Samen does not compute it from the service level. Empty means that no deadline is watched.",
           "label": "Sla breach at",
           "logical_name": "sla_breach_at",
           "pii": false,
@@ -7903,7 +7993,7 @@
         },
         {
           "column_name": "stk_sla_id",
-          "description": null,
+          "description": "The service level that applies, empty for none; a write is refused unless it is in the same organization.",
           "label": "Sla id",
           "logical_name": "sla_id",
           "pii": false,
@@ -7918,7 +8008,7 @@
             "closed"
           ],
           "column_name": "stk_status",
-          "description": null,
+          "description": "Where the ticket stands, open by default. A change to resolved fills resolved_at and sends the customer satisfaction survey when mail is set up.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -7926,7 +8016,7 @@
         },
         {
           "column_name": "stk_subject",
-          "description": null,
+          "description": "One line saying what the ticket is about; required. Plain text, not vault-routed.",
           "label": "Subject",
           "logical_name": "subject",
           "pii": false,
@@ -7944,7 +8034,7 @@
       "label": "Ticket",
       "relationships": [
         {
-          "description": null,
+          "description": "The conversations of the ticket; they are archived and restored with it.",
           "destination": "Demo.SupportScope.Conversation",
           "destination_attribute": "ticket_id",
           "destination_table": "scv_conversation",
@@ -7954,7 +8044,7 @@
           "type": "has_many"
         },
         {
-          "description": null,
+          "description": "The service level that applies, empty for none; a write is refused unless it is in the same organization.",
           "destination": "Demo.SupportScope.Sla",
           "destination_attribute": "id",
           "destination_table": "ssl_sla",
@@ -7965,6 +8055,10 @@
         }
       ],
       "resource": "Demo.SupportScope.Ticket",
+      "synonyms": [
+        "support case",
+        "support request"
+      ],
       "table_name": "stk_ticket"
     },
     {
@@ -8215,7 +8309,7 @@
       "table_name": "usr_user"
     },
     {
-      "description": null,
+      "description": "Work that belongs together, as a list of tasks. Archivable; its tasks stay when it is archived. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "wpj_archived_at",
@@ -8243,7 +8337,7 @@
         },
         {
           "column_name": "wpj_name",
-          "description": null,
+          "description": "Name of the project; required.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -8259,7 +8353,7 @@
         },
         {
           "column_name": "wpj_owner_id",
-          "description": null,
+          "description": "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -8273,7 +8367,7 @@
             "cancelled"
           ],
           "column_name": "wpj_status",
-          "description": null,
+          "description": "Where the project stands, active by default. Changing it does not change its tasks.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -8294,7 +8388,7 @@
       "table_name": "wpj_project"
     },
     {
-      "description": null,
+      "description": "Something to do or something that was done, such as a call or a meeting, on its own, in a project or below another task. The archive action archives its subtasks too. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "wtk_archived_at",
@@ -8306,7 +8400,7 @@
         },
         {
           "column_name": "wtk_body",
-          "description": null,
+          "description": "Longer text of the task. It is plain text, not vault-routed.",
           "label": "Body",
           "logical_name": "body",
           "pii": false,
@@ -8314,7 +8408,7 @@
         },
         {
           "column_name": "wtk_completed_at",
-          "description": null,
+          "description": "When the task was done, set by whoever records it; the timeline shows it instead of the creation date.",
           "label": "Completed at",
           "logical_name": "completed_at",
           "pii": false,
@@ -8330,7 +8424,7 @@
         },
         {
           "column_name": "wtk_due_at",
-          "description": null,
+          "description": "When the task is to be done by; empty for no date.",
           "label": "Due at",
           "logical_name": "due_at",
           "pii": false,
@@ -8361,7 +8455,7 @@
             "note"
           ],
           "column_name": "wtk_kind",
-          "description": null,
+          "description": "What the task is, task by default; the other kinds also record a contact that has taken place.",
           "label": "Kind",
           "logical_name": "kind",
           "pii": false,
@@ -8377,7 +8471,7 @@
         },
         {
           "column_name": "wtk_owner_id",
-          "description": null,
+          "description": "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -8385,7 +8479,7 @@
         },
         {
           "column_name": "wtk_parent_id",
-          "description": null,
+          "description": "The task above this one, empty for a top-level task. A write that would put a task below itself is refused, as is a parent of another organization.",
           "label": "Parent id",
           "logical_name": "parent_id",
           "pii": false,
@@ -8393,7 +8487,7 @@
         },
         {
           "column_name": "wtk_priority",
-          "description": null,
+          "description": "How urgent the task is, normal by default.",
           "label": "Priority",
           "logical_name": "priority",
           "pii": false,
@@ -8401,7 +8495,7 @@
         },
         {
           "column_name": "wtk_project_id",
-          "description": null,
+          "description": "The project the task is part of, empty for none; a write is refused unless it is in the same organization.",
           "label": "Project id",
           "logical_name": "project_id",
           "pii": false,
@@ -8415,7 +8509,7 @@
             "cancelled"
           ],
           "column_name": "wtk_status",
-          "description": null,
+          "description": "Where the task stands, pending by default. A change to completed does not fill completed_at.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -8423,7 +8517,7 @@
         },
         {
           "column_name": "wtk_subject_id",
-          "description": null,
+          "description": "Id of the object the task is about, of the kind named by subject_key; a plain id without a foreign key.",
           "label": "Subject id",
           "logical_name": "subject_id",
           "pii": false,
@@ -8431,7 +8525,7 @@
         },
         {
           "column_name": "wtk_subject_key",
-          "description": null,
+          "description": "Kind of object the task is about, as its object-reference key such as crm.person; empty for a task about nothing in particular.",
           "label": "Subject key",
           "logical_name": "subject_key",
           "pii": false,
@@ -8439,7 +8533,7 @@
         },
         {
           "column_name": "wtk_title",
-          "description": null,
+          "description": "One line saying what is to be done; it may be empty.",
           "label": "Title",
           "logical_name": "title",
           "pii": false,
@@ -8457,7 +8551,7 @@
       "label": "Task",
       "relationships": [
         {
-          "description": null,
+          "description": "The task above this one, empty for a top-level task. A write that would put a task below itself is refused, as is a parent of another organization.",
           "destination": "Demo.WorkScope.Task",
           "destination_attribute": "id",
           "destination_table": "wtk_task",
@@ -8467,7 +8561,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The project the task is part of, empty for none; a write is refused unless it is in the same organization.",
           "destination": "Demo.WorkScope.Project",
           "destination_attribute": "id",
           "destination_table": "wpj_project",
@@ -8477,7 +8571,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The tasks directly below this one; they are archived and restored with it.",
           "destination": "Demo.WorkScope.Task",
           "destination_attribute": "parent_id",
           "destination_table": "wtk_task",
@@ -8488,6 +8582,10 @@
         }
       ],
       "resource": "Demo.WorkScope.Task",
+      "synonyms": [
+        "to-do",
+        "action item"
+      ],
       "table_name": "wtk_task"
     }
   ]

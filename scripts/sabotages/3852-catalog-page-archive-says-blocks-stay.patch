@@ -1,0 +1,19 @@
+# SABOTAGE: The text of a page says that its blocks stay when it is archived.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/content_catalog_behaviour_test.exs
+# MUST_FAIL: Page: the archive action takes the blocks along, and restoring brings them back; the search settings stay
+diff --git a/samen_core/lib/samen/scopes/cms/blueprint.ex b/samen_core/lib/samen/scopes/cms/blueprint.ex
+index 713a960d..b819c6c1 100644
+--- a/samen_core/lib/samen/scopes/cms/blueprint.ex
++++ b/samen_core/lib/samen/scopes/cms/blueprint.ex
+@@ -213,7 +213,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
+ 
+         resource do
+           description(
+-            "A page of an organization's website, written as a draft and then published. The archive action archives its blocks too. Every change is kept as a version. Reads and writes are limited to the actor's own organization."
++            "A page of an organization's website, written as a draft and then published. Its blocks stay when it is archived. Every change is kept as a version. Reads and writes are limited to the actor's own organization."
+           )
+         end
+ 

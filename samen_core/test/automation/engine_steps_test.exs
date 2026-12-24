@@ -421,7 +421,7 @@ defmodule Samen.Automation.EngineStepsTest do
       assert %{actions: [%{"name" => "a"}]} = update!(workflow, %{steps: [actions("a", [probe("a")], "end")]})
     end
 
-    test "refuses steps no run could follow, and a step that waits for a person or an event", ctx do
+    test "refuses steps no run could follow, and a step that waits for a person", ctx do
       refused = fn attrs -> ctx |> changeset(attrs) |> Ash.create() |> then(fn {:error, error} -> Exception.message(error) end) end
       good = [actions("a", [probe("a")], "end")]
       assert refused.(%{steps: [actions("a", [], "nowhere")]}) =~ "unknown_target"
@@ -430,8 +430,8 @@ defmodule Samen.Automation.EngineStepsTest do
       wait = %{"key" => "a", "kind" => "wait", "title" => nil, "config" => %{"mode" => "for", "minutes" => 5}, "outcomes" => [to("done", "end")]}
       event = %{wait | "config" => %{"mode" => "event", "event" => "updated", "timeout_minutes" => 5}, "outcomes" => [to("done", "end"), to("timeout", "end")]}
       person = %{wait | "kind" => "person", "config" => %{"role" => "admin"}, "outcomes" => [to("yes", "end")]}
-      for step <- [event, person], do: assert(refused.(%{steps: [step]}) =~ "a step that waits for a person or an event")
-      assert {:ok, _} = ctx |> changeset(%{steps: [wait]}) |> Ash.create()
+      assert refused.(%{steps: [person]}) =~ "a step that waits for a person cannot"
+      for step <- [wait, event], do: assert({:ok, _} = ctx |> changeset(%{steps: [step]}) |> Ash.create())
       assert {:ok, _} = ctx |> changeset(%{steps: good}) |> Ash.create()
     end
 
