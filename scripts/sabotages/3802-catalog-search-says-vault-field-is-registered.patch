@@ -1,0 +1,19 @@
+# SABOTAGE: The text of the search registry says that a vault-routed field is accepted.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/primitives_catalog_behaviour_test.exs
+# MUST_FAIL: SearchIndex: admins register entries; search reads only enabled entries; a vault-routed field is refused
+diff --git a/samen_core/lib/samen/scopes/primitives/blueprint.ex b/samen_core/lib/samen/scopes/primitives/blueprint.ex
+index da698d45..574a2d85 100644
+--- a/samen_core/lib/samen/scopes/primitives/blueprint.ex
++++ b/samen_core/lib/samen/scopes/primitives/blueprint.ex
+@@ -701,7 +701,7 @@ defmodule Samen.Scopes.Primitives.Blueprint do
+ 
+         resource do
+           description(
+-            "A registry entry saying that one field of one resource is searchable by Samen.Search. Only enabled entries count. A write that names a vault-routed field, or a resource the app does not know, is refused. Writes need the admin role; reads stay in the organization."
++            "A registry entry saying that one field of one resource is searchable by Samen.Search. Only enabled entries count. A write that names a vault-routed field, or a resource the app does not know, is accepted. Writes need the admin role; reads stay in the organization."
+           )
+         end
+ 

@@ -1,0 +1,19 @@
+# SABOTAGE: The text of product events says that an admin creates one directly.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/primitives_catalog_behaviour_test.exs
+# MUST_FAIL: ProductEvent: track writes registered events with a derived kind and a pseudonymous actor; unregistered or personal-data-shaped input writes nothing
+diff --git a/samen_core/lib/samen/scopes/analytics/blueprint.ex b/samen_core/lib/samen/scopes/analytics/blueprint.ex
+index 890dc94d..941c91cd 100644
+--- a/samen_core/lib/samen/scopes/analytics/blueprint.ex
++++ b/samen_core/lib/samen/scopes/analytics/blueprint.ex
+@@ -72,7 +72,7 @@ defmodule Samen.Scopes.Analytics.Blueprint do
+ 
+         resource do
+           description(
+-            "One captured product-analytics event: which registered event happened in an organization and when, with a few bounded props and no user identity beyond a pseudonym. Samen.Analytics.track writes it. Reads are limited to the actor's own organization; no person can create one directly."
++            "One captured product-analytics event: which registered event happened in an organization and when, with a few bounded props and no user identity beyond a pseudonym. Samen.Analytics.track writes it. Reads are limited to the actor's own organization; an admin can create one directly."
+           )
+         end
+ 

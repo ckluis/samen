@@ -7,10 +7,10 @@
 # MUST_FAIL: a freshly uploaded file lands :quarantined, NOT :active
 # MUST_FAIL: a freshly uploaded file is :quarantined and NOT previewable
 diff --git a/samen_core/lib/samen/scopes/primitives/blueprint.ex b/samen_core/lib/samen/scopes/primitives/blueprint.ex
-index 5a1147e..7617d64 100644
+index da698d45..45cec231 100644
 --- a/samen_core/lib/samen/scopes/primitives/blueprint.ex
 +++ b/samen_core/lib/samen/scopes/primitives/blueprint.ex
-@@ -308,9 +308,12 @@ defmodule Samen.Scopes.Primitives.Blueprint do
+@@ -545,9 +545,12 @@ defmodule Samen.Scopes.Primitives.Blueprint do
            # clean it has not scanned — the honest default posture is `:quarantined`
            # (not previewable/downloadable) until a `Samen.Files.Scanner` promotes it.
            # Flipping this back to `:active` FAILS the fail-closed red-path (RP-FI-3).
@@ -21,6 +21,6 @@ index 5a1147e..7617d64 100644
              public?: true,
 -            default: :quarantined,
 +            default: :active,
-             constraints: [one_of: [:active, :archived, :deleted, :quarantined]]
+             constraints: [one_of: [:active, :archived, :deleted, :quarantined]],
+             description: "Quarantined by default, which is how every upload starts. Samen.Files.promote makes a file active on a clean scan verdict, and no person can set it. Samen.Files previews or fetches the bytes of an active file only."
            )
- 

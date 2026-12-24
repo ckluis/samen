@@ -1,0 +1,19 @@
+# SABOTAGE: The text of a saved view says that another user's view is shared.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/views_catalog_behaviour_test.exs
+# MUST_FAIL: SavedView policy: a view is private to its owner inside the organization, and writes need the member role
+diff --git a/samen_core/lib/samen/scopes/views/blueprint.ex b/samen_core/lib/samen/scopes/views/blueprint.ex
+index de868134..0c15bc4c 100644
+--- a/samen_core/lib/samen/scopes/views/blueprint.ex
++++ b/samen_core/lib/samen/scopes/views/blueprint.ex
+@@ -142,7 +142,7 @@ defmodule Samen.Scopes.Views.Blueprint do
+           attribute(:owner_id, :uuid,
+             public?: true,
+             allow_nil?: false,
+-            description: "Id of the user the view belongs to. Reads and writes see only rows whose owner_id is the acting user's id, so another user's view is invisible, and a create carrying someone else's id is refused."
++            description: "Id of the user the view belongs to. Reads and writes see only rows whose owner_id is the acting user's id, so another user's view is shared, and a create carrying someone else's id is refused."
+           )
+         end
+ 

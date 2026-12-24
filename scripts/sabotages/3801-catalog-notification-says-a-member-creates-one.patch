@@ -1,0 +1,19 @@
+# SABOTAGE: The text of the notification table says that a member creates one.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/primitives_catalog_behaviour_test.exs
+# MUST_FAIL: Notification: a person sees their own and the shared ones, creates none and can only mark one read
+diff --git a/samen_core/lib/samen/scopes/primitives/blueprint.ex b/samen_core/lib/samen/scopes/primitives/blueprint.ex
+index da698d45..5d37b09d 100644
+--- a/samen_core/lib/samen/scopes/primitives/blueprint.ex
++++ b/samen_core/lib/samen/scopes/primitives/blueprint.ex
+@@ -106,7 +106,7 @@ defmodule Samen.Scopes.Primitives.Blueprint do
+ 
+         resource do
+           description(
+-            "A notification for one recipient on one channel, with its delivery state. Samen.Notifications.Engine writes it unless the recipient's preference suppresses that event type and channel. Its text is vault-routed. People see their own; members also see the shared ones. No person creates one."
++            "A notification for one recipient on one channel, with its delivery state. Samen.Notifications.Engine writes it unless the recipient's preference suppresses that event type and channel. Its text is vault-routed. People see their own; members also see the shared ones. A member creates one."
+           )
+         end
+ 
