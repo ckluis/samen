@@ -10,7 +10,7 @@ end
 defmodule Samen.WebTest.HomeRouter do
   @moduledoc """
   A REAL router for the signed-in landing proofs (`home_landing_test.exs`): the framework's sign-in routes with
-  the host's landing label, the onboarding wizard with the generated app's labels, and the home page — the same
+  the host's landing label, the onboarding wizard with the generated app's labels, the home page and the plan page — the same
   macro calls a generated app's router makes, over the test host's Identity namespace.
   """
   use Phoenix.Router
@@ -43,6 +43,11 @@ defmodule Samen.WebTest.HomeRouter do
 
     samen_onboarding_routes(Samen.WebTest.Operator, repo: Samen.WebTest.Repo, labels: @current_org_labels)
     samen_home_routes(Samen.WebTest.Operator, repo: Samen.WebTest.Repo, labels: @current_org_labels)
+
+    samen_plan_routes(Samen.WebTest.Operator,
+      repo: Samen.WebTest.Repo,
+      labels: Map.put(@current_org_labels, :operator_org_id, "0f000000-0000-4000-8000-0000000000bb")
+    )
   end
 end
 

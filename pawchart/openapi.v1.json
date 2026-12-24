@@ -1,0 +1,1239 @@
+{
+  "components": {
+    "responses": {
+      "400": {
+        "content": {
+          "application/vnd.api+json": {
+            "schema": {
+              "$ref": "#/components/schemas/samen.Errors"
+            }
+          }
+        },
+        "description": "The request is not one this route takes (invalid_sort, invalid_filter, page_refused)."
+      },
+      "403": {
+        "content": {
+          "application/vnd.api+json": {
+            "schema": {
+              "$ref": "#/components/schemas/samen.Errors"
+            }
+          }
+        },
+        "description": "No valid API key, or a key that may not do this."
+      },
+      "404": {
+        "content": {
+          "application/vnd.api+json": {
+            "schema": {
+              "$ref": "#/components/schemas/samen.Errors"
+            }
+          }
+        },
+        "description": "No such record for this key."
+      },
+      "503": {
+        "content": {
+          "application/vnd.api+json": {
+            "schema": {
+              "$ref": "#/components/schemas/samen.Errors"
+            }
+          }
+        },
+        "description": "The key could not be checked; try again after Retry-After."
+      }
+    },
+    "schemas": {
+      "attachment": {
+        "properties": {
+          "attributes": {
+            "properties": {
+              "company_id": {
+                "description": "The company the file is attached to, if any.",
+                "format": "uuid",
+                "title": "Company id",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "content_type": {
+                "description": "Media type of the file as free text; no format is enforced.",
+                "title": "Content type",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "file_name": {
+                "description": "Name of the attached file; required.",
+                "title": "File name",
+                "type": "string"
+              },
+              "opportunity_id": {
+                "description": "The deal the file is attached to, if any.",
+                "format": "uuid",
+                "title": "Opportunity id",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "person_id": {
+                "description": "The person the file is attached to, if any.",
+                "format": "uuid",
+                "title": "Person id",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "size_bytes": {
+                "description": "Size of the file as recorded on the reference; it is not checked against the stored file.",
+                "title": "Size bytes",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "x-samen-units": "bytes"
+              }
+            },
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "const": "attachment"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "type": "object"
+      },
+      "company": {
+        "properties": {
+          "attributes": {
+            "properties": {
+              "domain": {
+                "description": "Internet domain of the company as free text; no format is enforced.",
+                "title": "Domain",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "industry": {
+                "description": "Industry or sector of the company as free text; no fixed list is enforced.",
+                "title": "Industry",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "description": "Name of the company as entered by the team; required, and no uniqueness rule is enforced.",
+                "title": "Name",
+                "type": "string"
+              },
+              "size": {
+                "description": "Size of the company as free text as entered; no format or fixed list is enforced.",
+                "title": "Size",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "website": {
+                "description": "Website address of the company as free text; no URL format is enforced.",
+                "title": "Website",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "const": "company"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "type": "object"
+      },
+      "opportunity": {
+        "properties": {
+          "attributes": {
+            "properties": {
+              "close_date": {
+                "description": "Calendar date associated with closing the deal; no rule ties it to the deal status.",
+                "format": "date",
+                "title": "Close date",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "company_id": {
+                "description": "The company this deal is with, if any.",
+                "format": "uuid",
+                "title": "Company id",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "description": "Short title of the deal as shown in lists; required.",
+                "title": "Name",
+                "type": "string"
+              },
+              "pipeline_id": {
+                "description": "The pipeline stage the deal is currently in, if any.",
+                "format": "uuid",
+                "title": "Pipeline id",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "probability": {
+                "description": "Estimated chance of winning the deal, stored as an integer; its unit and range are not enforced.",
+                "title": "Win probability",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "status": {
+                "description": "Overall state of the deal, independent of its pipeline stage; defaults to open.",
+                "enum": [
+                  "open",
+                  "won",
+                  "lost",
+                  "on_hold",
+                  null
+                ],
+                "title": "Status",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "const": "opportunity"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "type": "object"
+      },
+      "person": {
+        "properties": {
+          "attributes": {
+            "properties": {
+              "company_id": {
+                "description": "The company this person is associated with, if any.",
+                "format": "uuid",
+                "title": "Company id",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "display_name": {
+                "description": "Label used to show and sort the person in lists; free text kept apart from the vault-routed full name.",
+                "title": "Display name",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "emails": {
+                "description": "The person's email addresses; vault-routed, read in clear on the owning organization's tenant plane, masked or omitted on other planes unless a reveal grant covers it. Protected personal data: masked. A response leaves it out unless the key may read it.",
+                "title": "Emails",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "x-samen-delivery": "masked",
+                "x-samen-pii": true
+              },
+              "full_name": {
+                "description": "The person's full name; vault-routed, read in clear on the owning organization's tenant plane, masked or omitted on other planes unless a reveal grant covers it. Protected personal data: masked. A response leaves it out unless the key may read it.",
+                "title": "Full name",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "x-samen-delivery": "masked",
+                "x-samen-pii": true
+              },
+              "job_title": {
+                "description": "Job title of the person as free text; no fixed list is enforced.",
+                "title": "Job title",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "phones": {
+                "description": "The person's phone numbers; vault-routed, read in clear on the owning organization's tenant plane, masked or omitted on other planes unless a reveal grant covers it. Protected personal data: masked. A response leaves it out unless the key may read it.",
+                "title": "Phones",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "x-samen-delivery": "masked",
+                "x-samen-pii": true
+              }
+            },
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "const": "person"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "type": "object"
+      },
+      "pipeline": {
+        "properties": {
+          "attributes": {
+            "properties": {
+              "enabled": {
+                "description": "A flag marking whether the stage is enabled; defaults to true. Nothing in the framework reads it, so a disabled stage still shows on the board and can be assigned to a deal.",
+                "title": "Enabled",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "label": {
+                "description": "Display label shown for the stage in the interface, separate from its name.",
+                "title": "Label",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "description": "Name that identifies the pipeline stage; required.",
+                "title": "Name",
+                "type": "string"
+              },
+              "stage_order": {
+                "description": "Position of the stage in the pipeline; stages are shown in ascending order of this number.",
+                "title": "Stage order",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "stage_type": {
+                "description": "Kind of stage in the deal lifecycle, restricted to a fixed list of values; defaults to open.",
+                "enum": [
+                  "open",
+                  "won",
+                  "lost",
+                  "qualified",
+                  "proposal",
+                  null
+                ],
+                "title": "Stage type",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "const": "pipeline"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "type": "object"
+      },
+      "samen.Errors": {
+        "properties": {
+          "errors": {
+            "items": {
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "errors"
+        ],
+        "type": "object"
+      },
+      "samen.Linkage": {
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "items": {
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "apiKey": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Resources as JSON:API documents. Every request carries an API key. A field marked x-samen-pii holds protected personal data: a response leaves it out when the key may not read it.",
+    "title": "JSON:API",
+    "version": "v1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/attachments": {
+      "get": {
+        "operationId": "get_attachments",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page[limit]",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[after]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[before]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated fields; a leading - reverses the order. Fields: company_id, content_type, file_name, id, opportunity_id, person_id, size_bytes.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/attachment"
+                      },
+                      "type": "array"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A page of records."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "attachment"
+        ]
+      }
+    },
+    "/attachments/{id}": {
+      "get": {
+        "operationId": "get_attachments_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/attachment"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The record."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "attachment"
+        ]
+      }
+    },
+    "/companies": {
+      "get": {
+        "operationId": "get_companies",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page[limit]",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[after]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[before]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated fields; a leading - reverses the order. Fields: domain, id, industry, name, size, website.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/company"
+                      },
+                      "type": "array"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A page of records."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "company"
+        ]
+      }
+    },
+    "/companies/{id}": {
+      "get": {
+        "operationId": "get_companies_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/company"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The record."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "company"
+        ]
+      }
+    },
+    "/opportunities": {
+      "get": {
+        "operationId": "get_opportunities",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page[limit]",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[after]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[before]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated fields; a leading - reverses the order. Fields: close_date, company_id, id, name, pipeline_id, probability, status.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/opportunity"
+                      },
+                      "type": "array"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A page of records."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "opportunity"
+        ]
+      }
+    },
+    "/opportunities/{id}": {
+      "get": {
+        "operationId": "get_opportunities_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/opportunity"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The record."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "opportunity"
+        ]
+      }
+    },
+    "/people": {
+      "get": {
+        "operationId": "get_people",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page[limit]",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[after]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[before]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated fields; a leading - reverses the order. Fields: company_id, display_name, id, job_title.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/person"
+                      },
+                      "type": "array"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A page of records."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "person"
+        ]
+      }
+    },
+    "/people/{id}": {
+      "get": {
+        "operationId": "get_people_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/person"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The record."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "person"
+        ]
+      }
+    },
+    "/pipelines": {
+      "get": {
+        "operationId": "get_pipelines",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page[limit]",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[after]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page[before]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated fields; a leading - reverses the order. Fields: enabled, id, label, name, stage_order, stage_type.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/pipeline"
+                      },
+                      "type": "array"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A page of records."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "pipeline"
+        ]
+      }
+    },
+    "/pipelines/{id}": {
+      "get": {
+        "operationId": "get_pipelines_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/pipeline"
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The record."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "tags": [
+          "pipeline"
+        ]
+      }
+    }
+  },
+  "security": [
+    {
+      "apiKey": []
+    }
+  ],
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "tags": [
+    {
+      "description": "A reference to a stored file that can be linked to a company, a person or a deal; each link is optional.",
+      "name": "attachment",
+      "x-samen-label": "Attachment"
+    },
+    {
+      "description": "A business the organization sells to or works with; people, deals and attachments link to it.",
+      "name": "company",
+      "x-samen-label": "Company"
+    },
+    {
+      "description": "A sales deal that can be tied to a company and a pipeline stage; its status is open, won, lost or on hold.",
+      "name": "opportunity",
+      "x-samen-label": "Opportunity"
+    },
+    {
+      "description": "A person the organization deals with, such as a customer contact; name, emails and phones are vault-routed (clear on the owning organization's tenant plane, masked or omitted on other planes without a reveal grant).",
+      "name": "person",
+      "x-samen-label": "Person"
+    },
+    {
+      "description": "One stage of the organization's sales pipeline; deals point at a stage, and admins can rename or reorder stages.",
+      "name": "pipeline",
+      "x-samen-label": "Pipeline"
+    }
+  ]
+}

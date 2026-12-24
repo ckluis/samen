@@ -1,0 +1,17 @@
+
+
+## Payments (Stripe)
+
+Optional: without these variables the app starts and `/plan` says that payments are not set up.
+
+- [ ] `STRIPE_SECRET_KEY` — the secret key of the Stripe account.
+- [ ] `STRIPE_WEBHOOK_SECRET` — the signing secret of the webhook endpoint `https://PHX_HOST/webhooks/stripe`. Both or neither: one
+      without the other refuses the start, naming the missing one.
+- [ ] `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_TEAM` — the Stripe price id of each plan in `lib/<%= otp_app %>/plans.ex`.
+
+`README.md` ("Plans and payments") lists the events the endpoint needs. After the first deployment, and after every change of the
+plans or of a price variable, write the plans (a plan without a price id is listed and cannot be bought):
+
+    bin/<%= otp_app %> eval '<%= module %>.Release.plans_sync([])'
+
+An event that could not be written is tried again and then kept as dead (`Samen.Webhook.Event`, status `dead`).

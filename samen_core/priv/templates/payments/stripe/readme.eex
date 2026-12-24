@@ -1,0 +1,25 @@
+
+
+## Plans and payments (`/plan`)
+
+`lib/<%= otp_app %>/plans.ex` lists what an organisation can buy from <%= module %>: the names, amounts and features are examples, change them.
+`mix <%= otp_app %>.plans.sync` writes the list to the database (`mix setup` runs it too); run it after every change. The setup
+wizard offers the same plans, and `/plan` starts one. In code, ask before you give an organisation a feature it pays for:
+
+    <%= module %>.Plans.entitled?(org_id, :api_access)
+
+Without Stripe the app runs and `/plan` says that payments are not set up. To take payments:
+
+1. In Stripe make one recurring price per plan, and put each price id in the variable the plan names
+   (`STRIPE_PRICE_STARTER`, `STRIPE_PRICE_TEAM`). The amount and the interval in `plans.ex` are what the page shows; the price in Stripe is
+   what is charged, so keep them equal. Run `mix <%= otp_app %>.plans.sync` with the variables set.
+2. In Stripe add a webhook endpoint `https://YOUR_HOST/webhooks/stripe` for the events `checkout.session.completed`,
+   `checkout.session.expired`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`,
+   `invoice.finalized` and `invoice.paid`, and activate the customer portal ("Manage payment").
+3. Start the app with `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. One without the other refuses the start.
+
+In development use the keys of Stripe's test mode and `stripe listen --forward-to localhost:<%= http_port %>/webhooks/stripe`, which prints
+the webhook secret. `test/plans_test.exs` proves the way from a signed event to a feature without a call to Stripe.
+
+This is what organisations pay <%= module %>. For an organisation that bills its own customers there is the Billing suite, which is not
+mounted: `samen_module_routes(:billing, <%= module %>.Billing, repo: <%= module %>.Repo, labels: @current_org_labels)` in the router.

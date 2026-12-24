@@ -45,9 +45,8 @@ defmodule SamenStripe.Provider do
   # `discount`/`tax_rate` sub-objects, …) — is dropped WHOLESALE, never
   # selectively descended into: nothing downstream needs it. The `org_id`/
   # `plan_id` refs samen itself stamps into `metadata` at checkout time are
-  # recovered from the RAW (pre-redaction) body by
-  # `SamenStripe.Provider.extract_refs/1` / `Samen.Billing.WebhookDispatch`'s
-  # ref-recovery — never from this stored, redacted `payload`.
+  # read from the RAW (pre-redaction) body by `extract_refs/1` into the event's
+  # `provider_refs`; the ingress stores those two, as UUIDs, with the payload.
   @safe_keys ~w(
     id object status currency amount amount_due amount_paid amount_total
     amount_remaining amount_captured amount_refunded quantity mode
@@ -89,7 +88,7 @@ defmodule SamenStripe.Provider do
   # by the core `Samen.Billing.Checkout.create_session/2`): `%{org_id, plan_id,
   # price_ref, success_url, cancel_url, customer_ref (optional)}`. `org_id`/`plan_id`
   # travel in Stripe `metadata` (NOT PII — opaque samen ids) so the `checkout.session.completed`
-  # webhook can recover them (redaction never strips `metadata`, only PII-bearing keys).
+  # webhook can recover them (`extract_refs/1`; the redacted payload itself keeps no `metadata`).
   # No card/PII data is ever sent — the ONLY fields on the wire are the ADR-listed attrs
   # (INV-1, snapshot-tested in samen_stripe/test/checkout_test.exs).
   @impl true
@@ -701,8 +700,8 @@ defmodule SamenStripe.Provider do
       provider_subscription_id: obj["id"],
       provider_customer_id: ref_id(obj["customer"]),
       status: Map.get(@status_map, obj["status"], :inactive),
-      current_period_start: unix(obj["current_period_start"]),
-      current_period_end: unix(obj["current_period_end"]),
+      current_period_start: unix(period(obj, "current_period_start")),
+      current_period_end: unix(period(obj, "current_period_end")),
       trial_end: unix(obj["trial_end"]),
       cancel_at: unix(obj["cancel_at"]),
       cancelled_at: unix(obj["canceled_at"]),
@@ -713,6 +712,13 @@ defmodule SamenStripe.Provider do
       currency: obj["currency"] || item_currency(obj)
     }
   end
+
+  # Stripe carries the billing period on the subscription in API versions before 2025-03-31, and on its items since. The
+  # items of a subscription can differ; the first is the one `plan_ref/1` names.
+  defp period(obj, key), do: obj[key] || item_period(obj, key)
+
+  defp item_period(%{"items" => %{"data" => [%{} = item | _]}}, key), do: item[key]
+  defp item_period(_obj, _key), do: nil
 
   # Stripe invoice `status` values are ALREADY the samen-owned enum verbatim
   # (draft/open/paid/void/uncollectible) — a literal map (not `String.to_atom`)

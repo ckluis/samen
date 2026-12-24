@@ -1,0 +1,19 @@
+# SABOTAGE: The Billing suite of an organisation is no longer mounted by its option.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: the Billing suite is mounted by --modules billing only, and the kit's own navigation lists it, not the menu's
+diff --git a/samen_core/lib/samen/gen/app.ex b/samen_core/lib/samen/gen/app.ex
+index b21b4f8e..0a1d1a97 100644
+--- a/samen_core/lib/samen/gen/app.ex
++++ b/samen_core/lib/samen/gen/app.ex
+@@ -117,7 +117,7 @@ defmodule Samen.Gen.App do
+   # `chat` is NOT here: it needs a materialized `Samen.Scopes.Chat` mount + a running
+   # `Samen.Web.Chat.Presence` — a prerequisite the generated app does not author (documented
+   # in docs/guides/generators.md, emitted as a router prerequisite comment, never half-mounted).
+-  @mountable_modules [:files, :csv, :search, :settings, :billing]
++  @mountable_modules [:files, :csv, :search, :settings]
+ 
+   # The surfaces the `/menu` page lists itself: the Billing suite is in the kit's own navigation.
+   @menu_modules @mountable_modules -- [:billing]

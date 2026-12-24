@@ -1,0 +1,5 @@
+
+
+    # What an organisation buys from <%= module %> (`GET /plan`): the plans of `lib/<%= otp_app %>/plans.ex`, its subscription, "Subscribe"
+    # and "Manage payment" for an administrator.
+    samen_plan_routes(<%= module %>.Operator, repo: <%= module %>.Repo, labels: @current_org_labels)

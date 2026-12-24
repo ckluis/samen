@@ -5,8 +5,6 @@ defmodule AcmeWeb.Router do
   The ENTIRE product UI is MOUNTED from samen_web via `Samen.Web.Router` macros —
   zero Acme LiveView modules authored:
 
-    * `samen_module_routes(:billing, ...)` — the authored scope's inherited pages
-      (overview / invoices / plans),
     * `samen_notifications_routes(...)` — the framework notifications inbox
       (+ /notifications/settings) over the Primitives mount,
     * `samen_operator_routes(...)` — the ADR-010 operator workspace (accounts ·
@@ -19,7 +17,7 @@ defmodule AcmeWeb.Router do
       (signup A1 · verify A2 · reset A3 · login A4 · 2fa A7 · invite A5), over
       this app's sole Identity mount (`Acme.Operator`),
     * `samen_onboarding_routes(...)` — the ADR-035 §5 A8 first-run wizard
-      (org-naming · plan-selection honest empty state · teammate invite),
+      (org-naming · plan-selection · teammate invite),
     * `samen_home_routes(...)` — the page a person lands on after signing in
       (`/home`: their organisation, their name and their role). `/` is the
       signed-out page (the app's name, "Sign in", "Create account").
@@ -136,8 +134,8 @@ defmodule AcmeWeb.Router do
     )
 
     # ADR-035 §5 A8 — the FIRST-RUN onboarding wizard (`GET /onboarding`):
-    # org-naming, plan-selection (the honest "no plans configured" empty state —
-    # no `:plan_labels` hook wired until the host adds billing, INV-4), teammate
+    # org-naming, plan-selection (the plans the `:plan_labels` label names; without
+    # one the honest "no plans configured" empty state, INV-4), teammate
     # invite (T05's real Invite flow). Same Identity mount as the auth spine.
     samen_onboarding_routes(Acme.Operator, repo: Acme.Repo, labels: @current_org_labels)
 
@@ -151,12 +149,7 @@ defmodule AcmeWeb.Router do
     # (config/dev.exs and config/test.exs set it; a production build refuses to start with it).
     samen_dev_mailbox_routes()
 
-    # 1. Billing — the mounted samen_core Billing scope's inherited pages. Carries
-    #    the `@current_org_labels` seam so the `:authn` prod gate governs actor
-    #    resolution (query-param convenience in dev/test; session-only in prod).
-    samen_module_routes(:billing, Acme.Billing, repo: Acme.Repo, labels: @current_org_labels)
-
-    # 2. Notifications (WS-A A4/A5) — the framework inbox (+ /notifications/settings),
+    # Notifications (WS-A A4/A5) — the framework inbox (+ /notifications/settings),
     #    mounted over the Primitives mount in ONE line. Realtime rides
     #    `Acme.PubSub` (id-only envelopes).
     samen_notifications_routes(:notifications, Acme.Primitives,
@@ -172,7 +165,7 @@ defmodule AcmeWeb.Router do
       labels: @current_org_labels
     )
 
-    # 3. Metrics egress (WS-F5 F5.1) — the framework `GET /metrics` Prometheus
+    # Metrics egress (WS-F5 F5.1) — the framework `GET /metrics` Prometheus
     #    scrape endpoint over `Samen.Metrics.definitions/0`. OFF by default: the
     #    route self-gates to 404 until `metrics_egress?` is set (see
     #    config/runtime.exs → SAMEN_METRICS_ENABLED). Name matches the reporter

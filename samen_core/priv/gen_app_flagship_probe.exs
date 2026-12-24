@@ -8,8 +8,8 @@
 # binds the claim to real behaviour, end to end, in ONE automated run:
 #
 #   1. GENERATE a fresh app with the FULL running product (web + api + seeds + observability,
-#      all default-ON) PLUS `--modules files,search,csv,settings` (WS-E: the four ≈0-LOC
-#      framework end-user surfaces + the Samen.UI menu landing), into a project-local scratch
+#      all default-ON) PLUS `--modules files,search,csv,settings,billing` (WS-E: the five ≈0-LOC
+#      framework end-user surfaces + the Samen.UI menu landing) and `--billing stripe`, into a project-local scratch
 #      dir, using FRESH registry-safe abbrevs.
 #   2. deps.get + `mix compile --warnings-as-errors` (via Gen.compile_and_dump!/1, which also
 #      dumps the schema.dict + api_contract.v1.json baselines) — ZERO hand-edits.
@@ -24,7 +24,8 @@
 #      server:true on a scratch port) and assert over real HTTP:
 #        * /healthz              → 200 "ok"          (liveness)
 #        * /                     → 200                (the emitted landing page)
-#        * /billing?org=…        → 200                (a framework-mounted LiveView)
+#        * /plan?org=…           → 200                (`--billing stripe`: the plans, and "payments are not set up")
+#        * /billing?org=…        → 200                (the Billing suite, `--modules billing`)
 #        * /notifications?org=…  → 200                (the WS-A inbox)
 #        * /operator/accounts    → 200                (the ADR-010 operator plane)
 #        * /assets/samen_ui.css  → 200                (the UI kit via samen_web priv)
@@ -240,7 +241,7 @@ IO.puts("app module=#{module} prefix=#{prefix} abbrev=#{resource_abbrev} port=#{
 # the mounted routes must serve, and the menu must render — with the full ci.sh still green and
 # a byte-exact registry afterward. (`chat` is deliberately omitted: it is documented-with-
 # prerequisite, not auto-mounted — proven by the unit suite, not this boot probe.)
-selected_modules = "files,search,csv,settings"
+selected_modules = "files,search,csv,settings,billing"
 
 spec =
   Gen.build_spec(
@@ -251,6 +252,7 @@ spec =
     web: true,
     api: true,
     modules: selected_modules,
+    billing: "stripe",
     port: http_port
   )
 
@@ -544,13 +546,16 @@ try do
   check.("/billing?org=#{org}", nil)
 
   # B10/T26 — the billing SETTINGS page, EMITTED by gen.app with zero hand-edits (the
-  # route flows automatically through the already-templated `samen_module_routes(:billing,
-  # ...)` line, via samen_web's own `__routes__(:billing, path)` route table — no
-  # router_ex.eex change needed). This generated app never wires `:billing_provider`
-  # (no default gen.app config slot for it, same posture as the onboarding wizard's
-  # `:plan_labels` hook), so the page MUST render the honest "bring your billing" empty
+  # route flows automatically through the `samen_module_routes(:billing, ...)` line of `--modules billing`,
+  # via samen_web's own `__routes__(:billing, path)` route table). No Stripe variable is set here, so
+  # `:billing_provider` is not configured and the page MUST render the honest "bring your billing" empty
   # state (ADR-038 §3.5 B10) — the exact copy, asserted here, not just a 200.
   check.("/billing/settings?org=#{org}", "No billing provider is configured for this workspace")
+
+  # What an organisation buys from the app: the plans the app's own list writes, and no way to pay while no provider is set up.
+  0 = Samen.Billing.Platform.sync_command(#{module}.Plans.platform(), #{module}.Plans.all())
+  check.("/plan?org=#{org}", "Payments are not set up for this app yet")
+  check.("/plan?org=#{org}", hd(#{module}.Plans.all()).label)
 
   check.("/notifications?org=#{org}", nil)
   check.("/operator/accounts", nil)
@@ -1248,7 +1253,7 @@ try do
     System.halt(1)
   end
 
-  # INV-4: with NO :plan_labels hook wired (the default generated app has no billing
+  # INV-4: with NO :plan_labels hook wired (an app generated without `--billing` has no
   # plan source), plan selection is the fail-honest :not_configured empty state — never
   # a fabricated plan list.
   unless Samen.Web.Onboarding.plan_choices(onboard_mount, inviter.org.id) == :not_configured do

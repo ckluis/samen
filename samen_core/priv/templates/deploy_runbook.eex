@@ -90,7 +90,7 @@ missing, naming the variable, and the framework boot guard refuses an unusable `
 Set the secrets on Fly with (`SAMEN_KMS_KEY_DIR` is a path, not a secret: set it in the platform's environment next to its volume):
 
     fly secrets set DATABASE_URL=… SECRET_KEY_BASE=… PHX_HOST=… \
-      POSTMARK_SERVER_TOKEN=… MAIL_FROM=…
+      POSTMARK_SERVER_TOKEN=… MAIL_FROM=…<%= payments_runbook %>
 
 ## Metrics egress (optional — WS-F5 F5.1)
 

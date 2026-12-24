@@ -695,6 +695,37 @@ defmodule Samen.Gen.Templates do
   @doc false
   def home_live_ex, do: @home_live_ex
 
+  # The payment layer (`--billing <provider>`): one directory per provider under `priv/templates/payments/`, whose name is
+  # the option's value. `plans_*` are whole files; the rest are the parts the templates above take in (`payments_<name>`).
+  @payment_paths Path.wildcard(Path.join(@templates_dir, "payments/*/*.eex"))
+  for path <- @payment_paths, do: @external_resource path
+
+  @payments Map.new(Enum.group_by(@payment_paths, &(&1 |> Path.dirname() |> Path.basename())), fn {provider, paths} ->
+              {provider, Map.new(paths, &{Path.basename(&1, ".eex"), File.read!(&1)})}
+            end)
+
+  @payment_parts ~w(mix_dep config oban_queues runtime webhook_route plan_route dockerfile_mix dockerfile_src release readme runbook)
+
+  @doc "The payment providers `--billing` takes."
+  def payment_providers, do: @payments |> Map.keys() |> Enum.sort()
+
+  @doc "The parts `provider` adds to the other templates, by name; every part is empty without a provider."
+  def payment_parts(nil), do: Map.new(@payment_parts, &{&1, ""})
+  def payment_parts(provider), do: Map.new(@payment_parts, &{&1, @payments |> Map.fetch!(provider) |> Map.fetch!(&1) |> String.trim_trailing("\n")})
+
+  @doc "The files `provider` adds to the app."
+  def payment_files(nil), do: []
+
+  def payment_files(provider) do
+    parts = Map.fetch!(@payments, provider)
+
+    [
+      {"lib/<%= otp_app %>/plans.ex", Map.fetch!(parts, "plans_ex")},
+      {"lib/mix/tasks/<%= otp_app %>.plans.sync.ex", Map.fetch!(parts, "plans_sync_task_ex")},
+      {"test/plans_test.exs", Map.fetch!(parts, "plans_test")}
+    ]
+  end
+
   # ------------------------------------------------------------ primitives migration
   defp m_mount_primitives_scope, do: @m_mount_primitives_scope
 

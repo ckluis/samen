@@ -1,0 +1,109 @@
+defmodule Acme.PlansTest do
+  @moduledoc """
+  From a signed event of the payment provider to a feature an organisation may use, and the page `/plan`, through the app's own
+  endpoint and configuration. Stripe itself is not called: `transport` stands in for its API.
+  """
+  use Acme.DataCase, async: false
+
+  import Plug.Conn
+  import Plug.Test
+
+  alias Acme.Plans
+
+  @endpoint AcmeWeb.Endpoint
+  @webhook_secret "whsec_test_of_the_generated_app"
+
+  setup do
+    start_supervised!({Phoenix.PubSub, name: Acme.PubSub})
+    start_supervised!(@endpoint)
+    before = for {app, key} <- [samen_core: :billing_provider, samen_web: Samen.Web.Webhook], do: {app, key, Application.fetch_env(app, key)}
+
+    on_exit(fn ->
+      for {app, key, value} <- before do
+        case value do
+          {:ok, value} -> Application.put_env(app, key, value)
+          :error -> Application.delete_env(app, key)
+        end
+      end
+    end)
+
+    specs = for plan <- Plans.all(), do: Map.put(plan, :price_ref, "price_" <> plan.key)
+    {:ok, _} = Samen.Billing.Platform.sync_plans(Plans.platform(), specs)
+    {:ok, org: Ash.UUID.generate(), other: Ash.UUID.generate()}
+  end
+
+  # The state of the configuration with both Stripe variables set; `subscription` is what Stripe's API answers.
+  defp payments!(subscription) do
+    transport = fn %{method: :get} -> {:ok, %{status: 200, body: subscription}} end
+    stripe = {SamenStripe.Provider, %{secret_key: "sk_test_x", webhook_secret: @webhook_secret, transport: transport}}
+    Application.put_env(:samen_core, :billing_provider, stripe)
+    webhook = Application.get_env(:samen_web, Samen.Web.Webhook, [])
+    Application.put_env(:samen_web, Samen.Web.Webhook, Keyword.put(webhook, :providers, %{"stripe" => stripe}))
+  end
+
+  defp subscription(plan, status, period_end) do
+    period = %{"current_period_start" => 1_767_225_600, "current_period_end" => DateTime.to_unix(period_end)}
+    item = Map.put(period, "price", %{"id" => "price_" <> plan})
+    %{"id" => "sub_1", "customer" => "cus_1", "status" => status, "currency" => "usd", "items" => %{"data" => [item]}}
+  end
+
+  defp event(type, object, secret \\ @webhook_secret) do
+    now = System.os_time(:second)
+    id = "evt_#{System.unique_integer([:positive])}"
+    body = Jason.encode!(%{"id" => id, "type" => type, "created" => now, "data" => %{"object" => object}})
+
+    answer =
+      conn(:post, "/webhooks/stripe", body)
+      |> put_req_header("content-type", "application/json")
+      |> put_req_header("stripe-signature", Samen.Webhook.Signer.sign(body, now, secret))
+      |> @endpoint.call([])
+
+    row = Repo.get_by(Samen.Webhook.Event, event_id: id)
+    # the queue does not run in a test: the stored event is processed here, by the worker the queue runs
+    if row, do: :ok = Samen.Webhook.IngestWorker.perform(%Oban.Job{args: %{"event_id" => row.id}, attempt: 1, max_attempts: 20})
+    {answer.status, row}
+  end
+
+  defp checkout(org) do
+    {:ok, plans} = Samen.Billing.Platform.plans(Plans.platform())
+    team = Enum.find(plans, &(&1.plan.name == "team")).plan
+    metadata = %{"org_id" => org, "plan_id" => team.id}
+    %{"id" => "cs_1", "object" => "checkout.session", "customer" => "cus_1", "subscription" => "sub_1", "metadata" => metadata}
+  end
+
+  defp page(org), do: conn(:get, "/plan?org=#{org}") |> @endpoint.call([])
+
+  test "a paid checkout gives the organisation its features, and the end of the subscription takes them away", %{org: org, other: other} do
+    payments!(subscription("team", "active", DateTime.add(DateTime.utc_now(), 30, :day)))
+    refute Plans.entitled?(org, :api_access)
+
+    assert {200, %{}} = event("checkout.session.completed", checkout(org))
+    assert Plans.entitled?(org, :api_access)
+    refute Plans.entitled?(org, :sso)
+    refute Plans.entitled?(other, :api_access)
+    assert page(org).resp_body =~ "plan-held-name"
+    refute page(other).resp_body =~ "plan-held-name"
+
+    payments!(subscription("team", "canceled", DateTime.add(DateTime.utc_now(), -1, :day)))
+    assert {200, %{}} = event("customer.subscription.deleted", %{"id" => "sub_1", "object" => "subscription", "customer" => "cus_1"})
+    refute Plans.entitled?(org, :api_access)
+  end
+
+  test "an event with a wrong signature is refused and stored nowhere", %{org: org} do
+    payments!(subscription("team", "active", DateTime.add(DateTime.utc_now(), 30, :day)))
+    assert {400, nil} = event("checkout.session.completed", checkout(org), "whsec_somebody_else")
+    refute Plans.entitled?(org, :api_access)
+  end
+
+  test "without the Stripe variables the plans are listed, the page says payments are not set up, and an event is refused", %{org: org} do
+    page = page(org)
+    assert page.status == 200
+    assert page.resp_body =~ "plan-not-configured"
+    for plan <- Plans.all(), do: assert(page.resp_body =~ plan.label)
+    assert {404, nil} = event("checkout.session.completed", checkout(org))
+  end
+
+  test "the setup wizard offers the plans of the list" do
+    assert Enum.map(Plans.choices(nil), & &1.key) == Enum.map(Plans.all(), & &1.key)
+  end
+end

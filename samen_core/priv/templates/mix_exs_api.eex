@@ -45,7 +45,7 @@ defmodule <%= module %>.MixProject do
       {:samen_web, path: "<%= samen_web_path %>"},
       # The production mail adapter: `config/runtime.exs` selects `SamenPostmark.Provider` from POSTMARK_SERVER_TOKEN
       # and MAIL_FROM, so sign-up, "account exists", password-reset and invitation mail reaches the address registered.
-      {:samen_postmark, path: "<%= samen_web_path %>/../samen_postmark"},
+      {:samen_postmark, path: "<%= samen_web_path %>/../samen_postmark"},<%= payments_mix_dep %>
       # `mix format`'s `import_deps` needs a DIRECT dep — pinned to the SAME exact
       # versions samen_core/samen_web declare (see `mix_exs/0`).
       {:ash, "== 3.42.1"},
@@ -79,7 +79,7 @@ defmodule <%= module %>.MixProject do
     [
       # Development: migrate, then create the demo account (it prints its email and password). `--setup` makes the
       # demo task act in development only, so `MIX_ENV=prod mix setup` or a test run never creates one.
-      setup: ["ecto.create", "ecto.migrate", "<%= otp_app %>.demo.account --setup"]
+      setup: ["ecto.create", "ecto.migrate", <%= payments_setup %>"<%= otp_app %>.demo.account --setup"]
     ]
   end
 end

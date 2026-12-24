@@ -138,6 +138,12 @@ echo "--- step 13/20: mix samen.verify.api_contract --version v1"
 mix samen.verify.api_contract --version v1 --snapshot "$DW_DIR/api_contract.v1.json"
 echo "    PASSED"
 
+# 13a. The committed OpenAPI document (openapi.v1.json) is the one the API has now: any difference fails. Every protected
+#     field is in it as masked. After an intended change: the same command with --update instead of --file.
+echo "--- step 13a/20: mix samen.verify.openapi --version v1"
+mix samen.verify.openapi --router DriftwoodWeb.Api.Router --version v1 --file "$DW_DIR/openapi.v1.json"
+echo "    PASSED"
+
 # 14. F3.5 same-org-FK guard.
 echo "--- step 14/20: mix samen.verify.same_org_fk"
 mix samen.verify.same_org_fk

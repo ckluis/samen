@@ -13,13 +13,10 @@ defmodule Samen.Billing.Mirror do
     * `Samen.Billing.FakeMirror` — the shipped in-memory impl (ships in lib, per the
       `Samen.RedPath`/`Samen.Factory` "test infra in lib" precedent). The adapter
       package's lifecycle sync test + the core reconciler test converge against it.
-    * The PRODUCTION impl — an Ash-backed mirror writing the host's governed
-      `Subscription`/`Entitlement` resources (resource modules + the provider-ref field
-      name resolved from host config, so `samen_core` never names a vendor) — is the
-      documented next step (GAP T21-G1). It needs the subscription convergence
-      bookkeeping (watermark + last-applied event id) stored either as dedicated
-      `Subscription` columns or in a catalog-exempt core infra table (the
-      `Samen.Webhook.Event` precedent); the port + reconciler are ready for it unchanged.
+    * `Samen.Billing.PlatformMirror` — the Ash-backed impl for what organisations pay the
+      app's own company: it writes the operator organisation's governed `Subscription`/
+      `Entitlement` resources and reads the watermark and the last applied event from the
+      stored webhook events (`Samen.Webhook.Event`).
 
   ## The two-step convergence contract
 

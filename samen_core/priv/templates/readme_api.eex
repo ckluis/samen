@@ -4,7 +4,7 @@ A Samen vertical app scaffolded by `mix samen.gen.app` (T6.4 + WS-D D2/D3 / ADR-
 mounts the samen_core Billing scope AS-IS, authors one vertical resource
 (`<%= module %>.Vertical.Record`, abbrev `<%= abbrev %>`) with a scalar
 `pii_<%= abbrev %>_secret` vault field, defines a token-blind aggregate projection,
-and ships a RUNNING web product: the router mounts the inherited Billing pages, the
+and ships a RUNNING web product: the router mounts the home page, the record screen, the
 notifications inbox and the ADR-010 operator workspace from samen_web — zero authored
 LiveView modules — plus the public `/api/v1` JSON:API over the authored resource.
 
@@ -57,7 +57,9 @@ allowlisted). The committed `api_contract.v1.json` pins the contract; the gate's
 
 `POST /mcp` serves the same read routes as MCP tools (`record_index`, `record_get`), for the same key: a tool is
 listed only when the key's scopes and role allow its route. It is read-only, and a protected field is always `••••`.
-`GET /api/help` lists what a key may do.
+`GET /api/help` lists what a key may do, and `GET /api/help/openapi.json` is the same as an OpenAPI 3.1 document, for
+client generators. The committed `openapi.v1.json` describes the whole API, with every protected field as masked; the
+gate's `samen.verify.openapi` step fails when it and the API differ.<%= payments_readme %>
 
 ## Verifier gate
 
@@ -65,7 +67,7 @@ listed only when the key's scopes and role allow its route. It is read-only, and
 
 Runs the FULL samen_core verifier gate (catalog parity, prefixes, pii_reads, pii_classify,
 no_plaintext_pii, migrations, sink_schema, metric_labels, vault_declared_parity,
-tnt_catalog, tnt_boundary, same_org_fk, no_pii_columns, aggregate_privacy, api_contract, tool_actor_identity,
+tnt_catalog, tnt_boundary, same_org_fk, no_pii_columns, aggregate_privacy, api_contract, openapi, tool_actor_identity,
 tool_surface)
 + the default test suite (incl. the gen'd API bounded/clamp/allowlist red paths and the MCP parity test) + the
 anti-tautology probe on the vault path.

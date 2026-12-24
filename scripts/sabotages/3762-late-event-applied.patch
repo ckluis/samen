@@ -1,0 +1,19 @@
+# SABOTAGE: The mirror reports no watermark, so an older event overwrites a newer one.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_test.exs
+# MUST_FAIL: RED: an older event that comes late changes nothing; CONTROL: the newer one did
+diff --git a/samen_core/lib/samen/billing/platform_mirror.ex b/samen_core/lib/samen/billing/platform_mirror.ex
+index 351df864..3e614bd5 100644
+--- a/samen_core/lib/samen/billing/platform_mirror.ex
++++ b/samen_core/lib/samen/billing/platform_mirror.ex
+@@ -141,7 +141,7 @@ defmodule Samen.Billing.PlatformMirror do
+   def read_state(platform, ref) do
+     with {:ok, operator} <- Platform.operator_org_id(platform), {:ok, row} <- find(platform, operator, ref) do
+       last = last_event(platform.repo, ref)
+-      {:ok, %{exists: row != nil, watermark: last && last.occurred_at, last_event_id: last && last.event_id}}
++      {:ok, %{exists: row != nil, watermark: nil, last_event_id: last && last.event_id}}
+     end
+   end
+ 

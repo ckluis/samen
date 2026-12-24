@@ -11,6 +11,33 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: plans and payments in a new app
+
+- `mix samen.gen.app --billing stripe` writes an app that sells its own plans: the plan list (`lib/<app>/plans.ex`),
+  `mix <app>.plans.sync`, the page `/plan`, the endpoint `POST /webhooks/:provider` and a test of the whole way from the page to the
+  event. It works from the first start: until both keys are set the page lists the plans and says that payments are not set up, and one
+  key without the other refuses the start.
+- `Samen.Billing.Platform` reads and writes the plans, and answers which subscription an organisation has and whether it may use a
+  feature. `Samen.Billing.PlatformMirror` writes the operator organisation's customer, subscription and entitlements from the provider's
+  events. `samen_plan_routes` mounts the page.
+- The webhook ingress stores the organisation id and plan id of a checkout with the event, as UUIDs only. The Stripe adapter reads the
+  billing period from a subscription's items when the subscription itself does not carry it.
+- A new app no longer mounts the Billing suite, in which an organisation bills its own customers: `--modules billing` mounts it. The
+  tables are there in either case.
+- An existing app has nothing to do, and its routes stay as they are.
+- The sign-in coverage test that `mix samen.gen.scope` writes checks every kind of tenant page the framework mounts, the record screen
+  included. An app that has the test keeps its own; its `@tenant_kinds` list takes `records chat automation ai analytics flags`.
+
+### Added: an OpenAPI document of the JSON:API
+
+- `GET /api/help/openapi.json` serves an OpenAPI 3.1 document of what the calling key may do: its routes, parameters, bodies and
+  fields, with a protected field described as that key gets it. It comes from the same source as `/api/help`, needs a key, and is part
+  of every app that mounts `/api/help`; `/api/help` links to it.
+- A new app commits `openapi.v1.json`, the document of its whole API with every protected field described as masked. The new step
+  `mix samen.verify.openapi` in its `ci.sh` fails when the file and the API differ. An operator field is in a document only with
+  `api: true`.
+- An existing app has nothing to do. To commit the document as well: `mix samen.verify.openapi --router MyWeb.Api.Router --version v1 --update`.
+
 ### Added: a workflow run moves from step to step in one transaction, with a history
 
 - `Samen.Automation.Advance.take/5` writes the run, its history row, the audit entry and the next job together, only from the state and the number of moves the caller saw (ADR-061 §6). Of two callers that saw the same run, one moves it and the other gets `:stale_step`.
@@ -97,8 +124,6 @@ A second key store beside the file store is being built (ADR-057): each person's
 - Messages about a key store speak of the one in use. `mix samen.doctor --db` checks the managed store.
 - `mix samen.verify.kms_store` checks that the tables are the committed shape and that no publication, catalog row or Ash resource names them.
 
-### Added: the gate refuses eight more wrong moves
-
 ### Changed: a change runs its own share of the break-the-code checks before the merge and the rest after it
 
 - `scripts/ci pr` runs the sabotages and mutants that meet a function or block the change edits, the sabotages whose named test the
@@ -109,7 +134,7 @@ A second key store beside the file store is being built (ADR-057): each person's
 - `ci-pr` fails while the last completed `after-merge` or `nightly` run on `main` is not green, is overdue or cannot be read. A pull
   request that repairs `main` carries the label `repairs-main`, and the check names it as an exception. See `docs/ci.md` section 7b.
 
-### Added: the gate refuses five more wrong moves
+### Added: the gate refuses eight more wrong moves
 
 Eight things that compile and work in an app, and leave the framework's guarantees behind, now fail its gate with the fix in the message.
 
