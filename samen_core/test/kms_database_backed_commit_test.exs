@@ -35,11 +35,11 @@ defmodule Samen.KmsDatabaseBackedCommitTest do
     end)
 
     # an empty store for each test
-    repo().query!("DROP TABLE kms_subject_key, kms_key_version, kms_store_state")
-    repo().query!("DROP FUNCTION kms_subject_key_guard_row(), kms_subject_key_refuse_truncate()")
+    repo().query!("DROP TABLE " <> Enum.join(Samen.Kms.StoreSchema.tables(), ", "))
+    repo().query!("DROP FUNCTION kms_subject_key_guard_row(), kms_subject_key_refuse_truncate(), kms_subject_key_live_version(), kms_key_version_guard()")
     repo().query!("DELETE FROM samen_schema_version WHERE sch_component = 'samen_kms_store'")
     repo().query!("DELETE FROM kms_store_binding")
-    repo().query!("DELETE FROM schema_migrations WHERE version = 20261223120000")
+    repo().query!("DELETE FROM schema_migrations WHERE version IN (20261223120000, 20261224090000)")
     Scratch.migrate(repo(), Path.expand("../priv/test_repo/migrations", __DIR__))
     :ok
   end

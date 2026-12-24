@@ -14,6 +14,7 @@ gap boots nothing.
 | `DATABASE_URL` | `fly secrets` (Neon connection string) | Credential compromise, scheduled rotation, Neon role change | Zero, if rolled per §1 | §1 |
 | `SECRET_KEY_BASE` | `fly secrets` | Compromise, scheduled rotation | Invalidates existing sessions/signed cookies — forced re-login | §2 |
 | `SAMEN_KMS_KEY_DIR` (the key directory) | the platform's environment, next to the volume | Moving the directory to another volume | None if the directory is copied whole and verified first; a new directory without the old keys makes every vaulted field unreadable | §3 |
+| `SAMEN_KMS_MASTER_KEYS` (the master key of the managed key store) | the platform's secret store, and one full copy with each of two keepers | A leak, a keeper who leaves, scheduled rotation | None: two deploys, the app serves throughout. Destroying the old key makes every backup that needs it unreadable, so that step waits | §5 |
 | Webhook HMAC signing secret (`pii_wh_signing_secret`) | Vaulted per-webhook field, minted via governed Primitives webhook resource | Compromise, scheduled rotation, consumer offboarding | Per-webhook; old signature verification breaks for that endpoint once retired | §4 |
 
 ---
@@ -84,3 +85,51 @@ secrets` at all — rotation is scoped to a single webhook, not the whole app.
 4. Once the consumer confirms verification against the new secret, retire the old secret on
    the webhook resource.
 5. Confirm a live webhook delivery round-trips (signed, delivered, verified) post-rotation.
+
+## 5. The master key of the managed key store (`SAMEN_KMS_MASTER_KEYS`)
+
+Only for an app on `Samen.Kms.DatabaseBacked` (ADR-057). Its master key opens every person's key. Whoever loses it loses every
+protected field, in the live database and in every backup. Three places hold it: the platform's secret store, and **two people who
+each keep a full copy, in two places that are not the database provider** (a password manager of their own, a sealed envelope in a
+safe). The commands call them keeper 1 and keeper 2. Write down who they are outside the database.
+
+`mix samen.kms.rotation status` prints at any time what is done and what comes next. On a packaged release every
+`mix samen.kms.rotation <words>` below is `bin/<app> eval '<App>.Release.kms_rotation(["<word>", ...])'`; the commands print the exact
+line. The names `k1` (old) and `k2` (new) are examples.
+
+**Change it**
+
+1. Make the new key on a computer you trust: `mix samen.kms.generate_master_key --name k2`. It prints `k2:<key>` once.
+2. Give it to both keepers now, each over a way that is not the other's. Each stores the whole entry, name included.
+3. First deploy: add it **behind** the current one, `SAMEN_KMS_MASTER_KEYS="k1:<key>,k2:<key>"`. Wait until every instance runs it.
+4. Second deploy: put it **in front**, `SAMEN_KMS_MASTER_KEYS="k2:<key>,k1:<key>"`. New keys are now wrapped under `k2`.
+5. `mix samen.kms.rotation rotate --to k2`. The app goes on serving. A run that stops is run again and goes on where it was. Exit
+   code 0 means that no key is under another master key.
+6. `mix samen.kms.rotation verify` opens every key.
+7. **Each keeper confirms**, with the copy they stored and not with the one from step 1:
+   `mix samen.kms.rotation confirm k2 --keeper 1 --stored`, then the same with `--keeper 2`. The command reads the copy from standard
+   input and checks that it opens this database's keys. Do not put the copy on the command line; it would stay in the shell's history.
+   A copy that is refused is the wrong one: get the right one now, while it still exists.
+
+The rotation is done. `k1` stays in the variable, and with both keepers, because backups made until now need it.
+
+**Retire the old one**, one backup-retention period later (`config :samen_core, :kms_key_backup_retention_days`)
+
+8. `mix samen.kms.rotation retire k1` changes nothing and prints what still stands in the way, with the date.
+9. Take `k1` out of the variable **and** out of the platform's secret store, its history included, and deploy.
+10. **Each keeper destroys the copy of `k1`** and says so: `mix samen.kms.rotation confirm k1 --keeper 1 --destroyed`, and the same with
+    `--keeper 2`. The command refuses while anything else is missing, because a destroyed copy does not come back.
+11. `mix samen.kms.rotation retire k1 --every-copy-destroyed`. This puts on record what you say. The framework cannot check that a
+    copy is destroyed or that there is no other one.
+
+From then on a backup that needed `k1` is unreadable for everybody, and an app that still holds `k1` does not start.
+
+**When the master key leaked.** Do steps 1 to 7 at once. A leaked key opens the wrapped keys in every backup, so decide whether you can
+do without the backups made until now. If so, take a fresh backup first, then do steps 9 to 11 with
+`--before-backups-expire --reason "<why>"` on `confirm --destroyed` and on `retire`. It waives the wait and nothing else, and the audit
+log keeps the reason: name a ticket, not a person. Whoever has both the leaked key and a copy of the database can read it, whatever
+you retire.
+
+**When a keeper leaves or loses the copy**, the same steps apply: a copy that is not known to be destroyed is a leaked one.
+
+**A cloud key service** (a wrapper of its own, `config :samen_core, :kms_wrapper`) has no copy for people to keep; steps 2, 7 and 10 fall away.

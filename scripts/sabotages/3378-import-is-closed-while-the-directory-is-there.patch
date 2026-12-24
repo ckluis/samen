@@ -1,0 +1,19 @@
+# SABOTAGE: the import is closed although the key directory is still at its path
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_move_test.exs
+# MUST_FAIL: the erasure of a person is not complete; closing it needs the directory gone, and then its backups expire
+diff --git a/samen_core/lib/samen/kms/import.ex b/samen_core/lib/samen/kms/import.ex
+index e2caf522..b2839889 100644
+--- a/samen_core/lib/samen/kms/import.ex
++++ b/samen_core/lib/samen/kms/import.ex
+@@ -197,7 +197,7 @@ defmodule Samen.Kms.Import do
+         with :ok <- Move.managed(),
+              record = Move.record(repo),
+              :open <- Move.state(record),
+-             false <- File.exists?(Path.join(record["dir"], "master.key")) or File.exists?(Path.join(record["dir"], "subjects")),
++             _ <- File.exists?(Path.join(record["dir"], "master.key")) or File.exists?(Path.join(record["dir"], "subjects")),
+              :ok <- Move.audit(repo, "key_import_closed", "keys=#{record["keys"]}") do
+           Move.note(repo, %{"closed_at" => Move.now()})
+         else

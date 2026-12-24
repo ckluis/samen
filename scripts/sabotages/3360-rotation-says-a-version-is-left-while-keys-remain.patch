@@ -1,0 +1,19 @@
+# SABOTAGE: a version that takes keys again keeps the date on which it was first replaced
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_rotation_test.exs
+# MUST_FAIL: that takes keys again after it was replaced is not replaced until they are wrapped again
+diff --git a/samen_core/lib/samen/kms/rotation.ex b/samen_core/lib/samen/kms/rotation.ex
+index 15e3a344..ce29f6e6 100644
+--- a/samen_core/lib/samen/kms/rotation.ex
++++ b/samen_core/lib/samen/kms/rotation.ex
+@@ -99,7 +99,7 @@ defmodule Samen.Kms.Rotation do
+            :ok <- known(repo, to) do
+         # a version that holds keys, or takes them, has not been left
+         repo.query!(
+-          "UPDATE kms_key_version SET kms_superseded_at = NULL WHERE kms_retired_at IS NULL AND kms_superseded_at IS NOT NULL " <>
++          "UPDATE kms_key_version SET kms_superseded_at = NULL WHERE kms_retired_at IS NOT NULL AND kms_superseded_at IS NOT NULL " <>
+             "AND (kms_version = $1 OR kms_version IN (SELECT kms_version FROM kms_subject_key WHERE kms_state = 'active'))",
+           [to]
+         )

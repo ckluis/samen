@@ -1,0 +1,19 @@
+# SABOTAGE: an erasure counts as complete while the key directory of the import still holds the key
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_move_test.exs
+# MUST_FAIL: the erasure of a person is not complete; closing it needs the directory gone, and then its backups expire
+diff --git a/samen_core/lib/samen/kms/move.ex b/samen_core/lib/samen/kms/move.ex
+index 7757afe5..244b8aba 100644
+--- a/samen_core/lib/samen/kms/move.ex
++++ b/samen_core/lib/samen/kms/move.ex
+@@ -114,7 +114,7 @@ defmodule Samen.Kms.Move do
+     end
+   end
+ 
+-  defp outside(:open, _record), do: :open
++  defp outside(:open, _record), do: :none
+   defp outside(:closed, record), do: {:destroyed, time(record["closed_at"])}
+ 
+   defp time(text), do: text |> DateTime.from_iso8601() |> elem(1)

@@ -843,11 +843,15 @@ defmodule Samen.Vault do
       has passed (at that instant and after);
     * `{:pending, expiry}` — the key may still be restored from a backup until `expiry` (a `DateTime`);
     * `:retention_not_declared` — the store has backups and no retention is declared;
-    * `:not_destroyed` — the attestation records no destruction time.
+    * `:not_destroyed` — the attestation records no destruction time;
+    * `:key_folder_open` — the key directory this key was imported from still exists (`c:Samen.Kms.copy_outside/1`). Once it is on
+      record as destroyed, the retention counts from that time;
+    * `{:error, reason}` — the store cannot say.
 
   `attestation` is what `attest/1` returned. Option `:now` is the clock (default `DateTime.utc_now/0`).
   """
-  @spec backup_exposure(map(), keyword()) :: :complete | {:pending, DateTime.t()} | :retention_not_declared | :not_destroyed
+  @spec backup_exposure(map(), keyword()) ::
+          :complete | {:pending, DateTime.t()} | :retention_not_declared | :not_destroyed | :key_folder_open | {:error, term()}
   def backup_exposure(attestation, opts \\ []) do
     cond do
       backups_disabled?() ->
@@ -857,15 +861,29 @@ defmodule Samen.Vault do
         :not_destroyed
 
       true ->
-        case Application.get_env(:samen_core, :kms_key_backup_retention_days) do
-          days when is_integer(days) and days >= 0 ->
-            expiry = DateTime.add(attestation.destroyed_at, days * 86_400, :second)
-            now = Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
-            if DateTime.compare(now, expiry) == :lt, do: {:pending, expiry}, else: :complete
-
-          _not_declared ->
-            :retention_not_declared
+        case copy_outside(attestation) do
+          :none -> exposure_since(attestation.destroyed_at, opts)
+          {:destroyed, at} -> exposure_since(Enum.max([attestation.destroyed_at, at], DateTime), opts)
+          :open -> :key_folder_open
+          {:error, reason} -> {:error, reason}
         end
+    end
+  end
+
+  defp copy_outside(attestation) do
+    adapter = Kms.adapter()
+    if Kms.answers?(adapter, :copy_outside, 1), do: adapter.copy_outside(attestation), else: :none
+  end
+
+  defp exposure_since(gone_at, opts) do
+    case Application.get_env(:samen_core, :kms_key_backup_retention_days) do
+      days when is_integer(days) and days >= 0 ->
+        expiry = DateTime.add(gone_at, days * 86_400, :second)
+        now = Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
+        if DateTime.compare(now, expiry) == :lt, do: {:pending, expiry}, else: :complete
+
+      _not_declared ->
+        :retention_not_declared
     end
   end
 
@@ -873,7 +891,7 @@ defmodule Samen.Vault do
   `backup_exposure/2` for the key the store attests for `subject_id`; `{:error, reason}` when the store cannot attest.
   """
   @spec backup_exposure_for(String.t(), keyword()) ::
-          :complete | {:pending, DateTime.t()} | :retention_not_declared | :not_destroyed | {:error, term()}
+          :complete | {:pending, DateTime.t()} | :retention_not_declared | :not_destroyed | :key_folder_open | {:error, term()}
   def backup_exposure_for(subject_id, opts \\ []) do
     case attest(subject_id) do
       {:ok, attestation} -> backup_exposure(attestation, opts)
@@ -882,7 +900,7 @@ defmodule Samen.Vault do
   end
 
   @doc "The sentence for a `backup_exposure/2` verdict that is not `:complete`."
-  @spec backup_exposure_message(:retention_not_declared | :not_destroyed | {:pending, DateTime.t()}) :: String.t()
+  @spec backup_exposure_message(:retention_not_declared | :not_destroyed | :key_folder_open | {:pending, DateTime.t()}) :: String.t()
   def backup_exposure_message({:pending, expiry}),
     do:
       "erasure not complete until #{expiry |> DateTime.truncate(:second) |> DateTime.to_iso8601()}: " <>
@@ -892,6 +910,11 @@ defmodule Samen.Vault do
     do:
       "erasure not complete with respect to backups of #{Samen.Kms.StoreWords.of().backed_up}: retention not declared " <>
         "(set config :samen_core, :kms_key_backup_retention_days)"
+
+  def backup_exposure_message(:key_folder_open),
+    do:
+      "erasure not complete: the key directory its key was imported from still exists, and its files may still hold the key. Destroy it, " <>
+        "then close the import (mix samen.kms.import close)"
 
   def backup_exposure_message(:not_destroyed), do: "the store records no destruction time for this key"
 

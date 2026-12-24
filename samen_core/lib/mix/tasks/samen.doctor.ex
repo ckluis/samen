@@ -39,7 +39,7 @@ defmodule Mix.Tasks.Samen.Doctor do
   ## `--db`: the one row that reads the database (ADR-055)
 
   `mix samen.doctor --db` additionally starts the app's repo and adds rows (`kms_store_binding`: whether the database is bound to its key store, `Samen.Kms.Binding.describe/1`; `kms_restore`, for a key store kept in the database: whether this database is the one on record,
-  `Samen.Kms.Fingerprint`; and `kms_recorded_lost`, when an
+  `Samen.Kms.Fingerprint`; `kms_import`, while the key directory of an import still exists; and `kms_recorded_lost`, when an
   operator has recorded subject keys lost: the number): `kernel_schema` (`ready (version n)` or
   `NOT READY` with the component, the versions it has and needs, the command and the upgrade-guide step:
   `Samen.Schema.Status.check/1`) and, when the app role is a superuser or owns `aud_chain`, `append_only_role` (the
@@ -157,7 +157,7 @@ defmodule Mix.Tasks.Samen.Doctor do
         limitation -> [%{plane: "append_only_role", adapter: inspect(repo), status: limitation}]
       end
 
-    [schema | role] ++ binding_rows(repo) ++ restore_rows(repo) ++ recorded_lost_rows(repo)
+    [schema | role] ++ binding_rows(repo) ++ restore_rows(repo) ++ import_rows() ++ recorded_lost_rows(repo)
   end
 
   # The key store binding (`Samen.Kms.Binding`): always a row, read now (the doctor is not a request path).
@@ -179,6 +179,18 @@ defmodule Mix.Tasks.Samen.Doctor do
     if Samen.Kms.answers?(adapter, :restore_state, 0),
       do: [%{plane: "kms_restore", adapter: inspect(repo), status: Samen.Kms.Fingerprint.describe(adapter.restore_state())}],
       else: []
+  end
+
+  # Only while the key directory of an import still holds keys (`Samen.Kms.Move`).
+  defp import_rows do
+    with Samen.Kms.DatabaseBacked <- Samen.Kms.adapter(),
+         line when is_binary(line) <- Samen.Kms.Move.Command.doctor(Application.get_env(:samen_core, :vault_repo)) do
+      [%{plane: "kms_import", adapter: inspect(Samen.Kms.DatabaseBacked), status: line}]
+    else
+      _nothing_open -> []
+    end
+  rescue
+    e -> [%{plane: "kms_import", adapter: inspect(Samen.Kms.DatabaseBacked), status: "NOT READ: #{inspect(e.__struct__)}"}]
   end
 
   # Only when an operator has recorded keys lost: the number, as a row (not a failure: a recorded loss is not an outage).

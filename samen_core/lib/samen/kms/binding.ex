@@ -37,8 +37,8 @@ defmodule Samen.Kms.Binding do
       creation guard returns `{:error, :unavailable}` and the start-up check refuses to start. `{:unknown, reason}`: the store cannot
       say what it is (it is not healthy).
 
-  A re-bind to another store is not offered: no command changes the row of a bound database (the database role can), and there
-  is no master key rotation. The way back from a mismatch is the directory the database was bound to (`SAMEN_KMS_KEY_DIR`), restored from its
+  One thing changes the row of a bound database: moving its keys (`Samen.Kms.Import`, `Samen.Kms.Export`), which calls `rebind/3` in the
+  transaction in which every key was compared in both stores. No command binds a database to a store that does not hold its keys. The way back from a mismatch is the directory the database was bound to (`SAMEN_KMS_KEY_DIR`), restored from its
   backup if it is gone. A copy of that directory is the same store.
 
   ## What is atomic
@@ -272,6 +272,22 @@ defmodule Samen.Kms.Binding do
     end
   end
 
+  @doc "The identity this database is bound to, or `:none`."
+  @spec recorded(module()) :: id() | :none
+  def recorded(repo), do: if(table?(repo), do: read_row(repo), else: :none)
+
+  @doc """
+  Bind the database, bound to the store `from`, to the store `to`. Only a move of the keys calls it, inside its transaction, after
+  every key was found the same in both stores. `{:error, :binding_changed}` when the database is not bound to `from`.
+  """
+  @spec rebind(module(), id(), id()) :: :ok | {:error, :binding_changed}
+  def rebind(repo, from, to) do
+    case repo.query!("UPDATE #{@table} SET store_id = $2, bound_at = now() AT TIME ZONE 'utc' WHERE id = 1 AND store_id = $1", [from, to]).num_rows do
+      1 -> :ok
+      0 -> {:error, :binding_changed}
+    end
+  end
+
   # `ON CONFLICT DO NOTHING`, then the row as it is: the identity that won. `:before_write` (an option, or
   # `config :samen_core, :kms_binding_before_write`) is the test seam between the decision and the write.
   defp write(repo, store_id, opts) do
@@ -310,8 +326,7 @@ defmodule Samen.Kms.Binding do
   @doc """
   Bind `repo` to the configured store (the writer of `kms.bind`; its checks are `Samen.Kms.Reconcile.bind!/3`). `:ok` for a
   store that is not bound, or already bound to this one; `{:error, {:mismatch, ids}}` for a bound database of another
-  store; `{:error, :not_supported | :no_table | term}` otherwise. It writes a row only where there is none: no command changes the
-  row of a bound database (the database role can).
+  store; `{:error, :not_supported | :no_table | term}` otherwise. It writes a row only where there is none.
   """
   @spec bind(module(), keyword()) :: :ok | {:error, term()}
   def bind(repo, opts \\ []) do
