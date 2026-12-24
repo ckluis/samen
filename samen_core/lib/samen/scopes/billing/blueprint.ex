@@ -515,7 +515,6 @@ defmodule Samen.Scopes.Billing.Blueprint do
         end
 
         meaning do
-          synonyms(["bill"])
           field(:amount_due_cents, units: "minor units of the currency")
           field(:amount_paid_cents, units: "minor units of the currency")
           field(:tax_amount_cents, units: "minor units of the currency")

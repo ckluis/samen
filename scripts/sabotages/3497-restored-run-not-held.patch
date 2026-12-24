@@ -5,11 +5,11 @@
 # TEST_FILES: test/automation/convert_test.exs
 # MUST_FAIL: parks a waiting run as one that release reads, and brings it back held, with nothing lost
 diff --git a/samen_core/lib/samen/automation/run_park.ex b/samen_core/lib/samen/automation/run_park.ex
-index a464aa71..412656a1 100644
+index d494b81..714da0e 100644
 --- a/samen_core/lib/samen/automation/run_park.ex
 +++ b/samen_core/lib/samen/automation/run_park.ex
-@@ -40,7 +40,7 @@ defmodule Samen.Automation.RunPark do
-   end
+@@ -46,7 +46,7 @@ defmodule Samen.Automation.RunPark do
+   defp restored(%{parked_state: nil}), do: {:refused, "this run is not parked"}
  
    defp restored(%{parked_state: state}) when state in [:waiting, :running],
 -    do: %{parked_state: nil, state: state, error_kind: nil, held_at: DateTime.utc_now()}

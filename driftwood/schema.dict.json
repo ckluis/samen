@@ -3529,9 +3529,6 @@
         }
       ],
       "resource": "Driftwood.Operator.Invoice",
-      "synonyms": [
-        "bill"
-      ],
       "table_name": "dpi_invoice"
     },
     {
@@ -7682,9 +7679,6 @@
         }
       ],
       "resource": "Driftwood.Billing.Invoice",
-      "synonyms": [
-        "bill"
-      ],
       "table_name": "fbi_invoice"
     },
     {
