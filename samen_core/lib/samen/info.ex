@@ -98,7 +98,7 @@ defmodule Samen.Info do
   def open_writes(resource), do: Spark.Dsl.Extension.get_opt(resource, [:samen], :open_writes, [])
 
   @doc """
-  The state fields of a framework resource, each with the actions that may take it as input. `archived_at` of an archivable one is
+  The state fields of a resource, each with the actions that may take it as input. `archived_at` of an archivable one is
   always among them: the archive and restore actions set it (`Samen.Transformers.SuiteWriteRights`).
   """
   @spec owned_fields(Spark.Dsl.t() | module()) :: [{atom(), [atom()]}]

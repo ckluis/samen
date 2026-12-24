@@ -196,7 +196,7 @@ defmodule Demo.ContentCatalogBehaviourTest do
     a = org()
 
     for {resource, base} <- [{Doc, %{org_id: a, title: "Plan"}}, {Note, %{org_id: a}}] do
-      assert described(resource, "body") =~ "a value that is nothing but an email address, a US phone number or a US social security number is refused"
+      assert described(resource, "body") =~ "a text that holds an email address or an international phone number, or is nothing but a US phone number or a US social security number, is refused"
       assert {:error, _} = create(resource, Map.put(base, :body, "zelda@example.test"), actor(a, :member))
       assert {:error, _} = create(resource, Map.put(base, :body, "800-555-1234"), actor(a, :member))
       assert {:ok, _} = create(resource, Map.put(base, :body, "The offices move in May."), actor(a, :member))

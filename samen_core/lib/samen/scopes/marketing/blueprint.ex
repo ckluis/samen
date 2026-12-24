@@ -956,7 +956,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
             description: "When the subscriber was put on the list."
           )
           attribute(:notes, :string, public?: true,
-            description: "Note on the entry. Plain text, not vault-routed: a value that is nothing but an email address, a US phone number or a US social security number is refused."
+            description: "Note on the entry. Plain text, not vault-routed: a text that holds an email address or an international phone number, or is nothing but a US phone number or a US social security number, is refused."
           )
         end
 
@@ -1045,7 +1045,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         keyed hash, or a timestamp — the same discipline as `mov` / `Samen.WideEvent`.
         The resource carries no `pii do` block and no free-text plaintext column.
 
-        Org-scoped: `OrgScope` read + admin-gated append (the change writes with
+        Org-scoped: `OrgScope` read; no actor appends (the change writes with
         `authorize?: false` as a framework emit, like the movement ledger).
         """
         use Samen.Resource,
@@ -1058,7 +1058,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
 
         resource do
           description(
-            "One change of a subscriber's consent, given or withdrawn, appended when the subscriber is written. The latest one decides. Rows are never changed or deleted, and stay after an erasure. Creating one directly needs the admin role."
+            "One change of a subscriber's consent, given or withdrawn, appended when the subscriber is written. The latest one decides. Rows are never changed or deleted, and stay after an erasure. No actor writes one."
           )
         end
 
@@ -1136,13 +1136,9 @@ defmodule Samen.Scopes.Marketing.Blueprint do
             authorize_if(Samen.Policy.OrgScope)
           end
 
-          # Append is admin-gated on the tenant plane; the framework change writes
-          # with authorize?: false (a system-emitted row), so this gate governs any
-          # DIRECT caller.
           policy action_type(:create) do
-            forbid_unless(Samen.Policy.OrgScope)
-            forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
-            authorize_if(always())
+            description("no actor writes this row: Samen.Marketing.ConsentChange appends it with the write of the subscriber (authorize?: false)")
+            forbid_if(always())
           end
         end
       end

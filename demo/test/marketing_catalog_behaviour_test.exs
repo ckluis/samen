@@ -109,7 +109,7 @@ defmodule Demo.MarketingCatalogBehaviourTest do
     assert Samen.Info.archivable?(Subscriber)
 
     # the note refuses a value that is an address, and takes prose
-    assert described(Suppression, "notes") =~ "a value that is nothing but an email address, a US phone number or a US social security number is refused"
+    assert described(Suppression, "notes") =~ "a text that holds an email address or an international phone number, or is nothing but a US phone number or a US social security number, is refused"
     noted = fn note -> create(Suppression, %{org_id: a, subscriber_id: subscriber.id, reason: :admin_added, notes: note}, actor(a, :admin)) end
     assert {:error, _} = noted.("zelda@example.test")
     assert {:ok, _} = noted.("Asked by phone to stop")

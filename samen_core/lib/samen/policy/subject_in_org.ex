@@ -28,7 +28,9 @@ defmodule Samen.Policy.SubjectInOrg do
   resolves the ref under the viewer's scope first (so a row the viewer cannot read is not taggable there); a
   direct write, the automation `add_tag` action or a host's own code is checked for existence in the org only.
 
-  Options: `key:` (default `:subject_key`), `id:` (default `:subject_id`).
+  Options: `key:` (default `:subject_key`), `id:` (default `:subject_id`), and `optional: true` for a record that may stand alone
+  (`Docs.Doc`, `Docs.Note`, `Work.Task`): both fields empty is a record about nothing, one of the two alone is refused, and a write
+  that leaves them as they are is not checked, so a record whose subject was archived since can still be edited.
   """
   use Ash.Resource.Change
 
@@ -46,7 +48,15 @@ defmodule Samen.Policy.SubjectInOrg do
     id = Ash.Changeset.get_attribute(changeset, id_attr)
     org_id = Ash.Changeset.get_attribute(changeset, :org_id)
 
+    optional? = Keyword.get(opts, :optional, false)
+
     cond do
+      optional? and not Enum.any?([key_attr, id_attr, :org_id], &Ash.Changeset.changing_attribute?(changeset, &1)) ->
+        changeset
+
+      optional? and is_nil(key) != is_nil(id) ->
+        refuse(changeset, if(is_nil(key), do: key_attr, else: id_attr), "is set together with #{if is_nil(key), do: id_attr, else: key_attr}")
+
       is_nil(key) or is_nil(id) ->
         # allow_nil?: false on both reports this; nothing to look up.
         changeset
