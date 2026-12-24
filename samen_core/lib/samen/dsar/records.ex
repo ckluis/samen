@@ -79,7 +79,9 @@ defmodule Samen.Dsar.Records do
     }
   end
 
-  defp holds_protected_fields?(resource) do
+  @doc "Does `resource` keep protected fields in the database under a key of one column, the vault subject?"
+  @spec holds_protected_fields?(module()) :: boolean()
+  def holds_protected_fields?(resource) do
     postgres?(resource) and Samen.Pii.Info.fields(resource) != [] and
       match?([_], Ash.Resource.Info.primary_key(resource))
   end
@@ -252,11 +254,14 @@ defmodule Samen.Dsar.Records do
 
   defp names(residues), do: residues |> Enum.map(&inspect(&1.resource)) |> Enum.uniq() |> Enum.sort()
 
-  defp source(resource), do: {AshPostgres.DataLayer.Info.table(resource), resource}
+  @doc false
+  def source(resource), do: {AshPostgres.DataLayer.Info.table(resource), resource}
 
   defp attribute(resource, name), do: Ash.Resource.Info.attribute(resource, name)
 
-  defp cast(resource, name, value) do
+  @doc false
+  @spec cast(module(), atom(), term()) :: {:ok, term()} | :error
+  def cast(resource, name, value) do
     attr = attribute(resource, name)
 
     case Ash.Type.cast_input(attr.type, value, attr.constraints) do

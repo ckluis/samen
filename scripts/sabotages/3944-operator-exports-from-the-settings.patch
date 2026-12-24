@@ -1,0 +1,19 @@
+# SABOTAGE: On the operator plane the export and the erasure are decided like an admin's
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/privacy_page_test.exs
+# MUST_FAIL: an operator cannot search, export or erase, whatever the request says
+diff --git a/samen_web/lib/samen/web/settings/privacy.ex b/samen_web/lib/samen/web/settings/privacy.ex
+index 1531c29b..7a17e9c1 100644
+--- a/samen_web/lib/samen/web/settings/privacy.ex
++++ b/samen_web/lib/samen/web/settings/privacy.ex
+@@ -174,7 +174,7 @@ defmodule Samen.Web.Settings.Privacy do
+   defp typed?(id, typed) when is_binary(typed), do: String.upcase(String.trim(typed)) == String.upcase(words(id))
+   defp typed?(_id, _typed), do: false
+ 
+-  defp decide(%Mount{plane: %{kind: :operator}}, _org_id, _party, _id, _name, _fun), do: {:error, :operator_plane}
++  defp decide(%Mount{plane: %{kind: :nobody}}, _org_id, _party, _id, _name, _fun), do: {:error, :operator_plane}
+   defp decide(_mount, nil, _party, _id, _name, _fun), do: {:error, :admin_required}
+ 
+   defp decide(mount, org_id, party, id, name, fun) do

@@ -59,6 +59,7 @@ steps, in order:
 - **D42** Move from the key directory to the managed key store — The agent adds the migration, the config and, on a `--deploy` app, the release functions; the person stops the app, runs the import, destroys the key directory and closes the import.
 - **D43** The way back to the key directory, and closing the import — The person stops the app, runs the way back and deploys the release for the key directory; the agent changes the config.
 - **D44** Amazon's key service, and an app that names `Samen.Kms.AwsKmsDynamo` — The agent changes the config and, when you want Amazon, adds the package; the person creates the KMS key and its role, sets the environment and runs the rotation.
+- **D45** The settings have pages to export and erase a person's data — The agent checks the routes and the queues; before the deploy the person looks at who is an owner or an admin of each organisation, because they can erase data for good from then on, and declares how long backups are kept (step B18).
 - **D50** Workflows: who writes them, and what is checked when one is saved — The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
 - **D51** Timers run by themselves, and what is overdue waits for you — The person counts what is due and held before the new release starts, and releases or drops the held rows afterwards; the agent edits the config.
 - **D52** Workflows get columns for steps — The agent writes and tests the migration in development; the person applies it to the production database before the new release starts, and runs the read-only dry run of step 3.
@@ -2542,6 +2543,31 @@ Why: the managed key store does what the removed adapter was meant to do, with A
 an app that names the removed module does not start in production (`cannot be loaded`) and fails at its first protected value elsewhere.
 (CHANGELOG: "Added: Amazon's key service as an option for the managed key store")
 
+### D45. The settings have pages to export and erase a person's data
+
+**Operator part.** The agent checks the routes and the queues; before the deploy the person looks at who is an owner or an admin of each organisation, because they can erase data for good from then on, and declares how long backups are kept (step B18).
+
+**When this applies.** Your app mounts `samen_settings_routes`. The pages are there without a change to your code:
+`/settings/privacy` (find a record), `/settings/privacy/:id` (its export and its erasure) and `/settings/privacy/erasures` (the
+state of every erasure asked for).
+
+1. The new routes start with `/privacy` under the path of your settings. If your app has a route of its own there, move it, or one of
+   the two never answers: `rg -n 'settings/privacy' lib test`.
+2. The erasures run in the queue `:erasure`. An app without a `queues:` list of its own has it. If yours has a list, look for it:
+   `rg -n 'queues:' config`. `mix samen.verify.oban_queues` names a queue that is missing.
+3. The pages list the records of the domains your app registers under `config :samen_core, :host_domains`. A kind of record appears
+   when it has a name or an address in the vault; any other record with protected fields opens by its id.
+4. An owner or an admin of an organisation can use the pages, each for their own organisation. An erasure takes typed words and
+   cannot be undone. The person looks at who holds the two roles before the deploy.
+5. "Complete" is said of an erasure when no backup can hold the key any more. That needs the declared retention of step B18; until
+   it is declared the page says that the end is not known.
+
+**Check.** Signed in as an admin, `/settings/privacy` lists people; signed in as a member it names nobody. Create a record you do not
+need, download its export and erase it: `/settings/privacy/erasures` shows it as erased within a minute.
+
+Why: exporting and erasing a person's data was a server command. If skipped: there is nothing to skip in the code, but the owners
+and admins have the pages without having been told. (CHANGELOG: "Added: a person's data is exported and erased from the settings")
+
 ### D50. Workflows: who writes them, and what is checked when one is saved
 
 **Operator part.** The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
@@ -3080,6 +3106,7 @@ D41 (changing the master key) comes from the build: `samen_core/test/kms_rotatio
 D42 and D43 (the import and the way back) come from the build: `samen_core/test/kms_move_test.exs` moves keys between a real key directory and the store's tables, in both directions and in again, and the drill of a generated app's packaged release (`docs/ci.md` §5e) imports, starts and goes back. No app in use was moved, and no platform's one-off command was tried with a volume and the database at once.
 
 D44 (Amazon's key service) comes from the build: `samen_core/test/kms_rotation_test.exs` moves a store from keepers to a key service and back, and the tests of `samen_kms_aws` ask a stand-in of AWS KMS. It was not run against AWS, and no upgraded app was moved.
+D45 (the pages to export and erase) comes from the build, not from the upgrade test: `samen_web/test/samen/web/privacy_page_test.exs`, `samen_core/test/erasure/requests_test.exs` and `samen_core/test/dsar_people_test.exs`, and the flagship probe, whose journey exports and erases a person of a freshly generated app through the pages (step p4; it runs the queue by hand, because the test environment does not). No upgraded app was run through it.
 
 D50 (who writes a workflow, and what a save checks) comes from the build, not from the upgrade test: `samen_core/test/automation/run_guarantees_test.exs`, the builder tests in `samen_web`, and `mix samen.automation.check` on the driftwood reference app's empty test database. The `Find it:` command of D50 was not run against an upgraded app.
 

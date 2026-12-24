@@ -1,0 +1,19 @@
+# SABOTAGE: Two requests for the erasure of one record are decided side by side
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/erasure/request_lock_test.exs
+# MUST_FAIL: a request waits for the one that is being decided for the same record, and for no other
+diff --git a/samen_core/lib/samen/erasure/requests.ex b/samen_core/lib/samen/erasure/requests.ex
+index 35c2e6eb..7b737a11 100644
+--- a/samen_core/lib/samen/erasure/requests.ex
++++ b/samen_core/lib/samen/erasure/requests.ex
+@@ -159,7 +159,7 @@ defmodule Samen.Erasure.Requests do
+ 
+     Ecto.Multi.new()
+     |> Ecto.Multi.run(:lock, fn repo, _ ->
+-      repo.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["samen:erasure_request:" <> subject_id])
++      repo.query("SELECT hashtextextended($1, 0)", ["samen:erasure_request:" <> subject_id])
+     end)
+     |> Ecto.Multi.run(:check, fn _repo, _ -> with(:ok <- check(subject_id, org_id, opts), do: {:ok, :ok}) end)
+     |> Ecto.Multi.run(:audit, fn repo, _ -> write(repo, @requested, subject_id, org_id, actor_id, "event=#{@requested}") end)

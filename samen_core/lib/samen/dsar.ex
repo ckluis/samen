@@ -144,7 +144,7 @@ defmodule Samen.Dsar do
       masked? = masked?(plane, subject_id, actor, opts) or not org_established?(plane, located)
 
       {secret, personal} = subject_id |> vault_rows(repo) |> Enum.split_with(&Samen.Vault.Class.secret?(&1.vault_name))
-      personal_data = Enum.map(personal, &personal_entry(&1, located, org_id, repo, masked?))
+      personal_data = Enum.map(personal, &Map.put(field_entry(&1, located), :value, resolve_value(&1, org_id, repo, masked?)))
       withheld = Enum.map(secret, &withheld_entry(&1, located))
 
       bundle = %{
@@ -164,6 +164,33 @@ defmodule Samen.Dsar do
         {:ok, _entry} -> {:ok, bundle}
         {:error, reason} -> {:error, {:audit_write_failed, reason}}
       end
+    end
+  end
+
+  @doc """
+  What `export_subject/2` would hold for `subject_id`, without a single value: the fields (`personal_data`, each without
+  `:value`), `withheld`, `not_included`, `records` and `organization`. Nothing is decrypted, so nothing is recorded.
+  Options `:repo`, `:org_id` (required) and `:domains`, and the refusals `:org_id_required` and `:subject_not_in_org`,
+  as for `export_subject/2`.
+  """
+  @spec contents(String.t(), keyword()) :: {:ok, map()} | {:error, :org_id_required | :subject_not_in_org}
+  def contents(subject_id, opts) when is_binary(subject_id) do
+    repo = Keyword.get(opts, :repo) || default_repo()
+    resources = Records.resources(Keyword.get(opts, :domains))
+
+    with {:ok, org_id} <- require_org(Keyword.get(opts, :org_id)),
+         {:ok, located} <- Records.locate(subject_id, org_id, repo, resources) do
+      {secret, personal} = subject_id |> vault_rows(repo) |> Enum.split_with(&Samen.Vault.Class.secret?(&1.vault_name))
+
+      {:ok,
+       %{
+         subject_id: subject_id,
+         organization: located.organization,
+         records: located.records,
+         personal_data: Enum.map(personal, &field_entry(&1, located)),
+         withheld: Enum.map(secret, &withheld_entry(&1, located)),
+         not_included: Records.not_included(subject_id, org_id, repo, resources, located)
+       }}
     end
   end
 
@@ -220,29 +247,14 @@ defmodule Samen.Dsar do
     )
   end
 
-  # NEVER emits a token or ciphertext; on the operator plane without a grant the value is `••••`.
-  defp personal_entry(%VaultRow{} = v, located, org_id, repo, masked?) do
-    %{
-      vault: v.vault_name,
-      field: v.field_name,
-      label: v.label,
-      state: v.state,
-      current: current?(v, located),
-      value: resolve_value(v, org_id, repo, masked?)
-    }
+  # What a stored value is, without the value: never a token, never ciphertext.
+  defp field_entry(%VaultRow{} = v, located) do
+    %{vault: v.vault_name, field: v.field_name, label: v.label, state: v.state, current: current?(v, located)}
   end
 
   # A secret-class field is named and never decrypted, whatever the plane or grant.
   defp withheld_entry(%VaultRow{} = v, located) do
-    %{
-      vault: v.vault_name,
-      field: v.field_name,
-      label: v.label,
-      state: v.state,
-      current: current?(v, located),
-      reason: :authentication_secret,
-      note: @withheld_note
-    }
+    v |> field_entry(located) |> Map.merge(%{reason: :authentication_secret, note: @withheld_note})
   end
 
   defp current?(_row, %{tokens: nil}), do: nil

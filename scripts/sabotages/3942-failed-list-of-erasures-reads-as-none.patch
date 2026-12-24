@@ -1,0 +1,19 @@
+# SABOTAGE: A list of erasures that could not be read says that none was asked for
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/privacy_page_test.exs
+# MUST_FAIL: a failed read is an error state, never an empty list
+diff --git a/samen_web/lib/samen/web/settings/privacy_erasures_live.ex b/samen_web/lib/samen/web/settings/privacy_erasures_live.ex
+index 6d81c05c..58064684 100644
+--- a/samen_web/lib/samen/web/settings/privacy_erasures_live.ex
++++ b/samen_web/lib/samen/web/settings/privacy_erasures_live.ex
+@@ -24,7 +24,7 @@ defmodule Samen.Web.Settings.PrivacyErasuresLive do
+   defp erasures(socket) do
+     case Privacy.erasures_result(socket.assigns.samen_mount, socket.assigns.acting_scope, socket.assigns.cursor) do
+       {:ok, page} -> assign(socket, rows: page.rows, next: page.next, failed: false)
+-      {:error, _} -> assign(socket, failed: true)
++      {:error, _} -> assign(socket, failed: false)
+     end
+   end
+ 

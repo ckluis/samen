@@ -1,0 +1,19 @@
+# SABOTAGE: An erasure that started and broke off is refused instead of finished
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/erasure/requests_test.exs
+# MUST_FAIL: asks the rules again, unless the erasure has started
+diff --git a/samen_core/lib/samen/erasure/request_worker.ex b/samen_core/lib/samen/erasure/request_worker.ex
+index 5f6d47a5..5361d2aa 100644
+--- a/samen_core/lib/samen/erasure/request_worker.ex
++++ b/samen_core/lib/samen/erasure/request_worker.ex
+@@ -22,7 +22,7 @@ defmodule Samen.Erasure.RequestWorker do
+       cond do
+         # done or refused already: an earlier attempt wrote that and ended before its job did
+         not Requests.requested?(subject_id, org_id, repo) -> :ok
+-        Requests.started?(subject_id, repo) -> shred(subject_id, org_id, actor_id, opts)
++        Requests.started?(subject_id, repo) == :never -> shred(subject_id, org_id, actor_id, opts)
+         true -> erase_if_eligible(subject_id, org_id, actor_id, opts)
+       end
+ 

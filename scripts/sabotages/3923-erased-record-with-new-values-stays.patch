@@ -1,0 +1,19 @@
+# SABOTAGE: A record that holds new values after its erasure cannot be erased again
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/erasure/requests_test.exs
+# MUST_FAIL: is refused while one is waiting, and once it is done, but not when something new is held
+diff --git a/samen_core/lib/samen/erasure/requests.ex b/samen_core/lib/samen/erasure/requests.ex
+index 9eb32ef0..07accc8b 100644
+--- a/samen_core/lib/samen/erasure/requests.ex
++++ b/samen_core/lib/samen/erasure/requests.ex
+@@ -117,7 +117,7 @@ defmodule Samen.Erasure.Requests do
+ 
+   defp erased?(subject_id, repo) do
+     repo.exists?(from(p in Report, where: p.subject_id == ^subject_id and p.outcome in @completed)) and
+-      not repo.exists?(from(v in VaultRow, where: v.subject_id == ^subject_id and v.state == "active"))
++      not repo.exists?(from(v in VaultRow, where: v.subject_id == ^subject_id and v.state == "none"))
+   end
+ 
+   defp open?(subject_id, org_id, repo), do: requested?(subject_id, org_id, repo) and live_job(subject_id, repo) != nil
