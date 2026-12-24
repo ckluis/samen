@@ -199,6 +199,12 @@ defmodule Samen.Automation.DecideTest do
       assert {:ok, :decided} = Decide.decide(ctx.scope, run.id, 2, "done")
     end
 
+    test "is a number and the key of a choice", ctx do
+      run = waiting!(ctx, yes_no())
+      for {seq, choice} <- [{"1", "yes"}, {1, :yes}, {nil, nil}], do: assert_raise(FunctionClauseError, fn -> Decide.decide(ctx.scope, run.id, seq, choice) end)
+      refused_then_decided!(run, :ok, ctx)
+    end
+
     test "names a choice of the step", ctx do
       run = waiting!(ctx, limited(%{"role" => "admin"}))
       for none <- ["maybe", "timeout", "start", "cancel", ""], do: assert({:error, :unknown_choice} = decide(ctx, run, none))
@@ -340,12 +346,16 @@ defmodule Samen.Automation.DecideTest do
       assert {:ok, :second_person_needed} = decide(first, run)
       assert {:ok, :decided} = decide(ctx, run, "no")
       assert approvals() == [{:cancelled, first.id, nil}]
+      assert withdrawn_by() == [ctx.id]
 
       cancelled = waiting!(ctx, by_two())
       assert {:ok, :second_person_needed} = decide(first, cancelled)
       assert {:ok, _run} = Runs.cancel(ctx.scope, cancelled.id)
       assert approvals() == List.duplicate({:cancelled, first.id, nil}, 2)
     end
+
+    # Who the audit log says withdrew an approval.
+    defp withdrawn_by, do: TestRepo.query!("SELECT aud_actor_id FROM aud_event WHERE aud_event_type = 'approval_cancelled'").rows |> List.flatten()
 
     test "has the time limit of the step", ctx do
       [asked, go] = by_two([out("timeout", "end")])

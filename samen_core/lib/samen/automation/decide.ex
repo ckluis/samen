@@ -166,8 +166,7 @@ defmodule Samen.Automation.Decide do
 
   # The step the run waits at, when a person can still decide there.
   defp open_step(run, seq) do
-    with {:ok, run} <- whole(run),
-         :ok <- if(run.state == :waiting and run.step_seq == seq, do: :ok, else: {:error, :already_decided}),
+    with :ok <- if(run.state == :waiting and run.step_seq == seq, do: :ok, else: {:error, :already_decided}),
          {:ok, steps} <- steps(run),
          %{"kind" => "person"} = step <- Enum.find(steps, &(&1["key"] == run.current_step)),
          :ok <- if(run.held_at, do: {:error, :held}, else: Engine.may_go_on(run)) do
@@ -175,18 +174,6 @@ defmodule Samen.Automation.Decide do
     else
       {:error, reason} -> {:error, reason}
       _no_person_is_asked -> {:error, :unknown_choice}
-    end
-  end
-
-  defp whole(run) do
-    # authz-scope: the run the person was found to read, or the approval's own, by its id
-    case Ash.load(run, [:org_id, :definition, :outcome], reuse_values?: true, authorize?: false) do
-      {:ok, run} ->
-        {:ok, run}
-
-      {:error, reason} ->
-        Samen.Observability.Failure.report(:automation_decide_run, nil, reason)
-        {:error, :unavailable}
     end
   end
 
