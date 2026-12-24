@@ -19,6 +19,21 @@ defmodule Samen.Automation.EngineCorpusTest do
     end
   end
 
+  # The two guarantees below also hold without the recorded values, so they are stated on their own.
+  test "no two emails of a workflow share an id" do
+    observed = "each email has the id of its workflow, event and position" |> corpus_case() |> AutomationCorpus.observe(&AutomationCorpus.run_worker/3)
+    ids = for {:email, id, _to} <- observed.trace, do: id
+    assert length(ids) == 4
+    assert ids == Enum.uniq(ids)
+  end
+
+  # Its other half is the recorded case "one run more than the limit stops the workflow".
+  test "a workflow that made exactly as many runs as it may is not stopped" do
+    observed = "as many runs as the limit allows" |> corpus_case() |> AutomationCorpus.observe(&AutomationCorpus.run_worker/3)
+    assert length(observed.runs) == 2
+    assert observed.workflow == nil
+  end
+
   # What makes the recording a proof: an engine that differs in one respect does not match it.
   describe "an engine that differs is told apart" do
     test "one that runs nothing" do

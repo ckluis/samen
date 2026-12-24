@@ -1,0 +1,19 @@
+# SABOTAGE: the breaker stops a workflow that made exactly as many runs as it may
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/engine_corpus_test.exs
+# MUST_FAIL: a workflow that made exactly as many runs as it may is not stopped
+diff --git a/samen_core/lib/samen/automation/breaker.ex b/samen_core/lib/samen/automation/breaker.ex
+index 498fc539..3b27f7b2 100644
+--- a/samen_core/lib/samen/automation/breaker.ex
++++ b/samen_core/lib/samen/automation/breaker.ex
+@@ -53,7 +53,7 @@ defmodule Samen.Automation.Breaker do
+         # and a trip that could not be WRITTEN (`automation_breaker_trip`, a write: the workflow keeps running past its
+         # limit). One wide `rescue` over both labelled the second as the first.
+         count = count_runs(run_mod, wf)
+-        if is_integer(count) and count > limit(), do: trip(wf, count, opts), else: :ok
++        if is_integer(count) and count >= limit(), do: trip(wf, count, opts), else: :ok
+     end
+   end
+ 
