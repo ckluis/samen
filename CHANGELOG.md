@@ -43,6 +43,7 @@ Upgrading an app: step D34 of `docs/upgrade/from-v0.1.0.md`.
 - A `person` step asks an active member of the organisation, named by role or by id, and each of its choices leads to a step (ADR-061 §6). `Samen.Automation.Decide.decide/5` takes the decision. The person's membership and role are looked up when they decide, and what follows runs as the workflow's owner. The operator plane decides nothing. The page to decide on and the editor for steps are not there yet.
 - A choice with `"second_person": true` needs two persons with the role. It uses the approvals engine, kind `workflow_decision`, which an app with an approval resource does not have to register.
 - A decision may have a note. It is stored in the vault, on the history row; the operator plane sees it masked. It needs one more column: step D53 of `docs/upgrade/from-v0.1.0.md`.
+- A run stores the host of a webhook address and a digest of the address, not the address itself. When the workflow's address is removed or replaced while a run is under way, the run stops with `webhook_address_gone` and sends nothing.
 - `config :samen_core, Samen.Identity.ActiveMember, membership: MyApp.Operator.Membership` says where the app keeps its memberships. This release also reads the earlier spelling, `Samen.AI.Agent, approver_membership:`; the next one does not. The module `Samen.AI.Agent.Approver` is now `Samen.Identity.ActiveMember`. Step D12.
 
 ### Added: a workflow can wait for an event, and starts on a record

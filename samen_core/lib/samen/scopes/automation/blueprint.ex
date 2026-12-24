@@ -1194,7 +1194,9 @@ defmodule Samen.Scopes.Automation.Blueprint do
 
         pii do
           vault(:pii_note)
-          pii_attribute(:note, :string, vault: :pii_note)
+          pii_attribute(:note, :string, vault: :pii_note,
+            description: "Why the person decided as they did; empty when they gave no reason. Vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
           reveal(:reveal_transition)
         end
 
