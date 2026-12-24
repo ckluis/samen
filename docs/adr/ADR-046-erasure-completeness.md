@@ -39,7 +39,8 @@
 ## 1 · Context — the unifying finding, and the current shred/DEK model stated faithfully
 
 `Samen.Erasure.shred/2` is a **key-destruction** job, not a copy-chase. One `Samen.Kms.shred/1`
-destroys the subject's DEK in the external key store (outside Postgres/PITR), and every vaulted
+destroys the subject's DEK in the external key store (outside Postgres/PITR; the managed key store of ADR-057 keeps it wrapped
+in the database, and there backups are reached when they expire: ADR-057 §2), and every vaulted
 value for that subject becomes permanently undecryptable across live / replica / backup-PITR /
 CDC / rollup / audit at once — the ciphertext stays as useless bytes; the key is gone. Steps 2–5
 (seal the `pii_vault` `shredded` sentinel, redact registered `non_pii!` columns, govern rollups,

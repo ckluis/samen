@@ -258,6 +258,6 @@ defmodule Samen.Jobs.QueueParityTest do
     {Oban.Plugins.Cron, cron_opts} =
       installed |> Keyword.fetch!(:plugins) |> Enum.find(&match?({Oban.Plugins.Cron, _}, &1))
 
-    assert Keyword.fetch!(cron_opts, :crontab) == Jobs.default_crontab()
+    assert Keyword.fetch!(cron_opts, :crontab) == Jobs.default_crontab() ++ Samen.Jobs.Triggers.crontab()
   end
 end

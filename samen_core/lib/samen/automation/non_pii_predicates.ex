@@ -32,6 +32,8 @@ defmodule Samen.Automation.NonPiiPredicates do
        action library; T39's `notify` config carries none, so this is vacuous today
        but the gate is live).
 
+  `check_steps/2` runs both gates over the steps of a workflow (ADR-061).
+
   Both default-DENY: an attribute that does not resolve to an eligible attribute of
   the target resource (unknown, vaulted, or plaintext) is refused.
   """
@@ -84,6 +86,19 @@ defmodule Samen.Automation.NonPiiPredicates do
         check_interps(interps, eligible)
       end
     end
+  end
+
+  @doc """
+  `check/3` over the steps of a workflow (ADR-061): the conditions of every `condition` step, the field a `wait` step waits
+  for, and the interpolations of every `actions` step.
+  """
+  @spec check_steps([map()], term()) :: :ok | {:error, :condition | :interpolation, term(), String.t()}
+  def check_steps(steps, resource_key) when is_list(steps) do
+    configs = for %{"kind" => kind, "config" => %{} = config} <- steps, do: {kind, config}
+    conditions = for {"condition", %{"conditions" => conditions}} <- configs, condition <- conditions, do: condition
+    waits = for {"wait", %{"attribute" => attribute}} <- configs, do: %{"attribute" => attribute}
+    actions = for {"actions", %{"actions" => actions}} <- configs, action <- actions, do: action
+    check(conditions ++ waits, actions, resource_key)
   end
 
   # ---------------------------------------------------------------------------

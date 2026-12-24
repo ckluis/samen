@@ -1,0 +1,20 @@
+# SABOTAGE: a wait step reads a vaulted field
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/steps_test.exs
+# MUST_FAIL: a protected field is refused wherever in a step it stands
+diff --git a/samen_core/lib/samen/automation/non_pii_predicates.ex b/samen_core/lib/samen/automation/non_pii_predicates.ex
+index 96216838..c76c9c0d 100644
+--- a/samen_core/lib/samen/automation/non_pii_predicates.ex
++++ b/samen_core/lib/samen/automation/non_pii_predicates.ex
+@@ -98,7 +98,8 @@ defmodule Samen.Automation.NonPiiPredicates do
+     conditions = for {"condition", %{"conditions" => conditions}} <- configs, condition <- conditions, do: condition
+     waits = for {"wait", %{"attribute" => attribute}} <- configs, do: %{"attribute" => attribute}
+     actions = for {"actions", %{"actions" => actions}} <- configs, action <- actions, do: action
+-    check(conditions ++ waits, actions, resource_key)
++    _ = waits
++    check(conditions, actions, resource_key)
+   end
+ 
+   # ---------------------------------------------------------------------------

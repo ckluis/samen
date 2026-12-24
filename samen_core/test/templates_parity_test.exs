@@ -126,6 +126,16 @@ defmodule Samen.Gen.TemplatesParityTest do
            "orphaned golden fixtures (an emitter was removed/renamed without re-capture)"
   end
 
+  # `render/2` leaves a key without a binding as written, and the golden would freeze it: ask for it by name.
+  test "no generated file keeps an unfilled template key" do
+    key = ~r/<%= \w+ %>/
+    unfilled = for {set, files} <- render_all(), {rel, content} <- files, rel =~ key or content =~ key, do: {set, rel}
+    assert unfilled == []
+
+    # positive control: a key nobody binds is seen
+    assert App.render("a <%= nobody %>", %{"somebody" => "x"}) =~ key
+  end
+
   # Every `path:` dependency of a generated app's mix.exs must be copied into the image the generated Dockerfile builds,
   # or `mix deps.get` in the image cannot find it. (Docker itself is not run in a gate: this reads both files.)
   defp path_dep_dirs(mix_exs) do
@@ -280,6 +290,9 @@ defmodule Samen.Gen.TemplatesParityTest do
              "#{set}/ci.sh must judge writes and raw repo calls at the measured #{writes} and #{raw}"
 
       assert ci =~ ~r/^mix samen\.verify\.resources$/m, "#{set}/ci.sh must run samen.verify.resources"
+      assert ci =~ ~r/^mix samen\.verify\.adapters$/m, "#{set}/ci.sh must run samen.verify.adapters"
+      web? = Enum.any?(files, fn {path, _} -> String.ends_with?(path, "_web/router.ex") end)
+      assert (ci =~ ~r/^mix samen\.verify\.routes$/m) == web?, "#{set}/ci.sh must run samen.verify.routes exactly when it has a router"
     end
   end
 

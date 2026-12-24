@@ -225,6 +225,12 @@ echo "--- step 14d/18: mix samen.verify.resources (no ungoverned resource)"
 mix samen.verify.resources
 echo "    PASSED"
 
+# 14e. A callback of a framework behaviour (a delivery provider, a file store, ...) whose whole body is a literal ok reports
+#      work it did not do. An exception is a comment above the clause: `# adapter-ok: <why>`.
+echo "--- step 14e/18: mix samen.verify.adapters (no adapter that only says ok)"
+mix samen.verify.adapters
+echo "    PASSED"
+
 # 15. C7 no_pii_columns: the token-blind aggregate plane (T4.2) must have NO pii_
 #     columns at all. Whole-app backstop to the compile-time NoPiiColumns verifier +
 #     transformer: (a) re-runs the C7 rules on every `use Samen.Aggregate.Resource`

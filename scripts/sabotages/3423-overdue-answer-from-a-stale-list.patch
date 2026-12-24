@@ -1,0 +1,19 @@
+# SABOTAGE: a held row is answered although somebody else answered it first
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/jobs_overdue_test.exs
+# MUST_FAIL: an answer to a row that is not held changes nothing and names it
+diff --git a/samen_core/lib/samen/jobs/held_change.ex b/samen_core/lib/samen/jobs/held_change.ex
+index 34dfb77c..f7e2e6a2 100644
+--- a/samen_core/lib/samen/jobs/held_change.ex
++++ b/samen_core/lib/samen/jobs/held_change.ex
+@@ -19,7 +19,7 @@ defmodule Samen.Jobs.HeldChange do
+       %DateTime{} = at ->
+         if DateTime.compare(at, OverdueHold.cutoff()) == :gt,
+           do: Ash.Changeset.add_error(changeset, field: due, message: "is not held: it is less than a day late"),
+-          else: changeset |> Ash.Changeset.filter([{due, [eq: at]}]) |> release(due, at, opts)
++          else: changeset |> release(due, at, opts)
+ 
+       _unread ->
+         Ash.Changeset.add_error(changeset, field: due, message: "the due time of this record is unknown")

@@ -18,7 +18,7 @@ FAIL: <task name> found N violation(s):
 
 On success each prints `<task name>: OK — no violations found.` Step numbers below are the
 generated app's <!--count:gate_steps_app-->18<!--/count-->-step `ci.sh` (emitted by `mix samen.gen.app`; the `--api` variant has <!--count:gate_steps_app_api-->19<!--/count-->); Driftwood's
-<!--count:gate_steps_driftwood-->20<!--/count-->-step and PawChart's <!--count:gate_steps_pawchart-->17<!--/count-->-step gates run the same tiers in the same order. There are <!--count:verifiers-->34<!--/count--> `samen.verify.*` tasks in
+<!--count:gate_steps_driftwood-->20<!--/count-->-step and PawChart's <!--count:gate_steps_pawchart-->17<!--/count-->-step gates run the same tiers in the same order. There are <!--count:verifiers-->37<!--/count--> `samen.verify.*` tasks in
 total; each has an entry below (`doc_recipes_test.exs` enforces it).
 
 ---
@@ -52,6 +52,8 @@ failure shows what drifted — revert that instead.)
 uncatalogued column: <table>.<column>
 orphan fld_field row: <table>.<column>
 ghost table: <table> (resource <Module> not in tam_table)
+hand-made table: <table> is in the database, but no resource declares it, ...
+config :uncatalogued_tables names "<table>" without a reason — ...
 ```
 
 **Meaning:** the physical DB and the `tam_table`/`fld_field` catalog disagree — a migration
@@ -60,6 +62,9 @@ created a table/column without `catalog_sync`, or a catalog row outlived its DDL
 `catalog_sync(@resources)` and start `down/0` with `catalog_sync_down(@resources)` — the
 catalog writes ride the same transaction as the DDL (scope-authoring guide §8). For an
 orphan row, remove it via the migration's down/`catalog_sync` pair, not by hand-editing.
+A hand-made table is one a plain `create table` made: no check sees what its columns hold and no erasure reaches them. Make it
+with `mix samen.gen.resource`, or drop it. A table that must stay outside (another library's, an import buffer) takes a written
+reason, `config :samen_core, :uncatalogued_tables, %{"<table>" => "why"}`; the gate prints it, and fails once it excuses nothing.
 
 ---
 
@@ -488,6 +493,41 @@ policy, `description "open: <why>"`. A resource that must stay outside takes a w
 
 ---
 
+## Step 13e — `mix samen.verify.adapters`
+
+**Error** (`samen_core/lib/samen/lint/stubbed_adapters.ex`):
+
+```text
+lib/<app>/mailer.ex:12 — MyApp.Mailer.deliver/2 answers a literal ok, so the caller believes work was done that was not. ...
+lib/<app>/mailer.ex:20 — `# adapter-ok:` stands above no callback that answers a literal ok, or gives no reason. ...
+```
+
+**Meaning:** a callback of a framework behaviour (`Samen.Delivery.Provider`, `Samen.Files.Storage`, …) whose whole body is `:ok` or
+`{:ok, <literal>}` reports work it did not do. The check finds a stub; it cannot tell whether a body that does something is honest.
+**Fix:** do the work, or answer `{:error, :not_implemented}`, or `{:error, :not_configured}` when settings are missing. When ok is
+the truth, write why directly above the clause: `# adapter-ok: <why>`.
+
+---
+
+## Step 13f — `mix samen.verify.routes`
+
+**Error** (`samen_core/lib/samen/lint/route_governance.ex`):
+
+```text
+GET /export (MyAppWeb.ExportController :index, MyAppWeb.Router) is open to anybody: no gate checks who is asking — ...
+config :public_routes names "GET /old", which is no route of this app — remove the entry
+```
+
+**Meaning:** the `samen_*_routes` macros carry their own gate; a route written by hand does not. A page passes with a
+framework gate in `on_mount`, or when its `mount/3` takes the organisation from `Samen.Web.CurrentOrg.resolve/3`; any route passes
+through a pipeline with `plug Samen.Web.AuthGate`.
+**Fix:** mount it with a macro or put a gate in front of it. A gate of your own counts once you name it:
+`config :samen_core, :route_gates, [MyAppWeb.RequirePartner]`. A public route (a health check, a webhook that checks a signature)
+takes a written reason: `config :samen_core, :public_routes, %{"GET /healthz" => "why"}`. An app without a Phoenix router, headless
+or with a plain Plug router, leaves this step out.
+
+---
+
 ## Step 1c — `mix samen.verify.catalog_meaning`
 
 **Error** (`samen_core/lib/mix/tasks/samen.verify.catalog_meaning.ex`, rules `samen_core/lib/samen/catalog_meaning.ex`):
@@ -697,6 +737,27 @@ active subscription with no row. A price edited outside a subscription write is 
 **Fix:** report-only (no `--fix`; the output is ids and cents). Find the failed write in the log
 (`write=subscription_movement_append`), repair its cause, and re-derive the history by decision: `MovementBackfill.from_snapshot/1`
 seeds an `unseeded` subscription; a broken chain on a subscription that already has rows is reviewed, not rewritten.
+
+### `mix samen.verify.kms_store`
+
+**Errors** (`samen_core/lib/samen/kms/store_check.ex`):
+
+```text
+<table>: the table exists, and samen_schema_version has no row for samen_kms_store
+<table>: <a difference from the committed snapshot>
+<table>: the rewrite rule <rule> is not the framework's
+<table>: the publication <publication> sends it out of the database
+<table>: the catalog lists it
+<table>: the resource <Resource> reads it
+```
+
+**Meaning:** a table of the managed key store (ADR-057) is not as the framework laid it, or something other than the store
+can read it. The checks and triggers in the snapshot are what keeps an erasure on record; a change stream or a resource would
+make a copy of a wrapped key that no erasure reaches. An app that does not use this store passes, and the output says that the
+store is not installed.
+**Fix:** put back what differs (the definitions are in `samen_core/lib/samen/kms/store_schema/v01.ex`), take the table out of the
+publication, and remove the catalog row or the resource. A publication `FOR ALL TABLES` has to name its tables instead. Never edit
+a row of these tables by hand.
 
 ### `mix samen.verify.vault_token_binding`
 

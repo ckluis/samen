@@ -29,6 +29,8 @@ defmodule Samen.Kms do
   - `Samen.Kms.InMemory` — Agent-backed; used for unit/property tests.
   - `Samen.Kms.FileBacked` — directory-backed; used for the load-bearing PITR
     red-path tests that require `pg_dump` / `psql` round-trips.
+  - `Samen.Kms.DatabaseBacked` — the managed key store (ADR-057): wrapped keys in the app's database, the master keys
+    outside it. In build; a production build refuses it.
   - `Samen.Kms.AwsKmsDynamo` — production adapter skeleton (compiles, passes
     the conformance suite shape, network calls guarded by config flag and NOT
     exercised in CI — no AWS account required).
@@ -175,7 +177,8 @@ defmodule Samen.Kms do
   check and the doctor command). OPTIONAL; an adapter without it is read as healthy. A store that answers
   `{:error, _}` here also answers `{:error, :unavailable}` to `attest/1`, `shred/1`, `unwrap/1` and
   `list_active_subjects/0`, and `true` to `key_material_present?/1`: unknown is never "no key" (`Samen.Kms.FileBacked`
-  states its own checks).
+  states its own checks). `Samen.Kms.DatabaseBacked` keeps the rows apart from the master keys: a finding about a master key
+  makes `unwrap/1` unavailable, while a row still says whether the subject has a key or a tombstone.
   """
   @callback store_status() :: :ok | {:error, atom()}
 
@@ -328,7 +331,7 @@ defmodule Samen.Kms do
   @adapter_instructions "Set `config :samen_core, :kms_adapter` to an adapter that keeps its keys across restarts, " <>
                           "such as Samen.Kms.FileBacked (docs/runbooks/deploy.md)."
 
-  defp refusal(rule, message) when rule in [:ephemeral, :invalid_adapter],
+  defp refusal(rule, message) when rule in [:ephemeral, :invalid_adapter, :not_released],
     do: Enum.join(["Samen.Kms refuses to boot: " <> message, @adapter_instructions], "\n\n")
 
   defp refusal(rule, message) do
@@ -442,8 +445,9 @@ defmodule Samen.Kms do
   # ADR-035 §4.1 — the reserved synthetic subject set. "sys:bidx" is the blind-index
   # HMAC purpose key (Samen.Auth.BlindIndex). Adding a future FIXED reserved subject
   # is a one-line append here — every caller routes through `shred/1` below, so the
-  # refusal is structural, not per-caller discipline.
-  @reserved_subjects MapSet.new(["sys:bidx"])
+  # refusal is structural, not per-caller discipline. "sys:store" is the managed key
+  # store's own key (Samen.Kms.DatabaseBacked): its identity is an HMAC under it.
+  @reserved_subjects MapSet.new(["sys:bidx", "sys:store"])
 
   # ADR-044 §16.2 (T82) — the fleet's PER-PRODUCT `fleet_subject_key(app_id)` HMAC
   # purpose keys, one per registered app, namespaced "flt:subject:<app_id>". Same
@@ -455,9 +459,10 @@ defmodule Samen.Kms do
 
   @doc """
   Whether `subject_id` is a RESERVED SYNTHETIC subject (ADR-035 §4.1) — a KMS-purpose
-  key, never a real PII subject. `"sys:bidx"` is the blind-index HMAC key; every
+  key, never a real PII subject. `"sys:bidx"` is the blind-index HMAC key; `"sys:store"`
+  is the key the managed key store derives its identity from (ADR-057); every
   `"flt:subject:<app_id>"` id (ADR-044 §16.2) is a per-product fleet-handle HMAC key.
-  Both are provisioned like any other subject (`generate_subject_key/1` / `unwrap/1`)
+  All are provisioned like any other subject (`generate_subject_key/1` / `unwrap/1`)
   but are never a valid `shred/1` target (see below).
   """
   @spec reserved_subject?(subject_id) :: boolean()

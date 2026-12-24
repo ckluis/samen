@@ -37,9 +37,9 @@ Use the driver; never hand-segment `ci.sh`, never background a run and poll it (
   new` — `git add` your fix FIRST, make ONLY the sabotage edit unstaged, then run it. `MUST_FAIL` is a literal test
   name, never interpolated. A patch that stopped applying: `scripts/sabotage reanchor <n>`; never delete it.
   Replay: `scripts/sabotage.sh` (filters) / `scripts/sabotage-lanes.sh` (N lanes). Unfiltered runs need `scripts/ci full`.
-- Counts are generated (`scripts/counts --write`, never by hand; 100 or more is rounded down, `--list` is exact): <!--count:sabotages-->2,700+<!--/count--> sabotages
-  (driver red paths `scripts/ci_test.sh` <!--count:driver_sabotages-->496–3604<!--/count-->), watch-list <!--count:watchlist_modules-->55<!--/count-->
-  modules / <!--count:watchlist_mutants-->1,200+<!--/count--> mutants, corpus <!--count:corpus_targets-->600+<!--/count--> targets /
+- Counts are generated (`scripts/counts --write`, never by hand; 100 or more is rounded down, `--list` is exact): <!--count:sabotages-->2,800+<!--/count--> sabotages
+  (driver red paths `scripts/ci_test.sh` <!--count:driver_sabotages-->496–3604<!--/count-->), watch-list <!--count:watchlist_modules-->59<!--/count-->
+  modules / <!--count:watchlist_mutants-->1,300+<!--/count--> mutants, corpus <!--count:corpus_targets-->620+<!--/count--> targets /
   <!--count:corpus_mutants-->10,000+<!--/count--> mutants.
 - Toolchain floor `.tool-versions` (Elixir 1.20.4 / OTP 29.1.1); the `toolchain` step fails on older — raise the pin
   when upgrading. Prerequisite: Postgres WITH `pgvector` (`brew install pgvector`; ADR-043 §7.1/M3) — else the
@@ -47,7 +47,7 @@ Use the driver; never hand-segment `ci.sh`, never background a run and poll it (
 - Tests needing a shared Ecto sandbox call `Samen.TestSandbox.shared!(Repo)`; a raw `Sandbox.mode(_, {:shared, _})` fails
   `Samen.TestSandboxGuardTest` (it made the test process the owner: the `owner exited` flake). A test whose writes must
   COMMIT calls `Samen.TestSandbox.auto!(Repo)`; a raw `Sandbox.mode(_, :auto)` fails the same guard (nothing switched it
-  back, so later sync modules ran unsandboxed: #103). A step may drop
+  back, so later sync modules ran unsandboxed: #103). Neither belongs in an `async: true` module. A step may drop
   `<app>/test/*_test.exs` from its key only if it never runs ExUnit on that app (`NARROW` proves it).
 - Dialyzer (`dialyzer_*` steps; `scripts/dialyzer_gate.sh [app…]`): a warning not in that project's
   `.dialyzer_ignore.exs` fails, and so does an UNUSED entry. Fix it or add it WITH its reason — never a bare

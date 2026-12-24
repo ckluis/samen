@@ -411,6 +411,7 @@
       "vsv": "SamenCore.Support.Versioning.Snapshot.Version",
       "spw": "SamenCore.Support.WorkFixture.Project",
       "apv": "SamenCore.Support.ApprovalsFixture.Approval",
+      "kms": "Samen.Kms.StoreSchema",
       "sfr": "SamenCore.Support.FleetFixture.Report",
       "apd": "SamenCore.Support.ApprovalsFixture.Document",
       "arv": "SamenCore.Support.Archivable.Widget",

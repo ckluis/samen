@@ -1,0 +1,19 @@
+# SABOTAGE: whoever edits a workflow becomes its owner, and its runs act with their rights
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_builder_live_test.exs
+# MUST_FAIL: and an owner it already has is kept
+diff --git a/samen_web/lib/samen/web/automation/reads.ex b/samen_web/lib/samen/web/automation/reads.ex
+index eef85351..269fcc53 100644
+--- a/samen_web/lib/samen/web/automation/reads.ex
++++ b/samen_web/lib/samen/web/automation/reads.ex
+@@ -155,7 +155,7 @@ defmodule Samen.Web.Automation.Reads do
+   end
+ 
+   # The acting person, for a workflow that has no owner. An actor that is not a person (its id is no uuid) names nobody.
+-  defp owned(attrs, %{owner_id: owner_id}, _scope) when not is_nil(owner_id), do: attrs
++  defp owned(attrs, %{owner_id: owner_id}, _scope) when owner_id == "", do: attrs
+ 
+   defp owned(attrs, _unowned, scope) do
+     case Ecto.UUID.cast(actor_id(scope)) do

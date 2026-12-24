@@ -1,3 +1,15 @@
+defmodule Samen.WebTest.PageSomeone do
+  @moduledoc "An action kind of the test host."
+  @behaviour Samen.Automation.Action
+  @impl true
+  def kind, do: :page_someone
+  @impl true
+  def validate(%{"level" => level}, _resource_key), do: {:ok, %{"level" => level}}
+  def validate(_config, _resource_key), do: {:error, :invalid_level}
+  @impl true
+  def run(_config, _ctx), do: {:error, :not_implemented}
+end
+
 defmodule Samen.Web.AutomationBuilderLiveTest do
   @moduledoc """
   T118 (ADR-039 §12 done-criterion 4 UI half) — the TENANT-plane automation
@@ -24,7 +36,7 @@ defmodule Samen.Web.AutomationBuilderLiveTest do
 
   require Ash.Query
 
-  alias Samen.Web.Automation.BuilderLive
+  alias Samen.Web.Automation.{BuilderLive, Reads}
   alias Samen.WebTest.Automation.Workflow
 
   # The full-fidelity vault case (ADR-039's NonPiiPredicates precedent target):
@@ -256,6 +268,160 @@ defmodule Samen.Web.AutomationBuilderLiveTest do
     assert is_nil(reloaded.disabled_reason)
   end
 
+  # -- the owner, the schedule and activation -------------------------------------
+
+  describe "a workflow authored in the editor can run" do
+    # A signed-in person's id is a uuid; the synthetic actor of `mount_socket/1` has none.
+    defp person_socket(org_id) do
+      person = Ash.UUID.generate()
+      scope = %Samen.Scope{actor: %{id: person, org_id: org_id, role: :admin, kind: :tenant, plane: :tenant}}
+      {person, scope}
+    end
+
+    test "it is owned by the person who creates it, and an owner it already has is kept", %{org_id: org_id} do
+      {person, scope} = person_socket(org_id)
+      {:ok, wf} = Reads.create_workflow(mount(), scope, %{name: "mine", trigger_kind: :manual})
+      assert reload!(wf.id).owner_id == person
+
+      {_other, other_scope} = person_socket(org_id)
+      assert {:ok, _} = Reads.update_workflow(mount(), other_scope, wf.id, %{name: "renamed"})
+      assert reload!(wf.id).owner_id == person
+    end
+
+    test "a stored workflow without an owner gets the person who saves or activates it, not the one who pauses it", %{org_id: org_id} do
+      {person, scope} = person_socket(org_id)
+      [saved, activated, paused] = [create_workflow!(org_id), create_workflow!(org_id, %{status: :paused}), create_workflow!(org_id)]
+
+      {:ok, _} = Reads.update_workflow(mount(), scope, saved.id, %{name: "x"})
+      {:ok, _} = Reads.toggle_pause(mount(), scope, activated.id)
+      {:ok, _} = Reads.toggle_pause(mount(), scope, paused.id)
+
+      assert reload!(saved.id).owner_id == person
+      assert reload!(activated.id).owner_id == person
+      assert reload!(paused.id).owner_id == nil
+    end
+
+    test "a schedule gets its next time when it is saved; one that cannot be read is refused on the page", %{org_id: org_id} do
+      params = %{"name" => "nightly", "trigger_kind" => "schedule", "resource_key" => "", "event" => "", "schedule_cron" => "0 3 * * *"}
+      socket = mount_socket(org_id) |> event("new_workflow", %{}) |> event("save_workflow", %{"workflow" => params})
+      assert %{hour: 3, minute: 0} = reload!(socket.assigns.edit_workflow.id).next_fire_at
+
+      refused = mount_socket(org_id) |> event("new_workflow", %{}) |> event("save_workflow", %{"workflow" => %{params | "schedule_cron" => "nightly"}})
+      assert html(refused) =~ "is not a schedule"
+      assert refused.assigns.edit_workflow == :new
+    end
+
+    test "a new workflow is a draft that offers Activate, and activating makes it active", %{org_id: org_id} do
+      wf = create_workflow!(org_id, %{status: :draft})
+      socket = mount_socket(org_id)
+      assert html(socket) =~ "Activate"
+
+      socket = event(socket, "toggle_pause", %{"id" => to_string(wf.id)})
+      assert reload!(wf.id).status == :active
+      refute html(socket) =~ "Activate"
+    end
+  end
+
+  # -- each action kind has its own fields -----------------------------------------
+
+  describe "the action form" do
+    defp editing(org_id) do
+      wf = create_workflow!(org_id, %{resource_key: @person_resource_key})
+      {wf, mount_socket(org_id) |> event("edit_workflow", %{"id" => to_string(wf.id)})}
+    end
+
+    defp add(socket, params), do: event(socket, "add_action", %{"action" => params})
+
+    test "choosing a kind shows that kind's fields and no others", %{org_id: org_id} do
+      {_wf, socket} = editing(org_id)
+      assert html(socket) =~ ~s(name="action[event_type]")
+
+      webhook = event(socket, "change_action", %{"action" => %{"kind" => "webhook"}})
+      assert html(webhook) =~ ~s(name="action[url]")
+      refute html(webhook) =~ ~s(name="action[event_type]")
+
+      email = event(webhook, "change_action", %{"action" => %{"kind" => "send_email", "url" => "https://a.example/x"}})
+      assert html(email) =~ ~s(name="action[to]")
+      assert html(email) =~ ~s(name="action[template_key]")
+      refute html(email) =~ ~s(name="action[url]")
+    end
+
+    test "a webhook and an email action are saved with their own settings and nothing else", %{org_id: org_id} do
+      {wf, socket} = editing(org_id)
+
+      socket =
+        socket
+        |> add(%{"kind" => "webhook", "url" => " https://hooks.example.com/in?key=s3cret ", "include" => "company_id, id", "recipient" => "owner"})
+        |> add(%{"kind" => "send_email", "to" => "", "template_key" => "welcome"})
+
+      assert socket.assigns.action_error == nil
+
+      assert reload!(wf.id).actions == [
+               %{"kind" => "webhook", "url" => "https://hooks.example.com/in?key=s3cret", "include" => ["company_id", "id"]},
+               %{"kind" => "send_email", "to" => "owner", "template_key" => "welcome"}
+             ]
+
+      # The address may carry a credential: the list shows its host only.
+      page = html(socket)
+      assert page =~ "hooks.example.com"
+      refute page =~ "s3cret"
+      assert page =~ "welcome"
+    end
+
+    test "every kind of the registry can be saved from its form", %{org_id: org_id} do
+      id = Ash.UUID.generate()
+
+      filled = %{
+        "notify" => %{},
+        "send_email" => %{"template_key" => "t"},
+        "webhook" => %{"url" => "https://hooks.example.com/in"},
+        "add_tag" => %{"tag" => "late"},
+        "assign_owner" => %{"user_id" => id},
+        "enqueue_reminder" => %{"offset_minutes" => "60", "note" => "call"},
+        "escalate" => %{"deadline_minutes" => "30"},
+        "mutate_record" => %{"mode" => "update", "attrs" => "status=open\nnote=a=b"},
+        "search_records" => %{"query" => "acme", "limit" => "3"},
+        "fetch_record" => %{"resource" => @person_resource_key, "id" => id},
+        "assign_record_owner" => %{"resource" => @person_resource_key, "id" => id, "user_id" => id}
+      }
+
+      assert Enum.sort(Map.keys(filled)) == Enum.sort(Samen.Automation.Action.kinds())
+
+      for {kind, params} <- filled do
+        {wf, socket} = editing(org_id)
+        saved = add(socket, Map.put(params, "kind", kind))
+        assert saved.assigns.action_error == nil, "#{kind}: #{saved.assigns.action_error}"
+        assert [%{"kind" => ^kind} = action] = reload!(wf.id).actions
+        if kind == "enqueue_reminder", do: assert(action["offset_minutes"] == 60)
+        if kind == "mutate_record", do: assert(action["attrs"] == %{"status" => "open", "note" => "a=b"})
+      end
+    end
+
+    test "a value the action cannot use is refused and what was typed stays in the form", %{org_id: org_id} do
+      {wf, socket} = editing(org_id)
+      refused = add(socket, %{"kind" => "enqueue_reminder", "offset_minutes" => "soon"})
+      assert html(refused) =~ "action 1 (enqueue_reminder) is refused: invalid_offset_minutes"
+      assert html(refused) =~ ~s(value="soon")
+
+      assert html(add(socket, %{"kind" => "mutate_record", "mode" => "update", "attrs" => "no equals sign"})) =~ "invalid_attrs"
+      assert reload!(wf.id).actions == []
+    end
+
+    test "a kind the app registered itself takes its settings as lines", %{org_id: org_id} do
+      previous = Application.get_env(:samen_core, Samen.Automation.Action)
+      Application.put_env(:samen_core, Samen.Automation.Action, extra: %{"page_someone" => Samen.WebTest.PageSomeone})
+
+      on_exit(fn ->
+        if previous, do: Application.put_env(:samen_core, Samen.Automation.Action, previous), else: Application.delete_env(:samen_core, Samen.Automation.Action)
+      end)
+
+      {wf, socket} = editing(org_id)
+      assert html(event(socket, "change_action", %{"action" => %{"kind" => "page_someone"}})) =~ ~s(name="action[settings]")
+      assert html(add(socket, %{"kind" => "page_someone", "settings" => "level=high"})) =~ "level"
+      assert reload!(wf.id).actions == [%{"kind" => "page_someone", "level" => "high"}]
+    end
+  end
+
   # -- manual "Run now" ------------------------------------------------------------
 
   test "\"Run now\" enqueues through Samen.Automation.trigger_manual/2 (the same dispatch pipeline)" do
@@ -268,6 +434,25 @@ defmodule Samen.Web.AutomationBuilderLiveTest do
     assert socket.assigns.run_error == nil
     assert socket.assigns.run_ok =~ "Run enqueued"
     assert html(socket) =~ "Run enqueued"
+  end
+
+  test "\"Run now\" on a workflow that would not run says why and enqueues nothing; an active one runs", %{org_id: org_id} do
+    draft = create_workflow!(org_id, %{status: :draft})
+    paused = create_workflow!(org_id, %{status: :paused})
+    stopped = create_workflow!(org_id)
+
+    stopped
+    |> Ash.Changeset.for_update(:operator_kill, %{reason: :operator}, authorize?: false)
+    |> Ash.update!(authorize?: false)
+
+    for {wf, reason} <- [{draft, "Activate it"}, {paused, "Resume it"}, {stopped, "operator"}] do
+      socket = event(mount_socket(org_id), "run_now", %{"id" => to_string(wf.id)})
+      assert socket.assigns.run_ok == nil
+      assert socket.assigns.run_error =~ reason
+    end
+
+    active = create_workflow!(org_id)
+    assert event(mount_socket(org_id), "run_now", %{"id" => to_string(active.id)}).assigns.run_ok =~ "Run enqueued"
   end
 
   test "\"Run now\" fails HONESTLY (not silently) when the target workflow_module is unwired" do

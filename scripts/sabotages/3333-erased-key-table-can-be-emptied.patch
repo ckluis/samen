@@ -1,0 +1,21 @@
+# SABOTAGE: TRUNCATE empties the key table, tombstones included
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/kms_store_schema_test.exs
+# MUST_FAIL: the row of an erased subject is never changed, and no row is ever deleted
+diff --git a/samen_core/lib/samen/kms/store_schema/v01.ex b/samen_core/lib/samen/kms/store_schema/v01.ex
+index bf345ce0..1269952e 100644
+--- a/samen_core/lib/samen/kms/store_schema/v01.ex
++++ b/samen_core/lib/samen/kms/store_schema/v01.ex
+@@ -139,8 +139,8 @@ defmodule Samen.Kms.StoreSchema.V01 do
+       """,
+       """
+       CREATE TRIGGER kms_subject_key_truncate_tg
+-      BEFORE TRUNCATE ON kms_subject_key
+-      FOR EACH STATEMENT EXECUTE FUNCTION kms_subject_key_refuse_truncate()
++      BEFORE UPDATE ON kms_subject_key
++      FOR EACH STATEMENT WHEN (false) EXECUTE FUNCTION kms_subject_key_refuse_truncate()
+       """,
+       """
+       CREATE TABLE kms_store_state (

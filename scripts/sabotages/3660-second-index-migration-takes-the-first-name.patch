@@ -1,0 +1,19 @@
+# SABOTAGE: A second index migration has the name of the first, and Ecto refuses both.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/indexing_test.exs
+# MUST_FAIL: a run lists only what the database lacks, and a second one gets a name of its own
+diff --git a/samen_core/lib/mix/tasks/samen.gen.indexes.ex b/samen_core/lib/mix/tasks/samen.gen.indexes.ex
+index 82b14059..f3ee207d 100644
+--- a/samen_core/lib/mix/tasks/samen.gen.indexes.ex
++++ b/samen_core/lib/mix/tasks/samen.gen.indexes.ex
+@@ -93,7 +93,7 @@ defmodule Mix.Tasks.Samen.Gen.Indexes do
+   # Ecto compares the part of a file name after the version, so a second migration needs another one.
+   defp file_name(out_dir, timestamp) do
+     taken? = out_dir |> Path.join("*_org_keyset_indexes.exs") |> Path.wildcard() |> Enum.any?()
+-    if taken?, do: "#{timestamp}_org_keyset_indexes_#{timestamp}.exs", else: "#{timestamp}_org_keyset_indexes.exs"
++    if taken? and timestamp == nil, do: "#{timestamp}_org_keyset_indexes_#{timestamp}.exs", else: "#{timestamp}_org_keyset_indexes.exs"
+   end
+ 
+   # The resources whose index neither the database has nor a migration still to run builds.

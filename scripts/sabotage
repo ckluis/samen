@@ -8,5 +8,6 @@ case "${1:-}" in
   new)      shift; exec bash "$D/sabotage_new.sh" "$@" ;;
   reanchor) shift; exec bash "$D/sabotage_reanchor.sh" "$@" ;;
   help)     sed -n '2,5p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  "")       sed -n '2,5p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; echo "scripts/sabotage: name what to run; the whole corpus is scripts/ci full" >&2; exit 2 ;;
   *)        exec bash "$D/sabotage.sh" "$@" ;;
 esac

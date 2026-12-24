@@ -1,0 +1,19 @@
+# SABOTAGE: a cron expression that cannot be read is saved, and the workflow never runs
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/timers_test.exs
+# MUST_FAIL: an expression that is no schedule is refused
+diff --git a/samen_core/lib/samen/automation/schedule_arm.ex b/samen_core/lib/samen/automation/schedule_arm.ex
+index d6a41687..9db8006f 100644
+--- a/samen_core/lib/samen/automation/schedule_arm.ex
++++ b/samen_core/lib/samen/automation/schedule_arm.ex
+@@ -56,7 +56,7 @@ defmodule Samen.Automation.ScheduleArm do
+         Ash.Changeset.force_change_attribute(changeset, :next_fire_at, next)
+ 
+       nil ->
+-        if refusable?(changeset, cron),
++        if refusable?(changeset, cron) and is_nil(cron),
+           do: Ash.Changeset.add_error(changeset, field: :schedule_cron, message: "this is not a schedule: use five cron fields, such as 0 9 * * 1"),
+           else: changeset
+     end
