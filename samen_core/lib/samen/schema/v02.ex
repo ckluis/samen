@@ -209,7 +209,7 @@ defmodule Samen.Schema.V02 do
   end
 
   @impl true
-  def needed?, do: SuiteMove.listed(@suites) != []
+  def needed?, do: @suites |> SuiteMove.listed() |> Enum.any?()
 
   @impl true
   def pending_groups(repo, component) do
