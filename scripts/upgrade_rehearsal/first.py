@@ -87,8 +87,7 @@ class Steps:
         for old, new in (('invitation: "lon"', '\n      credential: "loc",\n      auth_token: "lot",\n      session: "los",\n      user_identity: "loi",\n      login_failure: "lof"'),
                          ('subscription_event: "lpv"', '\n      usage_event: "lpx"'), ('csat: "lqs"', '\n      csat_survey_token: "lqt"')):
             self.a.sub("lib/ledgerly/operator.ex", old, old + "," + new)
-        for abbrev, owner in NEW_NAMES.items():
-            reserve(self.tree, APP, abbrev, "Ledgerly." + owner)
+        reserve(self.tree, APP, {a: "Ledgerly." + owner for a, owner in NEW_NAMES.items()})
 
     def B4(self):
         p = "lib/ledgerly/vertical.ex"
@@ -357,7 +356,7 @@ class Leg:
     def build_old(self):
         archive(REV, self.w + "/old")
         core = self.w + "/old/samen_core"
-        self.phase("first: the generator of v0.1.0", lambda: (sh("mix deps.get", cwd=core, env=NO_LANE), sh(["mix", "samen.gen.app", "--module", MODULE, "--prefix", "ld", "--abbrev", "ldr", "--web", "--api", "--deploy", "--no-compile", "--target", self.old_app.path], cwd=core, env=NO_LANE)))
+        self.phase("first: the generator of v0.1.0", lambda: (sh("mix deps.get", cwd=core, env=NO_LANE), sh(["mix", "samen.gen.app", "--module", MODULE, "--prefix", "ld", "--abbrev", "ldr", "--web", "--api", "--deploy", "--no-compile", "--target", os.path.dirname(self.old_app.path)], cwd=core, env=NO_LANE)))
         shutil.copy(self.w + "/old/driftwood/mix.lock", self.old_app.path)   # the packages of its day
         # what this app needed before it could run in production at all: a prod.exs, and the key store of files
         self.old_app.write("config/prod.exs", "import Config\n\nconfig :logger, level: :info\n")
@@ -379,10 +378,10 @@ class Leg:
 
     # ── the guide, step by step ──
     def upgrade(self):
-        for abbrev, owner in json.load(open(self.w + "/old/samen_core/priv/abbrev_registry.json"))["hosts"][APP].items():   # A4
-            reserve(self.tree, APP, abbrev, owner)
+        with open(self.w + "/old/samen_core/priv/abbrev_registry.json", encoding="utf-8") as f:                                    # A4
+            reserve(self.tree, APP, json.load(f)["hosts"][APP])
         ref = App(self.w + "/reference/ledgerly", APP)                                                                          # A5
-        sh(["mix", "samen.gen.app", "--module", MODULE, "--prefix", "ld", "--abbrev", "ldr", "--web", "--api", "--deploy", "--no-reserve-abbrevs", "--no-compile", "--target", ref.path], cwd=self.tree + "/samen_core", env=NO_LANE)
+        sh(["mix", "samen.gen.app", "--module", MODULE, "--prefix", "ld", "--abbrev", "ldr", "--web", "--api", "--deploy", "--no-reserve-abbrevs", "--no-compile", "--target", os.path.dirname(ref.path)], cwd=self.tree + "/samen_core", env=NO_LANE)
         shutil.copytree(self.old_app.path, self.app.path, ignore=shutil.ignore_patterns("_build", "deps", ".git"))
         # the development database of the rehearsal: a copy of the filled one
         self.app.append("config/dev.exs", 'config :ledgerly, Ledgerly.Repo, hostname: "localhost", port: %d, username: "%s", database: "first_dev"\n' % (self.c.port, self.c.user))

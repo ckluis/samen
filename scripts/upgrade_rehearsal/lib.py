@@ -2,6 +2,7 @@
 release and its environment, a browser, and the checks whose answer decides the rehearsal."""
 import glob
 import html.parser
+import json
 import os
 import re
 import secrets
@@ -115,8 +116,13 @@ def working_tree(to):
             shutil.copy2(os.path.join(ROOT, f), os.path.join(to, f))
 
 
-def reserve(tree, host, abbrev, owner):
-    sh(["mix", "samen.abbrev.reserve", "--host", host, "--abbrev", abbrev, "--owner", owner], cwd=tree + "/samen_core", env=NO_LANE)
+def reserve(tree, host, rows):
+    """A4: the names of an app, each through the allocator. One `mix` for all of them; the guide has a loop that starts one for each."""
+    call = 'for {abbrev, owner} <- [%s], do: Mix.Task.rerun("samen.abbrev.reserve", ["--host", "%s", "--abbrev", abbrev, "--owner", owner])'
+    out = sh(["mix", "run", "--no-start", "-e", call % (", ".join('{"%s", "%s"}' % r for r in rows.items()), host)], cwd=tree + "/samen_core", env=NO_LANE)[1]
+    with open(tree + "/samen_core/priv/abbrev_registry.json", encoding="utf-8") as f:
+        have = json.load(f)["hosts"].get(host, {})
+    check("every name of the app is reserved in the tree", not {a for a, o in rows.items() if have.get(a) != o}, out)
 
 
 NO_LANE = {"MIX_ENV": "dev", "SAMEN_TEST_DB_SUFFIX": None, "SAMEN_LANES": None}

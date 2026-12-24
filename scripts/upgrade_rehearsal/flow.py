@@ -57,11 +57,10 @@ class Leg:
     def build_old(self):
         archive(REV, self.w + "/old2")
         core = self.w + "/old2/samen_core"
-        self.phase("second: the generator of 2026-12-23", lambda: (sh("mix deps.get", cwd=core, env=NO_LANE), sh(["mix", "samen.gen.app", "--module", MODULE, "--prefix", "lb", "--abbrev", "lbr", "--web", "--api", "--deploy", "--no-compile", "--target", self.old_app.path], cwd=core, env=NO_LANE)))
+        self.phase("second: the generator of 2026-12-23", lambda: (sh("mix deps.get", cwd=core, env=NO_LANE), sh(["mix", "samen.gen.app", "--module", MODULE, "--prefix", "lb", "--abbrev", "lbr", "--web", "--api", "--deploy", "--no-compile", "--target", os.path.dirname(self.old_app.path)], cwd=core, env=NO_LANE)))
         a = self.old_app
         shutil.copy(self.w + "/old2/driftwood/mix.lock", a.path)   # the packages of its day
-        for abbrev, resource in AUTOMATION.items():
-            reserve(self.w + "/old2", APP, abbrev, "Loadbook.Automation." + resource)
+        reserve(self.w + "/old2", APP, {a: "Loadbook.Automation." + r for a, r in AUTOMATION.items()})
         a.write("lib/loadbook/automation.ex", 'defmodule Loadbook.Automation do\n  @moduledoc "Workflows."\n  use Ash.Domain, validate_config_inclusion?: false\n\n  use Samen.Scopes.Automation,\n    otp_app: :loadbook,\n    repo: Loadbook.Repo,\n    namespace: Loadbook.Automation,\n    abbrevs: %{workflow: "lwf", reminder: "lbm", escalation: "les", run: "lbn"}\nend\n')
         a.write(CONFIG, re.sub(r"(?m)^( +)Loadbook\.Operator,\n", r"\1Loadbook.Operator,\n\1Loadbook.Automation,\n", a.read(CONFIG), count=2))
         a.sub(CONFIG, "config :samen_core, Oban,", "config :samen_core, Samen.AI.Agent, approver_membership: Loadbook.Operator.Membership\n\nconfig :samen_core, Samen.Automation,\n  workflow_module: Loadbook.Automation.Workflow,\n  run_module: Loadbook.Automation.Run,\n  repo: Loadbook.Repo\n\nconfig :samen_core, Oban,")
@@ -92,9 +91,8 @@ class Leg:
         check("the flat workflow runs before", self.fire(self.old, "manual") == "succeeded")
 
     def upgrade(self):
-        for abbrev, owner in json.load(open(self.w + "/old2/samen_core/priv/abbrev_registry.json"))["hosts"][APP].items():   # A4
-            reserve(self.tree, APP, abbrev, owner)
-        reserve(self.tree, APP, "lbh", "Loadbook.Automation.Transition")
+        with open(self.w + "/old2/samen_core/priv/abbrev_registry.json", encoding="utf-8") as f:                                   # A4, D53
+            reserve(self.tree, APP, {**json.load(f)["hosts"][APP], "lbh": "Loadbook.Automation.Transition"})
         shutil.copytree(self.old_app.path, self.app.path, ignore=shutil.ignore_patterns("_build", "deps", ".git"))
         a = self.app
         s = a.read(CONFIG)
