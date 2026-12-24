@@ -88,10 +88,10 @@ defmodule Samen.Automation.Actions.Webhook do
 
   @impl true
   def run(config, %Context{} = ctx) do
-    url = config["url"]
     include = config["include"] || []
 
-    with :ok <- ssrf_check(url),
+    with {:ok, url} <- address(config, ctx),
+         :ok <- ssrf_check(url),
          {:ok, secret} <- webhook_secret(ctx) do
       body = build_payload(ctx, include) |> Jason.encode!()
       timestamp = System.os_time(:second)
@@ -105,6 +105,13 @@ defmodule Samen.Automation.Actions.Webhook do
       end
     end
   end
+
+  # A run's pinned definition names the address by its digest (`Samen.Automation.Definition`).
+  defp address(%{"url_digest" => digest}, ctx) do
+    with :error <- Map.fetch(ctx.webhook_addresses, digest), do: {:error, :webhook_address_gone}
+  end
+
+  defp address(config, _ctx), do: {:ok, config["url"]}
 
   @impl true
   def undo(_config, _meta, _ctx), do: :ok

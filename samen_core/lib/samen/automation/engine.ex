@@ -775,6 +775,7 @@ defmodule Samen.Automation.Engine do
       event_id: args["event_id"],
       visit: visit,
       webhook_secret: Map.get(wf, :webhook_secret),
+      webhook_addresses: Definition.webhook_addresses(wf),
       depth: args["depth"] || 0,
       chain: List.wrap(args["chain"] || [])
     }
