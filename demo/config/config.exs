@@ -16,7 +16,7 @@ config :ex_money, auto_start_exchange_rate_service: false
 # It uses samen_core as a path dep and exercises EVERY T1 feature.
 config :demo,
   ecto_repos: [Demo.Repo],
-  ash_domains: [Demo.Crm, Demo.Identity, Demo.CrmScope, Demo.BillingScope, Demo.MarketingScope, Demo.CmsScope, Demo.SupportScope, Demo.WorkScope, Demo.CalendarScope, Demo.DocsScope, Demo.Tags, Demo.LocationsScope, Demo.SalesOps, Demo.PrimitivesScope, Demo.Analytics, Demo.Aggregate]
+  ash_domains: [Demo.Crm, Demo.Identity, Demo.CrmScope, Demo.BillingScope, Demo.MarketingScope, Demo.CmsScope, Demo.SupportScope, Demo.WorkScope, Demo.CalendarScope, Demo.DocsScope, Demo.Tags, Demo.LocationsScope, Demo.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Demo.Analytics, Demo.Aggregate]
 
 # samen_core verifiers (C1/C2/C3/C4/C5) discover domains from
 # :samen_core :host_domains. Register the demo's domains here so the
@@ -26,7 +26,15 @@ config :demo,
 # (T3.6), the Primitives scope (T3.7 — resources catalogued in HOST's
 # catalog, scanned by host's UNCHANGED verifiers, per ADR-004), and the
 # SalesOps scope (F6+F7, T48 — Vendor + Lead, converting into Demo.CrmScope).
-config :samen_core, :host_domains, [Demo.Crm, Demo.Identity, Demo.CrmScope, Demo.BillingScope, Demo.MarketingScope, Demo.CmsScope, Demo.SupportScope, Demo.WorkScope, Demo.CalendarScope, Demo.DocsScope, Demo.Tags, Demo.LocationsScope, Demo.SalesOps, Demo.PrimitivesScope, Demo.Analytics, Demo.Aggregate]
+config :samen_core, :host_domains, [Demo.Crm, Demo.Identity, Demo.CrmScope, Demo.BillingScope, Demo.MarketingScope, Demo.CmsScope, Demo.SupportScope, Demo.WorkScope, Demo.CalendarScope, Demo.DocsScope, Demo.Tags, Demo.LocationsScope, Demo.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Demo.Analytics, Demo.Aggregate]
+
+# ADR-058: the tables of Primitives and Approvals came from this app's own mounts, and keep their names. This map says which of the
+# framework's resources has which abbrev; a router or a stored name that says `Demo.PrimitivesScope` still means the suite.
+config :samen_core, Samen.Scopes.Primitives,
+  adopted_from: Demo.PrimitivesScope,
+  prefixes: [notification: "pnt", notification_preference: "npr", file: "pfl", search_index: "psh", webhook: "pwh", feature_flag: "pff"]
+
+config :samen_core, Samen.Scopes.Approvals, adopted_from: Demo.Approvals, prefixes: [approval: "daa"]
 
 # WS-B / Phase B7 (ADR-021): wire the product-analytics capture seam.
 #   * `Samen.Analytics.track/1` writes into the DEMO's `pae` ledger;
@@ -57,8 +65,8 @@ config :samen_core, :tags_scope_resources, %{Demo.SupportScope.Ticket => Demo.Ta
 # Notification RECORD still lands (the dispatch that matters), the realtime broadcast
 # is a web concern the API-only demo does not run.
 config :samen_core, Samen.Notifications.Engine,
-  notification_module: Demo.PrimitivesScope.Notification,
-  preference_module: Demo.PrimitivesScope.NotificationPreference,
+  notification_module: Samen.Scopes.Primitives.Notification,
+  preference_module: Samen.Scopes.Primitives.NotificationPreference,
   repo: Demo.Repo
 
 config :ash, disable_async?: true
@@ -88,12 +96,12 @@ config :samen_core, :reveal_grant_repo, Demo.Repo
 config :samen_core, :non_pii_repo, Demo.Repo
 config :samen_core, :verify_repo, Demo.Repo
 
-# T35 §4.7: reveal grants are a CLIENT of the T34 E3 approve/reject engine. Demo's own
-# Approval resource (Samen.Approvals.Blueprint.define_approval/5, demo/lib/demo/approvals.ex)
+# T35 §4.7: reveal grants are a CLIENT of the T34 E3 approve/reject engine. The
+# framework's Approval resource (Samen.Scopes.Approvals)
 # + the "pii_reveal" kind registered to Samen.Reveal.ApprovalHandler — Grants.approve/2
 # now routes its happy path through Samen.Approvals on this host.
 config :samen_core, Samen.Approvals,
-  approval_resource: Demo.Approvals.Approval,
+  approval_resource: Samen.Scopes.Approvals.Approval,
   repo: Demo.Repo
 
 config :samen_core, Samen.Approvals.Registry,

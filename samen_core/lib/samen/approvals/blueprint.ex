@@ -62,6 +62,8 @@ defmodule Samen.Approvals.Blueprint do
   end` — the same convention `Samen.Scopes.Primitives.Blueprint.define_webhook/5` etc.
   use, just invoked directly by the host instead of via an intermediate scope macro.)
 
+  `Samen.Scopes.Approvals` is this resource as a suite of the framework (ADR-058): an app that lists it needs no module of its own.
+
   Deliberately NOT added to `:ash_domains` by this macro (the caller decides) — matching
   the T34 fixture's posture: this is a kernel-owned decision table, not a tenant-catalog
   resource, so keeping it out of the vault_declared_parity / catalog_parity sweep is the
@@ -84,6 +86,12 @@ defmodule Samen.Approvals.Blueprint do
           extensions: [AshStateMachine],
           abbrev: unquote(abbrev)
 
+        resource do
+          description(
+            "A request that somebody else must decide: what is asked, who asked, who decided and when. The decision is made once, and never by the person who asked. A row without an organization is a request of the operator's own staff."
+          )
+        end
+
         postgres do
           table("#{unquote(abbrev)}_approval")
           repo(unquote(repo))
@@ -103,17 +111,17 @@ defmodule Samen.Approvals.Blueprint do
         attributes do
           # org_id declared HERE (allow_nil? true) so CoreAttributes' maybe_add skips it
           # — the documented Identity.Org exception (§4.1). NULL = plane-global (reveal).
-          attribute(:org_id, :uuid, public?: true, allow_nil?: true)
+          attribute(:org_id, :uuid, public?: true, allow_nil?: true, description: "The organization the request belongs to; empty for a request of the operator's own staff.")
 
-          attribute(:kind, :string, public?: true, allow_nil?: false)
-          attribute(:subject_ref, :string, public?: true, allow_nil?: false)
-          attribute(:requested_by, :string, public?: true, allow_nil?: false)
-          attribute(:decided_by, :string, public?: true)
+          attribute(:kind, :string, public?: true, allow_nil?: false, description: "Which kind of request it is; the kind names the handler that carries out the decision.")
+          attribute(:subject_ref, :string, public?: true, allow_nil?: false, description: "Reference to what the decision is about, never its contents.")
+          attribute(:requested_by, :string, public?: true, allow_nil?: false, description: "Identifier of the person or service that asked.")
+          attribute(:decided_by, :string, public?: true, description: "Identifier of the person who decided; never the one who asked.")
           # PiiReasonScan-gated at write (Samen.Approvals); freeform, NOT vault-routed.
-          attribute(:reason, :string, public?: true)
-          attribute(:deadline_at, :utc_datetime_usec, public?: true)
-          attribute(:requested_at, :utc_datetime_usec, public?: true)
-          attribute(:decided_at, :utc_datetime_usec, public?: true)
+          attribute(:reason, :string, public?: true, description: "Why the request was made, in words without personal data; a write that holds some is refused.")
+          attribute(:deadline_at, :utc_datetime_usec, public?: true, description: "When the request expires undecided; empty when it does not.")
+          attribute(:requested_at, :utc_datetime_usec, public?: true, description: "When the request was made.")
+          attribute(:decided_at, :utc_datetime_usec, public?: true, description: "When the request was approved or rejected.")
 
           # Pre-declare the AshStateMachine state attribute so AbbrevStorage prefixes its
           # physical column (the ADR-037 §5.8 C2 self-qualifying-storage duty).
@@ -122,6 +130,7 @@ defmodule Samen.Approvals.Blueprint do
             default: :pending,
             public?: true,
             writable?: false,
+            description: "Where the request stands: waiting, approved, rejected or withdrawn.",
             constraints: [one_of: [:pending, :approved, :rejected, :cancelled]]
           )
         end

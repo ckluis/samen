@@ -109,7 +109,7 @@ defmodule Driftwood.FilesCsvRouterTest do
       Files.upload(
         %{org_id: org_id},
         %{filename: "manifest.txt", content_type: "text/plain", binary: binary},
-        file_module: Driftwood.Primitives.File,
+        file_module: Samen.Scopes.Primitives.File,
         repo: Driftwood.Repo,
         storage: Local,
         storage_config: %{root: root},
