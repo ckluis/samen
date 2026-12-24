@@ -34,14 +34,7 @@ defmodule Samen.Automation.Actions.Support do
 
   @doc "Resolve a catalog `resource_key` (fully-qualified module string) to its Ash resource module."
   @spec resolve_resource(String.t() | nil) :: {:ok, module()} | :error
-  def resolve_resource(str) when is_binary(str) and str != "" do
-    mod = String.to_existing_atom("Elixir." <> String.trim_leading(str, "Elixir."))
-    if Code.ensure_loaded?(mod), do: {:ok, mod}, else: :error
-  rescue
-    ArgumentError -> :error
-  end
-
-  def resolve_resource(_), do: :error
+  def resolve_resource(name), do: Samen.Suite.Names.resolve(name)
 
   @doc """
   Governed fetch of the fire-time SUBJECT record (`ctx.resource_key` /

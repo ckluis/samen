@@ -5,6 +5,9 @@ defmodule Samen.Schema.Diff do
   `%{table:, kind:, name:, expected:, actual:}` where `kind` is one of `:table`, `:column`, `:index`, `:constraint`,
   `:trigger`, `:persistence`, `:rls`, `:grants`, `:rule` (a rewrite rule on a kernel table, found by adoption), and a missing side is `:absent`. Tables are compared only when they are keys of `expected`:
   a table the snapshot does not know is not this module's business.
+
+  A nullable column of the operator (`<abbrev>_x_…`, `pii_<abbrev>_x_…`: `Samen.OperatorFields`) that the snapshot does not list is
+  not a difference: an insert that does not know it works.
   """
 
   @type difference :: %{table: String.t(), kind: atom(), name: String.t() | nil, expected: term(), actual: term()}
@@ -26,7 +29,8 @@ defmodule Samen.Schema.Diff do
   defp table_differences(table, expected, actual) do
     sections =
       for {key, kind} <- @sections,
-          {name, difference} <- entries(Map.fetch!(expected, key), Map.get(actual, key, %{})) do
+          {name, difference} <- entries(Map.fetch!(expected, key), Map.get(actual, key, %{})),
+          not operator_column?(kind, name, difference) do
         %{table: table, kind: kind, name: name, expected: elem(difference, 0), actual: elem(difference, 1)}
       end
 
@@ -46,6 +50,9 @@ defmodule Samen.Schema.Diff do
 
     sections ++ scalars ++ grants
   end
+
+  defp operator_column?(:column, name, {:absent, %{"null" => true}}), do: Regex.match?(~r/\A(pii_)?[a-z]{3}_x_/, name)
+  defp operator_column?(_kind, _name, _difference), do: false
 
   defp entries(expected, actual) do
     expected

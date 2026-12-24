@@ -140,7 +140,10 @@ config :samen_core, :vault_declared_parity_allow_list, [
   {"scm_connection", "pii_scm_address"},
   {"smm_mail_message", "pii_smm_subject"},
   {"smm_mail_message", "pii_smm_body"},
-  {"smm_mail_message", "pii_smm_counterparty_address"}
+  {"smm_mail_message", "pii_smm_counterparty_address"},
+  # An operator's vaulted field (config/config.exs) on the company of the CRM scope fixture. The fixture domain is NOT in
+  # :host_domains — allow-list the pair.
+  {"scc_company", "pii_scc_x_tax_id"}
 ]
 
 # T34 E3 approve/reject engine (ADR-040 §4). The host-wired seam: the Approval resource +

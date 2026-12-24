@@ -8,6 +8,10 @@ defmodule Samen.Schema.Version do
   CREATED and which it ADOPTED from the host's own migrations. Rollback drops only what it created (ADR-055 §5). One row
   per component stays the shape; the record is a column of that row, so it commits and rolls back with the stamp.
 
+  `sch_names` is the names map of the framework's suites (`Samen.Suite.Names`, ADR-058). The step that first records one adds
+  the column, so a table without it has recorded nothing; `create_sql/0` stays as kernel step V01 released it. The column is not
+  in the Ecto schema below for the same reason. Another component in this table has its own row and leaves the column alone.
+
   Plain Ecto DDL and a plain `Ecto.Schema`, not an Ash resource: it must exist before any catalog row can.
   """
   use Ecto.Schema
@@ -83,6 +87,42 @@ defmodule Samen.Schema.Version do
     VALUES (#{literal(component)}, 0, #{literal(release)}, #{literal("{" <> json <> "}")}::jsonb, now())
     ON CONFLICT (sch_component) DO UPDATE SET sch_groups = #{@table}.sch_groups || EXCLUDED.sch_groups
     """
+  end
+
+  @doc "The statement that adds the names column; it changes nothing when the column is there."
+  @spec names_column_sql() :: String.t()
+  def names_column_sql, do: "ALTER TABLE #{@table} ADD COLUMN IF NOT EXISTS sch_names JSONB NOT NULL DEFAULT '{}'::jsonb"
+
+  @doc "The statement that writes `names` (`%{suite => entry}`) into `component`'s row; other suites' entries stay."
+  @spec record_names_sql(String.t(), %{String.t() => map()}, String.t()) :: String.t()
+  def record_names_sql(component, names, release) when is_map(names) do
+    """
+    INSERT INTO #{@table} (sch_component, sch_version, sch_release, sch_names, sch_updated_at)
+    VALUES (#{literal(component)}, 0, #{literal(release)}, #{literal(Jason.encode!(names))}::jsonb, now())
+    ON CONFLICT (sch_component) DO UPDATE SET sch_names = #{@table}.sch_names || EXCLUDED.sch_names
+    """
+  end
+
+  @doc "The statements that remove `suites` from `component`'s names, then the column once no component has a name in it."
+  @spec forget_names_sql(String.t(), [String.t()]) :: [String.t()]
+  def forget_names_sql(component, suites) when is_list(suites) do
+    [
+      "UPDATE #{@table} SET sch_names = sch_names - ARRAY[#{Enum.map_join(suites, ", ", &literal/1)}]::text[] WHERE sch_component = #{literal(component)}",
+      "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM #{@table} WHERE sch_names <> '{}'::jsonb) THEN ALTER TABLE #{@table} DROP COLUMN sch_names; END IF; END $$"
+    ]
+  end
+
+  @doc "The recorded `%{suite => entry}` of `component` (empty when the table, the column or the row is not there)."
+  @spec names(module(), String.t()) :: %{String.t() => map()}
+  def names(repo, component) do
+    column = "SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass(current_schema() || '.#{@table}') AND attname = 'sch_names' AND NOT attisdropped"
+
+    with [_] <- repo.query!(column).rows,
+         [[names]] <- repo.query!("SELECT sch_names FROM #{@table} WHERE sch_component = $1", [component]).rows do
+      names
+    else
+      [] -> %{}
+    end
   end
 
   @doc "The recorded `%{group => \"created\" | \"adopted\"}` of `component` (empty when there is no record)."

@@ -1,0 +1,19 @@
+# SABOTAGE: The prefix check skips a table whose catalog row names a deleted module
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/former_names_test.exs
+# MUST_FAIL: the prefix check covers a table whose catalog row names a deleted module
+diff --git a/samen_core/lib/mix/tasks/samen.verify.prefixes.ex b/samen_core/lib/mix/tasks/samen.verify.prefixes.ex
+index 32070e03..ab629fe7 100644
+--- a/samen_core/lib/mix/tasks/samen.verify.prefixes.ex
++++ b/samen_core/lib/mix/tasks/samen.verify.prefixes.ex
+@@ -140,7 +140,7 @@ defmodule Mix.Tasks.Samen.Verify.Prefixes do
+     rows
+     |> Enum.map(fn [table_name, resource_str] ->
+       # a row may name a module a framework suite replaced (ADR-058 §5)
+-      abbrev = resource_str |> Samen.Suite.Names.current_name() |> abbrev_for_resource()
++      abbrev = abbrev_for_resource(resource_str)
+       {table_name, {resource_str, abbrev}}
+     end)
+     |> Enum.filter(fn {_t, {_r, abbrev}} -> is_binary(abbrev) end)

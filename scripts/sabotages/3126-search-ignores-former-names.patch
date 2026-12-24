@@ -1,0 +1,19 @@
+# SABOTAGE: Search ignores a registration stored under the former module
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/former_names_test.exs
+# MUST_FAIL: a search row stored under the former module still finds the record
+diff --git a/samen_core/lib/samen/search.ex b/samen_core/lib/samen/search.ex
+index cd7c9d2a..112c373d 100644
+--- a/samen_core/lib/samen/search.ex
++++ b/samen_core/lib/samen/search.ex
+@@ -123,7 +123,7 @@ defmodule Samen.Search do
+     by_resource =
+       index_mod
+       |> read_registry(scope)
+-      |> Enum.group_by(&Samen.Suite.Names.current_name(&1.resource_name))
++      |> Enum.group_by(& &1.resource_name)
+ 
+     resources
+     |> Enum.flat_map(fn resource ->

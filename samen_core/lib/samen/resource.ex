@@ -104,6 +104,9 @@ defmodule Samen.Resource do
     # independent of the abbrev), then the committed registry (permanence/collision).
     validate_abbrev!(abbrev, __CALLER__)
 
+    # ADR-058 §6: the fields the operator's config declares for this resource (none for most)
+    operator_fields = Samen.OperatorFields.compile!(__CALLER__)
+
     # RED PATH gate (Gate-0 fix #3): a fragment may only require provided extensions.
     if base do
       Samen.Resource.verify_fragment_extensions!(base, __CALLER__)
@@ -147,6 +150,7 @@ defmodule Samen.Resource do
         embeddable(unquote(embeddable))
         internal(unquote(internal == true))
         unquote(keyset_sort_dsl(keyset_sort))
+        unquote(operator_fields_dsl(operator_fields))
       end
 
       unquote(archival_dsl)
@@ -154,6 +158,9 @@ defmodule Samen.Resource do
       unquote(embeddable_seam(embeddable))
     end
   end
+
+  defp operator_fields_dsl([]), do: nil
+  defp operator_fields_dsl(fields), do: quote(do: operator_fields(unquote(Macro.escape(fields))))
 
   defp keyset_sort_dsl(nil), do: nil
   defp keyset_sort_dsl(field) when is_atom(field), do: quote(do: keyset_sort(unquote(field)))
@@ -468,9 +475,7 @@ defmodule Samen.Resource do
     module = caller.module
 
     if is_binary(abbrev) and is_atom(module) and not is_nil(module) do
-      registry = Samen.AbbrevRegistry.load()
-
-      case Samen.AbbrevRegistry.validate(registry, abbrev, inspect(module)) do
+      case Samen.AbbrevRegistry.authorize(abbrev, module) do
         :ok ->
           :ok
 

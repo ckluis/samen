@@ -1,0 +1,19 @@
+# SABOTAGE: Fields declared for a module that a suite replaced are taken as they are
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/schema_test.exs
+# MUST_FAIL: a resource that a suite replaced is refused with its present name
+diff --git a/samen_core/lib/samen/operator_fields.ex b/samen_core/lib/samen/operator_fields.ex
+index f132ce0a..7296aef8 100644
+--- a/samen_core/lib/samen/operator_fields.ex
++++ b/samen_core/lib/samen/operator_fields.ex
+@@ -294,7 +294,7 @@ defmodule Samen.OperatorFields do
+       current = Samen.Suite.Names.current(module)
+ 
+       cond do
+-        current != module ->
++        current != module and key == "" ->
+           {:error, "`:operator_fields` names #{key}, which is #{inspect(current)} now: declare the fields under that name."}
+ 
+         not (Code.ensure_loaded?(module) and Spark.Dsl.is?(module, Ash.Resource) and Samen.Info.abbrev(module) != nil) ->

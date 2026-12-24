@@ -6,7 +6,7 @@ decision in one clause. Read the ADR itself before changing anything it governs 
 
 Numbering is chronological, not thematic; the columns below group them by concern so you can
 scan for "everything about the vault" or "everything about the operator plane" without
-reading all <!--count:adrs-->58<!--/count-->.
+reading all <!--count:adrs-->59<!--/count-->.
 
 ## Vault, crypto-shred, audit
 
@@ -165,10 +165,11 @@ reading all <!--count:adrs-->58<!--/count-->.
 | [ADR-055](ADR-055-framework-owned-versioned-schema.md) | One framework-owned, versioned schema | Accepted; step 1 BUILT | **Accepted (2026-11-30); step 1 BUILT.** One component (`samen`), one version line, `samen_schema_version` stamped in the same transaction as the DDL it records; a generated app gets its kernel tables from ONE delegate migration; the adoption rule (create absent, stamp equal, raise listing differences); frozen steps and the down policy; `table_coverage`; the audit writer no longer skips a missing `aud_chain`. Amends ADR-004 and ADR-005. |
 | [ADR-056](ADR-056-record-surface-and-operator-reveal.md) | Record screen and operator reveal | Accepted; D1-D3 BUILT, D4 recorded | **Accepted (2026-12-21); D1-D3 BUILT, D4 recorded.** A record screen for a governed, organisation-scoped resource a host mounts (`samen_records_routes/3`: table, create form with a plain-POST fallback, archive and restore); the mount serves a resource only under five conditions and every query carries the acting organisation. D4 (the operator's masked view and reasoned, owner-approved reveal) is recorded and not built. |
 | [ADR-057](ADR-057-managed-key-store.md) | A managed key store: wrapped keys in the database, master keys outside it | Accepted; IN BUILD | **Accepted (2026-12-23); in build, refused in production.** A second key store beside the file store: each person's key is wrapped under a master key from the environment and kept in the app's database. Wrap format 2 ties a wrapped key to its subject and version; the keyring refuses a malformed variable without quoting it. A backup taken before an erasure holds the wrapped key until it expires, and after a restore the later erasures are applied again. |
+| [ADR-058](ADR-058-framework-suites-and-names.md) | The framework's suites use the tables the app already has | Accepted; the names and the operator's fields BUILT | **Accepted (2026-12-23); the names and the operator's fields BUILT.** A suite is a scope as a domain of the framework. An app that has the tables keeps their names: a map in its config, compiled in and recorded in `samen_schema_version`, checked at the start. An abbrev keeps its one owner, with two exceptions for framework resources (adopted, reserved). Rows and old migrations that name a replaced module are read through `Samen.Suite.Names`. An operator adds fields to a framework resource in config (`x_…`, a column each, vaulted or cleared). |
 
 ---
 
-<!--count:adrs-->58<!--/count--> ADRs total (generated count; every ADR has exactly one row above). The **Status**
+<!--count:adrs-->59<!--/count--> ADRs total (generated count; every ADR has exactly one row above). The **Status**
 column is derived from each ADR's own header, checked against the code and the other ADRs, and corrected where the
 header was wrong (2026-11-13: ADR-008 is superseded by ADR-009; ADR-048's build is COMPLETE, not "NOT STARTED";
 ADR-047's T182/T183/T184 addenda shipped). Statuses at a glance: **Accepted** is the default; **Proposed (deferred)**

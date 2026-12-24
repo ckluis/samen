@@ -1,0 +1,19 @@
+# SABOTAGE: The check looks for the columns of another repo in this database
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/schema_test.exs
+# MUST_FAIL: a resource of another repo is not looked for in this database
+diff --git a/samen_core/lib/samen/operator_fields.ex b/samen_core/lib/samen/operator_fields.ex
+index f132ce0a..101402b3 100644
+--- a/samen_core/lib/samen/operator_fields.ex
++++ b/samen_core/lib/samen/operator_fields.ex
+@@ -267,7 +267,7 @@ defmodule Samen.OperatorFields do
+   @spec problems(module()) :: [String.t()]
+   def problems(repo) do
+     case resources(config()) do
+-      {:ok, resources} -> resources |> Enum.filter(&(AshPostgres.DataLayer.Info.repo(&1, :mutate) == repo)) |> Enum.flat_map(&missing(repo, &1))
++      {:ok, resources} -> resources |> Enum.filter(&(AshPostgres.DataLayer.Info.repo(&1, :mutate) != nil)) |> Enum.flat_map(&missing(repo, &1))
+       {:error, problems} -> problems
+     end
+   end

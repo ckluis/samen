@@ -64,10 +64,13 @@ defmodule Samen.Automation.DispatchWorker do
   end
 
   # resource_event: match the org's active workflows for this resource_key + event.
+  # The workflow and the queued event may each carry the resource's current or former name.
   defp matching_workflows(mod, args, "resource_event") do
+    resource_keys = Samen.Suite.Names.names_of(args["resource_key"] || "")
+
     mod
     |> filter(org_id == ^args["org_id"])
-    |> filter(resource_key == ^args["resource_key"])
+    |> filter(resource_key in ^resource_keys)
     |> filter(trigger_kind == :resource_event)
     |> filter(event == ^event_atom(args["event"]))
     |> filter(status == :active)
