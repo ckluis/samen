@@ -61,7 +61,8 @@ defmodule Mix.Tasks.Samen.Verify.ErasureCompleteness do
     # as application.ex does at runtime, so the gate checks the REGISTERED arms.
     Samen.Erasure.install_default_specs()
 
-    columns = database_columns()
+    read = database_columns()
+    columns = with {:error, _cause} <- read, do: nil, else: ({:ok, columns} -> columns)
 
     case Completeness.check(database_columns: columns) do
       {:ok, report} ->
@@ -121,7 +122,7 @@ defmodule Mix.Tasks.Samen.Verify.ErasureCompleteness do
             "#{class} discovery is a broken verifier (fail-closed, ADR-046 §6 non-vacuity floor)."
         )
 
-        if class in [:derived_linkable, :storage_key], do: Mix.shell().error(why_not_absent(class, columns))
+        if class in [:derived_linkable, :storage_key], do: Mix.shell().error(why_not_absent(class, read))
 
         Mix.raise("erasure-completeness: empty #{class} discovery — exit 1")
 
@@ -142,14 +143,11 @@ defmodule Mix.Tasks.Samen.Verify.ErasureCompleteness do
     end
   end
 
-  # `nil` (no repo, or a database that does not answer) proves nothing about an empty class, so the floor stays.
+  # An error (no repo, or a database that does not answer) proves nothing about an empty class, so the floor stays.
   defp database_columns do
-    with repo when repo != nil <- Samen.Repo.configured([:verify_repo]),
-         :ok <- ensure_repo_started(repo),
-         {:ok, columns} <- Completeness.database_columns(repo) do
-      columns
-    else
-      _ -> nil
+    case Samen.Repo.configured([:verify_repo]) do
+      nil -> {:error, :no_repo_configured}
+      repo -> with :ok <- ensure_repo_started(repo), do: Completeness.database_columns(repo)
     end
   end
 
@@ -162,6 +160,10 @@ defmodule Mix.Tasks.Samen.Verify.ErasureCompleteness do
     end
   end
 
+  defp cause(cause) when is_exception(cause), do: Exception.message(cause)
+  defp cause(cause) when is_atom(cause), do: cause
+  defp cause(_cause), do: "the repo did not start"
+
   defp report_absent(%{applicable: true}, _class, _word), do: :ok
 
   defp report_absent(%{applicable: false}, class, word) do
@@ -171,9 +173,10 @@ defmodule Mix.Tasks.Samen.Verify.ErasureCompleteness do
     )
   end
 
-  defp why_not_absent(_class, nil), do: "The database could not be read, so it is not known whether this app has such a column."
+  defp why_not_absent(_class, {:error, cause}),
+    do: "The database could not be read (#{cause(cause)}), so it is not known whether this app has such a column."
 
-  defp why_not_absent(class, columns) do
+  defp why_not_absent(class, {:ok, columns}) do
     case Completeness.absence(class, Completeness.resources(), columns) do
       {:present, names} -> "The database has them, in tables the discovery did not see: #{Enum.join(names, ", ")}. Register their domain in :ash_domains."
       {:unproven, []} -> "No resource with a table was found: configure the app's :ash_domains."
