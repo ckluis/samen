@@ -1,0 +1,19 @@
+# SABOTAGE: the conversion drops an action of a kind the app does not register
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/steps_test.exs
+# MUST_FAIL: an action of an unknown kind survives and is reported
+diff --git a/samen_core/lib/samen/automation/steps.ex b/samen_core/lib/samen/automation/steps.ex
+index 3e64ae42..7b669e37 100644
+--- a/samen_core/lib/samen/automation/steps.ex
++++ b/samen_core/lib/samen/automation/steps.ex
+@@ -51,7 +51,7 @@ defmodule Samen.Automation.Steps do
+     %{"actions" => actions} = Definition.snapshot(workflow)
+ 
+     if is_list(actions) and Enum.all?(actions, &is_map/1),
+-      do: {:ok, %{steps: [only_step(actions)], unknown: unknown(actions)}},
++      do: {:ok, %{steps: [only_step(Enum.filter(actions, &Action.module_for(&1["kind"])))], unknown: unknown(actions)}},
+       else: {:error, :invalid_actions}
+   end
+ 

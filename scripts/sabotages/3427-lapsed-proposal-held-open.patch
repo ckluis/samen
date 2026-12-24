@@ -1,0 +1,19 @@
+# SABOTAGE: an agent's proposal that lapsed long ago stays open to a decision
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/jobs_overdue_test.exs
+# MUST_FAIL: an agent's proposal whose deadline lapsed long ago is still ended by the scan
+diff --git a/samen_core/lib/samen/ai/agent/run.ex b/samen_core/lib/samen/ai/agent/run.ex
+index 936c2c15..92d5aebd 100644
+--- a/samen_core/lib/samen/ai/agent/run.ex
++++ b/samen_core/lib/samen/ai/agent/run.ex
+@@ -505,7 +505,7 @@ defmodule Samen.AI.Agent.Run do
+     read :due_scan do
+       pagination(keyset?: true, required?: false)
+       # A lapsed proposal is ended however late the scan comes: that only withdraws it.
+-      prepare({Samen.Jobs.OverdueHold, due: :next_turn_at, except_state: :awaiting_approval})
++      prepare({Samen.Jobs.OverdueHold, due: :next_turn_at})
+     end
+ 
+     # The operator's answer to a run held as overdue (`Samen.Jobs.Overdue`). Kernel-only, like every write here.

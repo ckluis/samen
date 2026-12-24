@@ -1,0 +1,19 @@
+# SABOTAGE: "Run now" on a draft or a paused workflow says a run was enqueued
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_builder_live_test.exs
+# MUST_FAIL: on a workflow that would not run says why and enqueues nothing
+diff --git a/samen_web/lib/samen/web/automation/reads.ex b/samen_web/lib/samen/web/automation/reads.ex
+index eef85351..7a40481d 100644
+--- a/samen_web/lib/samen/web/automation/reads.ex
++++ b/samen_web/lib/samen/web/automation/reads.ex
+@@ -224,7 +224,7 @@ defmodule Samen.Web.Automation.Reads do
+   no-op, per the fail-honest adapter contract).
+   """
+   def run_now(_mount, _org_id, %{disabled_by_operator_at: at}) when not is_nil(at), do: {:error, :operator_stopped}
+-  def run_now(_mount, _org_id, %{status: status}) when status in [:draft, :paused], do: {:error, status}
++  def run_now(_mount, _org_id, %{status: status}) when status in [:none], do: {:error, status}
+ 
+   def run_now(mount, org_id, %{id: id} = workflow) do
+     Samen.Automation.trigger_manual(

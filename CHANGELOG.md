@@ -11,6 +11,23 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: the step form of a workflow, its rules, and a dry run of the conversion
+
+- `Samen.Automation.Steps` is the form a workflow will be stored in: steps that act, decide, wait or ask a person, each with its outcomes and where they lead (ADR-061). `Samen.Automation.Steps.Validate` refuses a step nothing reaches, an outcome that leads nowhere, a loop on which nothing waits, an action its own check refuses, and a field that is not condition-eligible in any step.
+- `mix samen.automation.convert` counts the stored workflows that convert and lists by id and reason those that do not. It changes nothing.
+- The Workflow resource has the columns `steps` and `steps_from_digest`. The engine runs the list of actions as before, and no action accepts steps yet.
+- An app that mounts Automation adds one migration (`Samen.Automation.Migration.add_steps/2`): step D52 of `docs/upgrade/from-v0.1.0.md`.
+
+### Added: workflow timers run in every app, what is overdue waits for a person, and the editor saves every action
+
+- `Samen.Jobs.install_defaults/1` puts the scans of an app's mounted resources in its crontab: workflow schedules, reminders, escalations, outreach sequences and the agent watchdogs. A scan the app schedules itself keeps its entry and is not added twice (`Samen.Jobs.Triggers`).
+- A scan holds what fell due more than a day ago. `mix samen.jobs.overdue` counts what will run and what is held, lists the held rows by id, and releases or drops them; on a release, `Samen.Jobs.Overdue` does the same. An hourly warning and the event `[:samen, :jobs, :overdue_held]` say that something is held.
+- `Samen.Jobs.install_defaults/1` installs `Oban.Plugins.Lifeline` (one hour) unless the app has its own, and a workflow run whose job never came back is ended as failed after two hours, with its actions not repeated (`Samen.Automation.RunRecoveryWorker`).
+- A saved schedule gets its next fire time, and a cron expression that cannot be read is refused.
+- The workflow editor shows the settings of the chosen action kind, so webhook, email, reminder, escalation and record actions can be saved from it. A webhook's address is listed by its host only. A workflow without an owner gets the person who creates, edits or activates it. A draft offers "Activate". "Run now" on a draft, a paused or a stopped workflow says why nothing was run.
+- driftwood writes the run log and has the reminder and escalation actions wired.
+- Upgrading an app: step D51 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: fields of your own on a framework resource
 
 - `config :samen_core, :operator_fields` adds fields to any resource of the framework: money, text, number, date, yes or no, a closed list, and the other types of the generator's menu. Each has its own column, and its name starts with `x_`, a prefix no framework attribute may use.
