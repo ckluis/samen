@@ -5,7 +5,7 @@
 # TEST_FILES: test/api_openapi_test.exs
 # MUST_FAIL: RED: a route or type the key may not use is nowhere in its document; CONTROL: the key that may use it reads it
 diff --git a/samen_core/lib/samen/api/open_api.ex b/samen_core/lib/samen/api/open_api.ex
-index 59a11e43..e9d34fde 100644
+index 6427758d..b0f7e807 100644
 --- a/samen_core/lib/samen/api/open_api.ex
 +++ b/samen_core/lib/samen/api/open_api.ex
 @@ -31,7 +31,7 @@ defmodule Samen.Api.OpenApi do
@@ -14,6 +14,6 @@ index 59a11e43..e9d34fde 100644
    def for_caller(actor, router, opts \\ []) do
 -    entries = Help.allowed(actor, router)
 +    entries = Help.declared(router)
-     build(entries, fn entry -> Help.field_entries(entry, actor) end, opts)
+     app_names = Help.app_names(router)
+     build(entries, fn entry -> Help.field_entries(entry, actor, app_names) end, opts)
    end
- 
