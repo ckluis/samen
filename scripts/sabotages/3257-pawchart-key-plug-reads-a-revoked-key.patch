@@ -1,0 +1,19 @@
+# SABOTAGE: The key plug of pawchart accepts a revoked key
+#
+# Flips the named test(s).
+# APP: pawchart
+# TEST_FILES: test/identity_suite_test.exs
+# MUST_FAIL: an API key row answers with the rights its stored scopes name; a revoked one and another scope do not
+diff --git a/pawchart/lib/pawchart_web/api/key_auth_plug.ex b/pawchart/lib/pawchart_web/api/key_auth_plug.ex
+index 534c6399..3fab14e6 100644
+--- a/pawchart/lib/pawchart_web/api/key_auth_plug.ex
++++ b/pawchart/lib/pawchart_web/api/key_auth_plug.ex
+@@ -84,7 +84,7 @@ defmodule PawChartWeb.Api.KeyAuthPlug do
+   end
+ 
+   defp find_key(digest) do
+-    Samen.Scope.ApiKey.active_query(Samen.Scopes.Identity.ApiKey, digest)
++    Ash.Query.do_filter(Samen.Scopes.Identity.ApiKey, token_digest: digest)
+     |> Ash.Query.ensure_selected([:id, :org_id, :plane, :scopes, :minter_role, :membership_id, :token_digest, :expires_at])
+     # authz-scope: API-key AUTH-STEP lookup keyed on the unique token digest — no actor/org exists until this row
+     # resolves (revoked/expired filtered out; unmatched digest => :error, fail closed)

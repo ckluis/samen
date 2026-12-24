@@ -1,0 +1,19 @@
+# SABOTAGE: An app starts although the database recorded other abbrevs
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/identity_suite_test.exs
+# MUST_FAIL: it starts with the abbrevs its tables have, and refuses to when the database recorded another one
+diff --git a/samen_core/lib/samen/schema/status.ex b/samen_core/lib/samen/schema/status.ex
+index da25e0fc..ebd094d2 100644
+--- a/samen_core/lib/samen/schema/status.ex
++++ b/samen_core/lib/samen/schema/status.ex
+@@ -64,7 +64,7 @@ defmodule Samen.Schema.Status do
+   end
+ 
+   defp check_declared(repo, id, versions) do
+-    with {:ok, :ok} <- read(repo, id, &Names.check/2), {:ok, :ok} <- read(repo, id, &OperatorFields.check/2) do
++    with {:ok, :ok} <- read(repo, id, &OperatorFields.check/2) do
+       {:ok, versions}
+     else
+       {:ok, {:error, reason}} -> {:error, reason}
