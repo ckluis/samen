@@ -255,7 +255,7 @@ defmodule Demo.ApiContractVerifierTest do
           },
           %{
             "type" => "membership",
-            "module" => "Elixir.Demo.Identity.Membership",
+            "module" => "Elixir.Samen.Scopes.Identity.Membership",
             "fields" => [%{"name" => "id", "type" => "Ash.Type.UUID", "required" => true}],
             "routes" => [
               %{
@@ -467,7 +467,7 @@ defmodule Demo.ApiContractVerifierTest do
           },
           %{
             "type" => "org",
-            "module" => "Elixir.Demo.Identity.Org",
+            "module" => "Elixir.Samen.Scopes.Identity.Org",
             "fields" => [%{"name" => "id", "type" => "Ash.Type.UUID", "required" => true}],
             "routes" => [
               %{"method" => "GET", "path" => "/orgs", "action" => "read", "required_args" => []}
@@ -537,7 +537,7 @@ defmodule Demo.ApiContractVerifierTest do
 
       stored = snapshot_path |> File.read!() |> Samen.ApiContract.decode!()
 
-      live = ApiContract.snapshot([Demo.Crm, Demo.Identity], "v1")
+      live = ApiContract.snapshot([Demo.Crm, Samen.Scopes.Identity], "v1")
 
       assert {:ok, []} = ApiContract.diff(live, stored),
              "Live API contract diverged from committed snapshot! " <>
@@ -557,7 +557,7 @@ defmodule Demo.ApiContractVerifierTest do
 
   describe "non-emptiness floor (X9): positive control" do
     test "the live demo contract discovers a NON-empty resource set" do
-      live = ApiContract.snapshot([Demo.Crm, Demo.Identity], "v1")
+      live = ApiContract.snapshot([Demo.Crm, Samen.Scopes.Identity], "v1")
 
       assert length(live["resources"]) > 0,
              "The demo live API contract introspected ZERO resources — the " <>
@@ -584,7 +584,7 @@ defmodule Demo.ApiContractVerifierTest do
 
   describe "snapshot format" do
     test "encode! produces deterministic JSON (sorted keys, sorted resources)" do
-      snapshot = ApiContract.snapshot([Demo.Crm, Demo.Identity], "v1")
+      snapshot = ApiContract.snapshot([Demo.Crm, Samen.Scopes.Identity], "v1")
       json1 = ApiContract.encode!(snapshot)
       json2 = ApiContract.encode!(snapshot)
 
@@ -598,13 +598,13 @@ defmodule Demo.ApiContractVerifierTest do
     end
 
     test "resources are sorted alphabetically by type" do
-      snapshot = ApiContract.snapshot([Demo.Crm, Demo.Identity], "v1")
+      snapshot = ApiContract.snapshot([Demo.Crm, Samen.Scopes.Identity], "v1")
       types = Enum.map(snapshot["resources"], & &1["type"])
       assert types == Enum.sort(types), "Resources not sorted by type: #{inspect(types)}"
     end
 
     test "fields within each resource are sorted alphabetically by name" do
-      snapshot = ApiContract.snapshot([Demo.Crm, Demo.Identity], "v1")
+      snapshot = ApiContract.snapshot([Demo.Crm, Samen.Scopes.Identity], "v1")
 
       Enum.each(snapshot["resources"], fn resource ->
         names = Enum.map(resource["fields"], & &1["name"])
@@ -614,7 +614,7 @@ defmodule Demo.ApiContractVerifierTest do
     end
 
     test "routes within each resource are sorted by method then path" do
-      snapshot = ApiContract.snapshot([Demo.Crm, Demo.Identity], "v1")
+      snapshot = ApiContract.snapshot([Demo.Crm, Samen.Scopes.Identity], "v1")
 
       Enum.each(snapshot["resources"], fn resource ->
         keys = Enum.map(resource["routes"], fn r -> {r["method"], r["path"]} end)
@@ -640,7 +640,7 @@ defmodule Demo.ApiContractVerifierTest do
   describe "anti-tautology probe" do
     test "sabotaged snapshot (field added to stored) yields field_removed violation — not a tautology" do
       # Step 1: Build the live snapshot from the demo app.
-      live = ApiContract.snapshot([Demo.Crm, Demo.Identity], "v1")
+      live = ApiContract.snapshot([Demo.Crm, Samen.Scopes.Identity], "v1")
 
       # Step 2: Sabotage the stored snapshot by injecting a field that does NOT
       # exist in the live contract. This simulates what happens if a developer

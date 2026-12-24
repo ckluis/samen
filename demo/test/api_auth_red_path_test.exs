@@ -84,7 +84,7 @@ defmodule Demo.ApiAuthRedPathTest do
     |> then(& &1.private[:samen_api_actor])
   end
 
-  defp membership_of(key), do: Ash.get!(Demo.Identity.Membership, key.membership_id, authorize?: false)
+  defp membership_of(key), do: Ash.get!(Samen.Scopes.Identity.Membership, key.membership_id, authorize?: false)
 
   test "RED: an owner-rank key whose minter was demoted acts with the membership's CURRENT role", %{org: org} do
     {raw, key} = mk_api_key(org.id, minter_role: :owner)

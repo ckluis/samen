@@ -58,7 +58,7 @@ defmodule Samen.Suite.NamesTest do
             {[adopted_from: Demo.Identity, prefixes: [org: "doo", api_key: "doo"]], "is used once"},
             {[adopted_from: Demo.Identity, prefixes: [org: "doo", api_key: "DOK"]], "3 lowercase letters"},
             {[adopted_from: Demo.Identity, prefixes: %{org: "doo"}], "is a keyword list"},
-            {[adopted: Demo.Identity], "takes `adopted_from:` and `prefixes:` only"}
+            {[adopted: Demo.Identity], "takes `adopted_from:`, `prefixes:` and `json_api:` only"}
           ] do
         error = assert_raise ArgumentError, fn -> Names.entry!(Samen.Scopes.Identity, @defaults, config) end
         assert error.message =~ reason
@@ -173,6 +173,22 @@ defmodule Samen.Suite.NamesTest do
       assert Names.current(SamenCore.Support.EmbeddingsDomain) == SamenCore.Support.SuiteFixture
       assert Names.current(SamenCore.Support.EmbeddingsDomain.Article) == SamenCore.Support.SuiteFixture.Article
       assert Names.current(SamenCore.Support.EmbeddingsDomain.Other) == SamenCore.Support.EmbeddingsDomain.Other
+    end
+
+    test "a domain serves its own resources and those of the suite adopted from it, and no other domain does" do
+      assert Names.domains(EmbeddingsDomain) == [EmbeddingsDomain]
+      SuiteFixture.run!()
+      assert Names.domains(EmbeddingsDomain) == [EmbeddingsDomain, SuiteFixture]
+      assert Names.domains(SamenCore.Support.Crm) == [SamenCore.Support.Crm]
+      assert Names.domains(SuiteFixture) == [SuiteFixture]
+    end
+
+    test "a namespace and a name are modules: a text is refused on either side" do
+      SuiteFixture.run!()
+      assert Names.resource(EmbeddingsDomain, Article) == SuiteFixture.Article
+      # `apply/3`, because the compiler refuses the call as well
+      assert_raise FunctionClauseError, fn -> apply(Names, :resource, [EmbeddingsDomain, "Article"]) end
+      assert_raise FunctionClauseError, fn -> apply(Names, :resource, ["SamenCore.Support.EmbeddingsDomain", Article]) end
     end
   end
 

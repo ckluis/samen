@@ -23,7 +23,7 @@ defmodule Demo.SupportChatEscalationTest do
 
   alias Demo.SupportScope.{Ticket, Conversation, Message}
   alias Demo.CrmScope.Person
-  alias Demo.Identity.Org
+  alias Samen.Scopes.Identity.Org
   alias Samen.Delivery.FakeProvider
   alias Samen.Support.Chat.{Config, Escalation}
 

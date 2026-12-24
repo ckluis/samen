@@ -108,7 +108,7 @@ defmodule Samen.Schema.Component do
     notes =
       for {step, version} <- steps,
           version <= target,
-          version > installed or pending_groups(step, repo, component.id()) != [],
+          due?(step, version > installed, repo, component.id()),
           note <- run_up(step, ctx(component, caller, repo, version, opts)) do
         note
       end
@@ -118,9 +118,13 @@ defmodule Samen.Schema.Component do
     {:ok, %{version: target, notes: notes}}
   end
 
-  defp run_up(step, ctx) do
+  # what is left to move is read after the steps before this one ran: one of them may just have moved a suite the app lists since
+  defp due?(step, ahead?, repo, component) do
     Ecto.Migration.Runner.flush()
+    ahead? or pending_groups(step, repo, component) != []
+  end
 
+  defp run_up(step, ctx) do
     case step.up(ctx) do
       {:ok, notes} -> notes
       :ok -> []

@@ -1,0 +1,19 @@
+# SABOTAGE: The step does not know a lookup index that older apps lack
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/identity_move_test.exs
+# MUST_FAIL: a database from the old migrations is adopted: its rows are unchanged, and only the missing lookup indexes are added
+diff --git a/samen_core/lib/samen/schema/v03.ex b/samen_core/lib/samen/schema/v03.ex
+index 98968995..b623e81d 100644
+--- a/samen_core/lib/samen/schema/v03.ex
++++ b/samen_core/lib/samen/schema/v03.ex
+@@ -184,7 +184,7 @@ defmodule Samen.Schema.V03 do
+   @indexes [
+     identity: [
+       {:user, ~w(org_id id), "org_id_idx", late: true},
+-      {:membership, ~w(org_id id), "org_id_idx", late: true},
++      {:membership, ~w(org_id id), "org_id_idx", []},
+       {:role, ~w(org_id id), "org_id_idx", late: true},
+       {:api_key, ~w(token_digest), "token_digest_uidx", unique: true},
+       {:api_key, ~w(org_id id), "org_id_idx", late: true},

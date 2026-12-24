@@ -58,6 +58,78 @@ defmodule Samen.Web.MovedSuiteMountTest do
     assert Catalog.resource_for(mount, "others.file") == {:error, :unknown_key}
   end
 
+  describe "a domain of the app that keeps other scopes" do
+    defmodule Rest.Invoice do
+      use Ash.Resource, domain: nil
+
+      attributes do
+        uuid_primary_key(:id)
+      end
+    end
+
+    # what is left of the app's domain after its files moved
+    defmodule Rest do
+      use Ash.Domain, validate_config_inclusion?: false
+
+      resources do
+        resource(Samen.Web.MovedSuiteMountTest.Rest.Invoice)
+      end
+    end
+
+    defmodule Taken.File do
+      use Ash.Resource, domain: nil
+
+      attributes do
+        uuid_primary_key(:id)
+      end
+    end
+
+    defmodule Taken do
+      use Ash.Domain, validate_config_inclusion?: false
+
+      resources do
+        resource(Samen.Web.MovedSuiteMountTest.Taken.File)
+      end
+
+      def __samen_suite__, do: %{adopted_from: Samen.Web.MovedSuiteMountTest.Rest, prefixes: %{file: "sfl"}, defaults: [file: "sfl"]}
+    end
+
+    defp list(domains) do
+      before = Application.get_env(:samen_core, :host_domains)
+      Application.put_env(:samen_core, :host_domains, domains)
+      on_exit(fn -> if before, do: Application.put_env(:samen_core, :host_domains, before), else: Application.delete_env(:samen_core, :host_domains) end)
+    end
+
+    test "is still the mount's domain, and the mount serves what stayed and what moved" do
+      list([Rest, Taken, Moved.Primitives])
+      mount = Mount.new(:operator, Rest, Some.Host.Repo)
+
+      assert mount.domain == Rest
+      assert Mount.from_session(Mount.to_session(mount)).domain == Rest
+      assert Csv.resolve_resource(mount, "invoice") == {:ok, Rest.Invoice}
+      assert Csv.resolve_resource(mount, "file") == {:ok, Taken.File}
+
+      # nothing of a suite that came from another domain, and nothing of one the app does not list
+      refute Mount.serves?(mount, Moved.Primitives.File)
+      list([Rest])
+      refute Mount.serves?(mount, Taken.File)
+      assert Csv.resolve_resource(mount, "file") == {:error, :unknown_resource}
+    end
+  end
+
+  test "Mount never answers a framework module when the domain is not listed" do
+    mount = Mount.new(:operator, Some.Host.Operator, Some.Host.Repo)
+
+    for name <- [Org, User, Membership, Role, ApiKey, Invitation, Credential, AuthToken, Session, UserIdentity, LoginFailure] do
+      assert Mount.resource(mount, name) == Module.concat(Some.Host.Operator, name)
+    end
+
+    # and one that is listed but was adopted by nobody takes no name of the app either
+    list([Samen.Scopes.Identity])
+    assert Mount.resource(mount, Org) == Some.Host.Operator.Org
+    assert Mount.resource(Mount.new(:operator, Samen.Scopes.Identity, Some.Host.Repo), Org) == Samen.Scopes.Identity.Org
+  end
+
   test "POSITIVE CONTROL: in an app that does not list the suite, every name is derived from the namespace" do
     mount = Mount.new(:files, Some.Host.PrimitivesScope, Some.Host.Repo)
 

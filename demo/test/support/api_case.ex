@@ -23,7 +23,7 @@ defmodule Demo.ApiCase do
 
   def mk_org(name) do
     {:ok, org} =
-      Demo.Identity.Org
+      Samen.Scopes.Identity.Org
       |> Ash.Changeset.for_create(:create, %{name: name})
       |> Ash.create(authorize?: false)
 
@@ -49,7 +49,7 @@ defmodule Demo.ApiCase do
 
   def mk_user(org_id, handle, attrs \\ %{}) do
     {:ok, user} =
-      Demo.Identity.User
+      Samen.Scopes.Identity.User
       |> Ash.Changeset.for_create(:create, %{
         handle: handle,
         org_id: org_id,
@@ -63,7 +63,7 @@ defmodule Demo.ApiCase do
 
   def mk_membership(org_id, user_id, role \\ :admin) do
     {:ok, mbr} =
-      Demo.Identity.Membership
+      Samen.Scopes.Identity.Membership
       |> Ash.Changeset.for_create(:create, %{role: role, org_id: org_id, user_id: user_id})
       |> Ash.create(authorize?: false)
 
@@ -90,7 +90,7 @@ defmodule Demo.ApiCase do
       if Samen.Scope.ApiKey.Grammar.validate(scopes) != :ok do
         # The resource's own create refuses scopes that are empty or outside the grammar, so a key that holds such
         # scopes (a row stored before they were checked) is seeded: it bypasses the action, as a stored row does.
-        Ash.Seed.seed!(Demo.Identity.ApiKey, %{
+        Ash.Seed.seed!(Samen.Scopes.Identity.ApiKey, %{
           plane: plane,
           scopes: scopes,
           minter_role: minter_role,
@@ -101,7 +101,7 @@ defmodule Demo.ApiCase do
         })
       else
         {:ok, key} =
-          Demo.Identity.ApiKey
+          Samen.Scopes.Identity.ApiKey
           |> Ash.Changeset.for_create(:create, %{
             plane: plane,
             scopes: scopes,

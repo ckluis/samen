@@ -1,0 +1,19 @@
+# SABOTAGE: A mount serves the resources of every suite
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/moved_suite_mount_test.exs
+# MUST_FAIL: , and the mount serves what stayed and what moved
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index f6120929..4fd0b960 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -175,7 +175,7 @@ defmodule Samen.Suite.Names do
+ 
+   @doc "The domains whose resources `domain`, a domain of the app or a suite, had before the app moved some of them: itself and the listed suites adopted from it."
+   @spec domains(module()) :: [module()]
+-  def domains(domain) when is_atom(domain), do: [domain | Enum.filter(suites(), &(&1.__samen_suite__().adopted_from == domain))]
++  def domains(domain) when is_atom(domain), do: [domain | Enum.filter(suites(), &(&1.__samen_suite__().adopted_from != nil))]
+ 
+   @doc """
+   The resource `name` of the app's `namespace`: what a router, a plug or a command that names a namespace means. It is

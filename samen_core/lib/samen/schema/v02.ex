@@ -176,21 +176,7 @@ defmodule Samen.Schema.V02 do
 
   @doc "The indexes of a group, by role."
   @spec indexes(atom()) :: [SuiteMove.index()]
-  def indexes(group) do
-    for {role, columns, suffix, opts} <- Keyword.fetch!(@indexes, group) do
-      table = "{#{role}}_#{role}"
-
-      %{
-        role: role,
-        table: table,
-        name: "#{table}_#{suffix}",
-        columns: Enum.map(columns, &"{#{role}}_#{&1}"),
-        unique?: Keyword.get(opts, :unique, false),
-        where: opts[:where],
-        late?: Keyword.get(opts, :late, false)
-      }
-    end
-  end
+  def indexes(group), do: @indexes |> Keyword.fetch!(group) |> SuiteMove.index_list()
 
   @doc "The committed shape of a group's tables, by role."
   @spec shape(atom()) :: %{String.t() => map()}

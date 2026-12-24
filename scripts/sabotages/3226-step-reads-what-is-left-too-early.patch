@@ -1,0 +1,18 @@
+# SABOTAGE: What is left to move is read before the steps before it ran
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v03_test.exs
+# MUST_FAIL: Primitives listed after version 3 gets the same default from another delegate of version 3
+diff --git a/samen_core/lib/samen/schema/component.ex b/samen_core/lib/samen/schema/component.ex
+index 350a4ca1..010a0f0b 100644
+--- a/samen_core/lib/samen/schema/component.ex
++++ b/samen_core/lib/samen/schema/component.ex
+@@ -120,7 +120,6 @@ defmodule Samen.Schema.Component do
+ 
+   # what is left to move is read after the steps before this one ran: one of them may just have moved a suite the app lists since
+   defp due?(step, ahead?, repo, component) do
+-    Ecto.Migration.Runner.flush()
+     ahead? or pending_groups(step, repo, component) != []
+   end
+ 

@@ -92,7 +92,7 @@ defmodule Demo.ApiVaultSortFilterTest do
 
   describe "the refusal of a filter key has the JSON:API shape" do
     test "a vault-routed field in a filter is refused as invalid_filter, naming neither field nor value" do
-      query = Ash.Query.filter_input(Demo.Identity.User, %{"full_name" => %{"is_nil" => false}})
+      query = Ash.Query.filter_input(Samen.Scopes.Identity.User, %{"full_name" => %{"is_nil" => false}})
       assert [error] = query.errors
       assert %Ash.Error.Query.InvalidFilterReference{} = error
 
@@ -103,7 +103,7 @@ defmodule Demo.ApiVaultSortFilterTest do
     end
 
     test "a filter on a field stored in clear is not refused" do
-      query = Ash.Query.filter_input(Demo.Identity.User, %{"handle" => %{"is_nil" => false}})
+      query = Ash.Query.filter_input(Samen.Scopes.Identity.User, %{"handle" => %{"is_nil" => false}})
       assert query.errors == []
     end
   end

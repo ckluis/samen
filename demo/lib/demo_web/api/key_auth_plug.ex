@@ -7,7 +7,7 @@ defmodule DemoWeb.Api.KeyAuthPlug do
 
   An `api_key` is bound to exactly one of two planes; the SAME Ash policy stack gates
   both (the key can never out-reach its actor). This plug reads the plane off the
-  persisted `Demo.Identity.ApiKey` row and builds the actor accordingly:
+  persisted `Samen.Scopes.Identity.ApiKey` row and builds the actor accordingly:
 
     * `:tenant`   — org-bound. Acts as the tenant over its OWN org's data. Reads its
       own org's PII in clear per the tenant's RBAC, with NO operator reveal grant
@@ -124,7 +124,7 @@ defmodule DemoWeb.Api.KeyAuthPlug do
     # never resolved — the row is filtered out at the query, so no actor is built and
     # the request fails closed at the org-scope nil-org branch (defence-in-depth with
     # `Samen.Scope.ApiKey.authorized?/5`, which also refuses an expired key at use).
-    Samen.Scope.ApiKey.active_query(Demo.Identity.ApiKey, digest, now)
+    Samen.Scope.ApiKey.active_query(Samen.Scopes.Identity.ApiKey, digest, now)
     # `org_id` is not selected by default: the actor's org is checked against the key's own org (`effective_role/2`).
     |> Ash.Query.ensure_selected([:id, :org_id, :plane, :scopes, :minter_role, :membership_id, :expires_at])
     # authz-scope: API-key AUTH-STEP lookup keyed on the SHA-256 digest of a server-minted random token — no actor/org
@@ -163,7 +163,7 @@ defmodule DemoWeb.Api.KeyAuthPlug do
     # not %Ash.NotLoaded{}. The key's own `plane`/`scopes`/`minter_role` come off the
     # key row.
     membership_query =
-      Demo.Identity.Membership
+      Samen.Scopes.Identity.Membership
       |> Ash.Query.select([:id, :org_id, :user_id, :role, :status])
 
     case Ash.load(key_row, [membership: membership_query], authorize?: false) do

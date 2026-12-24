@@ -37,6 +37,8 @@ defmodule Samen.SchemaScratch do
     base = SamenCore.TestRepo.config()
     db = "#{Keyword.fetch!(base, :database)}_scratch_#{label}_#{:rand.uniform(1_000_000)}"
     config = base |> Keyword.delete(:pool) |> Keyword.put(:pool_size, 5) |> Keyword.put(:database, db)
+    # each test builds its schema anew: a plan prepared for the former one must not be used again
+    config = Keyword.put(config, :prepare, :unnamed)
 
     :ok = Samen.TestDb.reset!(config)
     previous_role = Application.fetch_env(:samen_core, :aud_event_app_role)

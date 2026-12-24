@@ -13,7 +13,7 @@ defmodule Demo.OrgIdPinnedTest do
   alias Demo.BillingScope.Customer
   alias Demo.Crm.Contact
   alias Demo.CrmScope.Company
-  alias Demo.Identity.Org
+  alias Samen.Scopes.Identity.Org
 
   defp mk_org(name) do
     {:ok, org} = Org |> Ash.Changeset.for_create(:create, %{name: name}) |> Ash.create(authorize?: false)

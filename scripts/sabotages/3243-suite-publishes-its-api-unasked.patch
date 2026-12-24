@@ -1,0 +1,19 @@
+# SABOTAGE: A suite publishes its API in an app that did not ask
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/identity_test.exs
+# MUST_FAIL: an app that does not ask for it gets none
+diff --git a/samen_core/lib/samen/suite.ex b/samen_core/lib/samen/suite.ex
+index cada9cea..1b70c854 100644
+--- a/samen_core/lib/samen/suite.ex
++++ b/samen_core/lib/samen/suite.ex
+@@ -106,7 +106,7 @@ defmodule Samen.Suite do
+             Samen.Repo.compiled!(:repo),
+             unquote(prefixes[role]),
+             unquote_splicing(for linked <- Keyword.get(links, role, []), do: modules[linked]),
+-            unquote_splicing(if role in published, do: [json_api?], else: [])
++            unquote_splicing(if role in published, do: [json_api? or Code.ensure_loaded?(AshJsonApi)], else: [])
+           )
+         end
+       end
