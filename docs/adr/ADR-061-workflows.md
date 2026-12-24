@@ -2,7 +2,7 @@
 
 - **Status:** **ACCEPTED (2026-12-23); BUILT in part.** Built: the step form, its rules, the pure conversion, the dry run over stored
   workflows, the two columns, the move of a run from step to step with its history (§6), and the engine that runs `actions` and
-  `condition` steps (§5). Not built: the conversion of stored rows by a command, waiting, decisions by a person, and the editor
+  `condition` steps (§5), and the conversion of stored rows with the way back (§4). Not built: waiting, decisions by a person, and the editor
   for steps.
 - **Date:** 2026-12-23
 - **Governs:** `Samen.Automation.Engine`, `Samen.Automation.StepWorker`, `Samen.Automation.Steps`, `Samen.Automation.Steps.Save`, `Samen.Automation.Steps.Validate`, `Samen.Automation.Convert` (`mix samen.automation.convert`),
@@ -59,7 +59,14 @@ or `end_failed`; `conditions` stay where they are. It drops nothing: an action o
 reported. A stored value that is no list of actions is refused, and never becomes a workflow that does nothing.
 
 **D6. A dry run comes first.** `mix samen.automation.convert` reads every stored workflow, prints counts, and lists by id and reason what
-would not convert and what would be reported. It changes nothing and has no option that does.
+would not convert and what would be reported. Without `--apply` or `--back` it changes nothing.
+
+**D17. The conversion writes two columns.** `--apply` stores `steps` and `steps_from_digest` and touches nothing the release before reads, so a
+converted workflow of one step runs there as it did. It writes a row only while its digest is the one it read. No run depends on it (D5, D7).
+
+**D18. The way back is a command too.** `--back` pauses the active workflows whose list of actions only stands for their steps (D15), since the
+release before would fail every run of them. It parks the runs that release cannot read: a waiting run as `skipped / :killed`, and an error
+kind it has no name for as `:action_failed`. `parked_state` and the outcome keep what stood there. `--apply` restores both; a run that waited comes back held, because its time may have passed.
 
 **D7. A later edit of the old fields wins.** A row's list of actions is the mirror of its steps (§5). When it is not, the release before
 wrote it afterwards, and its step form is what runs. `steps_from_digest` holds the digest of the flat fields as they stood when the

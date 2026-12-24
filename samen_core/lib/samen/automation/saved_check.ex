@@ -60,7 +60,7 @@ defmodule Samen.Automation.SavedCheck do
   @spec stored(module()) :: [struct()]
   def stored(workflow_module) do
     workflow_module
-    |> Ash.Query.select([:id, :org_id, :actions, :conditions, :resource_key, :steps, :steps_from_digest])
+    |> Ash.Query.select([:id, :org_id, :status, :actions, :conditions, :resource_key, :steps, :steps_from_digest])
     |> Ash.Query.sort(:id)
     # authz-scope: an operator check over every organisation; its callers return ids and reasons and write nothing
     |> Ash.read!(authorize?: false)

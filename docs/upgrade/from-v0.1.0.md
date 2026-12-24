@@ -57,7 +57,7 @@ steps, in order:
 - **D51** Timers run by themselves, and what is overdue waits for you — The person counts what is due and held before the new release starts, and releases or drops the held rows afterwards; the agent edits the config.
 - **D52** Workflows get columns for steps — The agent writes and tests the migration in development; the person applies it to the production database before the new release starts, and runs the read-only dry run of step 3.
 - **D53** Workflow runs get a history — The agent reserves the abbrev, edits the domain and the config, and writes and tests the migration in development; the person applies it to the production database before the new release starts.
-- **D54** Workflows run as steps, on a queue of their own — The agent edits the queue configuration and the tests; the person watches the queue after the deploy and, for a way back, lets it empty first.
+- **D54** Workflows run as steps, on a queue of their own — The agent edits the queue configuration and the tests; the person converts the stored workflows after the deploy and, for a way back, runs `--back` first.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -2396,7 +2396,7 @@ resource is there and empty.
 
 ### D54. Workflows run as steps, on a queue of their own
 
-**Operator part.** The agent edits the queue configuration and the tests; the person watches the queue after the deploy and, for a way back, lets it empty first.
+**Operator part.** The agent edits the queue configuration and the tests; the person converts the stored workflows after the deploy and, for a way back, runs `--back` first.
 
 **When this applies.** Your app mounts Automation (`rg -n 'Samen.Scopes.Automation' lib`). A workflow is run as steps by one engine. A
 list of actions is one step and does what it did. Do D52 and D53 first: without `transition_module` no workflow runs, and the log
@@ -2412,14 +2412,30 @@ names `automation_transition_module`.
 4. A save of a workflow gives its `actions` or its `steps`, not both. Code of yours that writes `actions` keeps working for a workflow
    of one step, and is refused for a workflow of several.
 5. The person, during and after the deploy: nothing has to be stopped. While both releases run, each starts only runs it can finish, and
-   the jobs the release before left are run once. To go back to the release before, first let the queue `automation_steps` empty,
-   because that release does not run it. It runs a workflow of one step as it is, and ends a run of a workflow of several steps as failed,
-   `unknown_action_kind`, without running any of it.
+   the jobs the release before left are run once.
+6. The person, once only the new release runs:
+
+       mix samen.automation.convert            # counts, and changes nothing
+       mix samen.automation.convert --apply
+
+   It stores the steps of every workflow that has none, or whose list of actions was saved later. It changes no column the release
+   before reads, and it lists the workflows it leaves as they are. When it ends with an error, run it again. Workflows run the same before
+   and after it. On a release without Mix, call `Samen.Automation.Convert.dry_run()` and `Samen.Automation.Convert.convert()`.
+7. The person, only for a way back to the release before, while the new release still runs:
+
+       mix samen.automation.convert --back --dry-run
+       mix samen.automation.convert --back
+
+   It pauses the active workflows that release cannot run (those of several steps) and lists them, and it parks the runs that release cannot
+   read. A workflow of one step needs no change. Run it again until it says `0 job(s) of runs still to finish`: that release does not take
+   those jobs. Then start the release before. When the new release is back, `--apply` takes the parked runs out again. A run that waited comes back
+   held, and the listed workflows stay paused until an admin activates them. On a release without Mix, call
+   `Samen.Automation.Convert.back_dry_run()` and `Samen.Automation.Convert.back()`.
 
 Find it: `rg -n 'RunWorker|queue: :automation|queues:|definition\["actions"\]' lib config test`
 
 **Check.** `mix samen.verify.oban_queues` passes, a workflow you start ends as `succeeded` in the run log, and its history has the moves
-`start` and `ok`.
+`start` and `ok`. After step 6, `mix samen.automation.convert` says that as many workflows hold their steps already as convert.
 
 ## E. Test changes
 

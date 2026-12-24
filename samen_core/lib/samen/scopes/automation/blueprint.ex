@@ -987,6 +987,19 @@ defmodule Samen.Scopes.Automation.Blueprint do
             argument(:to, :atom, allow_nil?: false, constraints: [one_of: [:running, :waiting, :succeeded, :failed, :cancelled]])
             change(Samen.Automation.RunMove)
           end
+
+          # The way back to the release before, and forward again (`Samen.Automation.Convert.back/1`, ADR-061 §4).
+          update :park do
+            accept([])
+            require_atomic?(false)
+            change(Samen.Automation.RunPark)
+          end
+
+          update :unpark do
+            accept([])
+            require_atomic?(false)
+            change({Samen.Automation.RunPark, restore: true})
+          end
         end
 
         identities do

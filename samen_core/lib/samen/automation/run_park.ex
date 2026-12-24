@@ -1,0 +1,48 @@
+defmodule Samen.Automation.RunPark do
+  @moduledoc """
+  The body of `Automation.Run`'s `:park` and `:unpark` actions: puts a run into a form the release before reads, and takes
+  it out again with nothing lost (ADR-061 §4).
+
+  A waiting run is parked as skipped, `:killed`. A run that ended with an error kind that release has no name for
+  (`unreadable_kinds/0`) keeps its state and shows `:action_failed`; its own kind stands as the last entry of its outcome.
+  `parked_state` holds the state before. A run that waited comes back held.
+
+  Both apply only while the stored run is as the caller read it.
+  """
+  use Ash.Resource.Change
+
+  alias Samen.Automation.RunStateGuard
+
+  @unreadable [:invalid_definition, :recipient_unresolved, :socket_closed_remotely]
+
+  @doc "The error kinds the release before cannot read."
+  @spec unreadable_kinds() :: [atom()]
+  def unreadable_kinds, do: @unreadable
+
+  @impl true
+  def change(changeset, opts, _context) do
+    run = changeset.data
+    changes = if opts[:restore], do: restored(run), else: parked(run)
+    parked = run.parked_state
+
+    changeset = changeset |> Ash.Changeset.force_change_attributes(changes) |> RunStateGuard.guard()
+
+    if parked,
+      do: Ash.Changeset.filter(changeset, Ash.Expr.expr(parked_state == ^parked)),
+      else: Ash.Changeset.filter(changeset, Ash.Expr.expr(is_nil(parked_state)))
+  end
+
+  defp parked(%{state: :waiting}), do: %{parked_state: :waiting, state: :skipped, error_kind: :killed}
+
+  defp parked(%{error_kind: kind} = run) when kind in @unreadable do
+    entry = %{"status" => "parked", "error_kind" => Atom.to_string(kind)}
+    %{parked_state: run.state, error_kind: :action_failed, outcome: List.wrap(run.outcome) ++ [entry]}
+  end
+
+  defp restored(%{parked_state: :waiting}), do: %{parked_state: nil, state: :waiting, error_kind: nil, held_at: DateTime.utc_now()}
+
+  defp restored(run) do
+    {%{"error_kind" => kind}, outcome} = List.pop_at(run.outcome, -1)
+    %{parked_state: nil, error_kind: Enum.find(@unreadable, &(Atom.to_string(&1) == kind)), outcome: outcome}
+  end
+end

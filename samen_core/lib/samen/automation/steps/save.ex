@@ -62,7 +62,10 @@ defmodule Samen.Automation.Steps.Save do
   # An earlier release may have replaced the whole list; then the steps are the older version and the list counts.
   defp still_stands?(workflow), do: Steps.mirror_of_steps() in List.wrap(workflow.actions)
 
-  defp steps_for(actions, stored) do
+  @doc false
+  # The step form of a list of actions, with the key and the title of the one step it stood for; `nil` when it has none.
+  @spec steps_for([map()], [map()] | nil) :: [map()] | nil
+  def steps_for(actions, stored) do
     with {:ok, %{steps: [step]}} <- Steps.from_flat(%{actions: actions}),
          :ok <- Steps.Validate.shape([step]) do
       case stored do
