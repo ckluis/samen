@@ -13,7 +13,7 @@ defmodule Samen.Automation.RunPark do
 
   alias Samen.Automation.RunStateGuard
 
-  @unreadable [:invalid_definition, :recipient_unresolved, :socket_closed_remotely]
+  @unreadable [:invalid_definition, :recipient_unresolved, :socket_closed_remotely, :already_open, :too_many_open_runs, :too_many_moves]
 
   @doc "The error kinds the release before cannot read."
   @spec unreadable_kinds() :: [atom()]

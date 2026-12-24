@@ -218,6 +218,10 @@ defmodule Samen.Web.Automation.BuilderLive do
     {:noreply, mutate(socket, &Reads.toggle_pause(&1, &2, id))}
   end
 
+  def handle_event("rearm", %{"id" => id}, socket) do
+    {:noreply, mutate(socket, &Reads.rearm(&1, &2, id))}
+  end
+
   def handle_event("run_now", %{"id" => id}, socket) do
     if TenantActor.admin?(socket), do: run_now(socket, id), else: {:noreply, assign(socket, run_error: refusal(socket.assigns.samen_mount), run_ok: nil)}
   end
@@ -513,7 +517,7 @@ defmodule Samen.Web.Automation.BuilderLive do
                   <td class="wf-status">
                     <span class={"pill pill-#{wf.status}"}>{wf.status}</span>
                     <span :if={wf.disabled_by_operator_at} class="pill pill-killed" id={"op-killed-#{wf.id}"}>
-                      operator-killed
+                      {if wf.disabled_reason == :rate_tripped, do: "stopped: too many runs", else: "operator-killed"}
                     </span>
                   </td>
                   <td class="wf-conditions-count">{length(wf.conditions || [])}</td>
@@ -523,6 +527,14 @@ defmodule Samen.Web.Automation.BuilderLive do
                       <.button phx-click="edit_workflow" phx-value-id={wf.id} id={"edit-#{wf.id}"}>Edit</.button>
                       <.button phx-click="toggle_pause" phx-value-id={wf.id} id={"pause-#{wf.id}"}>
                         {switch_label(wf.status)}
+                      </.button>
+                      <.button
+                        :if={wf.disabled_reason == :rate_tripped}
+                        phx-click="rearm"
+                        phx-value-id={wf.id}
+                        id={"rearm-#{wf.id}"}
+                      >
+                        Start again
                       </.button>
                       <.button phx-click="run_now" phx-value-id={wf.id} id={"run-now-#{wf.id}"}>Run now</.button>
                     </div>

@@ -11,7 +11,7 @@ defmodule Samen.Automation.Steps.Validate do
     * more than 25 steps, 10 actions in a step or 6 choices, and a wait of more than 365 days;
     * an action its own `c:Samen.Automation.Action.validate/2` refuses (`Samen.Automation.SavedCheck`);
     * a condition, a wait or an interpolation on a field that is not condition-eligible
-      (`Samen.Automation.NonPiiPredicates`), wherever in the steps it stands.
+      (`Samen.Automation.NonPiiPredicates`), wherever in the steps it stands, and a wait for a field that holds no date.
 
   `shape/1` judges the first four only. The conversion of stored workflows uses it: an action that a save would refuse
   today is kept and reported there, not refused.
@@ -226,8 +226,20 @@ defmodule Samen.Automation.Steps.Validate do
       cond do
         step["kind"] == "actions" and SavedCheck.refused(step["config"]["actions"], resource_key) != [] -> :action_refused
         NonPiiPredicates.check_steps([step], resource_key) != :ok -> :field_not_eligible
+        step["config"]["mode"] == "until" and not date?(step["config"]["attribute"], resource_key) -> :field_not_a_date
         true -> nil
       end
     end)
+  end
+
+  @dates [Ash.Type.Date, Ash.Type.DateTime, Ash.Type.UtcDatetime, Ash.Type.UtcDatetimeUsec, Ash.Type.NaiveDatetime]
+
+  defp date?(name, resource_key) do
+    with {:ok, resource} <- Samen.Suite.Names.resolve(resource_key),
+         %{type: type} <- Ash.Resource.Info.attribute(resource, name) do
+      type in @dates
+    else
+      _unknown -> false
+    end
   end
 end

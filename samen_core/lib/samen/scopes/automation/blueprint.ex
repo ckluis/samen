@@ -158,10 +158,19 @@ defmodule Samen.Scopes.Automation.Blueprint do
           change(Samen.Automation.WebhookSecretGenerate, on: [:create])
           # ADR-039 §4.1: a schedule that is saved gets its next time.
           change(Samen.Automation.ScheduleArm, on: [:create, :update], where: [action_is([:create, :update])])
+          # ADR-061 §6: a workflow that is started again lets its held runs go on.
+          change(Samen.Automation.ReleaseHeld, on: [:update], where: [action_is([:update, :rearm, :operator_rearm])])
         end
 
         actions do
-          defaults([:read, :destroy])
+          defaults([:read])
+
+          # A workflow with open runs is not deleted (ADR-061 §6).
+          destroy :destroy do
+            primary?(true)
+            require_atomic?(false)
+            change(Samen.Automation.NoOpenRuns)
+          end
 
           # Tenant-writable create: the operator's stop columns are not among what it accepts, as on the update below.
           create :create do
@@ -285,6 +294,13 @@ defmodule Samen.Scopes.Automation.Blueprint do
             require_atomic?(false)
             change(set_attribute(:disabled_by_operator_at, nil))
             change(set_attribute(:disabled_reason, nil))
+          end
+
+          # The organisation's own re-arm, of a rate trip only (ADR-039 §4.7). An admin runs it (the update policy below).
+          update :rearm do
+            accept([])
+            require_atomic?(false)
+            change(Samen.Automation.TenantRearm)
           end
         end
 
@@ -750,6 +766,10 @@ defmodule Samen.Scopes.Automation.Blueprint do
   # (tenant: per-workflow run list, T118; operator: the health view, T42).
   # ---------------------------------------------------------------------------
   defmacro define_run(module, otp_app, domain, repo, abbrev) do
+    resolved = Macro.expand(module, __CALLER__)
+    scheduler_mod = Module.concat(resolved, StepDueScheduler)
+    worker_mod = Module.concat(resolved, StepDueWorker)
+
     quote do
       defmodule unquote(module) do
         @moduledoc """
@@ -766,7 +786,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
-          extensions: [AshStateMachine],
+          extensions: [AshOban, AshStateMachine],
           abbrev: unquote(abbrev)
 
         postgres do
@@ -792,7 +812,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
           transitions do
             transition(:start, from: :queued, to: :running)
             transition(:finalize, from: :running, to: :succeeded)
-            transition(:finalize, from: :running, to: :failed)
+            transition(:finalize, from: [:running, :waiting], to: :failed)
             # A run can be recorded skipped straight from :queued (killed/loop/
             # depth_exceeded/owner_unavailable/invalid_conditions/
             # conditions_unmet — decided BEFORE any action ever fires) or, in
@@ -914,6 +934,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
               :trigger_kind,
               :subject_ref,
               :depth,
+              :chain,
               # T162: the pin is written ONCE, at open, from the dispatch
               # envelope — never updated afterwards (`upsert_fields([])` below
               # means a duplicate dispatch lands on the existing row and its
@@ -971,6 +992,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
           update :advance do
             accept([
               :current_step,
+              :open_key,
               :outcome,
               :error_kind,
               :wake_at,
@@ -986,6 +1008,53 @@ defmodule Samen.Scopes.Automation.Blueprint do
             argument(:seq, :integer, allow_nil?: false)
             argument(:to, :atom, allow_nil?: false, constraints: [one_of: [:running, :waiting, :succeeded, :failed, :cancelled]])
             change(Samen.Automation.RunMove)
+          end
+
+          # The runs whose time has come, for the `:step_due` scan alone (bypass-authorized below).
+          read :due_scan do
+            pagination(keyset?: true, required?: false)
+            prepare({Samen.Jobs.OverdueHold, due: :wake_at})
+          end
+
+          # What the scan runs. The engine writes in transactions of its own, so this action has none around it.
+          update :wake do
+            accept([])
+            require_atomic?(false)
+            transaction?(false)
+            change(Samen.Automation.RunWake)
+          end
+
+          # A run between two steps stops where it is, goes on, or waits for a later time (ADR-061 §6).
+          update :hold do
+            accept([])
+            require_atomic?(false)
+            change({Samen.Automation.RunHold, do: :hold})
+          end
+
+          update :release do
+            accept([])
+            require_atomic?(false)
+            change({Samen.Automation.RunHold, do: :release})
+          end
+
+          update :postpone do
+            accept([:wake_at])
+            require_atomic?(false)
+            change({Samen.Automation.RunHold, do: :postpone})
+          end
+
+          # The operator's answer to a run that waits more than a day past its time (`Samen.Jobs.Overdue`).
+          update :release_held do
+            accept([])
+            require_atomic?(false)
+            change({Samen.Jobs.HeldChange, due: :wake_at, release: true})
+          end
+
+          update :drop_held do
+            accept([])
+            require_atomic?(false)
+            change({Samen.Jobs.HeldChange, due: :wake_at})
+            change(Samen.Automation.RunDrop)
           end
 
           # The way back to the release before, and forward again (`Samen.Automation.Convert.back/1`, ADR-061 §4).
@@ -1007,7 +1076,36 @@ defmodule Samen.Scopes.Automation.Blueprint do
           identity(:unique_open_key, [:open_key])
         end
 
+        oban do
+          triggers do
+            trigger :step_due do
+              action(:wake)
+              queue(:automation_timers)
+              scheduler_cron("* * * * *")
+              scheduler_module_name(unquote(scheduler_mod))
+              worker_module_name(unquote(worker_mod))
+              read_action(:due_scan)
+              worker_read_action(:due_scan)
+              stream_with(:full_read)
+              actor_persister(:none)
+              max_attempts(3)
+              # The wake holds no lock: of two callers that saw the same run, the move lets one through.
+              lock_for_update?(false)
+              where(expr(^ref(:state) == :waiting and is_nil(^ref(:held_at)) and ^ref(:wake_at) <= now()))
+            end
+          end
+        end
+
         policies do
+          # The `:step_due` scan (no actor) reads every organisation and wakes each run by itself.
+          bypass action([:wake, :due_scan]) do
+            authorize_if(AshOban.Checks.AshObanInteraction)
+          end
+
+          policy action([:wake, :due_scan]) do
+            forbid_if(always())
+          end
+
           # Written EXCLUSIVELY by the kernel pipeline via authorize?: false
           # (RunRecord/Engine/DispatchWorker/Breaker) — never a public write
           # surface. Reads are org-scoped for both planes that consume this log.
