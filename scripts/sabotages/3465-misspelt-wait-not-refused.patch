@@ -1,0 +1,19 @@
+# SABOTAGE: a misspelt wait is not told to the caller
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/advance_test.exs
+# MUST_FAIL: a name it cannot wait for is refused before anything is written
+diff --git a/samen_core/lib/samen/automation/advance.ex b/samen_core/lib/samen/automation/advance.ex
+index ade15643..ba5abd1e 100644
+--- a/samen_core/lib/samen/automation/advance.ex
++++ b/samen_core/lib/samen/automation/advance.ex
+@@ -79,7 +79,7 @@ defmodule Samen.Automation.Advance do
+   @spec take(struct(), non_neg_integer(), String.t(), cause(), keyword()) :: {:ok, struct()} | {:error, reason()}
+   def take(run, seq, outcome, cause, opts) when is_integer(seq) and is_binary(outcome) and cause in @causes do
+     next_job = Keyword.fetch!(opts, :next_job)
+-    known_waits!(opts[:waits] || %{})
++    known_waits!(%{})
+ 
+     with {:ok, wiring} <- wiring(opts),
+          :ok <- seen(run, seq),

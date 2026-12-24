@@ -1,0 +1,19 @@
+# SABOTAGE: a step inherits the person or the time the step before waited for
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/advance_test.exs
+# MUST_FAIL: takes a run from step to step
+diff --git a/samen_core/lib/samen/automation/advance.ex b/samen_core/lib/samen/automation/advance.ex
+index ade15643..c9c6981d 100644
+--- a/samen_core/lib/samen/automation/advance.ex
++++ b/samen_core/lib/samen/automation/advance.ex
+@@ -198,7 +198,7 @@ defmodule Samen.Automation.Advance do
+   defp with_org({:ok, moved}, run), do: {:ok, %{moved | org_id: run.org_id}}
+   defp with_org(error, _run), do: error
+ 
+-  defp waits(state, opts) when state in @open, do: Map.merge(@waits, Map.new(opts[:waits] || %{}))
++  defp waits(state, opts) when state in @open, do: Map.new(opts[:waits] || %{})
+   defp waits(_ended, _opts), do: @waits
+ 
+   defp record(%{transition: transition}, run, moved, move) do
