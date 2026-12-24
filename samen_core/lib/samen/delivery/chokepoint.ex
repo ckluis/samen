@@ -165,24 +165,30 @@ defmodule Samen.Delivery.Chokepoint do
   must never silently let a send through.
   """
   @spec suppressed?(String.t() | nil, String.t() | nil) :: boolean()
-  def suppressed?(org_id, subscriber_id) do
+  def suppressed?(org_id, subscriber_id), do: suppression(org_id, subscriber_id) != {:ok, false}
+
+  @doc """
+  `suppressed?/2` for a caller that can wait: `{:ok, boolean}`, or `{:error, :unavailable}` when the configured check raised.
+  """
+  @spec suppression(String.t() | nil, String.t() | nil) :: {:ok, boolean()} | {:error, :unavailable}
+  def suppression(org_id, subscriber_id) do
     case suppression_module() do
-      nil ->
-        false
-
-      mod ->
-        try do
-          mod.suppressed?(org_id, subscriber_id) == true
-        rescue
-          e ->
-            Logger.warning(
-              "[Delivery.Chokepoint] suppression check RAISED — failing CLOSED " <>
-                "(refusing the send): #{Exception.message(e)}"
-            )
-
-            true
-        end
+      nil -> {:ok, false}
+      mod -> {:ok, mod.suppressed?(org_id, subscriber_id) == true}
     end
+  rescue
+    e ->
+      Logger.warning("[Delivery.Chokepoint] the suppression check RAISED, so the send is refused: #{Exception.message(e)}")
+      {:error, :unavailable}
+  end
+
+  @doc """
+  Would a send for `org_id` reach a configured provider? `opts` as in `send/2`. `decide/3` on the provider `send/2` would resolve.
+  """
+  @spec ready?(String.t() | nil, keyword()) :: boolean()
+  def ready?(org_id, opts \\ []) do
+    {adapter, config} = resolve_provider(org_id, opts[:fallback_adapter], opts[:fallback_config] || %{}) || {nil, %{}}
+    match?({:deliver, _, _}, decide(adapter, config, Keyword.get(opts, :env, :prod)))
   end
 
   defp suppression_module do

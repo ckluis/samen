@@ -70,3 +70,43 @@ org_col = "#{abbrev}_org_id" ; sub_col = "#{abbrev}_subscriber_id" ; act_col = "
 - **−** Verticals relying on the silent stub "delivering" in a non-test env will now see `:blocked` — intended; they must configure `LocalSink` (dev) or a real adapter. Documented as an expected behaviour change.
 - **−** The `api_contract`/marketing test snapshots shift (expected delta), regenerated in the A1 commit.
 - **Operator TODO:** real SMTP/ESP creds + provider integration for `Smtp`/`Api`.
+
+## 7 · Amendment (2026-12-24): a campaign is sent in the background
+
+**The start.** `Campaign.:start_sending` locks the row, checks its state, the template and the segment, and writes the state `:sending`, a
+raised `run`, the audit event and one Oban job in one transaction. `:pause`, `:continue` and `:cancel` are the other three moves
+(`Samen.Marketing.CampaignChange`); each needs the admin role, like every write of a campaign. No other action takes `status` or `sent_at`.
+
+**The job names, it does not carry.** Its arguments are the host's Marketing domain by name, the organisation, the campaign, the run, the step and
+who started it. `Samen.Marketing.Mount.fetch/1` turns the name back into modules, and only for a module that says `use Samen.Scopes.Marketing`. The
+job acts for the organisation: every query is bounded by `org_id`. It does not borrow the rights of the person who pressed the button, so a
+person who leaves the organisation does not stop a campaign that an admin started. A job whose `run` is not the campaign's stops.
+
+**One email per campaign and person.** The segment becomes `Send` rows, a batch at a time; the rows and the place reached are written together, and a
+unique index on campaign and subscriber refuses a second row. Then, for each row, one transaction holds the campaign, checks that it is still being
+sent, takes the row from `:queued` to `:sending`, and reads the subscriber, both suppression lists (the mount's own and the delivery layer's) and the
+consent ledger. The provider is called after the commit. A taken row is never taken again.
+
+| What happens | What follows |
+|---|---|
+| The server dies before the commit | the row is still queued and is sent once |
+| The server dies after the commit | the row ends as failed with `:interrupted`; whether the email arrived is not known, and it is not sent again |
+| Two workers | one of them takes the row (`FOR UPDATE SKIP LOCKED`) |
+| A list or the ledger cannot be read | the row stays queued, the step is tried again |
+| A pause or a cancel | it waits for the open transaction and comes before the next email |
+| The provider asks to wait, or none is configured | nothing left: the row goes back to the queue |
+| Any other answer, a time-out or an exception | the row ends as failed and is not repeated: it may have been an accepted email |
+
+At most once is chosen over at least once: a second copy of a mailing cannot be taken back, and a missing one is counted and shown.
+
+**The end.** `:sent` needs at least one email the provider took. Everything else ends as `:failed` with a reason
+(`Samen.Marketing.Campaigns.failure_reasons/0`): no provider, no template, no segment, nobody in it, nobody reached, ten failures in a row, or a step
+that failed on its last attempt. What is queued then stays queued, and `:continue` goes on with it.
+
+**What the page says.** `Samen.Marketing.Campaigns.progress/2` counts the rows; nothing keeps a counter of its own. A run is stuck when no job is left
+for it, or when nothing has moved for ten minutes although a job should be at work.
+
+**Limits.** The rate is per campaign and holds within one job; two campaigns at the same time have it each. One email to one person
+(`Samen.Web.Marketing.Reads.enqueue_send/3`, `SendWorker`) keeps the semantics of §3. `scheduled_at` stays a plan.
+
+Tests: `samen_core/test/marketing/`, `samen_web/test/samen/web/campaign_send_page_test.exs`.

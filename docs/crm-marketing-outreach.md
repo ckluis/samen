@@ -46,13 +46,12 @@ group (Campaigns · Segments · Leads) with a `marketing_path` attr — every ve
 - **`Samen.Web.Marketing.Reads`** — the read + send layer. Reads campaigns/templates/segments/
   subscribers/events/suppressions through `Mount.resource/2` (host-agnostic). `Subscriber.email`
   resolved through `Samen.Api.PiiResolution` (tenant clear / operator ••••). `enqueue_send/3`
-  enforces consent/suppression, `send_campaign_to_segment/6` + `send_to_subscribers/6` fan out
-  per-recipient with a visible result, `add_subscriber/3` enrolls a CRM contact (refuses a
+  enforces consent/suppression, `send_to_subscribers/6` fans out per-recipient with a visible
+  result (a campaign goes to its segment in the background, ADR-014 §7), `add_subscriber/3` enrolls a CRM contact (refuses a
   masked email).
 - **`CampaignsLive` / `CampaignLive` / `SegmentsLive` / `LeadsLive`** + a shared
   `Samen.Web.Marketing.Live` (sidebar + plane note). Compose page: template + segment selects,
-  "Send to segment", per-recipient result pills ("queued" / "suppressed — skipped"),
-  email_event count pills, a recipients list (email PiiResolution-resolved).
+  "Send to segment", the counts and reasons of the campaign's emails, email_event count pills, a recipients list (email PiiResolution-resolved).
 - **`Samen.Web.CRM.Reads.leads/3`** — the leads lens read (contacts filtered by
   `custom["lifecycle_stage"]`, PII-resolved). `contacts/2` now selects `:custom`.
 

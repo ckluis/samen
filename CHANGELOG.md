@@ -11,6 +11,28 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: a campaign is sent in the background
+
+- An admin starts a campaign on its page and can leave. A job on the new queue `:campaigns` queues one email for each subscriber of the
+  segment and sends them, a batch at a time. The state of the campaign, its audit event and the job are written in one transaction, so a
+  restart of the server does not lose or repeat the start (`Samen.Marketing.Campaigns`).
+- A person gets at most one email of a campaign. The database holds one row per campaign and subscriber, and an email leaves the queue
+  before the mail provider is called and never goes back unless the provider says that it did not take it. When a server dies in between,
+  nobody knows whether the email arrived: it is counted as interrupted and is not sent again.
+- The suppression list, the subscription and the consent ledger are read for each email when it is about to go. When they cannot be read,
+  the email stays queued.
+- Pause, Continue and Cancel stand on the page. They stop the next email; one the provider is taking at that moment still goes.
+- Without a mail provider the campaign ends as failed with that reason, never as sent. So does one whose provider fails ten times in a row,
+  whose template or segment is gone, or that reached nobody. Continue goes on with what is still queued.
+- The page counts the rows: queued, sent, refused and failed, with the reasons, and says when a run is stuck.
+- `config :samen_core, Samen.Marketing.Campaigns, batch_size: 100, per_minute: 600` sets the size of a batch and how many emails of one
+  campaign leave in a minute. Another kind of value stops the start of the app.
+- `status` and `sent_at` of a campaign are no longer input of `create` and `update`: the four actions `:start_sending`, `:pause`,
+  `:continue` and `:cancel` and the job set them. `Samen.Web.Marketing.Reads.send_campaign_to_segment/7` is gone; call
+  `Samen.Marketing.Campaigns.start/4`.
+- Not part of it: sending at `scheduled_at`, repeating a failed email, and an unsubscribe link in the text.
+- An existing app that mounts `Samen.Scopes.Marketing` needs a migration: step D46 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: what the AI calls of an organisation cost
 
 - `/operator/agents/:org_id` shows the cost of an organisation's AI calls over the last 30 days: in total, per agent and per day. A call

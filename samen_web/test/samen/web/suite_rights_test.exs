@@ -8,7 +8,8 @@ defmodule Samen.Web.SuiteRightsTest do
   alias Samen.Policy.Rights
 
   # mounted by samen_core's fixtures only
-  @elsewhere ~w(Lead Location Reminder Vendor)
+  @elsewhere ~w(ApiKey Approval AuthToken Credential FeatureFlag File Invitation Lead Location LoginFailure Membership Notification
+                NotificationPreference Org Reminder Role SearchIndex Session User UserIdentity Vendor Webhook)
 
   test "the list says which role each action of a mounted resource needs" do
     listed = Rights.listed()

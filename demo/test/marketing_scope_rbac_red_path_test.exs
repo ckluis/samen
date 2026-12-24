@@ -146,8 +146,7 @@ defmodule Demo.MarketingScopeRbacRedPathTest do
              Campaign
              |> Ash.Changeset.for_create(:create, %{
                name: "Admin Campaign",
-               org_id: org.id,
-               status: :draft
+               org_id: org.id
              })
              |> Ash.create(actor: admin.actor, authorize?: true)
 

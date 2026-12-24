@@ -46,8 +46,17 @@
 
 == Campaign
   any: archived read
-  admin: archive create destroy destroy_permanently restore update
+  admin: archive cancel continue create destroy destroy_permanently pause restore start_sending update
   archived_at by: the framework
+  status by: start_sending pause continue cancel
+  sent_at by: the framework
+  template_id by: start_sending
+  segment_id by: start_sending
+  run by: the framework
+  started_at by: the framework
+  audience_after by: the framework
+  audience_read_at by: the framework
+  failure_reason by: the framework
 
 == ChatDisclosureSetting
   any: read
@@ -287,7 +296,7 @@
 
 == Run
   any: read
-  nobody: advance begin_step finalize record start
+  nobody: advance begin_step drop_held due_scan event_seen finalize hold park postpone record release release_held start unpark wake
 
 == Samen.AI.Agent.FoldSource
   any: read
@@ -334,6 +343,50 @@
   any: read
   admin: approve reject
   nobody: cancel open
+
+== Samen.Scopes.Identity.ApiKey
+  any: read
+  admin: create destroy revoke update
+  nobody: mark_used
+
+== Samen.Scopes.Identity.AuthToken
+  nobody: consume create destroy read update
+
+== Samen.Scopes.Identity.Credential
+  nobody: create destroy read update
+
+== Samen.Scopes.Identity.Invitation
+  any: read reveal_invitation
+  admin: create destroy revoke
+  nobody: accept create_for_account expire update
+
+== Samen.Scopes.Identity.LoginFailure
+  nobody: create destroy read update
+
+== Samen.Scopes.Identity.Membership
+  any: api_read read
+  admin: create destroy update
+
+== Samen.Scopes.Identity.Org
+  any: api_read create read
+  admin: update
+  owner: destroy
+  nobody: open_account
+
+== Samen.Scopes.Identity.Role
+  any: read
+  admin: create destroy update
+
+== Samen.Scopes.Identity.Session
+  nobody: create destroy read revoke touch update
+
+== Samen.Scopes.Identity.User
+  any: api_read read reveal_user update
+  member: destroy
+  admin: create
+
+== Samen.Scopes.Identity.UserIdentity
+  nobody: create destroy read update
 
 == Samen.Scopes.Primitives.FeatureFlag
   any: archived read
@@ -387,6 +440,9 @@
   sent_at by: the framework
   idempotency_key by: the framework
   provider_message_id by: the framework
+  run by: the framework
+  taken_at by: the framework
+  reason by: the framework
 
 == SeoMeta
   any: archived read
@@ -454,7 +510,7 @@
   breached by: the framework
 
 == Transition
-  any: read
+  any: read reveal_transition
   nobody: record
 
 == Usage
@@ -485,5 +541,5 @@
 
 == Workflow
   any: read
-  admin: create destroy update
+  admin: create destroy rearm update
   nobody: dispatch_due drop_held operator_kill operator_rearm release_held scan_due

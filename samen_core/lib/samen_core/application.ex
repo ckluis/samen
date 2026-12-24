@@ -51,6 +51,7 @@ defmodule SamenCore.Application do
 
     # The MCP server's per-key counters (ETS owner). A configured limit outside its range stops the boot here.
     _ = Samen.AI.Mcp.RateLimit.validate!()
+    _ = Samen.Marketing.Campaigns.config!()
     mcp_children = [Samen.AI.Mcp.RateLimit]
 
     children =
