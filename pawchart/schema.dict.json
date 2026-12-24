@@ -619,9 +619,6 @@
         }
       ],
       "resource": "PawChart.Billing.Invoice",
-      "synonyms": [
-        "bill"
-      ],
       "table_name": "pbi_invoice"
     },
     {
@@ -2439,9 +2436,6 @@
         }
       ],
       "resource": "PawChart.Operator.Invoice",
-      "synonyms": [
-        "bill"
-      ],
       "table_name": "pmi_invoice"
     },
     {
