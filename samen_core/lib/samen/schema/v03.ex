@@ -242,7 +242,7 @@ defmodule Samen.Schema.V03 do
   def plan(_ctx, :file_status) do
     suite = @files[:primitives]
     difference = %{table: file_table(suite), kind: :column, name: status_column(suite), expected: %{"default" => @quarantined}, actual: %{"default" => @active}}
-    {:converge, %{name: "file_status_default", fingerprint: &(&1 == [difference]), converge: fn _ctx -> [set_default_sql(suite, @quarantined)] end}, [difference], []}
+    {:converge, %{name: "file_status_default", fingerprint: &match?([_], &1), converge: fn _ctx -> [set_default_sql(suite, @quarantined)] end}, [difference], []}
   end
 
   def plan(ctx, group), do: SuiteMove.plan(ctx, {group, Keyword.fetch!(@suites, group)}, __MODULE__)

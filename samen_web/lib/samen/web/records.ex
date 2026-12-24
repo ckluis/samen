@@ -63,9 +63,8 @@ defmodule Samen.Web.Records do
   @spec resource(Mount.t() | nil) :: {:ok, module()} | {:error, :unknown_resource}
   def resource(%Mount{} = mount) do
     module = Mount.label(mount, :records_resource, nil)
-    module = if is_atom(module) and not is_nil(module), do: Samen.Suite.Names.current(module)
 
-    if module != nil and servable?(module, mount),
+    if is_atom(module) and not is_nil(module) and servable?(module, mount),
       do: {:ok, module},
       else: {:error, :unknown_resource}
   end

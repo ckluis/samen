@@ -22,6 +22,11 @@ defmodule Samen.Suite.IdentityTest do
       assert mods.credential == Suite.Credential
       assert Map.values(Map.delete(mods, :repo)) |> Enum.all?(&(&1 |> Module.split() |> Enum.drop(-1) |> Module.concat() == Suite))
 
+      before = Application.get_env(:samen_core, :operator_plane)
+      Application.put_env(:samen_core, :operator_plane, org: Driftwood.Operator.Org, plan: Driftwood.Operator.Plan)
+      on_exit(fn -> if before, do: Application.put_env(:samen_core, :operator_plane, before), else: Application.delete_env(:samen_core, :operator_plane) end)
+      assert Samen.OperatorPlane.resources() == %{org: Suite.Org, plan: Driftwood.Operator.Plan}
+
       # another namespace of the same app is its own
       assert Names.resource(Driftwood.Freight, Org) == Driftwood.Freight.Org
     end

@@ -205,23 +205,27 @@ defmodule Samen.Schema.IdentityMoveTest do
       assert stamp() == [[2]]
     end
 
-    for {table, index, columns} <- [
-          {"dos_session", "dos_session_dos_token_digest_index", "dos_token_digest"},
-          {"doc_credential", "doc_credential_doc_email_bidx_index", "doc_email_bidx"},
-          {"dot_auth_token", "dot_auth_token_dot_token_digest_index", "dot_token_digest"},
-          {"don_invitation", "don_invitation_don_token_digest_index", "don_token_digest"},
-          {"doi_user_identity", "doi_user_identity_doi_provider_doi_provider_uid_index", "doi_provider, doi_provider_uid"},
-          {"dol_login_failure", "dol_login_failure_dol_key_kind_dol_key_value_index", "dol_key_kind, dol_key_value"}
-        ] do
-      test "a table that lacks the unique index sign-in rests on is refused: #{index}" do
-        upgrade_steps()
-        q("DROP INDEX #{unquote(index)}")
-        assert_raise AdoptionError, ~r/#{unquote(index)}/, fn -> move() end
+    test "a table that lacks a unique index sign-in rests on is refused by name, whichever index it is" do
+      upgrade_steps()
 
-        q("CREATE UNIQUE INDEX #{unquote(index)} ON #{unquote(table)} (#{unquote(columns)})")
-        move()
-        assert stamp() == [[2]]
+      for {table, index, columns} <- [
+            {"dos_session", "dos_session_dos_token_digest_index", "dos_token_digest"},
+            {"doc_credential", "doc_credential_doc_email_bidx_index", "doc_email_bidx"},
+            {"dot_auth_token", "dot_auth_token_dot_token_digest_index", "dot_token_digest"},
+            {"dok_api_key", "dok_api_key_token_digest_uidx", "dok_token_digest"},
+            {"don_invitation", "don_invitation_don_token_digest_index", "don_token_digest"},
+            {"doi_user_identity", "doi_user_identity_doi_provider_doi_provider_uid_index", "doi_provider, doi_provider_uid"},
+            {"dol_login_failure", "dol_login_failure_dol_key_kind_dol_key_value_index", "dol_key_kind, dol_key_value"}
+          ] do
+        q("DROP INDEX #{index}")
+        assert_raise AdoptionError, ~r/#{index}/, fn -> move() end
+        assert stamp() == [[1]]
+        q("CREATE UNIQUE INDEX #{index} ON #{table} (#{columns})")
       end
+
+      # POSITIVE CONTROL: with all of them it moves
+      move()
+      assert stamp() == [[2]]
     end
 
     test "rolling back keeps every table, row and index, and the app's own modules read them" do
