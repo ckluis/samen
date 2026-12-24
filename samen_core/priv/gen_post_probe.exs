@@ -16,6 +16,8 @@
 #   3. `mix samen.gen.resource --scope Crm --resource Widget --abbrev <abc> --description "…"` — emits the
 #      Tier-0 resource + its migration + the abbrev reservation + the FOUR G26 test files
 #      + the per-resource anti-tautology probe, wired into the Crm domain.
+#   3f. `mix samen.gen.scope --workflows` adds the framework's workflows: before it the app has no page and no scan of them,
+#      after it both, and the emitted test runs a workflow to its decision with step 4's gate.
 #   4. Re-dump `schema.dict.json` (the drift baseline now includes the new table — the same
 #      commit-the-baseline step a human does), then run the app's FULL `ci.sh`: it migrates
 #      (picks up the new migration), runs the WHOLE verifier gate (catalog_parity /
@@ -460,6 +462,31 @@ try do
   IO.puts("fields: gen.resource wrote Crm.Client and Crm.Bill (a field of every type); gen.field added eight fields, two of them")
   IO.puts("        required, and refused a required one on a table with entries and an e-mail address in clear.")
 
+  # --- 3f. gen.scope --workflows: the framework's workflows, which gen.app leaves out ---------------
+  # An app made without them has no page and no scan of theirs; the same question after the command finds both. The emitted
+  # test, in which the creation of a record starts a workflow that runs to its decision and to its end, runs with ci.sh below.
+  mounted! = fn ->
+    script = """
+    paths = for %{path: "/automation" <> _ = path} <- #{module}Web.Router.__routes__(), do: path
+    opts = Samen.Jobs.install_defaults(repo: #{module}.Repo, plugins: [Oban.Plugins.Pruner])
+    {_, cron} = List.keyfind(opts[:plugins], Oban.Plugins.Cron, 0)
+    scans = for entry <- cron[:crontab], inspect(elem(entry, 1)) =~ "#{module}.Automation.", do: entry
+    IO.puts("WORKFLOWS pages=\#{paths != []} scans=\#{scans != []}")
+    """
+
+    run!.(["run", "--no-start", "-e", script], "could not ask the app for its workflow pages and scans.")
+  end
+
+  unless mounted!.() =~ "WORKFLOWS pages=false scans=false", do: halt.(1, "FAIL: an app made without workflows has a page or a scan of theirs.")
+
+  app_lines = fn -> for f <- Path.wildcard(Path.join(app_dir, "{lib,priv/repo,config,test}/**/*.{ex,exs}")), reduce: 0, do: (n -> n + length(String.split(File.read!(f), "\n")) - 1) end
+  lines_before = app_lines.()
+  run!.(["samen.gen.scope", "--workflows"], "`mix samen.gen.scope --workflows` did not succeed.")
+  IO.puts("workflows: the command added #{app_lines.() - lines_before} lines, #{length(String.split(File.read!(Path.join(app_dir, "test/workflows_test.exs")), "\n")) - 1} of them the test.")
+
+  unless mounted!.() =~ "WORKFLOWS pages=true scans=true", do: halt.(1, "FAIL: `mix samen.gen.scope --workflows` did not add the pages and the scans.")
+  refused!.(["samen.gen.scope", "--workflows"], "mounts Automation already", "the workflows were added twice.")
+
   # --- 4. re-dump the drift baseline (includes the new table), then run FULL ci.sh -----
   # compile first so catalog.dump sees the new resource; then re-baseline schema.dict.json
   # (the human's "commit the baseline" step), then the app's own ci.sh migrates + gates.
@@ -493,7 +520,7 @@ try do
   # skipped). ci.sh runs `mix test`; confirm the modules were loaded by re-running JUST
   # them and asserting 0 failures.
   {t_out, t_code} =
-    mix.(app_dir, ["test" | four_files ++ [live_smoke_file] ++ field_tests])
+    mix.(app_dir, ["test" | four_files ++ [live_smoke_file, "test/workflows_test.exs"] ++ field_tests])
 
   if t_code != 0 do
     IO.puts(t_out)

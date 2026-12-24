@@ -15,30 +15,63 @@ defmodule Mix.Tasks.Samen.Gen.Scope do
 
       mix samen.gen.scope --scope Crm [--app-dir /path/to/app]
 
+      mix samen.gen.scope --workflows [--app-dir /path/to/app]
+
   Options:
 
-    * `--scope`   (required) — the scope base name, e.g. `Crm` (module `<App>.Crm`).
+    * `--scope`   (required without `--workflows`) — the scope base name, e.g. `Crm` (module `<App>.Crm`).
+    * `--workflows` — instead of a scope of your own, the workflows of the framework (ADR-061): the domain `<App>.Automation`, its
+      config, one migration, the pages under `/automation` and a test in which a workflow runs to its decision
+      (`Samen.Gen.Workflows`). `mix samen.gen.app` leaves them out; this adds them to a new app or an old one. An app that mounts
+      Automation already is refused.
     * `--app-dir` (optional) — the existing app root. Defaults to the current directory.
   """
 
   use Mix.Task
 
-  alias Samen.Gen.Post
+  alias Samen.Gen.{Post, Workflows}
 
-  @switches [scope: :string, app_dir: :string]
+  @switches [scope: :string, workflows: :boolean, app_dir: :string]
 
   @impl Mix.Task
   def run(argv) do
     opts = Samen.Gen.Args.parse!("samen.gen.scope", argv, @switches)
+    app_dir = Path.expand(opts[:app_dir] || File.cwd!())
 
+    cond do
+      !opts[:workflows] -> scope(opts, app_dir)
+      opts[:scope] -> Mix.raise("mix samen.gen.scope: give --scope or --workflows, not both")
+      true -> workflows(app_dir)
+    end
+  end
+
+  defp workflows(app_dir) do
+    plan = Workflows.plan!(app_dir)
+    Workflows.reserve_abbrevs!(plan)
+    written = Workflows.apply!(plan)
+
+    Mix.shell().info("""
+    samen.gen.scope --workflows: wrote #{Enum.map_join(written, ", ", &Path.relative_to(&1, app_dir))}.
+
+    Next, in the app:
+
+        mix ecto.migrate
+        mix samen.catalog.dump --output schema.dict.json
+        mix test test/workflows_test.exs
+
+    An admin makes a workflow at /automation. `event_resources` in config/config.exs says which resources can start one.
+    """)
+
+    :ok
+  end
+
+  defp scope(opts, app_dir) do
     scope =
       case Keyword.get(opts, :scope) do
         nil -> Mix.raise("mix samen.gen.scope: missing required --scope")
         "" -> Mix.raise("mix samen.gen.scope: --scope may not be empty")
         val -> val
       end
-
-    app_dir = Keyword.get(opts, :app_dir) || File.cwd!()
 
     spec = Post.build_scope_spec(app_dir: app_dir, scope: scope)
 
