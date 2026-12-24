@@ -972,8 +972,8 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         # F3.5 same-org FK: a suppression row may only reference a same-org subscriber.
         # F3 (Unit 6 carry): `notes` is a TENANT free-text column (outside the vault's
         # crypto-shred guarantee — docs/free-text-pii-residue.md). `Samen.Pii.FreeTextScan`
-        # is the write-boundary chokepoint: a note that is ITSELF a bare email/SSN/phone
-        # shape is REFUSED at `before_action` (fail-closed) before any row lands. Every
+        # is the write-boundary chokepoint: a note that holds an e-mail address or a phone number
+        # is REFUSED at `before_action` (fail-closed) before any row lands. Every
         # marketing mount inherits this at 0 authored LOC (framework-first).
         changes do
           change({Samen.Policy.SameOrgFk, relationships: [:subscriber]})

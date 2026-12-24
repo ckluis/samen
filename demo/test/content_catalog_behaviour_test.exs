@@ -172,7 +172,7 @@ defmodule Demo.ContentCatalogBehaviourTest do
     for {resource, first, second} <- [{Page, %{title: "A"}, %{title: "B"}}, {Post, %{title: "A"}, %{title: "B"}}, {Block, %{name: "A"}, %{name: "B"}}] do
       version = Module.concat(resource, Version)
       assert resource_text(resource) =~ "Every change is kept as a version"
-      assert resource_text(version) =~ "one row for each create, update and archive"
+      assert resource_text(version) =~ "one row for each create, update, archive and delete"
       assert described(version, "version_action_type") =~ "archiving counts as a destroy"
       assert described(version, "version_source_id") || related(version, "version_source") =~ "The record whose history this is"
 
