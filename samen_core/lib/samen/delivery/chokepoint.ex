@@ -187,7 +187,7 @@ defmodule Samen.Delivery.Chokepoint do
   """
   @spec ready?(String.t() | nil, keyword()) :: boolean()
   def ready?(org_id, opts \\ []) do
-    {adapter, config} = resolve_provider(org_id, opts[:fallback_adapter], opts[:fallback_config] || %{}) || {nil, %{}}
+    {adapter, config} = resolve_provider(org_id, opts[:fallback_adapter], Keyword.get(opts, :fallback_config, %{})) || {nil, %{}}
     match?({:deliver, _, _}, decide(adapter, config, Keyword.get(opts, :env, :prod)))
   end
 

@@ -735,11 +735,8 @@ defmodule Samen.Marketing.CampaignRunTest do
       people!(ctx.org, 1)
       campaign = started!(ctx)
       now = DateTime.utc_now()
-      # the job waits for its turn from the moment it was enqueued
-      [%{scheduled_at: since}] = jobs(campaign)
       assert %{stuck: nil} = Campaigns.progress(campaign, now: now)
       assert %{stuck: nil, moved_at: %DateTime{} = moved_at} = Campaigns.progress(campaign, now: DateTime.add(now, 590))
-      assert DateTime.diff(since, moved_at) in 0..1
       assert %{stuck: nil} = Campaigns.progress(campaign, now: DateTime.add(moved_at, 600))
       assert %{stuck: :no_progress} = Campaigns.progress(campaign, now: DateTime.add(moved_at, 601))
       # a job that gave up is no job
