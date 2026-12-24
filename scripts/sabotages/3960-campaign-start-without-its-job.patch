@@ -1,0 +1,19 @@
+# SABOTAGE: Starting a campaign sets the state and enqueues no job
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/campaign_run_test.exs
+# MUST_FAIL: writes the state, the audit event and one job together
+diff --git a/samen_core/lib/samen/marketing/campaign_change.ex b/samen_core/lib/samen/marketing/campaign_change.ex
+index 76d1945f..14bccccc 100644
+--- a/samen_core/lib/samen/marketing/campaign_change.ex
++++ b/samen_core/lib/samen/marketing/campaign_change.ex
+@@ -130,7 +130,7 @@ defmodule Samen.Marketing.CampaignChange do
+     })
+   end
+ 
+-  defp enqueue(mount, campaign, org_id, move, actor_id) when move in [:start_sending, :continue] do
++  defp enqueue(mount, campaign, org_id, move, actor_id) when move in [:continue] do
+     %{mount: Mount.name(mount), org_id: org_id, campaign_id: campaign.id, run: campaign.run, step: 0, actor_id: actor_id}
+     |> CampaignWorker.new()
+     |> Oban.insert()

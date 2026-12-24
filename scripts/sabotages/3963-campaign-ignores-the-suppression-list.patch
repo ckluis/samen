@@ -1,0 +1,19 @@
+# SABOTAGE: The campaign's job does not ask the suppression list of the mount
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/campaign_run_test.exs
+# MUST_FAIL: stops the email of that person and no other
+diff --git a/samen_core/lib/samen/marketing/campaign_run.ex b/samen_core/lib/samen/marketing/campaign_run.ex
+index 67b39922..310d435b 100644
+--- a/samen_core/lib/samen/marketing/campaign_run.ex
++++ b/samen_core/lib/samen/marketing/campaign_run.ex
+@@ -285,7 +285,7 @@ defmodule Samen.Marketing.CampaignRun do
+       |> Ash.read_one!(authorize?: false)
+ 
+     with {:ok, subscriber} <- subscribed(subscriber),
+-         {:ok, false} <- on_list(ref, subscriber_id),
++
+          {:ok, false} <- Chokepoint.suppression(ref.org_id, subscriber_id),
+          {:ok, consent} when consent != :withdrawn <- Consent.state_result(ref.mount.consent_event, ref.org_id, subscriber_id) do
+       {:ok, subscriber}

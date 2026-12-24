@@ -1,0 +1,19 @@
+# SABOTAGE: The campaign is not held while an email is taken
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/campaign_two_workers_test.exs
+# MUST_FAIL: a pause cannot come between the check of the campaign and the taking of the email
+diff --git a/samen_core/lib/samen/marketing/campaign_run.ex b/samen_core/lib/samen/marketing/campaign_run.ex
+index 67b39922..116976a2 100644
+--- a/samen_core/lib/samen/marketing/campaign_run.ex
++++ b/samen_core/lib/samen/marketing/campaign_run.ex
+@@ -253,7 +253,7 @@ defmodule Samen.Marketing.CampaignRun do
+   @spec take(ref(), String.t()) :: {:ok, {:send, Ash.Resource.record()} | :refused | :gone} | {:error, :stopped | :lists_unreadable}
+   def take(ref, id) do
+     in_transaction(ref, fn ->
+-      running!(ref, :share)
++      running!(ref, nil)
+       %{repo: repo, send: sends} = ref.mount
+ 
+       row =
