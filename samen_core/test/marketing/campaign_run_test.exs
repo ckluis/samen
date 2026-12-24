@@ -102,8 +102,16 @@ defmodule Samen.Marketing.CampaignRunTest do
     Repo.all(from(j in Oban.Job, where: j.queue == "campaigns" and j.state in ^states and fragment("?->>'campaign_id'", j.args) == ^campaign.id, order_by: j.id))
   end
 
-  # Run every job of the queue, and those they enqueue. A job that waits or failed is left where it is.
-  defp run_jobs, do: Oban.drain_queue(queue: :campaigns, with_recursion: true)
+  # Run every job of the queue, and those they enqueue. A job that waits or failed is left where it is. No campaign of these
+  # tests needs a hundred steps; one that does goes round in circles.
+  defp run_jobs(round \\ 1) do
+    %{success: done} = Oban.drain_queue(queue: :campaigns)
+    cond do
+      done == 0 -> :ok
+      round == 100 -> flunk("the jobs of the campaign do not end")
+      true -> run_jobs(round + 1)
+    end
+  end
 
   defp stored(campaign), do: Repo.get!(Campaign, campaign.id)
   defp sends(campaign), do: Repo.all(from(s in Send, where: s.campaign_id == ^campaign.id, order_by: s.id))
@@ -205,8 +213,8 @@ defmodule Samen.Marketing.CampaignRunTest do
 
       assert %{status: :sent, sent_at: %DateTime{}, audience_read_at: %DateTime{}, failure_reason: nil} = stored(campaign)
       assert numbers(campaign) == %{queued: 0, sending: 0, sent: 5, refused: 0, failed: 0}
-      # a batch of two is a job: the audience, three batches and the end
-      assert length(jobs(campaign, ["completed"])) == 5
+      # a batch of two is a job: three of the audience, three that send and the end
+      assert length(jobs(campaign, ["completed"])) == 7
 
       for row <- sends(campaign) do
         assert %{status: :delivered, run: 1, sent_at: %DateTime{}, taken_at: %DateTime{}, provider_message_id: "msg-" <> _} = row
@@ -262,14 +270,14 @@ defmodule Samen.Marketing.CampaignRunTest do
       assert length(sends(campaign)) == 3
     end
 
-    test "a step ends when its time is over, and the next one goes on where it stopped", ctx do
+    test "a step reads one batch of the segment, and ends when its time is over; the next one goes on where it stopped", ctx do
       people!(ctx.org, 2)
       config(batch_size: 1)
       campaign = started!(ctx)
 
-      # one page for each step: a person, a person, and the empty page that ends the segment
+      # a person, a person, and the empty batch that ends the segment
       for {rows, read?} <- [{1, false}, {2, false}, {2, true}] do
-        assert {:next, 0} = step(campaign, %{budget: 0})
+        assert {:next, 0} = step(campaign)
         assert length(sends(campaign)) == rows
         assert (stored(campaign).audience_read_at != nil) == read?
       end

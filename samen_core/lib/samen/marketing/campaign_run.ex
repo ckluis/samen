@@ -2,8 +2,8 @@ defmodule Samen.Marketing.CampaignRun do
   @moduledoc """
   What a campaign's job does (ADR-014 §7). `Samen.Marketing.CampaignWorker` calls `step/1` until nothing is queued.
 
-  First the audience: the subscribers of the segment, in the order of their ids, become queued `Send` rows, one step's worth at a
-  time. The rows and the place reached are written together, and the database refuses a second row for the same person.
+  First the audience: the subscribers of the segment, in the order of their ids, become queued `Send` rows, one batch in each
+  step. The rows and the place reached are written together, and the database refuses a second row for the same person.
 
   Then the sending. For each row, `take/2` does in one transaction what decides whether an email goes: the campaign is still sending
   in this run (its row is held, so a pause waits for the transaction and comes before the next email), the row is still queued, and
@@ -56,7 +56,7 @@ defmodule Samen.Marketing.CampaignRun do
          {:ok, content} <- content(ref, campaign) do
       if campaign.audience_read_at,
         do: send_batch(ref, content, config),
-        else: read_audience(ref, config, deadline(ref))
+        else: read_audience(ref, config)
     else
       :stopped -> :ok
       {:stop, reason} -> stop(ref, reason)
@@ -127,10 +127,9 @@ defmodule Samen.Marketing.CampaignRun do
 
   # -- the audience ---------------------------------------------------------------------------------------------------
 
-  defp read_audience(ref, config, deadline) do
+  defp read_audience(ref, config) do
     case in_transaction(ref, fn -> audience_page(ref, config.batch_size) end) do
-      {:ok, :more} -> if in_time?(deadline), do: read_audience(ref, config, deadline), else: {:next, 0}
-      {:ok, :done} -> {:next, 0}
+      {:ok, _count} -> {:next, 0}
       {:error, :stopped} -> :ok
       {:error, {:stop, reason}} -> stop(ref, reason)
     end
@@ -174,7 +173,7 @@ defmodule Samen.Marketing.CampaignRun do
     done? = length(ids) < size
     set = [updated_at: now] ++ if(ids == [], do: [], else: [audience_after: List.last(ids)]) ++ if(done?, do: [audience_read_at: now], else: [])
     repo.update_all(from(c in ref.mount.campaign, where: c.id == ^campaign.id), set: set)
-    if done?, do: :done, else: :more
+    length(ids)
   end
 
   @doc "The state of the subscribers a segment means: its rule, and `:active` when the rule says nothing known."
