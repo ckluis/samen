@@ -1223,14 +1223,16 @@ defmodule Journey.Steps do
     submit(:owner, form, %{"typed" => "ERASE"}, form.action) |> redirect!(&(&1 =~ "status=wrong_words"))
     submit(:owner, form, %{"typed" => "ERASE " <> String.slice(id, -8, 8)}, form.action) |> redirect!(&(&1 =~ "status=asked"))
 
-    # the app's own background queue does it; "complete" is what a development key directory, which nothing backs up, says
-    done =
-      Enum.find_value(1..60, fn _ ->
-        r = Http.get(:owner, "/settings/privacy/erasures") |> status!(200) |> has_raw!(id)
-        if r.body =~ "<strong>complete</strong>", do: r, else: Process.sleep(500) && nil
-      end)
+    Http.get(:owner, "/settings/privacy/erasures") |> status!(200) |> has_raw!(id) |> has_text!("waits for its turn")
 
-    done || fail!("GET /settings/privacy/erasures: the erasure of the teammate was not done within 30 seconds")
+    # The app runs in the test environment, whose queues do not run by themselves: this runs what is due in the queue, once.
+    case Oban.drain_queue(queue: :erasure) do
+      %{success: 1, failure: 0} -> :ok
+      other -> fail!("the queue :erasure did not do the one erasure asked for: #{inspect(other)}")
+    end
+
+    # nothing backs up the key directory of a development or test build, so the erasure is complete at once
+    Http.get(:owner, "/settings/privacy/erasures") |> status!(200) |> has_raw!("<strong>complete</strong>")
     Http.get(:owner, path) |> status!(200) |> lacks_text!(mate.email)
     ctx
   end
