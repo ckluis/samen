@@ -43,6 +43,10 @@ defmodule Samen.Automation do
   @spec run_module(keyword()) :: module() | nil
   def run_module(opts \\ []), do: opt(opts, :run_module)
 
+  @doc "The host's materialized `Automation.Transition` resource, the history of the runs (ADR-061 §6), or `nil`."
+  @spec transition_module(keyword()) :: module() | nil
+  def transition_module(opts \\ []), do: opt(opts, :transition_module)
+
   @doc "The configured loop depth cap (ADR-039 §4.7 guard 2). Default 3."
   @spec max_depth() :: non_neg_integer()
   def max_depth, do: Application.get_env(:samen_core, :automation_max_depth, 3)

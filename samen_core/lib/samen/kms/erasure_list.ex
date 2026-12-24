@@ -4,7 +4,8 @@ defmodule Samen.Kms.ErasureList do
 
   An entry says that a subject was erased and when: `subject_id`, `outcome` (of the latest completed report in
   `era_erasure_report`, or `pending` for an erasure that was started and has not completed), `recorded_at` and the
-  `attestation_id` of the destroyed key, when there was one. No name, address or other field value is in it.
+  `attestation_id` of the destroyed key, when there was one. A key that the managed key store destroyed in that database, while the
+  erasure has no completed report there, is an entry too: a restore brings that key back. No name, address or other field value is in it.
 
   ## The file
 
@@ -23,6 +24,7 @@ defmodule Samen.Kms.ErasureList do
 
   alias Samen.Erasure.Report
   alias Samen.Kms
+  alias Samen.Kms.SubjectKeyRow
 
   # the outcomes of a completed erasure (`Samen.Erasure`), and the resume marker of one that has not completed
   @completed ["shredded", "already_shredded", "absent", "key_lost"]
@@ -55,7 +57,25 @@ defmodule Samen.Kms.ErasureList do
   end
 
   # A completed erasure deletes its marker, so a marker beside a completed report is a later attempt: both are entries.
-  defp entries(repo), do: latest(repo, @completed) ++ latest(repo, [@pending])
+  defp entries(repo) do
+    completed = latest(repo, @completed)
+    completed ++ tombstones(repo, MapSet.new(completed, & &1.subject_id)) ++ latest(repo, [@pending])
+  end
+
+  defp tombstones(repo, reported) do
+    if table?(repo, "kms_subject_key") do
+      query =
+        from(k in SubjectKeyRow,
+          where: k.state == "shredded",
+          order_by: k.subject_id,
+          select: %{subject_id: k.subject_id, outcome: "shredded", recorded_at: k.destroyed_at, attestation_id: k.attestation_id}
+        )
+
+      Enum.reject(repo.all(query), &MapSet.member?(reported, &1.subject_id))
+    else
+      []
+    end
+  end
 
   defp latest(repo, outcomes) do
     repo.all(

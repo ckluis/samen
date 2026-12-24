@@ -1,0 +1,19 @@
+# SABOTAGE: the export of the erasure list is on by default
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_erasure_list_export_test.exs
+# MUST_FAIL: nothing is scheduled and nothing is written until a place is configured
+diff --git a/samen_core/lib/samen/kms/erasure_list/export_worker.ex b/samen_core/lib/samen/kms/erasure_list/export_worker.ex
+index b2f9ac7c..e0962a50 100644
+--- a/samen_core/lib/samen/kms/erasure_list/export_worker.ex
++++ b/samen_core/lib/samen/kms/erasure_list/export_worker.ex
+@@ -24,7 +24,7 @@ defmodule Samen.Kms.ErasureList.ExportWorker do
+ 
+   @doc "The schedule for `Samen.Jobs.default_crontab/0`: empty until a storage is configured."
+   @spec crontab() :: [{String.t(), module()}]
+-  def crontab, do: if(storage(), do: [{Keyword.get(config(), :cron, @hourly), __MODULE__}], else: [])
++  def crontab, do: if(true, do: [{Keyword.get(config(), :cron, @hourly), __MODULE__}], else: [])
+ 
+   @impl Oban.Worker
+   def perform(%Oban.Job{scheduled_at: at}) do

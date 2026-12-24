@@ -240,6 +240,7 @@ defmodule Samen.AbbrevRegistryTest do
                  "drm" => "Driftwood.Automation.Reminder",
                  "des" => "Driftwood.Automation.Escalation",
                  "dru" => "Driftwood.Automation.Run",
+                 "dtr" => "Driftwood.Automation.Transition",
                  # T79 (spec §I6): the new `CsatSurveyToken` resource — driftwood's
                  # TENANT Support mount, allocator-proposed.
                  "dcs" => "Driftwood.Support.CsatSurveyToken",
@@ -372,6 +373,7 @@ defmodule Samen.AbbrevRegistryTest do
                  # T42 E8 run log (ADR-039 §8.1): the Run resource, materialized
                  # in the SAME AutomationFixture domain, allocator-reserved.
                  "sar" => "SamenCore.Support.AutomationFixture.Run",
+                 "atr" => "SamenCore.Support.AutomationFixture.Transition",
                  # T44 F2 (Calendar scope): the in-tree Calendar scope fixture pilot.
                  "sce" => "SamenCore.Support.CalendarFixture.Event",
                  # T45 F3 (Docs scope): the in-tree Docs scope fixture pilot.
@@ -454,6 +456,7 @@ defmodule Samen.AbbrevRegistryTest do
                  # test (automation_health_live_test.exs).
                  "wwa" => "Samen.WebTest.Automation.Workflow",
                  "war" => "Samen.WebTest.Automation.Run",
+                 "wtr" => "Samen.WebTest.Automation.Transition",
                  # T44 F2 (Calendar scope): the samen_web test host's Event abbrev,
                  # allocator-proposed (used by the ICS export masking test fixture).
                  "wce" => "Samen.WebTest.Calendar.Event",
@@ -615,7 +618,8 @@ defmodule Samen.AbbrevRegistryTest do
       # +3 ADR-056 record-screen fixtures (`wrr`/`wrl`/`wro`) = 459.
       # +1 ADR-056 D4 reveal-decision fixture: samen_web host's `wav` (Samen.WebTest.Approvals.Approval) = 460.
       # +1 ADR-057: samen_core host's `kms` (Samen.Kms.StoreSchema, the tables of the managed key store) = 461.
-      assert map_size(Reg.load()) == 461
+      # +3 ADR-061: the history of the workflow runs in each host that mounts it, `atr`/`wtr`/`dtr` = 464.
+      assert map_size(Reg.load()) == 464
     end
 
     test "load/1 (compat shim) reads a flat file byte-identically — hosts empty" do

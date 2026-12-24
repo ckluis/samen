@@ -1,0 +1,19 @@
+# SABOTAGE: a server command starts on a key store whose keys cannot be opened
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_start_check_test.exs
+# MUST_FAIL: with a master key that is not the one recorded under its name
+diff --git a/samen_core/lib/samen/identity/account_boot.ex b/samen_core/lib/samen/identity/account_boot.ex
+index b2397e18..d46b333d 100644
+--- a/samen_core/lib/samen/identity/account_boot.ex
++++ b/samen_core/lib/samen/identity/account_boot.ex
+@@ -38,7 +38,7 @@ defmodule Samen.Identity.AccountBoot do
+     # key store commands (`binding: :report`) say it themselves, in their report
+     if Keyword.get(opts, :binding, :enforce) == :enforce do
+       Samen.Kms.Binding.assert_matches!(repo, Keyword.take(opts, [:env_reader]))
+-      Samen.Kms.start_check!(Keyword.take(opts, [:env_reader]))
++
+     end
+ 
+     :ok

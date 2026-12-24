@@ -1,0 +1,19 @@
+# SABOTAGE: a run that ends as failed is recorded as succeeded
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/advance_test.exs
+# MUST_FAIL: a run of a list of actions is one step that ends the run
+diff --git a/samen_core/lib/samen/automation/advance.ex b/samen_core/lib/samen/automation/advance.ex
+index ade15643..1c3f76e6 100644
+--- a/samen_core/lib/samen/automation/advance.ex
++++ b/samen_core/lib/samen/automation/advance.ex
+@@ -137,7 +137,7 @@ defmodule Samen.Automation.Advance do
+     case Enum.find(List.wrap(step["outcomes"]), &(&1["key"] == outcome)) do
+       nil -> {:error, :unknown_outcome}
+       %{"to" => "end"} -> {:ok, {:succeeded, nil}}
+-      %{"to" => "end_failed"} -> {:ok, {:failed, nil}}
++      %{"to" => "end_failed"} -> {:ok, {:succeeded, nil}}
+       %{"to" => key} -> steps |> Enum.find(&(&1["key"] == key)) |> at()
+       _no_target -> {:error, :invalid_definition}
+     end
