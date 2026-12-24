@@ -15,19 +15,20 @@
 # MUST_FAIL: an UNWIRED host refuses fail-closed
 # MUST_FAIL: the approver's REAL role rides the execution and is recorded token-only
 diff --git a/samen_core/lib/samen/ai/agent.ex b/samen_core/lib/samen/ai/agent.ex
+index 145298f1..f82c6bff 100644
 --- a/samen_core/lib/samen/ai/agent.ex
 +++ b/samen_core/lib/samen/ai/agent.ex
-@@ -3125,8 +3125,15 @@
+@@ -3232,8 +3232,15 @@ defmodule Samen.AI.Agent do
    # non-member refuses `:not_authorized` and an unwired host refuses
    # `:approver_unresolvable` — either way the whole E3 decision rolls back, the approval
    # stays pending, and nothing executed. Sabotage 257 puts the synthesis back.
 -  defp approver_scope(approver_id, %Run{org_id: org_id}),
--    do: Approver.resolve(approver_id, org_id)
+-    do: ActiveMember.resolve(approver_id, org_id)
 +  # SABOTAGE (A5, the A4 verifier's R2): back to SYNTHESIS — the caller's id is trusted
 +  # without a membership read, and the role is invented rather than read.
 +  defp approver_scope(approver_id, %Run{org_id: org_id})
 +       when is_binary(approver_id) and is_binary(org_id) do
-+    _ = Approver
++    _ = ActiveMember
 +    {:ok, Samen.Scope.new(%{id: approver_id, org_id: org_id, role: :member})}
 +  end
 +
