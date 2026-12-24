@@ -61,18 +61,19 @@ defmodule Samen.Web.Records do
   tenant keyset index `(org_id, inserted_at, id)` serves it).
   """
   @spec resource(Mount.t() | nil) :: {:ok, module()} | {:error, :unknown_resource}
-  def resource(%Mount{domain: domain} = mount) do
+  def resource(%Mount{} = mount) do
     module = Mount.label(mount, :records_resource, nil)
+    module = if is_atom(module) and not is_nil(module), do: Samen.Suite.Names.current(module)
 
-    if is_atom(module) and not is_nil(module) and servable?(module, domain),
+    if module != nil and servable?(module, mount),
       do: {:ok, module},
       else: {:error, :unknown_resource}
   end
 
   def resource(_), do: {:error, :unknown_resource}
 
-  defp servable?(module, domain) do
-    Code.ensure_loaded?(module) and module in Ash.Domain.Info.resources(domain) and
+  defp servable?(module, mount) do
+    Code.ensure_loaded?(module) and Mount.serves?(mount, module) and
       Ash.Resource.Info.attribute(module, :org_id) != nil and
       Samen.Indexing.classify(module) == :org_scoped and
       not Samen.Info.internal?(module) and

@@ -3,68 +3,71 @@ defmodule Samen.Scopes.Identity do
   The **Identity** universal scope (T3.1; doc :311 scope table:
   `org · user🔒 · membership · role · api_key · invitation🔒 · audit`).
 
-  Identity is the first scope and the reference the other six copy. It ships as a
-  **library-authored blueprint** (ADR-004): `use`-ing this module inside a host's
-  Ash domain expands into real `use Samen.Resource` resources **owned by the host**
-  — host `otp_app`, host `repo`, host namespace — so the resources are catalogued in
-  the HOST's catalog, scanned by the host's unchanged verifiers, and store PII in the
-  host's one Postgres.
+  This module is the framework's own domain of the scope, a suite (`Samen.Suite`, ADR-058): it holds the eleven resources
+  `Samen.Scopes.Identity.{Org, User, Membership, Role, ApiKey, Invitation, Credential, AuthToken, Session, UserIdentity,
+  LoginFailure}`, compiled on the app's repo and with the app's table names. They do nothing until the app lists the domain:
 
-  ## Mounting Identity (the host side)
+      config :samen_core, :host_domains, [MyApp.Billing, Samen.Scopes.Identity]
 
-      defmodule Demo.Identity do
+  and step 3 of the framework schema (`Samen.Schema.V03`) has moved its tables. An app that has the tables from a mount of its
+  own says so in the map, and an app that publishes organisations, users and memberships over JSON:API says that too:
+
+      config :samen_core, Samen.Scopes.Identity,
+        adopted_from: MyApp.Operator,
+        json_api: true,
+        prefixes: [
+          org: "mio", user: "miu", membership: "mim", role: "mir", api_key: "mik", invitation: "miv",
+          credential: "mic", auth_token: "mit", session: "mis", user_identity: "mii", login_failure: "mil"
+        ]
+
+  A router, a plug and a sign-in page keep the namespace the app wrote there: `Samen.Suite.Names.resource/2` answers the module it
+  means now.
+
+  ## Mounting Identity in a host's own domain (the older form)
+
+  The older form stays valid: `use`-ing this module inside a host's Ash domain expands the same **library-authored blueprint**
+  (ADR-004) into `use Samen.Resource` resources **owned by the host** — host `otp_app`, host `repo`, host namespace — so the
+  resources are catalogued in the HOST's catalog, scanned by the host's unchanged verifiers, and store PII in the host's one
+  Postgres. Identity is the first scope and the reference the others copy.
+
+      defmodule MyApp.Identity do
         use Ash.Domain, validate_config_inclusion?: false
 
         use Samen.Scopes.Identity,
-          otp_app: :demo,
-          repo: Demo.Repo,
-          namespace: Demo.Identity
+          otp_app: :my_app,
+          repo: MyApp.Repo,
+          namespace: MyApp.Identity
       end
 
   This defines, in the host's namespace:
 
-    * `Demo.Identity.Org`        — the tenant anchor (org-less; no PII)
-    * `Demo.Identity.User`       — a user 🔒 (name/email vault-routed)
-    * `Demo.Identity.Membership` — (user, org, role) association; RBAC-gated
-    * `Demo.Identity.Role`       — Tier-0 config rows: the role catalog per org
-    * `Demo.Identity.ApiKey`     — scoped credential, two planes (tenant/operator)
-    * `Demo.Identity.Invitation` — a pending invite 🔒 (email vault-routed)
-    * `Demo.Identity.Credential` — ADR-035 §3.1: THE authentication principal
+    * `MyApp.Identity.Org`        — the tenant anchor (org-less; no PII)
+    * `MyApp.Identity.User`       — a user 🔒 (name/email vault-routed)
+    * `MyApp.Identity.Membership` — (user, org, role) association; RBAC-gated
+    * `MyApp.Identity.Role`       — Tier-0 config rows: the role catalog per org
+    * `MyApp.Identity.ApiKey`     — scoped credential, two planes (tenant/operator)
+    * `MyApp.Identity.Invitation` — a pending invite 🔒 (email vault-routed)
+    * `MyApp.Identity.Credential` — ADR-035 §3.1: THE authentication principal
       (org-less; one human, N orgs); no PII, `email_bidx` is a keyed-HMAC index
-    * `Demo.Identity.AuthToken`  — ADR-035 §4.2: single-use, expiring, hashed
+    * `MyApp.Identity.AuthToken`  — ADR-035 §4.2: single-use, expiring, hashed
       emailed secrets (email_verify / password_reset / email_change / totp_pending)
-    * `Demo.Identity.Session`    — ADR-035 §3.1/§4.3: a revocable, DB-backed
+    * `MyApp.Identity.Session`    — ADR-035 §3.1/§4.3: a revocable, DB-backed
       login session (org-less; belongs_to Credential); introduced at T03 for
       A3's "revoke all sessions on reset", extended by T04 (A4) with the full
       listing/remember-me/revocation surface
-    * `Demo.Identity.UserIdentity` — ADR-035 §3.1/§5 A6: the SSO link (org-less;
+    * `MyApp.Identity.UserIdentity` — ADR-035 §3.1/§5 A6: the SSO link (org-less;
       belongs_to Credential); binds an external IdP subject (`provider` +
       opaque `provider_uid`) to a Credential (the optional OIDC module, T06)
-    * `Demo.Identity.LoginFailure` — ADR-038 §6.4: the durable brute-force
+    * `MyApp.Identity.LoginFailure` — ADR-038 §6.4: the durable brute-force
       failure counter (org-less; one row per `email_bidx`/`credential` key);
       makes T103's bounded `login_failed` signal survive a node restart (T109)
 
   ## Abbrevs (permanent, registry-checked)
 
-  Each resource carries a permanent 3-letter abbrev, reserved in
-  `samen_core/priv/abbrev_registry.json` under the HOST module name (per ADR-004):
-
-    * `Demo.Identity.Org`        → `ido` (the CRM `org` is a distinct resource;
-      abbrevs are permanent + one-owner, so Identity's org takes its own `ido`)
-    * `Demo.Identity.User`       → `usr`
-    * `Demo.Identity.Membership` → `mbs` (the CRM `mbr` is a distinct resource)
-    * `Demo.Identity.Role`       → `iro` (Identity role; avoids the rollup table
-      prefix `rol_*`)
-    * `Demo.Identity.ApiKey`     → `key`
-    * `Demo.Identity.Invitation` → `inv`
-    * `Demo.Identity.Credential` → `crd` (ADR-035 §3.1)
-    * `Demo.Identity.AuthToken`  → `atk` (ADR-035 §4.2)
-    * `Demo.Identity.Session`    → `ses` (ADR-035 §3.1/§4.3)
-    * `Demo.Identity.UserIdentity` → `uid` (ADR-035 §3.1/§5 A6)
-    * `Demo.Identity.LoginFailure` → `dil` (ADR-038 §6.4; T109)
-
-  The macro does NOT invent abbrevs — the host passes them so the host owns the
-  registry entry. Defaults are provided for the demo mount.
+  Each resource carries a permanent 3-letter abbrev. These are the framework's own (`priv/samen/reserved_abbrevs.json`), which a
+  new app uses: `Org` `ido`, `User` `usr`, `Membership` `mbs`, `Role` `iro`, `ApiKey` `key`, `Invitation` `inv`, `Credential` `crd`,
+  `AuthToken` `atk`, `Session` `ses`, `UserIdentity` `uid`, `LoginFailure` `dil`. A host's own mount passes `abbrevs:`, each reserved
+  in the registry for the host's module.
 
   ## Audit rides T2.2 — never duplicated
 
@@ -81,23 +84,27 @@ defmodule Samen.Scopes.Identity do
   scope-authoring guide.
   """
 
-  @default_abbrevs %{
-    org: "ido",
-    user: "usr",
-    membership: "mbs",
-    role: "iro",
-    api_key: "key",
-    invitation: "inv",
-    credential: "crd",
-    auth_token: "atk",
-    session: "ses",
-    user_identity: "uid",
-    # ADR-038 §6.4 (T109) — the durable brute-force failure counter.
-    login_failure: "dil"
-  }
+  use Ash.Domain, validate_config_inclusion?: false
+
+  use Samen.Suite,
+    blueprint: Samen.Scopes.Identity.Blueprint,
+    resources: [
+      org: "ido",
+      user: "usr",
+      membership: "mbs",
+      role: "iro",
+      api_key: "key",
+      invitation: "inv",
+      credential: "crd",
+      auth_token: "atk",
+      session: "ses",
+      user_identity: "uid",
+      # ADR-038 §6.4 (T109) — the durable brute-force failure counter.
+      login_failure: "dil"
+    ]
 
   @doc false
-  def default_abbrevs, do: @default_abbrevs
+  def default_abbrevs, do: Map.new(__samen_suite__().defaults)
 
   defmacro __using__(opts) do
     otp_app = Keyword.fetch!(opts, :otp_app) |> Macro.expand(__CALLER__)
@@ -259,7 +266,7 @@ defmodule Samen.Scopes.Identity do
   # Resolve the abbrev override (an AST map literal or nil) to a plain
   # %{atom => string} map, merged over the defaults. Fail closed if a caller passes
   # a non-map or a non-string abbrev.
-  defp resolve_abbrevs(nil, _caller), do: @default_abbrevs
+  defp resolve_abbrevs(nil, _caller), do: default_abbrevs()
 
   defp resolve_abbrevs({:%{}, _, pairs}, caller) do
     override =
@@ -267,7 +274,7 @@ defmodule Samen.Scopes.Identity do
         {Macro.expand(k, caller), Macro.expand(v, caller)}
       end)
 
-    Map.merge(@default_abbrevs, override)
+    Map.merge(default_abbrevs(), override)
   end
 
   defp resolve_abbrevs(other, _caller) do

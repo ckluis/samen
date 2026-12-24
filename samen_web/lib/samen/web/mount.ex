@@ -84,13 +84,17 @@ defmodule Samen.Web.Mount do
   end
 
   @doc """
-  Derive a resource module by the ADR-004 `Module.concat(namespace, name)` convention.
+  Derive a resource module by the ADR-004 `<namespace>.<name>` convention (`Samen.Suite.Names.resource/2`).
 
   An app that moved a scope into a suite of the framework (ADR-058) keeps its own namespace in the router: a name its map gives
   to the suite means the suite's resource (`Samen.Suite.Names.current/1`), and so does the mount's domain.
   """
   @spec resource(t(), atom()) :: module()
-  def resource(%__MODULE__{namespace: ns}, name), do: ns |> Module.concat(name) |> Names.current()
+  def resource(%__MODULE__{namespace: ns}, name), do: Names.resource(ns, name)
+
+  @doc "Whether `resource` is one of the mount's domain, or of a suite the app moved a part of that domain into."
+  @spec serves?(t(), module()) :: boolean()
+  def serves?(%__MODULE__{domain: domain}, resource), do: Enum.any?(Names.domains(domain), &(resource in Ash.Domain.Info.resources(&1)))
 
   @doc "The `%Samen.Scope{}` for reading this mount's resources, on this mount's plane."
   def scope(%__MODULE__{plane: plane}, org_id), do: Samen.Web.Plane.scope(plane, org_id)

@@ -142,8 +142,7 @@ defmodule Samen.OperatorPlane do
 
   defp resources(opts) do
     Keyword.get(opts, :resources) ||
-      Application.get_env(:samen_core, :operator_plane, [])
-      |> Enum.into(%{})
+      Map.new(Application.get_env(:samen_core, :operator_plane, []), fn {role, resource} -> {role, Samen.Suite.Names.current(resource)} end)
   end
 
   defp read_org(nil, _org_id), do: nil
