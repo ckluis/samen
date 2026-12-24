@@ -935,6 +935,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
               :subject_ref,
               :depth,
               :chain,
+              :started_by,
               # T162: the pin is written ONCE, at open, from the dispatch
               # envelope — never updated afterwards (`upsert_fields([])` below
               # means a duplicate dispatch lands on the existing row and its
@@ -1041,6 +1042,13 @@ defmodule Samen.Scopes.Automation.Blueprint do
             accept([:wake_at])
             require_atomic?(false)
             change({Samen.Automation.RunHold, do: :postpone})
+          end
+
+          # The event a run waits for has come; its depth and chain are those of the write that sent it as well.
+          update :event_seen do
+            accept([:depth, :chain])
+            require_atomic?(false)
+            change({Samen.Automation.RunHold, do: :event_seen})
           end
 
           # The operator's answer to a run that waits more than a day past its time (`Samen.Jobs.Overdue`).

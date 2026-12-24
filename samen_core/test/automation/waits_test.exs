@@ -250,6 +250,30 @@ defmodule Samen.Automation.WaitsTest do
       assert wake_at == run.wake_at
     end
 
+    test "a release whose job cannot be stored leaves the run held; the next one gives it its job", ctx do
+      workflow = create!(ctx, %{steps: [actions("a", "b"), actions("b", "end")]})
+      target!(ctx)
+      AutomationDrain.once()
+      AutomationDrain.once()
+      update!(workflow, %{status: :paused})
+      AutomationDrain.all()
+      TestRepo.query!("UPDATE awf_workflow SET awf_status = 'active'")
+      assert %{state: :running, held_at: %DateTime{} = held_at} = run!(ctx)
+
+      TestRepo.query!("CREATE FUNCTION pg_temp.no_job() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE check_violation USING CONSTRAINT = TG_ARGV[0]; END $$")
+      # A constraint the job knows is an error it answers, one it does not know is an exception.
+      for constraint <- ["priority_range", "unknown"] do
+        TestRepo.query!("CREATE TRIGGER no_job BEFORE INSERT ON oban_jobs FOR EACH ROW EXECUTE FUNCTION pg_temp.no_job('#{constraint}')")
+        assert capture_log(fn -> assert Runs.release(ctx.scope, workflow.id) == {:error, :unavailable} end) =~ "automation_run_release"
+        assert run!(ctx).held_at == held_at
+        TestRepo.query!("DROP TRIGGER no_job ON oban_jobs")
+      end
+
+      assert {:ok, 1} = Runs.release(ctx.scope, workflow.id)
+      AutomationDrain.all()
+      assert ran() == ["a", "b"]
+    end
+
     test "holds a run between two steps and gives its step a new job when it is started again; a save that starts nothing does not", ctx do
       workflow = create!(ctx, %{steps: [actions("a", "b"), actions("b", "end")]})
       target!(ctx)

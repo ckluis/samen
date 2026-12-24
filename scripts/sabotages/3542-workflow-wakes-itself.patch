@@ -1,0 +1,19 @@
+# SABOTAGE: a workflow wakes its own run with what it writes
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/event_waits_test.exs
+# MUST_FAIL: with what it writes itself; a person's change wakes it again
+diff --git a/samen_core/lib/samen/automation/event_capture.ex b/samen_core/lib/samen/automation/event_capture.ex
+index 8d5b7c68..a04ddacf 100644
+--- a/samen_core/lib/samen/automation/event_capture.ex
++++ b/samen_core/lib/samen/automation/event_capture.ex
+@@ -158,7 +158,7 @@ defmodule Samen.Automation.EventCapture do
+     chain = Enum.map(chain, &to_string/1)
+ 
+     if depth <= Automation.max_depth() do
+-      for run <- waiting(resource_key, event, org_id, record_id), to_string(run.workflow_id) not in chain do
++      for run <- waiting(resource_key, event, org_id, record_id), to_string(run.workflow_id) not in [] do
+         args = %{run_id: run.id, org_id: org_id, seq: run.step_seq, state: run.state, event: event, record_id: record_id, depth: depth, chain: chain}
+ 
+         with {:error, reason} <- Oban.insert(EventWorker.new(args)) do

@@ -1,0 +1,19 @@
+# SABOTAGE: a change between the start of a run and its first step, a wait, is missed
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/event_waits_test.exs
+# MUST_FAIL: between the start and a first step that waits is not missed; without one the run waits
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index 672af20f..ee8dac2e 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -514,7 +514,7 @@ defmodule Samen.Automation.Engine do
+   # Whether the record was changed after the event that started the run. Records keep their time to the second.
+   defp since?(changed_at, at) do
+     case DateTime.from_iso8601(at || "") do
+-      {:ok, at, _offset} -> changed_at != nil and DateTime.compare(changed_at, DateTime.truncate(at, :second)) == :gt
++      {:ok, at, _offset} -> changed_at != nil and DateTime.compare(changed_at, DateTime.add(at, 1, :day)) == :gt
+       _unknown -> false
+     end
+   end

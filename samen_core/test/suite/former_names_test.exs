@@ -175,6 +175,23 @@ defmodule Samen.Suite.FormerNamesTest do
       assert fired(ctx) == 1
     end
 
+    test "a run that waited under the former name is woken by the suite's resource", ctx do
+      put(Samen.Automation, workflow_module: Workflow, run_module: SamenCore.Support.AutomationFixture.Run, repo: TestRepo)
+      article = article!(SuiteFixture.Article, ctx.org, %{title: "a"})
+      workflow = workflow!(ctx, @former, ctx.org)
+      run = Samen.Automation.RunRecord.open!(workflow, %{"org_id" => ctx.org, "event_id" => "e", "trigger_kind" => "resource_event"})
+      waits = "UPDATE sar_run SET sar_state = 'waiting', sar_wait_resource = $1, sar_wait_record_id = $2, sar_wait_event = 'updated' WHERE sar_id = $3"
+      TestRepo.query!(waits, [@former, Ecto.UUID.dump!(article.id), Ecto.UUID.dump!(run.id)])
+      woken = fn -> TestRepo.query!("SELECT args->>'run_id' FROM oban_jobs WHERE worker = 'Samen.Automation.EventWorker'").rows end
+      change = fn title -> article |> Ash.Changeset.for_update(:update, %{title: title}, authorize?: false) |> Ash.update!() end
+
+      change.("b")
+      assert woken.() == []
+      SuiteFixture.run!()
+      change.("c")
+      assert woken.() == [[run.id]]
+    end
+
     test "a stored key of a deleted module resolves for actions and for the condition fields" do
       name = "SamenCore.Support.GoneDomain.Article"
       assert Samen.Automation.Actions.Support.resolve_resource(name) == :error
