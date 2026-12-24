@@ -38,6 +38,16 @@ defmodule Samen.Schema.TableCoverage do
     }
   end
 
+  @doc """
+  The tables without an abbrev of the app that the framework's migrations lay in a host's database: the lists above, and
+  two that no framework code reads by name (Oban's peers, the component's version line). `mix samen.verify.catalog_parity` does not call
+  them hand-made.
+  """
+  @spec framework_tables() :: [String.t()]
+  def framework_tables do
+    lists().component ++ substrate() ++ Map.keys(optional()) ++ Map.keys(runtime()) ++ ["oban_peers", "samen_schema_version"]
+  end
+
   # Laid by the app's own migrations today (generator templates `m_catalog`, `m_vault`, `m_reveal`, `m_erasure`,
   # `m_aud_event`, `m_kms_store_binding`, `m_tnt_field`, `m_tnt_object_record`, `m_samen_replay`, and the Oban migration the generator emits). They join the component in a later step; until then a
   # generated app gets them from those templates, and the in-repo hosts (demo, driftwood, pawchart, samen_web) from copied migrations.

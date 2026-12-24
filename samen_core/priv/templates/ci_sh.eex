@@ -144,6 +144,12 @@ echo "--- step 13d/18: mix samen.verify.resources (no ungoverned resource)"
 mix samen.verify.resources
 echo "    PASSED"
 
+# 13e. A callback of a framework behaviour (a delivery provider, a file store, ...) whose whole body is a literal ok reports
+#     work it did not do. An exception is a comment above the clause: `# adapter-ok: <why>`.
+echo "--- step 13e/18: mix samen.verify.adapters (no adapter that only says ok)"
+mix samen.verify.adapters
+echo "    PASSED"<%= routes_step %>
+
 echo "--- step 14/18: mix samen.verify.no_pii_columns"
 mix samen.verify.no_pii_columns
 echo "    PASSED"
