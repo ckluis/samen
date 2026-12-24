@@ -149,17 +149,20 @@ defmodule Samen.Web.Billing.InvoicesLive do
     {:noreply, assign(socket, new_form: form)}
   end
 
-  # `org_id` is the server-side fact, never client input. Invoices are non-PII; the
-  # kernel's OrgScope + admin role gate + SameOrgFk still apply — no LiveView policy.
+  # `org_id` is the server-side fact, never client input. The form shows and checks the input; the invoice is entered through
+  # `Samen.Billing.ManualEntry`, which asks for the admin role and writes the audit event with it.
   def handle_event("save_new", %{"form" => params}, socket) do
-    case Guard.submit_form(:billing_save_invoice, socket.assigns[:org_id], socket.assigns.new_form, with_org(params, socket)) do
+    %{samen_mount: mount, org_id: org_id, acting_scope: acting} = socket.assigns
+
+    case Reads.create_invoice(mount, TenantActor.write_scope(mount, org_id, acting), params) do
       {:ok, _invoice} ->
-        {:noreply, socket |> assign(show_new: false) |> load(socket.assigns.org_id)}
+        {:noreply, socket |> assign(show_new: false) |> load(org_id)}
 
       {:error, kind} when is_atom(kind) ->
         {:noreply, put_flash(socket, :error, Guard.write_copy(kind, "save that invoice"))}
 
-      {:error, form} ->
+      {:error, refused} ->
+        form = socket.assigns.new_form |> AshPhoenix.Form.validate(with_org(params, socket)) |> AshPhoenix.Form.add_error(refused)
         {:noreply, assign(socket, new_form: form)}
     end
   end

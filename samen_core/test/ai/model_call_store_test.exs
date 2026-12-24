@@ -323,7 +323,7 @@ defmodule Samen.AI.ModelCallStoreTest do
       assert Ash.read!(ModelCall, actor: actor.(other, :admin)) == []
     end
 
-    test "RED: a tenant admin actor cannot create or destroy a row; CONTROL: the kernel (no actor) can", %{org: org} do
+    test "RED: a tenant admin actor cannot create or destroy a row; CONTROL: the kernel can", %{org: org} do
       admin = %{id: Ash.UUID.generate(), org_id: org, role: :admin, plane: :tenant}
       attrs = %{org_id: org, kind: :complete, outcome: :ok, latency_ms: 1, simulated: true}
 
@@ -332,8 +332,9 @@ defmodule Samen.AI.ModelCallStoreTest do
 
       assert rows(org) == []
 
-      # CONTROL: no actor, authorization ON, is the kernel's posture and writes the row.
-      assert {:ok, row} = ModelCall |> Ash.Changeset.for_create(:record, attrs) |> Ash.create()
+      # RED: a request without an actor is no way in either. CONTROL: the kernel's own write says authorize?: false.
+      assert {:error, %Ash.Error.Forbidden{}} = ModelCall |> Ash.Changeset.for_create(:record, attrs) |> Ash.create()
+      assert {:ok, row} = ModelCall |> Ash.Changeset.for_create(:record, attrs) |> Ash.create(authorize?: false)
       assert [_] = rows(org)
 
       # The admin's read works (an admin may read) but a destroy by the same actor is refused and the row stays.
@@ -342,7 +343,7 @@ defmodule Samen.AI.ModelCallStoreTest do
       assert [_] = rows(org)
 
       # CONTROL: the kernel destroys.
-      assert :ok = Ash.destroy(row)
+      assert :ok = Ash.destroy(row, authorize?: false)
       assert rows(org) == []
     end
 

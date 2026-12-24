@@ -1,0 +1,23 @@
+# SABOTAGE: Every editor takes a published article back.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/suite_rights_test.exs
+# MUST_FAIL: the list says which role each action of a mounted resource needs
+diff --git a/samen_core/lib/samen/scopes/cms/blueprint.ex b/samen_core/lib/samen/scopes/cms/blueprint.ex
+index d2c6370c..468047bc 100644
+--- a/samen_core/lib/samen/scopes/cms/blueprint.ex
++++ b/samen_core/lib/samen/scopes/cms/blueprint.ex
+@@ -320,7 +320,11 @@ defmodule Samen.Scopes.Cms.Blueprint do
+           # Publish and mark_archived require admin+. With require_atomic?: false
+           # on the actions, policy checks run in-memory (not SQL), so
+           # forbid_unless(OrgScope) works correctly here.
+-          policy action([:publish, :unpublish, :mark_archived]) do
++          policy action(:unpublish) do
++            authorize_if(Samen.Policy.OrgScope)
++          end
++
++          policy action([:publish, :mark_archived]) do
+             forbid_unless(Samen.Policy.OrgScope)
+             forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
+             authorize_if(always())

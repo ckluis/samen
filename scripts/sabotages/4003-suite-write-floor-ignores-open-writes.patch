@@ -1,0 +1,19 @@
+# SABOTAGE: An action a resource opens on purpose stays closed.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_write_rights_test.exs
+# MUST_FAIL: an action opened with a reason is open; RED: an unknown action or an empty reason does not compile
+diff --git a/samen_core/lib/samen/policy/below_write_floor.ex b/samen_core/lib/samen/policy/below_write_floor.ex
+index e349b60a..2b36ee97 100644
+--- a/samen_core/lib/samen/policy/below_write_floor.ex
++++ b/samen_core/lib/samen/policy/below_write_floor.ex
+@@ -21,7 +21,7 @@ defmodule Samen.Policy.BelowWriteFloor do
+   def match?(actor, %{action: %{type: type, name: name}} = context, opts) when type in @writes do
+     {:ok,
+      name in Keyword.get(opts, :closed, []) or
+-       (name not in Keyword.get(opts, :open, []) and not Role.at_least?(role(actor), :member) and
++       (not Role.at_least?(role(actor), :member) and
+        AshOban.Checks.AshObanInteraction.match?(actor, context, []) != true)}
+   end
+ 

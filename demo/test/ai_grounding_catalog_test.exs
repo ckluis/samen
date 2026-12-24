@@ -346,7 +346,7 @@ defmodule Demo.AiGroundingCatalogTest do
     web = "samen_web/test/samen/web/"
 
     # --- support: the breach worker, mail in, chat, the macro palette and the survey
-    assert text.(SupportScope.Ticket, "breached") =~ "sets it and opens an escalation in one step"
+    assert text.(SupportScope.Ticket, "breached") =~ "with the automation scope it opens an escalation in the same step"
     assert_witness!(web <> "notifications_sources_test.exs", "GREEN sla_breach: the healthy path opens exactly one escalation and never a duplicate on later ticks")
     assert text.(SupportScope.Ticket, "external_id") =~ "or of the chat it came from"
     assert_witness!("demo/test/support_chat_escalation_test.exs", "CONCURRENT double-escalation of the SAME chat yields EXACTLY ONE ticket and ONE email")
@@ -367,7 +367,7 @@ defmodule Demo.AiGroundingCatalogTest do
 
     # --- marketing: whom a segment reaches, what stops a send, what the worker writes, and the consent rows
     assert text.(MarketingScope.Segment, "filter_criteria") =~ "the audience is every subscriber in that state"
-    assert_witness!(web <> "marketing_render_test.exs", "the audience is the segment's WHOLE membership, paged by keyset (not capped at one page)")
+    assert_witness!(core <> "marketing/campaign_run_test.exs", "sends the template to every subscriber of the segment once, over several jobs, and ends as sent")
     assert text.(MarketingScope.Subscriber, "status") =~ "A campaign is sent to active subscribers only"
     assert_witness!(web <> "marketing_render_test.exs", "send_to_subscribers surfaces per-recipient refusal for a mixed batch (active queued, suppressed refused)")
     assert text.(MarketingScope.Send, "status") =~ "delivered only when the mail provider accepted it, and blocked when no provider is set up"
@@ -379,7 +379,7 @@ defmodule Demo.AiGroundingCatalogTest do
     # --- content: the public help pages, and an attachment to an object of the own organization
     assert text.(CmsScope.Post, "visibility") =~ "only when it is public and published"
     assert_witness!(web <> "support/kb_reads_test.exs", "an internal article and a draft public article are both excluded")
-    assert text.(DocsScope.Doc, "subject_id") =~ "looks the object up in the actor's own organization first"
+    assert text.(DocsScope.Doc, "subject_id") =~ "a write is refused unless the object exists in the same organization and is not archived"
     assert_witness_prefix!(web <> "docs_masking_test.exs", "RED: a CROSS-ORG subject ref is INERT")
   end
 

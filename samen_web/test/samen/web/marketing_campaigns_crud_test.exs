@@ -71,8 +71,7 @@ defmodule Samen.Web.MarketingCampaignsCrudTest do
         %{
           org_id: org_id,
           name: "Campaign #{String.pad_leading(to_string(i), 2, "0")}",
-          description: "Outreach wave #{i}",
-          status: :draft
+          description: "Outreach wave #{i}"
         },
         authorize?: false
       )

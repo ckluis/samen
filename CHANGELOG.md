@@ -35,6 +35,15 @@ All notable changes to Samen are recorded here. The format follows
 - A change of the steps is judged against the rights of the workflow's owner, like a change of its actions, its conditions or its trigger.
 - `Samen.Web.Automation.Draft` and `Samen.Web.Automation.Problems` are the model of the workflow editor: they change only what somebody changed, never send the address of a webhook to the page again, and word each refusal at its step.
 
+### Added: the pages of workflow runs, and "My decisions"
+
+- `samen_automation_routes` also serves `/automation/runs`, `/automation/runs/:id` and `/automation/decisions` (ADR-061 §6). A member of the organisation sees the runs of the workflows they can read: where a run is, its record, what it did and its history. The list needs one index, `(org_id, inserted_at, id)` of the run table: step D53 of `docs/upgrade/from-v0.1.0.md`.
+- "My decisions" lists the runs that wait for a decision the person can take. The page of the run has the form: a note, and a button for each choice. A page that is out of date changes nothing and says who decided.
+- The people who can decide get an in-app notification of the type `workflow_decision`. It holds no title and nothing of the record; the inbox links it to the run.
+- An admin cancels a run or all open runs of a workflow, and lets held runs go on. On the page of a company, a contact or a record they start a workflow on that record.
+- The operator plane sees notes, names and records masked, and has no buttons.
+- `Samen.Automation.Decide.question/2` answers what a person can decide in a run now, for an app that builds a page of its own.
+
 ### Changed: a new app uses the framework's Identity, Primitives and Approvals
 
 - `mix samen.gen.app` lists `Samen.Scopes.Identity`, `Samen.Scopes.Primitives` and `Samen.Scopes.Approvals` in the config, and one
@@ -47,6 +56,28 @@ All notable changes to Samen are recorded here. The format follows
 - `mix samen.gen.resource`, `mix samen.gen.field` and `mix samen.gen.agent` name the Identity the app has, the framework's or its own.
 - The page of erasures in the settings names the person who asked, also when the app's people are in the framework's Identity.
 - An existing app changes nothing: step D35 of `docs/upgrade/from-v0.1.0.md`.
+
+### Added: a campaign is sent in the background
+
+- An admin starts a campaign on its page and can leave. A job on the new queue `:campaigns` queues one email for each subscriber of the
+  segment and sends them, a batch at a time. The state of the campaign, its audit event and the job are written in one transaction, so a
+  restart of the server does not lose or repeat the start (`Samen.Marketing.Campaigns`).
+- A person gets at most one email of a campaign. The database holds one row per campaign and subscriber, and an email leaves the queue
+  before the mail provider is called and never goes back unless the provider says that it did not take it. When a server dies in between,
+  nobody knows whether the email arrived: it is counted as interrupted and is not sent again.
+- The suppression list, the subscription and the consent ledger are read for each email when it is about to go. When they cannot be read,
+  the email stays queued.
+- Pause, Continue and Cancel stand on the page. They stop the next email; one the provider is taking at that moment still goes.
+- Without a mail provider the campaign ends as failed with that reason, never as sent. So does one whose provider fails ten times in a row,
+  whose template or segment is gone, or that reached nobody. Continue goes on with what is still queued.
+- The page counts the rows: queued, sent, refused and failed, with the reasons, and says when a run is stuck.
+- `config :samen_core, Samen.Marketing.Campaigns, batch_size: 100, per_minute: 600` sets the size of a batch and how many emails of one
+  campaign leave in a minute. Another kind of value stops the start of the app.
+- `status` and `sent_at` of a campaign are no longer input of `create` and `update`: the four actions `:start_sending`, `:pause`,
+  `:continue` and `:cancel` and the job set them. `Samen.Web.Marketing.Reads.send_campaign_to_segment/7` is gone; call
+  `Samen.Marketing.Campaigns.start/4`.
+- Not part of it: sending at `scheduled_at`, repeating a failed email, and an unsubscribe link in the text.
+- An existing app that mounts `Samen.Scopes.Marketing` needs a migration: step D46 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Added: what the AI calls of an organisation cost
 
@@ -75,6 +106,51 @@ All notable changes to Samen are recorded here. The format follows
   are about people. `Samen.Erasure.Requests` asks for an erasure and reads its state from the audit chain; there is no new table.
 - An existing app: step D45 of `docs/upgrade/from-v0.1.0.md`.
 
+
+
+### Changed: what a record of the framework may name, and which records only the framework writes
+
+- A document, a note and a task name an object of their own organisation, or none (`Samen.Policy.SubjectInOrg` with `optional: true`); their
+  owner, and a project's, is the person who writes or an active member of the organisation (`Samen.Policy.OwnerInOrg`). Both rules look at
+  a write that sets the field, so a record whose owner has left stays editable.
+- A text that is not vault-routed refuses an e-mail address and a phone number with its country code anywhere in it, and a national
+  phone number or a US social security number as the whole text (`Samen.PiiValueShape.classify_text/1`). Amounts, order numbers, dates and
+  file names pass; `Samen.PiiTextShapeTest` holds both lists. The reason an operator writes is checked the same way.
+- Invoices, subscriptions, payments, entitlements and the movements of a subscription are written by the billing engines, and a consent
+  event by the write of its subscriber. What an admin enters on a billing page goes through `Samen.Billing.ManualEntry`: the admin role,
+  the person's own organisation, and an audit event `billing_manual_entry` in the same transaction.
+- A request for approval is decided through `Samen.Approvals` only, which keeps the two parties apart and runs the handler.
+- `:destroy_permanently` of a framework resource belongs to the retention and erasure engines. `archived_at` is no input of an app's
+  own archivable resource either: archiving and restoring set it.
+- `completed_at` of a task and `closed_at` of a ticket follow the status. The deadline of a ticket (`sla_breach_at`) is filled from its
+  service level. A date the write gives is kept.
+- The breach worker flags a late ticket and writes its audit event in an app without escalations too. Archived tickets and tickets resolved
+  in time are left alone. A satisfaction score is 1 to 5, and the minutes of a service level are at least 1.
+- A delete writes a last version that holds the record as it was, so the retention sweep removes archived pages, posts and blocks and
+  keeps their history.
+- The page that writes a campaign offers the templates that are in use.
+- What an app does: step D48 of `docs/upgrade/from-v0.1.0.md`.
+
+### Changed: who may write the framework's own records, and what a write may say
+
+- A create, update or destroy of a resource the framework declares needs at least the `:member` role, whatever the policies of the resource
+  say, and no `bypass` skips it (`Samen.Transformers.SuiteWriteRights`). A resource opens an action to every role with its reason:
+  `samen do open_writes(update: "...") end`. An app's own resources keep their own rules.
+- A field that says how far a record has come changes only through the action that owns the step (`owned_fields`), and no form, API document
+  or agent tool offers it elsewhere: `status` and `published_at` of a page or post (`:publish`, the new `:unpublish`, `:mark_archived`),
+  the recipient, state and times of a marketing send, `breached` of a ticket, the conversion of a lead, `archived_at` of everything that can be
+  archived. A lead becomes `:converted` by `Lead.convert`, once, and stays it. The visibility of a published post is an admin's to change.
+- No person writes history: versions, the turns, stops and folds of an agent, a usage total, the opening of an approval and the sent mark of a
+  reply draft are written by the framework alone (`authorize?: false`).
+- `samen_core/priv/suite_rights.txt` lists every resource of the framework with the lowest role for each action, reads included, and the
+  owners of its state fields. `Samen.SuiteWriteRightsTest` and `Samen.Web.SuiteRightsTest` hold it against the compiled policies
+  (`Samen.Policy.Rights`), so a new resource, action or role is a line in a review.
+- A plain destroy of an archivable resource does what `:archive` does: it writes the audit event and takes the parts of a ticket, page or
+  task along (`Samen.Transformers.SoftDestroy`).
+- A contact made from a lead, from inbound mail or as sample data has a neutral `display_name`; the name is in the vault only.
+  `mix samen.names.clear_copies` counts the stored contacts whose label repeats their name and, with `--apply`, gives them a neutral one.
+- What an app and its operator do: step D47 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: the catalog says what the framework's tables hold
 
 - The tables, fields and relationships of Primitives (notifications, their settings, files, search, webhooks, feature flags), Tags, Views,
@@ -102,15 +178,6 @@ All notable changes to Samen are recorded here. The format follows
 - An app that lists neither Identity nor Primitives changes nothing: its schema stays at the version it has, and its modules and its own mounts stay.
 
 Upgrading an app: step D34 of `docs/upgrade/from-v0.1.0.md`.
-
-### Added: the pages of workflow runs, and "My decisions"
-
-- `samen_automation_routes` also serves `/automation/runs`, `/automation/runs/:id` and `/automation/decisions` (ADR-061 §6). A member of the organisation sees the runs of the workflows they can read: where a run is, its record, what it did and its history. The list needs one index, `(org_id, inserted_at, id)` of the run table: step D53 of `docs/upgrade/from-v0.1.0.md`.
-- "My decisions" lists the runs that wait for a decision the person can take. The page of the run has the form: a note, and a button for each choice. A page that is out of date changes nothing and says who decided.
-- The people who can decide get an in-app notification of the type `workflow_decision`. It holds no title and nothing of the record; the inbox links it to the run.
-- An admin cancels a run or all open runs of a workflow, and lets held runs go on. On the page of a company, a contact or a record they start a workflow on that record.
-- The operator plane sees notes, names and records masked, and has no buttons.
-- `Samen.Automation.Decide.question/2` answers what a person can decide in a run now, for an app that builds a page of its own.
 
 ### Added: a person decides in a workflow
 
@@ -167,6 +234,8 @@ Upgrading an app: step D34 of `docs/upgrade/from-v0.1.0.md`.
   `mix samen.verify.openapi` in its `ci.sh` fails when the file and the API differ. An operator field is in a document only with
   `api: true`.
 - An existing app has nothing to do. To commit the document as well: `mix samen.verify.openapi --router MyWeb.Api.Router --version v1 --update`.
+
+
 
 ### Changed: workflows run as steps, on one engine and in one stored form
 

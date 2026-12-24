@@ -98,8 +98,12 @@ defmodule Samen.Scopes.Work.Blueprint do
           )
           # Plain uuid — see blueprint moduledoc "`owner_id` is a plain uuid" note.
           attribute(:owner_id, :uuid, public?: true,
-            description: "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row."
+            description: "Id of the user responsible for it; a write is refused unless it is the person writing or an active member of the organization."
           )
+        end
+
+        changes do
+          change(Samen.Policy.OwnerInOrg)
         end
 
         actions do
@@ -167,7 +171,7 @@ defmodule Samen.Scopes.Work.Blueprint do
 
         resource do
           description(
-            "Something to do or something that was done, such as a call or a meeting, on its own, in a project or below another task. The archive action archives its subtasks too. Writes need the member role; reads are limited to the actor's own organization."
+            "Something to do or something that was done, such as a call or a meeting, on its own, in a project or below another task. Archiving it archives its subtasks too. Writes need the member role; reads are limited to the actor's own organization."
           )
         end
 
@@ -197,7 +201,7 @@ defmodule Samen.Scopes.Work.Blueprint do
             public?: true,
             default: :pending,
             constraints: [one_of: [:pending, :in_progress, :completed, :cancelled]],
-            description: "Where the task stands, pending by default. A change to completed does not fill completed_at."
+            description: "Where the task stands, pending by default. A change to completed fills completed_at."
           )
           attribute(:priority, Samen.Type.Priority, public?: true, default: :normal,
             description: "How urgent the task is, normal by default."
@@ -206,21 +210,21 @@ defmodule Samen.Scopes.Work.Blueprint do
             description: "When the task is to be done by; empty for no date."
           )
           attribute(:completed_at, :utc_datetime, public?: true,
-            description: "When the task was done, set by whoever records it; the timeline shows it instead of the creation date."
+            description: "When the task was done: filled when the status becomes completed, unless the write says when, and emptied when the task is open again. The timeline shows it instead of the creation date."
           )
           # The generic object-ref anchor (ADR-041 §4.1) — CRM-agnostic by construction.
-          # `subject_id` resolves ONLY within the org via `Samen.Web.ObjectRef.resolve/3`
-          # (the SameOrgFk-equivalent boundary for a non-belongs_to anchor, ADR-041 §6.1).
+          # `Samen.Policy.SubjectInOrg` checks it on every write (the SameOrgFk-equivalent
+          # for a non-belongs_to anchor, ADR-041 §6.1).
           attribute(:subject_key, :string, public?: true,
             description: "Kind of object the task is about, as its object-reference key such as crm.person; empty for a task about nothing in particular."
           )
           attribute(:subject_id, :uuid, public?: true,
-            description: "Id of the object the task is about, of the kind named by subject_key; a plain id without a foreign key."
+            description: "Id of the object the task is about, of the kind named by subject_key. The two are set together, and a write is refused unless the object exists in the same organization and is not archived."
           )
           attribute(:custom, :map, public?: true)
           # Plain uuid — see blueprint moduledoc "`owner_id` is a plain uuid" note.
           attribute(:owner_id, :uuid, public?: true,
-            description: "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row."
+            description: "Id of the user responsible for it; a write is refused unless it is the person writing or an active member of the organization."
           )
         end
 
@@ -247,13 +251,14 @@ defmodule Samen.Scopes.Work.Blueprint do
         end
 
         # ADR-041 §3.4: a legal N-level tree is accepted; a cycle is refused.
-        # SameOrgFk covers the two genuine belongs_to FKs (parent/project); the
-        # generic subject_key/subject_id anchor is NOT a belongs_to and is instead
-        # enforced org-scoped at the ObjectRef resolve boundary (ADR-041 §6.1) — not
-        # re-implemented here (there is no CRM contact in this scope).
+        # SameOrgFk covers the two genuine belongs_to FKs (parent/project), SubjectInOrg
+        # the generic subject_key/subject_id anchor, OwnerInOrg the owner.
         changes do
           change({Samen.Policy.SameOrgFk, relationships: [:parent, :project]})
           change(Samen.Scopes.Work.CycleGuard)
+          change({Samen.Policy.SubjectInOrg, optional: true})
+          change(Samen.Policy.OwnerInOrg)
+          change({Samen.Changes.StampStatus, status: :completed, field: :completed_at})
         end
 
         # The Task→Subtask cascade (ADR-041 §3.5): listeners of this task's OWN

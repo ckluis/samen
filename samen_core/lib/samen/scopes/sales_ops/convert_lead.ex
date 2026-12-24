@@ -41,6 +41,7 @@ defmodule Samen.Scopes.SalesOps.ConvertLead do
   use Ash.Resource.Change
 
   alias Samen.Masked
+  alias Samen.Scopes.SalesOps.ConvertedByConvert
   alias Samen.Vault
 
   @impl true
@@ -48,7 +49,9 @@ defmodule Samen.Scopes.SalesOps.ConvertLead do
     person_mod = Keyword.fetch!(opts, :person_mod)
     opportunity_mod = Keyword.fetch!(opts, :opportunity_mod)
 
-    Ash.Changeset.after_action(changeset, fn changeset, lead ->
+    changeset
+    |> Ash.Changeset.before_action(&ConvertedByConvert.once/1)
+    |> Ash.Changeset.after_action(fn changeset, lead ->
       convert(changeset, lead, person_mod, opportunity_mod)
     end)
   end
@@ -120,7 +123,7 @@ defmodule Samen.Scopes.SalesOps.ConvertLead do
         full_name: full_name,
         emails: emails,
         phones: phones,
-        display_name: display_name(full_name, lead),
+        display_name: display_name(lead),
         org_id: org_id
       }
       |> maybe_put(:company_id, company_id)
@@ -146,22 +149,14 @@ defmodule Samen.Scopes.SalesOps.ConvertLead do
 
   defp link(lead, person, opportunity) do
     lead
-    |> Ash.Changeset.for_update(
-      :update,
-      %{converted_person_id: person.id, converted_opportunity_id: opportunity.id},
-      authorize?: false
-    )
+    |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+    |> Ash.Changeset.force_change_attributes(%{converted_person_id: person.id, converted_opportunity_id: opportunity.id})
     |> Ash.update(authorize?: false)
   end
 
-  defp display_name(%Samen.Type.FullName{first: first, last: last}, _lead) do
-    case [first, last] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(" ") do
-      "" -> "Converted lead"
-      name -> name
-    end
-  end
-
-  defp display_name(_full_name, lead), do: lead.company_name || "Converted lead"
+  # The name itself is vault-routed; `display_name` is plain text, so it says where the contact came from and never who it is.
+  defp display_name(%{company_name: company}) when is_binary(company) and company != "", do: "Contact at #{company}"
+  defp display_name(_lead), do: "Converted lead"
 
   defp opportunity_name(lead), do: "#{lead.company_name || "Lead"} opportunity"
 

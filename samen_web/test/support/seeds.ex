@@ -542,7 +542,7 @@ defmodule Samen.WebTest.Seeds do
       Samen.WebTest.Marketing.Campaign
       |> Ash.Changeset.for_create(
         :create,
-        %{org_id: org_id, name: @campaign_name, description: "Spring outreach to active subscribers", status: :draft},
+        %{org_id: org_id, name: @campaign_name, description: "Spring outreach to active subscribers"},
         actor: admin,
         authorize?: false
       )

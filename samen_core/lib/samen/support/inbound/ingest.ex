@@ -218,7 +218,8 @@ defmodule Samen.Support.Inbound.Ingest do
 
     attrs = %{
       org_id: config.org_id,
-      display_name: display,
+      # plain text, so it says where the contact came from; the name itself is in the vault
+      display_name: "Email sender",
       full_name: %Samen.Type.FullName{first: first, last: last}
     }
 

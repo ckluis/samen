@@ -210,7 +210,7 @@ defmodule Samen.AI.Agent.Turn do
 
     # Kernel-only writes (the Run resource's posture — see Samen.AI.Agent.Run).
     policy action_type([:create, :update, :destroy]) do
-      authorize_if(always())
+      forbid_if(always())
     end
   end
 end

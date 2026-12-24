@@ -1,0 +1,20 @@
+# SABOTAGE: The step stops after the first page of contacts.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/clear_names_test.exs
+# MUST_FAIL: every row is seen when there are more than one page of them
+diff --git a/samen_core/lib/samen/clear_names.ex b/samen_core/lib/samen/clear_names.ex
+index 51b22234..d61cac4e 100644
+--- a/samen_core/lib/samen/clear_names.ex
++++ b/samen_core/lib/samen/clear_names.ex
+@@ -79,7 +79,8 @@ defmodule Samen.ClearNames do
+       fn last ->
+         case page(resource, action, last) do
+           [] -> {:halt, last}
+-          rows -> {rows, List.last(rows).id}
++          rows when is_nil(last) -> {rows, List.last(rows).id}
++          _rows -> {:halt, last}
+         end
+       end,
+       fn _last -> :ok end

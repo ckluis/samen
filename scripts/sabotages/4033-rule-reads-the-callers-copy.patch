@@ -1,0 +1,19 @@
+# SABOTAGE: A rule takes a field the caller did not load for an empty one.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_value_checks_test.exs
+# MUST_FAIL: a record loaded without its organisation and its fields is checked against the stored ones
+diff --git a/samen_core/lib/samen/policy/stored_row.ex b/samen_core/lib/samen/policy/stored_row.ex
+index 70daa902..41f198c1 100644
+--- a/samen_core/lib/samen/policy/stored_row.ex
++++ b/samen_core/lib/samen/policy/stored_row.ex
+@@ -23,7 +23,7 @@ defmodule Samen.Policy.StoredRow do
+   @spec value(Ash.Changeset.t(), atom()) :: term()
+   def value(changeset, field) do
+     case Ash.Changeset.get_attribute(changeset, field) do
+-      %Ash.NotLoaded{} -> changeset |> lock([field]) |> Map.get(field) |> loaded()
++      %Ash.NotLoaded{} -> nil
+       value -> value
+     end
+   end

@@ -126,7 +126,7 @@ defmodule Samen.Web.SampleData do
           :create,
           %{
             org_id: org_id,
-            display_name: "#{first} #{last}",
+            display_name: "Sample contact",
             job_title: title,
             company_id: Enum.at(companies, company_idx).id,
             full_name: %{"first" => first, "last" => last},

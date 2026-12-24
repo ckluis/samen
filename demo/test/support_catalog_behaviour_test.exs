@@ -65,13 +65,13 @@ defmodule Demo.SupportCatalogBehaviourTest do
           {Csat, :member, :viewer, %{ticket_id: ticket.id, score: 4}},
           {Sla, :admin, :member, %{name: "standard"}},
           {Macro, :admin, :member, %{name: "Greeting"}},
-          {Message, :viewer, nil, %{conversation_id: thread.id, body: "Hello"}},
-          {Agent, :viewer, nil, %{handle: "ada"}}
+          {Message, :member, :viewer, %{conversation_id: thread.id, body: "Hello"}},
+          {Agent, :member, :viewer, %{handle: "ada"}}
         ] do
       assert resource_text(resource) =~ sentence(lowest)
       attrs = Map.put(attrs, :org_id, a)
       # RED: the role below, and another organization; CONTROL: the lowest role that may
-      if refused, do: assert({:error, %Ash.Error.Forbidden{}} = create(resource, attrs, actor(a, refused)))
+      assert {:error, %Ash.Error.Forbidden{}} = create(resource, attrs, actor(a, refused))
       assert {:error, _} = create(resource, attrs, actor(b, :admin))
       assert {:ok, row} = create(resource, attrs, actor(a, lowest))
       assert row.id in ids(resource, actor(a, :viewer))
@@ -81,12 +81,11 @@ defmodule Demo.SupportCatalogBehaviourTest do
 
   defp sentence(:admin), do: "Writes need the admin role; reads are limited to the actor's own organization"
   defp sentence(:member), do: "Writes need the member role; reads are limited to the actor's own organization"
-  defp sentence(:viewer), do: "Reads and writes are limited to the actor's own organization"
 
-  test "Ticket: resolved_at follows the status, closed_at and the deadline are the app's, and the outside id is unique in the organization" do
+  test "Ticket: resolved_at and closed_at follow the status, the deadline follows the service level, and the outside id is unique in the organization" do
     assert described(Ticket, "resolved_at") =~ "Filled when the status becomes resolved and it is still empty"
-    assert described(Ticket, "closed_at") =~ "a change of the status does not fill it"
-    assert described(Ticket, "sla_breach_at") =~ "Samen does not compute it from the service level. Empty means that no deadline is watched"
+    assert described(Ticket, "closed_at") =~ "filled when the status becomes closed, unless the write says when, and emptied when the ticket is open again"
+    assert described(Ticket, "sla_breach_at") =~ "the start of the ticket plus the resolve_minutes of the level. Empty means that no deadline is watched"
     assert described(Ticket, "external_id") =~ "No two tickets of one organization hold the same one"
     assert described(Ticket, "status") =~ "open by default"
     assert described(Ticket, "priority") =~ "normal by default"
@@ -94,17 +93,34 @@ defmodule Demo.SupportCatalogBehaviourTest do
     a = org()
     level = mk!(Sla, a, %{name: "standard"})
     assert {level.first_response_minutes, level.resolve_minutes} == {60, 480}
-    assert described(Sla, "first_response_minutes") =~ "60 by default"
-    assert described(Sla, "resolve_minutes") =~ "480 by default"
+    assert described(Sla, "first_response_minutes") =~ "60 by default and at least 1"
+    assert described(Sla, "resolve_minutes") =~ "480 by default and at least 1"
     assert field(Sla, "resolve_minutes")["units"] == "minutes"
 
     ticket = mk!(Ticket, a, %{subject: "Printer", external_id: "desk-7", sla_id: level.id})
-    assert %{status: :open, priority: :normal, breached: false, resolved_at: nil, sla_breach_at: nil} = ticket
+    assert %{status: :open, priority: :normal, breached: false, resolved_at: nil} = ticket
+    assert DateTime.diff(ticket.sla_breach_at, DateTime.utc_now(), :minute) in 479..480
+    for minutes <- [0, -5], field <- [:resolve_minutes, :first_response_minutes], do: assert({:error, %Ash.Error.Invalid{}} = create(Sla, %{:org_id => a, :name => "x", field => minutes}, actor(a, :admin)))
+
+    # a level linked later counts from the start of the ticket; a deadline that is there or given stays; a level out of use sets none
+    plain = mk!(Ticket, a, %{subject: "Later"})
+    assert plain.sla_breach_at == nil
+    Demo.Repo.query!("UPDATE stk_ticket SET stk_inserted_at = stk_inserted_at - interval '2 hours' WHERE stk_id = $1", [Ecto.UUID.dump!(plain.id)])
+    {:ok, linked} = upd(plain, %{sla_id: level.id}, actor(a, :member))
+    assert DateTime.diff(linked.sla_breach_at, DateTime.utc_now(), :minute) in 359..360
+    quick = mk!(Sla, a, %{name: "quick", resolve_minutes: 5})
+    assert {:ok, %{sla_breach_at: kept}} = upd(linked, %{sla_id: quick.id}, actor(a, :member))
+    assert kept == linked.sla_breach_at
+    given = ~U[2027-01-01 00:00:00Z]
+    assert mk!(Ticket, a, %{subject: "Agreed", sla_id: level.id, sla_breach_at: given}).sla_breach_at == given
+    unused = mk!(Sla, a, %{name: "old", enabled: false})
+    assert mk!(Ticket, a, %{subject: "Old", sla_id: unused.id}).sla_breach_at == nil
+    assert {:error, _} = create(Ticket, %{org_id: org(), subject: "Theirs", sla_id: level.id}, actor(a, :admin))
 
     {:ok, closed} = upd(ticket, %{status: :closed}, actor(a, :member))
-    assert %{closed_at: nil, resolved_at: nil} = closed
+    assert %{closed_at: %DateTime{}, resolved_at: nil} = closed
     {:ok, resolved} = upd(closed, %{status: :resolved}, actor(a, :member))
-    assert %DateTime{} = resolved.resolved_at
+    assert %{resolved_at: %DateTime{}, closed_at: nil} = resolved
     past = ~U[2026-01-01 00:00:00Z]
     {:ok, open} = upd(resolved, %{status: :open, resolved_at: past}, actor(a, :member))
     assert {:ok, %{resolved_at: ^past}} = upd(open, %{status: :resolved}, actor(a, :member))
@@ -115,20 +131,36 @@ defmodule Demo.SupportCatalogBehaviourTest do
     assert {:ok, _} = create(Ticket, %{org_id: b, subject: "Again", external_id: "desk-7"}, actor(b, :member))
   end
 
-  test "Ticket: the breach flag and the escalation are one step, so the worker flags nothing where no escalation can be opened" do
-    assert described(Ticket, "breached") =~ "false by default. Samen.Scopes.Support.SlaBreachWorker sets it and opens an escalation in one step"
-    assert described(Ticket, "breached") =~ "in an app that schedules it and mounts the automation scope"
+  test "Ticket: the breach worker flags a ticket that was not resolved in time, and writes the audit event, in an app without escalations" do
+    assert described(Ticket, "breached") =~ "false by default. Samen.Scopes.Support.SlaBreachWorker sets it, in an app that schedules it, for a ticket that was not resolved in time"
+    assert described(Ticket, "breached") =~ "with the automation scope it opens an escalation in the same step"
     a = org()
-    late = mk!(Ticket, a, %{subject: "Late", sla_breach_at: DateTime.add(DateTime.utc_now(), -60)})
+    ago = fn minutes -> DateTime.add(DateTime.utc_now(:second), -minutes, :minute) end
+    ticket = fn attrs -> mk!(Ticket, a, Map.merge(%{subject: "Late", sla_breach_at: ago.(60)}, attrs)) end
 
-    # demo mounts no escalations. CONTROL, with them mounted: samen_web's notifications_sources_test.exs flags the ticket
-    # (the witness is held in Demo.AiGroundingCatalogTest)
-    SlaBreachWorker.perform(%Oban.Job{args: %{"repo" => "Demo.Repo", "ticket_abbrev" => "stk"}})
-    refute Ash.get!(Ticket, late.id, actor: actor(a, :viewer)).breached
+    late = [ticket.(%{}), ticket.(%{status: :on_hold}), ticket.(%{status: :resolved, resolved_at: ago.(30)}), ticket.(%{status: :closed, closed_at: ago.(30)})]
+    archived = ticket.(%{})
+    :ok = Ash.destroy(archived, actor: actor(a, :member))
+    in_time = [ticket.(%{status: :resolved, resolved_at: ago.(90)}), ticket.(%{status: :closed, closed_at: ago.(90)}), ticket.(%{sla_breach_at: ago.(-60)}), ticket.(%{sla_breach_at: nil})]
+
+    # demo mounts no escalations. With them mounted: samen_web's notifications_sources_test.exs (the witness is held in
+    # Demo.AiGroundingCatalogTest)
+    assert Application.get_env(:samen_core, Samen.Automation.Escalate, [])[:escalation_module] == nil
+    run = fn -> SlaBreachWorker.perform(%Oban.Job{args: %{"repo" => "Demo.Repo", "ticket_abbrev" => "stk"}}) end
+    assert :ok = run.()
+    assert :ok = run.()
+
+    breached = fn row -> (Ticket |> Ash.Query.filter(id == ^row.id) |> Ash.read_one!(authorize?: false)).breached end
+    for row <- late, do: assert(breached.(row), "#{row.status} is not flagged")
+    for row <- in_time, do: refute(breached.(row), "#{row.status} is flagged")
+
+    written = fn row -> Demo.Repo |> Samen.AuditEvent.for_subject(row.id) |> Enum.count(&(&1.detail =~ "support.ticket.breached")) end
+    assert Enum.map(late, written) == [1, 1, 1, 1]
+    assert Enum.map([archived | in_time], written) == [0, 0, 0, 0, 0]
   end
 
   test "Ticket: the archive action takes the conversations and messages along, and restoring brings back exactly those" do
-    assert resource_text(Ticket) =~ "The archive action archives its conversations and messages too"
+    assert resource_text(Ticket) =~ "Archiving it archives its conversations and messages too"
     assert related(Ticket, "conversations") =~ "archived and restored with it"
     assert related(Conversation, "messages") =~ "archived with the ticket"
 
@@ -179,7 +211,7 @@ defmodule Demo.SupportCatalogBehaviourTest do
     assert described(CsatSurveyToken, "consumed_at") =~ "A link that has been answered is refused"
     assert described(CsatSurveyToken, "sent_at") =~ "empty when nothing was sent"
     assert described(CsatSurveyToken, "token_digest") =~ "the secret itself is not stored"
-    assert described(Csat, "score") =~ "The survey page accepts whole numbers from 1 to 5"
+    assert described(Csat, "score") =~ "a whole number from 1 to 5"
 
     a = org()
     ticket = mk!(Ticket, a, %{subject: "Printer"})
@@ -204,6 +236,7 @@ defmodule Demo.SupportCatalogBehaviourTest do
 
     assert {:error, :invalid_score} = CsatSurvey.respond(mods, secret, 6)
     assert {:error, :invalid_score} = CsatSurvey.respond(mods, secret, 0)
+    for score <- [0, 6, -1], do: assert({:error, %Ash.Error.Invalid{}} = create(Csat, %{org_id: a, ticket_id: ticket.id, score: score}, actor(a, :member)))
     assert {:ok, _} = CsatSurvey.respond(mods, secret, 5, "Quick help")
     assert {:error, :invalid_token} = CsatSurvey.respond(mods, secret, 5)
     assert [%{score: 5, channel: :email, comments: "Quick help"}] = Ash.read!(Csat, actor: actor(a, :viewer)) |> Enum.filter(&(&1.ticket_id == ticket.id))

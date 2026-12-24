@@ -38,6 +38,18 @@ defmodule Samen.PiiValueShape do
   # E.g. +1-800-555-1234, (800) 555-1234, 800.555.1234, 8005551234, +15551234567
   @phone_regex ~r/^(\+\d{1,3}[\s\-.]?)?\(?\d{3}\)?[\s\-.]?\d{3}[\s\-.]?\d{4}$/
 
+  # The same shapes INSIDE running text. `logo@2x.png` is a file name, not an address.
+  @email_in_text ~r/(?<![\p{L}\p{N}._%+\-])[\p{L}\p{N}._%+\-]+@(?!\d+x\.)(?:[\p{L}\p{N}\-]+\.)+\p{L}{2,}(?![\p{L}\p{N}\-])/u
+
+  # An international number: `+` or `00` and a country code, 9 to 15 digits in all, the groups split by at most three separators.
+  # After `00` the country code stands alone, so a padded order number is not one.
+  @international_phone ~r/(?<![\p{L}\p{N}+])(?:\+|00(?=[1-9]\d{0,2} ))[1-9](?:[ \x{A0}.\-\/()]{0,3}\d){8,14}(?!\.?\d)/u
+
+  # Amounts and measures that start with a plus: `+100.000.000`, `+100 000 000`, `+52.3702157`.
+  @grouped_by_point ~r/^\+\d{1,3}(?:\.\d{3})+$/
+  @grouped_by_space ~r/^\+\d{1,3}(?:[ \x{A0}]\d{3})+$/u
+  @decimal ~r/^\+\d+\.\d+$/
+
   @typedoc "The kind of PII shape a value matched, or nil for no match."
   @type shape :: :email | :ssn | :phone | :name | nil
 
@@ -62,6 +74,41 @@ defmodule Samen.PiiValueShape do
   end
 
   def classify_value(_), do: {false, nil}
+
+  @doc """
+  `classify_value/1` for text a person writes: also finds an email address and an international phone number inside a sentence.
+
+      iex> Samen.PiiValueShape.classify_text("call her on +31 20 555 0101 after nine")
+      {true, :phone}
+      iex> Samen.PiiValueShape.classify_text("order 0012345678 shipped at 2026-12-24T10:00:00+01:00")
+      {false, nil}
+
+  An international number starts with `+` or `00` and a country code and has 9 to 15 digits. A number without a country code and a
+  social security number are recognised as the whole value only: inside a sentence their shape is also that of an order number.
+  """
+  @spec classify_text(String.t()) :: {boolean(), :email | :ssn | :phone | nil}
+  def classify_text(text) when is_binary(text) do
+    with {false, nil} <- classify_value(String.trim(text)) do
+      cond do
+        not String.valid?(text) -> {false, nil}
+        Regex.match?(@email_in_text, text) -> {true, :email}
+        international_phone?(text) -> {true, :phone}
+        true -> {false, nil}
+      end
+    end
+  end
+
+  def classify_text(_), do: {false, nil}
+
+  defp international_phone?(text), do: @international_phone |> Regex.scan(text) |> Enum.any?(fn [number] -> not amount?(number) end)
+
+  # Groups of three with spaces are an amount up to ten digits; a longer one is a number to call, such as +31 205 550 101.
+  defp amount?(number) do
+    Regex.match?(@grouped_by_point, number) or Regex.match?(@decimal, number) or
+      (Regex.match?(@grouped_by_space, number) and digits(number) <= 10)
+  end
+
+  defp digits(number), do: number |> String.replace(~r/\D/, "") |> String.length()
 
   @doc """
   The runtime-guard variant: `classify_value/1` PLUS the space-separated-name

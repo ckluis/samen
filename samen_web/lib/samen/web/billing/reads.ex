@@ -22,8 +22,10 @@ defmodule Samen.Web.Billing.Reads do
   ## A3 write side (sanctioned domain actions only)
 
   The billing blueprint defines `defaults([:read, :destroy, create: :*, update: :*])`
-  on every resource; this module only exposes those. Plan / Price / Invoice /
-  Subscription writes are ADMIN-gated by the kernel (`RoleAtLeast :admin`), so the
+  on Plan, Price and Customer; this module only exposes those. Invoices, subscriptions and
+  entitlements are the billing engines' rows: what an admin enters by hand goes through
+  `Samen.Billing.ManualEntry`, which writes an audit event with it. Plan / Price
+  writes are ADMIN-gated by the kernel (`RoleAtLeast :admin`), so the
   tenant-plane write path uses `write_scope/2` — a same-org role elevation that
   PRESERVES the plane marker (see the function doc; the elevation can never bypass
   `Samen.Pii.WriteGuard`). Customer writes are member-gated and use the plain scope.
@@ -37,6 +39,7 @@ defmodule Samen.Web.Billing.Reads do
 
   require Ash.Query
 
+  alias Samen.Billing.ManualEntry
   alias Samen.Web.Mount
   alias Samen.Web.Reads.Guard
 
@@ -342,8 +345,8 @@ defmodule Samen.Web.Billing.Reads do
   # -- A3 write side (sanctioned defaults only) ---------------------------------
 
   @doc """
-  The tenant-ADMIN write scope for the kernel's admin-gated Billing config writes
-  (Plan / Price / Invoice / Subscription carry `RoleAtLeast :admin`; the mount's
+  The tenant-ADMIN write scope for the admin-gated Billing writes (Plan / Price carry
+  `RoleAtLeast :admin`, `Samen.Billing.ManualEntry` asks for the same; the mount's
   plane scope is a `:member`, per `Samen.Web.Plane.scope/2`).
 
   ADR-045 §4.4 (S1a) — delegates to `Samen.Web.TenantRole.admin_scope/3`: the disarmed dev
@@ -378,11 +381,22 @@ defmodule Samen.Web.Billing.Reads do
   @doc "Destroy one billing plan for `scope` (A3 CRUD wiring). `:ok` or `{:error, reason}`."
   def delete_plan(mount, scope, id), do: delete_record(mount, scope, Plan, id)
 
-  @doc "Destroy one invoice for `scope` (A3 CRUD wiring). `:ok` or `{:error, reason}`."
-  def delete_invoice(mount, scope, id), do: delete_record(mount, scope, Invoice, id)
+  @doc "Enter one invoice by hand for `scope` (`Samen.Billing.ManualEntry`, admin only). `{:ok, invoice}` or `{:error, reason}`."
+  def create_invoice(mount, scope, params),
+    do: Guard.write(:billing_save_invoice, scope, fn -> ManualEntry.create_invoice(Mount.resource(mount, Invoice), params, scope) end)
 
-  @doc "Destroy one subscription for `scope` (A3 CRUD wiring). `:ok` or `{:error, reason}`."
-  def delete_subscription(mount, scope, id), do: delete_record(mount, scope, Subscription, id)
+  @doc "Delete one invoice for `scope` (`Samen.Billing.ManualEntry`, admin only). `:ok` or `{:error, reason}`."
+  def delete_invoice(mount, scope, id), do: enter(fn -> ManualEntry.delete_invoice(Mount.resource(mount, Invoice), id, scope) end)
+
+  @doc "Delete one subscription for `scope` (`Samen.Billing.ManualEntry`, admin only). `:ok` or `{:error, reason}`."
+  def delete_subscription(mount, scope, id),
+    do: enter(fn -> ManualEntry.delete_subscription(Mount.resource(mount, Subscription), id, scope) end)
+
+  defp enter(fun) do
+    fun.()
+  rescue
+    e -> {:error, e}
+  end
 
   @doc """
   Toggle a plan's `enabled` flag (the "plan change" edit — the blueprint's sanctioned
@@ -498,11 +512,11 @@ defmodule Samen.Web.Billing.Reads do
   def update_price(mount, scope, id, attrs), do: update_record(mount, scope, Price, id, attrs)
 
   @doc """
-  Grant a bounded feature Entitlement on a subscription through the sanctioned
-  create/update action. Admin-gated (`write_scope/2`). The `feature` is FAIL-CLOSED
+  Grant a bounded feature Entitlement on a subscription through
+  `Samen.Billing.ManualEntry.set_entitlement/3`. Admin-gated (`write_scope/2`). The `feature` is FAIL-CLOSED
   validated against `feature_keys/0` (belt; the resource's `feature` one_of is the
   kernel suspenders). Idempotent per subscription+feature: an existing row is flipped
-  to granted (`update: :*`), otherwise a new row is created. `attrs` keys (atom or
+  to granted, otherwise a new row is created. `attrs` keys (atom or
   string): `subscription_id` (required), `feature` (required), `plan_id`, `expires_at`.
   `{:ok, entitlement}` or `{:error, reason}`.
   """
@@ -515,8 +529,8 @@ defmodule Samen.Web.Billing.Reads do
   end
 
   @doc """
-  Revoke a feature Entitlement on a subscription — flips `granted` to false through the
-  sanctioned `update: :*` action (admin-gated). Same fail-closed feature validation.
+  Revoke a feature Entitlement on a subscription — flips `granted` to false through
+  `Samen.Billing.ManualEntry.set_entitlement/3` (admin-gated). Same fail-closed feature validation.
   `{:ok, entitlement}` or `{:error, reason}`.
   """
   def revoke_entitlement(mount, scope, attrs) do
@@ -583,36 +597,12 @@ defmodule Samen.Web.Billing.Reads do
   defp validate_feature(other), do: {:error, {:invalid_feature, other}}
 
   defp set_entitlement(mount, scope, attrs, feature, granted) do
-    sub_id = fetch(attrs, :subscription_id)
-
-    existing =
-      Mount.resource(mount, Entitlement)
-      |> Ash.Query.filter(subscription_id == ^sub_id and feature == ^feature)
-      |> Ash.Query.limit(1)
-      |> Ash.read_one!(scope: scope)
-
-    mutable =
-      %{granted: granted}
+    attrs =
+      %{subscription_id: fetch(attrs, :subscription_id), feature: feature, granted: granted}
       |> maybe_put(:plan_id, fetch(attrs, :plan_id))
       |> maybe_put(:expires_at, fetch(attrs, :expires_at))
 
-    case existing do
-      nil ->
-        create_attrs =
-          mutable
-          |> Map.put(:feature, feature)
-          |> Map.put(:subscription_id, sub_id)
-          |> Map.put(:org_id, fetch(attrs, :org_id) || scope_org(scope))
-
-        Mount.resource(mount, Entitlement)
-        |> Ash.Changeset.for_create(:create, create_attrs, scope: scope)
-        |> Ash.create()
-
-      ent ->
-        ent
-        |> Ash.Changeset.for_update(:update, mutable, scope: scope)
-        |> Ash.update()
-    end
+    ManualEntry.set_entitlement(Mount.resource(mount, Entitlement), attrs, scope)
   end
 
   # Read-then-update through the sanctioned `update: :*` action (admin-gated by the
@@ -644,9 +634,6 @@ defmodule Samen.Web.Billing.Reads do
     do: Map.get(attrs, key) || Map.get(attrs, Atom.to_string(key))
 
   defp fetch(_, _), do: nil
-
-  defp scope_org(%Samen.Scope{actor: %{org_id: org}}), do: org
-  defp scope_org(_), do: nil
 
   defp delete_record(mount, scope, name, id) do
     record =

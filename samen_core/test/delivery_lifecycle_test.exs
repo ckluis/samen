@@ -429,6 +429,24 @@ defmodule Samen.Delivery.LifecycleTest do
     end
   end
 
+  describe "Chokepoint.ready?/2" do
+    defmodule AsksItsConfig do
+      def configured?(config), do: config[:key] == "k"
+    end
+
+    test "says what a send would find: a configured provider, in this environment" do
+      ready = &Samen.Delivery.Chokepoint.ready?("org_1", &1)
+      assert ready.(fallback_adapter: AsksItsConfig, fallback_config: %{key: "k"}, env: :prod)
+      refute ready.(fallback_adapter: AsksItsConfig, fallback_config: %{key: "other"}, env: :prod)
+      refute ready.(fallback_adapter: AsksItsConfig, env: :prod)
+      refute ready.(env: :prod)
+      # nobody said which environment this is
+      refute ready.([])
+      # a test captures without a provider
+      assert ready.(env: :test)
+    end
+  end
+
   # ---------------------------------------------------------------------------
   # Worker Oban options (queue/idempotency invariants).
 

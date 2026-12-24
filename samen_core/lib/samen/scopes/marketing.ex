@@ -118,6 +118,21 @@ defmodule Samen.Scopes.Marketing do
     quote do
       require Samen.Scopes.Marketing.Blueprint
 
+      # What a background job that carries only this module's name finds the resources by (`Samen.Marketing.Mount`).
+      @doc false
+      def __marketing__ do
+        %{
+          repo: unquote(repo),
+          campaign: unquote(campaign_mod),
+          segment: unquote(segment_mod),
+          subscriber: unquote(subscriber_mod),
+          template: unquote(template_mod),
+          send: unquote(send_mod),
+          suppression: unquote(suppression_mod),
+          consent_event: unquote(consent_event_mod)
+        }
+      end
+
       # Register the seven Marketing resources in the host domain.
       resources do
         resource(unquote(campaign_mod))
@@ -138,7 +153,9 @@ defmodule Samen.Scopes.Marketing do
         unquote(otp_app),
         unquote(domain),
         unquote(repo),
-        unquote(abbrevs.campaign)
+        unquote(abbrevs.campaign),
+        unquote(template_mod),
+        unquote(segment_mod)
       )
 
       Samen.Scopes.Marketing.Blueprint.define_segment(

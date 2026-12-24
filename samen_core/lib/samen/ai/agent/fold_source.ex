@@ -110,7 +110,7 @@ defmodule Samen.AI.Agent.FoldSource do
 
     # Kernel-only writes (the Samen.AI.Agent.Run / Samen.AI.Agent.Turn posture).
     policy action_type([:create, :update, :destroy]) do
-      authorize_if(always())
+      forbid_if(always())
     end
   end
 

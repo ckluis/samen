@@ -6,7 +6,7 @@ defmodule Samen.Web.BillingPlanEditorTest do
   ADMIN GATE plus a FAIL-CLOSED feature-key allowlist.
 
     * **Governed writes (admin gate)** — the editor's `create_plan/3` / `update_plan/4`
-      / `grant_entitlement/3` go through Ash with the caller's `scope`; the kernel's
+      / `grant_entitlement/3` go through Ash or `Samen.Billing.ManualEntry` with the caller's `scope`; the kernel's
       `RoleAtLeast :admin` policy holds THROUGH the surface. GREEN: an admin write scope
       (`Reads.write_scope/2`) succeeds. RED: a plain member scope (`Mount.scope/2`) is
       REFUSED — with the admin positive control (anti-tautology). The editor CANNOT
