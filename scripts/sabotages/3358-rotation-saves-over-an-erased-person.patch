@@ -5,14 +5,14 @@
 # TEST_FILES: test/kms_rotation_test.exs
 # MUST_FAIL: leaves a person erased while it runs erased
 diff --git a/samen_core/lib/samen/kms/rotation.ex b/samen_core/lib/samen/kms/rotation.ex
-index 15e3a344..25694661 100644
+index c7a2ccbd..7ed2bdfb 100644
 --- a/samen_core/lib/samen/kms/rotation.ex
 +++ b/samen_core/lib/samen/kms/rotation.ex
-@@ -145,7 +145,7 @@ defmodule Samen.Kms.Rotation do
- 
+@@ -146,7 +146,7 @@ defmodule Samen.Kms.Rotation do
        saved =
          repo.update_all(
--          from(k in SubjectKeyRow, where: k.subject_id == ^row.subject_id and k.state == "active" and k.version == ^row.version and k.wrapped_key == ^row.wrapped_key),
+           # an erased row has no wrapped key, and no two wraps are the same bytes
+-          from(k in SubjectKeyRow, where: k.subject_id == ^row.subject_id and k.wrapped_key == ^row.wrapped_key),
 +          from(k in SubjectKeyRow, where: k.subject_id == ^row.subject_id),
            [set: [wrapped_key: wrapped, version: to]],
            @quiet

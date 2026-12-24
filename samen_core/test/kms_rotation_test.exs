@@ -174,6 +174,30 @@ defmodule Samen.KmsRotationTest do
       assert version_of("ada") == "k2"
     end
 
+    test "reports a key that does not open once, also at the edge of a page, and opens no key of an erased person" do
+      for id <- ["ada", "bob", "cleo", "gone"], do: person(id)
+      {:ok, _} = DatabaseBacked.shred("gone")
+      FakeWrapper.rotate("k2")
+      q("UPDATE kms_subject_key SET kms_wrapped_key = 'damaged' WHERE kms_subject_id = 'bob'")
+      assert {:ok, %{opened: 3, failed: [{"bob", :decrypt_failed}]}} = Rotation.verify(Repo, page_size: 2)
+      assert {:ok, %{rewrapped: 3, left: 1, failed: [{"bob", :decrypt_failed}]}} = Rotation.rewrap!(Repo, "k2", page_size: 2)
+    end
+
+    test "writes no wrapped key to the log" do
+      person("ada")
+      FakeWrapper.rotate("k2")
+      level = Logger.level()
+      on_exit(fn -> Logger.configure(level: level) end)
+      Logger.configure(level: :debug)
+      log = ExUnit.CaptureLog.capture_log(fn -> {:ok, _} = Rotation.rewrap!(Repo, "k2") end)
+      wrapped = for [wrapped] <- q("SELECT kms_wrapped_key FROM kms_subject_key"), do: wrapped
+      # POSITIVE CONTROL: a statement with a wrapped key among its values would show it
+      shown = ExUnit.CaptureLog.capture_log(fn -> Repo.query!("SELECT $1::bytea", [hd(wrapped)], log: :debug) end)
+      Logger.configure(level: level)
+      assert shown =~ logged(hd(wrapped))
+      for key <- wrapped, do: refute(log =~ logged(key))
+    end
+
     test "without an audit event says so, and the next run records it" do
       person("ada")
       FakeWrapper.rotate("k2")
@@ -185,6 +209,9 @@ defmodule Samen.KmsRotationTest do
       refute :not_rotated in Rotation.obstacles(Repo, "k1")
     end
   end
+
+  # how the first bytes of a value look in a logged statement
+  defp logged(bytes), do: bytes |> binary_part(0, 16) |> inspect(binaries: :as_binaries) |> String.trim_trailing(">>")
 
   # `n` days after now
   defp later(n), do: DateTime.add(DateTime.utc_now(), n * @day, :second)
@@ -202,6 +229,8 @@ defmodule Samen.KmsRotationTest do
       assert in_the_way("k9") == [:unknown_version]
 
       FakeWrapper.rotate("k2")
+      # before the first key under it as well
+      assert in_the_way("k1") == [:keys_left, :still_held]
       person("bob")
       assert in_the_way("k1") == [:keys_left, :still_held]
       {:ok, _} = Rotation.rewrap!(Repo, "k2")
@@ -239,6 +268,10 @@ defmodule Samen.KmsRotationTest do
       FakeWrapper.drop("k1")
       Application.delete_env(:samen_core, :kms_key_backup_retention_days)
       assert in_the_way("k1", now: later(900)) == [:retention_not_declared]
+      # no backup is kept at all
+      Application.put_env(:samen_core, :kms_key_backup_retention_days, 0)
+      assert in_the_way("k1", now: later(1)) == []
+      Application.delete_env(:samen_core, :kms_key_backup_retention_days)
 
       assert {1, "usage" <> _} = run(["retire", "k1", "--every-copy-destroyed", "--before-backups-expire"])
       assert {1, out} = run(["retire", "k1", "--every-copy-destroyed", "--before-backups-expire", "--reason", " "])
@@ -364,6 +397,28 @@ defmodule Samen.KmsRotationTest do
       # the old one never comes back
       deploy([k2, k1])
       assert_raise Kms.StartRefused, ~r/The master key k1 was retired on/, fn -> Kms.start_check!() end
+    end
+
+    test "is asked for when it is in use, and one that no key needs is not", %{k1: k1, k2: k2} do
+      k3 = Keyring.generate_entry("k3")
+      deploy([k2, k1])
+      # the new one has wrapped nothing yet
+      assert {:copies_not_shown, "k2", [1, 2]} in Rotation.obstacles(Repo, "k1")
+
+      {:ok, _} = Rotation.rewrap!(Repo, "k2")
+      deploy([k3, k2, k1])
+      person("bob")
+      # k2 still wraps a key and k3 is the current one
+      assert for({:copies_not_shown, version, _} <- Rotation.obstacles(Repo, "k1"), do: version) == ["k2", "k3"]
+      {:ok, _} = Rotation.rewrap!(Repo, "k3")
+      assert for({:copies_not_shown, version, _} <- Rotation.obstacles(Repo, "k1"), do: version) == ["k3"]
+      assert for({:copies_not_shown, version, _} <- Rotation.obstacles(Repo, "k2"), do: version) == ["k3"]
+    end
+
+    test "can be shown before it has wrapped a key", %{k1: k1, k2: k2} do
+      deploy([k2, k1])
+      assert {0, _} = confirm("k2", 1, k2)
+      assert {:copies_not_shown, "k2", [2]} in Rotation.obstacles(Repo, "k1")
     end
 
     test "is asked for from the first day, and the lines of a release are the release's", %{k1: k1} do

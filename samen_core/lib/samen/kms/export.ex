@@ -18,8 +18,6 @@ defmodule Samen.Kms.Export do
 
   alias Samen.Kms.{Binding, DatabaseBacked, Fingerprint, KeyFolder, Move, SubjectKeyRow}
 
-  @quiet [log: false, telemetry_event: nil]
-
   @doc "What the way back to `dir` would write, read only: `{:ok, %{keys: n, erased: n, changes: [..]}}`. Every key is opened."
   @spec plan(Ecto.Repo.t(), String.t() | nil) :: {:ok, map()} | {:error, term()}
   def plan(repo, dir) do
@@ -52,7 +50,7 @@ defmodule Samen.Kms.Export do
            :ok <- same_keys(written, rows, MapSet.new()),
            [] <- newly_erased(written, rows),
            {:ok, store_id} <- DatabaseBacked.store_id(),
-           {_n, nil} = repo.update_all(from(k in SubjectKeyRow, where: k.state == "active"), [set: [state: "exported", wrapped_key: nil]], @quiet),
+           {_n, nil} = repo.update_all(from(k in SubjectKeyRow, where: k.state == "active"), set: [state: "exported", wrapped_key: nil]),
            :ok <- Binding.rebind(repo, store_id, folder.store_id),
            :ok <- Move.note(repo, %{"returned_at" => Move.now()}),
            :ok <- Move.audit(repo, "keys_exported", "keys=#{todo.keys} erased=#{todo.erased}") do
@@ -107,7 +105,7 @@ defmodule Samen.Kms.Export do
     keys = fn id -> with {:ok, dek} <- DatabaseBacked.unwrap(id), do: KeyFolder.put_key(folder, id, dek) end
 
     erase = fn id ->
-      {at, attestation} = repo.one!(from(k in SubjectKeyRow, where: k.subject_id == ^id, select: {k.destroyed_at, k.attestation_id}), @quiet)
+      {at, attestation} = repo.one!(from(k in SubjectKeyRow, where: k.subject_id == ^id, select: {k.destroyed_at, k.attestation_id}))
       KeyFolder.erase(folder, id, at, attestation)
     end
 

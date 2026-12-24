@@ -191,6 +191,28 @@ defmodule Samen.KmsMoveTest do
       assert {:ok, _} = Import.run!(Repo, dir, consent(plan))
     end
 
+    test "without an audit event changes nothing, and it writes no wrapped key to the log", %{dir: dir} do
+      use_store(DatabaseBacked)
+      {:ok, plan} = Import.plan(Repo, dir)
+      folder_id = bound_to()
+      q("ALTER TABLE aud_chain RENAME TO aud_chain_away")
+      assert {:error, {:audit_failed, _}} = Import.run!(Repo, dir, consent(plan))
+      assert {states(), bound_to(), Move.record(Repo)} == {%{}, folder_id, nil}
+      q("ALTER TABLE aud_chain_away RENAME TO aud_chain")
+
+      level = Logger.level()
+      on_exit(fn -> Logger.configure(level: level) end)
+      Logger.configure(level: :debug)
+      log = ExUnit.CaptureLog.capture_log(fn -> {:ok, _} = Import.run!(Repo, dir, consent(plan)) end)
+      wrapped = for [wrapped] <- q("SELECT kms_wrapped_key FROM kms_subject_key WHERE kms_wrapped_key IS NOT NULL"), do: wrapped
+      # POSITIVE CONTROL: a statement with a wrapped key among its values would show it
+      shown = ExUnit.CaptureLog.capture_log(fn -> Repo.query!("SELECT $1::bytea", [hd(wrapped)], log: :debug) end)
+      Logger.configure(level: level)
+      logged = fn bytes -> bytes |> binary_part(0, 16) |> inspect(binaries: :as_binaries) |> String.trim_trailing(">>") end
+      assert shown =~ logged.(hd(wrapped))
+      for key <- wrapped, do: refute(log =~ logged.(key))
+    end
+
     test "is refused while an app serves or another command runs, and for another set than the one agreed to", %{dir: dir} do
       use_store(DatabaseBacked)
       {:ok, plan} = Import.plan(Repo, dir)
@@ -213,6 +235,8 @@ defmodule Samen.KmsMoveTest do
     end
 
     test "is refused from a directory that is not this database's, that is not complete, or that is not there", %{dir: dir} do
+      # bob has two values and is one person
+      {:ok, _} = Vault.store_field("bob", :pii_email, :emails, "bob@example.org", Repo)
       other = dir <> "_other"
       on_exit(fn -> File.rm_rf!(other) end)
       File.mkdir_p!(Path.join(other, "subjects"))
@@ -237,6 +261,58 @@ defmodule Samen.KmsMoveTest do
       assert {:error, :not_the_managed_store} = Import.plan(Repo, dir)
       use_store(DatabaseBacked)
       assert {:ok, %{keys: 3}} = Import.plan(Repo, dir)
+    end
+  end
+
+  describe "the key directory" do
+    test "is read only when it is whole, and what is wrong with it has a name", %{dir: dir} do
+      master = Path.join(dir, "master.key")
+      subjects = Path.join(dir, "subjects")
+      away = dir <> "_away"
+      on_exit(fn -> File.rm_rf!(away) end)
+      assert {:error, :directory_missing} = KeyFolder.open(away)
+
+      File.rename!(master, away)
+      assert {:error, :master_missing} = KeyFolder.open(dir)
+      File.write!(master, "short")
+      assert {:error, :master_wrong_size} = KeyFolder.open(dir)
+      File.rm!(master)
+      File.mkdir!(master)
+      assert {:error, :unreadable} = KeyFolder.open(dir)
+      File.rmdir!(master)
+      File.rename!(away, master)
+
+      File.rename!(subjects, away)
+      assert {:error, :subjects_missing} = KeyFolder.open(dir)
+      File.write!(subjects, "")
+      assert {:error, :unreadable} = KeyFolder.open(dir)
+      File.rm!(subjects)
+      File.rename!(away, subjects)
+
+      # a link, and a tombstone whose date or id is not text
+      File.ln_s!(file(dir, "ada.dek"), file(dir, "linked.dek"))
+      assert {:error, {:damaged, ["linked.dek"]}} = KeyFolder.open(dir)
+      File.rm!(file(dir, "linked.dek"))
+      whole = File.read!(file(dir, "gone.tombstone"))
+
+      for {key, value} <- [{"attestation_id", 7}, {"destroyed_at", 7}] do
+        File.write!(file(dir, "gone.tombstone"), whole |> Jason.decode!() |> Map.put(key, value) |> Jason.encode!())
+        assert {:error, {:damaged, ["gone.tombstone"]}} = KeyFolder.open(dir)
+      end
+
+      File.write!(file(dir, "gone.tombstone"), whole)
+      assert {:ok, folder} = KeyFolder.open(dir)
+      assert Enum.sort(folder.keys) == ["ada", "bob", "sys:bidx"]
+      assert Map.keys(folder.erased) == ["gone"]
+      refute inspect(folder) =~ inspect(folder.master)
+    end
+
+    test "says so when a key cannot be removed", %{dir: dir} do
+      {:ok, folder} = KeyFolder.open(dir)
+      File.mkdir!(file(dir, "stuck.dek"))
+      assert {:error, :key_material_not_destroyed} = KeyFolder.erase(folder, "stuck", DateTime.utc_now(), "a")
+      assert :ok = KeyFolder.erase(folder, "bob", DateTime.utc_now(), "b")
+      refute File.exists?(file(dir, "bob.dek"))
     end
   end
 
@@ -333,6 +409,31 @@ defmodule Samen.KmsMoveTest do
       assert {:ok, ^dek} = DatabaseBacked.unwrap("cleo")
       assert {:error, :shredded} = DatabaseBacked.unwrap("bob")
       assert Move.state(Move.record(Repo)) == :open
+    end
+
+    test "is not followed by an import that brings an erased person back or loses one who went back", %{dir: dir} do
+      import!(dir)
+      use_store(DatabaseBacked)
+      person("cleo")
+      bob = File.read!(file(dir, "bob.dek"))
+      erase("bob")
+      {:ok, plan} = Export.plan(Repo, nil)
+      {:ok, _} = Export.run!(Repo, nil, consent(plan))
+      Binding.reset(Repo)
+      tombstone = File.read!(file(dir, "bob.tombstone"))
+
+      # an old copy of the directory, in which bob is not erased
+      File.rm!(file(dir, "bob.tombstone"))
+      File.write!(file(dir, "bob.dek"), bob)
+      assert {:error, {:erased_here, ["bob"]}} = Import.plan(Repo, dir)
+      File.rm!(file(dir, "bob.dek"))
+      File.write!(file(dir, "bob.tombstone"), tombstone)
+
+      cleo = File.read!(file(dir, "cleo.dek"))
+      File.rm!(file(dir, "cleo.dek"))
+      assert {:error, {:not_in_folder, ["cleo"]}} = Import.plan(Repo, dir)
+      File.write!(file(dir, "cleo.dek"), cleo)
+      assert {:ok, %{keys: 3, erased: 2}} = Import.plan(Repo, dir)
     end
 
     test "that stops after its files leaves the managed store in use, and the next run finishes", %{dir: dir} do

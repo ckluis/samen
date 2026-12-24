@@ -145,7 +145,8 @@ defmodule Samen.Kms.Rotation do
 
       saved =
         repo.update_all(
-          from(k in SubjectKeyRow, where: k.subject_id == ^row.subject_id and k.state == "active" and k.version == ^row.version and k.wrapped_key == ^row.wrapped_key),
+          # an erased row has no wrapped key, and no two wraps are the same bytes
+          from(k in SubjectKeyRow, where: k.subject_id == ^row.subject_id and k.wrapped_key == ^row.wrapped_key),
           [set: [wrapped_key: wrapped, version: to]],
           @quiet
         )
@@ -291,7 +292,7 @@ defmodule Samen.Kms.Rotation do
       List.flatten([
         if(found.people + found.own > 0, do: {:keys_left, found.people, found.own}, else: if(found.superseded_at, do: [], else: :not_rotated)),
         for(v <- older, do: {:older_version, v.version}),
-        not_shown(versions, hd(held), found.version),
+        if(Wrapper.copies_kept?(), do: not_shown(versions, hd(held), found.version), else: []),
         backups(found, opts),
         if(found.version in held, do: :still_held, else: []),
         if(Wrapper.copies_kept?(), do: not_destroyed(found), else: [])
@@ -301,7 +302,7 @@ defmodule Samen.Kms.Rotation do
 
   # both keepers have shown their copy of every version in use
   defp not_shown(versions, current, version) do
-    for v <- versions, Wrapper.copies_kept?(), v.version != version, v.version == current or v.people + v.own > 0, missing = @holders -- for(%{stored_at: %DateTime{}} = c <- v.copies, do: c.holder), missing != [] do
+    for v <- versions, v.version != version, v.version == current or v.people + v.own > 0, missing = @holders -- for(%{stored_at: %DateTime{}} = c <- v.copies, do: c.holder), missing != [] do
       {:copies_not_shown, v.version, missing}
     end ++ if(Enum.any?(versions, &(&1.version == current)), do: [], else: [{:copies_not_shown, current, @holders}])
   end
