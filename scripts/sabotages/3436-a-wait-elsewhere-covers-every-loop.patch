@@ -11,7 +11,7 @@ index 96ae6578..860a1594 100644
 @@ -190,7 +190,7 @@ defmodule Samen.Automation.Steps.Validate do
  
        true ->
-         reached = reach(leads, [hd(keys)], MapSet.new())
+         reached = reach(leads, [hd(keys)], %{})
 -        idle = Map.drop(leads, for(step <- steps, step["kind"] in ["wait", "person"], do: step["key"]))
 +        idle = if Enum.any?(steps, &(&1["kind"] in ["wait", "person"])), do: %{}, else: leads
  

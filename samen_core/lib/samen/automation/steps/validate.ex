@@ -189,14 +189,14 @@ defmodule Samen.Automation.Steps.Validate do
         steps |> each(&if(leads[&1["key"]] -- keys != [], do: :unknown_target)) |> result()
 
       true ->
-        reached = reach(leads, [hd(keys)], MapSet.new())
+        reached = reach(leads, [hd(keys)], %{})
         idle = Map.drop(leads, for(step <- steps, step["kind"] in ["wait", "person"], do: step["key"]))
 
         steps
         |> each(fn %{"key" => key} ->
           cond do
-            key not in reached -> :unreachable
-            key in reach(idle, Map.get(idle, key, []), MapSet.new()) -> :loop_without_wait
+            not is_map_key(reached, key) -> :unreachable
+            is_map_key(reach(idle, Map.get(idle, key, []), %{}), key) -> :loop_without_wait
             true -> nil
           end
         end)
@@ -204,13 +204,13 @@ defmodule Samen.Automation.Steps.Validate do
     end
   end
 
-  # Every step reachable from `keys` over `leads`. A step missing from `leads` stops the walk and is not reached.
+  # Every step reachable from `keys` over `leads`, as the keys of a map. A step missing from `leads` stops the walk and is not reached.
   defp reach(_leads, [], seen), do: seen
 
   defp reach(leads, [key | rest], seen) do
-    if key in seen or not is_map_key(leads, key),
+    if is_map_key(seen, key) or not is_map_key(leads, key),
       do: reach(leads, rest, seen),
-      else: reach(leads, leads[key] ++ rest, MapSet.put(seen, key))
+      else: reach(leads, leads[key] ++ rest, Map.put(seen, key, true))
   end
 
   # ── what the steps do ───────────────────────────────────────────────────────────────────────────────────────────
