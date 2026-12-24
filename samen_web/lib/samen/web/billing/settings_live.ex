@@ -40,7 +40,7 @@ defmodule Samen.Web.Billing.SettingsLive do
   use Phoenix.LiveView
 
   import Samen.UI
-  import Samen.Web.Billing.Live, only: [assign_mount: 2, billing_sidebar: 1, writable?: 1]
+  import Samen.Web.Billing.Live, only: [acting: 3, assign_mount: 2, billing_sidebar: 1, writable?: 1]
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
   alias Samen.Billing.Checkout
@@ -161,36 +161,9 @@ defmodule Samen.Web.Billing.SettingsLive do
   #     role (no user, or no membership: no authority). A FAILED lookup still fails CLOSED (no actor, no admin
   #     affordances, the write refuses) but the screen says it could not check.
   defp assign_billing_actor(socket, org_id, scope) do
-    {actor, failed?} = billing_actor(socket, org_id, scope)
+    {actor, failed?} = acting(socket, org_id, scope)
     assign(socket, billing_actor: actor, billing_admin?: admin_actor?(actor), billing_actor_failed?: failed?)
   end
-
-  defp billing_actor(socket, org_id, %Samen.Scope{actor: acting}) do
-    mount = socket.assigns.samen_mount
-
-    cond do
-      mount.plane.kind == :operator ->
-        {nil, false}
-
-      CurrentOrg.tenant_gate_armed?(mount) ->
-        {tenant_actor(acting.id, org_id, acting.role), false}
-
-      true ->
-        dev_actor(mount, org_id, socket.assigns[:user_id])
-    end
-  end
-
-  defp dev_actor(mount, org_id, user_id) when is_binary(user_id) do
-    case SettingsReads.actor_in_org(mount, org_id, {:dev, user_id}) do
-      {:ok, %{id: id, role: role}} -> {tenant_actor(id, org_id, role), false}
-      {:error, :unavailable} -> {nil, true}
-      _none -> {nil, false}
-    end
-  end
-
-  defp dev_actor(_mount, _org_id, _user_id), do: {nil, false}
-
-  defp tenant_actor(id, org_id, role), do: %{id: id, org_id: org_id, role: role, kind: :tenant, plane: :tenant}
 
   defp load_billing(socket, _mount, _scope, false) do
     assign(socket, plans_with_prices: [], customer: nil, recent_invoices: %Page{}, section_errors: [])
