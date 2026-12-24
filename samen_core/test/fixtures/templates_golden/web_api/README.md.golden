@@ -47,7 +47,7 @@ runs as, mode 0700, and create the key once with `MIX_ENV=prod mix samen.kms.cre
 ## The public API (`/api/v1`)
 
 `GET /api/v1/records` (JSON:API) — key-authed (`Authorization: Bearer <api_key>`, the
-two key classes over the operator Identity mount), BOUNDED by default (keyset
+two key classes), BOUNDED by default (keyset
 pagination, default_limit 50 / max_page_size 200 — an over-max `page[limit]` is
 CLAMPED by the inherited `Samen.Web.Api.PageLimitClamp`), and DENY-BY-DEFAULT
 serialized: a field absent from the resource's `json_api show_fields` allowlist is
@@ -79,7 +79,7 @@ This app is **correct-by-construction**: it passes its own gate on first run.
 This app's storage abbrevs are permanently reserved in
 `../samen_core/priv/abbrev_registry.json` (the global registry): Billing scope
 (`acc/acs/acl/acp/aci/acy/acu/ace`), the
-authored resource (`acm`), the aggregate plane (`aca`), the
-Primitives mount (`ant/anp/afl/ash/awh/aff`)
-and the operator namespace (`aoo…/apc…/aqk…` — the
-per-plane first-letter convention).
+authored resource (`acm`), the aggregate plane (`aca`)
+and the operator namespace (`apc…/aqk…`, the per-plane first-letter
+convention). The framework's own domains (`Samen.Scopes.Identity`, `.Primitives`,
+`.Approvals`) bring theirs.

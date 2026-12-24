@@ -29,7 +29,7 @@ defmodule Samen.AI.ModelCallTemplateTest do
     assert Templates.domain_files([]) == []
     assert Templates.domain_files([Samen.Replay.Domain]) == []
 
-    # Today's generated sets mount only the replay domain: none carries the table.
+    # Today's generated sets do not mount the AI domain: none carries the table.
     for {web?, api?, deploy?} <- [{false, false, false}, {true, false, false}, {true, true, false}, {true, true, true}] do
       paths = Templates.files(web?, api?, deploy?) |> Enum.map(&elem(&1, 0))
       refute Enum.any?(paths, &String.contains?(&1, "ai_model_call")), "#{inspect({web?, api?, deploy?})} emits the table"
@@ -40,11 +40,11 @@ defmodule Samen.AI.ModelCallTemplateTest do
     config = File.read!(Path.join(@repo_root, "samen_core/priv/templates/config_exs_web.eex"))
 
     named =
-      ~r/\bSamen\.[A-Za-z.]*Domain\b/ |> Regex.scan(config) |> List.flatten() |> Enum.uniq() |> Enum.sort()
+      ~r/^ +(Samen\.[A-Za-z.]+),?$/m |> Regex.scan(config, capture: :all_but_first) |> List.flatten() |> Enum.uniq() |> Enum.sort()
 
     assert named == Templates.mounted_domains() |> Enum.map(&inspect/1) |> Enum.sort()
-    # CONTROL: the matcher sees the replay domain the template really lists.
-    assert "Samen.Replay.Domain" in named
+    # CONTROL: the matcher sees the domains the template really lists.
+    assert "Samen.Replay.Domain" in named and "Samen.Scopes.Identity" in named
   end
 
   test "the template is the migration every committed host carries, up to the repo module's name" do

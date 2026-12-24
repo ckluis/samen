@@ -13,8 +13,8 @@ index 39397ca2..55a06cf6 100644
      # is rejected, and so is an EXPIRED one (F3.4 deny-on-read: expires_at <= now is
      # never resolved, so no actor is built; a row with no expires_at is a legacy,
      # non-expiring key).
--    Samen.Scope.ApiKey.active_query(<%= module %>.Operator.ApiKey, digest, now)
-+    <%= module %>.Operator.ApiKey
+-    Samen.Scope.ApiKey.active_query(Samen.Scopes.Identity.ApiKey, digest, now)
++    Samen.Scopes.Identity.ApiKey
 +    |> Ash.Query.filter(token_digest == ^digest)
 +    |> Ash.Query.filter(is_nil(revoked_at))
      # `org_id` is not selected by default: the actor's org is checked against the key's own org (`effective_role/2`).

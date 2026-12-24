@@ -5,16 +5,17 @@ import Config
 # token-blind aggregate projection.
 config :acme,
   ecto_repos: [Acme.Repo],
-  ash_domains: [Acme.Billing, Acme.Vertical, Acme.Aggregate]
+  ash_domains: [Acme.Billing, Acme.Vertical, Acme.Aggregate, Samen.Scopes.Approvals]
 
 # The samen_core verifiers discover domains from :samen_core :host_domains (NOT :ash_domains: that is
 # Ash's own key for samen_core and makes host builds print "is not a Spark DSL module"). Register
 # this app's domains so the gate scans the mounted Billing scope + the vertical
-# resource + the token-blind aggregate plane.
+# resource + the token-blind aggregate plane + the framework's approvals (ADR-058).
 config :samen_core, :host_domains, [
   Acme.Billing,
   Acme.Vertical,
-  Acme.Aggregate
+  Acme.Aggregate,
+  Samen.Scopes.Approvals
 ]
 
 # Ash 3.32+ (CVE-2026-82752): string `min_length`/`max_length`, the `string_length`
@@ -36,14 +37,10 @@ config :samen_core, :verify_repo, Acme.Repo
 config :samen_core, :vault_repo, Acme.Repo
 config :samen_core, :tnt_record_repo, Acme.Repo
 
-# T35 §4.7 / T37h: reveal grants are a CLIENT of the T34 E3 approve/reject engine.
-# This app's own Approval resource (Samen.Approvals.Blueprint.define_approval/5,
-# lib/acme/approvals.ex) + the "pii_reveal" kind registered to
-# Samen.Reveal.ApprovalHandler — Grants.approve/2 now routes its happy path through
-# Samen.Approvals, not the pre-T35 inline fallback (the T35 non-fatal note this
-# fold-in closes).
+# Reveal grants are a client of the framework's approvals: the "pii_reveal" kind is registered to
+# Samen.Reveal.ApprovalHandler, so Grants.approve/2 goes through Samen.Approvals (ADR-040 §4.7).
 config :samen_core, Samen.Approvals,
-  approval_resource: Acme.Approvals.Approval,
+  approval_resource: Samen.Scopes.Approvals.Approval,
   repo: Acme.Repo
 
 config :samen_core, Samen.Approvals.Registry,

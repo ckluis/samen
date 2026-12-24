@@ -17,7 +17,7 @@ defmodule Acme.ApiKeyScopeGuardTest do
 
   test "CONTROL: the guard is refutable, a resource without the policy is reported" do
     assert Samen.ApiKeyScopeGuard.guarded?(Acme.Vertical.Record)
-    refute Samen.ApiKeyScopeGuard.guarded?(Acme.Operator.ApiKey)
+    refute Samen.ApiKeyScopeGuard.guarded?(Samen.Scopes.Identity.ApiKey)
   end
 
   test "scope families are unique per router and none holds a dot" do
