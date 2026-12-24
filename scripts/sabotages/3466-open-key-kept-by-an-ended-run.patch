@@ -1,0 +1,18 @@
+# SABOTAGE: a run that has ended blocks the next one for its record
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/advance_test.exs
+# MUST_FAIL: an open key is given back when the run ends
+diff --git a/samen_core/lib/samen/automation/run_move.ex b/samen_core/lib/samen/automation/run_move.ex
+index 52e1f0ef..38b83b21 100644
+--- a/samen_core/lib/samen/automation/run_move.ex
++++ b/samen_core/lib/samen/automation/run_move.ex
+@@ -37,7 +37,6 @@ defmodule Samen.Automation.RunMove do
+     changeset
+     |> Ash.Changeset.force_change_attribute(:finished_at, now)
+     |> Ash.Changeset.force_change_attribute(:duration_ms, DateTime.diff(now, started_at, :millisecond))
+-    |> Ash.Changeset.force_change_attribute(:open_key, nil)
+   end
+ 
+   defp ended(changeset, _to, _now), do: changeset

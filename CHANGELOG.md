@@ -11,6 +11,14 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: a workflow run moves from step to step in one transaction, with a history
+
+- `Samen.Automation.Advance.take/5` writes the run, its history row, the audit entry and the next job together, only from the state and the number of moves the caller saw (ADR-061 §6). Of two callers that saw the same run, one moves it and the other gets `:stale_step`.
+- The Automation scope has a fifth resource, `Transition`: one append-only row for each move, with the outcome and what caused it. The run has the states `waiting` and `cancelled` and the columns of its current step. The engine runs a workflow's list of actions as before and does not use them yet.
+- A failed run stores the error kind its action answered, such as `delivery_failed`, `escalate_failed` or `notify_unwired`. `Samen.Automation.ErrorKind` is the one closed set. An HTTP status is stored as `delivery_failed` and stays readable in the outcome.
+- `SamenCore.Support.AutomationCorpus` records what the engine does for 36 workflows, as a test an engine is judged by.
+- An app that mounts Automation reserves an abbrev, names `transition_module` and adds one migration (`Samen.Automation.Migration.add_run_states/3`): step D53 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: state the fields of a resource on the command line, and add one later
 
 - `mix samen.gen.resource Invoice number:string:required amount:money due_on:date client:ref:Client contact_email:email:vault …` writes a

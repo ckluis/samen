@@ -1,0 +1,19 @@
+# SABOTAGE: a kind a shipped action answers is stored as a failed action
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/error_kinds_test.exs
+# MUST_FAIL: every error kind a shipped action answers is stored as itself
+diff --git a/samen_core/lib/samen/automation/error_kind.ex b/samen_core/lib/samen/automation/error_kind.ex
+index 2b03f857..2edb86fa 100644
+--- a/samen_core/lib/samen/automation/error_kind.ex
++++ b/samen_core/lib/samen/automation/error_kind.ex
+@@ -12,7 +12,7 @@ defmodule Samen.Automation.ErrorKind do
+   @engine ~w(action_failed internal_error raised unknown_action_kind)a
+ 
+   @actions ~w(
+-    adapter_unconfigured delivery_failed escalate_failed escalate_unwired https_required incomplete_request
++    adapter_unconfigured delivery_failed escalate_unwired https_required incomplete_request
+     invalid_args invalid_assigns invalid_at_attribute invalid_attribute invalid_attrs invalid_chain invalid_config
+     invalid_deadline_minutes invalid_event_type invalid_id invalid_include invalid_limit invalid_offset_minutes
+     invalid_query invalid_recipient invalid_resource invalid_schedule invalid_scheme invalid_tag

@@ -424,6 +424,7 @@ config :samen_core, Oban,
 config :samen_core, Samen.Automation,
   workflow_module: Driftwood.Automation.Workflow,
   run_module: Driftwood.Automation.Run,
+  transition_module: Driftwood.Automation.Transition,
   repo: Driftwood.Repo
 
 config :samen_core, Samen.Automation.Remind,
