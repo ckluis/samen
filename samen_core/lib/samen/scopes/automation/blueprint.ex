@@ -794,6 +794,8 @@ defmodule Samen.Scopes.Automation.Blueprint do
             # conditions_unmet — decided BEFORE any action ever fires) or, in
             # principle, from :running (kept for forward-compat; unused today).
             transition(:finalize, from: [:queued, :running], to: :skipped)
+            # One move of a run through its steps (`Samen.Automation.Advance`, ADR-061 §6).
+            transition(:advance, from: [:queued, :running, :waiting], to: [:running, :waiting, :succeeded, :failed, :cancelled])
           end
         end
 
@@ -858,7 +860,40 @@ defmodule Samen.Scopes.Automation.Blueprint do
             default: :queued,
             public?: true,
             writable?: false,
-            constraints: [one_of: [:queued, :running, :succeeded, :failed, :skipped]]
+            constraints: [one_of: Samen.Automation.Advance.states()]
+          )
+
+          # Where the run is among its steps, and what it waits for (ADR-061 §6). Ids, step keys, times and closed lists.
+          attribute(:current_step, :string, public?: true, description: "The key of the step the run is at; empty before its first step.")
+          attribute(:step_seq, :integer, public?: true, allow_nil?: false, default: 0, description: "How many moves the run has made.")
+          attribute(:wake_at, :utc_datetime, public?: true, description: "When a waiting run goes on by itself.")
+          attribute(:lease_until, :utc_datetime, public?: true, description: "Until when the step that is running counts as alive.")
+          attribute(:held_at, :utc_datetime, public?: true, description: "Since when the run is held because its workflow is stopped.")
+          attribute(:chain, {:array, :string}, public?: true, default: [], description: "The workflows whose writes led to this run, oldest first.")
+          attribute(:started_by, :uuid, public?: true, description: "The person who started the run by hand.")
+          attribute(:assignee_id, :uuid, public?: true, description: "The person the current step waits for.")
+
+          attribute(:assignee_role, :atom,
+            public?: true,
+            constraints: [one_of: [:member, :admin, :owner]],
+            description: "The role whose holders the current step waits for."
+          )
+
+          attribute(:wait_resource, :string, public?: true, description: "The kind of record whose event the current step waits for.")
+          attribute(:wait_record_id, :uuid, public?: true, description: "The record whose event the current step waits for.")
+
+          attribute(:wait_event, :atom,
+            public?: true,
+            constraints: [one_of: [:created, :updated, :destroyed]],
+            description: "The event the current step waits for."
+          )
+
+          attribute(:open_key, :string, public?: true, description: "Set while the run is open and its workflow allows one open run for each record.")
+
+          attribute(:parked_state, :atom,
+            public?: true,
+            constraints: [one_of: Samen.Automation.Advance.states()],
+            description: "The state of the run before it was parked for an earlier release."
           )
         end
 
@@ -917,10 +952,34 @@ defmodule Samen.Scopes.Automation.Blueprint do
 
             change(Samen.Automation.RunFinalize)
           end
+
+          # One move (ADR-061 §6), only from the state and the number of moves the caller saw. Called by
+          # `Samen.Automation.Advance`, which writes the history row, the audit entry and the next job in the same
+          # transaction.
+          update :advance do
+            accept([
+              :current_step,
+              :outcome,
+              :error_kind,
+              :wake_at,
+              :lease_until,
+              :assignee_id,
+              :assignee_role,
+              :wait_resource,
+              :wait_record_id,
+              :wait_event
+            ])
+
+            require_atomic?(false)
+            argument(:seq, :integer, allow_nil?: false)
+            argument(:to, :atom, allow_nil?: false, constraints: [one_of: [:running, :waiting, :succeeded, :failed, :cancelled]])
+            change(Samen.Automation.RunMove)
+          end
         end
 
         identities do
           identity(:unique_dispatch_key, [:dispatch_key])
+          identity(:unique_open_key, [:open_key])
         end
 
         policies do
@@ -929,6 +988,89 @@ defmodule Samen.Scopes.Automation.Blueprint do
           # surface. Reads are org-scoped for both planes that consume this log.
           # No actor writes it (the bypass this replaces let every actor create and update run rows).
           policy action_type([:create, :update]) do
+            forbid_if(always())
+          end
+
+          policy action_type(:read) do
+            authorize_if(Samen.Policy.OrgScope)
+          end
+        end
+      end
+    end
+  end
+
+  @doc """
+  Define `Automation.Transition`, the history of the runs: one row for each move (ADR-061 §6). Ids, step keys, times and
+  closed lists; no personal data. A row is written by `Samen.Automation.Advance` and never changed: the resource has no
+  update and no delete action, and `Samen.Automation.Migration.add_run_states/3` makes the database refuse an update.
+  """
+  defmacro define_transition(module, otp_app, domain, repo, abbrev) do
+    quote do
+      defmodule unquote(module) do
+        @moduledoc "Automation.Transition: one move of a workflow run (ADR-061 §6), append-only. No personal data by schema."
+        use Samen.Resource,
+          otp_app: unquote(otp_app),
+          domain: unquote(domain),
+          data_layer: AshPostgres.DataLayer,
+          authorizers: [Ash.Policy.Authorizer],
+          abbrev: unquote(abbrev)
+
+        postgres do
+          table("#{unquote(abbrev)}_transition")
+          repo(unquote(repo))
+        end
+
+        resource do
+          description("The history of the workflow runs: one row for each move of a run from step to step.")
+        end
+
+        attributes do
+          attribute(:run_id, :uuid, public?: true, allow_nil?: false, description: "The run that moved.")
+          attribute(:seq, :integer, public?: true, allow_nil?: false, description: "The number of the move within its run, from 1.")
+
+          attribute(:from_state, :atom,
+            public?: true,
+            allow_nil?: false,
+            constraints: [one_of: Samen.Automation.Advance.states()],
+            description: "The state of the run before the move."
+          )
+
+          attribute(:to_state, :atom,
+            public?: true,
+            allow_nil?: false,
+            constraints: [one_of: Samen.Automation.Advance.states()],
+            description: "The state of the run after the move."
+          )
+
+          attribute(:from_step, :string, public?: true, description: "The key of the step the run left; empty for the start.")
+          attribute(:to_step, :string, public?: true, description: "The key of the step the run went to; empty for the end.")
+          attribute(:outcome, :string, public?: true, allow_nil?: false, description: "The outcome that led there: the key of an outcome of the step, or start.")
+
+          attribute(:cause, :atom,
+            public?: true,
+            allow_nil?: false,
+            constraints: [one_of: Samen.Automation.Advance.causes()],
+            description: "What moved the run: a person, the time, an event on a record, or the engine."
+          )
+
+          attribute(:actor_id, :uuid, public?: true, description: "The person who moved the run, when one did.")
+        end
+
+        actions do
+          defaults([:read])
+
+          create :record do
+            accept([:org_id, :run_id, :seq, :from_state, :to_state, :from_step, :to_step, :outcome, :cause, :actor_id])
+          end
+        end
+
+        identities do
+          identity(:unique_run_seq, [:run_id, :seq])
+        end
+
+        policies do
+          # Written by `Samen.Automation.Advance` alone; no actor writes the history.
+          policy action_type(:create) do
             forbid_if(always())
           end
 

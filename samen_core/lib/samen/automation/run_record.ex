@@ -166,8 +166,10 @@ defmodule Samen.Automation.RunRecord do
   end
 
   # The compare-and-set matched no row: the stored state is no longer the one this copy was read with.
-  defp stale?(%{errors: errors}) when is_list(errors), do: Enum.any?(errors, &match?(%Ash.Error.Changes.StaleRecord{}, &1))
-  defp stale?(_other), do: false
+  @doc false
+  @spec stale?(term()) :: boolean()
+  def stale?(%{errors: errors}) when is_list(errors), do: Enum.any?(errors, &match?(%Ash.Error.Changes.StaleRecord{}, &1))
+  def stale?(_other), do: false
 
   @doc """
   Finalize a run `:skipped` with a bounded reason (ADR-039 §8.1 reason set).
@@ -247,7 +249,9 @@ defmodule Samen.Automation.RunRecord do
   @allowed_outcome_keys ~w(index kind status error_kind meta duration_ms)a
   @allowed_outcome_keys_str Enum.map(@allowed_outcome_keys, &Atom.to_string/1)
 
-  defp bounded_outcomes(outcomes) when is_list(outcomes) do
+  @doc false
+  @spec bounded_outcomes(term()) :: [map()]
+  def bounded_outcomes(outcomes) when is_list(outcomes) do
     outcomes
     |> Enum.filter(&plain_map?/1)
     |> Enum.map(&Map.take(&1, @allowed_outcome_keys ++ @allowed_outcome_keys_str))
@@ -255,7 +259,7 @@ defmodule Samen.Automation.RunRecord do
     |> Enum.map(&bound_outcome_meta/1)
   end
 
-  defp bounded_outcomes(_), do: []
+  def bounded_outcomes(_), do: []
 
   # A host action may answer ANY term as its error kind (`{:upstream_rejected, "jane@example.test"}`). A tuple cannot be
   # encoded into the jsonb outcome (the whole finalize failed, leaving the run `:running` for good) and a string would
