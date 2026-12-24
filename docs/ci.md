@@ -658,8 +658,8 @@ when no fixed release exists, the finding is reported, not suppressed.
   | `gen_release` | the flagship probe's `release` part, `gen_deploy_probe`, `gen_key_store_drill` |
   | `gen_probes` | `gen_post_probe`, `gen_agent_probe`, `gen_key_store_app` |
   | `dialyzer_web` | `dialyzer_samen_web` |
-  | `dialyzer_core_adapters` | dialyzer of `samen_core`, `samen_stripe` and `samen_postmark` |
-  | `dialyzer_adapters` | dialyzer of the other four adapters; each compiles `samen_core` anew, 4 to 6 minutes |
+  | `dialyzer_core_adapters` | dialyzer of `samen_core` and three adapters |
+  | `dialyzer_web` | dialyzer of `samen_web` and the other three adapters: each adapter compiles `samen_core` anew, 4 to 6 minutes |
   | `verticals` | `demo`, `pawchart`, their verifiers, dialyzer of the three verticals |
   | `app_driftwood` | `driftwood` and its verifiers |
   | `small` | spikes, adapters, the `samen_core` and `samen_web` verifiers, the two selection self-tests |
