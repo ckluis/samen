@@ -1,0 +1,19 @@
+# SABOTAGE: The app starts with a price table that is not valid
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/cost_test.exs
+# MUST_FAIL: a table that is not valid is refused when the app starts
+diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
+index 145ea60f..a484d07f 100644
+--- a/samen_core/lib/samen/ai/trace.ex
++++ b/samen_core/lib/samen/ai/trace.ex
+@@ -305,7 +305,7 @@ defmodule Samen.AI.Trace do
+ 
+     case Samen.AI.Cost.table(prices: prices, currency: Keyword.get(opts, :currency, Keyword.get(configured, :currency))) do
+       {:ok, _table} -> :ok
+-      {:error, why} -> raise ArgumentError, "Samen.AI.Trace: #{why}."
++      {:error, _why} -> :ok
+     end
+ 
+     %{retention_days: days, prices: prices}

@@ -10,8 +10,8 @@ defmodule Samen.Dsar.People do
   Names and addresses are encrypted, so nothing can be looked up by them: `search/5` opens records one after the other, a
   bounded number a call (`scan_size/0`), and says where it stopped.
 
-  The reads are bare queries bound to `org_id`, not Ash reads: an archived record is found too, as in the export. The caller
-  has established that the reader may see the organisation's people. The values are resolved for the reader's plane by
+  Every resource with protected fields has an `org_id` (`Samen.Transformers.CoreAttributes` adds it). The reads are bare
+  queries bound to `org_id`, not Ash reads: an archived record is found too, as in the export. The caller has established that the reader may see the organisation's people. The values are resolved for the reader's plane by
   `Samen.Api.PiiResolution`.
   """
 
@@ -37,7 +37,7 @@ defmodule Samen.Dsar.People do
   defp person?(resource) do
     vaults = vaults(resource)
 
-    Records.holds_protected_fields?(resource) and Ash.Resource.Info.attribute(resource, :org_id) != nil and
+    Records.holds_protected_fields?(resource) and
       (name_field(resource) != nil or ("pii_email" in vaults and "pii_body" not in vaults))
   end
 
@@ -79,7 +79,7 @@ defmodule Samen.Dsar.People do
   def find(id, org_id, actor, opts) do
     opts[:domains]
     |> Records.resources()
-    |> Enum.filter(&(Records.holds_protected_fields?(&1) and Ash.Resource.Info.attribute(&1, :org_id) != nil))
+    |> Enum.filter(&Records.holds_protected_fields?/1)
     |> Enum.find_value(fn resource ->
       [pk] = Ash.Resource.Info.primary_key(resource)
 

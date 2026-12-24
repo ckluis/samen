@@ -78,6 +78,10 @@ samen_core/lib/samen/break_glass.ex	samen_core	test/break_glass_test.exs test/su
 # --- erasure / crypto-shred (ADR-002, ADR-001): the orchestration whose REPORT is the proof a subject is gone. A
 # --- weakened branch reports a tier erased that was not, or marks a failed shred done. (derived: sabotage TEST_FILES 740)
 samen_core/lib/samen/erasure.ex	samen_core	test/erasure_test.exs test/erasure_branches_test.exs test/erasure_retry_after_rollback_test.exs test/post_shred_oracle_test.exs
+# --- who may ask for an erasure and what its state is, and which records an export or an erasure can be about: a weakened
+# --- branch erases a member, calls an open erasure done, or leaves somebody's record out of the list.
+samen_core/lib/samen/erasure/requests.ex	samen_core	test/erasure/requests_test.exs test/erasure/request_lock_test.exs
+samen_core/lib/samen/dsar/people.ex	samen_core	test/dsar_people_test.exs
 # --- the audit hash chain (ADR-002 §2): `verify` / `verify_page` decide valid vs tampered, `append` links the chain,
 # --- the Writer is the one path that seals an aud_event into it, and Canonical is what gets hashed. A weakened branch
 # --- reads a tampered chain as intact. (derived: sabotage TEST_FILES 207/209/650/696/710)

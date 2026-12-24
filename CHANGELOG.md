@@ -24,6 +24,19 @@ All notable changes to Samen are recorded here. The format follows
 - The page of erasures in the settings names the person who asked, also when the app's people are in the framework's Identity.
 - An existing app changes nothing: step D35 of `docs/upgrade/from-v0.1.0.md`.
 
+### Added: what the AI calls of an organisation cost
+
+- `/operator/agents/:org_id` shows the cost of an organisation's AI calls over the last 30 days: in total, per agent and per day. A call
+  without a configured price is named ("No price configured") and counted, and so are calls without a token count and simulated ones; none
+  of them is shown as 0.
+- The prices are the app's own: `config :samen_core, Samen.AI.Trace, currency: "USD", prices: [...]`, one entry per provider, model and
+  first day. The framework ships none. A new price is a new entry, and the cost of earlier days stays as it was. Amounts are integers
+  throughout (`Samen.AI.Cost`). A table that is not valid stops the start of the app with a sentence that says why.
+- The cost is worked out from the recorded calls when the page is read. There is no migration, and it goes back as far as the calls are kept.
+- The map form of `prices:` still works and holds for every provider and day. A rate finer than a millionth of the currency per million
+  tokens is refused.
+- An existing app: step D49 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: a person's data is exported and erased from the settings
 
 - `/settings/privacy` is part of `samen_settings_routes`, so every app with the settings has it. An owner or an admin finds a record of
