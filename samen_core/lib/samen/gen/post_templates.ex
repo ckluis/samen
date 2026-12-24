@@ -78,7 +78,7 @@ defmodule Samen.Gen.PostTemplates do
 
       # The PII-bearing tenant-MODULE scope kinds. `:settings`/`:auth` identity mounts are the
       # self-serve / pre-actor plane (no org actor) and are intentionally NOT in scope here.
-      @tenant_kinds ~w(crm billing support work marketing notifications files csv ics search)a
+      @tenant_kinds ~w(crm billing support work marketing notifications files csv ics search records chat automation ai analytics flags)a
 
       # A guessable-format org UUID an attacker supplies (the W4 vector). NOT the caller's own org.
       @attacker_org "c1112d00-0000-4000-8000-0000000000fe"

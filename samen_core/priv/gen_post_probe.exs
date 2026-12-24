@@ -524,18 +524,22 @@ try do
   IO.puts("fields: the generated field tests pass on a focused run; an entry that a bill points at cannot be deleted.")
 
   # --- 4a-authn. W4-H2: the emitted authn-coverage guard is FAILING-UNTIL-WIRED ----------
-  # ci.sh above already ran the guard GREEN (the notifications tenant mount carries the
-  # seam). Prove it is NON-VACUOUS: drop `labels: @current_org_labels` from the notifications mount
+  # ci.sh above already ran the guard GREEN (the notifications and record mounts carry the
+  # seam). Prove it is NON-VACUOUS: drop `labels: @current_org_labels` from each of the two in turn
   # (a bare unlabeled tenant mount — the exact pawchart W4 shape) → the guard MUST flip.
   # Revert byte-exact → green again. This is the runtime proof the guard catches the leak.
   router_file = Path.join(app_dir, "lib/#{spec.otp_app}_web/router.ex")
   router_pristine = File.read!(router_file)
 
-  inbox_labeled = "labels: Map.put(@current_org_labels, :pubsub, #{module}.PubSub)"
-  inbox_bare = "labels: %{pubsub: #{module}.PubSub}"
+  record_mount = "resource: #{module}.Vertical.Record,\n      repo: #{module}.Repo"
 
-  unless String.contains?(router_pristine, inbox_labeled) do
-    halt.(1, "FAIL: could not find the authn-labeled notifications mount to sabotage in #{router_file}.")
+  bare_mounts = [
+    {"notifications", "labels: Map.put(@current_org_labels, :pubsub, #{module}.PubSub)", "labels: %{pubsub: #{module}.PubSub}"},
+    {"records", record_mount <> ",\n      labels: @current_org_labels", record_mount}
+  ]
+
+  for {name, labeled, _bare} <- bare_mounts, not String.contains?(router_pristine, labeled) do
+    halt.(1, "FAIL: could not find the authn-labeled #{name} mount to sabotage in #{router_file}.")
   end
 
   # Green baseline on the clean router.
@@ -546,16 +550,18 @@ try do
     halt.(1, "FAIL: the emitted authn-coverage guard did not pass on the clean generated router.")
   end
 
-  # Sabotage: strip the seam from the notifications mount → the guard MUST fail.
-  File.write!(router_file, String.replace(router_pristine, inbox_labeled, inbox_bare))
+  # Sabotage: strip the seam from one mount → the guard MUST fail and name its path.
+  for {name, labeled, bare} <- bare_mounts do
+    File.write!(router_file, String.replace(router_pristine, labeled, bare))
 
-  {sab_authn_out, sab_authn_code} = mix.(app_dir, ["test", "test/tenant_authn_coverage_test.exs"])
-  IO.puts("\nW4-H2 sabotage — dropped labels: @current_org_labels from the notifications mount:")
-  IO.puts("  authn-coverage guard exit: #{sab_authn_code}  (MUST be non-zero — a bare tenant mount)")
+    {sab_authn_out, sab_authn_code} = mix.(app_dir, ["test", "test/tenant_authn_coverage_test.exs"])
+    IO.puts("\nW4-H2 sabotage — dropped labels: @current_org_labels from the #{name} mount:")
+    IO.puts("  authn-coverage guard exit: #{sab_authn_code}  (MUST be non-zero — a bare tenant mount)")
 
-  if sab_authn_code == 0 do
-    IO.puts(sab_authn_out)
-    halt.(1, "FAIL: the authn-coverage guard STILL PASSED with a bare unlabeled notifications mount — VACUOUS.")
+    if sab_authn_code == 0 or not String.contains?(sab_authn_out, "tenant mount /#{name} is missing the :authn seam") do
+      IO.puts(sab_authn_out)
+      halt.(1, "FAIL: the authn-coverage guard did not name the bare unlabeled #{name} mount — VACUOUS.")
+    end
   end
 
   # Revert byte-exact → the guard passes again.

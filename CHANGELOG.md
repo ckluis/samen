@@ -25,6 +25,8 @@ All notable changes to Samen are recorded here. The format follows
 - A new app no longer mounts the Billing suite, in which an organisation bills its own customers: `--modules billing` mounts it. The
   tables are there in either case.
 - An existing app has nothing to do, and its routes stay as they are.
+- The sign-in coverage test that `mix samen.gen.scope` writes checks every kind of tenant page the framework mounts, the record screen
+  included. An app that has the test keeps its own; its `@tenant_kinds` list takes `records chat automation ai analytics flags`.
 
 ### Added: an OpenAPI document of the JSON:API
 
@@ -104,8 +106,6 @@ A second key store beside the file store is being built (ADR-057): each person's
 - Its tables are a schema component of their own, `Samen.Kms.StoreSchema`, which only an app that chooses this store installs. The database refuses to change the row of an erased person or to delete any row, and a rollback never drops a key.
 - `mix samen.verify.kms_store` checks that the tables are the committed shape and that no publication, catalog row or Ash resource names them.
 
-### Added: the gate refuses eight more wrong moves
-
 ### Changed: a change runs its own share of the break-the-code checks before the merge and the rest after it
 
 - `scripts/ci pr` runs the sabotages and mutants that meet a function or block the change edits, the sabotages whose named test the
@@ -116,7 +116,7 @@ A second key store beside the file store is being built (ADR-057): each person's
 - `ci-pr` fails while the last completed `after-merge` or `nightly` run on `main` is not green, is overdue or cannot be read. A pull
   request that repairs `main` carries the label `repairs-main`, and the check names it as an exception. See `docs/ci.md` section 7b.
 
-### Added: the gate refuses five more wrong moves
+### Added: the gate refuses eight more wrong moves
 
 Eight things that compile and work in an app, and leave the framework's guarantees behind, now fail its gate with the fix in the message.
 
