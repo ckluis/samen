@@ -2536,7 +2536,7 @@ wait for that. Without this step workflows that start by hand or on a schedule r
 event. Do D54 first.
 
 1. The person chooses the resources. Each one named adds queries to its writes, in the same transaction: one for a creation, two for a change
-   or a deletion, each by an index. On a development machine that was 2 ms for a change that took 0.7 ms without. Leave out a
+   or a deletion, each by an index. On a development machine a change took between 2 and 3 ms with them and less than 1 ms without. Leave out a
    resource that is written in large numbers, such as imported rows or measurements, unless a workflow needs it.
 2. The agent lists them in `config/config.exs`, not in `config/runtime.exs`, because the list is read when the resources compile:
 
