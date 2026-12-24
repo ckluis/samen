@@ -79,6 +79,10 @@ defmodule Samen.Info do
     Spark.Dsl.Extension.get_opt(resource, [:samen], :internal, false) == true
   end
 
+  @doc "Whether the app lists the resource as one whose events start and wake workflows (`Samen.Automation.EventSources`)."
+  @spec sends_events?(Spark.Dsl.t() | module()) :: boolean()
+  def sends_events?(resource), do: Spark.Dsl.Extension.get_opt(resource, [:samen], :sends_events, false) == true
+
   @doc "The fields the operator's config added to the resource (`Samen.OperatorFields`), in the declared order."
   @spec operator_fields(Spark.Dsl.t() | module()) :: [Samen.OperatorFields.field()]
   def operator_fields(resource) do

@@ -6,20 +6,23 @@ defmodule Samen.Automation.EventCapture do
   committed, and it commits atomically with it — no after-commit gap can lose the event
   and no phantom job survives a rolled-back write.
 
-  Attach it to a trigger-source resource's create/update/destroy actions:
+  A resource the app lists in `event_resources` has it (`Samen.Automation.EventSources`); no other has. A resource may also
+  name it itself:
 
       changes do
-        change(Samen.Automation.EventCapture)
+        change(Samen.Automation.EventCapture, on: [:create, :update, :destroy])
       end
 
-  (Left to the adopting resource / the base macro — T39 attaches it to the automation
-  test fixture's subject to prove the mechanism; broad adoption is the substrate-first
-  follow-up, INV-5.)
+  ## Two things an event does
+
+  It starts the workflows that watch for it, through one `DispatchWorker` job. And it ends the steps that wait for it: a run
+  that waits for this record (`wait_record_id`), in the same organisation, gets one `Samen.Automation.EventWorker` job. The
+  runs are found by one indexed lookup, and only for a change or a deletion: nothing waits for the creation of a record.
 
   ## The envelope is non-PII by construction (ADR-039 §4.2 / §10.2)
 
       %{org_id, resource_key, event, record_id, changed: [attribute_NAMES],
-        event_id, subject_ref, trigger_kind, depth, chain: [workflow_ids]}
+        event_id, subject_ref, trigger_kind, at, depth, chain: [workflow_ids]}
 
   Attribute *names* are catalog metadata, not data. No attribute VALUE is ever
   serialized into `oban_jobs.args` (the ADR-037 §5.9 sink rule) — `changed` is a list
@@ -39,22 +42,54 @@ defmodule Samen.Automation.EventCapture do
   A write performed BY a run carries `changeset.context[:automation] = %{depth, chain}`
   (`Samen.Automation.Actions.Support.write_context/1`): the provenance its events inherit,
   already `depth + 1` and `chain ++ [workflow_id]`. The captured event copies it into its
-  envelope, so the cycle and depth guards downstream can refuse self-triggering cascades.
+  envelope, so the cycle and depth guards downstream can refuse self-triggering cascades. A run is not woken by a write its
+  own workflow led to, nor by one past the depth limit.
   """
   use Ash.Resource.Change
 
   require Logger
 
   alias Samen.Automation
-  alias Samen.Automation.DispatchWorker
+  alias Samen.Automation.{DispatchWorker, EventWorker}
+
+  @ctx_flag :samen_automation_captured
 
   @impl true
-  def change(changeset, _opts, _context) do
-    Ash.Changeset.after_action(changeset, fn changeset, result ->
-      capture(changeset, result)
-      {:ok, result}
-    end)
+  def change(changeset, _opts, _context), do: attach(changeset)
+
+  # A write the database does in one statement calls `atomic/3` and not `change/3`. It changes nothing of the write.
+  @impl true
+  def atomic(changeset, _opts, _context), do: {:ok, attach(changeset)}
+
+  # Once for each write, whether the resource is listed, names the change itself, or both. The engine's own rows are no
+  # events: a workflow that watched its runs would never end.
+  defp attach(changeset) do
+    if Map.get(changeset.context, @ctx_flag) || changeset.resource in [Automation.workflow_module(), Automation.run_module(), Automation.transition_module()] do
+      changeset
+    else
+      changeset
+      |> Ash.Changeset.set_context(%{@ctx_flag => true})
+      |> before_deletion(changeset.action_type)
+      |> Ash.Changeset.after_action(fn changeset, result ->
+        capture(changeset, result)
+        {:ok, result}
+      end)
+    end
   end
+
+  # A deletion gives back the row the caller had. After it, the organisation of one read without it can no longer be looked up.
+  # A deletion of many rows in one statement gives back the database's rows, with it (`Samen.Transformers.EventSourceOrg`).
+  defp before_deletion(changeset, :destroy) do
+    if not one_row?(changeset) or usable?(Map.get(changeset.data, :org_id)) do
+      changeset
+    else
+      Ash.Changeset.before_action(changeset, fn changeset ->
+        Ash.Changeset.set_context(changeset, %{samen_automation_org: reload_org_id(changeset.resource, changeset.data.id)})
+      end)
+    end
+  end
+
+  defp before_deletion(changeset, _create_or_update), do: changeset
 
   # after_action returns {:ok, result} regardless — capture is best-effort-within-txn:
   # it never fails the tenant write, but its insert (when a workflow matches) commits
@@ -83,6 +118,8 @@ defmodule Samen.Automation.EventCapture do
   end
 
   defp do_capture(workflow_mod, changeset, resource_key, event, org_id, record_id) do
+    wake(changeset, resource_key, event, org_id, record_id)
+
     if active_match?(workflow_mod, org_id, resource_key, event) do
       {depth, chain} = provenance(changeset)
 
@@ -115,6 +152,47 @@ defmodule Samen.Automation.EventCapture do
     end
   end
 
+  # The runs that wait for this event, or are at the step before a wait for one.
+  defp wake(changeset, resource_key, event, org_id, record_id) when event in [:updated, :destroyed] do
+    {depth, chain} = provenance(changeset)
+    chain = Enum.map(chain, &to_string/1)
+
+    if depth <= Automation.max_depth() do
+      for run <- waiting(resource_key, event, org_id, record_id), to_string(run.workflow_id) not in chain do
+        args = %{run_id: run.id, org_id: org_id, seq: run.step_seq, state: run.state, event: event, record_id: record_id, depth: depth, chain: chain}
+
+        with {:error, reason} <- Oban.insert(EventWorker.new(args)) do
+          Samen.Observability.Failure.report_write(:event_capture_wake, org_id, reason)
+        end
+      end
+    end
+
+    :ok
+  end
+
+  defp wake(_changeset, _resource_key, _created, _org_id, _record_id), do: :ok
+
+  defp waiting(resource_key, event, org_id, record_id) do
+    import Ash.Query
+
+    case Automation.run_module() do
+      nil ->
+        []
+
+      run_module ->
+        run_module
+        |> filter(org_id == ^org_id and wait_record_id == ^record_id)
+        |> filter(state in [:waiting, :running] and (is_nil(wait_event) or wait_event == ^event))
+        |> filter(wait_resource in ^Samen.Suite.Names.names_of(resource_key))
+        |> Ash.Query.select([:id, :workflow_id, :step_seq, :state])
+        |> Ash.read!(authorize?: false)
+    end
+  rescue
+    e ->
+      Samen.Observability.Failure.report(:event_capture_waiting, org_id, e)
+      []
+  end
+
   @doc """
   Normalize a field map into the string-keyed, values-free envelope (Oban args must be
   json-encodable string-keyed maps). Public so tests can assert the shape directly.
@@ -130,6 +208,8 @@ defmodule Samen.Automation.EventCapture do
       "trigger_kind" => to_s(fields[:trigger_kind] || fields["trigger_kind"] || "resource_event"),
       "changed" => Enum.map(List.wrap(fields[:changed] || fields["changed"] || []), &to_string/1),
       "event_id" => to_s(fields[:event_id] || fields["event_id"] || Ecto.UUID.generate()),
+      # When it happened, so that a first step that waits can tell whether the record was changed since.
+      "at" => to_s(fields[:at] || fields["at"] || DateTime.utc_now()),
       "depth" => fields[:depth] || fields["depth"] || 0,
       "chain" => Enum.map(List.wrap(fields[:chain] || fields["chain"] || []), &to_string/1)
     }
@@ -152,6 +232,7 @@ defmodule Samen.Automation.EventCapture do
     |> filter(status == :active)
     |> filter(is_nil(disabled_by_operator_at))
     |> limit(1)
+    |> Ash.Query.select([:id])
     |> Ash.read!(authorize?: false)
     |> case do
       [] -> false
@@ -168,11 +249,15 @@ defmodule Samen.Automation.EventCapture do
   defp event_of(:destroy), do: :destroyed
   defp event_of(_), do: nil
 
+  # A write of many rows in one statement has no row to compare with.
+  defp one_row?(changeset), do: is_struct(changeset.data, changeset.resource)
+
   # The set of attribute LOGICAL names actually changing in this write.
   defp changed_names(changeset) do
-    changeset.attributes
-    |> Map.keys()
-    |> Enum.filter(&Ash.Changeset.changing_attribute?(changeset, &1))
+    set = Map.keys(changeset.attributes)
+    # A field written in the database's own statement counts as changed: the value it had before is not read.
+    set = if one_row?(changeset), do: Enum.filter(set, &Ash.Changeset.changing_attribute?(changeset, &1)), else: set
+    Enum.uniq(set ++ Keyword.keys(changeset.atomics))
   end
 
   defp provenance(changeset) do
@@ -190,12 +275,13 @@ defmodule Samen.Automation.EventCapture do
     "samen:#{tail}:#{record_id}"
   end
 
-  # org_id is a universal column not selected by default; resolve it reliably from the
-  # changeset (create), the loaded data (update), else a targeted reload by id.
+  # org_id is a universal column not selected by default. It comes from the changeset (create) or from the row the write gave
+  # back (`Samen.Transformers.EventSourceOrg`), else from a targeted reload by id.
   defp resolve_org_id(changeset, result, record_id) do
     [
-      Ash.Changeset.get_attribute(changeset, :org_id),
-      Map.get(result, :org_id)
+      if(one_row?(changeset), do: Ash.Changeset.get_attribute(changeset, :org_id)),
+      Map.get(result, :org_id),
+      changeset.context[:samen_automation_org]
     ]
     |> Enum.find(&usable?/1)
     |> case do

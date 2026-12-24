@@ -91,7 +91,7 @@ defmodule Samen.Automation.Engine do
          :ok <- kill_switch(wf),
          :ok <- followable(definition, run_row),
          {:ok, owner} <- owner_actor(wf),
-         {:ok, subject_map} <- reread_subject(definition, args, wf.org_id),
+         {:ok, subject_map, args} <- subject_now(run_row, definition, args, wf.org_id),
          {:ok, run_row} <- RunRecord.begin_step(run_row, lease()) do
       run_step(wf, definition, subject_map, owner, args, run_row)
     else
@@ -101,6 +101,45 @@ defmodule Samen.Automation.Engine do
       {:error, :already_started} -> :ok
       _unreadable when job.attempt < job.max_attempts -> {:error, :unavailable}
       _unreadable -> fail.(:internal_error)
+    end
+  end
+
+  # The record as it is now. One that is gone is no error for a run that waited for its deletion: it goes on without it, like
+  # a run a deletion started.
+  defp subject_now(run_row, definition, args, org_id) do
+    with {:skip, :no_subject_record} = gone <- reread_subject(definition, args, org_id) do
+      if saw_deletion?(run_row, definition), do: {:ok, %{}, %{args | "event" => "destroyed"}}, else: gone
+    else
+      {:ok, subject_map} -> {:ok, subject_map, args}
+      other -> other
+    end
+  end
+
+  defp saw_deletion?(run_row, definition) do
+    case for(%{"key" => key, "config" => %{"mode" => "event", "event" => "destroyed"}} <- definition["steps"], do: key) do
+      [] ->
+        false
+
+      keys ->
+        Automation.transition_module()
+        |> filter(org_id == ^run_row.org_id and run_id == ^run_row.id and cause == :event and from_step in ^keys)
+        |> Ash.exists?(authorize?: false)
+    end
+  end
+
+  @doc """
+  The event a waiting run waits for has come (`Samen.Automation.EventWorker`). That is stored first, so it counts also when
+  the workflow is stopped; then the run goes on. It takes over the depth and the chain of the write, so what it writes from
+  now on does not wake the workflows that led to that write.
+  """
+  @spec event(struct(), map()) :: :ok | {:error, :unavailable}
+  def event(run_row, args) do
+    chain = Enum.uniq(List.wrap(run_row.chain) ++ List.wrap(args["chain"]))
+    depth = max(run_row.depth || 0, args["depth"] || 0)
+
+    case run_row |> Ash.Changeset.for_update(:event_seen, %{chain: chain, depth: depth}, authorize?: false) |> Ash.update(authorize?: false) do
+      {:ok, %{held_at: nil} = seen} -> wake(seen)
+      result -> written(result, run_row, :automation_run_event)
     end
   end
 
@@ -129,9 +168,8 @@ defmodule Samen.Automation.Engine do
     with {:ok, wf} <- load_workflow(Automation.workflow_module(), run_row.workflow_id, run_row.org_id),
          :ok <- kill_switch(wf),
          :now <- still_later(step, definition, args) do
-      # A step that also waits for somebody or something says where to go when its time is up; a plain wait is done.
-      outcome = if Enum.any?(step["outcomes"], &(&1["key"] == "timeout")), do: "timeout", else: "done"
-      move(run_row, outcome, :clock, [], definition, args)
+      {outcome, cause} = outcome_of_wait(step, run_row)
+      move(run_row, outcome, cause, [], definition, args)
     else
       {:skip, :workflow_gone} -> RunRecord.fail!(run_row, [], :killed)
       {:skip, _stopped} -> with {:snooze, _started_again} <- hold(run_row), do: :ok
@@ -140,6 +178,12 @@ defmodule Samen.Automation.Engine do
       _unreadable -> {:error, :unavailable}
     end
   end
+
+  # A run that has seen its event waits for no record any more.
+  defp outcome_of_wait(%{"config" => %{"mode" => "event"}}, %{wait_record_id: nil}), do: {"done", :event}
+
+  # A step that also waits for somebody or something says where to go when its time is up; a plain wait is done.
+  defp outcome_of_wait(step, _run_row), do: {if(Enum.any?(step["outcomes"], &(&1["key"] == "timeout")), do: "timeout", else: "done"), :clock}
 
   defp still_later(%{"config" => %{"mode" => "until"} = config}, definition, args) do
     with {:ok, wake_at} <- wake_at(config, definition, args) do
@@ -335,8 +379,8 @@ defmodule Samen.Automation.Engine do
 
     with {:ok, key} <- one_of_its_record(definition, wf, args),
          {:ok, waits} <- waits(run_row, Advance.start(), definition, args) do
-      waits = if waits == %{}, do: %{lease_until: lease()}, else: waits
-      run_row |> Advance.take(run_row.step_seq, Advance.start(), :engine, next_job: fn _ -> nil end, waits: waits, open_key: key) |> entered(run_row)
+      waits = if waits[:wake_at], do: waits, else: Map.put(waits, :lease_until, lease())
+      run_row |> advance(Advance.start(), :engine, [next_job: fn _ -> nil end, waits: waits, open_key: key], args) |> entered(run_row)
     else
       {:refused, reason} -> {:skip, reason}
       refusal -> refusal
@@ -354,13 +398,20 @@ defmodule Samen.Automation.Engine do
 
   defp entered(answer, run_row) do
     case answer do
-      {:ok, run_row} -> {:ok, run_row}
+      {:ok, run_row} -> {:ok, tap(run_row, &seen_at_once/1)}
       {:error, :already_open} -> {:skip, :already_open}
       {:error, moved} when moved in [:stale_step, :finished] -> {:error, :already_started}
       {:error, :not_configured} -> not_configured(run_row)
       {:error, _unavailable} -> {:error, :unavailable}
     end
   end
+
+  # The first step waits for an event that had come before the run got to it. A wake that fails is made by the scan.
+  defp seen_at_once(%{state: :waiting, wait_record_id: nil} = run_row) do
+    if step(run_row.definition, run_row.current_step)["config"]["mode"] == "event", do: wake(run_row)
+  end
+
+  defp seen_at_once(_run_row), do: :ok
 
   # A run log without the history of its moves (upgrade step D53) cannot move a run. Said by name; the run is retried.
   defp not_configured(run_row) do
@@ -376,7 +427,7 @@ defmodule Samen.Automation.Engine do
          do: {:ok, %{current_step: key, step_seq: seq + 1}}
   end
 
-  # A step that waits for a person or an event has nobody to end it yet, and a run without a row cannot wait at all.
+  # A step that waits for a person has nobody to end it yet, and a run without a row cannot wait at all.
   defp followable(definition, run_row) do
     steps = definition["steps"]
     if Steps.runnable?(steps) and (run_row != nil or not Steps.can_wait?(steps)), do: :ok, else: {:skip, :invalid_definition}
@@ -384,17 +435,87 @@ defmodule Samen.Automation.Engine do
 
   defp step(definition, key), do: Enum.find(definition["steps"] || [], &(&1["key"] == key))
 
-  # What the step that `outcome` leads to waits for; nothing for a step that runs.
+  # What the step that `outcome` leads to waits for. A step that runs waits for nothing, but when an event may end the step
+  # after it, the run holds the record already, so an event that comes meanwhile finds it.
   defp waits(run_row, outcome, definition, args) do
-    with {:ok, {:waiting, key}} <- Advance.target(run_row, outcome) do
-      case definition |> step(key) |> Map.fetch!("config") |> wake_at(definition, args) do
-        {:ok, at} -> {:ok, %{wake_at: Enum.max([at, now()], DateTime)}}
-        # The date could not be read. The scan reads it again: a run that is due and finds a later date waits for it.
-        {:retry, _unavailable} -> {:ok, %{wake_at: now()}}
-        refused -> refused
-      end
+    case Advance.target(run_row, outcome) do
+      {:ok, {:waiting, key}} -> definition |> step(key) |> Map.fetch!("config") |> wait(definition, args)
+      {:ok, {:running, key}} -> {:ok, if(before_event?(definition, key), do: record_of(definition, args), else: %{})}
+      _ends -> {:ok, %{}}
+    end
+  end
+
+  defp wait(%{"mode" => "event", "event" => event, "timeout_minutes" => minutes}, definition, args) do
+    case record_of(definition, args) do
+      %{wait_record_id: _} = record -> {:ok, Map.merge(record, %{wait_event: safe_atom(event), wake_at: DateTime.add(now(), minutes * 60)})}
+      _no_record -> {:refused, :no_subject_record}
+    end
+  end
+
+  defp wait(config, definition, args) do
+    case wake_at(config, definition, args) do
+      {:ok, at} -> {:ok, %{wake_at: Enum.max([at, now()], DateTime)}}
+      # The date could not be read. The scan reads it again: a run that is due and finds a later date waits for it.
+      {:retry, _unavailable} -> {:ok, %{wake_at: now()}}
+      refused -> refused
+    end
+  end
+
+  defp before_event?(definition, key) do
+    Enum.any?(step(definition, key)["outcomes"], &match?(%{"config" => %{"mode" => "event"}}, step(definition, &1["to"])))
+  end
+
+  defp record_of(definition, args) do
+    with resource_key when is_binary(resource_key) <- args["resource_key"] || Definition.resource_key(definition),
+         {:ok, record_id} <- Ecto.UUID.cast(args["record_id"]) do
+      %{wait_resource: resource_key, wait_record_id: record_id}
     else
-      _runs_or_ends -> {:ok, %{}}
+      _none -> %{}
+    end
+  end
+
+  # A move. When the run begins to wait for its record's events with it, the record is locked while the move is written: a
+  # write that is under way has then either ended, or it finds the run waiting.
+  defp advance(%{wait_record_id: nil} = run_row, outcome, cause, [_ | _] = opts, args) do
+    repo = Automation.repo()
+
+    if repo && opts[:waits][:wait_record_id] do
+      repo.transaction(fn ->
+        changed_at = lock_record(opts[:waits], run_row.org_id)
+        opts = if outcome == Advance.start() and since?(changed_at, args["at"]) and opts[:waits][:wait_event] == :updated, do: Keyword.put(opts, :waits, %{wake_at: now()}), else: opts
+
+        case Advance.take(run_row, run_row.step_seq, outcome, cause, opts) do
+          {:ok, moved} -> moved
+          {:error, reason} -> repo.rollback(reason)
+        end
+      end)
+    else
+      Advance.take(run_row, run_row.step_seq, outcome, cause, opts)
+    end
+  rescue
+    e ->
+      Samen.Observability.Failure.report(:automation_record_lock, run_row.org_id, e)
+      {:error, :unavailable}
+  end
+
+  defp advance(run_row, outcome, cause, opts, _args), do: Advance.take(run_row, run_row.step_seq, outcome, cause, opts)
+
+  defp lock_record(%{wait_resource: resource_key, wait_record_id: record_id}, org_id) do
+    {:ok, resource} = resolve_resource(resource_key)
+
+    resource
+    |> filter(id == ^record_id and org_id == ^org_id)
+    |> Ash.Query.select([:id, :updated_at])
+    |> Ash.Query.lock("FOR SHARE")
+    |> Ash.read_one!(authorize?: false)
+    |> then(&moment(&1 && &1.updated_at))
+  end
+
+  # Whether the record was changed after the event that started the run. Records keep their time to the second.
+  defp since?(changed_at, at) do
+    case DateTime.from_iso8601(at || "") do
+      {:ok, at, _offset} -> changed_at != nil and DateTime.compare(changed_at, DateTime.truncate(at, :second)) == :gt
+      _unknown -> false
     end
   end
 
@@ -614,7 +735,7 @@ defmodule Samen.Automation.Engine do
 
   defp move(run_row, outcome, cause, result, definition, args) do
     with {:ok, waits} <- waits(run_row, outcome, definition, args),
-         {:ok, _moved} <- Advance.take(run_row, run_row.step_seq, outcome, cause, [next_job: &next_job(&1, args), waits: waits] ++ result) do
+         {:ok, _moved} <- advance(run_row, outcome, cause, [next_job: &next_job(&1, args), waits: waits] ++ result, args) do
       :ok
     else
       {:refused, reason} -> RunRecord.fail!(run_row, result[:outcomes] || [], reason)

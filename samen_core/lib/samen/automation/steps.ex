@@ -101,12 +101,12 @@ defmodule Samen.Automation.Steps do
 
   defp flat_steps(workflow), do: with({:ok, %{steps: steps}} <- from_flat(workflow), do: {:ok, steps})
 
-  @doc "Whether the engine can follow these steps to an end: a list of maps, and no step that waits for a person or an event."
+  @doc "Whether the engine can follow these steps to an end: a list of maps, and no step that waits for a person."
   @spec runnable?(term()) :: boolean()
   def runnable?([_ | _] = steps), do: Enum.all?(steps, &runs?/1)
   def runnable?(_none), do: false
 
-  defp runs?(%{"kind" => "wait", "config" => %{"mode" => mode}}), do: mode in ["for", "until"]
+  defp runs?(%{"kind" => "wait", "config" => %{"mode" => mode}}), do: mode in ["for", "until", "event"]
   defp runs?(%{"kind" => kind}), do: kind in ["actions", "condition"]
   defp runs?(_not_a_step), do: false
 

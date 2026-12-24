@@ -7,7 +7,11 @@ defmodule Samen.Automation do
 
       config :samen_core, Samen.Automation,
         workflow_module: Demo.AutomationScope.Workflow,
-        repo:            Demo.Repo
+        repo:            Demo.Repo,
+        event_resources: [Demo.CRM.Company]
+
+  `event_resources` names the resources whose events start and wake workflows (`Samen.Automation.EventSources`); none when it
+  is not given.
 
   Every public entry accepts these as explicit opts (a test/caller override); opts win
   over config. When no `:workflow_module` is reachable the engine is **inert** (capture
@@ -23,6 +27,8 @@ defmodule Samen.Automation do
     * `schedule` — the AshOban `:schedule_scan` trigger on the Workflow resource.
     * `manual` — `trigger_manual/4` (the builder's "Run now").
   """
+
+  require Ash.Query
 
   alias Samen.Automation.{DispatchWorker, EventCapture}
 
@@ -56,14 +62,23 @@ defmodule Samen.Automation do
   the test-run affordance). Enqueues the same pipeline as an event trigger, tagged
   `trigger_kind: :manual`. Fails closed when the engine is unwired.
 
-  `subject_ref` is an object ref (`"samen:<key>:<id>"`); `record_id`/`resource_key`
-  locate the governed re-read.
+  `record_id` names the record the workflow runs on. It is looked up before anything is enqueued: in the workflow's
+  organisation, and with `scope:` in `opts` as that person, who is kept on the run as the one who started it (`started_by`).
+  `{:error, reason}`:
+
+    * `:record_not_found` - no such record there, or one the person may not read.
+    * `:wrong_resource` - `resource_key` is not the workflow's.
+    * `:workflow_not_found` - the organisation has no such workflow.
+    * `:unavailable` - that could not be read.
+
+  Without `record_id` the run has no record. `subject_ref` is an object ref (`"samen:<key>:<id>"`); that of the record when it
+  is not given.
   """
   @spec trigger_manual(map(), keyword()) :: {:ok, map()} | {:error, term()}
   def trigger_manual(%{workflow_id: _, org_id: _} = attrs, opts \\ []) do
-    if is_nil(workflow_module(opts)) do
-      {:error, :no_automation_module}
-    else
+    with {:ok, record} <- if(workflow_module(opts), do: record_to_run_on(attrs, opts), else: {:error, :no_automation_module}) do
+      attrs = Map.merge(attrs, record)
+
       envelope =
         %{
           "org_id" => attrs.org_id,
@@ -75,6 +90,8 @@ defmodule Samen.Automation do
           "trigger_kind" => "manual",
           "changed" => [],
           "event_id" => Map.get(attrs, :event_id, Ecto.UUID.generate()),
+          "started_by" => person(opts[:scope]),
+          "at" => to_string(DateTime.utc_now()),
           "depth" => 0,
           "chain" => []
         }
@@ -85,6 +102,47 @@ defmodule Samen.Automation do
       end
     end
   end
+
+  defp record_to_run_on(%{record_id: id} = attrs, opts) when not is_nil(id) do
+    with {:ok, workflow} <- one(workflow_module(opts), attrs.workflow_id, attrs.org_id, nil, :workflow_not_found),
+         resource_key = attrs[:resource_key] || workflow.resource_key,
+         {:ok, resource} <- resource_of(workflow, resource_key),
+         {:ok, record} <- one(resource, id, attrs.org_id, opts[:scope], :record_not_found) do
+      ref = "samen:#{resource |> Module.split() |> List.last() |> String.downcase()}:#{record.id}"
+      {:ok, %{record_id: record.id, resource_key: resource_key, subject_ref: attrs[:subject_ref] || ref}}
+    end
+  end
+
+  defp record_to_run_on(_no_record, _opts), do: {:ok, %{}}
+
+  # The organisation's own row, read as the person when there is one.
+  defp one(resource, id, org_id, scope, not_there) do
+    with {:ok, id} <- Ecto.UUID.cast(id),
+         query = Ash.Query.filter(resource, id == ^id and org_id == ^org_id),
+         {:ok, %{} = row} <- if(scope, do: Ash.read_one(query, scope: scope), else: Ash.read_one(query, authorize?: false)) do
+      {:ok, row}
+    else
+      {:error, reason} when not is_struct(reason, Ash.Error.Forbidden) ->
+        Samen.Observability.Failure.report(:automation_manual_start, org_id, reason)
+        {:error, :unavailable}
+
+      _none_or_forbidden ->
+        {:error, not_there}
+    end
+  end
+
+  # A workflow that names no resource runs on any record; one that does, on its own. A name may be a former one.
+  defp resource_of(%{resource_key: own}, resource_key) do
+    with {:ok, resource} <- Samen.Suite.Names.resolve(resource_key), true <- is_nil(own) or Samen.Suite.Names.resolve(own) == {:ok, resource} do
+      {:ok, resource}
+    else
+      _other -> {:error, :wrong_resource}
+    end
+  end
+
+  # An actor whose id is no uuid is not a person.
+  defp person(%{actor: %{id: id}}), do: with(:error <- Ecto.UUID.cast(id), do: nil) |> then(&(&1 && elem(&1, 1)))
+  defp person(_nobody), do: nil
 
   @doc """
   Build the non-PII resource-event envelope (ADR-039 §4.2) for a committed write.
