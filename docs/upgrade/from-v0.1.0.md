@@ -2471,6 +2471,7 @@ key of the managed key store. Every other app changes nothing: two people who ke
 Why: the managed key store does what the removed adapter was meant to do, with AWS KMS as one way to hold its master key. If skipped:
 an app that names the removed module does not start in production (`cannot be loaded`) and fails at its first protected value elsewhere.
 (CHANGELOG: "Added: Amazon's key service as an option for the managed key store")
+
 ### D45. The settings have pages to export and erase a person's data
 
 **Operator part.** The agent checks the routes and the queues; before the deploy the person looks at who is an owner or an admin of each organisation, because they can erase data for good from then on, and declares how long backups are kept (step B18).
@@ -3022,6 +3023,7 @@ D41 (changing the master key) comes from the build: `samen_core/test/kms_rotatio
 D42 and D43 (the import and the way back) come from the build: `samen_core/test/kms_move_test.exs` moves keys between a real key directory and the store's tables, in both directions and in again, and the drill of a generated app's packaged release (`docs/ci.md` §5e) imports, starts and goes back. No app in use was moved, and no platform's one-off command was tried with a volume and the database at once.
 
 D44 (Amazon's key service) comes from the build: `samen_core/test/kms_rotation_test.exs` moves a store from keepers to a key service and back, and the tests of `samen_kms_aws` ask a stand-in of AWS KMS. It was not run against AWS, and no upgraded app was moved.
+
 D45 (the pages to export and erase) comes from the build, not from the upgrade test: `samen_web/test/samen/web/privacy_page_test.exs`, `samen_core/test/erasure/requests_test.exs` and `samen_core/test/dsar_people_test.exs`, and the flagship probe, whose journey exports and erases a person of a freshly generated app through the pages (step p4; it runs the queue by hand, because the test environment does not). No upgraded app was run through it.
 
 D50 (who writes a workflow, and what a save checks) comes from the build, not from the upgrade test: `samen_core/test/automation/run_guarantees_test.exs`, the builder tests in `samen_web`, and `mix samen.automation.check` on the driftwood reference app's empty test database. The `Find it:` command of D50 was not run against an upgraded app.

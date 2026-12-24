@@ -574,6 +574,7 @@ defmodule Samen.Web.AI.AgentSurfaceTest do
         summary: Keyword.get(opts, :summary, []),
         runs: Keyword.get(opts, :runs, []),
         turns: Keyword.get(opts, :turns, []),
+        costs: Keyword.get(opts, :costs, {:error, :not_recorded}),
         read_errors: Keyword.get(opts, :read_errors, []),
         selected_run: Keyword.get(opts, :selected_run),
         action_error: nil,
