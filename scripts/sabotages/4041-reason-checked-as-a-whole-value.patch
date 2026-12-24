@@ -1,0 +1,19 @@
+# SABOTAGE: The reason a person writes is checked as a whole value only.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/pii_text_shape_test.exs
+# MUST_FAIL: the reason a person writes is checked as a sentence; a composed audit detail as a whole value
+diff --git a/samen_core/lib/samen/pii_reason_scan.ex b/samen_core/lib/samen/pii_reason_scan.ex
+index 7ae00d58..7382a984 100644
+--- a/samen_core/lib/samen/pii_reason_scan.ex
++++ b/samen_core/lib/samen/pii_reason_scan.ex
+@@ -55,7 +55,7 @@ defmodule Samen.PiiReasonScan do
+   """
+   @spec scan(term()) :: result()
+   def scan(text) when is_binary(text) do
+-    case PiiValueShape.classify_text(text) do
++    case PiiValueShape.classify_value(text) do
+       {true, shape} -> {:pii_shaped, shape}
+       {false, nil} -> :ok
+     end

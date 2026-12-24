@@ -28,6 +28,8 @@ NOT_HERE = {
     "D17": "no code of the app's own makes these writes", "D19": "no filter of the app's own names a protected field", "D20": "the answers are the framework's; no code to change",
     "D21": "the operator mounts come with B20", "D25": "the settings routes come with B27", "D27": "the app has no agent", "D31": "nothing to do before D33", "D32": "the app declares no field of its own",
     "D35": "says what a new app has", "D36": "this rehearsal is the step", "D41": "the master key is not changed", "D44": "Amazon's key service is not used", "D45": "the settings routes come with B27",
+    "D46": "the app does not mount Marketing", "D47": "no code of the app's own writes the framework's records, and it has no contacts",
+    "D48": "no code of the app's own names another record", "D49": "the app makes no AI calls",
     "D50": "in the second leg", "D51": "in the second leg", "D52": "in the second leg", "D53": "in the second leg", "D54": "in the second leg", "D55": "in the second leg",
 }
 

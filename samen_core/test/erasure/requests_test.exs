@@ -1,8 +1,8 @@
 defmodule Samen.Erasure.RequestsTest do
   @moduledoc """
   An organisation asks for an erasure: what is refused, that the request, its audit event and its job stand or fall
-  together, and what each state says. The rule about people who are still members is proven over a mounted identity scope
-  in `samen_web` (`privacy_page_test.exs`).
+  together, and what each state says. The rule about people who are still members is proven here over a membership resource
+  of the test, and over a mounted identity scope in `samen_web` (`privacy_page_test.exs`).
   """
   use ExUnit.Case, async: false
 
@@ -16,6 +16,76 @@ defmodule Samen.Erasure.RequestsTest do
   alias SamenCore.TestRepo, as: Repo
 
   @domains [Archivable]
+
+  defmodule Membership do
+    @moduledoc "A role and a status for a person of the fixture."
+    use Ash.Resource, domain: Samen.Erasure.RequestsTest.Members, data_layer: AshPostgres.DataLayer
+
+    postgres do
+      table "zzz_erasure_membership"
+      repo SamenCore.TestRepo
+    end
+
+    attributes do
+      uuid_primary_key(:id)
+      attribute(:role, :string)
+      attribute(:status, :string)
+    end
+
+    relationships do
+      belongs_to(:user, Archivable.Person, attribute_type: :uuid)
+    end
+  end
+
+  defmodule Follower do
+    @moduledoc "It belongs to a user and has no role and no status, so it is no membership."
+    use Ash.Resource, domain: Samen.Erasure.RequestsTest.Members, data_layer: AshPostgres.DataLayer
+
+    postgres do
+      table "zzz_erasure_follower_never_created"
+      repo SamenCore.TestRepo
+    end
+
+    attributes do
+      uuid_primary_key(:id)
+      attribute(:status, :string)
+    end
+
+    relationships do
+      belongs_to(:user, Archivable.Person, attribute_type: :uuid)
+    end
+  end
+
+  defmodule WidgetMembership do
+    @moduledoc "A membership of something that is not the person."
+    use Ash.Resource, domain: Samen.Erasure.RequestsTest.Members, data_layer: AshPostgres.DataLayer
+
+    postgres do
+      table "zzz_erasure_widget_membership_never_created"
+      repo SamenCore.TestRepo
+    end
+
+    attributes do
+      uuid_primary_key(:id)
+      attribute(:role, :string)
+      attribute(:status, :string)
+    end
+
+    relationships do
+      belongs_to(:user, Archivable.Widget, attribute_type: :uuid)
+    end
+  end
+
+  defmodule Members do
+    @moduledoc false
+    use Ash.Domain, validate_config_inclusion?: false
+
+    resources do
+      resource(Membership)
+      resource(Follower)
+      resource(WidgetMembership)
+    end
+  end
 
   defmodule StoreWithBackups do
     @moduledoc "The file store as a production build answers for it: its directory is in the backups."
@@ -88,6 +158,38 @@ defmodule Samen.Erasure.RequestsTest do
       assert :ok = request(id, org)
     end
 
+    test "is refused for a record that names no organisation", %{org: org, id: id} do
+      Repo.query!("ALTER TABLE avf_person ALTER COLUMN avf_org_id DROP NOT NULL")
+      Repo.query!("UPDATE avf_person SET avf_org_id = NULL WHERE avf_id = $1", [Ecto.UUID.dump!(id)])
+      assert {:error, :owner_unknown} = request(id, org)
+      assert events(id, "erasure_requested") == [] and jobs(id) == []
+    end
+
+    test "is refused for somebody who is still a member, active or suspended, and not once the membership is removed", %{org: org, id: id} do
+      Repo.query!("CREATE TABLE zzz_erasure_membership (id uuid PRIMARY KEY, role text, status text, user_id uuid)")
+      other = person(org).id
+      join = &Repo.query!("INSERT INTO zzz_erasure_membership VALUES ($1, 'member', $2, $3)", [Ecto.UUID.bingenerate(), &2, Ecto.UUID.dump!(&1)])
+      opts = opts(domains: [Archivable, Members])
+
+      join.(id, "active")
+      join.(id, "removed")
+      assert {:error, :still_member} = Requests.check(id, org, opts)
+      assert :ok = Requests.check(other, org, opts)
+
+      Repo.query!("UPDATE zzz_erasure_membership SET status = 'suspended'")
+      assert {:error, :still_member} = Requests.check(id, org, opts)
+      Repo.query!("UPDATE zzz_erasure_membership SET status = 'removed'")
+      assert :ok = Requests.check(id, org, opts)
+
+      # one that has started is finished, whoever the person is by now
+      Repo.query!("UPDATE zzz_erasure_membership SET status = 'active'")
+      Repo.insert!(%Report{subject_id: other, outcome: "pending", tiers: %{}, recorded_at: DateTime.utc_now()})
+      Repo.insert!(%Report{subject_id: id, outcome: "shredded", tiers: %{}, recorded_at: DateTime.utc_now()})
+      assert {:error, :still_member} = Requests.eligible(id, org, opts)
+      Repo.insert!(%Report{subject_id: id, outcome: "pending", tiers: %{}, recorded_at: DateTime.utc_now()})
+      assert :ok = Requests.eligible(id, org, opts)
+    end
+
     test "is refused for a record that holds secrets only", %{org: org, id: id} do
       Application.put_env(:samen_core, :secret_vaults, [:pii_name, :pii_email, :pii_phone])
       on_exit(fn -> Application.delete_env(:samen_core, :secret_vaults) end)
@@ -102,9 +204,18 @@ defmodule Samen.Erasure.RequestsTest do
       assert {:error, :already_requested} = request(id, org)
       assert length(jobs(id)) == 1
 
+      other = person(org).id
+      never = person(org).id
+      Repo.delete_all(from(v in Samen.Vault.VaultRow, where: v.subject_id == ^never))
+
       assert :ok = work(id)
+      # the queue has not put the job away yet
+      assert {:error, :already_erased} = request(id, org)
       finish_job(id)
       assert {:error, :already_erased} = request(id, org)
+      assert :ok = Requests.check(other, org, opts())
+      # a vault that holds nothing is not an erasure
+      assert :ok = Requests.check(never, org, opts())
 
       Repo.update_all(from(v in Samen.Vault.VaultRow, where: v.subject_id == ^id), set: [state: "active"])
       assert :ok = Requests.check(id, org, opts())
@@ -173,6 +284,27 @@ defmodule Samen.Erasure.RequestsTest do
   end
 
   describe "the states" do
+    test "are read from the events of this record in this organisation, and from its own job", %{org: org, id: id} do
+      other = person(org).id
+      stranger = Ecto.UUID.generate()
+      assert :ok = request(id, org)
+      assert :ok = Requests.refuse(other, org, @who, :not_found, opts())
+      assert :ok = Requests.refuse(id, stranger, @who, :not_found, opts())
+      Repo.insert!(%Report{subject_id: other, outcome: "pending", tiers: %{}, recorded_at: DateTime.utc_now()})
+
+      assert Requests.requested?(id, org, Repo)
+      refute Requests.requested?(other, org, Repo)
+      refute Requests.requested?(id, stranger, Repo)
+      assert %{state: :waiting} = state(id, org)
+
+      # the job of another record does not stand in for this one's
+      third = person(org).id
+      assert :ok = request(third, org)
+      finish_job(id)
+      assert %{state: :stopped} = state(id, org)
+      assert %{state: :waiting} = state(third, org)
+    end
+
     test "a request nobody works on is overdue after 15 minutes, and stopped when its job is gone", %{org: org, id: id} do
       assert :ok = request(id, org)
       asked = state(id, org).requested_at
@@ -207,6 +339,7 @@ defmodule Samen.Erasure.RequestsTest do
       second = Requests.states(org, opts(limit: 2, before: first.next))
       assert Enum.map(first.rows ++ second.rows, & &1.subject_id) == Enum.reverse(ids)
       assert first.next != nil and second.next == nil
+      assert %{next: nil, rows: [_, _, _, _]} = Requests.states(org, opts())
       assert length(Requests.states(other, opts()).rows) == 1
     end
   end

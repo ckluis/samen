@@ -1,36 +1,8 @@
-defmodule Samen.WebTest.PageSomeone do
-  @moduledoc "An action kind of the test host."
-  @behaviour Samen.Automation.Action
-  @impl true
-  def kind, do: :page_someone
-  @impl true
-  def validate(%{"level" => level}, _resource_key), do: {:ok, %{"level" => level}}
-  def validate(_config, _resource_key), do: {:error, :invalid_level}
-  @impl true
-  def run(_config, _ctx), do: {:error, :not_implemented}
-end
-
 defmodule Samen.Web.AutomationBuilderLiveTest do
   @moduledoc """
-  T118 (ADR-039 §12 done-criterion 4 UI half) — the TENANT-plane automation
-  (workflow) builder LiveView, over the samen_web test host's direct
-  `Samen.WebTest.Automation.Workflow` mount (`test/support/automation.ex`, the SAME
-  fixture T42's `operator_automation_health_test.exs` reads).
-
-    * **Render + JS-off (ADR-042 Class B)** — the disconnected `render_live` helper
-      never wires a socket; the workflow list renders real content from it.
-    * **End-to-end authoring** — create → add condition → add action → appears in
-      the list, all through the real governed `Workflow` actions (no simulated
-      write).
-    * **INV-1 eligible-fields-only** — the condition-key `<select>` for a resource
-      with a vault (`:token`) attribute NEVER offers it; a non-PII attribute of the
-      SAME resource IS offered (the positive control — an anti-tautology pairing).
-      A SEPARATE red-path test forges a non-eligible attribute directly into
-      `handle_event`, bypassing the picker entirely, and asserts the kernel refuses
-      the write anyway (`Samen.Automation.NonPiiPredicates`, not a UI-only filter).
-    * **Pause/resume** — writes the SAME `status` column T39/T42 read, asserted via
-      a direct resource read, not just UI state.
-    * **Manual "Run now"** — enqueues through `Samen.Automation.trigger_manual/2`.
+  The list of workflows (ADR-039 §12, ADR-061 §6) over the test host's `Workflow`: what it shows without a socket, pause and resume, and "Run
+  now"; and the writes of `Samen.Web.Automation.Reads`: who becomes the owner, and that a field a workflow may not use is refused
+  whoever sends it. The editor has its own tests (`automation_editor_live_test.exs`, `automation_draft_test.exs`).
   """
   use Samen.WebTest.DataCase, async: false
 
@@ -39,11 +11,7 @@ defmodule Samen.Web.AutomationBuilderLiveTest do
   alias Samen.Web.Automation.{BuilderLive, Reads}
   alias Samen.WebTest.Automation.Workflow
 
-  # The full-fidelity vault case (ADR-039's NonPiiPredicates precedent target):
-  # full_name/emails/phones are vault-routed (`:token`); display_name/job_title are
-  # plain public strings WITHOUT a non_pii! clearance (`:plaintext_pii`, refused
-  # too); company_id/id/timestamps are bounded structural scalars (ELIGIBLE by
-  # construction) — the eligible/ineligible pairing this suite proves.
+  # full_name, emails and phones of this resource are vault-routed; display_name is a public text that nobody cleared for use.
   @person_resource_key "Samen.WebTest.Crm.Person"
 
   setup do
@@ -99,149 +67,31 @@ defmodule Samen.Web.AutomationBuilderLiveTest do
     assert html =~ wf.name
     assert html =~ "manual"
     # No phx-click was fired; the content is already present on the dead render.
-    assert html =~ ~s(phx-click="edit_workflow")
-    assert html =~ ~s(phx-click="new_workflow")
+    assert html =~ ~s(href="/automation/edit/#{wf.id}?org=#{org_id}")
+    assert html =~ ~s(href="/automation/new?org=#{org_id}")
   end
 
-  test "end-to-end authoring: create -> add condition -> add action -> appears in list" do
-    org_id = Ash.UUID.generate()
-    socket = mount_socket(org_id)
-
-    socket = event(socket, "new_workflow", %{})
-    assert html(socket) =~ ~s(id="workflow-form")
-
-    socket =
-      event(socket, "save_workflow", %{
-        "workflow" => %{
-          "name" => "escalate open deals",
-          "trigger_kind" => "resource_event",
-          "resource_key" => @person_resource_key,
-          "event" => "updated",
-          "schedule_cron" => ""
-        }
-      })
-
-    refute html(socket) =~ "Could not save"
-    wf = socket.assigns.edit_workflow
-    assert wf != :new
-    assert wf.name == "escalate open deals"
-    assert wf.resource_key == @person_resource_key
-
-    # A non-PII, eligible attribute is offered and acceptable as a condition key.
-    socket = event(socket, "add_condition", %{"condition" => %{"attribute" => "company_id", "op" => "eq", "values" => "Acme"}})
-    assert socket.assigns.cond_error == nil
-    assert [%{"attribute" => "company_id"}] = socket.assigns.edit_workflow.conditions
-
-    socket =
-      event(socket, "add_action", %{
-        "action" => %{"kind" => "notify", "recipient" => "owner", "event_type" => "workflow.fired", "template_key" => "workflow_notify"}
-      })
-
-    assert socket.assigns.action_error == nil
-    assert [%{"kind" => "notify"}] = socket.assigns.edit_workflow.actions
-
-    # The saved-and-composed workflow shows up in the list, real rows, real write.
-    list_html = render_live(BuilderLive, mount(), [org_id])
-    assert list_html =~ "escalate open deals"
-
-    reloaded = reload!(wf.id)
-    assert reloaded.conditions == [%{"attribute" => "company_id", "op" => "eq", "values" => ["Acme"]}]
-    assert [%{"kind" => "notify"}] = reloaded.actions
-  end
-
-  # -- INV-1: eligible-fields-only (the masking/eligibility proof) ---------------
-
-  describe "INV-1 — condition-key picker offers ONLY condition-eligible attributes" do
-    test "GREEN control: a legal structural-scalar attribute (company_id) IS offered" do
-      org_id = Ash.UUID.generate()
-      wf = create_workflow!(org_id, %{resource_key: @person_resource_key})
-
-      socket = mount_socket(org_id) |> event("edit_workflow", %{"id" => to_string(wf.id)})
-
-      # Bounded structural scalars (uuid FK / id / timestamps) are eligible by
-      # construction — no clearance needed (Samen.Cdc.Projection.classify_columns/2).
-      assert "company_id" in socket.assigns.eligible_attrs
-
-      rendered = html(socket)
-      assert rendered =~ ~s(value="company_id")
+  describe "a field a workflow may not use" do
+    test "is not offered, and the fields it may use are" do
+      offered = Reads.eligible_attributes(@person_resource_key)
+      assert "company_id" in offered
+      for name <- ["full_name", "emails", "phones", "display_name", "job_title"], do: refute(name in offered)
+      assert Reads.eligible_attributes("Not.A.Real.Module") == []
     end
 
-    test "RED: a vault-routed attribute (full_name/emails/phones) is NEVER offered as a selectable condition key" do
-      org_id = Ash.UUID.generate()
+    test "is refused at the save in a condition and in the text of an action, and one it may use is stored", %{org_id: org_id} do
       wf = create_workflow!(org_id, %{resource_key: @person_resource_key})
+      {_person, scope} = person_socket(org_id)
+      condition = fn name -> %{conditions: [%{"attribute" => name, "op" => "eq", "values" => ["x"]}]} end
 
-      socket = mount_socket(org_id) |> event("edit_workflow", %{"id" => to_string(wf.id)})
+      for attrs <- [condition.("full_name"), %{actions: [%{"kind" => "notify", "body" => "hi {{subject.emails}}"}]}] do
+        assert {:error, message} = Reads.update_workflow(mount(), scope, wf.id, attrs)
+        assert message =~ "refused"
+      end
 
-      refute "full_name" in socket.assigns.eligible_attrs
-      refute "emails" in socket.assigns.eligible_attrs
-      refute "phones" in socket.assigns.eligible_attrs
-      # Bonus finding: a freeform string WITHOUT a two-reviewer non_pii! clearance
-      # default-denies too (`:plaintext_pii`), not just vault (`:token`) columns —
-      # display_name/job_title are plain public strings but still refused.
-      refute "display_name" in socket.assigns.eligible_attrs
-      refute "job_title" in socket.assigns.eligible_attrs
-
-      rendered = html(socket)
-      # Attempt to find it in the rendered picker <option> values — and fail.
-      refute rendered =~ ~s(value="full_name")
-      refute rendered =~ ~s(value="emails")
-      refute rendered =~ ~s(value="phones")
-      # Anti-tautology: the scan itself is capable of finding a present value —
-      # the GREEN control test above proves "company_id" DOES match.
-    end
-
-    test "RED PATH (write-time, bypassing the picker entirely): forging a vault attribute directly into handle_event is REFUSED" do
-      org_id = Ash.UUID.generate()
-      wf = create_workflow!(org_id, %{resource_key: @person_resource_key})
-
-      socket = mount_socket(org_id) |> event("edit_workflow", %{"id" => to_string(wf.id)})
-
-      # Bypass the <select> entirely — simulate a hostile client posting a raw
-      # form payload keyed on the vault attribute.
-      socket = event(socket, "add_condition", %{"condition" => %{"attribute" => "full_name", "op" => "eq", "values" => "x"}})
-
-      assert socket.assigns.cond_error =~ "refused"
-      assert socket.assigns.cond_error =~ "full_name" or socket.assigns.cond_error =~ "non-PII"
-
-      # Nothing persisted — the kernel oracle refused it, not a UI-only filter.
-      reloaded = reload!(wf.id)
-      assert reloaded.conditions == []
-    end
-
-    test "RED PATH — action-interpolation gate also refuses a non-eligible {{subject.<attr>}} reference" do
-      org_id = Ash.UUID.generate()
-      wf = create_workflow!(org_id, %{resource_key: @person_resource_key})
-      scope = %Samen.Scope{actor: %{id: "t", org_id: org_id, role: :admin, kind: :tenant, plane: :tenant}}
-
-      assert {:error, message} =
-               Samen.Web.Automation.Reads.add_action(mount(), scope, wf.id, %{
-                 "kind" => "notify",
-                 "body" => "hi {{subject.emails}}"
-               })
-
-      assert message =~ "refused"
-      assert reload!(wf.id).actions == []
-    end
-
-    test "an action its own module refuses is not saved and the page says which and why; a complete one is saved" do
-      org_id = Ash.UUID.generate()
-      wf = create_workflow!(org_id, %{resource_key: @person_resource_key})
-      socket = mount_socket(org_id) |> event("edit_workflow", %{"id" => to_string(wf.id)})
-
-      refused = event(socket, "add_action", %{"action" => %{"kind" => "webhook"}})
-      assert html(refused) =~ "action 1 (webhook) is refused: invalid_url"
-      assert reload!(wf.id).actions == []
-
-      event(socket, "add_action", %{"action" => %{"kind" => "notify"}})
-      assert [%{"kind" => "notify"}] = reload!(wf.id).actions
-    end
-
-    test "an UNRESOLVABLE resource_key yields NO eligible attributes (default-deny, never a crash)" do
-      org_id = Ash.UUID.generate()
-      wf = create_workflow!(org_id, %{resource_key: "Not.A.Real.Module"})
-
-      socket = mount_socket(org_id) |> event("edit_workflow", %{"id" => to_string(wf.id)})
-      assert socket.assigns.eligible_attrs == []
+      assert %{conditions: [], actions: []} = reload!(wf.id)
+      assert {:ok, _} = Reads.update_workflow(mount(), scope, wf.id, condition.("company_id"))
+      assert [%{"attribute" => "company_id"}] = reload!(wf.id).conditions
     end
   end
 
@@ -270,7 +120,7 @@ defmodule Samen.Web.AutomationBuilderLiveTest do
 
   # -- the owner, the schedule and activation -------------------------------------
 
-  describe "a workflow authored in the editor can run" do
+  describe "a workflow" do
     # A signed-in person's id is a uuid; the synthetic actor of `mount_socket/1` has none.
     defp person_socket(org_id) do
       person = Ash.UUID.generate()
@@ -278,27 +128,10 @@ defmodule Samen.Web.AutomationBuilderLiveTest do
       {person, scope}
     end
 
-    test "of several steps shows how many it has and offers no list to edit; one of a single step does", %{org_id: org_id} do
-      notify = %{"kind" => "notify"}
-      step = fn key, to -> %{"key" => key, "kind" => "actions", "title" => nil, "config" => %{"actions" => [notify]}, "outcomes" => [%{"key" => "ok", "label" => nil, "to" => to}, %{"key" => "failed", "label" => nil, "to" => "end_failed"}]} end
-      {_person, scope} = person_socket(org_id)
-      [several, single] = for _ <- 1..2, do: create_workflow!(org_id)
-      {:ok, _} = Reads.update_workflow(mount(), scope, several.id, %{steps: [step.("a", "b"), step.("b", "end")]})
-      {:ok, _} = Reads.update_workflow(mount(), scope, single.id, %{steps: [step.("a", "end")]})
-
-      socket = mount_socket(org_id)
-      assert html(socket) =~ "2 steps"
-      page = socket |> event("edit_workflow", %{"id" => to_string(several.id)}) |> html()
-      assert page =~ "workflow-steps-note"
-      refute page =~ "action-form" or page =~ "workflow-actions"
-      assert {:error, _} = Reads.add_action(mount(), scope, several.id, notify)
-      assert length(reload!(several.id).steps) == 2
-
-      page = socket |> event("edit_workflow", %{"id" => to_string(single.id)}) |> html()
-      assert page =~ "action-form" and page =~ "workflow-actions"
-      refute page =~ "workflow-steps-note"
-      assert {:ok, _} = Reads.add_action(mount(), scope, single.id, notify)
-      assert [%{"key" => "a", "config" => %{"actions" => [_, _]}}] = reload!(single.id).steps
+    test "shows how many steps it has", %{org_id: org_id} do
+      step = fn key, to -> %{"key" => key, "kind" => "actions", "title" => nil, "config" => %{"actions" => []}, "outcomes" => [%{"key" => "ok", "label" => nil, "to" => to}, %{"key" => "failed", "label" => nil, "to" => "end_failed"}]} end
+      Samen.WebTest.AutomationRuns.workflow!(org_id, nil, [step.("a", "b"), step.("b", "c"), step.("c", "end")])
+      assert html(mount_socket(org_id)) =~ ~s(<td class="wf-steps-count">3</td>)
     end
 
     test "it is owned by the person who creates it, and an owner it already has is kept", %{org_id: org_id} do
@@ -324,16 +157,6 @@ defmodule Samen.Web.AutomationBuilderLiveTest do
       assert reload!(paused.id).owner_id == nil
     end
 
-    test "a schedule gets its next time when it is saved; one that cannot be read is refused on the page", %{org_id: org_id} do
-      params = %{"name" => "nightly", "trigger_kind" => "schedule", "resource_key" => "", "event" => "", "schedule_cron" => "0 3 * * *"}
-      socket = mount_socket(org_id) |> event("new_workflow", %{}) |> event("save_workflow", %{"workflow" => params})
-      assert %{hour: 3, minute: 0} = reload!(socket.assigns.edit_workflow.id).next_fire_at
-
-      refused = mount_socket(org_id) |> event("new_workflow", %{}) |> event("save_workflow", %{"workflow" => %{params | "schedule_cron" => "nightly"}})
-      assert html(refused) =~ "is not a schedule"
-      assert refused.assigns.edit_workflow == :new
-    end
-
     test "a new workflow is a draft that offers Activate, and activating makes it active", %{org_id: org_id} do
       wf = create_workflow!(org_id, %{status: :draft})
       socket = mount_socket(org_id)
@@ -342,106 +165,6 @@ defmodule Samen.Web.AutomationBuilderLiveTest do
       socket = event(socket, "toggle_pause", %{"id" => to_string(wf.id)})
       assert reload!(wf.id).status == :active
       refute html(socket) =~ "Activate"
-    end
-  end
-
-  # -- each action kind has its own fields -----------------------------------------
-
-  describe "the action form" do
-    defp editing(org_id) do
-      wf = create_workflow!(org_id, %{resource_key: @person_resource_key})
-      {wf, mount_socket(org_id) |> event("edit_workflow", %{"id" => to_string(wf.id)})}
-    end
-
-    defp add(socket, params), do: event(socket, "add_action", %{"action" => params})
-
-    test "choosing a kind shows that kind's fields and no others", %{org_id: org_id} do
-      {_wf, socket} = editing(org_id)
-      assert html(socket) =~ ~s(name="action[event_type]")
-
-      webhook = event(socket, "change_action", %{"action" => %{"kind" => "webhook"}})
-      assert html(webhook) =~ ~s(name="action[url]")
-      refute html(webhook) =~ ~s(name="action[event_type]")
-
-      email = event(webhook, "change_action", %{"action" => %{"kind" => "send_email", "url" => "https://a.example/x"}})
-      assert html(email) =~ ~s(name="action[to]")
-      assert html(email) =~ ~s(name="action[template_key]")
-      refute html(email) =~ ~s(name="action[url]")
-    end
-
-    test "a webhook and an email action are saved with their own settings and nothing else", %{org_id: org_id} do
-      {wf, socket} = editing(org_id)
-
-      socket =
-        socket
-        |> add(%{"kind" => "webhook", "url" => " https://hooks.example.com/in?key=s3cret ", "include" => "company_id, id", "recipient" => "owner"})
-        |> add(%{"kind" => "send_email", "to" => "", "template_key" => "welcome"})
-
-      assert socket.assigns.action_error == nil
-
-      assert reload!(wf.id).actions == [
-               %{"kind" => "webhook", "url" => "https://hooks.example.com/in?key=s3cret", "include" => ["company_id", "id"]},
-               %{"kind" => "send_email", "to" => "owner", "template_key" => "welcome"}
-             ]
-
-      # The address may carry a credential: the list shows its host only.
-      page = html(socket)
-      assert page =~ "hooks.example.com"
-      refute page =~ "s3cret"
-      assert page =~ "welcome"
-    end
-
-    test "every kind of the registry can be saved from its form", %{org_id: org_id} do
-      id = Ash.UUID.generate()
-
-      filled = %{
-        "notify" => %{},
-        "send_email" => %{"template_key" => "t"},
-        "webhook" => %{"url" => "https://hooks.example.com/in"},
-        "add_tag" => %{"tag" => "late"},
-        "assign_owner" => %{"user_id" => id},
-        "enqueue_reminder" => %{"offset_minutes" => "60", "note" => "call"},
-        "escalate" => %{"deadline_minutes" => "30"},
-        "mutate_record" => %{"mode" => "update", "attrs" => "status=open\nnote=a=b"},
-        "search_records" => %{"query" => "acme", "limit" => "3"},
-        "fetch_record" => %{"resource" => @person_resource_key, "id" => id},
-        "assign_record_owner" => %{"resource" => @person_resource_key, "id" => id, "user_id" => id}
-      }
-
-      assert Enum.sort(Map.keys(filled)) == Enum.sort(Samen.Automation.Action.kinds())
-
-      for {kind, params} <- filled do
-        {wf, socket} = editing(org_id)
-        saved = add(socket, Map.put(params, "kind", kind))
-        assert saved.assigns.action_error == nil, "#{kind}: #{saved.assigns.action_error}"
-        assert [%{"kind" => ^kind} = action] = reload!(wf.id).actions
-        if kind == "enqueue_reminder", do: assert(action["offset_minutes"] == 60)
-        if kind == "mutate_record", do: assert(action["attrs"] == %{"status" => "open", "note" => "a=b"})
-      end
-    end
-
-    test "a value the action cannot use is refused and what was typed stays in the form", %{org_id: org_id} do
-      {wf, socket} = editing(org_id)
-      refused = add(socket, %{"kind" => "enqueue_reminder", "offset_minutes" => "soon"})
-      assert html(refused) =~ "action 1 (enqueue_reminder) is refused: invalid_offset_minutes"
-      assert html(refused) =~ ~s(value="soon")
-
-      assert html(add(socket, %{"kind" => "mutate_record", "mode" => "update", "attrs" => "no equals sign"})) =~ "invalid_attrs"
-      assert reload!(wf.id).actions == []
-    end
-
-    test "a kind the app registered itself takes its settings as lines", %{org_id: org_id} do
-      previous = Application.get_env(:samen_core, Samen.Automation.Action)
-      Application.put_env(:samen_core, Samen.Automation.Action, extra: %{"page_someone" => Samen.WebTest.PageSomeone})
-
-      on_exit(fn ->
-        if previous, do: Application.put_env(:samen_core, Samen.Automation.Action, previous), else: Application.delete_env(:samen_core, Samen.Automation.Action)
-      end)
-
-      {wf, socket} = editing(org_id)
-      assert html(event(socket, "change_action", %{"action" => %{"kind" => "page_someone"}})) =~ ~s(name="action[settings]")
-      assert html(add(socket, %{"kind" => "page_someone", "settings" => "level=high"})) =~ "level"
-      assert reload!(wf.id).actions == [%{"kind" => "page_someone", "level" => "high"}]
     end
   end
 
@@ -508,6 +231,6 @@ defmodule Samen.Web.AutomationBuilderLiveTest do
   # -- host adoption (≈0 LOC macro mount) -----------------------------------------
 
   test "the macro-mounted route resolves to THIS module (no per-host copy)" do
-    assert Samen.Web.Router.__routes__(:automation, "/automation") == [{"/automation", BuilderLive}]
+    assert {"/automation", BuilderLive} in Samen.Web.Router.__routes__(:automation, "/automation")
   end
 end

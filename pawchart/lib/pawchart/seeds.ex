@@ -154,7 +154,7 @@ defmodule PawChart.Seeds do
           %{
             org_id: org_id,
             company_id: company.id,
-            display_name: "#{first} #{last}",
+            display_name: "Contact at #{company.name}",
             job_title: title
           },
           Samen.Factory.person(first, last,
@@ -612,8 +612,7 @@ defmodule PawChart.Seeds do
         %{
           org_id: org_id,
           name: "Spring wellness referral drive",
-          description: "Outreach to referring vets about spring wellness availability",
-          status: :draft
+          description: "Outreach to referring vets about spring wellness availability"
         },
         actor: admin,
         authorize?: false

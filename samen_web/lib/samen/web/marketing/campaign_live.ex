@@ -1,20 +1,20 @@
 defmodule Samen.Web.Marketing.CampaignLive do
   @moduledoc """
-  Framework Marketing / Campaign compose + send (`/marketing/campaigns/:id`) — ADR-011 §7.2.
-  THE load-bearing outreach surface.
+  Framework Marketing / Campaign compose + send (`/marketing/campaigns/:id`), ADR-011 §7.2 and ADR-014 §7.
 
-  Pick a **template** and a **segment**, then "Send to segment" enqueues one Oban-backed send
-  per subscriber via `Samen.Web.Marketing.Reads.enqueue_send/3` — which ENFORCES consent /
-  suppression: a send to a suppressed or unsubscribed subscriber is REFUSED (no send row, no
-  Oban job), and the UI surfaces the refusal as a per-recipient "suppressed — skipped" line.
+  An admin picks a **template** and a **segment** and starts the campaign. The page sends nothing itself: it calls
+  `Samen.Marketing.Campaigns`, which writes the state and a job, and the job sends in the background, also when nobody has the
+  page open. The suppression list, the subscription and the consent ledger are read there, for each person when the email is
+  about to go.
+
+  While a campaign is being sent the page reads itself again every few seconds: how many emails are queued, sent, refused and
+  failed, for which reasons, and whether the run is stuck. An admin can pause it, continue it, or cancel it for good.
 
   ## PII / plane posture
 
-  The recipient list resolves `Subscriber.email` through `Samen.Api.PiiResolution`: TENANT
-  plane shows the org's own subscriber emails in the CLEAR; OPERATOR / impersonation plane
-  shows `••••`. The SEND ITSELF never carries the email (only the opaque `subscriber_id`), and
-  the "Send to segment" action is TENANT-plane only (an operator does not dispatch a tenant's
-  outreach). On the operator plane the send controls are hidden.
+  The recipient list resolves `Subscriber.email` through `Samen.Api.PiiResolution`: TENANT plane shows the org's own subscriber
+  emails in the CLEAR; OPERATOR / impersonation plane shows `••••`. The counts carry no person. An operator sees them and has no
+  control: a tenant's outreach is the tenant's.
 
   ## MASKING INVARIANT
 
@@ -27,8 +27,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
   import Samen.Web.Marketing.Live, only: [assign_mount: 2, marketing_sidebar: 1, marketing_path: 1, marketing_plane_note: 1]
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
-  require Logger
-
+  alias Samen.Marketing.Campaigns
   alias Samen.Web.CurrentOrg
   alias Samen.Web.Mount
   alias Samen.Web.TenantActor
@@ -38,7 +37,8 @@ defmodule Samen.Web.Marketing.CampaignLive do
   alias Samen.Web.Marketing.Reads
   alias Samen.Web.Reads.Guard
 
-  @display_limit 200
+  # While a campaign is being sent, the open page reads itself again after this many milliseconds.
+  @refresh_ms 3_000
 
   @impl true
   def mount(params, session, socket) do
@@ -48,7 +48,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
 
     {:ok,
      load(
-       assign(socket, org_id: org_id, campaign_id: campaign_id, send_results: nil, notice: nil, return_to: nil),
+       assign(socket, org_id: org_id, campaign_id: campaign_id, notice: nil, return_to: nil),
        org_id,
        campaign_id
      )}
@@ -61,83 +61,68 @@ defmodule Samen.Web.Marketing.CampaignLive do
     {:noreply, load(assign(socket, org_id: org_id, campaign_id: campaign_id, return_to: return_path(uri)), org_id, campaign_id)}
   end
 
-  # Send-to-segment (tenant plane only — the composer is hidden on the operator plane, so this
-  # handler only runs there). Consent/suppression enforced by Reads.enqueue_send.
   @impl true
   TenantActor.refuse_events()
 
   def handle_event("retry_load", _params, socket),
     do: {:noreply, load(socket, socket.assigns.org_id, socket.assigns.campaign_id)}
 
-  # Sending outreach to a whole segment is admin's: the send resource only checks the org in the kernel (consent and
-  # suppression are enforced by `Reads.enqueue_send/3`), so the page requires an admin, the rank of every other campaign write.
-  def handle_event("send_campaign", %{"send" => params}, socket) do
-    if TenantActor.admin?(socket),
-      do: send_campaign(params, socket),
-      else: {:noreply, assign(socket, send_results: nil, notice: "Only an admin can send a campaign.")}
-  end
-
-  defp send_campaign(params, socket) do
-    %{samen_mount: mount, org_id: org_id, campaign: campaign, acting_scope: scope} = socket.assigns
-    template_id = nz(params["template_id"])
-    segment_id = nz(params["segment_id"])
-
-    if is_nil(template_id) or is_nil(segment_id) or is_nil(campaign) do
-      {:noreply,
-       assign(socket,
-         send_results: nil,
-         notice: "Choose a template and a segment before sending."
-       )}
-    else
-      {results, notice} = run_send(mount, scope, campaign, segment_id, template_id, org_id)
-      log_unexpected_skips(results, org_id)
-
-      {:noreply,
-       assign(socket,
-         # Display is bounded; the notice carries the full counts.
-         send_results: results && Enum.take(results, @display_limit),
-         notice: notice,
-         sends: Reads.sends_for_campaign(mount, scope, campaign.id),
-         event_counts: Reads.event_counts(mount, scope, campaign.id)
-       )
-       |> assign_delivery_errors(mount, scope, campaign.id)}
+  # The four moves are an admin's. The kernel says so too (they are the campaign's own actions); the page says it first, by name.
+  def handle_event(event, params, socket) when event in ~w(send_campaign pause_campaign continue_campaign cancel_campaign) do
+    cond do
+      not TenantActor.admin?(socket) -> {:noreply, assign(socket, notice: "Only an admin can send a campaign.")}
+      is_nil(socket.assigns.campaign) -> {:noreply, socket}
+      true -> {:noreply, move(event, params, socket)}
     end
   end
 
-  defp run_send(mount, scope, campaign, segment_id, template_id, org_id) do
-    with {:ok, segment} <- Reads.get_segment_result(mount, scope, segment_id),
-         {:ok, results} <-
-           Reads.send_campaign_to_segment(mount, scope, campaign, segment, template_id, org_id) do
-      queued = Enum.count(results, &match?(%{result: {:ok, _}}, &1))
-      already = Enum.count(results, &match?(%{result: {:error, :already_sent}}, &1))
-      refused = length(results) - queued - already
+  defp move(event, params, socket) do
+    %{samen_mount: mount, org_id: org_id, campaign: campaign, acting_scope: acting} = socket.assigns
+    opts = [scope: TenantActor.write_scope(mount, org_id, acting)]
 
-      notice =
-        if results == [] do
-          "No eligible recipients in this segment."
-        else
-          "Enqueued #{queued} send(s); #{already} already sent; #{refused} refused (suppressed / unsubscribed / undeliverable)." <>
-            if(length(results) > @display_limit,
-              do: " Showing the first #{@display_limit}.",
-              else: ""
-            )
+    result =
+      Guard.write(:marketing_campaign_move, opts[:scope], fn ->
+        case event do
+          "send_campaign" -> start(campaign, params["send"] || %{}, opts)
+          "pause_campaign" -> Campaigns.pause(campaign, opts)
+          "continue_campaign" -> Campaigns.continue(campaign, opts)
+          "cancel_campaign" -> Campaigns.cancel(campaign, opts)
         end
+      end)
 
-      {results, notice}
-    else
-      {:error, :not_found} -> {nil, "Send failed: the segment was not found."}
-      {:error, :unavailable} -> {nil, "Send failed: the segment could not be read. Nothing was sent — try again."}
-      {:error, reason} -> {nil, "Send failed: #{describe_failure(reason)}"}
+    socket |> assign(notice: said(event, result)) |> load(org_id, campaign.id)
+  end
+
+  defp start(campaign, params, opts) do
+    case {nz(params["template_id"]), nz(params["segment_id"])} do
+      {template_id, segment_id} when is_nil(template_id) or is_nil(segment_id) ->
+        {:error, {:refused, "Choose a template and a segment before sending."}}
+
+      {template_id, segment_id} ->
+        Campaigns.start(campaign, template_id, segment_id, opts)
     end
   end
 
-  defp describe_failure(:template_required), do: "choose a template."
-  defp describe_failure(:campaign_required), do: "campaign not found."
-  # Never the exception (its message can interpolate ids and query values): a value-free reason.
-  defp describe_failure(:audience_unavailable),
-    do:
-      "the audience could not be read, so the send may not have finished. Recipients already queued are skipped when you try again."
+  defp said("send_campaign", {:ok, _campaign}), do: "The campaign is being sent. You can leave this page."
+  defp said("pause_campaign", {:ok, _campaign}), do: "The campaign is paused. An email the mail provider already had may still arrive."
+  defp said("continue_campaign", {:ok, _campaign}), do: "The campaign goes on with the emails that are still queued."
+  defp said("cancel_campaign", {:ok, _campaign}), do: "The campaign is cancelled. No further email is sent."
+  defp said(_event, {:error, {:refused, sentence}}), do: sentence
+  defp said(_event, {:error, kind}) when kind in [:forbidden, :unavailable], do: Guard.write_copy(kind, "change this campaign")
+  # Never the error itself: it can carry the values of the write.
+  defp said(_event, {:error, _error}), do: "This campaign could not be changed. Load the page again and check its state."
 
+  # A message of the page's own timer. It loads like a navigation does, so who acts is asked again too.
+  @impl true
+  def handle_info(:refresh, socket), do: {:noreply, load(socket, socket.assigns.org_id, socket.assigns.campaign_id)}
+  def handle_info(_message, socket), do: {:noreply, socket}
+
+  # One timer at a time, on the open page only (the first, dead render has nobody to send a message to).
+  defp schedule_refresh(socket) do
+    if ref = socket.assigns[:refresh_timer], do: Process.cancel_timer(ref)
+    sending? = match?(%{status: :sending}, socket.assigns.campaign)
+    assign(socket, refresh_timer: if(sending? and connected?(socket), do: Process.send_after(self(), :refresh, @refresh_ms)))
+  end
 
   @doc false
   def load(socket, nil, _campaign_id) do
@@ -153,12 +138,12 @@ defmodule Samen.Web.Marketing.CampaignLive do
       templates: [],
       segments: [],
       audience: [],
-      sends: [],
+      progress: nil,
       event_counts: %{},
-      send_results: Map.get(socket.assigns, :send_results),
       notice: Map.get(socket.assigns, :notice)
     )
     |> assign(acting_scope: nil, actor_state: :ok, can_admin: false)
+    |> schedule_refresh()
   end
 
   # ADR-045 §4.4 - WHO acts: the signed-in person's resolved membership role (`Samen.Web.TenantActor`), never
@@ -176,7 +161,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
   def actor_regained(%{assigns: %{org_id: org_id, campaign_id: campaign_id}} = socket), do: load(socket, org_id, campaign_id)
 
   # The refused state an OPEN page falls into when the guard stops an event (`Samen.Web.TenantActor.recheck_event/3`): the
-  # same load a refused navigation does, so the campaign, its audience and its send results are not kept.
+  # same load a refused navigation does, so the campaign, its audience and its counts are not kept.
   @doc false
   def actor_lost(%{assigns: %{org_id: org_id, campaign_id: campaign_id}} = socket), do: load_refused(socket, org_id, campaign_id)
 
@@ -193,11 +178,11 @@ defmodule Samen.Web.Marketing.CampaignLive do
       templates: [],
       segments: [],
       audience: [],
-      sends: [],
+      progress: nil,
       event_counts: %{},
-      send_results: nil,
       notice: nil
     )
+    |> schedule_refresh()
   end
 
   defp load_for(socket, org_id, campaign_id, scope) do
@@ -237,9 +222,8 @@ defmodule Samen.Web.Marketing.CampaignLive do
       templates: Guard.value(templates_result, []),
       segments: segments,
       audience: Guard.value(audience_result, []),
-      sends: [],
+      progress: nil,
       event_counts: %{},
-      send_results: Map.get(socket.assigns, :send_results),
       notice: Map.get(socket.assigns, :notice)
     )
     |> assign(
@@ -251,25 +235,21 @@ defmodule Samen.Web.Marketing.CampaignLive do
         )
     )
     |> then(fn socket ->
-      if campaign, do: assign_delivery_errors(socket, mount, scope, campaign.id), else: socket
+      if campaign, do: assign_delivery(socket, mount, scope, campaign), else: socket
     end)
+    |> schedule_refresh()
   end
 
-  # The delivery pane (sends + events) reads on its own; a failure is its own error, not
-  # "No sends yet." Keeps any template/segment/audience errors already recorded.
-  defp assign_delivery_errors(socket, mount, scope, campaign_id) do
-    sends = Reads.sends_for_campaign_result(mount, scope, campaign_id)
-    counts = Reads.event_counts_result(mount, scope, campaign_id)
-
-    failed =
-      if Guard.unavailable?(sends) or Guard.unavailable?(counts), do: [:delivery], else: []
-
-    kept = Enum.reject(socket.assigns[:section_errors] || [], &(&1 == :delivery))
+  # The counts of the emails and of the provider's events read on their own; a failure is an error of that pane, not "No emails yet."
+  defp assign_delivery(socket, mount, scope, campaign) do
+    progress = Reads.campaign_progress_result(scope, campaign)
+    counts = Reads.event_counts_result(mount, scope, campaign.id)
+    failed = if Guard.unavailable?(progress) or Guard.unavailable?(counts), do: [:delivery], else: []
 
     assign(socket,
-      sends: Guard.value(sends, []),
+      progress: Guard.value(progress, nil),
       event_counts: Guard.value(counts, %{}),
-      section_errors: kept ++ failed
+      section_errors: socket.assigns.section_errors ++ failed
     )
   end
 
@@ -317,11 +297,15 @@ defmodule Samen.Web.Marketing.CampaignLive do
                   <.pill variant={status_variant(@campaign.status)}>{@campaign.status}</.pill>
                 </div>
                 <div :if={@campaign.description} style="font-size:12px;color:var(--muted);margin-top:4px">{@campaign.description}</div>
-                <div style="font-size:11px;color:var(--muted);margin-top:6px">· consent + suppression enforced on every send · {marketing_plane_note(@samen_mount)}</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:6px">· suppression and consent are read for each email when it is about to go · {marketing_plane_note(@samen_mount)}</div>
               </div>
             </div>
 
-            <%= if composer?(@samen_mount) and @can_admin do %>
+            <div :if={@campaign.status == :failed} class="wrap" id="campaign-failure" style="margin-bottom:0;padding-top:8px">
+              <div class="card" style="padding:12px 16px;font-size:13px;color:#2a2b35">{failure_text(@campaign.failure_reason)}</div>
+            </div>
+
+            <%= if composer?(@samen_mount) and @can_admin and @campaign.status in [:draft, :scheduled] do %>
               <div class="wrap" id="compose-pane" style="margin-bottom:0;padding-top:8px">
                 <.error_state :if={:templates in @section_errors or :segments in @section_errors} class="compose-error" body={Guard.message()} retry_event="retry_load" />
                 <div class="card" style="padding:18px 20px">
@@ -340,7 +324,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
                       </select>
                     </label>
                     <div>
-                      <.button variant="primary" type="submit" phx-disable-with="Sending…">Send to segment</.button>
+                      <.button variant="primary" type="submit" phx-disable-with="Starting…">Send to segment</.button>
                     </div>
                   </form>
                 </div>
@@ -351,19 +335,32 @@ defmodule Samen.Web.Marketing.CampaignLive do
               <div class="card send-notice" style="padding:12px 16px;font-size:13px;color:#2a2b35">{@notice}</div>
             </div>
 
-            <div :if={@send_results not in [nil, []]} class="wrap" id="send-results" style="margin-bottom:0;padding-top:8px">
-              <div class="card" style="padding:8px 4px 12px">
-                <div class="gtitle" style="margin-bottom:8px;padding:6px 16px 0"><h3>Send results</h3></div>
-                <.data_table>
-                  <:head>
-                    <th style="width:60%">Subscriber</th>
-                    <th style="width:40%">Result</th>
-                  </:head>
-                  <tr :for={r <- @send_results} class="send-result-row" id={"send-result-#{r.subscriber_id}"}>
-                    <td style="font-size:12px;color:var(--muted)">{short_id(r.subscriber_id)}</td>
-                    <td>{result_pill(r.result)}</td>
-                  </tr>
-                </.data_table>
+            <div class="wrap" id="progress-pane" style="margin-bottom:0;padding-top:8px">
+              <div class="gtitle"><h3>Emails</h3></div>
+              <.error_state :if={:delivery in @section_errors} class="delivery-error" body={Guard.message()} retry_event="retry_load" />
+              <div :if={@progress && :delivery not in @section_errors} class="card" style="padding:14px 16px">
+                <%= if total(@progress) == 0 do %>
+                  <span style="color:var(--muted);font-size:13px">{empty_text(@campaign.status)}</span>
+                <% else %>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap" id="campaign-counts">
+                    <.pill variant="info">queued {@progress.queued}</.pill>
+                    <.pill :if={@progress.sending > 0} variant="warn">at the mail provider {@progress.sending}</.pill>
+                    <.pill variant="ok">sent {@progress.sent}</.pill>
+                    <.pill variant="mut">refused {@progress.refused}</.pill>
+                    <.pill variant={if @progress.failed > 0, do: "bad", else: "mut"}>failed {@progress.failed}</.pill>
+                  </div>
+                  <ul :if={@progress.reasons != %{}} id="campaign-reasons" style="margin:10px 0 0;padding-left:18px;font-size:12px;color:var(--muted)">
+                    <li :for={{reason, count} <- Enum.sort(@progress.reasons)}>{count} {reason_text(reason)}</li>
+                  </ul>
+                <% end %>
+                <div :if={@campaign.status == :sending and is_nil(@campaign.audience_read_at) and is_nil(@progress.stuck)} style="font-size:12px;color:var(--muted);margin-top:8px">The segment is still being read, so the numbers grow.</div>
+                <div :if={@progress.stuck} id="campaign-stuck" style="font-size:13px;color:#2a2b35;margin-top:10px">{stuck_text(@progress)}</div>
+                <div :if={@progress.waiting_until} id="campaign-waiting" style="font-size:12px;color:var(--muted);margin-top:8px">The next email goes after {time(@progress.waiting_until)}. The mail provider asked to wait, or an attempt failed and is repeated.</div>
+                <div :if={composer?(@samen_mount) and @can_admin and moves(@campaign, @progress) != []} id="campaign-controls" style="display:flex;gap:8px;margin-top:12px">
+                  <.button :if={:pause in moves(@campaign, @progress)} phx-click="pause_campaign">Pause</.button>
+                  <.button :if={:continue in moves(@campaign, @progress)} variant="primary" phx-click="continue_campaign">Continue</.button>
+                  <.button phx-click="cancel_campaign" confirm="Cancel this campaign for good? The emails that are still queued are not sent.">Cancel campaign</.button>
+                </div>
               </div>
             </div>
 
@@ -400,14 +397,9 @@ defmodule Samen.Web.Marketing.CampaignLive do
 
             <div class="wrap" id="events-pane" style="padding-top:8px">
               <div class="gtitle"><h3>Delivery events</h3></div>
-              <.error_state :if={:delivery in @section_errors} class="delivery-error" body={Guard.message()} retry_event="retry_load" />
               <div :if={:delivery not in @section_errors} class="card" style="padding:14px 16px;display:flex;gap:8px;flex-wrap:wrap">
-                <%= if @event_counts == %{} and @sends == [] do %>
-                  <span style="color:var(--muted);font-size:13px">No sends yet.</span>
-                <% else %>
-                  <.pill variant="info">queued {Enum.count(@sends, &(&1.status == :queued))}</.pill>
-                  <.pill :for={{type, count} <- @event_counts} variant={event_variant(type)}>{type} {count}</.pill>
-                <% end %>
+                <span :if={@event_counts == %{}} style="color:var(--muted);font-size:13px">No events yet.</span>
+                <.pill :for={{type, count} <- @event_counts} variant={event_variant(type)}>{type} {count}</.pill>
               </div>
             </div>
           <% end %>
@@ -429,55 +421,57 @@ defmodule Samen.Web.Marketing.CampaignLive do
   defp campaign_title(%{name: name}) when is_binary(name), do: name
   defp campaign_title(_), do: "Campaign"
 
-  @known_skips [:already_sent, :suppressed, :unsubscribed, :bounced, :complained]
+  # Which moves the page offers. A run that is stuck can be started again; one that is at work cannot need it.
+  defp moves(%{status: :sending}, %{stuck: nil}), do: [:pause, :cancel]
+  defp moves(%{status: :sending}, _stuck), do: [:pause, :continue, :cancel]
+  defp moves(%{status: status}, %{continuable: true}) when status in [:paused, :failed], do: [:continue, :cancel]
+  defp moves(%{status: status}, _progress) when status in [:paused, :failed], do: [:cancel]
+  defp moves(_campaign, _progress), do: []
 
-  # Record WHY recipients were skipped for a reason the pill table does not name — by atom or
-  # exception module only, with a count; never the reason's contents (it can interpolate values).
-  defp log_unexpected_skips(results, org_id) when is_list(results) do
-    results
-    |> Enum.flat_map(fn
-      %{result: {:error, reason}} when reason not in @known_skips -> [reason_kind(reason)]
-      _ -> []
-    end)
-    |> Enum.frequencies()
-    |> Enum.each(fn {kind, count} ->
-      Logger.warning("[Samen.Web.Marketing] send skipped reason=#{kind} count=#{count} org=#{org_id}")
-    end)
-  end
+  defp total(progress), do: progress.queued + progress.sending + progress.sent + progress.refused + progress.failed
 
-  defp log_unexpected_skips(_results, _org_id), do: :ok
+  defp empty_text(:sending), do: "The campaign has started. No email is queued yet."
+  defp empty_text(_status), do: "No emails yet."
 
-  defp reason_kind(reason) when is_atom(reason), do: Atom.to_string(reason)
-  defp reason_kind(%{__struct__: module}), do: inspect(module)
-  defp reason_kind(reason) when is_tuple(reason) and tuple_size(reason) > 0 and is_atom(elem(reason, 0)), do: Atom.to_string(elem(reason, 0))
-  defp reason_kind(_reason), do: "other"
+  defp stuck_text(%{stuck: :no_job}), do: "This run is stuck: the campaign is being sent, but no job is left that would do it. Continue it to go on."
 
-  # Per-recipient result → a pill. The refusal is VISIBLE (suppressed/unsubscribed shown red).
-  defp result_pill({:ok, _}), do: pilled("ok", "queued")
-  defp result_pill({:error, :already_sent}), do: pilled("mut", "already sent — skipped")
-  defp result_pill({:error, :suppressed}), do: pilled("bad", "suppressed — skipped")
-  defp result_pill({:error, :unsubscribed}), do: pilled("bad", "unsubscribed — skipped")
-  defp result_pill({:error, :bounced}), do: pilled("bad", "bounced — skipped")
-  defp result_pill({:error, :complained}), do: pilled("bad", "complained — skipped")
-  # An unknown reason is NEVER printed: a reason term can carry the very values being sent. The
-  # row says it was skipped; the kind is logged by `log_unexpected_skips/2` (atom / module only).
-  defp result_pill({:error, _reason}), do: pilled("warn", "skipped — could not be queued")
+  defp stuck_text(%{stuck: :no_progress, moved_at: at}),
+    do: "This run is stuck: nothing has moved since #{time(at)}. Continue it to go on; nobody gets a second email."
 
-  defp pilled(variant, label) do
-    assigns = %{variant: variant, label: label}
+  @doc false
+  # One sentence for each reason of `Samen.Marketing.Campaigns.failure_reasons/0`.
+  def failure_text(:mail_not_configured), do: "The campaign stopped: no mail provider is set up, so nothing more was sent. Continue it when there is one."
+  def failure_text(:template_missing), do: "The campaign stopped: its template is gone. Restore the template from the archive, then continue."
+  def failure_text(:segment_missing), do: "The campaign stopped: its segment is gone. Restore the segment from the archive, then continue."
+  def failure_text(:no_recipients), do: "The campaign stopped: nobody is in its segment. Continue it when the segment has subscribers."
+  def failure_text(:nobody_reached), do: "The campaign ended and no email was sent. The reasons are below."
+  def failure_text(:provider_failing), do: "The campaign stopped: the mail provider failed ten times in a row. Continue it when the provider works again."
+  def failure_text(:address_unreadable), do: "The campaign stopped: the addresses could not be read ten times in a row. Continue it when they can."
+  def failure_text(:gave_up), do: "The campaign stopped after its last attempt. The app's log has the cause."
+  def failure_text(_reason), do: "The campaign stopped."
 
-    ~H"""
-    <.pill variant={@variant}>{@label}</.pill>
-    """
-  end
+  @doc false
+  # What stands after the number, for each reason of `Samen.Marketing.Campaigns.send_reasons/0`.
+  def reason_text(:suppression_list), do: "on the suppression list"
+  def reason_text(:unsubscribed), do: "unsubscribed"
+  def reason_text(:bounced), do: "bounced before"
+  def reason_text(:complained), do: "complained before"
+  def reason_text(:consent_withdrawn), do: "withdrew their consent"
+  def reason_text(:no_address), do: "without an address"
+  def reason_text(:subscriber_removed), do: "removed from the subscribers"
+  def reason_text(:provider_error), do: "refused by the mail provider or without an answer from it; not repeated"
+  def reason_text(:address_unreadable), do: "with an address that could not be read"
+  def reason_text(:interrupted), do: "interrupted at the mail provider, so nobody knows whether they arrived; not repeated"
+  def reason_text(_reason), do: "for another reason"
 
-  defp short_id(id) when is_binary(id), do: String.slice(id, 0, 8) <> "…"
-  defp short_id(_), do: "—"
+  defp time(%DateTime{} = at), do: Calendar.strftime(at, "%Y-%m-%d %H:%M UTC")
 
   defp status_variant(:draft), do: "mut"
   defp status_variant(:scheduled), do: "info"
   defp status_variant(:sending), do: "warn"
   defp status_variant(:sent), do: "ok"
+  defp status_variant(:paused), do: "warn"
+  defp status_variant(:failed), do: "bad"
   defp status_variant(:cancelled), do: "bad"
   defp status_variant(_), do: "mut"
 

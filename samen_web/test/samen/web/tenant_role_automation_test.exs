@@ -1,15 +1,16 @@
 defmodule Samen.Web.TenantRoleAutomationTest do
   @moduledoc """
-  ADR-045 §4.4 residual (the `:member` default), the automation builder: it acts with the role the signed-in person's ACTIVE
+  ADR-045 §4.4 residual (the `:member` default), the list of workflows: it acts with the role the signed-in person's ACTIVE
   membership resolves to (`Samen.Web.TenantActor`), never `Plane.scope/2`'s fixed `:member`, and every write runs as that
   person.
 
   Driven with a REAL spine login (`POST /login`) and the REAL tenant gate (`Samen.WebTest.RoleHarness`); every refusal is
   paired with a positive control.
 
-  Role choice: reading the workflows is open to every active member; every write (author, edit, pause or resume, run now, add
-  or remove a condition or an action) is an admin's: a workflow acts on the organisation's behalf. The handler checks it itself
-  and the controls are offered to an admin only.
+  Role choice: reading the workflows is open to every active member; every write (make, edit, pause or resume, start again,
+  run now) is an admin's: a workflow acts on the organisation's behalf. The handler checks it itself
+  and the controls are offered to an admin only. The editor has the same tests of its own
+  (`automation_editor_live_test.exs`).
   """
   use Samen.WebTest.DataCase, async: false
 
@@ -39,13 +40,6 @@ defmodule Samen.Web.TenantRoleAutomationTest do
 
   defp html(socket), do: render_html(BuilderLive, socket.assigns)
   defp status(wf), do: Ash.get!(Workflow, wf.id, authorize?: false).status
-
-  defp workflows(org_id) do
-    Workflow
-    |> Ash.Query.ensure_selected([:org_id, :name])
-    |> Ash.read!(authorize?: false)
-    |> Enum.filter(&(&1.org_id == org_id))
-  end
 
   defp page(ctx, role) do
     socket = H.live_socket(H.log_in(Map.fetch!(ctx, role)), BuilderLive, @path, ctx.org_id)
@@ -113,13 +107,6 @@ defmodule Samen.Web.TenantRoleAutomationTest do
       socket = H.event(BuilderLive, "run_now", %{"id" => ctx.wf.id}, socket)
       assert socket.assigns.run_error =~ "admin"
       assert socket.assigns.run_ok == nil
-
-      socket = H.event(BuilderLive, "new_workflow", %{}, socket)
-      assert socket.assigns.edit_workflow == nil
-
-      socket = H.event(BuilderLive, "save_workflow", %{"workflow" => %{"name" => "sneaky", "trigger_kind" => "manual"}}, socket)
-      refute Enum.any?(workflows(ctx.org_id), &(&1.name == "sneaky")), "#{role} created a workflow"
-      assert socket.assigns.edit_workflow == nil
     end
 
     admin = page(ctx, :admin)
@@ -128,11 +115,8 @@ defmodule Samen.Web.TenantRoleAutomationTest do
     admin = H.event(BuilderLive, "toggle_pause", %{"id" => ctx.wf.id}, admin)
     assert admin.assigns.wf_error == nil
     assert status(ctx.wf) == :paused
-
-    admin = H.event(BuilderLive, "new_workflow", %{}, admin)
-    assert admin.assigns.edit_workflow == :new
-    H.event(BuilderLive, "save_workflow", %{"workflow" => %{"name" => "made by an admin", "trigger_kind" => "manual"}}, admin)
-    assert Enum.any?(workflows(ctx.org_id), &(&1.name == "made by an admin"))
+    assert html(admin) =~ ~s(id="new-workflow-btn")
+    assert H.event(BuilderLive, "run_now", %{"id" => ctx.wf.id}, admin).assigns.run_error =~ "paused"
   end
 
   test "NAVIGATION: a suspended admin's page is the denied state: nothing is read, no event writes", ctx do
@@ -159,16 +143,15 @@ defmodule Samen.Web.TenantRoleAutomationTest do
     refute html(refused) =~ "zebra-workflow"
   end
 
-  test "OPEN PAGE: an admin demoted while the page is open writes nothing at the next event and the editor closes; an unchanged admin does", ctx do
+  test "OPEN PAGE: an admin demoted while the page is open writes nothing at the next event; an unchanged admin does", ctx do
     open = H.open_socket(H.log_in(ctx.admin), BuilderLive, @path, ctx.org_id)
-    open = H.live_event(BuilderLive, "edit_workflow", %{"id" => ctx.wf.id}, open)
-    assert open.assigns.edit_workflow != nil
+    assert open.assigns.can_admin
 
     SpineAccounts.set_role!(ctx.admin, ctx.org_id, :member)
     demoted = H.live_event(BuilderLive, "toggle_pause", %{"id" => ctx.wf.id}, open)
     assert demoted.assigns.acting_scope.actor.role == :member
     refute demoted.assigns.can_admin
-    assert demoted.assigns.edit_workflow == nil, "the editor opened as an admin is still open"
+    refute html(demoted) =~ ~s(phx-click="toggle_pause")
     assert status(ctx.wf) == :active
 
     # positive control: an unchanged admin's event on a fresh page

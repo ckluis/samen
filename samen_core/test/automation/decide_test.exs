@@ -199,6 +199,12 @@ defmodule Samen.Automation.DecideTest do
       assert {:ok, :decided} = Decide.decide(ctx.scope, run.id, 2, "done")
     end
 
+    test "is a number and the key of a choice", ctx do
+      run = waiting!(ctx, yes_no())
+      for {seq, choice} <- [{"1", "yes"}, {1, :yes}, {nil, nil}], do: assert_raise(FunctionClauseError, fn -> Decide.decide(ctx.scope, run.id, seq, choice) end)
+      refused_then_decided!(run, :ok, ctx)
+    end
+
     test "names a choice of the step", ctx do
       run = waiting!(ctx, limited(%{"role" => "admin"}))
       for none <- ["maybe", "timeout", "start", "cancel", ""], do: assert({:error, :unknown_choice} = decide(ctx, run, none))
@@ -340,12 +346,16 @@ defmodule Samen.Automation.DecideTest do
       assert {:ok, :second_person_needed} = decide(first, run)
       assert {:ok, :decided} = decide(ctx, run, "no")
       assert approvals() == [{:cancelled, first.id, nil}]
+      assert withdrawn_by() == [ctx.id]
 
       cancelled = waiting!(ctx, by_two())
       assert {:ok, :second_person_needed} = decide(first, cancelled)
       assert {:ok, _run} = Runs.cancel(ctx.scope, cancelled.id)
       assert approvals() == List.duplicate({:cancelled, first.id, nil}, 2)
     end
+
+    # Who the audit log says withdrew an approval.
+    defp withdrawn_by, do: TestRepo.query!("SELECT aud_actor_id FROM aud_event WHERE aud_event_type = 'approval_cancelled'").rows |> List.flatten()
 
     test "has the time limit of the step", ctx do
       [asked, go] = by_two([out("timeout", "end")])
@@ -377,6 +387,130 @@ defmodule Samen.Automation.DecideTest do
       assert {:ok, _} = one_person
       assert {:ok, _} = save(ctx, by_two())
     end
+  end
+
+  describe "the question" do
+    defp question(who, run), do: Decide.question(Map.get(who, :scope, who), run.id)
+
+    test "holds the choices, the limit and the move number, and asking changes nothing", ctx do
+      outcomes = [out("yes", "go", %{"label" => "Go ahead"}), out("no", "end"), out("timeout", "end")]
+      run = waiting!(ctx, [%{ask(%{"role" => "admin", "timeout_minutes" => 60}, outcomes) | "title" => "May we?"}, probe("go")])
+      admin = someone(:admin, ctx.org)
+
+      assert {:ok, %{seq: 1, step: "ask", title: "May we?", until: until, choices: choices}} = question(admin, run)
+      assert until == now(run).wake_at
+      assert choices == [%{key: "yes", label: "Go ahead", second_person: false, first: nil}, %{key: "no", label: nil, second_person: false, first: nil}]
+      refused_then_decided!(run, :ok, admin)
+    end
+
+    test "is refused as the decision is: a member, another organisation, a stopped workflow, a run that has moved on", ctx do
+      run = waiting!(ctx, yes_no())
+      admin = someone(:admin, ctx.org)
+      assert {:error, :forbidden} = question(someone(:member, ctx.org), run)
+      assert {:error, :not_found} = question(someone(:admin), run)
+      edit!(run, %{status: :paused})
+      assert {:error, :held} = question(admin, run)
+      edit!(run, %{status: :active})
+      assert {:ok, _question} = question(admin, run)
+      assert {:ok, :decided} = decide(admin, run)
+      assert {:error, :already_decided} = question(admin, run)
+    end
+
+    test "names the person who has made a choice of two", ctx do
+      run = waiting!(ctx, by_two())
+      [first, second] = for _ <- 1..2, do: someone(:admin, ctx.org)
+      assert {:ok, %{choices: [%{key: "yes", second_person: true, first: nil}, %{key: "no", second_person: false}]}} = question(second, run)
+      assert {:ok, :second_person_needed} = decide(first, run)
+      assert {:ok, %{choices: [%{key: "yes", first: chosen_by}, %{key: "no", first: nil}]}} = question(second, run)
+      assert chosen_by == first.id
+    end
+
+    test "is one a holder of a higher role answers as well" do
+      assert Enum.sort(Decide.answers_to(:owner)) == [:admin, :member, :owner]
+      assert Enum.sort(Decide.answers_to(:admin)) == [:admin, :member]
+      assert Decide.answers_to(:member) == [:member]
+      assert Decide.answers_to(:viewer) == []
+      assert Decide.answers_to(nil) == []
+    end
+  end
+
+  # The seam of these tests is a function, which cannot be asked for a list; the memberships of a resource are in samen_web
+  # (`Samen.Web.AutomationRunsTest`).
+  describe "the notification" do
+    alias SamenCore.Support.NotificationFixture.{Notification, NotificationPreference}
+
+    setup do
+      before = Application.get_env(:samen_core, Samen.Notifications.Engine)
+      Application.put_env(:samen_core, Samen.Notifications.Engine, notification_module: Notification, preference_module: NotificationPreference, repo: TestRepo)
+      on_exit(fn -> if before, do: Application.put_env(:samen_core, Samen.Notifications.Engine, before), else: Application.delete_env(:samen_core, Samen.Notifications.Engine) end)
+    end
+
+    defp told(ctx) do
+      Notification
+      |> Ash.Query.filter(org_id == ^ctx.org and event_type == "workflow_decision")
+      |> Ash.Query.ensure_selected([:rendered_body])
+      |> Ash.read!(authorize?: false)
+    end
+
+    test "goes to the named person, with the ids of the run and nothing of its content", ctx do
+      named = someone(:viewer, ctx.org)
+      run = waiting!(ctx, [%{ask(%{"user_id" => named.id}, [out("yes", "end")]) | "title" => "Secret title"}])
+      assert [%{recipient_id: recipient, metadata: metadata} = told] = told(ctx)
+      assert recipient == named.id
+      assert %{"run_id" => run_id, "workflow_id" => workflow_id} = metadata
+      assert {run_id, workflow_id} == {run.id, run.workflow.id}
+      refute inspect(metadata) =~ "Secret"
+      assert to_string(told.channel) == "in_app"
+    end
+
+    test "comes also when the run gets to the step later on", ctx do
+      named = someone(:member, ctx.org)
+      {:ok, _workflow} = save(ctx, [probe("before", "ask"), ask(%{"user_id" => named.id}, [out("yes", "end")])])
+      Target |> Ash.Changeset.for_create(:create, %{org_id: ctx.org, title: "t", priority: :high}, authorize?: false) |> Ash.create!()
+      AutomationDrain.all()
+      assert [%{recipient_id: recipient}] = told(ctx)
+      assert recipient == named.id
+    end
+
+    test "goes to the owner when the app cannot list its members, and only when the owner can decide", ctx do
+      waiting!(ctx, yes_no())
+      assert [%{recipient_id: recipient}] = told(ctx)
+      assert recipient == ctx.id
+
+      low = someone(:member)
+      waiting!(low, yes_no())
+      assert told(low) == []
+    end
+
+    test "is not sent for a run that has moved on, nor for a wait nobody ends", ctx do
+      run = waiting!(ctx, yes_no())
+      assert [_told] = told(ctx)
+      assert {:ok, :decided} = decide(ctx, run)
+      assert :ok = Samen.Automation.AskWorker.perform(%Oban.Job{args: %{"run_id" => run.id, "org_id" => ctx.org, "seq" => 1}})
+      assert [_same] = told(ctx)
+
+      edit!(run, %{status: :paused})
+      {:ok, _workflow} = save(ctx, [step("pause", "wait", %{"mode" => "for", "minutes" => 5}, [out("done", "end")])])
+      Target |> Ash.Changeset.for_create(:create, %{org_id: ctx.org, title: "t", priority: :high}, authorize?: false) |> Ash.create!()
+      %{rows: [[before]]} = TestRepo.query!("SELECT count(*) FROM oban_jobs WHERE worker = 'Samen.Automation.AskWorker'")
+      AutomationDrain.all()
+      assert %{rows: [[^before]]} = TestRepo.query!("SELECT count(*) FROM oban_jobs WHERE worker = 'Samen.Automation.AskWorker'")
+    end
+
+    test "is tried again when the people could not be looked up", ctx do
+      named = someone(:member, ctx.org)
+      run = waiting!(ctx, [ask(%{"user_id" => named.id}, [out("yes", "end")])])
+      job = %Oban.Job{args: %{"run_id" => run.id, "org_id" => ctx.org, "seq" => 1}}
+      wired = Application.get_env(:samen_core, Samen.Identity.ActiveMember)
+      Application.put_env(:samen_core, Samen.Identity.ActiveMember, membership: {__MODULE__, :down})
+      capture_log(fn -> assert {:error, :unavailable} = Samen.Automation.AskWorker.perform(job) end)
+      assert length(told(ctx)) == 1
+      Application.put_env(:samen_core, Samen.Identity.ActiveMember, wired)
+      assert :ok = Samen.Automation.AskWorker.perform(job)
+      assert length(told(ctx)) == 2
+    end
+
+    def down(_person, _org), do: raise("down")
   end
 
   describe "the save" do

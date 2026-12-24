@@ -1,0 +1,19 @@
+# SABOTAGE: The list says that a person runs an action only a signal runs.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_write_rights_test.exs
+# MUST_FAIL: says for every resource mounted here which role each action needs
+diff --git a/samen_core/lib/samen/policy/rights.ex b/samen_core/lib/samen/policy/rights.ex
+index 94fe5b89..a92d20fd 100644
+--- a/samen_core/lib/samen/policy/rights.ex
++++ b/samen_core/lib/samen/policy/rights.ex
+@@ -107,7 +107,7 @@ defmodule Samen.Policy.Rights do
+     end)
+   end
+ 
+-  defp true?({module, _opts}, _resource, _action, _role) when module in @framework_only, do: false
++  defp true?({module, _opts}, _resource, _action, _role) when module in @framework_only, do: module == Ash.Policy.Check.SignalIn
+   defp true?({Ash.Policy.Check.Static, opts}, _resource, _action, _role), do: opts[:result]
+   defp true?({Ash.Policy.Check.Action, opts}, _resource, action, _role), do: action.name in List.wrap(opts[:action])
+   defp true?({Ash.Policy.Check.ActionType, opts}, _resource, action, _role), do: action.type in List.wrap(opts[:type])

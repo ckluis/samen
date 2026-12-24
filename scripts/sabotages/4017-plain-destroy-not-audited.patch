@@ -1,0 +1,19 @@
+# SABOTAGE: A plain destroy writes no audit event.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/soft_delete_test.exs
+# MUST_FAIL: a plain destroy audits as :archive does, and a second one keeps the instant
+diff --git a/samen_core/lib/samen/transformers/soft_destroy.ex b/samen_core/lib/samen/transformers/soft_destroy.ex
+index 998f12a4..e564ee28 100644
+--- a/samen_core/lib/samen/transformers/soft_destroy.ex
++++ b/samen_core/lib/samen/transformers/soft_destroy.ex
+@@ -34,7 +34,7 @@ defmodule Samen.Transformers.SoftDestroy do
+       destroys
+       |> Enum.reject(&(&1.name in excluded or archives?(&1)))
+       |> Enum.reduce(dsl, fn action, dsl ->
+-        same = %{action | changes: action.changes ++ archive.changes, emits: action.emits ++ archive.emits, require_atomic?: false}
++        same = %{action | changes: action.changes ++ Enum.drop(archive.changes, 1), emits: action.emits ++ archive.emits, require_atomic?: false}
+         Transformer.replace_entity(dsl, [:actions], same, &(&1.name == action.name))
+       end)
+       |> then(&{:ok, &1})

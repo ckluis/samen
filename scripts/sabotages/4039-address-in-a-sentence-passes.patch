@@ -1,0 +1,19 @@
+# SABOTAGE: An e-mail address inside a sentence is not found.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/pii_text_shape_test.exs
+# MUST_FAIL: a phone number with a country code and an e-mail address are found inside a sentence
+diff --git a/samen_core/lib/samen/pii_value_shape.ex b/samen_core/lib/samen/pii_value_shape.ex
+index c1e9a067..39df7549 100644
+--- a/samen_core/lib/samen/pii_value_shape.ex
++++ b/samen_core/lib/samen/pii_value_shape.ex
+@@ -91,7 +91,7 @@ defmodule Samen.PiiValueShape do
+     with {false, nil} <- classify_value(String.trim(text)) do
+       cond do
+         not String.valid?(text) -> {false, nil}
+-        Regex.match?(@email_in_text, text) -> {true, :email}
++        Regex.match?(@email_regex, text) -> {true, :email}
+         international_phone?(text) -> {true, :phone}
+         true -> {false, nil}
+       end

@@ -93,10 +93,11 @@ defmodule Samen.Scopes.Cms.Blueprint do
 
   Most scopes gate ALL writes behind a role floor (`create/update/destroy` require
   admin+). CMS `Page`/`Post` **deliberately diverge**: the default `:update` action
-  (a content edit — editing draft body/title) is authorized at `OrgScope` ONLY, so
-  any org member may edit content, while the *lifecycle* transitions
-  `:publish`/`:archive` (Tier-0 state changes with external visibility) DO require
-  admin+. This is the correct CMS RBAC shape — an editorial team edits drafts; only
+  (a content edit — editing draft body/title) needs the member role, the floor of every
+  suite resource, while the *lifecycle* transitions `:publish`/`:unpublish`/`:mark_archived`
+  (Tier-0 state changes with external visibility) DO require admin+. `status` and
+  `published_at` are input to no other action, and only an admin changes the `visibility`
+  of a published post (`Samen.Scopes.Cms.PublishedVisibility`). This is the correct CMS RBAC shape — an editorial team edits drafts; only
   an admin publishes. It is called out here (and in scope-authoring guide §7) so the
   divergence is an **explicit, documented choice**, not silent policy drift. Every
   other CMS write resource (`Block`, `Media`, `Navigation`, `SeoMeta`) follows the
@@ -212,9 +213,14 @@ defmodule Samen.Scopes.Cms.Blueprint do
           archival_signals: unquote(signals_mod),
           versioned: :snapshot
 
+        # Where the text stands is the admin's step (Samen.Transformers.SuiteWriteRights).
+        samen do
+          owned_fields(status: [:publish, :unpublish, :mark_archived], published_at: [:publish, :unpublish])
+        end
+
         resource do
           description(
-            "A page of an organization's website, written as a draft and then published. The archive action archives its blocks too. Every change is kept as a version. Reads and writes are limited to the actor's own organization."
+            "A page of an organization's website, written as a draft and then published by an admin. Archiving it archives its blocks too. Every change is kept as a version. Writes need the member role; reads are limited to the actor's own organization."
           )
         end
 
@@ -276,6 +282,14 @@ defmodule Samen.Scopes.Cms.Blueprint do
             change(set_attribute(:published_at, arg(:published_at)))
           end
 
+          # Back to a draft, so off the public pages; the moment it was published is cleared with it.
+          update :unpublish do
+            require_atomic?(false)
+            accept([])
+            change(set_attribute(:status, :draft))
+            change(set_attribute(:published_at, nil))
+          end
+
           # Content-status transition (status -> :archived). Renamed from
           # `:archive` — that name is now the E6 substrate's soft-destroy
           # action (`archivable: true` above). See blueprint moduledoc.
@@ -291,7 +305,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
             authorize_if(Samen.Policy.OrgScope)
           end
 
-          # Default create: org-scoped, any role.
+          # Create and destroy: org-scoped; the member role is the floor of every suite resource.
           policy action_type([:create, :destroy]) do
             forbid_unless(Samen.Policy.OrgScope)
             authorize_if(always())
@@ -306,7 +320,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
           # Publish and mark_archived require admin+. With require_atomic?: false
           # on the actions, policy checks run in-memory (not SQL), so
           # forbid_unless(OrgScope) works correctly here.
-          policy action([:publish, :mark_archived]) do
+          policy action([:publish, :unpublish, :mark_archived]) do
             forbid_unless(Samen.Policy.OrgScope)
             forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
             authorize_if(always())
@@ -396,9 +410,14 @@ defmodule Samen.Scopes.Cms.Blueprint do
           versioned: :snapshot,
           embeddable: [:title, :body]
 
+        # Where the text stands is the admin's step (Samen.Transformers.SuiteWriteRights).
+        samen do
+          owned_fields(status: [:publish, :unpublish, :mark_archived], published_at: [:publish, :unpublish])
+        end
+
         resource do
           description(
-            "An article: a blog post, or an article of the help centre. Titles and texts are indexed for search by meaning in an app that uses it. Archivable. Every change is kept as a version. Reads and writes are limited to the actor's own organization."
+            "An article: a blog post, or an article of the help centre. Titles and texts are indexed for search by meaning in an app that uses it. Archivable. Every change is kept as a version. Publishing needs the admin role. Writes need the member role; reads are limited to the actor's own organization."
           )
         end
 
@@ -443,6 +462,10 @@ defmodule Samen.Scopes.Cms.Blueprint do
           )
         end
 
+        changes do
+          change(Samen.Scopes.Cms.PublishedVisibility, on: [:update])
+        end
+
         actions do
           defaults([:read, :destroy, create: :*, update: :*])
 
@@ -451,6 +474,14 @@ defmodule Samen.Scopes.Cms.Blueprint do
             argument(:published_at, :utc_datetime, default: &DateTime.utc_now/0)
             change(set_attribute(:status, :published))
             change(set_attribute(:published_at, arg(:published_at)))
+          end
+
+          # Back to a draft, so off the public pages; the moment it was published is cleared with it.
+          update :unpublish do
+            require_atomic?(false)
+            accept([])
+            change(set_attribute(:status, :draft))
+            change(set_attribute(:published_at, nil))
           end
 
           # Content-status transition. Renamed from `:archive` — that name is
@@ -517,7 +548,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
             authorize_if(always())
           end
 
-          policy action([:publish, :mark_archived]) do
+          policy action([:publish, :unpublish, :mark_archived]) do
             forbid_unless(Samen.Policy.OrgScope)
             forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
             authorize_if(always())

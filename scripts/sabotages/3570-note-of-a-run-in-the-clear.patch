@@ -1,0 +1,19 @@
+# SABOTAGE: the note of a decision is resolved for the organisation whoever looks
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_run_masking_test.exs
+# MUST_FAIL: the note is masked in the value itself, not only on the page
+diff --git a/samen_web/lib/samen/web/automation/run_reads.ex b/samen_web/lib/samen/web/automation/run_reads.ex
+index 1b3c8409..7211adfb 100644
+--- a/samen_web/lib/samen/web/automation/run_reads.ex
++++ b/samen_web/lib/samen/web/automation/run_reads.ex
+@@ -128,7 +128,7 @@ defmodule Samen.Web.Automation.RunReads do
+       |> Ash.Query.limit(@most_moves)
+       |> Ash.Query.ensure_selected([:org_id, :note, :inserted_at])
+       |> Ash.read!(scope: scope)
+-      |> Samen.Api.PiiResolution.resolve(transition, scope.actor, repo: mount.repo)
++      |> Samen.Api.PiiResolution.resolve(transition, %{plane: :tenant}, repo: mount.repo)
+     end)
+   end
+ 

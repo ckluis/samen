@@ -335,7 +335,7 @@ defmodule Demo.CrmScopePolicyMatrixTest do
       |> Ash.Changeset.for_create(:create, %{
         kind: :note,
         org_id: org_b.id,
-        subject_key: "crm.person",
+        subject_key: "crm_scope.person",
         subject_id: person_b.id
       })
       |> Ash.create(authorize?: false)
@@ -368,37 +368,27 @@ defmodule Demo.CrmScopePolicyMatrixTest do
   # Cross-org protection at the Task anchor (ADR-041 §6.1) — the SameOrgFk
   # replacement. The canonical Task's subject is a GENERIC object-ref
   # `(subject_key, subject_id)`, NOT a belongs_to — so SameOrgFk cannot target it
-  # and a cross-org anchor is not DB-rejected. Instead the reference is INERT:
-  # OrgScope narrows every read to the actor's org, so org-A can never RESOLVE
-  # (reach) org-B's person through the anchor. This is exactly the OrgScope filter
-  # the org-scoped `Samen.Web.ObjectRef.resolve/3` boundary relies on in samen_web
-  # (unavailable to this samen_core-only demo host, so tested at the OrgScope layer).
-  # NOT weakened: the cross-tenant reach is still refused; the positive control
-  # (same-org resolves) is retained (anti-tautology).
+  # and the database has no foreign key for it. `Samen.Policy.SubjectInOrg` refuses a
+  # write that names a row of another organization, whoever writes; the positive control
+  # (same-org) is retained (anti-tautology).
   # =========================================================================
 
-  test "an org-A task anchoring an org-B person is INERT — org-A cannot resolve the cross-org reference (ADR-041 §6.1)" do
+  test "an org-A task anchoring an org-B person is REFUSED (ADR-041 §6.1)" do
     org_a = mk_org("xfk-a")
     org_b = mk_org("xfk-b")
-    scope_a = mk_actor(org_a.id, :member)
     person_b = mk_person(org_b.id, "ForeignPerson")
 
-    {:ok, task} =
-      Task
-      |> Ash.Changeset.for_create(:create, %{
-        kind: :note,
-        org_id: org_a.id,
-        subject_key: "crm.person",
-        subject_id: person_b.id
-      })
-      |> Ash.create(authorize?: false)
+    assert {:error, %Ash.Error.Invalid{} = error} =
+             Task
+             |> Ash.Changeset.for_create(:create, %{
+               kind: :note,
+               org_id: org_a.id,
+               subject_key: "crm_scope.person",
+               subject_id: person_b.id
+             })
+             |> Ash.create(authorize?: false)
 
-    # RED PATH: org-A, reading persons under authorization, can NOT see org-B's person —
-    # so the anchored id is unresolvable and the reference is inert (no cross-tenant reach).
-    {:ok, visible} = Ash.read(Person, actor: scope_a.actor, authorize?: true)
-
-    refute Enum.any?(visible, &(&1.id == task.subject_id)),
-           "org-A must NOT resolve org-B's person through a task anchor (cross-org reach)"
+    assert Exception.message(error) =~ "no such subject in this organisation"
   end
 
   test "a same-org task anchoring a same-org person RESOLVES (positive control)" do
@@ -411,7 +401,7 @@ defmodule Demo.CrmScopePolicyMatrixTest do
       |> Ash.Changeset.for_create(:create, %{
         kind: :note,
         org_id: org.id,
-        subject_key: "crm.person",
+        subject_key: "crm_scope.person",
         subject_id: person.id
       })
       |> Ash.create(authorize?: false)

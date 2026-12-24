@@ -1,20 +1,23 @@
-# SABOTAGE: driftwood's retrofit builds a plain index on the operator API-key digest, so a duplicate digest 
-#   still inserts.
+# SABOTAGE: after the framework's schema step, driftwood's API-key digest has a plain index in place of the unique one, so a
+#   duplicate digest still inserts. (The step itself refuses a table that arrives without the unique index.)
 #
 # Flips the named test(s).
 # APP: driftwood
 # TEST_FILES: test/api_key_digest_unique_test.exs
 # MUST_FAIL: dok_api_key: a duplicate digest is refused by the database
-diff --git a/driftwood/priv/repo/migrations/20261119120000_api_key_digest_unique.exs b/driftwood/priv/repo/migrations/20261119120000_api_key_digest_unique.exs
-index d83927aa..a85678a9 100644
---- a/driftwood/priv/repo/migrations/20261119120000_api_key_digest_unique.exs
-+++ b/driftwood/priv/repo/migrations/20261119120000_api_key_digest_unique.exs
-@@ -19,7 +19,7 @@ defmodule Driftwood.Repo.Migrations.ApiKeyDigestUnique do
-     # the plain index it replaces (created by 20260708100000_freight_api_key) is now a strict subset of the
-     # unique one: same column, and the planner uses the unique index for the same lookup
-     execute("DROP INDEX CONCURRENTLY IF EXISTS dak_api_key_dak_token_digest_index")
--    concurrent_unique_index(:dok_api_key, :dok_token_digest, name: "dok_api_key_token_digest_uidx")
-+    concurrent_index(:dok_api_key, :dok_token_digest, name: "dok_api_key_token_digest_uidx")
-   end
+diff --git a/driftwood/priv/repo/migrations/20261225110000_identity_suite.exs b/driftwood/priv/repo/migrations/20261225110000_identity_suite.exs
+index cb7a48ac..5f56b799 100644
+--- a/driftwood/priv/repo/migrations/20261225110000_identity_suite.exs
++++ b/driftwood/priv/repo/migrations/20261225110000_identity_suite.exs
+@@ -5,6 +5,10 @@ defmodule Driftwood.Repo.Migrations.IdentitySuite do
+   """
+   use Ecto.Migration
  
-   def down do
+-  def up, do: Samen.Schema.up(__MODULE__, version: 3, otp_app: :driftwood, repo: Driftwood.Repo)
++  def up do
++    Samen.Schema.up(__MODULE__, version: 3, otp_app: :driftwood, repo: Driftwood.Repo)
++    execute("DROP INDEX dok_api_key_token_digest_uidx")
++    execute("CREATE INDEX dok_api_key_token_digest_uidx ON dok_api_key (dok_token_digest)")
++  end
+   def down, do: Samen.Schema.down(__MODULE__, version: 2, otp_app: :driftwood, repo: Driftwood.Repo)
+ end

@@ -126,17 +126,21 @@ defmodule Samen.Web.CRMAccountHealthTest do
     |> Ash.create!()
   end
 
+  # `breached` belongs to the deadline worker, so no action takes it: the seed forces it.
   defp seed_ticket(org_id, opts) do
+    {state, attrs} = opts |> Map.new() |> Map.split([:breached])
+
     Samen.WebTest.Support.Ticket
     |> Ash.Changeset.for_create(
       :create,
       Map.merge(
         %{org_id: org_id, subject: "issue-#{System.unique_integer([:positive])}", status: :open, priority: :normal},
-        Map.new(opts)
+        attrs
       ),
       actor: %{org_id: org_id, role: :member},
       authorize?: false
     )
+    |> Ash.Changeset.force_change_attributes(state)
     |> Ash.create!()
   end
 
@@ -937,7 +941,18 @@ defmodule Samen.Web.CRMAccountHealthTest do
 
     # 205 healthy active subscriptions, THEN one genuinely past_due — past the OLD
     # 200-row bound (Billing.Reads.subscriptions/2's `@detail_limit`).
-    for _ <- 1..205, do: seed_subscription(org_id, amount_cents: 100, status: :active)
+    # The other 204 are copies of the first one: writing each through the actions took the test most of its minute.
+    %{subscription: first} = seed_subscription(org_id, amount_cents: 100, status: :active)
+    table = AshPostgres.DataLayer.Info.table(first.__struct__)
+    id = to_string(Ash.Resource.Info.attribute(first.__struct__, :id).source)
+    rest = for attribute <- Ash.Resource.Info.attributes(first.__struct__), attribute.name != :id, do: to_string(attribute.source)
+
+    assert %{num_rows: 204} =
+             Samen.WebTest.Repo.query!(
+               "INSERT INTO #{table} (#{Enum.join([id | rest], ", ")}) SELECT gen_random_uuid(), #{Enum.join(rest, ", ")} FROM #{table}, generate_series(1, 204) WHERE #{id} = $1",
+               [Ecto.UUID.dump!(first.id)]
+             )
+
     seed_subscription(org_id, amount_cents: 100, status: :past_due)
 
     scope = Samen.Web.Mount.scope(mount, org_id)

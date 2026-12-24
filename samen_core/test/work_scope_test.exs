@@ -240,7 +240,7 @@ defmodule Samen.WorkScopeTest do
 
     test "filtering by owner_id returns only matching rows", %{org: org, scope: scope} do
       owner = Ash.UUID.generate()
-      mine = new_task(scope, org, %{title: "mine", owner_id: owner})
+      mine = new_task(%{scope | actor: %{scope.actor | id: owner}}, org, %{title: "mine", owner_id: owner})
       _other = new_task(scope, org, %{title: "other"})
 
       seen = Task |> Ash.Query.filter(owner_id == ^owner) |> Ash.read!(scope: scope)

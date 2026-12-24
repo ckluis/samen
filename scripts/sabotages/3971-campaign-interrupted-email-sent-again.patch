@@ -1,0 +1,19 @@
+# SABOTAGE: An email whose worker died goes back to the queue
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/campaign_run_test.exs
+# MUST_FAIL: after the provider was called: the email is not sent again
+diff --git a/samen_core/lib/samen/marketing/campaign_run.ex b/samen_core/lib/samen/marketing/campaign_run.ex
+index 67b39922..49fd3843 100644
+--- a/samen_core/lib/samen/marketing/campaign_run.ex
++++ b/samen_core/lib/samen/marketing/campaign_run.ex
+@@ -372,7 +372,7 @@ defmodule Samen.Marketing.CampaignRun do
+     in_transaction(ref, fn ->
+       running!(ref, :update)
+       repo = ref.mount.repo
+-      repo.update_all(from(s in sends, where: s.status == ^:sending and s.taken_at < ^lost), set: [status: :failed, reason: :interrupted, updated_at: now()])
++      repo.update_all(from(s in sends, where: s.status == ^:sending and s.taken_at < ^lost), set: [status: :queued, taken_at: nil, updated_at: now()])
+ 
+       cond do
+         repo.exists?(from(s in sends, where: s.status == ^:sending)) -> :wait

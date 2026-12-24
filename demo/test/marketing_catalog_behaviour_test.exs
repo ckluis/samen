@@ -65,13 +65,13 @@ defmodule Demo.MarketingCatalogBehaviourTest do
           {Suppression, :admin, :member, %{subscriber_id: subscriber.id, reason: :unsubscribed}},
           {Vendor, :member, :viewer, %{name: "Acme"}},
           {Lead, :member, :viewer, %{company_name: "Acme"}},
-          {Subscriber, :viewer, nil, %{email: "ada@example.test"}},
-          {EmailEvent, :viewer, nil, %{send_id: mail.id, subscriber_id: subscriber.id, event_type: :opened}}
+          {Subscriber, :member, :viewer, %{email: "ada@example.test"}},
+          {EmailEvent, :member, :viewer, %{send_id: mail.id, subscriber_id: subscriber.id, event_type: :opened}}
         ] do
       assert resource_text(resource) =~ sentence(lowest)
       attrs = Map.put(attrs, :org_id, a)
       # RED: the role below, and another organization; CONTROL: the lowest role that may
-      if refused, do: assert({:error, %Ash.Error.Forbidden{}} = create(resource, attrs, actor(a, refused)))
+      assert {:error, %Ash.Error.Forbidden{}} = create(resource, attrs, actor(a, refused))
       assert {:error, _} = create(resource, attrs, actor(b, :admin))
       assert {:ok, row} = create(resource, attrs, actor(a, lowest))
       assert row.id in ids(resource, actor(a, :viewer))
@@ -81,7 +81,6 @@ defmodule Demo.MarketingCatalogBehaviourTest do
 
   defp sentence(:admin), do: "Writes need the admin role; reads are limited to the actor's own organization"
   defp sentence(:member), do: "Writes need the member role; reads are limited to the actor's own organization"
-  defp sentence(:viewer), do: "Reads and writes are limited to the actor's own organization"
 
   defp mk_send!(org_id, subscriber) do
     assert {:ok, row} = create(Send, %{org_id: org_id, subscriber_id: subscriber.id}, actor(org_id, :admin), :create_checked)
@@ -110,7 +109,7 @@ defmodule Demo.MarketingCatalogBehaviourTest do
     assert Samen.Info.archivable?(Subscriber)
 
     # the note refuses a value that is an address, and takes prose
-    assert described(Suppression, "notes") =~ "a value that is nothing but an email address, a US phone number or a US social security number is refused"
+    assert described(Suppression, "notes") =~ "a text that holds an email address or an international phone number, or is nothing but a US phone number or a US social security number, is refused"
     noted = fn note -> create(Suppression, %{org_id: a, subscriber_id: subscriber.id, reason: :admin_added, notes: note}, actor(a, :admin)) end
     assert {:error, _} = noted.("zelda@example.test")
     assert {:ok, _} = noted.("Asked by phone to stop")
@@ -119,7 +118,7 @@ defmodule Demo.MarketingCatalogBehaviourTest do
   test "Subscriber and ConsentEvent: each change of consent is one row, the latest decides, and nobody changes a row" do
     assert described(Subscriber, "status") =~ "a change to one of the others is recorded as consent withdrawn"
     assert described(Subscriber, "consent_at") =~ "Setting or clearing it adds a consent event, and those events decide"
-    assert resource_text(ConsentEvent) =~ "The latest one decides. Rows are never changed or deleted, and stay after an erasure. Creating one directly needs the admin role"
+    assert resource_text(ConsentEvent) =~ "The latest one decides. Rows are never changed or deleted, and stay after an erasure. No actor writes one"
     assert described(ConsentEvent, "purpose") =~ "marketing by default"
     assert described(ConsentEvent, "subject_hash") =~ "never the id or the address"
 
@@ -135,18 +134,19 @@ defmodule Demo.MarketingCatalogBehaviourTest do
     assert Enum.map(rows.(), & &1.event) == [:granted, :withdrawn, :granted, :withdrawn]
     refute inspect(first.subject_hash) =~ subscriber.id
 
-    # no action changes or deletes a row; a direct one is an admin's
+    # no action changes or deletes a row; no actor writes one, and the engine does
     assert [:create, :read] = ConsentEvent |> Ash.Resource.Info.actions() |> Enum.map(& &1.type) |> Enum.uniq() |> Enum.sort()
     direct = %{org_id: a, subscriber_id: subscriber.id, event: :granted, occurred_at: DateTime.utc_now()}
-    assert {:error, %Ash.Error.Forbidden{}} = create(ConsentEvent, direct, who, :append)
-    assert {:ok, _} = create(ConsentEvent, direct, actor(a, :admin), :append)
+    assert {:error, %Ash.Error.Forbidden{}} = create(ConsentEvent, direct, actor(a, :owner), :append)
+    assert {:ok, _} = ConsentEvent |> Ash.Changeset.for_create(:append, direct, authorize?: false) |> Ash.create()
   end
 
   test "Campaign, Segment and Template start as their texts say" do
     a = org()
     campaign = mk!(Campaign, a, %{name: "Spring", scheduled_at: DateTime.add(DateTime.utc_now(), -60)})
     assert %{status: :draft, sent_at: nil} = campaign
-    assert described(Campaign, "status") =~ "draft by default. People set it"
+    assert described(Campaign, "status") =~ "draft by default. The actions start, pause, continue and cancel change it"
+    assert {:error, %Ash.Error.Invalid{}} = create(Campaign, %{org_id: a, name: "Autumn", status: :sent}, actor(a, :admin))
     assert described(Campaign, "scheduled_at") =~ "nothing is sent by itself at that time"
     assert described(Segment, "subscriber_count") =~ "0 by default. Samen does not count them"
 

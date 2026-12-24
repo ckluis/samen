@@ -452,7 +452,7 @@ defmodule Driftwood.Seeds do
           %{
             org_id: org_id,
             company_id: company.id,
-            display_name: "#{first} #{last}",
+            display_name: "Contact at #{company.name}",
             job_title: title,
             # ADR-011 §8/§9 Tier-1 conventions: lifecycle stage + social handles (flat
             # string keys; non-PII business-directory URLs — no whitespace, so they pass
@@ -1083,8 +1083,7 @@ defmodule Driftwood.Seeds do
         %{
           org_id: org_id,
           name: "Q3 lane-offer outreach",
-          description: "Outreach to active carriers about consistent Q3 freight",
-          status: :draft
+          description: "Outreach to active carriers about consistent Q3 freight"
         },
         actor: admin,
         authorize?: false

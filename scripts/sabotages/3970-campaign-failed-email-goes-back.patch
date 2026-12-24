@@ -1,0 +1,19 @@
+# SABOTAGE: An email the provider failed on is queued again
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/campaign_run_test.exs
+# MUST_FAIL: an email the provider refuses is failed and not repeated
+diff --git a/samen_core/lib/samen/marketing/campaign_run.ex b/samen_core/lib/samen/marketing/campaign_run.ex
+index 67b39922..567aee3c 100644
+--- a/samen_core/lib/samen/marketing/campaign_run.ex
++++ b/samen_core/lib/samen/marketing/campaign_run.ex
+@@ -349,7 +349,7 @@ defmodule Samen.Marketing.CampaignRun do
+     back(ref, id, {:wait, seconds})
+   end
+ 
+-  defp settle({:error, _reason}, ref, id), do: write(ref, id, :failed, status: :failed, reason: :provider_error)
++  defp settle({:error, _reason}, ref, id), do: back(ref, id, :failed)
+ 
+   defp provider_id(%{provider_message_id: id}) when not is_nil(id), do: to_string(id)
+   defp provider_id(_receipt), do: nil

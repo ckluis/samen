@@ -1,0 +1,19 @@
+# SABOTAGE: the event names the record a workflow starts on
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_start_on_test.exs
+# MUST_FAIL: an admin starts the workflow on the record that is shown, on each page
+diff --git a/samen_web/lib/samen/web/automation/start_on.ex b/samen_web/lib/samen/web/automation/start_on.ex
+index a772a96a..216a6c19 100644
+--- a/samen_web/lib/samen/web/automation/start_on.ex
++++ b/samen_web/lib/samen/web/automation/start_on.ex
+@@ -60,7 +60,7 @@ defmodule Samen.Web.Automation.StartOn do
+     said =
+       cond do
+         not TenantActor.admin?(socket) -> {:error, "Only an admin can start a workflow. Nothing was started."}
+-        workflow = Enum.find(offered(socket, resource, id), &(&1.id == params["workflow"])) -> start(socket, workflow, id)
++        workflow = Enum.find(offered(socket, resource, id), &(&1.id == params["workflow"])) -> start(socket, workflow, params["record_id"] || id)
+         true -> {:error, "Choose a workflow that is active. Nothing was started."}
+       end
+ 

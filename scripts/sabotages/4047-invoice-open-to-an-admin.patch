@@ -1,0 +1,19 @@
+# SABOTAGE: An admin writes an invoice past the billing functions.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/billing_manual_entry_test.exs
+# MUST_FAIL: RED: no actor writes the billing records through the resource, an owner included; CONTROL: the engines do
+diff --git a/samen_core/lib/samen/scopes/billing/blueprint.ex b/samen_core/lib/samen/scopes/billing/blueprint.ex
+index 45b3201e..a0109422 100644
+--- a/samen_core/lib/samen/scopes/billing/blueprint.ex
++++ b/samen_core/lib/samen/scopes/billing/blueprint.ex
+@@ -647,7 +647,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
+ 
+           policy action_type([:create, :update, :destroy]) do
+             description("no actor writes this row: the billing engines do (authorize?: false), and an admin through Samen.Billing.ManualEntry")
+-            forbid_if(always())
++            authorize_if({Samen.Policy.RoleAtLeast, role: :admin})
+           end
+         end
+       end

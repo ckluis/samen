@@ -7,9 +7,8 @@ defmodule Samen.Web.TenantRoleMarketingTest do
   Driven with a REAL spine login (`POST /login`) and the REAL tenant gate (`Samen.WebTest.RoleHarness`); every refusal is
   paired with a positive control.
 
-  Policy (the blueprint): reads are not role-gated. `Campaign` and `Segment` writes are `RoleAtLeast :admin`. `Send`
-  (the campaign page's "Send to segment") only checks the org in the kernel, so the PAGE requires an admin to send, the
-  rank of every other campaign write (consent and suppression stay enforced by `Reads.enqueue_send/3`).
+  Policy (the blueprint): reads are not role-gated. `Campaign` and `Segment` writes are `RoleAtLeast :admin`, and starting,
+  pausing, continuing and cancelling a campaign are writes of the campaign. The page asks for an admin first, by name.
   """
   use Samen.WebTest.DataCase, async: false
 
@@ -27,7 +26,7 @@ defmodule Samen.Web.TenantRoleMarketingTest do
 
   defp campaign!(org_id, name) do
     Samen.WebTest.Marketing.Campaign
-    |> Ash.Changeset.for_create(:create, %{org_id: org_id, name: name, description: "wave", status: :draft}, authorize?: false)
+    |> Ash.Changeset.for_create(:create, %{org_id: org_id, name: name, description: "wave"}, authorize?: false)
     |> Ash.create!()
   end
 
@@ -61,9 +60,9 @@ defmodule Samen.Web.TenantRoleMarketingTest do
     resource |> Ash.Query.ensure_selected([:org_id | select]) |> Ash.read!(authorize?: false) |> Enum.filter(&(&1.org_id == org_id))
   end
 
-  defp campaigns(org_id), do: rows(Samen.WebTest.Marketing.Campaign, org_id, [:name])
+  defp campaigns(org_id), do: rows(Samen.WebTest.Marketing.Campaign, org_id, [:name, :status])
   defp segments(org_id), do: rows(Samen.WebTest.Marketing.Segment, org_id, [:name])
-  defp sends(org_id), do: rows(Samen.WebTest.Marketing.Send, org_id, [:campaign_id])
+  defp statuses(org_id), do: org_id |> campaigns() |> Enum.map(& &1.status) |> Enum.uniq()
 
   defp pages(org_id) do
     campaign = campaign!(org_id, "Zebra Campaign")
@@ -76,6 +75,16 @@ defmodule Samen.Web.TenantRoleMarketingTest do
       %{name: "CampaignLive", view: CampaignLive, path: "/marketing/campaigns/:id", extra: %{"id" => campaign.id}, events: [{"send_campaign", %{"send" => %{"template_id" => "x", "segment_id" => "y"}}}, {"retry_load", %{}}]},
       %{name: "SegmentsLive", view: SegmentsLive, path: "/marketing/segments", extra: %{}, events: [{"new_segment", %{}}, {"retry_load", %{}}]}
     ]
+  end
+
+  test "the campaign page offers the templates that are in use", ctx do
+    campaign = campaign!(ctx.org_id, "Spring")
+    template = template!(ctx.org_id)
+    offered = fn -> H.live_socket(H.log_in(ctx.admin), CampaignLive, "/marketing/campaigns/:id", ctx.org_id, %{"id" => campaign.id}).assigns.templates |> Enum.map(& &1.id) end
+
+    assert offered.() == [template.id]
+    template |> Ash.Changeset.for_update(:update, %{enabled: false}, authorize?: false) |> Ash.update!()
+    assert offered.() == []
   end
 
   # -- every page acts as the RESOLVED role --------------------------------------------------------------------
@@ -101,7 +110,7 @@ defmodule Samen.Web.TenantRoleMarketingTest do
       assert html(page.view, socket) =~ "Zebra", "#{page.name}: nothing to read while acting (vacuous control)"
     end
 
-    before = {length(campaigns(ctx.org_id)), length(segments(ctx.org_id)), length(sends(ctx.org_id))}
+    before = {length(campaigns(ctx.org_id)), length(segments(ctx.org_id)), statuses(ctx.org_id)}
     SpineAccounts.suspend!(ctx.member, ctx.org_id)
 
     for {page, socket} <- sockets do
@@ -117,7 +126,7 @@ defmodule Samen.Web.TenantRoleMarketingTest do
       end
     end
 
-    assert before == {length(campaigns(ctx.org_id)), length(segments(ctx.org_id)), length(sends(ctx.org_id))}
+    assert before == {length(campaigns(ctx.org_id)), length(segments(ctx.org_id)), statuses(ctx.org_id)}
   end
 
   test "a failed membership lookup is the UNAVAILABLE state on every Marketing page, never an empty page", ctx do
@@ -161,7 +170,7 @@ defmodule Samen.Web.TenantRoleMarketingTest do
 
     sent = H.live_event(CampaignLive, "send_campaign", send_params, campaign_open)
     assert sent.assigns.notice == "Only an admin can send a campaign."
-    assert sends(ctx.org_id) == []
+    assert statuses(ctx.org_id) == [:draft]
 
     SpineAccounts.suspend!(ctx.admin, ctx.org_id)
     gone = H.live_event(SegmentsLive, "delete", %{"id" => keep.id}, demoted)
@@ -169,7 +178,7 @@ defmodule Samen.Web.TenantRoleMarketingTest do
     assert Enum.any?(segments(ctx.org_id), &(&1.id == keep.id))
     gone = H.live_event(CampaignLive, "send_campaign", send_params, sent)
     assert gone.assigns.actor_state == :denied
-    assert sends(ctx.org_id) == []
+    assert statuses(ctx.org_id) == [:draft]
   end
 
   # -- writes -------------------------------------------------------------------------------------------------
@@ -247,14 +256,27 @@ defmodule Samen.Web.TenantRoleMarketingTest do
         refute html(CampaignLive, socket) =~ ~s(id="send-campaign-form")
         socket = H.event(CampaignLive, "send_campaign", params, socket)
         assert socket.assigns.notice == "Only an admin can send a campaign."
-        assert sends(ctx.org_id) == []
+        assert statuses(ctx.org_id) == [:draft]
       end
 
       admin = open.(ctx.admin)
       assert html(CampaignLive, admin) =~ ~s(id="send-campaign-form")
       admin = H.event(CampaignLive, "send_campaign", params, admin)
-      assert admin.assigns.notice =~ "Enqueued 1 send(s)"
-      assert length(sends(ctx.org_id)) == 1
+      assert admin.assigns.notice == "The campaign is being sent. You can leave this page."
+      assert statuses(ctx.org_id) == [:sending]
+
+      # The controls of a running campaign are an admin's too.
+      for account <- [ctx.viewer, ctx.member], event <- ["pause_campaign", "continue_campaign", "cancel_campaign"] do
+        socket = open.(account)
+        refute html(CampaignLive, socket) =~ ~s(id="campaign-controls")
+        assert H.event(CampaignLive, event, %{}, socket).assigns.notice == "Only an admin can send a campaign."
+        assert statuses(ctx.org_id) == [:sending]
+      end
+
+      owner = open.(ctx.owner)
+      assert html(CampaignLive, owner) =~ ~s(id="campaign-controls")
+      H.event(CampaignLive, "pause_campaign", %{}, owner)
+      assert statuses(ctx.org_id) == [:paused]
     end
   end
 

@@ -1,0 +1,19 @@
+# SABOTAGE: A satisfaction score outside 1 to 5 is accepted.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/support_catalog_behaviour_test.exs
+# MUST_FAIL: CsatSurveyToken: nobody reads or writes it, and a link works once, for 30 days, with a score from 1 to 5
+diff --git a/samen_core/lib/samen/scopes/support/blueprint.ex b/samen_core/lib/samen/scopes/support/blueprint.ex
+index ae03156b..077e12d8 100644
+--- a/samen_core/lib/samen/scopes/support/blueprint.ex
++++ b/samen_core/lib/samen/scopes/support/blueprint.ex
+@@ -982,7 +982,7 @@ defmodule Samen.Scopes.Support.Blueprint do
+         end
+ 
+         attributes do
+-          attribute(:score, :integer, public?: true, allow_nil?: false, constraints: [min: 1, max: 5],
++          attribute(:score, :integer, public?: true, allow_nil?: false, constraints: [min: 1, max: 9],
+             description: "The rating given, a whole number from 1 to 5; required. The support page shows the average."
+           )
+           attribute(:comments, :string, public?: true,

@@ -1,0 +1,19 @@
+# SABOTAGE: the stored address of a webhook is sent to the page of the editor
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_draft_test.exs
+# MUST_FAIL: is in no value of the draft; an empty field keeps it, and what is typed replaces it
+diff --git a/samen_web/lib/samen/web/automation/action_form.ex b/samen_web/lib/samen/web/automation/action_form.ex
+index d7d39c69..5fe9fb09 100644
+--- a/samen_web/lib/samen/web/automation/action_form.ex
++++ b/samen_web/lib/samen/web/automation/action_form.ex
+@@ -104,7 +104,7 @@ defmodule Samen.Web.Automation.ActionForm do
+   @spec shown(map()) :: map()
+   def shown(%{} = stored) do
+     kind = kind(stored)
+-    for %{name: name, default: default} <- fields(kind), into: %{"kind" => kind}, do: {name, if(hidden?(name), do: "", else: typed(stored[name]) || default)}
++    for %{name: name, default: default} <- fields(kind), into: %{"kind" => kind}, do: {name, if(name == "settings", do: "", else: typed(stored[name]) || default)}
+   end
+ 
+   @doc """

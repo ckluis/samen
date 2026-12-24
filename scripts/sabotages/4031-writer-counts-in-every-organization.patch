@@ -1,0 +1,19 @@
+# SABOTAGE: The writer's own id counts in every organization.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_value_checks_test.exs
+# MUST_FAIL: the writer's own id counts in the writer's own organization only
+diff --git a/samen_core/lib/samen/policy/owner_in_org.ex b/samen_core/lib/samen/policy/owner_in_org.ex
+index cacd35dd..9c88c175 100644
+--- a/samen_core/lib/samen/policy/owner_in_org.ex
++++ b/samen_core/lib/samen/policy/owner_in_org.ex
+@@ -44,7 +44,7 @@ defmodule Samen.Policy.OwnerInOrg do
+   end
+ 
+   defp writes_for_self?(%{id: id, org_id: actor_org}, owner_id, org_id) when is_binary(id) and is_binary(org_id),
+-    do: id == owner_id and actor_org == org_id
++    do: id == owner_id and is_binary(actor_org)
+ 
+   defp writes_for_self?(_actor, _owner_id, _org_id), do: false
+ 

@@ -41,7 +41,7 @@ defmodule Samen.Web.TenantActorOperatorReadOnlyTest do
   end
 
   defp campaign!(org_id, name),
-    do: create!(Samen.WebTest.Marketing.Campaign, %{org_id: org_id, name: name, description: "wave", status: :draft})
+    do: create!(Samen.WebTest.Marketing.Campaign, %{org_id: org_id, name: name, description: "wave"})
 
   defp segment!(org_id, name),
     do: create!(Samen.WebTest.Marketing.Segment, %{org_id: org_id, name: name, description: "all", filter_criteria: %{"status" => "active"}, subscriber_count: 1})
@@ -230,40 +230,17 @@ defmodule Samen.Web.TenantActorOperatorReadOnlyTest do
     op = H.live_event(BuilderLive, "run_now", %{"id" => wf.id}, op)
     assert refused?(op)
     assert op.assigns.run_ok == nil
-    op = H.live_event(BuilderLive, "new_workflow", %{}, op)
-    assert op.assigns.edit_workflow == nil
-    # closing an editor persists nothing: a read event, not refused
-    op = H.live_event(BuilderLive, "close_edit", %{}, Phoenix.LiveView.clear_flash(op))
-    refute refused?(op)
+    editor = operator_socket(ctx, Samen.Web.Automation.EditorLive, "/automation/edit/:id", %{"id" => wf.id})
+    form = %{"w" => %{"name" => "by an operator"}}
+    assert refused?(H.live_event(Samen.Web.Automation.EditorLive, "save", form, editor))
+    name = fn -> Ash.get!(Samen.WebTest.Automation.Workflow, wf.id, authorize?: false).name end
+    assert name.() == "op-probe"
+    H.live_event(Samen.Web.Automation.EditorLive, "save", form, tenant_socket(ctx, Samen.Web.Automation.EditorLive, "/automation/edit/:id", %{"id" => wf.id}))
+    assert name.() == "by an operator"
     assert status.() == :active
 
     H.live_event(BuilderLive, "toggle_pause", %{"id" => wf.id}, tenant_socket(ctx, BuilderLive, "/automation"))
     assert status.() == :paused
-  end
-
-  test "automation: a condition or action event with no editor open is a no-op with the page's error; with an editor open it works", ctx do
-    events = [
-      {"add_condition", %{"condition" => %{"attribute" => "status", "operator" => "eq", "value" => "open"}}},
-      {"remove_condition", %{"index" => "0"}},
-      {"add_action", %{"action" => %{"type" => "notify"}}},
-      {"remove_action", %{"index" => "0"}}
-    ]
-
-    for editor <- [nil, :new], {event, params} <- events do
-      socket = Phoenix.Component.assign(tenant_socket(ctx, BuilderLive, "/automation"), :edit_workflow, editor)
-      socket = H.live_event(BuilderLive, event, params, socket)
-      assert socket.assigns.edit_workflow == editor, "#{event} with editor #{inspect(editor)} changed the editor"
-      assert is_binary(socket.assigns.wf_error), "#{event} with editor #{inspect(editor)} gave no error"
-    end
-
-    # positive control: with a workflow open, the same event reaches the write path (no editor error)
-    wf =
-      create!(Samen.WebTest.Automation.Workflow, %{org_id: ctx.org_id, name: "editor-probe", status: :active, trigger_kind: :manual, conditions: [], actions: []})
-
-    open = H.live_event(BuilderLive, "edit_workflow", %{"id" => wf.id}, tenant_socket(ctx, BuilderLive, "/automation"))
-    open = H.live_event(BuilderLive, "remove_condition", %{"index" => "0"}, open)
-    assert open.assigns.edit_workflow != nil
-    refute to_string(open.assigns.wf_error) =~ "Open a workflow"
   end
 
   test "files: an upload from an operator socket is refused; a tenant admin's reaches the upload", ctx do

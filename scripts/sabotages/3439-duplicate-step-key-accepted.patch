@@ -5,11 +5,11 @@
 # TEST_FILES: test/automation/steps_test.exs
 # MUST_FAIL: every step has a key of its own and a known kind
 diff --git a/samen_core/lib/samen/automation/steps/validate.ex b/samen_core/lib/samen/automation/steps/validate.ex
-index 96ae6578..dbf106db 100644
+index a7c3e1fc..fd1e2391 100644
 --- a/samen_core/lib/samen/automation/steps/validate.ex
 +++ b/samen_core/lib/samen/automation/steps/validate.ex
-@@ -182,7 +182,7 @@ defmodule Samen.Automation.Steps.Validate do
-     leads = Map.new(steps, &{&1["key"], for(outcome <- &1["outcomes"], outcome["to"] not in Steps.ends(), do: outcome["to"])})
+@@ -221,7 +221,7 @@ defmodule Samen.Automation.Steps.Validate do
+     leads = Map.new(steps, &{&1["key"], for(outcome <- &1["outcomes"], outcome["to"] not in Steps.ends(), uniq: true, do: outcome["to"])})
  
      cond do
 -      Enum.uniq(keys) != keys ->

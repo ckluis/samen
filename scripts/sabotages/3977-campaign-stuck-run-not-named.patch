@@ -1,0 +1,19 @@
+# SABOTAGE: A campaign without a job is shown as if it were being sent
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/campaign_run_test.exs
+# MUST_FAIL: says when a run is stuck: no job is left, or nothing moved for ten minutes
+diff --git a/samen_core/lib/samen/marketing/campaigns.ex b/samen_core/lib/samen/marketing/campaigns.ex
+index 7c668393..008e0651 100644
+--- a/samen_core/lib/samen/marketing/campaigns.ex
++++ b/samen_core/lib/samen/marketing/campaigns.ex
+@@ -195,7 +195,7 @@ defmodule Samen.Marketing.Campaigns do
+   defp state(%{status: :sending} = row, moved_at, now, mount) do
+     case live_job(row, mount.repo) do
+       nil ->
+-        %{stuck: :no_job, waiting_until: nil}
++        %{stuck: nil, waiting_until: nil}
+ 
+       %{state: state, scheduled_at: at} when state in ["scheduled", "retryable"] ->
+         if DateTime.after?(at, now), do: %{stuck: nil, waiting_until: at}, else: %{stuck: standing(latest(moved_at, at), now), waiting_until: nil}

@@ -13,7 +13,7 @@ defmodule Samen.Web.Records.IndexLive do
 
   ## The one record a link names
 
-  `?focus=<id>` (the Security page's link from a reveal, `Samen.Web.Settings.RevealTrail.links/4`) shows that record above the
+  `?focus=<id>` ("Open" in the table, and the Security page's link from a reveal, `Samen.Web.Settings.RevealTrail.links/4`) shows that record above the
   table, archived or not, through `Samen.Web.Records.one/3`: the acting organisation's records only, on the same plane as the table.
 
   ## Who acts
@@ -28,6 +28,7 @@ defmodule Samen.Web.Records.IndexLive do
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
   import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
 
+  alias Samen.Web.Automation.StartOn
   alias Samen.Web.CurrentOrg
   alias Samen.Web.OperatorFields
   alias Samen.Web.Records
@@ -67,13 +68,16 @@ defmodule Samen.Web.Records.IndexLive do
   # The record the link names, read again with every load and after a change to a row; nil when no link named one.
   defp assign_focus(%{assigns: %{samen_mount: mount, acting_scope: %Samen.Scope{} = scope}} = socket) do
     id = socket.assigns[:focus_id]
-    assign(socket, focus: id && Records.one(mount, scope, id))
+    focus = id && Records.one(mount, scope, id)
+    current = with({:ok, %{record: record, archived?: false}} <- focus, do: record.id, else: (_ -> nil))
+    socket |> assign(focus: focus) |> StartOn.offer(socket.assigns.resource, current)
   end
 
   @doc false
   def load(socket, nil) do
     socket
     |> assign(focus: nil)
+    |> StartOn.none()
     |> Samen.Web.ListLive.refuse()
     |> assign(no_org: CurrentOrg.no_org?(socket.assigns[:samen_mount], nil), org_id: nil)
     |> assign(acting_scope: nil, actor_state: :ok, can_write: false)
@@ -90,7 +94,7 @@ defmodule Samen.Web.Records.IndexLive do
         if socket.assigns.resource_ok? do
           socket |> assign_focus() |> init_list(socket.assigns.samen_mount, socket.assigns.acting_scope)
         else
-          socket |> assign(focus: nil) |> Samen.Web.ListLive.refuse() |> assign(page: %Samen.Web.Page{}, list_state: %Samen.Web.ListState{})
+          socket |> assign(focus: nil) |> StartOn.none() |> Samen.Web.ListLive.refuse() |> assign(page: %Samen.Web.Page{}, list_state: %Samen.Web.ListState{})
         end
 
       {:refused, socket} ->
@@ -109,6 +113,7 @@ defmodule Samen.Web.Records.IndexLive do
 
   defp load_refused(socket, org_id) do
     socket
+    |> StartOn.none()
     |> Samen.Web.ListLive.refuse()
     |> assign(no_org: false, org_id: org_id, focus: nil)
     |> assign(page: %Samen.Web.Page{}, list_state: %Samen.Web.ListState{})
@@ -227,6 +232,7 @@ defmodule Samen.Web.Records.IndexLive do
                   <p>{Samen.Web.Reads.Guard.message()}</p>
               <% end %>
             </section>
+            <StartOn.start_on start_on={@start_on} admin={@can_admin} />
 
             <div :if={@can_write} id="records-create" class="card" style="padding:14px 16px;margin-bottom:14px">
               <div class="gtitle"><h3>New record</h3></div>
@@ -273,15 +279,18 @@ defmodule Samen.Web.Records.IndexLive do
             >
               <:head>
                 <th :for={c <- @columns} scope="col">{c.label}</th>
-                <th :if={@can_write and @archivable?} scope="col"><span class="sr-only">Actions</span></th>
+                <th scope="col"><span class="sr-only">Actions</span></th>
               </:head>
               <:row :let={record}>
                 <td :for={c <- @columns} class={"record-cell record-#{c.name}"}>{Records.cell(c, record)}</td>
-                <td :if={@can_write and @archivable?}>
-                  <%= if @list_state.show_archived do %>
-                    <.button type="button" phx-click="restore_record" phx-value-id={record.id}>Restore</.button>
-                  <% else %>
-                    <.button type="button" phx-click="archive_record" phx-value-id={record.id}>Archive</.button>
+                <td>
+                  <a href={focus_path(@samen_mount, @org_id, record.id)} class="btn" style="text-decoration:none">Open</a>
+                  <%= cond do %>
+                    <% not (@can_write and @archivable?) -> %>
+                    <% @list_state.show_archived -> %>
+                      <.button type="button" phx-click="restore_record" phx-value-id={record.id}>Restore</.button>
+                    <% true -> %>
+                      <.button type="button" phx-click="archive_record" phx-value-id={record.id}>Archive</.button>
                   <% end %>
                 </td>
               </:row>
@@ -292,6 +301,8 @@ defmodule Samen.Web.Records.IndexLive do
     </div>
     """
   end
+
+  defp focus_path(mount, org_id, id), do: Samen.Web.Mount.label(mount, :records_path, "/records") <> "?" <> URI.encode_query(org: org_id, focus: id)
 
   # The POST target names the organisation the page shows; the gate re-validates it against the person's own on arrival.
   defp post_path(%{samen_mount: mount, org_id: org_id}) do

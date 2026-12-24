@@ -1,0 +1,19 @@
+# SABOTAGE: The label of a converted contact repeats the protected name.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/sales_ops_scope_test.exs
+# MUST_FAIL: the contact's label says where it came from; the name is in the vault only
+diff --git a/samen_core/lib/samen/scopes/sales_ops/convert_lead.ex b/samen_core/lib/samen/scopes/sales_ops/convert_lead.ex
+index 4ef90801..54248ca7 100644
+--- a/samen_core/lib/samen/scopes/sales_ops/convert_lead.ex
++++ b/samen_core/lib/samen/scopes/sales_ops/convert_lead.ex
+@@ -123,7 +123,7 @@ defmodule Samen.Scopes.SalesOps.ConvertLead do
+         full_name: full_name,
+         emails: emails,
+         phones: phones,
+-        display_name: display_name(lead),
++        display_name: String.trim("#{full_name && full_name.first} #{full_name && full_name.last} #{display_name(lead)}"),
+         org_id: org_id
+       }
+       |> maybe_put(:company_id, company_id)

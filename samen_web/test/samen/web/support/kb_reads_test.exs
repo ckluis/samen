@@ -196,8 +196,9 @@ defmodule Samen.Web.Support.KbReadsTest do
 
       # Flip visibility AFTER the vector was stored (the vector is now stale/over-broad —
       # exactly the scenario `read_public` re-verification exists to catch).
+      # The visibility of a published article is an admin's to change.
       article
-      |> Ash.Changeset.for_update(:update, %{visibility: :internal}, scope: scope)
+      |> Ash.Changeset.for_update(:update, %{visibility: :internal}, actor: %{id: Ash.UUID.generate(), org_id: org_id, role: :admin, plane: :tenant})
       |> Ash.update!()
 
       result = KbReads.suggest_for_portal(kb_mount, org_id, "rotate payroll integration secrets")

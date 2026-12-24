@@ -41,7 +41,7 @@ defmodule Samen.WebTest.Records.Item do
   end
 
   changes do
-    # a tenant free-text column refuses a bare email shape (what makes an invalid create reachable from the screen)
+    # a tenant free-text column refuses an e-mail address (what makes an invalid create reachable from the screen)
     change({Samen.Pii.FreeTextScan, fields: [:name]})
   end
 

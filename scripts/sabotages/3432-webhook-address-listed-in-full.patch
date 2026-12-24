@@ -2,18 +2,18 @@
 #
 # Flips the named test(s).
 # APP: samen_web
-# TEST_FILES: test/samen/web/automation_builder_live_test.exs
-# MUST_FAIL: a webhook and an email action are saved with their own settings and nothing else
+# TEST_FILES: test/samen/web/automation_draft_test.exs
+# MUST_FAIL: is in no value of the draft; an empty field keeps it, and what is typed replaces it
 diff --git a/samen_web/lib/samen/web/automation/action_form.ex b/samen_web/lib/samen/web/automation/action_form.ex
-index 70e5aad7..f1d3c7d8 100644
+index 87ee6826..e96b0f2b 100644
 --- a/samen_web/lib/samen/web/automation/action_form.ex
 +++ b/samen_web/lib/samen/web/automation/action_form.ex
-@@ -113,7 +113,7 @@ defmodule Samen.Web.Automation.ActionForm do
- 
-   def summary(_not_an_action), do: ""
- 
--  defp shown("url", url) when is_binary(url), do: URI.parse(url).host || "—"
-+  defp shown("url", url) when is_binary(url), do: url
-   defp shown(_key, value) when is_binary(value) or is_number(value) or is_atom(value), do: to_string(value)
-   defp shown(_key, values) when is_list(values), do: Enum.map_join(values, " ", &if(is_binary(&1), do: &1, else: "…"))
-   defp shown(_key, %{} = map), do: map |> Map.keys() |> Enum.sort() |> Enum.map_join(" ", &to_string/1)
+@@ -119,7 +119,7 @@ defmodule Samen.Web.Automation.ActionForm do
+     |> Map.drop(["kind" | names])
+     |> Enum.sort()
+     |> Enum.map(fn
+-      {"url", url} when is_binary(url) -> {:host, URI.parse(url).host || "an address"}
++      {"url", url} when is_binary(url) -> {:host, url}
+       {name, _value} -> to_string(name)
+     end)
+   end

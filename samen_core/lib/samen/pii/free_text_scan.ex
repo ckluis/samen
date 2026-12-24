@@ -2,7 +2,8 @@ defmodule Samen.Pii.FreeTextScan do
   @moduledoc """
   The **tenant free-text write chokepoint** (F3 Unit 6 carry) — a parameterized
   `Ash.Resource.Change` that refuses a create/update setting a named TENANT free-text
-  column to a value that is *itself* a bare email/SSN/phone shape.
+  column to a text that holds an email address or an international phone number, or is
+  nothing but a phone number or a social security number.
 
   ## The residue this narrows
 
@@ -28,12 +29,12 @@ defmodule Samen.Pii.FreeTextScan do
   ## The rule (same blind spot as PiiReasonScan, by design)
 
   For each configured field that the changeset SETS to a binary, run
-  `Samen.PiiReasonScan.check/2`. A value that is a bare email/SSN/phone is REFUSED
+  `Samen.PiiReasonScan.check/2` (`Samen.PiiValueShape.classify_text/1`). A text that holds one of the shapes is REFUSED
   (`Ash.Changeset.add_error/2` → the action returns `{:error, ...}`, DB unchanged). The
   space-separated-name shape is deliberately NOT gated (ordinary prose has spaces and
   would false-positive constantly) — names remain a human-convention residue, documented
   in `docs/free-text-pii-residue.md`. This is a heuristic, not a taint proof: it catches
-  the obvious mistake of pasting a bare PII value, nothing more.
+  the obvious mistake of writing a contact detail into the text, nothing more.
 
   A field left untouched, or set to nil/blank, is not a write and passes.
   """
@@ -50,6 +51,10 @@ defmodule Samen.Pii.FreeTextScan do
     end)
   end
 
+  defp shape_text(:email), do: "an email address"
+  defp shape_text(:phone), do: "a phone number"
+  defp shape_text(:ssn), do: "a social security number"
+
   defp scan_field(changeset, field) do
     case Ash.Changeset.fetch_change(changeset, field) do
       {:ok, value} when is_binary(value) ->
@@ -61,9 +66,9 @@ defmodule Samen.Pii.FreeTextScan do
             Ash.Changeset.add_error(changeset,
               field: field,
               message:
-                "pii-shaped free-text (F3 Unit 6): the #{field} value is a bare " <>
-                  "#{shape} — a tenant free-text column is OUTSIDE the vault's " <>
-                  "crypto-shred guarantee, so a bare PII value is refused at the " <>
+                "pii-shaped free-text (F3 Unit 6): the #{field} text holds " <>
+                  "#{shape_text(shape)} — a tenant free-text column is OUTSIDE the vault's " <>
+                  "crypto-shred guarantee, so it is refused at the " <>
                   "write path (the DB is unchanged). See docs/free-text-pii-residue.md."
             )
         end

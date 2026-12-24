@@ -214,8 +214,9 @@ defmodule Samen.Suite.NamesTest do
     test "a namespace and a name are modules: a text is refused on either side" do
       SuiteFixture.run!()
       assert Names.resource(EmbeddingsDomain, Article) == SuiteFixture.Article
-      assert_raise FunctionClauseError, fn -> Names.resource(EmbeddingsDomain, "Article") end
-      assert_raise FunctionClauseError, fn -> Names.resource("SamenCore.Support.EmbeddingsDomain", Article) end
+      # `apply/3`, because the compiler refuses the call as well
+      assert_raise FunctionClauseError, fn -> apply(Names, :resource, [EmbeddingsDomain, "Article"]) end
+      assert_raise FunctionClauseError, fn -> apply(Names, :resource, ["SamenCore.Support.EmbeddingsDomain", Article]) end
     end
   end
 

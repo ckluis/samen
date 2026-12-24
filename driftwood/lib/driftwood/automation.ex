@@ -10,13 +10,13 @@ defmodule Driftwood.Automation do
   One `use Samen.Scopes.Automation` expands into five host-owned resources:
 
     * `Driftwood.Automation.Workflow` — the E1 rule definition (trigger →
-      conditions → actions), incl. the §8.4 kill columns. This is the ONLY
-      resource `Samen.Web.Automation.BuilderLive` (T118) touches.
+      conditions → steps), incl. the §8.4 kill columns. The resource
+      `Samen.Web.Automation.EditorLive` edits and `BuilderLive` (T118) lists.
     * `Driftwood.Automation.Reminder` — the E4 first-class reminder (T41).
     * `Driftwood.Automation.Escalation` — the E5 generic escalation primitive (T41).
     * `Driftwood.Automation.Run` — the E8 run log (T42), read-only from either
-      plane; T118's builder does NOT render it (T42's own operator health view
-      owns the run log surface).
+      plane; the run pages of the builder's mount (`/automation/runs`, `/automation/decisions`)
+      and T42's operator health view show it.
     * `Driftwood.Automation.Transition` — the history of the runs, one row for each move.
 
   Mounted here via `use Samen.Scopes.Automation` (the full-scope framework-first

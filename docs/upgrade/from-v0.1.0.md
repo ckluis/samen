@@ -63,6 +63,9 @@ steps, in order:
 - **D43** The way back to the key directory, and closing the import — The person stops the app, runs the way back and deploys the release for the key directory; the agent changes the config.
 - **D44** Amazon's key service, and an app that names `Samen.Kms.AwsKmsDynamo` — The agent changes the config and, when you want Amazon, adds the package; the person creates the KMS key and its role, sets the environment and runs the rotation.
 - **D45** The settings have pages to export and erase a person's data — The agent checks the routes and the queues; before the deploy the person looks at who is an owner or an admin of each organisation, because they can erase data for good from then on, and declares how long backups are kept (step B18).
+- **D46** A campaign is sent in the background — The agent writes the migration, changes the app's own calls and adds the queue; before the deploy the person runs the counting query on the running deployment, decides about repeated emails, and checks the mail provider and the rate.
+- **D47** Who writes the framework's records, and names in plain labels — The agent changes the app's own calls; the person runs the counting command on the running deployment, decides, and runs it with `--apply` after a backup.
+- **D49** The agent-health page shows what the AI calls cost — The agent adds the price list and the config; the person gives the prices the provider charges and, on the running deployment, compares the shown cost with the provider's bill.
 - **D50** Workflows: who writes them, and what is checked when one is saved — The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
 - **D51** Timers run by themselves, and what is overdue waits for you — The person counts what is due and held before the new release starts, and releases or drops the held rows afterwards; the agent edits the config.
 - **D52** Workflows get columns for steps — The agent writes and tests the migration in development; the person applies it to the production database before the new release starts, and runs the read-only dry run of step 3.
@@ -2510,21 +2513,21 @@ Why: a new app gets fixes of these parts with a release. If skipped: nothing cha
 
    | | what | step | site |
    |---|---|---|---|
-   | 1 | the read-only checks; the first copy of the key directory, `keys-running` | F, A9 | up |
+   | 1 | the read-only checks; the first copy of the key directory, `keys-running` | F, D46, A9 | up |
    | 2 | tell the people | | up |
    | 3 | stop the release before | A9 | down |
    | 4 | backup of the database | C | down |
    | 5 | the final copy of the key directory into its durable place, with owner and modes | A9 | down |
-   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D52, D53 | down |
+   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53 | down |
    | 7 | `kms_bind`: the dry run, then the line it prints | B24 | down |
    | 8 | the `UPDATE` of a field that moved to another vault | D26 | down |
    | 9 | start the new release; `/readyz` answers 200 | | up again |
    | 10 | the first operator, and an account for each person | B23, B27 | up |
-   | 11 | read an old protected value; the overdue timers; the stored workflows | A9, D51, D54 | up |
+   | 11 | read an old protected value; the overdue timers; the names in plain labels; the stored workflows | A9, D51, D47, D54 | up |
 
    What decides its length is lines 4 to 6: they grow with the database and the number of keys. Everything else is a few seconds.
 4. **What needs the site down, and what does not.** The final copy of the key directory (A9), the migrations of group C that rename or remove a column the
-   release before reads (C2, C3), and moving to the managed key store or back (D42, D43). Nothing else does: the migrations of D32, D33, D34, D52 and D53
+   release before reads (C2, C3), and moving to the managed key store or back (D42, D43). Nothing else does: the migrations of D32, D33, D34, D46, D52 and D53
    run beside the release before, and nobody is signed out. An app that has done group C already takes D30 to D70 in this order, with no
    moment without an answer: backup, migrate, count what is overdue (D51), start the new release, stop the one before, convert the workflows (D54).
    Two releases of one app on one host need two ports and two node names (`RELEASE_NODE` in the release's `env.sh`); on a platform that replaces
@@ -2732,7 +2735,6 @@ key of the managed key store. Every other app changes nothing: two people who ke
 Why: the managed key store does what the removed adapter was meant to do, with AWS KMS as one way to hold its master key. If skipped:
 an app that names the removed module does not start in production (`cannot be loaded`) and fails at its first protected value elsewhere.
 (CHANGELOG: "Added: Amazon's key service as an option for the managed key store")
-
 ### D45. The settings have pages to export and erase a person's data
 
 **Operator part.** The agent checks the routes and the queues; before the deploy the person looks at who is an owner or an admin of each organisation, because they can erase data for good from then on, and declares how long backups are kept (step B18).
@@ -2758,6 +2760,176 @@ need, download its export and erase it: `/settings/privacy/erasures` shows it as
 
 Why: exporting and erasing a person's data was a server command. If skipped: there is nothing to skip in the code, but the owners
 and admins have the pages without having been told. (CHANGELOG: "Added: a person's data is exported and erased from the settings")
+### D46. A campaign is sent in the background
+
+**Operator part.** The agent writes the migration, changes the app's own calls and adds the queue; before the deploy the person runs the counting query on the running deployment, decides about repeated emails, and checks the mail provider and the rate.
+
+**When this applies.** Your app mounts the Marketing scope: `rg -n 'use Samen.Scopes.Marketing' lib`.
+
+1. Add a migration that calls the framework, with the name of your domain:
+
+       defmodule MyApp.Repo.Migrations.MarketingCampaignRuns do
+         use Samen.Migration
+
+         def up, do: Samen.Marketing.Migration.add_campaign_runs(__MODULE__, MyApp.Marketing)
+         def down, do: Samen.Marketing.Migration.remove_campaign_runs(MyApp.Marketing)
+       end
+
+   It adds ten columns, all empty or with a default, two indexes and the catalog rows. From then on the database holds one email per
+   campaign and subscriber. It stops with a number, and changes nothing, when the stored emails already repeat a pair.
+2. Before the deploy the person counts the repeated pairs on the running deployment. The names are those of your app: the table of
+   `Send`, with its prefix in place of `xxx`.
+
+       SELECT count(*) FROM (SELECT 1 FROM xxx_send WHERE xxx_campaign_id IS NOT NULL
+         GROUP BY xxx_campaign_id, xxx_subscriber_id HAVING count(*) > 1) r;
+
+   With 0 there is nothing to decide. Otherwise, after a backup, one of the rows keeps its campaign and the others lose the link to it. No
+   row is deleted, and the events of the mail provider stay with their emails. This keeps the oldest:
+
+       UPDATE xxx_send SET xxx_campaign_id = NULL WHERE xxx_id IN (SELECT xxx_id FROM (SELECT xxx_id, row_number() OVER
+         (PARTITION BY xxx_campaign_id, xxx_subscriber_id ORDER BY xxx_inserted_at, xxx_id) AS n
+         FROM xxx_send WHERE xxx_campaign_id IS NOT NULL) r WHERE n > 1);
+3. The queue is `:campaigns`. An app without a `queues:` list of its own has it. If yours has a list, add `campaigns: 2`.
+   `mix samen.verify.oban_queues` names a queue that is missing.
+4. `status` and `sent_at` are no longer input of a campaign's `create` and `update`; a call that names one is refused with `No such input`.
+   Find them, seeds and tests included: `rg -n 'Marketing.Campaign' lib test priv`. A new campaign is a draft without being told. To send one, call
+   `Samen.Marketing.Campaigns.start(campaign, template_id, segment_id, scope: scope)` as an admin; `pause/2`, `continue/2`, `cancel/2` and `progress/2`
+   stand beside it. `Samen.Web.Marketing.Reads.send_campaign_to_segment/7` is gone.
+5. Sending needs a mail provider (`config :samen_core, :delivery_provider`). Without one a campaign ends as failed and says so. The person checks
+   which provider the deployment has, and what it allows: 600 emails of one campaign leave in a minute unless you say otherwise.
+
+       config :samen_core, Samen.Marketing.Campaigns, batch_size: 100, per_minute: 600
+6. A release before this one does not know the states `paused` and `failed` and fails to read a campaign that has one. Start no campaign while
+   both releases run; before going back to the earlier release, cancel the campaigns that are in one of the two.
+7. Write the dictionary again: `mix samen.catalog.dump --output schema.dict.json`.
+
+**Check.** On a test system with a mail provider that captures, start a campaign to a segment of two people, one of them on the suppression
+list. The page shows one email sent and one refused, and the campaign as sent.
+
+Why: the page sent to the segment while the person waited. If skipped: the app does not find the new columns, and every page with campaigns or
+their emails fails. (CHANGELOG: "Added: a campaign is sent in the background")
+
+### D47. Who writes the framework's records, and names in plain labels
+
+**Operator part.** The agent changes the app's own calls; the person runs the counting command on the running deployment, decides, and runs it with `--apply` after a backup.
+
+**When this applies.** Your app mounts any framework scope (`rg -n 'use Samen.Scopes' lib`). There is no migration. Your own resources
+keep their own rules; one with `archivable: true` gets step 4.
+
+1. A create, update or destroy of a framework resource needs the `:member` role at least. A person with the `:viewer` role reads, manages
+   their own notifications and profile, and writes nothing else. Code of yours that wrote as a viewer, or with an actor without a role,
+   passes a member's scope, or `authorize?: false` when it is the app's own work (a job, a webhook, an import).
+2. These fields are no longer input of `create` and `update`; a call that names one is refused with `No such input`:
+
+   | Resource | Field | Changes through |
+   |---|---|---|
+   | CMS `Page`, `Post` | `status`, `published_at` | `:publish`, `:unpublish`, `:mark_archived` (admin) |
+   | Marketing `Send` | `subscriber_id`, `campaign_id`, `template_id` | `:create_checked` |
+   | Marketing `Send` | `status`, `queued_at`, `sent_at`, `idempotency_key`, `provider_message_id` | the framework |
+   | Support `Ticket` | `breached` | `Samen.Scopes.Support.SlaBreachWorker` |
+   | SalesOps `Lead` | `converted_at`, `converted_person_id`, `converted_opportunity_id` | `:convert` |
+   | every archivable one | `archived_at` | `:archive`, `:restore` |
+
+   A lead's `status` takes every value but `:converted`, and a converted lead stays converted. The `visibility` of a published post needs
+   the `:admin` role. An import or a seed that has to state such a field uses `Ash.Changeset.force_change_attributes/2` with
+   `authorize?: false`. A mail provider's webhook of your own that updated a `Send` does the same.
+3. No person writes these, an owner included: a `Version` row, the agent's turns, stops and folds, `Usage` and `UsageEvent`, `Approval.open`
+   and `cancel` (call `Samen.Approvals`), `SupportReplyDraft.mark_sent`, a chat participant's removal. Code of yours that does the
+   framework's part passes `authorize?: false`.
+4. `Ash.destroy/2` on an archivable resource does what `Samen.Archival.archive/2` does: it writes a `record_archived` audit event and
+   archives the parts (a ticket's conversations, a page's blocks, a task's subtasks). To remove a row for good see step D48.
+5. Write the dictionary again: `mix samen.catalog.dump --output schema.dict.json`.
+6. `display_name` of a contact is a plain text, so it is not masked and an erasure does not reach it. The framework writes a neutral text
+   there. Stored contacts are the person's to decide. On the running deployment, with its key store, count them:
+
+       mix samen.names.clear_copies
+
+   It opens each name, compares, changes nothing and prints counts, never a name: labels that repeat the name, labels of erased persons, and
+   rows whose key is not readable. After a backup, `mix samen.names.clear_copies --apply` replaces the counted labels by `Contact` and
+   `Erased contact`. Lists sorted by that label change their order, and there is no way back other than the backup. On a release
+   without Mix call `Samen.ClearNames.run([])` and then `Samen.ClearNames.run(apply: true)` in the running app.
+
+Find it: `rg -n 'status: :published|published_at:|breached:|converted_|archived_at:|role: :viewer|display_name:' lib priv test`
+
+**Check.** `mix test` passes, a viewer's write on a framework page answers forbidden and a member's passes, and the counting command ends with
+`0 repeat the name`.
+
+Why: a role, a state and a name each have one place that decides. If skipped: calls that name an owned field fail, and labels stored
+earlier keep the name. (CHANGELOG: "Changed: who may write the framework's own records, and what a write may say")
+
+### D48. What a record may name, and the records only the framework writes
+
+**When this applies.** Your app mounts Docs, Work, Support, Marketing, Billing or Approvals (`rg -n 'use Samen.Scopes|Samen.Approvals' lib`), has a
+resource of its own with `archivable: true`, or uses `Samen.Pii.FreeTextScan`. There is no migration, and stored rows stay as they are.
+
+1. `subject_key` and `subject_id` of a `Doc`, `Note` and `Task` are set together and name a row of the same organisation that is not
+   archived. The key is `<scope>.<resource>` of a resource of your app or of the framework (`crm.person`). A test or seed that made up an id creates the row first.
+2. `owner_id` of a `Doc`, `Note`, `Task` and `Project` is the person who writes, or an active member of the organisation. The members come from
+   `config :samen_core, Samen.Identity.ActiveMember, membership: ...` (step D12), else from the Identity mount
+   beside the scope, else from the framework's Identity. Where none of them exists, only the person's own id is accepted.
+3. No actor writes `Invoice`, `Subscription`, `Payment`, `Entitlement`, `SubscriptionEvent` or `ConsentEvent`, an owner included. A page of yours that
+   lets an admin enter one calls `Samen.Billing.ManualEntry` (`create_invoice/3`, `delete_invoice/3`, `delete_subscription/3`,
+   `set_entitlement/3`) with the person's scope. A job, a webhook or a seed passes `authorize?: false`. A consent event is written by
+   changing the subscriber.
+4. Approve and reject through `Samen.Approvals.approve/3` and `reject/3`; the actions of the resource take no actor.
+5. `:destroy_permanently` of a framework resource takes no actor: archive the row and let `Samen.Retention` remove it, or pass
+   `authorize?: false` where removing it is the app's own work. An app's own resource keeps its policies for that action.
+6. `archived_at` is no input of your own archivable resources: use `Samen.Archival.archive/2` and `restore/2`. An import that states the
+   time uses `Ash.Changeset.force_change_attributes/2`.
+7. A text with `Samen.Pii.FreeTextScan` (the text of a document, a note and a suppression among them) refuses an e-mail address and a phone
+   number with its country code anywhere in it. Text about a person belongs in the vault-routed field (`secure_body`). The `reason` of an
+   impersonation and of a reveal request is checked the same way.
+8. Drop code that filled `completed_at` of a task, `closed_at` of a ticket, or the deadline of a ticket from its service level, unless you
+   want another time: a value your write gives is kept. A changed service level keeps the deadline the ticket has.
+9. With `Samen.Scopes.Support.SlaBreachWorker` in the crontab and no `Samen.Automation.Escalate` configured, tickets that are open past their
+   deadline are flagged at the first run after the deploy, each with an audit event and no notification.
+10. A satisfaction score outside 1 to 5 and service-level minutes below 1 are refused.
+11. Write the dictionary and the API document again: `mix samen.catalog.dump --output schema.dict.json` and, where the app keeps one,
+    `mix samen.verify.openapi ... --update`.
+
+Find it: `rg -n 'subject_id:|owner_id:|Invoice|Entitlement|ConsentEvent|destroy_permanently|archived_at:|completed_at:|closed_at:|sla_breach_at:' lib priv test`
+
+**Check.** `mix test` passes; an owner's direct create of an invoice answers forbidden, and one through `Samen.Billing.ManualEntry` leaves a
+`billing_manual_entry` audit event.
+
+Why: a record names what exists in its own organisation, and what counts money, consent or a decision has one writer. If skipped: the calls
+above are refused at run time. (CHANGELOG: "Changed: what a record of the framework may name, and which records only the framework writes")
+
+### D49. The agent-health page shows what the AI calls cost
+
+**Operator part.** The agent adds the price list and the config; the person gives the prices the provider charges and, on the running deployment, compares the shown cost with the provider's bill.
+
+**When this applies.** Your app mounts `samen_operator_routes` and makes AI calls. The section is on `/operator/agents/:org_id` without a
+change to your code. Without prices it says "No price configured" and names the models; without the model-call store (step C10) it
+says that the calls are not recorded.
+
+1. Add the prices to the config. The framework ships none. One entry per provider, model and first day:
+
+       config :samen_core, Samen.AI.Trace,
+         currency: "USD",
+         prices: [
+           %{provider: SamenAnthropic.Provider, model: "<model id>", from: ~D[2026-01-01],
+             input: 3_000_000, cached_input: 300_000, output: 15_000_000}
+         ]
+
+   A rate is a whole number: millionths of the currency per million tokens, so 3.00 per million tokens is `3_000_000`. The numbers above show
+   the form only; take yours from the provider's price list or your contract. If your app already has a `config :samen_core, Samen.AI.Trace`
+   (`retention_days:`), add the two keys to it.
+2. `provider:` and `model:` are matched exactly against the recorded call. A provider may answer with a dated name of a model; the page
+   names each model without a price, and that is the name to use.
+3. When a price changes, add an entry with the new first day (UTC) and leave the old one. Changing or removing an entry changes the shown
+   cost of the days it covered.
+4. The map form (`prices: %{"<model id>" => %{input_per_mtok: ...}}`) still works, for every provider and day. The app does not start with a
+   rate that has more than six decimals, with an entry of another shape, or with two entries for the same provider, model and day.
+
+The page covers the last 30 days, or the retention window if that is shorter. Embedding calls report no tokens, so they are counted without a cost. Tokens written to the provider's prompt cache are recorded as
+fresh input and priced as such; where the provider charges more for them, its bill is higher than the page.
+
+**Check.** Open `/operator/agents/:org_id` for an organisation with AI calls: a cost per agent and per day, and no model under "No price
+configured". The person compares a day with the provider's bill.
+
+Why: the token counts were recorded and nothing said what they cost. If skipped: the page shows the calls and says that no price is configured.
+(CHANGELOG: "Added: what the AI calls of an organisation cost")
 
 ### D50. Workflows: who writes them, and what is checked when one is saved
 
@@ -2908,6 +3080,9 @@ actions as before, and the history gets a row for each move.
          def up, do: Samen.Automation.Migration.add_decision_note(__MODULE__, MyApp.Automation.Transition)
          def down, do: Samen.Automation.Migration.remove_decision_note(MyApp.Automation.Transition)
        end
+
+   Then run `mix samen.gen.indexes` (step C5) in development: it writes one migration that builds the index of the run list,
+   `(org_id, inserted_at, id)`. `mix samen.verify.indexes` names it as long as it is missing.
 
 4. Migrate, then write the schema dictionary again: `mix samen.catalog.dump --output schema.dict.json`. `mix samen.verify.pii_classify`
    names the new text columns while the old dictionary is in place. They hold step keys, resource names and ids, never a person's data. The note is the exception: its column holds a vault token.
@@ -3316,7 +3491,16 @@ D41 (changing the master key) comes from the build: `samen_core/test/kms_rotatio
 D42 and D43 (the import and the way back) come from the build: `samen_core/test/kms_move_test.exs` moves keys between a real key directory and the store's tables, in both directions and in again, and the drill of a generated app's packaged release (`docs/ci.md` §5e) imports, starts and goes back. The rehearsal moves its app of v0.1.0 in and back. No platform's one-off command was tried with a volume and the database at once.
 
 D44 (Amazon's key service) comes from the build: `samen_core/test/kms_rotation_test.exs` moves a store from keepers to a key service and back, and the tests of `samen_kms_aws` ask a stand-in of AWS KMS. It was not run against AWS, and no upgraded app was moved.
+
 D45 (the pages to export and erase) comes from the build, not from the upgrade test: `samen_web/test/samen/web/privacy_page_test.exs`, `samen_core/test/erasure/requests_test.exs` and `samen_core/test/dsar_people_test.exs`, and the flagship probe, whose journey exports and erases a person of a freshly generated app through the pages (step p4; it runs the queue by hand, because the test environment does not). The rehearsal exports and erases through the pages of both apps.
+
+D49 (the cost of AI calls) comes from the build, not from the upgrade test: `samen_core/test/ai/cost_test.exs` and `samen_web/test/samen/web/ai/agent_cost_test.exs`. It was not compared with a provider's bill.
+
+D46 (a campaign is sent in the background) comes from the build, not from the upgrade test: `samen_core/test/marketing/`, `samen_web/test/samen/web/campaign_send_page_test.exs`, and the migration on the three reference apps, whose tables held no campaigns. The two SQL statements ran on test tables only, no upgraded app was run through it, and no email left through a real provider.
+
+D47 (who writes the framework's records) comes from the build, not from the upgrade test: `samen_core/test/suite_write_rights_test.exs`, `samen_core/test/clear_names_test.exs` and the behaviour tests of demo. The command ran on test databases only, and no upgraded app was run through it.
+
+D48 (what a record may name) comes from the build, not from the upgrade test: `samen_core/test/suite_value_checks_test.exs`, `samen_core/test/pii_text_shape_test.exs`, `samen_web/test/samen/web/billing_manual_entry_test.exs` and the behaviour tests of demo. The rehearsal exports and erases through the pages of both apps.
 
 D50 (who writes a workflow, and what a save checks) comes from the build, not from the upgrade test: `samen_core/test/automation/run_guarantees_test.exs`, the builder tests in `samen_web`, and `mix samen.automation.check` on the driftwood reference app's empty test database. The rehearsal runs the list on stored workflows.
 

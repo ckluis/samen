@@ -1,0 +1,19 @@
+# SABOTAGE: A call the provider reported no tokens for costs 0
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/cost_test.exs
+# MUST_FAIL: a call without a token count, and a simulated call
+diff --git a/samen_core/lib/samen/ai/cost.ex b/samen_core/lib/samen/ai/cost.ex
+index 6ec5241a..27586015 100644
+--- a/samen_core/lib/samen/ai/cost.ex
++++ b/samen_core/lib/samen/ai/cost.ex
+@@ -220,7 +220,7 @@ defmodule Samen.AI.Cost do
+     tokens = {group.input_tokens, group.cached_input_tokens, group.output_tokens}
+ 
+     case price(table, group.provider, group.model, group.day, tokens) do
+-      {:ok, cost} when counted > 0 -> Map.merge(group, %{cost: cost, simulated: 0, priced: counted, unpriced: 0})
++      {:ok, cost} when counted >= 0 -> Map.merge(group, %{cost: cost, simulated: 0, priced: counted, unpriced: 0})
+       {:ok, _nothing_counted} -> Map.merge(group, %{cost: nil, simulated: 0, priced: 0, unpriced: 0})
+       :unpriced -> Map.merge(group, %{cost: nil, simulated: 0, priced: 0, unpriced: counted})
+     end
