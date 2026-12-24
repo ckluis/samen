@@ -134,7 +134,8 @@ defmodule Samen.Suite.NamesTest do
     test "the committed reserved abbrevs equal the declared defaults, and the registry holds each of them" do
       assert Reserved.load() == Reserved.expected()
       assert File.read!(Path.expand("../../priv/samen/reserved_abbrevs.json", __DIR__)) == Reserved.encode()
-      assert map_size(Reserved.load()) == length(Map.to_list(Samen.Scopes.Identity.default_abbrevs()) ++ Map.to_list(Samen.Scopes.Primitives.default_abbrevs()))
+      suites = [Samen.Scopes.Approvals, Samen.Scopes.Identity, Samen.Scopes.Primitives]
+      assert map_size(Reserved.load()) == suites |> Enum.map(&map_size(&1.default_abbrevs())) |> Enum.sum()
 
       registry = AbbrevRegistry.load()
       for {abbrev, _module} <- Reserved.load(), do: assert(Map.has_key?(registry, abbrev), "#{abbrev} is free for another resource to take")

@@ -15,7 +15,10 @@ defmodule Samen.Schema.Snapshot do
     Application.app_dir(:samen_core, Path.join(["priv", "samen", "schema"] ++ own_directory ++ [file]))
   end
 
-  @doc "The expected `%{table => shape}` of `component` at `version`."
+  @doc """
+  The expected `%{table => shape}` of `component` at `version`. The file of a step that moves suites holds one such map for each
+  group, written by role (`Samen.Schema.SuiteMove`): `%{group => %{"{role}_table" => shape}}`.
+  """
   @spec load!(pos_integer(), String.t()) :: %{String.t() => map()}
   def load!(version, component \\ "samen") do
     version |> path(component) |> File.read!() |> Jason.decode!() |> Map.fetch!("tables")
