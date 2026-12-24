@@ -109,7 +109,7 @@ Catalog rows (`tam_table`, `fld_field`) are written only for the tables a step c
 **A released step is never edited.** A change to the kernel schema is a new step, V02, whose delegate is a new migration. The
 snapshot of a released version is never rewritten (`SAMEN_UPDATE_GOLDEN=1` rewrites it only while the step is unreleased). The
 generated delegate pins its version, and `Samen.Gen.AppTest` fails when `Samen.Schema.current_version/0` moves past it, so a new
-step that every app needs forces the template to be revisited. V02 moves suites (ADR-058 §7) and is needed only by an app that lists one. V01 is unreleased: it was adjusted once, before any release, when the adoption proof
+step that every app needs forces the template to be revisited. V02 and V03 move suites (ADR-058 §7) and are needed only by an app that lists one. V01 is unreleased: it was adjusted once, before any release, when the adoption proof
 showed the shape demo and driftwood deployed for the query ledger (raw SQL, `timestamptz` columns with `now()` defaults, the
 index `aqb_query_ledger_cohort_idx`), which the framework definition follows.
 

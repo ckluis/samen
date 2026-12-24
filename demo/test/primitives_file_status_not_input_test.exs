@@ -8,7 +8,7 @@ defmodule Demo.PrimitivesFileStatusNotInputTest do
   use Demo.DataCase, async: false
 
   alias Samen.Scopes.Primitives.File
-  alias Demo.Identity.{Org, User}
+  alias Samen.Scopes.Identity.{Org, User}
 
   defp mk_org do
     {:ok, org} =

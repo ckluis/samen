@@ -1,0 +1,19 @@
+# SABOTAGE: A session table without its unique digest is taken over
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/identity_move_test.exs
+# MUST_FAIL: a table that lacks a unique index sign-in rests on is refused by name, whichever index it is
+diff --git a/samen_core/lib/samen/schema/v03.ex b/samen_core/lib/samen/schema/v03.ex
+index 98968995..7277f1fc 100644
+--- a/samen_core/lib/samen/schema/v03.ex
++++ b/samen_core/lib/samen/schema/v03.ex
+@@ -192,7 +192,7 @@ defmodule Samen.Schema.V03 do
+       {:invitation, ~w(org_id id), "org_id_idx", late: true},
+       {:credential, ~w(email_bidx), "{credential}_email_bidx_index", unique: true},
+       {:auth_token, ~w(token_digest), "{auth_token}_token_digest_index", unique: true},
+-      {:session, ~w(token_digest), "{session}_token_digest_index", unique: true},
++      {:session, ~w(token_digest), "{session}_token_digest_index", unique: true, late: true},
+       {:user_identity, ~w(provider provider_uid), "{user_identity}_provider_{user_identity}_provider_uid_index", unique: true},
+       {:login_failure, ~w(key_kind key_value), "{login_failure}_key_kind_{login_failure}_key_value_index", unique: true}
+     ]

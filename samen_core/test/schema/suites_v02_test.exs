@@ -98,19 +98,23 @@ defmodule Samen.Schema.SuitesV02Test do
       assert {:ok, %{have: 2, need: 1}} = Status.check(repo())
     end
 
-    test "POSITIVE CONTROL: once it lists one, it needs version 2 and does not start without it" do
+    test "POSITIVE CONTROL: once it lists one, it needs its version and does not start without it" do
       migrate([{@v1, One}])
-      MovedSuites.run!([Primitives])
-
+      MovedSuites.run!([Approvals])
       assert Samen.Schema.current_version() == 2
+      assert {:error, {:behind, %{have: 1, need: 2}}} = Status.check(repo())
+
+      # Primitives needs version 3 too, for the default of a file's status (`Samen.Schema.V03`)
+      MovedSuites.run!([Primitives])
+      assert Samen.Schema.current_version() == 3
       assert Samen.Schema.tables() == V01.tables() ++ SuiteMove.tables(Primitives)
-      assert {:error, {:behind, %{have: 1, need: 2}} = reason} = Status.check(repo())
+      assert {:error, {:behind, %{have: 1, need: 3}} = reason} = Status.check(repo())
       assert Status.describe(reason) =~ "step D33"
       assert_raise Samen.Schema.NotReady, fn -> Status.boot_check!(repo()) end
 
       report = Status.dry_run(repo(), app_role: Scratch.role())
       assert [%{group: :primitives, action: :create}] = report.groups
-      assert hd(Status.format(report)) =~ "would apply version(s) 2..2"
+      assert hd(Status.format(report)) =~ "would apply version(s) 2..3"
     end
   end
 
@@ -164,7 +168,7 @@ defmodule Samen.Schema.SuitesV02Test do
 
       assert %{"approvals" => "created", "primitives" => "created"} = Version.groups(repo(), "samen")
       assert %{"adopted_from" => nil, "prefixes" => %{"file" => "pfl"}} = Version.names(repo(), "samen")["Samen.Scopes.Primitives"]
-      assert {:ok, %{have: 2, need: 2}} = Status.check(repo())
+      assert {:error, {:behind, %{have: 2, need: 3}}} = Status.check(repo())
     end
 
     test "rolling back takes the tables, their catalog rows and the record away, and the row is as version 1 left it" do
@@ -203,14 +207,10 @@ defmodule Samen.Schema.SuitesV02Test do
     q("INSERT INTO daa_approval (daa_kind, daa_subject_ref, daa_requested_by, daa_inserted_at, daa_updated_at) VALUES ('k', 's', 'r', now(), now())")
 
     MovedSuites.run!([Approvals, Primitives])
-    assert {:error, {:names, %{problems: [problem]}}} = Status.check(repo())
-    assert problem =~ "Samen.Scopes.Primitives: the database has no record of its names"
-    report = Status.dry_run(repo(), app_role: Scratch.role())
-    assert [%{group: :primitives, action: :create}] = report.groups
-    assert hd(Status.format(report)) =~ "a new delegate migration of version 2 moves it"
+    assert {:error, {:behind, %{have: 2, need: 3}}} = Status.check(repo())
+    assert [%{group: :primitives, action: :create}] = Status.dry_run(repo(), app_role: Scratch.role()).groups
 
     migrate([{@v2_again, TwoAgain}])
-    assert {:ok, %{have: 2, need: 2}} = Status.check(repo())
     assert MapSet.member?(Introspect.table_names(repo()), "pfl_file")
     assert [["k"]] = q("SELECT daa_kind FROM daa_approval")
     assert %{"approvals" => "created", "primitives" => "created"} = Version.groups(repo(), "samen")

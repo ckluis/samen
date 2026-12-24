@@ -24,6 +24,23 @@ defmodule Samen.Scopes.Identity.Blueprint do
   and uses a membership-scoped policy instead of the plain org-scope filter.
   """
 
+  @doc "Which resources of the scope a definition needs besides its own names, in the order it takes them (`Samen.Suite`)."
+  @spec links() :: keyword([atom()])
+  def links do
+    [
+      user: [:membership],
+      membership: [:user, :org],
+      api_key: [:membership],
+      auth_token: [:credential],
+      session: [:credential],
+      user_identity: [:credential]
+    ]
+  end
+
+  @doc "The resources with an API."
+  @spec json_api_roles() :: [atom()]
+  def json_api_roles, do: [:org, :user, :membership]
+
   # ---------------------------------------------------------------------------
   # T3.11 — allowlist serialization helpers.
   #

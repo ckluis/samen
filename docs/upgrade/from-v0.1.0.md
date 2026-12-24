@@ -53,6 +53,7 @@ steps, in order:
 - **D27** An app with an agent has everything the agent runs on — The agent writes the config and the migration in development and runs the verifier; the person applies the migration to the production database with the deploy.
 - **D32** Fields of your own on a framework resource — The agent declares the fields and writes the migration; for each release that adds one, the person applies the migration to the production database before the deploy, and two people sign the clearance of a clear text or date field.
 - **D33** Approvals and Primitives in the framework — The agent changes the config and the code and writes the migration; the person runs the read-only dry run against the production database, settles what it lists (duplicates, an index on a large table), and applies the migration before the new release starts.
+- **D34** Identity in the framework, and the status of a new file — The agent changes the config and the code and writes the migration; the person makes sure that steps C6 and C12 ran on the production database, runs the read-only dry run against it, and applies the migration before the new release starts.
 - **D40** After a database restore, apply the erasures made since the backup — The agent adds the two commands and moves erasure specs into config where step 2 applies; the person runs `kms.after_restore` after every database restore, before the app serves people again.
 - **D41** The managed key store: changing its master key — The agent adds the migration and, on a `--deploy` app, the release function; the person makes the new master key, sets it in two deploys and runs the commands, and two people each keep a copy and confirm it.
 - **D42** Move from the key directory to the managed key store — The agent adds the migration, the config and, on a `--deploy` app, the release functions; the person stops the app, runs the import, destroys the key directory and closes the import.
@@ -2155,8 +2156,8 @@ Find it: `rg -n 'samen_core, :[a-z_]*repo' config`
 **When this applies.** Every app takes this change, and none has to do anything for it. There is no migration.
 
 A scope can become a domain of the framework, a suite. An app that already has the tables then keeps them, and a map in
-`config/config.exs` names them (`docs/adr/ADR-058-framework-suites-and-names.md`). Approvals and Primitives are suites, and an app
-moves to them when it wants to (step D33). Until then:
+`config/config.exs` names them (`docs/adr/ADR-058-framework-suites-and-names.md`). Approvals, Primitives and Identity are
+suites, and an app moves to them when it wants to (steps D33 and D34). Until then:
 
 1. Add no `adopted_from:` and no `prefixes:` to your config. The step that moves a scope gives the block.
 2. If code of yours matches on the answer of `Samen.Schema.Status.check/2`, add the refusal `{:error, {:names, _}}`.
@@ -2259,11 +2260,12 @@ The tables, their names and their rows stay. The examples are for an app `MyApp`
        defmodule MyApp.Repo.Migrations.SamenSuites do
          use Ecto.Migration
 
-         def up, do: Samen.Schema.up(__MODULE__, version: 2, otp_app: :my_app, repo: MyApp.Repo)
+         def up, do: Samen.Schema.up(__MODULE__, version: 3, otp_app: :my_app, repo: MyApp.Repo)
          def down, do: Samen.Schema.down(__MODULE__, version: 1, otp_app: :my_app, repo: MyApp.Repo)
        end
 
-   Your migration of step C11 must say `version: 1`. If you move the second suite later, add one more migration like this one.
+   Version 3 also makes a new file row quarantined unless a scan says otherwise, in the database too. An app with a migration of this
+   step that says `version: 2` leaves it as it is and adds the one of step D34. Your migration of step C11 must say `version: 1`. If you move the second suite later, add one more migration like this one.
 6. If you added an index, a trigger or a column to one of these tables yourself, declare it, or the migration refuses the table:
 
        config :samen_core, :schema_extras, %{"abf_file" => ["abf_file_by_type"]}
@@ -2290,12 +2292,80 @@ The tables, their names and their rows stay. The examples are for an app `MyApp`
 
 Find it: `rg -n 'Scopes.Primitives|Approvals.Blueprint|MyApp.(Primitives|Approvals)' lib config test`
 
-**Check.** `mix samen.schema.status` prints `installed at version 2`, and one line that starts with `names of` for each suite you
+**Check.** `mix samen.schema.status` prints `installed at version 3`, and one line that starts with `names of` for each suite you
 moved. An old row is found: open a file, a notification and the list of feature flags.
 
 Why: a fix or a new field of these resources then reaches the app with the release, with no module of its own to compare. If
 skipped: nothing changes.
 (CHANGELOG: "Added: Approvals and Primitives as domains of the framework")
+
+### D34. Identity in the framework, and the status of a new file
+
+**Operator part.** The agent changes the config and the code and writes the migration; the person makes sure that steps C6 and C12 ran on the production database, runs the read-only dry run against it, and applies the migration before the new release starts.
+
+**When this applies.** Two cases, and they use the same migration:
+
+- An app that lists `Samen.Scopes.Primitives` and whose migration of step D33 says `version: 2` does point 5 only. A new file row is
+  then quarantined unless a scan says otherwise, in the database too. Rows keep the status they have. The new release does not
+  start before the migration has run.
+- An app that wants to use the framework's Identity (organisations, users, memberships, roles, API keys, invitations, credentials,
+  auth tokens, sessions, linked identities and the count of failed sign-ins) instead of its own mount does every point, at any time.
+
+An app that does neither has nothing to run. Steps C6 and C12 come first: the migration does not add the unique digest of an API key
+or the precision of an auth token's time, and refuses tables that lack them.
+
+The tables, their names and their rows stay. People stay signed in, and API keys, passwords, invitations and memberships keep working
+as they are. The examples are for an app whose own domain with Identity is `MyApp.Operator`.
+
+1. In `config/config.exs`, add `Samen.Scopes.Identity` to `ash_domains` and to `config :samen_core, :host_domains`. Your own domain
+   stays in both when it holds other scopes, such as Billing and Support; remove it when it held Identity alone.
+2. Say which tables it uses. Take each abbrev from the `abbrevs:` of your `use Samen.Scopes.Identity`:
+
+       config :samen_core, Samen.Scopes.Identity,
+         adopted_from: MyApp.Operator,
+         prefixes: [
+           org: "aba", user: "abb", membership: "abc", role: "abd", api_key: "abe", invitation: "abf",
+           credential: "abg", auth_token: "abh", session: "abi", user_identity: "abj", login_failure: "abk"
+         ]
+
+   Add `json_api: true` if your mount says `json_api: true`, and add the framework's domain to the `domains:` of your JSON:API router. A
+   resource you leave out stops the build, and the error prints the block. The map belongs in `config/config.exs`, never in
+   `config/runtime.exs`.
+3. Remove `use Samen.Scopes.Identity` from your domain, and use the framework's modules in your own code:
+   `Samen.Scopes.Identity.Session` for `MyApp.Operator.Session`. The places are the plug that reads API keys, `approver_membership`
+   of `Samen.AI.Agent`, a page that asks who is signed in, seeds and tests. Leave the router, `Samen.Web.AuthGate`, the account
+   tasks and `operator_authority` as they are: a namespace they name means the framework's modules. Leave stored rows and old
+   migrations as they are too. The scopes of your API keys keep the name they have.
+4. If you added an index, a trigger or a column to one of these tables yourself, declare it as in point 6 of step D33.
+5. Add a migration with the newest timestamp of the directory:
+
+       defmodule MyApp.Repo.Migrations.SamenSchemaV3 do
+         use Ecto.Migration
+
+         def up, do: Samen.Schema.up(__MODULE__, version: 3, otp_app: :my_app, repo: MyApp.Repo)
+         def down, do: Samen.Schema.down(__MODULE__, version: 2, otp_app: :my_app, repo: MyApp.Repo)
+       end
+
+   In an app that skipped step D33, `down` says `version: 1`. If a migration of yours already says `version: 3` and you move
+   Identity later, add one more like this one.
+6. `mix ecto.migrate`, `mix samen.catalog.dump`, then your tests and your gate.
+7. **On the deployment, the person** runs, from the new release and against the production database, `mix samen.schema.status`. It
+   changes nothing, exits with an error when the migration would refuse, and lists what step D33 describes in point 8. A line for
+   `<api_key>_token_digest_uidx` or for the `inserted_at` of the auth tokens means that step C6 or C12 has not run there.
+8. Then the person migrates, and starts the new release after it. The release before runs on the moved tables, so nothing has to stop
+   and nobody is signed out. Writes to one table wait while its lookup index is built; the migration waits five seconds for a lock and
+   then fails with nothing changed.
+9. To go back, start the release before, then `mix ecto.rollback` from the new one. Tables, rows and the built indexes stay, and the
+   status of a new file row has the former default of the database.
+
+Find it: `rg -n 'Scopes.Identity|Operator\.(Org|User|Membership|Role|ApiKey|Invitation|Credential|AuthToken|Session|UserIdentity|LoginFailure)' lib config test`
+
+**Check.** `mix samen.schema.status` prints `installed at version 3`, and for a moved Identity a line that starts with
+`names of Samen.Scopes.Identity`. Somebody who was signed in before the deploy still is, and an API key made before it answers.
+
+Why: a fix of sign-in, of sessions or of memberships then reaches the app with the release, with no module of its own to compare. If
+skipped: nothing changes for Identity; an app that lists `Samen.Scopes.Primitives` needs the migration.
+(CHANGELOG: "Added: Identity as a domain of the framework")
 
 ### D40. After a database restore, apply the erasures made since the backup
 
@@ -3033,6 +3103,8 @@ D31 (the names of the framework's suites) comes from the build, not from the upg
 D32 (fields of your own) comes from the build, not from the upgrade test: the `samen_core` tests under `test/operator_fields/`, which add five fields to the company of the CRM scope, run the generated migration both ways, start an app without one of the columns, and write each field as the operator, as the tenant and with an API key; the `operator_fields_*` tests of `samen_web` for the pages, CSV and search; and the demo's test of the API, its help, MCP and a webhook. The step was not run against an upgraded app.
 
 D33 (Approvals and Primitives) comes from the build, not from the upgrade test: the `samen_core` tests `test/schema/suite_move_test.exs` and `test/schema/suites_v02_test.exs`, which run the step on a database built from the migrations of an app of that time, and the three reference apps, which moved. The step was not run against an upgraded app.
+
+D34 (Identity) comes from the build, not from the upgrade test: the `samen_core` tests `test/schema/identity_move_test.exs` and `test/schema/suites_v03_test.exs`, which run the step on a database built from the migrations of an app of that time, with sessions, API keys, invitations and memberships made before it, the demo, which moved its Identity and publishes it over JSON:API, and the migration of the three reference apps for the status of a file. The step was not run against an upgraded app.
 
 D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
 

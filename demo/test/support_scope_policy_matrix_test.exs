@@ -19,7 +19,7 @@ defmodule Demo.SupportScopePolicyMatrixTest do
   require Ash.Query
 
   alias Demo.SupportScope.{Ticket, Conversation, Message, Agent, Sla, Macro, Csat}
-  alias Demo.Identity.{Org, User}
+  alias Samen.Scopes.Identity.{Org, User}
   alias Samen.Factory
 
   # --- helpers ---------------------------------------------------------------

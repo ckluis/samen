@@ -37,13 +37,21 @@ config :samen_core, SamenCore.Support.SuiteFixture,
   adopted_from: SamenCore.Support.EmbeddingsDomain,
   prefixes: [article: "emb"]
 
-# The same for an app that had Approvals and Primitives from its own mount (test/support/moved_suites_fixture.ex). The names are
-# those the registry holds for Driftwood; the tables are built from the migrations in test/fixtures/old_app_migrations.
+# The same for an app that had Approvals, Primitives and Identity from its own mounts (test/support/moved_suites_fixture.ex). The names are
+# those the registry holds for Driftwood; the tables are built from the migrations in test/fixtures/old_app_migrations and old_app_identity.
 config :samen_core, SamenCore.Support.MovedSuites.Approvals, adopted_from: Driftwood.Approvals, prefixes: [approval: "fap"]
 
 config :samen_core, SamenCore.Support.MovedSuites.Primitives,
   adopted_from: Driftwood.Primitives,
   prefixes: [notification: "fnt", notification_preference: "fnp", file: "ffl", search_index: "fsh", webhook: "fwh", feature_flag: "fff"]
+
+config :samen_core, SamenCore.Support.MovedSuites.Identity,
+  adopted_from: Driftwood.Operator,
+  json_api: true,
+  prefixes: [
+    org: "doo", user: "dou", membership: "dom", role: "dor", api_key: "dok", invitation: "don",
+    credential: "doc", auth_token: "dot", session: "dos", user_identity: "doi", login_failure: "dol"
+  ]
 
 # ADR-058 §6: the operator's fields of the kernel's fixture CRM (test/support/crm_scope_fixture.ex), written the way an operator
 # writes them. Their columns are in priv/test_repo/migrations/20261223100000_operator_fields.exs.

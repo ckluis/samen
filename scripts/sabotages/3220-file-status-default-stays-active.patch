@@ -1,0 +1,19 @@
+# SABOTAGE: The database default of a new file status stays active
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v03_test.exs
+# MUST_FAIL: a new file row is quarantined unless a scan says otherwise, in the database too; rows keep the status they have
+diff --git a/samen_core/lib/samen/schema/v03.ex b/samen_core/lib/samen/schema/v03.ex
+index 98968995..7ab7ff37 100644
+--- a/samen_core/lib/samen/schema/v03.ex
++++ b/samen_core/lib/samen/schema/v03.ex
+@@ -250,7 +250,7 @@ defmodule Samen.Schema.V03 do
+   @impl true
+   def up(%Ctx{} = ctx) do
+     result = SuiteMove.up(ctx, SuiteMove.listed(@suites), __MODULE__)
+-    for {_group, suite} <- SuiteMove.listed(@files), status_default(ctx.repo, suite) == @active, do: set_default(suite, @quarantined)
++    for {_group, suite} <- SuiteMove.listed(@files), status_default(ctx.repo, suite) == @active, do: set_default(suite, @active)
+     result
+   end
+ 

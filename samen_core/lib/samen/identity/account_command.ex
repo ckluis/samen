@@ -71,7 +71,7 @@ defmodule Samen.Identity.AccountCommand do
           session: Session
         ],
         into: %{repo: repo},
-        do: {key, Module.concat(namespace, name)}
+        do: {key, Samen.Suite.Names.resource(namespace, name)}
   end
 
   @doc "Standard input, output and error as the commands' `io` map: the password is the first line of standard input."

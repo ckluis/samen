@@ -15,7 +15,7 @@ defmodule Demo.BillingScopeRbacRedPathTest do
   use Demo.DataCase, async: false
 
   alias Demo.BillingScope.{Customer, Subscription, Plan, Price, Invoice, Payment, Usage, Entitlement}
-  alias Demo.Identity.{Org, User}
+  alias Samen.Scopes.Identity.{Org, User}
 
   # --- helpers ---------------------------------------------------------------
 

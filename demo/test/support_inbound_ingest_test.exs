@@ -20,7 +20,7 @@ defmodule Demo.SupportInboundIngestTest do
   alias Demo.SupportScope.{Ticket, Conversation, Message}
   alias Demo.CrmScope.Person
   alias Samen.Scopes.Primitives.File, as: DemoFile
-  alias Demo.Identity.Org
+  alias Samen.Scopes.Identity.Org
   alias Samen.Delivery.InboundMessage
   alias Samen.Support.Inbound.{Config, Ingest}
 

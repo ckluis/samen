@@ -19,7 +19,7 @@ defmodule Demo.CrmScopePolicyMatrixTest do
   # Task (`Demo.WorkScope.Task`); the cross-org red paths below move to the Task anchor.
   alias Demo.CrmScope.{Company, Person, Pipeline, Opportunity, Attachment}
   alias Demo.WorkScope.Task
-  alias Demo.Identity.{Org, User}
+  alias Samen.Scopes.Identity.{Org, User}
 
   # --- helpers ---------------------------------------------------------------
 

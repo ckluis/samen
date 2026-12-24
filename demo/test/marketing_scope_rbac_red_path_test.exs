@@ -14,7 +14,7 @@ defmodule Demo.MarketingScopeRbacRedPathTest do
   use Demo.DataCase, async: false
 
   alias Demo.MarketingScope.{Campaign, Segment, Template, Suppression, Subscriber}
-  alias Demo.Identity.{Org, User}
+  alias Samen.Scopes.Identity.{Org, User}
 
   defp mk_org(name) do
     {:ok, org} =

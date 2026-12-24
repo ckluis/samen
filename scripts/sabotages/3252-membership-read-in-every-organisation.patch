@@ -1,0 +1,19 @@
+# SABOTAGE: A membership is read in every organisation of the table
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/identity_suite_test.exs
+# MUST_FAIL: two organisations in one table: an admin of each reads their own memberships and never the other's
+diff --git a/samen_core/lib/samen/scopes/identity/blueprint.ex b/samen_core/lib/samen/scopes/identity/blueprint.ex
+index 75cfac14..980f4b23 100644
+--- a/samen_core/lib/samen/scopes/identity/blueprint.ex
++++ b/samen_core/lib/samen/scopes/identity/blueprint.ex
+@@ -605,7 +605,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
+         policies do
+           # Every membership read/write is org-scoped.
+           policy action_type([:read, :create, :update, :destroy]) do
+-            authorize_if(Samen.Policy.OrgScope)
++            authorize_if(always())
+           end
+ 
+           # Writes additionally require admin+ AND no escalation above the actor's

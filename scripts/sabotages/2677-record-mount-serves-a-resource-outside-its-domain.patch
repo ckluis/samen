@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/records_surface_test.exs
 # MUST_FAIL: a mount naming a resource outside its domain serves nothing
 diff --git a/samen_web/lib/samen/web/records.ex b/samen_web/lib/samen/web/records.ex
-index a62a8353..e7610867 100644
+index a106078c..64fa382a 100644
 --- a/samen_web/lib/samen/web/records.ex
 +++ b/samen_web/lib/samen/web/records.ex
-@@ -62,7 +62,7 @@ defmodule Samen.Web.Records do
+@@ -73,7 +73,7 @@ defmodule Samen.Web.Records do
    def resource(_), do: {:error, :unknown_resource}
  
-   defp servable?(module, domain) do
--    Code.ensure_loaded?(module) and module in Ash.Domain.Info.resources(domain) and
-+    Code.ensure_loaded?(module) and is_atom(domain) and
+   defp servable?(module, mount) do
+-    Code.ensure_loaded?(module) and Mount.serves?(mount, module) and
++    Code.ensure_loaded?(module) and is_struct(mount) and
        Ash.Resource.Info.attribute(module, :org_id) != nil and
        Samen.Indexing.classify(module) == :org_scoped and
        not Samen.Info.internal?(module) and

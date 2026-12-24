@@ -25,7 +25,7 @@ defmodule Demo.CmsScopeVaultRoutingTest do
   use Demo.DataCase, async: false
 
   alias Demo.CmsScope.{Page, Post, SeoMeta}
-  alias Demo.Identity.Org
+  alias Samen.Scopes.Identity.Org
   alias Samen.NonPii
 
   defp mk_org(name) do

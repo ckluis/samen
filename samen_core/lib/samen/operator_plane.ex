@@ -20,11 +20,11 @@ defmodule Samen.OperatorPlane do
 
   ## Host wiring (samen_core is host-agnostic)
 
-  samen_core does not know the host's resource module names (`Demo.Identity.Org`,
+  samen_core does not know the host's resource module names (`Samen.Scopes.Identity.Org`,
   `Demo.BillingScope.Subscription`, …). The host passes them in a config map:
 
       config :samen_core, :operator_plane,
-        org: Demo.Identity.Org,
+        org: Samen.Scopes.Identity.Org,
         subscription: Demo.BillingScope.Subscription,
         plan: Demo.BillingScope.Plan,
         ticket: Demo.SupportScope.Ticket
@@ -140,10 +140,11 @@ defmodule Samen.OperatorPlane do
   # org filter — the operator-plane counterpart of the tenant org-scope FilterCheck).
   # ==========================================================================
 
-  defp resources(opts) do
+  @doc "The resources the operator plane reads, by role: those of `:operator_plane`, under the names they have now (`Samen.Suite.Names`)."
+  @spec resources(keyword()) :: map()
+  def resources(opts \\ []) do
     Keyword.get(opts, :resources) ||
-      Application.get_env(:samen_core, :operator_plane, [])
-      |> Enum.into(%{})
+      Map.new(Application.get_env(:samen_core, :operator_plane, []), fn {role, resource} -> {role, Samen.Suite.Names.current(resource)} end)
   end
 
   defp read_org(nil, _org_id), do: nil
