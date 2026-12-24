@@ -76,7 +76,11 @@ defmodule Samen.AccountCreateReachTest do
     # commands as prose; neither calls them
     "accept_lost_keys" => @kms_named_in ++ @kms_command_files,
     "reshred" => @kms_named_in ++ @kms_command_files,
-    "after_restore" => @kms_named_in ++ @kms_command_files
+    # the start check names the command in what it prints, and the scheduled copy reads the erasure list and stores it; neither
+    # applies an erasure
+    "after_restore" =>
+      ~w(samen_core/lib/samen/kms/fingerprint.ex samen_core/lib/samen/kms/erasure_list/export_worker.ex samen_core/lib/samen/jobs.ex) ++
+        @kms_named_in ++ @kms_command_files
   }
 
   @tokens %{
