@@ -1,0 +1,19 @@
+# SABOTAGE: A cancellation without a named end leaves the features without an end.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_test.exs
+# MUST_FAIL: RED: a period that is over, and an end the provider does not name, give no access; CONTROL: they did before
+diff --git a/samen_core/lib/samen/billing/platform_mirror.ex b/samen_core/lib/samen/billing/platform_mirror.ex
+index 351df864..baae202c 100644
+--- a/samen_core/lib/samen/billing/platform_mirror.ex
++++ b/samen_core/lib/samen/billing/platform_mirror.ex
+@@ -197,7 +197,7 @@ defmodule Samen.Billing.PlatformMirror do
+   defp transition(platform, operator, row, plan, :none), do: entitle(platform, operator, row, plan, :keep)
+   defp transition(platform, operator, row, plan, :active), do: entitle(platform, operator, row, plan, nil)
+   # An end the provider did not name is now: access without an end is what `:active` means.
+-  defp transition(platform, operator, row, plan, {:grace_until, at}), do: entitle(platform, operator, row, plan, at || DateTime.utc_now())
++  defp transition(platform, operator, row, plan, {:grace_until, at}), do: entitle(platform, operator, row, plan, at)
+ 
+   # A checkout can complete for a subscription that is already set to end.
+   defp ends(%{cancel_at: %DateTime{} = at}), do: at

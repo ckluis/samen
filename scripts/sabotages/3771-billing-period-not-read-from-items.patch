@@ -1,0 +1,19 @@
+# SABOTAGE: The billing period is not read from the items of a subscription.
+#
+# Flips the named test(s).
+# APP: samen_stripe
+# TEST_FILES: test/lifecycle_sync_test.exs
+# MUST_FAIL: the billing period is read from the items when the subscription itself does not carry it
+diff --git a/samen_stripe/lib/samen_stripe/provider.ex b/samen_stripe/lib/samen_stripe/provider.ex
+index e589951f..3578d391 100644
+--- a/samen_stripe/lib/samen_stripe/provider.ex
++++ b/samen_stripe/lib/samen_stripe/provider.ex
+@@ -715,7 +715,7 @@ defmodule SamenStripe.Provider do
+ 
+   # Stripe carries the billing period on the subscription in API versions before 2025-03-31, and on its items since. The
+   # items of a subscription can differ; the first is the one `plan_ref/1` names.
+-  defp period(obj, key), do: obj[key] || item_period(obj, key)
++  defp period(obj, key), do: obj[key] || item_period(%{}, key)
+ 
+   defp item_period(%{"items" => %{"data" => [%{} = item | _]}}, key), do: item[key]
+   defp item_period(_obj, _key), do: nil
