@@ -1,0 +1,19 @@
+# SABOTAGE: An index that a failed build left invalid is accepted
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_move_test.exs
+# MUST_FAIL: an index a failed CONCURRENTLY build left invalid is refused by name
+diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
+index fdaee0c0..60aedd55 100644
+--- a/samen_core/lib/samen/schema/suite_move.ex
++++ b/samen_core/lib/samen/schema/suite_move.ex
+@@ -110,7 +110,7 @@ defmodule Samen.Schema.SuiteMove do
+       ctx.repo.query!(
+         """
+         SELECT t.relname, i.relname FROM pg_index x JOIN pg_class i ON i.oid = x.indexrelid JOIN pg_class t ON t.oid = x.indrelid
+-        WHERE NOT x.indisvalid AND t.relnamespace = current_schema()::regnamespace AND t.relname = ANY($1) ORDER BY 1, 2
++        WHERE false AND t.relnamespace = current_schema()::regnamespace AND t.relname = ANY($1) ORDER BY 1, 2
+         """,
+         [tables]
+       )

@@ -349,7 +349,7 @@ defmodule Samen.Web.WebhookSecurityTest do
 
   describe "rate limits" do
     test "per-provider flood guard ⇒ 429 over limit; nothing persisted for the over-limit request" do
-      Application.put_env(:samen_web, RateLimit, limits: %{webhook_ingress: {3, 60_000}, webhook_bad_sig: {60, 60_000}})
+      Application.put_env(:samen_web, RateLimit, limits: %{webhook_ingress: {3, Samen.WebTest.OpenWindow.ms()}, webhook_bad_sig: {60, 60_000}})
       RateLimit.reset()
 
       statuses =
@@ -364,7 +364,7 @@ defmodule Samen.Web.WebhookSecurityTest do
     end
 
     test "per-IP invalid-signature budget ⇒ 429 before crypto, isolated per IP (control)" do
-      Application.put_env(:samen_web, RateLimit, limits: %{webhook_ingress: {1000, 60_000}, webhook_bad_sig: {2, 60_000}})
+      Application.put_env(:samen_web, RateLimit, limits: %{webhook_ingress: {1000, 60_000}, webhook_bad_sig: {2, Samen.WebTest.OpenWindow.ms()}})
       RateLimit.reset()
 
       body = event_body()

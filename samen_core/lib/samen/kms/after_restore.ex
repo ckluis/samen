@@ -6,8 +6,9 @@ defmodule Samen.Kms.AfterRestore do
 
   ## What a restore does to an erasure
 
-  The key of an erased person is destroyed in the key store, which is not in the database: their vaulted fields stay unreadable
-  after a restore, with no command. What an erasure clears in the database is as it was when the backup was taken: columns
+  With a key store outside the database (`Samen.Kms.FileBacked`) the key of an erased person stays destroyed: their vaulted fields are
+  unreadable after a restore, with no command. The managed key store (`Samen.Kms.DatabaseBacked`, ADR-057) is restored with the
+  database, so the key of a person erased after the backup is back, and the erasure is known only to a second source. What an erasure clears in the database is as it was when the backup was taken: columns
   registered `non_pii!`, declared custom fields, sign-in blind indexes, file records, derived counts, and the erasure report
   itself. This command runs `Samen.Erasure.shred/2` again for each such person.
 
@@ -35,7 +36,10 @@ defmodule Samen.Kms.AfterRestore do
 
   Each erasure stands on its own: one that is not completed is reported with its reason and does not stop the others; running
   the command again finds it again. An erasure whose key is already destroyed keeps the original
-  attestation. One audit event (`erasures_reapplied`) records how many, which subjects, how many were not completed, and the source.
+  attestation; one that the restore brought back is destroyed now and has an attestation of its own. One audit event (`erasures_reapplied`) records how many, which subjects, how many were not completed, and the source.
+
+  A key store that recognises a restored database (`c:Samen.Kms.restore_settled/1`) records this one as the database in use when the
+  run left nothing undone, and a production app starts on it again.
 
   ## What it cannot do
 
@@ -49,6 +53,7 @@ defmodule Samen.Kms.AfterRestore do
   alias Samen.Kms
   alias Samen.Kms.ErasureList
   alias Samen.Kms.Reconcile
+  alias Samen.Kms.StoreWords
 
   @page_size 500
   @max 1000
@@ -239,7 +244,8 @@ defmodule Samen.Kms.AfterRestore do
   # `Samen.Erasure.shred/2` refuses to run inside a transaction of the repo, so the lock is held by a transaction on a
   # connection of its own. The answer of the work stands whatever becomes of that connection meanwhile: the erasures are
   # committed by then.
-  defp locked(repo, work) do
+  @doc false
+  def locked(repo, work) do
     options = repo.config() |> Keyword.drop([:pool, :name, :pool_size, :telemetry_prefix]) |> Keyword.put(:pool_size, 1)
     {:ok, holder} = Postgrex.start_link(options)
     done = make_ref()
@@ -308,11 +314,21 @@ defmodule Samen.Kms.AfterRestore do
        count: length(done),
        subjects: done,
        failed: failed,
+       on_record: on_record(failed == [] and not plan.truncated?, source, length(done)),
        truncated?: plan.truncated?,
        plan: plan,
        files_left: for({id, report} <- reports, files_left?(report), do: id),
        summaries_unreachable?: Enum.any?(reports, fn {_id, r} -> r.tiers["derived_summaries"]["invalidation"] == "unavailable" end) and summaries?(repo)
      }}
+  end
+
+  # The database is on record as the one in use only after a run that left nothing to do. `:none`: the key store keeps no such record.
+  defp on_record(false, _source, _n), do: :not_yet
+
+  defp on_record(true, source, n) do
+    [kind | _reason] = source |> source_name() |> String.split(" ")
+    adapter = Kms.adapter()
+    if Kms.answers?(adapter, :restore_settled, 1), do: adapter.restore_settled(%{source: kind, reapplied: n}), else: :none
   end
 
   # Which stored files belong to a subject: what the app configures, and what an application's start derives from its resources
@@ -417,7 +433,7 @@ defmodule Samen.Kms.AfterRestore do
     end
 
     case source do
-      {:none, _reason} -> io.out.("no other source: the erasure of a person with no vaulted data is not in the key store and is not found")
+      {:none, _reason} -> io.out.("no other source: " <> StoreWords.of().no_other_source)
       _ -> io.out.("#{source_label(source)}: #{plan.from_source} erasure(s) this database does not hold")
     end
 
@@ -456,7 +472,13 @@ defmodule Samen.Kms.AfterRestore do
     end
 
     if done.truncated?, do: io.out.("more subjects exist: run the command again")
-    if done.failed == [] and done.files_left == [], do: 0, else: 1
+    case done.on_record do
+      :ok -> io.out.("this database is on record as the one in use")
+      {:error, _} -> io.err.("this database could not be recorded as the one in use; run the command again")
+      _none_or_not_yet -> :ok
+    end
+
+    if done.failed == [] and done.files_left == [] and not match?({:error, _}, done.on_record), do: 0, else: 1
   end
 
   defp finish({:error, reason}, io, opts) do
@@ -471,7 +493,7 @@ defmodule Samen.Kms.AfterRestore do
   end
 
   defp why({:kms_key_missing, n}, opts),
-    do: "the key is missing for #{n} live value(s); restore the key directory, or record the loss first: " <> Reconcile.command_line(:report, nil, nil, opts)
+    do: "the key is missing for #{n} live value(s); restore #{StoreWords.of().backed_up}, or record the loss first: " <> Reconcile.command_line(:report, nil, nil, opts)
 
   defp why(reason, _opts), do: inspect(reason)
 

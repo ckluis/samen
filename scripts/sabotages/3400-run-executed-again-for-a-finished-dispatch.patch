@@ -4,25 +4,16 @@
 # APP: samen_core
 # TEST_FILES: test/automation/run_guarantees_test.exs
 # MUST_FAIL: a dispatch delivered again after its run finished runs no action
-diff --git a/samen_core/lib/samen/automation/run_worker.ex b/samen_core/lib/samen/automation/run_worker.ex
-index eb952131..b9240d24 100644
---- a/samen_core/lib/samen/automation/run_worker.ex
-+++ b/samen_core/lib/samen/automation/run_worker.ex
-@@ -131,7 +131,7 @@ defmodule Samen.Automation.RunWorker do
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index 09d20970..c877e8dc 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -156,7 +156,7 @@ defmodule Samen.Automation.Engine do
      :left
    end
  
 -  defp start_or_leave(_wf, _definition, _args, _started_or_finished, _job), do: :left
-+  defp start_or_leave(wf, definition, args, run_row, _job), do: execute(wf, definition, args, run_row)
++  defp start_or_leave(wf, definition, args, _started_or_finished, _job), do: execute(wf, definition, args, nil)
  
    # A subject read that FAILED (`{:error, :unavailable}`) is not a verdict on the run: while Oban still has attempts
    # the job errors (backoff + retry; the Run row stays queued and the retry upserts onto it by `dispatch_key`).
-@@ -154,7 +154,7 @@ defmodule Samen.Automation.RunWorker do
-          {:ok, owner} <- owner_actor(wf),
-          {:ok, subject_map} <- reread_subject(definition, args, wf.org_id),
-          :ok <- conditions_gate(definition, subject_map, args),
--         {:ok, run_row} <- RunRecord.claim(run_row) do
-+         {_claim, run_row} <- {RunRecord.claim(run_row), run_row} do
-       fire(wf, definition, subject_map, owner, args, run_row)
-     else
-       # Another job claimed the run between this job's read and its claim: the run is that job's.

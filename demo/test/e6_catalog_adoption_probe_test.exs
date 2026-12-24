@@ -12,7 +12,7 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
   This probe walks `Samen.Catalog.resource_modules/1` over the EIGHT domains ADR-040
   §5.9's table actually classifies and demo mounts: `Demo.Analytics`,
   `Demo.BillingScope`, `Demo.CmsScope`, `Demo.CrmScope`, `Demo.Identity`,
-  `Demo.MarketingScope`, `Demo.PrimitivesScope`, `Demo.SupportScope`. Demo mounts
+  `Demo.MarketingScope`, `Samen.Scopes.Primitives`, `Demo.SupportScope`. Demo mounts
   several OTHER scopes too (`Demo.Crm` legacy, `Demo.WorkScope`, `Demo.CalendarScope`,
   `Demo.DocsScope`, `Demo.Tags`, `Demo.LocationsScope`, `Demo.SalesOps`,
   `Demo.Aggregate`) — those are deliberately NOT scanned here: §5.9's table does not
@@ -112,12 +112,12 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
     {Demo.MarketingScope, Demo.MarketingScope.EmailEvent, {:excluded, :ledger}},
     {Demo.MarketingScope, Demo.MarketingScope.Suppression, {:excluded, :never}},
     {Demo.MarketingScope, Demo.MarketingScope.ConsentEvent, {:excluded, :ledger}},
-    {Demo.PrimitivesScope, Demo.PrimitivesScope.File, :archivable},
-    {Demo.PrimitivesScope, Demo.PrimitivesScope.Webhook, :archivable},
-    {Demo.PrimitivesScope, Demo.PrimitivesScope.FeatureFlag, :archivable},
-    {Demo.PrimitivesScope, Demo.PrimitivesScope.Notification, {:excluded, :ledger}},
-    {Demo.PrimitivesScope, Demo.PrimitivesScope.NotificationPreference, {:excluded, :settings}},
-    {Demo.PrimitivesScope, Demo.PrimitivesScope.SearchIndex, {:excluded, :mirror_derived}},
+    {Samen.Scopes.Primitives, Samen.Scopes.Primitives.File, :archivable},
+    {Samen.Scopes.Primitives, Samen.Scopes.Primitives.Webhook, :archivable},
+    {Samen.Scopes.Primitives, Samen.Scopes.Primitives.FeatureFlag, :archivable},
+    {Samen.Scopes.Primitives, Samen.Scopes.Primitives.Notification, {:excluded, :ledger}},
+    {Samen.Scopes.Primitives, Samen.Scopes.Primitives.NotificationPreference, {:excluded, :settings}},
+    {Samen.Scopes.Primitives, Samen.Scopes.Primitives.SearchIndex, {:excluded, :mirror_derived}},
     {Demo.SupportScope, Demo.SupportScope.Ticket, :archivable},
     {Demo.SupportScope, Demo.SupportScope.Conversation, :archivable},
     {Demo.SupportScope, Demo.SupportScope.Message, :archivable},
@@ -141,7 +141,7 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
     Demo.CrmScope,
     Demo.Identity,
     Demo.MarketingScope,
-    Demo.PrimitivesScope,
+    Samen.Scopes.Primitives,
     Demo.SupportScope
   ]
 

@@ -1,0 +1,18 @@
+# SABOTAGE: The company page does not resolve a vaulted operator field
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_company_test.exs
+# MUST_FAIL: green: the organisation reads every field, the vaulted ones in clear
+diff --git a/samen_web/lib/samen/web/crm/reads.ex b/samen_web/lib/samen/web/crm/reads.ex
+index a30a8a32..13fef6a5 100644
+--- a/samen_web/lib/samen/web/crm/reads.ex
++++ b/samen_web/lib/samen/web/crm/reads.ex
+@@ -285,7 +285,6 @@ defmodule Samen.Web.CRM.Reads do
+       |> Ash.Query.filter(id == ^uuid)
+       |> Ash.Query.limit(1)
+       |> Ash.read!(scope: scope)
+-      |> resolve_pii(mount, Company, scope)
+     end)
+   end
+ 

@@ -1,0 +1,19 @@
+# SABOTAGE: a job that is delivered again after the run has moved acts on it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/engine_steps_test.exs
+# MUST_FAIL: after the run has moved on, does nothing
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index 9f4eaf0..d380294 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -62,7 +62,7 @@ defmodule Samen.Automation.Engine do
+   @spec continue(map(), %Oban.Job{}) :: :ok | {:error, term()}
+   def continue(%{"run_id" => run_id, "seq" => seq} = args, job) do
+     case RunRecord.fetch(run_id, args["org_id"]) do
+-      {:ok, %{state: :running, step_seq: ^seq, lease_until: nil} = run_row} -> go_on(run_row, args, job)
++      {:ok, %{} = run_row} when is_integer(seq) -> go_on(run_row, args, job)
+       {:ok, %{state: :running, step_seq: ^seq} = run_row} when job.attempt > 1 -> interrupted(run_row, args["org_id"])
+       # The run has moved on or ended, or another job is at this step.
+       {:ok, _moved_on_or_gone} -> :ok

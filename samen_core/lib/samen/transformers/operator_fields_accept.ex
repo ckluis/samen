@@ -1,7 +1,7 @@
 defmodule Samen.Transformers.OperatorFieldsAccept do
   @moduledoc """
-  The primary create and update of a resource accept its operator fields (`Samen.OperatorFields`). The fields are not public, so
-  `accept: :*` does not name them. An action that accepts nothing keeps accepting nothing.
+  The primary create and update of a resource accept its operator fields (`Samen.OperatorFields`). A field that is not public is not
+  in `accept: :*`. An action that accepts nothing keeps accepting nothing.
 
   It runs after Ash has expanded each action's `accept`.
   """
@@ -22,7 +22,7 @@ defmodule Samen.Transformers.OperatorFieldsAccept do
 
     {:ok,
      Enum.reduce(actions, dsl_state, fn action, dsl_state ->
-       Transformer.replace_entity(dsl_state, [:actions], %{action | accept: action.accept ++ names}, &(&1.name == action.name and &1.type == action.type))
+       Transformer.replace_entity(dsl_state, [:actions], %{action | accept: Enum.uniq(action.accept ++ names)}, &(&1.name == action.name and &1.type == action.type))
      end)}
   end
 end

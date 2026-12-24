@@ -1,0 +1,19 @@
+# SABOTAGE: A created table has no catalog rows
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v02_test.exs
+# MUST_FAIL: the tables are catalogued under the framework
+diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
+index fdaee0c0..d711f89a 100644
+--- a/samen_core/lib/samen/schema/suite_move.ex
++++ b/samen_core/lib/samen/schema/suite_move.ex
+@@ -201,7 +201,7 @@ defmodule Samen.Schema.SuiteMove do
+   defp create(ctx, group, suite, prefixes, step) do
+     for sql <- step.create_sql(group), do: Ecto.Migration.execute(render(sql, prefixes))
+     for index <- step.indexes(group), do: Ecto.Migration.execute(index |> render_index(prefixes) |> index_sql(""))
+-    Samen.Migration.__catalog_sync__(ctx.caller, modules(suite), [])
++    Samen.Migration.__catalog_sync__(ctx.caller, Enum.take(modules(suite), 0), [])
+   end
+ 
+   @doc """

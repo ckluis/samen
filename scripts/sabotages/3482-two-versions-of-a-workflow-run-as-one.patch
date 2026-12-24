@@ -1,0 +1,19 @@
+# SABOTAGE: a workflow edited in both forms runs one of them
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/engine_steps_test.exs
+# MUST_FAIL: an action the other added beside several steps runs neither version, and the steps come back with its removal
+diff --git a/samen_core/lib/samen/automation/steps.ex b/samen_core/lib/samen/automation/steps.ex
+index a51514aa..7ff3fff9 100644
+--- a/samen_core/lib/samen/automation/steps.ex
++++ b/samen_core/lib/samen/automation/steps.ex
+@@ -90,7 +90,7 @@ defmodule Samen.Automation.Steps do
+       [_ | _] = steps ->
+         cond do
+           Definition.flat(%{actions: mirror(steps)})["actions"] == actions -> {:ok, steps}
+-          is_list(actions) and @mirror_of_steps in actions -> {:error, :two_versions}
++          is_list(actions) and @mirror_of_steps in actions -> {:ok, steps}
+           true -> flat_steps(workflow)
+         end
+ 

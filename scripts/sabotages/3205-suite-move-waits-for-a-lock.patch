@@ -1,0 +1,19 @@
+# SABOTAGE: The move waits for a lock without a limit
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_move_test.exs
+# MUST_FAIL: a lock that is not free in 5 seconds fails the move, and nothing is changed
+diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
+index fdaee0c0..f30dc2ec 100644
+--- a/samen_core/lib/samen/schema/suite_move.ex
++++ b/samen_core/lib/samen/schema/suite_move.ex
+@@ -180,7 +180,7 @@ defmodule Samen.Schema.SuiteMove do
+         {:ok, []}
+ 
+       suites ->
+-        Ecto.Migration.execute("SET LOCAL lock_timeout = '5s'")
++        Ecto.Migration.execute("SET LOCAL lock_timeout = '0s'")
+         {:ok, Enum.flat_map(suites, &move(ctx, &1, step))}
+     end
+   end

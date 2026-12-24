@@ -218,9 +218,9 @@ defmodule Samen.KmsDatabaseBackedTest do
       assert {:ok, _} = DatabaseBacked.unwrap("b")
       assert {:error, :master_key_version_missing} = DatabaseBacked.store_status()
 
-      # a version nobody's key is under any more is not missed
+      # a version nobody's key is under any more is not missed; the store's own key is, by its own name
       for subject <- ["a", "sys:store"], do: {:ok, _} = DatabaseBacked.shred(subject)
-      assert :ok = DatabaseBacked.store_status()
+      assert {:error, :store_key_unreadable} = DatabaseBacked.store_status()
     end
 
     test "a fleet handle key is not replaced while the master key is away" do
@@ -330,7 +330,7 @@ defmodule Samen.KmsDatabaseBackedTest do
       end
 
       assert DatabaseBacked.key_material_present?("a")
-      assert {:error, :not_configured} = DatabaseBacked.store_status()
+      assert {:error, :vault_repo_missing} = DatabaseBacked.store_status()
     end
 
     test "names the missing tables, and a repo that is not running" do
@@ -339,7 +339,7 @@ defmodule Samen.KmsDatabaseBackedTest do
       assert {:error, :tables_missing} = DatabaseBacked.store_status()
 
       Application.put_env(:samen_core, :vault_repo, Samen.SchemaScratch.Repo)
-      assert {:error, :unreadable} = DatabaseBacked.store_status()
+      assert {:error, :database_unreadable} = DatabaseBacked.store_status()
       assert {:error, :unavailable} = DatabaseBacked.attest("a")
     end
   end

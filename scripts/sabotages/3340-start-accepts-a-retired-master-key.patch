@@ -1,0 +1,19 @@
+# SABOTAGE: an app starts with a master key whose copies were said to be destroyed
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_start_check_test.exs
+# MUST_FAIL: with a retired master key still among its master keys; taken away, the app starts
+diff --git a/samen_core/lib/samen/kms/store_health.ex b/samen_core/lib/samen/kms/store_health.ex
+index 4f19c62e..c2cceadc 100644
+--- a/samen_core/lib/samen/kms/store_health.ex
++++ b/samen_core/lib/samen/kms/store_health.ex
+@@ -23,7 +23,7 @@ defmodule Samen.Kms.StoreHealth do
+     with {:ok, held} <- held(),
+          :ok <- tables(repo),
+          :ok <- no_version_missing(repo, held),
+-         :ok <- none_retired(repo, held),
++         _ <- none_retired(repo, held),
+          :ok <- versions_open(repo, held),
+          do: store_key(repo)
+   end

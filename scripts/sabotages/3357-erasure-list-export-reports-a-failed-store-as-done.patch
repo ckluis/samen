@@ -1,0 +1,19 @@
+# SABOTAGE: the scheduled export says that a list was stored when the storage refused it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_erasure_list_export_test.exs
+# MUST_FAIL: a place that stores nothing fails the job
+diff --git a/samen_core/lib/samen/kms/erasure_list/export_worker.ex b/samen_core/lib/samen/kms/erasure_list/export_worker.ex
+index b2f9ac7c..a634d836 100644
+--- a/samen_core/lib/samen/kms/erasure_list/export_worker.ex
++++ b/samen_core/lib/samen/kms/erasure_list/export_worker.ex
+@@ -36,7 +36,7 @@ defmodule Samen.Kms.ErasureList.ExportWorker do
+ 
+   defp export(adapter, settings, at) do
+     with {:ok, source} <- ErasureList.read_database(Application.fetch_env!(:samen_core, :vault_repo)),
+-         {:ok, _stored} <- adapter.put(name(at), source |> ErasureList.encode() |> IO.iodata_to_binary(), settings),
++         _stored <- adapter.put(name(at), source |> ErasureList.encode() |> IO.iodata_to_binary(), settings),
+          do: :ok
+   end
+ 

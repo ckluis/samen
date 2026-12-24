@@ -5,11 +5,11 @@
 # TEST_FILES: test/operator_fields/declaration_test.exs
 # MUST_FAIL: a phone number and a postal address are always kept in a vault
 diff --git a/samen_core/lib/samen/transformers/operator_fields.ex b/samen_core/lib/samen/transformers/operator_fields.ex
-index b1918a37..fcec87ab 100644
+index e99f3a21..5aa35de3 100644
 --- a/samen_core/lib/samen/transformers/operator_fields.ex
 +++ b/samen_core/lib/samen/transformers/operator_fields.ex
-@@ -41,7 +41,7 @@ defmodule Samen.Transformers.OperatorFields do
-         refuse(dsl_state, hd(fields).name, "this resource has no table, so an operator field would have no column.")
+@@ -49,7 +49,7 @@ defmodule Samen.Transformers.OperatorFields do
+           else: refuse(dsl_state, api.name, "`api: true` needs a resource exposed over JSON:API, and this one is not.")
  
        true ->
 -        {:ok, Enum.reduce(fields, dsl_state, &add/2)}

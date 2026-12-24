@@ -14,7 +14,7 @@ between inline markers and are DERIVED:
     --files                   list the repo-relative files --write / --write --docs can rewrite (`sabotage new`
                               snapshots them, and runs the full --write and --write --docs)
 
-A count of 100 or more is WRITTEN rounded down to two digits ("2,400+"), so that two pull requests that each add a patch do
+A count of 50 or more is WRITTEN rounded down ("60+", "2,400+"), so that two pull requests that each add a patch do
 not both rewrite the same line; --list prints the exact value.
 
 Sources of truth (nothing is typed here):
@@ -199,12 +199,13 @@ def derive(name):
 
 
 def shown(value):
-    """How a document states a count: exact below 100, else rounded DOWN to two digits with a "+" (2467 -> "2,400+"): true
+    """How a document states a count: exact below 50, else rounded DOWN with a "+", to tens below 100
+    and to two digits from there (63 -> "60+", 2467 -> "2,400+"): true
     until the next step, and the same line in most pull requests. A range ("496–2700") is stated as it is."""
     digits = str(value).replace(",", "")
-    if not digits.isdigit() or int(digits) < 100:
+    if not digits.isdigit() or int(digits) < 50:
         return str(value)
-    step = 10 ** (len(digits) - 2)
+    step = 10 ** max(len(digits) - 2, 1)
     return "{:,}+".format(int(digits) // step * step)
 
 

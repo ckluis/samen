@@ -2,8 +2,8 @@
 #
 # Flips the named test(s).
 # APP: demo
-# TEST_FILES: test/operator_fields_api_test.exs
-# MUST_FAIL: what the API, its help and MCP show has no operator field; the actions accept both
+# TEST_FILES: test/operator_fields_document_test.exs
+# MUST_FAIL: a read and a write body of the document name the operator field declared `api: true` and no other
 diff --git a/samen_core/lib/samen/api/open_api.ex b/samen_core/lib/samen/api/open_api.ex
 index 59a11e43..9e5160cb 100644
 --- a/samen_core/lib/samen/api/open_api.ex

@@ -13,11 +13,12 @@ defmodule Samen.Automation.SavedCheck do
   """
   use Ash.Resource.Validation
 
-  alias Samen.Automation.Action
+  alias Samen.Automation.{Action, Steps}
 
   @impl true
   def validate(changeset, _opts, _context) do
-    if Ash.Changeset.changing_attribute?(changeset, :actions) do
+    # The list that mirrors saved steps is not judged: `Samen.Automation.Steps.Validate` judged the steps.
+    if Ash.Changeset.changing_attribute?(changeset, :actions) and not is_map_key(changeset.context, :automation_list_of_steps) do
       resource_key = Ash.Changeset.get_attribute(changeset, :resource_key)
       stored = List.wrap(changeset.data.actions || [])
 
@@ -59,15 +60,23 @@ defmodule Samen.Automation.SavedCheck do
   @spec stored(module()) :: [struct()]
   def stored(workflow_module) do
     workflow_module
-    |> Ash.Query.select([:id, :org_id, :actions, :conditions, :resource_key])
+    |> Ash.Query.select([:id, :org_id, :actions, :conditions, :resource_key, :steps, :steps_from_digest])
     |> Ash.Query.sort(:id)
     # authz-scope: an operator check over every organisation; its callers return ids and reasons and write nothing
     |> Ash.read!(authorize?: false)
   end
 
   defp report(workflow) do
-    for {position, action, reason} <- refused(workflow.actions, workflow.resource_key) do
+    for {position, action, reason} <- workflow |> actions() |> refused(workflow.resource_key) do
       %{id: workflow.id, org_id: workflow.org_id, position: position, kind: kind(action), reason: reason}
+    end
+  end
+
+  # Every action the workflow runs, step after step.
+  defp actions(workflow) do
+    case Steps.of_workflow(workflow) do
+      {:ok, steps} -> for %{"kind" => "actions", "config" => %{"actions" => actions}} <- steps, action <- actions, do: action
+      {:error, _reason} -> workflow.actions
     end
   end
 

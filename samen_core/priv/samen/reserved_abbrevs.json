@@ -2,6 +2,7 @@
   "abbrevs": {
     "atk": "Samen.Scopes.Identity.AuthToken",
     "crd": "Samen.Scopes.Identity.Credential",
+    "daa": "Samen.Scopes.Approvals.Approval",
     "dil": "Samen.Scopes.Identity.LoginFailure",
     "ido": "Samen.Scopes.Identity.Org",
     "inv": "Samen.Scopes.Identity.Invitation",

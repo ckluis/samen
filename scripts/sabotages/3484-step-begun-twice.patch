@@ -1,0 +1,19 @@
+# SABOTAGE: two jobs at the same step both run its actions
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/engine_steps_test.exs
+# MUST_FAIL: of two jobs that saw the step waiting, one begins it
+diff --git a/samen_core/lib/samen/automation/run_state_guard.ex b/samen_core/lib/samen/automation/run_state_guard.ex
+index cdff5eac..347692e4 100644
+--- a/samen_core/lib/samen/automation/run_state_guard.ex
++++ b/samen_core/lib/samen/automation/run_state_guard.ex
+@@ -11,7 +11,7 @@ defmodule Samen.Automation.RunStateGuard do
+   @impl true
+   def change(changeset, [unbegun: true], _context) do
+     seq = Ash.Changeset.get_data(changeset, :step_seq)
+-    Ash.Changeset.filter(changeset, Ash.Expr.expr(step_seq == ^seq and is_nil(lease_until)))
++    Ash.Changeset.filter(changeset, Ash.Expr.expr(step_seq == ^seq))
+   end
+ 
+   def change(changeset, _opts, _context), do: guard(changeset)

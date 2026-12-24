@@ -1,0 +1,19 @@
+# SABOTAGE: a refused webhook is not told apart from any other failure
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/error_kinds_test.exs
+# MUST_FAIL: an HTTP status is stored as a failed delivery
+diff --git a/samen_core/lib/samen/automation/error_kind.ex b/samen_core/lib/samen/automation/error_kind.ex
+index 2b03f857..11df24c3 100644
+--- a/samen_core/lib/samen/automation/error_kind.ex
++++ b/samen_core/lib/samen/automation/error_kind.ex
+@@ -40,7 +40,7 @@ defmodule Samen.Automation.ErrorKind do
+   def bound(kind) when is_atom(kind) do
+     cond do
+       kind in @all -> kind
+-      Atom.to_string(kind) =~ ~r/\Ahttp_[0-9]{3}\z/ -> :delivery_failed
++      Atom.to_string(kind) =~ ~r/\Ahttp_[0-9]{3}\z/ -> :action_failed
+       true -> :action_failed
+     end
+   end

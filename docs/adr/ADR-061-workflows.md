@@ -1,11 +1,13 @@
 # ADR-061 — Workflows: one stored shape, made of steps
 
 - **Status:** **ACCEPTED (2026-12-23); BUILT in part.** Built: the step form, its rules, the pure conversion, the dry run over stored
-  workflows and the two columns. Not built: the engine that runs steps, waiting, decisions by a person, and the editor for steps.
-  Until then a workflow is a list of actions, as ADR-039 describes.
+  workflows, the two columns, the move of a run from step to step with its history (§6), and the engine that runs `actions` and
+  `condition` steps (§5). Not built: the conversion of stored rows by a command, waiting, decisions by a person, and the editor
+  for steps.
 - **Date:** 2026-12-23
-- **Governs:** `Samen.Automation.Steps`, `Samen.Automation.Steps.Validate`, `Samen.Automation.Convert` (`mix samen.automation.convert`),
-  `Samen.Automation.Migration`, and the columns `steps` and `steps_from_digest` of the Automation scope's Workflow.
+- **Governs:** `Samen.Automation.Engine`, `Samen.Automation.StepWorker`, `Samen.Automation.Steps`, `Samen.Automation.Steps.Save`, `Samen.Automation.Steps.Validate`, `Samen.Automation.Convert` (`mix samen.automation.convert`),
+  `Samen.Automation.Advance`, `Samen.Automation.Migration`, the columns `steps` and `steps_from_digest` of the Automation scope's
+  Workflow, the step columns of its Run, and its Transition.
 - **Builds on:** ADR-039 (the automation engine; its triggers, conditions, actions, owner rule and run log stay), ADR-040 §4 (the
   approvals engine), ADR-054 (one application instance per database).
 
@@ -32,7 +34,7 @@ the first step. `to` names a step, `end` (succeeded) or `end_failed` (failed).
 **D2. The entry conditions stay on the workflow.** They decide whether a run starts. A `condition` step decides which way it goes on.
 
 **D3. Undo stays inside one step.** When an action of a step fails, the completed actions of that step are undone where they can be
-(ADR-039 §5.2). An earlier step is not undone; the `failed` outcome is where the author says what happens then. For a workflow of one
+(ADR-039 §5.2), the last one done first. An earlier step is not undone; the `failed` outcome is where the author says what happens then. For a workflow of one
 step this is what ADR-039 does today.
 
 ## 3. The rules
@@ -59,24 +61,70 @@ reported. A stored value that is no list of actions is refused, and never become
 **D6. A dry run comes first.** `mix samen.automation.convert` reads every stored workflow, prints counts, and lists by id and reason what
 would not convert and what would be reported. It changes nothing and has no option that does.
 
-**D7. A later edit of the old fields wins.** `steps_from_digest` holds the digest of the flat fields a conversion read. When it differs
-from the digest of the row's flat fields, they were written afterwards and are converted again.
+**D7. A later edit of the old fields wins.** A row's list of actions is the mirror of its steps (§5). When it is not, the release before
+wrote it afterwards, and its step form is what runs. `steps_from_digest` holds the digest of the flat fields as they stood when the
+steps were written.
 
-## 5. Until the engine runs steps
+## 5. One engine, one stored form
 
-The columns are there and empty. No action of the Workflow resource accepts them, so no page and no API can store steps that would not
-run; a test holds that. The pinned definition of a run (ADR-039 §8.5) is unchanged. The resource checks steps on every write already,
-so the action that will accept them inherits D4.
+**D13. The engine runs steps and nothing else.** `Samen.Automation.Engine` executes one step in one job and takes its outcome as the next
+move (§6), which puts the job of the next step in the queue. The checks of ADR-039 stay: the owner's role, the two stop switches, the
+organisation and the governed re-read of the record are read anew at every step. The workflow's conditions are judged once, before
+the first step. A definition the engine cannot follow ends the run `skipped / :invalid_definition`.
 
-## 6. Consequences
+**D14. A step's actions run at most once.** A step begins under a compare-and-set that gives the run a lease. A job that comes back to a
+step that had begun ends the run as failed, `:internal_error`, and repeats nothing. `Samen.Automation.RunRecoveryWorker` ends a run
+whose lease has passed.
+
+**D15. A save writes both forms.** `Samen.Automation.Steps.Save` stores the steps and the list of actions that mirrors them, whichever of
+the two was given. One `actions` step is mirrored by its actions. Any other workflow is mirrored by the one action
+`{"kind": "steps"}`, which the release before does not know, so it ends such a run as failed and runs none of it. An action that
+release adds beside the mirror leaves two versions; neither runs until the list is the mirror again or the steps are written anew. A
+list of more than ten actions has no stored step form and runs as the list it is.
+
+**D16. Runs have a queue of their own,** `automation_steps`. The release before does not have it, so it never takes a job whose steps it
+would not understand. The jobs it left in `automation` are run by the same engine, on the list they pinned.
+
+`wait` and `person` steps are refused on a save: nothing runs them yet.
+
+## 6. A run and its moves
+
+**D8. A run is a row, and a move is one transaction.** Between two steps nothing is held in memory, so a deploy or a restart loses no
+run. `Samen.Automation.Advance.take/5` is the one way a run goes from step to step. It writes, together or not at all:
+
+1. the run, only while it is still in the state and at the number of moves (`step_seq`) the caller saw;
+2. a row of `Automation.Transition`: from and to (state and step), the outcome, the cause (`click`, `clock`, `event` or `engine`) and the
+   person, when one moved it;
+3. the audit entry: ids, step keys and closed lists;
+4. the job that goes on with the run.
+
+Of two callers that saw the same run one moves it. The other is told `:stale_step`, and nothing of its move is written. A run that comes
+back to a step is at a higher number, so a click on the first visit does not count for the second.
+
+**D9. The pinned definition decides where a run goes** (ADR-039 §8.5), never the workflow as it is today. A list of actions is followed as
+the one step of D5. An `actions` or `condition` step is `running`, a `wait` or `person` step is `waiting`; `end` is `succeeded` and
+`end_failed` is `failed`. `cancelled` is the state of a run somebody ended.
+
+**D10. What a run waits for belongs to one step.** The time it wakes, the event, the person or the role, and the lease are columns of the
+run. Each move clears them and sets those of the step it goes to; a run that has ended waits for nothing.
+
+**D11. The history is append-only.** The resource has no action that changes or deletes a move, the database refuses an update, and
+`(run, seq)` is unique. Nobody writes it but the engine: the policies refuse every actor. A member reads the history of their
+organisation. It holds no personal data by schema.
+
+**D12. One open run for a record, where the workflow can wait.** `open_key` is unique while it is set, and it is cleared when the run
+ends. A workflow that cannot wait leaves it empty and runs for every event.
+
+## 7. Consequences
 
 - An app that mounts Automation adds two columns with one migration (`Samen.Automation.Migration.add_steps/2`, which derives the names
-  from the app's resource). The release before runs on them unchanged.
+  from the app's resource), and the step columns of the run and the table of its moves with a second one
+  (`add_run_states/3`). The release before runs on them unchanged: every new column is empty or has a default.
 - A workflow with more than 10 actions has no step form and is listed by the dry run. Its author splits it or shortens it.
 - One stored form means the list of actions goes away once the conversion has run everywhere. That is a later decision with its own
   upgrade step.
 
-## 7. Rejected
+## 8. Rejected
 
 - **A free canvas with coordinates.** The order of steps and where outcomes lead is the whole definition; a picture can be drawn from it.
 - **Reading both forms for good.** Two forms mean two editors, two validators and two readings of every rule.

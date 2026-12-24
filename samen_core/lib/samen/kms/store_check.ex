@@ -30,7 +30,8 @@ defmodule Samen.Kms.StoreCheck do
 
   defp shape(repo, tables, version) do
     expected = Snapshot.load!(version, StoreSchema.id())
-    differences = Diff.compare(expected, Introspect.snapshot(repo, tables))
+    # a database at an earlier version has the tables of that version
+    differences = Diff.compare(expected, Introspect.snapshot(repo, Map.keys(expected)))
 
     Enum.map(differences, &Diff.format/1) ++
       for(table <- tables, {rule, _definition} <- Introspect.rules(repo, table), do: "#{table}: the rewrite rule #{rule} is not the framework's")

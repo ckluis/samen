@@ -1,0 +1,19 @@
+# SABOTAGE: the import reads a key directory this database is not bound to
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_move_test.exs
+# MUST_FAIL: is refused from a directory that is not this database's, that is not complete, or that is not there
+diff --git a/samen_core/lib/samen/kms/import.ex b/samen_core/lib/samen/kms/import.ex
+index e2caf522..1a48a04b 100644
+--- a/samen_core/lib/samen/kms/import.ex
++++ b/samen_core/lib/samen/kms/import.ex
+@@ -85,7 +85,7 @@ defmodule Samen.Kms.Import do
+     case Binding.recorded(repo) do
+       id when id == folder.store_id -> :ok
+       :none -> {:error, :not_bound}
+-      id -> {:error, {:other_folder, id, folder.store_id}}
++      _id -> :ok
+     end
+   end
+ 

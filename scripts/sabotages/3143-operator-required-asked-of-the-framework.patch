@@ -1,0 +1,19 @@
+# SABOTAGE: A write of the framework is refused for a required field
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/writers_test.exs
+# MUST_FAIL: the framework's own writes do not know it and are not asked
+diff --git a/samen_core/lib/samen/operator_fields/required.ex b/samen_core/lib/samen/operator_fields/required.ex
+index 97e7c8c5..7e43d93f 100644
+--- a/samen_core/lib/samen/operator_fields/required.ex
++++ b/samen_core/lib/samen/operator_fields/required.ex
+@@ -36,7 +36,7 @@ defmodule Samen.OperatorFields.Required do
+     person? = match?(%{samen_person_write: true}, changeset.context)
+     key? = match?(%{api_key: %{}}, actor(context, changeset))
+ 
+-    if person? or key?,
++    if person? or key? or actor(context, changeset) == nil,
+       do: for(name <- OperatorFields.required(changeset.resource), empty?(changeset, name, person?), not refused?(changeset, name), do: name),
+       else: []
+   end

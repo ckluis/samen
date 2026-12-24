@@ -1,0 +1,19 @@
+# SABOTAGE: a run that has ended keeps a time to wake at
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/advance_test.exs
+# MUST_FAIL: a run that has ended waits for nothing
+diff --git a/samen_core/lib/samen/automation/advance.ex b/samen_core/lib/samen/automation/advance.ex
+index ade15643..98a3620a 100644
+--- a/samen_core/lib/samen/automation/advance.ex
++++ b/samen_core/lib/samen/automation/advance.ex
+@@ -199,7 +199,7 @@ defmodule Samen.Automation.Advance do
+   defp with_org(error, _run), do: error
+ 
+   defp waits(state, opts) when state in @open, do: Map.merge(@waits, Map.new(opts[:waits] || %{}))
+-  defp waits(_ended, _opts), do: @waits
++  defp waits(_ended, opts), do: Map.merge(@waits, Map.new(opts[:waits] || %{}))
+ 
+   defp record(%{transition: transition}, run, moved, move) do
+     transition

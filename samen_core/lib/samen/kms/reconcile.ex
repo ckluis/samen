@@ -61,6 +61,7 @@ defmodule Samen.Kms.Reconcile do
   alias Samen.Erasure.Report
   alias Samen.Kms.AfterRestore
   alias Samen.Kms
+  alias Samen.Kms.StoreWords
   alias Samen.Reveal.Grants
   alias Samen.Vault
   alias Samen.Vault.VaultRow
@@ -487,11 +488,12 @@ defmodule Samen.Kms.Reconcile do
 
     done = Enum.reverse(done)
 
-    # the keys are already destroyed: an audit that cannot be written is loud, not a reason to hide the shreds
+    # an audit that cannot be written is loud: in a store outside the database the keys are destroyed all the same, in one
+    # that is part of it the transaction takes the shreds back
     if done != [] do
       case audit(repo, "keys_reshredded", done) do
         {:ok, _} -> :ok
-        {:error, reason} -> raise "the keys of #{length(done)} subject(s) were shredded but the audit event could not be written: #{inspect(reason)}"
+        {:error, reason} -> raise "the keys of #{length(done)} subject(s) #{unaudited()}: #{inspect(reason)}"
       end
     end
 
@@ -501,6 +503,12 @@ defmodule Samen.Kms.Reconcile do
       {id, reason} when done != [] -> {:commit_then_error, {:shred_failed, id, reason, done}}
       {id, reason} -> {:error, {:shred_failed, id, reason, done}}
     end
+  end
+
+  defp unaudited do
+    if StoreWords.of().shred_rolls_back?,
+      do: "were not shredded, because the audit event could not be written; nothing was changed",
+      else: "were shredded but the audit event could not be written"
   end
 
   # The writers act on a store this database is bound to, or on an adapter that has no identity to bind to. While the
@@ -565,12 +573,22 @@ defmodule Samen.Kms.Reconcile do
   # Returns the exit code: 0, or 1 when nothing was done because the count or the digest was missing or was not the
   # computed one (the refusal prints the computed number, digest, ids and the exact command to run).
   @doc false
-  @spec command(:report | :accept_lost_keys | :reshred | :bind | :after_restore | :erasure_list, [String.t()], io(), keyword()) :: 0 | 1
+  @spec command(:report | :accept_lost_keys | :reshred | :bind | :after_restore | :erasure_list | :rotation | :import | :export, [String.t()], io(), keyword()) :: 0 | 1
   def command(task, argv, io, opts \\ [])
 
   def command(task, argv, io, opts) when task in [:after_restore, :erasure_list] do
     repo = Keyword.get(opts, :repo) || Application.fetch_env!(:samen_core, :vault_repo)
     AfterRestore.command(task, argv, io, Keyword.put(opts, :repo, repo))
+  end
+
+  def command(task, argv, io, opts) when task in [:import, :export] do
+    repo = Keyword.get(opts, :repo) || Application.fetch_env!(:samen_core, :vault_repo)
+    Samen.Kms.Move.Command.run(task, argv, io, Keyword.put(opts, :repo, repo))
+  end
+
+  def command(:rotation, argv, io, opts) do
+    repo = Keyword.get(opts, :repo) || Application.fetch_env!(:samen_core, :vault_repo)
+    Samen.Kms.Rotation.Command.run(argv, io, Keyword.put(opts, :repo, repo))
   end
 
   def command(task, argv, io, opts) do
@@ -665,7 +683,7 @@ defmodule Samen.Kms.Reconcile do
   end
 
   defp finish_bind({:error, {:mismatch, %{database: db, store: store}}}, io, _opts) do
-    io.err.("refused: this database is bound to the key store #{Samen.Kms.Binding.short(db)}; this key directory is the key store #{Samen.Kms.Binding.short(store)}; " <> Samen.Kms.Binding.remedy())
+    io.err.("refused: this database is bound to the key store #{Samen.Kms.Binding.short(db)}; this #{StoreWords.of().noun} is the key store #{Samen.Kms.Binding.short(store)}; " <> Samen.Kms.Binding.remedy())
     1
   end
 
@@ -741,7 +759,7 @@ defmodule Samen.Kms.Reconcile do
   end
 
   def finish(task, {:error, :store_holds_no_key}, io, opts) do
-    io.err.("refused: this key store holds no key of this database (the key directory is another database's, or every key is lost for good); nothing was changed")
+    io.err.("refused: this key store holds no key of this database (the #{StoreWords.of().noun} is another database's, or every key is lost for good); nothing was changed")
 
     if task == :accept_lost_keys do
       {n, digest, _ids} = computed_for(task, report(opts[:repo], opts))
@@ -804,6 +822,15 @@ defmodule Samen.Kms.Reconcile do
     end
   end
 
+  @doc false
+  # The same for a command that is a task of the framework (`mix samen.kms.<task>`) and not of the app.
+  @spec framework_line(atom(), [String.t()], keyword()) :: String.t()
+  def framework_line(task, args, opts) do
+    if Keyword.get(opts, :form, :mix) == :release,
+      do: command_line(task, nil, nil, opts, args),
+      else: Enum.join(["mix samen.kms.#{task}" | Enum.map(args, &shell_word/1)], " ")
+  end
+
   # `<n>` and `<digest>` are the places a message leaves for the reader; anything else outside the plain characters is quoted
   defp shell_word(word) do
     if word =~ ~r/\A(?:<\w+>|[\w.,:\/=@%+-]+)\z/, do: word, else: "'" <> String.replace(word, "'", "'\\''") <> "'"
@@ -830,11 +857,11 @@ defmodule Samen.Kms.Reconcile do
     end
 
     if report.store_proof == :foreign do
-      io.out.("a key this store holds for a live subject does not decrypt this database's value: this is another database's key store, not this database's (check SAMEN_KMS_KEY_DIR)")
+      io.out.("a key this store holds for a live subject does not decrypt this database's value: this is another database's key store, not this database's (#{StoreWords.of().check})")
     end
 
     if report.store_proof == :none do
-      io.out.("this key store holds no key of this database: either the key directory is another database's (check SAMEN_KMS_KEY_DIR first) or every key is lost for good")
+      io.out.("this key store holds no key of this database: either the #{StoreWords.of().noun} is another database's (#{StoreWords.of().check} first) or every key is lost for good")
 
       if report.lost != [],
         do: io.out.("  if every key is lost for good, record the total loss with: " <> command_line(:accept_lost_keys, length(report.lost), report.lost_digest, opts, ["--store-holds-no-key"]))

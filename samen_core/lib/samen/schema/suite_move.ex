@@ -1,0 +1,241 @@
+defmodule Samen.Schema.SuiteMove do
+  @moduledoc """
+  How a schema step moves suites of the framework (`Samen.Suite`, ADR-058) into the `samen` component: it takes over the tables an
+  app already has under its own names, or creates them for an app that has none, and records which names they carry.
+
+  The step (`Samen.Schema.V02`) says what the tables are, by ROLE and never by name: `{file}_filename` is the column of the
+  resource `file`, whatever abbrev this app gives it. `render/2` puts the app's abbrevs in. The committed shape
+  (`priv/samen/schema/v02.json`) is written the same way.
+
+  ## What `up/3` does, for each suite the app lists and the database has not recorded
+
+    1. The tables are all there and match the shape: nothing is changed.
+    2. They match except for lookup indexes the step can build: it builds them, in the migration's transaction.
+    3. None is there and the app names no former module: it creates them, with their catalog rows.
+    4. Anything else is refused, with the list. So is a map that names a former module whose tables are not there.
+
+  Then it records the origin of the group and the names of the suite, and `tam_resource` names the framework's module.
+
+  ## Building an index on a live table
+
+  A build inside the transaction blocks writes to that one table until it ends. The step waits 5 seconds for each lock and then
+  fails, changing nothing. It refuses a table with more rows than `config :samen_core, :schema_index_row_limit` (one million),
+  and prints the `CREATE INDEX CONCURRENTLY` to run first; the next run finds the index. A unique index is built only when no two
+  rows share its columns: otherwise the step lists them. It deletes no row.
+
+  ## What the app added to these tables itself
+
+  An index, a trigger or a column the framework does not know is a difference, and refused. The app declares the ones it wants:
+
+      config :samen_core, :schema_extras, %{"mfl_file" => ["mfl_file_search_gin_idx", "mfl_file_search_vector_trg"]}
+
+  A declared one is listed and left alone. A unique index, and a column the framework's inserts would have to fill, stay refused.
+  """
+
+  alias Samen.Schema.{Adopt, Ctx, Rollback, Version}
+  alias Samen.Suite.Names
+
+  @type suites :: keyword(module())
+
+  @typedoc "One index of a step, by role: `late?` says that the step may build it on a table that lacks it."
+  @type index :: %{role: atom(), name: String.t(), columns: [String.t()], unique?: boolean(), where: String.t() | nil, late?: boolean()}
+
+  @row_limit 1_000_000
+  @listed_duplicates 20
+
+  # ---------------------------------------------------------------------------
+  # Names
+
+  @doc "`template` (text, or a shape as nested maps and lists) with each `{role}` replaced by its abbrev."
+  @spec render(term(), %{atom() => String.t()}) :: term()
+  def render(template, prefixes) when is_binary(template),
+    do: Enum.reduce(prefixes, template, fn {role, prefix}, text -> String.replace(text, "{#{role}}", prefix) end)
+
+  def render(template, prefixes) when is_map(template), do: Map.new(template, fn {key, value} -> {render(key, prefixes), render(value, prefixes)} end)
+  def render(template, prefixes) when is_list(template), do: Enum.map(template, &render(&1, prefixes))
+  def render(template, _prefixes), do: template
+
+  @doc "The tables of `suite` in this app."
+  @spec tables(module()) :: [String.t()]
+  def tables(suite), do: for(module <- modules(suite), do: Samen.Catalog.table_name(module))
+
+  defp modules(suite), do: for({role, _} <- suite.__samen_suite__().defaults, do: Names.resource_module(suite, role))
+
+  @doc "Those of `suites` that this app lists."
+  @spec listed(suites()) :: suites()
+  def listed(suites) do
+    running = Names.suites()
+    Enum.filter(suites, fn {_group, suite} -> suite in running end)
+  end
+
+  @doc "Those of `suites` whose names `component` has not recorded in `repo`."
+  @spec unrecorded(suites(), module(), String.t()) :: suites()
+  def unrecorded(suites, repo, component) do
+    recorded = if suites == [], do: %{}, else: Version.names(repo, component)
+    Enum.reject(suites, fn {_group, suite} -> Map.has_key?(recorded, inspect(suite)) end)
+  end
+
+  # ---------------------------------------------------------------------------
+  # Plan
+
+  @doc "What `up/3` would do with `suite`, without changing anything."
+  @spec plan(Ctx.t(), {atom(), module()}, module()) :: Adopt.plan()
+  def plan(%Ctx{} = ctx, {group, suite}, step) do
+    entry = suite.__samen_suite__()
+    tables = tables(suite)
+    late = for index <- step.indexes(group), index.late?, do: render_index(index, entry.prefixes)
+    ctx = with_names(ctx, group, entry, step)
+
+    case invalid_indexes(ctx, tables) || Adopt.plan(ctx, tables, [missing_indexes(late)]) do
+      :create when entry.adopted_from != nil ->
+        absent = for table <- tables, do: %{table: table, kind: :table, name: nil, expected: :present, actual: :absent}
+        {:refuse, "#{inspect(suite)} (the config says its tables came from #{inspect(entry.adopted_from)}, and none is here)", absent}
+
+      {:converge, _variant, differences, _notes} = converge ->
+        wanted = for %{name: name} <- differences, index <- late, index.name == name, do: index
+
+        case Enum.flat_map(wanted, &blockers(ctx, &1)) do
+          [] -> converge
+          blockers -> {:refuse, Enum.join(tables, ", "), blockers}
+        end
+
+      plan ->
+        plan
+    end
+  end
+
+  # what a `CREATE INDEX CONCURRENTLY` that failed leaves behind: the catalog shows the index, and it enforces and serves nothing
+  defp invalid_indexes(ctx, tables) do
+    %{rows: rows} =
+      ctx.repo.query!(
+        """
+        SELECT t.relname, i.relname FROM pg_index x JOIN pg_class i ON i.oid = x.indexrelid JOIN pg_class t ON t.oid = x.indrelid
+        WHERE NOT x.indisvalid AND t.relnamespace = current_schema()::regnamespace AND t.relname = ANY($1) ORDER BY 1, 2
+        """,
+        [tables]
+      )
+
+    case for([table, name] <- rows, do: %{table: table, kind: :invalid_index, name: name, expected: :valid, actual: :invalid}) do
+      [] -> nil
+      invalid -> {:refuse, Enum.join(tables, ", "), invalid}
+    end
+  end
+
+  defp with_names(ctx, group, entry, step) do
+    %{ctx | snapshot: render(step.shape(group), entry.prefixes), extras: Application.get_env(:samen_core, :schema_extras, %{})}
+  end
+
+  # the shape without some of the lookup indexes: what the older migrations of an app built
+  defp missing_indexes(late) do
+    names = Enum.map(late, & &1.name)
+
+    %{
+      name: "without_lookup_indexes",
+      fingerprint: fn differences -> Enum.all?(differences, &(&1.kind == :index and &1.actual == :absent and &1.name in names)) end,
+      converge: fn _ctx -> Enum.map(late, &index_sql(&1, "IF NOT EXISTS ")) end
+    }
+  end
+
+  defp blockers(ctx, index) do
+    limit = Application.get_env(:samen_core, :schema_index_row_limit, @row_limit)
+    %{rows: [[rows]]} = ctx.repo.query!("SELECT count(*) FROM (SELECT 1 FROM #{index.table} LIMIT #{limit + 1}) counted")
+
+    large =
+      if rows > limit,
+        do: [%{table: index.table, kind: :too_large, name: index.name, expected: limit, actual: index_sql(index, "CONCURRENTLY IF NOT EXISTS ")}],
+        else: []
+
+    large ++ duplicates(ctx, index)
+  end
+
+  defp duplicates(_ctx, %{unique?: false}), do: []
+
+  # Postgres counts two NULLs as different, so a row with a NULL in these columns is no duplicate
+  defp duplicates(ctx, index) do
+    columns = Enum.join(index.columns, ", ")
+    filled = Enum.map_join(index.columns, " AND ", &(&1 <> " IS NOT NULL"))
+    texts = Enum.map_join(index.columns, ", ", &(&1 <> "::text"))
+
+    %{rows: rows} =
+      ctx.repo.query!("""
+      SELECT ARRAY[#{texts}], count(*), count(*) OVER ()
+      FROM #{index.table} WHERE #{filled}
+      GROUP BY #{columns} HAVING count(*) > 1 ORDER BY 1 LIMIT #{@listed_duplicates}
+      """)
+
+    case rows do
+      [] -> []
+      [[_, _, sets] | _] -> [%{table: index.table, kind: :duplicates, name: index.name, expected: index.columns, actual: %{sets: sets, rows: for([v, n, _] <- rows, do: {v, n})}}]
+    end
+  end
+
+  # ---------------------------------------------------------------------------
+  # Up and down
+
+  @doc "Move `suites` (`[group: suite]`) with what `step` defines; the ones already recorded are left alone."
+  @spec up(Ctx.t(), suites(), module()) :: {:ok, [String.t()]}
+  def up(%Ctx{} = ctx, suites, step) do
+    case unrecorded(suites, ctx.repo, ctx.component) do
+      [] ->
+        {:ok, []}
+
+      suites ->
+        Ecto.Migration.execute("SET LOCAL lock_timeout = '5s'")
+        {:ok, Enum.flat_map(suites, &move(ctx, &1, step))}
+    end
+  end
+
+  defp move(ctx, {group, suite} = entry, step) do
+    prefixes = suite.__samen_suite__().prefixes
+    plan = plan(ctx, entry, step)
+
+    {origin, notes} =
+      Adopt.apply_plan(with_names(ctx, group, suite.__samen_suite__(), step), tables(suite), plan, fn -> create(ctx, group, suite, prefixes, step) end)
+
+    release = to_string(Application.spec(:samen_core, :vsn))
+    Ecto.Migration.execute(Version.record_groups_sql(ctx.component, %{Atom.to_string(group) => Atom.to_string(origin)}, release))
+    for sql <- Names.record_sql(ctx.component, suite), do: Ecto.Migration.execute(sql)
+    notes
+  end
+
+  defp create(ctx, group, suite, prefixes, step) do
+    for sql <- step.create_sql(group), do: Ecto.Migration.execute(render(sql, prefixes))
+    for index <- step.indexes(group), do: Ecto.Migration.execute(index |> render_index(prefixes) |> index_sql(""))
+    Samen.Migration.__catalog_sync__(ctx.caller, modules(suite), [])
+  end
+
+  @doc """
+  The reverse, for the suites `component` has recorded: a created group is dropped under the rules of `Samen.Schema.Rollback`, an
+  adopted one keeps its tables and the indexes the step built; `tam_resource` names the app's module again, and the record goes.
+  """
+  @spec down(Ctx.t(), suites()) :: :ok
+  def down(%Ctx{} = ctx, suites) do
+    moved = suites -- unrecorded(suites, ctx.repo, ctx.component)
+    created = Rollback.created!(ctx, for({group, suite} <- moved, do: {group, tables(suite)}))
+
+    for {group, tables} <- created do
+      Samen.Migration.__catalog_sync_down__(modules(moved[group]), [])
+      for table <- Enum.reverse(tables), do: Ecto.Migration.execute("DROP TABLE #{table}")
+    end
+
+    for {_group, suite} <- moved, sql <- Names.forget_sql(ctx.component, suite), do: Ecto.Migration.execute(sql)
+    if moved != [], do: Ecto.Migration.execute(Version.forget_groups_sql(ctx.component, Enum.map(Keyword.keys(moved), &Atom.to_string/1)))
+    :ok
+  end
+
+  # ---------------------------------------------------------------------------
+  # Indexes
+
+  defp render_index(index, prefixes) do
+    index
+    |> Map.take([:name, :columns, :where, :table])
+    |> render(prefixes)
+    |> then(&Map.merge(index, &1))
+  end
+
+  defp index_sql(index, option) do
+    unique = if index.unique?, do: "UNIQUE ", else: ""
+    where = if index.where, do: " WHERE " <> index.where, else: ""
+    "CREATE #{unique}INDEX #{option}#{index.name} ON #{index.table} (#{Enum.join(index.columns, ", ")})#{where}"
+  end
+end

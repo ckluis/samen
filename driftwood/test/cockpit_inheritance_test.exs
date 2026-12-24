@@ -183,7 +183,7 @@ defmodule Driftwood.CockpitInheritanceTest do
 
   describe "5 — flag engine fields on the mounted fff resource (B5 inheritance)" do
     test "target_rules/variants exist physically and the engine runs over an fff row" do
-      flag_resource = Driftwood.Primitives.FeatureFlag
+      flag_resource = Samen.Scopes.Primitives.FeatureFlag
       assert Ash.Resource.Info.attribute(flag_resource, :target_rules)
       assert Ash.Resource.Info.attribute(flag_resource, :variants)
       assert AshPostgres.DataLayer.Info.table(flag_resource) == "fff_feature_flag"

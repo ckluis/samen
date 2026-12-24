@@ -76,7 +76,7 @@ defmodule Samen.Kms.StoreCheckTest do
   test "a database without the store is said to be without it, and tables without a version row are a finding" do
     finding("DELETE FROM samen_schema_version WHERE sch_component = 'samen_kms_store'", "has no row for samen_kms_store")
 
-    Repo.query!("DROP TABLE kms_subject_key, kms_key_version, kms_store_state")
+    Repo.query!("DROP TABLE " <> Enum.join(Samen.Kms.StoreSchema.tables(), ", "))
     assert StoreCheck.run(Repo, resources()) == :not_installed
     assert ExUnit.CaptureIO.capture_io(fn -> assert KmsStore.check(Repo, resources()) == [] end) =~ "not installed"
   end

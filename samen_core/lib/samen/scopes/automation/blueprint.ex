@@ -105,15 +105,15 @@ defmodule Samen.Scopes.Automation.Blueprint do
           attribute(:conditions, {:array, :map}, public?: true, default: [])
           attribute(:actions, {:array, :map}, public?: true, default: [])
 
-          # The step form (ADR-061). No action accepts it until the engine runs steps (ADR-061 §5).
+          # What the workflow does (ADR-061). `actions` above mirrors it for the release before; `Steps.Save` writes both.
           attribute(:steps, {:array, :map},
             public?: true,
-            description: "The steps of the workflow, each with its outcomes and where they lead; empty while it is a list of actions."
+            description: "The steps of the workflow, each with its outcomes and where they lead; empty while it has no step form."
           )
 
           attribute(:steps_from_digest, :string,
             public?: true,
-            description: "The digest of the actions, conditions and resource the steps were converted from."
+            description: "The digest of the actions, conditions and resource that stood beside the steps when they were written."
           )
 
           # The execution principal (§4.5) — a bounded id, not a subject reference.
@@ -153,6 +153,8 @@ defmodule Samen.Scopes.Automation.Blueprint do
         end
 
         changes do
+          # ADR-061 §5: a save writes the steps and the list of actions that mirrors them.
+          change(Samen.Automation.Steps.Save, on: [:create, :update], where: [action_is([:create, :update])])
           change(Samen.Automation.WebhookSecretGenerate, on: [:create])
           # ADR-039 §4.1: a schedule that is saved gets its next time.
           change(Samen.Automation.ScheduleArm, on: [:create, :update], where: [action_is([:create, :update])])
@@ -176,6 +178,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
               :next_fire_at,
               :conditions,
               :actions,
+              :steps,
               :owner_id
             ])
           end
@@ -198,6 +201,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
               :next_fire_at,
               :conditions,
               :actions,
+              :steps,
               :owner_id
             ])
 
@@ -741,7 +745,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
   # already hold). State machine (ADR-037 §5.8's OTHER targeted new-resource
   # use, alongside Escalation): `queued -> running -> succeeded | failed |
   # skipped`. Written EXCLUSIVELY by the kernel pipeline
-  # (`Samen.Automation.RunRecord`, called from `RunWorker`/`DispatchWorker`/
+  # (`Samen.Automation.RunRecord`, called from `Engine`/`DispatchWorker`/
   # `Breaker`) — never a tenant or operator UI write; both planes only READ it
   # (tenant: per-workflow run list, T118; operator: the health view, T42).
   # ---------------------------------------------------------------------------
@@ -794,6 +798,8 @@ defmodule Samen.Scopes.Automation.Blueprint do
             # conditions_unmet — decided BEFORE any action ever fires) or, in
             # principle, from :running (kept for forward-compat; unused today).
             transition(:finalize, from: [:queued, :running], to: :skipped)
+            # One move of a run through its steps (`Samen.Automation.Advance`, ADR-061 §6).
+            transition(:advance, from: [:queued, :running, :waiting], to: [:running, :waiting, :succeeded, :failed, :cancelled])
           end
         end
 
@@ -847,72 +853,9 @@ defmodule Samen.Scopes.Automation.Blueprint do
           attribute(:finished_at, :utc_datetime, public?: true)
           attribute(:duration_ms, :integer, public?: true)
 
-          # The bounded skip-reason set (ADR-039 §8.1) + the closed set of
-          # fire-time action error kinds (ADR-039 §5.2's 8 actions +
-          # `Compile.ActionStep`'s own `:unknown_action_kind`/`:raised`) +
-          # `:action_failed`/`:internal_error` generic fallbacks. A CLOSED
-          # enum, matching every other bounded column here — never a
-          # freeform/inspected error string (`Samen.Automation.RunRecord`
-          # enforces the same closed set defensively at the persistence
-          # boundary so an unrecognized value degrades to `:action_failed`
-          # rather than being rejected/lost).
-          attribute(:error_kind, :atom,
-            public?: true,
-            constraints: [
-              one_of: [
-                # Skip reasons (§8.1).
-                :conditions_unmet,
-                :invalid_conditions,
-                :killed,
-                :loop,
-                :depth_exceeded,
-                :rate_tripped,
-                :owner_unavailable,
-                # Generic fired-but-failed buckets.
-                :action_failed,
-                :internal_error,
-                :raised,
-                :unknown_action_kind,
-                # The 8 actions' fire-time error kinds (ADR-039 §5.2/§5.3).
-                :adapter_unconfigured,
-                :escalate_unwired,
-                :https_required,
-                :invalid_assigns,
-                :invalid_at_attribute,
-                :invalid_attribute,
-                :invalid_attrs,
-                :invalid_chain,
-                :invalid_config,
-                :invalid_deadline_minutes,
-                :invalid_event_type,
-                :invalid_include,
-                :invalid_offset_minutes,
-                :invalid_recipient,
-                :invalid_schedule,
-                :invalid_scheme,
-                :invalid_tag,
-                :invalid_template_key,
-                :invalid_to,
-                :invalid_url,
-                :invalid_user_id,
-                :missing_resource_key,
-                :missing_schedule,
-                :no_automation_module,
-                :no_recipient,
-                :no_subject_record,
-                :no_tag_surface,
-                :no_webhook_secret,
-                :not_found,
-                :nxdomain,
-                :reminder_unwired,
-                :ssrf_blocked,
-                :suppressed,
-                :unauthorized,
-                :unknown_resource,
-                :write_failed
-              ]
-            ]
-          )
+          # Why the run was skipped or failed (ADR-039 §8.1): one of a CLOSED set, never an error text. The set and what
+          # is stored for a value outside it live in `Samen.Automation.ErrorKind`.
+          attribute(:error_kind, :atom, public?: true, constraints: [one_of: Samen.Automation.ErrorKind.all()])
 
           # Pre-declare the AshStateMachine state attribute (the Escalation
           # precedent) so AbbrevStorage prefixes its physical column.
@@ -921,7 +864,40 @@ defmodule Samen.Scopes.Automation.Blueprint do
             default: :queued,
             public?: true,
             writable?: false,
-            constraints: [one_of: [:queued, :running, :succeeded, :failed, :skipped]]
+            constraints: [one_of: Samen.Automation.Advance.states()]
+          )
+
+          # Where the run is among its steps, and what it waits for (ADR-061 §6). Ids, step keys, times and closed lists.
+          attribute(:current_step, :string, public?: true, description: "The key of the step the run is at; empty before its first step.")
+          attribute(:step_seq, :integer, public?: true, allow_nil?: false, default: 0, description: "How many moves the run has made.")
+          attribute(:wake_at, :utc_datetime, public?: true, description: "When a waiting run goes on by itself.")
+          attribute(:lease_until, :utc_datetime, public?: true, description: "Until when the step that is running counts as alive.")
+          attribute(:held_at, :utc_datetime, public?: true, description: "Since when the run is held because its workflow is stopped.")
+          attribute(:chain, {:array, :string}, public?: true, default: [], description: "The workflows whose writes led to this run, oldest first.")
+          attribute(:started_by, :uuid, public?: true, description: "The person who started the run by hand.")
+          attribute(:assignee_id, :uuid, public?: true, description: "The person the current step waits for.")
+
+          attribute(:assignee_role, :atom,
+            public?: true,
+            constraints: [one_of: [:member, :admin, :owner]],
+            description: "The role whose holders the current step waits for."
+          )
+
+          attribute(:wait_resource, :string, public?: true, description: "The kind of record whose event the current step waits for.")
+          attribute(:wait_record_id, :uuid, public?: true, description: "The record whose event the current step waits for.")
+
+          attribute(:wait_event, :atom,
+            public?: true,
+            constraints: [one_of: [:created, :updated, :destroyed]],
+            description: "The event the current step waits for."
+          )
+
+          attribute(:open_key, :string, public?: true, description: "Set while the run is open and its workflow allows one open run for each record.")
+
+          attribute(:parked_state, :atom,
+            public?: true,
+            constraints: [one_of: Samen.Automation.Advance.states()],
+            description: "The state of the run before it was parked for an earlier release."
           )
         end
 
@@ -964,6 +940,14 @@ defmodule Samen.Scopes.Automation.Blueprint do
             change(transition_state(:running))
           end
 
+          # The step a run has moved to begins (`Samen.Automation.RunRecord.begin_step/2`): one job gives it its lease.
+          update :begin_step do
+            accept([:lease_until])
+            require_atomic?(false)
+            change(Samen.Automation.RunStateGuard)
+            change({Samen.Automation.RunStateGuard, unbegun: true})
+          end
+
           # Terminal transition — target state is data-dependent (succeeded /
           # failed / skipped), so this uses the RUNTIME
           # `AshStateMachine.transition_state/2` function via
@@ -980,18 +964,125 @@ defmodule Samen.Scopes.Automation.Blueprint do
 
             change(Samen.Automation.RunFinalize)
           end
+
+          # One move (ADR-061 §6), only from the state and the number of moves the caller saw. Called by
+          # `Samen.Automation.Advance`, which writes the history row, the audit entry and the next job in the same
+          # transaction.
+          update :advance do
+            accept([
+              :current_step,
+              :outcome,
+              :error_kind,
+              :wake_at,
+              :lease_until,
+              :assignee_id,
+              :assignee_role,
+              :wait_resource,
+              :wait_record_id,
+              :wait_event
+            ])
+
+            require_atomic?(false)
+            argument(:seq, :integer, allow_nil?: false)
+            argument(:to, :atom, allow_nil?: false, constraints: [one_of: [:running, :waiting, :succeeded, :failed, :cancelled]])
+            change(Samen.Automation.RunMove)
+          end
         end
 
         identities do
           identity(:unique_dispatch_key, [:dispatch_key])
+          identity(:unique_open_key, [:open_key])
         end
 
         policies do
           # Written EXCLUSIVELY by the kernel pipeline via authorize?: false
-          # (RunRecord/RunWorker/DispatchWorker/Breaker) — never a public write
+          # (RunRecord/Engine/DispatchWorker/Breaker) — never a public write
           # surface. Reads are org-scoped for both planes that consume this log.
           # No actor writes it (the bypass this replaces let every actor create and update run rows).
           policy action_type([:create, :update]) do
+            forbid_if(always())
+          end
+
+          policy action_type(:read) do
+            authorize_if(Samen.Policy.OrgScope)
+          end
+        end
+      end
+    end
+  end
+
+  @doc """
+  Define `Automation.Transition`, the history of the runs: one row for each move (ADR-061 §6). Ids, step keys, times and
+  closed lists; no personal data. A row is written by `Samen.Automation.Advance` and never changed: the resource has no
+  update and no delete action, and `Samen.Automation.Migration.add_run_states/3` makes the database refuse an update.
+  """
+  defmacro define_transition(module, otp_app, domain, repo, abbrev) do
+    quote do
+      defmodule unquote(module) do
+        @moduledoc "Automation.Transition: one move of a workflow run (ADR-061 §6), append-only. No personal data by schema."
+        use Samen.Resource,
+          otp_app: unquote(otp_app),
+          domain: unquote(domain),
+          data_layer: AshPostgres.DataLayer,
+          authorizers: [Ash.Policy.Authorizer],
+          abbrev: unquote(abbrev)
+
+        postgres do
+          table("#{unquote(abbrev)}_transition")
+          repo(unquote(repo))
+        end
+
+        resource do
+          description("The history of the workflow runs: one row for each move of a run from step to step.")
+        end
+
+        attributes do
+          attribute(:run_id, :uuid, public?: true, allow_nil?: false, description: "The run that moved.")
+          attribute(:seq, :integer, public?: true, allow_nil?: false, description: "The number of the move within its run, from 1.")
+
+          attribute(:from_state, :atom,
+            public?: true,
+            allow_nil?: false,
+            constraints: [one_of: Samen.Automation.Advance.states()],
+            description: "The state of the run before the move."
+          )
+
+          attribute(:to_state, :atom,
+            public?: true,
+            allow_nil?: false,
+            constraints: [one_of: Samen.Automation.Advance.states()],
+            description: "The state of the run after the move."
+          )
+
+          attribute(:from_step, :string, public?: true, description: "The key of the step the run left; empty for the start.")
+          attribute(:to_step, :string, public?: true, description: "The key of the step the run went to; empty for the end.")
+          attribute(:outcome, :string, public?: true, allow_nil?: false, description: "The outcome that led there: the key of an outcome of the step, or start.")
+
+          attribute(:cause, :atom,
+            public?: true,
+            allow_nil?: false,
+            constraints: [one_of: Samen.Automation.Advance.causes()],
+            description: "What moved the run: a person, the time, an event on a record, or the engine."
+          )
+
+          attribute(:actor_id, :uuid, public?: true, description: "The person who moved the run, when one did.")
+        end
+
+        actions do
+          defaults([:read])
+
+          create :record do
+            accept([:org_id, :run_id, :seq, :from_state, :to_state, :from_step, :to_step, :outcome, :cause, :actor_id])
+          end
+        end
+
+        identities do
+          identity(:unique_run_seq, [:run_id, :seq])
+        end
+
+        policies do
+          # Written by `Samen.Automation.Advance` alone; no actor writes the history.
+          policy action_type(:create) do
             forbid_if(always())
           end
 

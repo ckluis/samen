@@ -89,6 +89,29 @@
                 ],
                 "x-samen-delivery": "masked",
                 "x-samen-pii": true
+              },
+              "x_club": {
+                "description": "Club card, a field of the operator's own",
+                "enum": [
+                  "gold",
+                  "silver",
+                  null
+                ],
+                "title": "Club card",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "x_passport": {
+                "description": "Passport number, a field of the operator's own Protected personal data: masked. A response leaves it out unless the key may read it.",
+                "title": "Passport number",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "x-samen-delivery": "masked",
+                "x-samen-pii": true
               }
             },
             "type": "object"
@@ -364,7 +387,7 @@
             }
           },
           {
-            "description": "Comma-separated fields; a leading - reverses the order. Fields: active, display_name, id.",
+            "description": "Comma-separated fields; a leading - reverses the order. Fields: active, display_name, id, x_club.",
             "in": "query",
             "name": "sort",
             "required": false,

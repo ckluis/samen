@@ -1,0 +1,19 @@
+# SABOTAGE: two emails of one run have the same id, so a provider drops the second
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/engine_corpus_test.exs
+# MUST_FAIL: no two emails of a workflow share an id
+diff --git a/samen_core/lib/samen/automation/actions/send_email.ex b/samen_core/lib/samen/automation/actions/send_email.ex
+index 0364f228..88803c12 100644
+--- a/samen_core/lib/samen/automation/actions/send_email.ex
++++ b/samen_core/lib/samen/automation/actions/send_email.ex
+@@ -89,7 +89,7 @@ defmodule Samen.Automation.Actions.SendEmail do
+ 
+   defp send_id(%Context{workflow_id: workflow_id, event_id: event_id, action_index: index, visit: visit}) do
+     <<a::48, _version::4, b::12, _variant::2, c::62, _rest::binary>> =
+-      :crypto.hash(:sha256, ["send_email", 0, to_string(workflow_id), 0, to_string(event_id), 0, to_string(index || 0)] ++ visit_key(visit))
++      :crypto.hash(:sha256, ["send_email", 0, to_string(workflow_id), 0, to_string(event_id), 0, to_string(index && 0)] ++ visit_key(visit))
+ 
+     {:ok, uuid} = Ecto.UUID.load(<<a::48, 8::4, b::12, 2::2, c::62>>)
+     uuid

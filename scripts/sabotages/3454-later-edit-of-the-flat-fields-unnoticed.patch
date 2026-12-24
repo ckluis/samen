@@ -5,15 +5,15 @@
 # TEST_FILES: test/automation/steps_test.exs
 # MUST_FAIL: the digest of the flat fields tells a later edit from the version that was converted
 diff --git a/samen_core/lib/samen/automation/steps.ex b/samen_core/lib/samen/automation/steps.ex
-index 3e64ae42..69e6d8dd 100644
+index a51514aa..2c1f27b6 100644
 --- a/samen_core/lib/samen/automation/steps.ex
 +++ b/samen_core/lib/samen/automation/steps.ex
-@@ -60,7 +60,7 @@ defmodule Samen.Automation.Steps do
+@@ -125,7 +125,7 @@ defmodule Samen.Automation.Steps do
    stored one, its flat fields were written after the conversion, and they are the newer ones.
    """
    @spec flat_digest(map()) :: String.t()
--  def flat_digest(workflow), do: workflow |> Definition.snapshot() |> Definition.digest()
-+  def flat_digest(workflow), do: workflow |> Definition.snapshot() |> Map.delete("actions") |> Definition.digest()
+-  def flat_digest(workflow), do: workflow |> Definition.flat() |> Definition.digest()
++  def flat_digest(workflow), do: workflow |> Definition.flat() |> Map.delete("actions") |> Definition.digest()
  
    defp only_step(actions) do
      %{

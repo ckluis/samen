@@ -33,7 +33,8 @@ config :driftwood,
     Driftwood.Aggregate,
     Driftwood.Operator,
     Driftwood.Chat,
-    Driftwood.Primitives,
+    Samen.Scopes.Approvals,
+    Samen.Scopes.Primitives,
     Driftwood.Analytics,
     Driftwood.Automation,
     # T155 (ADR-043 §6.3): adopt the reusable AI-plane domain (Samen.AI.Prompt +
@@ -64,7 +65,8 @@ config :samen_core, :host_domains, [
   Driftwood.Aggregate,
   Driftwood.Operator,
   Driftwood.Chat,
-  Driftwood.Primitives,
+  Samen.Scopes.Approvals,
+  Samen.Scopes.Primitives,
   Driftwood.Analytics,
   Driftwood.Automation,
   # T155 — verifiers must scan the mounted AI-plane resources too.
@@ -72,6 +74,17 @@ config :samen_core, :host_domains, [
   # ADR-052 P2 — and the mounted replay capture resources.
   Samen.Replay.Domain
 ]
+
+# ADR-058: the tables of Primitives and Approvals came from this app's own mounts, and keep their names. This map says which of the
+# framework's resources has which abbrev; a router or a stored name that says `Driftwood.Primitives` still means the suite.
+config :samen_core, Samen.Scopes.Primitives,
+  adopted_from: Driftwood.Primitives,
+  prefixes: [notification: "fnt", notification_preference: "fnp", file: "ffl", search_index: "fsh", webhook: "fwh", feature_flag: "fff"]
+
+config :samen_core, Samen.Scopes.Approvals, adopted_from: Driftwood.Approvals, prefixes: [approval: "fap"]
+
+# Driftwood's own full-text search on the file table: the framework lists these two and leaves them alone.
+config :samen_core, :schema_extras, %{"ffl_file" => ["ffl_file_search_gin_idx", "ffl_file_search_vector_trg"]}
 
 # The routes anybody may open, each with its reason (`mix samen.verify.routes`; every other route needs a gate).
 config :samen_core, :public_routes, %{
@@ -88,8 +101,8 @@ config :samen_core, :public_routes, %{
 # id-only envelopes (Invariant N1); each inbox subscriber re-reads per its OWN scope,
 # so masking survives the realtime path by construction.
 config :samen_core, Samen.Notifications.Engine,
-  notification_module: Driftwood.Primitives.Notification,
-  preference_module: Driftwood.Primitives.NotificationPreference,
+  notification_module: Samen.Scopes.Primitives.Notification,
+  preference_module: Samen.Scopes.Primitives.NotificationPreference,
   repo: Driftwood.Repo,
   broadcaster: Samen.Web.Notifications.PubSubBroadcaster
 
@@ -302,13 +315,12 @@ config :samen_core, :non_pii_repo, Driftwood.Repo
 config :samen_core, :verify_repo, Driftwood.Repo
 config :samen_core, :vault_repo, Driftwood.Repo
 
-# T35 §4.7: reveal grants are a CLIENT of the T34 E3 approve/reject engine. Driftwood's
-# own Approval resource (Samen.Approvals.Blueprint.define_approval/5,
-# driftwood/lib/driftwood/approvals.ex) + the "pii_reveal" kind registered to
+# T35 §4.7: reveal grants are a CLIENT of the T34 E3 approve/reject engine. The
+# framework's Approval resource (Samen.Scopes.Approvals) + the "pii_reveal" kind registered to
 # Samen.Reveal.ApprovalHandler — Grants.approve/2 now routes its happy path through
 # Samen.Approvals on this host.
 config :samen_core, Samen.Approvals,
-  approval_resource: Driftwood.Approvals.Approval,
+  approval_resource: Samen.Scopes.Approvals.Approval,
   repo: Driftwood.Repo
 
 config :samen_core, Samen.Approvals.Registry,
@@ -424,6 +436,7 @@ config :samen_core, Oban,
 config :samen_core, Samen.Automation,
   workflow_module: Driftwood.Automation.Workflow,
   run_module: Driftwood.Automation.Run,
+  transition_module: Driftwood.Automation.Transition,
   repo: Driftwood.Repo
 
 config :samen_core, Samen.Automation.Remind,

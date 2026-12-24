@@ -11,7 +11,7 @@ defmodule Demo.PrimitivesScopeRbacRedPathTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.PrimitivesScope.{Notification, File, SearchIndex, Webhook, FeatureFlag}
+  alias Samen.Scopes.Primitives.{Notification, File, SearchIndex, Webhook, FeatureFlag}
   alias Demo.Identity.{Org, User}
 
   defp mk_org(name) do

@@ -5,11 +5,11 @@
 # TEST_FILES: test/automation/steps_test.exs
 # MUST_FAIL: an action of an unknown kind survives and is reported
 diff --git a/samen_core/lib/samen/automation/steps.ex b/samen_core/lib/samen/automation/steps.ex
-index 3e64ae42..7b669e37 100644
+index a51514a..823714e 100644
 --- a/samen_core/lib/samen/automation/steps.ex
 +++ b/samen_core/lib/samen/automation/steps.ex
-@@ -51,7 +51,7 @@ defmodule Samen.Automation.Steps do
-     %{"actions" => actions} = Definition.snapshot(workflow)
+@@ -55,7 +55,7 @@ defmodule Samen.Automation.Steps do
+     %{"actions" => actions} = Definition.flat(workflow)
  
      if is_list(actions) and Enum.all?(actions, &is_map/1),
 -      do: {:ok, %{steps: [only_step(actions)], unknown: unknown(actions)}},

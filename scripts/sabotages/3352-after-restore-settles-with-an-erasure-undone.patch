@@ -1,0 +1,19 @@
+# SABOTAGE: kms.after_restore records the database as the one in use although an erasure failed
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_database_copy_test.exs
+# MUST_FAIL: is still refused after a run that left an erasure undone, or that could not record it
+diff --git a/samen_core/lib/samen/kms/after_restore.ex b/samen_core/lib/samen/kms/after_restore.ex
+index 9f7dacd6..123be3f4 100644
+--- a/samen_core/lib/samen/kms/after_restore.ex
++++ b/samen_core/lib/samen/kms/after_restore.ex
+@@ -313,7 +313,7 @@ defmodule Samen.Kms.AfterRestore do
+        count: length(done),
+        subjects: done,
+        failed: failed,
+-       on_record: on_record(failed == [] and not plan.truncated?, source, length(done)),
++       on_record: on_record(is_list(failed) and not plan.truncated?, source, length(done)),
+        truncated?: plan.truncated?,
+        plan: plan,
+        files_left: for({id, report} <- reports, files_left?(report), do: id),

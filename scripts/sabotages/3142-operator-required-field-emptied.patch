@@ -1,0 +1,19 @@
+# SABOTAGE: A required field can be emptied
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/writers_test.exs
+# MUST_FAIL: and may not empty it
+diff --git a/samen_core/lib/samen/operator_fields/required.ex b/samen_core/lib/samen/operator_fields/required.ex
+index 97e7c8c5..85c587ae 100644
+--- a/samen_core/lib/samen/operator_fields/required.ex
++++ b/samen_core/lib/samen/operator_fields/required.ex
+@@ -46,7 +46,7 @@ defmodule Samen.OperatorFields.Required do
+ 
+   defp empty?(changeset, name, person?) do
+     case OperatorFields.written(changeset, name) do
+-      {:ok, value} -> blank?(value)
++      {:ok, value} -> blank?(value) and changeset.action_type == :create
+       :error -> changeset.action_type == :create or (person? and is_nil(Map.get(changeset.data, name)))
+     end
+   end

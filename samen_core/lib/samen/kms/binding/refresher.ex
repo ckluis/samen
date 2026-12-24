@@ -6,6 +6,9 @@ defmodule Samen.Kms.Binding.Refresher do
   (a one-off command, a restored dump) within one TTL, and from then on refuses the writes that consult the cached state.
 
   `notify/1` is the test seam: the process gets `{:binding_refreshed, repo}` after each pass over a repo.
+
+  Each pass also looks whether the database is still the one on record (`Samen.Kms.Fingerprint.refresh/1`), for a key store that is
+  restored together with it.
   """
   use GenServer
 
@@ -50,6 +53,8 @@ defmodule Samen.Kms.Binding.Refresher do
   def handle_info({:DOWN, _ref, :process, pid, _reason}, state), do: {:noreply, %{state | notify: List.delete(state.notify, pid)}}
 
   def handle_info(:pass, state) do
+    if MapSet.size(state.repos) > 0, do: Samen.Kms.Fingerprint.refresh()
+
     for repo <- state.repos do
       if Binding.refresh_due?(repo), do: Binding.refresh(repo)
       for pid <- state.notify, do: send(pid, {:binding_refreshed, repo})

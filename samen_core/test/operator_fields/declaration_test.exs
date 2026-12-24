@@ -8,6 +8,7 @@ defmodule Samen.OperatorFields.DeclarationTest do
   use ExUnit.Case, async: false
 
   alias Samen.OperatorFields
+  alias Spark.Dsl.Transformer
 
   @subject SamenCore.Support.VaultDerivedFixture.Subject
   @key inspect(@subject)
@@ -19,11 +20,11 @@ defmodule Samen.OperatorFields.DeclarationTest do
   end
 
   # :compiled with what `reader` answers about the resource, or the message of the compile error
-  defp compile(body \\ "", reader \\ fn _ -> nil end, table \\ ~s(table "vdu_subject")) do
+  defp compile(body \\ "", reader \\ fn _ -> nil end, table \\ ~s(table "vdu_subject"), authorizer \\ "Ash.Policy.Authorizer") do
     Code.compile_string("""
     defmodule #{@key} do
       use Samen.Resource, otp_app: :samen_core, domain: nil, validate_domain_inclusion?: false,
-        data_layer: AshPostgres.DataLayer, abbrev: "vdu"
+        data_layer: AshPostgres.DataLayer, authorizers: [#{authorizer}], abbrev: "vdu"
 
       postgres do
         #{table}
@@ -34,6 +35,8 @@ defmodule Samen.OperatorFields.DeclarationTest do
         defaults [:read, :destroy, create: [], update: :*]
         create :import, accept: []
       end
+
+      #{if authorizer != "", do: "policies do\n bypass always() do\n authorize_if always()\n end\n end"}
 
       #{body}
     end
@@ -165,11 +168,77 @@ defmodule Samen.OperatorFields.DeclarationTest do
       assert compile() =~ "`label:` is text"
     end
 
-    test "an option that nothing serves yet is refused instead of ignored" do
-      for option <- [:api, :required] do
-        declare([{:limit, [{:type, :text}, {:not_personal, "a"}, {option, true}]}])
-        assert compile() =~ "`#{option}:` is not available yet"
+    test "who writes a field is the operator unless the declaration opens it" do
+      declare(limit: [type: :text, not_personal: "a"], note: [type: :text, not_personal: "a", written_by: :tenant], tax_id: [type: :text, vault: :pii_tax_id])
+      assert {:compiled, [:x_limit, :x_tax_id]} = compile("", &OperatorFields.operator_written/1)
+
+      for writer <- [:anybody, "tenant", nil, true] do
+        declare(limit: [type: :text, not_personal: "a", written_by: writer])
+        assert compile() =~ "`written_by:` is `:operator` or `:tenant`"
       end
+    end
+
+    test "a field that only the operator writes needs a resource with policies" do
+      bare = fn -> compile("", fn _ -> nil end, ~s(table "vdu_subject"), "") end
+      for option <- [[], [written_by: :operator]] do
+        declare(limit: [type: :text, not_personal: "a"] ++ option)
+        assert bare.() =~ "has no policies"
+        assert {:compiled, _} = compile()
+      end
+
+      declare(limit: [type: :text, not_personal: "a", written_by: :tenant])
+      assert {:compiled, _} = bare.()
+    end
+
+    test "a required field is one the people of the organisation write" do
+      declare(limit: [type: :text, not_personal: "a", required: true])
+      assert compile() =~ "say `written_by: :tenant` too"
+
+      declare(limit: [type: :text, not_personal: "a", required: true, written_by: :tenant], note: [type: :text, not_personal: "a", required: false])
+      assert {:compiled, [:x_limit]} = compile("", &OperatorFields.required/1)
+    end
+
+    test "`required:` and `api:` are true or false" do
+      for option <- [:required, :api], value <- ["yes", nil, 1] do
+        declare([{:limit, [{:type, :text}, {:not_personal, "a"}, {:written_by, :tenant}, {option, value}]}])
+        assert compile() =~ "`#{option}:` is true or false"
+      end
+    end
+
+    test "`api: true` on a resource without JSON:API is refused instead of ignored" do
+      declare(limit: [type: :text, not_personal: "a", api: true])
+      assert compile() =~ "needs a resource exposed over JSON:API"
+      declare(limit: [type: :text, not_personal: "a", api: false])
+      assert {:compiled, _} = compile()
+    end
+
+    test "the rules are laid on after the fields exist, and do not wait for any other step" do
+      assert Samen.Transformers.OperatorFieldsRules.after?(Samen.Transformers.OperatorFields)
+      refute Samen.Transformers.OperatorFieldsRules.after?(Samen.Transformers.MaterializePii)
+    end
+
+    test "over JSON:API a resource shows its own list and the fields with `api: true`, never the others" do
+      # this project has no JSON:API library, so the transformer is given the state such a resource has
+      declare(limit: [type: :text, not_personal: "a"], note: [type: :text, not_personal: "a"])
+      assert {:compiled, [limit, note]} = compile("", &Samen.Info.operator_fields/1)
+
+      declare([])
+      assert {:compiled, state} = compile("", & &1.spark_dsl_config())
+
+      exposed =
+        state
+        |> Transformer.persist(:spark_extensions, [AshJsonApi.Resource])
+        |> Transformer.set_option([:samen], :operator_fields, [%{limit | api: true}, note])
+
+      own_list = Transformer.set_option(exposed, [:json_api], :show_fields, [:id])
+      assert {:ok, shown} = Samen.Transformers.OperatorFields.transform(own_list)
+      assert Transformer.get_option(shown, [:json_api], :show_fields) == [:id, :x_limit]
+      assert for(%{name: name, public?: public?} <- Transformer.get_entities(shown, [:attributes]), OperatorFields.name?(name), do: {name, public?}) |> Enum.sort() ==
+               [x_limit: true, x_note: false]
+
+      # a resource that states no list gets none made up
+      assert {:ok, none} = Samen.Transformers.OperatorFields.transform(exposed)
+      assert Transformer.get_option(none, [:json_api], :show_fields) == nil
     end
 
     test "the label is the declared one, or the name as words" do
@@ -203,6 +272,16 @@ defmodule Samen.OperatorFields.DeclarationTest do
       alias Samen.Transformers.OperatorFieldsAccept
       assert OperatorFieldsAccept.after?(Ash.Resource.Transformers.DefaultAccept)
       refute OperatorFieldsAccept.after?(Ash.Resource.Transformers.CacheActionInputs)
+    end
+
+    test "the refusal comes before every policy of the resource, a bypass included" do
+      declare(limit: [type: :text, not_personal: "a"])
+      conditions = fn resource -> for policy <- Ash.Policy.Info.policies(resource), do: {policy.bypass? == true, policy.condition} end
+
+      assert {:compiled, [{false, [{Samen.Policy.OperatorFieldRefused, _}]}, {true, _}]} = compile("", conditions)
+
+      declare(limit: [type: :text, not_personal: "a", written_by: :tenant])
+      assert {:compiled, [{true, _}]} = compile("", conditions)
     end
 
     test "a framework attribute, vaulted or not, may not be named x_…" do

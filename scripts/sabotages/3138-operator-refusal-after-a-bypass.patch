@@ -1,0 +1,19 @@
+# SABOTAGE: The refusal of an operator field comes after the policies of the resource
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/declaration_test.exs
+# MUST_FAIL: the refusal comes before every policy of the resource, a bypass included
+diff --git a/samen_core/lib/samen/transformers/operator_fields_rules.ex b/samen_core/lib/samen/transformers/operator_fields_rules.ex
+index b8df361c..67cee267 100644
+--- a/samen_core/lib/samen/transformers/operator_fields_rules.ex
++++ b/samen_core/lib/samen/transformers/operator_fields_rules.ex
+@@ -40,7 +40,7 @@ defmodule Samen.Transformers.OperatorFieldsRules do
+           policies: [forbid]
+         )
+ 
+-      {:ok, Transformer.add_entity(dsl_state, [:policies], policy)}
++      {:ok, Transformer.add_entity(dsl_state, [:policies], policy, type: :append)}
+     else
+       {:error,
+        Spark.Error.DslError.exception(

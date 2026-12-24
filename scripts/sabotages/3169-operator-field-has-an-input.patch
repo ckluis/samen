@@ -1,0 +1,19 @@
+# SABOTAGE: A form of the tenant has an input for a field that only the operator writes
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_component_test.exs
+# MUST_FAIL: and none for the operator's
+diff --git a/samen_web/lib/samen/web/operator_fields.ex b/samen_web/lib/samen/web/operator_fields.ex
+index c08250fe..74713aee 100644
+--- a/samen_web/lib/samen/web/operator_fields.ex
++++ b/samen_web/lib/samen/web/operator_fields.ex
+@@ -36,7 +36,7 @@ defmodule Samen.Web.OperatorFields do
+   def fields(resource), do: Samen.Info.operator_fields(resource)
+ 
+   # the ones a person of the organisation may fill in
+-  defp writable(resource), do: Enum.filter(fields(resource), &(&1.written_by == :tenant))
++  defp writable(resource), do: Enum.filter(fields(resource), &(&1.written_by != nil))
+ 
+   # ---------------------------------------------------------------------------
+   # Values

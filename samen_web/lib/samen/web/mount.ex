@@ -28,6 +28,8 @@ defmodule Samen.Web.Mount do
   rebuilds it (module atoms are safe — they are compiled host modules, not user input).
   This mirrors `Samen.Scope`'s "bounded, safe to log" posture.
   """
+  alias Samen.Suite.Names
+
   @enforce_keys [:scope_kind, :namespace, :repo, :domain, :plane]
   defstruct [
     :scope_kind,
@@ -75,15 +77,20 @@ defmodule Samen.Web.Mount do
       scope_kind: scope_kind,
       namespace: namespace,
       repo: repo,
-      domain: Keyword.get(opts, :domain, namespace),
+      domain: Names.current(Keyword.get(opts, :domain, namespace)),
       plane: Keyword.get(opts, :plane, Samen.Web.Plane.tenant()),
       labels: Keyword.get(opts, :labels)
     }
   end
 
-  @doc "Derive a resource module by the ADR-004 `Module.concat(namespace, name)` convention."
+  @doc """
+  Derive a resource module by the ADR-004 `Module.concat(namespace, name)` convention.
+
+  An app that moved a scope into a suite of the framework (ADR-058) keeps its own namespace in the router: a name its map gives
+  to the suite means the suite's resource (`Samen.Suite.Names.current/1`), and so does the mount's domain.
+  """
   @spec resource(t(), atom()) :: module()
-  def resource(%__MODULE__{namespace: ns}, name), do: Module.concat(ns, name)
+  def resource(%__MODULE__{namespace: ns}, name), do: ns |> Module.concat(name) |> Names.current()
 
   @doc "The `%Samen.Scope{}` for reading this mount's resources, on this mount's plane."
   def scope(%__MODULE__{plane: plane}, org_id), do: Samen.Web.Plane.scope(plane, org_id)
@@ -113,7 +120,7 @@ defmodule Samen.Web.Mount do
       scope_kind: scope_kind(raw["scope_kind"]),
       namespace: mod(raw["namespace"]),
       repo: mod(raw["repo"]),
-      domain: mod(raw["domain"]),
+      domain: Names.current(mod(raw["domain"])),
       plane: Samen.Web.Plane.from_session(raw["plane"] || %{}),
       labels: atomize_labels(raw["labels"])
     }

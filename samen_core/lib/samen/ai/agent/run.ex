@@ -114,7 +114,7 @@ defmodule Samen.AI.Agent.Run do
     )
 
     # A2: the initiating member's id — the owner actor the worker re-resolves at turn
-    # time (the Automation.RunWorker owner-resolution rule: a missing owner is
+    # time (the Automation.Engine owner-resolution rule: a missing owner is
     # `:owner_unavailable`, never a silent re-attribution).
     attribute(:owner_id, :string,
       public?: true,

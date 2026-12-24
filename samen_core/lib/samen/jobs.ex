@@ -20,6 +20,7 @@ defmodule Samen.Jobs do
       audit_verify       |         1          | audit-chain integrity sweep (F3.5; O3)
       reveal             |         5          | reveal-grant auto-revoke (T1.6 D6)
       automation         |         3          | E1 workflow dispatch/run (ADR-039 §4.1)
+      automation_steps   |         3          | the steps of workflow runs (ADR-061 §5)
       automation_timers  |         2          | E4/E5/outreach timer fan-out (ADR-039 §6.3/§7.3)
 
   `default_queue_config/0` is the SINGLE SOURCE OF TRUTH for that taxonomy, and it
@@ -151,12 +152,15 @@ defmodule Samen.Jobs do
       # ADR-039 §4.1/§6.3/§7.3 (T39/T41/T118) — the E1 workflow dispatch/run queue
       # and the E4/E5 + outreach TIMER fan-out queue (a different load shape than
       # rule dispatch, so its own queue per the blueprint's own moduledoc). These
-      # back `Samen.Automation.{DispatchWorker,RunWorker}`, `Samen.Sequences.SendWorker`
+      # back `Samen.Automation.DispatchWorker`, `Samen.Sequences.SendWorker`
       # and the approvals-escalation / reminder / sequence-step AshOban triggers.
       # Canonical (not driftwood-only) since B-OBAN: any host mounting the Automation,
       # Outreach or Approvals scopes enqueues here, and an unconfigured queue is a
       # permanent silent stall rather than an error.
       automation: 3,
+      # ADR-061 §5: the steps of the runs (`Samen.Automation.StepWorker`). Its own queue, so the release before this one,
+      # which does not know it, never takes a job whose steps it would not understand.
+      automation_steps: 3,
       automation_timers: 2
     ]
   end
@@ -204,6 +208,8 @@ defmodule Samen.Jobs do
       re-embeds ONLY `aie_embedding` rows whose stamped model has drifted from the currently
       configured embedder — never a full-table re-embed. A no-op / self-discarding job on a
       host with no embedder wired (ADR-014 fail-honest: nothing to re-embed against).)
+    - `Samen.Kms.ErasureList.ExportWorker` (the erasure list, stored outside the database; hourly or as configured), only when
+      `config :samen_core, :kms_erasure_list_export` names a storage: absent otherwise.
   """
   @spec default_crontab() :: [{String.t(), module()}]
   def default_crontab do
@@ -217,7 +223,7 @@ defmodule Samen.Jobs do
       {"0 1 * * *", Samen.AuditEvent.PartitionManager},
       {"*/30 * * * *", Samen.AI.Embeddings.ReembedWorker},
       {"*/10 * * * *", Samen.Automation.RunRecoveryWorker}
-    ]
+    ] ++ Samen.Kms.ErasureList.ExportWorker.crontab()
   end
 
   @doc """

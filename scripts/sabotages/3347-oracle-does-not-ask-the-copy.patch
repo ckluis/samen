@@ -1,0 +1,21 @@
+# SABOTAGE: the oracle's scan of a copy leaves out the wrapped keys the copy holds
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_database_copy_test.exs
+# MUST_FAIL: a copy made before the erasure still holds the person's key; one made after it does not
+diff --git a/samen_core/lib/samen/vault.ex b/samen_core/lib/samen/vault.ex
+index 20d980d2..af69dbaf 100644
+--- a/samen_core/lib/samen/vault.ex
++++ b/samen_core/lib/samen/vault.ex
+@@ -674,7 +674,9 @@ defmodule Samen.Vault do
+           "must NEVER be a Postgres row (ADR-001); a PITR restore would resurrect it."
+       end)
+ 
+-    case decryptable ++ key_col_leaks ++ key_in_copy_leaks(subject_id, repo) do
++    _ = key_in_copy_leaks(subject_id, repo)
++
++    case decryptable ++ key_col_leaks do
+       [] -> {:ok, :key_absent}
+       leaks -> {:leaks, leaks}
+     end

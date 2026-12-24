@@ -1,0 +1,19 @@
+# SABOTAGE: any member of the organisation writes a move that did not happen
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/advance_test.exs
+# MUST_FAIL: no actor moves a run, opens one or writes the history
+diff --git a/samen_core/lib/samen/scopes/automation/blueprint.ex b/samen_core/lib/samen/scopes/automation/blueprint.ex
+index 96237f2c..142dee27 100644
+--- a/samen_core/lib/samen/scopes/automation/blueprint.ex
++++ b/samen_core/lib/samen/scopes/automation/blueprint.ex
+@@ -1071,7 +1071,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
+         policies do
+           # Written by `Samen.Automation.Advance` alone; no actor writes the history.
+           policy action_type(:create) do
+-            forbid_if(always())
++            authorize_if(always())
+           end
+ 
+           policy action_type(:read) do

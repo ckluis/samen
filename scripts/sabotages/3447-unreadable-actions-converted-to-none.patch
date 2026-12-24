@@ -5,10 +5,10 @@
 # TEST_FILES: test/automation/steps_test.exs
 # MUST_FAIL: is refused, never converted to no actions
 diff --git a/samen_core/lib/samen/automation/steps.ex b/samen_core/lib/samen/automation/steps.ex
-index 3e64ae42..c0a82209 100644
+index a51514a..bb90048 100644
 --- a/samen_core/lib/samen/automation/steps.ex
 +++ b/samen_core/lib/samen/automation/steps.ex
-@@ -52,7 +52,7 @@ defmodule Samen.Automation.Steps do
+@@ -56,7 +56,7 @@ defmodule Samen.Automation.Steps do
  
      if is_list(actions) and Enum.all?(actions, &is_map/1),
        do: {:ok, %{steps: [only_step(actions)], unknown: unknown(actions)}},
@@ -16,4 +16,4 @@ index 3e64ae42..c0a82209 100644
 +      else: {:ok, %{steps: [only_step([])], unknown: []}}
    end
  
-   @doc """
+   @mirror_of_steps %{"kind" => "steps"}

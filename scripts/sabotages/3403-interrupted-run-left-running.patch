@@ -4,16 +4,17 @@
 # APP: samen_core
 # TEST_FILES: test/automation/run_guarantees_test.exs
 # MUST_FAIL: a retry of a job that stopped part way ends the run failed
-diff --git a/samen_core/lib/samen/automation/run_worker.ex b/samen_core/lib/samen/automation/run_worker.ex
-index eb952131..ea5b53ae 100644
---- a/samen_core/lib/samen/automation/run_worker.ex
-+++ b/samen_core/lib/samen/automation/run_worker.ex
-@@ -127,7 +127,7 @@ defmodule Samen.Automation.RunWorker do
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index 09d20970..1a6628f0 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -92,7 +92,8 @@ defmodule Samen.Automation.Engine do
  
-   defp start_or_leave(wf, _definition, _args, %{state: :running} = run_row, %Oban.Job{attempt: attempt}) when attempt > 1 do
-     Samen.Observability.Failure.report_write(:run_worker_interrupted, wf.org_id, :stopped_part_way)
+   defp interrupted(run_row, org_id) do
+     Samen.Observability.Failure.report_write(:run_worker_interrupted, org_id, :stopped_part_way)
 -    RunRecord.fail!(run_row, [], :internal_error)
 +    _ = run_row
-     :left
++    :ok
    end
  
+   # Until when a step that has begun counts as alive. `Samen.Automation.RunRecoveryWorker` ends the run after that.

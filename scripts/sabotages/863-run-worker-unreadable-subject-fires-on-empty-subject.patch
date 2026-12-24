@@ -4,11 +4,11 @@
 # APP: samen_core
 # TEST_FILES: test/automation/observability_test.exs
 # MUST_FAIL: a malformed record id skips the run
-diff --git a/samen_core/lib/samen/automation/run_worker.ex b/samen_core/lib/samen/automation/run_worker.ex
-index ed1d8676..4890267e 100644
---- a/samen_core/lib/samen/automation/run_worker.ex
-+++ b/samen_core/lib/samen/automation/run_worker.ex
-@@ -221,7 +221,7 @@ defmodule Samen.Automation.RunWorker do
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index 09d20970..1ef72023 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -338,7 +338,7 @@ defmodule Samen.Automation.Engine do
        # A malformed id can never name a row, however often it is retried: definite, terminal.
        :error ->
          Samen.Observability.Failure.report(:run_worker_load_eligible, nil, :malformed_record_id)

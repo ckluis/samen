@@ -1,0 +1,19 @@
+# SABOTAGE: after the way back the table still holds the wrapped keys
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/kms_move_test.exs
+# MUST_FAIL: opens every value, those of people who joined included, and keeps those erased in between erased
+diff --git a/samen_core/lib/samen/kms/export.ex b/samen_core/lib/samen/kms/export.ex
+index fcfceba8..e90dce86 100644
+--- a/samen_core/lib/samen/kms/export.ex
++++ b/samen_core/lib/samen/kms/export.ex
+@@ -50,7 +50,7 @@ defmodule Samen.Kms.Export do
+            :ok <- same_keys(written, rows, MapSet.new()),
+            [] <- newly_erased(written, rows),
+            {:ok, store_id} <- DatabaseBacked.store_id(),
+-           {_n, nil} = repo.update_all(from(k in SubjectKeyRow, where: k.state == "active"), set: [state: "exported", wrapped_key: nil]),
++           {_n, nil} = repo.update_all(from(k in SubjectKeyRow, where: k.state == "exported"), set: [state: "exported", wrapped_key: nil]),
+            :ok <- Binding.rebind(repo, store_id, folder.store_id),
+            :ok <- Move.note(repo, %{"returned_at" => Move.now()}),
+            :ok <- Move.audit(repo, "keys_exported", "keys=#{todo.keys} erased=#{todo.erased}") do
