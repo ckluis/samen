@@ -33,7 +33,7 @@ defmodule Demo.AggregatePlaneTest do
 
   defp mk_org(name) do
     {:ok, org} =
-      Demo.Identity.Org
+      Samen.Scopes.Identity.Org
       |> Ash.Changeset.for_create(:create, %{name: name})
       |> Ash.create(authorize?: false)
 

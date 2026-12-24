@@ -1,0 +1,19 @@
+# SABOTAGE: The operator authority builds the name of the membership module itself
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/identity_test.exs
+# MUST_FAIL: no file builds an Identity module name except the names module
+diff --git a/samen_web/lib/samen/web/operator/authz.ex b/samen_web/lib/samen/web/operator/authz.ex
+index 9e450705..4b1850aa 100644
+--- a/samen_web/lib/samen/web/operator/authz.ex
++++ b/samen_web/lib/samen/web/operator/authz.ex
+@@ -226,7 +226,7 @@ defmodule Samen.Web.Operator.Authz do
+   defp membership_role(otp_app, namespace, principal_id) when is_binary(principal_id) do
+     case Application.get_env(otp_app, :operator_org_id) do
+       org_id when is_binary(org_id) and org_id != "" ->
+-        mods = %{user: Names.resource(namespace, User), membership: Names.resource(namespace, Membership)}
++        mods = %{user: Names.resource(namespace, User), membership: Module.concat(namespace, Membership)}
+ 
+         case Samen.Auth.OrgActor.resolve(mods, principal_id, org_id) do
+           {:ok, %{role: role, user_id: user_id}} -> if team_member?(mods.user, user_id), do: operator_role(role)

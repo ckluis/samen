@@ -5,13 +5,13 @@
 # TEST_FILES: test/suite/former_names_test.exs
 # MUST_FAIL: an old migration naming a deleted module replays
 diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
-index f88428b3..e2a0e8f6 100644
+index f6120929..0c319dc3 100644
 --- a/samen_core/lib/samen/suite/names.ex
 +++ b/samen_core/lib/samen/suite/names.ex
-@@ -165,7 +165,7 @@ defmodule Samen.Suite.Names do
+@@ -168,7 +168,7 @@ defmodule Samen.Suite.Names do
        case suite.__samen_suite__() do
          %{adopted_from: nil} -> nil
-         %{adopted_from: ^module} -> suite
+         %{adopted_from: ^module} -> if module in Samen.HostDomains.registry(), do: module, else: suite
 -        %{adopted_from: from, prefixes: prefixes} -> Enum.find_value(prefixes, fn {role, _} -> if resource_module(from, role) == module, do: resource_module(suite, role) end)
 +        %{adopted_from: from, prefixes: prefixes} -> Enum.find_value(prefixes, fn {role, _} -> if resource_module(from, role) == module, do: module end)
        end

@@ -3,9 +3,9 @@ defmodule Samen.Schema.SuiteMove do
   How a schema step moves suites of the framework (`Samen.Suite`, ADR-058) into the `samen` component: it takes over the tables an
   app already has under its own names, or creates them for an app that has none, and records which names they carry.
 
-  The step (`Samen.Schema.V02`) says what the tables are, by ROLE and never by name: `{file}_filename` is the column of the
+  The step (`Samen.Schema.V02`, `Samen.Schema.V03`) says what the tables are, by ROLE and never by name: `{file}_filename` is the column of the
   resource `file`, whatever abbrev this app gives it. `render/2` puts the app's abbrevs in. The committed shape
-  (`priv/samen/schema/v02.json`) is written the same way.
+  (`priv/samen/schema/v<NN>.json`) is written the same way.
 
   ## What `up/3` does, for each suite the app lists and the database has not recorded
 
@@ -225,6 +225,24 @@ defmodule Samen.Schema.SuiteMove do
 
   # ---------------------------------------------------------------------------
   # Indexes
+
+  @doc "The indexes a step declares as `{role, columns, the end of the index name, options}`, by role. `late: true`: see `t:index/0`."
+  @spec index_list([{atom(), [String.t()], String.t(), keyword()}]) :: [index()]
+  def index_list(declared) do
+    for {role, columns, suffix, opts} <- declared do
+      table = "{#{role}}_#{role}"
+
+      %{
+        role: role,
+        table: table,
+        name: "#{table}_#{suffix}",
+        columns: Enum.map(columns, &"{#{role}}_#{&1}"),
+        unique?: Keyword.get(opts, :unique, false),
+        where: opts[:where],
+        late?: Keyword.get(opts, :late, false)
+      }
+    end
+  end
 
   defp render_index(index, prefixes) do
     index

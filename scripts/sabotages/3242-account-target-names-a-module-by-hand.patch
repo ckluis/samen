@@ -1,0 +1,19 @@
+# SABOTAGE: The check of an account target builds the name of the organisation module itself
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/identity_test.exs
+# MUST_FAIL: no file builds an Identity module name except the names module
+diff --git a/samen_core/lib/samen/policy/operator_account_target.ex b/samen_core/lib/samen/policy/operator_account_target.ex
+index 0f3f0e71..4fed5f0f 100644
+--- a/samen_core/lib/samen/policy/operator_account_target.ex
++++ b/samen_core/lib/samen/policy/operator_account_target.ex
+@@ -37,7 +37,7 @@ defmodule Samen.Policy.OperatorAccountTarget do
+     target = Ash.Changeset.get_attribute(changeset, :org_id)
+     acting_in = if is_map(actor), do: Map.get(actor, :org_id)
+     namespace = changeset.resource |> Module.split() |> Enum.drop(-1) |> Module.concat()
+-    org_mod = Names.resource(namespace, Org)
++    org_mod = Module.concat(namespace, Org)
+     membership_mod = Names.resource(namespace, Membership)
+ 
+     if is_binary(operator_org) and is_binary(target) and to_string(acting_in) == target and

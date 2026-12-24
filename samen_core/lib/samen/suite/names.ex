@@ -46,8 +46,8 @@ defmodule Samen.Suite.Names do
   @doc "The entry a config means for `suite`; raises `ArgumentError` with what to write when it is incomplete or wrong."
   @spec entry!(module(), keyword(String.t()), keyword()) :: entry()
   def entry!(suite, defaults, config) do
-    unless Keyword.keyword?(config) and Keyword.keys(config) -- [:adopted_from, :prefixes] == [] do
-      raise ArgumentError, "config :samen_core, #{inspect(suite)} takes `adopted_from:` and `prefixes:` only, got: #{inspect(config)}"
+    unless Keyword.keyword?(config) and Keyword.keys(config) -- [:adopted_from, :prefixes, :json_api] == [] do
+      raise ArgumentError, "config :samen_core, #{inspect(suite)} takes `adopted_from:`, `prefixes:` and `json_api:` only, got: #{inspect(config)}"
     end
 
     from = config[:adopted_from]
@@ -158,17 +158,32 @@ defmodule Samen.Suite.Names do
     Enum.find_value(renames(), name, fn {former, current} -> if former == name, do: current end)
   end
 
-  @doc "The module that `module`, a resource or a domain, is now. A module of no adopted suite is itself."
+  @doc """
+  The module that `module`, a resource or a domain, is now. A module of no adopted suite is itself, and so is a domain the app still
+  lists because it holds other scopes as well (`domains/1`).
+  """
   @spec current(module()) :: module()
   def current(module) when is_atom(module) do
     Enum.find_value(suites(), module, fn suite ->
       case suite.__samen_suite__() do
         %{adopted_from: nil} -> nil
-        %{adopted_from: ^module} -> suite
+        %{adopted_from: ^module} -> if module in Samen.HostDomains.registry(), do: module, else: suite
         %{adopted_from: from, prefixes: prefixes} -> Enum.find_value(prefixes, fn {role, _} -> if resource_module(from, role) == module, do: resource_module(suite, role) end)
       end
     end)
   end
+
+  @doc "The domains whose resources `domain`, a domain of the app or a suite, had before the app moved some of them: itself and the listed suites adopted from it."
+  @spec domains(module()) :: [module()]
+  def domains(domain) when is_atom(domain), do: [domain | Enum.filter(suites(), &(&1.__samen_suite__().adopted_from == domain))]
+
+  @doc """
+  The resource `name` of the app's `namespace`: what a router, a plug or a command that names a namespace means. It is
+  `<namespace>.<name>`, or the suite's resource when the app moved that scope into a suite it lists. No other place builds such a
+  module name.
+  """
+  @spec resource(module(), module()) :: module()
+  def resource(namespace, name) when is_atom(namespace) and is_atom(name), do: namespace |> Module.concat(name) |> current()
 
   @doc "Every name rows of this resource may carry: the current one first, then the former one."
   @spec names_of(module() | String.t()) :: [String.t()]

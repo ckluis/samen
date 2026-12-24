@@ -58,7 +58,7 @@ defmodule Samen.Suite.NamesTest do
             {[adopted_from: Demo.Identity, prefixes: [org: "doo", api_key: "doo"]], "is used once"},
             {[adopted_from: Demo.Identity, prefixes: [org: "doo", api_key: "DOK"]], "3 lowercase letters"},
             {[adopted_from: Demo.Identity, prefixes: %{org: "doo"}], "is a keyword list"},
-            {[adopted: Demo.Identity], "takes `adopted_from:` and `prefixes:` only"}
+            {[adopted: Demo.Identity], "takes `adopted_from:`, `prefixes:` and `json_api:` only"}
           ] do
         error = assert_raise ArgumentError, fn -> Names.entry!(Samen.Scopes.Identity, @defaults, config) end
         assert error.message =~ reason

@@ -13,7 +13,7 @@ defmodule Demo.MarketingFreeTextPiiScanRedPathTest do
   use Demo.DataCase, async: false
 
   alias Demo.MarketingScope.{Subscriber, Suppression}
-  alias Demo.Identity.Org
+  alias Samen.Scopes.Identity.Org
 
   import Ecto.Query
 

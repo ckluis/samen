@@ -1,0 +1,19 @@
+# SABOTAGE: The auth gate builds the name of the session module itself
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/identity_test.exs
+# MUST_FAIL: no file builds an Identity module name except the names module
+diff --git a/samen_web/lib/samen/web/auth_gate.ex b/samen_web/lib/samen/web/auth_gate.ex
+index 9261aec4..89d3a5af 100644
+--- a/samen_web/lib/samen/web/auth_gate.ex
++++ b/samen_web/lib/samen/web/auth_gate.ex
+@@ -95,7 +95,7 @@ defmodule Samen.Web.AuthGate do
+     # A failed lookup (the database is down) is nobody: the sign-in redirect and one ids-only failure report, never an
+     # error page. `Guard.run/3` is the house read seam (`inject_faults/1` fails it in tests).
+     lookup = fn ->
+-      WebAuth.resolve_principal(get_session(conn), %{session: Samen.Suite.Names.resource(namespace, Session)})
++      WebAuth.resolve_principal(get_session(conn), %{session: Module.concat(namespace, Session)})
+     end
+ 
+     case Samen.Web.Reads.Guard.run(:auth_gate_principal, nil, lookup) do

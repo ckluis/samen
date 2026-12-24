@@ -12,7 +12,7 @@ defmodule Demo.IdentityCatalogBehaviourTest do
 
   require Ash.Query
 
-  alias Demo.Identity.{ApiKey, Invitation, Membership, Org, User}
+  alias Samen.Scopes.Identity.{ApiKey, Invitation, Membership, Org, User}
   alias Samen.AI.Catalog
 
   # An approving reveal-grant checker: the operator-with-grant positive control.

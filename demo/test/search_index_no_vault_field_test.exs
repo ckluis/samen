@@ -5,7 +5,7 @@ defmodule Demo.SearchIndexNoVaultFieldTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.Identity.{Org, User}
+  alias Samen.Scopes.Identity.{Org, User}
   alias Samen.Scopes.Primitives.SearchIndex
 
   defp mk_org do

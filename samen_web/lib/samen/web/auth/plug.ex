@@ -20,6 +20,7 @@ defmodule Samen.Web.Auth.Plug do
   import Plug.Conn
 
   alias Samen.Auth.SessionResolve
+  alias Samen.Suite.Names
   alias Samen.Web.Auth
 
   @behaviour Plug
@@ -27,8 +28,7 @@ defmodule Samen.Web.Auth.Plug do
   @impl true
   def init(opts) do
     namespace = Keyword.fetch!(opts, :namespace)
-    session_mod = Module.concat(namespace, Session)
-    [session_mod: session_mod]
+    [session_mod: Names.resource(namespace, Session)]
   end
 
   @impl true
@@ -40,7 +40,7 @@ defmodule Samen.Web.Auth.Plug do
         conn
 
       _ ->
-        resurrect_from_remember_cookie(conn, session_mod)
+        resurrect_from_remember_cookie(conn, Names.current(session_mod))
     end
   end
 

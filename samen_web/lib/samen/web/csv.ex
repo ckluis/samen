@@ -102,7 +102,7 @@ defmodule Samen.Web.Csv do
         ArgumentError -> nil
       end
 
-    if resource != nil and resource in Ash.Domain.Info.resources(mount.domain) do
+    if resource != nil and Samen.Web.Mount.serves?(mount, resource) do
       {:ok, resource}
     else
       {:error, :unknown_resource}

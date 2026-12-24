@@ -7,7 +7,7 @@ defmodule Demo.ApiKeyScopeMintValidationTest do
   use Demo.ApiCase, async: false
 
   defp create(org_id, mbr_id, scopes) do
-    Demo.Identity.ApiKey
+    Samen.Scopes.Identity.ApiKey
     |> Ash.Changeset.for_create(:create, %{
       plane: :tenant,
       scopes: scopes,

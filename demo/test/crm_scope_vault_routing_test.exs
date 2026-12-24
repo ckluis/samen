@@ -17,7 +17,7 @@ defmodule Demo.CrmScopeVaultRoutingTest do
   use Demo.DataCase, async: false
 
   alias Demo.CrmScope.Person
-  alias Demo.Identity.Org
+  alias Samen.Scopes.Identity.Org
   alias Samen.Vault.VaultRow
 
   import Ecto.Query
