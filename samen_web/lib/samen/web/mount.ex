@@ -257,7 +257,7 @@ defmodule Samen.Web.Mount do
     default_org_id org_directory tenant_landing onboarding_path impersonate_path seed_command
     host_nav_extra identity_namespace
     flags_namespace flags_path revenue_plan_loader
-    automation_path
+    automation_path runs_of_workflow
     current_user_id current_membership_id
     authn authorized_orgs
     login_path spine_sessions spine_totp

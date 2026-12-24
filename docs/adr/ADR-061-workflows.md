@@ -183,6 +183,7 @@ function cannot be asked for a list: there the workflow's owner is told, when th
 **D31. Three pages show the runs.** The mount of the builder serves them too: the runs of the organisation or of one workflow, one run, and "My
 decisions", the runs that wait for a role the person covers or for them by name. A run is listed and shown only to somebody who can read its
 workflow, so the runs of a deleted workflow are in the database and on no page. A decision is taken on the page of the run, beside the record.
+The lists go by the time a run was made, over the index `(org_id, inserted_at, id)`.
 Every button names the run and, for a decision, the move the page showed; the engine judges the person again (D21, D27), and a page that is
 out of date says who decided. The note, the names and the record are resolved for the plane of the viewer. A webhook is shown by its host. The operator plane
 reads and has no buttons.

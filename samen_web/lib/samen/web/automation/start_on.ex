@@ -70,10 +70,10 @@ defmodule Samen.Web.Automation.StartOn do
   def answer("start_workflow", _params, socket), do: {:halt, socket}
   def answer(_event, _params, socket), do: {:cont, socket}
 
-  defp start(%{assigns: %{acting_scope: scope, samen_mount: mount, org_id: org_id}}, workflow, id) do
+  defp start(%{assigns: %{acting_scope: acting, samen_mount: mount, org_id: org_id}}, workflow, id) do
     attrs = %{workflow_id: workflow.id, org_id: org_id, resource_key: workflow.resource_key, record_id: id}
 
-    case Automation.trigger_manual(attrs, scope: TenantActor.write_scope(mount, org_id, scope)) do
+    case Automation.trigger_manual(attrs, scope: TenantActor.write_scope(mount, org_id, acting)) do
       # The engine decides whether a run begins: a workflow that can wait has one open run for a record.
       {:ok, _queued} -> {:ok, [workflow.name, " is starting. If a run of it is still open for this record, no second one begins."]}
       {:error, :record_not_found} -> {:error, "This record is not there any more. Nothing was started."}

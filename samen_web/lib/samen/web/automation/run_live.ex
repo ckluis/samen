@@ -99,7 +99,7 @@ defmodule Samen.Web.Automation.RunLive do
 
   defp question(_socket, _run), do: nil
 
-  defp write_scope(%{assigns: %{samen_mount: mount, org_id: org_id, acting_scope: scope}}), do: TenantActor.write_scope(mount, org_id, scope)
+  defp write_scope(%{assigns: %{samen_mount: mount, org_id: org_id, acting_scope: acting}}), do: TenantActor.write_scope(mount, org_id, acting)
 
   @doc false
   def actor_regained(%{assigns: %{org_id: org_id, run_id: id}} = socket), do: load(socket, org_id, id)
