@@ -1,0 +1,19 @@
+# SABOTAGE: The text of a segment says that a member writes one.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/marketing_catalog_behaviour_test.exs
+# MUST_FAIL: Writes need the role each table names and stay in the organization
+diff --git a/samen_core/lib/samen/scopes/marketing/blueprint.ex b/samen_core/lib/samen/scopes/marketing/blueprint.ex
+index f90fecb2..559cf7e5 100644
+--- a/samen_core/lib/samen/scopes/marketing/blueprint.ex
++++ b/samen_core/lib/samen/scopes/marketing/blueprint.ex
+@@ -178,7 +178,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
+ 
+         resource do
+           description(
+-            "A saved choice of subscribers to send a campaign to, by a rule rather than a list of names. Archivable. Writes need the admin role; reads are limited to the actor's own organization."
++            "A saved choice of subscribers to send a campaign to, by a rule rather than a list of names. Archivable. Writes need the member role; reads are limited to the actor's own organization."
+           )
+         end
+ 

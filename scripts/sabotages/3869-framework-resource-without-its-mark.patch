@@ -1,0 +1,18 @@
+# SABOTAGE: A resource of the framework does not say that it is one.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/catalog_synonyms_test.exs
+# MUST_FAIL: every resource the framework declares says so, and no other declaration does
+diff --git a/samen_core/lib/samen/scopes/tags/blueprint.ex b/samen_core/lib/samen/scopes/tags/blueprint.ex
+index 04866b87..2f9ee664 100644
+--- a/samen_core/lib/samen/scopes/tags/blueprint.ex
++++ b/samen_core/lib/samen/scopes/tags/blueprint.ex
+@@ -77,7 +77,6 @@ defmodule Samen.Scopes.Tags.Blueprint do
+         enum (spec-questions c7 — never free hex). Archivable (ADR-040 §5.9). No PII.
+         """
+         use Samen.Resource,
+-          framework: true,
+           otp_app: unquote(otp_app),
+           domain: unquote(domain),
+           data_layer: AshPostgres.DataLayer,

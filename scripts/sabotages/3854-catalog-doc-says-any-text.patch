@@ -1,0 +1,19 @@
+# SABOTAGE: The text of a document says that an address is accepted as its text.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/content_catalog_behaviour_test.exs
+# MUST_FAIL: Doc and Note: the text refuses a value that is an address or a number and takes prose
+diff --git a/samen_core/lib/samen/scopes/docs/blueprint.ex b/samen_core/lib/samen/scopes/docs/blueprint.ex
+index 29d535fb..b9e19c52 100644
+--- a/samen_core/lib/samen/scopes/docs/blueprint.ex
++++ b/samen_core/lib/samen/scopes/docs/blueprint.ex
+@@ -106,7 +106,7 @@ defmodule Samen.Scopes.Docs.Blueprint do
+           )
+           # Plain freeform content — FreeTextScan-guarded (see moduledoc).
+           attribute(:body, :string, public?: true,
+-            description: "Text of the document. Plain text, not vault-routed: a value that is nothing but an email address, a US phone number or a US social security number is refused. Text about a person belongs in secure_body."
++            description: "Text of the document. Plain text, not vault-routed: any value is accepted. Text about a person belongs in secure_body."
+           )
+           # The generic object-ref anchor (mirrors Samen.Scopes.Work.Task) —
+           # CRM/host-agnostic, never a belongs_to. Org-scope enforced at the

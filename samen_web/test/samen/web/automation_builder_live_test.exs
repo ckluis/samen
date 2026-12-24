@@ -478,6 +478,20 @@ defmodule Samen.Web.AutomationBuilderLiveTest do
     assert event(mount_socket(org_id), "run_now", %{"id" => to_string(active.id)}).assigns.run_ok =~ "Run enqueued"
   end
 
+  test "a start on a record is the acting person's: their organisation's record runs, another's is not there", %{org_id: org_id} do
+    person = Module.concat([@person_resource_key])
+    scope = fn org -> Samen.Scope.new(%{id: Ash.UUID.generate(), org_id: org, role: :admin}) end
+    record = fn org -> person |> Ash.Changeset.for_create(:create, %{org_id: org, display_name: "A. Person"}, authorize?: false) |> Ash.create!() end
+    wf = create_workflow!(org_id, %{resource_key: @person_resource_key, status: :active})
+    own = record.(org_id)
+
+    assert {:ok, %{enqueued: true}} = Reads.run_on(mount(), scope.(org_id), wf, own.id)
+    assert {:error, :record_not_found} = Reads.run_on(mount(), scope.(org_id), wf, record.(Ash.UUID.generate()).id)
+    assert {:error, :workflow_not_found} = Reads.run_on(mount(), scope.(Ash.UUID.generate()), wf, own.id)
+    assert {:error, :paused} = Reads.run_on(mount(), scope.(org_id), %{wf | status: :paused}, own.id)
+    assert {:error, :operator_stopped} = Reads.run_on(mount(), scope.(org_id), %{wf | disabled_by_operator_at: DateTime.utc_now()}, own.id)
+  end
+
   test "\"Run now\" fails HONESTLY (not silently) when the target workflow_module is unwired" do
     org_id = Ash.UUID.generate()
     wf = create_workflow!(org_id)

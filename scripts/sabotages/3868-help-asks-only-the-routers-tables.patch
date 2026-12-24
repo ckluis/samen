@@ -1,0 +1,19 @@
+# SABOTAGE: The help does not know the app's tables that no route serves.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/api_help_synonyms_test.exs
+# MUST_FAIL: RED: the help, its MCP form, the field list and the dictionary leave out a word that names the app's table; CONTROL: without that table they all say it
+diff --git a/samen_core/lib/samen/catalog/synonyms.ex b/samen_core/lib/samen/catalog/synonyms.ex
+index bd58a77a..85e70a68 100644
+--- a/samen_core/lib/samen/catalog/synonyms.ex
++++ b/samen_core/lib/samen/catalog/synonyms.ex
+@@ -30,7 +30,7 @@ defmodule Samen.Catalog.Synonyms do
+   @doc "`app_names/1` of every table of this host: its registered domains and `domains`."
+   @spec host_names([module()]) :: names()
+   def host_names(domains \\ []) do
+-    (Samen.HostDomains.registry() ++ domains) |> Enum.uniq() |> Samen.Catalog.resource_modules() |> app_names()
++    domains |> Enum.uniq() |> Samen.Catalog.resource_modules() |> app_names()
+   end
+ 
+   @doc "The `synonyms` of `resource`, or of one of its fields, without the framework's words that `names` holds."

@@ -110,6 +110,7 @@ defmodule Samen.Scopes.Crm.Blueprint do
         PII on this resource, so INV-1 masking is not applicable here).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -234,6 +235,7 @@ defmodule Samen.Scopes.Crm.Blueprint do
         person leaves its linked attachment rows live.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -345,6 +347,7 @@ defmodule Samen.Scopes.Crm.Blueprint do
         this resource, so INV-1 masking is not applicable here).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -443,6 +446,7 @@ defmodule Samen.Scopes.Crm.Blueprint do
         resource, so INV-1 masking is not applicable here).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -595,6 +599,7 @@ defmodule Samen.Scopes.Crm.Blueprint do
         applicable here).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,

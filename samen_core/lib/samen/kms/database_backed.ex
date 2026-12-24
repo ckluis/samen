@@ -171,7 +171,7 @@ defmodule Samen.Kms.DatabaseBacked do
   # `:ok` when `copy`, the copy of `version` that a person keeps, opens the check value recorded for it
   def copy_opens(repo, version, copy) do
     with {:ok, check} <- check_value(repo, version) || {:error, :unknown_version},
-         {:ok, @check_constant} <- Wrapper.configured().unwrap_with_copy(copy, @check_subject, version, check),
+         {:ok, @check_constant} <- Wrapper.open_with_copy(copy, @check_subject, version, check),
          do: :ok
   end
 

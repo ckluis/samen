@@ -1,0 +1,19 @@
+# SABOTAGE: The text of a vendor says that a plain read returns the numbers in the clear.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/marketing_catalog_behaviour_test.exs
+# MUST_FAIL: Vault fields: a plain read is masked, and the actor's plane decides what resolving gives
+diff --git a/samen_core/lib/samen/scopes/sales_ops/blueprint.ex b/samen_core/lib/samen/scopes/sales_ops/blueprint.ex
+index abfca21c..3ab1c5dc 100644
+--- a/samen_core/lib/samen/scopes/sales_ops/blueprint.ex
++++ b/samen_core/lib/samen/scopes/sales_ops/blueprint.ex
+@@ -85,7 +85,7 @@ defmodule Samen.Scopes.SalesOps.Blueprint do
+             description: "Email addresses of the contact person; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+           )
+           pii_attribute(:contact_phones, Samen.Type.Phones, vault: :pii_phone,
+-            description: "Phone numbers of the contact person; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
++            description: "Phone numbers of the contact person; vault-routed, so a plain read returns the clear numbers and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+           )
+         end
+ 

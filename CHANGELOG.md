@@ -28,12 +28,16 @@ All notable changes to Samen are recorded here. The format follows
 ### Added: the catalog says what the framework's tables hold
 
 - The tables, fields and relationships of Primitives (notifications, their settings, files, search, webhooks, feature flags), Tags, Views,
-  Locations, Calendar, Analytics and Billing are described, with synonyms where a person would use another word and units where a number
-  has one. An assistant reads these texts to find the right table, and `schema.dict.json` holds them.
+  Locations, Calendar, Analytics, Billing, Support, Marketing, SalesOps, CMS, Docs and Work are described, with synonyms where a person
+  would use another word and units where a number has one. The history table of any versioned resource describes itself. An assistant reads these texts to find the right table, and `schema.dict.json` holds them.
 - A text says what the code does: who may write a row, what a write refuses, what an empty value means, and who reads a protected field.
-  `Demo.PrimitivesCatalogBehaviourTest`, `Demo.BillingCatalogBehaviourTest` and `Samen.Web.ViewsCatalogBehaviourTest` run the real
-  actions beside the live sentence.
-- The lists of entries still without a text are shorter: 419 to 245 (demo), 624 to 356 (driftwood) and 524 to 256 (pawchart).
+  `Demo.PrimitivesCatalogBehaviourTest`, `Demo.BillingCatalogBehaviourTest`, `Demo.SupportCatalogBehaviourTest`,
+  `Demo.MarketingCatalogBehaviourTest`, `Demo.ContentCatalogBehaviourTest`, `Samen.VersionMeaningTest` and
+  `Samen.Web.ViewsCatalogBehaviourTest` run the real actions beside the live sentence.
+- The app's own names win: a framework synonym that is the label, module name, table name or synonym of a table of the app is left out,
+  in `schema.dict.json`, `/api/help`, its MCP form and `mix samen.verify.catalog_meaning` alike (`Samen.Catalog.Synonyms`). An app with
+  a table `Bill` keeps that word, and the framework's invoice does without it. A synonym the app wrote itself still has one owner.
+- The lists of entries still without a text are shorter: 419 to 17 (demo), 624 to 134 (driftwood) and 524 to 34 (pawchart).
 - No column, migration or behaviour changes. An app writes its dictionary again: step D70 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Added: plans and payments in a new app
@@ -62,6 +66,13 @@ All notable changes to Samen are recorded here. The format follows
   `mix samen.verify.openapi` in its `ci.sh` fails when the file and the API differ. An operator field is in a document only with
   `api: true`.
 - An existing app has nothing to do. To commit the document as well: `mix samen.verify.openapi --router MyWeb.Api.Router --version v1 --update`.
+
+### Added: a workflow can wait for an event, and starts on a record
+
+- A `wait` step of the mode `event` waits until its record is changed or deleted, and at most as long as its `timeout_minutes` (ADR-061 §6). The event moves the run in the transaction of the move, so of an event and a timeout one counts.
+- An app names the resources whose events start and wake workflows: `config :samen_core, Samen.Automation, event_resources: [...]`. None is named to begin with, and a resource that is not named does no work for it. A write of many rows in one statement sends one event for each row. Step D55 of `docs/upgrade/from-v0.1.0.md`.
+- `Samen.Automation.trigger_manual/2` starts a workflow on a record: it looks the record up in the organisation, and with `scope:` it reads it as that person and the run keeps who started it. A record that is not there is `{:error, :record_not_found}`. `Samen.Web.Automation.Reads.run_on/4` is the same for a page.
+- An event a workflow itself led to does not wake its own run, and events past the depth limit wake none.
 
 ### Added: a workflow can wait for a time
 
@@ -119,6 +130,16 @@ Upgrading an app: step D33 of `docs/upgrade/from-v0.1.0.md`.
   `Samen.Factory.attrs/3` (attrs of a valid record), `Samen.RedPath.field_round_trip/1` and `Samen.Web.GeneratedScreens` (the proofs in
   the generated tests). A form field shows money as `USD 12.34`, which reads back as the same amount.
 - An existing app has nothing to do.
+
+### Added: Amazon's key service as an option for the managed key store
+
+- The package `samen_kms_aws` lets AWS KMS hold the master key of the managed key store: `config :samen_core, :kms_wrapper, SamenKmsAws.Wrapper`. The normal path stays the master key that two people keep. **It was not yet run against AWS**: it is tested against a stand-in that checks the signature, the key and the encryption context and answers with the documented errors. `mix samen.smoke.kms_aws` tries it with your own account.
+- `config :samen_core, :kms_wrapper` takes a list. Its members are in use at once, and the first wraps new keys, so an app moves from its keepers to Amazon with a rotation, and back. The two keepers are asked only about the versions people keep.
+- A wrapper can say what its causes mean (`c:Samen.Kms.Wrapper.describe/1`); a refused start prints it. `Samen.Kms.WrapperCase` takes `versions:`.
+- `Samen.Kms.Wrapper.copies_kept?/0` is replaced by `kept_by/2`, which answers for one version.
+- Removed: `Samen.Kms.AwsKmsDynamo`, an unwritten adapter that no production build started on.
+
+An app that names `Samen.Kms.AwsKmsDynamo` in its config names another key store: step D44 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Changed: the erasure check knows an app that has no blind index and no stored file
 

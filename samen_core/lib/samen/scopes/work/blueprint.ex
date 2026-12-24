@@ -67,6 +67,7 @@ defmodule Samen.Scopes.Work.Blueprint do
         (ADR-041 §3.5) — a task outlives its project's archival.
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -74,20 +75,31 @@ defmodule Samen.Scopes.Work.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true
 
+        resource do
+          description(
+            "Work that belongs together, as a list of tasks. Archivable; its tasks stay when it is archived. Writes need the member role; reads are limited to the actor's own organization."
+          )
+        end
+
         postgres do
           table("#{unquote(abbrev)}_project")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:name, :string, public?: true, allow_nil?: false)
+          attribute(:name, :string, public?: true, allow_nil?: false,
+            description: "Name of the project; required."
+          )
           attribute(:status, :atom,
             public?: true,
             default: :active,
-            constraints: [one_of: [:active, :on_hold, :completed, :cancelled]]
+            constraints: [one_of: [:active, :on_hold, :completed, :cancelled]],
+            description: "Where the project stands, active by default. Changing it does not change its tasks."
           )
           # Plain uuid — see blueprint moduledoc "`owner_id` is a plain uuid" note.
-          attribute(:owner_id, :uuid, public?: true)
+          attribute(:owner_id, :uuid, public?: true,
+            description: "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row."
+          )
         end
 
         actions do
@@ -143,6 +155,7 @@ defmodule Samen.Scopes.Work.Blueprint do
         (Activity parity, default-deny-CDC-excluded, never plaintext-mirrored).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -151,6 +164,16 @@ defmodule Samen.Scopes.Work.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true,
           archival_signals: unquote(signals_mod)
+
+        resource do
+          description(
+            "Something to do or something that was done, such as a call or a meeting, on its own, in a project or below another task. The archive action archives its subtasks too. Writes need the member role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["to-do", "action item"])
+        end
 
         postgres do
           table("#{unquote(abbrev)}_task")
@@ -161,42 +184,63 @@ defmodule Samen.Scopes.Work.Blueprint do
           attribute(:kind, :atom,
             public?: true,
             default: :task,
-            constraints: [one_of: [:task, :call, :email, :meeting, :note]]
+            constraints: [one_of: [:task, :call, :email, :meeting, :note]],
+            description: "What the task is, task by default; the other kinds also record a contact that has taken place."
           )
-          attribute(:title, :string, public?: true)
-          attribute(:body, :string, public?: true)
+          attribute(:title, :string, public?: true,
+            description: "One line saying what is to be done; it may be empty."
+          )
+          attribute(:body, :string, public?: true,
+            description: "Longer text of the task. It is plain text, not vault-routed."
+          )
           attribute(:status, :atom,
             public?: true,
             default: :pending,
-            constraints: [one_of: [:pending, :in_progress, :completed, :cancelled]]
+            constraints: [one_of: [:pending, :in_progress, :completed, :cancelled]],
+            description: "Where the task stands, pending by default. A change to completed does not fill completed_at."
           )
-          attribute(:priority, Samen.Type.Priority, public?: true, default: :normal)
-          attribute(:due_at, :utc_datetime, public?: true)
-          attribute(:completed_at, :utc_datetime, public?: true)
+          attribute(:priority, Samen.Type.Priority, public?: true, default: :normal,
+            description: "How urgent the task is, normal by default."
+          )
+          attribute(:due_at, :utc_datetime, public?: true,
+            description: "When the task is to be done by; empty for no date."
+          )
+          attribute(:completed_at, :utc_datetime, public?: true,
+            description: "When the task was done, set by whoever records it; the timeline shows it instead of the creation date."
+          )
           # The generic object-ref anchor (ADR-041 §4.1) — CRM-agnostic by construction.
           # `subject_id` resolves ONLY within the org via `Samen.Web.ObjectRef.resolve/3`
           # (the SameOrgFk-equivalent boundary for a non-belongs_to anchor, ADR-041 §6.1).
-          attribute(:subject_key, :string, public?: true)
-          attribute(:subject_id, :uuid, public?: true)
+          attribute(:subject_key, :string, public?: true,
+            description: "Kind of object the task is about, as its object-reference key such as crm.person; empty for a task about nothing in particular."
+          )
+          attribute(:subject_id, :uuid, public?: true,
+            description: "Id of the object the task is about, of the kind named by subject_key; a plain id without a foreign key."
+          )
           attribute(:custom, :map, public?: true)
           # Plain uuid — see blueprint moduledoc "`owner_id` is a plain uuid" note.
-          attribute(:owner_id, :uuid, public?: true)
+          attribute(:owner_id, :uuid, public?: true,
+            description: "Id of the user responsible for it; stored as a plain uuid rather than a link to a user row."
+          )
         end
 
         relationships do
           belongs_to :parent, __MODULE__ do
+            description("The task above this one, empty for a top-level task. A write that would put a task below itself is refused, as is a parent of another organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(true)
           end
 
           belongs_to :project, unquote(project_mod) do
+            description("The project the task is part of, empty for none; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(true)
           end
 
           has_many :subtasks, __MODULE__ do
+            description("The tasks directly below this one; they are archived and restored with it.")
             public?(true)
             destination_attribute(:parent_id)
           end

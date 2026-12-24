@@ -1,0 +1,19 @@
+# SABOTAGE: a person starts a workflow on a record they may not read
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/event_waits_test.exs
+# MUST_FAIL: is refused for a record the person may not read; without a person the organisation decides
+diff --git a/samen_core/lib/samen/automation.ex b/samen_core/lib/samen/automation.ex
+index 7cd64347..fd721107 100644
+--- a/samen_core/lib/samen/automation.ex
++++ b/samen_core/lib/samen/automation.ex
+@@ -119,7 +119,7 @@ defmodule Samen.Automation do
+   defp one(resource, id, org_id, scope, not_there) do
+     with {:ok, id} <- Ecto.UUID.cast(id),
+          query = Ash.Query.filter(resource, id == ^id and org_id == ^org_id),
+-         {:ok, %{} = row} <- if(scope, do: Ash.read_one(query, scope: scope), else: Ash.read_one(query, authorize?: false)) do
++         {:ok, %{} = row} <- if(scope, do: Ash.read_one(query, authorize?: false), else: Ash.read_one(query, authorize?: false)) do
+       {:ok, row}
+     else
+       {:error, reason} when not is_struct(reason, Ash.Error.Forbidden) ->

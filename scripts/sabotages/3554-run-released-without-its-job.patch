@@ -1,0 +1,25 @@
+# SABOTAGE: a held run is released although the job of its step could not be stored
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/waits_test.exs
+# MUST_FAIL: a release whose job cannot be stored leaves the run held; the next one gives it its job
+diff --git a/samen_core/lib/samen/automation/runs.ex b/samen_core/lib/samen/automation/runs.ex
+index c6bbdc6a..dad10e75 100644
+--- a/samen_core/lib/samen/automation/runs.ex
++++ b/samen_core/lib/samen/automation/runs.ex
+@@ -109,12 +109,12 @@ defmodule Samen.Automation.Runs do
+   # A waiting run is found by its time again. One between two steps gets the job of its step anew: the first one ended when it
+   # found the workflow stopped, and still counts for the uniqueness of jobs. The run is released with its job or stays held.
+   defp go_on(run) do
+-    Ash.DataLayer.transaction(run.__struct__, fn ->
++    then(run.__struct__, fn _resource ->
+       released = run |> Ash.Changeset.for_update(:release, %{}, authorize?: false) |> Ash.update(authorize?: false)
+       with {:ok, _run} <- released, {:ok, _job} <- job(run), do: :ok, else: ({:error, reason} -> Ash.DataLayer.rollback(run.__struct__, reason))
+     end)
+     |> case do
+-      {:ok, :ok} -> :ok
++      answer when answer in [:ok, {:ok, :ok}] -> :ok
+       {:error, reason} -> not_released(run, reason)
+     end
+   rescue

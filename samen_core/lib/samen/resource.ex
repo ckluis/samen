@@ -91,6 +91,8 @@ defmodule Samen.Resource do
     {keyset_sort, opts} = Keyword.pop(opts, :keyset_sort)
     # Framework-internal (kernel-written, admin-read): never an MCP tool.
     {internal, opts} = Keyword.pop(opts, :internal, false)
+    # Declared by the framework's own code (a scope's blueprint), so an app cannot edit its catalog texts.
+    {framework, opts} = Keyword.pop(opts, :framework, false)
     embeddable = normalize_embeddable!(embeddable, __CALLER__)
     {base, ash_opts} = Keyword.pop(opts, :base)
 
@@ -106,6 +108,8 @@ defmodule Samen.Resource do
 
     # ADR-058 §6: the fields the operator's config declares for this resource (none for most)
     operator_fields = Samen.OperatorFields.compile!(__CALLER__)
+    # ADR-061 §6: whether the app lists this resource as one whose events start and wake workflows
+    sends_events? = Samen.Automation.EventSources.compile!(__CALLER__)
 
     # RED PATH gate (Gate-0 fix #3): a fragment may only require provided extensions.
     if base do
@@ -149,6 +153,8 @@ defmodule Samen.Resource do
         versioned_mode(unquote(versioned_mode))
         embeddable(unquote(embeddable))
         internal(unquote(internal == true))
+        sends_events(unquote(sends_events?))
+        framework(unquote(framework == true))
         unquote(keyset_sort_dsl(keyset_sort))
         unquote(operator_fields_dsl(operator_fields))
       end

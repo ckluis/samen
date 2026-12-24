@@ -73,6 +73,7 @@ defmodule Samen.Delivery.ChokepointAntiBypassProbeTest do
     samen_stripe/lib
     samen_postmark/lib
     samen_ses/lib
+    samen_kms_aws/lib
     samen_resend/lib
     demo/lib
     driftwood/lib

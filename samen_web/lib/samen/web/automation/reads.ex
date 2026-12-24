@@ -246,18 +246,21 @@ defmodule Samen.Web.Automation.Reads do
   def run_now(_mount, _org_id, %{status: status}) when status in [:draft, :paused], do: {:error, status}
 
   def run_now(mount, org_id, %{id: id} = workflow) do
-    Samen.Automation.trigger_manual(
-      %{
-        workflow_id: id,
-        org_id: org_id,
-        resource_key: workflow.resource_key,
-        record_id: nil,
-        subject_ref: "samen:workflow:#{id}:manual"
-      },
-      workflow_module: Mount.resource(mount, Workflow),
-      repo: mount.repo
-    )
+    start(mount, %{workflow_id: id, org_id: org_id, resource_key: workflow.resource_key, record_id: nil, subject_ref: "samen:workflow:#{id}:manual"}, [])
   end
+
+  @doc """
+  Start a workflow by hand on one record, as the acting person: a record they cannot read, or one of another organisation, is
+  `{:error, :record_not_found}` and nothing is enqueued. The run keeps who started it. Otherwise as `run_now/3`.
+  """
+  def run_on(_mount, _scope, %{disabled_by_operator_at: at}, _record_id) when not is_nil(at), do: {:error, :operator_stopped}
+  def run_on(_mount, _scope, %{status: status}, _record_id) when status in [:draft, :paused], do: {:error, status}
+
+  def run_on(mount, scope, %{id: id} = workflow, record_id) when is_binary(record_id),
+    do: start(mount, %{workflow_id: id, org_id: actor_org_id(scope), resource_key: workflow.resource_key, record_id: record_id}, scope: scope)
+
+  defp start(mount, attrs, opts),
+    do: Samen.Automation.trigger_manual(attrs, [workflow_module: Mount.resource(mount, Workflow), repo: mount.repo] ++ opts)
 
   @doc """
   The condition-eligible LOGICAL attribute names for `resource_key` — delegates to

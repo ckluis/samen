@@ -248,6 +248,10 @@ end
   collides with a table that has the same label as itself (the twin), nor with that twin's identical synonym; it still
   collides with any table whose label differs. So one synonym in a twin-mounted blueprint is fine, while "file" on an
   attachment (it names the Files table, a different label) is still refused.
+  **The app's own names win:** a framework resource says `use Samen.Resource, framework: true`. Its synonyms are left out, on the table
+  and on its fields, wherever a table of the app has that label, module name, table name or synonym (`Samen.Catalog.Synonyms`), so an
+  app may call a table `Bill` beside the framework's invoice. An app never sets the option. A synonym the app wrote, and a clash
+  between two framework tables, stay violations.
 - Allowed values and max length come from `one_of` / `max_length`; Money, Percent and Duration fix their own units
   (authoring units there fails compile).
 - Write only what the code makes true: read the type, constraints, default and use first, and say so plainly when

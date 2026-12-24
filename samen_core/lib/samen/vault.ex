@@ -758,8 +758,7 @@ defmodule Samen.Vault do
       key (the expected post-shred state);
     * `{:cross_decrypt, [%{token: t, under_subject: other_id}]}` — rows that DO
       decrypt under a foreign key (a violation);
-    * `{:error, :unsupported}` — the adapter cannot enumerate its live keys
-      (production `AwsKmsDynamo`); the caller records a documented seam, never a
+    * `{:error, :unsupported}` — the adapter cannot enumerate its live keys; the caller records a documented seam, never a
       fake pass.
   """
   @spec scan_no_wrong_key(String.t(), Ecto.Repo.t()) ::
@@ -827,9 +826,8 @@ defmodule Samen.Vault do
   Whether the configured KMS adapter's backup/PITR is disabled (oracle check 2).
 
   For the dev adapters (InMemory, and FileBacked outside production) this is `true` by construction. A production
-  `FileBacked` keeps its directory on durable storage the operator backs up, so it is `false`. For AwsKmsDynamo in
-  production, this calls `DescribeContinuousBackups` and returns `false` if PITR is enabled. A store with backups is
-  judged by `backup_exposure/2`.
+  `FileBacked` keeps its directory on durable storage the operator backs up, so it is `false`, and so is
+  the managed store, whose wrapped keys are in every backup of the database. A store with backups is judged by `backup_exposure/2`.
   """
   @spec backups_disabled?() :: boolean()
   def backups_disabled?, do: Kms.adapter().backups_disabled?()

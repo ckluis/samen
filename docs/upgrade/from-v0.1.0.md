@@ -57,12 +57,14 @@ steps, in order:
 - **D41** The managed key store: changing its master key — The agent adds the migration and, on a `--deploy` app, the release function; the person makes the new master key, sets it in two deploys and runs the commands, and two people each keep a copy and confirm it.
 - **D42** Move from the key directory to the managed key store — The agent adds the migration, the config and, on a `--deploy` app, the release functions; the person stops the app, runs the import, destroys the key directory and closes the import.
 - **D43** The way back to the key directory, and closing the import — The person stops the app, runs the way back and deploys the release for the key directory; the agent changes the config.
+- **D44** Amazon's key service, and an app that names `Samen.Kms.AwsKmsDynamo` — The agent changes the config and, when you want Amazon, adds the package; the person creates the KMS key and its role, sets the environment and runs the rotation.
 - **D45** The settings have pages to export and erase a person's data — The agent checks the routes and the queues; before the deploy the person looks at who is an owner or an admin of each organisation, because they can erase data for good from then on, and declares how long backups are kept (step B18).
 - **D50** Workflows: who writes them, and what is checked when one is saved — The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
 - **D51** Timers run by themselves, and what is overdue waits for you — The person counts what is due and held before the new release starts, and releases or drops the held rows afterwards; the agent edits the config.
 - **D52** Workflows get columns for steps — The agent writes and tests the migration in development; the person applies it to the production database before the new release starts, and runs the read-only dry run of step 3.
 - **D53** Workflow runs get a history — The agent reserves the abbrev, edits the domain and the config, and writes and tests the migration in development; the person applies it to the production database before the new release starts.
 - **D54** Workflows run as steps, on a queue of their own — The agent edits the queue configuration and the tests; the person converts the stored workflows after the deploy and, for a way back, runs `--back` first.
+- **D55** Workflows that start or wait on a change of a record — The person chooses which resources send events; the agent writes the list into the config, compiles the app again and changes the calls of step 4.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -2447,6 +2449,28 @@ Why: the window in which both stores hold keys is meant to be short, and it ends
 open, `mix samen.doctor --db` says so, and the erasure of everybody erased since the import is reported as not complete.
 (CHANGELOG: "Added: the managed key store")
 
+### D44. Amazon's key service, and an app that names `Samen.Kms.AwsKmsDynamo`
+
+**Operator part.** The agent changes the config and, when you want Amazon, adds the package; the person creates the KMS key and its role, sets the environment and runs the rotation.
+
+**When this applies.** `rg -n 'AwsKmsDynamo|aws_kms_dynamo_enabled|copies_kept' config lib test` finds something, or you want AWS KMS to hold the master
+key of the managed key store. Every other app changes nothing: two people who keep the master key stay the normal path.
+
+1. `Samen.Kms.AwsKmsDynamo` is removed. It was never written, and a production build refused to start on it, so no deployment has keys
+   in it. Name the store the app uses: `Samen.Kms.FileBacked` or `Samen.Kms.DatabaseBacked`. Delete `aws_kms_dynamo_enabled` and any
+   `config :samen_core, Samen.Kms.AwsKmsDynamo` block. For `config/runtime.exs` of a `--deploy` app this is item 1 of step B23. A
+   development database written while the adapter was selected has no keys: create it again.
+2. A call of `Samen.Kms.Wrapper.copies_kept?/0` becomes `Samen.Kms.Wrapper.kept_by(version)`, which answers `:people` or `:service`.
+3. To use Amazon, the app is on the managed key store first (step D42). Add `{:samen_kms_aws, path: "<samen>/samen_kms_aws"}` beside
+   `samen_core`, and follow `samen_kms_aws/README.md` and, for the move and the way back, `docs/runbooks/secrets-rotation.md` section 5.
+   **The package was not yet run against AWS.** The person runs `SAMEN_KMS_AWS_LIVE=1 mix samen.smoke.kms_aws` with the
+   account's credentials before the first deploy.
+
+**Check.** The app compiles and its tests pass. With Amazon in use, `mix samen.kms.rotation status` prints `current master key: aws1`.
+
+Why: the managed key store does what the removed adapter was meant to do, with AWS KMS as one way to hold its master key. If skipped:
+an app that names the removed module does not start in production (`cannot be loaded`) and fails at its first protected value elsewhere.
+(CHANGELOG: "Added: Amazon's key service as an option for the managed key store")
 ### D45. The settings have pages to export and erase a person's data
 
 **Operator part.** The agent checks the routes and the queues; before the deploy the person looks at who is an owner or an admin of each organisation, because they can erase data for good from then on, and declares how long backups are kept (step B18).
@@ -2665,19 +2689,48 @@ Find it: `rg -n 'RunWorker|queue: :automation|queues:|definition\["actions"\]' l
 **Check.** `mix samen.verify.oban_queues` passes, a workflow you start ends as `succeeded` in the run log, and its history has the moves
 `start` and `ok`. After step 6, `mix samen.automation.convert` says that as many workflows hold their steps already as convert.
 
+### D55. Workflows that start or wait on a change of a record
+
+**Operator part.** The person chooses which resources send events; the agent writes the list into the config, compiles the app again and changes the calls of step 4.
+
+**When this applies.** Your app mounts Automation, and a workflow of yours starts when a record is created, changed or deleted, or has to
+wait for that. Without this step workflows that start by hand or on a schedule run as before, and a save refuses a step that waits for an
+event. Do D54 first.
+
+1. The person chooses the resources. Each one named adds queries to its writes, in the same transaction: one for a creation, two for a change
+   or a deletion, each by an index. On a development machine a change took between 2 and 3 ms with them and less than 1 ms without. Leave out a
+   resource that is written in large numbers, such as imported rows or measurements, unless a workflow needs it.
+2. The agent lists them in `config/config.exs`, not in `config/runtime.exs`, because the list is read when the resources compile:
+
+       config :samen_core, Samen.Automation,
+         event_resources: [MyApp.CRM.Company, MyApp.Dispatch.Load]
+
+   A resource of the framework is compiled with the framework: run `mix deps.compile samen_core --force`, once for each environment you build.
+3. A resource of yours that names the change itself keeps it and needs no entry. Written without `on:` it sends creations and changes; for
+   deletions write `change(Samen.Automation.EventCapture, on: [:create, :update, :destroy])`.
+4. `Samen.Automation.trigger_manual/2` looks the record up before it starts a workflow on it. Code of yours that passes a `record_id` handles
+   `{:error, :record_not_found}`, `{:error, :wrong_resource}` (the workflow is for another resource), `{:error, :workflow_not_found}` and
+   `{:error, :unavailable}`. Pass `scope:` where a person starts it: the record is read as that person, and the run keeps who it was.
+
+Find it: `rg -n 'EventCapture|event_resources|trigger_manual' lib config test`
+
+**Check.** Save a workflow for a resource of the list with a `wait` step of the mode `event`, start it on a record and change the record: the
+run's history has a move with the cause `event`.
+
 ### D70. The framework describes more of its tables
 
-**When this applies.** Your app has a `schema.dict.json` and mounts Primitives, Tags, Views, Locations, Calendar, Analytics or Billing. Those
-tables, their fields and relationships now carry descriptions, synonyms and units. No column, migration or behaviour changes; only committed files do.
+**When this applies.** Your app has a `schema.dict.json` and mounts Primitives, Tags, Views, Locations, Calendar, Analytics, Billing, Support,
+Marketing, SalesOps, CMS, Docs or Work, or has a versioned resource. Those tables, their fields and relationships now carry descriptions, synonyms and units. No column, migration or behaviour changes; only committed files do.
 
 1. Write the dictionary again: `mix samen.catalog.dump --output schema.dict.json`. Until then the gate answers `schema.dict.json is stale`.
 2. If you have a `catalog_meaning.baseline`, run `mix samen.verify.catalog_meaning --shrink`. It takes out the entries that are described
    now; until then the gate names each of them.
-3. Run `mix samen.verify.catalog_meaning`. A synonym has one owner in an app, so it names any text of your own that uses one of the new words
-   for another table (`label` for a tag, `bill` for an invoice, `payer` for a customer). Change your own word.
+3. Run `mix samen.verify.catalog_meaning`. A table of your own keeps its names: a framework synonym that is one of them is left out of the
+   dictionary by itself. A synonym you wrote has one owner in an app, so the gate names it when it is the name of another table, or when
+   a field of yours uses a word the framework has for a table (`supplier` for a vendor). Change your own word.
 4. If you commit `openapi.v1.json` and it shows one of these tables, run `mix samen.verify.openapi` with its `--update`. Commit the files.
 
-Find it: `rg -n 'Samen.Scopes.(Primitives|Tags|Views|Locations|Calendar|Analytics|Billing)' lib`
+Find it: `rg -n 'Samen.Scopes.(Primitives|Tags|Views|Locations|Calendar|Analytics|Billing|Support|Marketing|SalesOps|Cms|Docs|Work)|versioned:' lib`
 
 **Check.** `mix samen.verify.catalog_meaning` ends with `OK`, and the dictionary check of `ci.sh` passes.
 
@@ -2968,6 +3021,7 @@ D41 (changing the master key) comes from the build: `samen_core/test/kms_rotatio
 
 D42 and D43 (the import and the way back) come from the build: `samen_core/test/kms_move_test.exs` moves keys between a real key directory and the store's tables, in both directions and in again, and the drill of a generated app's packaged release (`docs/ci.md` §5e) imports, starts and goes back. No app in use was moved, and no platform's one-off command was tried with a volume and the database at once.
 
+D44 (Amazon's key service) comes from the build: `samen_core/test/kms_rotation_test.exs` moves a store from keepers to a key service and back, and the tests of `samen_kms_aws` ask a stand-in of AWS KMS. It was not run against AWS, and no upgraded app was moved.
 D45 (the pages to export and erase) comes from the build, not from the upgrade test: `samen_web/test/samen/web/privacy_page_test.exs`, `samen_core/test/erasure/requests_test.exs` and `samen_core/test/dsar_people_test.exs`, and the flagship probe, whose journey exports and erases a person of a freshly generated app through the pages (step p4; it runs the queue by hand, because the test environment does not). No upgraded app was run through it.
 
 D50 (who writes a workflow, and what a save checks) comes from the build, not from the upgrade test: `samen_core/test/automation/run_guarantees_test.exs`, the builder tests in `samen_web`, and `mix samen.automation.check` on the driftwood reference app's empty test database. The `Find it:` command of D50 was not run against an upgraded app.
@@ -2980,7 +3034,9 @@ D53 (the history of the runs) comes from the build, not from the upgrade test: t
 
 D54 (workflows run as steps) comes from the build, not from the upgrade test: `samen_core/test/automation/engine_corpus_test.exs` runs 36 recorded workflows on the new engine and again from jobs in the form of the release before, and `samen_core/test/automation/engine_steps_test.exs` reads the rows of this release with a frozen copy of that release's reader. No deployment ran both releases.
 
-D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries became shorter by 174, 268 and 268. No upgraded app was run through it.
+D55 (events) comes from the build, not from the upgrade test: `samen_core/test/automation/event_waits_test.exs`, `samen_core/test/suite/former_names_test.exs` for a wait stored under a former name, and the builder tests in `samen_web`. The cost in step 1 was measured once, on a development machine, with 10,000 waiting runs and 100 workflows in one organisation.
+
+D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries became shorter by 402, 490 and 490. No upgraded app was run through it.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

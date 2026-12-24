@@ -133,13 +133,13 @@ Unbudgeted (`--budget 0`, `./ci.sh`) the loops run as one command.
   flake is a bug to fix, not a pass. A failure with no `file:line` (a `setup_all`), or more than 25 of them,
   is not re-run and stays FAIL.
 - Narrowed keys (P5): a step that never runs ExUnit on an app may declare `!<app>/test/*_test.exs` (an
-  exclusion is global to the step). Only the four gen probes and the ten `dialyzer_*` steps do — dialyzer reads
+  exclusion is global to the step). Only the four gen probes and the eleven `dialyzer_*` steps do — dialyzer reads
   compiled `.ex`, and the probes run `mix test` only inside the generated scratch app (gen_agent: its own emitted
   file). Everything Mix compiles (`lib/`, `test/support/`, `mix.exs`, `mix.lock`, `config/`, `priv/`,
   `test/test_helper.exs`) stays in the key, so a kernel `lib/` edit still re-runs them. `NARROW` in `ci_test.sh`
   proves the exclusion drops exactly the `*_test.exs` files and nothing Mix compiles, that no probe/guard/dialyzer
   script names a kernel test path, and that the driver honours it; it was also executed (all four probes and all
-  ten dialyzer steps PASS with every `*_test.exs` deleted).
+  the dialyzer steps PASS with every `*_test.exs` deleted).
 - Tree-wide readers (the samen_core suite, samen_web's lint sweeps, the selection self-tests) key on the
   whole tree (`reads = **`), so in `pr` a docs-only change re-runs the kernel suite; `quick` gives the
   cheap path through `doc_tests`.
@@ -231,7 +231,7 @@ The catalog-meaning verifier (`mix samen.verify.catalog_meaning`, `Samen.Catalog
 `ci.sh` step 1c, right after the `schema.dict.json` drift check. It fails when a catalogued table or field has no description, or a
 present one is low quality (trimmed, at least 3 words, at most 300 characters, no TODO/TBD/FIXME or `vt_`, not a restatement of the
 name), and on bad synonyms (1-40 characters, unique within a resource, never another field's name or label, and, across the app's
-tables, never another table's label, name or synonym) or bad units. It reads compile-time metadata only and needs NO database, so it
+tables, never another table's label, name or synonym; a framework synonym gives way to a table of the app's own) or bad units. It reads compile-time metadata only and needs NO database, so it
 sits before every DB-backed verifier. It fails closed: zero resources, or a resource whose meaning it cannot read, is a violation.
 The debt that exists today is each app's committed `<app>/catalog_meaning.baseline`: a sorted list of its undescribed `table_name` and
 `table_name.logical_name` entries under a `# ceiling: N` header equal to the count. The undescribed set must EQUAL the list: a new
@@ -243,14 +243,14 @@ The list can only shrink: `samen_core/test/catalog_meaning_ratchet_test.exs` com
 (`Samen.CatalogMeaning.Baseline.ratchet/3`; a missing merge base fails under `CI`, as for the swallow ceilings). A baseline absent
 at the merge base is tolerated only while the merge base predates the verifier itself (the adoption PR); once
 `samen_core/lib/samen/catalog_meaning/baseline.ex` exists there, a missing host file is a failure (deleted and re-initialised).
-Not every entry is one an author can describe: demo's 21 entries for the `ash_paper_trail` Version tables (`cbl_block_versions`,
-`cpg_page_versions`, `cpt_post_versions`) belong to generated resources, so they stay until the framework describes them by default.
+The generated `ash_paper_trail` Version tables (`cbl_block_versions`, `cpg_page_versions`, `cpt_post_versions`) have no author, so
+`Samen.Transformers.VersionMeaning` describes them, and a versioned resource adds no entry to a list.
 The test also fails a `catalog_meaning.baseline` under an app that is not in its host list, and pins the exact `ci.sh` line
 `mix samen.verify.catalog_meaning` (whole, uncommented, no `|| true`, no `--baseline`) after the dict drift step in each host. The baseline is inside
 each host step's `inputs = app:<host>` and the ratchet test inside `samen_core`'s `reads = **`, so a cached PASS cannot survive a
 baseline edit. `samen_web` has no domains of its own and no step.
 
-Dialyzer (`scripts/dialyzer_gate.sh [app…]`, the ten `dialyzer_*` steps, one at a time, 2-3 GB each):
+Dialyzer (`scripts/dialyzer_gate.sh [app…]`, the eleven `dialyzer_*` steps, one at a time, 2-3 GB each):
 any warning not in that project's `.dialyzer_ignore.exs` fails, and so does an UNUSED ignore entry. Every
 entry says why it is a false positive or deliberate code; fix a new warning or add it WITH its reason,
 never a bare entry. PLTs live in `*/priv/plts/` (gitignored — never commit them; #77 once did). A path dep is
@@ -657,8 +657,8 @@ when no fixed release exists, the finding is reported, not suppressed.
   | `gen_flagship_app`, `gen_flagship_prod`, `gen_flagship_sabotage` | one part of the flagship probe each |
   | `gen_release` | the flagship probe's `release` part, `gen_deploy_probe`, `gen_key_store_drill` |
   | `gen_probes` | `gen_post_probe`, `gen_agent_probe`, `gen_key_store_app` |
-  | `dialyzer_web` | `dialyzer_samen_web` |
-  | `dialyzer_core_adapters` | dialyzer of `samen_core` and the five adapters |
+  | `dialyzer_core_adapters` | dialyzer of `samen_core` and three adapters |
+  | `dialyzer_web` | dialyzer of `samen_web` and the other three adapters: each adapter compiles `samen_core` anew, 4 to 6 minutes |
   | `verticals` | `demo`, `pawchart`, their verifiers, dialyzer of the three verticals |
   | `app_driftwood` | `driftwood` and its verifiers |
   | `small` | spikes, adapters, the `samen_core` and `samen_web` verifiers, the two selection self-tests |

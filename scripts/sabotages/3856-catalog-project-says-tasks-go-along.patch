@@ -1,0 +1,19 @@
+# SABOTAGE: The text of a project says that its tasks are archived with it.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/content_catalog_behaviour_test.exs
+# MUST_FAIL: Task and Project: what archiving takes along, what a change of state leaves alone, and no task below itself
+diff --git a/samen_core/lib/samen/scopes/work/blueprint.ex b/samen_core/lib/samen/scopes/work/blueprint.ex
+index 32c1bc5b..89822223 100644
+--- a/samen_core/lib/samen/scopes/work/blueprint.ex
++++ b/samen_core/lib/samen/scopes/work/blueprint.ex
+@@ -76,7 +76,7 @@ defmodule Samen.Scopes.Work.Blueprint do
+ 
+         resource do
+           description(
+-            "Work that belongs together, as a list of tasks. Archivable; its tasks stay when it is archived. Writes need the member role; reads are limited to the actor's own organization."
++            "Work that belongs together, as a list of tasks. Archivable; its tasks are archived with it. Writes need the member role; reads are limited to the actor's own organization."
+           )
+         end
+ 

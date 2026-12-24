@@ -1,0 +1,19 @@
+# SABOTAGE: a workflow is started by hand on a record of another organisation
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/event_waits_test.exs
+# MUST_FAIL: is refused for a record of another organisation, for none and for no id, and nothing is put in the queue
+diff --git a/samen_core/lib/samen/automation.ex b/samen_core/lib/samen/automation.ex
+index 7cd64347..376ec223 100644
+--- a/samen_core/lib/samen/automation.ex
++++ b/samen_core/lib/samen/automation.ex
+@@ -118,7 +118,7 @@ defmodule Samen.Automation do
+   # The organisation's own row, read as the person when there is one.
+   defp one(resource, id, org_id, scope, not_there) do
+     with {:ok, id} <- Ecto.UUID.cast(id),
+-         query = Ash.Query.filter(resource, id == ^id and org_id == ^org_id),
++         query = Ash.Query.filter(resource, id == ^id and (org_id == ^org_id or not is_nil(org_id))),
+          {:ok, %{} = row} <- if(scope, do: Ash.read_one(query, scope: scope), else: Ash.read_one(query, authorize?: false)) do
+       {:ok, row}
+     else

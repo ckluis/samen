@@ -85,6 +85,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         INV-1 masking is not applicable here).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -93,21 +94,40 @@ defmodule Samen.Scopes.Marketing.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true
 
+        resource do
+          description(
+            "A mailing to an audience, with its state and dates; each message it sends is a row of its own. Archiving it leaves those rows. Writes need the admin role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["mailing", "email campaign"])
+        end
+
         postgres do
           table("#{unquote(abbrev)}_campaign")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:name, :string, public?: true, allow_nil?: false)
-          attribute(:description, :string, public?: true)
+          attribute(:name, :string, public?: true, allow_nil?: false,
+            description: "Name of the campaign; required."
+          )
+          attribute(:description, :string, public?: true,
+            description: "Note on what the campaign is for; it is not sent."
+          )
           attribute(:status, :atom,
             public?: true,
             default: :draft,
-            constraints: [one_of: [:draft, :scheduled, :sending, :sent, :cancelled]]
+            constraints: [one_of: [:draft, :scheduled, :sending, :sent, :cancelled]],
+            description: "Where the campaign stands, draft by default. People set it: sending to a segment does not change it."
           )
-          attribute(:scheduled_at, :utc_datetime, public?: true)
-          attribute(:sent_at, :utc_datetime, public?: true)
+          attribute(:scheduled_at, :utc_datetime, public?: true,
+            description: "When the campaign is meant to go out. It is a plan: nothing is sent by itself at that time."
+          )
+          attribute(:sent_at, :utc_datetime, public?: true,
+            description: "When the campaign went out, set by people; sending to a segment does not fill it."
+          )
           attribute(:custom, :map, public?: true)
         end
 
@@ -149,6 +169,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         trip, T37d).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -157,16 +178,34 @@ defmodule Samen.Scopes.Marketing.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true
 
+        resource do
+          description(
+            "A saved choice of subscribers to send a campaign to, by a rule rather than a list of names. Archivable. Writes need the admin role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["audience"])
+        end
+
         postgres do
           table("#{unquote(abbrev)}_segment")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:name, :string, public?: true, allow_nil?: false)
-          attribute(:description, :string, public?: true)
-          attribute(:filter_criteria, :map, public?: true, default: %{})
-          attribute(:subscriber_count, :integer, public?: true, default: 0)
+          attribute(:name, :string, public?: true, allow_nil?: false,
+            description: "Name of the segment; required."
+          )
+          attribute(:description, :string, public?: true,
+            description: "Note on whom the segment is meant to reach."
+          )
+          attribute(:filter_criteria, :map, public?: true, default: %{},
+            description: "The rule, as a map. Only the key status is read, such as active, which is what a missing or unknown one means; the audience is every subscriber in that state."
+          )
+          attribute(:subscriber_count, :integer, public?: true, default: 0,
+            description: "Number of subscribers as somebody last wrote it, 0 by default. Samen does not count them; the send reads the rule."
+          )
           attribute(:custom, :map, public?: true)
         end
 
@@ -229,12 +268,23 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         the T37d red test).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev),
           archivable: true
+
+        resource do
+          description(
+            "Somebody on an organization's mailing list, with a vault-routed email address and the state of the subscription. Consent is in the consent events. Archiving a subscriber changes no suppression. Reads and writes are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["mailing list member", "newsletter recipient"])
+        end
 
         postgres do
           table("#{unquote(abbrev)}_subscriber")
@@ -245,17 +295,24 @@ defmodule Samen.Scopes.Marketing.Blueprint do
           attribute(:status, :atom,
             public?: true,
             default: :active,
-            constraints: [one_of: [:active, :unsubscribed, :bounced, :complained]]
+            constraints: [one_of: [:active, :unsubscribed, :bounced, :complained]],
+            description: "State of the subscription, active by default. A campaign is sent to active subscribers only; a change to one of the others is recorded as consent withdrawn."
           )
-          attribute(:consent_at, :utc_datetime, public?: true)
-          attribute(:source, :string, public?: true)
+          attribute(:consent_at, :utc_datetime, public?: true,
+            description: "When the subscriber agreed to be mailed. Setting or clearing it adds a consent event, and those events decide."
+          )
+          attribute(:source, :string, public?: true,
+            description: "Where the subscriber came from, such as crm; copied to the consent event."
+          )
           attribute(:custom, :map, public?: true)
         end
 
         pii do
           vault(:pii_email)
           # Scalar PII: column carries the pii_ prefix (pii_msu_email).
-          pii_attribute(:email, :string, vault: :pii_email)
+          pii_attribute(:email, :string, vault: :pii_email,
+            description: "Address the subscriber is mailed at; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
           reveal(:reveal_subscriber)
         end
 
@@ -311,6 +368,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         template leaves its linked `send` rows live (no PII on this resource).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
@@ -318,19 +376,43 @@ defmodule Samen.Scopes.Marketing.Blueprint do
           abbrev: unquote(abbrev),
           archivable: true
 
+        resource do
+          description(
+            "A reusable email for campaigns, with its subject, texts and sender. Archivable. Writes need the admin role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["email template"])
+        end
+
         postgres do
           table("#{unquote(abbrev)}_template")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:name, :string, public?: true, allow_nil?: false)
-          attribute(:subject_line, :string, public?: true, allow_nil?: false)
-          attribute(:body_html, :string, public?: true)
-          attribute(:body_text, :string, public?: true)
-          attribute(:from_name, :string, public?: true)
-          attribute(:from_address, :string, public?: true)
-          attribute(:enabled, :boolean, public?: true, default: true)
+          attribute(:name, :string, public?: true, allow_nil?: false,
+            description: "Name people pick the template by; required."
+          )
+          attribute(:subject_line, :string, public?: true, allow_nil?: false,
+            description: "Subject of the email; required."
+          )
+          attribute(:body_html, :string, public?: true,
+            description: "The email as HTML."
+          )
+          attribute(:body_text, :string, public?: true,
+            description: "The email as plain text, for readers without HTML."
+          )
+          attribute(:from_name, :string, public?: true,
+            description: "Name shown as the sender of the email."
+          )
+          attribute(:from_address, :string, public?: true,
+            description: "Address the email is sent from; the organization's own, not a person's."
+          )
+          attribute(:enabled, :boolean, public?: true, default: true,
+            description: "Whether the template is meant to be used, true by default."
+          )
           attribute(:custom, :map, public?: true)
         end
 
@@ -392,11 +474,22 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         Org-scoped. No PII (the send row carries only opaque IDs).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
+
+        resource do
+          description(
+            "One email to one subscriber, for a campaign or on its own, with its outcome. The row is refused when the subscriber is on the suppression list. Reads and writes are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["campaign message"])
+        end
 
         postgres do
           table("#{unquote(abbrev)}_send")
@@ -409,11 +502,18 @@ defmodule Samen.Scopes.Marketing.Blueprint do
             default: :queued,
             constraints: [
               one_of: [:queued, :sending, :delivered, :blocked, :bounced, :failed, :suppressed]
-            ]
+            ],
+            description: "Outcome of the email, queued when the row is made. Samen.Scopes.Marketing.SendWorker writes delivered only when the mail provider accepted it, and blocked when no provider is set up."
           )
-          attribute(:queued_at, :utc_datetime, public?: true)
-          attribute(:sent_at, :utc_datetime, public?: true)
-          attribute(:idempotency_key, :string, public?: true)
+          attribute(:queued_at, :utc_datetime, public?: true,
+            description: "When the row was made, which is when the email was queued."
+          )
+          attribute(:sent_at, :utc_datetime, public?: true,
+            description: "When the mail provider accepted the email; empty until then."
+          )
+          attribute(:idempotency_key, :string, public?: true,
+            description: "Key the app may give the email; Samen leaves it empty and tells emails apart by the id of the row."
+          )
           attribute(:custom, :map, public?: true)
 
           # ADR-038 §4.1 (T28/C2): the provider's own message id, when it returns
@@ -422,23 +522,28 @@ defmodule Samen.Scopes.Marketing.Blueprint do
           # (provider_message_id -> send receipt -> subscriber ref, NEVER by
           # email address). Nilable: a blocked/suppressed/failed send never gets
           # one. Not PII (an opaque vendor-minted string).
-          attribute(:provider_message_id, :string, public?: true)
+          attribute(:provider_message_id, :string, public?: true,
+            description: "The mail provider's own id for the email, an opaque reference; empty when it gave none."
+          )
         end
 
         relationships do
           belongs_to :subscriber, unquote(subscriber_mod) do
+            description("The subscriber the email is for; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(false)
           end
 
           belongs_to :campaign, unquote(campaign_mod) do
+            description("The campaign it belongs to, empty for a single email; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(true)
           end
 
           belongs_to :template, unquote(template_mod) do
+            description("The template it is made from; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(true)
@@ -699,11 +804,22 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         updated/deleted in normal flow). Org-scoped. No PII (only opaque IDs).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
+
+        resource do
+          description(
+            "Something that happened to one sent email, such as an open, a click or a bounce. The app or its mail adapter writes these rows; the campaign page counts them. Reads and writes are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["email activity"])
+        end
 
         postgres do
           table("#{unquote(abbrev)}_email_event")
@@ -716,20 +832,27 @@ defmodule Samen.Scopes.Marketing.Blueprint do
             allow_nil?: false,
             constraints: [
               one_of: [:delivered, :opened, :clicked, :bounced, :unsubscribed, :complained, :failed]
-            ]
+            ],
+            description: "What happened to the email; required."
           )
-          attribute(:occurred_at, :utc_datetime, public?: true)
-          attribute(:metadata, :map, public?: true, default: %{})
+          attribute(:occurred_at, :utc_datetime, public?: true,
+            description: "When it happened, as the mail provider reports it."
+          )
+          attribute(:metadata, :map, public?: true, default: %{},
+            description: "Further details from the provider, as a map; empty by default."
+          )
         end
 
         relationships do
           belongs_to :send, unquote(send_mod) do
+            description("The email it happened to; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(false)
           end
 
           belongs_to :subscriber, unquote(subscriber_mod) do
+            description("The subscriber who received the email; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(false)
@@ -782,11 +905,22 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         unaffected red test).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
+
+        resource do
+          description(
+            "An entry of the do-not-mail list: a subscriber who is not mailed, and why. While it is active, Samen refuses to make a send for that subscriber. It cannot be archived. Writes need the admin role; reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["do-not-mail entry", "opt-out"])
+        end
 
         postgres do
           table("#{unquote(abbrev)}_suppression")
@@ -797,15 +931,23 @@ defmodule Samen.Scopes.Marketing.Blueprint do
           attribute(:reason, :atom,
             public?: true,
             allow_nil?: false,
-            constraints: [one_of: [:unsubscribed, :bounced, :complained, :admin_added, :import]]
+            constraints: [one_of: [:unsubscribed, :bounced, :complained, :admin_added, :import]],
+            description: "Why the subscriber is not mailed; required."
           )
-          attribute(:active, :boolean, public?: true, default: true)
-          attribute(:suppressed_at, :utc_datetime, public?: true)
-          attribute(:notes, :string, public?: true)
+          attribute(:active, :boolean, public?: true, default: true,
+            description: "Whether the entry holds, true by default. An entry that is not active stops nothing."
+          )
+          attribute(:suppressed_at, :utc_datetime, public?: true,
+            description: "When the subscriber was put on the list."
+          )
+          attribute(:notes, :string, public?: true,
+            description: "Note on the entry. Plain text, not vault-routed: a value that is nothing but an email address, a US phone number or a US social security number is refused."
+          )
         end
 
         relationships do
           belongs_to :subscriber, unquote(subscriber_mod) do
+            description("The subscriber who is not mailed; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(false)
@@ -892,11 +1034,22 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         `authorize?: false` as a framework emit, like the movement ledger).
         """
         use Samen.Resource,
+          framework: true,
           otp_app: unquote(otp_app),
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
+
+        resource do
+          description(
+            "One change of a subscriber's consent, given or withdrawn, appended when the subscriber is written. The latest one decides. Rows are never changed or deleted, and stay after an erasure. Creating one directly needs the admin role."
+          )
+        end
+
+        meaning do
+          synonyms(["consent record"])
+        end
 
         postgres do
           table("#{unquote(abbrev)}_consent_event")
@@ -906,33 +1059,43 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         attributes do
           # Bounded soft ref (id only — NOT belongs_to, so a shredded/deleted
           # subscriber never blocks the immutable historical row).
-          attribute(:subscriber_id, :uuid, public?: true, allow_nil?: false)
+          attribute(:subscriber_id, :uuid, public?: true, allow_nil?: false,
+            description: "Id of the subscriber, without a foreign key, so the row outlives the subscriber."
+          )
 
           # The consent transition this row records (bounded enum).
           attribute(:event, :atom,
             public?: true,
             allow_nil?: false,
-            constraints: [one_of: [:granted, :withdrawn]]
+            constraints: [one_of: [:granted, :withdrawn]],
+            description: "Whether consent was granted or withdrawn; required."
           )
 
           # Where the consent came from (bounded string — e.g. "signup", "import",
           # "crm", "unsubscribe_link"). Not free-text subject content.
-          attribute(:source, :string, public?: true)
+          attribute(:source, :string, public?: true,
+            description: "Where the consent came from, copied from the subscriber, such as signup or import."
+          )
 
           # Why the consent applies (bounded enum — the processing purpose).
           attribute(:purpose, :atom,
             public?: true,
             default: :marketing,
-            constraints: [one_of: [:marketing, :transactional, :product_updates]]
+            constraints: [one_of: [:marketing, :transactional, :product_updates]],
+            description: "What the consent is for, marketing by default, which is what Samen writes."
           )
 
           # The erasure-surviving keyed pseudonym of the subject (trace-sink pattern).
           # A one-way handle — NOT a raw id, NOT PII. Persists post-shred.
-          attribute(:subject_hash, :string, public?: true)
+          attribute(:subject_hash, :string, public?: true,
+            description: "Pseudonym of the subscriber: a keyed hash made with that subscriber's own key, never the id or the address. It is empty when the key was gone already."
+          )
 
           # Microsecond precision: makes latest-event-wins deterministic even for two
           # transitions in the same wall-clock second.
-          attribute(:occurred_at, :utc_datetime_usec, public?: true, allow_nil?: false)
+          attribute(:occurred_at, :utc_datetime_usec, public?: true, allow_nil?: false,
+            description: "When consent changed, to the microsecond, so that the latest of two changes within a second is known."
+          )
         end
 
         actions do

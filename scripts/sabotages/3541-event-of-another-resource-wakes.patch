@@ -1,0 +1,19 @@
+# SABOTAGE: a record of another resource with the same id wakes a run
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/event_waits_test.exs
+# MUST_FAIL: a record of another kind with the same id wakes nothing
+diff --git a/samen_core/lib/samen/automation/event_capture.ex b/samen_core/lib/samen/automation/event_capture.ex
+index 8d5b7c68..3b191ae6 100644
+--- a/samen_core/lib/samen/automation/event_capture.ex
++++ b/samen_core/lib/samen/automation/event_capture.ex
+@@ -183,7 +183,7 @@ defmodule Samen.Automation.EventCapture do
+         run_module
+         |> filter(org_id == ^org_id and wait_record_id == ^record_id)
+         |> filter(state in [:waiting, :running] and (is_nil(wait_event) or wait_event == ^event))
+-        |> filter(wait_resource in ^Samen.Suite.Names.names_of(resource_key))
++        |> filter(not is_nil(wait_resource) or wait_resource == ^resource_key)
+         |> Ash.Query.select([:id, :workflow_id, :step_seq, :state])
+         |> Ash.read!(authorize?: false)
+     end

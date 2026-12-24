@@ -334,6 +334,55 @@ defmodule Demo.AiGroundingCatalogTest do
     assert_witness!("demo/test/usage_tally_test.exs", "backwards is refused (it would re-report usage the provider already has)")
   end
 
+  test "the Support, Marketing, CMS, Docs and Work sentences in demo's catalog match the rules their witnesses prove" do
+    tables = Map.new(Catalog.schema()["tables"], &{&1["table_name"], &1})
+    table = fn resource -> Map.fetch!(tables, AshPostgres.DataLayer.Info.table(resource)) end
+    text = fn resource, field -> Enum.find(table.(resource)["fields"], &(&1["logical_name"] == field))["description"] end
+
+    # What can run on demo's own resources runs in `Demo.SupportCatalogBehaviourTest`, `Demo.MarketingCatalogBehaviourTest` and
+    # `Demo.ContentCatalogBehaviourTest`; the witnesses below pin the suites that prove the pages, the workers and the mail.
+    alias Demo.{CmsScope, DocsScope, MarketingScope, SupportScope}
+    core = "samen_core/test/"
+    web = "samen_web/test/samen/web/"
+
+    # --- support: the breach worker, mail in, chat, the macro palette and the survey
+    assert text.(SupportScope.Ticket, "breached") =~ "sets it and opens an escalation in one step"
+    assert_witness!(web <> "notifications_sources_test.exs", "GREEN sla_breach: the healthy path opens exactly one escalation and never a duplicate on later ticks")
+    assert text.(SupportScope.Ticket, "external_id") =~ "or of the chat it came from"
+    assert_witness!("demo/test/support_chat_escalation_test.exs", "CONCURRENT double-escalation of the SAME chat yields EXACTLY ONE ticket and ONE email")
+    assert text.(SupportScope.Message, "attachments") =~ "so they start quarantined"
+    assert_witness!("demo/test/support_inbound_ingest_test.exs", "an inbound attachment lands via Files.upload as :quarantined, key on the message")
+    assert text.(SupportScope.Message, "sender_id") =~ "it is the contact made from its address"
+    assert_witness!("demo/test/support_inbound_ingest_test.exs", "a fresh inbound creates a ticket + conversation + vaulted contact + message")
+    assert text.(SupportScope.Conversation, "status") =~ "A reply by mail is added to the open conversation of its ticket"
+    assert_witness!("demo/test/support_inbound_ingest_test.exs", "a reply carrying the ticket plus-address threads onto the SAME ticket (no new ticket)")
+    assert text.(SupportScope.Macro, "enabled") =~ "Whether the macro is offered in the reply box"
+    assert_witness!(web <> "support_macro_composer_test.exs", "an enabled macro appears in the palette; a disabled one does not")
+    assert text.(SupportScope.Macro, "body_template") =~ "{{agent_name}} is replaced by the name of an agent"
+    assert_witness!(web <> "support_macro_composer_test.exs", "TENANT plane: expand_macro/2 substitutes the agent's CLEAR full name")
+    assert text.(SupportScope.CsatSurveyToken, "sent_at") =~ "empty when nothing was sent"
+    assert_witness!(web <> "support_csat_test.exs", "no delivery adapter configured -> honestly BLOCKED, never a fake sent")
+    assert text.(SupportScope.CsatSurveyToken, "token_digest") =~ "No two rows hold the same one, by a database index"
+    assert_witness!(web <> "csat_token_digest_unique_test.exs", "scw_csat_survey_token: a duplicate digest is refused by the database, a distinct one is not")
+
+    # --- marketing: whom a segment reaches, what stops a send, what the worker writes, and the consent rows
+    assert text.(MarketingScope.Segment, "filter_criteria") =~ "the audience is every subscriber in that state"
+    assert_witness!(web <> "marketing_render_test.exs", "the audience is the segment's WHOLE membership, paged by keyset (not capped at one page)")
+    assert text.(MarketingScope.Subscriber, "status") =~ "A campaign is sent to active subscribers only"
+    assert_witness!(web <> "marketing_render_test.exs", "send_to_subscribers surfaces per-recipient refusal for a mixed batch (active queued, suppressed refused)")
+    assert text.(MarketingScope.Send, "status") =~ "delivered only when the mail provider accepted it, and blocked when no provider is set up"
+    assert_witness!(core <> "delivery_provider_test.exs", "RP-D2: adapter {:error, reason} → perform returns {:error, reason}, provably NOT delivered")
+    assert_witness!(core <> "delivery_provider_test.exs", "RP-D1: nil adapter in a non-:test env is BLOCKED, never delivered")
+    assert table.(MarketingScope.ConsentEvent)["description"] =~ "stay after an erasure"
+    assert_witness!("demo/test/marketing_consent_ledger_test.exs", "a withdrawn verdict + subject_hash survive a subject crypto-shred")
+
+    # --- content: the public help pages, and an attachment to an object of the own organization
+    assert text.(CmsScope.Post, "visibility") =~ "only when it is public and published"
+    assert_witness!(web <> "support/kb_reads_test.exs", "an internal article and a draft public article are both excluded")
+    assert text.(DocsScope.Doc, "subject_id") =~ "looks the object up in the actor's own organization first"
+    assert_witness_prefix!(web <> "docs_masking_test.exs", "RED: a CROSS-ORG subject ref is INERT")
+  end
+
   test "every description in demo's catalog is plain schema text: 3+ words, at most 300 chars" do
     texts =
       for table <- Catalog.schema()["tables"],

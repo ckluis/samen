@@ -67,6 +67,7 @@ defmodule Samen.AI.Catalog do
   (T65-F8 close), which runs on whatever this module returns regardless.
   """
 
+  alias Samen.Catalog.Synonyms
   alias Samen.CustomFields.FieldRow
   alias Samen.CustomObjects
 
@@ -107,10 +108,14 @@ defmodule Samen.AI.Catalog do
   not a data-shape defense this function owns.
   """
   @spec dict([module()]) :: map()
-  def dict(resources) when is_list(resources) do
+  def dict(resources) when is_list(resources), do: dict(resources, Synonyms.app_names(resources))
+
+  @doc "`dict/1` of some of a host's resources, with the names (`Samen.Catalog.Synonyms`) of all of the app's own tables."
+  @spec dict([module()], Synonyms.names()) :: map()
+  def dict(resources, app_names) when is_list(resources) do
     tables =
       resources
-      |> Enum.map(&table_entry/1)
+      |> Enum.map(&table_entry(&1, app_names))
       |> Enum.reject(&is_nil/1)
       |> Enum.sort_by(& &1["table_name"])
 
@@ -119,12 +124,12 @@ defmodule Samen.AI.Catalog do
 
   # One table entry, or `nil` if `resource` cannot be introspected as an Ash
   # resource (fail-safe per-entry degrade, T66-F4).
-  defp table_entry(resource) do
+  defp table_entry(resource, app_names) do
     tam = Samen.Catalog.table(resource)
     flds = Samen.Catalog.fields(resource)
     pii_columns = pii_column_set(resource)
-    table_meaning = Samen.Catalog.Meaning.table(resource)
-    field_meaning = Samen.Catalog.Meaning.fields(resource)
+    table_meaning = Samen.Catalog.Meaning.table(resource, app_names)
+    field_meaning = Samen.Catalog.Meaning.fields(resource, app_names)
     rel_descriptions = Samen.Catalog.Meaning.relationship_descriptions(resource)
 
     %{
@@ -215,7 +220,10 @@ defmodule Samen.AI.Catalog do
   """
   @spec schema_result(keyword()) :: {:ok, map()} | {:error, :unavailable}
   def schema_result(opts \\ []) do
-    {:ok, dict(resources(opts))}
+    all = resources(opts)
+    # `exclude_internal: true`: leave out the resources declared `internal: true`.
+    shown = if Keyword.get(opts, :exclude_internal, false), do: Enum.reject(all, &internal?/1), else: all
+    {:ok, dict(shown, Synonyms.app_names(all))}
   rescue
     e ->
       Samen.Observability.Failure.report(:ai_catalog_schema, nil, e)
@@ -223,14 +231,10 @@ defmodule Samen.AI.Catalog do
   end
 
   defp resources(opts) do
-    all =
-      case Keyword.get(opts, :resources) do
-        list when is_list(list) -> list
-        _ -> opts |> domains() |> Samen.Catalog.resource_modules()
-      end
-
-    # `exclude_internal: true`: leave out the resources declared `internal: true`.
-    if Keyword.get(opts, :exclude_internal, false), do: Enum.reject(all, &internal?/1), else: all
+    case Keyword.get(opts, :resources) do
+      list when is_list(list) -> list
+      _ -> opts |> domains() |> Samen.Catalog.resource_modules()
+    end
   end
 
   # A malformed entry is not internal: `dict/1` degrades it to an absent table on its own.

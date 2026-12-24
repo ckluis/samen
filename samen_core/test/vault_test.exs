@@ -318,12 +318,6 @@ defmodule Samen.VaultTest do
       assert Vault.backups_disabled?() == true
     end
 
-    test "AwsKmsDynamo stub also reports backups_disabled? = true in disabled mode" do
-      Application.put_env(:samen_core, :kms_adapter, Samen.Kms.AwsKmsDynamo)
-      # Disabled mode (aws_kms_dynamo_enabled: false) delegates to InMemory.
-      assert Vault.backups_disabled?() == true
-    end
-
     test "oracle check-2: a false return would fail the build (anti-tautology probe)" do
       # This test proves the check-2 assertion is non-vacuous: if we mock an adapter
       # that returns false, a caller doing `assert backups_disabled?()` WILL fail.

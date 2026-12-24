@@ -53,7 +53,7 @@ defmodule Samen.TestDbGuardTest do
   # Every walk and read goes through Samen.SourceScan (:prim_file): `Path.wildcard` (one `**` walk per app x dir x extension,
   # 122 globs) and `File.read!` (~2,400 files) are each a call into the node's single `:file_server_2`, which queues behind
   # every other test's file I/O -- this test passed in ~1 s alone and outran ExUnit's 60 s at load ~14.
-  @apps ~w(samen_core samen_web demo driftwood pawchart samen_stripe samen_postmark samen_ses samen_resend samen_anthropic)
+  @apps ~w(samen_core samen_web demo driftwood pawchart samen_stripe samen_postmark samen_ses samen_resend samen_anthropic samen_kms_aws)
   @skipped ["/deps/", "/_build/", "/spikes/", "/node_modules/"]
 
   defp scanned_files do

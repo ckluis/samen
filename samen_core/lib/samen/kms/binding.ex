@@ -29,7 +29,7 @@ defmodule Samen.Kms.Binding do
       database's keys (a live subject's key is present and decrypts one of its values; the extra consent for a total loss);
       `mix <app>.kms.bind` (or `<App>.Release.kms_bind/1`) binds it, only when the store is healthy, the key of EVERY live subject
       is present, one live value decrypts and the live subjects at the lock are the ones that were attested.
-    * `:unsupported`: the adapter has no `store_id` (`Samen.Kms.AwsKmsDynamo`, `Samen.Kms.InMemory`, which keeps no key across
+    * `:unsupported`: the adapter has no `store_id` (`Samen.Kms.InMemory`, which keeps no key across
       a restart): no binding, said as "not supported".
     * `:no_table`: the migration has not been applied: nothing is bound or compared; `/readyz`, the doctor and the start-up log
       say so, and the Reconcile writers work as in the unbound state.
