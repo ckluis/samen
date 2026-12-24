@@ -233,6 +233,43 @@ defmodule Samen.Web.Automation.Reads do
   end
 
   @doc """
+  Save what somebody edited: a new workflow for `id` `nil`, else the changed attributes of one that was opened at the version
+  `based_on` (`Samen.Automation.UnchangedSince`). `{:error, :changed}` when somebody else saved it in the meantime and
+  `{:error, :not_found}` when it is not there any more; nothing is written then. Otherwise as `update_workflow/4`.
+  """
+  @spec save(Mount.t(), Samen.Scope.t(), String.t() | nil, map(), String.t() | nil) :: {:ok, struct()} | {:error, :changed | :not_found | String.t()}
+  def save(mount, scope, nil, attrs, _no_version), do: create_workflow(mount, scope, attrs)
+
+  def save(mount, scope, id, attrs, based_on) when is_binary(based_on) do
+    case get_workflow_result(mount, scope, id) do
+      {:ok, workflow} ->
+        workflow
+        |> Ash.Changeset.for_update(:update, attrs |> owned(workflow, scope) |> Map.put(:based_on, based_on), scope: scope)
+        |> Ash.update()
+        |> case do
+          {:error, error} -> {:error, if(names?(error, :based_on), do: :changed, else: friendly_error(error))}
+          saved -> saved
+        end
+
+      {:error, :not_found} ->
+        {:error, :not_found}
+
+      {:error, :unavailable} ->
+        {:error, @unavailable_copy}
+    end
+  end
+
+  defp names?(error, field), do: error |> flatten_errors() |> Enum.any?(&(Map.get(&1, :field) == field))
+
+  @doc "How many runs of the workflow are under way. They finish as the workflow was when they began."
+  @spec open_runs(String.t()) :: {:ok, non_neg_integer()} | {:error, :unavailable}
+  def open_runs(id), do: Samen.Automation.Runs.count_open(id)
+
+  @doc "The date and time fields of `resource_key` a step can wait for; of the fields a workflow may use at all."
+  @spec date_attributes(String.t() | nil) :: [String.t()]
+  def date_attributes(resource_key), do: Enum.filter(eligible_attributes(resource_key), &Steps.Validate.date?(&1, resource_key))
+
+  @doc """
   Manually fire a workflow (the builder's "Run now") — `Samen.Automation.trigger_manual/2`
   with EXPLICIT `workflow_module`/`repo` opts derived from `mount` (opts win over host
   config, per `Samen.Automation`'s own contract — see moduledoc). Enqueues the SAME

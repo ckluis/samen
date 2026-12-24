@@ -7,7 +7,7 @@ defmodule Samen.Automation.OwnerRule do
 
     * naming yourself is always allowed;
     * another person must be an active member of the organisation, with a role no higher than yours;
-    * changing the actions, the conditions or the trigger is judged against the owner the workflow has. An owner who is no
+    * changing the steps, the conditions or the trigger is judged against the owner the workflow has. An owner who is no
       longer a member grants nothing (their runs are skipped), so such a workflow can be repaired by any admin;
     * a name or a pause is not judged: stopping a workflow is open to every person who may write it.
 
@@ -19,7 +19,7 @@ defmodule Samen.Automation.OwnerRule do
   alias Samen.Identity.ActiveMember
   alias Samen.Scope.Role
 
-  @what_it_does [:actions, :conditions, :resource_key, :event, :trigger_kind, :schedule_cron, :next_fire_at]
+  @what_it_does [:actions, :steps, :conditions, :resource_key, :event, :trigger_kind, :schedule_cron, :next_fire_at]
 
   @impl true
   def validate(changeset, _opts, %{actor: %{} = actor}) do

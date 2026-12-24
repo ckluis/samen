@@ -11,6 +11,12 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: a save of a workflow says which version it started from
+
+- The `:update` of a workflow takes the argument `based_on`, a digest of the fields an editor shows (`Samen.Automation.Definition.version/1`, ADR-061 §6). When somebody else saved the workflow in the meantime, the save is refused with an error on `:based_on` and writes nothing. A save without the argument works as before.
+- A change of the steps is judged against the rights of the workflow's owner, like a change of its actions, its conditions or its trigger.
+- `Samen.Web.Automation.Draft` and `Samen.Web.Automation.Problems` are the model of the workflow editor: they change only what somebody changed, never send the address of a webhook to the page again, and word each refusal at its step.
+
 ### Added: the pages of workflow runs, and "My decisions"
 
 - `samen_automation_routes` also serves `/automation/runs`, `/automation/runs/:id` and `/automation/decisions` (ADR-061 §6). A member of the organisation sees the runs of the workflows they can read: where a run is, its record, what it did and its history. The list needs one index, `(org_id, inserted_at, id)` of the run table: step D53 of `docs/upgrade/from-v0.1.0.md`.

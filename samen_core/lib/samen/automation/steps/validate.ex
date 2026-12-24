@@ -58,18 +58,13 @@ defmodule Samen.Automation.Steps.Validate do
   end
 
   defp people(steps, changeset) do
-    case for(%{"config" => %{"user_id" => id}} <- steps, do: id) do
-      [] ->
-        :ok
-
-      _named ->
-        org_id = org_id(changeset)
-
-        steps
-        |> each(&if(is_map_key(&1["config"], "user_id"), do: member_problem(&1["config"]["user_id"], org_id)))
-        |> result()
-    end
+    if Enum.any?(steps, &is_map_key(&1["config"], "user_id")), do: members(steps, org_id(changeset)), else: :ok
   end
+
+  @doc "The rule on the people the steps name: each is an active member of the organisation."
+  @spec members([map()], String.t()) :: :ok | {:error, [problem(), ...]}
+  def members(steps, org_id),
+    do: steps |> each(&if(is_map_key(&1["config"], "user_id"), do: member_problem(&1["config"]["user_id"], org_id))) |> result()
 
   defp member_problem(user_id, org_id) do
     case ActiveMember.resolve(user_id, org_id) do
@@ -281,7 +276,9 @@ defmodule Samen.Automation.Steps.Validate do
 
   @dates [Ash.Type.Date, Ash.Type.DateTime, Ash.Type.UtcDatetime, Ash.Type.UtcDatetimeUsec, Ash.Type.NaiveDatetime]
 
-  defp date?(name, resource_key) do
+  @doc "Whether the field `name` of a resource holds a date or a time, so that a step can wait for it."
+  @spec date?(term(), term()) :: boolean()
+  def date?(name, resource_key) do
     with {:ok, resource} <- Samen.Suite.Names.resolve(resource_key),
          %{type: type} <- Ash.Resource.Info.attribute(resource, name) do
       type in @dates

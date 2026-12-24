@@ -143,6 +143,15 @@ defmodule Samen.Automation.Definition do
     for %{"kind" => "webhook", "url" => url} when is_binary(url) <- in_steps ++ List.wrap(flat(wf)["actions"]), into: %{}, do: {address_digest(url), url}
   end
 
+  @edited [:name, :trigger_kind, :resource_key, :event, :schedule_cron, :conditions, :actions, :steps]
+
+  @doc """
+  The version of a workflow for somebody who edits it: a digest of the fields an editor shows. A pause, a new owner or the
+  next time of a schedule makes no other version.
+  """
+  @spec version(map()) :: String.t()
+  def version(wf), do: @edited |> Map.new(&{to_string(&1), normalize(field(wf, &1, nil))}) |> digest()
+
   @doc "The fields that say what a workflow does as a list of actions, in the form of `snapshot/1`."
   @spec flat(map()) :: map()
   def flat(wf) do
