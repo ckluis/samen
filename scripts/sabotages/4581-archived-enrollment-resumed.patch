@@ -1,0 +1,18 @@
+# SABOTAGE: A person resumes an enrollment of an archived sequence.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/outreach_catalog_behaviour_test.exs
+# MUST_FAIL: a sequence that is archived sends nothing more: its enrollments pause, and a person resumes them when it is active again
+diff --git a/samen_core/lib/samen/scopes/outreach/blueprint.ex b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+index 78bdbb32a..bb997f4fc 100644
+--- a/samen_core/lib/samen/scopes/outreach/blueprint.ex
++++ b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+@@ -358,7 +358,6 @@ defmodule Samen.Scopes.Outreach.Blueprint do
+             end)
+ 
+             # An archived sequence sends nothing: its enrollments wait until it is active again.
+-            change(fn changeset, _ctx -> Samen.Sequences.unless_archived(changeset, unquote(sequence_mod)) end)
+           end
+ 
+           update :stop do

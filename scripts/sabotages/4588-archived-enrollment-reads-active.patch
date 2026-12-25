@@ -1,0 +1,19 @@
+# SABOTAGE: An enrollment of an archived sequence reads as active.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/crm_sequences_test.exs
+# MUST_FAIL: an enrollment of an archived sequence says that it waits for that; one that ended, was answered or asks a person says so
+diff --git a/samen_web/lib/samen/web/crm/sequences_live.ex b/samen_web/lib/samen/web/crm/sequences_live.ex
+index 100454b9f..1c178053a 100644
+--- a/samen_web/lib/samen/web/crm/sequences_live.ex
++++ b/samen_web/lib/samen/web/crm/sequences_live.ex
+@@ -486,7 +486,7 @@ defmodule Samen.Web.CRM.SequencesLive do
+   # could not send because no adapter is wired) — never blurred into a healthy :active.
+   @doc false
+   def enrollment_status_label(enrollment, sequence) do
+-    if sequence != nil and Samen.Sequences.archived?(sequence) and sends_later?(enrollment), do: "Paused (sequence archived)", else: enrollment_status_label(enrollment)
++    if sequence != nil and is_nil(sequence.status) and sends_later?(enrollment), do: "Paused (sequence archived)", else: enrollment_status_label(enrollment)
+   end
+ 
+   # Nothing else ended it or waits for a person, so the archived sequence is why no email comes.

@@ -44,6 +44,14 @@ All notable changes to Samen are recorded here. The format follows
 - The health panel of a CRM page finds the framework's Billing and Support in an app that has no module of its own for them.
 - An app generated earlier does not change.
 
+### Added: what the scopes of API keys open is listed
+
+- `mix samen.api_keys.reach`, and `Samen.Scope.ApiKeyReach.command/1` on a release, list the live API keys whose scopes name the second former domain of Billing or Support, or nothing the app publishes, with
+  what each scope opens. A key is named by its id and its organisation. Nothing is changed: every key keeps its scopes.
+- `mix samen.gen.api_key_digest_unique` and `mix samen.gen.csat_token_digest_unique` leave out the tables of the framework's Identity and Support, whose schema has the unique index, and say there is nothing to do when no other is left.
+- The rehearsal of the upgrade guide makes Billing and Support one in both of its apps, on a day of its own, with the way back and forward again.
+- **Upgrade:** step D83 of the upgrade guide, after step D82.
+
 ### Added: Support as a domain of the framework, and once in an app
 
 - `Samen.Scopes.Support` is a suite (ADR-058): an app lists it in the place of its own mount and keeps its tables, their names and their rows. Version 5 of the framework's schema takes them over.
@@ -101,6 +109,15 @@ All notable changes to Samen are recorded here. The format follows
 
 - `/crm/sequences` has a search by name or email address above "Enroll contact", and the contact is chosen from what it finds: at most 20, of the organization, without archived ones. The search runs when the person asks. Names are encrypted, so it opens a bounded number of contacts a time and offers to look further.
 - `Samen.Web.CRM.Reads.find_contacts_result/4` is that search. An operator gets masked names and finds nobody by them.
+
+### Changed: a sequence takes contacts while it is active, and a conversation is closed on its page
+
+- A contact is enrolled in an active sequence only. The action refuses a draft or an archived one with a sentence, and `/crm/sequences` offers the active ones.
+- A sequence that is archived sends no more emails. Its enrollments pause at the step they have reached, and the page shows "Paused (sequence archived)". When the
+  sequence is active again, a person resumes them.
+- The page of a conversation has a button that closes it, after a confirm, and one that reopens it, both for members. Each change of the status is a record in the audit
+  chain, and the other pages that show the conversation learn of it.
+- Upgrade: step D65 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Changed: an app's own records ask for a role, and a closed conversation takes no messages
 

@@ -1,0 +1,19 @@
+# SABOTAGE: The catalog says that contacts can be enrolled in any sequence.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/outreach_catalog_behaviour_test.exs
+# MUST_FAIL: a contact is enrolled in an active sequence only, and the refusal is a sentence
+diff --git a/samen_core/lib/samen/scopes/outreach/blueprint.ex b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+index 78bdbb32..230d4892 100644
+--- a/samen_core/lib/samen/scopes/outreach/blueprint.ex
++++ b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+@@ -109,7 +109,7 @@ defmodule Samen.Scopes.Outreach.Blueprint do
+             public?: true,
+             default: :draft,
+             constraints: [one_of: [:draft, :active, :archived]],
+-            description: "How the sequence is marked: draft, the default; active, the only one contacts can be enrolled in; archived, which sends nothing more. A sequence with a workflow is active while members may enroll."
++            description: "How the sequence is marked: draft, the default; active; archived. Contacts can be enrolled whatever it says. A sequence with a workflow is active while members may enroll."
+           )
+ 
+           attribute(:steps, {:array, :map}, public?: true, default: [],

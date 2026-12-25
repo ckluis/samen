@@ -1,0 +1,18 @@
+# SABOTAGE: The other pages are not told that a conversation was closed.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/tenant_role_chat_test.exs
+# MUST_FAIL: another page that shows the conversation learns that it was closed, and keeps its messages
+diff --git a/samen_web/lib/samen/web/chat.ex b/samen_web/lib/samen/web/chat.ex
+index 1e9e65c2..63fd1ddc 100644
+--- a/samen_web/lib/samen/web/chat.ex
++++ b/samen_web/lib/samen/web/chat.ex
+@@ -259,7 +259,6 @@ defmodule Samen.Web.Chat do
+   def set_status(%Mount{} = mount, scope, thread_id, status) when status in [:open, :closed] do
+     with {:ok, %{status: before} = thread} when before != status <- Reads.get_thread_result(mount, scope, thread_id),
+          {:ok, thread} <- thread |> Ash.Changeset.for_update(:update, %{status: status}, scope: scope) |> Ash.update() do
+-      PubSub.broadcast_thread(mount, thread_id)
+       {:ok, thread}
+     end
+   end

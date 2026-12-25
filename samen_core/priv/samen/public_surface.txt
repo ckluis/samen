@@ -1149,6 +1149,7 @@ flag samen.ai.eval --show-output
 flag samen.ai.eval --stub
 flag samen.ai.eval --user
 flag samen.ai.smoke --prompt
+flag samen.api_keys.reach --repo
 flag samen.audit.freeform_projection --domain
 flag samen.automation.check --repo
 flag samen.automation.check --workflow-module
@@ -1319,6 +1320,7 @@ function Mix.Tasks.Samen.Gen.ApiKeyDigestUnique.generate/4
 function Mix.Tasks.Samen.Gen.ApiKeyDigestUnique.generate/5
 function Mix.Tasks.Samen.Gen.ApiKeyDigestUnique.render/3
 function Mix.Tasks.Samen.Gen.ApiKeyDigestUnique.render/4
+function Mix.Tasks.Samen.Gen.ApiKeyDigestUnique.write_discovered/5
 function Mix.Tasks.Samen.Gen.ApiKeyScopes.discover/1
 function Mix.Tasks.Samen.Gen.ApiKeyScopes.generate/4
 function Mix.Tasks.Samen.Gen.ApiKeyScopes.render/3
@@ -3641,6 +3643,11 @@ function Samen.Scope.ApiKey.membership_for_user/3
 function Samen.Scope.ApiKey.membership_row/2
 function Samen.Scope.ApiKey.permits?/4
 function Samen.Scope.ApiKey.scope_names/2
+function Samen.Scope.ApiKeyReach.command/1
+function Samen.Scope.ApiKeyReach.command/2
+function Samen.Scope.ApiKeyReach.format/1
+function Samen.Scope.ApiKeyReach.list/0
+function Samen.Scope.ApiKeyReach.list/1
 function Samen.Scope.Role.all/0
 function Samen.Scope.Role.at_least?/2
 function Samen.Scope.Role.may_manage?/2
@@ -3788,6 +3795,9 @@ function Samen.Sequences.SendWorker.text/1
 function Samen.Sequences.SendWorker.written/2
 function Samen.Sequences.advance/2
 function Samen.Sequences.advance_paused/2
+function Samen.Sequences.archive_pause/1
+function Samen.Sequences.archived?/1
+function Samen.Sequences.archived_message/0
 function Samen.Sequences.ask/1
 function Samen.Sequences.blocked/1
 function Samen.Sequences.create_step_send/2
@@ -3799,6 +3809,7 @@ function Samen.Sequences.later/1
 function Samen.Sequences.later/2
 function Samen.Sequences.lock/3
 function Samen.Sequences.next/2
+function Samen.Sequences.not_active/1
 function Samen.Sequences.reasons/0
 function Samen.Sequences.refused/2
 function Samen.Sequences.replied?/1
@@ -3806,6 +3817,7 @@ function Samen.Sequences.retry_backoff_seconds/0
 function Samen.Sequences.step_sends/2
 function Samen.Sequences.transition!/2
 function Samen.Sequences.undecided?/1
+function Samen.Sequences.unless_archived/2
 function Samen.SingleNode.Lease.check_now/0
 function Samen.SingleNode.Lease.check_now/1
 function Samen.SingleNode.Lease.child_spec/1
@@ -4091,6 +4103,7 @@ module Mix.Tasks.Samen.Abbrev.Reserve
 module Mix.Tasks.Samen.Ai.Eval
 module Mix.Tasks.Samen.Ai.Eval.Compare
 module Mix.Tasks.Samen.Ai.Smoke
+module Mix.Tasks.Samen.ApiKeys.Reach
 module Mix.Tasks.Samen.Audit.FreeformProjection
 module Mix.Tasks.Samen.Automation.Check
 module Mix.Tasks.Samen.Automation.Convert
@@ -4694,6 +4707,7 @@ module Samen.Scope.ApiKey
 module Samen.Scope.ApiKey.Grammar
 module Samen.Scope.ApiKey.RevokeOnce
 module Samen.Scope.ApiKey.ValidScopes
+module Samen.Scope.ApiKeyReach
 module Samen.Scope.Role
 module Samen.ScopeMaskCase
 module Samen.Scopes.Analytics
@@ -4965,6 +4979,7 @@ task samen.abbrev.reserve
 task samen.ai.eval
 task samen.ai.eval.compare
 task samen.ai.smoke
+task samen.api_keys.reach
 task samen.audit.freeform_projection
 task samen.automation.check
 task samen.automation.convert

@@ -19,6 +19,7 @@ defmodule Samen.Suites.RegistryCallersTest do
     "samen_core/lib/samen/erasure/completeness.ex" => "the erasure of a person",
     "samen_core/lib/samen/no_plaintext_pii/context.ex" => "checks every table",
     "samen_core/lib/samen/pii_reads/registry.ex" => "checks every resource",
+    "samen_core/lib/samen/scope/api_key_reach.ex" => "what the scopes of the API keys open, whatever is switched off today",
     "samen_core/lib/samen/suite/names.ex" => "which module owns a table",
     "samen_core/lib/samen/suites.ex" => "what is on is a part of what is there",
     "samen_core/lib/samen/suites/plan.ex" => "what would stop, of what is there"

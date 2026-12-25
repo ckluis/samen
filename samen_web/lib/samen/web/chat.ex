@@ -251,6 +251,20 @@ defmodule Samen.Web.Chat do
   end
 
   @doc """
+  Close a conversation, or open it again, as the person of `scope`: the `:update` action of the thread, which needs the member role and
+  leaves a record in the audit chain (`Samen.Scopes.Chat.StatusAudit`). The pages that show the conversation are told. One that has the
+  status already is left as it is.
+  """
+  @spec set_status(Mount.t(), Samen.Scope.t(), String.t(), :open | :closed) :: {:ok, struct()} | {:error, term()}
+  def set_status(%Mount{} = mount, scope, thread_id, status) when status in [:open, :closed] do
+    with {:ok, %{status: before} = thread} when before != status <- Reads.get_thread_result(mount, scope, thread_id),
+         {:ok, thread} <- thread |> Ash.Changeset.for_update(:update, %{status: status}, scope: scope) |> Ash.update() do
+      PubSub.broadcast_thread(mount, thread_id)
+      {:ok, thread}
+    end
+  end
+
+  @doc """
   The id-only broadcast envelope for a persisted message (ADR-012 §3.1) — the shape a
   subscriber's `handle_info({:chat_message, envelope}, socket)` receives. Carries the message
   ID (never the body), the sender party, the participant id, and the parsed refs.

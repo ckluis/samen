@@ -234,7 +234,7 @@ defmodule Samen.Web.Chat.ThreadLive do
   # ---------------------------------------------------------------------------
   # The kit error state's "Try again" (a failed thread / messages / participants read).
   @impl true
-  TenantActor.refuse_events(["send"])
+  TenantActor.refuse_events(["send", "close_conversation", "reopen_conversation"])
 
   def handle_event("retry_load", _params, socket),
     do: {:noreply, load(socket, socket.assigns.org_id, socket.assigns.thread_id)}
@@ -313,6 +313,10 @@ defmodule Samen.Web.Chat.ThreadLive do
 
   def handle_event("send", _params, socket), do: {:noreply, socket}
 
+  # Closing and reopening are the tenant's: `can_write` is false on the operator plane, whose session reads.
+  def handle_event("close_conversation", _params, socket), do: {:noreply, set_status(socket, :closed)}
+  def handle_event("reopen_conversation", _params, socket), do: {:noreply, set_status(socket, :open)}
+
   # T153 — the open-session-with-reason affordance the OPERATOR denied state renders.
   def handle_event("open_session", %{"reason" => reason}, socket) do
     org_id = socket.assigns[:org_id]
@@ -327,6 +331,27 @@ defmodule Samen.Web.Chat.ThreadLive do
       end
     else
       {:noreply, load(socket, org_id, socket.assigns[:thread_id])}
+    end
+  end
+
+  defp set_status(socket, status) do
+    %{samen_mount: mount, acting_scope: scope, thread_id: thread_id} = socket.assigns
+    what = if status == :closed, do: "close this conversation", else: "reopen this conversation"
+
+    with true <- socket.assigns.can_write and TenantActor.member?(socket),
+         {:ok, _thread} <- Guard.write(:chat_set_status, scope, fn -> Chat.set_status(mount, scope, thread_id, status) end) do
+      reread_thread(socket)
+    else
+      {:error, reason} when reason != :forbidden and not is_struct(reason, Ash.Error.Forbidden) -> put_flash(socket, :error, Guard.write_copy(:unavailable, what))
+      _denied -> put_flash(socket, :error, Guard.write_copy(:forbidden, what))
+    end
+  end
+
+  # The conversation's own row, read again as this viewer. What the page holds of its messages stays.
+  defp reread_thread(socket) do
+    case Reads.get_thread_result(socket.assigns.samen_mount, socket.assigns.acting_scope, socket.assigns.thread_id) do
+      {:ok, thread} -> assign(socket, thread: thread)
+      {:error, _reason} -> put_flash(socket, :error, "The conversation has changed. Reload to see it as it is now.")
     end
   end
 
@@ -354,6 +379,14 @@ defmodule Samen.Web.Chat.ThreadLive do
     # refused state, and receives nothing.
     case current_actor(socket, mount) do
       {:ok, socket} -> deliver(envelope, mount, socket.assigns.acting_scope, socket)
+      {:refused, socket} -> {:noreply, actor_lost(socket)}
+    end
+  end
+
+  # Somebody closed or reopened it.
+  def handle_info({:chat_thread, thread_id}, socket) do
+    case current_actor(socket, socket.assigns.samen_mount) do
+      {:ok, socket} -> {:noreply, if(thread_id == socket.assigns.thread_id and socket.assigns.thread != nil and delivery_authorized?(socket), do: reread_thread(socket), else: socket)}
       {:refused, socket} -> {:noreply, actor_lost(socket)}
     end
   end
@@ -470,6 +503,13 @@ defmodule Samen.Web.Chat.ThreadLive do
             >
               <:actions>
                 <span class="lane">{plane_note(@samen_mount)} · disclosure: {@thread.disclosure_mode}</span>
+                <.button
+                  :if={@can_write and @thread.status == :open}
+                  id="close-conversation"
+                  phx-click="close_conversation"
+                  confirm="Close this conversation? Nobody can write in it until somebody reopens it."
+                >Close</.button>
+                <.button :if={@can_write and @thread.status == :closed} id="reopen-conversation" phx-click="reopen_conversation">Reopen</.button>
               </:actions>
             </.topbar>
 

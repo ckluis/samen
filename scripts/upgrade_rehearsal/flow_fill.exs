@@ -1,11 +1,16 @@
 Code.eval_file(System.fetch_env!("REHEARSAL") <> "/fill.exs")
+Code.eval_file(System.fetch_env!("REHEARSAL") <> "/books.exs")
 require Ash.Query
 alias Loadbook.{Repo, Operator, Automation}
 a = "a0000000-0000-4000-8000-000000000001"; b = "b0000000-0000-4000-8000-000000000002"
 domains = Application.fetch_env!(:samen_core, :host_domains)
-ids = Rehearsal.Fill.run(domains, Repo, [{a, "a"}, {b, "b"}])
+op = Application.fetch_env!(:loadbook, :operator_org_id)
+ids = Rehearsal.Fill.run(domains, Repo, [{op, "op"}, {a, "a"}, {b, "b"}], Rehearsal.Books.not_its_book(Loadbook))
 # the organisation of a person who has a password
 org = Operator.Org |> Ash.Query.filter(name == "Carrier C") |> Ash.read_one!(authorize?: false)
+# it sells to customers of its own, and pays the app's own company
+Rehearsal.Fill.run([Loadbook.Billing], Repo, [{org.id, "c"}])
+Rehearsal.Books.sell(Loadbook, op, org.id)
 mb = Operator.Membership |> Ash.Query.filter(org_id == ^org.id) |> Ash.read_one!(authorize?: false)
 {:ok, key} = Operator.ApiKey |> Ash.Changeset.for_create(:create, %{org_id: org.id, membership_id: mb.id, plane: :tenant, minter_role: :owner, scopes: %{"all" => ["read", "write"]}}, authorize?: false) |> Ash.Changeset.force_change_attribute(:token_digest, :crypto.hash(:sha256, "sk_rehearsal_c") |> Base.encode16(case: :lower)) |> Ash.create()
 rec = fn n, s -> Samen.Factory.create!(Loadbook.Vertical.Record, %{org_id: org.id, name: n, segment: "alpha", secret: s}, authorize?: false) end

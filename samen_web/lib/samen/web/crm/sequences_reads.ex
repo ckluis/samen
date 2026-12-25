@@ -238,6 +238,13 @@ defmodule Samen.Web.CRM.SequencesReads do
     e -> {:error, e}
   end
 
+  @doc "The sentence of a refusal by the sequence itself (`Samen.Sequences.not_active/1`, `archived_message/0`); `nil` for any other error."
+  @spec refusal(term()) :: String.t() | nil
+  def refusal(%Ash.Error.Invalid{errors: errors}),
+    do: Enum.find_value(errors, fn error -> with(%{message: "This sequence is " <> _ = message} <- error, do: message, else: (_ -> nil)) end)
+
+  def refusal(_error), do: nil
+
   @doc """
   Enroll a contact in the workflow a sequence became: the `:enroll_person` action of the sequence starts a run, as the person of `scope`
   (`Samen.Sequences.Door`), and says in plain words why it did not.

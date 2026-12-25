@@ -1,0 +1,19 @@
+# SABOTAGE: The page does not say why an email is not sent again.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/crm_sequences_test.exs
+# MUST_FAIL: sending again in an archived sequence is refused with a sentence; going on without the email is not
+diff --git a/samen_web/lib/samen/web/crm/sequences_live.ex b/samen_web/lib/samen/web/crm/sequences_live.ex
+index 100454b9f..0d0ca330b 100644
+--- a/samen_web/lib/samen/web/crm/sequences_live.ex
++++ b/samen_web/lib/samen/web/crm/sequences_live.ex
+@@ -219,7 +219,7 @@ defmodule Samen.Web.CRM.SequencesLive do
+       case Reads.answer(mount, scope, id, String.to_existing_atom(answer)) do
+         {:ok, _enrollment} when answer == "go_on" -> {:ok, "The sequence goes on with the next step."}
+         {:ok, _enrollment} -> {:ok, "The email is queued again."}
+-        {:error, reason} -> {:error, Reads.refusal(reason) || "Nothing was changed. Somebody may have decided already, or you may not decide this."}
++        {:error, reason} -> {:error, (is_nil(reason) && "") || "Nothing was changed. Somebody may have decided already, or you may not decide this."}
+       end
+ 
+     {:noreply, socket |> load(org_id) |> assign(answer_notice: notice)}

@@ -196,6 +196,10 @@ defmodule Samen.Scopes.Chat.Blueprint do
           end
         end
 
+        changes do
+          change(Samen.Scopes.Chat.StatusAudit, on: [:update])
+        end
+
         actions do
           defaults([:read, :destroy, create: :*, update: :*])
         end
