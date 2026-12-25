@@ -136,6 +136,22 @@ defmodule Samen.Schema.SuitesV06Test do
       end
     end
 
+    test "an app whose tables lack the lookup index of a page gets it from the step, for every table that is read by page" do
+      MovedSuites.run!(all())
+      to_step()
+
+      names = for suite <- all(), module <- Ash.Domain.Info.resources(suite), {:ok, %{name: name}} <- [Samen.Indexing.spec(module)], do: name
+      assert length(names) >= length(all())
+      for name <- names, do: q("DROP INDEX #{name}")
+      # what such an app has: the tables, and no record of the suites
+      q("UPDATE samen_schema_version SET sch_groups = '{}', sch_names = '{}'")
+
+      migrate([{@step_again, StepAgain}])
+      built = Enum.flat_map(all(), &Map.values(Introspect.snapshot(repo(), SuiteMove.tables(&1), app_role: Scratch.role()))) |> Enum.flat_map(&Map.keys(&1["indexes"]))
+      assert names -- built == []
+      assert Version.groups(repo(), "samen") |> Map.values() |> Enum.uniq() == ["adopted"]
+    end
+
     test "gets the tables of the suites it lists and of no other, catalogued under the framework's modules" do
       MovedSuites.run!([Work, Views])
       to_step()
