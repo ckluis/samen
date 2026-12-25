@@ -3561,8 +3561,8 @@ The examples are for `MyApp.Billing`, `MyApp.Support` and `MyApp.Operator`. An a
    `Samen.Billing.Platform.stand_for(Samen.Scopes.Billing.Customer, org_id, attrs) |> Ash.create!()`.
    For Support: the scan of the deadlines, `Samen.Scopes.Support.SlaBreachWorker`, finds the one table by itself, for all organisations and your own desk. Keep one entry for it in the
    crontab, without `args` that name a ticket abbrev, and remove `config :samen_core, :support_sla_ticket_abbrev`.
-5. SQL of your own that reads one of the operator's tables reads the organisations' table now and says whose rows it wants. In a generated app that is `:revenue_rollup` of
-   `config :samen_core, :rollups`: the rebuild gets `WHERE <subscription_event>_org_id = '<operator_org_id>'`. The other direction needs a look too: SQL that reads all rows of an
+5. SQL of your own that reads one of the operator's tables reads the organisations' table now and says whose rows it wants. When your app registers `:revenue_rollup` in
+   `config :samen_core, :rollups`, that is one of them: the rebuild gets `WHERE <subscription_event>_org_id = '<operator_org_id>'`. The other direction needs a look too: SQL that reads all rows of an
    organisations' table finds yours there as well.
 6. If you added an index, a trigger or a column to one of these tables, declare it as in point 6 of step D33. A column on an operator's table needs one of the same name and type on the
    other.

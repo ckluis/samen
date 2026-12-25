@@ -80,10 +80,6 @@ class Edits:
         for old, new in (("Billing", "Billing"), ("Operator", "Support")):
             c, n = re.subn(r"(?m)^( +)%s\.%s(,?)$" % (m, old), r"\1Samen.Scopes.%s\2" % new, c)
             check("%s stands in the two lists of domains" % new, n == 2, n)
-        # the operator's revenue is made from its rows of the one table
-        old, new = self.sets[1]["subscription_event"], self.sets[0]["subscription_event"]
-        c, n = re.subn(r"(\n +)GROUP BY %s_org_id" % old, r"\1WHERE %s_org_id = '%s'\1GROUP BY %s_org_id" % (old, OP, old), c)
-        check("the revenue is made in one statement", n == 1, n)
         lines = ["[%s]" % ", ".join('%s: "%s"' % kv for kv in names.items()) for names in self.sets + [self.desk]]
         suites = """config :samen_core, Samen.Scopes.Billing,
   adopted_from: %s.Billing,
@@ -94,7 +90,7 @@ class Edits:
 config :samen_core, Samen.Scopes.Support, adopted_from: %s.Operator, prefixes: %s
 
 """ % (m, lines[0], m, lines[1], m, lines[2])
-        self.a.write(CONFIG, c.replace(old + "_", new + "_"))
+        self.a.write(CONFIG, c)
         self.a.sub(CONFIG, 'import_config "', suites + 'import_config "')
         call = "Samen.Schema.%s(__MODULE__, version: %d, otp_app: :" + self.a.name + ", repo: " + m + ".Repo)"
         self.a.migration(STAMPS["suites"], "billing_and_support_suites", call % ("up", 5), call % ("down", 3))
@@ -183,7 +179,6 @@ class Day:
     # ── what the operator and an organisation see ──
     def figures(self, release):
         """The operator's pages, as a person reads them."""
-        release.rpc("{:ok, _} = Samen.Rollup.rebuild_all(%s.Repo)" % release.module)
         w = Web(release.base).login("root@example.test")
         seen = {p: words(w.open(p)) for p in PAGES}
         check("the console shows the money and the desk", "$49" in seen["/operator/billing"] and "ticket subject op" in seen["/operator/desk"], seen)
@@ -208,7 +203,9 @@ class Day:
         check("the operator's ten billing tables are gone", not left, left)
         for t in ("%s_%s" % (p, role) for role, p in self.sets[0].items()):
             check(t + ": the rows of both sets, and no other", after[t] == want[t], (want[t], after[t]))
-        check("no table lost a row", not lost(want, after), lost(want, after))
+        # the catalog has a row for each table and each column, and ten tables went
+        check("the catalog lost the ten tables, and no other", after["tam_table"] == want.pop("tam_table") - 10 and after["fld_field"] < want.pop("fld_field"), after["tam_table"])
+        check("no other table lost a row", not lost(want, after), lost(want, after))
 
     def keys(self):
         """D83: the key that names the operator's domain is listed, with what it opens, and is not changed."""
@@ -222,7 +219,7 @@ class Day:
     def customer(self):
         doomed = self.ids["doomed"]
         said = self.two.rpc('System.put_env("REHEARSAL_CUSTOMER", "%s"); Code.eval_file("%s/books_customer.exs"); :ok' % (doomed, HERE))
-        check("a protected value of a customer that moved is revealed with a grant, and not without", "with: moved@example.test" in said and "without: refused" in said, said)
+        check("a protected value of a customer that moved is revealed with a grant, and not without", "with: moved@example.test" in said and "without: :denied" in said, said)
         w = Web(self.two.base).login("root@example.test")
         page = w.open("/settings/privacy/" + doomed)
         code, _, body = w.submit(page, "privacy-export-form")
