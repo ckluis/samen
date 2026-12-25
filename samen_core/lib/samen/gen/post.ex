@@ -73,7 +73,8 @@ defmodule Samen.Gen.Post do
   # ===========================================================================
 
   defmodule ScopeSpec do
-    @moduledoc "A fully-derived `mix samen.gen.scope` spec."
+    @moduledoc false
+    # A fully-derived `mix samen.gen.scope` spec.
     @enforce_keys [:app_module, :otp_app, :app_dir, :scope, :scope_module]
     defstruct [:app_module, :otp_app, :app_dir, :scope, :scope_module]
   end
@@ -178,7 +179,8 @@ defmodule Samen.Gen.Post do
   # ===========================================================================
 
   defmodule ResourceSpec do
-    @moduledoc "A fully-derived `mix samen.gen.resource` spec."
+    @moduledoc false
+    # A fully-derived `mix samen.gen.resource` spec.
     @enforce_keys [
       :app_module,
       :otp_app,

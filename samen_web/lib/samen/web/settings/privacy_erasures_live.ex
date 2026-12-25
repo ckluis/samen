@@ -1,9 +1,8 @@
 defmodule Samen.Web.Settings.PrivacyErasuresLive do
-  @moduledoc """
-  The erasures an organisation asked for, and how far each is: `<settings>/privacy/erasures`, mounted by
-  `samen_settings_routes`. The state comes from the audit chain, the job and the key store each time the page is read
-  (`Samen.Erasure.Requests.states/2`). "Complete" is said only when no backup can hold the key any more.
-  """
+  @moduledoc false
+  # The erasures an organisation asked for, and how far each is: `<settings>/privacy/erasures`, mounted by
+  # `samen_settings_routes`. The state comes from the audit chain, the job and the key store each time the page is read
+  # (`Samen.Erasure.Requests.states/2`). "Complete" is said only when no backup can hold the key any more.
   use Phoenix.LiveView, log: false
 
   import Samen.UI

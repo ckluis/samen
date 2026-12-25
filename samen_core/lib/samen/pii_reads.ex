@@ -1,58 +1,57 @@
 defmodule Samen.PiiReads do
-  @moduledoc """
-  `pii_reads` AST verifier — production C3 (plan §C, T1.8b; ported from the S0.7
-  spike and hardened per Gate-0 fix task #6).
-
-  ## What it is
-
-  A dataflow *match* (NOT a sound taint proof — doc §runs 4a) over Elixir source.
-  It flags a **direct** flow of a vault-declared PII value into a `Logger` / span /
-  sink call that sits **outside** a declared `:reveal` action, while never flagging
-  the `pii do` / `pii_attribute` **declaration** sites themselves.
-
-  The layered design the plan cites (C3 + J2):
-
-    * **Direct leak → AST (this module).** `Logger.info("ssn=\#{c.pii_pat_dob}")`
-      is a syntactic flow of a pii field into a sink argument — caught here.
-    * **Laundered leak → sink schema allow-list (J2, Phase 2).** If the pii value
-      is passed through a helper first (`log_it(c.pii_pat_dob)`), a pure AST match
-      at the sink sees an opaque local, not a pii field — an **expected miss**
-      here, caught by the build-time wide-event/span schema allow-list (plan J2,
-      T2.7). When a helper-hop of a pii read is cheaply detectable this module
-      emits a `:laundered_hint` diagnostic citing J2 (NOT a failing finding — it
-      never changes the exit code; it is documentation so the honest boundary is
-      visible in output).
-
-  ## What changed from the S0.7 spike (Gate-0 fix task #6)
-
-    a. **Reveal-scope keys on the REAL Ash `:reveal` action**, not a lexical
-       `reveal`-name prefix. Suppression happens ONLY inside
-       `action :name do … end` where `:name` is a **declared** reveal action
-       (`reveal :name` in the resource's `pii do` block, resolved via
-       `Samen.PiiReads.Registry` ← `Samen.Pii.Info.reveal_actions/1`). A
-       `def reveal_report/1` — or an `action :reveal_report` that was never
-       declared — is NOT a reveal boundary; its sinks are flagged. This closes the
-       spike's `reveal_*` false-negative evasion (now a red-path corpus case).
-
-    b. **Aliased sink modules are resolved from module context.** `alias Logger,
-       as: L` in a module makes `L.info(...)` resolve to `Logger.info(...)` and be
-       treated as a sink. Same for `alias OpenTelemetry.Span, as: Span` etc.
-
-    c. **The PII registry is real** — `Samen.PiiReads.Registry` introspects
-       `Samen.Pii.Info` over every configured resource's `pii do` block (logical
-       AND storage names), never a hand-written seed set.
-
-    d. **Laundered flows remain documented expected-misses** (J2 is Phase 2). A
-       cheaply-detectable helper hop emits a `:laundered_hint` citing J2.
-
-  ## Fail-closed
-
-  `scan_sources/2` returns every finding it can see; the harness exits non-zero
-  when any `:direct_leak` or `:parse_error` finding is present. A seeded direct
-  leak MUST produce exit 1; a clean corpus MUST produce exit 0. Unparseable
-  source is a `:parse_error` finding (never silently skipped). `:laundered_hint`
-  findings NEVER affect the exit code.
-  """
+  @moduledoc false
+  # `pii_reads` AST verifier — production C3 (plan §C, T1.8b; ported from the S0.7
+  # spike and hardened per Gate-0 fix task #6).
+  #
+  # ## What it is
+  #
+  # A dataflow *match* (NOT a sound taint proof — doc §runs 4a) over Elixir source.
+  # It flags a **direct** flow of a vault-declared PII value into a `Logger` / span /
+  # sink call that sits **outside** a declared `:reveal` action, while never flagging
+  # the `pii do` / `pii_attribute` **declaration** sites themselves.
+  #
+  # The layered design the plan cites (C3 + J2):
+  #
+  #   * **Direct leak → AST (this module).** `Logger.info("ssn=#{c.pii_pat_dob}")`
+  #     is a syntactic flow of a pii field into a sink argument — caught here.
+  #   * **Laundered leak → sink schema allow-list (J2, Phase 2).** If the pii value
+  #     is passed through a helper first (`log_it(c.pii_pat_dob)`), a pure AST match
+  #     at the sink sees an opaque local, not a pii field — an **expected miss**
+  #     here, caught by the build-time wide-event/span schema allow-list (plan J2,
+  #     T2.7). When a helper-hop of a pii read is cheaply detectable this module
+  #     emits a `:laundered_hint` diagnostic citing J2 (NOT a failing finding — it
+  #     never changes the exit code; it is documentation so the honest boundary is
+  #     visible in output).
+  #
+  # ## What changed from the S0.7 spike (Gate-0 fix task #6)
+  #
+  #   a. **Reveal-scope keys on the REAL Ash `:reveal` action**, not a lexical
+  #      `reveal`-name prefix. Suppression happens ONLY inside
+  #      `action :name do … end` where `:name` is a **declared** reveal action
+  #      (`reveal :name` in the resource's `pii do` block, resolved via
+  #      `Samen.PiiReads.Registry` ← `Samen.Pii.Info.reveal_actions/1`). A
+  #      `def reveal_report/1` — or an `action :reveal_report` that was never
+  #      declared — is NOT a reveal boundary; its sinks are flagged. This closes the
+  #      spike's `reveal_*` false-negative evasion (now a red-path corpus case).
+  #
+  #   b. **Aliased sink modules are resolved from module context.** `alias Logger,
+  #      as: L` in a module makes `L.info(...)` resolve to `Logger.info(...)` and be
+  #      treated as a sink. Same for `alias OpenTelemetry.Span, as: Span` etc.
+  #
+  #   c. **The PII registry is real** — `Samen.PiiReads.Registry` introspects
+  #      `Samen.Pii.Info` over every configured resource's `pii do` block (logical
+  #      AND storage names), never a hand-written seed set.
+  #
+  #   d. **Laundered flows remain documented expected-misses** (J2 is Phase 2). A
+  #      cheaply-detectable helper hop emits a `:laundered_hint` citing J2.
+  #
+  # ## Fail-closed
+  #
+  # `scan_sources/2` returns every finding it can see; the harness exits non-zero
+  # when any `:direct_leak` or `:parse_error` finding is present. A seeded direct
+  # leak MUST produce exit 1; a clean corpus MUST produce exit 0. Unparseable
+  # source is a `:parse_error` finding (never silently skipped). `:laundered_hint`
+  # findings NEVER affect the exit code.
 
   alias Samen.PiiReads.Registry
 

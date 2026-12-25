@@ -1,12 +1,11 @@
 defmodule Samen.Kms.Move do
-  @moduledoc """
-  What the import into the managed key store and the way back share (ADR-057 §8): the conditions under which keys change places, and
-  the record of an import (`kms_store_state.kms_import`).
-
-  The record holds the identity and the path of the key directory, the time, the two numbers, and later the time the import was
-  closed or taken back. While an import is open, the directory still holds the key of everybody erased since: `copy_outside/2`
-  says so to `Samen.Vault.backup_exposure/2`.
-  """
+  @moduledoc false
+  # What the import into the managed key store and the way back share (ADR-057 §8): the conditions under which keys change places, and
+  # the record of an import (`kms_store_state.kms_import`).
+  #
+  # The record holds the identity and the path of the key directory, the time, the two numbers, and later the time the import was
+  # closed or taken back. While an import is open, the directory still holds the key of everybody erased since: `copy_outside/2`
+  # says so to `Samen.Vault.backup_exposure/2`.
 
   import Ecto.Query, only: [from: 2]
 

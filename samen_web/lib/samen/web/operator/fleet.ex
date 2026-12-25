@@ -1,10 +1,9 @@
 defmodule Samen.Web.Operator.Fleet do
-  @moduledoc """
-  Shared helpers for the WS-J fleet cockpit LiveViews (ADR-044 §5/§6/§7, T84b) —
-  the `roles[:fleet]` gate (§6.3, role-gated not session-gated), the app-scope
-  atomization for the J3 args-carrier roles map, and small render helpers common
-  to `FleetLive`/`FleetDetailLive`/`FleetDirectivesLive`/`FleetRegisterLive`.
-  """
+  @moduledoc false
+  # Shared helpers for the WS-J fleet cockpit LiveViews (ADR-044 §5/§6/§7, T84b) —
+  # the `roles[:fleet]` gate (§6.3, role-gated not session-gated), the app-scope
+  # atomization for the J3 args-carrier roles map, and small render helpers common
+  # to `FleetLive`/`FleetDetailLive`/`FleetDirectivesLive`/`FleetRegisterLive`.
 
   alias Samen.Fleet.Authz
   alias Samen.Web.{Mount, Operator}

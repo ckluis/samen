@@ -1,13 +1,12 @@
 defmodule Samen.Erasure.RequestWorker do
-  @moduledoc """
-  Does an erasure that was asked for (`Samen.Erasure.Requests.request/4`).
-
-  The rules about the record are asked again first: between the request and this run somebody may have invited the person
-  back. An erasure that has already started is always finished, because its key may be gone.
-
-  A failure that a later attempt can cure is retried; `Samen.Erasure.shred/2` resumes from its own marker. One that no attempt
-  can cure, and the last attempt, are written to the audit chain (`erasure_refused`), and the organisation can ask again.
-  """
+  @moduledoc false
+  # Does an erasure that was asked for (`Samen.Erasure.Requests.request/4`).
+  #
+  # The rules about the record are asked again first: between the request and this run somebody may have invited the person
+  # back. An erasure that has already started is always finished, because its key may be gone.
+  #
+  # A failure that a later attempt can cure is retried; `Samen.Erasure.shred/2` resumes from its own marker. One that no attempt
+  # can cure, and the last attempt, are written to the audit chain (`erasure_refused`), and the organisation can ask again.
   use Oban.Worker, queue: :erasure, max_attempts: 20
 
   alias Samen.Erasure

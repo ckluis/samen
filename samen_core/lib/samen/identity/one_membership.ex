@@ -1,23 +1,22 @@
 defmodule Samen.Identity.OneMembership do
-  @moduledoc """
-  `Identity.Membership` `:create`: a user holds ONE membership per org, so a create is refused when a row for that
-  `(org_id, user_id)` already exists, whatever its role or status.
-
-  Why it matters (identity-authz review 3, BLOCKER): `Samen.Auth.OrgActor.active_membership/3` resolves the LOWEST
-  ranked active row, so an admin who could add a second, `:viewer` row for an owner (or a peer admin) demoted that
-  member to viewer in every session, and the member could not remove the row (that needs admin+). Refusing the second
-  row closes it at the source for every create path, `authorize?: false` ones included (registration, OIDC link,
-  invitation accept and the operator seeds each create the user and its one membership together).
-
-  The probe is a bare existence check over the whole table on the WRITE repo (the connection the caller's transaction
-  is on, so a row written earlier in the same transaction is seen). It must see the row whatever the actor's org filter,
-  and returns only a boolean refusal. A probe that cannot run refuses the write (fail closed): an unverifiable
-  membership is not a free one.
-
-  What this does NOT do: there is no unique index on `(org_id, user_id)` (that needs a migration), so two concurrent
-  creates can still both pass. A database that ALREADY holds duplicates keeps resolving the lowest-ranked active row,
-  which is the safe direction (the member never gains authority from a duplicate); those rows are not rewritten here.
-  """
+  @moduledoc false
+  # `Identity.Membership` `:create`: a user holds ONE membership per org, so a create is refused when a row for that
+  # `(org_id, user_id)` already exists, whatever its role or status.
+  #
+  # Why it matters (identity-authz review 3, BLOCKER): `Samen.Auth.OrgActor.active_membership/3` resolves the LOWEST
+  # ranked active row, so an admin who could add a second, `:viewer` row for an owner (or a peer admin) demoted that
+  # member to viewer in every session, and the member could not remove the row (that needs admin+). Refusing the second
+  # row closes it at the source for every create path, `authorize?: false` ones included (registration, OIDC link,
+  # invitation accept and the operator seeds each create the user and its one membership together).
+  #
+  # The probe is a bare existence check over the whole table on the WRITE repo (the connection the caller's transaction
+  # is on, so a row written earlier in the same transaction is seen). It must see the row whatever the actor's org filter,
+  # and returns only a boolean refusal. A probe that cannot run refuses the write (fail closed): an unverifiable
+  # membership is not a free one.
+  #
+  # What this does NOT do: there is no unique index on `(org_id, user_id)` (that needs a migration), so two concurrent
+  # creates can still both pass. A database that ALREADY holds duplicates keeps resolving the lowest-ranked active row,
+  # which is the safe direction (the member never gains authority from a duplicate); those rows are not rewritten here.
   use Ash.Resource.Change
 
   @impl true

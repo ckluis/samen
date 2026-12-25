@@ -1,37 +1,36 @@
 defmodule Samen.Web.Onboarding.WizardLive do
-  @moduledoc """
-  The framework FIRST-RUN ONBOARDING WIZARD (ADR-035 §5 A8; spec §WS-A A8;
-  T08). Mounted at `/onboarding` by `Samen.Web.Router.samen_onboarding_routes/2`
-  — tenant plane (ADR-035 §6: own-org writes only), re-entrant, entered after
-  first verified sign-in.
-
-  Three framework steps, every generated app inherits the SAME seam:
-
-    1. **Org naming** — writes `Org.name` (`Samen.Web.Onboarding.name_org/4`).
-    2. **Plan selection** — the WS-B billing HOOK
-       (`Samen.Web.Onboarding.plan_choices/2`): renders real choices when a
-       host wires `Mount.label(mount, :plan_labels, {mod, fun, args})`, else
-       the HONEST `no_plans_copy/0` empty state — never a fabricated plan
-       list (INV-4 spirit).
-    3. **Teammate invite** — the A5 surface embedded: this LiveView calls
-       `Samen.Web.Settings.Invitations.create/4`, the SAME engine
-       `InvitationsLive` calls. No invite logic is reinvented here.
-
-  Every step is SKIPPABLE — the wizard's job is to offer a good default path,
-  never to block first use. Each step's write lands immediately (org name /
-  plan / invitation rows are ordinary per-org persisted state, not held in
-  wizard-local memory), so leaving mid-wizard loses nothing already
-  submitted.
-
-  Completing (`"finish"`) calls `Samen.Web.Onboarding.complete!/3`, which
-  sets the Tier-0 `Org.onboarded_at` marker. On any LATER visit `load/3`
-  re-checks `Onboarding.needed?/3` off that same column and renders the
-  "already set up" card instead of the step forms — the wizard never
-  re-traps (ADR-035 §5 A8's own moduledoc). Completing lands the actor on
-  the plane's landing view in a real host wiring, where the existing
-  `Samen.Web.FirstRun` "no data yet" checklist takes over — complementary,
-  not duplicated (ADR-035 §5 A8).
-  """
+  @moduledoc false
+  # The framework FIRST-RUN ONBOARDING WIZARD (ADR-035 §5 A8; spec §WS-A A8;
+  # T08). Mounted at `/onboarding` by `Samen.Web.Router.samen_onboarding_routes/2`
+  # — tenant plane (ADR-035 §6: own-org writes only), re-entrant, entered after
+  # first verified sign-in.
+  #
+  # Three framework steps, every generated app inherits the SAME seam:
+  #
+  #   1. **Org naming** — writes `Org.name` (`Samen.Web.Onboarding.name_org/4`).
+  #   2. **Plan selection** — the WS-B billing HOOK
+  #      (`Samen.Web.Onboarding.plan_choices/2`): renders real choices when a
+  #      host wires `Mount.label(mount, :plan_labels, {mod, fun, args})`, else
+  #      the HONEST `no_plans_copy/0` empty state — never a fabricated plan
+  #      list (INV-4 spirit).
+  #   3. **Teammate invite** — the A5 surface embedded: this LiveView calls
+  #      `Samen.Web.Settings.Invitations.create/4`, the SAME engine
+  #      `InvitationsLive` calls. No invite logic is reinvented here.
+  #
+  # Every step is SKIPPABLE — the wizard's job is to offer a good default path,
+  # never to block first use. Each step's write lands immediately (org name /
+  # plan / invitation rows are ordinary per-org persisted state, not held in
+  # wizard-local memory), so leaving mid-wizard loses nothing already
+  # submitted.
+  #
+  # Completing (`"finish"`) calls `Samen.Web.Onboarding.complete!/3`, which
+  # sets the Tier-0 `Org.onboarded_at` marker. On any LATER visit `load/3`
+  # re-checks `Onboarding.needed?/3` off that same column and renders the
+  # "already set up" card instead of the step forms — the wizard never
+  # re-traps (ADR-035 §5 A8's own moduledoc). Completing lands the actor on
+  # the plane's landing view in a real host wiring, where the existing
+  # `Samen.Web.FirstRun` "no data yet" checklist takes over — complementary,
+  # not duplicated (ADR-035 §5 A8).
   use Phoenix.LiveView
 
   import Samen.UI

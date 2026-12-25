@@ -1,10 +1,9 @@
 defmodule Samen.Transformers.EventSource do
-  @moduledoc """
-  Adds `Samen.Automation.EventCapture` to a resource the app lists in `event_resources` (`Samen.Automation.EventSources`), for
-  creations, changes and deletions. A resource that names the change itself keeps its own.
-
-  A transformer rather than a `changes` block in the base macro, so it composes with a resource that has such a block.
-  """
+  @moduledoc false
+  # Adds `Samen.Automation.EventCapture` to a resource the app lists in `event_resources` (`Samen.Automation.EventSources`), for
+  # creations, changes and deletions. A resource that names the change itself keeps its own.
+  #
+  # A transformer rather than a `changes` block in the base macro, so it composes with a resource that has such a block.
   use Spark.Dsl.Transformer
 
   alias Samen.Automation.EventCapture
@@ -25,12 +24,11 @@ defmodule Samen.Transformers.EventSource do
 end
 
 defmodule Samen.Transformers.EventSourceOrg do
-  @moduledoc """
-  A write of a resource that sends events gives the row back with its organisation, which is not in a default read. The event
-  belongs to that organisation, and after a deletion there is no row left to ask.
-
-  The other fields each action gives back stay what they are: all that a default read has, or the action's own list.
-  """
+  @moduledoc false
+  # A write of a resource that sends events gives the row back with its organisation, which is not in a default read. The event
+  # belongs to that organisation, and after a deletion there is no row left to ask.
+  #
+  # The other fields each action gives back stay what they are: all that a default read has, or the action's own list.
   use Spark.Dsl.Transformer
 
   alias Spark.Dsl.Transformer

@@ -1,37 +1,36 @@
 defmodule Samen.Web.Work.TaskTreeLive do
-  @moduledoc """
-  Framework Work / Tree page — Tasks rendered as a hierarchical parent/child TREE over the
-  self-referential `Task.:parent_id`, the G6 TREE view and the FIRST client of the generic
-  `Samen.Web.Reads.tree!/3` (T54/WS-G) rendered through `Samen.UI.tree/1`.
-
-  ## Framework-first (T54)
-
-  This LiveView is THIN wiring over two framework primitives — it re-implements neither the
-  depth-bounded/cycle-safe/per-parent-bounded hierarchy walk nor the nested render:
-
-    * READ — `Samen.Web.Work.Reads.tasks_tree/4` builds a `%Samen.Web.Tree{}` via `tree!/3`: the
-      Task hierarchy walked from the TRUE roots (or a `?focus=` drill-in node), org-scoped AT
-      EVERY LEVEL by construction (unconditional OrgScope — the T50 boundary), depth-bounded,
-      cycle-safe, per-parent-bounded.
-    * RENDER — `Samen.UI.tree/1` lays that `%Tree{}` out as nested expandable nodes; this module
-      supplies only the Work-specific `:node` (task title/status) and the drill-in nav params.
-      Any other self-referential domain reuses `tree/1` with its own node slot at ≈0 LOC.
-
-  ## No-JS drill-in floor (ADR-042/T113)
-
-  A `truncated` node (children not loaded — hit the depth cap or node budget) exposes a real
-  `?focus=<id>` link on this same route that RE-ROOTS the walk at that node via ordinary GET, so
-  a JS-off client descends deeper without any JS. Loaded subtrees collapse/expand via native
-  `<details>`. A hostile/garbage `?focus=` is a bounded uuid string — an unresolvable id simply
-  yields an empty subtree, never a crash.
-
-  ## Masking
-
-  Tasks are NON-PII (no vault field on a node) and the structural key `:parent_id` is non-vaulted
-  (`tree!/3` would REFUSE a vaulted parent field via `Samen.Web.Reads.MaskedGroupKeyError`), so no
-  node field masks and no per-plane masking proof is required for this surface. Reads still ride
-  Ash/OrgScope.
-  """
+  @moduledoc false
+  # Framework Work / Tree page — Tasks rendered as a hierarchical parent/child TREE over the
+  # self-referential `Task.:parent_id`, the G6 TREE view and the FIRST client of the generic
+  # `Samen.Web.Reads.tree!/3` (T54/WS-G) rendered through `Samen.UI.tree/1`.
+  #
+  # ## Framework-first (T54)
+  #
+  # This LiveView is THIN wiring over two framework primitives — it re-implements neither the
+  # depth-bounded/cycle-safe/per-parent-bounded hierarchy walk nor the nested render:
+  #
+  #   * READ — `Samen.Web.Work.Reads.tasks_tree/4` builds a `%Samen.Web.Tree{}` via `tree!/3`: the
+  #     Task hierarchy walked from the TRUE roots (or a `?focus=` drill-in node), org-scoped AT
+  #     EVERY LEVEL by construction (unconditional OrgScope — the T50 boundary), depth-bounded,
+  #     cycle-safe, per-parent-bounded.
+  #   * RENDER — `Samen.UI.tree/1` lays that `%Tree{}` out as nested expandable nodes; this module
+  #     supplies only the Work-specific `:node` (task title/status) and the drill-in nav params.
+  #     Any other self-referential domain reuses `tree/1` with its own node slot at ≈0 LOC.
+  #
+  # ## No-JS drill-in floor (ADR-042/T113)
+  #
+  # A `truncated` node (children not loaded — hit the depth cap or node budget) exposes a real
+  # `?focus=<id>` link on this same route that RE-ROOTS the walk at that node via ordinary GET, so
+  # a JS-off client descends deeper without any JS. Loaded subtrees collapse/expand via native
+  # `<details>`. A hostile/garbage `?focus=` is a bounded uuid string — an unresolvable id simply
+  # yields an empty subtree, never a crash.
+  #
+  # ## Masking
+  #
+  # Tasks are NON-PII (no vault field on a node) and the structural key `:parent_id` is non-vaulted
+  # (`tree!/3` would REFUSE a vaulted parent field via `Samen.Web.Reads.MaskedGroupKeyError`), so no
+  # node field masks and no per-plane masking proof is required for this surface. Reads still ride
+  # Ash/OrgScope.
   use Phoenix.LiveView
 
   import Samen.UI

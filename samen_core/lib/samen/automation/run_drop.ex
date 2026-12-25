@@ -1,8 +1,7 @@
 defmodule Samen.Automation.RunDrop do
-  @moduledoc """
-  What `:drop_held` does to a run that waits past its time (`Samen.Jobs.Overdue.drop/2`): it is cancelled, as one move with
-  its history row (`Samen.Automation.Advance.cancel/3`).
-  """
+  @moduledoc false
+  # What `:drop_held` does to a run that waits past its time (`Samen.Jobs.Overdue.drop/2`): it is cancelled, as one move with
+  # its history row (`Samen.Automation.Advance.cancel/3`).
   use Ash.Resource.Change
 
   @impl true

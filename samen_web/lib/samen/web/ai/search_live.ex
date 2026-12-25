@@ -1,12 +1,11 @@
 defmodule Samen.Web.AI.SearchLive do
-  @moduledoc """
-  Surface 2/5 — semantic (vector) search with the T152 self-describing `%Hit{}` snippets.
-  Org-scoped by construction (`Samen.AI.Embeddings.search/3`'s `aie_org_id` filter — cross-org
-  rows are never even ranked). The ranking's SIMULATED-vs-real state is signposted from
-  `Samen.AI.Embeddings.embedder_simulated?/1` (T78/T152). A rendered Hit snippet is
-  masking-safe by construction (an embedded field is non-PII; the snippet stores only a
-  `vt_`-free excerpt) — the UI renders it verbatim and asserts no `vt_*`/plaintext leak.
-  """
+  @moduledoc false
+  # Surface 2/5 — semantic (vector) search with the T152 self-describing `%Hit{}` snippets.
+  # Org-scoped by construction (`Samen.AI.Embeddings.search/3`'s `aie_org_id` filter — cross-org
+  # rows are never even ranked). The ranking's SIMULATED-vs-real state is signposted from
+  # `Samen.AI.Embeddings.embedder_simulated?/1` (T78/T152). A rendered Hit snippet is
+  # masking-safe by construction (an embedded field is non-PII; the snippet stores only a
+  # `vt_`-free excerpt) — the UI renders it verbatim and asserts no `vt_*`/plaintext leak.
   use Phoenix.LiveView
 
   import Samen.UI

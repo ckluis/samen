@@ -1,20 +1,19 @@
 defmodule Samen.Lint.StubbedAdapters do
-  @moduledoc """
-  An adapter that says ok for work it did not do (`mix samen.verify.adapters`; the fail-honest contract, ADR-014).
-
-  For each module of the app that implements a behaviour of the framework (`Samen.Delivery.Provider`,
-  `Samen.Files.Storage`, `Samen.AI.Provider` and the others), it reads the callbacks as written. A clause whose whole body is
-  a literal ok, `:ok` or `{:ok, <literal>}`, did nothing and reports success: it fails. The honest answer of an adapter that
-  is not ready is `{:error, :not_configured}` or `{:error, :not_implemented}`.
-
-  It catches a stub, not a dishonest implementation: a body that computes, logs or calls anything is not judged. Callbacks
-  whose ok means "nothing to do" are left out: `on_reject/2` and `on_cancel/2` of `Samen.Approvals.Handler`, and `validate/2`
-  of `Samen.Automation.Action` (an action without settings).
-
-  ## Exceptions
-
-  A comment directly above the clause: `# adapter-ok: <why>`. The gate prints it; one that stands above no such clause fails.
-  """
+  @moduledoc false
+  # An adapter that says ok for work it did not do (`mix samen.verify.adapters`; the fail-honest contract, ADR-014).
+  #
+  # For each module of the app that implements a behaviour of the framework (`Samen.Delivery.Provider`,
+  # `Samen.Files.Storage`, `Samen.AI.Provider` and the others), it reads the callbacks as written. A clause whose whole body is
+  # a literal ok, `:ok` or `{:ok, <literal>}`, did nothing and reports success: it fails. The honest answer of an adapter that
+  # is not ready is `{:error, :not_configured}` or `{:error, :not_implemented}`.
+  #
+  # It catches a stub, not a dishonest implementation: a body that computes, logs or calls anything is not judged. Callbacks
+  # whose ok means "nothing to do" are left out: `on_reject/2` and `on_cancel/2` of `Samen.Approvals.Handler`, and `validate/2`
+  # of `Samen.Automation.Action` (an action without settings).
+  #
+  # ## Exceptions
+  #
+  # A comment directly above the clause: `# adapter-ok: <why>`. The gate prints it; one that stands above no such clause fails.
 
   alias Samen.Lint.ModuleSource
 

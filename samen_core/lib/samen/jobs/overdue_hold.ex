@@ -1,23 +1,22 @@
 defmodule Samen.Jobs.OverdueHold do
-  @moduledoc """
-  A scan leaves alone what fell due more than a day ago.
-
-  A reminder, an escalation step, a sequence email or a schedule that is a day late is news to nobody: the clocks were off,
-  or the app was down. Sending it by itself would surprise the people who get it, and when many have piled up they would all
-  go out in the same minute. So a scan's read carries this preparation, and its rows older than `hold_after_seconds/0` wait
-  until a person releases or drops them (`Samen.Jobs.Overdue`, `mix samen.jobs.overdue`).
-
-      read :due_scan do
-        pagination(keyset?: true, required?: false)
-        prepare({Samen.Jobs.OverdueHold, due: :remind_at})
-      end
-
-  Nothing is stored: a row is held because of its own due time, for the scheduler and for the job it enqueued alike. The
-  resource also has the two update actions a person's answer runs, `:release_held` and `:drop_held`.
-
-  `except_state:` names a state whose rows are never held. An agent's lapsed proposal uses it: ending it late does nothing
-  outside the app, and leaving it would keep it open to a decision.
-  """
+  @moduledoc false
+  # A scan leaves alone what fell due more than a day ago.
+  #
+  # A reminder, an escalation step, a sequence email or a schedule that is a day late is news to nobody: the clocks were off,
+  # or the app was down. Sending it by itself would surprise the people who get it, and when many have piled up they would all
+  # go out in the same minute. So a scan's read carries this preparation, and its rows older than `hold_after_seconds/0` wait
+  # until a person releases or drops them (`Samen.Jobs.Overdue`, `mix samen.jobs.overdue`).
+  #
+  #     read :due_scan do
+  #       pagination(keyset?: true, required?: false)
+  #       prepare({Samen.Jobs.OverdueHold, due: :remind_at})
+  #     end
+  #
+  # Nothing is stored: a row is held because of its own due time, for the scheduler and for the job it enqueued alike. The
+  # resource also has the two update actions a person's answer runs, `:release_held` and `:drop_held`.
+  #
+  # `except_state:` names a state whose rows are never held. An agent's lapsed proposal uses it: ending it late does nothing
+  # outside the app, and leaving it would keep it open to a decision.
   use Ash.Resource.Preparation
 
   require Ash.Query

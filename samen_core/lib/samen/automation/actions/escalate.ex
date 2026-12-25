@@ -1,17 +1,16 @@
 defmodule Samen.Automation.Actions.Escalate do
-  @moduledoc """
-  ADR-039 §5.2 #6 — `escalate`: builds DIRECTLY on the T41 E5 primitive
-  (`Samen.Automation.Escalate.open/2`) — NO stub phase (T40's `blocked_by` edge
-  on T41 exists precisely so the criteria-satisfied-while-stubbed window never
-  exists, per the T40 handoff plan-gate note). Opens (or idempotently advances)
-  a `kind: "automation"` escalation deduped on
-  `"wf:" <> workflow_id <> ":" <> subject_ref` — one escalation per workflow per
-  subject (the `Samen.Automation.Escalate.open/2` dedupe-by-`{org_id, kind,
-  dedupe_key}` contract, ADR-039 §7.2).
-
-  `undo/3` resolves the opened escalation `:cancelled` — a MEANINGFUL
-  compensation (the primitive's chain walk stops; ADR-037 §5.7).
-  """
+  @moduledoc false
+  # ADR-039 §5.2 #6 — `escalate`: builds DIRECTLY on the T41 E5 primitive
+  # (`Samen.Automation.Escalate.open/2`) — NO stub phase (T40's `blocked_by` edge
+  # on T41 exists precisely so the criteria-satisfied-while-stubbed window never
+  # exists, per the T40 handoff plan-gate note). Opens (or idempotently advances)
+  # a `kind: "automation"` escalation deduped on
+  # `"wf:" <> workflow_id <> ":" <> subject_ref` — one escalation per workflow per
+  # subject (the `Samen.Automation.Escalate.open/2` dedupe-by-`{org_id, kind,
+  # dedupe_key}` contract, ADR-039 §7.2).
+  #
+  # `undo/3` resolves the opened escalation `:cancelled` — a MEANINGFUL
+  # compensation (the primitive's chain walk stops; ADR-037 §5.7).
 
   @behaviour Samen.Automation.Action
 

@@ -3651,7 +3651,7 @@ If skipped: a release with step D81 in it does not start on a database without t
 
 ### D85. Your app keeps its abbrevs in a file of its own
 
-**When this applies.** Every app. Nothing in the database changes. Do it as step A4, before the first compile.
+**When this applies.** Every app. The database changes only for a table with a prefix of the framework. Do it as step A4, before the first compile.
 
 An app used to reserve its abbrevs in the framework's own `samen_core/priv/abbrev_registry.json`, and to carry them over at each upgrade.
 Now they are in `priv/abbrev_registry.json` of the app. Two apps may use the same abbrev.
@@ -3671,9 +3671,9 @@ Now they are in `priv/abbrev_registry.json` of the app. Two apps may use the sam
 4. Commit both files. Never edit the registry by hand: `mix samen.abbrev.reserve --owner <App>.Shop.Order --propose`, run in the app, or
    with `--app-dir` in `samen_core` while the app does not compile. The generators write into it too.
 
-The command refuses, and writes nothing, when one of your abbrevs is a prefix of the framework's own tables; it names both owners. Stop
-there: such a table needs a decision, and no flag allows it. An abbrev that starts with `q` stays yours if a table has it, and no new
-one can: those are kept for tables of later releases.
+The command refuses, and writes nothing, when one of your abbrevs is a prefix of the framework's own tables; it names both owners, and no
+flag allows it. That table gets another abbrev: see "A table with a prefix of the framework" below. An abbrev that starts with `q` stays
+yours if a table has it, and no new one can: those are kept for tables of later releases.
 
 A suite of the framework whose default abbrev your app has for another table gets another name, before its table exists. The compile
 error has the command and the line for the config, for example:
@@ -3687,6 +3687,74 @@ declares, such as a rollup of your own, has no row yet: the message has the comm
 Find it: `rg -n 'abbrev_registry' config Dockerfile`
 
 If skipped: the build reads the framework's file and says so, and from version 1.0 on it stops.
+
+#### A table with a prefix of the framework
+
+Only when the command refused. The example is `MyApp.Reports.VisitCount` with the table `era_visit_count`: `era` is the framework's.
+
+1. Find every clash. The command lists them all, one line for each. Leave each one out, and the rest is written:
+
+       mix samen.abbrev.extract --from <old samen tree>/samen_core/priv/abbrev_registry.json --owner MyApp --app-dir <your app> --leave-out era
+
+2. Do point 2 above (the config line), then reserve another abbrev. It prints the one it took, here `avc`:
+
+       mix samen.abbrev.reserve --owner MyApp.Reports.VisitCount --propose --app-dir <your app>
+
+3. Give it to the resource: `abbrev: "avc"`, and `table "avc_visit_count"`. The attributes keep their names. Then find what names the
+   table or a column as text, such as the SQL that fills a rollup, a report or a trigger function, and change it too:
+   `rg -n '\bera_|pii_era_' lib priv config test`. Leave the migrations that ran as they are.
+4. Add this migration, after the ones you have. It renames the table, its columns, constraints and indexes, and moves the rows of the
+   catalog. It copies no data, and vault tokens stay valid.
+
+   ```elixir
+   defmodule MyApp.Repo.Migrations.GiveVisitCountItsOwnAbbrev do
+     use Samen.Migration
+
+     def up, do: rename_abbrev("era", "avc", "visit_count")
+     def down, do: rename_abbrev("avc", "era", "visit_count")
+
+     defp rename_abbrev(old, new, name) do
+       execute("""
+       DO $$
+       DECLARE
+         new_table regclass;
+         item text;
+       BEGIN
+         ALTER TABLE #{old}_#{name} RENAME TO #{new}_#{name};
+         new_table := '#{new}_#{name}'::regclass;
+
+         FOR item IN SELECT attname FROM pg_attribute
+                     WHERE attrelid = new_table AND attnum > 0 AND NOT attisdropped AND attname ~ '^(pii_)?#{old}_' LOOP
+           EXECUTE format('ALTER TABLE %s RENAME COLUMN %I TO %I', new_table, item, regexp_replace(item, '^(pii_)?#{old}_', '\\1#{new}_'));
+         END LOOP;
+
+         FOR item IN SELECT conname FROM pg_constraint WHERE conrelid = new_table AND conname ~ '^#{old}_' LOOP
+           EXECUTE format('ALTER TABLE %s RENAME CONSTRAINT %I TO %I', new_table, item, regexp_replace(item, '^#{old}_', '#{new}_'));
+         END LOOP;
+
+         FOR item IN SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+                     WHERE i.indrelid = new_table AND c.relname ~ '^#{old}_' LOOP
+           EXECUTE format('ALTER INDEX %I RENAME TO %I', item, regexp_replace(item, '^#{old}_', '#{new}_'));
+         END LOOP;
+
+         UPDATE tam_table SET tam_table_name = '#{new}_#{name}' WHERE tam_table_name = '#{old}_#{name}';
+         UPDATE fld_field SET fld_table_name = '#{new}_#{name}',
+           fld_column_name = regexp_replace(fld_column_name, '^(pii_)?#{old}_', '\\1#{new}_') WHERE fld_table_name = '#{old}_#{name}';
+
+         IF to_regclass('tnt_field') IS NOT NULL THEN
+           UPDATE tnt_field SET tnt_table_name = '#{new}_#{name}' WHERE tnt_table_name = '#{old}_#{name}';
+         END IF;
+       END $$
+       """)
+     end
+   end
+   ```
+
+5. Run `mix ecto.migrate`, write the dictionary again (`mix samen.catalog.dump --output schema.dict.json`) and commit it with the
+   registry. `mix samen.verify.prefixes` and your gate then pass.
+
+The release before cannot read the renamed table. The migration runs with the others while the site is down, and a way back to that
+release starts with `down` of this one.
 
 ## E. Test changes
 

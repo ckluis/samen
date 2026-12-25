@@ -1,9 +1,8 @@
 defmodule Samen.Kms.StoreWords do
-  @moduledoc """
-  What the messages that serve every key store say about the one in use. A store kept in a folder and one kept in the database
-  are put right in different ways, so a message takes its nouns and its advice from here instead of naming a folder that may not
-  exist. An adapter without words of its own (`c:Samen.Kms.store_words/0`) is spoken of as a key directory.
-  """
+  @moduledoc false
+  # What the messages that serve every key store say about the one in use. A store kept in a folder and one kept in the database
+  # are put right in different ways, so a message takes its nouns and its advice from here instead of naming a folder that may not
+  # exist. An adapter without words of its own (`c:Samen.Kms.store_words/0`) is spoken of as a key directory.
 
   @type t :: %{
           noun: String.t(),

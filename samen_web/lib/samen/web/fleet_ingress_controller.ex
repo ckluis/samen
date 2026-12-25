@@ -1,9 +1,8 @@
 defmodule Samen.Web.FleetIngressController do
-  @moduledoc """
-  `POST /fleet/enroll` + `POST /fleet/heartbeat` — the COCKPIT-SIDE fleet ingest
-  routes (ADR-044 §4.4a). Mounted by `Samen.Web.Router.samen_fleet_ingest_routes/1`.
-  Delegates to `Samen.Web.Fleet.CockpitIngress`.
-  """
+  @moduledoc false
+  # `POST /fleet/enroll` + `POST /fleet/heartbeat` — the COCKPIT-SIDE fleet ingest
+  # routes (ADR-044 §4.4a). Mounted by `Samen.Web.Router.samen_fleet_ingest_routes/1`.
+  # Delegates to `Samen.Web.Fleet.CockpitIngress`.
   use Phoenix.Controller, formats: [:json]
 
   alias Samen.Web.Fleet.CockpitIngress

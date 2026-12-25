@@ -1,9 +1,8 @@
 defmodule Samen.Jobs.OverdueReportWorker do
-  @moduledoc """
-  Says, once an hour, that scans hold overdue work (`Samen.Jobs.OverdueHold`), so held work is never silent: one warning for
-  each scan with held rows, and the event `[:samen, :jobs, :overdue_held]` with `%{count: n}` and the scan's resource and
-  name. Counts and module names only. `Samen.Jobs.install_defaults/1` schedules it when a mounted resource holds anything.
-  """
+  @moduledoc false
+  # Says, once an hour, that scans hold overdue work (`Samen.Jobs.OverdueHold`), so held work is never silent: one warning for
+  # each scan with held rows, and the event `[:samen, :jobs, :overdue_held]` with `%{count: n}` and the scan's resource and
+  # name. Counts and module names only. `Samen.Jobs.install_defaults/1` schedules it when a mounted resource holds anything.
   use Oban.Worker, queue: :maintenance, max_attempts: 3, unique: [period: 60]
 
   require Logger

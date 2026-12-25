@@ -1,8 +1,7 @@
 defmodule Samen.Web.Settings.PrivacyPage do
-  @moduledoc """
-  What the three pages under `/settings/privacy` share: who may see them, how they load for the person who acts, and the
-  frame around them. None of them is recorded for a session replay.
-  """
+  @moduledoc false
+  # What the three pages under `/settings/privacy` share: who may see them, how they load for the person who acts, and the
+  # frame around them. None of them is recorded for a session replay.
   use Phoenix.Component
 
   import Samen.UI

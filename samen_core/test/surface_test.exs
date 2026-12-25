@@ -39,6 +39,10 @@ defmodule Samen.SurfaceTest do
       assert "task samen.gen.app" in now
       assert "flag samen.gen.app --prefix" in now
       assert "flag samen.abbrev.reserve --carried-over" in now
+      # also where the options are in the call that reads them, and not of a task that only names the command
+      assert "flag samen.abbrev.extract --leave-out" in now
+      assert "flag samen.verify.openapi --update" in now
+      refute "flag samen.gen.app --update" in now
       # an option of another program that a task's documentation mentions is no option of ours
       refute Enum.any?(now, &(&1 =~ ~r/^flag \S+ --warnings-as-errors$/))
       refute "task samen.surface" in now

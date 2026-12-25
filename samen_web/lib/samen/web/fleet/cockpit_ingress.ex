@@ -1,12 +1,11 @@
 defmodule Samen.Web.Fleet.CockpitIngress do
-  @moduledoc """
-  The **cockpit-side** fleet ingest (ADR-044 §4.4a): `POST /fleet/enroll` and
-  `POST /fleet/heartbeat`. Delegates the registry mutation to
-  `Samen.Fleet.Registry`, and owns the ONE piece Registry deliberately does not
-  (it is HTTP-agnostic): the §4.4a rate-limit posture and the exact response
-  shapes (`204` empty always on a valid heartbeat; byte-identical `429`; no body
-  on any auth failure).
-  """
+  @moduledoc false
+  # The **cockpit-side** fleet ingest (ADR-044 §4.4a): `POST /fleet/enroll` and
+  # `POST /fleet/heartbeat`. Delegates the registry mutation to
+  # `Samen.Fleet.Registry`, and owns the ONE piece Registry deliberately does not
+  # (it is HTTP-agnostic): the §4.4a rate-limit posture and the exact response
+  # shapes (`204` empty always on a valid heartbeat; byte-identical `429`; no body
+  # on any auth failure).
 
   import Plug.Conn
 

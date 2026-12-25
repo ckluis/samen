@@ -348,6 +348,23 @@ defmodule Samen.AbbrevOwnFileTest do
       refute File.exists?(to)
     end
 
+    test "the row of a table that gets another abbrev is left out, and no other can be", %{from: from, app_dir: app_dir, to: to} do
+      registry = Jason.decode!(File.read!(from))
+      File.write!(from, Jason.encode!(put_in(registry, ["hosts", "acme", "aud"], "Acme.Shop.Audition")))
+      leave_out = fn abbrev -> Mix.Task.rerun("samen.abbrev.extract", ["--from", from, "--app-dir", app_dir, "--owner", "Acme", "--leave-out", abbrev]) end
+
+      # a row whose table may keep its abbrev, and one that is not there
+      for abbrev <- ["zzz", hd(Map.keys(Extract.rows!(from, ["Acme"], ["aud"])))] do
+        assert_raise Mix.Error, ~r/--leave-out #{abbrev}: that is no row of the app with a prefix/, fn -> leave_out.(abbrev) end
+        refute File.exists?(to)
+      end
+
+      leave_out.("aud")
+      rows = Registry.load(to)
+      assert map_size(rows) > 0 and not is_map_key(rows, "aud")
+      assert rows == Map.delete(Extract.rows!(from, ["Acme"]), "aud")
+    end
+
     test "a compiled resource without a row is refused", %{from: from, to: to} do
       compiled = Extract.compiled(Mix.Project.compile_path())
       assert compiled[EmbeddingsDomain.Article] == "emb"

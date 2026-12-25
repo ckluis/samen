@@ -1,8 +1,7 @@
 defmodule Samen.Automation.ReleaseHeld do
-  @moduledoc """
-  A workflow that is started again, by whichever switch, lets its held runs go on (ADR-061 §6), in the transaction that
-  starts it. So does a new owner, because a run is also held when its owner has left.
-  """
+  @moduledoc false
+  # A workflow that is started again, by whichever switch, lets its held runs go on (ADR-061 §6), in the transaction that
+  # starts it. So does a new owner, because a run is also held when its owner has left.
   use Ash.Resource.Change
 
   @starts [:status, :owner_id, :disabled_by_operator_at]
