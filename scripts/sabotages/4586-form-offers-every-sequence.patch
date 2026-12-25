@@ -5,11 +5,11 @@
 # TEST_FILES: test/samen/web/crm_sequences_test.exs
 # MUST_FAIL: the form offers active sequences only, and a page still open is answered with the sentence of the refusal
 diff --git a/samen_web/lib/samen/web/crm/sequences_live.ex b/samen_web/lib/samen/web/crm/sequences_live.ex
-index 100454b9f..1ce6f8cab 100644
+index 1ce6744..dca8aae 100644
 --- a/samen_web/lib/samen/web/crm/sequences_live.ex
 +++ b/samen_web/lib/samen/web/crm/sequences_live.ex
-@@ -570,7 +570,7 @@ defmodule Samen.Web.CRM.SequencesLive do
-   defp person_chip(other), do: to_string(other)
+@@ -634,7 +634,7 @@ defmodule Samen.Web.CRM.SequencesLive do
+   end
  
    # Only an active one takes a contact, whether it sends the emails itself or its workflow does.
 -  defp enrollable(sequences), do: Enum.filter(sequences, &(&1.status == :active))
