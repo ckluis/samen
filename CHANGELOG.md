@@ -16,10 +16,19 @@ All notable changes to Samen are recorded here. The format follows
 - `docs/compatibility.md` says what keeps working within 1.x and what does not. Nothing is promised before 1.0 is released.
 - Each package has a list of the names the promise covers, `priv/samen/public_surface.txt`: modules, functions, route macros, callbacks, Mix tasks and options, config keys, the resource DSL, tables, columns, suites and abbrevs. It is open until 1.0 freezes it; then the package's tests refuse a release that drops one (ADR-062).
 
+### Changed: each app keeps its abbrevs in a file of its own
+
+- `config :samen_core, :abbrev_registry` names the file, `priv/abbrev_registry.json` of the app. The build, `mix samen.abbrev.reserve` and the generators use it, and two apps may have the same abbrev (ADR-062). An app without the line reads the framework's file as before and is told so once in a build; from version 1.0 on its build stops.
+- `mix samen.abbrev.extract --from <registry> --owner MyApp` writes the file, with every row of the app and no other. It refuses before it writes when a row has a prefix of the framework's own tables.
+- `mix samen.verify.prefixes` compares the file with the tables of the database. A table without a resource, such as a rollup of the app's own, needs a row too.
+- A suite's `prefixes:` works without `adopted_from:`: it gives a resource of the framework another abbrev where the app has the default one for a table of its own.
+- `mix samen.abbrev.reserve` takes `--app-dir`, needs no `--host` for an app's own file, and writes nothing below `deps/`.
+- **Upgrade:** step D85 of the upgrade guide, done as step A4. The database does not change.
+
 ### Changed: the allocator gives an app no name of the framework
 
 - `mix samen.abbrev.reserve` and the generators refuse an app three kinds of abbrev: a prefix of the framework's own tables (`aud`, `tnt` and 32 others, now listed under `kernel` in `samen_core/priv/samen/reserved_abbrevs.json`), the default of a framework suite, and every abbrev that starts with `q`, which are kept for tables of later releases (ADR-062).
-- An abbrev an app has in its registry stays its own. An app that carries its rows into a new tree states with `--carried-over` that its tables exist: step A4 of `docs/upgrade/from-v0.1.0.md`.
+- An abbrev an app has in its registry stays its own. An app that carries its rows into a new tree states with `--carried-over` that its tables exist.
 
 ### Changed: what an organisation pays the app's own company is one row, the operator's
 

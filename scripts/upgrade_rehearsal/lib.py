@@ -127,13 +127,31 @@ def working_tree(to):
             shutil.copy2(os.path.join(ROOT, f), os.path.join(to, f))
 
 
-def reserve(tree, host, rows):
-    """A4: the names of an app, each through the allocator. One `mix` for all of them; the guide has a loop that starts one for each."""
-    call = 'for {abbrev, owner} <- [%s], do: Mix.Task.rerun("samen.abbrev.reserve", ["--host", "%s", "--abbrev", abbrev, "--owner", owner])'
-    out = sh(["mix", "run", "--no-start", "-e", call % (", ".join('{"%s", "%s"}' % r for r in rows.items()), host)], cwd=tree + "/samen_core", env=NO_LANE)[1]
-    with open(tree + "/samen_core/priv/abbrev_registry.json", encoding="utf-8") as f:
-        have = json.load(f)["hosts"].get(host, {})
-    check("every name of the app is reserved in the tree", not {a for a, o in rows.items() if have.get(a) != o}, out)
+def reserve(tree, host, rows, app=None):
+    """New names, each through the allocator, one `mix` for all of them: into the file of `app`, or into the tree's own (a tree from before D85)."""
+    where = ["--app-dir", app.path] if app else ["--host", host]
+    call = 'for {abbrev, owner} <- [%s], do: Mix.Task.rerun("samen.abbrev.reserve", ["%s", "%s", "--abbrev", abbrev, "--owner", owner])'
+    out = sh(["mix", "run", "--no-start", "-e", call % (", ".join('{"%s", "%s"}' % r for r in rows.items()), *where)], cwd=tree + "/samen_core", env=NO_LANE)[1]
+    with open((app.path if app else tree + "/samen_core") + "/priv/abbrev_registry.json", encoding="utf-8") as f:
+        have = json.load(f)
+    have = have["abbrevs"] if app else have["hosts"].get(host, {})
+    check("every new name is reserved", not {a for a, o in rows.items() if have.get(a) != o}, out)
+
+
+def own_registry(tree, old, app):
+    """D85, done as A4: the app's names out of the registry of the `old` tree, into a file of the app; the new tree's file stays as it is."""
+    shared, own = tree + "/samen_core/priv/abbrev_registry.json", app.path + "/priv/abbrev_registry.json"
+    with open(shared, "rb") as f:
+        before = f.read()
+    out = sh(["mix", "samen.abbrev.extract", "--from", old + "/samen_core/priv/abbrev_registry.json", "--owner", app.module, "--app-dir", app.path], cwd=tree + "/samen_core", env=NO_LANE)[1]
+    app.sub("config/config.exs", "import Config\n", 'import Config\n\nconfig :samen_core, :abbrev_registry, Path.expand("../priv/abbrev_registry.json", __DIR__)\n')
+    with open(old + "/samen_core/priv/abbrev_registry.json", encoding="utf-8") as f:
+        want = json.load(f)["hosts"][app.name]
+    with open(own, encoding="utf-8") as f:
+        have = json.load(f)
+    check("the app has its names, and no other", have["app"] == app.name and have["abbrevs"] == want, out)
+    with open(shared, "rb") as f:
+        check("the framework's registry is as it was", f.read() == before)
 
 
 NO_LANE = {"MIX_ENV": "dev", "SAMEN_TEST_DB_SUFFIX": None, "SAMEN_LANES": None}

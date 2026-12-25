@@ -56,6 +56,47 @@ defmodule SamenCore.VerifyPrefixesTest do
   end
 
   # ============================================================
+  # The app's own registry (ADR-062)
+  # ============================================================
+
+  describe "the app's own registry" do
+    test "a table whose row was lost is named, also when its module is gone; the framework's need none" do
+      path = Path.join(System.tmp_dir!(), "verify_prefixes_#{System.unique_integer([:positive])}.json")
+      # a rollup is a table without a resource: no build asks for its row, this check does
+      all = Map.put(Samen.AbbrevRegistry.load(), "rol", "Samen.Rollup.DailyEventCount")
+      on_exit(fn -> Application.delete_env(:samen_core, :abbrev_registry) && File.rm(path) end)
+
+      check = fn rows ->
+        :ok = Samen.Abbrev.Allocator.write_own!(path, "acme", rows)
+        Application.put_env(:samen_core, :abbrev_registry, path)
+        Mix.Tasks.Samen.Verify.Prefixes.check(TestRepo)
+      end
+
+      assert check.(all) == []
+
+      assert [rollup] = check.(Map.delete(all, "rol"))
+      assert rollup =~ "The registry has nobody"
+      assert rollup =~ "mix samen.abbrev.reserve --abbrev rol --owner Samen.Rollup.DailyEventCount"
+
+      assert [lost] = check.(Map.delete(all, "com"))
+      assert lost =~ "com of com_contact [resource: SamenCore.Support.Crm.Contact, file: #{path}]"
+      assert [other] = check.(Map.put(all, "com", "Acme.Shop.Comb"))
+      assert other =~ "The registry has Acme.Shop.Comb"
+
+      # a table that no module declares any more keeps its row
+      TestRepo.query!("UPDATE tam_table SET tam_resource = 'Acme.Crm.Gone' WHERE tam_table_name = 'com_contact'")
+      assert [gone] = check.(Map.delete(all, "com"))
+      assert gone =~ "com of com_contact [resource: Acme.Crm.Gone"
+      assert check.(Map.put(all, "com", "Acme.Crm.Gone")) == []
+
+      # no app has a row for the kernel's
+      kernel = Map.keys(Samen.Suite.Reserved.kernel())
+      assert %{rows: [[1]]} = TestRepo.query!("SELECT count(*) FROM tam_table WHERE tam_table_name = 'aud_event'")
+      assert check.(all |> Map.drop(kernel) |> Map.put("com", "Acme.Crm.Gone")) == []
+    end
+  end
+
+  # ============================================================
   # RED PATH: unprefixed column
   # ============================================================
 

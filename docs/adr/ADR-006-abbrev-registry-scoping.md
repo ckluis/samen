@@ -1,6 +1,7 @@
 # ADR-006 — Abbrev registry: global-vs-per-host scoping
 
-- **Status:** Accepted (decision: DEFER the refactor; adopt the target design behind a generator)
+- **Status:** Accepted (decision: DEFER the refactor; adopt the target design behind a generator); §4 superseded by ADR-062 §4
+  (2026-12-25), which takes option C: one database per app (ADR-054) removes the reason for one file
 - **Date:** 2026-07-07
 - **Task:** T6.1 (extraction retro, plan §7 Phase 6). Item **A3** in
   `docs/extraction-retro.md`; a Gate-5-flagged carry-to-P6 item

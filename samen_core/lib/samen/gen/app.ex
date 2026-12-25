@@ -331,7 +331,7 @@ defmodule Samen.Gen.App do
   or duplicate abbrevs among the app's own derived set.
   """
   def validate!(%__MODULE__{} = s) do
-    validate_against!(s, AbbrevRegistry.load(), AbbrevRegistry.path())
+    validate_against!(s, AbbrevRegistry.load(AbbrevRegistry.shared_path()), AbbrevRegistry.shared_path())
 
     if File.dir?(s.app_dir) do
       raise ArgumentError,
@@ -347,7 +347,7 @@ defmodule Samen.Gen.App do
   IO, no filesystem checks) so the generator's fail-closed rules are unit-testable without
   touching the committed registry.
   """
-  def validate_against!(%__MODULE__{} = s, registry, source \\ AbbrevRegistry.path())
+  def validate_against!(%__MODULE__{} = s, registry, source \\ AbbrevRegistry.shared_path())
       when is_map(registry) and is_binary(source) do
     # WS-D D3: the JSON:API surface is FORWARDED from the host web router
     # (`forward "/api/v1", …Web.Api.Endpoint`) — there is no API without the web layer.
@@ -479,7 +479,7 @@ defmodule Samen.Gen.App do
   legacy global `"abbrevs"` map is left byte-untouched (the allocator only writes host
   namespaces).
   """
-  def reserve_abbrevs!(%__MODULE__{} = s, path \\ AbbrevRegistry.path()) do
+  def reserve_abbrevs!(%__MODULE__{} = s, path \\ AbbrevRegistry.shared_path()) do
     for {abbrev, owner} <- reserved_pairs(s) do
       Samen.Abbrev.Allocator.reserve!(to_string(s.otp_app), abbrev, owner, path)
     end

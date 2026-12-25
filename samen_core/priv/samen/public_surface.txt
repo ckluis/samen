@@ -684,6 +684,7 @@ config <app> :operator_org_id
 config <app> :samen_core
 config <app> :vault_declared_parity_allow_list
 config <app> Samen.Observability
+config samen_core :abbrev_registry
 config samen_core :anchor_adapter
 config samen_core :anchor_local_worm_path
 config samen_core :anchor_s3_enabled
@@ -864,8 +865,12 @@ dsl Samen.Pii pii reveal name:
 dsl Samen.Pii pii vault
 dsl Samen.Pii pii vault label:
 dsl Samen.Pii pii vault name:
+flag samen.abbrev.extract --app-dir
+flag samen.abbrev.extract --from
+flag samen.abbrev.extract --owner
 flag samen.abbrev.reserve --abbrev
 flag samen.abbrev.reserve --allow-cross-host-reuse
+flag samen.abbrev.reserve --app-dir
 flag samen.abbrev.reserve --carried-over
 flag samen.abbrev.reserve --host
 flag samen.abbrev.reserve --owner
@@ -879,6 +884,12 @@ flag samen.automation.convert --back
 flag samen.automation.convert --dry-run
 flag samen.automation.convert --repo
 flag samen.automation.convert --workflow-module
+flag samen.billing.platform_rows --apply
+flag samen.billing.platform_rows --billing
+flag samen.billing.platform_rows --count
+flag samen.billing.platform_rows --operator
+flag samen.billing.platform_rows --repo
+flag samen.billing.platform_rows --subscription
 flag samen.catalog.dump --domain
 flag samen.catalog.dump --output
 flag samen.doctor --db
@@ -1082,6 +1093,7 @@ function Mix.Tasks.Samen.Verify.PiiReads.scan/0
 function Mix.Tasks.Samen.Verify.PiiReads.scan/1
 function Mix.Tasks.Samen.Verify.PiiReads.scan/2
 function Mix.Tasks.Samen.Verify.Prefixes.check/1
+function Mix.Tasks.Samen.Verify.Prefixes.check_registry/1
 function Mix.Tasks.Samen.Verify.ReadScope.scan/1
 function Mix.Tasks.Samen.Verify.ReadScope.scan/2
 function Mix.Tasks.Samen.Verify.ReadScope.scan/3
@@ -1429,6 +1441,7 @@ function Samen.Abbrev.Allocator.propose/2
 function Samen.Abbrev.Allocator.reserve!/3
 function Samen.Abbrev.Allocator.reserve!/4
 function Samen.Abbrev.Allocator.reserve!/5
+function Samen.Abbrev.Allocator.write_own!/3
 function Samen.Abbrev.Framework.closed/0
 function Samen.Abbrev.Framework.kept?/1
 function Samen.Abbrev.Framework.module?/1
@@ -1436,7 +1449,9 @@ function Samen.Abbrev.Framework.pool/0
 function Samen.Abbrev.Framework.refusal/2
 function Samen.Abbrev.Framework.refusal/3
 function Samen.AbbrevRegistry.abbrev_for!/1
+function Samen.AbbrevRegistry.app_path/0
 function Samen.AbbrevRegistry.authorize/2
+function Samen.AbbrevRegistry.config_line/0
 function Samen.AbbrevRegistry.flatten_conflicts/1
 function Samen.AbbrevRegistry.load/0
 function Samen.AbbrevRegistry.load/1
@@ -1444,11 +1459,15 @@ function Samen.AbbrevRegistry.load_namespaced/0
 function Samen.AbbrevRegistry.owner/1
 function Samen.AbbrevRegistry.owner/2
 function Samen.AbbrevRegistry.path/0
+function Samen.AbbrevRegistry.path_for/1
 function Samen.AbbrevRegistry.pattern/0
+function Samen.AbbrevRegistry.shared_path/0
 function Samen.AbbrevRegistry.valid_shape?/1
 function Samen.AbbrevRegistry.validate/3
 function Samen.AbbrevRegistry.validate_host/4
 function Samen.AbbrevRegistry.validate_host/5
+function Samen.AbbrevRegistry.without_own_file/1
+function Samen.AbbrevRegistry.without_own_file/2
 function Samen.AdapterConformanceCase.assert_capture_no_leak!/1
 function Samen.AdapterConformanceCase.assert_capture_no_leak!/2
 function Samen.AdapterConformanceCase.assert_masked_payload_only!/2
@@ -1915,6 +1934,9 @@ function Samen.Billing.Checkout.create_session/2
 function Samen.Billing.Checkout.reconcile/2
 function Samen.Billing.Dunning.reconcile/2
 function Samen.Billing.Dunning.recover/2
+function Samen.Billing.Entitlements.entitled?/3
+function Samen.Billing.Entitlements.entitled?/4
+function Samen.Billing.Entitlements.entitled_direct?/4
 function Samen.Billing.FakeCheckoutMirror.change_count/1
 function Samen.Billing.FakeCheckoutMirror.get_activation/2
 function Samen.Billing.FakeCheckoutMirror.new/0
@@ -1966,11 +1988,17 @@ function Samen.Billing.Platform.entitled?/3
 function Samen.Billing.Platform.for_sale?/1
 function Samen.Billing.Platform.operator_org_id/1
 function Samen.Billing.Platform.plans/1
+function Samen.Billing.Platform.standing_for/1
 function Samen.Billing.Platform.subscription/2
 function Samen.Billing.Platform.sync_command/2
 function Samen.Billing.Platform.sync_command/3
 function Samen.Billing.Platform.sync_plans/2
 function Samen.Billing.Platform.tenant_field/0
+function Samen.Billing.Platform.tenant_of/1
+function Samen.Billing.PlatformRows.command/3
+function Samen.Billing.PlatformRows.command/4
+function Samen.Billing.PlatformRows.list/2
+function Samen.Billing.PlatformRows.move/3
 function Samen.Billing.Quota.within_limit?/4
 function Samen.Billing.Reconciler.reconcile/2
 function Samen.Billing.UsageReporter.idempotency_key/3
@@ -3550,6 +3578,13 @@ function Samen.Schema.Status.dry_run/1
 function Samen.Schema.Status.dry_run/2
 function Samen.Schema.Status.fix_hint/0
 function Samen.Schema.Status.format/1
+function Samen.Schema.SuiteMerge.down/2
+function Samen.Schema.SuiteMerge.lock/4
+function Samen.Schema.SuiteMerge.notes/4
+function Samen.Schema.SuiteMerge.operator_org/1
+function Samen.Schema.SuiteMerge.refusals/4
+function Samen.Schema.SuiteMerge.tables/3
+function Samen.Schema.SuiteMerge.up/4
 function Samen.Schema.SuiteMove.down/2
 function Samen.Schema.SuiteMove.index_list/1
 function Samen.Schema.SuiteMove.listed/1
@@ -3577,12 +3612,16 @@ function Samen.Schema.V03.shape/1
 function Samen.Schema.V03.suites/0
 function Samen.Schema.Version.create_sql/0
 function Samen.Schema.Version.forget_groups_sql/2
+function Samen.Schema.Version.forget_merge_sql/2
 function Samen.Schema.Version.forget_names_sql/2
 function Samen.Schema.Version.groups/2
 function Samen.Schema.Version.installed/2
+function Samen.Schema.Version.merges/2
+function Samen.Schema.Version.merges_column_sql/0
 function Samen.Schema.Version.names/2
 function Samen.Schema.Version.names_column_sql/0
 function Samen.Schema.Version.record_groups_sql/3
+function Samen.Schema.Version.record_merge/5
 function Samen.Schema.Version.record_names_sql/3
 function Samen.Schema.Version.remove_sql/1
 function Samen.Schema.Version.stamp_sql/3
@@ -3634,9 +3673,6 @@ function Samen.ScopeMaskCase.assert_scope_masked!/3
 function Samen.ScopeMaskCase.assert_scope_resolved!/2
 function Samen.Scopes.Approvals.Approval.input/1
 function Samen.Scopes.Approvals.Approval.input/2
-function Samen.Scopes.Billing.Entitlement.entitled?/3
-function Samen.Scopes.Billing.Entitlement.entitled?/4
-function Samen.Scopes.Billing.Entitlement.entitled_direct?/4
 function Samen.Scopes.Calendar.Recurrence.cast_rule/1
 function Samen.Scopes.Calendar.Recurrence.expand/4
 function Samen.Scopes.Calendar.Recurrence.expand/5
@@ -3796,12 +3832,14 @@ function Samen.SourceScan.files/2
 function Samen.SourceScan.files_checked/2
 function Samen.SourceScan.read!/1
 function Samen.Suite.Names.check/2
+function Samen.Suite.Names.clash/3
 function Samen.Suite.Names.compile!/3
 function Samen.Suite.Names.current/1
 function Samen.Suite.Names.current_name/1
 function Samen.Suite.Names.domains/1
 function Samen.Suite.Names.entry!/3
 function Samen.Suite.Names.forget_sql/2
+function Samen.Suite.Names.former/1
 function Samen.Suite.Names.guide/0
 function Samen.Suite.Names.names_of/1
 function Samen.Suite.Names.ownership/4
@@ -4052,11 +4090,13 @@ macro Samen.Tracer.with_job_span/3
 macro Samen.Tracer.with_reveal_span/3
 macro Samen.Tracer.with_span/2
 macro Samen.Tracer.with_span/3
+module Mix.Tasks.Samen.Abbrev.Extract
 module Mix.Tasks.Samen.Abbrev.Reserve
 module Mix.Tasks.Samen.Ai.Smoke
 module Mix.Tasks.Samen.Audit.FreeformProjection
 module Mix.Tasks.Samen.Automation.Check
 module Mix.Tasks.Samen.Automation.Convert
+module Mix.Tasks.Samen.Billing.PlatformRows
 module Mix.Tasks.Samen.Catalog.Dump
 module Mix.Tasks.Samen.Doctor
 module Mix.Tasks.Samen.Gen.Agent
@@ -4342,6 +4382,7 @@ module Samen.Billing.Checkout
 module Samen.Billing.CheckoutMirror
 module Samen.Billing.Dunning
 module Samen.Billing.DunningMirror
+module Samen.Billing.Entitlements
 module Samen.Billing.FakeCheckoutMirror
 module Samen.Billing.FakeDunningMirror
 module Samen.Billing.FakeInvoiceMirror
@@ -4361,6 +4402,7 @@ module Samen.Billing.MovementContinuity
 module Samen.Billing.PaymentMethod
 module Samen.Billing.Platform
 module Samen.Billing.PlatformMirror
+module Samen.Billing.PlatformRows
 module Samen.Billing.Provider
 module Samen.Billing.ProviderEvent
 module Samen.Billing.Quota
@@ -4798,6 +4840,7 @@ module Samen.Schema.RollbackRefused
 module Samen.Schema.Snapshot
 module Samen.Schema.Status
 module Samen.Schema.Step
+module Samen.Schema.SuiteMerge
 module Samen.Schema.SuiteMove
 module Samen.Schema.TableCoverage
 module Samen.Schema.V01
@@ -4820,7 +4863,6 @@ module Samen.Scopes.Automation
 module Samen.Scopes.Automation.Blueprint
 module Samen.Scopes.Billing
 module Samen.Scopes.Billing.Blueprint
-module Samen.Scopes.Billing.Entitlement
 module Samen.Scopes.Calendar
 module Samen.Scopes.Calendar.Blueprint
 module Samen.Scopes.Calendar.EndsAfterStarts
@@ -5066,11 +5108,13 @@ table tnt_record
 table uid_user_identity
 table usr_user
 table whk_event
+task samen.abbrev.extract
 task samen.abbrev.reserve
 task samen.ai.smoke
 task samen.audit.freeform_projection
 task samen.automation.check
 task samen.automation.convert
+task samen.billing.platform_rows
 task samen.catalog.dump
 task samen.doctor
 task samen.gen.agent

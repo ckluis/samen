@@ -132,28 +132,13 @@ Find it: `rg -n 'samen_core|samen_web' mix.exs`
 Why: this is the upgrade; nothing else changes the framework code your app runs. If skipped: you are still on the old framework
 and no later step applies. (Observed in the upgrade test: `mix deps.get` alone moved the pins; no `mix deps.update` was needed.)
 
-### A4. Carry your abbrevs into the new tree's registry
+### A4. Give your app its own abbrev registry
 
-Your app's abbrevs were reserved in the `samen_core/priv/abbrev_registry.json` of the checkout you generated with. The new tree
-has its own registry. Reserve every row of your app in it with the allocator, never by editing the file:
+Do step D85 now: it writes your app's abbrevs into a file of the app and names that file in the config. It works before anything
+compiles, and the steps after this one reserve new abbrevs in that file.
 
-    jq -r '.hosts["<app>"] | to_entries[] | "\(.key) \(.value)"' <old samen tree>/samen_core/priv/abbrev_registry.json |
-      while read abbrev owner; do
-        (cd <new samen tree>/samen_core && mix samen.abbrev.reserve --host <app> --abbrev "$abbrev" --owner "$owner" --carried-over)
-      done
-
-The allocator is idempotent: a row already present is a no-op, so this is safe when the new tree is your old checkout updated in
-place. Commit the registry change with your app.
-
-`--carried-over` says that your database has these tables already. Without it the allocator refuses an abbrev that starts with `q`, which
-are kept for tables of later releases, and the default of a framework suite. A prefix of the framework's own tables (the `kernel` list in
-`samen_core/priv/samen/reserved_abbrevs.json`) is refused in any case; the message names the framework's module. Leave the flag out when
-you reserve an abbrev for a new table.
-
-Find it: `rg -n 'abbrev' lib | head`
-
-Why: every resource checks its abbrev against the registry at compile time. If skipped: compile fails with
-`abbrev "<abc>" for <Module> is not in the abbrev registry`. (Observed in the upgrade test.)
+Why: every resource checks its abbrev against a registry at compile time, and the new tree's registry does not have your rows. If
+skipped: compile fails with `abbrev "<abc>" for <Module> is not in the abbrev registry`. (Observed in the upgrade test.)
 
 ### A5. Generate a reference app in a scratch directory
 
@@ -521,13 +506,13 @@ a generated app these are: Billing `usage_event`; Operator identity `credential`
 `login_failure`; Operator billing `usage_event`; Operator support `csat_survey_token`. The Operator identity entries are not in
 the reference app, because a new app takes Identity from the framework (step D35): the names in this sentence are the list. Choose
 three letters that no other resource of your app has, in the style of the ones beside them, and reserve each, in the new tree's
-`samen_core`, with `mix samen.abbrev.reserve --host <app> --abbrev <abc> --owner <App>.Operator.Credential` and so on
+`samen_core`, with `mix samen.abbrev.reserve --app-dir <your app> --abbrev <abc> --owner <App>.Operator.Credential` and so on
 (`--propose` in place of `--abbrev` lets the command choose). Reserving them all now saves one compile for each.
 
 Find it: `rg -n 'abbrevs: %\{' -A 14 lib`
 
-Why: without an entry the scope uses its default abbrev, which another host already owns. If skipped: compile fails with
-`abbrev "crd" is registered to Demo.Identity.Credential, not <App>.Operator.Credential`, or `... is not in the abbrev registry`
+Why: without an entry the scope uses its default abbrev, which your registry does not have. If skipped: compile fails with
+`abbrev "crd" for <App>.Operator.Credential is not in the abbrev registry`
 once you have chosen one. (Observed in the upgrade test.)
 
 ### B4. Reveal actions must have the probe shape
@@ -3052,9 +3037,9 @@ Find it: `rg -n 'Samen.Scopes.Automation|Automation.*Workflow' lib priv/repo/mig
 and the run has columns for its step. The new release reads them, so workflows do not run until they are there. A workflow runs its
 actions as before, and the history gets a row for each move.
 
-1. Reserve an abbrev for the new resource, in the new tree's `samen_core`, and name it in your domain:
+1. Reserve an abbrev for the new resource, in your app, and name it in your domain:
 
-       mix samen.abbrev.reserve --host my_app --owner MyApp.Automation.Transition --propose
+       mix samen.abbrev.reserve --owner MyApp.Automation.Transition --propose
 
        use Samen.Scopes.Automation,
          # as before
@@ -3479,6 +3464,45 @@ Find it: `rg -n 'AshCheckoutMirror|Scopes.Billing.Entitlement|entitled|tenant_or
 
 If skipped: the operator console does not count what is in the organisations' books, and the organisation sees your bill among its own sales.
 
+### D85. Your app keeps its abbrevs in a file of its own
+
+**When this applies.** Every app. Nothing in the database changes. Do it as step A4, before the first compile.
+
+An app used to reserve its abbrevs in the framework's own `samen_core/priv/abbrev_registry.json`, and to carry them over at each upgrade.
+Now they are in `priv/abbrev_registry.json` of the app. Two apps may use the same abbrev.
+
+1. In the new tree's `samen_core`, take your rows out of the file they were reserved in:
+
+       mix samen.abbrev.extract --from <old samen tree>/samen_core/priv/abbrev_registry.json --owner <App> --app-dir <your app>
+
+   It prints how many rows it wrote. Give `--owner` again for modules your app has under another name, such as one you added to your copy
+   of the framework. Is the new tree your old checkout updated in place, then its file is the one to read. The command only reads it.
+2. In `config/config.exs`:
+
+       config :samen_core, :abbrev_registry, Path.expand("../priv/abbrev_registry.json", __DIR__)
+
+3. An app whose `Dockerfile` compiles `samen_core` before it copies the app's source copies `priv/abbrev_registry.json` before that as
+   well. The `Dockerfile` of the generator copies the source first. The file is read while the app is built, not while it runs.
+4. Commit both files. Never edit the registry by hand: `mix samen.abbrev.reserve --owner <App>.Shop.Order --propose`, run in the app, or
+   with `--app-dir` in `samen_core` while the app does not compile. The generators write into it too.
+
+The command refuses, and writes nothing, when one of your abbrevs is a prefix of the framework's own tables; it names both owners. Stop
+there: such a table needs a decision, and no flag allows it. An abbrev that starts with `q` stays yours if a table has it, and no new
+one can: those are kept for tables of later releases.
+
+A suite of the framework whose default abbrev your app has for another table gets another name, before its table exists. The compile
+error has the command and the line for the config, for example:
+
+    mix samen.abbrev.reserve --owner Samen.Scopes.Identity.Org --propose
+    config :samen_core, Samen.Scopes.Identity, prefixes: [org: "<the abbrev it printed>"]
+
+**Check.** `mix samen.verify.prefixes`, which your gate runs, compares the file with the tables of the database. A table that no resource
+declares, such as a rollup of your own, has no row yet: the message has the command that reserves it.
+
+Find it: `rg -n 'abbrev_registry' config Dockerfile`
+
+If skipped: the build reads the framework's file and says so, and from version 1.0 on it stops.
+
 ## E. Test changes
 
 ### E1. Fixtures need active memberships
@@ -3823,6 +3847,8 @@ D70 (more descriptions) comes from the build, not from the upgrade test: steps 1
 
 D80 (what an organisation pays you) comes from the build, not from the upgrade test: `samen_web/test/samen/billing/platform_rows_test.exs` stores
 subscriptions the way `AshCheckoutMirror` does and moves them.
+
+D85 (the app's own registry) is what demo, driftwood and pawchart did, and the rehearsal does it for both of its apps.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.
