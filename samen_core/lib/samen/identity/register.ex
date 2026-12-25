@@ -283,7 +283,9 @@ defmodule Samen.Identity.Register do
   # PUBLIC writable attributes, so these are set via `force_change_attribute/3`
   # (the SAME idiom `Samen.Web.Settings.ApiKeys` uses for `token_digest`) —
   # never a public action input, only an internal, governed write.
-  defp create_credential(mods, bidx, hash, scheme) do
+  @doc false
+  # Shared with `Samen.Identity.AccountConnect`, which makes the account of a user that exists.
+  def create_credential(mods, bidx, hash, scheme) do
     mods.credential
     |> Ash.Changeset.for_create(:create, %{}, authorize?: false)
     |> Ash.Changeset.force_change_attribute(:email_bidx, bidx)

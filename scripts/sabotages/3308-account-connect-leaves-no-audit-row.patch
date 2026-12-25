@@ -1,0 +1,19 @@
+# SABOTAGE: A connected sign-in leaves no audit row
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/account_connect_test.exs
+# MUST_FAIL: a dry run names the user and changes nothing; with --apply the person signs in as that user
+diff --git a/samen_core/lib/samen/identity/account_connect.ex b/samen_core/lib/samen/identity/account_connect.ex
+index baf7b4fa..afe674af 100644
+--- a/samen_core/lib/samen/identity/account_connect.ex
++++ b/samen_core/lib/samen/identity/account_connect.ex
+@@ -176,7 +176,7 @@ defmodule Samen.Identity.AccountConnect do
+          :ok <- if(now == Map.delete(found, :listed?), do: :ok, else: {:error, :changed}),
+          {:ok, credential_id, proof} <- account(found.account, bidx, hashed, mods),
+          {:ok, _} <- user |> Ash.Changeset.for_update(:update, %{}, authorize?: false) |> Ash.Changeset.force_change_attribute(:credential_id, credential_id) |> Ash.update(),
+-         {:ok, _} <- audit(credential_id, found.user_id, org_id, mods) do
++         {:ok, _} <- if(user, do: {:ok, nil}, else: audit(credential_id, found.user_id, org_id, mods)) do
+       {credential_id, proof}
+     else
+       {:error, reason} -> mods.repo.rollback(reason)

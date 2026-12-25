@@ -1,0 +1,19 @@
+# SABOTAGE: A membership in any state is enough to be connected
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/account_connect_test.exs
+# MUST_FAIL: a user with no active membership is refused; CONTROL: once it is active the command connects
+diff --git a/samen_core/lib/samen/identity/account_connect.ex b/samen_core/lib/samen/identity/account_connect.ex
+index baf7b4fa..98fe2297 100644
+--- a/samen_core/lib/samen/identity/account_connect.ex
++++ b/samen_core/lib/samen/identity/account_connect.ex
+@@ -151,7 +151,7 @@ defmodule Samen.Identity.AccountConnect do
+     |> Ash.Query.filter(user_id == ^user_id and org_id == ^org_id)
+     |> Ash.Query.select([:id, :role, :status])
+     |> Ash.read!(authorize?: false)
+-    |> Enum.find(&(Members.standing(&1.status) == :active))
++    |> Enum.find(&(Members.standing(&1.status) != nil))
+     |> case do
+       nil -> {:error, :not_a_member}
+       %{role: role} -> {:ok, role}

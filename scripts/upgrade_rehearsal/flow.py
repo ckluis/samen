@@ -112,9 +112,6 @@ class Leg:
         a.sub("lib/loadbook_web/api/key_auth_plug.ex", "Loadbook.Operator.", "Samen.Scopes.Identity.", -1)
         a.sub("lib/loadbook/automation.ex", 'run: "lbn"', 'run: "lbn", transition: "lbh"')
         a.sub(ROUTER, "    samen_home_routes(Loadbook.Operator,", "    samen_settings_routes(:settings, Loadbook.Operator, repo: Loadbook.Repo, labels: @current_org_labels, spine_totp: true, spine_sessions: true)\n    samen_home_routes(Loadbook.Operator,")   # D45
-        rename = 'execute("ALTER INDEX %s RENAME TO %s")'
-        names = ("lok_api_key_lok_token_digest_index", "lok_api_key_token_digest_uidx")
-        a.migration("20261224095900", "api_key_digest_index_name", rename % names, rename % names[::-1])                          # D34, sub-step 4
         call = "Samen.Schema.%s(__MODULE__, version: %d, otp_app: :loadbook, repo: Loadbook.Repo)"
         a.migration("20261224100000", "samen_suites", call % ("up", 3), call % ("down", 1))
         m, n = "Samen.Automation.Migration.", "Loadbook.Automation."

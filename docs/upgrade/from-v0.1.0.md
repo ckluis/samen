@@ -41,7 +41,7 @@ steps, in order:
 - **B23** The first operator and the first account on a packaged release — The agent changes `config/runtime.exs` and `lib/<app>/release.ex`; the person sets `SAMEN_KMS_KEY_DIR`, creates the key once and runs one `bin/<app> eval` command for the operator and one for each account.
 - **B24** The database and its key store belong together — The agent adds the migration, the `kms.bind` task and (on a `--deploy` app) `Release.kms_bind/1`; the person applies the migration with the others, restarts the app and, on a deployment that already holds vaulted data, runs `mix <app>.kms.bind` (the dry run) and then the line it prints, once, after recording any lost key (`kms.report`, `kms.accept_lost_keys`).
 - **B25** The app has a record screen: `/records` — The agent edits the router and the authored resource and writes the index migration in development; the person runs that migration against production data, planned with part F, as in step C5.
-- **B27** An app without sign-in: mount it, and give the people it has a password — The agent adds the routes and the config; the person makes the accounts on the deployment, after the new release has started, and connects each to the person's existing user.
+- **B27** An app without sign-in: mount it, and give the people it has a password — The agent adds the routes and the config; the person gives each user a sign-in on the deployment, after the new release has started: a dry run, then the same line with `--apply`.
 - **C4** Reveal requests — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C5** Tenant keyset indexes — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C6** Unique token digests — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
@@ -958,7 +958,7 @@ A `--deploy` app built as a release (`MIX_ENV=prod mix release`) has no Mix, so 
 What the agent changes:
 
 1. `config/runtime.exs`: only while it still selects `Samen.Kms.AwsKmsDynamo` (an app that selects any other adapter keeps it, and skips this item; if it selects `Samen.Kms.FileBacked` already, it has what the item gives): in the `--deploy` part, delete the reads of `SAMEN_KMS_KEY_ID` and `SAMEN_KMS_REGION`, the `config :samen_core, Samen.Kms.AwsKmsDynamo, ...` block and the `aws_kms_dynamo_enabled` line, and put `config :samen_core, :kms_adapter, Samen.Kms.FileBacked` in their place. Nothing else reads the removed variables.
-2. `lib/<app>/release.ex`: copy it from a freshly generated `--deploy` app (step A5; recommended), or from the golden file `samen_core/test/fixtures/templates_golden/web_api_deploy/lib/acme/release.ex.golden` with `Acme` replaced by the app module and `acme` by `<app>`. It adds `account_create/1`, `account_password/1`, `demo_account/1`, `operator_create/1` and `member_add/1` next to `migrate/0`, and `kms_report/1`, `kms_accept_lost_keys/1` and `kms_reshred/1` (the key store commands of B21, run through the same boot and with the same refusal). Each takes the arguments of its mix task as a list of strings and goes through `Samen.Identity.AccountBoot.run_command!/4`: a one-off `bin/<app> eval` starts the repo and the key store (`start!/3`; no endpoint, no job queues), runs the same `Samen.Identity.AccountCommand` function as the task, and ends the VM with the command's exit code when it is not 0; called any other way (`remote`, `rpc`) it prints a refusal and raises, and the node keeps running.
+2. `lib/<app>/release.ex`: copy it from a freshly generated `--deploy` app (step A5; recommended), or from the golden file `samen_core/test/fixtures/templates_golden/web_api_deploy/lib/acme/release.ex.golden` with `Acme` replaced by the app module and `acme` by `<app>`. It adds `account_create/1`, `account_password/1`, `demo_account/1`, `operator_create/1`, `member_add/1` and `account_connect/1` (step B27) next to `migrate/0`, and `kms_report/1`, `kms_accept_lost_keys/1` and `kms_reshred/1` (the key store commands of B21, run through the same boot and with the same refusal). Each takes the arguments of its mix task as a list of strings and goes through `Samen.Identity.AccountBoot.run_command!/4`: a one-off `bin/<app> eval` starts the repo and the key store (`start!/3`; no endpoint, no job queues), runs the same `Samen.Identity.AccountCommand` function as the task, and ends the VM with the command's exit code when it is not 0; called any other way (`remote`, `rpc`) it prints a refusal and raises, and the node keeps running.
 3. `docs/runbooks/deploy.md`: copy it from a freshly generated app.
 
 What the person runs, on the packaged release, with the production variables of the runbook set (`DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`, the mail setting and `SAMEN_KMS_KEY_DIR` naming a directory owned by the user the app runs as, mode `0700`; `eval` evaluates `config/runtime.exs`, so all of them are needed), and the `:aud_event_app_role` of the runbook's Operator TODO 3 set in `config/prod.exs` before `mix release` builds the release (it is compile-time config; the first migration needs it). For a new deployment with no vaulted data, once:
@@ -985,7 +985,7 @@ When a key is gone for good, the key store commands of B21 run from the same bin
 
 A new password for an account, and the demo account (a normal owner account: remove it or change its password before real use): `bin/<app> eval '<App>.Release.account_password(["grace@example.com"])'` and `bin/<app> eval '<App>.Release.demo_account([])'`. Each prints a generated password once to standard output; the person signs in on the normal sign-in page. Run again for the same address, `operator_create` says the address is already an operator (exit code 0) and `account_create` says the address already has an account (exit code 1); nothing is written either time. With `SAMEN_KMS_KEY_DIR` unset or unusable a command exits non-zero, names the variable and writes nothing. The password of `account_create` and `operator_create` can be given on standard input: `printf '%s\n' "$PASSWORD" | bin/<app> eval '<App>.Release.account_create(["grace@example.com", "--password-stdin"])'`.
 
-Find it: `rg -n 'FileBacked|AwsKmsDynamo' config/runtime.exs` and `rg -n 'def (account_create|account_password|demo_account|operator_create|member_add)' lib/<app>/release.ex`
+Find it: `rg -n 'FileBacked|AwsKmsDynamo' config/runtime.exs` and `rg -n 'def (account_create|account_password|demo_account|operator_create|member_add|account_connect)' lib/<app>/release.ex`
 
 Why: a person who deploys the packaged release makes the first operator and the first account with one `bin/<app> eval` command each, without Mix and without mail, on the file-backed key store.
 If skipped: the release keeps the key store its `config/runtime.exs` selects, and has no account command.
@@ -1090,7 +1090,7 @@ If skipped: a call to `:open_account` that carries no operator id is refused wit
 
 ### B27. An app without sign-in: mount it, and give the people it has a password
 
-**Operator part.** The agent adds the routes and the config; the person makes the accounts on the deployment, after the new release has started, and connects each to the person's existing user.
+**Operator part.** The agent adds the routes and the config; the person gives each user a sign-in on the deployment, after the new release has started: a dry run, then the same line with `--apply`.
 
 **When this applies.** Your router has no `samen_auth_routes` (`rg -n 'samen_auth_routes' lib`), as an app generated at v0.1.0. Do it before step B13.
 
@@ -1112,29 +1112,28 @@ If skipped: a call to `:open_account` that carries no operator id is refused wit
    Primitives module, those two stay `<App>.Primitives`.
 3. Pass `labels: @current_org_labels` to the tenant mounts you have (step D3), and put the operator console behind the gate (step B20).
 
-The person, on the deployment, once the new release runs. The users of before have no password, and the account commands make a new user for
-an address. For each person:
+4. `lib/<app>/release.ex` needs `account_connect/1`, and the checkout `lib/mix/tasks/<app>.account.connect.ex`: copy both from a freshly
+   generated app (step A5), or from the golden files that steps B22 and B23 name, in the same directories.
 
-4. `bin/<app> eval '<App>.Release.member_add(["ada@example.com", "--org", "<organisation id>", "--role", "viewer"])'`. It prints a password once.
-   The role is only for the moment: an organisation that has an owner refuses a second one, and the next statement takes this membership away.
-5. Connect the password to the user the person had, with the abbrevs of your Identity mount in place of `uou`, `uom`. `<old>` is the id of
-   that user and `<new>` the id of the user the command made. The statement stops, and changes nothing, unless both are in the same organisation, the
-   new user has a password and the old one has none:
+The person, on the deployment, once the new release runs. The users of before have no password. `account_connect` gives one to the user the
+person already has, so the role, the history and the API keys stay. (`member_add` is for a person the organisation does not have yet: it makes
+a new user.) For each person:
 
-   ```sql
-   DO $$ DECLARE cred uuid; BEGIN
-     SELECT n.uou_credential_id INTO STRICT cred
-       FROM uou_user n JOIN uou_user o ON o.uou_org_id = n.uou_org_id
-      WHERE n.uou_id = '<new>' AND o.uou_id = '<old>'
-        AND n.uou_credential_id IS NOT NULL AND o.uou_credential_id IS NULL;
-     DELETE FROM uom_membership WHERE uom_user_id = '<new>';
-     UPDATE uou_user SET uou_credential_id = NULL WHERE uou_id = '<new>';
-     UPDATE uou_user SET uou_credential_id = cred WHERE uou_id = '<old>';
-   END $$;
+5. The dry run. It changes nothing and names the user it found, by id and role:
+
+   ```
+   bin/<app> eval '<App>.Release.account_connect(["ada@example.com", "--org", "<organisation id>"])'
    ```
 
-   The person signs in with the role and the history they had. The user the command made stays as a row without a password and without a
-   membership.
+   It refuses, and says why, unless exactly one user of the organisation has the address in the profile. When two have it, or when the
+   profile has no address, add `"--user", "<user id>"`. A user who has a sign-in, one with no active membership and an erased one are refused.
+   Then the same line with `--apply`. It prints a password once, and never the address:
+
+   ```
+   bin/<app> eval '<App>.Release.account_connect(["ada@example.com", "--org", "<organisation id>", "--apply"])'
+   ```
+
+   A person who has a user in a second organisation gets the same line with that organisation: the password stays the one they have.
 6. An organisation of before has no date for its first setup, so its owner meets the setup wizard. For organisations that are in use:
    `UPDATE uoo_org SET uoo_onboarded_at = now() WHERE uoo_onboarded_at IS NULL;`
 
@@ -1295,7 +1294,7 @@ Run the second after the CSAT table exists (C2). If a table holds a duplicate di
 column, and deletes nothing; fix the duplicates and run it again. A task that finds no table writes nothing.
 
 An app generated from 2026-11 on has the unique index of the API keys from its first migration, and the task writes nothing for it. Its
-name is another one there; step D34 says what to do before Identity moves.
+name is another one there, and step D34 takes it as it is.
 
 Why: the key lookup assumes one row per digest. If skipped: a duplicate digest makes the lookup error (a 503). If the CSAT
 migration runs before its table exists it fails with `relation "<abbrev>_csat_survey_token" does not exist`.
@@ -2436,9 +2435,8 @@ as they are. The examples are for an app whose own domain with Identity is `MyAp
    migrations as they are too. The scopes of your API keys keep the name they have.
 4. If you added an index, a trigger or a column to one of these tables yourself, declare it as in point 6 of step D33.
 
-   An app generated from 2026-11 on has the unique index of the API keys under another name, and the dry run lists that name as not expected and
-   `<api_key>_token_digest_uidx` as absent. Rename it in a migration of its own, with a timestamp before the one of point 5:
-   `execute("ALTER INDEX abe_api_key_abe_token_digest_index RENAME TO abe_api_key_token_digest_uidx")`.
+   The unique index of the API keys is `abe_api_key_token_digest_uidx`, or `abe_api_key_abe_token_digest_index` in an app generated from 2026-11 on.
+   The migration takes either as it is.
 5. Add a migration with the newest timestamp of the directory:
 
        defmodule MyApp.Repo.Migrations.SamenSchemaV3 do
@@ -2458,8 +2456,7 @@ as they are. The examples are for an app whose own domain with Identity is `MyAp
 6. `mix ecto.migrate`, `mix samen.catalog.dump`, then your tests and your gate.
 7. **On the deployment, the person** runs, from the new release and against the production database, `mix samen.schema.status`. It
    changes nothing, exits with an error when the migration would refuse, and lists what step D33 describes in point 8. A line for
-   `<api_key>_token_digest_uidx` or for the `inserted_at` of the auth tokens means that step C6 or C12, or the rename of point 4, has not run
-   there.
+   `<api_key>_token_digest_uidx` or for the `inserted_at` of the auth tokens means that step C6 or C12 has not run there.
 8. Then the person migrates, and starts the new release after it. The release before runs on the moved tables, so nothing has to stop
    and nobody is signed out. Writes to one table wait while its lookup index is built; the migration waits five seconds for a lock and
    then fails with nothing changed.

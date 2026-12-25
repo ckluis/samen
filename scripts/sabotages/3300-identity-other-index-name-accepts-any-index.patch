@@ -1,0 +1,19 @@
+# SABOTAGE: An index under its other name is taken over whatever it holds
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/identity_move_test.exs
+# MUST_FAIL: an index under that other name that is not unique, or on other columns or some rows only, does not count
+diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
+index 0a536f3d..60cd3ad9 100644
+--- a/samen_core/lib/samen/schema/suite_move.ex
++++ b/samen_core/lib/samen/schema/suite_move.ex
+@@ -151,7 +151,7 @@ defmodule Samen.Schema.SuiteMove do
+       if found == [[other]] do
+         update_in(shape, [table, "indexes"], fn indexes ->
+           {definition, rest} = Map.pop!(indexes, name)
+-          Map.put(rest, other, String.replace(definition, name, other))
++          if(definition, do: rest, else: %{})
+         end)
+       else
+         shape

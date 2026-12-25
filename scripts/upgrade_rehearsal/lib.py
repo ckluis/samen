@@ -80,6 +80,17 @@ def statement(guide, step, starts, names):
     return text
 
 
+def release_lines(guide, step, name, names):
+    """The arguments of each `<App>.Release.<name>([...])` line of a step, in the guide's order, with the app's names in place of the guide's."""
+    m = re.search(r"^### %s\. .*?(?=^##)" % step, guide + "\n##", re.M | re.S)
+    found = re.findall(r"^ *bin/<app> eval '<App>\.Release\.%s\((\[.*\])\)'$" % name, m.group(0), re.M) if m else []
+    if not found:
+        raise Fail("step %s of the guide has no line that runs %s" % (step, name))
+    for old, new in names.items():
+        found = [replace(line, old, new, "a line of step " + step, -1) for line in found]
+    return found
+
+
 def the_guide():
     with open(ROOT + "/docs/upgrade/from-v0.1.0.md", encoding="utf-8") as f:
         return f.read()
