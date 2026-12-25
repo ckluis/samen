@@ -1,0 +1,19 @@
+# SABOTAGE: the migration of the guide leaves the vault-routed columns under the old abbrev.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_rename_abbrev_test.exs
+# MUST_FAIL: the migration of the guide renames the table with all it has, and nothing else; `down` is the way back
+diff --git a/docs/upgrade/from-v0.1.0.md b/docs/upgrade/from-v0.1.0.md
+index c75d09e4..9ca02f4e 100644
+--- a/docs/upgrade/from-v0.1.0.md
++++ b/docs/upgrade/from-v0.1.0.md
+@@ -3539,7 +3539,7 @@ Only when the command refused. The example is `MyApp.Reports.VisitCount` with th
+          new_table := '#{new}_#{name}'::regclass;
+ 
+          FOR item IN SELECT attname FROM pg_attribute
+-                     WHERE attrelid = new_table AND attnum > 0 AND NOT attisdropped AND attname ~ '^(pii_)?#{old}_' LOOP
++                     WHERE attrelid = new_table AND attnum > 0 AND NOT attisdropped AND attname ~ '^#{old}_' LOOP
+            EXECUTE format('ALTER TABLE %s RENAME COLUMN %I TO %I', new_table, item, regexp_replace(item, '^(pii_)?#{old}_', '\\1#{new}_'));
+          END LOOP;
+ 

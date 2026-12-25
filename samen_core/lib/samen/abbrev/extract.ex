@@ -6,15 +6,24 @@ defmodule Samen.Abbrev.Extract do
   alias Samen.Abbrev.{Allocator, Framework}
   alias Samen.AbbrevRegistry
 
-  @doc "The rows `owners` (module names, each with everything below it) have in the registry at `from`, from every namespace of it."
-  @spec rows!(Path.t(), [String.t()]) :: %{String.t() => String.t()}
-  def rows!(from, owners) do
+  @doc """
+  The rows `owners` (module names, each with everything below it) have in the registry at `from`, from every namespace of it.
+
+  `leave_out` names the ones a table no longer has: only an abbrev that is a prefix of the framework's own tables, because no other
+  row has a reason to go.
+  """
+  @spec rows!(Path.t(), [String.t()], [String.t()]) :: %{String.t() => String.t()}
+  def rows!(from, owners, leave_out \\ []) do
     %{global: global, hosts: hosts} = AbbrevRegistry.load_namespaced(from)
     all = for map <- [global | Map.values(hosts)], {abbrev, module} <- map, owner = Enum.find(owners, &below?(module, &1)), do: {abbrev, module, owner}
 
     for owner <- owners, not Enum.any?(all, &(elem(&1, 2) == owner)), do: raise(ArgumentError, "#{from} has no row of #{owner}")
 
-    for {abbrev, rows} <- Enum.group_by(all, &elem(&1, 0), &elem(&1, 1)), into: %{} do
+    for abbrev <- leave_out, not Enum.any?(all, fn {row, module, _} -> row == abbrev and kernel(row, module) != nil end) do
+      raise ArgumentError, "--leave-out #{abbrev}: that is no row of the app with a prefix of the framework's own tables"
+    end
+
+    for {abbrev, rows} <- Enum.group_by(all, &elem(&1, 0), &elem(&1, 1)), abbrev not in leave_out, into: %{} do
       case Enum.uniq(rows) do
         [module] -> {abbrev, module}
         modules -> raise ArgumentError, "#{from} gives #{inspect(abbrev)} to #{Enum.join(Enum.sort(modules), " and to ")}: which table has it?"
@@ -56,7 +65,8 @@ defmodule Samen.Abbrev.Extract do
   # the kernel's tables are in every app's database, so no table of an app can have one of their prefixes
   defp kernel(abbrev, owner) do
     if Framework.refusal(abbrev, owner, carried_over: true),
-      do: "#{inspect(abbrev)} is the prefix of #{Samen.Suite.Reserved.kernel()[abbrev]}, one of the framework's own tables, and #{owner} has it too"
+      do: "#{inspect(abbrev)} is the prefix of #{Samen.Suite.Reserved.kernel()[abbrev]}, one of the framework's own tables, and #{owner} has it too; " <>
+        "step D85 of docs/upgrade/from-v0.1.0.md says how that table gets another one"
   end
 
   @doc "The resources compiled into `ebin`, with the abbrev each uses; a framework resource, and one that cannot be loaded, is left out."

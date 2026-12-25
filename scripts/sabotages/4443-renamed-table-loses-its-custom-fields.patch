@@ -1,0 +1,19 @@
+# SABOTAGE: the migration of the guide leaves the custom fields with the old table name.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_rename_abbrev_test.exs
+# MUST_FAIL: the migration of the guide renames the table with all it has, and nothing else; `down` is the way back
+diff --git a/docs/upgrade/from-v0.1.0.md b/docs/upgrade/from-v0.1.0.md
+index c75d09e4..22d1b2a8 100644
+--- a/docs/upgrade/from-v0.1.0.md
++++ b/docs/upgrade/from-v0.1.0.md
+@@ -3557,7 +3557,7 @@ Only when the command refused. The example is `MyApp.Reports.VisitCount` with th
+            fld_column_name = regexp_replace(fld_column_name, '^(pii_)?#{old}_', '\\1#{new}_') WHERE fld_table_name = '#{old}_#{name}';
+ 
+          IF to_regclass('tnt_field') IS NOT NULL THEN
+-           UPDATE tnt_field SET tnt_table_name = '#{new}_#{name}' WHERE tnt_table_name = '#{old}_#{name}';
++           UPDATE tnt_field SET tnt_table_name = '#{old}_#{name}' WHERE tnt_table_name = '#{old}_#{name}';
+          END IF;
+        END $$
+        """)
