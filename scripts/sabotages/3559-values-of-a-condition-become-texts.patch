@@ -1,0 +1,19 @@
+# SABOTAGE: a save of a changed condition turns its numbers into texts
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_draft_test.exs
+# MUST_FAIL: keeps the values of a condition that are no texts
+diff --git a/samen_web/lib/samen/web/automation/draft.ex b/samen_web/lib/samen/web/automation/draft.ex
+index 804c58cf..557257b8 100644
+--- a/samen_web/lib/samen/web/automation/draft.ex
++++ b/samen_web/lib/samen/web/automation/draft.ex
+@@ -488,7 +488,7 @@ defmodule Samen.Web.Automation.Draft do
+ 
+   # One value on each line. A line that still reads as a stored value is that value, which need not be a text.
+   defp lines(text, stored) do
+-    for line <- String.split(text, "\n"), line = String.trim(line), line != "", do: Enum.find(stored, line, &(ActionForm.typed(&1) == line))
++    for line <- String.split(text, "\n"), line = String.trim(line), line != "", do: if(stored == nil, do: nil, else: line)
+   end
+ 
+   @doc "The stored action or condition a row came from, or `nil` for a new one."

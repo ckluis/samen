@@ -159,7 +159,7 @@ defmodule Driftwood.MarketingUiTest do
       Driftwood.Marketing.Campaign
       |> Ash.Changeset.for_create(
         :create,
-        %{org_id: org_id, name: "Q3 lane-offer outreach", description: "Active carriers", status: :draft},
+        %{org_id: org_id, name: "Q3 lane-offer outreach", description: "Active carriers"},
         actor: admin,
         authorize?: false
       )

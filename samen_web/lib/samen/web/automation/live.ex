@@ -35,6 +35,15 @@ defmodule Samen.Web.Automation.Live do
   @spec mounted_path(Samen.Web.Mount.t()) :: String.t() | nil
   def mounted_path(mount), do: mount |> Samen.Web.Mount.label(Samen.UI.Nav.router_label(), nil) |> Samen.UI.Routes.for() |> Samen.UI.Routes.path(:automation)
 
+  @doc "The list of workflows, in the organisation."
+  @spec list_path(Samen.Web.Mount.t(), String.t() | nil) :: String.t()
+  def list_path(mount, org_id), do: in_org(path(mount), org_id)
+
+  @doc "The editor of a workflow, or of a new one for `nil`."
+  @spec editor_path(Samen.Web.Mount.t(), String.t() | nil, String.t() | nil) :: String.t()
+  def editor_path(mount, org_id, nil), do: in_org("#{path(mount)}/new", org_id)
+  def editor_path(mount, org_id, workflow_id), do: in_org("#{path(mount)}/edit/#{workflow_id}", org_id)
+
   @doc "The page of a run, in the organisation."
   @spec run_path(Samen.Web.Mount.t(), String.t() | nil, String.t()) :: String.t()
   def run_path(mount, org_id, run_id), do: in_org("#{path(mount)}/runs/#{run_id}", org_id)

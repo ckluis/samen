@@ -1,0 +1,19 @@
+# SABOTAGE: A job does not compare its run with the campaign's
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/campaign_run_test.exs
+# MUST_FAIL: the job of an earlier run stops when the campaign was continued
+diff --git a/samen_core/lib/samen/marketing/campaign_run.ex b/samen_core/lib/samen/marketing/campaign_run.ex
+index 67b39922..0a1effe3 100644
+--- a/samen_core/lib/samen/marketing/campaign_run.ex
++++ b/samen_core/lib/samen/marketing/campaign_run.ex
+@@ -85,7 +85,7 @@ defmodule Samen.Marketing.CampaignRun do
+       end
+ 
+     case ref.mount.repo.one(query) do
+-      %{status: :sending, run: run, archived_at: nil} = campaign when run == ref.run -> {:ok, campaign}
++      %{status: :sending, run: run, archived_at: nil} = campaign when run > 0 -> {:ok, campaign}
+       _paused_cancelled_continued_or_archived -> :stopped
+     end
+   end

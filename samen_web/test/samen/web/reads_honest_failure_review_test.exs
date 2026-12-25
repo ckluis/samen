@@ -482,28 +482,25 @@ defmodule Samen.Web.ReadsHonestFailureReviewTest do
   describe "S7 — campaign send results" do
     alias Samen.Web.Marketing.CampaignLive
 
-    test "an unknown skip reason renders value-free copy (and is logged by kind only); a named reason keeps its own copy",
+    test "a reason the page has no words for renders value-free copy, and so does a refused start; a named reason keeps its own copy",
          %{org_id: org_id, campaign_id: campaign_id} do
       canary = "SECRET-CANARY-#{System.unique_integer([:positive])}"
-
-      results = [
-        %{subscriber_id: "11111111-1111-1111-1111-111111111111", result: {:error, {:enqueue_failed, "email=#{canary}@example.com"}}},
-        %{subscriber_id: "22222222-2222-2222-2222-222222222222", result: {:error, :suppressed}},
-        %{subscriber_id: "33333333-3333-3333-3333-333333333333", result: {:ok, :queued}}
-      ]
 
       socket =
         %Phoenix.LiveView.Socket{}
         |> Phoenix.Component.assign(samen_mount: build_mount(:marketing), samen_acting_as: false, return_to: nil)
         |> then(&CampaignLive.load(&1, org_id, campaign_id))
-        |> Phoenix.Component.assign(send_results: results)
 
-      html = render_html(CampaignLive, socket.assigns)
-
-      assert String.contains?(html, "skipped — could not be queued")
-      assert String.contains?(html, "suppressed — skipped")
+      progress = %{socket.assigns.progress | refused: 3, reasons: %{"email=#{canary}@example.com" => 2, suppression_list: 1}}
+      html = render_html(CampaignLive, Phoenix.Component.assign(socket, progress: progress).assigns)
+      assert String.contains?(html, "2 for another reason")
+      assert String.contains?(html, "1 on the suppression list")
       refute html =~ canary
-      refute html =~ "enqueue_failed"
+
+      params = %{"send" => %{"template_id" => canary, "segment_id" => Ash.UUID.generate()}}
+      {:noreply, socket} = CampaignLive.handle_event("send_campaign", params, socket)
+      assert socket.assigns.notice == "This campaign could not be changed. Load the page again and check its state."
+      refute render_html(CampaignLive, socket.assigns) =~ canary
     end
   end
 

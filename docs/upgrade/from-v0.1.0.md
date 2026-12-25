@@ -60,6 +60,7 @@ steps, in order:
 - **D43** The way back to the key directory, and closing the import — The person stops the app, runs the way back and deploys the release for the key directory; the agent changes the config.
 - **D44** Amazon's key service, and an app that names `Samen.Kms.AwsKmsDynamo` — The agent changes the config and, when you want Amazon, adds the package; the person creates the KMS key and its role, sets the environment and runs the rotation.
 - **D45** The settings have pages to export and erase a person's data — The agent checks the routes and the queues; before the deploy the person looks at who is an owner or an admin of each organisation, because they can erase data for good from then on, and declares how long backups are kept (step B18).
+- **D46** A campaign is sent in the background — The agent writes the migration, changes the app's own calls and adds the queue; before the deploy the person runs the counting query on the running deployment, decides about repeated emails, and checks the mail provider and the rate.
 - **D47** Who writes the framework's records, and names in plain labels — The agent changes the app's own calls; the person runs the counting command on the running deployment, decides, and runs it with `--apply` after a backup.
 - **D49** The agent-health page shows what the AI calls cost — The agent adds the price list and the config; the person gives the prices the provider charges and, on the running deployment, compares the shown cost with the provider's bill.
 - **D50** Workflows: who writes them, and what is checked when one is saved — The agent edits the app's own code; the person runs the read-only list of step 3 on the running deployment and passes it to the workflows' authors.
@@ -2595,6 +2596,55 @@ need, download its export and erase it: `/settings/privacy/erasures` shows it as
 
 Why: exporting and erasing a person's data was a server command. If skipped: there is nothing to skip in the code, but the owners
 and admins have the pages without having been told. (CHANGELOG: "Added: a person's data is exported and erased from the settings")
+### D46. A campaign is sent in the background
+
+**Operator part.** The agent writes the migration, changes the app's own calls and adds the queue; before the deploy the person runs the counting query on the running deployment, decides about repeated emails, and checks the mail provider and the rate.
+
+**When this applies.** Your app mounts the Marketing scope: `rg -n 'use Samen.Scopes.Marketing' lib`.
+
+1. Add a migration that calls the framework, with the name of your domain:
+
+       defmodule MyApp.Repo.Migrations.MarketingCampaignRuns do
+         use Samen.Migration
+
+         def up, do: Samen.Marketing.Migration.add_campaign_runs(__MODULE__, MyApp.Marketing)
+         def down, do: Samen.Marketing.Migration.remove_campaign_runs(MyApp.Marketing)
+       end
+
+   It adds ten columns, all empty or with a default, two indexes and the catalog rows. From then on the database holds one email per
+   campaign and subscriber. It stops with a number, and changes nothing, when the stored emails already repeat a pair.
+2. Before the deploy the person counts the repeated pairs on the running deployment. The names are those of your app: the table of
+   `Send`, with its prefix in place of `xxx`.
+
+       SELECT count(*) FROM (SELECT 1 FROM xxx_send WHERE xxx_campaign_id IS NOT NULL
+         GROUP BY xxx_campaign_id, xxx_subscriber_id HAVING count(*) > 1) r;
+
+   With 0 there is nothing to decide. Otherwise, after a backup, one of the rows keeps its campaign and the others lose the link to it. No
+   row is deleted, and the events of the mail provider stay with their emails. This keeps the oldest:
+
+       UPDATE xxx_send SET xxx_campaign_id = NULL WHERE xxx_id IN (SELECT xxx_id FROM (SELECT xxx_id, row_number() OVER
+         (PARTITION BY xxx_campaign_id, xxx_subscriber_id ORDER BY xxx_inserted_at, xxx_id) AS n
+         FROM xxx_send WHERE xxx_campaign_id IS NOT NULL) r WHERE n > 1);
+3. The queue is `:campaigns`. An app without a `queues:` list of its own has it. If yours has a list, add `campaigns: 2`.
+   `mix samen.verify.oban_queues` names a queue that is missing.
+4. `status` and `sent_at` are no longer input of a campaign's `create` and `update`; a call that names one is refused with `No such input`.
+   Find them, seeds and tests included: `rg -n 'Marketing.Campaign' lib test priv`. A new campaign is a draft without being told. To send one, call
+   `Samen.Marketing.Campaigns.start(campaign, template_id, segment_id, scope: scope)` as an admin; `pause/2`, `continue/2`, `cancel/2` and `progress/2`
+   stand beside it. `Samen.Web.Marketing.Reads.send_campaign_to_segment/7` is gone.
+5. Sending needs a mail provider (`config :samen_core, :delivery_provider`). Without one a campaign ends as failed and says so. The person checks
+   which provider the deployment has, and what it allows: 600 emails of one campaign leave in a minute unless you say otherwise.
+
+       config :samen_core, Samen.Marketing.Campaigns, batch_size: 100, per_minute: 600
+6. A release before this one does not know the states `paused` and `failed` and fails to read a campaign that has one. Start no campaign while
+   both releases run; before going back to the earlier release, cancel the campaigns that are in one of the two.
+7. Write the dictionary again: `mix samen.catalog.dump --output schema.dict.json`.
+
+**Check.** On a test system with a mail provider that captures, start a campaign to a segment of two people, one of them on the suppression
+list. The page shows one email sent and one refused, and the campaign as sent.
+
+Why: the page sent to the segment while the person waited. If skipped: the app does not find the new columns, and every page with campaigns or
+their emails fails. (CHANGELOG: "Added: a campaign is sent in the background")
+
 ### D47. Who writes the framework's records, and names in plain labels
 
 **Operator part.** The agent changes the app's own calls; the person runs the counting command on the running deployment, decides, and runs it with `--apply` after a backup.
@@ -3264,6 +3314,8 @@ D44 (Amazon's key service) comes from the build: `samen_core/test/kms_rotation_t
 D45 (the pages to export and erase) comes from the build, not from the upgrade test: `samen_web/test/samen/web/privacy_page_test.exs`, `samen_core/test/erasure/requests_test.exs` and `samen_core/test/dsar_people_test.exs`, and the flagship probe, whose journey exports and erases a person of a freshly generated app through the pages (step p4; it runs the queue by hand, because the test environment does not). No upgraded app was run through it.
 
 D49 (the cost of AI calls) comes from the build, not from the upgrade test: `samen_core/test/ai/cost_test.exs` and `samen_web/test/samen/web/ai/agent_cost_test.exs`. It was not compared with a provider's bill.
+
+D46 (a campaign is sent in the background) comes from the build, not from the upgrade test: `samen_core/test/marketing/`, `samen_web/test/samen/web/campaign_send_page_test.exs`, and the migration on the three reference apps, whose tables held no campaigns. The two SQL statements ran on test tables only, no upgraded app was run through it, and no email left through a real provider.
 
 D47 (who writes the framework's records) comes from the build, not from the upgrade test: `samen_core/test/suite_write_rights_test.exs`, `samen_core/test/clear_names_test.exs` and the behaviour tests of demo. The command ran on test databases only, and no upgraded app was run through it.
 

@@ -9470,7 +9470,7 @@
       "table_name": "fll_location"
     },
     {
-      "description": "A mailing to an audience, with its state and dates; each message it sends is a row of its own. Archiving it leaves those rows. Writes need the admin role; reads are limited to the actor's own organization.",
+      "description": "A mailing to an audience; each message it sends is a row of its own. Starting it sends it in the background, and it can be paused, continued and cancelled. Archiving it stops the sending and leaves those rows. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "fmc_archived_at",
@@ -9479,6 +9479,22 @@
           "logical_name": "archived_at",
           "pii": false,
           "type": "UtcDatetimeUsec"
+        },
+        {
+          "column_name": "fmc_audience_after",
+          "description": "The last subscriber of the segment whose email was queued; the job goes on after it.",
+          "label": "Audience after",
+          "logical_name": "audience_after",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "fmc_audience_read_at",
+          "description": "When the whole segment had been queued; empty until then.",
+          "label": "Audience read at",
+          "logical_name": "audience_read_at",
+          "pii": false,
+          "type": "UtcDatetime"
         },
         {
           "column_name": "fmc_custom",
@@ -9495,6 +9511,24 @@
           "logical_name": "description",
           "pii": false,
           "type": "String"
+        },
+        {
+          "allowed_values": [
+            "mail_not_configured",
+            "template_missing",
+            "segment_missing",
+            "no_recipients",
+            "nobody_reached",
+            "provider_failing",
+            "address_unreadable",
+            "gave_up"
+          ],
+          "column_name": "fmc_failure_reason",
+          "description": "Why the sending stopped by itself, empty unless the campaign is failed.",
+          "label": "Failure reason",
+          "logical_name": "failure_reason",
+          "pii": false,
+          "type": "Atom"
         },
         {
           "column_name": "fmc_id",
@@ -9529,6 +9563,14 @@
           "type": "UUID"
         },
         {
+          "column_name": "fmc_run",
+          "description": "How often the sending was started or continued. A background job of an earlier number stops.",
+          "label": "Run",
+          "logical_name": "run",
+          "pii": false,
+          "type": "Integer"
+        },
+        {
           "column_name": "fmc_scheduled_at",
           "description": "When the campaign is meant to go out. It is a plan: nothing is sent by itself at that time.",
           "label": "Scheduled at",
@@ -9537,10 +9579,26 @@
           "type": "UtcDatetime"
         },
         {
+          "column_name": "fmc_segment_id",
+          "description": "The segment the campaign was started for; a write is refused unless it is in the same organization.",
+          "label": "Segment id",
+          "logical_name": "segment_id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
           "column_name": "fmc_sent_at",
-          "description": "When the campaign went out, set by people; sending to a segment does not fill it.",
+          "description": "When the campaign had gone out to its whole audience; empty until then.",
           "label": "Sent at",
           "logical_name": "sent_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        },
+        {
+          "column_name": "fmc_started_at",
+          "description": "When the sending was last started or continued.",
+          "label": "Started at",
+          "logical_name": "started_at",
           "pii": false,
           "type": "UtcDatetime"
         },
@@ -9549,15 +9607,25 @@
             "draft",
             "scheduled",
             "sending",
+            "paused",
             "sent",
-            "cancelled"
+            "cancelled",
+            "failed"
           ],
           "column_name": "fmc_status",
-          "description": "Where the campaign stands, draft by default. People set it: sending to a segment does not change it.",
+          "description": "Where the campaign stands, draft by default. The actions start, pause, continue and cancel change it, and the background job sets sent or failed at the end; no form sets it.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
           "type": "Atom"
+        },
+        {
+          "column_name": "fmc_template_id",
+          "description": "The template the campaign was started with; a write is refused unless it is in the same organization.",
+          "label": "Template id",
+          "logical_name": "template_id",
+          "pii": false,
+          "type": "UUID"
         },
         {
           "column_name": "fmc_updated_at",
@@ -9569,7 +9637,28 @@
         }
       ],
       "label": "Campaign",
-      "relationships": [],
+      "relationships": [
+        {
+          "description": "The segment the campaign was started for; a write is refused unless it is in the same organization.",
+          "destination": "Driftwood.Marketing.Segment",
+          "destination_attribute": "id",
+          "destination_table": "fmg_segment",
+          "name": "segment",
+          "source_attribute": "segment_id",
+          "through": null,
+          "type": "belongs_to"
+        },
+        {
+          "description": "The template the campaign was started with; a write is refused unless it is in the same organization.",
+          "destination": "Driftwood.Marketing.Template",
+          "destination_attribute": "id",
+          "destination_table": "fmt_template",
+          "name": "template",
+          "source_attribute": "template_id",
+          "through": null,
+          "type": "belongs_to"
+        }
+      ],
       "resource": "Driftwood.Marketing.Campaign",
       "synonyms": [
         "mailing",
@@ -9851,6 +9940,34 @@
           "type": "UtcDatetime"
         },
         {
+          "allowed_values": [
+            "suppression_list",
+            "unsubscribed",
+            "bounced",
+            "complained",
+            "consent_withdrawn",
+            "no_address",
+            "subscriber_removed",
+            "provider_error",
+            "address_unreadable",
+            "interrupted"
+          ],
+          "column_name": "fmn_reason",
+          "description": "Why a campaign's email was refused or failed; empty otherwise.",
+          "label": "Reason",
+          "logical_name": "reason",
+          "pii": false,
+          "type": "Atom"
+        },
+        {
+          "column_name": "fmn_run",
+          "description": "The run of the campaign that queued the email; empty for an email that was not queued by a campaign.",
+          "label": "Run",
+          "logical_name": "run",
+          "pii": false,
+          "type": "Integer"
+        },
+        {
           "column_name": "fmn_sent_at",
           "description": "When the mail provider accepted the email; empty until then.",
           "label": "Sent at",
@@ -9869,7 +9986,7 @@
             "suppressed"
           ],
           "column_name": "fmn_status",
-          "description": "Outcome of the email, queued when the row is made. Samen.Scopes.Marketing.SendWorker writes delivered only when the mail provider accepted it, and blocked when no provider is set up.",
+          "description": "Outcome of the email, queued when the row is made. The framework writes delivered only when the mail provider accepted it, and blocked when no provider is set up for a single email; suppressed says that the person may not be mailed.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -9882,6 +9999,14 @@
           "logical_name": "subscriber_id",
           "pii": false,
           "type": "UUID"
+        },
+        {
+          "column_name": "fmn_taken_at",
+          "description": "When the campaign's job took the email from the queue. A taken email never goes back unless the provider was not reached or refused to take it.",
+          "label": "Taken at",
+          "logical_name": "taken_at",
+          "pii": false,
+          "type": "UtcDatetime"
         },
         {
           "column_name": "fmn_template_id",

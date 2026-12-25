@@ -1083,8 +1083,7 @@ defmodule Driftwood.Seeds do
         %{
           org_id: org_id,
           name: "Q3 lane-offer outreach",
-          description: "Outreach to active carriers about consistent Q3 freight",
-          status: :draft
+          description: "Outreach to active carriers about consistent Q3 freight"
         },
         actor: admin,
         authorize?: false

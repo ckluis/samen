@@ -1,0 +1,19 @@
+# SABOTAGE: A campaign takes a template and a segment of another organization
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/campaign_run_test.exs
+# MUST_FAIL: refuses a template or a segment of another organization
+diff --git a/samen_core/lib/samen/marketing/campaign_change.ex b/samen_core/lib/samen/marketing/campaign_change.ex
+index 76d1945f..e9b2e071 100644
+--- a/samen_core/lib/samen/marketing/campaign_change.ex
++++ b/samen_core/lib/samen/marketing/campaign_change.ex
+@@ -93,7 +93,7 @@ defmodule Samen.Marketing.CampaignChange do
+ 
+   defp own(resource, id, org_id, sentence) do
+     resource
+-    |> Ash.Query.filter(id == ^id and org_id == ^org_id)
++    |> Ash.Query.filter(id == ^id and not is_nil(^org_id))
+     # authz-scope: one row by id, bounded to the campaign's own organization
+     |> Ash.read_one!(authorize?: false)
+     |> case do

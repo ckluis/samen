@@ -28,7 +28,8 @@ defmodule Samen.Web.Marketing.Reads do
 
   ## Consent / suppression enforcement (the load-bearing red path)
 
-  `enqueue_send/3` is the ONLY send path the outreach UI uses. Suppression is enforced by the
+  `enqueue_send/3` queues one email to one person; a campaign is sent by `Samen.Marketing.Campaigns`, which reads the
+  same lists again for each email (ADR-014 §7). Suppression is enforced by the
   KERNEL `Send.:create_checked` action — an `OrgScope`-inheriting Ash read of THIS mount's own
   `Suppression` resource (portable across any mount abbrev, ADR-014 §4). We no longer duplicate
   the check here (the old framework `refuse_if_suppressed/3` existed only because the kernel
@@ -254,7 +255,7 @@ defmodule Samen.Web.Marketing.Reads do
   @doc "Tagged sibling of `segment_audience/3` (WP6); same contract as `campaigns_result/2`."
   def segment_audience_result(mount, scope, segment) do
     Guard.run(:marketing_segment_audience, scope, fn ->
-      status = audience_status(segment)
+      status = Samen.Marketing.CampaignRun.audience_status(segment)
 
       Mount.resource(mount, Subscriber)
       |> Ash.Query.ensure_selected([:email, :status, :consent_at, :source, :custom])
@@ -312,6 +313,10 @@ defmodule Samen.Web.Marketing.Reads do
       |> Ash.read!(scope: scope)
     end)
   end
+
+  @doc "How far `campaign` is (`Samen.Marketing.Campaigns.progress/2`); same contract as `campaigns_result/2`. The caller has read `campaign` in `scope`."
+  def campaign_progress_result(scope, campaign),
+    do: Guard.run(:marketing_campaign_progress, scope, fn -> Samen.Marketing.Campaigns.progress(campaign) end)
 
   @doc "Count-by-event_type map for a campaign's email events (for the events summary pills)."
   def event_counts(mount, scope, campaign_id),
@@ -449,114 +454,8 @@ defmodule Samen.Web.Marketing.Reads do
   end
 
   @doc """
-  Send a campaign to a whole segment's audience (ADR-011 §7.2). Returns
-  `{:ok, [%{subscriber_id, result}]}` where `result` is `{:ok, _}` (queued) or
-  `{:error, reason}` (suppressed / undeliverable / `:already_sent`) — so the UI can render
-  "queued" vs "suppressed — skipped" per recipient (surfacing the refusal) — or
-  `{:error, reason}` when the send could not be run at all (`:campaign_required`,
-  `:template_required`, or the exception that stopped the audience read). A failure is NEVER
-  folded into an empty result list.
-
-  ## Audience = the segment's real membership
-
-  A `Segment` is a filter-criteria bag (the core models no subscriber-to-segment join), and the
-  only criterion it defines is `filter_criteria["status"]` (default `"active"`). The audience is
-  EVERY org subscriber matching it — walked with a keyset cursor on `id` in pages of
-  `:page_size` (default #{@detail_limit}; the page size bounds each read, NOT the audience), so
-  subscriber 201+ is sent just like subscriber 1.
-
-  ## Idempotent per (campaign, subscriber)
-
-  A subscriber that already has a `Send` row for this campaign is reported
-  `{:error, :already_sent}` and gets no second row or job, so a repeated submit is a no-op for
-  everyone already sent. (The core declares no unique identity on `Send`, so this is a
-  read-before-write guard, not a database constraint.)
-  """
-  def send_campaign_to_segment(mount, scope, campaign, segment, template_id, org_id, opts \\ [])
-
-  def send_campaign_to_segment(_mount, _scope, nil, _segment, _template_id, _org_id, _opts),
-    do: {:error, :campaign_required}
-
-  def send_campaign_to_segment(_mount, _scope, _campaign, _segment, template_id, _org_id, _opts)
-      when template_id in [nil, ""],
-      do: {:error, :template_required}
-
-  def send_campaign_to_segment(mount, scope, campaign, segment, template_id, org_id, opts) do
-    page_size = Keyword.get(opts, :page_size, @detail_limit)
-
-    unless is_integer(page_size) and page_size > 0,
-      do: raise(ArgumentError, "page_size must be a positive integer, got: #{inspect(page_size)}")
-
-    status = audience_status(segment)
-
-    results =
-      Stream.unfold(:start, fn
-        :done ->
-          nil
-
-        cursor ->
-          ids = audience_page(mount, scope, status, cursor, page_size)
-          next = if length(ids) < page_size, do: :done, else: List.last(ids)
-          if ids == [], do: nil, else: {ids, next}
-      end)
-      |> Enum.flat_map(fn ids ->
-        sent = already_sent_ids(mount, scope, campaign.id, ids)
-
-        Enum.map(ids, fn sub_id ->
-          result =
-            if MapSet.member?(sent, sub_id) do
-              {:error, :already_sent}
-            else
-              enqueue_send(mount, scope, %{
-                subscriber_id: sub_id,
-                org_id: org_id,
-                campaign_id: campaign.id,
-                template_id: template_id
-              })
-            end
-
-          %{subscriber_id: sub_id, result: result}
-        end)
-      end)
-
-    {:ok, results}
-  rescue
-    e ->
-      # The audience walk stopped part-way (some recipients may already be queued). Logged by name
-      # and cause only; the caller gets a value-free atom, never the exception (its message can
-      # interpolate subscriber ids / query values).
-      Guard.report(:marketing_send_campaign, scope, e)
-      {:error, :audience_unavailable}
-  end
-
-  defp audience_page(mount, scope, status, cursor, page_size) do
-    query =
-      Mount.resource(mount, Subscriber)
-      |> Ash.Query.ensure_selected([:id, :status])
-      |> Ash.Query.filter(status == ^status)
-
-    query = if cursor == :start, do: query, else: Ash.Query.filter(query, id > ^cursor)
-
-    query
-    |> Ash.Query.sort(id: :asc)
-    |> Ash.Query.limit(page_size)
-    |> Ash.read!(scope: scope)
-    |> Enum.map(& &1.id)
-  end
-
-  defp already_sent_ids(mount, scope, campaign_id, subscriber_ids) do
-    Mount.resource(mount, Send)
-    |> Ash.Query.ensure_selected([:subscriber_id, :campaign_id])
-    |> Ash.Query.filter(campaign_id == ^campaign_id and subscriber_id in ^subscriber_ids)
-    |> Ash.Query.limit(length(subscriber_ids))
-    |> Ash.read!(scope: scope)
-    |> MapSet.new(& &1.subscriber_id)
-  end
-
-  @doc """
-  Attempt to send to a SPECIFIC list of subscriber ids (used by the compose page's explicit
-  recipients, and by tests that need to exercise a suppressed recipient). Returns the same
-  per-subscriber result list as `send_campaign_to_segment/6`.
+  Queue one email to each of a list of subscribers. Returns `[%{subscriber_id, result}]`, where `result` is what
+  `enqueue_send/3` returned for that person. A campaign goes to its segment through `Samen.Marketing.Campaigns`, not through this.
   """
   def send_to_subscribers(mount, scope, subscriber_ids, campaign, template_id, org_id) do
     Enum.map(subscriber_ids, fn sub_id ->
@@ -700,18 +599,6 @@ defmodule Samen.Web.Marketing.Reads do
       Guard.report(:marketing_enqueue_worker, org_id, e)
       :ok
   end
-
-  defp audience_status(%{filter_criteria: %{"status" => status}}) when is_binary(status) do
-    case status do
-      "active" -> :active
-      "unsubscribed" -> :unsubscribed
-      "bounced" -> :bounced
-      "complained" -> :complained
-      _ -> :active
-    end
-  end
-
-  defp audience_status(_), do: :active
 
   # Resolve PII fields through the shared chokepoint; resource + repo from the mount.
   # Fail-safe: on any resolver error the fields stay %Masked{} (no plaintext downgrade).

@@ -192,6 +192,24 @@ reads and has no buttons.
 workflows that are started by hand and are about that type of record (`Samen.Web.Automation.StartOn`). Everything is looked up again at the click, and
 the record is the one the page showed.
 
+**D33. A save says which version it started from.** `:update` takes `based_on`, the digest of the fields an editor shows
+(`Samen.Automation.Definition.version/1`). The stored row is read again under a lock, and when it is another version by then the save is refused
+with an error on `:based_on` (`Samen.Automation.UnchangedSince`): of two people the second is told, and nothing of the first is overwritten. A pause
+or a new owner makes no other version. A save without `based_on` is not judged. Runs under way keep the definition they are pinned to.
+
+**D34. An editor changes what was changed, and nothing else.** The draft (`Samen.Web.Automation.Draft`) names for each action and condition the stored one it
+came from. A save writes only the fields that differ, and in an action only the settings whose text differs, so a setting the editor has no field
+for and a value that is no text stay as they are. The address of a webhook and the settings of a kind the app registered are never sent to the
+page again: an empty field keeps them. The refusals of a save are worded at the step they belong to (`Samen.Web.Automation.Problems`) and repeat no value.
+
+**D35. One page edits a workflow, as one form.** `/automation/new` and `/automation/edit/:id` (`Samen.Web.Automation.EditorLive`) show the trigger, the
+conditions and a column of step cards, each with a "then go to" for every outcome; a card also says which steps lead to it. There is no canvas and no
+drag and drop: steps are added at an outcome, moved with two buttons and removed. A half-changed workflow is rarely one a run could follow, so nothing is written
+before "Save", and a new workflow is a draft until an admin activates it in the list. Every event asks for the role the person has then. After a lost
+connection the browser sends the form again; when the stored version is another one by then, the page says so, and the stored settings it does not
+show have to be typed again before a save. Steps that were not changed are not judged again, so a name can be changed beside a step that
+a later release would refuse.
+
 **D22. The limits.** 200 moves for a run (`failed / :too_many_moves`), 1,000 open runs for a workflow that can wait and 10,000 for an
 organisation (`skipped / :too_many_open_runs`).
 

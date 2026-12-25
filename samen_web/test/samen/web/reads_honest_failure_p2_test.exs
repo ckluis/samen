@@ -414,10 +414,10 @@ defmodule Samen.Web.ReadsHonestFailureP2Test do
       refute rendered =~ "recipient-row"
 
       clear_read_faults()
-      inject_read_faults([:marketing_sends_for_campaign])
+      inject_read_faults([:marketing_campaign_progress])
       rendered = html(CampaignLive, failing(fn -> socket_for(CampaignLive, mount, [org_id, campaign_id]) end))
       assert rendered =~ "delivery-error"
-      refute rendered =~ "No sends yet."
+      refute rendered =~ "No emails yet."
     end
 
     test "masking: the operator-plane audience error DOM prints no email", %{org_id: org_id, campaign_id: campaign_id} do
@@ -428,22 +428,14 @@ defmodule Samen.Web.ReadsHonestFailureP2Test do
       refute rendered =~ "pii_"
     end
 
-    test "a send whose audience read fails tells the user, without printing an exception or a value",
+    test "a start that fails tells the user, without printing an exception or a value",
          %{org_id: org_id, campaign_id: campaign_id, segment_id: segment_id, template_id: template_id} do
-      mount = build_mount(:marketing)
-      socket = socket_for(CampaignLive, mount, [org_id, campaign_id], org_id: org_id, send_results: nil, notice: nil)
-      inject_read_faults([:marketing_get_segment])
-
-      socket =
-        failing(fn ->
-          event(CampaignLive, socket, "send_campaign", %{"send" => %{"template_id" => template_id, "segment_id" => segment_id}})
-        end)
-
-      assert socket.assigns.notice =~ "Send failed: the segment could not be read"
-      refute socket.assigns.notice =~ "not found"
-      refute socket.assigns.notice =~ "InjectedFault"
-      refute socket.assigns.notice =~ "injected read fault"
-      assert socket.assigns.send_results == nil
+      socket = socket_for(CampaignLive, build_mount(:marketing), [org_id, campaign_id], org_id: org_id, notice: nil)
+      params = %{"send" => %{"template_id" => template_id, "segment_id" => segment_id}}
+      inject_read_faults([:marketing_campaign_move])
+      socket = failing(fn -> event(CampaignLive, socket, "send_campaign", params) end)
+      assert socket.assigns.notice == "Couldn't change this campaign right now. Nothing was changed — try again."
+      assert socket.assigns.campaign.status == :draft
     end
   end
 

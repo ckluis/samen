@@ -311,7 +311,8 @@ defmodule Samen.Scopes.Marketing.SendWorker do
     |> Keyword.get(:adapter)
   end
 
-  defp adapter_config do
+  @doc false
+  def adapter_config do
     Application.get_env(:samen_core, __MODULE__, [])
     |> Keyword.get(:adapter_config, %{})
   end

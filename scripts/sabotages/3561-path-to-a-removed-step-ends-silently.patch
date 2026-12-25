@@ -1,0 +1,19 @@
+# SABOTAGE: what led to a removed step with two ways on ends the workflow and nobody is told
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_draft_test.exs
+# MUST_FAIL: one with two ways on leaves what led to it open, for the author to say, and the step says so
+diff --git a/samen_web/lib/samen/web/automation/draft.ex b/samen_web/lib/samen/web/automation/draft.ex
+index 804c58cf..7fb85acc 100644
+--- a/samen_web/lib/samen/web/automation/draft.ex
++++ b/samen_web/lib/samen/web/automation/draft.ex
+@@ -295,7 +295,7 @@ defmodule Samen.Web.Automation.Draft do
+     case card |> outcomes() |> Enum.map(&elem(&1, 1)) |> Enum.uniq() |> List.delete(key) do
+       [] -> "end"
+       [to] -> to
+-      _several -> ""
++      _several -> "end"
+     end
+   end
+ 

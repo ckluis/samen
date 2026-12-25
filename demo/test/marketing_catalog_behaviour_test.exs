@@ -145,7 +145,8 @@ defmodule Demo.MarketingCatalogBehaviourTest do
     a = org()
     campaign = mk!(Campaign, a, %{name: "Spring", scheduled_at: DateTime.add(DateTime.utc_now(), -60)})
     assert %{status: :draft, sent_at: nil} = campaign
-    assert described(Campaign, "status") =~ "draft by default. People set it"
+    assert described(Campaign, "status") =~ "draft by default. The actions start, pause, continue and cancel change it"
+    assert {:error, %Ash.Error.Invalid{}} = create(Campaign, %{org_id: a, name: "Autumn", status: :sent}, actor(a, :admin))
     assert described(Campaign, "scheduled_at") =~ "nothing is sent by itself at that time"
     assert described(Segment, "subscriber_count") =~ "0 by default. Samen does not count them"
 

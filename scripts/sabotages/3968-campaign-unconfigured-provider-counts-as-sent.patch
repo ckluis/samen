@@ -1,0 +1,19 @@
+# SABOTAGE: An email no provider took is written as delivered
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/campaign_run_test.exs
+# MUST_FAIL: a provider that loses its configuration half way puts the email back and stops
+diff --git a/samen_core/lib/samen/marketing/campaign_run.ex b/samen_core/lib/samen/marketing/campaign_run.ex
+index 67b39922..5840f1a4 100644
+--- a/samen_core/lib/samen/marketing/campaign_run.ex
++++ b/samen_core/lib/samen/marketing/campaign_run.ex
+@@ -342,7 +342,7 @@ defmodule Samen.Marketing.CampaignRun do
+   end
+ 
+   defp settle({:error, :suppressed}, ref, id), do: write(ref, id, :refused, status: :suppressed, reason: :suppression_list)
+-  defp settle({:error, reason}, ref, id) when reason in @not_configured, do: back(ref, id, :not_configured)
++  defp settle({:error, reason}, ref, id) when reason in @not_configured, do: settle({:ok, nil}, ref, id)
+ 
+   defp settle({:error, {:throttled, _}} = throttled, ref, id) do
+     {:snooze, seconds} = Throttle.oban_result(throttled)

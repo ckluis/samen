@@ -1,0 +1,20 @@
+# SABOTAGE: after a lost connection the hidden settings of a version that somebody else saved are taken for 
+#   those of the form
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_editor_live_test.exs
+# MUST_FAIL: after somebody else saved, says so, and an address of theirs is not taken for mine
+diff --git a/samen_web/lib/samen/web/automation/editor_live.ex b/samen_web/lib/samen/web/automation/editor_live.ex
+index 4a36ab68..3542a7fd 100644
+--- a/samen_web/lib/samen/web/automation/editor_live.ex
++++ b/samen_web/lib/samen/web/automation/editor_live.ex
+@@ -208,7 +208,7 @@ defmodule Samen.Web.Automation.EditorLive do
+       is_binary(base) ->
+         {blank, _opened} = Draft.open(nil)
+         socket = assign(socket, based_on: base, lost: true, theirs: %{version: opened.version, changes: nil})
+-        put_draft(socket, blank |> Draft.from_params(form) |> Draft.forget())
++        put_draft(socket, blank |> Draft.from_params(form))
+ 
+       true ->
+         socket
