@@ -5,15 +5,15 @@
 # TEST_FILES: test/schema/identity_move_test.exs
 # MUST_FAIL: a table that lacks a unique index sign-in rests on is refused by name, whichever index it is
 diff --git a/samen_core/lib/samen/schema/v03.ex b/samen_core/lib/samen/schema/v03.ex
-index 98968995..0bc43524 100644
+index 8a1de117..60077394 100644
 --- a/samen_core/lib/samen/schema/v03.ex
 +++ b/samen_core/lib/samen/schema/v03.ex
 @@ -186,7 +186,7 @@ defmodule Samen.Schema.V03 do
        {:user, ~w(org_id id), "org_id_idx", late: true},
        {:membership, ~w(org_id id), "org_id_idx", late: true},
        {:role, ~w(org_id id), "org_id_idx", late: true},
--      {:api_key, ~w(token_digest), "token_digest_uidx", unique: true},
-+      {:api_key, ~w(token_digest), "token_digest_uidx", unique: true, late: true},
+-      {:api_key, ~w(token_digest), "token_digest_uidx", unique: true, also: "{api_key}_token_digest_index"},
++      {:api_key, ~w(token_digest), "token_digest_uidx", unique: true, late: true, also: "{api_key}_token_digest_index"},
        {:api_key, ~w(org_id id), "org_id_idx", late: true},
        {:invitation, ~w(token_digest), "{invitation}_token_digest_index", unique: true},
        {:invitation, ~w(org_id id), "org_id_idx", late: true},

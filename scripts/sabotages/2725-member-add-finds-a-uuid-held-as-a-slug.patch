@@ -5,12 +5,12 @@
 # TEST_FILES: test/samen/web/auth/member_add_test.exs
 # MUST_FAIL: a UUID names the organisation with that id only
 diff --git a/samen_core/lib/samen/identity/account_command.ex b/samen_core/lib/samen/identity/account_command.ex
-index 3377e01a..8d188ec5 100644
+index c2ed7c2..ea847bb 100644
 --- a/samen_core/lib/samen/identity/account_command.ex
 +++ b/samen_core/lib/samen/identity/account_command.ex
-@@ -287,7 +287,7 @@ defmodule Samen.Identity.AccountCommand do
+@@ -294,7 +294,7 @@ defmodule Samen.Identity.AccountCommand do
      query =
-       case Samen.Identity.AccountRef.uuid(ref) do
+       case AccountRef.uuid(ref) do
          nil -> Ash.Query.filter(mods.org, slug == ^ref)
 -        id -> Ash.Query.filter(mods.org, id == ^id)
 +        id -> Ash.Query.filter(mods.org, id == ^id or slug == ^id)
