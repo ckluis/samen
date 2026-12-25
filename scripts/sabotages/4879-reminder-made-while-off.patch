@@ -1,0 +1,19 @@
+# SABOTAGE: a reminder is made while Automation is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/suite_off_test.exs
+# MUST_FAIL: by a reminder or an escalation: neither is made
+diff --git a/samen_core/lib/samen/automation/remind.ex b/samen_core/lib/samen/automation/remind.ex
+index 76bebf3a8..5141f0e17 100644
+--- a/samen_core/lib/samen/automation/remind.ex
++++ b/samen_core/lib/samen/automation/remind.ex
+@@ -21,7 +21,7 @@ defmodule Samen.Automation.Remind do
+   """
+   @spec schedule(map(), keyword()) :: {:ok, struct()} | {:error, term()}
+   def schedule(attrs, opts \\ []) do
+-    with :ok <- if(Samen.Suites.on?(:automation), do: :ok, else: {:error, :suite_off}), {:ok, {res, _repo}} <- wiring(opts) do
++    with :ok <- if(Samen.Suites.on?(:identity), do: :ok, else: {:error, :suite_off}), {:ok, {res, _repo}} <- wiring(opts) do
+       create_attrs =
+         %{
+           org_id: fetch(attrs, :org_id),

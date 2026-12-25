@@ -50,6 +50,7 @@ defmodule Samen.Suites.UnauthorizedCallsTest do
     for {wrong, words} <- [
           {%{suites: ["biling"]}, "no suite biling can be off"},
           {%{when_off: "perhaps"}, "`perhaps` is none of"},
+          {%{when_off: "wire"}, "`wire` is none of"},
           {%{by: "Samen.Nothing"}, "there is no module Samen.Nothing"},
           {%{when_off: "asks"}, "does not ask Samen.Suites"},
           {%{when_off: "open", by: ""}, "does not say why"}

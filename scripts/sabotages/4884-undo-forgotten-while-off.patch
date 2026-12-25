@@ -1,0 +1,19 @@
+# SABOTAGE: what an action did is not undone once its suite is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/tools_while_off_test.exs
+# MUST_FAIL: an action that was done before its suite went off is undone when a later one fails
+diff --git a/samen_core/lib/samen/automation/compile.ex b/samen_core/lib/samen/automation/compile.ex
+index 958bfb571..449de0476 100644
+--- a/samen_core/lib/samen/automation/compile.ex
++++ b/samen_core/lib/samen/automation/compile.ex
+@@ -89,7 +89,7 @@ defmodule Samen.Automation.ActionStep do
+ 
+     case Action.module_for(to_string(kind)) do
+       module when is_atom(module) and not is_nil(module) ->
+-        if function_exported?(module, :undo, 3) do
++        if function_exported?(module, :undo, 3) and Action.in_use?(module) do
+           case module.undo(config(action), meta, ctx) do
+             {:error, _reason} -> compensation_failed(arguments, action, kind)
+             _ok -> :ok

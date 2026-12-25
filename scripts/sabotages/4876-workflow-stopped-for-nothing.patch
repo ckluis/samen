@@ -1,0 +1,19 @@
+# SABOTAGE: a workflow is stopped for too many runs while Automation is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/suite_off_test.exs
+# MUST_FAIL: does not count against the workflow
+diff --git a/samen_core/lib/samen/automation/breaker.ex b/samen_core/lib/samen/automation/breaker.ex
+index ff0714359..ba4cd134f 100644
+--- a/samen_core/lib/samen/automation/breaker.ex
++++ b/samen_core/lib/samen/automation/breaker.ex
+@@ -46,7 +46,7 @@ defmodule Samen.Automation.Breaker do
+   @spec check!(struct(), keyword()) :: :ok
+   def check!(wf, opts \\ []) do
+     # While Automation is off (`Samen.Suites`) nothing runs, and no workflow is stopped for it.
+-    case Samen.Suites.on?(:automation) && Automation.run_module(opts) do
++    case Samen.Suites.on?(:identity) && Automation.run_module(opts) do
+       nothing when nothing in [nil, false] ->
+         :ok
+ 

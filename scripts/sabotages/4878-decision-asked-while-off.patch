@@ -1,0 +1,19 @@
+# SABOTAGE: a person is asked for a decision while nobody can decide
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/suite_off_test.exs
+# MUST_FAIL: of a decision; the question stays
+diff --git a/samen_core/lib/samen/automation/ask_worker.ex b/samen_core/lib/samen/automation/ask_worker.ex
+index f99986fbb..2e1e8b9e5 100644
+--- a/samen_core/lib/samen/automation/ask_worker.ex
++++ b/samen_core/lib/samen/automation/ask_worker.ex
+@@ -13,7 +13,7 @@ defmodule Samen.Automation.AskWorker do
+   def perform(%Oban.Job{args: %{"run_id" => run_id, "org_id" => org_id, "seq" => seq}}) do
+     case RunRecord.fetch(run_id, org_id) do
+       # nobody can decide while Automation is off (`Samen.Suites`); "My decisions" has the question when it is on again
+-      {:ok, %{state: :waiting, step_seq: ^seq} = run} -> if(Samen.Suites.on?(:automation), do: Notices.ask(run), else: {:cancel, :suite_off})
++      {:ok, %{state: :waiting, step_seq: ^seq} = run} -> if(Samen.Suites.on?(:identity), do: Notices.ask(run), else: {:cancel, :suite_off})
+       {:ok, _moved_on_or_gone} -> :ok
+       {:error, :unavailable} = error -> error
+     end

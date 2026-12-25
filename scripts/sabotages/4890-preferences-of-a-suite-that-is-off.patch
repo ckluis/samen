@@ -1,0 +1,19 @@
+# SABOTAGE: the settings offer notifications of a suite that is off
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/notifications_preferences_test.exs
+# MUST_FAIL: the event types of a suite that is off are not offered
+diff --git a/samen_web/lib/samen/web/notifications/preferences_live.ex b/samen_web/lib/samen/web/notifications/preferences_live.ex
+index 37270b9f7..15fe9c2b9 100644
+--- a/samen_web/lib/samen/web/notifications/preferences_live.ex
++++ b/samen_web/lib/samen/web/notifications/preferences_live.ex
+@@ -63,7 +63,7 @@ defmodule Samen.Web.Notifications.PreferencesLive do
+   ]
+ 
+   @doc false
+-  def default_event_types, do: for({event, label, suite} <- @default_event_types, Samen.Suites.on?(suite), do: {event, label})
++  def default_event_types, do: for({event, label, suite} <- @default_event_types, is_atom(suite), do: {event, label})
+ 
+   @impl true
+   def mount(params, session, socket) do
