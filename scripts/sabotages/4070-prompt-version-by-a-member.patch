@@ -1,0 +1,19 @@
+# SABOTAGE: A member writes a version of a prompt.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/prompt_resource_test.exs
+# MUST_FAIL: RED: a member and a viewer write no version; CONTROL: an admin does, and both read it
+diff --git a/samen_core/lib/samen/ai/prompt.ex b/samen_core/lib/samen/ai/prompt.ex
+index dbf0ca1b..1c876ed6 100644
+--- a/samen_core/lib/samen/ai/prompt.ex
++++ b/samen_core/lib/samen/ai/prompt.ex
+@@ -110,7 +110,7 @@ defmodule Samen.AI.Prompt do
+ 
+     policy action_type(:create) do
+       forbid_unless(Samen.Policy.OrgScope)
+-      forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
++      forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
+       authorize_if(always())
+     end
+   end

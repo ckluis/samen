@@ -41,7 +41,8 @@ defmodule Samen.Fleet.Assignment.Blueprint do
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
-          abbrev: unquote(abbrev)
+          abbrev: unquote(abbrev),
+          operator_plane: true
 
         postgres do
           table("#{unquote(abbrev)}_assignment")

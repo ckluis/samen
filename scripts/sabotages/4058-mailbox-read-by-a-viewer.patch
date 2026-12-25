@@ -1,0 +1,19 @@
+# SABOTAGE: A viewer reads the messages of a mailbox and the runs of an agent.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_read_rights_test.exs
+# MUST_FAIL: RED: a viewer reads no mailbox, no agent run and no replay; CONTROL: a member does
+diff --git a/samen_core/lib/samen/transformers/suite_read_rights.ex b/samen_core/lib/samen/transformers/suite_read_rights.ex
+index f4c93386..25dd7ac8 100644
+--- a/samen_core/lib/samen/transformers/suite_read_rights.ex
++++ b/samen_core/lib/samen/transformers/suite_read_rights.ex
+@@ -57,7 +57,7 @@ defmodule Samen.Transformers.SuiteReadRights do
+     end
+   end
+ 
+-  defp asks(dsl_state), do: [role: Info.read_role(dsl_state), reveals: reveals(dsl_state), open: Keyword.keys(Info.open_reads(dsl_state))]
++  defp asks(dsl_state), do: [role: :viewer, reveals: reveals(dsl_state), open: Keyword.keys(Info.open_reads(dsl_state))]
+ 
+   defp reveals(dsl_state), do: for(%Samen.Pii.RevealAction{name: name} <- Transformer.get_entities(dsl_state, [:pii]), do: name)
+ 

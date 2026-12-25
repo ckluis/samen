@@ -99,8 +99,9 @@ defmodule Samen.MailboxAuthzTest do
 
       assert [%{status: :connected}] = Connection |> Ash.read!(authorize?: false) |> Enum.filter(&(&1.id == row.id))
 
-      # positive controls: reads are org-scoped and open to every role; the sync path's own `authorize?: false` writes work
-      for role <- @roles, do: assert([_] = Ash.read!(Connection, scope: scope(org, role)))
+      # positive controls: reads are org-scoped and open from the member role up; the sync path's own `authorize?: false` writes work
+      for role <- @roles -- [:viewer], do: assert([_] = Ash.read!(Connection, scope: scope(org, role)))
+      assert {:error, %Ash.Error.Forbidden{}} = Ash.read(Connection, scope: scope(org, :viewer))
       assert [] = Ash.read!(Connection, scope: scope(Ash.UUID.generate(), :owner))
       assert {:ok, %{status: :disconnected}} = row |> Ash.Changeset.for_update(:update, %{status: :disconnected}, authorize?: false) |> Ash.update()
     end
@@ -133,7 +134,8 @@ defmodule Samen.MailboxAuthzTest do
 
       assert [%{subject_key: "crm.person"}] = MailMessage |> Ash.read!(authorize?: false) |> Enum.filter(&(&1.id == row.id))
 
-      for role <- @roles, do: assert([_] = Ash.read!(MailMessage, scope: scope(org, role)))
+      for role <- @roles -- [:viewer], do: assert([_] = Ash.read!(MailMessage, scope: scope(org, role)))
+      assert {:error, %Ash.Error.Forbidden{}} = Ash.read(MailMessage, scope: scope(org, :viewer))
       assert {:ok, %{subject_key: "forged"}} = row |> Ash.Changeset.for_update(:update, %{subject_key: "forged"}, authorize?: false) |> Ash.update()
     end
   end

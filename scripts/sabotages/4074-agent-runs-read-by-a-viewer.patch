@@ -1,0 +1,19 @@
+# SABOTAGE: A viewer reads the runs of the agents.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/suite_read_rights_pages_test.exs
+# MUST_FAIL: RED: a viewer is told which role the page needs and no run is read; CONTROL: a member reads them
+diff --git a/samen_web/lib/samen/web/ai/agent_live.ex b/samen_web/lib/samen/web/ai/agent_live.ex
+index 4d80bf75..150b6789 100644
+--- a/samen_web/lib/samen/web/ai/agent_live.ex
++++ b/samen_web/lib/samen/web/ai/agent_live.ex
+@@ -98,7 +98,7 @@ defmodule Samen.Web.AI.AgentLive do
+   @doc "The framework page-load seam (also the test entry point — no socket required)."
+   def load(socket, org_id, opts \\ []) do
+     # Agent runs are read from the member role up (`Samen.AI.Agent.Run`): a refused person is a state of the page, nothing is read.
+-    case access(socket, org_id) do
++    case access(socket, org_id) && :ok do
+       :ok -> socket |> Phoenix.Component.assign(:actor_state, :ok) |> load_for(org_id, opts)
+       refused -> load_refused(socket, org_id, refused, opts)
+     end

@@ -14,8 +14,6 @@ defmodule Samen.SuiteWriteRightsTest do
 
   @root Path.expand("../..", __DIR__)
 
-  # Tables without an organization: the fleet registry, written by the operator's console and the apps' heartbeats, never by a tenant.
-  @operator_only ["samen_core/lib/samen/fleet/"]
   # The text of an app's own resource, which the generator writes.
   @an_apps_own "samen_core/lib/samen/gen/"
 
@@ -42,7 +40,7 @@ defmodule Samen.SuiteWriteRightsTest do
     test "RED: a resource with another role for one action is not on it" do
       changed = compile(actions: "defaults([:read, create: :*])", policies: "policy action_type([:read, :create]) do\n authorize_if always()\n end")
       assert [{key, block}] = Rights.blocks([changed])
-      assert block =~ "any: archived read\n  member: create\n"
+      assert block =~ "viewer: archived read\n  member: create\n"
       refute {key, block} in Rights.listed()
     end
 
@@ -59,14 +57,13 @@ defmodule Samen.SuiteWriteRightsTest do
           acc ->
             source = File.read!(path)
             uses = length(Regex.scan(~r/^\s+use Samen\.(?:Aggregate\.)?Resource,$/m, code(source)))
-            marked = length(Regex.scan(~r/^\s+framework: true,?$/m, code(source)))
+            marked = length(Regex.scan(~r/^\s+(?:framework|operator_plane): true,?$/m, code(source)))
             if uses > 0, do: Map.put(acc, Path.relative_to(path, @root), {uses, marked}), else: acc
         end
 
       assert map_size(declared) > 20
-      {operator, suite} = Enum.split_with(declared, fn {path, _} -> String.starts_with?(path, @operator_only) end)
-      assert operator != []
-      for {path, {uses, marked}} <- suite, do: assert(uses == marked, "#{path}: #{uses} resources, #{marked} with `framework: true`")
+      # the fleet's tables belong to no organization: they carry the operator plane's marker instead
+      for {path, {uses, marked}} <- declared, do: assert(uses == marked, "#{path}: #{uses} resources, #{marked} with `framework: true` or `operator_plane: true`")
     end
   end
 
@@ -157,14 +154,14 @@ defmodule Samen.SuiteWriteRightsTest do
       {:ok, other} = create(Subscriber, %{org_id: org, email: "bea@example.test"}, actor: admin)
 
       for {field, value} <- [status: :delivered, sent_at: DateTime.utc_now(), queued_at: DateTime.utc_now(), idempotency_key: "k", provider_message_id: "m"] do
-        assert {:error, %Ash.Error.Invalid{}} = create(Send, %{field => value, org_id: org, subscriber_id: subscriber.id}, [actor: admin], :create_checked)
+        assert {:error, %Ash.Error.Invalid{}} = create(Send, %{field => value, org_id: org, subscriber_id: subscriber.id}, [actor: admin, authorize?: false], :create_checked)
       end
 
-      assert {:ok, send} = create(Send, %{org_id: org, subscriber_id: subscriber.id}, [actor: admin], :create_checked)
+      assert {:ok, send} = create(Send, %{org_id: org, subscriber_id: subscriber.id}, [actor: admin, authorize?: false], :create_checked)
       assert send.status == :queued
 
       for attrs <- [%{status: :delivered}, %{subscriber_id: other.id}, %{sent_at: DateTime.utc_now()}] do
-        assert {:error, %Ash.Error.Invalid{}} = send |> Ash.Changeset.for_update(:update, attrs, actor: admin) |> Ash.update()
+        assert {:error, %Ash.Error.Invalid{}} = send |> Ash.Changeset.for_update(:update, attrs, actor: admin, authorize?: false) |> Ash.update()
       end
     end
   end

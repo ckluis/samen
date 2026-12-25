@@ -54,6 +54,11 @@ defmodule Samen.AI.Agent.Run do
     description("One run of an agent: its state, its limits, what it has used and where the next turn starts. The conversation itself is in the vault.")
   end
 
+  # what an agent did, and with whose data: read from the member role up (Samen.Transformers.SuiteReadRights)
+  samen do
+    read_role(:member)
+  end
+
   postgres do
     table("ai_agent_run")
     repo(Samen.Repo.compiled!(:samen_ai_agent_run_repo))

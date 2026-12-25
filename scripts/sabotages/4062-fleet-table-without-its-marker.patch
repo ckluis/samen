@@ -1,0 +1,19 @@
+# SABOTAGE: The table of the apps of a fleet carries no marker.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_read_rights_test.exs
+# MUST_FAIL: the list names it as the operator plane's
+diff --git a/samen_core/lib/samen/fleet/scope/blueprint.ex b/samen_core/lib/samen/fleet/scope/blueprint.ex
+index 87802130..7485f7ed 100644
+--- a/samen_core/lib/samen/fleet/scope/blueprint.ex
++++ b/samen_core/lib/samen/fleet/scope/blueprint.ex
+@@ -50,7 +50,7 @@ defmodule Samen.Fleet.Scope.Blueprint do
+           data_layer: AshPostgres.DataLayer,
+           authorizers: [Ash.Policy.Authorizer],
+           abbrev: unquote(abbrev),
+-          operator_plane: true
++          operator_plane: false
+ 
+         postgres do
+           table("#{unquote(abbrev)}_app")

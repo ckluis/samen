@@ -1,0 +1,19 @@
+# SABOTAGE: A page for members opens for a viewer.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/tenant_role_chat_test.exs
+# MUST_FAIL: RED: a viewer's pages are the state that names the role they need, with nothing read; CONTROL: a member's are not
+diff --git a/samen_web/lib/samen/web/tenant_actor.ex b/samen_web/lib/samen/web/tenant_actor.ex
+index 359fd575..2e99ba76 100644
+--- a/samen_web/lib/samen/web/tenant_actor.ex
++++ b/samen_web/lib/samen/web/tenant_actor.ex
+@@ -287,7 +287,7 @@ defmodule Samen.Web.TenantActor do
+   @spec socket_scope_from(Phoenix.LiveView.Socket.t() | map(), String.t() | nil, atom() | nil) :: result() | :below_role
+   def socket_scope_from(socket, org_id, role) do
+     with {:ok, %Samen.Scope{actor: actor}} = acting <- socket_scope(socket, org_id) do
+-      if is_nil(role) or Samen.Scope.Role.at_least?(actor[:role], role), do: acting, else: :below_role
++      if is_nil(role) or Samen.Scope.Role.at_least?(actor[:role], role), do: acting, else: acting
+     end
+   end
+ 

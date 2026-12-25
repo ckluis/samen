@@ -38,8 +38,17 @@ defmodule Samen.AI.PromptResourceTest do
 
   defp uniq, do: System.unique_integer([:positive])
 
-  defp scope(org_id) do
-    %Samen.Scope{actor: %{id: "u:#{org_id}", org_id: org_id, role: :member, plane: :tenant}}
+  # writing a version is an admin's (the text every person's AI help runs with)
+  defp scope(org_id, role \\ :admin) do
+    %Samen.Scope{actor: %{id: "u:#{org_id}", org_id: org_id, role: role, plane: :tenant}}
+  end
+
+  test "RED: a member and a viewer write no version; CONTROL: an admin does, and both read it" do
+    org = Ash.UUID.generate()
+    name = "rights.#{uniq()}"
+    for role <- [:member, :viewer], do: assert({:error, %Ash.Error.Forbidden{}} = Prompt.new_version(scope(org, role), name, "Body"))
+    assert {:ok, %Prompt{version: 1}} = Prompt.new_version(scope(org), name, "Body")
+    for role <- [:member, :viewer], do: assert({:ok, %Prompt{version: 1}} = Prompt.fetch(scope(org, role), name, :latest))
   end
 
   # ── versioning semantics ────────────────────────────────────────────────────────────

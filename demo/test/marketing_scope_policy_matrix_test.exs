@@ -416,8 +416,9 @@ defmodule Demo.MarketingScopePolicyMatrixTest do
 
   # An AUTHORIZED actor of org A who passes `org_id: B` for a subscriber that really lives in B.
   # The same-org lookup in :create_checked agrees (subscriber org == argument org), so the ONLY
-  # thing standing between this send and org B's queue is the pinned-org recheck that runs AFTER
-  # the hook has copied the argument into the row (it depends on before_action hook ORDER). The
+  # things standing between this send and org B's queue are `Sends` (the one way a person sends), the
+  # action's policy (the engine's rows), and the pinned-org recheck that runs AFTER the hook has copied
+  # the argument into the row (it depends on before_action hook ORDER), asked by itself below. The
   # earlier cross-org tests use `authorize?: false` and an own-org argument, so none of them
   # reaches this path.
   describe "authorized actor of org A passing org_id: B (hook-order red path)" do
@@ -432,27 +433,18 @@ defmodule Demo.MarketingScopePolicyMatrixTest do
 
       # Positive control: the actor can send in its own org through the authorized path.
       assert {:ok, ok_send} =
-               Send
-               |> Ash.Changeset.for_create(
-                 :create_checked,
-                 %{subscriber_id: sub_a.id, org_id: org_a.id},
-                 actor: scope_a.actor
-               )
-               |> Ash.create(actor: scope_a.actor, authorize?: true)
+               Samen.Scopes.Marketing.Sends.create(Send, scope_a, %{subscriber_id: sub_a.id, org_id: org_a.id})
 
       assert ok_send.subscriber_id == sub_a.id
 
-      result =
-        Send
-        |> Ash.Changeset.for_create(
-          :create_checked,
-          %{subscriber_id: sub_b.id, org_id: org_b.id},
-          actor: scope_a.actor
-        )
-        |> Ash.create(actor: scope_a.actor, authorize?: true)
+      foreign = %{subscriber_id: sub_b.id, org_id: org_b.id}
+      build = fn -> Ash.Changeset.for_create(Send, :create_checked, foreign, actor: scope_a.actor) end
 
-      assert {:error, %Ash.Error.Invalid{errors: errors}} = result,
-             "an org-A actor must not file a send under org B, got: #{inspect(result)}"
+      assert {:error, %Ash.Error.Forbidden{}} = Samen.Scopes.Marketing.Sends.create(Send, scope_a, foreign)
+      assert {:error, %Ash.Error.Forbidden{}} = Ash.create(build.(), actor: scope_a.actor, authorize?: true)
+
+      # the action's own hooks, with nothing in front of them
+      assert {%{valid?: false, errors: errors}, _} = Ash.Changeset.run_before_actions(build.())
 
       # WHICH check refused: the pinned-org recheck (it runs after the hook copied the argument
       # into the row). A different layer (the post-insert policy) refusing instead would mean

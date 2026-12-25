@@ -304,7 +304,7 @@ defmodule Samen.Web.CRM.ContactLive do
         {acts, e1} = section(Reads.activities_for_person_result(mount, scope, contact_id), [], :activity)
         # T74 §I1: synced mailbox messages (both directions) share this timeline.
         # `[]` when no Mailbox scope is mounted — the honest absence.
-        {mail, e2} = section(Reads.mail_for_person_result(mount, scope, contact_id), [], :activity)
+        {mail, e2} = mail_section(Reads.mail_for_person_result(mount, scope, contact_id))
 
         {d, e3} =
           if contact.company_id,
@@ -395,6 +395,10 @@ defmodule Samen.Web.CRM.ContactLive do
 
   # A tagged read result as `{value, errors}`: the value (or `default`) and `[section]` iff the
   # read FAILED. A denial is not a failure (same empty value as ever).
+  # The messages of a mailbox need the member role; a viewer reads the rest of the timeline and is told what is not in it.
+  defp mail_section({:error, :forbidden}), do: {[], [:mail_closed]}
+  defp mail_section(result), do: section(result, [], :activity)
+
   defp section({:ok, value}, _default, _section), do: {value, []}
   defp section({:error, :unavailable}, default, section), do: {default, [section]}
   defp section({:error, _denied}, default, _section), do: {default, []}
@@ -496,6 +500,9 @@ defmodule Samen.Web.CRM.ContactLive do
                   <.error_state body={Guard.message()} retry_event="retry_load" />
                 </div>
                 <div :if={:activity not in @section_errors} class="wrap" id="activity-pane">
+                  <p :if={:mail_closed in @section_errors} id="mail-needs-member" class="lane" style="margin:0 0 8px">
+                    Emails of a connected mailbox are not shown: reading them needs at least the member role.
+                  </p>
                   <div class="card" style="padding:8px 4px 12px">
                     <.timeline
                       entries={merge_timeline(timeline_entries(@activities), mail_timeline_entries(@mail))}

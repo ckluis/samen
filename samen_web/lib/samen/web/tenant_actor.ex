@@ -282,8 +282,18 @@ defmodule Samen.Web.TenantActor do
   end
 
   @doc """
+  `socket_scope/2` for a page that is for `role` and higher: `:below_role` when the person acts with less. `nil` asks for no role.
+  """
+  @spec socket_scope_from(Phoenix.LiveView.Socket.t() | map(), String.t() | nil, atom() | nil) :: result() | :below_role
+  def socket_scope_from(socket, org_id, role) do
+    with {:ok, %Samen.Scope{actor: actor}} = acting <- socket_scope(socket, org_id) do
+      if is_nil(role) or Samen.Scope.Role.at_least?(actor[:role], role), do: acting, else: :below_role
+    end
+  end
+
+  @doc """
   Resolve who acts on `socket` for `org_id` (`socket_scope/2`) and ASSIGN the outcome, the one way every converted
-  LiveView does it: `:acting_scope` (the scope, or `nil`) and `:actor_state` (`:ok`, `:denied`, `:unavailable`).
+  LiveView does it: `:acting_scope` (the scope, or `nil`) and `:actor_state` (`:ok`, `:denied`, `:unavailable`, or `:below_role` where the page asks for a role).
 
     * `{:ok, socket}` - `acting_scope` is the resolved scope, `actor_state` is `:ok`.
     * `{:refused, socket}` - `acting_scope` is `nil` (a scope from before the refusal does not survive it), `actor_state`
@@ -297,17 +307,23 @@ defmodule Samen.Web.TenantActor do
   org the page is pinned to, so a member suspended or demoted while the page is open is judged by the membership as it
   is now, not as it was at the last navigation. See `recheck_event/3`.
 
+  ## A page that needs more than a viewer
+
+  `needs: :member` names the lowest role the page is for (the mailbox, the chat): a person below it is refused as well, with
+  `actor_state` `:below_role`, and nothing is read. The page keeps the role it needs (`:acting_needs`), so the event guard asks for
+  it again: a member made a viewer while the page is open loses it on the next event.
+
   A call on a page that already acted (a navigation, a reload after a write) compares the person it resolves now with the one
   the page held: another id, another role, or another organisation runs the view's `actor_changed/1`, as on the event path.
   """
-  @spec assign_actor(Phoenix.LiveView.Socket.t(), String.t() | nil) ::
+  @spec assign_actor(Phoenix.LiveView.Socket.t(), String.t() | nil, needs: atom()) ::
           {:ok, Phoenix.LiveView.Socket.t()} | {:refused, Phoenix.LiveView.Socket.t()}
-  def assign_actor(socket, org_id) do
+  def assign_actor(socket, org_id, opts \\ []) do
     held = assigns(socket)[:acting_scope]
     held_org = assigns(socket)[:acting_org_id]
 
     socket
-    |> Phoenix.Component.assign(:acting_org_id, org_id)
+    |> Phoenix.Component.assign(acting_org_id: org_id, acting_needs: opts[:needs])
     |> attach_guard()
     |> resolve_into(org_id)
     |> navigated(held, held_org != org_id)
@@ -326,7 +342,7 @@ defmodule Samen.Web.TenantActor do
   # `can_write` is what the page SHOWS (its write controls): computed here, with the scope, as a plain assign, so a page
   # that is replayed from its recorded assigns (a `Samen.Scope` is not recorded) renders the controls its person saw.
   defp resolve_into(socket, org_id) do
-    case socket_scope(socket, org_id) do
+    case socket_scope_from(socket, org_id, assigns(socket)[:acting_needs]) do
       {:ok, scope} ->
         mount = assigns(socket)[:samen_mount]
         {:ok,
@@ -337,8 +353,8 @@ defmodule Samen.Web.TenantActor do
            can_admin: administrable?(mount, scope)
          )}
 
-      :denied ->
-        {:refused, Phoenix.Component.assign(socket, acting_scope: nil, actor_state: :denied, can_write: false, can_admin: false)}
+      refusal when refusal in [:denied, :below_role] ->
+        {:refused, Phoenix.Component.assign(socket, acting_scope: nil, actor_state: refusal, can_write: false, can_admin: false)}
 
       {:error, :unavailable} ->
         {:refused, Phoenix.Component.assign(socket, acting_scope: nil, actor_state: :unavailable, can_write: false, can_admin: false)}

@@ -97,7 +97,7 @@ defmodule Samen.RevealProbeAuthzTest do
 
         # positive control: the same checker answers once there IS an actor
         assert {:ok, %{status: "granted"}} =
-                 run_probe(resource, action, %{subject_id: subject}, scope: scope(:viewer, "anyone"))
+                 run_probe(resource, action, %{subject_id: subject}, scope: scope(:member, "anyone"))
       end
 
       test "the action takes no identity argument and its policy is not always()" do

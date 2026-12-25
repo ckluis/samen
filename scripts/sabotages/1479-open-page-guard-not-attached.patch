@@ -13,7 +13,7 @@ index abe8e40..7e5de92 100644
 @@ -227,7 +227,6 @@ defmodule Samen.Web.TenantActor do
  
      socket
-     |> Phoenix.Component.assign(:acting_org_id, org_id)
+     |> Phoenix.Component.assign(acting_org_id: org_id, acting_needs: opts[:needs])
 -    |> attach_guard()
      |> resolve_into(org_id)
      |> navigated(held, held_org != org_id)

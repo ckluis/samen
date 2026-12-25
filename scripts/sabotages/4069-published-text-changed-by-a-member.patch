@@ -1,0 +1,19 @@
+# SABOTAGE: A member changes the text of a published page.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/content_catalog_behaviour_test.exs
+# MUST_FAIL: Page and Post: the text of a published record is changed by an admin; a draft's, and one taken back, by its writer
+diff --git a/samen_core/lib/samen/scopes/cms/blueprint.ex b/samen_core/lib/samen/scopes/cms/blueprint.ex
+index ab59d72e..00df5c95 100644
+--- a/samen_core/lib/samen/scopes/cms/blueprint.ex
++++ b/samen_core/lib/samen/scopes/cms/blueprint.ex
+@@ -266,7 +266,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
+         end
+ 
+         changes do
+-          change({Samen.Scopes.Cms.PublishedVisibility, fields: [:title, :slug, :body]}, on: [:update])
++          change({Samen.Scopes.Cms.PublishedVisibility, fields: [:title, :slug]}, on: [:update])
+         end
+ 
+         actions do

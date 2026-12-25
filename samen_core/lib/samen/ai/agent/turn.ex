@@ -40,6 +40,11 @@ defmodule Samen.AI.Agent.Turn do
     description("One turn of an agent run: the tool it chose, how it ended and what it used. No prompt, argument value or result text.")
   end
 
+  # what an agent did, and with whose data: read from the member role up (Samen.Transformers.SuiteReadRights)
+  samen do
+    read_role(:member)
+  end
+
   postgres do
     table("ai_agent_turn")
     repo(Samen.Repo.compiled!(:samen_ai_agent_turn_repo))

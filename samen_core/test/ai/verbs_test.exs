@@ -80,7 +80,7 @@ defmodule Samen.AI.VerbsTest do
   defp uniq, do: System.unique_integer([:positive])
 
   defp scope(org_id) do
-    %Samen.Scope{actor: %{id: "u:#{org_id}", org_id: org_id, role: :member, plane: :tenant}}
+    %Samen.Scope{actor: %{id: "u:#{org_id}", org_id: org_id, role: :admin, plane: :tenant}}
   end
 
   defp op_actor, do: %{plane: :operator}

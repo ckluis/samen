@@ -1,0 +1,19 @@
+# SABOTAGE: A contact page does not say that the emails are left out.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/suite_read_rights_pages_test.exs
+# MUST_FAIL: RED: a viewer reads the page without the emails and is told so; CONTROL: a member reads them
+diff --git a/samen_web/lib/samen/web/crm/contact_live.ex b/samen_web/lib/samen/web/crm/contact_live.ex
+index 3776c17c..0131ca17 100644
+--- a/samen_web/lib/samen/web/crm/contact_live.ex
++++ b/samen_web/lib/samen/web/crm/contact_live.ex
+@@ -396,7 +396,7 @@ defmodule Samen.Web.CRM.ContactLive do
+   # A tagged read result as `{value, errors}`: the value (or `default`) and `[section]` iff the
+   # read FAILED. A denial is not a failure (same empty value as ever).
+   # The messages of a mailbox need the member role; a viewer reads the rest of the timeline and is told what is not in it.
+-  defp mail_section({:error, :forbidden}), do: {[], [:mail_closed]}
++  defp mail_section({:error, :forbidden}), do: {[], []}
+   defp mail_section(result), do: section(result, [], :activity)
+ 
+   defp section({:ok, value}, _default, _section), do: {value, []}
