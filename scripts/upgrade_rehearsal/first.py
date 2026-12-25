@@ -580,11 +580,7 @@ class Leg:
         self.web.base = app.base
         check("still signed in, and the values read, on the managed store", "clear secret a" in self.web.open("/records"))
         app.stop()
-        try:
-            self.new.start(20)
-            raise Fail("the release for the key directory started on a managed store")
-        except Fail as e:
-            check("the release for the key directory does not start on it", "did not start" in str(e), e)
+        check("the release for the key directory does not start on it", self.new.refuses(), self.new.said())
         self.confirm(app, "kms_export", down=True)
         self.phase("first, managed and back: the app starts", self.new.start, down=True)
         self.web.base = self.new.base
