@@ -5,6 +5,7 @@ defmodule Samen.Web.ChatCatalogBehaviourTest do
   """
   use Samen.WebTest.DataCase, async: false
 
+  alias Samen.Scopes.Chat.OpenThread
   alias Samen.Web.Chat
   alias Samen.Web.Chat.{Identity, Reads}
   alias Samen.Web.Mount
@@ -88,12 +89,29 @@ defmodule Samen.Web.ChatCatalogBehaviourTest do
     assert {:error, %Ash.Error.Forbidden{}} = Ash.read(ChatThread, actor: actor(org, :viewer))
   end
 
-  test "a closed conversation still takes messages, and the status is open by default", %{org: org} do
+  test "a closed conversation takes no messages until it is opened again, and the status is open by default", %{org: org} do
     assert said(ChatThread, :status) =~ "open by default"
-    assert said(ChatThread, :status) =~ "a closed one still takes messages"
+    assert said(ChatThread, :status) =~ "A closed one takes no new messages until it is opened again"
     {:ok, thread} = create(ChatThread, org, %{subject: "S", status: :closed})
-    assert {:ok, _} = create(ChatMessage, org, %{thread_id: thread.id, participant_id: joined!(org, thread).id, body: "Hello"})
-    assert {:ok, %{status: :open}} = create(ChatThread, org, %{subject: "S"})
+    say = fn thread -> create(ChatMessage, org, %{thread_id: thread.id, participant_id: joined!(org, thread).id, body: "Hello"}) end
+    update = fn record, attrs -> record |> Ash.Changeset.for_update(:update, attrs, actor: actor(org, :member)) |> Ash.update() end
+
+    assert {:error, error} = say.(thread)
+    assert OpenThread.refused?(error)
+    assert Exception.message(error) =~ "This conversation is closed, so it takes no new messages. Reopen it first."
+
+    # CONTROL: an open one takes them, and what was said there can be corrected after it is closed, but not moved into a closed one
+    assert {:ok, %{status: :open} = open} = create(ChatThread, org, %{subject: "S"})
+    assert {:ok, message} = say.(open)
+    assert {:error, error} = update.(message, %{thread_id: thread.id})
+    assert OpenThread.refused?(error)
+    assert {:ok, _} = update.(open, %{status: :closed})
+    assert {:ok, _} = update.(message, %{body: "Hello again"})
+    assert {:error, _} = say.(open)
+
+    assert {:ok, reopened} = update.(thread, %{status: :open})
+    assert {:ok, _} = say.(reopened)
+    refute OpenThread.refused?(:forbidden)
   end
 
   test "a participant and a message stay in the organization of their conversation", %{org: org} do

@@ -1,0 +1,19 @@
+# SABOTAGE: The gate asks a member for every generic action.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/wrong_moves_test.exs
+# MUST_FAIL: an action that reveals a protected field asks for a member; a generic action that reveals none is not judged
+diff --git a/samen_core/lib/samen/resource_governance.ex b/samen_core/lib/samen/resource_governance.ex
+index add7113a..6041c50f 100644
+--- a/samen_core/lib/samen/resource_governance.ex
++++ b/samen_core/lib/samen/resource_governance.ex
+@@ -164,7 +164,7 @@ defmodule Samen.ResourceGovernance do
+ 
+   defp needed(_resource, _name, :read), do: :viewer
+   defp needed(_resource, _name, type) when type in @writes, do: :member
+-  defp needed(resource, name, :action), do: if(Samen.Pii.Info.reveal_action?(resource, name), do: :member)
++  defp needed(resource, name, :action), do: if(resource && name, do: :member)
+ 
+   # `:nobody` is stricter than every role, `:any` lower than every role
+   defp below?(_floor, nil), do: false

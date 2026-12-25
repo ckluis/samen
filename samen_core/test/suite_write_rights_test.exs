@@ -107,6 +107,31 @@ defmodule Samen.SuiteWriteRightsTest do
       own = compile([actions: "defaults([:read, create: :*])", policies: "policy always() do\n authorize_if always()\n end"], false)
       assert {:create, :create, :any} in Rights.table(own)
     end
+
+    test "the gate for an app's own resource takes the reason it gives, and names one that is not needed" do
+      own = fn policies, samen, framework? -> compile([actions: "defaults([:read, create: :*])", policies: policies, samen: samen], framework?) end
+      open = "policy always() do\n authorize_if always()\n end"
+      floored = "policy always() do\n forbid_unless {Samen.Policy.RoleAtLeast, role: :member}\n authorize_if always()\n end"
+      stale = ~s|open_writes(create: "a visitor writes")|
+      all = &~s|open_writes(create: "#{&1}", archive: "#{&1}", restore: "#{&1}", destroy_permanently: "#{&1}")\n open_reads(read: "#{&1}", archived: "#{&1}")|
+      problems = &Samen.ResourceGovernance.role_problems/1
+
+      assert [_write, _read] = problems.(own.(open, "", false))
+      assert [] = problems.(own.(open, all.("a visitor may"), false))
+      assert [_write, _read] = problems.(own.(open, all.(" "), false))
+      assert [] = problems.(own.(floored, "", false))
+      assert [text] = problems.(own.(floored, stale, false))
+      assert text =~ "names :create, which is open to no lower role"
+      # CONTROL: a resource of the framework carries its roles by construction, and an app is not asked about it
+      assert [] = problems.(own.(floored, stale, true))
+    end
+
+    test "a rule about one role is no floor for the others, and what only the aggregate actor may read is read by no person" do
+      own = &compile([actions: "defaults([:read])", policies: "policy always() do\n #{&1}\n end"], false)
+      assert {:read, :read, :owner} in Rights.table(own.("authorize_if actor_attribute_equals(:role, :owner)"))
+      assert {:read, :read, :any} in Rights.table(own.("authorize_if actor_attribute_equals(:plane, :tenant)"))
+      assert {:read, :read, :nobody} in Rights.table(own.("authorize_if Samen.Policy.AggregateActorOnly"))
+    end
   end
 
   describe "what a resource says" do

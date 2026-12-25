@@ -361,6 +361,15 @@ config :samen_core, Samen.Scopes.Billing,
         """Is D85."""
         own_registry(self.tree, self.old, self.a)
 
+    def D64(self):
+        """The generated record asked for no role."""
+        check("the step names the app's own table", "Ledgerly.Vertical.Record" in "".join(x for x in self.mix("samen.verify.resources").splitlines() if "role —" in x))
+        p, floor = "lib/ledgerly/vertical.ex", "forbid_unless({Samen.Policy.RoleAtLeast, role: :%s})\n      "
+        one = "    policy action_type([%s]) do\n      %sauthorize_if(Samen.Policy.OrgScope)\n    end\n"
+        self.a.sub(p, one % (":read, :create, :update, :destroy", ""), one % (":read", floor % "viewer") + "\n" + one % (":create, :update, :destroy", floor % "member"))
+        self.a.sub(p, "    policy action(:reveal_ldr) do\n      ", "    policy action(:reveal_ldr) do\n      " + floor % "member")
+        self.mix("samen.verify.resources", "--role-floors")
+
     def D70(self):
         self.mix("ecto.migrate")
         self.mix("samen.catalog.dump", "--output", "schema.dict.json")
@@ -388,7 +397,7 @@ config :samen_core, Samen.Scopes.Billing,
 
 # D30, D33, D34 and D81 come after the generators of C: those read the app's own modules
 ORDER = ("A2 A4 A6 A7 A8 A9 B1 B2 B3 B4 B7 B8 B9 B12 B27 B13 B16 B18 B19 B20 B21 B22 B23 B24 B25 C2 C4 C5 C6 C7 C9 C11 "
-         "D1 D3 D5 D7 D8 D12 D18 D22 D23 D24 D26 D28 D30 D33 D34 D40 D70 D81 D82").split()
+         "D1 D3 D5 D7 D8 D12 D18 D22 D23 D24 D26 D28 D30 D33 D34 D40 D64 D70 D81 D82").split()
 LATER = ["D42", "D43"]
 
 

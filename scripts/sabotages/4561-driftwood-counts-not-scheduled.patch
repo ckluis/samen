@@ -1,0 +1,19 @@
+# SABOTAGE: Nothing counts the cross-tenant tables again.
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/freight_catalog_behaviour_test.exs
+# MUST_FAIL: the cross-tenant counts are scheduled with the framework's own jobs
+diff --git a/driftwood/lib/driftwood/jobs/aggregate_worker.ex b/driftwood/lib/driftwood/jobs/aggregate_worker.ex
+index bed5ce12..fe787d58 100644
+--- a/driftwood/lib/driftwood/jobs/aggregate_worker.ex
++++ b/driftwood/lib/driftwood/jobs/aggregate_worker.ex
+@@ -16,7 +16,7 @@ defmodule Driftwood.Jobs.AggregateWorker do
+   def schedule(opts) do
+     case opts[:plugins] do
+       false -> opts
+-      plugins -> Keyword.put(opts, :plugins, [{Oban.Plugins.Cron, crontab: Samen.Jobs.default_crontab() ++ [{"*/10 * * * *", __MODULE__}]} | plugins || []])
++      plugins -> Keyword.put(opts, :plugins, [{Oban.Plugins.Cron, crontab: Samen.Jobs.default_crontab()} | plugins || []])
+     end
+   end
+ end

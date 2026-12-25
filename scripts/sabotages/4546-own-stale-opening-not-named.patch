@@ -1,0 +1,19 @@
+# SABOTAGE: A reason that excuses nothing is not reported.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_write_rights_test.exs
+# MUST_FAIL: the gate for an app's own resource takes the reason it gives, and names one that is not needed
+diff --git a/samen_core/lib/samen/resource_governance.ex b/samen_core/lib/samen/resource_governance.ex
+index add7113a..6cc8ac0f 100644
+--- a/samen_core/lib/samen/resource_governance.ex
++++ b/samen_core/lib/samen/resource_governance.ex
+@@ -150,7 +150,7 @@ defmodule Samen.ResourceGovernance do
+         "a lower role than #{needs} may run #{Enum.map_join(names, ", ", &inspect/1)} — put `forbid_unless {Samen.Policy.RoleAtLeast, role: #{inspect(needs)}}` " <>
+           "first in the policy, or say why it is open: `samen do #{if needs == :member, do: "open_writes", else: "open_reads"}(#{hd(names)}: \"<why>\") end`"
+       end)
+-      |> Kernel.++(for {name, _} <- reads ++ writes, name not in Enum.map(too_low, &elem(&1, 0)), do: "`open_reads` or `open_writes` names #{inspect(name)}, which is open to no lower role — remove it")
++      |> Kernel.++(for {name, _} <- reads ++ writes, name in Enum.map(too_low, &elem(&1, 0)), do: "`open_reads` or `open_writes` names #{inspect(name)}, which is open to no lower role — remove it")
+     else
+       []
+     end

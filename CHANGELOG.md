@@ -72,6 +72,30 @@ All notable changes to Samen are recorded here. The format follows
 - `/crm/sequences` has a search by name or email address above "Enroll contact", and the contact is chosen from what it finds: at most 20, of the organization, without archived ones. The search runs when the person asks. Names are encrypted, so it opens a bounded number of contacts a time and offers to look further.
 - `Samen.Web.CRM.Reads.find_contacts_result/4` is that search. An operator gets masked names and finds nobody by them.
 
+### Changed: an app's own records ask for a role, and a closed conversation takes no messages
+
+- The own tables of demo, driftwood and pawchart ask for the roles the framework's tables ask for: a viewer reads, a member writes, and a reveal needs a
+  member with a grant. Organizations and memberships of demo are written by an admin. `mix samen.gen.app`, `mix samen.gen.resource` and
+  `mix samen.gen.field` write the same rules.
+- `mix samen.verify.resources` names each action of an app's own tables that a lower role, or an actor without one, may run. It prints them; with
+  `--role-floors` it fails on them, and the gate of a new app passes the flag. An action that is open on purpose says why:
+  `samen do open_writes(...) end` or `open_reads(...)`.
+- The policy of a reveal action may ask for a role (`forbid_unless {Samen.Policy.RoleAtLeast, role: :member}`) before `authorize_if actor_present()`.
+- A closed conversation takes no messages until its status is `:open` again. The page says so in place of the composer.
+- The tables of Outreach are described in the catalog, so no scope an app can mount has an undescribed table.
+- driftwood counts its cross-tenant tables every ten minutes.
+- Upgrade: step D64 of `docs/upgrade/from-v0.1.0.md`.
+
+### Changed: the catalog describes every table of the reference apps, and the check is strict
+
+- Chat, the recorded visits, the mailbox scope, the rows of custom objects and the own tables of demo, driftwood and pawchart have descriptions
+  now. They say, for example, whose real names support sees in a conversation, which dates stop a dispatch, how a settlement is worked out, and when a
+  number of the operator's dashboards is withheld.
+- demo, driftwood and pawchart have no `catalog_meaning.baseline` any more: `mix samen.verify.catalog_meaning` fails on every table or field
+  without a description. A new app starts the same way, and `mix samen.gen.app` stops when something in it is not described.
+- `mix samen.verify.catalog_meaning --shrink` removes the file when no entry is left, and `--init` writes none when there is nothing to list. The ratchet test
+  refuses a file that comes back.
+- Upgrade: step D70 of `docs/upgrade/from-v0.1.0.md`.
 ### Changed: the allocator gives an app no name of the framework
 
 - `mix samen.abbrev.reserve` and the generators refuse an app three kinds of abbrev: a prefix of the framework's own tables (`aud`, `tnt` and 32 others, now listed under `kernel` in `samen_core/priv/samen/reserved_abbrevs.json`), the default of a framework suite, and every abbrev that starts with `q`, which are kept for tables of later releases (ADR-062).
@@ -135,6 +159,8 @@ All notable changes to Samen are recorded here. The format follows
 - `mix samen.verify.catalog_meaning --shrink` removes the file when no entry is left, and `--init` writes none when there is nothing to list. The ratchet test
   refuses a file that comes back.
 - Upgrade: step D70 of `docs/upgrade/from-v0.1.0.md`.
+
+
 
 ### Added: a rehearsal of the upgrade
 

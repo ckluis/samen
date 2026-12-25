@@ -174,9 +174,9 @@ mix samen.verify.read_scope --max-sanctioned-writes 38 --max-sanctioned-raw 0
 echo "    PASSED"
 
 # 13d. Every Ash resource of this app is registered, declared with `use Samen.Resource`, narrowed to its tenant by policy,
-#      and bounded by API-key scopes when it is served. An exception is a reason in `config :samen_core, :ungoverned_resources`.
+#      bounded by API-key scopes when it is served, and open to no lower role than a viewer to read and a member to write. An exception is a reason in `config :samen_core, :ungoverned_resources`.
 echo "--- step 13d/17: mix samen.verify.resources (no ungoverned resource)"
-mix samen.verify.resources
+mix samen.verify.resources --role-floors
 echo "    PASSED"
 
 # 13e. A callback of a framework behaviour (a delivery provider, a file store, ...) whose whole body is a literal ok reports

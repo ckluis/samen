@@ -1,0 +1,20 @@
+# SABOTAGE: A field of the Outreach scope has no description.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/outreach_catalog_behaviour_test.exs
+# MUST_FAIL: every table, field and relationship of the Outreach scope says what it holds
+diff --git a/samen_core/lib/samen/scopes/outreach/blueprint.ex b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+index 5ad71ccc..a4f62a53 100644
+--- a/samen_core/lib/samen/scopes/outreach/blueprint.ex
++++ b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+@@ -580,8 +580,7 @@ defmodule Samen.Scopes.Outreach.Blueprint do
+           attribute(:run_id, :uuid, public?: true,
+             description: "Id of the workflow run the email belongs to; empty for an email of an enrollment."
+           )
+-          attribute(:visit, :integer, public?: true,
+-            description: "Number of the move that led the workflow run to this email's step, so that a step reached twice sends twice; empty for an email of an enrollment."
++          attribute(:visit, :integer, public?: true
+           )
+           attribute(:person_id, :uuid, public?: true,
+             description: "Id of the contact the email of a workflow run goes to; empty for an email of an enrollment, which names the contact itself."

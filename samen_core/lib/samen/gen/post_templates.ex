@@ -251,6 +251,7 @@ defmodule Samen.Gen.PostTemplates do
       # gated shape — the `admin_gate_red_path` proves member-denied / admin-allowed).
       policies do
         policy action_type(:read) do
+          forbid_unless({Samen.Policy.RoleAtLeast, role: :viewer})
           authorize_if(Samen.Policy.OrgScope)
         end
 
@@ -264,6 +265,7 @@ defmodule Samen.Gen.PostTemplates do
         end
 
         policy action(:reveal_<%= abbrev %>) do
+          forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
           authorize_if(actor_present())
         end
       end

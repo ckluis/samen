@@ -104,7 +104,13 @@ authorizer and the org-scope `FilterCheck`:
 use Samen.Resource, ..., authorizers: [Ash.Policy.Authorizer], abbrev: "abc"
 
 policies do
-  policy action_type([:read, :create, :update, :destroy]) do
+  policy action_type(:read) do
+    forbid_unless {Samen.Policy.RoleAtLeast, role: :viewer}
+    authorize_if Samen.Policy.OrgScope
+  end
+
+  policy action_type([:create, :update, :destroy]) do
+    forbid_unless {Samen.Policy.RoleAtLeast, role: :member}
     authorize_if Samen.Policy.OrgScope
   end
 end
@@ -113,6 +119,8 @@ end
 `Samen.Policy.OrgScope` is a `FilterCheck`: on a read it narrows to `org_id == actor.org_id`
 (foreign-org rows are **invisible**, not merely forbidden — the correct multi-tenant semantic);
 on a write it authorizes only same-org rows. An org-less actor matches **no rows** (fail closed).
+The role comes first: `mix samen.verify.resources --role-floors` fails on an action of an app's own table that somebody
+below a viewer may read with, or somebody below a member may write with.
 
 - The **org anchor itself** (a resource that IS the tenant, e.g. `Identity.Org`) is org-LESS —
   it has no foreign `org_id`. Use `Samen.Policy.OrgIsSelf` (filters `id == actor.org_id`) instead,
@@ -203,7 +211,7 @@ end
   (the `Samen.Type.VaultField` type); plaintext only via the declared `reveal` action **under a
   grant**. The reveal action is a generic probe whose `run` is `{Samen.Reveal.GrantProbe, label: :field}`
   (the grant checker, default deny, asked for the actor that RUNS the action) with the policy
-  `authorize_if(actor_present())`. It takes only `subject_id`: an `actor_id`-style argument, or
+  `forbid_unless({Samen.Policy.RoleAtLeast, role: :member})`, then `authorize_if(actor_present())`. It takes only `subject_id`: an `actor_id`-style argument, or
   `authorize_if(always())`, fails the build (`Samen.Reveal.ProbeGuard`, in `Samen.Transformers.RevealActions`).
 - Once you declare the `pii do` block + run the migration, the `no_plaintext_pii`, `pii_reads`,
   `pii_classify`, `vault_declared`, and `vault_declared_parity` verifiers enforce the

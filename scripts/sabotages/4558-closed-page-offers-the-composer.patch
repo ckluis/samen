@@ -1,0 +1,19 @@
+# SABOTAGE: The page of a closed conversation offers the composer.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/tenant_role_chat_test.exs
+# MUST_FAIL: a closed conversation says so and offers no composer; a send from a page still open is answered with that sentence
+diff --git a/samen_web/lib/samen/web/chat/thread_live.ex b/samen_web/lib/samen/web/chat/thread_live.ex
+index b07182c0..e7b41ac4 100644
+--- a/samen_web/lib/samen/web/chat/thread_live.ex
++++ b/samen_web/lib/samen/web/chat/thread_live.ex
+@@ -501,7 +501,7 @@ defmodule Samen.Web.Chat.ThreadLive do
+               </div>
+ 
+               <p :if={@thread.status == :closed} id="conversation-closed" style="color:var(--muted);font-size:13px;padding:8px 0">{OpenThread.message()}</p>
+-              <form :if={@thread.status != :closed and (@can_write or @impersonation == :active)} class="chat-composer" phx-submit="send" id="chat-composer">
++              <form :if={@thread.status != :gone and (@can_write or @impersonation == :active)} class="chat-composer" phx-submit="send" id="chat-composer">
+                 <input type="text" name="body" placeholder="Message… (paste a samen:crm.person:<id> ref to unfurl)" autocomplete="off" />
+                 <.button variant="primary" type="submit">Send</.button>
+               </form>

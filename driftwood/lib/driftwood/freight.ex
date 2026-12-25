@@ -208,11 +208,18 @@ defmodule Driftwood.Freight.Driver do
   end
 
   policies do
-    policy action_type([:read, :create, :update, :destroy]) do
+    policy action_type(:read) do
+      forbid_unless({Samen.Policy.RoleAtLeast, role: :viewer})
+      authorize_if(Samen.Policy.OrgScope)
+    end
+
+    policy action_type([:create, :update, :destroy]) do
+      forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
       authorize_if(Samen.Policy.OrgScope)
     end
 
     policy action(:reveal_driver) do
+      forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
       authorize_if(actor_present())
     end
   end
@@ -319,7 +326,13 @@ defmodule Driftwood.Freight.Settlement do
   end
 
   policies do
-    policy action_type([:read, :create, :update, :destroy]) do
+    policy action_type(:read) do
+      forbid_unless({Samen.Policy.RoleAtLeast, role: :viewer})
+      authorize_if(Samen.Policy.OrgScope)
+    end
+
+    policy action_type([:create, :update, :destroy]) do
+      forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
       authorize_if(Samen.Policy.OrgScope)
     end
   end
@@ -419,7 +432,7 @@ defmodule Driftwood.Freight.DispatchEvent do
     end
 
     # A plain create WITHOUT the gate — used only to prove the gate is the thing
-    # that refuses (a control), never used in the real dispatch workflow.
+    # that refuses (a control), never used in the real dispatch workflow. No actor may run it.
     create :create_ungated do
       accept([:driver_id, :load_id, :status, :dispatched_at])
       change(set_attribute(:org_id, actor(:org_id)))
@@ -427,7 +440,18 @@ defmodule Driftwood.Freight.DispatchEvent do
   end
 
   policies do
-    policy action_type([:read, :create, :update, :destroy]) do
+    # The create without the compliance check is a control for the tests, which run it with `authorize?: false`.
+    policy action(:create_ungated) do
+      forbid_if(always())
+    end
+
+    policy action_type(:read) do
+      forbid_unless({Samen.Policy.RoleAtLeast, role: :viewer})
+      authorize_if(Samen.Policy.OrgScope)
+    end
+
+    policy action_type([:create, :update, :destroy]) do
+      forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
       authorize_if(Samen.Policy.OrgScope)
     end
   end
@@ -589,6 +613,7 @@ defmodule Driftwood.Freight.ApiKey do
 
   policies do
     policy action_type(:read) do
+      forbid_unless({Samen.Policy.RoleAtLeast, role: :viewer})
       authorize_if(Samen.Policy.OrgScope)
     end
 

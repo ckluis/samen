@@ -5,13 +5,13 @@
 # TEST_FILES: test/reveal_probe_authz_test.exs
 # MUST_FAIL: no template takes an actor_id, answers always(), or carries its own copy of the probe
 diff --git a/samen_core/priv/templates/vertical_ex_api.eex b/samen_core/priv/templates/vertical_ex_api.eex
-index 224f6ffd..0bbb2d6d 100644
+index 1d6401cb..9085c484 100644
 --- a/samen_core/priv/templates/vertical_ex_api.eex
 +++ b/samen_core/priv/templates/vertical_ex_api.eex
-@@ -156,7 +156,7 @@ defmodule <%= module %>.Vertical.Record do
-     end
+@@ -169,7 +169,7 @@ defmodule <%= module %>.Vertical.Record do
  
      policy action(:reveal_<%= abbrev %>) do
+       forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
 -      authorize_if(actor_present())
 +      authorize_if(always())
      end
