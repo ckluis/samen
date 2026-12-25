@@ -5,15 +5,15 @@
 # TEST_FILES: test/marketing/campaign_two_workers_test.exs
 # MUST_FAIL: a pause cannot come between the check of the campaign and the taking of the email
 diff --git a/samen_core/lib/samen/marketing/campaign_run.ex b/samen_core/lib/samen/marketing/campaign_run.ex
-index bc3a5b2d..935ff2bf 100644
+index 40da4d69..6542d0a5 100644
 --- a/samen_core/lib/samen/marketing/campaign_run.ex
 +++ b/samen_core/lib/samen/marketing/campaign_run.ex
-@@ -253,7 +253,7 @@ defmodule Samen.Marketing.CampaignRun do
-   @spec take(ref(), String.t()) :: {:ok, {:send, Ash.Resource.Record.t()} | :refused | :gone} | {:error, :stopped | :lists_unreadable}
-   def take(ref, id) do
-     in_transaction(ref, fn ->
--      running!(ref, :share)
-+      running!(ref, nil)
-       %{repo: repo, send: sends} = ref.mount
+@@ -228,7 +228,7 @@ defmodule Samen.Marketing.CampaignRun do
+     end
  
-       row =
+     # the campaign first: whoever pauses it holds its row and then waits for no email
+-    still_sending = fn -> with {:ok, _campaign} <- running(ref, :share), do: :ok end
++    still_sending = fn -> with {:ok, _campaign} <- running(ref, nil), do: :ok end
+     Claim.take(claim(ref), id, may_go, still_sending)
+   end
+ 

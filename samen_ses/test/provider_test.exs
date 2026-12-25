@@ -403,7 +403,7 @@ defmodule SamenSes.ProviderTest do
   # capabilities/0 — no :inbound (ADR-038 §4.5 adapter split: "samen_ses ... no inbound")
 
   test "capabilities/0 declares deliverability_webhooks + tracking, NOT inbound" do
-    assert Enum.sort(Provider.capabilities()) == Enum.sort([:deliverability_webhooks, :tracking])
+    assert Enum.sort(Provider.capabilities()) == Enum.sort([:deliverability_webhooks, :tracking, :headers])
   end
 
   test "parse_inbound/3 always refuses :not_implemented (undeclared capability, honest `use` default)" do

@@ -7,8 +7,9 @@ defmodule Samen.Marketing.CampaignRun do
 
   Then the sending. For each row, `take/2` does in one transaction what decides whether an email goes: the campaign is still sending
   in this run (its row is held, so a pause waits for the transaction and comes before the next email), the row is still queued, and
-  the person may be mailed now. Only after the commit is the provider called. A row that was taken is never taken again: when the job
-  dies in between, nobody knows whether the email left, and it ends as `:interrupted` instead of leaving twice.
+  the person may be mailed now (`Samen.Marketing.Email`). Only after the commit is the provider called. A row that was taken is never
+  taken again: when the job dies in between, nobody knows whether the email left, and it ends as `:interrupted` instead of leaving
+  twice (`Samen.Delivery.Claim`).
 
   A provider's error ends the row as failed for the same reason: a time-out may have been an accepted email. Two answers say that
   nothing left, and put the row back: the provider asks to wait, or no provider is configured.
@@ -17,19 +18,15 @@ defmodule Samen.Marketing.CampaignRun do
   import Ecto.Query, only: [from: 2]
   require Ash.Query
 
-  alias Samen.Api.PiiResolution
-  alias Samen.Delivery.{Chokepoint, Message, Throttle}
-  alias Samen.Marketing.{Campaigns, Consent, Mount}
+  alias Samen.Delivery.Claim
+  alias Samen.Marketing.{Campaigns, Email, Mount}
   alias Samen.Observability.Failure
-  alias Samen.Scopes.Marketing.SendWorker
 
   # So many emails in a row that did not leave stop the campaign: the next ones would fail as well.
   @streak 10
 
   # A step ends after this many seconds, and the next one goes on.
   @budget 300
-
-  @not_configured [:adapter_unconfigured, :not_configured, :not_implemented]
 
   @type ref :: %{
           required(:mount) => Mount.t(),
@@ -52,8 +49,7 @@ defmodule Samen.Marketing.CampaignRun do
     config = Campaigns.config!()
 
     with {:ok, campaign} <- running(ref),
-         :ok <- provider(ref),
-         {:ok, content} <- content(ref, campaign) do
+         {:ok, content} <- Email.prepare(ref.mount, ref.org_id, campaign.template_id) do
       if campaign.audience_read_at,
         do: send_batch(ref, content, config),
         else: read_audience(ref, config)
@@ -90,39 +86,11 @@ defmodule Samen.Marketing.CampaignRun do
     end
   end
 
-  defp provider(ref), do: if(Chokepoint.ready?(ref.org_id, provider_opts()), do: :ok, else: {:stop, :mail_not_configured})
-
-  defp provider_opts do
-    [fallback_adapter: SendWorker.resolve_adapter(), fallback_config: SendWorker.adapter_config(), env: SendWorker.env()]
-  end
-
-  defp content(ref, campaign) do
-    case own(ref.mount.template, campaign.template_id, ref.org_id) do
-      nil -> {:stop, :template_missing}
-      template -> {:ok, %{subject: template.subject_line, html_body: template.body_html, text_body: plain(template)}}
-    end
-  end
-
   defp own(resource, id, org_id) do
     resource
     |> Ash.Query.filter(id == ^id and org_id == ^org_id)
     # authz-scope: the framework's own job; one row by id, bounded to the campaign's organization
     |> Ash.read_one!(authorize?: false)
-  end
-
-  # A provider wants a plain text beside the HTML. A template without one gets the words of its HTML.
-  defp plain(%{body_text: text, body_html: html}) do
-    if is_binary(html) and String.trim(text || "") == "", do: text(html), else: text
-  end
-
-  defp text(html) do
-    html
-    |> then(&Regex.replace(~r/<(script|style)\b.*?<\/\1\s*>/is, &1, ""))
-    |> then(&Regex.replace(~r/<br\s*\/?>|<\/(p|div|h[1-6]|li|tr)\s*>/i, &1, "\n"))
-    |> then(&Regex.replace(~r/<[^>]*>/s, &1, ""))
-    |> String.replace(["&nbsp;", "&lt;", "&gt;", "&quot;", "&#39;"], &Map.fetch!(%{"&nbsp;" => " ", "&lt;" => "<", "&gt;" => ">", "&quot;" => "\"", "&#39;" => "'"}, &1))
-    |> String.replace("&amp;", "&")
-    |> String.trim()
   end
 
   # -- the audience ---------------------------------------------------------------------------------------------------
@@ -237,10 +205,9 @@ defmodule Samen.Marketing.CampaignRun do
 
   defp send_one(ref, id, content) do
     case take(ref, id) do
-      {:ok, {:send, subscriber}} -> hand_over(ref, id, subscriber, content)
-      {:ok, :refused} -> :refused
-      # another worker has it
-      {:ok, :gone} -> :refused
+      {:ok, {:send, subscriber}} -> ref |> hand_over(id, subscriber, content) |> outcome()
+      # refused, or another worker has it
+      {:ok, _refused_or_gone} -> :refused
       {:error, :stopped} -> :stopped
       # the lists could not be read, so nobody is mailed on a guess: the row is still queued and the step is tried again
       {:error, :lists_unreadable} -> raise "the suppression list or the consent ledger could not be read"
@@ -249,117 +216,44 @@ defmodule Samen.Marketing.CampaignRun do
 
   @doc false
   # Take one email from the queue, or refuse it. Everything that decides is read here, in one transaction.
-  @spec take(ref(), String.t()) :: {:ok, {:send, Ash.Resource.Record.t()} | :refused | :gone} | {:error, :stopped | :lists_unreadable}
+  @spec take(ref(), String.t()) ::
+          {:ok, {:send, Ash.Resource.Record.t()} | {:refused, atom()} | :gone} | {:error, :stopped | :lists_unreadable}
   def take(ref, id) do
-    in_transaction(ref, fn ->
-      running!(ref, :share)
-      %{repo: repo, send: sends} = ref.mount
-
-      row =
-        repo.one(
-          from(s in sends,
-            where: s.id == ^id and s.org_id == ^ref.org_id and s.status == ^:queued and not is_nil(s.run),
-            lock: "FOR UPDATE SKIP LOCKED"
-          )
-        )
-
-      with %{} <- row,
-           {:ok, subscriber} <- mailable(ref, row.subscriber_id) do
-        write(ref, id, {:send, subscriber}, status: :sending, taken_at: now())
-      else
-        nil -> :gone
-        {:refused, reason} -> write(ref, id, :refused, status: :suppressed, reason: reason)
-        {:error, :unavailable} -> repo.rollback(:lists_unreadable)
+    may_go = fn row ->
+      case Email.mailable(ref.mount, ref.org_id, row.subscriber_id) do
+        {:ok, subscriber} -> {:send, subscriber}
+        {:refuse, reason} -> {:refuse, reason}
+        {:error, :unavailable} -> {:stop, :lists_unreadable}
       end
-    end)
-  end
-
-  # May this person be mailed now?
-  defp mailable(ref, subscriber_id) do
-    subscriber =
-      ref.mount.subscriber
-      |> Ash.Query.filter(id == ^subscriber_id and org_id == ^ref.org_id)
-      |> Ash.Query.ensure_selected([:email, :status])
-      # authz-scope: the framework's own job; one subscriber by id, bounded to the campaign's organization
-      |> Ash.read_one!(authorize?: false)
-
-    with {:ok, subscriber} <- subscribed(subscriber),
-         {:ok, false} <- on_list(ref, subscriber_id),
-         {:ok, false} <- Chokepoint.suppression(ref.org_id, subscriber_id),
-         {:ok, consent} when consent != :withdrawn <- Consent.state_result(ref.mount.consent_event, ref.org_id, subscriber_id) do
-      {:ok, subscriber}
-    else
-      {:ok, true} -> {:refused, :suppression_list}
-      {:ok, :withdrawn} -> {:refused, :consent_withdrawn}
-      other -> other
     end
+
+    # the campaign first: whoever pauses it holds its row and then waits for no email
+    still_sending = fn -> with {:ok, _campaign} <- running(ref, :share), do: :ok end
+    Claim.take(claim(ref), id, may_go, still_sending)
   end
 
-  defp subscribed(nil), do: {:refused, :subscriber_removed}
-  defp subscribed(%{status: :active} = subscriber), do: {:ok, subscriber}
-  defp subscribed(%{status: status}), do: {:refused, status}
-
-  defp on_list(ref, subscriber_id) do
-    {:ok,
-     ref.mount.repo.exists?(
-       from(l in ref.mount.suppression, where: l.org_id == ^ref.org_id and l.subscriber_id == ^subscriber_id and l.active == ^true)
-     )}
+  # The emails this campaign queued itself. One that somebody queued by hand has no run and a job of its own.
+  defp claim(ref) do
+    %{
+      repo: ref.mount.repo,
+      rows: from(s in ref.mount.send, where: s.org_id == ^ref.org_id and s.campaign_id == ^ref.campaign_id and not is_nil(s.run))
+    }
   end
 
   # The row is taken and committed. From here on it is written once more, or stays as it is.
   defp hand_over(ref, id, subscriber, content) do
-    case address(ref, subscriber) do
-      {:ok, address} -> ref |> deliver(id, subscriber, content, address) |> settle(ref, id)
-      :gone -> write(ref, id, :refused, status: :suppressed, reason: :no_address)
-      :unreadable when ref.last? -> write(ref, id, :failed, status: :failed, reason: :address_unreadable)
-      :unreadable -> back(ref, id, :unreadable)
+    case Email.hand_over(ref.mount, ref.org_id, id, subscriber, content) do
+      :no_address -> Claim.refuse(claim(ref), id, :no_address)
+      :unreadable when ref.last? -> Claim.fail(claim(ref), id, :address_unreadable)
+      :unreadable -> Claim.back(claim(ref), id, :unreadable)
+      answer -> Claim.settle(claim(ref), id, answer)
     end
   end
 
-  defp address(ref, subscriber) do
-    [resolved] = PiiResolution.resolve([subscriber], ref.mount.subscriber, %{plane: :tenant}, repo: ref.mount.repo)
-
-    case resolved.email do
-      email when is_binary(email) -> if String.trim(email) == "", do: :gone, else: {:ok, String.trim(email)}
-      nil -> :gone
-      _masked -> if Samen.Vault.vault_state(subscriber.id, ref.mount.repo) == :live, do: :unreadable, else: :gone
-    end
-  end
-
-  defp deliver(ref, id, subscriber, content, address) do
-    message = %Message{send_id: id, org_id: ref.org_id, to_subscriber_id: subscriber.id}
-    content = Map.put(content, :resolve_recipient, fn %Message{} -> {:ok, address} end)
-    Chokepoint.send(message, [content: content] ++ provider_opts())
-  rescue
-    e ->
-      Failure.report_write(:marketing_campaign_deliver, ref.org_id, e)
-      {:error, :raised}
-  end
-
-  defp settle({:ok, receipt}, ref, id) do
-    write(ref, id, :moved, status: :delivered, reason: nil, sent_at: now(), provider_message_id: provider_id(receipt))
-  end
-
-  defp settle({:error, :suppressed}, ref, id), do: write(ref, id, :refused, status: :suppressed, reason: :suppression_list)
-  defp settle({:error, reason}, ref, id) when reason in @not_configured, do: back(ref, id, :not_configured)
-
-  defp settle({:error, {:throttled, _}} = throttled, ref, id) do
-    {:snooze, seconds} = Throttle.oban_result(throttled)
-    back(ref, id, {:wait, seconds})
-  end
-
-  defp settle({:error, _reason}, ref, id), do: write(ref, id, :failed, status: :failed, reason: :provider_error)
-
-  defp provider_id(%{provider_message_id: id}) when not is_nil(id), do: to_string(id)
-  defp provider_id(_receipt), do: nil
-
-  # Nothing left, so the email is as it was before it was taken.
-  defp back(ref, id, result), do: write(ref, id, result, status: :queued, taken_at: nil)
-
-  defp write(ref, id, result, set) do
-    {1, _} = ref.mount.repo.update_all(from(s in ref.mount.send, where: s.id == ^id and s.org_id == ^ref.org_id), set: [updated_at: now()] ++ set)
-    result
-  end
+  defp outcome(:delivered), do: :moved
+  defp outcome({:refused, _reason}), do: :refused
+  defp outcome({:failed, _reason}), do: :failed
+  defp outcome({:back, back}), do: back
 
   # -- the end --------------------------------------------------------------------------------------------------------
 
@@ -371,7 +265,7 @@ defmodule Samen.Marketing.CampaignRun do
     in_transaction(ref, fn ->
       running!(ref, :update)
       repo = ref.mount.repo
-      repo.update_all(from(s in sends, where: s.status == ^:sending and s.taken_at < ^lost), set: [status: :failed, reason: :interrupted, updated_at: now()])
+      Claim.interrupted(%{repo: repo, rows: sends}, lost)
 
       cond do
         repo.exists?(from(s in sends, where: s.status == ^:sending)) -> :wait

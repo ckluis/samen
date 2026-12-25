@@ -106,7 +106,25 @@ that failed on its last attempt. What is queued then stays queued, and `:continu
 **What the page says.** `Samen.Marketing.Campaigns.progress/2` counts the rows; nothing keeps a counter of its own. A run is stuck when no job is left
 for it, or when nothing has moved for ten minutes although a job should be at work.
 
-**Limits.** The rate is per campaign and holds within one job; two campaigns at the same time have it each. One email to one person
-(`Samen.Web.Marketing.Reads.enqueue_send/3`, `SendWorker`) keeps the semantics of §3. `scheduled_at` stays a plan.
+**Limits.** The rate is per campaign and holds within one job; two campaigns at the same time have it each. `scheduled_at` stays a plan.
 
-Tests: `samen_core/test/marketing/`, `samen_web/test/samen/web/campaign_send_page_test.exs`.
+**One way for every marketing email.** `Samen.Marketing.Email` makes and hands over the email of a campaign and a single one
+(`Samen.Web.Marketing.Reads.enqueue_send/3`, `SendWorker`); `Samen.Delivery.Claim` is the claim before the call, for any table with the states of
+`Send`. A single email differs from §3 in this: an error of the adapter ends it as `:failed` and is not retried, for the reason above. Without a
+configured provider it is `:blocked` and is tried again.
+
+**Unsubscribing.** Each email has its own link, in the text, in the HTML and in `List-Unsubscribe` with `List-Unsubscribe-Post` (RFC 8058). The token
+holds the ids of the organisation, the subscriber and the email and an HMAC over them and the domain, with a key derived from the key store's system
+key under a label of its own; it never expires, because an old email must still be able to stop the next one. `GET` asks, `POST` acts, without a session: the holder of a link can only stop emails. The status, the withdrawal in the
+ledger and the suppression entry are one transaction, and what cannot be written is a `503`. The path is config per Marketing domain, because the
+kernel knows no routes.
+
+**The sender.** `from_address` of a template is used when it is the provider's own or is listed for the organisation
+(`Samen.Delivery.Senders`). The list is the operator's: only they know what the provider has verified. Any other address refuses the email instead of
+falling back to another sender.
+
+**Before the first email.** Each step asks for a provider that carries headers (capability `:headers`), a template that is there and switched on, a
+working link and a verified sender, and ends the campaign with the reason when one is missing.
+
+Tests: `samen_core/test/marketing/`, `samen_core/test/delivery/senders_test.exs`, `samen_web/test/samen/web/campaign_send_page_test.exs`,
+`samen_web/test/samen/web/unsubscribe_page_test.exs`.

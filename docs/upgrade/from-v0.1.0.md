@@ -74,6 +74,7 @@ steps, in order:
 - **D55** Workflows that start or wait on a change of a record — The person chooses which resources send events; the agent writes the list into the config, compiles the app again and changes the calls of step 4.
 - **D57** Workflows in an app that has none — The agent runs the generator and tests the migration in development; the person decides whether the app gets workflows and applies the migration to the production database before the new release starts.
 - **D58** An escalation in a workflow is a wait and a notice — The agent reviews code that builds workflows; the person reads the list the dry run prints, converts, and tells the authors what changes.
+- **D60** Marketing emails: a link to unsubscribe, verified senders, one way to send — The agent mounts the route, writes the config and changes the calls and tests; the person has the senders verified with the mail provider and says which organization uses which, lets the queue run empty before the new release starts, and opens a link on the running deployment.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -3251,6 +3252,58 @@ Find it: `rg -n '"escalate"|:escalate|fired for' lib test priv`
 
 **Check.** `mix samen.automation.convert` prints no line that begins with `escalation`, and the page of a run that waits shows its time.
 
+### D60. Marketing emails: a link to unsubscribe, verified senders, one way to send
+
+**Operator part.** The agent mounts the route, writes the config and changes the calls and tests; the person has the senders verified with the mail provider and says which organization uses which, lets the queue run empty before the new release starts, and opens a link on the running deployment.
+
+**When this applies.** Your app mounts the Marketing scope: `rg -n 'use Samen.Scopes.Marketing' lib`. Do D46 first.
+
+1. Mount the page that the link in an email opens, in a scope of your router without a pipeline: a mail program posts there without a session.
+
+       scope "/" do
+         samen_unsubscribe_routes(MyApp.Marketing)
+       end
+
+   Name its path in `config/config.exs`, with the prefix of the scope if it has one:
+
+       config :samen_core, Samen.Marketing.Unsubscribe, paths: %{MyApp.Marketing => "/unsubscribe"}
+
+   The address before it is the one of the sign-in emails, `config :samen_core, Samen.Delivery.AuthMailer, base_url: "https://" <> host` (B16).
+   It has to be `https`. Without the path or the address no marketing email leaves, and a campaign says so.
+2. The mail provider has to put headers into an email. `samen_postmark`, `samen_resend` and `samen_ses` do. An adapter of your own sends
+   `config[:headers]`, a list of `{name, value}`, and `config[:from]` when it is there, and says so:
+
+       def capabilities, do: [:headers]
+
+3. A template with a `from_address` is sent from that address when it is the provider's own `from`, or when you list it for the organization:
+
+       config :samen_core, Samen.Delivery.Senders,
+         verified: %{"<org id>" => ["news@acme.example", "@letters.acme.example"]}
+
+   An entry is an address or a domain with `@` before it. The person lists only what the mail provider has verified and what belongs to that
+   organization; the addresses in use: `SELECT DISTINCT xxx_org_id, xxx_from_address FROM xxx_template` with the names of your `Template` table.
+   With any other address a campaign stops and says so. A template without one uses the provider's.
+4. A template may say where the link stands: `{{unsubscribe_url}}` in its text or HTML. Without it the link is added at the end.
+5. `Samen.Scopes.Marketing.SendWorker` sends a row that exists, once, and needs the name of the Marketing domain in its job. Code of yours that makes
+   such a job calls `SendWorker.queue(send, org_id)` in the transaction that creates the row; code that calls
+   `Samen.Web.Marketing.Reads.enqueue_send/3` has nothing to change and handles one more answer, `{:error, :not_queued}`. The settings
+   `:marketing_send_module` and `:marketing_repo` are not read any more. A test that runs the worker expects `{:cancel, reason}` for an email that is
+   refused or failed: it is not tried again, because an error may have been an accepted email.
+   Find them: `rg -n 'SendWorker|marketing_send_module|marketing_repo' lib config test`
+6. Before the new release starts, the person stops new single emails and lets the queue run empty. This counts what is left:
+
+       SELECT count(*) FROM oban_jobs WHERE worker = 'Samen.Scopes.Marketing.SendWorker' AND state NOT IN ('completed', 'cancelled', 'discarded');
+
+   A job of the earlier release that is still there is cancelled and sends nothing; its row stays queued.
+   Before going back to the earlier release, do the same: stop new single emails and go back when the count is 0. The earlier release sends whatever
+   job it finds and does not look at the row, so a job that is left could send its email again.
+
+**Check.** The person sends a campaign to an address of their own and opens the link in the email: the page asks, and nothing has changed yet. The
+button unsubscribes: the subscriber is `unsubscribed` and on the suppression list, and a second campaign counts the person as refused.
+
+Why: people stop these emails with one click, in the email or in their mail program, and mail providers ask bulk senders for it (RFC 8058). If
+skipped: campaigns stop with the reason that the page to unsubscribe is not set up. (CHANGELOG: "Added: a marketing email has a link to unsubscribe")
+
 ### D70. The framework describes more of its tables
 
 **When this applies.** Your app has a `schema.dict.json` and mounts Primitives, Tags, Views, Locations, Calendar, Analytics, Billing, Support,
@@ -3603,6 +3656,8 @@ D55 (events) comes from the build, not from the upgrade test: `samen_core/test/a
 D56 (who reads, and who sends) comes from the build, not from the upgrade test: `samen_core/test/suite_read_rights_test.exs`, `samen_web/test/samen/web/suite_read_rights_pages_test.exs` and the behaviour tests of demo. No upgraded app was run through it.
 
 D58 (escalations) comes from the build, not from the upgrade test: `samen_core/test/automation/escalation_steps_test.exs` stores a workflow as the release before did, converts it, runs it and reads it with that release's own reader.
+
+D60 (unsubscribing, senders, one way to send) comes from the build, not from the upgrade test: `samen_core/test/marketing/`, `samen_core/test/delivery/senders_test.exs`, `samen_web/test/samen/web/unsubscribe_page_test.exs`, and the route test of driftwood and pawchart. The requests to Postmark, Resend and SES are checked up to the transport; no email left through a real provider, and no upgraded app was run through it.
 
 D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries became shorter by 402, 536 and 490. The rehearsal compiles both apps with it.
 

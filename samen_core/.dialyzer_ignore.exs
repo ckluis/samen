@@ -18,7 +18,6 @@
   {"lib/samen/erasure.ex", :pattern_match_cov},
   {"lib/samen/mailbox/sync.ex", :pattern_match_cov},
   {"lib/samen/pii/info.ex", :pattern_match_cov},
-  {"lib/samen/scopes/marketing/send_worker.ex", :pattern_match_cov},
   {"lib/samen/transformers/materialize_pii.ex", :pattern_match_cov},
 
   # ── S3 Object Lock anchor: with the anchor disabled, read_head/1 and list_heads/0 RAISE a

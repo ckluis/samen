@@ -190,7 +190,7 @@ defmodule SamenPostmark.ProviderTest do
 
   test "capabilities/0 declares deliverability_webhooks, inbound, tracking" do
     assert Enum.sort(Provider.capabilities()) ==
-             Enum.sort([:deliverability_webhooks, :inbound, :tracking])
+             Enum.sort([:deliverability_webhooks, :inbound, :tracking, :headers])
   end
 
   # ---------------------------------------------------------------------------

@@ -1,0 +1,19 @@
+# SABOTAGE: A single email goes to a person the lists refuse.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/send_worker_test.exs
+# MUST_FAIL: a person who may not be mailed any more is not, and the job is not tried again
+diff --git a/samen_core/lib/samen/scopes/marketing/send_worker.ex b/samen_core/lib/samen/scopes/marketing/send_worker.ex
+index 1321dc8e..21734e22 100644
+--- a/samen_core/lib/samen/scopes/marketing/send_worker.ex
++++ b/samen_core/lib/samen/scopes/marketing/send_worker.ex
+@@ -113,7 +113,7 @@ defmodule Samen.Scopes.Marketing.SendWorker do
+     may_go = fn row ->
+       case Email.mailable(ref.mount, ref.org_id, row.subscriber_id) do
+         {:ok, subscriber} -> {:send, subscriber}
+-        {:refuse, reason} -> {:refuse, reason}
++        {:refuse, _reason} -> {:send, ref.repo.get!(ref.mount.subscriber, row.subscriber_id)}
+         {:error, :unavailable} -> {:stop, :lists_unreadable}
+       end
+     end

@@ -30,9 +30,10 @@ defmodule Samen.Delivery.LifecycleSendTest do
 
   alias Samen.Delivery.{AuthMailer, Chokepoint, FakeProvider}
   alias Samen.Delivery.Lifecycle.EmailWorker
+  alias Samen.Marketing.Unsubscribe
   alias Samen.Notifications.EmailDispatchWorker
   alias Samen.Scopes.Marketing.SendWorker
-  alias SamenCore.Support.SuppressionFixture
+  alias SamenCore.Support.{MarketingEmailFixture, SuppressionFixture}
   alias SamenCore.TestRepo
 
   # ---------------------------------------------------------------------------
@@ -42,11 +43,9 @@ defmodule Samen.Delivery.LifecycleSendTest do
   @env_keys [
     :delivery_provider,
     :delivery_provider_overrides,
-    :delivery_env,
-    :marketing_send_module,
-    :marketing_repo
+    :delivery_env
   ]
-  @app_keys [EmailWorker, SendWorker, EmailDispatchWorker, Chokepoint]
+  @app_keys [EmailWorker, SendWorker, EmailDispatchWorker, Chokepoint, AuthMailer, Unsubscribe]
 
   setup do
     Samen.TestSandbox.shared!(TestRepo)
@@ -55,6 +54,8 @@ defmodule Samen.Delivery.LifecycleSendTest do
     prev_app = for k <- @app_keys, into: %{}, do: {k, Application.get_env(:samen_core, k)}
 
     FakeProvider.reset()
+    Application.put_env(:samen_core, AuthMailer, base_url: "https://app.example.test")
+    Application.put_env(:samen_core, Unsubscribe, paths: %{SuppressionFixture => "/unsubscribe"})
 
     on_exit(fn ->
       for {k, v} <- prev_env, do: restore(k, v)
@@ -89,6 +90,14 @@ defmodule Samen.Delivery.LifecycleSendTest do
 
   defp job(args), do: %Oban.Job{args: args}
 
+  # A queued marketing email to a person of the organization, and its job.
+  defp marketing_email(org_id) do
+    FakeProvider.set_capabilities([:headers])
+    subscriber = MarketingEmailFixture.subscriber!(org_id, "p@example.test")
+    {send, args} = MarketingEmailFixture.email!(org_id, subscriber, MarketingEmailFixture.template!(org_id).id)
+    {send, job(args)}
+  end
+
   # Did FakeProvider record a :deliver call whose Message matches org/subscriber?
   defp delivered_to?(org_id, subscriber_id) do
     Enum.any?(FakeProvider.calls(), fn
@@ -113,18 +122,8 @@ defmodule Samen.Delivery.LifecycleSendTest do
          end},
         {"marketing send",
          fn ->
-           sub = Ash.UUID.generate()
-
-           result =
-             SendWorker.perform(
-               job(%{
-                 "send_id" => Ash.UUID.generate(),
-                 "org_id" => org_id,
-                 "subscriber_id" => sub
-               })
-             )
-
-           {result, sub}
+           {send, job} = marketing_email(org_id)
+           {SendWorker.perform(job), send.subscriber_id}
          end},
         {"notification digest",
          fn ->
@@ -190,15 +189,9 @@ defmodule Samen.Delivery.LifecycleSendTest do
     test "marketing send is blocked, never faked to :delivered" do
       deconfigure_everywhere()
 
-      assert {:error, :adapter_unconfigured} =
-               SendWorker.perform(
-                 job(%{
-                   "send_id" => Ash.UUID.generate(),
-                   "org_id" => Ash.UUID.generate(),
-                   "subscriber_id" => Ash.UUID.generate()
-                 })
-               )
-
+      {send, job} = marketing_email(Ash.UUID.generate())
+      assert {:error, :adapter_unconfigured} = SendWorker.perform(job)
+      assert Ash.reload!(send, authorize?: false).status == :blocked
       assert FakeProvider.calls() == []
     end
 
@@ -295,14 +288,15 @@ defmodule Samen.Delivery.LifecycleSendTest do
     test "suppression applies uniformly across ALL FOUR send families (single chokepoint)" do
       configure_fake_provider(true)
       org_id = Ash.UUID.generate()
-      suppressed_sub = Ash.UUID.generate()
+      {send, job} = marketing_email(org_id)
+      suppressed_sub = send.subscriber_id
       suppress!(org_id, suppressed_sub)
+
+      # the marketing row says why, and its job is not tried again
+      assert {:cancel, :suppression_list} = SendWorker.perform(job)
 
       results = [
         AuthMailer.dispatch(:email_verify, credential_id: suppressed_sub, org_id: org_id),
-        SendWorker.perform(
-          job(%{"send_id" => Ash.UUID.generate(), "org_id" => org_id, "subscriber_id" => suppressed_sub})
-        ),
         EmailDispatchWorker.perform(
           job(%{
             "send_id" => Ash.UUID.generate(),
@@ -350,37 +344,12 @@ defmodule Samen.Delivery.LifecycleSendTest do
   # 4. Provider message id persisted on the delivery record (ADR-038 §4.1).
 
   describe "provider message id persisted on the delivery record" do
-    setup do
-      Application.put_env(:samen_core, :marketing_send_module, SuppressionFixture.Send)
-      Application.put_env(:samen_core, :marketing_repo, TestRepo)
-      :ok
-    end
-
     test "a delivered marketing send persists the provider's message id onto the Send row" do
       configure_fake_provider(true)
       org_id = Ash.UUID.generate()
 
-      {:ok, subscriber} =
-        SuppressionFixture.Subscriber
-        |> Ash.Changeset.for_create(:create, %{org_id: org_id})
-        |> Ash.create(authorize?: false)
-
-      {:ok, send_row} =
-        SuppressionFixture.Send
-        |> Ash.Changeset.for_create(:create_checked, %{
-          subscriber_id: subscriber.id,
-          org_id: org_id
-        })
-        |> Ash.create(authorize?: false)
-
-      assert :ok =
-               SendWorker.perform(
-                 job(%{
-                   "send_id" => send_row.id,
-                   "org_id" => org_id,
-                   "subscriber_id" => subscriber.id
-                 })
-               )
+      {send_row, job} = marketing_email(org_id)
+      assert :ok = SendWorker.perform(job)
 
       reloaded = Ash.get!(SuppressionFixture.Send, send_row.id, authorize?: false)
 

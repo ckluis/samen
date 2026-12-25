@@ -371,7 +371,7 @@ defmodule Demo.AiGroundingCatalogTest do
     assert text.(MarketingScope.Subscriber, "status") =~ "A campaign is sent to active subscribers only"
     assert_witness!(web <> "marketing_render_test.exs", "send_to_subscribers surfaces per-recipient refusal for a mixed batch (active queued, suppressed refused)")
     assert text.(MarketingScope.Send, "status") =~ "delivered only when the mail provider accepted it, and blocked when no provider is set up"
-    assert_witness!(core <> "delivery_provider_test.exs", "RP-D2: adapter {:error, reason} → perform returns {:error, reason}, provably NOT delivered")
+    assert_witness!(core <> "delivery_provider_test.exs", "RP-D2: adapter {:error, reason} → the row is :failed, provably NOT delivered")
     assert_witness!(core <> "delivery_provider_test.exs", "RP-D1: nil adapter in a non-:test env is BLOCKED, never delivered")
     assert table.(MarketingScope.ConsentEvent)["description"] =~ "stay after an erasure"
     assert_witness!("demo/test/marketing_consent_ledger_test.exs", "a withdrawn verdict + subject_hash survive a subject crypto-shred")

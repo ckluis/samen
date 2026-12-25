@@ -4,16 +4,16 @@
 # APP: samen_core
 # TEST_FILES: test/marketing/campaign_run_test.exs
 # MUST_FAIL: an email the provider refuses is failed and not repeated
-diff --git a/samen_core/lib/samen/marketing/campaign_run.ex b/samen_core/lib/samen/marketing/campaign_run.ex
-index 67b39922..567aee3c 100644
---- a/samen_core/lib/samen/marketing/campaign_run.ex
-+++ b/samen_core/lib/samen/marketing/campaign_run.ex
-@@ -349,7 +349,7 @@ defmodule Samen.Marketing.CampaignRun do
-     back(ref, id, {:wait, seconds})
+diff --git a/samen_core/lib/samen/delivery/claim.ex b/samen_core/lib/samen/delivery/claim.ex
+index c3687fbe..755d67f5 100644
+--- a/samen_core/lib/samen/delivery/claim.ex
++++ b/samen_core/lib/samen/delivery/claim.ex
+@@ -75,7 +75,7 @@ defmodule Samen.Delivery.Claim do
+     back(spec, id, {:wait, seconds})
    end
  
--  defp settle({:error, _reason}, ref, id), do: write(ref, id, :failed, status: :failed, reason: :provider_error)
-+  defp settle({:error, _reason}, ref, id), do: back(ref, id, :failed)
+-  def settle(spec, id, {:error, _reason}), do: fail(spec, id, :provider_error)
++  def settle(spec, id, {:error, _reason}), do: back(spec, id, :not_configured)
  
-   defp provider_id(%{provider_message_id: id}) when not is_nil(id), do: to_string(id)
-   defp provider_id(_receipt), do: nil
+   @doc "End a row as refused: the person may not be mailed."
+   @spec refuse(spec(), String.t(), atom()) :: {:refused, atom()}

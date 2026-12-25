@@ -1,0 +1,19 @@
+# SABOTAGE: A provider that cannot carry headers is used for a campaign.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/campaign_run_test.exs
+# MUST_FAIL: a campaign that cannot send as it should stops before the first email, says why, and goes on once that is put right
+diff --git a/samen_core/lib/samen/marketing/email.ex b/samen_core/lib/samen/marketing/email.ex
+index 8213163b..eb59ec4d 100644
+--- a/samen_core/lib/samen/marketing/email.ex
++++ b/samen_core/lib/samen/marketing/email.ex
+@@ -45,7 +45,7 @@ defmodule Samen.Marketing.Email do
+   @spec ready(module(), String.t(), map(), keyword()) :: {:ok, map()} | {:stop, atom()}
+   def ready(domain, org_id, sender, provider \\ provider_opts()) do
+     with {:ok, adapter, config} <- provider(org_id, provider),
+-         :ok <- headers(adapter),
++         _ <- headers(adapter),
+          {:ok, _base} <- Unsubscribe.base(domain),
+          {:ok, from} <- Senders.sender(org_id, sender, config) do
+       {:ok, if(from, do: %{from: from}, else: %{})}

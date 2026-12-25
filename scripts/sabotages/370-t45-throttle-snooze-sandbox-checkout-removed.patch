@@ -6,7 +6,7 @@
 # reproducing the exact state `throttle_snooze_test.exs` was in before this PR
 # (a write that is NOT sandbox-isolated for this process).
 #
-# With the checkout weakened this way, the worker's blocked-audit write is
+# With the checkout weakened this way, the test's audit write is
 # genuinely, immediately committed — visible to the test's own INDEPENDENT
 # reader connection (a separate Postgres session, via `Task.async`) while the
 # test is still running, instead of staying invisible inside a still-open
@@ -16,20 +16,21 @@
 #
 # NOT TOUCHED: the reader Task's own `sandbox: false` checkout (it must be
 # unsandboxed to see genuinely-committed data at all — that one is correct as
-# shipped), the worker call, the stub adapter, and every other test file.
+# shipped), the audit write, and every other test file.
 #
 # APP: samen_core
 # TEST_FILES: test/delivery/throttle_snooze_isolation_test.exs
 # MUST_FAIL: a blocked-audit write never survives this test
 diff --git a/samen_core/test/delivery/throttle_snooze_isolation_test.exs b/samen_core/test/delivery/throttle_snooze_isolation_test.exs
+index 4dbf1db1..23f80f37 100644
 --- a/samen_core/test/delivery/throttle_snooze_isolation_test.exs
 +++ b/samen_core/test/delivery/throttle_snooze_isolation_test.exs
-@@ -102,7 +102,7 @@ defmodule Samen.Delivery.ThrottleSnoozeIsolationTest do
-   end
-
+@@ -52,7 +52,7 @@ defmodule Samen.Delivery.ThrottleSnoozeIsolationTest do
+   alias SamenCore.TestRepo
+ 
    test "a blocked-audit write never survives this test — no non-UUID aud_subject_id row leaks (issue #45)" do
 -    :ok = Ecto.Adapters.SQL.Sandbox.checkout(TestRepo)
 +    :ok = Ecto.Adapters.SQL.Sandbox.checkout(TestRepo, sandbox: false)
-
+ 
      subject_id = "iso-#{System.unique_integer([:positive])}"
-
+ 
