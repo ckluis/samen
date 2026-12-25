@@ -16,9 +16,9 @@ defmodule Demo.CrmScopePolicyMatrixTest do
   use ExUnitProperties
 
   # Activity removed (ADR-041 §5, ruling M5) — migrated into the canonical Work-scope
-  # Task (`Demo.WorkScope.Task`); the cross-org red paths below move to the Task anchor.
+  # Task (`Samen.Scopes.Work.Task`); the cross-org red paths below move to the Task anchor.
   alias Demo.CrmScope.{Company, Person, Pipeline, Opportunity, Attachment}
-  alias Demo.WorkScope.Task
+  alias Samen.Scopes.Work.Task
   alias Samen.Scopes.Identity.{Org, User}
 
   # --- helpers ---------------------------------------------------------------

@@ -16,7 +16,7 @@ config :ex_money, auto_start_exchange_rate_service: false
 # It uses samen_core as a path dep and exercises EVERY T1 feature.
 config :demo,
   ecto_repos: [Demo.Repo],
-  ash_domains: [Demo.Crm, Samen.Scopes.Identity, Demo.CrmScope, Demo.BillingScope, Demo.MarketingScope, Demo.CmsScope, Demo.SupportScope, Demo.WorkScope, Demo.CalendarScope, Demo.DocsScope, Demo.Tags, Demo.LocationsScope, Demo.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Demo.Analytics, Demo.Aggregate]
+  ash_domains: [Demo.Crm, Samen.Scopes.Identity, Demo.CrmScope, Demo.BillingScope, Demo.MarketingScope, Demo.CmsScope, Demo.SupportScope, Samen.Scopes.Work, Samen.Scopes.Calendar, Samen.Scopes.Docs, Samen.Scopes.Tags, Samen.Scopes.Locations, Demo.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Samen.Scopes.Analytics, Demo.Aggregate]
 
 # samen_core verifiers (C1/C2/C3/C4/C5) discover domains from
 # :samen_core :host_domains. Register the demo's domains here so the
@@ -26,7 +26,7 @@ config :demo,
 # (T3.6), the Primitives scope (T3.7 — resources catalogued in HOST's
 # catalog, scanned by host's UNCHANGED verifiers, per ADR-004), and the
 # SalesOps scope (F6+F7, T48 — Vendor + Lead, converting into Demo.CrmScope).
-config :samen_core, :host_domains, [Demo.Crm, Samen.Scopes.Identity, Demo.CrmScope, Demo.BillingScope, Demo.MarketingScope, Demo.CmsScope, Demo.SupportScope, Demo.WorkScope, Demo.CalendarScope, Demo.DocsScope, Demo.Tags, Demo.LocationsScope, Demo.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Demo.Analytics, Demo.Aggregate]
+config :samen_core, :host_domains, [Demo.Crm, Samen.Scopes.Identity, Demo.CrmScope, Demo.BillingScope, Demo.MarketingScope, Demo.CmsScope, Demo.SupportScope, Samen.Scopes.Work, Samen.Scopes.Calendar, Samen.Scopes.Docs, Samen.Scopes.Tags, Samen.Scopes.Locations, Demo.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Samen.Scopes.Analytics, Demo.Aggregate]
 
 # ADR-058: the tables of Identity, Primitives and Approvals came from this app's own mounts, and keep their names. This map says which of the
 # framework's resources has which abbrev; a router or a stored name that says `Demo.PrimitivesScope` still means the suite.
@@ -43,13 +43,21 @@ config :samen_core, Samen.Scopes.Primitives,
   adopted_from: Demo.PrimitivesScope,
   prefixes: [notification: "pnt", notification_preference: "npr", file: "pfl", search_index: "psh", webhook: "pwh", feature_flag: "pff"]
 
+# The records any app keeps: the tables came from mounts of this app too.
+config :samen_core, Samen.Scopes.Work, adopted_from: Demo.WorkScope, prefixes: [project: "wpj", task: "wtk"]
+config :samen_core, Samen.Scopes.Calendar, adopted_from: Demo.CalendarScope, prefixes: [event: "dce"]
+config :samen_core, Samen.Scopes.Docs, adopted_from: Demo.DocsScope, prefixes: [doc: "ddd", note: "ddn"]
+config :samen_core, Samen.Scopes.Tags, adopted_from: Demo.Tags, prefixes: [tag: "dtt", tagging: "tdt"]
+config :samen_core, Samen.Scopes.Locations, adopted_from: Demo.LocationsScope, prefixes: [location: "dll"]
+config :samen_core, Samen.Scopes.Analytics, adopted_from: Demo.Analytics, prefixes: [product_event: "pae"]
+
 config :samen_core, Samen.Scopes.Approvals, adopted_from: Demo.Approvals, prefixes: [approval: "daa"]
 
 # WS-B / Phase B7 (ADR-021): wire the product-analytics capture seam.
 #   * `Samen.Analytics.track/1` writes into the DEMO's `pae` ledger;
 #   * every feature-flag variant assignment (design §3.4) flows to `track/1` via the
 #     configured emitter — zero call-site changes (B5/B6 seam → B7 sink).
-config :samen_core, Samen.Analytics, product_event_resource: Demo.Analytics.ProductEvent
+config :samen_core, Samen.Analytics, product_event_resource: Samen.Scopes.Analytics.ProductEvent
 config :samen_core, Samen.FeatureFlags, emit: {Samen.Analytics, :track}
 
 # T3.6 SLA breach detection: configure the ticket resource for the Oban cron.
@@ -62,7 +70,7 @@ config :samen_core, :support_sla_ticket_abbrev, "stk"
 # host's `Tags.Tagging` module. Without this entry, `add_tag` against a Ticket
 # would fall through to the retired array-attribute seam and honestly no-op
 # with `{:error, :no_tag_surface}` (Ticket dropped its `tags` column, T46).
-config :samen_core, :tags_scope_resources, %{Demo.SupportScope.Ticket => Demo.Tags.Tagging}
+config :samen_core, :tags_scope_resources, %{Demo.SupportScope.Ticket => Samen.Scopes.Tags.Tagging}
 
 # WS-A A4/A5 / ADR-035 §5 A10 — the kernel notification ENGINE wired to the demo's
 # mounted Primitives resources (the ADR-014 SendWorker config convention: the kernel

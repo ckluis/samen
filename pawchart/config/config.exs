@@ -22,18 +22,18 @@ config :pawchart,
     PawChart.Crm,
     PawChart.Billing,
     PawChart.Support,
-    PawChart.Work,
-    PawChart.Calendar,
-    PawChart.Docs,
-    PawChart.Tags,
-    PawChart.Locations,
+    Samen.Scopes.Work,
+    Samen.Scopes.Calendar,
+    Samen.Scopes.Docs,
+    Samen.Scopes.Tags,
+    Samen.Scopes.Locations,
     PawChart.SalesOps,
     PawChart.Marketing,
     PawChart.Clinic,
     PawChart.Aggregate,
     Samen.Scopes.Primitives,
     Samen.Scopes.Identity,
-    PawChart.Analytics,
+    Samen.Scopes.Analytics,
     # T157 — the ADR-010 OPERATOR namespace (a second Billing+Support mount over the
     # SaaS's OWN book of business: what the clinic ACCOUNTS pay + the desk); the accounts and their people are Identity's.
     PawChart.Operator,
@@ -49,18 +49,18 @@ config :samen_core, :host_domains, [
   PawChart.Crm,
   PawChart.Billing,
   PawChart.Support,
-  PawChart.Work,
-  PawChart.Calendar,
-  PawChart.Docs,
-  PawChart.Tags,
-  PawChart.Locations,
+  Samen.Scopes.Work,
+  Samen.Scopes.Calendar,
+  Samen.Scopes.Docs,
+  Samen.Scopes.Tags,
+  Samen.Scopes.Locations,
   PawChart.SalesOps,
   PawChart.Marketing,
   PawChart.Clinic,
   PawChart.Aggregate,
   Samen.Scopes.Primitives,
   Samen.Scopes.Identity,
-  PawChart.Analytics,
+  Samen.Scopes.Analytics,
   # T157 — register the operator namespace so the verifier gate scans its mounted
   # Identity/Billing/Support resources (catalog_parity / prefixes / pii_* / vault parity).
   PawChart.Operator,
@@ -73,6 +73,14 @@ config :samen_core, :host_domains, [
 config :samen_core, Samen.Scopes.Primitives,
   adopted_from: PawChart.Primitives,
   prefixes: [notification: "vnt", notification_preference: "vnp", file: "vfl", search_index: "vsh", webhook: "vwh", feature_flag: "vff"]
+
+# The records any app keeps: the tables came from mounts of this app too.
+config :samen_core, Samen.Scopes.Work, adopted_from: PawChart.Work, prefixes: [project: "pwp", task: "pwt"]
+config :samen_core, Samen.Scopes.Calendar, adopted_from: PawChart.Calendar, prefixes: [event: "pce"]
+config :samen_core, Samen.Scopes.Docs, adopted_from: PawChart.Docs, prefixes: [doc: "pdd", note: "pdn"]
+config :samen_core, Samen.Scopes.Tags, adopted_from: PawChart.Tags, prefixes: [tag: "ptt", tagging: "tpt"]
+config :samen_core, Samen.Scopes.Locations, adopted_from: PawChart.Locations, prefixes: [location: "pll"]
+config :samen_core, Samen.Scopes.Analytics, adopted_from: PawChart.Analytics, prefixes: [product_event: "vae"]
 
 # Identity too: its tables came from the mount in `PawChart.Operator`, which keeps Billing and Support. The router, the auth gate and the
 # operator's authority go on naming `PawChart.Operator`; for a resource of Identity it means the framework's.
@@ -148,7 +156,7 @@ config :samen_web, Samen.Web.Notifications.PubSubBroadcaster, pubsub: PawChart.P
 # WS-B B9 (AC-X1) — the product-analytics capture emitter (ADR-021):
 #   * `Samen.Analytics.track/1` writes into PawChart's `vae` ledger;
 #   * every flag-variant assignment (ADR-020 §3.4 seam) flows to `track/1`.
-config :samen_core, Samen.Analytics, product_event_resource: PawChart.Analytics.ProductEvent
+config :samen_core, Samen.Analytics, product_event_resource: Samen.Scopes.Analytics.ProductEvent
 config :samen_core, Samen.FeatureFlags, emit: {Samen.Analytics, :track}
 
 # WS-B B9 (AC-X1) — the DOMAIN-SOURCED operator-cockpit rollups (ADR-018/021), the

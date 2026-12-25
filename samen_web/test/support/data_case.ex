@@ -25,6 +25,13 @@ defmodule Samen.WebTest.DataCase do
     :ok
   end
 
+  @doc "For this test the app does not list the framework's `suites`: a scope it does not have (`:host_domains`)."
+  def without_suites!(suites) do
+    before = Application.fetch_env!(:samen_core, :host_domains)
+    Application.put_env(:samen_core, :host_domains, before -- suites)
+    ExUnit.Callbacks.on_exit(fn -> Application.put_env(:samen_core, :host_domains, before) end)
+  end
+
   @doc """
   Make the named reads fail through the REAL failure path (`Samen.Web.Reads.Guard`'s test
   seam — compiled into samen_web's own test env only). `names` is a list of read names (the
@@ -203,6 +210,7 @@ defmodule Samen.WebTest.DataCase do
   defp namespace(:crm), do: Samen.WebTest.Crm
   defp namespace(:billing), do: Samen.WebTest.Billing
   defp namespace(:support), do: Samen.WebTest.Support
+  # a mount that names the domain the scope had before the framework took it over serves the suite
   defp namespace(:work), do: Samen.WebTest.Work
   defp namespace(:marketing), do: Samen.WebTest.Marketing
   defp namespace(:notifications), do: Samen.WebTest.Primitives

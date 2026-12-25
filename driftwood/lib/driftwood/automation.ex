@@ -1,8 +1,8 @@
 defmodule Driftwood.Automation do
   @moduledoc """
   Driftwood's Automation domain — mounted from the samen_core Automation scope
-  blueprint (ADR-039 §3.1; T39/T118), exactly as `Driftwood.Calendar` mounts the
-  Calendar scope. The FIRST vertical adoption of `Samen.Scopes.Automation` (no
+  blueprint (ADR-039 §3.1; T39/T118), exactly as `Driftwood.Crm` mounts the
+  CRM scope. The FIRST vertical adoption of `Samen.Scopes.Automation` (no
   host currently dogfoods the E1 engine — T39's engine substrate is confirmed but
   was never wired into a real host router until T118's builder LiveView needed a
   real browser-real proof).
@@ -50,7 +50,7 @@ defmodule Driftwood.Automation do
   refused by the allocator. Driftwood took fresh, explicitly-reserved abbrevs
   (`mix samen.abbrev.reserve --host driftwood --owner Driftwood.Automation.Workflow
   --abbrev dwf`, and so on for reminder/escalation/run/transition) — the SAME "d"-prefixed
-  fresh-abbrev convention `Driftwood.SalesOps`/`Driftwood.Work` already use.
+  fresh-abbrev convention `Driftwood.SalesOps` already uses.
   """
   use Ash.Domain, validate_config_inclusion?: false
 

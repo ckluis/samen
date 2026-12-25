@@ -1,8 +1,7 @@
 defmodule Driftwood.SalesOps do
   @moduledoc """
   Driftwood's SalesOps domain — mounted from the samen_core SalesOps scope
-  blueprint (ADR-004; F6+F7, T48), exactly as `Driftwood.Docs`/`Driftwood.Tags`/
-  `Driftwood.Locations` mount their scopes.
+  blueprint (ADR-004; F6+F7, T48), exactly as `Driftwood.Crm` mounts its scope.
 
   One `use Samen.Scopes.SalesOps` expands into two host-owned resources:
 

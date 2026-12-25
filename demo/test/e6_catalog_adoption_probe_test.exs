@@ -10,11 +10,11 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
   ## What is scanned, and why
 
   This probe walks `Samen.Catalog.resource_modules/1` over the EIGHT domains ADR-040
-  §5.9's table actually classifies and demo mounts: `Demo.Analytics`,
+  §5.9's table actually classifies and demo mounts: `Samen.Scopes.Analytics`,
   `Demo.BillingScope`, `Demo.CmsScope`, `Demo.CrmScope`, `Samen.Scopes.Identity`,
   `Demo.MarketingScope`, `Samen.Scopes.Primitives`, `Demo.SupportScope`. Demo mounts
-  several OTHER scopes too (`Demo.Crm` legacy, `Demo.WorkScope`, `Demo.CalendarScope`,
-  `Demo.DocsScope`, `Demo.Tags`, `Demo.LocationsScope`, `Demo.SalesOps`,
+  several OTHER scopes too (`Demo.Crm` legacy, `Samen.Scopes.Work`, `Samen.Scopes.Calendar`,
+  `Samen.Scopes.Docs`, `Samen.Scopes.Tags`, `Samen.Scopes.Locations`, `Demo.SalesOps`,
   `Demo.Aggregate`) — those are deliberately NOT scanned here: §5.9's table does not
   classify them (they are separate, later-landed BATON scopes outside the E6 sweep's
   charter), so holding THIS probe to "every resource in `:samen_core, :host_domains`"
@@ -58,7 +58,7 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
 
   # {domain, resource, status}
   @roster [
-    {Demo.Analytics, Demo.Analytics.ProductEvent, {:excluded, :ledger}},
+    {Samen.Scopes.Analytics, Samen.Scopes.Analytics.ProductEvent, {:excluded, :ledger}},
     {Demo.BillingScope, Demo.BillingScope.Plan, :archivable},
     {Demo.BillingScope, Demo.BillingScope.Price, :archivable},
     {Demo.BillingScope, Demo.BillingScope.Customer, {:excluded, :mirror}},
@@ -135,7 +135,7 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
   ]
 
   @scanned_domains [
-    Demo.Analytics,
+    Samen.Scopes.Analytics,
     Demo.BillingScope,
     Demo.CmsScope,
     Demo.CrmScope,
@@ -199,13 +199,13 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
   end
 
   describe "the activity† footnote (§5.9): the canonical Task inherits archivability" do
-    test "Demo.WorkScope.Task (crm.activity's T96/T97 successor) is archivable — narrow spot-check, not a full WorkScope accounting" do
+    test "Samen.Scopes.Work.Task (crm.activity's T96/T97 successor) is archivable — narrow spot-check, not a full WorkScope accounting" do
       # WorkScope itself is NOT one of the eight scanned domains above (§5.9's table
       # does not classify it) — this is a single named spot-check honoring the
       # roster's own footnote ("the T96/T97 canonical-Task migration inherits and
       # honors archived state ... the canonical Task arrives archivable true"), not a
       # claim that WorkScope's OTHER resources (e.g. Project) are accounted for here.
-      assert Samen.Info.archivable?(Demo.WorkScope.Task) == true
+      assert Samen.Info.archivable?(Samen.Scopes.Work.Task) == true
     end
   end
 

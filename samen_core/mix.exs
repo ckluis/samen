@@ -19,9 +19,10 @@ defmodule SamenCore.MixProject do
       # protocols stay consolidated. Pre-existing condition surfaced by T1.6's
       # --warnings-as-errors gate.
       consolidate_protocols: Mix.env() != :test,
-      # Issue #96 D3: consolidates Ash.Signals listeners once per build, like protocols, so an
-      # emit never searches the code path for them (`Mix.Tasks.Compile.AshSignals`).
+      # Issue #96 D3: an app consolidates the listeners of Ash.Signals once per build (`Mix.Tasks.Compile.AshSignals`). A library leaves
+      # that to the app: a dispatch module of its own would lack the app's listeners, and a release refuses one module in two apps.
       compilers: [:ash_signals] ++ Mix.compilers(),
+      ash: [consolidate_signals: false],
       # Issue #73: the PLT is cached under _build-adjacent priv/plts (gitignored), so only
       # the first run pays for building it; the baseline of pre-existing warnings lives in
       # .dialyzer_ignore.exs, so the gate fails on NEW warnings only.

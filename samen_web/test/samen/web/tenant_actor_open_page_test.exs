@@ -149,8 +149,8 @@ defmodule Samen.Web.TenantActorOpenPageTest do
     resource |> Ash.Changeset.for_create(:create, attrs, authorize?: false) |> Ash.create!()
   end
 
-  defp tasks(org_id), do: read_all(Samen.WebTest.Work.Task, org_id, [:title, :status])
-  defp projects(org_id), do: read_all(Samen.WebTest.Work.Project, org_id, [:name])
+  defp tasks(org_id), do: read_all(Samen.Scopes.Work.Task, org_id, [:title, :status])
+  defp projects(org_id), do: read_all(Samen.Scopes.Work.Project, org_id, [:name])
   defp companies(org_id), do: read_all(Samen.WebTest.Crm.Company, org_id, [:name])
   defp people(org_id), do: read_all(Samen.WebTest.Crm.Person, org_id, [:display_name])
   defp enrollments(org_id), do: read_all(Samen.WebTest.Outreach.Enrollment, org_id, [:status])
@@ -166,8 +166,8 @@ defmodule Samen.Web.TenantActorOpenPageTest do
     org = ctx.org_id
     login = log_in(ctx.member)
 
-    task = create!(Samen.WebTest.Work.Task, %{org_id: org, kind: :task, title: "Target Task"})
-    project = create!(Samen.WebTest.Work.Project, %{org_id: org, name: "Target Project"})
+    task = create!(Samen.Scopes.Work.Task, %{org_id: org, kind: :task, title: "Target Task"})
+    project = create!(Samen.Scopes.Work.Project, %{org_id: org, name: "Target Project"})
     edit_co = create!(Samen.WebTest.Crm.Company, %{org_id: org, name: "Edit Co"})
     drop_co = create!(Samen.WebTest.Crm.Company, %{org_id: org, name: "Drop Co"})
     contact = create!(Samen.WebTest.Crm.Person, %{org_id: org, display_name: "Archived Person"})
@@ -216,9 +216,9 @@ defmodule Samen.Web.TenantActorOpenPageTest do
     case expect do
       :applied ->
         assert "Ghost Task" in names(tasks(org), :title)
-        assert "Target Task" in archived_names(Samen.WebTest.Work.Task, org, :title)
+        assert "Target Task" in archived_names(Samen.Scopes.Work.Task, org, :title)
         assert "Ghost Project" in names(projects(org), :name)
-        assert "Target Project" in archived_names(Samen.WebTest.Work.Project, org, :name)
+        assert "Target Project" in archived_names(Samen.Scopes.Work.Project, org, :name)
         assert "Ghost Renamed" in names(companies(org), :name)
         assert "Drop Co" in archived_names(Samen.WebTest.Crm.Company, org, :name)
         assert length(enrollments(org)) == 1
@@ -227,9 +227,9 @@ defmodule Samen.Web.TenantActorOpenPageTest do
 
       :refused ->
         refute "Ghost Task" in names(tasks(org), :title)
-        refute "Target Task" in archived_names(Samen.WebTest.Work.Task, org, :title)
+        refute "Target Task" in archived_names(Samen.Scopes.Work.Task, org, :title)
         refute "Ghost Project" in names(projects(org), :name)
-        refute "Target Project" in archived_names(Samen.WebTest.Work.Project, org, :name)
+        refute "Target Project" in archived_names(Samen.Scopes.Work.Project, org, :name)
         assert "Edit Co" in names(companies(org), :name)
         refute "Ghost Renamed" in names(companies(org), :name)
         refute "Drop Co" in archived_names(Samen.WebTest.Crm.Company, org, :name)
@@ -277,7 +277,7 @@ defmodule Samen.Web.TenantActorOpenPageTest do
   test "an unavailable lookup halts the event and shows the unavailable state", ctx do
     org = ctx.org_id
     {view, socket} = v = open(log_in(ctx.member), Samen.Web.Work.TasksLive, "/work", org)
-    task = create!(Samen.WebTest.Work.Task, %{org_id: org, kind: :task, title: "Outage Task"})
+    task = create!(Samen.Scopes.Work.Task, %{org_id: org, kind: :task, title: "Outage Task"})
 
     mount = socket.assigns.samen_mount
     broken = %{mount | labels: Map.put(mount.labels, :identity_namespace, Samen.WebTest.NoSuchIdentity)}
@@ -285,7 +285,7 @@ defmodule Samen.Web.TenantActorOpenPageTest do
 
     {v, _log} = ExUnit.CaptureLog.with_log(fn -> send_event(v, "delete", %{"id" => task.id}) end)
 
-    refute "Outage Task" in archived_names(Samen.WebTest.Work.Task, org, :title)
+    refute "Outage Task" in archived_names(Samen.Scopes.Work.Task, org, :title)
     assert elem(v, 1).assigns.actor_state == :unavailable
     assert html(v) =~ ~s(id="actor-unavailable")
   end
@@ -317,9 +317,9 @@ defmodule Samen.Web.TenantActorOpenPageTest do
   # IS on the open page. Then the membership changes, ANY event is sent (the guard judges it before the view does), and
   # the page renders the refused card with none of those names in the HTML (the topbar included).
   defp refusal_pages(org) do
-    task = create!(Samen.WebTest.Work.Task, %{org_id: org, kind: :task, title: "Zephyr Task Title"})
-    create!(Samen.WebTest.Work.Task, %{org_id: org, kind: :task, title: "Zephyr Child Subtask", parent_id: task.id})
-    create!(Samen.WebTest.Work.Project, %{org_id: org, name: "Zephyr Project Name"})
+    task = create!(Samen.Scopes.Work.Task, %{org_id: org, kind: :task, title: "Zephyr Task Title"})
+    create!(Samen.Scopes.Work.Task, %{org_id: org, kind: :task, title: "Zephyr Child Subtask", parent_id: task.id})
+    create!(Samen.Scopes.Work.Project, %{org_id: org, name: "Zephyr Project Name"})
     company = create!(Samen.WebTest.Crm.Company, %{org_id: org, name: "Zephyr Company Name"})
     person = create!(Samen.WebTest.Crm.Person, %{org_id: org, display_name: "Zephyr Person Name", company_id: company.id})
     {:ok, _} =
@@ -527,7 +527,7 @@ defmodule Samen.Web.TenantActorOpenPageTest do
 
   test "retry_actor on a view that recorded no URI (no router, or the org resolved late) re-resolves in place and loads again", ctx do
     org = ctx.org_id
-    create!(Samen.WebTest.Work.Task, %{org_id: org, kind: :task, title: "Retry Task Title"})
+    create!(Samen.Scopes.Work.Task, %{org_id: org, kind: :task, title: "Retry Task Title"})
     company = create!(Samen.WebTest.Crm.Company, %{org_id: org, name: "Retry Company Name"})
 
     pages = [

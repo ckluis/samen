@@ -3332,7 +3332,7 @@
       ],
       "label": "Event",
       "relationships": [],
-      "resource": "Demo.CalendarScope.Event",
+      "resource": "Samen.Scopes.Calendar.Event",
       "synonyms": [
         "calendar entry"
       ],
@@ -3440,7 +3440,7 @@
       ],
       "label": "Doc",
       "relationships": [],
-      "resource": "Demo.DocsScope.Doc",
+      "resource": "Samen.Scopes.Docs.Doc",
       "synonyms": [
         "internal document"
       ],
@@ -3540,7 +3540,7 @@
       ],
       "label": "Note",
       "relationships": [],
-      "resource": "Demo.DocsScope.Note",
+      "resource": "Samen.Scopes.Docs.Note",
       "synonyms": [
         "annotation"
       ],
@@ -3695,7 +3695,7 @@
       ],
       "label": "Location",
       "relationships": [],
-      "resource": "Demo.LocationsScope.Location",
+      "resource": "Samen.Scopes.Locations.Location",
       "synonyms": [
         "place"
       ],
@@ -4192,7 +4192,7 @@
       ],
       "label": "Tag",
       "relationships": [],
-      "resource": "Demo.Tags.Tag",
+      "resource": "Samen.Scopes.Tags.Tag",
       "synonyms": [
         "label"
       ],
@@ -6389,7 +6389,7 @@
       ],
       "label": "Product event",
       "relationships": [],
-      "resource": "Demo.Analytics.ProductEvent",
+      "resource": "Samen.Scopes.Analytics.ProductEvent",
       "synonyms": [
         "analytics event"
       ],
@@ -8263,7 +8263,7 @@
       "relationships": [
         {
           "description": "The tag attached to the object; required, and a create is refused unless the tag belongs to the same organization.",
-          "destination": "Demo.Tags.Tag",
+          "destination": "Samen.Scopes.Tags.Tag",
           "destination_attribute": "id",
           "destination_table": "dtt_tag",
           "name": "tag",
@@ -8272,7 +8272,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.Tags.Tagging",
+      "resource": "Samen.Scopes.Tags.Tagging",
       "synonyms": [
         "tag attachment"
       ],
@@ -8522,7 +8522,7 @@
       ],
       "label": "Project",
       "relationships": [],
-      "resource": "Demo.WorkScope.Project",
+      "resource": "Samen.Scopes.Work.Project",
       "table_name": "wpj_project"
     },
     {
@@ -8690,7 +8690,7 @@
       "relationships": [
         {
           "description": "The task above this one, empty for a top-level task. A write that would put a task below itself is refused, as is a parent of another organization.",
-          "destination": "Demo.WorkScope.Task",
+          "destination": "Samen.Scopes.Work.Task",
           "destination_attribute": "id",
           "destination_table": "wtk_task",
           "name": "parent",
@@ -8700,7 +8700,7 @@
         },
         {
           "description": "The project the task is part of, empty for none; a write is refused unless it is in the same organization.",
-          "destination": "Demo.WorkScope.Project",
+          "destination": "Samen.Scopes.Work.Project",
           "destination_attribute": "id",
           "destination_table": "wpj_project",
           "name": "project",
@@ -8710,7 +8710,7 @@
         },
         {
           "description": "The tasks directly below this one; they are archived and restored with it.",
-          "destination": "Demo.WorkScope.Task",
+          "destination": "Samen.Scopes.Work.Task",
           "destination_attribute": "parent_id",
           "destination_table": "wtk_task",
           "name": "subtasks",
@@ -8719,7 +8719,7 @@
           "type": "has_many"
         }
       ],
-      "resource": "Demo.WorkScope.Task",
+      "resource": "Samen.Scopes.Work.Task",
       "synonyms": [
         "to-do",
         "action item"

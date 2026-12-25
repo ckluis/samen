@@ -359,7 +359,7 @@ defmodule Samen.WebTest.Seeds do
           subject_key: "crm.company", subject_id: company.id}
       ]
       |> Enum.map(fn attrs ->
-        Samen.WebTest.Work.Task
+        Samen.Scopes.Work.Task
         |> Ash.Changeset.for_create(
           :create,
           Map.merge(%{org_id: org_id, status: :completed, completed_at: DateTime.utc_now() |> DateTime.truncate(:second)}, attrs),

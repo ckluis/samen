@@ -65,7 +65,7 @@ defmodule Samen.Web.CRMContactDetailCrudTest do
 
   # ADR-041 §5: the log-activity composer now writes a canonical Work Task. Count Tasks.
   defp activity_count(org_id) do
-    Samen.WebTest.Work.Task
+    Samen.Scopes.Work.Task
     |> Ash.Query.ensure_selected([:org_id])
     |> Ash.read!(authorize?: false)
     |> Enum.count(&(&1.org_id == org_id))

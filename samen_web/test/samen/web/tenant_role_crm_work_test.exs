@@ -144,13 +144,13 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
   end
 
   defp project!(org_id, name) do
-    Samen.WebTest.Work.Project
+    Samen.Scopes.Work.Project
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, name: name}, authorize?: false)
     |> Ash.create!()
   end
 
   defp task!(org_id, title, attrs \\ %{}) do
-    Samen.WebTest.Work.Task
+    Samen.Scopes.Work.Task
     |> Ash.Changeset.for_create(:create, Map.merge(%{org_id: org_id, kind: :task, title: title, due_at: DateTime.utc_now() |> DateTime.truncate(:second)}, attrs), authorize?: false)
     |> Ash.create!()
   end
@@ -210,8 +210,8 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
     Enum.find(archived, &(&1.org_id == org_id and &1.name == name))
   end
 
-  defp tasks(org_id), do: all(Samen.WebTest.Work.Task, org_id, [:title, :status, :archived_at])
-  defp projects(org_id), do: all(Samen.WebTest.Work.Project, org_id, [:name, :archived_at])
+  defp tasks(org_id), do: all(Samen.Scopes.Work.Task, org_id, [:title, :status, :archived_at])
+  defp projects(org_id), do: all(Samen.Scopes.Work.Project, org_id, [:name, :archived_at])
   defp enrollments(org_id), do: all(Samen.WebTest.Outreach.Enrollment, org_id, [:status, :person_id])
 
   defp archived?(resource, org_id, field, value) do
@@ -316,7 +316,7 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
     end
 
     assert length(tasks(ctx.org_id)) == before_tasks
-    refute archived?(Samen.WebTest.Work.Task, ctx.org_id, :title, "Probe Task")
+    refute archived?(Samen.Scopes.Work.Task, ctx.org_id, :title, "Probe Task")
     refute archived_company(ctx.org_id, "Probe Co")
     assert Enum.all?(tasks(ctx.org_id), &(&1.status != :completed))
   end
@@ -488,7 +488,7 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
       viewer = live_socket(log_in(ctx.viewer), TasksLive, "/work", ctx.org_id)
       assert viewer.assigns.acting_scope.actor.role == :viewer
       viewer = event(TasksLive, "delete", %{"id" => target.id}, viewer)
-      refute archived?(Samen.WebTest.Work.Task, ctx.org_id, :title, "Existing Task")
+      refute archived?(Samen.Scopes.Work.Task, ctx.org_id, :title, "Existing Task")
       assert viewer.assigns.delete_error == "Could not archive this task."
 
       create.(ctx.member, "Member Task")
@@ -497,7 +497,7 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
 
       member = live_socket(log_in(ctx.member), TasksLive, "/work", ctx.org_id)
       event(TasksLive, "delete", %{"id" => target.id}, member)
-      assert archived?(Samen.WebTest.Work.Task, ctx.org_id, :title, "Existing Task")
+      assert archived?(Samen.Scopes.Work.Task, ctx.org_id, :title, "Existing Task")
     end
 
     # `new_task` rebuilds the create form on the acting scope, so the tests above never exercise the form `load_for` builds
@@ -549,7 +549,7 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
         assert socket.assigns.samen_list_ctx.scope.actor.role == role
         {:halt, socket} = Samen.Web.ListLive.on_event("toggle_archived", %{}, socket)
         {:halt, _socket} = Samen.Web.ListLive.on_event("restore", %{"id" => archived.id}, socket)
-        assert archived?(Samen.WebTest.Work.Task, ctx.org_id, :title, "Archived Task")
+        assert archived?(Samen.Scopes.Work.Task, ctx.org_id, :title, "Archived Task")
       end
     end
 
@@ -584,7 +584,7 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
       viewer = live_socket(log_in(ctx.viewer), ProjectsLive, "/work/projects", ctx.org_id)
       assert viewer.assigns.acting_scope.actor.role == :viewer
       viewer = event(ProjectsLive, "delete", %{"id" => target.id}, viewer)
-      refute archived?(Samen.WebTest.Work.Project, ctx.org_id, :name, "Existing Project")
+      refute archived?(Samen.Scopes.Work.Project, ctx.org_id, :name, "Existing Project")
       assert viewer.assigns.delete_error == "Could not archive this project."
 
       create.(ctx.member, "Member Project")
@@ -593,7 +593,7 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
 
       member = live_socket(log_in(ctx.member), ProjectsLive, "/work/projects", ctx.org_id)
       event(ProjectsLive, "delete", %{"id" => target.id}, member)
-      assert archived?(Samen.WebTest.Work.Project, ctx.org_id, :name, "Existing Project")
+      assert archived?(Samen.Scopes.Work.Project, ctx.org_id, :name, "Existing Project")
     end
   end
 

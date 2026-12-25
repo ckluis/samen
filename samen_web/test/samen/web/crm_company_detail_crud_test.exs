@@ -62,7 +62,7 @@ defmodule Samen.Web.CRMCompanyDetailCrudTest do
 
   # ADR-041 §5: the log-activity composer now writes a canonical Work Task. Count Tasks.
   defp activity_count(org_id) do
-    Samen.WebTest.Work.Task
+    Samen.Scopes.Work.Task
     |> Ash.Query.ensure_selected([:org_id])
     |> Ash.read!(authorize?: false)
     |> Enum.count(&(&1.org_id == org_id))
@@ -152,7 +152,7 @@ defmodule Samen.Web.CRMCompanyDetailCrudTest do
     # The new Task is company-ANCHORED via the generic object-ref (subject_key/subject_id) —
     # the server-side fact, never client input (no CRM FK).
     linked =
-      Samen.WebTest.Work.Task
+      Samen.Scopes.Work.Task
       |> Ash.Query.ensure_selected([:title, :subject_key, :subject_id])
       |> Ash.read!(authorize?: false)
       |> Enum.find(&(&1.title == "Carrier onboarding call"))

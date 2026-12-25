@@ -56,8 +56,8 @@ config :samen_web,
     Samen.WebTest.Crm,
     Samen.WebTest.Billing,
     Samen.WebTest.Support,
-    Samen.WebTest.Work,
-    Samen.WebTest.Calendar,
+    Samen.Scopes.Work,
+    Samen.Scopes.Calendar,
     Samen.WebTest.Marketing,
     Samen.WebTest.Operator,
     Samen.Scopes.Identity,
@@ -69,11 +69,11 @@ config :samen_web,
     # this list) inspects their tables too instead of silently skipping them.
     Samen.WebTest.Mailbox,
     Samen.WebTest.Chat,
-    Samen.WebTest.Views,
-    Samen.WebTest.Analytics,
+    Samen.Scopes.Views,
+    Samen.Scopes.Analytics,
     Samen.WebTest.Fleet,
-    Samen.WebTest.Tags,
-    Samen.WebTest.Docs,
+    Samen.Scopes.Tags,
+    Samen.Scopes.Docs,
     Samen.WebTest.Records,
     Samen.WebTest.Outreach,
     Samen.WebTest.Cms,
@@ -84,7 +84,18 @@ config :samen_web,
 
 # ADR-058: the tables of Identity, Primitives and Approvals came from mounts of this test host, and keep their names. A mount that names
 # `Samen.WebTest.Operator` or `Samen.WebTest.Primitives` serves the framework's resources.
-config :samen_core, :host_domains, [Samen.WebTest.Operator, Samen.Scopes.Identity, Samen.Scopes.Primitives, Samen.Scopes.Approvals]
+config :samen_core, :host_domains, [
+  Samen.WebTest.Operator,
+  Samen.Scopes.Identity,
+  Samen.Scopes.Primitives,
+  Samen.Scopes.Approvals,
+  Samen.Scopes.Work,
+  Samen.Scopes.Calendar,
+  Samen.Scopes.Docs,
+  Samen.Scopes.Tags,
+  Samen.Scopes.Analytics,
+  Samen.Scopes.Views
+]
 
 config :samen_core, Samen.Scopes.Identity,
   adopted_from: Samen.WebTest.Operator,
@@ -96,6 +107,14 @@ config :samen_core, Samen.Scopes.Identity,
 config :samen_core, Samen.Scopes.Primitives,
   adopted_from: Samen.WebTest.Primitives,
   prefixes: [notification: "wnn", notification_preference: "wnp", file: "wnf", search_index: "wns", webhook: "wnw", feature_flag: "wng"]
+
+# The records any app keeps: the tables came from mounts of this app too.
+config :samen_core, Samen.Scopes.Work, adopted_from: Samen.WebTest.Work, prefixes: [project: "wwp", task: "wwt"]
+config :samen_core, Samen.Scopes.Calendar, adopted_from: Samen.WebTest.Calendar, prefixes: [event: "wce"]
+config :samen_core, Samen.Scopes.Docs, adopted_from: Samen.WebTest.Docs, prefixes: [doc: "wdd", note: "wdn"]
+config :samen_core, Samen.Scopes.Tags, adopted_from: Samen.WebTest.Tags, prefixes: [tag: "wtt", tagging: "twt"]
+config :samen_core, Samen.Scopes.Analytics, adopted_from: Samen.WebTest.Analytics, prefixes: [product_event: "wan"]
+config :samen_core, Samen.Scopes.Views, adopted_from: Samen.WebTest.Views, prefixes: [saved_view: "wvs"]
 
 config :samen_core, Samen.Scopes.Approvals, adopted_from: Samen.WebTest.Approvals, prefixes: [approval: "wav"]
 

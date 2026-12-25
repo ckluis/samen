@@ -45,7 +45,7 @@ defmodule Samen.Web.CRMReportingTest do
 
   @opportunity Samen.WebTest.Crm.Opportunity
   @person Samen.WebTest.Crm.Person
-  @task Samen.WebTest.Work.Task
+  @task Samen.Scopes.Work.Task
 
   # Fix round 1, LOW-1 — the INV-2 positive control. A REAL `use Samen.Aggregate.Resource`
   # module (abbrev `wcr` reserved via the sanctioned allocator, `mix samen.abbrev.reserve

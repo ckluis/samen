@@ -53,13 +53,13 @@ defmodule Driftwood.DataMapTest do
                    &1.via == "carrier_id")
              )
 
-      task = map.tables["Driftwood.Work.Task"]
+      task = map.tables["Samen.Scopes.Work.Task"]
       assert Enum.any?(task.fields, &(&1.name == "owner_id"))
-      refute Enum.any?(map.edges, &(&1.from == "Driftwood.Work.Task" and &1.via == "owner_id"))
+      refute Enum.any?(map.edges, &(&1.from == "Samen.Scopes.Work.Task" and &1.via == "owner_id"))
 
-      doc = map.tables["Driftwood.Docs.Doc"]
+      doc = map.tables["Samen.Scopes.Docs.Doc"]
       assert doc.anchor
-      refute Enum.any?(map.edges, &(&1.from == "Driftwood.Docs.Doc" and &1.via == "subject_id"))
+      refute Enum.any?(map.edges, &(&1.from == "Samen.Scopes.Docs.Doc" and &1.via == "subject_id"))
 
       # ANTI-VACUITY: not every table is an anchor.
       refute map.tables["Driftwood.Crm.Person"].anchor

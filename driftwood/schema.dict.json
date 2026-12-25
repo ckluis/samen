@@ -6800,7 +6800,7 @@
       ],
       "label": "Project",
       "relationships": [],
-      "resource": "Driftwood.Work.Project",
+      "resource": "Samen.Scopes.Work.Project",
       "table_name": "dwp_project"
     },
     {
@@ -6968,7 +6968,7 @@
       "relationships": [
         {
           "description": "The task above this one, empty for a top-level task. A write that would put a task below itself is refused, as is a parent of another organization.",
-          "destination": "Driftwood.Work.Task",
+          "destination": "Samen.Scopes.Work.Task",
           "destination_attribute": "id",
           "destination_table": "dwt_task",
           "name": "parent",
@@ -6978,7 +6978,7 @@
         },
         {
           "description": "The project the task is part of, empty for none; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Work.Project",
+          "destination": "Samen.Scopes.Work.Project",
           "destination_attribute": "id",
           "destination_table": "dwp_project",
           "name": "project",
@@ -6988,7 +6988,7 @@
         },
         {
           "description": "The tasks directly below this one; they are archived and restored with it.",
-          "destination": "Driftwood.Work.Task",
+          "destination": "Samen.Scopes.Work.Task",
           "destination_attribute": "parent_id",
           "destination_table": "dwt_task",
           "name": "subtasks",
@@ -6997,7 +6997,7 @@
           "type": "has_many"
         }
       ],
-      "resource": "Driftwood.Work.Task",
+      "resource": "Samen.Scopes.Work.Task",
       "synonyms": [
         "to-do",
         "action item"
@@ -7104,7 +7104,7 @@
       ],
       "label": "Product event",
       "relationships": [],
-      "resource": "Driftwood.Analytics.ProductEvent",
+      "resource": "Samen.Scopes.Analytics.ProductEvent",
       "synonyms": [
         "analytics event"
       ],
@@ -8915,7 +8915,7 @@
       ],
       "label": "Event",
       "relationships": [],
-      "resource": "Driftwood.Calendar.Event",
+      "resource": "Samen.Scopes.Calendar.Event",
       "synonyms": [
         "calendar entry"
       ],
@@ -9131,7 +9131,7 @@
       ],
       "label": "Doc",
       "relationships": [],
-      "resource": "Driftwood.Docs.Doc",
+      "resource": "Samen.Scopes.Docs.Doc",
       "synonyms": [
         "internal document"
       ],
@@ -9231,7 +9231,7 @@
       ],
       "label": "Note",
       "relationships": [],
-      "resource": "Driftwood.Docs.Note",
+      "resource": "Samen.Scopes.Docs.Note",
       "synonyms": [
         "annotation"
       ],
@@ -9554,7 +9554,7 @@
       ],
       "label": "Location",
       "relationships": [],
-      "resource": "Driftwood.Locations.Location",
+      "resource": "Samen.Scopes.Locations.Location",
       "synonyms": [
         "place"
       ],
@@ -12252,7 +12252,7 @@
       ],
       "label": "Tag",
       "relationships": [],
-      "resource": "Driftwood.Tags.Tag",
+      "resource": "Samen.Scopes.Tags.Tag",
       "synonyms": [
         "label"
       ],
@@ -12827,7 +12827,7 @@
       "relationships": [
         {
           "description": "The tag attached to the object; required, and a create is refused unless the tag belongs to the same organization.",
-          "destination": "Driftwood.Tags.Tag",
+          "destination": "Samen.Scopes.Tags.Tag",
           "destination_attribute": "id",
           "destination_table": "ftt_tag",
           "name": "tag",
@@ -12836,7 +12836,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Tags.Tagging",
+      "resource": "Samen.Scopes.Tags.Tagging",
       "synonyms": [
         "tag attachment"
       ],

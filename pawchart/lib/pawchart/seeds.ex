@@ -191,7 +191,7 @@ defmodule PawChart.Seeds do
 
         # ADR-041 §5: Activity migrated into the canonical Work-scope Task, anchored to
         # the CRM person via the generic object-ref, full ref set in custom.crm_refs.
-        PawChart.Work.Task
+        Samen.Scopes.Work.Task
         |> Ash.Changeset.for_create(
           :create,
           %{

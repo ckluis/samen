@@ -1,8 +1,7 @@
 defmodule PawChart.SalesOps do
   @moduledoc """
   PawChart's SalesOps domain — the samen_core SalesOps scope MOUNTED AS-IS for
-  the vet vertical (ADR-004; F6+F7, T48), exactly as `PawChart.Docs`/
-  `PawChart.Tags`/`PawChart.Locations` mount their scopes.
+  the vet vertical (ADR-004; F6+F7, T48), exactly as `PawChart.Crm` mounts its scope.
 
   One `use Samen.Scopes.SalesOps` expands into two host-owned resources:
 
@@ -16,8 +15,7 @@ defmodule PawChart.SalesOps do
 
   ## Why this mounts cleanly (the additive proof)
 
-  Zero vertical reshape — same posture as `PawChart.Docs`/`PawChart.Tags`/
-  `PawChart.Locations`.
+  Zero vertical reshape — same posture as `PawChart.Crm`.
 
   ## Abbrev allocation
 

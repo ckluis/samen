@@ -319,10 +319,6 @@
   nobody: destroy_permanently
   archived_at by: the framework
 
-== ProductEvent
-  viewer: read
-  nobody: append
-
 == Project
   viewer: archived read
   member: archive create destroy restore update
@@ -387,9 +383,31 @@
   member: read
   nobody: destroy record
 
+== Samen.Scopes.Analytics.ProductEvent
+  viewer: read
+  nobody: append
+
 == Samen.Scopes.Approvals.Approval
   viewer: read
   nobody: approve cancel open reject
+
+== Samen.Scopes.Calendar.Event
+  viewer: archived read
+  member: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Docs.Doc
+  viewer: archived read
+  member: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Docs.Note
+  viewer: archived read
+  member: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
 
 == Samen.Scopes.Identity.ApiKey
   viewer: read
@@ -438,6 +456,12 @@
 == Samen.Scopes.Identity.UserIdentity
   nobody: create destroy read update
 
+== Samen.Scopes.Locations.Location
+  viewer: archived read
+  member: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
 == Samen.Scopes.Primitives.FeatureFlag
   viewer: archived read
   admin: archive create destroy restore update
@@ -471,9 +495,31 @@
   nobody: destroy_permanently
   archived_at by: the framework
 
-== SavedView
+== Samen.Scopes.Tags.Tag
+  viewer: archived read
+  member: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Tags.Tagging
+  viewer: read
+  member: create destroy
+
+== Samen.Scopes.Views.SavedView
   viewer: read
   member: create destroy update
+
+== Samen.Scopes.Work.Project
+  viewer: archived read
+  member: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Work.Task
+  viewer: archived read
+  member: archive create destroy restore update
+  nobody: cascade_parent_archived cascade_parent_restored destroy_permanently
+  archived_at by: the framework
 
 == SearchIndex
   viewer: read

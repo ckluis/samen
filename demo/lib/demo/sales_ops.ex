@@ -1,8 +1,7 @@
 defmodule Demo.SalesOps do
   @moduledoc """
   The Demo host's SalesOps domain — mounted from the `samen_core` SalesOps
-  scope blueprint (ADR-004; F6+F7, T48), mirroring `Demo.DocsScope`/`Demo.Tags`/
-  `Demo.LocationsScope`.
+  scope blueprint (ADR-004; F6+F7, T48), mirroring `Demo.BillingScope`.
 
   One `use Samen.Scopes.SalesOps` expands into two host-owned resources
   (`Demo.SalesOps.Vendor` + `Demo.SalesOps.Lead`), a normal `use Samen.Resource`

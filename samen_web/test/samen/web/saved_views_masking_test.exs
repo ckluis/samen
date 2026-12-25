@@ -24,7 +24,7 @@ defmodule Samen.Web.SavedViewsMaskingTest do
   alias Samen.Web.SavedViews
   alias Samen.Web.SavedViews.Whitelist
   alias Samen.WebTest.Crm.Person
-  alias Samen.WebTest.Views.SavedView
+  alias Samen.Scopes.Views.SavedView
 
   @surface "crm.person"
   @secret_first "SavedViewVaultedFirst"

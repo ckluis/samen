@@ -63,7 +63,7 @@ defmodule Samen.WebTest.AccountFooterRouter do
       labels: Map.put(@current_org_labels, :crm_namespace, Samen.WebTest.Crm)
     )
 
-    samen_module_routes(:work, Samen.WebTest.Work, repo: Samen.WebTest.Repo, labels: @current_org_labels)
+    samen_module_routes(:work, Samen.Scopes.Work, repo: Samen.WebTest.Repo, labels: @current_org_labels)
     samen_notifications_routes(:notifications, Samen.WebTest.Primitives, repo: Samen.WebTest.Repo, labels: @current_org_labels)
     samen_files_routes(:files, Samen.WebTest.Primitives, repo: Samen.WebTest.Repo, labels: @current_org_labels)
     samen_flags_routes(:flags, Samen.WebTest.Primitives, repo: Samen.WebTest.Repo, labels: @current_org_labels)

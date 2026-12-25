@@ -495,7 +495,7 @@ defmodule Driftwood.Seeds do
         # ADR-041 §5: the CRM Activity is now the canonical Work-scope Task, anchored to
         # the CRM object via the generic `(subject_key, subject_id)` object-ref (crm.person),
         # with the full CRM ref set preserved in custom.crm_refs (zero data drop).
-        Driftwood.Work.Task
+        Samen.Scopes.Work.Task
         |> Ash.Changeset.for_create(
           :create,
           %{

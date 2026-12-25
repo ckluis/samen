@@ -179,7 +179,7 @@ defmodule Samen.Web.CRMActivityMigrationTest do
              Ash.Resource.Info.resource?(Samen.WebTest.Crm.Activity),
            "Samen.WebTest.Crm.Activity must no longer be a resource"
 
-    assert Ash.Resource.Info.resource?(Samen.WebTest.Work.Task)
+    assert Ash.Resource.Info.resource?(Samen.Scopes.Work.Task)
 
     %{rows: [[task_ct]]} =
       Repo.query!("SELECT count(*) FROM tam_table WHERE tam_table_name = 'wwt_task'")
@@ -190,7 +190,7 @@ defmodule Samen.Web.CRMActivityMigrationTest do
   # -- helpers -----------------------------------------------------------------
 
   defp read_tasks do
-    Samen.WebTest.Work.Task
+    Samen.Scopes.Work.Task
     |> Ash.Query.ensure_selected([
       :kind, :title, :body, :status, :priority, :due_at, :completed_at,
       :subject_key, :subject_id, :custom, :owner_id, :parent_id, :project_id, :org_id

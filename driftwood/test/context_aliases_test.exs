@@ -36,9 +36,9 @@ defmodule Driftwood.ContextAliasesTest do
              Driftwood.Crm.Opportunity
 
     # ADR-041 (M5): the CRM Activity was destructively migrated into the canonical
-    # Work-scope Task and removed; CheckCall now re-identifies Driftwood.Work.Task.
+    # Work-scope Task and removed; CheckCall now re-identifies Samen.Scopes.Work.Task.
     assert Samen.Context.kernel_resource(Driftwood.Context, Driftwood.CheckCall) ==
-             Driftwood.Work.Task
+             Samen.Scopes.Work.Task
   end
 
   test "an aliased read runs against the kernel resource and stays org-scoped (anti-corruption)" do

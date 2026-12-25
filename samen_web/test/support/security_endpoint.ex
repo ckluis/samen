@@ -126,8 +126,8 @@ defmodule Samen.WebTest.SecurityRouter do
       labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
     )
 
-    samen_records_routes(:records, Samen.WebTest.Docs,
-      resource: Samen.WebTest.Docs.Note,
+    samen_records_routes(:records, Samen.Scopes.Docs,
+      resource: Samen.Scopes.Docs.Note,
       repo: Samen.WebTest.Repo,
       path: "/unsorted-records",
       labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
@@ -234,7 +234,7 @@ defmodule Samen.WebTest.SecurityRouter do
 
     # The Work module surfaces (tasks, task detail, projects, timeline, tree) with the `:identity_namespace` seam, so
     # a real login resolves the signed-in person's membership role on them (`tenant_role_crm_work_test.exs`).
-    samen_module_routes(:work, Samen.WebTest.Work,
+    samen_module_routes(:work, Samen.Scopes.Work,
       repo: Samen.WebTest.Repo,
       labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
     )

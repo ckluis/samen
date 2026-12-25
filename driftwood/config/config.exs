@@ -22,11 +22,11 @@ config :driftwood,
     Driftwood.Crm,
     Driftwood.Billing,
     Driftwood.Support,
-    Driftwood.Work,
-    Driftwood.Calendar,
-    Driftwood.Docs,
-    Driftwood.Tags,
-    Driftwood.Locations,
+    Samen.Scopes.Work,
+    Samen.Scopes.Calendar,
+    Samen.Scopes.Docs,
+    Samen.Scopes.Tags,
+    Samen.Scopes.Locations,
     Driftwood.SalesOps,
     Driftwood.Marketing,
     Driftwood.Freight,
@@ -36,7 +36,7 @@ config :driftwood,
     Samen.Scopes.Approvals,
     Samen.Scopes.Primitives,
     Samen.Scopes.Identity,
-    Driftwood.Analytics,
+    Samen.Scopes.Analytics,
     Driftwood.Automation,
     # T155 (ADR-043 §6.3): adopt the reusable AI-plane domain (Samen.AI.Prompt +
     # Samen.AI.SupportReplyDraft) so AI support-reply drafts PERSIST in a real host
@@ -55,11 +55,11 @@ config :samen_core, :host_domains, [
   Driftwood.Crm,
   Driftwood.Billing,
   Driftwood.Support,
-  Driftwood.Work,
-  Driftwood.Calendar,
-  Driftwood.Docs,
-  Driftwood.Tags,
-  Driftwood.Locations,
+  Samen.Scopes.Work,
+  Samen.Scopes.Calendar,
+  Samen.Scopes.Docs,
+  Samen.Scopes.Tags,
+  Samen.Scopes.Locations,
   Driftwood.SalesOps,
   Driftwood.Marketing,
   Driftwood.Freight,
@@ -69,7 +69,7 @@ config :samen_core, :host_domains, [
   Samen.Scopes.Approvals,
   Samen.Scopes.Primitives,
   Samen.Scopes.Identity,
-  Driftwood.Analytics,
+  Samen.Scopes.Analytics,
   Driftwood.Automation,
   # T155 — verifiers must scan the mounted AI-plane resources too.
   Samen.AI.Domain,
@@ -82,6 +82,14 @@ config :samen_core, :host_domains, [
 config :samen_core, Samen.Scopes.Primitives,
   adopted_from: Driftwood.Primitives,
   prefixes: [notification: "fnt", notification_preference: "fnp", file: "ffl", search_index: "fsh", webhook: "fwh", feature_flag: "fff"]
+
+# The records any app keeps: the tables came from mounts of this app too.
+config :samen_core, Samen.Scopes.Work, adopted_from: Driftwood.Work, prefixes: [project: "dwp", task: "dwt"]
+config :samen_core, Samen.Scopes.Calendar, adopted_from: Driftwood.Calendar, prefixes: [event: "fce"]
+config :samen_core, Samen.Scopes.Docs, adopted_from: Driftwood.Docs, prefixes: [doc: "fdd", note: "fdn"]
+config :samen_core, Samen.Scopes.Tags, adopted_from: Driftwood.Tags, prefixes: [tag: "ftt", tagging: "tft"]
+config :samen_core, Samen.Scopes.Locations, adopted_from: Driftwood.Locations, prefixes: [location: "fll"]
+config :samen_core, Samen.Scopes.Analytics, adopted_from: Driftwood.Analytics, prefixes: [product_event: "fae"]
 
 # Identity too: its tables came from the mount in `Driftwood.Operator`, which keeps Billing and Support. The router, the auth gate and the
 # operator's authority go on naming `Driftwood.Operator`; for a resource of Identity it means the framework's.
@@ -125,7 +133,7 @@ config :samen_web, Samen.Web.Notifications.PubSubBroadcaster, pubsub: Driftwood.
 # WS-B B9 (AC-X1) — the product-analytics capture emitter (ADR-021):
 #   * `Samen.Analytics.track/1` writes into Driftwood's `fae` ledger;
 #   * every flag-variant assignment (ADR-020 §3.4 seam) flows to `track/1`.
-config :samen_core, Samen.Analytics, product_event_resource: Driftwood.Analytics.ProductEvent
+config :samen_core, Samen.Analytics, product_event_resource: Samen.Scopes.Analytics.ProductEvent
 config :samen_core, Samen.FeatureFlags, emit: {Samen.Analytics, :track}
 
 # ADR-010 — the well-known OPERATOR org id (the SaaS company's own org). The operator

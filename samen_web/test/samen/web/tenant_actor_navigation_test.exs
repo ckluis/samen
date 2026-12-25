@@ -61,7 +61,7 @@ defmodule Samen.Web.TenantActorNavigationTest do
 
   defp plans(org_id), do: rows(Samen.WebTest.Billing.Plan, org_id, [:name, :label])
   defp names(org_id), do: org_id |> plans() |> Enum.map(& &1.name) |> Enum.sort()
-  defp projects(org_id), do: rows(Samen.WebTest.Work.Project, org_id, [:name]) |> Enum.map(& &1.name)
+  defp projects(org_id), do: rows(Samen.Scopes.Work.Project, org_id, [:name]) |> Enum.map(& &1.name)
   defp tickets(org_id), do: rows(Samen.WebTest.Support.Ticket, org_id, [:subject]) |> Enum.map(& &1.subject)
 
   defp edit_params(name), do: %{"form" => %{"name" => name, "label" => "Renamed", "interval" => "monthly"}}

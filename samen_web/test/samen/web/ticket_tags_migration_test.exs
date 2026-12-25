@@ -30,7 +30,7 @@ defmodule Samen.Web.TicketTagsMigrationTest do
   alias Samen.Web.Mount
   alias Samen.Web.Support.Reads, as: SupportReads
   alias Samen.WebTest.Support.Ticket
-  alias Samen.WebTest.Tags.{Tag, Tagging}
+  alias Samen.Scopes.Tags.{Tag, Tagging}
 
   @migration Samen.WebTest.Repo.Migrations.MigrateTicketTagsToTagScope
 

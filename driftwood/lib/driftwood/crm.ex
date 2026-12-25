@@ -17,7 +17,7 @@ defmodule Driftwood.Crm do
 
   The former `Driftwood.Crm.Activity` was destructively migrated into the canonical
   Work-scope `Task` and removed (ADR-041 §5, ruling M5). Its DECISION-A **CheckCall**
-  re-identification now aliases `Driftwood.Work.Task` (the migration destination) —
+  re-identification now aliases `Samen.Scopes.Work.Task` (the migration destination) —
   the routine check-call / load-status event stream is a Work Task anchored to the
   load/carrier via the generic `(subject_key, subject_id)` object-ref.
 

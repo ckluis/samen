@@ -18,7 +18,7 @@ defmodule Demo.AnalyticsCaptureTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.Analytics.ProductEvent
+  alias Samen.Scopes.Analytics.ProductEvent
   alias Samen.{Analytics, Cdc, Kms, WideEvent}
 
   require Ash.Query

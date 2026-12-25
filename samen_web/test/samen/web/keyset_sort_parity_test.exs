@@ -19,7 +19,7 @@ defmodule Samen.Web.KeysetSortParityTest do
     Samen.WebTest.Crm,
     Samen.WebTest.Billing,
     Samen.WebTest.Support,
-    Samen.WebTest.Work,
+    Samen.Scopes.Work,
     Samen.WebTest.Marketing,
     Samen.WebTest.Operator,
     Samen.Scopes.Identity,
@@ -100,8 +100,8 @@ defmodule Samen.Web.KeysetSortParityTest do
 
     mount = &Samen.Web.Mount.new(:records, &1, Samen.WebTest.Repo, labels: %{records_resource: &2})
     assert {:ok, _} = Samen.Web.Records.resource(mount.(Samen.WebTest.Records, Samen.WebTest.Records.Item))
-    refute Samen.Info.keyset_sort(Samen.WebTest.Docs.Note) == :inserted_at
-    assert {:error, :unknown_resource} = Samen.Web.Records.resource(mount.(Samen.WebTest.Docs, Samen.WebTest.Docs.Note))
+    refute Samen.Info.keyset_sort(Samen.Scopes.Docs.Note) == :inserted_at
+    assert {:error, :unknown_resource} = Samen.Web.Records.resource(mount.(Samen.Scopes.Docs, Samen.Scopes.Docs.Note))
   end
 
   test "the comparison is refutable: a wrong declaration is caught, the right one is not" do

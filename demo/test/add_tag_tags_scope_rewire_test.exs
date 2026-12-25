@@ -3,7 +3,7 @@ defmodule Demo.AddTagTagsScopeRewireTest do
   T122 — the `add_tag` automation action (`Samen.Automation.Actions.AddTag`)
   rewired onto the generic F4 Tag/Tagging mechanism (`Samen.Scopes.Tags`),
   exercised end-to-end against DEMO's REAL `Demo.SupportScope.Ticket` +
-  `Demo.Tags.Tagging` (Postgres-backed), via the `:tags_scope_resources`
+  `Samen.Scopes.Tags.Tagging` (Postgres-backed), via the `:tags_scope_resources`
   config seam wired in `demo/config/config.exs`.
 
   Before T122, `add_tag` against a Ticket honestly returned
@@ -28,7 +28,7 @@ defmodule Demo.AddTagTagsScopeRewireTest do
 
   alias Samen.Scopes.Identity.{Org, User}
   alias Demo.SupportScope.Ticket
-  alias Demo.Tags.Tagging
+  alias Samen.Scopes.Tags.Tagging
   alias Samen.Automation.Actions.AddTag
   alias Samen.Automation.Context
 
@@ -191,7 +191,7 @@ defmodule Demo.AddTagTagsScopeRewireTest do
       assert length(taggings) == 1
 
       tag_ids =
-        Demo.Tags.Tag
+        Samen.Scopes.Tags.Tag
         |> Ash.Query.filter(name == "repeat-me")
         |> Ash.read!(actor: actor)
         |> Enum.map(& &1.id)
