@@ -7,7 +7,7 @@ defmodule Samen.Web.Work.Reads do
 
   The Work scope declares no vault-routed field (`Samen.Scopes.Work` moduledoc; ADR-041 §10): `title`/`body`/`custom` are
   freeform, unvaulted, default-deny-CDC-excluded. The operator of an app may add one (`Samen.OperatorFields`). Only the read of one
-  task takes those fields, resolved on the acting plane (`Samen.Api.PiiResolution`); lists, the timeline and the tree take none.
+  task resolves it, on the acting plane (`Samen.Api.PiiResolution`); in lists, the timeline and the tree it stays masked.
 
   ## A3 read-bounding
 
@@ -24,7 +24,6 @@ defmodule Samen.Web.Work.Reads do
   require Ash.Query
 
   alias Samen.Web.Mount
-  alias Samen.Web.OperatorFields
   alias Samen.Web.Reads.Guard
 
   @detail_limit 200
@@ -178,7 +177,6 @@ defmodule Samen.Web.Work.Reads do
       resource = Mount.resource(mount, Task)
 
       resource
-      |> Ash.Query.ensure_selected(Enum.map(OperatorFields.fields(resource), & &1.name))
       |> Ash.Query.filter(id == ^uuid)
       |> Ash.Query.limit(1)
       |> Ash.read!(scope: scope)

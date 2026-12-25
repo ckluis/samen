@@ -1,0 +1,18 @@
+# SABOTAGE: the form for a new project leaves out the fields of the operator
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_work_test.exs
+# MUST_FAIL: the new-project form has the inputs, and saves them
+diff --git a/samen_web/lib/samen/web/work/projects_live.ex b/samen_web/lib/samen/web/work/projects_live.ex
+index 8a285b5f..5507f625 100644
+--- a/samen_web/lib/samen/web/work/projects_live.ex
++++ b/samen_web/lib/samen/web/work/projects_live.ex
+@@ -191,7 +191,6 @@ defmodule Samen.Web.Work.ProjectsLive do
+           <.modal :if={@show_new and @new_form != nil and @can_write} id="new-project-modal" title="New project" on_cancel="cancel_new">
+             <.simple_form :let={f} for={@new_form} id="new-project-form" phx-change="validate_new" phx-submit="save_new">
+               <.form_field field={f[:name]} label="Name" />
+-              <OperatorFields.inputs resource={Mount.resource(@samen_mount, Project)} form={f} />
+               <:actions>
+                 <.button variant="primary" type="submit">Save project</.button>
+                 <.button type="button" phx-click="cancel_new">Cancel</.button>

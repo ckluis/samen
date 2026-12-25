@@ -1,0 +1,21 @@
+# SABOTAGE: a reference means the suite although the app has a domain of that name
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/siblings_test.exs
+# MUST_FAIL: a domain of the app before the suite of the same name, and only what the app lists
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index 5f16cc5f..77fe1daa 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -286,8 +286,8 @@ defmodule Samen.Suite.Names do
+   def resolve_key(scope, resource) do
+     suites = suites()
+ 
+-    (Samen.HostDomains.registry() -- suites)
+-    |> Enum.concat(suites)
++    suites
++    |> Enum.concat(Samen.HostDomains.registry() -- suites)
+     |> Enum.filter(&(List.last(Module.split(&1)) == scope))
+     |> Enum.find_value(:error, fn domain ->
+       with :error <- resolve("#{inspect(domain)}.#{resource}"), do: nil
