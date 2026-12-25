@@ -199,6 +199,7 @@ All notable changes to Samen are recorded here. The format follows
   in `schema.dict.json`, `/api/help`, its MCP form and `mix samen.verify.catalog_meaning` alike (`Samen.Catalog.Synonyms`). An app with
   a table `Bill` keeps that word, and the framework's invoice does without it. A synonym the app wrote itself still has one owner.
 - The lists of entries still without a text are shorter: 419 to 17 (demo), 624 to 134 (driftwood) and 524 to 34 (pawchart).
+- The four older tables of workflows (workflow, run, reminder, escalation) describe themselves and every field too, so an app that adds workflows with the generator has no undescribed entry.
 - No column, migration or behaviour changes. An app writes its dictionary again: step D70 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Added: Identity as a domain of the framework

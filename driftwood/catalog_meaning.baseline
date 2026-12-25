@@ -1,5 +1,5 @@
 # samen.verify.catalog_meaning baseline: undescribed at adoption. Shrink-only; never add a line.
-# ceiling: 134
+# ceiling: 88
 dag_load_volume_by_lane
 dag_load_volume_by_lane.gross_cents
 dag_load_volume_by_lane.lane
@@ -40,38 +40,6 @@ dct_thread.disclosure_mode
 dct_thread.kind
 dct_thread.status
 dct_thread.subject
-des_escalation
-des_escalation.chain
-des_escalation.current_step
-des_escalation.deadline_at
-des_escalation.dedupe_key
-des_escalation.kind
-des_escalation.next_action_at
-des_escalation.resolved_at
-des_escalation.state
-des_escalation.subject_ref
-drm_reminder
-drm_reminder.note
-drm_reminder.recipient_id
-drm_reminder.remind_at
-drm_reminder.sent_at
-drm_reminder.source
-drm_reminder.state
-drm_reminder.subject_ref
-dru_run
-dru_run.definition
-dru_run.definition_digest
-dru_run.depth
-dru_run.dispatch_key
-dru_run.duration_ms
-dru_run.error_kind
-dru_run.finished_at
-dru_run.outcome
-dru_run.started_at
-dru_run.state
-dru_run.subject_ref
-dru_run.trigger_kind
-dru_run.workflow_id
 drv_driver
 drv_driver.carrier_id
 drv_driver.cdl_expiry
@@ -91,20 +59,6 @@ dtq_mrr_by_tier.org_id
 dtq_mrr_by_tier.refreshed_at
 dtq_mrr_by_tier.tenant_count
 dtq_mrr_by_tier.tier
-dwf_workflow
-dwf_workflow.actions
-dwf_workflow.conditions
-dwf_workflow.disabled_by_operator_at
-dwf_workflow.disabled_reason
-dwf_workflow.event
-dwf_workflow.name
-dwf_workflow.next_fire_at
-dwf_workflow.owner_id
-dwf_workflow.resource_key
-dwf_workflow.schedule_cron
-dwf_workflow.status
-dwf_workflow.trigger_kind
-dwf_workflow.webhook_secret
 replay_frame
 replay_frame.at_ms
 replay_frame.kind
