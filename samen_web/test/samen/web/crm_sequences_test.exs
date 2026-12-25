@@ -368,7 +368,7 @@ defmodule Samen.Web.CRMSequencesTest do
     assert html =~ "Mara Quill, mara@example.test"
     assert html =~ "1 found."
     refute html =~ "Elsewhere"
-    refute_vault_token(html)
+    Samen.VaultTokenAssert.refute_vault_token(html)
     # the sequence that was chosen before the search is still chosen
     assert html =~ ~r/<option value="#{other.id}" selected/
     refute html =~ ~r/<option value="#{sequence.id}" selected/

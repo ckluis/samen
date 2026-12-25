@@ -114,7 +114,7 @@ defmodule Samen.Gen.DocRecipesTest do
     {"vault(:pii_microchip)", "pawchart/lib/pawchart/clinic.ex", "vault(:pii_microchip)"},
     {"pii_attribute(:microchip, :string, vault: :pii_microchip)",
      "pawchart/lib/pawchart/clinic.ex",
-     "pii_attribute(:microchip, :string, vault: :pii_microchip"},
+     "pii_attribute(:microchip, :string, vault: :pii_microchip,"},
     {"reveal(:reveal_pet)", "pawchart/lib/pawchart/clinic.ex", "reveal(:reveal_pet)"},
     {"show_fields", "samen_core/lib/samen/gen/templates.ex", "show_fields"},
     {"derive_filter?", "samen_core/lib/samen/gen/templates.ex", "derive_filter?"},

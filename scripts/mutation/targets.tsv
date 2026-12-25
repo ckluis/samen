@@ -135,6 +135,7 @@ samen_core/lib/samen/suite/names.ex	samen_core	test/suite/names_test.exs test/su
 samen_core/lib/samen/schema/suite_move.ex	samen_core	test/schema/suite_move_test.exs test/schema/suites_v02_test.exs
 samen_core/lib/samen/schema/v02.ex	samen_core	test/schema/suite_move_test.exs test/schema/suites_v02_test.exs
 samen_core/lib/samen/schema/v03.ex	samen_core	test/schema/suites_v03_test.exs test/schema/identity_move_test.exs
+samen_core/lib/samen/schema/v06.ex	samen_core	test/schema/suites_v06_test.exs test/schema/record_suites_move_test.exs
 samen_core/lib/samen/operator_fields.ex	samen_core	test/operator_fields/declaration_test.exs test/operator_fields/fields_test.exs test/operator_fields/schema_test.exs test/operator_fields/writers_test.exs
 samen_core/lib/samen/transformers/operator_fields.ex	samen_core	test/operator_fields/declaration_test.exs test/operator_fields/fields_test.exs test/operator_fields/schema_test.exs test/operator_fields/writers_test.exs
 samen_core/lib/samen/transformers/operator_fields_accept.ex	samen_core	test/operator_fields/declaration_test.exs test/operator_fields/fields_test.exs test/operator_fields/schema_test.exs test/operator_fields/writers_test.exs
