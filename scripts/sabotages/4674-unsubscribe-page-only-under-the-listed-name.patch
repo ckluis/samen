@@ -1,0 +1,19 @@
+# SABOTAGE: the page to unsubscribe is not found when the config names the former domain
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/sales_suites_move_test.exs
+# MUST_FAIL: a link to unsubscribe from before the move works after it, under either name of the page, and the other way round
+diff --git a/samen_core/lib/samen/marketing/unsubscribe.ex b/samen_core/lib/samen/marketing/unsubscribe.ex
+index 3c6fea0c1..98481be5f 100644
+--- a/samen_core/lib/samen/marketing/unsubscribe.ex
++++ b/samen_core/lib/samen/marketing/unsubscribe.ex
+@@ -46,7 +46,7 @@ defmodule Samen.Marketing.Unsubscribe do
+     paths = :samen_core |> Application.get_env(__MODULE__, []) |> Keyword.get(:paths, %{})
+     base_url = Application.get_env(:samen_core, Samen.Delivery.AuthMailer, [])[:base_url]
+ 
+-    with path when is_binary(path) <- Enum.find_value(paths, fn {key, path} -> if Names.stored(key) == Names.stored(domain), do: path end),
++    with path when is_binary(path) <- Enum.find_value(paths, fn {key, path} -> if key == domain, do: path end),
+          true <- is_binary(base_url) and address?(URI.parse(base_url)) do
+       {:ok, String.trim_trailing(base_url, "/") <> "/" <> String.trim(path, "/")}
+     else

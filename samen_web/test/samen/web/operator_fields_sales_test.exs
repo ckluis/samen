@@ -72,6 +72,7 @@ defmodule Samen.Web.OperatorFieldsSalesTest do
       assert form =~ ~s(name="form[x_call_name]")
       assert form =~ ~s(name="form[x_channel]")
       refute form =~ "x_allowance"
+      assert socket.assigns.edit_form.source.source.context.samen_person_write
 
       event(ContactLive, "save_edit", %{"form" => %{"x_channel" => "by_mail", "x_allowance" => "EUR 900000"}}, socket)
       assert %{x_channel: :by_phone} = Ash.get!(Person, ctx.person.id, authorize?: false)

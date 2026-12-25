@@ -1,0 +1,19 @@
+# SABOTAGE: the step builds the missing unique index of a send in a deployed table
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/sales_suites_move_test.exs
+# MUST_FAIL: what differs in another way is refused by name, and nothing is changed
+diff --git a/samen_core/lib/samen/schema/v07.ex b/samen_core/lib/samen/schema/v07.ex
+index 592bad63f..3c7e62817 100644
+--- a/samen_core/lib/samen/schema/v07.ex
++++ b/samen_core/lib/samen/schema/v07.ex
+@@ -390,7 +390,7 @@ defmodule Samen.Schema.V07 do
+       {:subscriber, ~w(org_id id), "org_id_idx", late: true},
+       {:template, ~w(org_id id), "org_id_idx", late: true},
+       {:campaign, ~w(org_id name id), "org_name_id_idx", late: true},
+-      {:send, ~w(campaign_id subscriber_id), "campaign_recipient_index", unique: true},
++      {:send, ~w(campaign_id subscriber_id), "campaign_recipient_index", unique: true, late: true},
+       {:send, ~w(campaign_id id), "queued_index", where: "{send}_status = 'queued'"},
+       {:send, ~w(org_id id), "org_id_idx", late: true},
+       {:email_event, ~w(org_id id), "org_id_idx", late: true},

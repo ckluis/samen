@@ -45,7 +45,7 @@ defmodule Samen.WebTest.EmailRuns do
     put(:host_domains, Enum.uniq(Application.get_env(:samen_core, :host_domains, []) ++ [Outreach]))
     put(:delivery_provider, {Provider, %{}})
     put(Samen.Sequences.ReplyCheck, module: Samen.Sequences.MailboxReplyCheck)
-    put(Samen.Sequences.MailboxReplyCheck, message_resource: Samen.Scopes.Mailbox.MailMessage)
+    put(Samen.Sequences.MailboxReplyCheck, message_resource: Samen.WebTest.Mailbox.MailMessage)
     put(Samen.Delivery.AuthMailer, base_url: "https://app.example.test")
     put(Samen.Marketing.Unsubscribe, paths: %{Outreach => "/unsubscribe/contact"})
     ExUnit.Callbacks.start_supervised!(%{id: Provider, start: {Provider, :start, []}})

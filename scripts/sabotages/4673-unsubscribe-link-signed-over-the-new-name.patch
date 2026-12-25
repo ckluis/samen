@@ -1,0 +1,19 @@
+# SABOTAGE: a link to unsubscribe from before the move is refused after it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/sales_suites_move_test.exs
+# MUST_FAIL: a link to unsubscribe from before the move works after it, under either name of the page, and the other way round
+diff --git a/samen_core/lib/samen/marketing/unsubscribe.ex b/samen_core/lib/samen/marketing/unsubscribe.ex
+index 3c6fea0c1..354cfa93d 100644
+--- a/samen_core/lib/samen/marketing/unsubscribe.ex
++++ b/samen_core/lib/samen/marketing/unsubscribe.ex
+@@ -162,7 +162,7 @@ defmodule Samen.Marketing.Unsubscribe do
+       })
+   end
+ 
+-  defp mac(key, domain, ids), do: :crypto.mac(:hmac, :sha256, key, [inspect(Names.stored(domain)), 0, ids])
++  defp mac(key, domain, ids), do: :crypto.mac(:hmac, :sha256, key, [inspect(domain), 0, ids])
+ 
+   # A key of its own, so that no value made for another purpose is ever a link.
+   defp key do
