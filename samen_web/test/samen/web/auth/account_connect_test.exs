@@ -297,6 +297,17 @@ defmodule Samen.Web.Auth.AccountConnectTest do
       assert signed_in?(address, @password)
     end
 
+    test "an account another user of the organisation signs in with is refused; CONTROL: an address without an account connects" do
+      {org, address} = {org!(), email()}
+      user!(org, address)
+      other = user!(org, email(), role: :member)
+      assert run([address, "--org", org.id, "--apply"]).code == 0
+
+      assert refused([address, "--org", org.id, "--user", other.id, "--apply"], address) =~ "belongs to another user"
+      assert linked(other) == nil
+      assert run([email(), "--org", org.id, "--user", other.id, "--apply"]).code == 0
+    end
+
     test "an account nobody confirmed is refused, with the command that confirms it" do
       {org, address} = {org!(), email()}
       user!(org, address)
