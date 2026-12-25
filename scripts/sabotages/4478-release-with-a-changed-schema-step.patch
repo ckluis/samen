@@ -1,0 +1,19 @@
+# SABOTAGE: A release may change a schema step of the release before
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/release_scripts_test.exs
+# MUST_FAIL: RELEASE a schema step and a name of the release before stay as they were
+diff --git a/scripts/release_check.py b/scripts/release_check.py
+index ea19eef00..23662cca4 100644
+--- a/scripts/release_check.py
++++ b/scripts/release_check.py
+@@ -176,7 +176,7 @@ def check_names(v):
+     tag = "v" + before(v)
+     bad = []
+     for path in git("ls-tree", "-r", "--name-only", tag, "--", STEPS)[1].split("\n"):
+-        if path and read(path) != git("show", "%s:%s" % (tag, path))[1]:
++        if path and None == git("show", "%s:%s" % (tag, path))[1]:
+             bad.append("%s is not as %s released it" % (path, tag))
+     if git("ls-tree", "--name-only", tag, "--", NAMES)[1].strip():
+         old, new = json.loads(git("show", "%s:%s" % (tag, NAMES))[1]), json.loads(read(NAMES) or "{}")
