@@ -25,7 +25,7 @@
 #              R3 (C8) the named test no longer fails under the re-anchored patch · R4 the named test is gone ·
 #              R5 a red baseline · R6 unknown / ambiguous numbers · R7 (C8) a patch outside the corpus
 #
-# Usage: scripts/sabotage_tooling_test.sh [new|new-counts|new-refusals|new-refusals-b|new-tree|reanchor|ledger]    (default: all)
+# Usage: scripts/sabotage_tooling_test.sh [new|new-counts|new-refusals|new-refusals-b|new-tree|reanchor|ledger|go-on]    (default: all)
 #   new = new-counts (N1) + new-refusals (N2-N13) + new-tree (N14); each part builds its own fixtures    Residue: none (temp dir).
 set -uo pipefail
 
@@ -59,6 +59,7 @@ f=lib/a.ex
 if [[ -n "${FAKE_MIX_HOLD:-}" ]] && ! grep -q 'def limit, do: 11' "$f"; then   # interruptible while the tree is NOT sabotaged (the baseline run): announce, wait for the release file
   : > "$FAKE_MIX_HOLD"; while [[ ! -e "$FAKE_MIX_HOLD.release" ]]; do sleep 0.1; done
 fi
+if [[ -n "${FAKE_MIX_RESIDUE:-}" ]] && grep -q "def limit, do: $FAKE_MIX_RESIDUE" "$f"; then echo "# residue" >> "$f"; fi
 if grep -q BROKEN "$f"; then echo "** (CompileError) lib/a.ex: boom"; exit 1; fi
 if grep -q REFUSED "$f"; then
   printf '== Compilation error in file lib/a.ex ==\n** (Spark.Error.DslError) [A]\n  reveal action violates the probe rule: :reveal_x takes the identity argument :actor_id: nope\n'; exit 1
@@ -490,6 +491,53 @@ run_ledger() {
   eq "$(grep -c PROCESSED "$T/l7")" 0 "L7: ... and it replays nothing"
 }
 
+# A patch that does not do what it claims fails the run and does not hide the patches after it: the tree is as it was, so the run
+# goes on and names every one of them at its end. A tree that is NOT as it was ends the run at once.
+run_go_on() {
+  echo "== a failed patch does not end the run =="
+  patchfile() { # patchfile <file> <must fail> <sed expression>
+    sed -i.bak "$3" "$F/app1/lib/a.ex"; rm -f "$F/app1/lib/a.ex.bak"
+    { printf '# SABOTAGE: x\n#\n# Flips the named test(s).\n# APP: app1\n# TEST_FILES: test/a_test.exs\n# MUST_FAIL: %s\n' "$2"
+      git -C "$F" diff --no-color -- app1/lib/a.ex; } > "$F/scripts/sabotages/$1"
+    git -C "$F" checkout -q -- app1/lib/a.ex
+  }
+  # 1 flips; 2 changes nothing a test sees; 3 flips another test than the one it names; 4 does not build; 5 flips
+  mkfix
+  patchfile 1-existing.patch "ok is true" 's/def ok?, do: true/def ok?, do: false/'
+  patchfile 2-nothing.patch "ok is true" 's/# filler one/# filler 1/'
+  patchfile 3-other.patch "ok is true" 's/def limit, do: 10/def limit, do: 11/'
+  patchfile 4-broken.patch "ok is true" 's/# filler two/# BROKEN/'
+  patchfile 5-limit.patch "limit is ten" 's/def limit, do: 10/def limit, do: 11/'
+  git_ add -A; git_ commit -q -m "patches 1 to 5"; before="$(tree_state)"
+  sab "$T/g1" --range 1-5
+  eq "$RC" 1 "G1: a run with failed patches fails"
+  says "$T/g1" "PROCESSED 5 of 5 SELECTED" "G1: ... after it replayed every patch"
+  says "$T/g1" "[5/5] sabotage 5-limit.patch" "G1: ... the one after the failed ones too"
+  eq "$(grep -c 'flip confirmed' "$T/g1")" 2 "G1: ... and the two good ones flipped"
+  says "$T/g1" "SABOTAGE HARNESS: FAILED PATCHES (3 of 5): 2-nothing.patch 3-other.patch 4-broken.patch" "G1: ... naming all three failed patches in one line"
+  says "$T/g1" "SABOTAGE HARNESS: FAILED — 2-nothing.patch: suite PASSED under sabotage" "G1: ... one that flipped nothing"
+  says "$T/g1" "SABOTAGE HARNESS: FAILED — 3-other.patch: named test did not flip: ok is true" "G1: ... one that flipped another test"
+  says "$T/g1" "SABOTAGE HARNESS: FAILED — 4-broken.patch: suite failed but no test-failure headers found" "G1: ... one that did not build"
+  silent "$T/g1" "SABOTAGE HARNESS: ALL PASSED" "G1: ... and claims no pass"
+  silent "$T/g1" "NOT EXERCISED" "G1: ... nor that a patch never ran"
+  eq "$(tree_state)" "$before" "G1: ... and the tree is as it was"
+
+  sab "$T/g2" --range 1-1
+  eq "$RC" 0 "G2: positive control — a run without a failed patch passes"
+  says "$T/g2" "SABOTAGE HARNESS: ALL PASSED" "G2: ... and says so"
+  silent "$T/g2" "FAILED PATCHES" "G2: ... and lists no failed patch"
+
+  # the tests of patch 3 leave a change in the file it touches: the revert works, and the bytes are not the old ones
+  ( cd "$F" && FAKE_MIX_RESIDUE=11 PATH="$BIN:$PATH" SAMEN_COUNTS_CACHE="$T/cc" bash scripts/sabotage --range 2-5 ) > "$T/g3" 2>&1; RC=$?
+  eq "$RC" 1 "G3: a tree that is not restored fails the run"
+  says "$T/g3" "3-other.patch: SHA mismatch after revert" "G3: ... saying so"
+  silent "$T/g3" "sabotage 4-broken.patch" "G3: ... at once: no patch runs on a tree that is not as it was"
+  says "$T/g3" "PROCESSED 1 of 4 SELECTED" "G3: ... and the patch is not counted as processed"
+  says "$T/g3" "FAILED PATCHES (1 of 4): 2-nothing.patch" "G3: ... the patch that failed before it is still named"
+  says "$T/g3" "    - 4-broken.patch" "G3: ... and so are those that never ran"
+  says "$T/g3" "certifies ONLY the 0 patch(es) that passed" "G3: ... a failed patch is not counted as passed"
+}
+
 run_reanchor() {
   echo "== reanchor =="
   # a fixture whose corpus holds patch 2 = the limit sabotage, committed and applying
@@ -593,8 +641,9 @@ case "$WHICH" in
   new-tree) run_new_tree ;;
   reanchor) run_reanchor ;;
   ledger) run_ledger ;;
-  all) run_new; run_reanchor; run_ledger ;;
-  *) echo "usage: sabotage_tooling_test.sh [new|new-counts|new-refusals|new-refusals-b|new-tree|reanchor|ledger]" >&2; exit 2 ;;
+  go-on) run_go_on ;;
+  all) run_new; run_reanchor; run_ledger; run_go_on ;;
+  *) echo "usage: sabotage_tooling_test.sh [new|new-counts|new-refusals|new-refusals-b|new-tree|reanchor|ledger|go-on]" >&2; exit 2 ;;
 esac
 
 echo ""

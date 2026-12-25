@@ -1,0 +1,19 @@
+# SABOTAGE: A signal to mutate.sh runs the trap and the run goes on
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/gate_verdict_test.exs
+# MUST_FAIL: MUTSTOP mutate.sh passes only when every planned mutant has a verdict
+diff --git a/scripts/mutate.sh b/scripts/mutate.sh
+index 97d9bef4..b00b0b6f 100755
+--- a/scripts/mutate.sh
++++ b/scripts/mutate.sh
+@@ -231,7 +231,7 @@ stopped() { # stopped <signal> <exit code>
+   trap '' INT TERM
+   echo ""
+   echo "MUTATION GATE: FAILED — stopped by $1: $(verdicts) of $sel_mutants mutants had a verdict (contract 6)"
+-  exit "$2"
++  return 0
+ }
+ trap cleanup EXIT
+ trap 'stopped SIGINT 130' INT
