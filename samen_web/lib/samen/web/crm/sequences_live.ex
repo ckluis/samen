@@ -32,6 +32,11 @@ defmodule Samen.Web.CRM.SequencesLive do
   fail-honest posture as the Mailbox settings "not configured" state — rather than implying
   a queued step is on its way out the door.
 
+  ## Which sequences take contacts
+
+  The form offers active sequences only, and the action refuses the others with a sentence, which the page shows. The enrollments of an archived
+  sequence read "Paused (sequence archived)": no email of it leaves until the sequence is active and a person resumes them.
+
   ## A sequence that is a workflow
 
   A sequence that names a workflow (`Samen.Sequences.Convert`, `Samen.Sequences.Door`) sends nothing itself: "Enroll" starts a run of the
@@ -214,7 +219,7 @@ defmodule Samen.Web.CRM.SequencesLive do
       case Reads.answer(mount, scope, id, String.to_existing_atom(answer)) do
         {:ok, _enrollment} when answer == "go_on" -> {:ok, "The sequence goes on with the next step."}
         {:ok, _enrollment} -> {:ok, "The email is queued again."}
-        {:error, _reason} -> {:error, "Nothing was changed. Somebody may have decided already, or you may not decide this."}
+        {:error, reason} -> {:error, Reads.refusal(reason) || "Nothing was changed. Somebody may have decided already, or you may not decide this."}
       end
 
     {:noreply, socket |> load(org_id) |> assign(answer_notice: notice)}
@@ -242,8 +247,8 @@ defmodule Samen.Web.CRM.SequencesLive do
         |> assign(enroll_notice: {:ok, "Contact enrolled — the sequence advances on its own schedule."})
         |> load(org_id)
 
-      {:error, _reason} ->
-        assign(socket, enroll_notice: {:error, "Enrollment refused — the sequence must belong to this org."})
+      {:error, reason} ->
+        assign(socket, enroll_notice: {:error, Reads.refusal(reason) || "Enrollment refused — the sequence must belong to this org."})
     end
   end
 
@@ -324,6 +329,10 @@ defmodule Samen.Web.CRM.SequencesLive do
                 <% @sequences == [] -> %>
                   <p style="font-size:13px;color:var(--muted)">
                     No sequences exist yet — create a sequence before enrolling contacts.
+                  </p>
+                <% enrollable(@sequences) == [] -> %>
+                  <p id="sequences-none-active" style="font-size:13px;color:var(--muted)">
+                    No sequence is active, so there is none to enroll a contact in. An admin sets one to active.
                   </p>
                 <% true -> %>
                   <form phx-submit="enroll" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
@@ -418,7 +427,7 @@ defmodule Samen.Web.CRM.SequencesLive do
                       <td style="font-size:12px;color:var(--muted)">{sequence_name(@sequences, @workflows, e.sequence_id)}</td>
                       <td style="font-size:12px;color:var(--muted)">{e.current_step}</td>
                       <td>
-                        <.pill variant={enrollment_status_variant(e.status)}>{enrollment_status_label(e)}</.pill>
+                        <.pill variant={enrollment_status_variant(e.status)}>{enrollment_status_label(e, Enum.find(@sequences, &(&1.id == e.sequence_id)))}</.pill>
                         <div :if={undecided?(e) and @can_write} class="enrollment-decision" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
                           <.button phx-click="answer" phx-value-id={e.id} phx-value-answer="go_on">Go on without it</.button>
                           <.button
@@ -475,6 +484,14 @@ defmodule Samen.Web.CRM.SequencesLive do
 
   # An enrollment's honest lifecycle status. :blocked is a VISIBLE state (a step that
   # could not send because no adapter is wired) — never blurred into a healthy :active.
+  @doc false
+  def enrollment_status_label(enrollment, sequence) do
+    if sequence != nil and Samen.Sequences.archived?(sequence) and sends_later?(enrollment), do: "Paused (sequence archived)", else: enrollment_status_label(enrollment)
+  end
+
+  # Nothing else ended it or waits for a person, so the archived sequence is why no email comes.
+  defp sends_later?(%{status: status, paused_reason: reason}), do: status in [:active, :blocked] or (status == :paused and reason == :manual)
+
   @doc false
   def enrollment_status_label(%{status: :paused, paused_reason: reason}) when not is_nil(reason),
     do: "Paused (#{reason})"
@@ -552,8 +569,8 @@ defmodule Samen.Web.CRM.SequencesLive do
   defp person_chip(person_id) when is_binary(person_id), do: "Contact " <> String.slice(person_id, 0, 8)
   defp person_chip(other), do: to_string(other)
 
-  # A workflow that an admin closed takes nobody.
-  defp enrollable(sequences), do: Enum.reject(sequences, &(&1.workflow_id != nil and &1.status != :active))
+  # Only an active one takes a contact, whether it sends the emails itself or its workflow does.
+  defp enrollable(sequences), do: Enum.filter(sequences, &(&1.status == :active))
 
   defp name(sequence, workflows), do: with(%{name: name} <- workflows[sequence.workflow_id], do: name, else: (_ -> sequence.name))
 

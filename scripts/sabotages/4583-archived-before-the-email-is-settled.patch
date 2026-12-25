@@ -1,0 +1,18 @@
+# SABOTAGE: An archived sequence pauses before the fate of an email the provider has is known.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/outreach_catalog_behaviour_test.exs
+# MUST_FAIL: an email that the provider may have is left to its job, also in an archived sequence
+diff --git a/samen_core/lib/samen/sequences.ex b/samen_core/lib/samen/sequences.ex
+index 8b9540923..9f94c6870 100644
+--- a/samen_core/lib/samen/sequences.ex
++++ b/samen_core/lib/samen/sequences.ex
+@@ -216,6 +216,7 @@ defmodule Samen.Sequences do
+       cond do
+         # The sequence became shorter than where this enrollment stands.
+         is_nil(Enum.at(sequence.steps || [], enrollment.current_step)) -> transition(enrollment, %{status: :completed, next_send_at: nil, completed_at: now()})
++        archived?(sequence) -> archive_pause(enrollment)
+         find(rows, [:delivered]) -> advance(enrollment, sequence)
+         row = find(rows, [:handed_to_provider]) -> enqueue(enrollment, {:ok, row})
+         undecided?(rows) -> ask(enrollment)

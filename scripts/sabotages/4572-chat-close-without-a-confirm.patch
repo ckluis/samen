@@ -1,0 +1,18 @@
+# SABOTAGE: The button that closes a conversation asks nothing.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/tenant_role_chat_test.exs
+# MUST_FAIL: a member, an admin and an owner close a conversation after a confirm and reopen it, and each is in the audit chain with the person
+diff --git a/samen_web/lib/samen/web/chat/thread_live.ex b/samen_web/lib/samen/web/chat/thread_live.ex
+index f0b6e5f2..0175e36a 100644
+--- a/samen_web/lib/samen/web/chat/thread_live.ex
++++ b/samen_web/lib/samen/web/chat/thread_live.ex
+@@ -508,7 +508,6 @@ defmodule Samen.Web.Chat.ThreadLive do
+                   :if={@can_write and @thread.status == :open}
+                   id="close-conversation"
+                   phx-click="close_conversation"
+-                  confirm="Close this conversation? Nobody can write in it until somebody reopens it."
+                 >Close</.button>
+                 <.button :if={@can_write and @thread.status == :closed} id="reopen-conversation" phx-click="reopen_conversation">Reopen</.button>
+               </:actions>

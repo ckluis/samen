@@ -1,0 +1,19 @@
+# SABOTAGE: A page reads its conversation again for the news of another one.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/tenant_role_chat_test.exs
+# MUST_FAIL: another page that shows the conversation learns that it was closed, and keeps its messages
+diff --git a/samen_web/lib/samen/web/chat/thread_live.ex b/samen_web/lib/samen/web/chat/thread_live.ex
+index f0b6e5f2..d4cd2794 100644
+--- a/samen_web/lib/samen/web/chat/thread_live.ex
++++ b/samen_web/lib/samen/web/chat/thread_live.ex
+@@ -387,7 +387,7 @@ defmodule Samen.Web.Chat.ThreadLive do
+   # Somebody closed or reopened it.
+   def handle_info({:chat_thread, thread_id}, socket) do
+     case current_actor(socket, socket.assigns.samen_mount) do
+-      {:ok, socket} -> {:noreply, if(thread_id == socket.assigns.thread_id and socket.assigns.thread != nil and delivery_authorized?(socket), do: reread_thread(socket), else: socket)}
++      {:ok, socket} -> {:noreply, if(is_binary(thread_id) and socket.assigns.thread != nil and delivery_authorized?(socket), do: reread_thread(socket), else: socket)}
+       {:refused, socket} -> {:noreply, actor_lost(socket)}
+     end
+   end

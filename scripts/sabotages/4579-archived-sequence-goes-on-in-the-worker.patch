@@ -1,0 +1,18 @@
+# SABOTAGE: The worker sends an email whose sequence was archived after the scan.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/outreach_catalog_behaviour_test.exs
+# MUST_FAIL: a sequence that is archived between the scan and the email sends it no more, and one that goes back to draft goes on
+diff --git a/samen_core/lib/samen/sequences/send_worker.ex b/samen_core/lib/samen/sequences/send_worker.ex
+index 562f23158..99a3d747d 100644
+--- a/samen_core/lib/samen/sequences/send_worker.ex
++++ b/samen_core/lib/samen/sequences/send_worker.ex
+@@ -169,7 +169,6 @@ defmodule Samen.Sequences.SendWorker do
+     case Sequences.fetch(ref.mount.sequence, enrollment.sequence_id, ref.org_id) do
+       {:ok, sequence} ->
+         cond do
+-          Sequences.archived?(sequence) -> {:stop, :archived}
+           step = Enum.at(sequence.steps || [], enrollment.current_step) -> {:ok, step}
+           true -> {:stop, :not_open}
+         end
