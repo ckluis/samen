@@ -33,17 +33,18 @@ defmodule Samen.Suites.UnauthorizedCallsTest do
   end
 
   test "RED: a call that is missing, one too many, one that is gone and a wrong answer are each said" do
+    sources = UnauthorizedCalls.sources(@root)
     rows = UnauthorizedCalls.listed()
     [closed | _] = Enum.filter(rows, &(&1.when_off == "closed" and &1.calls == 1))
     others = rows -- [closed]
-    said = fn row -> UnauthorizedCalls.problems(@root, [row | others]) end
+    said = fn row -> UnauthorizedCalls.problems(sources, [row | others]) end
 
-    assert [missing] = UnauthorizedCalls.problems(@root, others)
+    assert [missing] = UnauthorizedCalls.problems(sources, others)
     assert missing =~ "#{closed.file} #{closed.function} has 1 call(s) with `authorize?: false`, the list says nothing"
     assert [two] = said.(%{closed | calls: 2})
     assert two =~ "the list says 2"
     assert Enum.any?(said.(%{closed | function: "nobody/9"}), &(&1 =~ "nobody/9 is listed and has no such call"))
-    assert [twice] = UnauthorizedCalls.problems(@root, [closed | rows])
+    assert [twice] = UnauthorizedCalls.problems(sources, [closed | rows])
     assert twice =~ "is listed twice"
 
     for {wrong, words} <- [
