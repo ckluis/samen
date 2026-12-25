@@ -39,8 +39,8 @@ Use the driver; never hand-segment `ci.sh`, never background a run and poll it (
   Replay: `scripts/sabotage.sh` (filters) / `scripts/sabotage-lanes.sh` (N lanes). Unfiltered runs need `scripts/ci full`.
 - Counts are generated (`scripts/counts --write`, never by hand; 50 or more is rounded down, `--list` is exact): <!--count:sabotages-->3,400+<!--/count--> sabotages
   (driver red paths `scripts/ci_test.sh` <!--count:driver_sabotages-->496–3604<!--/count-->), watch-list <!--count:watchlist_modules-->80+<!--/count-->
-  modules / <!--count:watchlist_mutants-->1,800+<!--/count--> mutants, corpus <!--count:corpus_targets-->780+<!--/count--> targets /
-  <!--count:corpus_mutants-->14,000+<!--/count--> mutants.
+  modules / <!--count:watchlist_mutants-->1,700+<!--/count--> mutants, corpus <!--count:corpus_targets-->800+<!--/count--> targets /
+  <!--count:corpus_mutants-->15,000+<!--/count--> mutants.
 - Toolchain floor `.tool-versions` (Elixir 1.20.4 / OTP 29.1.1); the `toolchain` step fails on older — raise the pin
   when upgrading. Prerequisite: Postgres WITH `pgvector` (`brew install pgvector`; ADR-043 §7.1/M3) — else the
   samen_core suite fails at setup with "pgvector not installed". `node` must be on `PATH` (`confirm_interlock_test.exs`).

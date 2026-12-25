@@ -1,0 +1,19 @@
+# SABOTAGE: an eval scores an answer although it saw no model call
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/eval_test.exs
+# MUST_FAIL: is never a pass: no recorded answer, a feature that hides the error, a call nobody saw, a crash
+diff --git a/samen_core/lib/samen/ai/eval.ex b/samen_core/lib/samen/ai/eval.ex
+index c3ebbe1b..8f267114 100644
+--- a/samen_core/lib/samen/ai/eval.ex
++++ b/samen_core/lib/samen/ai/eval.ex
+@@ -187,7 +187,7 @@ defmodule Samen.AI.Eval do
+     {status, reason, scores} =
+       cond do
+         missing != nil -> {"unscored", missing, []}
+-        calls == [] -> {"unscored", :no_model_call_seen, []}
++        calls == [] and match?({:error, _}, answer) -> {"unscored", :no_model_call_seen, []}
+         true -> scored(answer, one["expect"])
+       end
+ 

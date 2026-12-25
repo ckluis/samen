@@ -1,0 +1,19 @@
+# SABOTAGE: The catalog says that an id in refs is looked up.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/replay/replay_catalog_behaviour_test.exs
+# MUST_FAIL: a record of a custom object: undefined fields are refused, and an id in refs is not looked up
+diff --git a/samen_core/lib/samen/custom_objects/record.ex b/samen_core/lib/samen/custom_objects/record.ex
+index 7b5acac9..e0a94501 100644
+--- a/samen_core/lib/samen/custom_objects/record.ex
++++ b/samen_core/lib/samen/custom_objects/record.ex
+@@ -86,7 +86,7 @@ defmodule Samen.CustomObjects.Record do
+ 
+     # Opaque OUT-references to system rows (validated opaque IDs; NOT FKs).
+     attribute(:refs, :map, public?: true, default: %{},
+-      description: "Ids of other records this one points to, by name. Only ids and short codes are accepted, and nothing checks that the record exists."
++      description: "Ids of other records this one points to, by name. Only ids and short codes are accepted, and the record has to exist."
+     )
+   end
+ 

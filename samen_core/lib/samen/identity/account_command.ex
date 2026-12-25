@@ -422,7 +422,7 @@ defmodule Samen.Identity.AccountCommand do
   end
 
   defp connect(email, org, found, parsed, mods, io, opts) do
-    with {:ok, password, generated?} <- if(found.account == :new, do: password(parsed, io), else: {:ok, nil, false}),
+    with {:ok, password, generated?} <- if(found.account == :new, do: password(parsed, io), else: {:ok, nil, nil}),
          {:ok, done} <- AccountConnect.connect(email, org.id, password, mods, opts) do
       io.out.("connected: the address signs in as user #{done.user_id} of organisation #{org.id}, role #{done.role}")
 

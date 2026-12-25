@@ -6,13 +6,13 @@
 # TEST_FILES: test/catalog_meaning_ratchet_test.exs
 # MUST_FAIL: every host's ci.sh runs the verifier: the exact whole line
 diff --git a/driftwood/ci.sh b/driftwood/ci.sh
-index 627c0abe..fdae21d9 100755
+index b7dd01a6..902104ca 100755
 --- a/driftwood/ci.sh
 +++ b/driftwood/ci.sh
 @@ -58,7 +58,7 @@ echo "    PASSED (schema.dict.json matches regenerated output)"
- #     (`--shrink` lowers it, nothing raises it; a samen_core test compares it with the merge base). It reads
- #     compile-time metadata only — NO database — so it needs no DB bootstrap.
- echo "--- step 1c/20: mix samen.verify.catalog_meaning (catalog meaning + shrink-only baseline)"
+ #     synonym rules enforced. The check is strict: there is no list of exceptions (an app that adopted it with undescribed
+ #     tables has one, `catalog_meaning.baseline`, which only shrinks). It reads compile-time metadata only — NO database.
+ echo "--- step 1c/20: mix samen.verify.catalog_meaning (catalog meaning, strict)"
 -mix samen.verify.catalog_meaning
 +true
  echo "    PASSED"

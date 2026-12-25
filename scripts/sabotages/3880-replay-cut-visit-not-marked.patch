@@ -1,0 +1,19 @@
+# SABOTAGE: A visit that reached its limit is not marked.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/replay/replay_catalog_behaviour_test.exs
+# MUST_FAIL: truncated: a visit at its limit stores no more steps and says so
+diff --git a/samen_core/lib/samen/replay/buffer.ex b/samen_core/lib/samen/replay/buffer.ex
+index 316320a8..f92e45e2 100644
+--- a/samen_core/lib/samen/replay/buffer.ex
++++ b/samen_core/lib/samen/replay/buffer.ex
+@@ -192,7 +192,7 @@ defmodule Samen.Replay.Buffer do
+              frames: min(seq, length(frames)),
+              bytes: bytes,
+              interactions: interactions,
+-             truncated: truncated > 0
++             truncated: truncated > 1
+            }}
+ 
+         [] ->

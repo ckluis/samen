@@ -6,7 +6,7 @@ defmodule Samen.AI.Domain do
   run/turn cursor rows (`Samen.AI.Agent.Run` / `Samen.AI.Agent.Turn`, ADR-047 A1) plus the
   durable per-definition agent kill switch (`Samen.AI.Agent.Kill`, ADR-047 A5) plus
   ADR-048 §7.3's pseudonym-keyed provenance index (`Samen.AI.Agent.FoldSource`, C4) plus the
-  model-call trace table (`Samen.AI.ModelCall`, ADR-043 §3.2c).
+  model-call trace table (`Samen.AI.ModelCall`, ADR-043 §3.2c) plus the datasets evals run on (`Samen.AI.EvalDataset`, ADR-063).
 
   These are reusable kernel infrastructure, not per-host fixtures, so they live in their
   own domain a host mounts by adding `Samen.AI.Domain` to its own `:ash_domains` config
@@ -25,5 +25,6 @@ defmodule Samen.AI.Domain do
     resource(Samen.AI.Agent.Kill)
     resource(Samen.AI.Agent.FoldSource)
     resource(Samen.AI.ModelCall)
+    resource(Samen.AI.EvalDataset)
   end
 end

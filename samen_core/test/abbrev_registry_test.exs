@@ -422,6 +422,8 @@ defmodule Samen.AbbrevRegistryTest do
                  # allocator-reserved.
                  "afs" => "Samen.AI.Agent.FoldSource",
                  "sam" => "Samen.AI.ModelCall",
+                 # ADR-063: the datasets evals of AI features run on, allocator-reserved
+                 "aed" => "Samen.AI.EvalDataset",
                  # ADR-055: the framework schema version table
                  "sch" => "Samen.Schema.Version",
                  # ADR-057: the tables of the managed key store
@@ -619,7 +621,8 @@ defmodule Samen.AbbrevRegistryTest do
       # +1 ADR-056 D4 reveal-decision fixture: samen_web host's `wav` (Samen.WebTest.Approvals.Approval) = 460.
       # +1 ADR-057: samen_core host's `kms` (Samen.Kms.StoreSchema, the tables of the managed key store) = 461.
       # +3 ADR-061: the history of the workflow runs in each host that mounts it, `atr`/`wtr`/`dtr` = 464.
-      assert map_size(Reg.load()) == 464
+      # +1 ADR-063: samen_core host's `aed` (Samen.AI.EvalDataset), allocator-reserved = 465.
+      assert map_size(Reg.load()) == 465
     end
 
     test "load/1 (compat shim) reads a flat file byte-identically — hosts empty" do

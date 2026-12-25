@@ -835,6 +835,8 @@ content and adversarial-case authorship (noting honestly: the corpus is authored
 the same task that runs it — the sabotage patch and the fixed floors are the
 counterweight).
 
+These two prove the framework. Whether the AI features of an app answer well enough is measured with the app's own datasets, by the evals of ADR-063.
+
 ## 11 · Deferred sub-decisions (explicit, with owners)
 
 | deferred | to |

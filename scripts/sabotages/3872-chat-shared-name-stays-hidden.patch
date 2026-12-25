@@ -1,0 +1,19 @@
+# SABOTAGE: A person who shares their name stays masked for support.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/chat_catalog_behaviour_test.exs
+# MUST_FAIL: whose names support sees: everybody's under tenant_wide, else those who share theirs
+diff --git a/samen_web/lib/samen/web/chat/identity.ex b/samen_web/lib/samen/web/chat/identity.ex
+index 4fce673e..a9be8417 100644
+--- a/samen_web/lib/samen/web/chat/identity.ex
++++ b/samen_web/lib/samen/web/chat/identity.ex
+@@ -52,7 +52,7 @@ defmodule Samen.Web.Chat.Identity do
+ 
+   def disclosed?(%{disclosure_mode: :tenant_wide}, _participant, _viewer_party), do: true
+ 
+-  def disclosed?(_thread, %{identity_shared: true}, _viewer_party), do: true
++  def disclosed?(_thread, %{identity_shared: true}, _viewer_party), do: false
+ 
+   def disclosed?(_thread, _participant, _viewer_party), do: false
+ 

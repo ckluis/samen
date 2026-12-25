@@ -1,0 +1,19 @@
+# SABOTAGE: The catalog does not say when the count of animals is withheld.
+#
+# Flips the named test(s).
+# APP: pawchart
+# TEST_FILES: test/clinic_catalog_behaviour_test.exs
+# MUST_FAIL: the count of animals is withheld for too few clinics, and no clinic reads it
+diff --git a/pawchart/lib/pawchart/aggregate.ex b/pawchart/lib/pawchart/aggregate.ex
+index 6ad6e59d..c7b5e4cb 100644
+--- a/pawchart/lib/pawchart/aggregate.ex
++++ b/pawchart/lib/pawchart/aggregate.ex
+@@ -71,7 +71,7 @@ defmodule PawChart.Aggregate.PatientVolumeBySpecies do
+     )
+     # Number of pets of this species across all clinics (a count). Non-PII.
+     attribute(:pet_count, :integer, public?: true, default: 0,
+-      description: "Number of animals of the species. It is withheld when the count of organizations behind it is below the privacy floor."
++      description: "Number of animals of the species."
+     )
+     attribute(:refreshed_at, :utc_datetime, public?: true,
+       description: "When the row was last counted."

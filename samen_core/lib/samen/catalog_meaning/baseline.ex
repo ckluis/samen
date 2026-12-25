@@ -16,10 +16,9 @@ defmodule Samen.CatalogMeaning.Baseline do
 
   ## End state
 
-  A host that has described everything KEEPS its file, at `# ceiling: 0` with no entries; it never deletes it. A file
-  that exists at the merge base can then never regain an entry (`growth/2`), and `ratchet/3` refuses a baseline that was
-  deleted and re-initialised once the feature itself exists at the merge base. A brand-new app with NO file is
-  verified strictly (every undescribed entry is a violation), so it can never lean on a baseline it does not have.
+  A host that has described everything has NO file (`--shrink` removes it with the last entry), and the check is strict:
+  every undescribed entry is a violation. A brand-new app starts there. A file does not come back: `ratchet/3` refuses a
+  baseline the merge base does not have, once the verifier itself exists at the merge base.
   """
 
   @header "# samen.verify.catalog_meaning baseline: undescribed at adoption. Shrink-only; never add a line."
@@ -126,18 +125,20 @@ defmodule Samen.CatalogMeaning.Baseline do
     * the merge base lacks the file AND the feature itself is absent there (`feature_at_base?` false): this is the
       adoption commit, there is nothing to compare with, tolerated;
     * the merge base lacks the file but the feature exists there (`feature_at_base?` true): the file was deleted and
-      re-initialised (new debt hidden behind a fresh `--init`), refused. The end state keeps the file at ceiling 0.
+      re-initialised (new debt hidden behind a fresh `--init`), refused;
+    * the host has no file now (`nil`): the verifier is strict there, whatever the merge base had.
 
   The adoption allowance is therefore self-expiring: it lasts only while the merge base predates the verifier.
   """
-  @spec ratchet(String.t(), base(), boolean()) :: [String.t()]
+  @spec ratchet(String.t() | nil, base(), boolean()) :: [String.t()]
+  def ratchet(nil, _base, _feature_at_base?), do: []
   def ratchet(current_src, {:ok, base_src}, _feature_at_base?), do: growth(current_src, base_src)
   def ratchet(_current_src, :missing, false), do: []
 
   def ratchet(_current_src, :missing, true) do
     [
       "the baseline is absent at the merge base although the verifier already exists there: it was deleted and " <>
-        "re-initialised. Keep the file (the end state is `# ceiling: 0` with no entries) and never delete it"
+        "re-initialised. Describe the tables and fields instead; without the file the check is strict"
     ]
   end
 

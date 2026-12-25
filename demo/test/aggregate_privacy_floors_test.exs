@@ -140,6 +140,26 @@ defmodule Demo.AggregatePrivacyFloorsTest do
     assert by_tier["Pro"].mrr_cents == 10_000
   end
 
+  test "the catalog says what these tables do: no organization of their own, and numbers that are withheld" do
+    tables = Samen.AI.Catalog.schema()["tables"]
+    table = fn resource -> Enum.find(tables, &(&1["table_name"] == AshPostgres.DataLayer.Info.table(resource))) end
+    said = fn resource, name -> Enum.find(table.(resource)["fields"], &(&1["logical_name"] == name))["description"] end
+    assert Enum.filter(tables, &(&1["description"] in [nil, ""])) == []
+
+    assert said.(MrrByTier, "mrr_cents") =~ "It is withheld when the count of organizations behind it is below the privacy floor."
+    assert said.(TicketQueueDepth, "distinct_priorities") =~ "too few of them withholds the number of tickets"
+    assert said.(Demo.Aggregate.HealthByBand, "account_count") =~ "It is withheld when it is below the privacy floor."
+    assert said.(MrrByTier, "org_id") == "Always empty: the row counts over all organizations, so it belongs to none."
+
+    two_tenants_on_tier!("Pro", 5000)
+    {:ok, _} = Demo.Aggregate.Rebuild.run(Demo.Repo)
+    {:ok, rows} = Samen.Aggregate.read_all(MrrByTier)
+    assert %{org_id: nil, tenant_count: 2} = Enum.find(rows, &(&1.tier == "Pro"))
+
+    owner = %{id: Ash.UUID.generate(), org_id: mk_org("Reader").id, role: :owner, verified?: true, kind: :tenant, plane: :tenant}
+    assert match?({:error, _}, Ash.read(MrrByTier, actor: owner)) or Ash.read!(MrrByTier, actor: owner) == []
+  end
+
   # ==========================================================================
   # (b) l-diversity: homogeneous cohort SUPPRESSED on the REAL sensitive dimension
   # ==========================================================================

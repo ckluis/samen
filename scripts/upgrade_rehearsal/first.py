@@ -37,6 +37,7 @@ NOT_HERE = {
     "D60": "the app does not mount Marketing",
     "D61": "the app does not mount Outreach",
     "D62": "the app does not mount Outreach; samen_core/test/crm/sequence_migration_test.exs runs its migration both ways",
+    "D63": "the app does not mount the AI domain",
     "D80": "neither app sold a plan to an organisation; samen_web/test/samen/billing/platform_rows_test.exs moves such rows",
 }
 
@@ -420,6 +421,8 @@ class Leg:
         self.phase("first: the first compile of the old app", lambda: [sh("mix " + c, cwd=self.old_app.path, env=NO_LANE) for c in ("deps.get", "samen.catalog.dump --output schema.dict.json", "samen.verify.api_contract --version v1 --update")])
         # what this app needed before it could run in production at all: a prod.exs, and the key store of files
         self.old_app.write("config/prod.exs", "import Config\n\nconfig :logger, level: :info\n")
+        # the migrations of v0.1.0 name the database role of whoever built that release, unless the app names its own
+        self.old_app.sub(CONFIG, 'import_config "', 'config :ledgerly, :aud_event_app_role, "%s"\n\nimport_config "' % self.c.user)
         s = self.old_app.read(RUNTIME)
         self.old_app.write(RUNTIME, s[:s.index("  # --- KMS env (SAMEN_KMS_*)")] + "  config :samen_core, :kms_adapter, Samen.Kms.FileBacked\nend\n")
         self.phase("first: release of the old app", self.old_app.release)
@@ -627,7 +630,7 @@ class Leg:
         self.web.base = app.base
         check("still signed in, and the values read, on the managed store", "clear secret a" in self.web.open("/records"))
         app.stop()
-        check("the release for the key directory does not start on it", "refuses to boot" in self.new.refused())
+        check("the release for the key directory does not start on it", self.new.refuses(), self.new.said())
         self.confirm(app, "kms_export", down=True)
         self.phase("first, managed and back: the app starts", self.new.start, down=True)
         self.web.base = self.new.base

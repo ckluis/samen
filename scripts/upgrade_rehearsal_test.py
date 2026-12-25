@@ -166,6 +166,24 @@ def visitor():
     server.shutdown()
 
 
+SERVE = """
+import http.server, sys, threading, time
+
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+
+    def log_message(self, *a):
+        pass
+
+server = http.server.HTTPServer(("localhost", int(sys.argv[1])), H)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+time.sleep(float(sys.argv[2]))
+sys.exit(int(sys.argv[3]))
+"""
+
+
 def release():
     with tempfile.TemporaryDirectory() as d:
         os.makedirs(d + "/bin")
@@ -180,6 +198,17 @@ def release():
         assert refuses(lambda: r.eval("x"), "exit 1") and "refuses to boot" in r.eval("x", check=False)
         node = open(d + "/releases/1/env.sh").read()
         assert 'RELEASE_NODE="demo_%d@127.0.0.1"' % r.port in node and "RELEASE_DISTRIBUTION=name" in node
+        assert r.refuses(5), "a release that ends at once with an error counts as started"
+        # a release that answers for a moment before its check of the key store ends it, one that goes on, and one that ends without an error
+        with open(d + "/serve.py", "w") as f:
+            f.write(SERVE)
+        for seconds, code, want in ((1, 1, True), (1, 0, False), (30, 1, None)):
+            with open(d + "/bin/demo", "w") as f:
+                f.write('#!/bin/sh\nif [ "$1" = stop ]; then kill "$(cat %s/pid)"; exit 0; fi\necho $$ > %s/pid\nexec python3 -I %s/serve.py $PORT %s %s\n' % (d, d, d, seconds, code))
+            if want is None:
+                assert refuses(lambda: r.refuses(3), "went on running"), "a release that goes on running counts as refused"
+            else:
+                assert r.refuses(20) is want, "answered for a moment, then ended with %s" % code
 
 
 def verdict():

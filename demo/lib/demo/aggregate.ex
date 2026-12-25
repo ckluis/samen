@@ -78,6 +78,16 @@ defmodule Demo.Aggregate.MrrByTier do
     authorizers: [Ash.Policy.Authorizer],
     abbrev: "amr"
 
+  resource do
+    description(
+      "Monthly recurring revenue over all organizations, one row for each plan. Read by the operator's token-blind aggregate actor only."
+    )
+  end
+
+  meaning do
+    field(:mrr_cents, units: "cents")
+  end
+
   postgres do
     table("amr_mrr_by_tier")
     repo(Demo.Repo)
@@ -88,14 +98,24 @@ defmodule Demo.Aggregate.MrrByTier do
     # opt out of the universal non-null org_id injection — a per-tier MRR total spans
     # ALL tenants, so its `amr_org_id` column stays NULL (the ACTOR has no org_id per
     # the doc; the projection is cross-tenant by design).
-    attribute(:org_id, :uuid, public?: true, allow_nil?: true)
+    attribute(:org_id, :uuid, public?: true, allow_nil?: true,
+      description: "Always empty: the row counts over all organizations, so it belongs to none."
+    )
     # The plan tier (bounded — a small set of plan names). Non-PII.
-    attribute(:tier, :string, public?: true, allow_nil?: false)
+    attribute(:tier, :string, public?: true, allow_nil?: false,
+      description: "Name of the plan the row is about."
+    )
     # Number of tenants on this tier (a count). Non-PII.
-    attribute(:tenant_count, :integer, public?: true, default: 0)
+    attribute(:tenant_count, :integer, public?: true, default: 0,
+      description: "Number of organizations with an active subscription to the plan; it decides whether mrr_cents is shown."
+    )
     # MRR in cents for this tier across all tenants (a number). Non-PII.
-    attribute(:mrr_cents, :integer, public?: true, default: 0)
-    attribute(:refreshed_at, :utc_datetime, public?: true)
+    attribute(:mrr_cents, :integer, public?: true, default: 0,
+      description: "Sum of the prices of the active subscriptions to the plan. It is withheld when the count of organizations behind it is below the privacy floor."
+    )
+    attribute(:refreshed_at, :utc_datetime, public?: true,
+      description: "When the row was last counted; the whole table is counted again each time."
+    )
   end
 
   actions do
@@ -149,6 +169,12 @@ defmodule Demo.Aggregate.TicketQueueDepth do
     authorizers: [Ash.Policy.Authorizer],
     abbrev: "atq"
 
+  resource do
+    description(
+      "Support tickets of all organizations, one row for each status. Read by the operator's token-blind aggregate actor only."
+    )
+  end
+
   postgres do
     table("atq_ticket_queue_depth")
     repo(Demo.Repo)
@@ -156,16 +182,26 @@ defmodule Demo.Aggregate.TicketQueueDepth do
 
   attributes do
     # Cross-tenant aggregate: NO single org (nullable, opt out of non-null injection).
-    attribute(:org_id, :uuid, public?: true, allow_nil?: true)
+    attribute(:org_id, :uuid, public?: true, allow_nil?: true,
+      description: "Always empty: the row counts over all organizations, so it belongs to none."
+    )
     # Ticket status (bounded enum) — the COHORT key. Non-PII.
-    attribute(:status, :string, public?: true, allow_nil?: false)
+    attribute(:status, :string, public?: true, allow_nil?: false,
+      description: "Ticket status the row is about, such as open or closed."
+    )
     # Number of tickets in this status across all tenants (the cohort SIZE — k-anon). Non-PII.
-    attribute(:depth, :integer, public?: true, default: 0)
+    attribute(:depth, :integer, public?: true, default: 0,
+      description: "Number of tickets with that status. It is withheld when it is below the privacy floor, or when their priorities differ too little."
+    )
     # Count of DISTINCT ticket PRIORITIES within this status cohort (the l-diversity
     # distinct-sensitive count). A status where every ticket shares one priority
     # (distinct_priorities == 1) is a homogeneous cohort and suppresses. Non-PII (a count).
-    attribute(:distinct_priorities, :integer, public?: true, default: 0)
-    attribute(:refreshed_at, :utc_datetime, public?: true)
+    attribute(:distinct_priorities, :integer, public?: true, default: 0,
+      description: "How many different priorities those tickets have; too few of them withholds the number of tickets."
+    )
+    attribute(:refreshed_at, :utc_datetime, public?: true,
+      description: "When the row was last counted; the whole table is counted again each time."
+    )
   end
 
   actions do
@@ -231,6 +267,12 @@ defmodule Demo.Aggregate.HealthByBand do
     authorizers: [Ash.Policy.Authorizer],
     abbrev: "ahb"
 
+  resource do
+    description(
+      "Health of all organizations as customers, one row for each band. Read by the operator's token-blind aggregate actor only."
+    )
+  end
+
   postgres do
     table("ahb_health_by_band")
     repo(Demo.Repo)
@@ -238,13 +280,21 @@ defmodule Demo.Aggregate.HealthByBand do
 
   attributes do
     # Cross-tenant aggregate: NO single org (nullable, opt out of non-null injection).
-    attribute(:org_id, :uuid, public?: true, allow_nil?: true)
+    attribute(:org_id, :uuid, public?: true, allow_nil?: true,
+      description: "Always empty: the row counts over all organizations, so it belongs to none."
+    )
     # The health band (bounded enum) — the COHORT key. Non-PII.
-    attribute(:band, :string, public?: true, allow_nil?: false)
+    attribute(:band, :string, public?: true, allow_nil?: false,
+      description: "Health band the row is about: healthy, at_risk for overdue payments, or critical for no running subscription."
+    )
     # Number of accounts in this band across all tenants — the cohort SIZE (k-anon)
     # AND the releasable value the floor suppresses. Non-PII (a count).
-    attribute(:account_count, :integer, public?: true, default: 0)
-    attribute(:refreshed_at, :utc_datetime, public?: true)
+    attribute(:account_count, :integer, public?: true, default: 0,
+      description: "Number of organizations in the band, each counted once. It is withheld when it is below the privacy floor."
+    )
+    attribute(:refreshed_at, :utc_datetime, public?: true,
+      description: "When the row was last counted; the whole table is counted again each time."
+    )
   end
 
   actions do

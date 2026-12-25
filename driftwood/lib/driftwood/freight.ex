@@ -67,6 +67,12 @@ defmodule Driftwood.Freight.Driver do
     abbrev: "drv",
     base: Samen.Fragments.CorePerson
 
+  resource do
+    description(
+      "Somebody who drives loads for a carrier, with their licence and medical card. Reads and writes are limited to the actor's own organization."
+    )
+  end
+
   postgres do
     table("drv_driver")
     repo(Driftwood.Repo)
@@ -117,37 +123,48 @@ defmodule Driftwood.Freight.Driver do
   end
 
   attributes do
-    attribute(:cdl_state, :string, public?: true)
+    attribute(:cdl_state, :string, public?: true,
+      description: "State that issued the commercial driver's licence, as text."
+    )
     # cdl_expiry is stored as ISO-8601 TEXT (not :date): it is a reviewed non_pii!
     # column (its name trips pii_classify's `cdl` heuristic), and the substrate's
     # non_pii redaction arm writes a TEXT sentinel over the plaintext on a
     # driver-erasure request — which only works against a text-typed column. Storing
     # the CDL validity date as ISO text makes crypto-shred erase it end-to-end
     # (design §5). The FMCSA gate parses it via Date.from_iso8601/1 (design §4).
-    attribute(:cdl_expiry, :string, public?: true)
-    attribute(:medical_card_expiry, :date, public?: true)
+    attribute(:cdl_expiry, :string, public?: true,
+      description: "Last day the commercial driver's licence is valid, as a date in the form 2026-12-31. A dispatch is refused after that day, or when it is empty or not a date."
+    )
+    attribute(:medical_card_expiry, :date, public?: true,
+      description: "Last day the driver's medical card is valid. A dispatch is refused after that day or when it is empty."
+    )
 
     attribute(:eld_provider, :atom,
       public?: true,
-      constraints: [one_of: [:samsara, :motive, :geotab, :other]]
+      constraints: [one_of: [:samsara, :motive, :geotab, :other]],
+      description: "Maker of the electronic logging device in the truck: samsara, motive, geotab or other."
     )
 
     attribute(:status, :atom,
       public?: true,
       default: :available,
-      constraints: [one_of: [:available, :on_load, :out_of_service, :terminated]]
+      constraints: [one_of: [:available, :on_load, :out_of_service, :terminated]],
+      description: "Whether the driver can take a load, available by default. A dispatch is refused for out_of_service and terminated; on_load is set by people and stops nothing."
     )
   end
 
   pii do
     vault(:pii_cdl)
     # Scalar pii_ field → column pii_drv_cdl_number (abbrev-prefixed scalar rule).
-    pii_attribute(:cdl_number, :string, vault: :pii_cdl)
+    pii_attribute(:cdl_number, :string, vault: :pii_cdl,
+      description: "Number of the commercial driver's licence; vault-routed, read in clear on the owning organization's tenant plane, masked on other planes unless a reveal grant covers it. A dispatch checks that one is on file, without reading it."
+    )
     reveal(:reveal_driver)
   end
 
   relationships do
     belongs_to :carrier, Driftwood.Crm.Company do
+      description("The company the driver drives for, empty for none; a write is refused unless it is in the same organization.")
       public?(true)
       attribute_type(:uuid)
       allow_nil?(true)
@@ -225,6 +242,21 @@ defmodule Driftwood.Freight.Settlement do
     authorizers: [Ash.Policy.Authorizer],
     abbrev: "stl"
 
+  resource do
+    description(
+      "What a carrier is paid for a load, as the amounts it is worked out from; the fee, the net amount and a shortfall are calculated when it is read. Reads and writes are limited to the actor's own organization."
+    )
+  end
+
+  meaning do
+    field(:linehaul_cents, units: "cents")
+    field(:advances_cents, units: "cents")
+    field(:fuel_surcharge_cents, units: "cents")
+    field(:accessorial_cents, units: "cents")
+    field(:claim_deduction_cents, units: "cents")
+    field(:factoring_rate_bps, units: "basis points")
+  end
+
   postgres do
     table("stl_settlement")
     repo(Driftwood.Repo)
@@ -232,29 +264,46 @@ defmodule Driftwood.Freight.Settlement do
 
   attributes do
     # Stored inputs (integer cents; factoring_rate_bps is basis points 0..10000).
-    attribute(:linehaul_cents, :integer, public?: true, default: 0)
-    attribute(:advances_cents, :integer, public?: true, default: 0)
-    attribute(:fuel_surcharge_cents, :integer, public?: true, default: 0)
-    attribute(:accessorial_cents, :integer, public?: true, default: 0)
-    attribute(:claim_deduction_cents, :integer, public?: true, default: 0)
-    attribute(:factoring_rate_bps, :integer, public?: true, default: 0)
-    attribute(:currency, :string, public?: true, default: "USD")
+    attribute(:linehaul_cents, :integer, public?: true, default: 0,
+      description: "Agreed price for moving the load, before anything is added or taken off."
+    )
+    attribute(:advances_cents, :integer, public?: true, default: 0,
+      description: "Money the carrier already had for the load; it is taken off what is paid."
+    )
+    attribute(:fuel_surcharge_cents, :integer, public?: true, default: 0,
+      description: "Extra paid for fuel; it counts toward the gross amount."
+    )
+    attribute(:accessorial_cents, :integer, public?: true, default: 0,
+      description: "Extra paid for other services, such as waiting or unloading; it counts toward the gross amount."
+    )
+    attribute(:claim_deduction_cents, :integer, public?: true, default: 0,
+      description: "Taken off what is paid because of a claim for loss or damage."
+    )
+    attribute(:factoring_rate_bps, :integer, public?: true, default: 0,
+      description: "Share of the gross amount kept as the factoring fee, where 100 is one percent; the fee is rounded down to a cent."
+    )
+    attribute(:currency, :string, public?: true, default: "USD",
+      description: "Currency code of the amounts, USD by default. It is a label: nothing is converted."
+    )
 
     attribute(:status, :atom,
       public?: true,
       default: :draft,
-      constraints: [one_of: [:draft, :approved, :paid]]
+      constraints: [one_of: [:draft, :approved, :paid]],
+      description: "How far the settlement is: draft, the default, approved or paid. It is a note for people: no money moves with it."
     )
   end
 
   relationships do
     belongs_to :load, Driftwood.Crm.Opportunity do
+      description("The load that is paid for, empty for none; a write is refused unless it is in the same organization.")
       public?(true)
       attribute_type(:uuid)
       allow_nil?(true)
     end
 
     belongs_to :carrier, Driftwood.Crm.Company do
+      description("The company that is paid, empty for none; a write is refused unless it is in the same organization.")
       public?(true)
       attribute_type(:uuid)
       allow_nil?(true)
@@ -301,6 +350,12 @@ defmodule Driftwood.Freight.DispatchEvent do
     extensions: [AshJsonApi.Resource],
     abbrev: "dsp"
 
+  resource do
+    description(
+      "A driver sent out with a load. The dispatch action is refused for a driver whose licence or medical card is missing or expired, or who is out of service. Reads and writes are limited to the actor's own organization."
+    )
+  end
+
   postgres do
     table("dsp_dispatch_event")
     repo(Driftwood.Repo)
@@ -321,20 +376,25 @@ defmodule Driftwood.Freight.DispatchEvent do
     attribute(:status, :atom,
       public?: true,
       default: :dispatched,
-      constraints: [one_of: [:dispatched, :in_transit, :delivered, :cancelled]]
+      constraints: [one_of: [:dispatched, :in_transit, :delivered, :cancelled]],
+      description: "How far the trip is: dispatched, the default, in_transit, delivered or cancelled. People set it."
     )
 
-    attribute(:dispatched_at, :utc_datetime, public?: true)
+    attribute(:dispatched_at, :utc_datetime, public?: true,
+      description: "When the driver was sent out, as the write says; it may be empty."
+    )
   end
 
   relationships do
     belongs_to :driver, Driftwood.Freight.Driver do
+      description("The driver who is sent; a write is refused unless they are in the same organization.")
       public?(true)
       attribute_type(:uuid)
       allow_nil?(false)
     end
 
     belongs_to :load, Driftwood.Crm.Opportunity do
+      description("The load the driver takes; a write is refused unless it is in the same organization.")
       public?(true)
       attribute_type(:uuid)
       allow_nil?(false)
@@ -401,6 +461,12 @@ defmodule Driftwood.Freight.ApiKey do
     authorizers: [Ash.Policy.Authorizer],
     abbrev: "dak"
 
+  resource do
+    description(
+      "A key for the app's API, held by a program instead of a person. Only a fingerprint is stored. Creating and revoking one needs the admin role, and it cannot be changed; reads are limited to the actor's own organization."
+    )
+  end
+
   postgres do
     table("dak_api_key")
     repo(Driftwood.Repo)
@@ -413,29 +479,39 @@ defmodule Driftwood.Freight.ApiKey do
 
   attributes do
     # SHA-256 digest of the key material. One-way; the raw key is never stored.
-    attribute(:token_digest, :string, public?: false, allow_nil?: false)
+    attribute(:token_digest, :string, public?: false, allow_nil?: false,
+      description: "SHA-256 fingerprint a presented key is compared with; the key itself is stored nowhere."
+    )
 
     attribute(:plane, :atom,
       public?: true,
       allow_nil?: false,
       default: :tenant,
-      constraints: [one_of: [:tenant, :operator]]
+      constraints: [one_of: [:tenant, :operator]],
+      description: "Which side the key reads as: tenant, the default, for the organization, or operator, where protected values are left out without a grant."
     )
 
     # Declared scopes as a bounded map: %{family => [:read,:write]}. Effective authority
     # is the intersection with the minter's role at USE time.
-    attribute(:scopes, :map, public?: true, default: %{})
+    attribute(:scopes, :map, public?: true, default: %{},
+      description: "What the key may do: for each kind of record, or all, a list of read and write. At least one is required, and the role of the person who made the key limits it further."
+    )
 
     # The role of the minter — the actor ceiling this key inherits.
     attribute(:minter_role, :atom,
       public?: true,
-      constraints: [one_of: Samen.Scope.Role.all()]
+      constraints: [one_of: Samen.Scope.Role.all()],
+      description: "Role the key acts with at most, no higher than that of the person who makes it; required. If that person's role is lowered later, the key follows."
     )
 
     # The minter user id the built actor carries (attribution). Non-PII opaque id.
-    attribute(:minter_user_id, :string, public?: true)
+    attribute(:minter_user_id, :string, public?: true,
+      description: "Id of the user who made the key and whom its writes are attributed to. The key works while they are an active member."
+    )
 
-    attribute(:revoked_at, :utc_datetime, public?: true)
+    attribute(:revoked_at, :utc_datetime, public?: true,
+      description: "When the key was revoked, empty for a live one. A revoked key stays refused; the key has no date it ends by itself."
+    )
   end
 
   actions do

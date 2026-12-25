@@ -31,6 +31,7 @@
   },
   "kernel": {
     "ach": "Samen.AuditChain.Entry",
+    "aed": "Samen.AI.EvalDataset",
     "afs": "Samen.AI.Agent.FoldSource",
     "aie": "Samen.AI.Embeddings",
     "aip": "Samen.AI.Prompt",

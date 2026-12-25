@@ -360,15 +360,20 @@ class Release:
             time.sleep(0.2)
         raise Fail("%s did not answer in %s s\n%s" % (self.bin, wait, self.said()))
 
-    def refused(self, wait=60):
-        """What a release says that starts and ends again by itself. Its web server may answer before the last check of the start is done."""
+    def refuses(self, wait=60):
+        """The start ends by itself with an error. The check of the key store runs after the tree has started, so an answer before it says nothing."""
         try:
-            self.start(wait).p.wait(wait)
-        except Fail as e:
-            return str(e)
+            self.start(wait)
+            code = self.p.wait(wait)
         except subprocess.TimeoutExpired:
-            raise Fail("%s started, and went on" % self.bin)
-        return self.said()
+            self.stop()
+            raise Fail("%s started and went on running\n%s" % (self.bin, self.said()))
+        except Fail as e:
+            if "did not start" not in str(e):
+                raise
+            code = self.p.returncode
+        self.p = None
+        return code != 0
 
     def said(self):
         with open(self.log, encoding="utf-8", errors="replace") as f:
