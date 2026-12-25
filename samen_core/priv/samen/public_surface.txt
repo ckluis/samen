@@ -26,6 +26,7 @@ abbrev crd Samen.Scopes.Identity.Credential
 abbrev daa Samen.Scopes.Approvals.Approval
 abbrev dil Samen.Scopes.Identity.LoginFailure
 abbrev dlv Samen.Delivery.EmailEvent
+abbrev dsc Samen.Scopes.Support.CsatSurveyToken
 abbrev era Samen.Erasure.Report
 abbrev fld Samen.Catalog
 abbrev ido Samen.Scopes.Identity.Org
@@ -52,11 +53,18 @@ abbrev rps Samen.Replay.Session
 abbrev rvg Samen.Reveal.RevealGrant
 abbrev rvl Samen.Reveal.RevealAudit
 abbrev rvq Samen.Reveal.RevealRequest
+abbrev sag Samen.Scopes.Support.Agent
 abbrev sam Samen.AI.ModelCall
 abbrev sas Samen.AI.SupportReplyDraft
 abbrev sch Samen.Schema.Version
+abbrev scs Samen.Scopes.Support.Csat
+abbrev scv Samen.Scopes.Support.Conversation
 abbrev ses Samen.Scopes.Identity.Session
+abbrev smc Samen.Scopes.Support.Macro
+abbrev smg Samen.Scopes.Support.Message
 abbrev smm Samen.Migration.Meta
+abbrev ssl Samen.Scopes.Support.Sla
+abbrev stk Samen.Scopes.Support.Ticket
 abbrev tam Samen.Catalog
 abbrev tnr Samen.CustomObjects.Record
 abbrev tnt Samen.CustomObjects.ObjectRow
@@ -515,6 +523,16 @@ column dlv_suppression.dlv_org_id
 column dlv_suppression.dlv_reason
 column dlv_suppression.dlv_source_provider
 column dlv_suppression.dlv_subscriber_id
+column dsc_csat_survey_token.dsc_agent_id
+column dsc_csat_survey_token.dsc_consumed_at
+column dsc_csat_survey_token.dsc_expires_at
+column dsc_csat_survey_token.dsc_id
+column dsc_csat_survey_token.dsc_inserted_at
+column dsc_csat_survey_token.dsc_org_id
+column dsc_csat_survey_token.dsc_sent_at
+column dsc_csat_survey_token.dsc_ticket_id
+column dsc_csat_survey_token.dsc_token_digest
+column dsc_csat_survey_token.dsc_updated_at
 column era_erasure_report.era_attestation_id
 column era_erasure_report.era_id
 column era_erasure_report.era_non_pii_rows_redacted
@@ -756,11 +774,43 @@ column rvq_reveal_request.rvq_resource
 column rvq_reveal_request.rvq_status
 column rvq_reveal_request.rvq_subject_id
 column rvq_reveal_request.rvq_updated_at
+column sag_agent.pii_sag_email
+column sag_agent.sag_archived_at
+column sag_agent.sag_custom
+column sag_agent.sag_external_id
+column sag_agent.sag_full_name
+column sag_agent.sag_handle
+column sag_agent.sag_id
+column sag_agent.sag_inserted_at
+column sag_agent.sag_org_id
+column sag_agent.sag_role
+column sag_agent.sag_status
+column sag_agent.sag_timezone
+column sag_agent.sag_updated_at
 column samen_schema_version.sch_component
 column samen_schema_version.sch_groups
 column samen_schema_version.sch_release
 column samen_schema_version.sch_updated_at
 column samen_schema_version.sch_version
+column scs_csat.scs_agent_id
+column scs_csat.scs_channel
+column scs_csat.scs_comments
+column scs_csat.scs_id
+column scs_csat.scs_inserted_at
+column scs_csat.scs_org_id
+column scs_csat.scs_responded_at
+column scs_csat.scs_score
+column scs_csat.scs_ticket_id
+column scs_csat.scs_updated_at
+column scv_conversation.scv_archived_at
+column scv_conversation.scv_channel
+column scv_conversation.scv_id
+column scv_conversation.scv_inserted_at
+column scv_conversation.scv_org_id
+column scv_conversation.scv_status
+column scv_conversation.scv_subject
+column scv_conversation.scv_ticket_id
+column scv_conversation.scv_updated_at
 column ses_session.ses_credential_id
 column ses_session.ses_device_label
 column ses_session.ses_expires_at
@@ -771,6 +821,56 @@ column ses_session.ses_org_id
 column ses_session.ses_revoked_at
 column ses_session.ses_token_digest
 column ses_session.ses_updated_at
+column smc_macro.smc_archived_at
+column smc_macro.smc_body_template
+column smc_macro.smc_category
+column smc_macro.smc_description
+column smc_macro.smc_enabled
+column smc_macro.smc_id
+column smc_macro.smc_inserted_at
+column smc_macro.smc_name
+column smc_macro.smc_org_id
+column smc_macro.smc_tags
+column smc_macro.smc_updated_at
+column smg_message.pii_smg_body
+column smg_message.smg_agent_id
+column smg_message.smg_archived_at
+column smg_message.smg_attachments
+column smg_message.smg_conversation_id
+column smg_message.smg_created_via
+column smg_message.smg_id
+column smg_message.smg_inserted_at
+column smg_message.smg_message_type
+column smg_message.smg_org_id
+column smg_message.smg_sender_id
+column smg_message.smg_sender_type
+column smg_message.smg_updated_at
+column ssl_sla.ssl_archived_at
+column ssl_sla.ssl_enabled
+column ssl_sla.ssl_first_response_minutes
+column ssl_sla.ssl_id
+column ssl_sla.ssl_inserted_at
+column ssl_sla.ssl_label
+column ssl_sla.ssl_name
+column ssl_sla.ssl_org_id
+column ssl_sla.ssl_priority
+column ssl_sla.ssl_resolve_minutes
+column ssl_sla.ssl_updated_at
+column stk_ticket.stk_archived_at
+column stk_ticket.stk_breached
+column stk_ticket.stk_closed_at
+column stk_ticket.stk_custom
+column stk_ticket.stk_external_id
+column stk_ticket.stk_id
+column stk_ticket.stk_inserted_at
+column stk_ticket.stk_org_id
+column stk_ticket.stk_priority
+column stk_ticket.stk_resolved_at
+column stk_ticket.stk_sla_breach_at
+column stk_ticket.stk_sla_id
+column stk_ticket.stk_status
+column stk_ticket.stk_subject
+column stk_ticket.stk_updated_at
 column tnt_field.inserted_at
 column tnt_field.tnt_constraints
 column tnt_field.tnt_field_name
@@ -3404,6 +3504,7 @@ function Samen.Notifications.Engine.notify/1
 function Samen.Notifications.Engine.notify/2
 function Samen.Notifications.Engine.suppressed?/5
 function Samen.ObjectKey.key_for/1
+function Samen.ObjectKey.same/1
 function Samen.Observability.Failure.causes/1
 function Samen.Observability.Failure.report/3
 function Samen.Observability.Failure.report/5
@@ -3817,6 +3918,10 @@ function Samen.Schema.V04.create_sql/1
 function Samen.Schema.V04.indexes/1
 function Samen.Schema.V04.shape/1
 function Samen.Schema.V04.suites/0
+function Samen.Schema.V05.create_sql/1
+function Samen.Schema.V05.indexes/1
+function Samen.Schema.V05.shape/1
+function Samen.Schema.V05.suites/0
 function Samen.Schema.Version.create_sql/0
 function Samen.Schema.Version.forget_groups_sql/2
 function Samen.Schema.Version.forget_merge_sql/2
@@ -3967,15 +4072,34 @@ function Samen.Scopes.Primitives.SearchIndexGuard.get_pii_fields/1
 function Samen.Scopes.Primitives.Webhook.input/1
 function Samen.Scopes.Primitives.Webhook.input/2
 function Samen.Scopes.SalesOps.ConvertedByConvert.once/1
+function Samen.Scopes.Support.Agent.input/1
+function Samen.Scopes.Support.Agent.input/2
 function Samen.Scopes.Support.Audit.agent_created/3
 function Samen.Scopes.Support.Audit.csat_created/3
 function Samen.Scopes.Support.Audit.ticket_breached/3
 function Samen.Scopes.Support.Audit.ticket_created/3
+function Samen.Scopes.Support.Blueprint.links/0
+function Samen.Scopes.Support.Conversation.input/1
+function Samen.Scopes.Support.Conversation.input/2
+function Samen.Scopes.Support.Csat.input/1
+function Samen.Scopes.Support.Csat.input/2
 function Samen.Scopes.Support.CsatSurvey.preview/2
 function Samen.Scopes.Support.CsatSurvey.respond/3
 function Samen.Scopes.Support.CsatSurvey.respond/4
 function Samen.Scopes.Support.CsatSurvey.send_survey/2
 function Samen.Scopes.Support.CsatSurvey.send_survey/3
+function Samen.Scopes.Support.CsatSurveyToken.input/1
+function Samen.Scopes.Support.CsatSurveyToken.input/2
+function Samen.Scopes.Support.Macro.input/1
+function Samen.Scopes.Support.Macro.input/2
+function Samen.Scopes.Support.Message.input/1
+function Samen.Scopes.Support.Message.input/2
+function Samen.Scopes.Support.Sla.input/1
+function Samen.Scopes.Support.Sla.input/2
+function Samen.Scopes.Support.Ticket.Archival.Archived.new/1
+function Samen.Scopes.Support.Ticket.Archival.Restored.new/1
+function Samen.Scopes.Support.Ticket.input/1
+function Samen.Scopes.Support.Ticket.input/2
 function Samen.Search.query/2
 function Samen.Search.query/3
 function Samen.SeedBoot.disable_listener!/2
@@ -5087,6 +5211,7 @@ module Samen.Schema.V01
 module Samen.Schema.V02
 module Samen.Schema.V03
 module Samen.Schema.V04
+module Samen.Schema.V05
 module Samen.Schema.Version
 module Samen.Scope
 module Samen.Scope.ApiKey
@@ -5172,14 +5297,25 @@ module Samen.Scopes.SalesOps.Blueprint
 module Samen.Scopes.SalesOps.ConvertLead
 module Samen.Scopes.SalesOps.ConvertedByConvert
 module Samen.Scopes.Support
+module Samen.Scopes.Support.Agent
 module Samen.Scopes.Support.Audit
 module Samen.Scopes.Support.Blueprint
 module Samen.Scopes.Support.CascadeArchive
 module Samen.Scopes.Support.CascadeRestore
+module Samen.Scopes.Support.Conversation
+module Samen.Scopes.Support.Csat
 module Samen.Scopes.Support.CsatSurvey
 module Samen.Scopes.Support.CsatSurveyDispatch
+module Samen.Scopes.Support.CsatSurveyToken
+module Samen.Scopes.Support.Macro
+module Samen.Scopes.Support.Message
+module Samen.Scopes.Support.Sla
 module Samen.Scopes.Support.SlaBreachWorker
 module Samen.Scopes.Support.SlaDeadline
+module Samen.Scopes.Support.Ticket
+module Samen.Scopes.Support.Ticket.Archival
+module Samen.Scopes.Support.Ticket.Archival.Archived
+module Samen.Scopes.Support.Ticket.Archival.Restored
 module Samen.Scopes.Tags
 module Samen.Scopes.Tags.Blueprint
 module Samen.Scopes.Views
@@ -5299,6 +5435,7 @@ suite Samen.Scopes.Approvals
 suite Samen.Scopes.Billing
 suite Samen.Scopes.Identity
 suite Samen.Scopes.Primitives
+suite Samen.Scopes.Support
 table ai_agent_fold_source
 table ai_agent_kill
 table ai_agent_run
@@ -5331,6 +5468,7 @@ table daa_approval
 table dil_login_failure
 table dlv_email_event
 table dlv_suppression
+table dsc_csat_survey_token
 table era_erasure_report
 table fld_field
 table ido_org
@@ -5361,9 +5499,16 @@ table replay_session
 table rvg_reveal_grant
 table rvl_reveal_audit
 table rvq_reveal_request
+table sag_agent
 table samen_migration_meta
 table samen_schema_version
+table scs_csat
+table scv_conversation
 table ses_session
+table smc_macro
+table smg_message
+table ssl_sla
+table stk_ticket
 table tam_table
 table tnt_field
 table tnt_object

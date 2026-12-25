@@ -115,11 +115,28 @@ defmodule Samen.Schema.SuitesV05Test do
         table = Introspect.table(repo(), Samen.Catalog.table_name(module))
         assert table["columns"] |> Map.keys() |> Enum.sort() == module |> Samen.Catalog.fields() |> Enum.map(& &1.column_name) |> Enum.sort()
         assert {:ok, spec} = Samen.Indexing.spec(module)
-        assert Map.has_key?(table["indexes"], spec.name), spec.name
+        # the token of a survey link is read by its digest, never as a list of an organisation
+        assert Map.has_key?(table["indexes"], spec.name) or module == Support.CsatSurveyToken, spec.name
       end
 
       prefixes = Map.new(Support.__samen_suite__().prefixes, fn {role, _} -> {role, "abc"} end)
       for index <- V05.indexes(:support), do: assert(index.name |> SuiteMove.render(prefixes) |> byte_size() <= 63)
+    end
+
+    test "one row for each survey link: a second one with the same digest is refused by the database; CONTROL: another digest is not" do
+      to_five()
+      [[ticket]] = q("INSERT INTO stk_ticket (stk_org_id, stk_subject, stk_inserted_at, stk_updated_at) VALUES (gen_random_uuid(), 's', now(), now()) RETURNING stk_id")
+
+      link = fn digest ->
+        repo().query(
+          "INSERT INTO dsc_csat_survey_token (dsc_org_id, dsc_ticket_id, dsc_token_digest, dsc_expires_at, dsc_inserted_at, dsc_updated_at) VALUES (gen_random_uuid(), $1, $2, now(), now(), now())",
+          [ticket, digest]
+        )
+      end
+
+      assert {:ok, _} = link.("one")
+      assert {:error, %Postgrex.Error{postgres: %{code: :unique_violation, constraint: "dsc_csat_survey_token_token_digest_uidx"}}} = link.("one")
+      assert {:ok, _} = link.("two")
     end
 
     test "the tables are catalogued under the framework's modules, the names and the origin are recorded, and nothing is left to do" do

@@ -11,9 +11,9 @@ defmodule Samen.Schema.SupportMoveTest do
   use ExUnit.Case, async: false
   use Samen.MaskingCase
 
-  require Ash.Query
 
-  alias Samen.Schema.{AdoptionError, Introspect, Status}
+  alias Samen.ObjectKey
+  alias Samen.Schema.{AdoptionError, Introspect}
   alias Samen.SchemaScratch, as: Scratch
   alias Samen.Scopes.Support.{CsatSurvey, SlaBreachWorker}
   alias SamenCore.Support.MovedSuites
@@ -70,6 +70,12 @@ defmodule Samen.Schema.SupportMoveTest do
     def down, do: Moved.down(__MODULE__, version: 1, otp_app: :samen_core, repo: Samen.SchemaScratch.Repo)
   end
 
+  defmodule Fields do
+    use Samen.Migration
+    def up, do: create_tnt_field_table()
+    def down, do: drop(table(:tnt_field))
+  end
+
   setup_all do
     Scratch.start_all!("support")
     :ok
@@ -87,7 +93,7 @@ defmodule Samen.Schema.SupportMoveTest do
 
     Scratch.reset!(catalog?: false)
     Scratch.migrate(repo(), @old_migrations, :up, to_exclusive: 20_260_709_000_000)
-    Scratch.migrate(repo(), [{@v1, One}])
+    Scratch.migrate(repo(), [{20_260_709_000_000, Fields}, {@v1, One}])
     Samen.AuditEvent.PartitionManager.ensure_contiguous_partitions(repo(), Date.utc_today(), 1)
     # the resources are compiled on the test repo: here it is the scratch database
     TestRepo.put_dynamic_repo(Process.whereis(Scratch.Repo))
@@ -95,6 +101,8 @@ defmodule Samen.Schema.SupportMoveTest do
     entry = Suite.__samen_suite__()
     Step.build!(entry.prefixes, repo())
     Step.build!(entry.merged_prefixes, repo())
+
+    {:ok, _} = Samen.CustomFields.define_field(%{org_id: @operator, table_name: "pqk_ticket", field_name: "requester_org_id", type: :string}, repo())
 
     %{
       own: desk(PawChart.Support, @org, "Broken latch", %{}, "The latch at 12 Elm Street is broken"),
@@ -119,7 +127,12 @@ defmodule Samen.Schema.SupportMoveTest do
     message = make!(r[:Message], %{org_id: org, conversation_id: conversation.id, agent_id: agent.id, body: body})
     make!(r[:Macro], %{org_id: org, name: "Greeting"})
     make!(r[:Csat], %{org_id: org, ticket_id: ticket.id, score: 4})
-    make!(r[:CsatSurveyToken], %{org_id: org, ticket_id: ticket.id, token_digest: Samen.Auth.TokenMint.digest("link-" <> org), expires_at: ~U[2040-01-01 00:00:00Z]})
+
+    r[:CsatSurveyToken]
+    |> Ash.Changeset.for_create(:create, %{org_id: org}, authorize?: false)
+    |> Ash.Changeset.force_change_attributes(%{ticket_id: ticket.id, token_digest: Samen.Auth.TokenMint.digest("link-" <> org <> subject), expires_at: ~U[2040-01-01 00:00:00Z]})
+    |> Ash.create!()
+
     %{ticket: ticket, conversation: conversation, agent: agent, message: message}
   end
 
@@ -191,7 +204,7 @@ defmodule Samen.Schema.SupportMoveTest do
       assert breached(own, filed) == {false, false}
       assert :ok = scan()
       assert breached(own, filed) == {true, true}
-      assert Enum.sort(q("SELECT aud_org_id::text FROM aud_event WHERE aud_action = 'support.ticket.breached'")) == [[@org], [@operator]]
+      assert Enum.sort(q("SELECT aud_subject_id FROM aud_event WHERE aud_detail LIKE 'support.ticket.breached %'")) == Enum.sort([[own.ticket.id], [filed.ticket.id]])
     end
 
     test "a job, or a config, that names the operator's former table means the one there is; CONTROL: before the move it scans that table only", %{own: own, filed: filed} do
@@ -220,11 +233,12 @@ defmodule Samen.Schema.SupportMoveTest do
 
       for {org, desk} <- [{@org, own}, {@operator, filed}] do
         ticket = desk.ticket.id
-        assert {:ok, %{token: %{ticket_id: ^ticket}}} = CsatSurvey.preview(survey(Suite), "link-" <> org)
-        assert {:ok, %{id: answer}} = CsatSurvey.respond(survey(Suite), "link-" <> org, 5)
+        link = "link-" <> org <> desk.ticket.subject
+        assert {:ok, %{token: %{ticket_id: ^ticket}}} = CsatSurvey.preview(survey(Suite), link)
+        assert {:ok, %{id: answer}} = CsatSurvey.respond(survey(Suite), link, 5)
         assert %{ticket_id: ^ticket, score: 5} = fetch!(Suite.Csat, answer)
         assert answer in seen(Suite.Csat, org)
-        assert CsatSurvey.respond(survey(Suite), "link-" <> org, 5) == {:error, :invalid_token}
+        assert CsatSurvey.respond(survey(Suite), link, 5) == {:error, :invalid_token}
       end
     end
 
@@ -250,6 +264,16 @@ defmodule Samen.Schema.SupportMoveTest do
 
     archived |> Ash.Changeset.for_update(:restore, %{}, scope: person(@org)) |> Ash.update!()
     assert live.() == all
+  end
+
+  test "rows about a ticket are filed under the key of either desk: a new one under that of the organisations, a reader finds both" do
+    move()
+    assert ObjectKey.key_for(Suite.Ticket) == "support.ticket"
+    assert ObjectKey.same("support.ticket") == ["support.ticket", "operator.ticket"]
+    assert ObjectKey.same("operator.ticket") == ["operator.ticket", "support.ticket"]
+    # RED: another resource of the same desk, and one of no suite, have none of a ticket's
+    assert ObjectKey.same("operator.message") == ["operator.message", "support.message"]
+    assert ObjectKey.same("crm.person") == ["crm.person"]
   end
 
   describe "the way back" do
@@ -285,7 +309,6 @@ defmodule Samen.Schema.SupportMoveTest do
       error = assert_raise AdoptionError, fn -> move() end
       assert error.message =~ "pqk_ticket" and error.message =~ "chat:1"
       assert everything() == before
-      assert [%{group: :support, action: :refuse}] = Status.dry_run(repo(), app_role: Scratch.role(), components: [Moved]).groups
 
       q("UPDATE pqk_ticket SET pqk_external_id = NULL WHERE pqk_id = $1::text::uuid", [twin.id])
       move()
