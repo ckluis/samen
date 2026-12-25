@@ -70,7 +70,7 @@ defmodule Samen.Automation.Engine do
   def start(args, job) do
     case Automation.workflow_module() do
       nil -> :ok
-      workflow_mod -> run(workflow_mod, args, job)
+      workflow_mod -> run(workflow_mod, Definition.taken_over(args), job)
     end
   end
 

@@ -36,6 +36,7 @@ defmodule Samen.Automation.EmailsTest do
   end
 
   defp now(%{workflow: workflow}), do: run!(workflow)
+  defp now(ctx, run), do: Enum.find(runs(ctx.workflow), &(&1.id == run.id))
   defp suppress!(ctx), do: {:ok, _} = Suppression.suppress(Repo, %{org_id: ctx.org, subscriber_id: ctx.contact.id, reason: "manual"})
   defp taken_ago!(run, seconds), do: Repo.update_all(from(s in StepSend, where: s.run_id == ^run.id and s.status == ^:handed_to_provider), set: [taken_at: DateTime.utc_now() |> DateTime.add(-seconds) |> DateTime.truncate(:second)])
 
@@ -394,6 +395,14 @@ defmodule Samen.Automation.EmailsTest do
       queues = Repo.all(from(j in Oban.Job, where: j.worker in ["Samen.Automation.StepWorker", "Samen.Automation.AskWorker"], select: {j.worker, j.queue}, distinct: true))
       assert Enum.sort(queues) == [{"Samen.Automation.AskWorker", "automation_emails"}, {"Samen.Automation.StepWorker", "automation_emails"}]
       assert EmailWorker.__opts__()[:queue] == :automation_emails
+
+      # one that release has dispatched while both run: the row is written for this release
+      args = %{"org_id" => ctx.org, "workflow_id" => ctx.workflow.id, "event_id" => Ash.UUID.generate(), "trigger_kind" => "manual", "record_id" => contact!(ctx).id, "resource_key" => resource_key()}
+      old = %{"v" => 2, "event" => nil, "conditions" => [], "resource_key" => resource_key(), "steps" => two_emails()}
+      :ok = Samen.Automation.Engine.start(Map.merge(args, %{"definition" => old, "definition_digest" => "x"}), %Oban.Job{attempt: 1, max_attempts: 3})
+      assert [%{definition: definition, definition_digest: digest, state: :waiting}] = runs(ctx.workflow) -- [now(ctx, ctx.run)]
+      refute is_map_key(definition, "steps")
+      assert digest == Samen.Automation.Definition.digest(definition)
 
       # the control: a workflow that release knows is as it was
       plain = workflow!(ctx, [step("w", "wait", %{"mode" => "for", "minutes" => 5}, [{"done", "end"}])], %{name: "Plain"})

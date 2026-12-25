@@ -192,6 +192,22 @@ defmodule Samen.Automation.Definition do
   end
 
   @doc """
+  The envelope of a run this release starts. While two releases run, the one before can have pinned steps it does not know under the name it reads.
+  They get the name of `Samen.Automation.Steps.pinned/1` before the row is written, so that release leaves the run to this one.
+  """
+  @spec taken_over(map()) :: map()
+  def taken_over(%{@pin_key => %{"steps" => steps} = pinned} = args) do
+    if Steps.known_before?(steps) do
+      args
+    else
+      definition = pinned |> Map.delete("steps") |> Map.merge(Steps.pinned(steps))
+      Map.merge(args, %{@pin_key => definition, @digest_key => digest(definition)})
+    end
+  end
+
+  def taken_over(args), do: args
+
+  @doc """
   The definition this attempt must execute.
 
   Returns `{:pinned, definition}` when the job args carry a pin (every job enqueued by
