@@ -492,7 +492,7 @@
 == StepSend
   any: read
   admin: destroy
-  nobody: queue requeue
+  nobody: queue queue_of_run requeue
 
 == Subscriber
   any: archived read reveal_subscriber
