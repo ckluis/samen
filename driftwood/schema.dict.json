@@ -566,6 +566,95 @@
       "table_name": "ai_agent_turn"
     },
     {
+      "description": "One immutable version of a dataset for evals of an AI feature. A change is a new version, never an edit.",
+      "fields": [
+        {
+          "column_name": "aed_bar",
+          "description": "The share of cases that must pass, above 0 and at most 1.",
+          "label": "Bar",
+          "logical_name": "bar",
+          "pii": false,
+          "type": "Float"
+        },
+        {
+          "column_name": "aed_cases",
+          "description": "The cases: an id, an input, params and expectations each. Text that looks like personal data is refused.",
+          "label": "Cases",
+          "logical_name": "cases",
+          "pii": false,
+          "type": "{:array, Ash.Type.Map}"
+        },
+        {
+          "column_name": "aed_digest",
+          "description": "A digest of the feature and the cases. Two results can be compared only when it is the same.",
+          "label": "Digest",
+          "logical_name": "digest",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "aed_feature",
+          "description": "The AI feature the cases are for: a built-in verb, or a name the app lists.",
+          "label": "Feature",
+          "logical_name": "feature",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "aed_id",
+          "description": "Unique identifier of the record, generated when it is created.",
+          "label": "Id",
+          "logical_name": "id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "aed_inserted_at",
+          "description": "When the record was created.",
+          "label": "Inserted at",
+          "logical_name": "inserted_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        },
+        {
+          "column_name": "aed_name",
+          "description": "The dataset's name; every version of one dataset shares it.",
+          "label": "Name",
+          "logical_name": "name",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "aed_org_id",
+          "description": "Identifier of the organization (tenant) that owns the record.",
+          "label": "Org id",
+          "logical_name": "org_id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "aed_updated_at",
+          "description": "When the record was last changed.",
+          "label": "Updated at",
+          "logical_name": "updated_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        },
+        {
+          "column_name": "aed_version",
+          "description": "The version number, counted from 1 for each organization and dataset name.",
+          "label": "Version",
+          "logical_name": "version",
+          "pii": false,
+          "type": "Integer"
+        }
+      ],
+      "label": "Eval dataset",
+      "relationships": [],
+      "resource": "Samen.AI.EvalDataset",
+      "table_name": "ai_eval_dataset"
+    },
+    {
       "description": "One row per model call the AI chokepoint dispatched: the org, the call kind, the agent, the provider and model, token counts, latency and the closed-set outcome. No prompt or completion text.",
       "fields": [
         {
