@@ -1,0 +1,19 @@
+# SABOTAGE: an app that lists SalesOps without Crm starts
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v07_test.exs
+# MUST_FAIL: leads and sequences refer to contacts: without Crm the app does not start, and the step changes nothing
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index b9c5d21b0..64a04cf4f 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -464,7 +464,7 @@ defmodule Samen.Suite.Names do
+         "#{inspect(suite)}: #{role} is compiled with #{inspect(used)} and its domain with #{inspect(prefix)}. Compile samen_core again."
+       end
+ 
+-    resources ++ unlisted(suite) ++ twice(suite, compiled) ++ config_problems(suite, compiled, build) ++ recorded_problems(suite, build, recorded)
++    resources ++ Enum.take(unlisted(suite), 0) ++ twice(suite, compiled) ++ config_problems(suite, compiled, build) ++ recorded_problems(suite, build, recorded)
+   end
+ 
+   defp unlisted(suite) do
