@@ -5,15 +5,15 @@
 # TEST_FILES: test/suite/former_names_test.exs
 # MUST_FAIL: an old migration naming a deleted module replays
 diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
-index f6120929..0c319dc3 100644
+index 279ace53..c0dd3f07 100644
 --- a/samen_core/lib/samen/suite/names.ex
 +++ b/samen_core/lib/samen/suite/names.ex
-@@ -168,7 +168,7 @@ defmodule Samen.Suite.Names do
-       case suite.__samen_suite__() do
-         %{adopted_from: nil} -> nil
-         %{adopted_from: ^module} -> if module in Samen.HostDomains.registry(), do: module, else: suite
--        %{adopted_from: from, prefixes: prefixes} -> Enum.find_value(prefixes, fn {role, _} -> if resource_module(from, role) == module, do: resource_module(suite, role) end)
-+        %{adopted_from: from, prefixes: prefixes} -> Enum.find_value(prefixes, fn {role, _} -> if resource_module(from, role) == module, do: module end)
-       end
-     end)
+@@ -216,7 +216,7 @@ defmodule Samen.Suite.Names do
+   defp domain_now(module, suite), do: if(module in Samen.HostDomains.registry(), do: module, else: suite)
+ 
+   defp resource_now(module, suite, entry) do
+-    Enum.find_value(entry.prefixes, fn {role, _} -> if Enum.any?(former(entry), &(resource_module(&1, role) == module)), do: resource_module(suite, role) end)
++    Enum.find_value(entry.prefixes, fn {role, _} -> if Enum.any?(former(entry), &(resource_module(&1, role) == module)), do: module end)
    end
+ 
+   @doc "The app's own modules the tables of a suite came from: none for a new app, two for a suite the app had twice."
