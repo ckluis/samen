@@ -261,6 +261,15 @@ defmodule Samen.Sequences do
 
   def advance(enrollment, sequence), do: transition!(enrollment, next(enrollment, sequence))
 
+  @doc "`advance/2` for an enrollment that waits for a decision the provider has now made."
+  @spec advance_paused(struct(), module()) :: struct()
+  def advance_paused(%{paused_reason: nil} = enrollment, resource) do
+    {:ok, sequence} = fetch(resource, enrollment.sequence_id, enrollment.org_id)
+    transition!(enrollment, next(%{enrollment | status: :active}, sequence))
+  end
+
+  def advance_paused(enrollment, resource), do: advance(enrollment, resource)
+
   @doc "What the enrollment becomes when it leaves the step it stands at. One that was paused or stopped in the meantime stays so."
   @spec next(struct(), struct()) :: map()
   def next(enrollment, sequence) do

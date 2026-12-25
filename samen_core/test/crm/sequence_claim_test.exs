@@ -180,6 +180,50 @@ defmodule Samen.Crm.SequenceClaimTest do
     end
   end
 
+  describe "a provider that answers after the email ended as interrupted" do
+    # The provider takes its time: the email is given up, and `meanwhile` happens, before it answers.
+    defp slow!(ctx, answer, meanwhile) do
+      Provider.answer(fn _address, _n ->
+        Provider.answer(fn _address, _n -> :ok end)
+        taken_ago!(ctx, 602)
+        :ok = run(ctx)
+        [{0, :failed, :interrupted}] = states(ctx)
+        meanwhile.()
+        answer
+      end)
+
+      assert run(ctx) == :ok
+    end
+
+    test "with yes answers the question, if nobody has" do
+      ctx = queued!()
+      slow!(ctx, :ok, fn -> :ok end)
+      assert [{0, :delivered, nil}] = states(ctx)
+      assert %{status: :active, current_step: 1, paused_reason: nil} = now(ctx)
+    end
+
+    test "with yes moves no enrollment a second time, and stops the email that a person asked for again" do
+      ctx = queued!()
+      slow!(ctx, :ok, fn -> {:ok, _} = act(ctx, :go_on) end)
+      assert [{0, :delivered, nil}] = states(ctx)
+      assert %{status: :active, current_step: 1} = now(ctx)
+
+      again = queued!()
+      slow!(again, :ok, fn -> {:ok, _} = act(again, :send_again) end)
+      before = emails()
+      again!(again)
+      assert emails() == before
+      assert %{current_step: 1} = now(again)
+    end
+
+    test "with an error leaves the question open" do
+      ctx = queued!()
+      slow!(ctx, {:error, {:throttled, 5}}, fn -> :ok end)
+      assert [{0, :failed, :interrupted}] = states(ctx)
+      assert %{status: :paused, current_step: 0} = now(ctx)
+    end
+  end
+
   describe "an answer that does not say whether the email arrived" do
     test "pauses the enrollment, and neither the scan nor a resume sends it again" do
       for answer <- [fn _, _ -> {:error, :timeout} end, fn _, _ -> raise "down" end] do

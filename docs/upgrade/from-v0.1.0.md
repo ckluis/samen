@@ -3067,7 +3067,7 @@ skipped: campaigns stop with the reason that the page to unsubscribe is not set 
 
    The email goes to the first address in its field `emails` at the moment of sending. An adapter of your own that looked the address up by itself
    gets it from `config[:resolve_recipient]`, as for every other email.
-2. Add two columns to the emails of the sequences:
+2. Add two columns and an index to the emails of the sequences:
 
        defmodule MyApp.Repo.Migrations.SequenceEmailClaim do
          use Samen.Migration

@@ -221,16 +221,33 @@ defmodule Samen.Sequences.SendWorker do
 
   defp settle(ref, answer) do
     finish(ref, fn enrollment ->
-      case written(ref, answer) do
-        :delivered -> Sequences.advance(enrollment, ref.mount.sequence)
-        {:refused, reason} -> Sequences.refused(enrollment, reason)
-        {:back, :not_configured} -> block(ref, enrollment, :mail_not_configured)
-        {:back, {:wait, seconds}} -> Sequences.later(enrollment, seconds)
-        {:back, :unreadable} -> Sequences.later(enrollment)
-        {:failed, _reason} -> Sequences.ask(enrollment)
-      end
+      if ref.repo.exists?(from(s in ref.rows, where: s.id == ^ref.id and s.status == ^ref.taken)),
+        do: follow(ref, enrollment, written(ref, answer)),
+        else: late(ref, enrollment, answer)
     end)
   end
+
+  defp follow(ref, enrollment, result) do
+    case result do
+      :delivered -> Sequences.advance(enrollment, ref.mount.sequence)
+      {:refused, reason} -> Sequences.refused(enrollment, reason)
+      {:back, :not_configured} -> block(ref, enrollment, :mail_not_configured)
+      {:back, {:wait, seconds}} -> Sequences.later(enrollment, seconds)
+      {:back, :unreadable} -> Sequences.later(enrollment)
+      {:failed, _reason} -> Sequences.ask(enrollment)
+    end
+  end
+
+  # The answer came after the email had ended as interrupted. That it was accepted is worth knowing, and it answers the question if nobody
+  # has yet; where a person decided in the meantime the enrollment is not moved a second time.
+  defp late(ref, enrollment, {:ok, _receipt} = accepted) do
+    {:ok, rows} = Sequences.step_sends(ref.mount.step_send, enrollment)
+    unanswered = Sequences.undecided?(rows) and Enum.any?(rows, &(&1.id == ref.id))
+    Claim.settle(ref, ref.id, accepted)
+    if unanswered and enrollment.status == :paused, do: Sequences.advance_paused(enrollment, ref.mount.sequence)
+  end
+
+  defp late(_ref, _enrollment, _no_news), do: :ok
 
   defp written(ref, :no_address), do: Claim.refuse(ref, ref.id, :no_address)
   defp written(ref, :unreadable), do: Claim.back(ref, ref.id, :unreadable)

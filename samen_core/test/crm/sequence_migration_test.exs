@@ -32,6 +32,8 @@ defmodule Samen.Crm.SequenceMigrationTest do
   defp columns, do: query!("SELECT column_name FROM information_schema.columns WHERE table_name = 'sso_step_send' ORDER BY 1") |> List.flatten()
   defp fields, do: query!("SELECT fld_column_name FROM fld_field WHERE fld_table_name = 'sso_step_send' ORDER BY 1") |> List.flatten()
 
+  defp indexes, do: query!("SELECT indexname FROM pg_indexes WHERE tablename = 'sso_step_send' ORDER BY 1") |> List.flatten()
+
   test "adds two empty columns with their catalog rows, and takes exactly these away again" do
     org = Ecto.UUID.generate()
     query!("INSERT INTO sos_sequence (sos_org_id, sos_name, sos_inserted_at, sos_updated_at) VALUES ('#{org}', 'S', now(), now())")
@@ -44,13 +46,14 @@ defmodule Samen.Crm.SequenceMigrationTest do
       "INSERT INTO sso_step_send (sso_org_id, sso_enrollment_id, sso_step_index, sso_status, sso_inserted_at, sso_updated_at) SELECT soe_org_id, soe_id, 0, 'failed', now(), now() FROM soe_enrollment"
     )
 
-    {columns, fields} = {columns(), fields()}
+    {columns, fields, indexes} = {columns(), fields(), indexes()}
     run(:up)
     assert columns() -- columns == ["sso_reason", "sso_taken_at"]
     assert fields() -- fields == ["sso_reason", "sso_taken_at"]
+    assert indexes() -- indexes == ["sso_step_send_taken_index"]
     assert query!("SELECT sso_status, sso_reason, sso_taken_at FROM sso_step_send") == [["failed", nil, nil]]
 
     run(:down)
-    assert {columns(), fields()} == {columns, fields}
+    assert {columns(), fields(), indexes()} == {columns, fields, indexes}
   end
 end
