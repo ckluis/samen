@@ -20,8 +20,8 @@ defmodule Samen.Schema.TableCoverage do
   #   4. **optional**, with the behaviour when it is absent written next to it; or
   #   5. **runtime**: a table the framework creates and drops itself inside one operation (no migration lays it).
   #
-  # `scan/1` ignores `@moduledoc`/`@doc` heredocs (an example in a doc is not a table). `uncovered/2` and `stale/2` take the
-  # lists as an argument so a test can prove the check refutable with a fixture tree; `lists/0` is the real one.
+  # `scan/1` ignores `@moduledoc`/`@doc` heredocs and comment lines (an example in a text is not a table).
+  # `uncovered/2` and `stale/2` take the lists as an argument so a test can prove the check refutable with a fixture tree; `lists/0` is the real one.
 
   @type found :: %{literal: %{String.t() => String.t()}, patterns: %{{String.t(), String.t()} => String.t()}}
 
@@ -172,7 +172,10 @@ defmodule Samen.Schema.TableCoverage do
 
   defp interpolated_attributes(source), do: for([_, name] <- Regex.scan(~r/\#\{@(\w+)\}/, source), uniq: true, do: name)
 
-  defp strip_docs(source), do: Regex.replace(~r/@(?:moduledoc|doc)\s+"""\n.*?\n\s*"""/s, source, "")
+  defp strip_docs(source) do
+    source = Regex.replace(~r/@(?:moduledoc|doc)\s+"""\n.*?\n\s*"""/s, source, "")
+    Regex.replace(~r/^\s*#(?!\{).*$/m, source, "")
+  end
 
   @doc "What `found` defines that no list covers: literal table names, and `scope/suffix` for a blueprint table."
   @spec uncovered(found(), map()) :: [String.t()]
