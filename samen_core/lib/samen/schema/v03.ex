@@ -180,13 +180,13 @@ defmodule Samen.Schema.V03 do
   ]
 
   # {role, columns, the end of the index name, options}, as in V02. The unique ones are what sign-in and the API key lookup rest on:
-  # an app that lacks one is refused, never converged.
+  # an app that lacks one is refused, never converged. `also:` is the name the generator of an app gives the index since 2026-11.
   @indexes [
     identity: [
       {:user, ~w(org_id id), "org_id_idx", late: true},
       {:membership, ~w(org_id id), "org_id_idx", late: true},
       {:role, ~w(org_id id), "org_id_idx", late: true},
-      {:api_key, ~w(token_digest), "token_digest_uidx", unique: true},
+      {:api_key, ~w(token_digest), "token_digest_uidx", unique: true, also: "{api_key}_token_digest_index"},
       {:api_key, ~w(org_id id), "org_id_idx", late: true},
       {:invitation, ~w(token_digest), "{invitation}_token_digest_index", unique: true},
       {:invitation, ~w(org_id id), "org_id_idx", late: true},

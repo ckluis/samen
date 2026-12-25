@@ -5,7 +5,7 @@ import os
 import re
 import shutil
 
-from lib import (HERE, NO_LANE, PASSWORD, SCHEMA_STATUS, SECRET, App, Fail, Release, Web, archive, chain_intact, check, confirmed, lost, replace, reserve, sh, statement, the_guide)
+from lib import (HERE, NO_LANE, PASSWORD, SCHEMA_STATUS, SECRET, App, Fail, Release, Web, archive, chain_intact, check, confirmed, lost, release_lines, replace, reserve, sh, statement, the_guide)
 
 REV = "v0.1.0"
 APP, MODULE = "ledgerly", "Ledgerly"
@@ -125,6 +125,7 @@ class Steps:
     samen_home_routes(Ledgerly.Operator, repo: Ledgerly.Repo, labels: @current_org_labels)
     samen_settings_routes(:settings, Ledgerly.Operator, repo: Ledgerly.Repo, labels: @current_org_labels, spine_totp: true, spine_sessions: true)
 """)
+        self.tasks("account.connect")
 
     def B13(self):
         p = "lib/ledgerly_web/page_controller.ex"
@@ -436,14 +437,17 @@ class Leg:
         self.c.sql("first", sql)
 
     def people(self):
-        """B27: the people of v0.1.0 had no password. Each gets one, on the user they have, with the statement of the guide."""
-        guide = the_guide()
+        """B27: the people of v0.1.0 had no password. Each gets one, on the user they have, with the two lines of the guide."""
         self.new.command("operator_create", '["root@example.test", "--password-stdin"]', inp=PASSWORD + "\n")
         for org, tag in ((A, "a"), (B, "b")):
-            self.new.command("member_add", '["ada-%s@example.test", "--org", "%s", "--role", "viewer", "--password-stdin"]' % (tag, org), inp=PASSWORD + "\n")
-            user = "select lou_id from lou_user where lou_org_id='%s' and lou_credential_id is %snull"
-            names = {"uou": "lou", "uom": "lom", "<old>": self.c.sql("first", user % (org, "")), "<new>": self.c.sql("first", user % (org, "not "))}
-            self.c.sql("first", statement(guide, "B27", "DO $$", names))
+            email = "ada-%s@example.test" % tag
+            dry, apply = release_lines(the_guide(), "B27", "account_connect", {"ada@example.com": email, "<organisation id>": org})
+            user = self.c.sql("first", "select lou_id from lou_user where lou_org_id='%s'" % org)
+            signs_in = lambda: self.c.sql("first", "select count(lou_credential_id) from lou_user where lou_org_id='%s'" % org)
+            said = self.new.command("account_connect", dry)
+            check("the dry run names the user and changes nothing", user in said and signs_in() == "0", said)
+            said += self.new.command("account_connect", apply.replace('"--apply"', '"--password-stdin", "--apply"'), inp=PASSWORD + "\n")
+            check("the person has a sign-in on the user of before, and no address was printed", signs_in() == "1" and email not in said, signs_in())
         self.c.sql("first", "UPDATE loo_org SET loo_onboarded_at = now() WHERE loo_onboarded_at IS NULL")
 
     def bind(self):

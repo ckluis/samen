@@ -5,8 +5,10 @@ defmodule Acme.Release do
 
   `fly.toml`'s `release_command` calls `migrate/0` before a new release takes traffic.
 
-  The account commands (`account_create/1`, `account_password/1`, `demo_account/1`, `operator_create/1`, `member_add/1`) are the
-  release form of `mix acme.account.create`, `.account.password`, `.demo.account`, `.operator.create` and `.member.add`: each
+  The account commands (`account_create/1`, `account_password/1`, `demo_account/1`, `operator_create/1`, `member_add/1`,
+  `account_connect/1`) are the
+  release form of `mix acme.account.create`, `.account.password`, `.demo.account`, `.operator.create`, `.member.add` and
+  `.account.connect`: each
   takes the same arguments as its mix task, as a list of strings, and runs the same `Samen.Identity.AccountCommand`
   code after the same `Samen.Identity.AccountBoot.start!/3` (the repo and the key store, no endpoint, no job queues).
   Run them as a one-off `bin/acme eval`: called any other way (`bin/acme remote`, `rpc`, a node that is
@@ -17,6 +19,7 @@ defmodule Acme.Release do
       bin/acme eval 'Acme.Release.operator_create(["ada@example.com"])'
       bin/acme eval 'Acme.Release.account_create(["ada@example.com", "--org", "Acme"])'
       bin/acme eval 'Acme.Release.member_add(["grace@example.com", "--org", "acme-slug-or-id", "--role", "member"])'
+      bin/acme eval 'Acme.Release.account_connect(["linus@example.com", "--org", "acme-slug-or-id"])'
 
   The key store commands (`kms_report/1`, `kms_accept_lost_keys/1`, `kms_reshred/1`, `kms_bind/1`, `kms_after_restore/1`,
   `kms_erasure_list/1`) are the release form of `mix acme.kms.report`, `.kms.accept_lost_keys`, `.kms.reshred`, `.kms.bind`,
@@ -66,6 +69,12 @@ defmodule Acme.Release do
 
   @doc "Release form of `mix acme.member.add`: a person joins an organisation that exists."
   def member_add(args) when is_list(args), do: server_command(args, &Samen.Identity.AccountCommand.member_add(&1, &2, &3, @opts))
+
+  @doc """
+  Release form of `mix acme.account.connect`: a user an organisation already has gets a sign-in. Without `--apply` in the list
+  it changes nothing and says which user it found.
+  """
+  def account_connect(args) when is_list(args), do: server_command(args, &Samen.Identity.AccountCommand.account_connect(&1, &2, &3, @opts))
 
   @doc "Release form of `mix acme.kms.report` (read-only)."
   def kms_report(args) when is_list(args), do: kms_command(:report, args)

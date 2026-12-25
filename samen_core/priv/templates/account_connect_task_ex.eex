@@ -1,0 +1,37 @@
+defmodule Mix.Tasks.<%= task_module %>.Account.Connect do
+  @shortdoc "Give a user an organisation already has a sign-in"
+  @moduledoc """
+  Give a user an organisation already has a sign-in: the person signs in with the address as the user they were, with the same
+  role and history. For users who were there before the app had sign-in. Run it on the server, not from the web.
+
+      mix <%= otp_app %>.account.connect <email> --org <slug-or-id> [--user USER_ID] [--password-stdin] [--apply]
+
+  Without `--apply` it changes nothing and says which user it found. It goes on only when exactly one user of the organisation has the
+  address in the profile; `--user` names one by its id instead, also a user whose profile has no address. An address with no account gets
+  one, confirmed, with a generated password printed once, or the first line of standard input with `--password-stdin`:
+
+      printf '%s\\n' "$PASSWORD" | mix <%= otp_app %>.account.connect ada@example.com --org acme --password-stdin --apply
+
+  An address whose account is confirmed keeps its password and signs in as this user too. A user who has a sign-in, one with no active
+  membership of the organisation and an erased one are refused, and so is an account whose address is not confirmed (exit code 1, nothing
+  written). No line it prints holds the address. The audit row says `account_connected by=server_command` and the id of the user.
+
+  In production run it from the app's checkout with the production environment (`MIX_ENV=prod`); on a `--deploy` app the
+  key store must be in place first.
+  """
+  use Mix.Task
+
+  @impl Mix.Task
+  def run(args) do
+    # Only the repo and the key store: no endpoint, no job queues (the app's supervision tree is not started).
+    Mix.Task.run("app.config")
+    Samen.Identity.AccountBoot.start!(:<%= otp_app %>, <%= module %>.Repo)
+
+    mods = Samen.Identity.AccountCommand.mods(<%= module %>.Operator, <%= module %>.Repo)
+
+    case Samen.Identity.AccountCommand.account_connect(args, mods, Samen.Identity.AccountCommand.stdio()) do
+      0 -> :ok
+      code -> exit({:shutdown, code})
+    end
+  end
+end

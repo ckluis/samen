@@ -11,6 +11,19 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: a sign-in for a user an organisation already has
+
+- `mix <app>.account.connect <email> --org <slug-or-id>`, and `<App>.Release.account_connect([...])` on a packaged release, connect a sign-in to an
+  existing user: the person signs in with the role, the history and the API keys that user has. Without `--apply` the command changes
+  nothing and names the user it found.
+- It goes on only when exactly one user of the organisation has the address in the profile, or `--user` names one. A user with a sign-in, one with
+  no active membership and an erased one are refused, and so is an account nobody confirmed. An address with no account gets one with a generated
+  password, or the one on standard input; a confirmed account keeps its password.
+- No line the command prints holds the address. The audit row is `identity.auth.account_connected by=server_command` with the id of the user.
+- An existing app takes the task and the release function with step B27 of the upgrade guide, which uses the command.
+- `Samen.Schema.V03` takes the unique index of the API keys under either of its two names, so an app generated from 2026-11 on moves Identity (step
+  D34) with no rename.
+
 ### Added: a rehearsal of the upgrade
 
 - `scripts/upgrade_rehearsal.sh` follows `docs/upgrade/from-v0.1.0.md` on an app that the generator of v0.1.0 makes and on an app of
@@ -20,8 +33,7 @@ All notable changes to Samen are recorded here. The format follows
 - Step D36 of the guide is new: rehearse on a copy, the lines of the day in their order, which of them need the site down, and the way back.
 - Step B27 is new: an app without sign-in mounts it, and the people it has keep their user, role and history when they get a password.
 - The guide says in more places what an app of before needs: the abbrevs of the operator Identity (B3), the framework's scripts and fonts (B13), the
-  database role in the config of the build (C11), the dry run on a release without Mix (C11), the name of the API keys' index in an
-  app of 2026-11 or later (D34), the order of a restore and the bind (D40), the settings routes (D45), and that overdue work is counted after the
+  database role in the config of the build (C11), the dry run on a release without Mix (C11), the order of a restore and the bind (D40), the settings routes (D45), and that overdue work is counted after the
   migrations (D51).
 
 ### Added: a page to edit a workflow, step by step
