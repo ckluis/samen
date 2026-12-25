@@ -476,7 +476,9 @@
 
 == Sequence
   any: read
+  member: enroll_person
   admin: create destroy update
+  nobody: hand_over
 
 == Session
   nobody: create destroy read revoke touch update
