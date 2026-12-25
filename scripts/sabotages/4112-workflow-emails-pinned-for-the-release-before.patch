@@ -1,0 +1,19 @@
+# SABOTAGE: the steps of a run with an email are pinned where the release before reads them
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/emails_test.exs
+# MUST_FAIL: the steps of such a run have another name, and its jobs another queue
+diff --git a/samen_core/lib/samen/automation/steps.ex b/samen_core/lib/samen/automation/steps.ex
+index 31a3b8d2..008659a6 100644
+--- a/samen_core/lib/samen/automation/steps.ex
++++ b/samen_core/lib/samen/automation/steps.ex
+@@ -145,7 +145,7 @@ defmodule Samen.Automation.Steps do
+ 
+   @doc "The part of a pinned definition that holds the steps."
+   @spec pinned([step()] | nil) :: map()
+-  def pinned(steps), do: if(known_before?(steps), do: %{"steps" => steps}, else: %{@new_steps => steps})
++  def pinned(steps), do: if(known_before?(steps), do: %{"steps" => steps}, else: %{"steps" => steps})
+ 
+   @doc """
+   The steps a run follows, from the definition it is pinned to (`Samen.Automation.Definition`): its `steps`, or the one
