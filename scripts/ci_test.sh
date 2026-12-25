@@ -2004,11 +2004,11 @@ STUB
     pb_n=$((pb_n + 1))
     awk '/ProbeAbbrev\.app_identity\(/{f=1;next} f&&NF{print;exit}' "$f" | grep -qE '^ *Samen\.Gen\.ProbeAbbrev\.probe_base\("[A-Z][a-z]+"( <> part_tag)?\),$' || pb_bare="$pb_bare $(basename "$f")"
   done
-  eq "$pb_n" 5 "GENPROBE: positive control — the five probes that derive an app identity were found"
+  eq "$pb_n" 6 "GENPROBE: positive control — the six probes that derive an app identity were found"
   eq "${pb_bare:-none}" none "GENPROBE: every gen probe builds its app base through ProbeAbbrev.probe_base (no probe skips the per-checkout name)"
   # 6. the manifest: the three concurrent ones are not serial; gen_agent (writes samen_core/lib + test) still is
   local m="$ROOT/ci/steps.conf" id
-  for id in gen_flagship_app gen_flagship_prod gen_flagship_release gen_flagship_sabotage gen_post_probe gen_deploy_probe gen_key_store_app gen_key_store_drill; do
+  for id in gen_flagship_app gen_flagship_prod gen_flagship_release gen_flagship_sabotage gen_post_probe gen_deploy_probe gen_tag_probe gen_key_store_app gen_key_store_drill; do
     eq "$(awk -v s="[step $id]" '$0==s{f=1;next} /^\[/{f=0} f && /^serial *=/' "$m")" "" "GENPROBE: $id is not serial"
   done
   eq "$(awk -v s="[step gen_agent_probe]" '$0==s{f=1;next} /^\[/{f=0} f && /^serial *= *1/' "$m")" "serial = 1" "GENPROBE: gen_agent_probe stays serial (it mutates samen_core/lib and test)"
@@ -2148,7 +2148,7 @@ STUB
 # probe/guard/dialyzer script names a kernel test path; (c) the driver honours it (an excluded edit keeps the key and
 # the quick selection, an included one changes both). Anything a step actually reads stays in the key.
 case_NARROW() {
-  local steps="gen_flagship_app gen_flagship_prod gen_flagship_release gen_flagship_sabotage gen_post_probe gen_deploy_probe gen_agent_probe dialyzer_samen_core dialyzer_samen_web dialyzer_demo dialyzer_driftwood dialyzer_pawchart dialyzer_samen_stripe dialyzer_samen_postmark dialyzer_samen_ses dialyzer_samen_resend dialyzer_samen_anthropic dialyzer_samen_kms_aws"
+  local steps="gen_flagship_app gen_flagship_prod gen_flagship_release gen_flagship_sabotage gen_post_probe gen_deploy_probe gen_tag_probe gen_agent_probe dialyzer_samen_core dialyzer_samen_web dialyzer_demo dialyzer_driftwood dialyzer_pawchart dialyzer_samen_stripe dialyzer_samen_postmark dialyzer_samen_ses dialyzer_samen_resend dialyzer_samen_anthropic dialyzer_samen_kms_aws"
   # (a) against the REAL manifest and the REAL tracked files
   SAMEN_CI_TOOLCHAIN=t python3 - "$ROOT" $steps > "$T/nr1" 2>&1 <<'PY'
 import os, re, subprocess, sys

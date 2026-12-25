@@ -19,7 +19,12 @@ packages = ~w(samen_core samen_web samen_postmark samen_stripe)
 tree = Gen.default_target()
 
 identity =
-  Samen.Gen.ProbeAbbrev.app_identity(Samen.Gen.ProbeAbbrev.probe_base("Gentag"), [web: true, api: true, target: "."], %{}, System.unique_integer([:positive]))
+  Samen.Gen.ProbeAbbrev.app_identity(
+    Samen.Gen.ProbeAbbrev.probe_base("Gentag"),
+    [web: true, api: true, target: "."],
+    %{},
+    System.unique_integer([:positive])
+  )
 
 {out, 0} = System.cmd("mktemp", ["-d", Path.join(System.tmp_dir!(), "samen_gen_tag.XXXXXX")])
 {out, 0} = System.cmd("pwd", ["-P"], cd: String.trim(out))
