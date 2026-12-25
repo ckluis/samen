@@ -17,7 +17,8 @@ defmodule Mix.Tasks.Samen.Gen.CsatTokenDigestUnique do
 
   Which tables: every resource of the app's `:ash_domains` whose table ends in `_csat_survey_token` and that has a
   `*_token_digest` attribute (`--domain`, repeatable), plus any `--key table:column` (when given, ONLY these are used).
-  A table that already has the unique index in the app's migrations is skipped; with nothing left it writes nothing.
+  A table that already has the unique index in the app's migrations is skipped, and so is one of the framework's own Support
+  (`Samen.Scopes.Support`), whose schema has the index; with nothing left it writes nothing and says so.
 
   ## Usage
 
