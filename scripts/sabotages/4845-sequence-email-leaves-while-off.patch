@@ -1,0 +1,19 @@
+# SABOTAGE: an email of a sequence leaves while Outreach is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_send_test.exs
+# MUST_FAIL: while Outreach is off no email leaves
+diff --git a/samen_core/lib/samen/sequences/send_worker.ex b/samen_core/lib/samen/sequences/send_worker.ex
+index 045060080..80fc140b5 100644
+--- a/samen_core/lib/samen/sequences/send_worker.ex
++++ b/samen_core/lib/samen/sequences/send_worker.ex
+@@ -62,7 +62,7 @@ defmodule Samen.Sequences.SendWorker do
+ 
+   @impl Oban.Worker
+   def perform(%Oban.Job{args: %{"send_id" => id} = args}) do
+-    with {:on, true} <- {:on, Samen.Suites.on?(:outreach)},
++    with {:on, true} <- {:on, Samen.Suites.on?(:identity)},
+          {:ok, mount} <- mount(args),
+          {:ok, row} <- Sequences.fetch_by_id(mount.step_send, id) do
+       rows = from(s in mount.step_send, where: s.org_id == ^row.org_id)

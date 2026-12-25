@@ -1,0 +1,19 @@
+# SABOTAGE: the CSV file of a suite that is off is served
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/suites_off_test.exs
+# MUST_FAIL: RED: files, references and the scopes of a new API key do not know a suite that is off
+diff --git a/samen_web/lib/samen/web/csv.ex b/samen_web/lib/samen/web/csv.ex
+index c97146766..ef2492434 100644
+--- a/samen_web/lib/samen/web/csv.ex
++++ b/samen_web/lib/samen/web/csv.ex
+@@ -102,7 +102,7 @@ defmodule Samen.Web.Csv do
+         ArgumentError -> nil
+       end
+ 
+-    if resource != nil and Samen.Web.Mount.serves?(mount, resource) and Samen.Suites.on?(resource) do
++    if resource != nil and Samen.Web.Mount.serves?(mount, resource) do
+       {:ok, resource}
+     else
+       {:error, :unknown_resource}

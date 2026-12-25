@@ -1,0 +1,19 @@
+# SABOTAGE: the link of a survey is answered and used up while Support is off
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/suites_off_test.exs
+# MUST_FAIL: RED: a ticket cannot be closed, so no survey leaves
+diff --git a/samen_core/lib/samen/scopes/support/csat_survey.ex b/samen_core/lib/samen/scopes/support/csat_survey.ex
+index 13b45986b..0098ccf0c 100644
+--- a/samen_core/lib/samen/scopes/support/csat_survey.ex
++++ b/samen_core/lib/samen/scopes/support/csat_survey.ex
+@@ -199,7 +199,7 @@ defmodule Samen.Scopes.Support.CsatSurvey do
+   # ---------------------------------------------------------------------------
+ 
+   defp in_use?(%resource{org_id: org_id}),
+-    do: Samen.Suites.on?(:support) or Samen.Suites.on_for?(:support, %{org_id: org_id}, AshPostgres.DataLayer.Info.repo(resource, :read))
++    do: Samen.Suites.on?(:identity) or is_nil(org_id) or is_nil(resource)
+ 
+   defp mint_raw_token, do: :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
+ 

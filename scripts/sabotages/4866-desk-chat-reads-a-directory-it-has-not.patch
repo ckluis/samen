@@ -1,0 +1,19 @@
+# SABOTAGE: the desk chat of the operator reads organisations from its own module, which has none, and the read fails
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/current_org_test.exs
+# MUST_FAIL: a module mounted on the operator's plane (a desk chat) lists the organisations its label names
+diff --git a/samen_web/lib/samen/web/current_org.ex b/samen_web/lib/samen/web/current_org.ex
+index b294e1e08..756dc8a1b 100644
+--- a/samen_web/lib/samen/web/current_org.ex
++++ b/samen_web/lib/samen/web/current_org.ex
+@@ -647,7 +647,7 @@ defmodule Samen.Web.CurrentOrg do
+   # read fails and is reported (`{:error, :unavailable}`).
+   defp operator_directory(%Mount{} = mount) do
+     operator_org_id =
+-      if mount.scope_kind not in [:operator, :aggregate] and not Ash.Resource.Info.resource?(Mount.resource(mount, Org)),
++      if badge_plane(mount) == :tenant and not Ash.Resource.Info.resource?(Mount.resource(mount, Org)),
+         do: nil,
+         else: Mount.label(mount, :operator_org_id, nil) || Samen.Web.Operator.org_id(mount)
+ 

@@ -1,0 +1,19 @@
+# SABOTAGE: a path over a relationship into a suite that is off is served
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/suites_off_test.exs
+# MUST_FAIL: RED: a path of the suite is a path that does not exist, also over a relationship and with a filter
+diff --git a/samen_core/lib/samen/api/suite_gate.ex b/samen_core/lib/samen/api/suite_gate.ex
+index 144008a7e..d0d90da37 100644
+--- a/samen_core/lib/samen/api/suite_gate.ex
++++ b/samen_core/lib/samen/api/suite_gate.ex
+@@ -37,7 +37,7 @@ defmodule Samen.Api.SuiteGate do
+   def resources(resource, route) do
+     case route |> Map.get(:relationship) |> then(&(&1 && Ash.Resource.Info.relationship(resource, &1))) do
+       nil -> [resource]
+-      %{destination: destination} -> [resource, destination]
++      %{destination: _destination} -> [resource]
+     end
+   end
+ 

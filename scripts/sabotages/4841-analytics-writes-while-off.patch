@@ -1,0 +1,19 @@
+# SABOTAGE: an event is written while Analytics is off
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/analytics_capture_test.exs
+# MUST_FAIL: while Analytics is off (Samen.Suites) nothing is written
+diff --git a/samen_core/lib/samen/analytics.ex b/samen_core/lib/samen/analytics.ex
+index 6539303ff..bd1469435 100644
+--- a/samen_core/lib/samen/analytics.ex
++++ b/samen_core/lib/samen/analytics.ex
+@@ -231,7 +231,7 @@ defmodule Samen.Analytics do
+   # ---------------------------------------------------------------------------
+ 
+   defp write(org_id, name, props, entity_ref, request) do
+-    case if(Samen.Suites.on?(:analytics), do: product_event_resource(), else: :off) do
++    case if(Samen.Suites.on?(:identity), do: product_event_resource(), else: :off) do
+       :off ->
+         {:ok, :dropped}
+ 
