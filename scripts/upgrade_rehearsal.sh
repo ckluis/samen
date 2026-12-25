@@ -11,7 +11,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # A release refuses a key directory under /tmp, as it should: where the system's temporary directory is there, work in the home directory.
 root="$(cd "${TMPDIR:-/tmp}" && pwd -P)"
-case "$root/" in /tmp/* | /private/tmp/* | /var/tmp/* | /private/var/tmp/* | /dev/shm/*) root="$HOME/.cache/samen_rehearsal" && mkdir -p "$root" ;; esac
+case "${root#/private}/" in /tmp/* | /var/tmp/* | /dev/shm/*) root="$HOME/.cache/samen_rehearsal" && mkdir -p "$root" ;; esac
 work="$(mktemp -d "$root/samen_rehearsal.XXXXXX")"
 work="$(cd "$work" && pwd -P)"
 trap '[ "${SAMEN_REHEARSAL_KEEP:-}" = 1 ] && echo "kept: $work" || rm -rf "$work"' EXIT
