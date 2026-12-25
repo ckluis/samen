@@ -1,0 +1,19 @@
+# SABOTAGE: A release that does not start fails without what it said
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_rehearsal_test.exs
+# MUST_FAIL: a release that does not start is a failure with its reason
+diff --git a/scripts/upgrade_rehearsal/lib.py b/scripts/upgrade_rehearsal/lib.py
+index 0b70a822..69538a11 100644
+--- a/scripts/upgrade_rehearsal/lib.py
++++ b/scripts/upgrade_rehearsal/lib.py
+@@ -334,7 +334,7 @@ class Release:
+             self.p = subprocess.Popen([self.bin, "start"], env=e, stdout=log, stderr=subprocess.STDOUT)
+         for _ in range(wait * 5):
+             if self.p.poll() is not None:
+-                raise Fail("%s did not start (exit %s)\n%s" % (self.bin, self.p.returncode, self.said()))
++                raise Fail("%s did not start (exit %s)\n%s" % (self.bin, self.p.returncode, ""))
+             try:
+                 if Web(self.base).get("/healthz")[0] == 200:
+                     return self

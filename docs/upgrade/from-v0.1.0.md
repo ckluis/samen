@@ -14,7 +14,8 @@ How to use it.
   or compare with a freshly generated app (step A5).
 - Not every step applies to every app. Skip a step whose scope or code your app does not have, and write down that you skipped it.
 - Do the groups in order: A before you start, B config and what stops the app compiling, C migrations, D code, E tests,
-  F data checks on production, G verify. The generators in C compile your app, so finish B first.
+  F data checks on production, G verify. The generators in C compile your app, so finish B first. Two steps stand out of the order: step
+  B27 comes before B13 in an app that has no sign-in, and step D36, the rehearsal and the day itself, comes last.
 - `<app>` is your OTP app name, `<App>` its module. Table and column names below use the prefixes of a generated app; yours
   are in `lib/<app>/operator.ex`, `lib/<app>/billing.ex` and `schema.dict.json`.
 
@@ -40,6 +41,7 @@ steps, in order:
 - **B23** The first operator and the first account on a packaged release — The agent changes `config/runtime.exs` and `lib/<app>/release.ex`; the person sets `SAMEN_KMS_KEY_DIR`, creates the key once and runs one `bin/<app> eval` command for the operator and one for each account.
 - **B24** The database and its key store belong together — The agent adds the migration, the `kms.bind` task and (on a `--deploy` app) `Release.kms_bind/1`; the person applies the migration with the others, restarts the app and, on a deployment that already holds vaulted data, runs `mix <app>.kms.bind` (the dry run) and then the line it prints, once, after recording any lost key (`kms.report`, `kms.accept_lost_keys`).
 - **B25** The app has a record screen: `/records` — The agent edits the router and the authored resource and writes the index migration in development; the person runs that migration against production data, planned with part F, as in step C5.
+- **B27** An app without sign-in: mount it, and give the people it has a password — The agent adds the routes and the config; the person makes the accounts on the deployment, after the new release has started, and connects each to the person's existing user.
 - **C4** Reveal requests — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C5** Tenant keyset indexes — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C6** Unique token digests — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
@@ -49,11 +51,12 @@ steps, in order:
 - **C12** Auth-token timestamp precision (Identity) — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **D20** A missing vault subject key or the blind-index key is refused, never replaced — The person restores the key directory the data was written with and restarts the app when a write answers `key_missing`; the agent handles the new error answers in the app's own code.
 - **D24** The MCP tools come from your JSON:API — The person lists the keys that MCP clients use on the running deployment, gives each one scopes that cover what its client reads (a re-mint, as in F3), and tells the owners of those clients the new tool names; the agent changes the mount and the config.
-- **D26** A subject export names what it leaves out, and a sensitive business field can be exported — The agent edits the resource and the code that reads the export; the person runs the one `UPDATE` of step 3 on the production database right after the deploy that carries step 2, only for a field that is moved.
+- **D26** A subject export names what it leaves out, and a sensitive business field can be exported — The agent edits the resource and the code that reads the export; the person runs the one `UPDATE` of point 4 on the production database with the deploy that carries point 2, after the release before has stopped, only for a field that is moved.
 - **D27** An app with an agent has everything the agent runs on — The agent writes the config and the migration in development and runs the verifier; the person applies the migration to the production database with the deploy.
 - **D32** Fields of your own on a framework resource — The agent declares the fields and writes the migration; for each release that adds one, the person applies the migration to the production database before the deploy, and two people sign the clearance of a clear text or date field.
 - **D33** Approvals and Primitives in the framework — The agent changes the config and the code and writes the migration; the person runs the read-only dry run against the production database, settles what it lists (duplicates, an index on a large table), and applies the migration before the new release starts.
 - **D34** Identity in the framework, and the status of a new file — The agent changes the config and the code and writes the migration; the person makes sure that steps C6 and C12 ran on the production database, runs the read-only dry run against it, and applies the migration before the new release starts.
+- **D36** Rehearse on a copy, then the day of the upgrade — The agent prepares the two releases and the list of commands with the app's names filled in; the person rehearses the day on a copy of the database and of the key directory, then does it on the deployment, and decides there between going on and the way back.
 - **D40** After a database restore, apply the erasures made since the backup — The agent adds the two commands and moves erasure specs into config where step 2 applies; the person runs `kms.after_restore` after every database restore, before the app serves people again.
 - **D41** The managed key store: changing its master key — The agent adds the migration and, on a `--deploy` app, the release function; the person makes the new master key, sets it in two deploys and runs the commands, and two people each keep a copy and confirm it.
 - **D42** Move from the key directory to the managed key store — The agent adds the migration, the config and, on a `--deploy` app, the release functions; the person stops the app, runs the import, destroys the key directory and closes the import.
@@ -151,7 +154,7 @@ without reserving abbrevs and without compiling:
     cd <new samen tree>/samen_core
     mix samen.gen.app --module <App> --prefix <pp> --abbrev <abc> --web --api --no-reserve-abbrevs --no-compile --target <scratch dir>
 
-Keep it. Later steps say "compare with the reference app": `diff -r` it against your app, ignoring `_build`, `deps` and
+Add `--deploy` if your app was generated with it. Keep the reference app. Later steps say "compare with the reference app": `diff -r` it against your app, ignoring `_build`, `deps` and
 `priv/dev_keystore`. `--no-compile` is needed: without it the generator compiles the new app, and the compile fails because
 its abbrevs are not reserved.
 
@@ -322,7 +325,8 @@ goes into a path that does not exist yet, so a copy never writes over an earlier
    `config :samen_core, :kms_key_dir, "<durable>"`). Check that `lib/<app>/application.ex` calls `Samen.Kms.assert_prod_adapter_ready!()`
    in `start/2` (generated apps do; add the line to a host that does not, after the tenant-gate call). Deploy.
 8. **Read back.** Open a record that held a vaulted field before the change and reveal it: it decrypts.
-9. **Remove the old copies** (`keys-running`, `keys-final` and the old directory) once the read-back matches, and keep your backups. From
+9. **Remove the old copies** (`keys-running`, `keys-final` and the old directory) once the read-back matches and you no longer want a way
+   back to the release before (step D36), and keep your backups. From
    now on back up `master.key` together with `subjects/` and the database; erasure of a subject is complete when the backups that hold
    its key have expired (declare how long they are kept in step B18). The running app keeps the directory and the `master.key` it
    verified at start, compared by device and inode number: a directory renamed away or replaced by another one at the same path, or
@@ -420,6 +424,11 @@ value found and the value expected, then says what to do: for an app that alread
 that path. A `master.key` that is missing from a directory that holds wrapped keys is never recreated: restore it from your backup.
 The text is also written to the log before the start fails.
 
+Uploaded files. The key directory is not the only thing the release before kept on disk: an app that passes no `root:` to
+`Samen.Files.Storage.Local` stores uploaded files under the system temporary directory (`rg -n 'Storage.Local|storage_config' lib config`).
+Move them with the same care: copy the directory while the app is stopped, set `root:` to a durable directory, and open an old file after the
+start.
+
 Find it: `grep -rn 'kms_key_dir\|SAMEN_KMS_KEY_DIR' config/`
 
 Why: the keys that open your vaulted data live in this directory, and a production build only starts on a directory that was prepared for
@@ -500,9 +509,11 @@ resource that has a string constraint. (Observed in the upgrade test.)
 Each scope mount lists its resources' abbrevs in its `abbrevs:` map. The scopes gained resources after v0.1.0. Compare
 `lib/<app>/billing.ex` and `lib/<app>/operator.ex` (and any other mount) with the reference app and add the missing entries. For
 a generated app these are: Billing `usage_event`; Operator identity `credential`, `auth_token`, `session`, `user_identity`,
-`login_failure`; Operator billing `usage_event`; Operator support `csat_survey_token`. Reserve each new abbrev with the command
-the compile error prints, `mix samen.abbrev.reserve --host <app> --abbrev <abc> --owner <Module>` (run in the new tree's
-`samen_core`).
+`login_failure`; Operator billing `usage_event`; Operator support `csat_survey_token`. The Operator identity entries are not in
+the reference app, because a new app takes Identity from the framework (step D35): the names in this sentence are the list. Choose
+three letters that no other resource of your app has, in the style of the ones beside them, and reserve each, in the new tree's
+`samen_core`, with `mix samen.abbrev.reserve --host <app> --abbrev <abc> --owner <App>.Operator.Credential` and so on
+(`--propose` in place of `--abbrev` lets the command choose). Reserving them all now saves one compile for each.
 
 Find it: `rg -n 'abbrevs: %\{' -A 14 lib`
 
@@ -659,6 +670,8 @@ If skipped: development sign-ups send no readable mail, and the early refusal ne
 
 **Not an operator step.** The agent edits the router and, if the app has its own root page, the page controller; nothing is done on the running deployment.
 
+An app whose router has no `samen_auth_routes` does step B27 first.
+
 Sign-in now lands on `/home`, a page that names the signed-in person's own organisation, their name and their role. An administrator of an
 organisation whose setup is not finished (`Org.onboarded_at` is empty) is sent to `/onboarding?org=<that organisation>` first. `/` is a signed-out page (the app's name, "Sign in", "Create account");
 a signed-in person who asks for `/` is redirected to `/home`.
@@ -672,6 +685,9 @@ a signed-in person who asks for `/` is redirected to `/home`.
 - If the app serves its own `/`, make its controller action one call: `Samen.Web.Home.RootPage.render(conn, name: "MyApp", namespace: MyApp.Operator, repo: MyApp.Repo)`.
   A generated app's `PageController.index/2` is exactly that call. A `--modules` app that served the `Samen.UI` menu (`HomeLive`) at `/` now serves it at `/menu`; in your own `HomeLive`, URL-encode the organisation id
   you put in nav hrefs (`URI.encode_www_form/1`).
+- The framework's pages load three scripts and a set of fonts. Compare the `Plug.Static` lines of `lib/<app>_web/endpoint.ex` with the reference app
+  and add what is missing (`phoenix.min.js`, `phoenix_live_view.min.js`, `app.js`, `fonts`), and the `body_reader:` of `Plug.Parsers`. Leave your
+  session salts as they are, and do not add the `encryption_salt` of a new app: it would end the open sessions.
 - One rule now decides which `return_to` is kept (`Samen.Web.ReturnPath`, used by sign-in, the sign-in 2FA step-up and the workspace switcher): a same-site path is kept; a path with a backslash or a tab directly after the slash, a path starting `//`, and an
   absolute URL, answer the default with a 302. Check any test of yours that signs in, or switches organisation, with a `return_to`.
 - In the development posture (`auth_required?` false) `?org=` chooses the organisation. `Samen.Web.CurrentOrg.resolve/3` there now resolves `?org=`, the session's organisation, the signed-in person's own first organisation, then
@@ -753,6 +769,7 @@ If skipped: a directory provider that omits `email_verified` signs nobody up and
 A production build is in one of three mail cases. (i) The app already configures a provider itself (`config :samen_core, :delivery_provider`, or the per-worker `adapter:` / `adapter_config:` config of `Samen.Delivery.Lifecycle.EmailWorker` or the marketing send worker): it does NOT add the block below and keeps its provider; the content of each send is merged onto that provider's config and a `:resolve_recipient` of its own does not apply to auth mail. (ii) Postmark: `POSTMARK_SERVER_TOKEN` and `MAIL_FROM` both set: the app mails the sign-up code and link, the "account exists" notice, the password-reset link and the invitation, as text and HTML, to the address registered. (iii) `MAIL_PROVIDER=none` (exactly `none`) with neither Postmark variable: the app starts with no mail provider; every send answers `{:error, :adapter_unconfigured}`, and no sign-up, password-reset or invitation mail is sent (accounts are created by the operator). `mix samen.doctor` says which: `SamenPostmark.Provider` for (ii), `mail: declared none` for (iii), `configured by the app (per-worker config)` for a provider wired through the per-worker config. The block refuses the production start, with a sentence of its own naming the variables at fault and both ways out, for: nothing set, only one of the two Postmark variables, `MAIL_PROVIDER=none` together with a Postmark variable, any other `MAIL_PROVIDER` value; values are trimmed and an empty or whitespace-only value counts as unset.
 
 - For (ii) and (iii), in `mix.exs` add the adapter next to `samen_web`: `{:samen_postmark, path: "<path to the samen tree>/samen_postmark"}`, and for a `--deploy` image `COPY samen_postmark samen_postmark` next to the other path dependencies in the Dockerfile (the generated Dockerfile has it).
+  Run `mix deps.get` right after it: the adapter brings packages of its own, and the next compile stops without them.
 - In `config/runtime.exs`, inside the `config_env() == :prod` block, after the endpoint secret, read the public host (a `--deploy` app already reads `PHX_HOST`: read it once and keep one source) and decide the mail state. Copy the `host` and mail blocks of a freshly generated app's `config/runtime.exs` (`mix samen.gen.app`); in outline:
 
   ```elixir
@@ -1071,6 +1088,61 @@ Why: an account opened with nobody on record is not opened, and the operator see
 If skipped: a call to `:open_account` that carries no operator id is refused with an error on `org_id`.
 (CHANGELOG: "Changed: the operator's account list shows every organisation, and \"New account\" works without JavaScript and invites the owner")
 
+### B27. An app without sign-in: mount it, and give the people it has a password
+
+**Operator part.** The agent adds the routes and the config; the person makes the accounts on the deployment, after the new release has started, and connects each to the person's existing user.
+
+**When this applies.** Your router has no `samen_auth_routes` (`rg -n 'samen_auth_routes' lib`), as an app generated at v0.1.0. Do it before step B13.
+
+1. In `config/config.exs`: `config :<app>, auth_required?: config_env() == :prod`.
+2. In the router, above the first pipeline, the labels every tenant mount of the framework takes, and in the browser scope the pages of
+   sign-in, the wizard, the landing page and the settings:
+
+   ```elixir
+   @current_org_labels %{authn: {:app_env, :<app>, :auth_required?}, identity_namespace: <App>.Operator}
+
+   samen_session_routes(namespace: <App>.Operator, repo: <App>.Repo, labels: @current_org_labels)
+   samen_auth_routes(namespace: <App>.Operator, repo: <App>.Repo, labels: %{tenant_landing: "/home"})
+   samen_onboarding_routes(<App>.Operator, repo: <App>.Repo, labels: @current_org_labels)
+   samen_home_routes(<App>.Operator, repo: <App>.Repo, labels: @current_org_labels)
+   samen_settings_routes(:settings, <App>.Operator, repo: <App>.Repo, labels: @current_org_labels, spine_totp: true, spine_sessions: true)
+   ```
+
+   Lines you copy from the router of the reference app name `<App>.Operator` for notifications and flags too. In an app that keeps its own
+   Primitives module, those two stay `<App>.Primitives`.
+3. Pass `labels: @current_org_labels` to the tenant mounts you have (step D3), and put the operator console behind the gate (step B20).
+
+The person, on the deployment, once the new release runs. The users of before have no password, and the account commands make a new user for
+an address. For each person:
+
+4. `bin/<app> eval '<App>.Release.member_add(["ada@example.com", "--org", "<organisation id>", "--role", "viewer"])'`. It prints a password once.
+   The role is only for the moment: an organisation that has an owner refuses a second one, and the next statement takes this membership away.
+5. Connect the password to the user the person had, with the abbrevs of your Identity mount in place of `uou`, `uom`. `<old>` is the id of
+   that user and `<new>` the id of the user the command made. The statement stops, and changes nothing, unless both are in the same organisation, the
+   new user has a password and the old one has none:
+
+   ```sql
+   DO $$ DECLARE cred uuid; BEGIN
+     SELECT n.uou_credential_id INTO STRICT cred
+       FROM uou_user n JOIN uou_user o ON o.uou_org_id = n.uou_org_id
+      WHERE n.uou_id = '<new>' AND o.uou_id = '<old>'
+        AND n.uou_credential_id IS NOT NULL AND o.uou_credential_id IS NULL;
+     DELETE FROM uom_membership WHERE uom_user_id = '<new>';
+     UPDATE uou_user SET uou_credential_id = NULL WHERE uou_id = '<new>';
+     UPDATE uou_user SET uou_credential_id = cred WHERE uou_id = '<old>';
+   END $$;
+   ```
+
+   The person signs in with the role and the history they had. The user the command made stays as a row without a password and without a
+   membership.
+6. An organisation of before has no date for its first setup, so its owner meets the setup wizard. For organisations that are in use:
+   `UPDATE uoo_org SET uoo_onboarded_at = now() WHERE uoo_onboarded_at IS NULL;`
+
+**Check.** An owner of before signs in, lands on `/home` with the name of their organisation, and `/settings/privacy` opens.
+
+Why: a production start of this release asks people to sign in. If skipped: nobody has a way in, and the owner of an organisation is a new
+user without what the old one did. (Observed in the rehearsal, `scripts/upgrade_rehearsal.sh`.)
+
 ## C. Generators and migrations
 
 Take a backup of the database first; the CHANGELOG names point-in-time recovery as the production control for the data
@@ -1107,7 +1179,10 @@ gap in the C1 output:
 1. Find the reference migration that adds it (the table below lists the ones a generated app with the mounts above needed).
 2. Copy it into `priv/repo/migrations/` keeping its version, replace driftwood's abbrevs with yours (the scope's `abbrevs:` map in
    `lib/driftwood/*.ex` against yours, resource by resource), `Driftwood.` with `<App>.`, and delete blocks for tables you do
-   not have (the CRM `Opportunity` block of the money migration, for example).
+   not have (the CRM `Opportunity` block of the money migration, for example). An abbrev also stands inside longer names, of columns
+   (`pii_doc_...`), of indexes and of constraints (`los_session_dos_credential_id_fkey`), so replace it after an underscore too and
+   search the result: `rg -n '_?\bd[a-z]{2}_|_d[a-z]{2}_' priv/repo/migrations`. A constraint that keeps driftwood's name works, and step D34 then
+   refuses the table and names it.
 3. Skip a migration for a scope you do not mount.
 
 | Reference migration (version and name) | What it adds | Needed when |
@@ -1218,6 +1293,9 @@ Run F4 first, then:
 
 Run the second after the CSAT table exists (C2). If a table holds a duplicate digest the migration raises, names the table and
 column, and deletes nothing; fix the duplicates and run it again. A task that finds no table writes nothing.
+
+An app generated from 2026-11 on has the unique index of the API keys from its first migration, and the task writes nothing for it. Its
+name is another one there; step D34 says what to do before Identity moves.
 
 Why: the key lookup assumes one row per digest. If skipped: a duplicate digest makes the lookup error (a 503). If the CSAT
 migration runs before its table exists it fails with `relation "<abbrev>_csat_survey_token" does not exist`.
@@ -1351,6 +1429,14 @@ Find it: `rg -n 'Supervisor.start_link' lib/<app>/application.ex`
 
        mix samen.schema.status
 
+On a release without Mix, from the new release and with its environment:
+
+       bin/<app> eval 'Application.load(:<app>); Ecto.Migrator.with_repo(<App>.Repo, fn repo -> Samen.Schema.Status.dry_run(repo) |> Samen.Schema.Status.format() |> Enum.each(&IO.puts/1) end)'
+
+It describes the database as it is now. In a release that carries the migrations of C2 to C7 too, it says REFUSE for Primitives and Identity
+until those have run, because it compares tables that they complete. Read its answer on a copy of the database, after `<App>.Release.migrate`
+ran there (step D36); on the deployment run it again after the migration.
+
 It reads the catalog and changes nothing. One line per group of tables, then the grants, then a verdict. Read each line:
 
 | line | meaning | what to do |
@@ -1362,7 +1448,10 @@ It reads the catalog and changes nothing. One line per group of tables, then the
 
 The command exits non-zero when the migration would refuse.
 
-**4. Read the grant report.** The audit chain's `REVOKE UPDATE, DELETE, TRUNCATE` names your app's database role: from
+**4. Name the app's database role before you build the release, and read the grant report.** Put
+`config :<app>, :aud_event_app_role, "<role>"` into `config/prod.exs`: it is read when the release is built, and a release that finds its
+database by `DATABASE_URL` has no `:username` to use instead. Without it the migration of this step stops on the deployment, after the ones
+before it have run. The audit chain's `REVOKE UPDATE, DELETE, TRUNCATE` names your app's database role: from
 `config :<app>, :aud_event_app_role, "<role>"` when set (production sets it), else the repo's configured `:username`; with
 neither the migration stops. Only that role's privileges are compared with the framework's, and only for holding too many (UPDATE,
 DELETE or TRUNCATE on `aud_chain` refuses). The owner of the tables (the role that runs migrations) and every other grantee (a
@@ -1958,7 +2047,7 @@ an app with `spine_sessions: true`, `/settings/security` links to "Change your p
 
 ### D26. A subject export names what it leaves out, and a sensitive business field can be exported
 
-**Operator part.** The agent edits the resource and the code that reads the export; the person runs the one `UPDATE` of step 3 on the production database right after the deploy that carries step 2, only for a field that is moved.
+**Operator part.** The agent edits the resource and the code that reads the export; the person runs the one `UPDATE` of point 4 on the production database with the deploy that carries point 2, after the release before has stopped, only for a field that is moved.
 
 **When this applies.** Your app calls `Samen.Dsar.export_subject/2`, or a resource has a field routed to `:pii_secret`
 (`rg -n 'export_subject|pii_secret' lib`). An app generated before this step has one on `Vertical.Record` and on every resource
@@ -1982,7 +2071,9 @@ from `mix samen.gen.resource`: the field named `secret`.
    ```
 
    Leave `Identity.Credential` and `Primitives.Webhook` as they are.
-3. The stored values still name the old vault, and a value is read only when the vault matches. Between the deploy and this
+3. The pages of step D45 offer the erasure of a record only when it has a field in a personal-data vault. A record whose only protected
+   field is in `:pii_secret` opens there without it, and its export names the field. Moving the field gives both.
+4. The stored values still name the old vault, and a value is read only when the vault matches. Between the deploy and this
    statement the field reads masked on every plane; nothing is lost. Run it once per moved field, with the resource's table and
    its id column in place of `abc_widget` and `abc_id`, and the field's name in place of `secret`:
 
@@ -1995,7 +2086,7 @@ from `mix samen.gen.resource`: the field named `secret`.
    ```
 
    It changes no key, no encrypted value, no token and no row of the app's own tables, so blind indexes and erasure work as
-   before. To undo it, swap the two vault names and deploy the previous resource.
+   before. To undo it, swap the two vault names and deploy the previous resource; a way back to the release before (step D36) needs that too.
 
 If you do not move the field, nothing breaks: it reads as before, and an export names it under `withheld`.
 
@@ -2280,7 +2371,8 @@ The tables, their names and their rows stay. The examples are for an app `MyApp`
    because a write of the framework could fail on them.
 7. `mix ecto.migrate`, `mix samen.catalog.dump`, then your tests and your gate. The dump gains the approval's table when it was in no
    list before; read its columns in the diff before you commit it.
-8. **On the deployment, the person** runs, from the new release and against the production database, `mix samen.schema.status`. It
+8. **On the deployment, the person** runs, from the new release and against the production database, `mix samen.schema.status` (step C11,
+   sub-step 3, has the form for a release without Mix, and says when to run it in a release that carries earlier migrations too). It
    changes nothing and exits with an error when the migration would refuse. It can list:
 
    - **Rows that share the columns of a unique index**: a feature flag's name in one organisation (an archived flag counts), or one
@@ -2343,6 +2435,10 @@ as they are. The examples are for an app whose own domain with Identity is `MyAp
    tasks and `operator_authority` as they are: a namespace they name means the framework's modules. Leave stored rows and old
    migrations as they are too. The scopes of your API keys keep the name they have.
 4. If you added an index, a trigger or a column to one of these tables yourself, declare it as in point 6 of step D33.
+
+   An app generated from 2026-11 on has the unique index of the API keys under another name, and the dry run lists that name as not expected and
+   `<api_key>_token_digest_uidx` as absent. Rename it in a migration of its own, with a timestamp before the one of point 5:
+   `execute("ALTER INDEX abe_api_key_abe_token_digest_index RENAME TO abe_api_key_token_digest_uidx")`.
 5. Add a migration with the newest timestamp of the directory:
 
        defmodule MyApp.Repo.Migrations.SamenSchemaV3 do
@@ -2362,7 +2458,8 @@ as they are. The examples are for an app whose own domain with Identity is `MyAp
 6. `mix ecto.migrate`, `mix samen.catalog.dump`, then your tests and your gate.
 7. **On the deployment, the person** runs, from the new release and against the production database, `mix samen.schema.status`. It
    changes nothing, exits with an error when the migration would refuse, and lists what step D33 describes in point 8. A line for
-   `<api_key>_token_digest_uidx` or for the `inserted_at` of the auth tokens means that step C6 or C12 has not run there.
+   `<api_key>_token_digest_uidx` or for the `inserted_at` of the auth tokens means that step C6 or C12, or the rename of point 4, has not run
+   there.
 8. Then the person migrates, and starts the new release after it. The release before runs on the moved tables, so nothing has to stop
    and nobody is signed out. Writes to one table wait while its lookup index is built; the migration waits five seconds for a lock and
    then fails with nothing changed.
@@ -2388,7 +2485,8 @@ D34 move them when you want to. Read this when you compare your app with a newly
   no migration of the app for their tables. A headless app lists Approvals only.
 - The router of a new app names `MyApp.Operator` for the settings, sign-in, notifications, files, search and flags. In a domain your app
   lists, a name that the domain has no resource for means the framework's resource, when the app lists that suite and has no
-  `adopted_from:` for it. Your own resource always comes first.
+  `adopted_from:` for it. Your own resource always comes first. Lines you copy into an app that keeps its own Primitives module name
+  `MyApp.Primitives` for notifications, files, search and flags.
 - `mix samen.gen.resource`, `mix samen.gen.field` and `mix samen.gen.agent` look at your app: the tests and the config they write name
   `Samen.Scopes.Identity` when your config lists it, and `MyApp.Operator` when that module mounts Identity.
 
@@ -2399,6 +2497,68 @@ the framework's modules would look for tables with the abbrevs of a new app.
 
 Why: a new app gets fixes of these parts with a release. If skipped: nothing changes.
 (CHANGELOG: "Changed: a new app uses the framework's Identity, Primitives and Approvals")
+
+### D36. Rehearse on a copy, then the day of the upgrade
+
+**Operator part.** The agent prepares the two releases and the list of commands with the app's names filled in; the person rehearses the day on a copy of the database and of the key directory, then does it on the deployment, and decides there between going on and the way back.
+
+**When this applies.** Every app that is deployed. Do it last: after every other step that applies to your app, and after groups E, F and G are green.
+
+1. **Prepare.** Build the new release with the role of step C11 in it, and keep the release that runs now, with its environment. The new one's
+   environment has, beside what the app had: `SAMEN_KMS_KEY_DIR` (A9), `DATABASE_SSL_CACERTFILE` or `DATABASE_SSL_VERIFY` (B8), the mail setting (B16)
+   and `PHX_HOST`.
+2. **Rehearse.** Restore a backup of the production database into a database of another name, on a server the app does not use. Copy the key directory
+   beside it. Then do the whole of the next point with these two copies, with `MAIL_PROVIDER=none`, on a machine that answers no real request, and write
+   down the time of each line. Open what your people use, erase a record that you do not need, and do the way back of point 5 once. The copies hold
+   people's data and the keys to it: destroy both afterwards.
+3. **The day**, for an app that comes from v0.1.0. The site is down from line 3 to line 9.
+
+   | | what | step | site |
+   |---|---|---|---|
+   | 1 | the read-only checks; the first copy of the key directory, `keys-running` | F, D46, A9 | up |
+   | 2 | tell the people | | up |
+   | 3 | stop the release before | A9 | down |
+   | 4 | backup of the database | C | down |
+   | 5 | the final copy of the key directory into its durable place, with owner and modes | A9 | down |
+   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53 | down |
+   | 7 | `kms_bind`: the dry run, then the line it prints | B24 | down |
+   | 8 | the `UPDATE` of a field that moved to another vault | D26 | down |
+   | 9 | start the new release; `/readyz` answers 200 | | up again |
+   | 10 | the first operator, and an account for each person | B23, B27 | up |
+   | 11 | read an old protected value; the overdue timers; the names in plain labels; the stored workflows | A9, D51, D47, D54 | up |
+
+   What decides its length is lines 4 to 6: they grow with the database and the number of keys. Everything else is a few seconds.
+4. **What needs the site down, and what does not.** The final copy of the key directory (A9), the migrations of group C that rename or remove a column the
+   release before reads (C2, C3), and moving to the managed key store or back (D42, D43). Nothing else does: the migrations of D32, D33, D34, D46, D52 and D53
+   run beside the release before, and nobody is signed out. An app that has done group C already takes D30 to D70 in this order, with no
+   moment without an answer: backup, migrate, count what is overdue (D51), start the new release, stop the one before, convert the workflows (D54).
+   Two releases of one app on one host need two ports and two node names (`RELEASE_NODE` in the release's `env.sh`); on a platform that replaces
+   containers they have them.
+5. **The way back.** Decide it before people have worked with the new release: what they do after line 9 is not in the backup.
+
+   - *To the release before, for an app that comes from v0.1.0:* stop the new release, keep its database under another name, restore the backup of line 4,
+     and start the release before. Give it the key directory **as it is now**, copied to the place it reads, never the copy in a backup: an erasure
+     made since then is a key that is gone, and an older copy would bring it back.
+   - *The release before on the migrated database* starts, and `/readyz` answers 200. It reads records, API keys and notifications, and it does not read Billing,
+     invitations and tickets, whose columns have other names now. Use it to look something up, not to serve people. A field that moved to another vault needs
+     the reverse `UPDATE` of D26.
+   - *For an app that was past group C* the release before runs on the migrated tables: prepare the workflows (`--back`, D54), start it, stop the
+     new one. Nothing is restored.
+   - *Forward again after a restore:* copy the current key directory to its durable place, migrate, run `kms_after_restore` with the database you kept (D40), then
+     `kms_bind`, the `UPDATE` of D26, start, and make the accounts again.
+6. **When it holds.** Remove the old key copies (A9 step 9), the kept database and the old release's environment when you no longer want the way back.
+
+`scripts/upgrade_rehearsal.sh` does all of this with two old apps of its own, filled in every table. Run it to see the commands and their answers: it works on
+copies and a Postgres of its own, needs the clone's history, and prints the time of each line at the end. On a development machine, with a few
+rows in each table, lines 3 to 9 took 6 to 8 seconds (the migrations 1.4 to 3, the bind 1.3 to 2.6, the start 2.5), moving to the managed key
+store 6, and moving back 4 to 5. Nobody was without an answer in the second app.
+
+**Check.** After line 11: a session or a password of before works where the app had them, an API key of before answers, a person's data can be exported and
+erased at `/settings/privacy`, and `mix samen.doctor --db` names nothing new.
+
+Why: the steps above are proven one by one; the day is the only time that they run together, on your data. If skipped: the first time you
+learn how long the migrations take is with the site down.
+(CHANGELOG: "Added: a rehearsal of the upgrade")
 
 ### D40. After a database restore, apply the erasures made since the backup
 
@@ -2438,6 +2598,9 @@ address, file records, counts derived from the person, and the erasure report.
 
 AI summaries that cite an erased person cannot be found by person once the key is destroyed. When the restored database has any,
 the command says so, and a person reviews them.
+
+A backup from before step B24 knows no key store. After its restore, migrate, run this command first and `kms.bind` second: until the erasures are
+applied, `kms.bind` counts the erased people among the keys that are missing. They are not lost keys, so do not record them as such.
 
 **Check.** `mix <app>.kms.report` prints `subjects erased in the key store with no completed erasure in this database: 0`, and a
 second run of the command with the line it prints says that there is nothing to do.
@@ -2578,7 +2741,8 @@ an app that names the removed module does not start in production (`cannot be lo
 
 **Operator part.** The agent checks the routes and the queues; before the deploy the person looks at who is an owner or an admin of each organisation, because they can erase data for good from then on, and declares how long backups are kept (step B18).
 
-**When this applies.** Your app mounts `samen_settings_routes`. The pages are there without a change to your code:
+**When this applies.** Your app mounts `samen_settings_routes`. A generated app does not until you add the line (step B27 has it):
+`rg -n 'samen_settings_routes' lib`. Then the pages are there without another change to your code:
 `/settings/privacy` (find a record), `/settings/privacy/:id` (its export and its erasure) and `/settings/privacy/erasures` (the
 state of every erasure asked for).
 
@@ -2804,7 +2968,7 @@ workflows it checked.
 **Operator part.** The person counts what is due and held before the new release starts, and releases or drops the held rows afterwards; the agent edits the config.
 
 **When this applies.** Your app starts Oban with `Samen.Jobs.install_defaults/1` and mounts Automation, Outreach or the AI domain
-(`rg -n 'Samen.Scopes.(Automation|Outreach)|Samen.AI.Domain' lib config`). There is no migration.
+(`rg -n 'Samen.Scopes.(Automation|Outreach)|Samen.AI.Domain' lib config`). There is no migration of its own; do steps D52 and D53 before you count.
 
 1. `install_defaults/1` now schedules the scans of the resources in `:host_domains`: workflow schedules, reminders, escalations,
    outreach sequences and the agent watchdogs. An entry of your own for the same scheduler stays, and no second one is added. To
@@ -2816,8 +2980,8 @@ workflows it checked.
        config :samen_core, Samen.Automation.Remind, reminder_module: MyApp.Automation.Reminder, repo: MyApp.Repo
        config :samen_core, Samen.Automation.Escalate, escalation_module: MyApp.Automation.Escalation, repo: MyApp.Repo
 
-3. The person, before the new release starts: count what the scans will find in the production database. The command starts no job
-   and changes nothing.
+3. The person, after the migrations and before the new release starts: count what the scans will find in the production database. The command
+   starts no job and changes nothing. It reads the columns of steps D52 and D53, so it answers with an `undefined_column` error before they are there.
 
        mix samen.jobs.overdue
 
@@ -3071,7 +3235,9 @@ Marketing, SalesOps, CMS, Docs or Work, or has a versioned resource. Those table
 3. Run `mix samen.verify.catalog_meaning`. A table of your own keeps its names: a framework synonym that is one of them is left out of the
    dictionary by itself. A synonym you wrote has one owner in an app, so the gate names it when it is the name of another table, or when
    a field of yours uses a word the framework has for a table (`supplier` for a vendor). Change your own word.
-4. If you commit `openapi.v1.json` and it shows one of these tables, run `mix samen.verify.openapi` with its `--update`. Commit the files.
+4. If you commit `openapi.v1.json` and it shows one of these tables, run `mix samen.verify.openapi` with its `--update`. An app with the API that has no such file
+   makes it once, because the `ci.sh` of a new app compares it:
+   `mix samen.verify.openapi --router <App>Web.Api.Router --version v1 --update`. Commit the files.
 
 Find it: `rg -n 'Samen.Scopes.(Primitives|Tags|Views|Locations|Calendar|Analytics|Billing|Support|Marketing|SalesOps|Cms|Docs|Work)|versioned:' lib`
 
@@ -3270,7 +3436,8 @@ The number of tests passed must be at least the number you wrote down in A1.
 
 It must end with `<app> CI gate: ALL PASSED`. For a generated app it now has 19 steps; the added ones are `catalog_meaning`,
 `oban_queues`, `read_scope`, `indexes`, `erasure_completeness`, `no_pan_columns`, `ai_prompt_masking`, `replay_schema` and
-`signals_no_pii`. Copy the new `ci.sh` from the reference app if yours lacks them.
+`signals_no_pii`. Copy the new `ci.sh` from the reference app if yours lacks them. What it then asks of an app of before is in
+steps C9 (descriptions), D28 (the reason above the write in `lib/<app>/seeds.ex`) and D70 (`openapi.v1.json`).
 
 ### G3. Run it
 
@@ -3287,7 +3454,21 @@ control. Compare with the table in D13.
 
 This is what was run, stated as fact.
 
-**Setup.** A detached worktree at tag `v0.1.0` generated an app with its own generator:
+**The rehearsal.** `scripts/upgrade_rehearsal.sh` follows this guide on two apps, every night (docs/ci.md section 5f; `upgrade_rehearsal_first` and
+`upgrade_rehearsal_second`). Both run as packaged production releases against a Postgres with TLS.
+
+- *An app of v0.1.0*, generated at the tag with `--web --api --deploy`, with rows in every table. Done in it: A2 to A9, B1 to B4, B7 to B9, B12, B13, B16,
+  B18 to B25, B27, C1, C2, C4 to C9, C11, C12, D1, D3, D5, D7, D8, D12, D18, D22 to D26, D28, D30, D33, D34, D36, D40, D42, D43 and D70. Then: the gate of the upgraded app (G2), the old API key, the owner of
+  before signs in, reveal, export and erase through the pages, the audit chain, the release before on the migrated database, the way back from the backup
+  with the current keys, forward again, and the managed key store in both directions.
+- *An app of 2026-12-23*, with passwords, sessions, API keys and stored workflows. Done in it: D28, D30, D33, D34, D40, D45, D50 to D55 and D70, while a visitor asked for a page all
+  the time and always got it. Then the workflows of before ran on both releases, before and after they were converted, and through a way back and forward.
+
+The rehearsal names each step of groups A to D that it leaves out, with the reason (`NOT_HERE` in `scripts/upgrade_rehearsal/first.py`). What it does not
+show: a hosting platform, a mounted volume, a real mail provider, an identity provider, a database with much data, and an app with pages, sidebars or modules of
+its own. The paragraphs below say what else each step rests on, and describe the first test of this guide, by hand.
+
+**The first test. Setup.** A detached worktree at tag `v0.1.0` generated an app with its own generator:
 `mix samen.gen.app --module Upg014 --prefix ug --abbrev ugr --web --api`. Its gate (`MIX_ENV=test bash ci.sh`, 18 steps) and its 7 tests
 passed on v0.1.0. A development database was created, migrated and seeded with `mix upg014.seed`. The app's `mix.exs` was then pointed at a
 second detached worktree of the commit this guide was written on, so the real checkout's abbrev registry was not written, and the guide was
@@ -3324,23 +3505,23 @@ B19 (an account without a mail service, and a demo account) comes from the build
 
 B20 (the operator sign-in) comes from the build, not from the upgrade test: the `samen_web` tests (`operator_sign_in_test.exs` over a real router with the generated app's operator wiring, including open console pages whose membership is removed or demoted (events, patches and messages), and `auth/operator_create_test.exs` for the command), the generator's golden files, and the flagship probe on a freshly generated app. The probe's journey steps O0 and O1 run the literal command, sign in over HTTP with the printed password, land on `/operator/accounts` and refuse an owner of an organisation; it runs `mix <app>.operator.create` in development and with `MIX_ENV=prod` (a new address, the same address again, an address that already has an account) and signs the printed password in. The `Find it:` command of B20 was run on the rendered golden files of a generated web app (`config/config.exs`, `lib/<app>_web/router.ex`, `lib/<app>/operator.ex` and the task file all match). What did not run: the command on a `--deploy` app or from a release, and an app that mounts its own operator sidebar.
 
-B21 (record a lost key, finish the erasure) comes from the build, not from the upgrade test: the `samen_core` tests of the report, both consent rules (count and set), the lock, the audit events, the `key_lost` erasure (with and without newer data under a new key) and its oracle answer, a key file that comes back, the reach scan and the boot test, the generator's golden files, the `samen_web` readiness test, and the flagship probe, which runs `mix <app>.kms.report`, `kms.accept_lost_keys` (no arguments, another set, `--count 0 --set <digest>`) and `kms.reshred` (wrong count) in development, and in a production build records a subject whose key file it deleted with the line the report printed, with a wrong count, another set and a missing argument refused. What did not run: `kms.reshred` with a restored key against a generated app (the `samen_core` tests run it), the index migration on an upgraded app (the generated app's vault migration, with the same index, ran in the probe), and the mix tasks on a `--deploy` app. The release form ran from a built release of a `--deploy` app: `kms_report` on the healthy store (nothing lost), then, after one subject's key file was removed from the probe's key directory, `kms_report` listing it with the release-form line, a wrong count, another set, a missing argument and a `kms_reshred` with nothing to shred each exiting 1 with nothing written, the exact `kms_accept_lost_keys` line recording it, and the same line refused afterwards. The `Find it:` command of B21 was run in the golden directory of the generated web app.
+B21 (record a lost key, finish the erasure) comes from the build, not from the upgrade test: the `samen_core` tests of the report, both consent rules (count and set), the lock, the audit events, the `key_lost` erasure (with and without newer data under a new key) and its oracle answer, a key file that comes back, the reach scan and the boot test, the generator's golden files, the `samen_web` readiness test, and the flagship probe, which runs `mix <app>.kms.report`, `kms.accept_lost_keys` (no arguments, another set, `--count 0 --set <digest>`) and `kms.reshred` (wrong count) in development, and in a production build records a subject whose key file it deleted with the line the report printed, with a wrong count, another set and a missing argument refused. What did not run: `kms.reshred` with a restored key against a generated app (the `samen_core` tests run it), and the mix tasks on a `--deploy` app. The release form ran from a built release of a `--deploy` app: `kms_report` on the healthy store (nothing lost), then, after one subject's key file was removed from the probe's key directory, `kms_report` listing it with the release-form line, a wrong count, another set, a missing argument and a `kms_reshred` with nothing to shred each exiting 1 with nothing written, the exact `kms_accept_lost_keys` line recording it, and the same line refused afterwards. The `Find it:` command of B21 was run in the golden directory of the generated web app.
 
 B22 (invitations) comes from the build, not from the upgrade test: `samen_web/test/samen/web/auth/invitation_proof_test.exs` (the three cases of an accept, the profile through `MailRecipient`, the order of the send, resend and revoke, the suspended member, the claim lock held by an accept and by a server command), `invitation_accept_page_test.exs` (the Join button and its POST, the sockets of a revoked session, the log of a raising adapter), `invitation_pages_test.exs` (the inviter's page, the causes, the no-mail state, the rate limit, the accept page) and `member_add_test.exs` (the command) in `samen_web`, the source-scan test in `samen_core` (`account_create_reach_test.exs`), the generator's golden files, and the flagship probe on a freshly generated app. The probe's tenant strand invites the teammate through the real form, reads the mail from the development mailbox, accepts on the real page and signs in; its account-command section runs the literal `mix <app>.member.add` in development and with `MIX_ENV=prod` (a new address, an address that already has an account, an active member, a missing role). What did not run: the command on a `--deploy` app or from a release, a real mail provider, and an upgrade of an existing app by following step B22.
 
-B23 (the first operator and the first account on a packaged release) comes from the build, not from the upgrade test: the generator's golden files and tests of the release module and `config/runtime.exs`, the `samen_web` tests of the command messages (the mix form and the release form), and the flagship probe, which generates a `--deploy` app, builds a real `MIX_ENV=prod mix release` of it and runs the commands above from its binary against a throwaway Postgres cluster with TLS: the key create, `Release.migrate`, `operator_create` refused while `SAMEN_KMS_KEY_DIR` is unset (non-zero exit, the variable named, no row written), `operator_create` and `account_create` (one generated password each), a second run of each (the address exists, no password), `account_create --password-stdin`, `account_password` (generated and `--password-stdin`; an unknown address exits 1), `operator_create --password-stdin` and `demo_account` (twice), a key directory that is set and unusable (a temporary path, mode 0755, no `master.key`, inside the release: each exits non-zero naming the cause with no row written in any schema), `eval 'Samen.Kms.assert_prod_adapter_ready!()'` with and without a usable directory, and the sign-in of every printed password (a replaced one is refused). What did not run: a container image build, a hosting platform, a mounted volume, an existing deployment's key directory copied in (A9), and the sign-in over HTTP on the packaged release.
+B23 (the first operator and the first account on a packaged release) comes from the build, not from the upgrade test: the generator's golden files and tests of the release module and `config/runtime.exs`, the `samen_web` tests of the command messages (the mix form and the release form), and the flagship probe, which generates a `--deploy` app, builds a real `MIX_ENV=prod mix release` of it and runs the commands above from its binary against a throwaway Postgres cluster with TLS: the key create, `Release.migrate`, `operator_create` refused while `SAMEN_KMS_KEY_DIR` is unset (non-zero exit, the variable named, no row written), `operator_create` and `account_create` (one generated password each), a second run of each (the address exists, no password), `account_create --password-stdin`, `account_password` (generated and `--password-stdin`; an unknown address exits 1), `operator_create --password-stdin` and `demo_account` (twice), a key directory that is set and unusable (a temporary path, mode 0755, no `master.key`, inside the release: each exits non-zero naming the cause with no row written in any schema), `eval 'Samen.Kms.assert_prod_adapter_ready!()'` with and without a usable directory, and the sign-in of every printed password (a replaced one is refused). What did not run: a container image build, a hosting platform, a mounted volume, and the sign-in over HTTP on the packaged release.
 
-B24 (the database and its key store belong together) comes from the build, not from the upgrade test: the `samen_core` tests of the store identity, every state (bound, mismatch, unbound with no row, unbound with rows, not supported, table missing, database unreadable), every refusal point (the vault's key creation and its write under a present key, the blind-index and fleet keys, the production start, the server commands, the Reconcile report and writers), the automatic bind and its condition, the race of two first writes, the writers on a database that is not bound (one lost key recorded, the erasure finished as `key_lost`, then the bind; a foreign store refused without `--store-holds-no-key`; the table missing), `kms.bind` (the count, every live subject checked, the keys attested outside the lock, a changed live set including an equal-count swap, a foreign store with colliding subject ids, no live subject and `sys:bidx`, an unhealthy store, an adapter without identity, already bound), the refresh timer and the writes that consult the cached mismatch (audit chain, erasure, fleet handles) and the cached state, the generator's golden files, the `samen_web` readiness test, and the flagship probe, which on a generated app checks that the first account binds, that another valid key directory made by `mix samen.kms.create_master_key` is refused by `account.create`, by the production start, by `kms.report` (NOT USABLE), by `kms.accept_lost_keys` and by `kms.bind`, that on a prepared database with no row and one removed key file the report says `key store not bound` and lists the lost subject, `kms.bind` refuses and names the order, `kms.accept_lost_keys` records the loss, `kms.bind` prints the exact line and binds on it, and, from the release binary of a `--deploy` app, `account_create` and `kms_bind` against another key directory and `Release.kms_bind` on a database with no row. What did not run: the migration on an upgraded app with real data, a hosting platform or a mounted volume, a restored database dump, and two nodes writing a first key at the same moment against a real second node (the race is proven with a seam, and the unique row is what serializes real nodes).
+B24 (the database and its key store belong together) comes from the build, not from the upgrade test: the `samen_core` tests of the store identity, every state (bound, mismatch, unbound with no row, unbound with rows, not supported, table missing, database unreadable), every refusal point (the vault's key creation and its write under a present key, the blind-index and fleet keys, the production start, the server commands, the Reconcile report and writers), the automatic bind and its condition, the race of two first writes, the writers on a database that is not bound (one lost key recorded, the erasure finished as `key_lost`, then the bind; a foreign store refused without `--store-holds-no-key`; the table missing), `kms.bind` (the count, every live subject checked, the keys attested outside the lock, a changed live set including an equal-count swap, a foreign store with colliding subject ids, no live subject and `sys:bidx`, an unhealthy store, an adapter without identity, already bound), the refresh timer and the writes that consult the cached mismatch (audit chain, erasure, fleet handles) and the cached state, the generator's golden files, the `samen_web` readiness test, and the flagship probe, which on a generated app checks that the first account binds, that another valid key directory made by `mix samen.kms.create_master_key` is refused by `account.create`, by the production start, by `kms.report` (NOT USABLE), by `kms.accept_lost_keys` and by `kms.bind`, that on a prepared database with no row and one removed key file the report says `key store not bound` and lists the lost subject, `kms.bind` refuses and names the order, `kms.accept_lost_keys` records the loss, `kms.bind` prints the exact line and binds on it, and, from the release binary of a `--deploy` app, `account_create` and `kms_bind` against another key directory and `Release.kms_bind` on a database with no row. What did not run: a hosting platform or a mounted volume, and two nodes writing a first key at the same moment against a real second node (the race is proven with a seam, and the unique row is what serializes real nodes).
 
 The Docker commands of A9, and the release commands of B23 and B24, are run as they are written by the CI step
 `kms_container_drill`, on Linux, against the image of a freshly generated `--deploy` app and a throwaway Postgres: a new volume,
 a copy of existing keys, the running release, the bind, and the refusals the text names. They were not run against an upgraded app.
 B12 (sign-up mail, the local sink, the mailbox pages and the production check) comes from the build, not from the upgrade test: the generator's golden files, the flagship probe's signed-in journey on a freshly generated app (sign-up, the mailbox page, resend, the verify link, a second use of the same link, sign-in), and the probe's production starts, which were refused with the local sink as the delivery adapter and with the mailbox flag set (both set at run time), started with neither, and answered a send reached through the `:test` delivery env fallback with `{:error, :sink_in_production}` (section 2b). The `Find it:` command of B12 was run on the rendered files of a generated web and API app (the generator's golden files). The hand-mounted resend route and an app's own sign-up controller were not run.
 
-B25 (the record screen) comes from the build, not from the upgrade test: `samen_web/test/samen/web/records_surface_test.exs` (a real router, a real sign-in: the mount's resource rules, the screen's own organisation filter, tenant isolation on read and write, the vault write, CSRF, the roles and the viewer's events, archive and restore, the operator-plane masked read, the masking proofs), the generator's golden router and resource files, and the flagship probe's signed-in journey on a freshly generated app (steps r1 and r2: the form creates a record whose secret is a vault token at rest, and the owner reads it in clear). What did not run: an existing app's router edit and index migration, and the screen rendered on the operator plane.
+B25 (the record screen) comes from the build, not from the upgrade test: `samen_web/test/samen/web/records_surface_test.exs` (a real router, a real sign-in: the mount's resource rules, the screen's own organisation filter, tenant isolation on read and write, the vault write, CSRF, the roles and the viewer's events, archive and restore, the operator-plane masked read, the masking proofs), the generator's golden router and resource files, and the flagship probe's signed-in journey on a freshly generated app (steps r1 and r2: the form creates a record whose secret is a vault token at rest, and the owner reads it in clear). What did not run: the screen rendered on the operator plane.
 
 B13 (the landing page, the onboarding labels and the signed-out `/`) comes from the build, not from the upgrade test: the generator's golden files, the controller and router tests in `samen_web`, and the flagship probe's signed-in journey on a freshly generated app (sign-in lands on `/home`, a new owner is sent to the wizard, a person whose setup is done sees the organisation, name and role, `/` redirects a signed-in person). The `Find it:` command of B13 was run on the rendered files of the generated web and API app (the generator's golden files). A host that sets `tenant_landing` itself, and an app with its own root controller, were not run.
-D24 (the generated MCP tools) comes from the build, not from the upgrade test: `pawchart/test/mcp_upgrade_test.exs` moves the pawchart reference app from the earlier mount to this one and compares the rows and fields, `samen_web/test/samen/web/router_test.exs` checks that the earlier options stop the compile, and the demo and driftwood tests cover keys, scopes, limits and masking. An app generated earlier was not run through it; the flagship probe checks `/mcp` over HTTP on a freshly generated app.
+D24 (the generated MCP tools) comes from the build, not from the upgrade test: `pawchart/test/mcp_upgrade_test.exs` moves the pawchart reference app from the earlier mount to this one and compares the rows and fields, `samen_web/test/samen/web/router_test.exs` checks that the earlier options stop the compile, and the demo and driftwood tests cover keys, scopes, limits and masking. The rehearsal changes the mount of an app of v0.1.0; the flagship probe checks `/mcp` over HTTP on a freshly generated app.
 
 D27 (what an agent runs on) comes from the build, not from the upgrade test: the `samen_core` tests of the verifier and the generator, the `driftwood` test that compares `Samen.AI.Migration` with a host's separate migrations, and the post-app generator probe, which adds an agent to a freshly generated app and runs it. The step was not run against an upgraded app.
 
@@ -3352,13 +3533,13 @@ D31 (the names of the framework's suites) comes from the build, not from the upg
 
 D32 (fields of your own) comes from the build, not from the upgrade test: the `samen_core` tests under `test/operator_fields/`, which add five fields to the company of the CRM scope, run the generated migration both ways, start an app without one of the columns, and write each field as the operator, as the tenant and with an API key; the `operator_fields_*` tests of `samen_web` for the pages, CSV and search; and the demo's test of the API, its help, MCP and a webhook. The step was not run against an upgraded app.
 
-D33 (Approvals and Primitives) comes from the build, not from the upgrade test: the `samen_core` tests `test/schema/suite_move_test.exs` and `test/schema/suites_v02_test.exs`, which run the step on a database built from the migrations of an app of that time, and the three reference apps, which moved. The step was not run against an upgraded app.
+D33 (Approvals and Primitives) comes from the build, not from the upgrade test: the `samen_core` tests `test/schema/suite_move_test.exs` and `test/schema/suites_v02_test.exs`, which run the step on a database built from the migrations of an app of that time, and the three reference apps, which moved. The rehearsal runs it on both apps.
 
-D34 (Identity) comes from the build, not from the upgrade test: the `samen_core` tests `test/schema/identity_move_test.exs` and `test/schema/suites_v03_test.exs`, which run the step on a database built from the migrations of an app of that time, with sessions, API keys, invitations and memberships made before it, and the three reference apps, which moved: the demo publishes its Identity over JSON:API, driftwood and pawchart keep Billing and Support in the domain that had it, and both had run version 3 before they listed Identity. The step was not run against an upgraded app.
+D34 (Identity) comes from the build, not from the upgrade test: the `samen_core` tests `test/schema/identity_move_test.exs` and `test/schema/suites_v03_test.exs`, which run the step on a database built from the migrations of an app of that time, with sessions, API keys, invitations and memberships made before it, and the three reference apps, which moved: the demo publishes its Identity over JSON:API, driftwood and pawchart keep Billing and Support in the domain that had it, and both had run version 3 before they listed Identity. The rehearsal runs it on both apps.
 
 D26 (what a subject export names, and moving a sensitive field) comes from the build, not from the upgrade test: the `samen_core` tests of the export, the test that runs the step's own `UPDATE` on a real database, and the flagship probe's export of a record in a freshly generated app.
 
-D28 (the checks of eight more wrong moves) comes from the build, not from the upgrade test: `samen_core/test/wrong_moves_test.exs` makes each move and its correction, demo, driftwood and pawchart run the new steps with their own exceptions, and the post-generation probe makes the moves in a freshly generated app. An app generated earlier was not run through it.
+D28 (the checks of eight more wrong moves) comes from the build, not from the upgrade test: `samen_core/test/wrong_moves_test.exs` makes each move and its correction, demo, driftwood and pawchart run the new steps with their own exceptions, and the post-generation probe makes the moves in a freshly generated app. The rehearsal runs it on both apps.
 
 D35 (new apps) comes from the build, not from the upgrade test: `samen_core/test/gen_app_test.exs`, `samen_core/test/gen_field_test.exs` and `samen_core/test/suite/names_test.exs`, and the generator probes, which generate apps, run their gates and sign in to them.
 
@@ -3366,11 +3547,11 @@ D40 (the erasures after a restore) comes from the build, not from the upgrade te
 
 D41 (changing the master key) comes from the build: `samen_core/test/kms_rotation_test.exs` runs whole rotations against the store's tables. The drill of a generated app's packaged release (`docs/ci.md` §5e) runs `rotate`, `verify` and `confirm` beside the serving app; retiring a key was run in the tests only, because it waits for the backup retention. No app was on this store before.
 
-D42 and D43 (the import and the way back) come from the build: `samen_core/test/kms_move_test.exs` moves keys between a real key directory and the store's tables, in both directions and in again, and the drill of a generated app's packaged release (`docs/ci.md` §5e) imports, starts and goes back. No app in use was moved, and no platform's one-off command was tried with a volume and the database at once.
+D42 and D43 (the import and the way back) come from the build: `samen_core/test/kms_move_test.exs` moves keys between a real key directory and the store's tables, in both directions and in again, and the drill of a generated app's packaged release (`docs/ci.md` §5e) imports, starts and goes back. The rehearsal moves its app of v0.1.0 in and back. No platform's one-off command was tried with a volume and the database at once.
 
 D44 (Amazon's key service) comes from the build: `samen_core/test/kms_rotation_test.exs` moves a store from keepers to a key service and back, and the tests of `samen_kms_aws` ask a stand-in of AWS KMS. It was not run against AWS, and no upgraded app was moved.
 
-D45 (the pages to export and erase) comes from the build, not from the upgrade test: `samen_web/test/samen/web/privacy_page_test.exs`, `samen_core/test/erasure/requests_test.exs` and `samen_core/test/dsar_people_test.exs`, and the flagship probe, whose journey exports and erases a person of a freshly generated app through the pages (step p4; it runs the queue by hand, because the test environment does not). No upgraded app was run through it.
+D45 (the pages to export and erase) comes from the build, not from the upgrade test: `samen_web/test/samen/web/privacy_page_test.exs`, `samen_core/test/erasure/requests_test.exs` and `samen_core/test/dsar_people_test.exs`, and the flagship probe, whose journey exports and erases a person of a freshly generated app through the pages (step p4; it runs the queue by hand, because the test environment does not). The rehearsal exports and erases through the pages of both apps.
 
 D49 (the cost of AI calls) comes from the build, not from the upgrade test: `samen_core/test/ai/cost_test.exs` and `samen_web/test/samen/web/ai/agent_cost_test.exs`. It was not compared with a provider's bill.
 
@@ -3378,31 +3559,30 @@ D46 (a campaign is sent in the background) comes from the build, not from the up
 
 D47 (who writes the framework's records) comes from the build, not from the upgrade test: `samen_core/test/suite_write_rights_test.exs`, `samen_core/test/clear_names_test.exs` and the behaviour tests of demo. The command ran on test databases only, and no upgraded app was run through it.
 
-D48 (what a record may name) comes from the build, not from the upgrade test: `samen_core/test/suite_value_checks_test.exs`, `samen_core/test/pii_text_shape_test.exs`, `samen_web/test/samen/web/billing_manual_entry_test.exs` and the behaviour tests of demo. No upgraded app was run through it.
+D48 (what a record may name) comes from the build, not from the upgrade test: `samen_core/test/suite_value_checks_test.exs`, `samen_core/test/pii_text_shape_test.exs`, `samen_web/test/samen/web/billing_manual_entry_test.exs` and the behaviour tests of demo. The rehearsal exports and erases through the pages of both apps.
 
-D50 (who writes a workflow, and what a save checks) comes from the build, not from the upgrade test: `samen_core/test/automation/run_guarantees_test.exs`, the builder tests in `samen_web`, and `mix samen.automation.check` on the driftwood reference app's empty test database. The `Find it:` command of D50 was not run against an upgraded app.
+D50 (who writes a workflow, and what a save checks) comes from the build, not from the upgrade test: `samen_core/test/automation/run_guarantees_test.exs`, the builder tests in `samen_web`, and `mix samen.automation.check` on the driftwood reference app's empty test database. The rehearsal runs the list on stored workflows.
 
-D51 (timers and overdue work) comes from the build, not from the upgrade test: `samen_core/test/jobs_triggers_test.exs`, `samen_core/test/jobs_overdue_test.exs` and `samen_core/test/automation/timers_test.exs`, the builder tests in `samen_web`, and `driftwood/test/automation_wiring_test.exs`. The `eval` line of step 3 was not run on a packaged release, and no upgraded app was started with overdue rows.
+D51 (timers and overdue work) comes from the build, not from the upgrade test: `samen_core/test/jobs_triggers_test.exs`, `samen_core/test/jobs_overdue_test.exs` and `samen_core/test/automation/timers_test.exs`, the builder tests in `samen_web`, and `driftwood/test/automation_wiring_test.exs`. The rehearsal runs the `eval` line on a packaged release and starts it with overdue rows.
 
 D52 (columns for steps) comes from the build, not from the upgrade test: the migration ran up and down on the driftwood reference app, the dry run on its empty test database, and `samen_core/test/automation/steps_test.exs` runs it over stored workflows.
 
-D53 (the history of the runs) comes from the build, not from the upgrade test: the migration ran up and down on the samen_core test database and up on driftwood and the samen_web test host, `samen_core/test/automation/advance_test.exs` writes runs with the columns the release before knows, `samen_core/test/automation/decide_test.exs` reads and masks the note, and the abbrev was reserved with the command of step 1 and an explicit `--abbrev`. No upgraded app was migrated.
+D53 (the history of the runs) comes from the build, not from the upgrade test: the migration ran up and down on the samen_core test database and up on driftwood and the samen_web test host, `samen_core/test/automation/advance_test.exs` writes runs with the columns the release before knows, `samen_core/test/automation/decide_test.exs` reads and masks the note, and the abbrev was reserved with the command of step 1 and an explicit `--abbrev`. The rehearsal runs the two migrations beside the release before.
 
-D54 (workflows run as steps) comes from the build, not from the upgrade test: `samen_core/test/automation/engine_corpus_test.exs` runs 36 recorded workflows on the new engine and again from jobs in the form of the release before, and `samen_core/test/automation/engine_steps_test.exs` reads the rows of this release with a frozen copy of that release's reader. No deployment ran both releases.
+D54 (workflows run as steps) comes from the build, not from the upgrade test: `samen_core/test/automation/engine_corpus_test.exs` runs 36 recorded workflows on the new engine and again from jobs in the form of the release before, and `samen_core/test/automation/engine_steps_test.exs` reads the rows of this release with a frozen copy of that release's reader. The rehearsal runs both releases of an app on one database.
 
 D55 (events) comes from the build, not from the upgrade test: `samen_core/test/automation/event_waits_test.exs`, `samen_core/test/suite/former_names_test.exs` for a wait stored under a former name, and the builder tests in `samen_web`. The cost in step 1 was measured once, on a development machine, with 10,000 waiting runs and 100 workflows in one organisation.
 
 D58 (escalations) comes from the build, not from the upgrade test: `samen_core/test/automation/escalation_steps_test.exs` stores a workflow as the release before did, converts it, runs it and reads it with that release's own reader.
 
-D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries became shorter by 402, 490 and 490. No upgraded app was run through it.
+D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries became shorter by 402, 490 and 490. The rehearsal compiles both apps with it.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.
 
-**Could not be exercised:** a production boot, TLS to a real database, Fly, the Oban `BootRun` path, replay, approvals, the AI agent loop,
-workflows, the CRM, Work, Chat, Marketing and tenant Support pages, signed-in role behaviour in a browser (G4), any data volume, the
+**Could not be exercised in the first test:** Fly, the Oban `BootRun` path, replay, approvals, the AI agent loop, the CRM, Work, Chat, Marketing and tenant Support pages, signed-in role behaviour in a browser (G4), any data volume, the
 `CONCURRENTLY` index builds and the reveal-request backfill on populated tables, and the money, Activity and CMS data conversions with rows.
 The steps for those come from the CHANGELOG alone.
 
-**Order.** The test applied the draft in order and fixed it where it failed. The final text has the order that worked; it was not run again
-from the start on a fresh app.
+**Order.** The test applied the draft in order and fixed it where it failed. The final text has the order that worked; the rehearsal
+runs it from the start.

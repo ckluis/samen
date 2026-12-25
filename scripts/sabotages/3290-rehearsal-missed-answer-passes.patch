@@ -1,0 +1,19 @@
+# SABOTAGE: A visitor who got no answer still reports that the site was up
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_rehearsal_test.exs
+# MUST_FAIL: a moment without an answer is noticed
+diff --git a/scripts/upgrade_rehearsal/lib.py b/scripts/upgrade_rehearsal/lib.py
+index 0b70a822..88f0ef12 100644
+--- a/scripts/upgrade_rehearsal/lib.py
++++ b/scripts/upgrade_rehearsal/lib.py
+@@ -400,7 +400,7 @@ class Visitor(threading.Thread):
+     def leave(self):
+         self.going = False
+         self.join(90)
+-        return self.calls > 0 and self.missed == 0
++        return self.calls > 0
+ 
+ 
+ class Clock:

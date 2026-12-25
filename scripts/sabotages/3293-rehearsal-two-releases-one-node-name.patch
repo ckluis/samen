@@ -1,0 +1,19 @@
+# SABOTAGE: Two releases on one machine keep one node name
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_rehearsal_test.exs
+# MUST_FAIL: a release that does not start is a failure with its reason
+diff --git a/scripts/upgrade_rehearsal/lib.py b/scripts/upgrade_rehearsal/lib.py
+index 0b70a822..36af791c 100644
+--- a/scripts/upgrade_rehearsal/lib.py
++++ b/scripts/upgrade_rehearsal/lib.py
+@@ -325,7 +325,7 @@ class Release:
+             with open(f, encoding="utf-8") as h:
+                 text = h.read()
+             with open(f, "w", encoding="utf-8") as h:
+-                h.write(re.sub(r"(?m)^export RELEASE_NODE=.*$", 'export RELEASE_NODE="%s_%d@127.0.0.1"' % (app, self.port), text))
++                h.write(re.sub(r"(?m)^export RELEASE_NODE=.*$", 'export RELEASE_NODE="%s@127.0.0.1"' % app, text))
+         self.env = {"PORT": str(self.port), "TMPDIR": tmp, "MIX_ENV": None, "SAMEN_TEST_DB_SUFFIX": None, "SAMEN_LANES": None, **env}
+ 
+     def start(self, wait=90):

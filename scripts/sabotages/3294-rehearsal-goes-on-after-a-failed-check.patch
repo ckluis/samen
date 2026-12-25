@@ -1,0 +1,19 @@
+# SABOTAGE: A check that does not hold does not end the rehearsal
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_rehearsal_test.exs
+# MUST_FAIL: a check that does not hold ends the rehearsal
+diff --git a/scripts/upgrade_rehearsal/lib.py b/scripts/upgrade_rehearsal/lib.py
+index 0b70a822..bdb4ee20 100644
+--- a/scripts/upgrade_rehearsal/lib.py
++++ b/scripts/upgrade_rehearsal/lib.py
+@@ -29,7 +29,7 @@ class Fail(Exception):
+ def check(what, ok, seen=""):
+     """A rehearsal ends at the first thing that is not as the guide says."""
+     if not ok:
+-        raise Fail("%s: NOT so. Seen: %s" % (what, str(seen)[-3000:]))
++        print("%s: NOT so. Seen: %s" % (what, str(seen)[-3000:]))
+     print("  ok  " + what, flush=True)
+ 
+ 

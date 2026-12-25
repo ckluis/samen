@@ -50,11 +50,11 @@ runs:
         fi
         psql --version && pg_dump --version
 
-    - name: Postgres server programs (initdb, pg_ctl) and pgvector, for the flagship probe's own cluster
-      if: contains(inputs.only, 'gen_flagship_release')
+    - name: Postgres server programs (initdb, pg_ctl) and pgvector, for a cluster of a step's own
+      if: contains(inputs.only, 'gen_flagship_release') || contains(inputs.only, 'upgrade_rehearsal')
       shell: bash
       run: |
-        # The release part of the flagship probe (phase 2c) starts a throwaway TLS cluster of its own, on a free port, from the server
+        # The release part of the flagship probe (phase 2c) and the upgrade rehearsal start a throwaway TLS cluster of their own, on a free port, from the server
         # package's programs, and its migrations need the pgvector extension of that server version. The package is
         # installed without a cluster of its own (`create_main_cluster = false`), so it starts nothing and leaves
         # port 5432 to the job's service container.
