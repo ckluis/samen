@@ -176,37 +176,43 @@ defmodule Samen.Automation.SuiteOffTest do
   end
 
   describe "an email of a run" do
-    for {suite, name} <- [automation: "Automation", outreach: "Outreach, which sends it,"] do
-      test "is not sent while #{name} is off; released, it is sent once", ctx do
-        workflow = workflow!(ctx)
-        run = start!(workflow, contact!(ctx))
-        assert [%{status: :queued}] = rows(run)
+    test "is not sent while Automation is off; released, it is sent once", ctx do
+      held_and_sent_once!(ctx, :automation)
+    end
 
-        off!([unquote(suite)])
-        assert perform(run) == :ok
-        assert sent() == []
-        assert %{state: :waiting, current_step: "one", held_at: %DateTime{}} = run!(workflow)
-        AutomationDrain.all()
-        due!(run)
-        minute()
-        assert sent() == []
+    test "is not sent while Outreach, which sends it, is off; released, it is sent once", ctx do
+      held_and_sent_once!(ctx, :outreach)
+    end
 
-        # released too early, it is held again
-        if unquote(suite) == :outreach do
-          assert Runs.release(ctx.scope, workflow.id) == {:ok, 1}
-          due!(run)
-          minute()
-          assert %{held_at: %DateTime{}} = run!(workflow)
-          assert sent() == []
-        end
+    defp held_and_sent_once!(ctx, suite) do
+      workflow = workflow!(ctx)
+      run = start!(workflow, contact!(ctx))
+      assert [%{status: :queued}] = rows(run)
 
-        on!()
+      off!([suite])
+      assert perform(run) == :ok
+      assert sent() == []
+      assert %{state: :waiting, current_step: "one", held_at: %DateTime{}} = run!(workflow)
+      AutomationDrain.all()
+      due!(run)
+      minute()
+      assert sent() == []
+
+      # released too early, it is held again
+      if suite == :outreach do
         assert Runs.release(ctx.scope, workflow.id) == {:ok, 1}
         due!(run)
         minute()
-        assert sent() == [{"ada@example.test", "one"}]
-        assert %{current_step: "between"} = run!(workflow)
+        assert %{held_at: %DateTime{}} = run!(workflow)
+        assert sent() == []
       end
+
+      on!()
+      assert Runs.release(ctx.scope, workflow.id) == {:ok, 1}
+      due!(run)
+      minute()
+      assert sent() == [{"ada@example.test", "one"}]
+      assert %{current_step: "between"} = run!(workflow)
     end
 
     test "CONTROL: a run that is at no email goes on while Outreach is off", ctx do
