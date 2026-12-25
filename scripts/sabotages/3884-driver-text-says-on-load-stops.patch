@@ -1,0 +1,19 @@
+# SABOTAGE: The catalog says that a driver on a load cannot be dispatched.
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/freight_catalog_behaviour_test.exs
+# MUST_FAIL: out_of_service and terminated refuse a dispatch, on_load does not
+diff --git a/driftwood/lib/driftwood/freight.ex b/driftwood/lib/driftwood/freight.ex
+index f9403c5b..9452b326 100644
+--- a/driftwood/lib/driftwood/freight.ex
++++ b/driftwood/lib/driftwood/freight.ex
+@@ -149,7 +149,7 @@ defmodule Driftwood.Freight.Driver do
+       public?: true,
+       default: :available,
+       constraints: [one_of: [:available, :on_load, :out_of_service, :terminated]],
+-      description: "Whether the driver can take a load, available by default. A dispatch is refused for out_of_service and terminated; on_load is set by people and stops nothing."
++      description: "Whether the driver can take a load, available by default. A dispatch is refused for out_of_service and terminated; on_load stops it too."
+     )
+   end
+ 

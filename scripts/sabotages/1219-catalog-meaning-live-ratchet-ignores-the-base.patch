@@ -6,13 +6,13 @@
 # TEST_FILES: test/catalog_meaning_ratchet_test.exs
 # MUST_FAIL: the live host path refuses a grown baseline and a raised ceiling
 diff --git a/samen_core/lib/samen/catalog_meaning/baseline.ex b/samen_core/lib/samen/catalog_meaning/baseline.ex
-index d108a30b..9f0eee77 100644
+index d75909af..cb5c9d7f 100644
 --- a/samen_core/lib/samen/catalog_meaning/baseline.ex
 +++ b/samen_core/lib/samen/catalog_meaning/baseline.ex
-@@ -131,7 +131,7 @@ defmodule Samen.CatalogMeaning.Baseline do
-   The adoption allowance is therefore self-expiring: it lasts only while the merge base predates the verifier.
+@@ -132,7 +132,7 @@ defmodule Samen.CatalogMeaning.Baseline do
    """
-   @spec ratchet(String.t(), base(), boolean()) :: [String.t()]
+   @spec ratchet(String.t() | nil, base(), boolean()) :: [String.t()]
+   def ratchet(nil, _base, _feature_at_base?), do: []
 -  def ratchet(current_src, {:ok, base_src}, _feature_at_base?), do: growth(current_src, base_src)
 +  def ratchet(_current_src, {:ok, _base_src}, _feature_at_base?), do: []
    def ratchet(_current_src, :missing, false), do: []

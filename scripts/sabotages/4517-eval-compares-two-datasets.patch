@@ -1,0 +1,19 @@
+# SABOTAGE: two results over different cases compare
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/eval_test.exs
+# MUST_FAIL: do not compare over other cases, another feature, a missing score or a stub
+diff --git a/samen_core/lib/samen/ai/eval.ex b/samen_core/lib/samen/ai/eval.ex
+index c3ebbe1b..b17bd840 100644
+--- a/samen_core/lib/samen/ai/eval.ex
++++ b/samen_core/lib/samen/ai/eval.ex
+@@ -280,7 +280,7 @@ defmodule Samen.AI.Eval do
+     cond do
+       not (result?(old) and result?(new)) -> {:error, "one of the two is not a result of an eval"}
+       old["feature"] != new["feature"] -> {:error, "the results are of two features, #{old["feature"]} and #{new["feature"]}"}
+-      old["dataset"]["digest"] != new["dataset"]["digest"] -> {:error, "the results are of two datasets, #{label(old)} and #{label(new)}, with different cases"}
++      old["dataset"]["name"] != new["dataset"]["name"] -> {:error, "the results are of two datasets, #{label(old)} and #{label(new)}, with different cases"}
+       "stub" in [old["mode"], new["mode"]] -> {:error, "a run with a stub says nothing about a model"}
+       "incomplete" in [old["status"], new["status"]] -> {:error, "a run is incomplete: it has cases without a score"}
+       true -> {:ok, difference(old, new)}

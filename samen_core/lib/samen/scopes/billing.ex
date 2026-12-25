@@ -35,10 +35,10 @@ defmodule Samen.Scopes.Billing do
 
   ## Entitlement check helper
 
-  `Samen.Scopes.Billing.Entitlement.entitled?/3` checks whether an org is entitled
+  `Samen.Billing.Entitlements.entitled?/3` checks whether an org is entitled
   to a named feature given its active subscription:
 
-      Samen.Scopes.Billing.Entitlement.entitled?(org_id, :feature_name, repo)
+      Samen.Billing.Entitlements.entitled?(org_id, :feature_name, repo)
       # => {:ok, true} | {:ok, false} | {:error, reason}
 
   ## Mounting Billing (the host side)

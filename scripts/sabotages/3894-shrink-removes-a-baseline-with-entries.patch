@@ -1,0 +1,19 @@
+# SABOTAGE: The baseline is removed while entries are left.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/catalog_meaning_test.exs
+# MUST_FAIL: the file goes with its last entry under --shrink, and from then on the check is strict
+diff --git a/samen_core/lib/mix/tasks/samen.verify.catalog_meaning.ex b/samen_core/lib/mix/tasks/samen.verify.catalog_meaning.ex
+index 373bda3f..1143f9ab 100644
+--- a/samen_core/lib/mix/tasks/samen.verify.catalog_meaning.ex
++++ b/samen_core/lib/mix/tasks/samen.verify.catalog_meaning.ex
+@@ -126,7 +126,7 @@ defmodule Mix.Tasks.Samen.Verify.CatalogMeaning do
+ 
+     shrunk = Baseline.shrink(File.read!(path), CatalogMeaning.undescribed(tables))
+ 
+-    if Baseline.parse(shrunk).entries == [] do
++    if is_list(Baseline.parse(shrunk).entries) do
+       File.rm!(path)
+       Mix.shell().info("#{@task_name}: no entry is left, so #{path} is removed; the check is strict from now on")
+     else

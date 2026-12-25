@@ -1,0 +1,19 @@
+# SABOTAGE: A row that changed after it was listed is moved as it was
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_rows_test.exs
+# MUST_FAIL: a row that changed since it was listed is not moved, and nothing of it is written
+diff --git a/samen_core/lib/samen/billing/platform_rows.ex b/samen_core/lib/samen/billing/platform_rows.ex
+index 72fee7aa..f7fb0cc4 100644
+--- a/samen_core/lib/samen/billing/platform_rows.ex
++++ b/samen_core/lib/samen/billing/platform_rows.ex
+@@ -178,7 +178,7 @@ defmodule Samen.Billing.PlatformRows do
+     found =
+       tenant
+       |> Platform.resource(Subscription)
+-      |> Ash.Query.filter(org_id == ^row.org_id and id == ^row.id and provider_subscription_ref == ^row.ref)
++      |> Ash.Query.filter(org_id == ^row.org_id and id == ^row.id)
+       |> Ash.Query.ensure_selected([:org_id])
+       |> Ash.Query.lock(:for_update)
+       |> Ash.read_one(authorize?: false)

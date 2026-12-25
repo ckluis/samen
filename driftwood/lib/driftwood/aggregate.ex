@@ -69,6 +69,16 @@ defmodule Driftwood.Aggregate.LoadVolumeByLane do
     authorizers: [Ash.Policy.Authorizer],
     abbrev: "dag"
 
+  resource do
+    description(
+      "Freight moved by all brokerages, one row for each lane. Read by the operator's token-blind aggregate actor only."
+    )
+  end
+
+  meaning do
+    field(:gross_cents, units: "cents")
+  end
+
   postgres do
     table("dag_load_volume_by_lane")
     repo(Driftwood.Repo)
@@ -78,17 +88,29 @@ defmodule Driftwood.Aggregate.LoadVolumeByLane do
     # Cross-tenant aggregate: NO single org. Declare org_id ourselves as nullable to
     # opt out of the universal non-null org_id injection — a per-lane volume spans ALL
     # brokerages, so its `dag_org_id` stays NULL (the ACTOR has no org_id).
-    attribute(:org_id, :uuid, public?: true, allow_nil?: true)
+    attribute(:org_id, :uuid, public?: true, allow_nil?: true,
+      description: "Always empty: the row counts over all organizations, so it belongs to none."
+    )
     # The lane bucket (a coarse region pair, e.g. "TX->CA"). The COHORT key. Non-PII.
-    attribute(:lane, :string, public?: true, allow_nil?: false)
+    attribute(:lane, :string, public?: true, allow_nil?: false,
+      description: "Pair of regions the freight goes between, such as TX->CA; unknown for loads without one."
+    )
     # Number of distinct brokerage tenants with loads on this lane (the cohort SIZE —
     # k-anonymity). Non-PII (a count).
-    attribute(:tenant_count, :integer, public?: true, default: 0)
+    attribute(:tenant_count, :integer, public?: true, default: 0,
+      description: "Number of brokerages with a load on the lane; it decides whether the other numbers are shown."
+    )
     # Number of loads on this lane across all tenants (a count). Non-PII.
-    attribute(:load_count, :integer, public?: true, default: 0)
+    attribute(:load_count, :integer, public?: true, default: 0,
+      description: "Number of loads on the lane. It is withheld when the count of organizations behind it is below the privacy floor."
+    )
     # Total gross value cents of loads on this lane across all tenants (a number). Non-PII.
-    attribute(:gross_cents, :integer, public?: true, default: 0)
-    attribute(:refreshed_at, :utc_datetime, public?: true)
+    attribute(:gross_cents, :integer, public?: true, default: 0,
+      description: "Sum of the values of the loads on the lane. It is withheld when the count of organizations behind it is below the privacy floor."
+    )
+    attribute(:refreshed_at, :utc_datetime, public?: true,
+      description: "When the row was last counted; the whole table is counted again each time."
+    )
   end
 
   actions do
@@ -141,20 +163,40 @@ defmodule Driftwood.Aggregate.MrrByTier do
     authorizers: [Ash.Policy.Authorizer],
     abbrev: "dtq"
 
+  resource do
+    description(
+      "Monthly recurring revenue from all brokerages, one row for each plan. Read by the operator's token-blind aggregate actor only."
+    )
+  end
+
+  meaning do
+    field(:mrr_cents, units: "cents")
+  end
+
   postgres do
     table("dtq_mrr_by_tier")
     repo(Driftwood.Repo)
   end
 
   attributes do
-    attribute(:org_id, :uuid, public?: true, allow_nil?: true)
+    attribute(:org_id, :uuid, public?: true, allow_nil?: true,
+      description: "Always empty: the row counts over all organizations, so it belongs to none."
+    )
     # The brokerage plan tier (bounded — a small set of plan names). Non-PII.
-    attribute(:tier, :string, public?: true, allow_nil?: false)
+    attribute(:tier, :string, public?: true, allow_nil?: false,
+      description: "Name of the plan the row is about, taken from the custom fields of the companies."
+    )
     # Number of tenants on this tier (a count — the cohort SIZE for k-anon). Non-PII.
-    attribute(:tenant_count, :integer, public?: true, default: 0)
+    attribute(:tenant_count, :integer, public?: true, default: 0,
+      description: "Number of brokerages on the plan; it decides whether mrr_cents is shown."
+    )
     # MRR in cents for this tier across all brokerages (a number). Non-PII.
-    attribute(:mrr_cents, :integer, public?: true, default: 0)
-    attribute(:refreshed_at, :utc_datetime, public?: true)
+    attribute(:mrr_cents, :integer, public?: true, default: 0,
+      description: "Sum of what the brokerages on the plan pay each month. It is withheld when the count of organizations behind it is below the privacy floor."
+    )
+    attribute(:refreshed_at, :utc_datetime, public?: true,
+      description: "When the row was last counted; the whole table is counted again each time."
+    )
   end
 
   actions do

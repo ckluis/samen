@@ -310,7 +310,7 @@ defmodule Demo.BillingScopePolicyMatrixTest do
       |> Ash.create(authorize?: false)
 
     result =
-      Samen.Scopes.Billing.Entitlement.entitled_direct?(
+      Samen.Billing.Entitlements.entitled_direct?(
         org.id,
         :advanced_reporting,
         "ben_entitlement",
@@ -324,7 +324,7 @@ defmodule Demo.BillingScopePolicyMatrixTest do
     org = mk_org("ent-check-false")
 
     result =
-      Samen.Scopes.Billing.Entitlement.entitled_direct?(
+      Samen.Billing.Entitlements.entitled_direct?(
         org.id,
         :sso,
         "ben_entitlement",
@@ -353,7 +353,7 @@ defmodule Demo.BillingScopePolicyMatrixTest do
       |> Ash.create(authorize?: false)
 
     result =
-      Samen.Scopes.Billing.Entitlement.entitled_direct?(
+      Samen.Billing.Entitlements.entitled_direct?(
         org.id,
         :api_access,
         "ben_entitlement",

@@ -566,6 +566,95 @@
       "table_name": "ai_agent_turn"
     },
     {
+      "description": "One immutable version of a dataset for evals of an AI feature. A change is a new version, never an edit.",
+      "fields": [
+        {
+          "column_name": "aed_bar",
+          "description": "The share of cases that must pass, above 0 and at most 1.",
+          "label": "Bar",
+          "logical_name": "bar",
+          "pii": false,
+          "type": "Float"
+        },
+        {
+          "column_name": "aed_cases",
+          "description": "The cases: an id, an input, params and expectations each. Text that looks like personal data is refused.",
+          "label": "Cases",
+          "logical_name": "cases",
+          "pii": false,
+          "type": "{:array, Ash.Type.Map}"
+        },
+        {
+          "column_name": "aed_digest",
+          "description": "A digest of the feature and the cases. Two results can be compared only when it is the same.",
+          "label": "Digest",
+          "logical_name": "digest",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "aed_feature",
+          "description": "The AI feature the cases are for: a built-in verb, or a name the app lists.",
+          "label": "Feature",
+          "logical_name": "feature",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "aed_id",
+          "description": "Unique identifier of the record, generated when it is created.",
+          "label": "Id",
+          "logical_name": "id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "aed_inserted_at",
+          "description": "When the record was created.",
+          "label": "Inserted at",
+          "logical_name": "inserted_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        },
+        {
+          "column_name": "aed_name",
+          "description": "The dataset's name; every version of one dataset shares it.",
+          "label": "Name",
+          "logical_name": "name",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "aed_org_id",
+          "description": "Identifier of the organization (tenant) that owns the record.",
+          "label": "Org id",
+          "logical_name": "org_id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
+          "column_name": "aed_updated_at",
+          "description": "When the record was last changed.",
+          "label": "Updated at",
+          "logical_name": "updated_at",
+          "pii": false,
+          "type": "UtcDatetime"
+        },
+        {
+          "column_name": "aed_version",
+          "description": "The version number, counted from 1 for each organization and dataset name.",
+          "label": "Version",
+          "logical_name": "version",
+          "pii": false,
+          "type": "Integer"
+        }
+      ],
+      "label": "Eval dataset",
+      "relationships": [],
+      "resource": "Samen.AI.EvalDataset",
+      "table_name": "ai_eval_dataset"
+    },
+    {
       "description": "One row per model call the AI chokepoint dispatched: the org, the call kind, the agent, the provider and model, token counts, latency and the closed-set outcome. No prompt or completion text.",
       "fields": [
         {
@@ -870,15 +959,16 @@
       "table_name": "ai_support_reply_draft"
     },
     {
-      "description": null,
+      "description": "Freight moved by all brokerages, one row for each lane. Read by the operator's token-blind aggregate actor only.",
       "fields": [
         {
           "column_name": "dag_gross_cents",
-          "description": null,
+          "description": "Sum of the values of the loads on the lane. It is withheld when the count of organizations behind it is below the privacy floor.",
           "label": "Gross cents",
           "logical_name": "gross_cents",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "cents"
         },
         {
           "column_name": "dag_id",
@@ -898,7 +988,7 @@
         },
         {
           "column_name": "dag_lane",
-          "description": null,
+          "description": "Pair of regions the freight goes between, such as TX->CA; unknown for loads without one.",
           "label": "Lane",
           "logical_name": "lane",
           "pii": false,
@@ -906,7 +996,7 @@
         },
         {
           "column_name": "dag_load_count",
-          "description": null,
+          "description": "Number of loads on the lane. It is withheld when the count of organizations behind it is below the privacy floor.",
           "label": "Load count",
           "logical_name": "load_count",
           "pii": false,
@@ -914,7 +1004,7 @@
         },
         {
           "column_name": "dag_org_id",
-          "description": null,
+          "description": "Always empty: the row counts over all organizations, so it belongs to none.",
           "label": "Org id",
           "logical_name": "org_id",
           "pii": false,
@@ -922,7 +1012,7 @@
         },
         {
           "column_name": "dag_refreshed_at",
-          "description": null,
+          "description": "When the row was last counted; the whole table is counted again each time.",
           "label": "Refreshed at",
           "logical_name": "refreshed_at",
           "pii": false,
@@ -930,7 +1020,7 @@
         },
         {
           "column_name": "dag_tenant_count",
-          "description": null,
+          "description": "Number of brokerages with a load on the lane; it decides whether the other numbers are shown.",
           "label": "Tenant count",
           "logical_name": "tenant_count",
           "pii": false,
@@ -951,7 +1041,7 @@
       "table_name": "dag_load_volume_by_lane"
     },
     {
-      "description": null,
+      "description": "A key for the app's API, held by a program instead of a person. Only a fingerprint is stored. Creating and revoking one needs the admin role, and it cannot be changed; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dak_id",
@@ -977,7 +1067,7 @@
             "viewer"
           ],
           "column_name": "dak_minter_role",
-          "description": null,
+          "description": "Role the key acts with at most, no higher than that of the person who makes it; required. If that person's role is lowered later, the key follows.",
           "label": "Minter role",
           "logical_name": "minter_role",
           "pii": false,
@@ -985,7 +1075,7 @@
         },
         {
           "column_name": "dak_minter_user_id",
-          "description": null,
+          "description": "Id of the user who made the key and whom its writes are attributed to. The key works while they are an active member.",
           "label": "Minter user id",
           "logical_name": "minter_user_id",
           "pii": false,
@@ -1005,7 +1095,7 @@
             "operator"
           ],
           "column_name": "dak_plane",
-          "description": null,
+          "description": "Which side the key reads as: tenant, the default, for the organization, or operator, where protected values are left out without a grant.",
           "label": "Plane",
           "logical_name": "plane",
           "pii": false,
@@ -1013,7 +1103,7 @@
         },
         {
           "column_name": "dak_revoked_at",
-          "description": null,
+          "description": "When the key was revoked, empty for a live one. A revoked key stays refused; the key has no date it ends by itself.",
           "label": "Revoked at",
           "logical_name": "revoked_at",
           "pii": false,
@@ -1021,7 +1111,7 @@
         },
         {
           "column_name": "dak_scopes",
-          "description": null,
+          "description": "What the key may do: for each kind of record, or all, a list of read and write. At least one is required, and the role of the person who made the key limits it further.",
           "label": "Scopes",
           "logical_name": "scopes",
           "pii": false,
@@ -1029,7 +1119,7 @@
         },
         {
           "column_name": "dak_token_digest",
-          "description": null,
+          "description": "SHA-256 fingerprint a presented key is compared with; the key itself is stored nowhere.",
           "label": "Token digest",
           "logical_name": "token_digest",
           "pii": false,
@@ -1050,11 +1140,11 @@
       "table_name": "dak_api_key"
     },
     {
-      "description": null,
+      "description": "The choice of an organization whether support sees the real names of its people in new conversations. Writes need the admin role; reads are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dcd_expose_identity_to_support",
-          "description": null,
+          "description": "Whether new conversations show support the real names of everybody in them; off by default. Conversations that exist keep what they started with, and the text of messages stays masked either way.",
           "label": "Expose identity to support",
           "logical_name": "expose_identity_to_support",
           "pii": false,
@@ -1099,7 +1189,7 @@
       "table_name": "dcd_disclosure_setting"
     },
     {
-      "description": null,
+      "description": "What one participant wrote in a conversation, or a note of the system in it. It can be archived on its own or with its conversation. Reads and writes need the member role in the actor's own organization.",
       "fields": [
         {
           "column_name": "dcm_archived_at",
@@ -1111,7 +1201,7 @@
         },
         {
           "column_name": "dcm_attachments",
-          "description": null,
+          "description": "Storage keys of the files sent with the message. A file can be opened after a clean scan, with the rights of the file itself.",
           "label": "Attachments",
           "logical_name": "attachments",
           "pii": false,
@@ -1141,7 +1231,7 @@
             "leave"
           ],
           "column_name": "dcm_kind",
-          "description": null,
+          "description": "What the entry is: a message somebody wrote, the default, a note of the system, or that somebody joined or left.",
           "label": "Kind",
           "logical_name": "kind",
           "pii": false,
@@ -1157,7 +1247,7 @@
         },
         {
           "column_name": "dcm_participant_id",
-          "description": null,
+          "description": "The participant who wrote it; a write is refused unless they are in the same organization.",
           "label": "Participant id",
           "logical_name": "participant_id",
           "pii": false,
@@ -1165,7 +1255,7 @@
         },
         {
           "column_name": "dcm_refs",
-          "description": null,
+          "description": "References to objects found in the text when it was sent, in the form samen:key:id. Each reader sees such an object with their own rights.",
           "label": "Refs",
           "logical_name": "refs",
           "pii": false,
@@ -1177,7 +1267,7 @@
             "operator"
           ],
           "column_name": "dcm_sender_party",
-          "description": null,
+          "description": "Which side the message comes from: tenant, the default, for the organization, or operator for support.",
           "label": "Sender party",
           "logical_name": "sender_party",
           "pii": false,
@@ -1185,7 +1275,7 @@
         },
         {
           "column_name": "dcm_thread_id",
-          "description": null,
+          "description": "The conversation the message belongs to; a write is refused unless it is in the same organization.",
           "label": "Thread id",
           "logical_name": "thread_id",
           "pii": false,
@@ -1201,7 +1291,7 @@
         },
         {
           "column_name": "pii_dcm_body",
-          "description": null,
+          "description": "Text of the message; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
           "label": "Body",
           "logical_name": "body",
           "pii": true,
@@ -1211,7 +1301,7 @@
       "label": "Chat message",
       "relationships": [
         {
-          "description": null,
+          "description": "The participant who wrote it; a write is refused unless they are in the same organization.",
           "destination": "Driftwood.Chat.ChatParticipant",
           "destination_attribute": "id",
           "destination_table": "dcp_participant",
@@ -1221,7 +1311,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The conversation the message belongs to; a write is refused unless it is in the same organization.",
           "destination": "Driftwood.Chat.ChatThread",
           "destination_attribute": "id",
           "destination_table": "dct_thread",
@@ -1348,7 +1438,7 @@
       "table_name": "dco_csat_survey_token"
     },
     {
-      "description": null,
+      "description": "One person, agent or member of support staff in a conversation. Reads and writes need the member role in the actor's own organization, and it is archived and restored only with its conversation.",
       "fields": [
         {
           "column_name": "dcp_archived_at",
@@ -1360,7 +1450,7 @@
         },
         {
           "column_name": "dcp_full_name",
-          "description": null,
+          "description": "Real name of the participant; vault-routed. The organization reads it in clear; support reads it in clear only when the conversation or the participant shares it, or under a grant. AI egress masks it.",
           "label": "Full name",
           "logical_name": "full_name",
           "pii": true,
@@ -1368,7 +1458,7 @@
         },
         {
           "column_name": "dcp_handle",
-          "description": null,
+          "description": "Short name shown to everybody in the conversation, stored in clear and never masked. A mention with an at sign uses it.",
           "label": "Handle",
           "logical_name": "handle",
           "pii": false,
@@ -1384,7 +1474,7 @@
         },
         {
           "column_name": "dcp_identity_shared",
-          "description": null,
+          "description": "Whether the participant lets support see their real name in this conversation; off by default.",
           "label": "Identity shared",
           "logical_name": "identity_shared",
           "pii": false,
@@ -1400,7 +1490,7 @@
         },
         {
           "column_name": "dcp_online_at",
-          "description": null,
+          "description": "Time the participant was last online, empty unless an app writes it. The page shows who is there from the live connection instead.",
           "label": "Online at",
           "logical_name": "online_at",
           "pii": false,
@@ -1420,7 +1510,7 @@
             "operator"
           ],
           "column_name": "dcp_party",
-          "description": null,
+          "description": "Which side the participant belongs to: tenant, the default, for the organization, or operator for support.",
           "label": "Party",
           "logical_name": "party",
           "pii": false,
@@ -1428,7 +1518,7 @@
         },
         {
           "column_name": "dcp_principal_id",
-          "description": null,
+          "description": "Id of who takes part, as text. For a user it is the id of the person's user row, and a mention in a message reaches their inbox through it; empty means that no inbox is known.",
           "label": "Principal id",
           "logical_name": "principal_id",
           "pii": false,
@@ -1441,7 +1531,7 @@
             "operator_staff"
           ],
           "column_name": "dcp_principal_kind",
-          "description": null,
+          "description": "What the participant is: a user of the organization, the default, an agent, or operator_staff for a member of support staff.",
           "label": "Principal kind",
           "logical_name": "principal_kind",
           "pii": false,
@@ -1453,7 +1543,7 @@
             "owner"
           ],
           "column_name": "dcp_role",
-          "description": null,
+          "description": "Part played in the conversation: owner for the one who started it, member otherwise. It gives no rights.",
           "label": "Role",
           "logical_name": "role",
           "pii": false,
@@ -1461,7 +1551,7 @@
         },
         {
           "column_name": "dcp_thread_id",
-          "description": null,
+          "description": "The conversation the participant is in; a write is refused unless it is in the same organization.",
           "label": "Thread id",
           "logical_name": "thread_id",
           "pii": false,
@@ -1479,7 +1569,7 @@
       "label": "Chat participant",
       "relationships": [
         {
-          "description": null,
+          "description": "The conversation the participant is in; a write is refused unless it is in the same organization.",
           "destination": "Driftwood.Chat.ChatThread",
           "destination_attribute": "id",
           "destination_table": "dct_thread",
@@ -1606,7 +1696,7 @@
       "table_name": "dcs_csat_survey_token"
     },
     {
-      "description": null,
+      "description": "A conversation inside an organization, or between the organization and support. Archiving it archives its participants and messages too. Reads and writes need the member role in the actor's own organization.",
       "fields": [
         {
           "column_name": "dct_archived_at",
@@ -1618,7 +1708,7 @@
         },
         {
           "column_name": "dct_context_ref",
-          "description": null,
+          "description": "Reference to the object the conversation is about, in the form samen:key:id; empty for none.",
           "label": "Context ref",
           "logical_name": "context_ref",
           "pii": false,
@@ -1631,7 +1721,7 @@
             "initiator_opt_in"
           ],
           "column_name": "dct_disclosure_mode",
-          "description": null,
+          "description": "Whose real names support sees: tenant_wide for everybody's; masked, the default, and initiator_opt_in for those of participants who share theirs. The organization's setting is copied when the conversation starts, and a later change of it does not reach here.",
           "label": "Disclosure mode",
           "logical_name": "disclosure_mode",
           "pii": false,
@@ -1659,7 +1749,7 @@
             "cross_plane"
           ],
           "column_name": "dct_kind",
-          "description": null,
+          "description": "Whether support takes part: cross_plane for a conversation with support, the default, or tenant_internal for one inside the organization.",
           "label": "Kind",
           "logical_name": "kind",
           "pii": false,
@@ -1679,7 +1769,7 @@
             "closed"
           ],
           "column_name": "dct_status",
-          "description": null,
+          "description": "Whether the conversation is open or closed, open by default. It is a note for people: a closed one still takes messages.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -1687,7 +1777,7 @@
         },
         {
           "column_name": "dct_subject",
-          "description": null,
+          "description": "One line saying what the conversation is about, stored in clear; it may be empty.",
           "label": "Subject",
           "logical_name": "subject",
           "pii": false,
@@ -5856,11 +5946,11 @@
       "table_name": "dru_run"
     },
     {
-      "description": null,
+      "description": "Somebody who drives loads for a carrier, with their licence and medical card. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "drv_carrier_id",
-          "description": null,
+          "description": "The company the driver drives for, empty for none; a write is refused unless it is in the same organization.",
           "label": "Carrier id",
           "logical_name": "carrier_id",
           "pii": false,
@@ -5868,7 +5958,7 @@
         },
         {
           "column_name": "drv_cdl_expiry",
-          "description": null,
+          "description": "Last day the commercial driver's licence is valid, as a date in the form 2026-12-31. A dispatch is refused after that day, or when it is empty or not a date.",
           "label": "Cdl expiry",
           "logical_name": "cdl_expiry",
           "pii": false,
@@ -5876,7 +5966,7 @@
         },
         {
           "column_name": "drv_cdl_state",
-          "description": null,
+          "description": "State that issued the commercial driver's licence, as text.",
           "label": "Cdl state",
           "logical_name": "cdl_state",
           "pii": false,
@@ -5898,7 +5988,7 @@
             "other"
           ],
           "column_name": "drv_eld_provider",
-          "description": null,
+          "description": "Maker of the electronic logging device in the truck: samsara, motive, geotab or other.",
           "label": "Eld provider",
           "logical_name": "eld_provider",
           "pii": false,
@@ -5946,7 +6036,7 @@
         },
         {
           "column_name": "drv_medical_card_expiry",
-          "description": null,
+          "description": "Last day the driver's medical card is valid. A dispatch is refused after that day or when it is empty.",
           "label": "Medical card expiry",
           "logical_name": "medical_card_expiry",
           "pii": false,
@@ -5976,7 +6066,7 @@
             "terminated"
           ],
           "column_name": "drv_status",
-          "description": null,
+          "description": "Whether the driver can take a load, available by default. A dispatch is refused for out_of_service and terminated; on_load is set by people and stops nothing.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -5992,7 +6082,7 @@
         },
         {
           "column_name": "pii_drv_cdl_number",
-          "description": null,
+          "description": "Number of the commercial driver's licence; vault-routed, read in clear on the owning organization's tenant plane, masked on other planes unless a reveal grant covers it. A dispatch checks that one is on file, without reading it.",
           "label": "Cdl number",
           "logical_name": "cdl_number",
           "pii": true,
@@ -6002,7 +6092,7 @@
       "label": "Driver",
       "relationships": [
         {
-          "description": null,
+          "description": "The company the driver drives for, empty for none; a write is refused unless it is in the same organization.",
           "destination": "Driftwood.Crm.Company",
           "destination_attribute": "id",
           "destination_table": "fcm_company",
@@ -6016,11 +6106,11 @@
       "table_name": "drv_driver"
     },
     {
-      "description": null,
+      "description": "A driver sent out with a load. The dispatch action is refused for a driver whose licence or medical card is missing or expired, or who is out of service. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "dsp_dispatched_at",
-          "description": null,
+          "description": "When the driver was sent out, as the write says; it may be empty.",
           "label": "Dispatched at",
           "logical_name": "dispatched_at",
           "pii": false,
@@ -6028,7 +6118,7 @@
         },
         {
           "column_name": "dsp_driver_id",
-          "description": null,
+          "description": "The driver who is sent; a write is refused unless they are in the same organization.",
           "label": "Driver id",
           "logical_name": "driver_id",
           "pii": false,
@@ -6052,7 +6142,7 @@
         },
         {
           "column_name": "dsp_load_id",
-          "description": null,
+          "description": "The load the driver takes; a write is refused unless it is in the same organization.",
           "label": "Load id",
           "logical_name": "load_id",
           "pii": false,
@@ -6074,7 +6164,7 @@
             "cancelled"
           ],
           "column_name": "dsp_status",
-          "description": null,
+          "description": "How far the trip is: dispatched, the default, in_transit, delivered or cancelled. People set it.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -6092,7 +6182,7 @@
       "label": "Dispatch event",
       "relationships": [
         {
-          "description": null,
+          "description": "The driver who is sent; a write is refused unless they are in the same organization.",
           "destination": "Driftwood.Freight.Driver",
           "destination_attribute": "id",
           "destination_table": "drv_driver",
@@ -6102,7 +6192,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The load the driver takes; a write is refused unless it is in the same organization.",
           "destination": "Driftwood.Crm.Opportunity",
           "destination_attribute": "id",
           "destination_table": "fop_opportunity",
@@ -6116,7 +6206,7 @@
       "table_name": "dsp_dispatch_event"
     },
     {
-      "description": null,
+      "description": "Monthly recurring revenue from all brokerages, one row for each plan. Read by the operator's token-blind aggregate actor only.",
       "fields": [
         {
           "column_name": "dtq_id",
@@ -6136,15 +6226,16 @@
         },
         {
           "column_name": "dtq_mrr_cents",
-          "description": null,
+          "description": "Sum of what the brokerages on the plan pay each month. It is withheld when the count of organizations behind it is below the privacy floor.",
           "label": "Mrr cents",
           "logical_name": "mrr_cents",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "cents"
         },
         {
           "column_name": "dtq_org_id",
-          "description": null,
+          "description": "Always empty: the row counts over all organizations, so it belongs to none.",
           "label": "Org id",
           "logical_name": "org_id",
           "pii": false,
@@ -6152,7 +6243,7 @@
         },
         {
           "column_name": "dtq_refreshed_at",
-          "description": null,
+          "description": "When the row was last counted; the whole table is counted again each time.",
           "label": "Refreshed at",
           "logical_name": "refreshed_at",
           "pii": false,
@@ -6160,7 +6251,7 @@
         },
         {
           "column_name": "dtq_tenant_count",
-          "description": null,
+          "description": "Number of brokerages on the plan; it decides whether mrr_cents is shown.",
           "label": "Tenant count",
           "logical_name": "tenant_count",
           "pii": false,
@@ -6168,7 +6259,7 @@
         },
         {
           "column_name": "dtq_tier",
-          "description": null,
+          "description": "Name of the plan the row is about, taken from the custom fields of the companies.",
           "label": "Tier",
           "logical_name": "tier",
           "pii": false,
@@ -12293,15 +12384,16 @@
       "table_name": "fwh_webhook"
     },
     {
-      "description": null,
+      "description": "One step of a recorded visit: a page drawn, something the person did, or the end. The framework writes it and nobody changes it. Reads need the member role in the actor's own organization.",
       "fields": [
         {
           "column_name": "rpf_at_ms",
-          "description": null,
+          "description": "Time from the start of the visit to this step.",
           "label": "At ms",
           "logical_name": "at_ms",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "milliseconds"
         },
         {
           "column_name": "rpf_id",
@@ -12331,7 +12423,7 @@
             "truncated"
           ],
           "column_name": "rpf_kind",
-          "description": null,
+          "description": "What the step is: the page opening, a change of its address, an event of the page or of a part of it, a redraw, a message from the system, the end, or the point where a limit stopped the recording.",
           "label": "Kind",
           "logical_name": "kind",
           "pii": false,
@@ -12347,7 +12439,7 @@
         },
         {
           "column_name": "rpf_payload",
-          "description": null,
+          "description": "What the step holds, as checked data without readable text: records appear as references, which the player resolves with the rights of whoever watches.",
           "label": "Payload",
           "logical_name": "payload",
           "pii": false,
@@ -12355,7 +12447,7 @@
         },
         {
           "column_name": "rpf_seq",
-          "description": null,
+          "description": "Position of the step in its visit, counted from 1; a number may be missing where a step was left out.",
           "label": "Seq",
           "logical_name": "seq",
           "pii": false,
@@ -12363,7 +12455,7 @@
         },
         {
           "column_name": "rpf_session_id",
-          "description": null,
+          "description": "The recorded visit this step belongs to.",
           "label": "Session id",
           "logical_name": "session_id",
           "pii": false,
@@ -12384,11 +12476,11 @@
       "table_name": "replay_frame"
     },
     {
-      "description": null,
+      "description": "A recorded visit of one page, for replay, kept for 14 days unless the app sets another time up to 90. The framework writes it, in an organization that has recording switched on, and only if the person did something. Reads need the member role in the actor's own organization.",
       "fields": [
         {
           "column_name": "rps_actor_ref",
-          "description": null,
+          "description": "Pseudonym of who was recorded, made with the key of that person. It is no id, and nothing links it to them once the key is destroyed.",
           "label": "Actor ref",
           "logical_name": "actor_ref",
           "pii": false,
@@ -12396,7 +12488,7 @@
         },
         {
           "column_name": "rps_byte_count",
-          "description": null,
+          "description": "Size of the steps as counted while recording, which the size limit of a visit is held against.",
           "label": "Byte count",
           "logical_name": "byte_count",
           "pii": false,
@@ -12404,7 +12496,7 @@
         },
         {
           "column_name": "rps_ended_at",
-          "description": null,
+          "description": "When the recording was stored, shortly after the page was left.",
           "label": "Ended at",
           "logical_name": "ended_at",
           "pii": false,
@@ -12418,7 +12510,7 @@
             "crash"
           ],
           "column_name": "rps_exit_reason",
-          "description": null,
+          "description": "How the page ended: normal and shutdown when it was left or closed, killed when the system stopped it, crash for an error.",
           "label": "Exit reason",
           "logical_name": "exit_reason",
           "pii": false,
@@ -12426,7 +12518,7 @@
         },
         {
           "column_name": "rps_frame_count",
-          "description": null,
+          "description": "Number of steps stored for this visit, the last one included.",
           "label": "Frame count",
           "logical_name": "frame_count",
           "pii": false,
@@ -12450,7 +12542,7 @@
         },
         {
           "column_name": "rps_interaction_count",
-          "description": null,
+          "description": "Number of things the person did, such as clicks and submits. A visit without any is not stored.",
           "label": "Interaction count",
           "logical_name": "interaction_count",
           "pii": false,
@@ -12466,7 +12558,7 @@
         },
         {
           "column_name": "rps_rejected_count",
-          "description": null,
+          "description": "Number of steps left out because they did not pass the check that keeps readable text out of a recording.",
           "label": "Rejected count",
           "logical_name": "rejected_count",
           "pii": false,
@@ -12474,7 +12566,7 @@
         },
         {
           "column_name": "rps_started_at",
-          "description": null,
+          "description": "When the recording began, which is when the page connected.",
           "label": "Started at",
           "logical_name": "started_at",
           "pii": false,
@@ -12482,7 +12574,7 @@
         },
         {
           "column_name": "rps_truncated",
-          "description": null,
+          "description": "Whether recording stopped early because the visit reached the limit of steps or of size.",
           "label": "Truncated",
           "logical_name": "truncated",
           "pii": false,
@@ -12498,7 +12590,7 @@
         },
         {
           "column_name": "rps_view",
-          "description": null,
+          "description": "Module name of the page that was recorded, such as MyAppWeb.ContactsLive.",
           "label": "View",
           "logical_name": "view",
           "pii": false,
@@ -12506,7 +12598,7 @@
         },
         {
           "column_name": "rps_view_md5",
-          "description": null,
+          "description": "Fingerprint of the page's code when it was recorded; the player compares it with today's to say that the page has changed since.",
           "label": "View md5",
           "logical_name": "view_md5",
           "pii": false,
@@ -12519,27 +12611,29 @@
       "table_name": "replay_session"
     },
     {
-      "description": null,
+      "description": "What a carrier is paid for a load, as the amounts it is worked out from; the fee, the net amount and a shortfall are calculated when it is read. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "stl_accessorial_cents",
-          "description": null,
+          "description": "Extra paid for other services, such as waiting or unloading; it counts toward the gross amount.",
           "label": "Accessorial cents",
           "logical_name": "accessorial_cents",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "cents"
         },
         {
           "column_name": "stl_advances_cents",
-          "description": null,
+          "description": "Money the carrier already had for the load; it is taken off what is paid.",
           "label": "Advances cents",
           "logical_name": "advances_cents",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "cents"
         },
         {
           "column_name": "stl_carrier_id",
-          "description": null,
+          "description": "The company that is paid, empty for none; a write is refused unless it is in the same organization.",
           "label": "Carrier id",
           "logical_name": "carrier_id",
           "pii": false,
@@ -12547,15 +12641,16 @@
         },
         {
           "column_name": "stl_claim_deduction_cents",
-          "description": null,
+          "description": "Taken off what is paid because of a claim for loss or damage.",
           "label": "Claim deduction cents",
           "logical_name": "claim_deduction_cents",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "cents"
         },
         {
           "column_name": "stl_currency",
-          "description": null,
+          "description": "Currency code of the amounts, USD by default. It is a label: nothing is converted.",
           "label": "Currency",
           "logical_name": "currency",
           "pii": false,
@@ -12563,19 +12658,21 @@
         },
         {
           "column_name": "stl_factoring_rate_bps",
-          "description": null,
+          "description": "Share of the gross amount kept as the factoring fee, where 100 is one percent; the fee is rounded down to a cent.",
           "label": "Factoring rate bps",
           "logical_name": "factoring_rate_bps",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "basis points"
         },
         {
           "column_name": "stl_fuel_surcharge_cents",
-          "description": null,
+          "description": "Extra paid for fuel; it counts toward the gross amount.",
           "label": "Fuel surcharge cents",
           "logical_name": "fuel_surcharge_cents",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "cents"
         },
         {
           "column_name": "stl_id",
@@ -12595,15 +12692,16 @@
         },
         {
           "column_name": "stl_linehaul_cents",
-          "description": null,
+          "description": "Agreed price for moving the load, before anything is added or taken off.",
           "label": "Linehaul cents",
           "logical_name": "linehaul_cents",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "cents"
         },
         {
           "column_name": "stl_load_id",
-          "description": null,
+          "description": "The load that is paid for, empty for none; a write is refused unless it is in the same organization.",
           "label": "Load id",
           "logical_name": "load_id",
           "pii": false,
@@ -12624,7 +12722,7 @@
             "paid"
           ],
           "column_name": "stl_status",
-          "description": null,
+          "description": "How far the settlement is: draft, the default, approved or paid. It is a note for people: no money moves with it.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -12642,7 +12740,7 @@
       "label": "Settlement",
       "relationships": [
         {
-          "description": null,
+          "description": "The company that is paid, empty for none; a write is refused unless it is in the same organization.",
           "destination": "Driftwood.Crm.Company",
           "destination_attribute": "id",
           "destination_table": "fcm_company",
@@ -12652,7 +12750,7 @@
           "type": "belongs_to"
         },
         {
-          "description": null,
+          "description": "The load that is paid for, empty for none; a write is refused unless it is in the same organization.",
           "destination": "Driftwood.Crm.Opportunity",
           "destination_attribute": "id",
           "destination_table": "fop_opportunity",

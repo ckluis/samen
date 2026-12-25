@@ -1,0 +1,19 @@
+# SABOTAGE: The organisation's own permissions stay beside the operator's
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_rows_test.exs
+# MUST_FAIL: the operator's row is the only one, and the organisation may use what it could before, no more and no less
+diff --git a/samen_core/lib/samen/billing/platform_rows.ex b/samen_core/lib/samen/billing/platform_rows.ex
+index 72fee7aa..e24651df 100644
+--- a/samen_core/lib/samen/billing/platform_rows.ex
++++ b/samen_core/lib/samen/billing/platform_rows.ex
+@@ -252,7 +252,7 @@ defmodule Samen.Billing.PlatformRows do
+   defp later(one, other), do: if(DateTime.compare(one, other) == :gt, do: one, else: other)
+ 
+   defp let_go(tenant, theirs) do
+-    with :ok <- tenant |> of_subscription(theirs) |> Enum.filter(& &1.granted) |> each(&update(&1, %{granted: false})),
++    with :ok <- tenant |> of_subscription(theirs) |> Enum.filter(&(&1.granted == nil)) |> each(&update(&1, %{granted: false})),
+          {:ok, _} <- update(theirs, %{provider_subscription_ref: nil, status: :inactive}),
+          do: :ok
+   end

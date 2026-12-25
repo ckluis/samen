@@ -2,8 +2,7 @@ defmodule Samen.Billing.Platform do
   @moduledoc """
   What an organisation pays the app's own company: the plans on sale, one organisation's subscription, and which features it
   gets. The rows are the operator organisation's (its `Customer`, `Subscription`, `Plan`, `Price` and `Entitlement` in the
-  operator namespace); a customer names the organisation it stands for in `custom["tenant_org_id"]`, the link the operator
-  console reads. An organisation's own billing of ITS customers is another thing (the Billing suite, `/billing`).
+  operator namespace); a customer names the organisation it stands for (`tenant_of/1`), the link the operator console reads. An organisation's own billing of ITS customers is another thing (the Billing suite, `/billing`).
 
       platform = %{namespace: MyApp.Operator, repo: MyApp.Repo, otp_app: :my_app}
 
@@ -44,6 +43,15 @@ defmodule Samen.Billing.Platform do
   @doc "The field of an operator's customer that names the organisation it stands for."
   @spec tenant_field() :: String.t()
   def tenant_field, do: "tenant_org_id"
+
+  @doc "The organisation an operator's customer stands for, or `nil`. The only place that reads the link."
+  @spec tenant_of(map() | nil) :: String.t() | nil
+  def tenant_of(%{custom: %{} = custom}), do: custom[tenant_field()]
+  def tenant_of(_customer), do: nil
+
+  @doc "What makes an operator's customer stand for the organisation `tenant_org_id`: the attributes to create it with."
+  @spec standing_for(String.t()) :: %{custom: map()}
+  def standing_for(tenant_org_id), do: %{custom: %{tenant_field() => tenant_org_id}}
 
   @doc "The operator organisation's id, or `{:error, :no_operator_org}`."
   @spec operator_org_id(platform()) :: {:ok, String.t()} | {:error, :no_operator_org}
@@ -151,10 +159,7 @@ defmodule Samen.Billing.Platform do
   """
   @spec entitled?(platform(), String.t(), atom()) :: boolean()
   def entitled?(platform, tenant_org_id, feature) when is_atom(feature) do
-    with {:ok, operator} <- operator_org_id(platform),
-         {:ok, customers} <- customers(platform, operator, tenant_org_id),
-         {:ok, subscriptions} <- subscriptions(platform, operator, Enum.map(customers, & &1.id)),
-         ids = for(row <- subscriptions, row.status in @access_statuses, do: row.id),
+    with {:ok, operator, ids} <- subscription_ids(platform, tenant_org_id),
          {:ok, granted?} <- granted?(platform, operator, ids, feature) do
       granted?
     else
@@ -176,6 +181,15 @@ defmodule Samen.Billing.Platform do
         (is_nil(expires_at) or expires_at > ^now)
     )
     |> Ash.exists(authorize?: false)
+  end
+
+  @doc false
+  # the operator organisation, and its subscriptions that stand for one organisation
+  def subscription_ids(platform, tenant_org_id) do
+    with {:ok, operator} <- operator_org_id(platform),
+         {:ok, customers} <- customers(platform, operator, tenant_org_id),
+         {:ok, subscriptions} <- subscriptions(platform, operator, Enum.map(customers, & &1.id)),
+         do: {:ok, operator, for(row <- subscriptions, row.status in @access_statuses, do: row.id)}
   end
 
   @doc false

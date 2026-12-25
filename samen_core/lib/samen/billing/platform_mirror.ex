@@ -12,7 +12,7 @@ defmodule Samen.Billing.PlatformMirror do
   ## Checkout (`Samen.Billing.CheckoutMirror`)
 
   A completed checkout names the organisation that bought (`org_id`) and the plan. The rows it makes belong to the OPERATOR
-  organisation: the customer (its `custom["tenant_org_id"]` names the buyer), the subscription and one entitlement per feature
+  organisation: the customer (`Samen.Billing.Platform.tenant_of/1` is the buyer), the subscription and one entitlement per feature
   of the plan. A plan that is not the operator's is refused, and so is a provider customer that stands for another organisation.
   The rows commit together, and a second delivery of the same checkout finds the subscription and writes nothing.
 
@@ -123,7 +123,7 @@ defmodule Samen.Billing.PlatformMirror do
   end
 
   defp create_customer(platform, operator, tenant, ref, snapshot) do
-    attrs = %{org_id: operator, status: :active, provider_customer_ref: ref, custom: %{Platform.tenant_field() => tenant}}
+    attrs = Map.merge(Platform.standing_for(tenant), %{org_id: operator, status: :active, provider_customer_ref: ref})
     create(platform, Customer, if(currency = currency(snapshot), do: Map.put(attrs, :currency, currency), else: attrs))
   end
 

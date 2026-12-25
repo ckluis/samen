@@ -107,6 +107,7 @@ defmodule Samen.Schema.TableCoverage do
       "ai_agent_kill" => "AI plane (`Samen.AI.Domain`) tables: nothing reads them unless the app mounts the domain; mounted without them the AI actions fail with a Postgres undefined_table error, an agent start answers `:not_installed`, `mix samen.verify.agent_install` names them, and nothing else is affected; `mix samen.gen.agent` adds their migration (`Samen.AI.Migration`) with an app's first agent",
       "ai_agent_run" => "AI plane: as `ai_agent_kill`",
       "ai_agent_turn" => "AI plane: as `ai_agent_kill`",
+      "ai_eval_dataset" => "AI plane: as `ai_agent_kill`; only `Samen.AI.EvalDataset` and `mix samen.ai.eval --dataset` read it",
       "ai_model_call" => "AI plane: as `ai_agent_kill`; `mix samen.gen.agent` adds its migration with the others",
       "ai_prompt" => "AI plane: as `ai_agent_kill`",
       "ai_support_reply_draft" => "AI plane: as `ai_agent_kill`"

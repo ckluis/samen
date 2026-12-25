@@ -1241,7 +1241,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
 
         Example check:
 
-            Samen.Scopes.Billing.Entitlement.entitled?(org_id, :advanced_reporting, repo)
+            Samen.Billing.Entitlements.entitled?(org_id, :advanced_reporting, repo)
             # => {:ok, true} | {:ok, false}
 
         ## Numeric limits (T163; ADR-051 P3, D2 option (a))

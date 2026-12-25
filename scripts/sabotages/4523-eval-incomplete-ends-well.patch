@@ -1,0 +1,19 @@
+# SABOTAGE: mix samen.ai.eval ends with status 0 when a case has no score
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/eval_task_test.exs
+# MUST_FAIL: the run ends with status 1 under the bar and when a score is missing, and shows an answer only when asked
+diff --git a/samen_core/lib/mix/tasks/samen.ai.eval.ex b/samen_core/lib/mix/tasks/samen.ai.eval.ex
+index 8a9b1773..c2d491f1 100644
+--- a/samen_core/lib/mix/tasks/samen.ai.eval.ex
++++ b/samen_core/lib/mix/tasks/samen.ai.eval.ex
+@@ -186,7 +186,7 @@ defmodule Mix.Tasks.Samen.Ai.Eval do
+     case result["status"] do
+       "passed" -> say("PASSED: #{result["score"]} of the cases, the bar is #{result["bar"]}")
+       "failed" -> stop!("FAILED: #{result["score"]} of the cases passed, the bar is #{result["bar"]}")
+-      "incomplete" -> stop!("INCOMPLETE: a case has no score, so the run meets no bar")
++      "incomplete" -> say("INCOMPLETE: a case has no score, so the run meets no bar")
+     end
+   end
+ 

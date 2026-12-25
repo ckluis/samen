@@ -1,0 +1,19 @@
+# SABOTAGE: A value both sets have is not listed before the copy
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_merge_test.exs
+# MUST_FAIL: a row of each set has the same id, or the same reference of the provider
+diff --git a/samen_core/lib/samen/schema/suite_merge.ex b/samen_core/lib/samen/schema/suite_merge.ex
+index 3f1dfdfc..c376507d 100644
+--- a/samen_core/lib/samen/schema/suite_merge.ex
++++ b/samen_core/lib/samen/schema/suite_merge.ex
+@@ -130,7 +130,7 @@ defmodule Samen.Schema.SuiteMerge do
+ 
+   # the values both sets have where the shared table takes them once
+   defp shared_values(ctx, pair) do
+-    for [index, columns, predicate] <- unique_indexes(ctx, pair.to), %{rows: [_ | _]} = shared <- [shared(ctx, pair, columns, predicate)] do
++    for [index, columns, predicate] <- unique_indexes(ctx, pair.to), %{rows: [_, _, _ | _]} = shared <- [shared(ctx, pair, columns, predicate)] do
+       difference(pair.to, :shared_values, index, columns, Map.put(shared, :other, pair.from))
+     end
+   end

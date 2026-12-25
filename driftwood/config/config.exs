@@ -390,6 +390,9 @@ config :samen_core, :samen_ai_agent_kill_repo, Driftwood.Repo
 # host's repo. Compile-time for the resource; read at run time as the switch that makes the chokepoint write a row.
 config :samen_core, :samen_ai_model_call_repo, Driftwood.Repo
 
+# ADR-063: the datasets evals of AI features run on (`ai_eval_dataset`, `Samen.AI.EvalDataset`).
+config :samen_core, :samen_ai_eval_dataset_repo, Driftwood.Repo
+
 # ADR-052 P2 — the replay capture tables (Samen.Replay.Session / Frame) persist in this host's
 # repo (compile-time; the `samen_ai_*_repo` seam above). Capture itself stays OFF until the host
 # passes `replay:` to `Samen.Observability.child_specs/2` AND an org's `samen.replay` flag is on.

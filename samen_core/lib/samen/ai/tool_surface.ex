@@ -174,10 +174,17 @@ defmodule Samen.AI.ToolSurface do
 
       true ->
         case Map.fetch(registry(surface), name) do
-          {:ok, owner} -> {:ok, owner}
+          {:ok, owner} -> in_eval(owner, surface, name)
           :error -> off_surface_or_unknown(surface, name)
         end
     end
+  end
+
+  # In an eval (`Samen.AI.Eval.Lane`) an agent's tool must be on `:ci_eval` too, beside the surface the agent runs on.
+  defp in_eval(owner, surface, name) do
+    if surface not in [:ci_eval, :mcp] and Samen.AI.Eval.Lane.open?() and not on_surface?(:ci_eval, name),
+      do: {:error, {:tool_off_surface, name, :ci_eval}},
+      else: {:ok, owner}
   end
 
   defp off_surface_or_unknown(surface, name) do

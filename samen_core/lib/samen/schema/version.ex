@@ -12,6 +12,9 @@ defmodule Samen.Schema.Version do
   the column, so a table without it has recorded nothing; `create_sql/0` stays as kernel step V01 released it. The column is not
   in the Ecto schema below for the same reason. Another component in this table has its own row and leaves the column alone.
 
+  `sch_merges` is what is needed to make a second table set of a suite again after its rows moved into the first
+  (`Samen.Schema.SuiteMerge`). It comes and goes like `sch_names`.
+
   Plain Ecto DDL and a plain `Ecto.Schema`, not an Ash resource: it must exist before any catalog row can.
   """
   use Ecto.Schema
@@ -118,14 +121,47 @@ defmodule Samen.Schema.Version do
     ]
   end
 
+  @doc "The statement that adds the merges column; it changes nothing when the column is there."
+  @spec merges_column_sql() :: String.t()
+  def merges_column_sql, do: "ALTER TABLE #{@table} ADD COLUMN IF NOT EXISTS sch_merges JSONB NOT NULL DEFAULT '{}'::jsonb"
+
+  @doc "Write how to undo the merge of `suite` into `component`'s row, at once; other suites' entries stay. The record holds SQL, so it is a parameter."
+  @spec record_merge(module(), String.t(), String.t(), map(), String.t()) :: :ok
+  def record_merge(repo, component, suite, record, release) when is_map(record) do
+    repo.query!(
+      """
+      INSERT INTO #{@table} (sch_component, sch_version, sch_release, sch_merges, sch_updated_at) VALUES ($1, 0, $2, $3, now())
+      ON CONFLICT (sch_component) DO UPDATE SET sch_merges = #{@table}.sch_merges || EXCLUDED.sch_merges
+      """,
+      [component, release, %{suite => record}]
+    )
+
+    :ok
+  end
+
+  @doc "The statements that remove `suite` from `component`'s merges, then the column once no component has one in it."
+  @spec forget_merge_sql(String.t(), String.t()) :: [String.t()]
+  def forget_merge_sql(component, suite) do
+    [
+      "UPDATE #{@table} SET sch_merges = sch_merges - #{literal(suite)} WHERE sch_component = #{literal(component)}",
+      "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM #{@table} WHERE sch_merges <> '{}'::jsonb) THEN ALTER TABLE #{@table} DROP COLUMN sch_merges; END IF; END $$"
+    ]
+  end
+
   @doc "The recorded `%{suite => entry}` of `component` (empty when the table, the column or the row is not there)."
   @spec names(module(), String.t()) :: %{String.t() => map()}
-  def names(repo, component) do
-    column = "SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass(current_schema() || '.#{@table}') AND attname = 'sch_names' AND NOT attisdropped"
+  def names(repo, component), do: recorded(repo, component, "sch_names")
 
-    with [_] <- repo.query!(column).rows,
-         [[names]] <- repo.query!("SELECT sch_names FROM #{@table} WHERE sch_component = $1", [component]).rows do
-      names
+  @doc "The recorded merges of `component`, by suite; empty like `names/2`."
+  @spec merges(module(), String.t()) :: %{String.t() => map()}
+  def merges(repo, component), do: recorded(repo, component, "sch_merges")
+
+  defp recorded(repo, component, column) do
+    there = "SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass(current_schema() || '.#{@table}') AND attname = '#{column}' AND NOT attisdropped"
+
+    with [_] <- repo.query!(there).rows,
+         [[found]] <- repo.query!("SELECT #{column} FROM #{@table} WHERE sch_component = $1", [component]).rows do
+      found
     else
       [] -> %{}
     end

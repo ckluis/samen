@@ -3,7 +3,8 @@ defmodule Mix.Tasks.Samen.Verify.CatalogMeaning do
 
   @moduledoc """
   `mix samen.verify.catalog_meaning` — every catalogued table and field has a description of real quality
-  (ADR-043 §8a, `Samen.CatalogMeaning`), and the debt that exists today is an exact, shrink-only baseline.
+  (ADR-043 §8a, `Samen.CatalogMeaning`). An app that adopts the check with undescribed tables lists them in an exact,
+  shrink-only baseline until they are described.
 
   It reads the resources of the host's domains (the same resolver as `mix samen.catalog.dump`) and needs NO database:
   it reads compile-time metadata only. The rules (R0-R6) are in `Samen.CatalogMeaning`: fail closed on zero resources
@@ -21,15 +22,15 @@ defmodule Mix.Tasks.Samen.Verify.CatalogMeaning do
     * a listed entry that is now described is a violation until `--shrink` removes it;
     * a quality violation is never baselinable.
 
-  With NO file the check is strict (a brand-new app before adoption). A host that has paid all its debt KEEPS its file
-  at `# ceiling: 0` with no entries and never deletes it: the ratchet test refuses a baseline that is absent at a merge
-  base which already has this verifier (a deleted file, re-initialised, would hide new debt).
+  With NO file the check is strict: every undescribed table and field is a violation. That is how a new app starts, and
+  where an adopting app ends: when the last entry is described, `--shrink` removes the file. It does not come back: the
+  ratchet test refuses a baseline that the merge base does not have.
 
   ## Usage
 
       mix samen.verify.catalog_meaning             # verify (exit 1 on any violation)
-      mix samen.verify.catalog_meaning --init      # write the baseline once (refuses when the file exists)
-      mix samen.verify.catalog_meaning --shrink    # rewrite it as file ∩ still-undescribed; lowers the ceiling
+      mix samen.verify.catalog_meaning --init      # write the baseline once (refuses when the file exists; none when all is described)
+      mix samen.verify.catalog_meaning --shrink    # rewrite it as file ∩ still-undescribed; removes an empty file
       mix samen.verify.catalog_meaning --domain MyApp.Crm --baseline path/to/catalog_meaning.baseline
 
   `--init` and `--shrink` refuse `--domain` (a partial discovery would drop the other domains' entries), and refuse to run while a resource is unreadable or none is found (an unreadable resource would
@@ -91,7 +92,10 @@ defmodule Mix.Tasks.Samen.Verify.CatalogMeaning do
     {CatalogMeaning.check(tables, errors, baseline_src), length(CatalogMeaning.undescribed(tables))}
   end
 
-  @doc "`--init`: write the baseline of everything undescribed now. Raises when the file exists or discovery is unsound."
+  @doc """
+  `--init`: write the baseline of everything undescribed now; with nothing undescribed there is no file to write and the check
+  is strict at once. Raises when the file exists or discovery is unsound.
+  """
   @spec init(Path.t(), [CatalogMeaning.table_info()], [String.t()]) :: :ok
   def init(path, tables, errors) do
     refuse_unsound!("--init", tables, errors)
@@ -100,19 +104,35 @@ defmodule Mix.Tasks.Samen.Verify.CatalogMeaning do
       Mix.raise("#{@task_name}: #{path} already exists — --init writes it once. Use --shrink to lower it.")
     end
 
-    File.write!(path, Baseline.render(CatalogMeaning.undescribed(tables)))
-    Mix.shell().info("#{@task_name}: wrote #{path} (#{length(CatalogMeaning.undescribed(tables))} entries)")
+    case CatalogMeaning.undescribed(tables) do
+      [] ->
+        Mix.shell().info("#{@task_name}: everything is described, so no #{path} is written; the check is strict")
+
+      entries ->
+        File.write!(path, Baseline.render(entries))
+        Mix.shell().info("#{@task_name}: wrote #{path} (#{length(entries)} entries)")
+    end
   end
 
-  @doc "`--shrink`: rewrite the file as its intersection with what is still undescribed. Raises when there is no file."
+  @doc """
+  `--shrink`: rewrite the file as its intersection with what is still undescribed, and remove it when no entry is left: from
+  then on the check is strict. Raises when there is no file.
+  """
   @spec shrink(Path.t(), [CatalogMeaning.table_info()], [String.t()]) :: :ok
   def shrink(path, tables, errors) do
     refuse_unsound!("--shrink", tables, errors)
 
     unless File.exists?(path), do: Mix.raise("#{@task_name}: #{path} does not exist — nothing to shrink (--init writes it)")
 
-    File.write!(path, Baseline.shrink(File.read!(path), CatalogMeaning.undescribed(tables)))
-    Mix.shell().info("#{@task_name}: shrank #{path}")
+    shrunk = Baseline.shrink(File.read!(path), CatalogMeaning.undescribed(tables))
+
+    if Baseline.parse(shrunk).entries == [] do
+      File.rm!(path)
+      Mix.shell().info("#{@task_name}: no entry is left, so #{path} is removed; the check is strict from now on")
+    else
+      File.write!(path, shrunk)
+      Mix.shell().info("#{@task_name}: shrank #{path}")
+    end
   end
 
   defp refuse_unsound!(flag, tables, errors) do

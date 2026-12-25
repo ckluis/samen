@@ -43,7 +43,7 @@ mix samen.gen.app --module Widgetco --prefix wg --abbrev wid
 | `--headless` | no | the escape hatch: all product layers off (`--no-web --no-api`), reproducing the original 26-file data-only output exactly. Conflicts with an explicit `--web`/`--api`/`--deploy`/`--modules`/`--billing`. |
 | `--port` | no | dev HTTP port wired into the endpoint config (default `4050`) |
 | `--no-reserve-abbrevs` | no | do **not** append the abbrevs to the registry — produces an app that fails compile fail-closed (the red-path fixture) |
-| `--no-compile` | no | emit files only; skip every post-step: the compile, the schema-dict dump, `mix samen.verify.catalog_meaning --init` (so no `catalog_meaning.baseline`) and the API contract snapshot. Such an app's `ci.sh` runs the catalog-meaning verifier strict (no baseline file) until you run `--init`. |
+| `--no-compile` | no | emit files only; skip every post-step: the compile, the schema-dict dump, `mix samen.verify.catalog_meaning` and the API contract snapshot. The `ci.sh` of the app runs the same check. |
 
 ## Adding a resource later: `mix samen.gen.resource`
 
@@ -118,7 +118,7 @@ mix samen.gen.agent --scope Support --name Triage --tools search_records,fetch_r
 It writes the agent module and a test that needs no database. The app's first agent also sets up what every agent runs on:
 
 - `Samen.AI.Domain` in the app's `ash_domains` and in `:host_domains`;
-- the seven `:samen_ai_*_repo` keys, the `ai_agent_write` approval kind and, in an app that uses Identity, `Samen.Identity.ActiveMember, membership:` when it is not set;
+- the eight `:samen_ai_*_repo` keys, the `ai_agent_write` approval kind and, in an app that uses Identity, `Samen.Identity.ActiveMember, membership:` when it is not set;
 - one migration that delegates to `Samen.AI.Migration`, unless a migration of the app already creates these tables.
 
 A second agent changes none of these. If `config/config.exs` was edited so far that an item has no place to go, the command names the

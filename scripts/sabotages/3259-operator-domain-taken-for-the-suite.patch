@@ -5,15 +5,15 @@
 # TEST_FILES: test/identity_suite_test.exs
 # MUST_FAIL: a mount that names the operator domain serves the framework's Identity and the app's own Billing and Support
 diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
-index f6120929..f8e8a544 100644
+index 279ace53..5d944894 100644
 --- a/samen_core/lib/samen/suite/names.ex
 +++ b/samen_core/lib/samen/suite/names.ex
-@@ -167,7 +167,7 @@ defmodule Samen.Suite.Names do
-     Enum.find_value(suites(), module, fn suite ->
-       case suite.__samen_suite__() do
-         %{adopted_from: nil} -> nil
--        %{adopted_from: ^module} -> if module in Samen.HostDomains.registry(), do: module, else: suite
-+        %{adopted_from: ^module} -> if module == Samen.HostDomains, do: module, else: suite
-         %{adopted_from: from, prefixes: prefixes} -> Enum.find_value(prefixes, fn {role, _} -> if resource_module(from, role) == module, do: resource_module(suite, role) end)
-       end
+@@ -213,7 +213,7 @@ defmodule Samen.Suite.Names do
      end)
+   end
+ 
+-  defp domain_now(module, suite), do: if(module in Samen.HostDomains.registry(), do: module, else: suite)
++  defp domain_now(module, suite), do: if(module == Samen.HostDomains, do: module, else: suite)
+ 
+   defp resource_now(module, suite, entry) do
+     Enum.find_value(entry.prefixes, fn {role, _} -> if Enum.any?(former(entry), &(resource_module(&1, role) == module)), do: resource_module(suite, role) end)
