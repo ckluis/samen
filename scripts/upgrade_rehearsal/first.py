@@ -334,8 +334,10 @@ config :samen_core, Samen.Scopes.Identity,
         check("the operator's module has nothing but Support left, eight resources", s[j:].count("  use ") == 1 and len(desk) == 8, desk)
         self.a.remove(operator)
         lines = ["[%s]" % ", ".join('%s: "%s"' % kv for kv in m.items()) for m in maps + [desk]]
-        c = re.sub(r"(?m)^( +)Ledgerly\.Billing,\n", r"\1Samen.Scopes.Billing,\n", self.a.read(CONFIG), count=2)
-        c = re.sub(r"(?m)^( +)Ledgerly\.Operator,\n", r"\1Samen.Scopes.Support,\n", c, count=2)
+        c = self.a.read(CONFIG)
+        for old, new in (("Billing", "Billing"), ("Operator", "Support")):
+            c, n = re.subn(r"(?m)^( +)Ledgerly\.%s(,?)$" % old, r"\1Samen.Scopes.%s\2" % new, c)
+            check("%s stands in the two lists of domains" % new, n == 2, n)
         # the operator's revenue is made from its rows of the one table
         old, new = maps[1]["subscription_event"], maps[0]["subscription_event"]
         c = re.sub(r"(\n +)GROUP BY %s_org_id" % old, r"\1WHERE %s_org_id = '%s'\1GROUP BY %s_org_id" % (old, OP, old), c).replace(old + "_", new + "_")
