@@ -6,7 +6,8 @@ defmodule Samen.Abbrev.Framework do
       module can reserve one.
     * **The suites'** (`Samen.Suite.Reserved.load/0`): what a suite's resources use in a new app.
     * **`q??`**: every abbrev that starts with `q` is kept for tables a later release adds. A new resource of the framework gets
-      one from the allocator, and an app never does, so a release cannot take a name an app has.
+      one from the allocator, and an app never does, so a release cannot take a name an app has. That holds for the file of an app
+      (`own_file: true`) also when the row names a framework's module: the app picked that name, the framework did not.
 
   An abbrev that a module has in the registry already stays its own: `Samen.AbbrevRegistry.validate_host/5` asks here only for a
   new row. An app that brings a table it has under such a name states it with `carried_over: true`
@@ -55,7 +56,7 @@ defmodule Samen.Abbrev.Framework do
       suite ->
         "abbrev #{inspect(abbrev)} is reserved for the framework's resource #{suite}, not #{owner}. " <> hint()
 
-      kept?(abbrev) and not module?(owner) ->
+      kept?(abbrev) and (not module?(owner) or opts[:own_file] == true) ->
         "abbrev #{inspect(abbrev)} starts with q, and those are kept for tables a later release of the framework adds; " <>
           "#{owner} cannot reserve one. " <> hint()
 

@@ -178,7 +178,7 @@ app has the framework's name.
 
 ### 7.3 A suite the app had twice
 
-Billing and Support exist twice in an app that has an operator: once for the organisations and once for the app's own company. The second
+Billing and Support exist twice in an older app that has an operator: once for the organisations and once for the app's own company. The second
 set of tables goes into the first (`Samen.Schema.SuiteMerge`); the rows of the app's own company are those of its operator organisation.
 
 - **One table for each record**, because two sets need two of every declaration, index and step, and because the organisation on the row
@@ -191,6 +191,16 @@ set of tables goes into the first (`Samen.Schema.SuiteMerge`); the rows of the a
   organisation in the other set, or a value both sets have where the table allows one. Whose row it is, is the operator's knowledge.
 - **The database's record keeps the DDL of the tables that went**, so `down` makes them again as they were and gives them every row the
   operator organisation has by then, those written since included.
+
+Billing is the first (`Samen.Schema.V04`). What it needed beside the move:
+
+- **Whom a customer of the operator stands for is a column**, `account_org_id`, on the framework's customer. The operator's customers named their organisation in a custom field, whose
+  definition belongs to one table and one organisation; the field that access depends on should not. It is not public, so no form, import or API of an organisation sets it. The
+  step fills it from the custom field of the operator's rows, leaves a value that names no organisation where it was, and `down` puts all back.
+- **Its index is not unique.** Two customers can stand for one organisation: one entered by hand, one made by a checkout. The reads look at the subscriptions of both, and take a live one before the newest.
+- **A foreign key is why the order of the resources matters**: the way back drops the tables a new app got in the reverse order.
+- **What reads a table without asking whose rows they are** changes meaning. In the framework every read of Billing is scoped by organisation; the revenue rollup of an app is the app's SQL, and gets
+  the operator organisation as a condition.
 
 ### 7.4 A generated app
 

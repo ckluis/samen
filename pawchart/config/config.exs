@@ -20,7 +20,7 @@ config :pawchart,
   ecto_repos: [PawChart.Repo],
   ash_domains: [
     PawChart.Crm,
-    PawChart.Billing,
+    Samen.Scopes.Billing,
     PawChart.Support,
     PawChart.Work,
     PawChart.Calendar,
@@ -41,13 +41,16 @@ config :pawchart,
     Samen.Replay.Domain
   ]
 
+# The abbrevs of this app, in a file of its own (ADR-062); `mix samen.abbrev.reserve` writes it.
+config :samen_core, :abbrev_registry, Path.expand("../priv/abbrev_registry.json", __DIR__)
+
 # The samen_core verifiers (catalog_parity/prefixes/pii_reads/pii_classify/…) discover
 # domains from :samen_core :host_domains. Register PawChart's domains so the gate scans
 # the mounted CRM/Billing/Support scopes + the vertical Clinical resources + the
 # token-blind aggregate plane.
 config :samen_core, :host_domains, [
   PawChart.Crm,
-  PawChart.Billing,
+  Samen.Scopes.Billing,
   PawChart.Support,
   PawChart.Work,
   PawChart.Calendar,
@@ -74,13 +77,27 @@ config :samen_core, Samen.Scopes.Primitives,
   adopted_from: PawChart.Primitives,
   prefixes: [notification: "vnt", notification_preference: "vnp", file: "vfl", search_index: "vsh", webhook: "vwh", feature_flag: "vff"]
 
-# Identity too: its tables came from the mount in `PawChart.Operator`, which keeps Billing and Support. The router, the auth gate and the
+# Identity too: its tables came from the mount in `PawChart.Operator`, which keeps Support. The router, the auth gate and the
 # operator's authority go on naming `PawChart.Operator`; for a resource of Identity it means the framework's.
 config :samen_core, Samen.Scopes.Identity,
   adopted_from: PawChart.Operator,
   prefixes: [
     org: "poo", user: "pou", membership: "pom", role: "por", api_key: "pok", invitation: "pon",
     credential: "poc", auth_token: "pot", session: "pos", user_identity: "poi", login_failure: "pol"
+  ]
+
+# Billing: the app had it twice, and has it once now. The tables of `PawChart.Billing` stay; the rows of the operator's own book, from
+# `PawChart.Operator`, are in them as the rows of `operator_org_id`. Both names go on meaning the framework's Billing.
+config :samen_core, Samen.Scopes.Billing,
+  adopted_from: PawChart.Billing,
+  prefixes: [
+    customer: "pbc", subscription: "pbs", plan: "pbl", price: "ppc", invoice: "pbi",
+    payment: "pby", usage: "pbu", entitlement: "pbe", subscription_event: "pbv", usage_event: "pbx"
+  ],
+  merged_from: PawChart.Operator,
+  merged_prefixes: [
+    customer: "pmc", subscription: "pms", plan: "pmp", price: "pmr", invoice: "pmi",
+    payment: "pmy", usage: "pmu", entitlement: "pme", subscription_event: "pmv", usage_event: "pmx"
   ]
 
 # Where `samen_unsubscribe_routes` is mounted: the emails of a campaign link to it.
@@ -103,7 +120,8 @@ config :samen_core, :samen_replay_repo, PawChart.Repo
 # workspace (`/operator/accounts` · `/billing` · `/revenue` · `/desk`) scopes to this org over
 # its OWN book of business on the TENANT plane (the clinics-as-customers + their admins, CLEAR).
 # `Samen.Web.Operator.org_id/1` resolves it: label → this app-env → single seeded row.
-config :pawchart, operator_org_id: "0f000000-0000-4000-8000-0000000000c1"
+operator_org_id = "0f000000-0000-4000-8000-0000000000c1"
+config :pawchart, operator_org_id: operator_org_id
 
 # F2 / ADR-031 — the prod auth arm, ARMED BY DEFAULT IN PROD (ADR-045 §2 V-F1, Option A). OFF
 # for the local dogfood (dev/test keep the query-param convenience identity); prod derives the
@@ -157,9 +175,9 @@ config :samen_core, Samen.FeatureFlags, emit: {Samen.Analytics, :track}
 # `Samen.Rollup.specs/0`, the RollupRefreshWorker cron, the erasure orchestration,
 # and the `no_plaintext_pii` Rollup oracle tier all read this single registry.
 config :samen_core, :rollups, [
-  # Revenue-movement rollup over PawChart's `pbv` subscription-movement ledger
-  # (the single Billing mount — the demo single-mount pattern; the clinic vertical
-  # has no separate operator-book billing namespace yet). Subject-free aggregate by
+  # Revenue-movement rollup over the operator's rows of the `pbv` subscription-movement
+  # ledger: the clinics' subscriptions to the SaaS. The rows of a clinic are its own
+  # book and stay out of the cockpit rollup. Subject-free aggregate by
   # construction (period/kind grain); the erasure hook is the ledger-side
   # `subject_delete_sql` keyed on the movement's customer (AC-G7-7 stance).
   %{
@@ -185,6 +203,7 @@ config :samen_core, :rollups, [
          FALSE                                   AS mrr_suppressed,
          now()                                   AS mrr_refreshed_at
        FROM pbv_subscription_event
+       WHERE pbv_org_id = '#{operator_org_id}'
        GROUP BY pbv_org_id, date_trunc('month', pbv_occurred_at)::date, pbv_kind
        """}
   },

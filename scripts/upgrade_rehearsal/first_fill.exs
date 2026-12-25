@@ -5,7 +5,16 @@ a = "a0000000-0000-4000-8000-000000000001"; b = "b0000000-0000-4000-8000-0000000
 # the audit table has partitions of the months the app was told about: v0.1.0's own manager makes the rest
 {:ok, _} = Samen.AuditEvent.PartitionManager.ensure_partition(Repo, Date.utc_today())
 domains = Application.fetch_env!(:samen_core, :ash_domains)
-ids = Rehearsal.Fill.run(domains, Repo, [{op, "op"}, {a, "a"}, {b, "b"}])
+# what an organisation sells is in Billing, what the app's own company sells in Operator: each has rows in its own set only
+billing = for r <- Ash.Domain.Info.resources(Ledgerly.Billing), do: r |> Module.split() |> List.last()
+not_its_book = fn r, tag ->
+  case Module.split(r) do
+    ["Ledgerly", "Billing", _] -> tag == "op"
+    ["Ledgerly", "Operator", name] -> name in billing and tag != "op"
+    _ -> false
+  end
+end
+ids = Rehearsal.Fill.run(domains, Repo, [{op, "op"}, {a, "a"}, {b, "b"}], not_its_book)
 # the operator's own book: an account filed for each customer, its slug the customer's id
 for {o, n} <- [{a, "Customer A"}, {b, "Customer B"}], do: Ash.Seed.seed!(Ledgerly.Operator.Org, %{name: n, slug: o, org_id: op, plan: "pro"})
 rec = fn org, n, s -> Samen.Factory.create!(Ledgerly.Vertical.Record, %{org_id: org, name: n, segment: "alpha", secret: s}, authorize?: false) end

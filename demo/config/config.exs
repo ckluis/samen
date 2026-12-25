@@ -16,7 +16,10 @@ config :ex_money, auto_start_exchange_rate_service: false
 # It uses samen_core as a path dep and exercises EVERY T1 feature.
 config :demo,
   ecto_repos: [Demo.Repo],
-  ash_domains: [Demo.Crm, Samen.Scopes.Identity, Demo.CrmScope, Demo.BillingScope, Demo.MarketingScope, Demo.CmsScope, Demo.SupportScope, Demo.WorkScope, Demo.CalendarScope, Demo.DocsScope, Demo.Tags, Demo.LocationsScope, Demo.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Demo.Analytics, Demo.Aggregate]
+  ash_domains: [Demo.Crm, Samen.Scopes.Identity, Demo.CrmScope, Samen.Scopes.Billing, Demo.MarketingScope, Demo.CmsScope, Demo.SupportScope, Demo.WorkScope, Demo.CalendarScope, Demo.DocsScope, Demo.Tags, Demo.LocationsScope, Demo.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Demo.Analytics, Demo.Aggregate]
+
+# The abbrevs of this app, in a file of its own (ADR-062); `mix samen.abbrev.reserve` writes it.
+config :samen_core, :abbrev_registry, Path.expand("../priv/abbrev_registry.json", __DIR__)
 
 # samen_core verifiers (C1/C2/C3/C4/C5) discover domains from
 # :samen_core :host_domains. Register the demo's domains here so the
@@ -26,9 +29,9 @@ config :demo,
 # (T3.6), the Primitives scope (T3.7 — resources catalogued in HOST's
 # catalog, scanned by host's UNCHANGED verifiers, per ADR-004), and the
 # SalesOps scope (F6+F7, T48 — Vendor + Lead, converting into Demo.CrmScope).
-config :samen_core, :host_domains, [Demo.Crm, Samen.Scopes.Identity, Demo.CrmScope, Demo.BillingScope, Demo.MarketingScope, Demo.CmsScope, Demo.SupportScope, Demo.WorkScope, Demo.CalendarScope, Demo.DocsScope, Demo.Tags, Demo.LocationsScope, Demo.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Demo.Analytics, Demo.Aggregate]
+config :samen_core, :host_domains, [Demo.Crm, Samen.Scopes.Identity, Demo.CrmScope, Samen.Scopes.Billing, Demo.MarketingScope, Demo.CmsScope, Demo.SupportScope, Demo.WorkScope, Demo.CalendarScope, Demo.DocsScope, Demo.Tags, Demo.LocationsScope, Demo.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Demo.Analytics, Demo.Aggregate]
 
-# ADR-058: the tables of Identity, Primitives and Approvals came from this app's own mounts, and keep their names. This map says which of the
+# ADR-058: the tables of Identity, Billing, Primitives and Approvals came from this app's own mounts, and keep their names. This map says which of the
 # framework's resources has which abbrev; a router or a stored name that says `Demo.PrimitivesScope` still means the suite.
 # `json_api: true` publishes organisations, users and memberships; an API key's scopes keep the family `identity`.
 config :samen_core, Samen.Scopes.Identity,
@@ -37,6 +40,13 @@ config :samen_core, Samen.Scopes.Identity,
   prefixes: [
     org: "ido", user: "usr", membership: "mbs", role: "iro", api_key: "key", invitation: "inv",
     credential: "crd", auth_token: "atk", session: "ses", user_identity: "uid", login_failure: "dil"
+  ]
+
+config :samen_core, Samen.Scopes.Billing,
+  adopted_from: Demo.BillingScope,
+  prefixes: [
+    customer: "bcu", subscription: "bsb", plan: "bpl", price: "bpr", invoice: "bin",
+    payment: "bpy", usage: "bus", entitlement: "ben", subscription_event: "mov", usage_event: "bux"
   ]
 
 config :samen_core, Samen.Scopes.Primitives,
@@ -136,8 +146,8 @@ config :samen_core, :operator_fields, %{
 
 config :samen_core, :operator_plane,
   org: Samen.Scopes.Identity.Org,
-  subscription: Demo.BillingScope.Subscription,
-  plan: Demo.BillingScope.Plan,
+  subscription: Samen.Scopes.Billing.Subscription,
+  plan: Samen.Scopes.Billing.Plan,
   ticket: Demo.SupportScope.Ticket
 
 # T3.8 Tier-1 custom fields: the repo backing the `tnt_field` catalog and the

@@ -1,0 +1,19 @@
+# SABOTAGE: a misspelled owner is passed over.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_own_file_test.exs
+# MUST_FAIL: an owner without a row, an abbrev of two owners and a file of another app are refused
+diff --git a/samen_core/lib/samen/abbrev/extract.ex b/samen_core/lib/samen/abbrev/extract.ex
+index 2bad8434..bf17f0e3 100644
+--- a/samen_core/lib/samen/abbrev/extract.ex
++++ b/samen_core/lib/samen/abbrev/extract.ex
+@@ -12,7 +12,7 @@ defmodule Samen.Abbrev.Extract do
+     %{global: global, hosts: hosts} = AbbrevRegistry.load_namespaced(from)
+     all = for map <- [global | Map.values(hosts)], {abbrev, module} <- map, owner = Enum.find(owners, &below?(module, &1)), do: {abbrev, module, owner}
+ 
+-    for owner <- owners, not Enum.any?(all, &(elem(&1, 2) == owner)), do: raise(ArgumentError, "#{from} has no row of #{owner}")
++    for owner <- owners, all == [], do: raise(ArgumentError, "#{from} has no row of #{owner}")
+ 
+     for {abbrev, rows} <- Enum.group_by(all, &elem(&1, 0), &elem(&1, 1)), into: %{} do
+       case Enum.uniq(rows) do

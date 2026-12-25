@@ -79,6 +79,8 @@ steps, in order:
 - **D62** Sequences become workflows — The agent writes the migration, adds the queue and changes the calls and tests; the person applies the migration to the production database before the new release starts, and converts the sequences when no server runs the earlier release any more.
 - **D63** Datasets for evals of AI features — The agent writes the migration, and the evals the person wants; the person applies the migration to the production database with the deploy, and starts and pays for every live run.
 - **D80** What an organisation pays you stands in your own book — The agent wires the checkout, changes the app's access checks and adds the release function; the person stops the app, reads the dry run on the production database and runs it with `--apply`.
+- **D81** Billing in the framework, once — The agent changes the config, the code and the raw SQL that names the operator's billing tables, and writes the migration; the person decides whether the app does this step, and applies the migration in step D82.
+- **D82** The day Billing becomes one — The person runs the read-only dry run against the production database, settles what it lists, stops the app, takes a backup, applies the migration and starts the new release.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -133,28 +135,13 @@ Find it: `rg -n 'samen_core|samen_web' mix.exs`
 Why: this is the upgrade; nothing else changes the framework code your app runs. If skipped: you are still on the old framework
 and no later step applies. (Observed in the upgrade test: `mix deps.get` alone moved the pins; no `mix deps.update` was needed.)
 
-### A4. Carry your abbrevs into the new tree's registry
+### A4. Give your app its own abbrev registry
 
-Your app's abbrevs were reserved in the `samen_core/priv/abbrev_registry.json` of the checkout you generated with. The new tree
-has its own registry. Reserve every row of your app in it with the allocator, never by editing the file:
+Do step D85 now: it writes your app's abbrevs into a file of the app and names that file in the config. It works before anything
+compiles, and the steps after this one reserve new abbrevs in that file.
 
-    jq -r '.hosts["<app>"] | to_entries[] | "\(.key) \(.value)"' <old samen tree>/samen_core/priv/abbrev_registry.json |
-      while read abbrev owner; do
-        (cd <new samen tree>/samen_core && mix samen.abbrev.reserve --host <app> --abbrev "$abbrev" --owner "$owner" --carried-over)
-      done
-
-The allocator is idempotent: a row already present is a no-op, so this is safe when the new tree is your old checkout updated in
-place. Commit the registry change with your app.
-
-`--carried-over` says that your database has these tables already. Without it the allocator refuses an abbrev that starts with `q`, which
-are kept for tables of later releases, and the default of a framework suite. A prefix of the framework's own tables (the `kernel` list in
-`samen_core/priv/samen/reserved_abbrevs.json`) is refused in any case; the message names the framework's module. Leave the flag out when
-you reserve an abbrev for a new table.
-
-Find it: `rg -n 'abbrev' lib | head`
-
-Why: every resource checks its abbrev against the registry at compile time. If skipped: compile fails with
-`abbrev "<abc>" for <Module> is not in the abbrev registry`. (Observed in the upgrade test.)
+Why: every resource checks its abbrev against a registry at compile time, and the new tree's registry does not have your rows. If
+skipped: compile fails with `abbrev "<abc>" for <Module> is not in the abbrev registry`. (Observed in the upgrade test.)
 
 ### A5. Generate a reference app in a scratch directory
 
@@ -522,13 +509,13 @@ a generated app these are: Billing `usage_event`; Operator identity `credential`
 `login_failure`; Operator billing `usage_event`; Operator support `csat_survey_token`. The Operator identity entries are not in
 the reference app, because a new app takes Identity from the framework (step D35): the names in this sentence are the list. Choose
 three letters that no other resource of your app has, in the style of the ones beside them, and reserve each, in the new tree's
-`samen_core`, with `mix samen.abbrev.reserve --host <app> --abbrev <abc> --owner <App>.Operator.Credential` and so on
+`samen_core`, with `mix samen.abbrev.reserve --app-dir <your app> --abbrev <abc> --owner <App>.Operator.Credential` and so on
 (`--propose` in place of `--abbrev` lets the command choose). Reserving them all now saves one compile for each.
 
 Find it: `rg -n 'abbrevs: %\{' -A 14 lib`
 
-Why: without an entry the scope uses its default abbrev, which another host already owns. If skipped: compile fails with
-`abbrev "crd" is registered to Demo.Identity.Credential, not <App>.Operator.Credential`, or `... is not in the abbrev registry`
+Why: without an entry the scope uses its default abbrev, which your registry does not have. If skipped: compile fails with
+`abbrev "crd" for <App>.Operator.Credential is not in the abbrev registry`
 once you have chosen one. (Observed in the upgrade test.)
 
 ### B4. Reveal actions must have the probe shape
@@ -2529,7 +2516,7 @@ Why: a new app gets fixes of these parts with a release. If skipped: nothing cha
    | 3 | stop the release before | A9 | down |
    | 4 | backup of the database | C | down |
    | 5 | the final copy of the key directory into its durable place, with owner and modes | A9 | down |
-   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53 | down |
+   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53, D82 | down |
    | 7 | `kms_bind`: the dry run, then the line it prints | B24 | down |
    | 8 | the `UPDATE` of a field that moved to another vault; the subscriptions that move to your own book | D26, D80 | down |
    | 9 | start the new release; `/readyz` answers 200 | | up again |
@@ -2538,7 +2525,7 @@ Why: a new app gets fixes of these parts with a release. If skipped: nothing cha
 
    What decides its length is lines 4 to 6: they grow with the database and the number of keys. Everything else is a few seconds.
 4. **What needs the site down, and what does not.** The final copy of the key directory (A9), the migrations of group C that rename or remove a column the
-   release before reads (C2, C3), moving to the managed key store or back (D42, D43), and moving subscriptions to your own book (D80). Nothing else does: the migrations of D32, D33, D34, D46, D52 and D53
+   release before reads (C2, C3), moving to the managed key store or back (D42, D43), moving subscriptions to your own book (D80), and making Billing one (D82). Nothing else does: the migrations of D32, D33, D34, D46, D52 and D53
    run beside the release before, and nobody is signed out. An app that has done group C already takes D30 to D70 in this order, with no
    moment without an answer: backup, migrate, count what is overdue (D51), start the new release, stop the one before, convert the workflows (D54).
    Two releases of one app on one host need two ports and two node names (`RELEASE_NODE` in the release's `env.sh`); on a platform that replaces
@@ -3055,9 +3042,9 @@ Find it: `rg -n 'Samen.Scopes.Automation|Automation.*Workflow' lib priv/repo/mig
 and the run has columns for its step. The new release reads them, so workflows do not run until they are there. A workflow runs its
 actions as before, and the history gets a row for each move.
 
-1. Reserve an abbrev for the new resource, in the new tree's `samen_core`, and name it in your domain:
+1. Reserve an abbrev for the new resource, in your app, and name it in your domain:
 
-       mix samen.abbrev.reserve --host my_app --owner MyApp.Automation.Transition --propose
+       mix samen.abbrev.reserve --owner MyApp.Automation.Transition --propose
 
        use Samen.Scopes.Automation,
          # as before
@@ -3481,7 +3468,7 @@ app that never sold a plan does point 2 only.
    It answers for a subscription an organisation has in its own book. Where your app asks whether an organisation may use a feature it
    bought **from you**, ask `Samen.Billing.Platform.entitled?(platform, org_id, :feature)`. A usage limit it bought from you is
    `Samen.Billing.Quota.within_limit?(org_id, metric, quantity, platform: platform, usage_event: <App>.Billing.UsageEvent)`; capture that usage
-   without a `subscription_id`. Code that reads `custom["tenant_org_id"]` of the operator's customers calls `Samen.Billing.Platform.tenant_of/1`.
+   without a `subscription_id`. What was captured with the subscription of the organisation's own book goes along for the running period when it moves (point 4). Code that reads `custom["tenant_org_id"]` of the operator's customers calls `Samen.Billing.Platform.tenant_of/1`.
 3. On an app with `lib/<app>/release.ex`, add a function for the command:
 
    ```elixir
@@ -3508,13 +3495,159 @@ app that never sold a plan does point 2 only.
 
 An organisation may use afterwards what it could before, with the same end or a later one. A subscription the provider calls unpaid gives no access
 in your book. A feature that is not in your plan ends with the provider's next event, unless you add it to the plan. The organisation's own
-row stays, inactive and without the provider's reference, because usage and invoices refer to it. Each move has an audit event, `billing_platform_row`.
+row stays, inactive and without the provider's reference, because earlier usage and invoices refer to it; the usage events of the running period count for the subscription in your book. Each move has an audit event, `billing_platform_row`.
 
 Find it: `rg -n 'AshCheckoutMirror|Scopes.Billing.Entitlement|entitled|tenant_org_id' lib config test`
 
 **Check.** The dry run says `no subscription to move`, and the operator console shows each paying organisation with its plan.
 
 If skipped: the operator console does not count what is in the organisations' books, and the organisation sees your bill among its own sales.
+
+### D81. Billing in the framework, once
+
+**Operator part.** The agent changes the config, the code and the raw SQL that names the operator's billing tables, and writes the migration; the person decides whether the app does this step, and applies the migration in step D82.
+
+**When this applies.** Your app mounts Billing (`rg -n 'use Samen.Scopes.Billing' lib`) and you want the framework's own Billing in place of your mounts.
+Your mounts go on working, so you can do this at any time, or not at all. An app with an operator has Billing twice, for its organisations and for its own company. Here it becomes one
+set of tables: the rows of your company are those of the operator organisation. It needs step D34 first, and the app stopped for step D82. When step D80 applies to your app, finish it in a release before this one.
+
+The examples are for `MyApp.Billing` and `MyApp.Operator`. An app with one mount leaves out `merged_from:` and `merged_prefixes:`.
+
+1. In `config/config.exs`, put `Samen.Scopes.Billing` in the place of `MyApp.Billing` in `ash_domains` and in `config :samen_core, :host_domains`. `MyApp.Operator` stays
+   in both while it holds Support.
+2. Say which tables it uses. Take each abbrev from the `abbrevs:` of your two mounts:
+
+       config :samen_core, Samen.Scopes.Billing,
+         adopted_from: MyApp.Billing,
+         prefixes: [
+           customer: "aba", subscription: "abb", plan: "abc", price: "abd", invoice: "abe",
+           payment: "abf", usage: "abg", entitlement: "abh", subscription_event: "abi", usage_event: "abj"
+         ],
+         merged_from: MyApp.Operator,
+         merged_prefixes: [
+           customer: "aca", subscription: "acb", plan: "acc", price: "acd", invoice: "ace",
+           payment: "acf", usage: "acg", entitlement: "ach", subscription_event: "aci", usage_event: "acj"
+         ]
+
+   `config :my_app, operator_org_id:` has to name the operator organisation in the build that migrates: it says whose rows the second set holds.
+3. Delete `lib/my_app/billing.ex`, and remove `use Samen.Scopes.Billing` from `MyApp.Operator`. Your own code names the framework's modules:
+   `Samen.Scopes.Billing.Customer` for `MyApp.Billing.Customer` and for `MyApp.Operator.Customer`. The places are the wiring of checkout and mirror, a page of your own, seeds and tests.
+   Leave the router, `namespace:` of the platform map of step D80, stored rows and old migrations as they are: a namespace they name means the framework's modules.
+4. Which organisation a customer of yours stands for is a column of its own, `account_org_id`. The migration moves `custom["tenant_org_id"]` into it and takes the definition of that
+   custom field away. Read it with `Samen.Billing.Platform.tenant_of/1`. A seed that creates such a customer uses
+   `Samen.Billing.Platform.stand_for(Samen.Scopes.Billing.Customer, org_id, attrs) |> Ash.create!()`.
+5. SQL of your own that reads one of the operator's tables reads the organisations' table now and says whose rows it wants. In a generated app that is `:revenue_rollup` of
+   `config :samen_core, :rollups`: the rebuild gets `WHERE <subscription_event>_org_id = '<operator_org_id>'`. The other direction needs a look too: SQL that reads all rows of an
+   organisations' table finds yours there as well.
+6. If you added an index, a trigger or a column to one of these tables, declare it as in point 6 of step D33. A column on an operator's table needs one of the same name and type on the
+   other.
+7. Add a migration with the newest timestamp of the directory:
+
+       defmodule MyApp.Repo.Migrations.BillingSuite do
+         use Ecto.Migration
+
+         def up, do: Samen.Schema.up(__MODULE__, version: 4, otp_app: :my_app, repo: MyApp.Repo)
+         def down, do: Samen.Schema.down(__MODULE__, version: 3, otp_app: :my_app, repo: MyApp.Repo)
+       end
+
+8. `mix samen.schema.status`, `mix ecto.migrate`, `mix ecto.rollback`, `mix ecto.migrate`, `mix samen.catalog.dump`, then your tests and your gate. When the first lists columns without the
+   NOT NULL or the default that the framework's table has, bring them to it in a migration of your own before this one, as
+   `pawchart/priv/repo/migrations/20261228100000_billing_columns_as_the_resource_says.exs` does. It stops at a NULL and fills none.
+   A generated app needs a small one in any case, for both sets. The time of a subscription change is kept to the microsecond, and an app made with v0.1.0 has no unique index on
+   the provider's reference of a subscription yet:
+
+       defmodule MyApp.Repo.Migrations.BillingAsTheFrameworkHasIt do
+         use Ecto.Migration
+
+         # subscription and subscription_event of each of your two maps
+         @sets [{"abb", "abi"}, {"acb", "aci"}]
+
+         def up do
+           for {subscription, event} <- @sets do
+             execute("ALTER TABLE #{event}_subscription_event ALTER COLUMN #{event}_occurred_at TYPE timestamp")
+             create_if_not_exists unique_index("#{subscription}_subscription", ["#{subscription}_provider_subscription_ref"], name: "#{subscription}_subscription_provider_ref_index")
+           end
+         end
+
+         # the framework's Billing and your former mounts both read the tables like this
+         def down, do: :ok
+       end
+
+   Give such a migration to production in a release before the one with this step: it changes nothing for the code that runs, and the dry run of step D82 compares the tables as they are.
+   When it stops because a reference is there twice, two rows stand for one subscription at the provider: keep the one your provider shows, and run it again.
+
+Find it: `rg -n 'Scopes.Billing|(Billing|Operator)\.(Customer|Subscription|Plan|Price|Invoice|Payment|Usage|Entitlement|SubscriptionEvent|UsageEvent)|tenant_org_id|_subscription_event' lib config test`
+
+**Check.** `mix samen.schema.status` prints `installed at version 4` and a line that starts with `names of Samen.Scopes.Billing`. The operator console shows your accounts with their plans, and
+an organisation's billing page shows its own customers only.
+
+Why: a fix of Billing then reaches the app with the release, and a report or a rule about billing is written once. If skipped: nothing changes.
+(CHANGELOG: "Added: Billing as a domain of the framework, and once in an app")
+
+### D82. The day Billing becomes one
+
+**Operator part.** The person runs the read-only dry run against the production database, settles what it lists, stops the app, takes a backup, applies the migration and starts the new release.
+
+**When this applies.** You did step D81. The migration of its point 8, when your app has one, is in production already.
+
+1. While the site is up, run from the new release against the production database: `mix samen.schema.status`. It changes nothing, says for each table how many rows move and what of your
+   own goes with it, and exits with an error when the migration would refuse:
+   - *a row of another organisation in the operator's set*: it belongs to the organisations' set, or to nobody. Decide for each, with a backup.
+   - *a row of the operator organisation in the organisations' set*: somebody entered it on that organisation's own billing page. Remove it, or give it to the organisation it is of.
+   - *a value both sets have where the table allows one*, such as a provider's reference: a subscription that stands in both books. Step D80 settles it, from a release that does not have step D81 yet.
+2. Stop the app, every server of it. The release before reads the tables that go, so it must not run during the migration or after it.
+3. Take a backup of the database.
+4. `bin/<app> eval '<App>.Release.migrate'` from the new release. It is one transaction: it moves everything, or stops with the reason and has changed nothing. One million rows of the operator
+   beside half a million customers of organisations took 24 seconds on a development machine; an ordinary operator's book takes less than a second.
+5. Start the new release.
+
+**The way back.** Stop the new release, run `mix ecto.rollback` from it, and start the release before. The operator's tables are there again, with every row of the operator organisation,
+those written since included. This took 18 seconds for the million rows.
+
+Find it: `rg -n 'merged_from' config`
+
+**Check.** The operator console shows the same number of paying accounts and the same revenue as before the day.
+
+If skipped: a release with step D81 in it does not start on a database without the migration, and says so.
+
+### D85. Your app keeps its abbrevs in a file of its own
+
+**When this applies.** Every app. Nothing in the database changes. Do it as step A4, before the first compile.
+
+An app used to reserve its abbrevs in the framework's own `samen_core/priv/abbrev_registry.json`, and to carry them over at each upgrade.
+Now they are in `priv/abbrev_registry.json` of the app. Two apps may use the same abbrev.
+
+1. In the new tree's `samen_core`, take your rows out of the file they were reserved in:
+
+       mix samen.abbrev.extract --from <old samen tree>/samen_core/priv/abbrev_registry.json --owner <App> --app-dir <your app>
+
+   It prints how many rows it wrote. Give `--owner` again for modules your app has under another name, such as one you added to your copy
+   of the framework. Is the new tree your old checkout updated in place, then its file is the one to read. The command only reads it.
+2. In `config/config.exs`:
+
+       config :samen_core, :abbrev_registry, Path.expand("../priv/abbrev_registry.json", __DIR__)
+
+3. An app whose `Dockerfile` compiles `samen_core` before it copies the app's source copies `priv/abbrev_registry.json` before that as
+   well. The `Dockerfile` of the generator copies the source first. The file is read while the app is built, not while it runs.
+4. Commit both files. Never edit the registry by hand: `mix samen.abbrev.reserve --owner <App>.Shop.Order --propose`, run in the app, or
+   with `--app-dir` in `samen_core` while the app does not compile. The generators write into it too.
+
+The command refuses, and writes nothing, when one of your abbrevs is a prefix of the framework's own tables; it names both owners. Stop
+there: such a table needs a decision, and no flag allows it. An abbrev that starts with `q` stays yours if a table has it, and no new
+one can: those are kept for tables of later releases.
+
+A suite of the framework whose default abbrev your app has for another table gets another name, before its table exists. The compile
+error has the command and the line for the config, for example:
+
+    mix samen.abbrev.reserve --owner Samen.Scopes.Identity.Org --propose
+    config :samen_core, Samen.Scopes.Identity, prefixes: [org: "<the abbrev it printed>"]
+
+**Check.** `mix samen.verify.prefixes`, which your gate runs, compares the file with the tables of the database. A table that no resource
+declares, such as a rollup of your own, has no row yet: the message has the command that reserves it.
+
+Find it: `rg -n 'abbrev_registry' config Dockerfile`
+
+If skipped: the build reads the framework's file and says so, and from version 1.0 on it stops.
 
 ## E. Test changes
 
@@ -3862,6 +3995,8 @@ D70 (more descriptions) comes from the build, not from the upgrade test: steps 1
 
 D80 (what an organisation pays you) comes from the build, not from the upgrade test: `samen_web/test/samen/billing/platform_rows_test.exs` stores
 subscriptions the way `AshCheckoutMirror` does and moves them.
+
+D85 (the app's own registry) is what demo, driftwood and pawchart did, and the rehearsal does it for both of its apps.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

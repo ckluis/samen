@@ -12,10 +12,10 @@
 # MUST_FAIL: propose for host A skips host B's "xyz" and picks a fresh abbrev
 # MUST_FAIL: the pre-T123 host-blind check WOULD have returned the colliding "xyz"
 diff --git a/samen_core/lib/samen/abbrev/allocator.ex b/samen_core/lib/samen/abbrev/allocator.ex
-index 9ff0c1d2..d750d2a1 100644
+index 2412be4b..e21f5a1d 100644
 --- a/samen_core/lib/samen/abbrev/allocator.ex
 +++ b/samen_core/lib/samen/abbrev/allocator.ex
-@@ -86,7 +86,7 @@ defmodule Samen.Abbrev.Allocator do
+@@ -94,7 +94,7 @@ defmodule Samen.Abbrev.Allocator do
      # auto-hand-back an abbrev already owned by a different host for an unrelated module
      # (T44-T47; T47 persisted it and tripped flatten_conflicts/1's fail-closed raise,
      # breaking every `use Samen.Resource` compile — see moduledoc, ADR-023, ADR-025).
@@ -23,4 +23,4 @@ index 9ff0c1d2..d750d2a1 100644
 +    free? = fn abbrev -> Enum.all?(Enum.reject([Map.get(host_ns, abbrev), Map.get(global, abbrev)], &is_nil/1), &(&1 == owner)) end
  
      # a name of the framework is not the app's to take, unless this owner has it already
-     allowed? = fn abbrev -> owner in owners_of(ns, abbrev) or Framework.refusal(abbrev, owner) == nil end
+     allowed? = fn abbrev -> owner in owners_of(ns, abbrev) or Framework.refusal(abbrev, owner, own_file: is_map_key(ns, :app)) == nil end

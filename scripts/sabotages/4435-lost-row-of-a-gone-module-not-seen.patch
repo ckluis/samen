@@ -1,0 +1,19 @@
+# SABOTAGE: a table whose module is gone may lose its row.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/verify_prefixes_test.exs
+# MUST_FAIL: a table whose row was lost is named, also when its module is gone; the framework's need none
+diff --git a/samen_core/lib/mix/tasks/samen.verify.prefixes.ex b/samen_core/lib/mix/tasks/samen.verify.prefixes.ex
+index ff7b1709..c775c791 100644
+--- a/samen_core/lib/mix/tasks/samen.verify.prefixes.ex
++++ b/samen_core/lib/mix/tasks/samen.verify.prefixes.ex
+@@ -130,7 +130,7 @@ defmodule Mix.Tasks.Samen.Verify.Prefixes do
+   # The framework's own names are not in an app's file. The app labels some of the kernel's tables itself (the revenue rollup), so for
+   # those the prefix decides. A table a suite adopted stands in the file under the app's former module.
+   defp registered?(registry, abbrev, resource) do
+-    is_map_key(Samen.Suite.Reserved.kernel(), abbrev) or registry[abbrev] in Samen.Suite.Names.names_of(resource) or
++    is_map_key(Samen.Suite.Reserved.kernel(), abbrev) or not Code.ensure_loaded?(Module.concat([resource])) or registry[abbrev] in Samen.Suite.Names.names_of(resource) or
+       Samen.Suite.Reserved.load()[abbrev] == Samen.Suite.Names.current_name(resource)
+   end
+ 

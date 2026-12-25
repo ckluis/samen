@@ -1,0 +1,20 @@
+# SABOTAGE: The operator row is made while the other still has the reference
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/billing_suite_test.exs
+# MUST_FAIL: a subscription an organisation bought from the app's own company moves to the operator's book in the same table
+diff --git a/samen_core/lib/samen/billing/platform_rows.ex b/samen_core/lib/samen/billing/platform_rows.ex
+index e043d90c..1c31fa1b 100644
+--- a/samen_core/lib/samen/billing/platform_rows.ex
++++ b/samen_core/lib/samen/billing/platform_rows.ex
+@@ -164,8 +164,8 @@ defmodule Samen.Billing.PlatformRows do
+              {:ok, theirs} <- still_there(tenant, row),
+              had = standing(tenant, theirs),
+              # first of all: in an app with one set of tables no two rows may have the provider's reference
+-             :ok <- let_go(tenant, theirs),
+              {:ok, ours} <- in_the_book(platform, operator, tenant, theirs, row, had),
++             :ok <- let_go(tenant, theirs),
+              :ok <- carry(platform, ours, had),
+              used = usage_of_the_period(platform.repo, tenant, theirs, ours),
+              {:ok, _} <- audit(platform.repo, row, ours, used) do

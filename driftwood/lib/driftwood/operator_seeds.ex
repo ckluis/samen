@@ -197,8 +197,7 @@ defmodule Driftwood.OperatorSeeds do
   defp define_custom_fields do
     for {table, field} <- [
           {"dqk_ticket", "requester_org_id"},
-          {"dqk_ticket", "requester_user_id"},
-          {"dpc_customer", Samen.Billing.Platform.tenant_field()}
+          {"dqk_ticket", "requester_user_id"}
         ] do
       {:ok, _} =
         Samen.CustomFields.define_field(
@@ -249,7 +248,7 @@ defmodule Driftwood.OperatorSeeds do
 
   defp seed_billing(tid, name, email, mrr, health) do
     plan =
-      Op.Plan
+      Samen.Scopes.Billing.Plan
       |> Ash.Changeset.for_create(
         :create,
         %{org_id: @operator_org_id, name: "growth", label: "Growth", interval: :monthly, enabled: true},
@@ -258,7 +257,7 @@ defmodule Driftwood.OperatorSeeds do
       )
       |> Ash.create!()
 
-    Op.Price
+    Samen.Scopes.Billing.Price
     |> Ash.Changeset.for_create(
       :create,
       # ADR-036 §4.5(5): unit_amount_cents/currency dropped by the H1 Money migration.
@@ -269,19 +268,14 @@ defmodule Driftwood.OperatorSeeds do
     |> Ash.create!()
 
     customer =
-      Op.Customer
-      |> Ash.Changeset.for_create(
-        :create,
-        %{
-          org_id: @operator_org_id,
-          billing_name: name,
-          billing_email: email,
-          status: :active,
-          currency: "USD",
-          custom: Samen.Billing.Platform.standing_for(tid).custom
-        },
-        authorize?: false
-      )
+      Samen.Scopes.Billing.Customer
+      |> Samen.Billing.Platform.stand_for(tid, %{
+        org_id: @operator_org_id,
+        billing_name: name,
+        billing_email: email,
+        status: :active,
+        currency: "USD"
+      })
       |> Ash.create!()
 
     # An at-risk account's subscription is PAST-DUE (drives the accounts "at risk" health pill,
@@ -289,7 +283,7 @@ defmodule Driftwood.OperatorSeeds do
     sub_status = if health == :at_risk, do: :past_due, else: :active
 
     subscription =
-      Op.Subscription
+      Samen.Scopes.Billing.Subscription
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -305,7 +299,7 @@ defmodule Driftwood.OperatorSeeds do
       |> Ash.create!()
 
     # A current, open invoice (due in the future).
-    Op.Invoice
+    Samen.Scopes.Billing.Invoice
     |> Ash.Changeset.for_create(
       :create,
       %{
@@ -324,7 +318,7 @@ defmodule Driftwood.OperatorSeeds do
 
     # One PAST-DUE invoice for the dunning surface — ONLY for at-risk accounts.
     if health == :at_risk do
-      Op.Invoice
+      Samen.Scopes.Billing.Invoice
       |> Ash.Changeset.for_create(
         :create,
         %{

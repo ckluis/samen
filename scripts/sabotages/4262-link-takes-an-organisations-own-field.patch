@@ -1,0 +1,19 @@
+# SABOTAGE: A custom field an organisation has of its own is taken for the link
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/billing_move_test.exs
+# MUST_FAIL: a custom field of that name which an organisation has of its own is not touched
+diff --git a/samen_core/lib/samen/schema/account_link.ex b/samen_core/lib/samen/schema/account_link.ex
+index 13a4f8f3..7defcada 100644
+--- a/samen_core/lib/samen/schema/account_link.ex
++++ b/samen_core/lib/samen/schema/account_link.ex
+@@ -39,7 +39,7 @@ defmodule Samen.Schema.AccountLink do
+     with {:ok, operator} <- SuiteMerge.operator_org(ctx.repo) do
+       q(
+         ctx,
+-        "UPDATE #{table} SET #{column(suite)} = (#{prefix}_custom->>$2)::uuid, #{prefix}_custom = #{prefix}_custom - $2 WHERE #{prefix}_org_id = $1::text::uuid AND #{prefix}_custom->>$2 ~* $3",
++        "UPDATE #{table} SET #{column(suite)} = (#{prefix}_custom->>$2)::uuid, #{prefix}_custom = #{prefix}_custom - $2 WHERE $1::text IS NOT NULL AND #{prefix}_custom->>$2 ~* $3",
+         [operator, field, @uuid]
+       )
+ 

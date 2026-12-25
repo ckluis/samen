@@ -33,6 +33,9 @@ defmodule Samen.Suite do
 
       config :samen_core, Samen.Scopes.Example, json_api: true
 
+  `suite_roles/0` of a blueprint names the definitions that take, last, whether they are made for a suite: that argument is `true` here,
+  and a mount in an app's own domain leaves it out.
+
   ## API key scopes
 
   A key names the resources it may use by the last segment of their domain (`Samen.Scope.ApiKey.family/1`). A suite the app adopted
@@ -94,6 +97,7 @@ defmodule Samen.Suite do
   defp define(blueprint, suite, roles, prefixes, json_api?) do
     links = of(blueprint, :links)
     published = of(blueprint, :json_api_roles)
+    told = of(blueprint, :suite_roles)
     modules = Map.new(roles, &{&1, Samen.Suite.Names.resource_module(suite, &1)})
 
     definitions =
@@ -106,7 +110,8 @@ defmodule Samen.Suite do
             Samen.Repo.compiled!(:repo),
             unquote(prefixes[role]),
             unquote_splicing(for linked <- Keyword.get(links, role, []), do: modules[linked]),
-            unquote_splicing(if role in published, do: [json_api?], else: [])
+            unquote_splicing(if role in published, do: [json_api?], else: []),
+            unquote_splicing(if role in told, do: [true], else: [])
           )
         end
       end

@@ -20,7 +20,8 @@ defmodule Samen.Billing.PlatformRows do
     * What the organisation could use it still can: each permission that stands is in the operator's book, with its end and its limit,
       never a shorter one. An unpaid or inactive subscription gives no access there, whatever its permissions say.
     * The organisation's row loses the provider's reference and becomes inactive, and its permissions stop. It is not deleted: usage
-      and invoices refer to it, and they stay the organisation's.
+      and invoices refer to it, and they stay the organisation's. What it used in the running period counts toward the limit in the
+      operator's book from then on.
     * One audit event for each, `billing_platform_row`.
 
   Afterwards the app asks `Samen.Billing.Platform.entitled?/3`, and `Samen.Billing.Quota` with `platform:`. Run it while the app is
@@ -69,7 +70,7 @@ defmodule Samen.Billing.PlatformRows do
     read = fn name, fields -> platform |> Platform.resource(name) |> Ash.Query.filter(org_id == ^operator) |> Ash.Query.select(fields) |> Ash.read(authorize?: false) end
 
     with {:ok, subscriptions} <- read.(Subscription, [:id, :provider_subscription_ref, :customer_id]),
-         {:ok, customers} <- read.(Customer, [:id, :provider_customer_ref, :custom]),
+         {:ok, customers} <- read.(Customer, [:id, :provider_customer_ref, platform |> Platform.resource(Customer) |> Platform.link_field()]),
          {:ok, prices} <- read.(Price, [:id, :provider_price_ref, :plan_id]),
          {:ok, plans} <- read.(Plan, [:id, :name, :provider_plan_ref, :features]) do
       by_id = Map.new(plans, &{&1.id, &1})
@@ -161,10 +162,13 @@ defmodule Samen.Billing.PlatformRows do
       platform.repo.transaction(fn ->
         with {:ok, operator} <- Platform.operator_org_id(platform),
              {:ok, theirs} <- still_there(tenant, row),
-             {:ok, ours} <- in_the_book(platform, operator, tenant, theirs, row),
-             :ok <- carry(platform, ours, standing(tenant, theirs)),
+             had = standing(tenant, theirs),
+             # first of all: in an app with one set of tables no two rows may have the provider's reference
              :ok <- let_go(tenant, theirs),
-             {:ok, _} <- audit(platform.repo, row, ours) do
+             {:ok, ours} <- in_the_book(platform, operator, tenant, theirs, row, had),
+             :ok <- carry(platform, ours, had),
+             used = usage_of_the_period(platform.repo, tenant, theirs, ours),
+             {:ok, _} <- audit(platform.repo, row, ours, used) do
           :ok
         else
           {:error, reason} -> platform.repo.rollback(reason)
@@ -186,7 +190,7 @@ defmodule Samen.Billing.PlatformRows do
     with {:ok, nil} <- found, do: {:error, :moved_meanwhile}
   end
 
-  defp in_the_book(platform, operator, tenant, theirs, row) do
+  defp in_the_book(platform, operator, tenant, theirs, row, had) do
     customer = one(tenant, Customer, theirs.org_id, theirs.customer_id)
 
     snapshot =
@@ -198,7 +202,7 @@ defmodule Samen.Billing.PlatformRows do
 
     with {:ok, made} <- made,
          {:ok, %{} = ours} <- of_ref(platform, operator, row.ref),
-         :ok <- only_theirs(platform, ours, made, standing(tenant, theirs)) do
+         :ok <- only_theirs(platform, ours, made, had) do
       {:ok, ours}
     else
       {:ok, nil} -> {:error, :moved_meanwhile}
@@ -257,6 +261,20 @@ defmodule Samen.Billing.PlatformRows do
          do: :ok
   end
 
+  # The quota counts the use of a period under the operator's subscription (`Samen.Billing.Quota`), so what the organisation used in the
+  # running one goes with it. Nothing else of the ledger changes, and what was used before stays under the organisation's row.
+  defp usage_of_the_period(_repo, _tenant, _theirs, %{current_period_start: nil}), do: 0
+
+  defp usage_of_the_period(repo, tenant, theirs, ours) do
+    ledger = Platform.resource(tenant, UsageEvent)
+    {table, prefix} = {Samen.Catalog.table_name(ledger), Samen.Info.abbrev(ledger)}
+
+    repo.query!(
+      "UPDATE #{table} SET #{prefix}_subscription_id = $1::text::uuid WHERE #{prefix}_org_id = $2::text::uuid AND #{prefix}_subscription_id = $3::text::uuid AND #{prefix}_occurred_at >= $4",
+      [ours.id, theirs.org_id, theirs.id, DateTime.to_naive(ours.current_period_start)]
+    ).num_rows
+  end
+
   defp update(row, attrs), do: row |> Ash.Changeset.for_update(:update, attrs, authorize?: false) |> Ash.update()
 
   defp each(rows, fun) do
@@ -268,7 +286,7 @@ defmodule Samen.Billing.PlatformRows do
     end)
   end
 
-  defp audit(repo, row, ours) do
+  defp audit(repo, row, ours, used) do
     Samen.AuditChain.Writer.write(repo, %{
       event_type: "billing_platform_row",
       org_id: row.org_id,
@@ -276,7 +294,7 @@ defmodule Samen.Billing.PlatformRows do
       actor_id: nil,
       correlation_id: ours.id,
       occurred_at: DateTime.utc_now(),
-      detail: "by=server_command kind=#{row.kind} status=#{row.status}"
+      detail: "by=server_command kind=#{row.kind} status=#{row.status}#{if used > 0, do: " usage_events=#{used}"}"
     })
   end
 

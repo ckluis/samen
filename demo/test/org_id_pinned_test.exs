@@ -3,14 +3,14 @@ defmodule Demo.OrgIdPinnedTest do
   A. `org_id` is immutable after create and an actor's create is bound to the actor's org, on
   every resource (`Samen.Policy.OrgIdPinned`). RED tests do the forbidden write through the real
   action + policy (an actor, `authorize?: true`) on three representative resources: CRM
-  (`Demo.CrmScope.Company`), billing (`Demo.BillingScope.Customer`) and the host-written
+  (`Demo.CrmScope.Company`), billing (`Samen.Scopes.Billing.Customer`) and the host-written
   `Demo.Crm.Contact` (whose write policy is `always()`). Each is paired with a POSITIVE CONTROL.
   """
   use Demo.DataCase, async: false
 
   require Ash.Query
 
-  alias Demo.BillingScope.Customer
+  alias Samen.Scopes.Billing.Customer
   alias Demo.Crm.Contact
   alias Demo.CrmScope.Company
   alias Samen.Scopes.Identity.Org

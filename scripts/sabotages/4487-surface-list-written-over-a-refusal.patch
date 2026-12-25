@@ -1,0 +1,19 @@
+# SABOTAGE: the list is written although it drops what a release promised
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/surface_test.exs
+# MUST_FAIL: a frozen list refuses an entry that is gone, until the next major version
+diff --git a/samen_core/lib/samen/surface.ex b/samen_core/lib/samen/surface.ex
+index bd11cd9b..f0b051cf 100644
+--- a/samen_core/lib/samen/surface.ex
++++ b/samen_core/lib/samen/surface.ex
+@@ -94,7 +94,7 @@ defmodule Samen.Surface do
+   @spec update(file(), MapSet.t(entry()), String.t()) :: {:ok, file()} | {:error, String.t()}
+   def update(file, now, version) do
+     case difference(file, now, version) do
+-      %{breaking: []} -> {:ok, %{file | entries: now}}
++      %{breaking: _} when is_map(file) -> {:ok, %{file | entries: now}}
+       %{breaking: breaking} -> {:error, refusal(file, breaking)}
+     end
+   end

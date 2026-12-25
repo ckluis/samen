@@ -833,8 +833,10 @@ defmodule Samen.Web.Operator.Reads do
   end
 
   defp customers(mount, scope) do
-    Mount.resource(mount, Customer)
-    |> Ash.Query.ensure_selected([:billing_name, :billing_email, :status, :currency, :custom])
+    customer = Mount.resource(mount, Customer)
+
+    customer
+    |> Ash.Query.ensure_selected([:billing_name, :billing_email, :status, :currency, Platform.link_field(customer)])
     |> read_all!(scope: scope)
     |> oldest_first()
     |> resolve_pii(mount, Customer, scope)

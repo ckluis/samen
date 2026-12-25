@@ -42,7 +42,7 @@ defmodule Demo.AggregatePlaneTest do
 
   defp mk_plan(org_id, name) do
     {:ok, plan} =
-      Demo.BillingScope.Plan
+      Samen.Scopes.Billing.Plan
       |> Ash.Changeset.for_create(:create, %{name: name, org_id: org_id})
       |> Ash.create(authorize?: false)
 
@@ -51,7 +51,7 @@ defmodule Demo.AggregatePlaneTest do
 
   defp mk_price(org_id, plan_id, cents) do
     {:ok, price} =
-      Demo.BillingScope.Price
+      Samen.Scopes.Billing.Price
       |> Ash.Changeset.for_create(:create, %{
         org_id: org_id,
         plan_id: plan_id,
@@ -66,7 +66,7 @@ defmodule Demo.AggregatePlaneTest do
 
   defp mk_customer(org_id) do
     {:ok, cust} =
-      Demo.BillingScope.Customer
+      Samen.Scopes.Billing.Customer
       |> Ash.Changeset.for_create(:create, %{
         org_id: org_id,
         billing_name: "Bill Payer",
@@ -79,7 +79,7 @@ defmodule Demo.AggregatePlaneTest do
 
   defp mk_subscription(org_id, customer_id, plan_id) do
     {:ok, sub} =
-      Demo.BillingScope.Subscription
+      Samen.Scopes.Billing.Subscription
       |> Ash.Changeset.for_create(:create, %{
         org_id: org_id,
         customer_id: customer_id,

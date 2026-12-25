@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/billing/platform_test.exs
 # MUST_FAIL: GREEN: the buyer has the subscription and the plan's features; RED: another organisation has neither
 diff --git a/samen_core/lib/samen/billing/platform.ex b/samen_core/lib/samen/billing/platform.ex
-index 7e28d7a7..7c4194f9 100644
+index 20f1a086..0d6c7990 100644
 --- a/samen_core/lib/samen/billing/platform.ex
 +++ b/samen_core/lib/samen/billing/platform.ex
-@@ -183,7 +183,7 @@ defmodule Samen.Billing.Platform do
-   def customers(platform, operator, tenant_org_id) when is_binary(tenant_org_id) do
-     platform
-     |> resource(Customer)
--    |> Ash.Query.filter(org_id == ^operator and get_path(custom, [^tenant_field()]) == ^tenant_org_id)
-+    |> Ash.Query.filter(org_id == ^operator and ^tenant_org_id == ^tenant_org_id)
-     |> Ash.Query.select([:id, :org_id, :provider_customer_ref, :custom, :inserted_at])
-     |> Ash.Query.sort(inserted_at: :asc, id: :asc)
-     |> Ash.read(authorize?: false)
+@@ -218,7 +218,7 @@ defmodule Samen.Billing.Platform do
+     query =
+       if linked?(customer),
+         do: Ash.Query.filter(customer, account_org_id == ^tenant_org_id),
+-        else: Ash.Query.filter(customer, get_path(custom, [^tenant_field()]) == ^tenant_org_id)
++        else: Ash.Query.filter(customer, ^tenant_org_id == ^tenant_org_id)
+ 
+     query
+     |> Ash.Query.filter(org_id == ^operator)
