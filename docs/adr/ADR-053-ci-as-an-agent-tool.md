@@ -691,6 +691,8 @@ HTTP ranges 4790/4880/4990 + 90 are disjoint — asserted), not a shared databas
 identity), not `_build` (each scratch app has its own; `samen_core`'s dev build is guarded by Mix's own lock).
 `gen_agent_probe` is genuinely shared-tree (it writes a scratch scope INTO `samen_core/lib` + `test` and runs
 `mix test` there), so it stays `serial`.
+*(Since ADR-062 each generated app has a registry file of its own, so a probe writes none of this tree: the environment variable, the private
+copy and the shared mode described here are gone, and the guard only verifies the framework's file.)*
 *Fix:* `Samen.AbbrevRegistry.path/0` honours `SAMEN_ABBREV_REGISTRY` (absolute, read at call time, refused when
 relative or missing); `run_gen_probe` hands each probe a private copy, still snapshots and SHA-verifies the committed
 file in the SIGINT/SIGTERM/ERR/EXIT trap (a probe that writes it anyway is repaired and FAILS), and sweeps only its

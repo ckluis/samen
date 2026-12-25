@@ -29,11 +29,8 @@ Mix.Task.run("compile")
 alias Samen.Gen.App, as: Gen
 
 # --- unique, collision-proof app identity (fresh abbrevs each run) ---------------------
-# First prefix letter "g": the g* abbrev space is unowned in the committed registry, so the
-# billing family (`g<l1>*`), aggregate (`g<l1>a`), and the resource abbrev all stay inside
-# it. The resource abbrev's SECOND letter is `z` (mirrors the web/flagship probes' `hz*`/
-# `jz*`) so it never collides with the derived billing family — a fixed leading letter that
-# escapes the `g` space (the old `p<l1><l2>` form) could land on pawchart's `pb*` family.
+# The app has a registry of its own, so its abbrevs only have to be none of the framework's (`g*` is free there) and
+# differ from one another: the resource abbrev's SECOND letter is `z`, which the derived billing family never has.
 suffix = System.unique_integer([:positive]) |> Integer.to_string() |> String.slice(-2, 2)
 letters = for <<c <- suffix>>, do: rem(c - ?0, 26) + ?a
 [l1, l2] = letters
@@ -48,8 +45,7 @@ File.rm_rf!(scratch_parent)
 File.mkdir_p!(scratch_parent)
 
 cleanup = fn ->
-  # Restore the committed registry (the probe reserved app abbrevs into it) and remove the
-  # scratch app. The probe must leave NO trace.
+  # The app's registry is inside the scratch app, so removing the app leaves NO trace.
   File.rm_rf!(scratch_parent)
 end
 
@@ -80,7 +76,7 @@ rescue
   e -> halt.(1, "FAIL: generated spec did not validate: #{Exception.message(e)}")
 end
 
-# From here on the registry has been mutated and files written — ANY failure (including a
+# From here on files have been written — ANY failure (including a
 # raised exception from compile_and_dump!) must still clean up. Wrap the whole flow.
 try do
   Gen.reserve_abbrevs!(spec)
