@@ -796,19 +796,18 @@ defmodule Samen.Web.AccountHealth do
   # segment to reach the host root, then try each candidate scope-segment name (hosts
   # vary: "Billing"/"Support" on driftwood/pawchart/samen_web-test, "BillingScope"/
   # "SupportScope" on demo). `probe_name` is a resource this scope MUST define
-  # (`Customer` / `Ticket`; `Samen.Suite.Names.resource/2` says which module it is, so an
-  # app whose tables a suite took over goes on answering) — used ONLY to confirm the candidate is a live, compiled
+  # (`Customer` / `Ticket`) — used ONLY to confirm the candidate is a live, compiled
   # Ash resource; never queried for this check. `nil` when no host root exists at all
-  # (the CRM mount's namespace has no dot) or neither candidate compiles — the honest
+  # (the CRM mount's namespace has no dot) or no candidate has it — the honest
   # "this scope is not mounted for this host" case.
   defp sibling_mount(%Mount{namespace: ns} = mount, scope_kind, segments, probe_name) do
     root = ns |> Module.split() |> Enum.drop(-1)
 
-    # a new app has no module of its own for these: it lists the framework's domain
+    # an app that has no module of its own for these, or none any more, lists the framework's domain
     suites = for suite <- Names.suites(), List.last(Module.split(suite)) in segments, do: suite
 
     Enum.find_value(Enum.map(segments, &Module.concat(root ++ [&1])) ++ suites, fn candidate ->
-      if resource?(Names.resource(candidate, probe_name)) do
+      if resource?(Module.concat(candidate, probe_name)) do
         %{mount | scope_kind: scope_kind, namespace: candidate, domain: candidate}
       end
     end)
