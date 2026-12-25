@@ -60,6 +60,19 @@ config :samen_core, SamenCore.Support.MovedSuites.Book,
   merged_from: Driftwood.Operator,
   merged_prefixes: [customer: "dpc", plan: "dpp", subscription: "dps"]
 
+# Billing itself, in an app that had it twice under the names the registry holds for PawChart.
+config :samen_core, SamenCore.Support.MovedSuites.Billing,
+  adopted_from: PawChart.Billing,
+  prefixes: [
+    customer: "pbc", subscription: "pbs", plan: "pbl", price: "ppc", invoice: "pbi",
+    payment: "pby", usage: "pbu", entitlement: "pbe", subscription_event: "pbv", usage_event: "pbx"
+  ],
+  merged_from: PawChart.Operator,
+  merged_prefixes: [
+    customer: "pmc", subscription: "pms", plan: "pmp", price: "pmr", invoice: "pmi",
+    payment: "pmy", usage: "pmu", entitlement: "pme", subscription_event: "pmv", usage_event: "pmx"
+  ]
+
 # ADR-058 §6: the operator's fields of the kernel's fixture CRM (test/support/crm_scope_fixture.ex), written the way an operator
 # writes them. Their columns are in priv/test_repo/migrations/20261223100000_operator_fields.exs.
 config :samen_core, :operator_fields, %{
