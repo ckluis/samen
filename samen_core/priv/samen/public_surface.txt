@@ -3792,6 +3792,9 @@ function Samen.Sequences.SendWorker.text/1
 function Samen.Sequences.SendWorker.written/2
 function Samen.Sequences.advance/2
 function Samen.Sequences.advance_paused/2
+function Samen.Sequences.archive_pause/1
+function Samen.Sequences.archived?/1
+function Samen.Sequences.archived_message/0
 function Samen.Sequences.ask/1
 function Samen.Sequences.blocked/1
 function Samen.Sequences.create_step_send/2
@@ -3803,6 +3806,7 @@ function Samen.Sequences.later/1
 function Samen.Sequences.later/2
 function Samen.Sequences.lock/3
 function Samen.Sequences.next/2
+function Samen.Sequences.not_active/1
 function Samen.Sequences.reasons/0
 function Samen.Sequences.refused/2
 function Samen.Sequences.replied?/1
@@ -3810,6 +3814,7 @@ function Samen.Sequences.retry_backoff_seconds/0
 function Samen.Sequences.step_sends/2
 function Samen.Sequences.transition!/2
 function Samen.Sequences.undecided?/1
+function Samen.Sequences.unless_archived/2
 function Samen.SingleNode.Lease.check_now/0
 function Samen.SingleNode.Lease.check_now/1
 function Samen.SingleNode.Lease.child_spec/1

@@ -379,6 +379,7 @@ function Samen.Web.CRM.SequencesReads.enroll_person/3
 function Samen.Web.CRM.SequencesReads.enrollment_resource/1
 function Samen.Web.CRM.SequencesReads.enrollments/2
 function Samen.Web.CRM.SequencesReads.enrollments_result/2
+function Samen.Web.CRM.SequencesReads.refusal/1
 function Samen.Web.CRM.SequencesReads.scope_mounted?/1
 function Samen.Web.CRM.SequencesReads.sends_configured?/1
 function Samen.Web.CRM.SequencesReads.sequence_resource/1
@@ -403,6 +404,7 @@ function Samen.Web.Chat.Identity.resolve_participants/4
 function Samen.Web.Chat.Presence.meta/1
 function Samen.Web.Chat.Presence.meta/2
 function Samen.Web.Chat.PubSub.broadcast_message/3
+function Samen.Web.Chat.PubSub.broadcast_thread/2
 function Samen.Web.Chat.PubSub.server/1
 function Samen.Web.Chat.PubSub.subscribe/2
 function Samen.Web.Chat.PubSub.topic/1
@@ -432,6 +434,7 @@ function Samen.Web.Chat.resolve_cards/3
 function Samen.Web.Chat.scope/2
 function Samen.Web.Chat.set_disclosure_setting/3
 function Samen.Web.Chat.set_disclosure_setting_as/3
+function Samen.Web.Chat.set_status/4
 function Samen.Web.Chat.start_conversation/3
 function Samen.Web.Csv.ImportLive.import_rows/2
 function Samen.Web.Csv.columns/1
@@ -1075,6 +1078,7 @@ module Samen.Scopes.Chat.Blueprint
 module Samen.Scopes.Chat.OpenThread
 module Samen.Scopes.Chat.Search
 module Samen.Scopes.Chat.Search.Hit
+module Samen.Scopes.Chat.StatusAudit
 module Samen.UI
 module Samen.UI.Board
 module Samen.UI.Calendar
