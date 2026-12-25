@@ -136,6 +136,31 @@ defmodule Samen.Web.TenantRoleChatTest do
     assert message_count(thread_id) == before + 1
   end
 
+  test "a closed conversation says so and offers no composer; a send from a page still open is answered with that sentence", ctx do
+    thread_id = ctx.chat.thread.id
+    login = H.log_in(ctx.member)
+    before = message_count(thread_id)
+    open = room(login, ctx)
+    assert html(ThreadLive, open) =~ ~s(id="chat-composer")
+    refute html(ThreadLive, open) =~ ~s(id="conversation-closed")
+
+    set = fn status -> ctx.chat.thread |> Ash.Changeset.for_update(:update, %{status: status}, authorize?: false) |> Ash.update!() end
+    set.(:closed)
+
+    told = H.event(ThreadLive, "send", %{"body" => "one more"}, open)
+    assert told.assigns.flash["error"] == "This conversation is closed, so it takes no new messages. Reopen it first."
+    assert message_count(thread_id) == before
+
+    page = html(ThreadLive, room(login, ctx))
+    assert page =~ ~s(id="conversation-closed")
+    assert page =~ "This conversation is closed, so it takes no new messages."
+    refute page =~ ~s(id="chat-composer")
+
+    ctx.chat.thread |> Ash.reload!(authorize?: false) |> Ash.Changeset.for_update(:update, %{status: :open}, authorize?: false) |> Ash.update!()
+    H.event(ThreadLive, "send", %{"body" => "again"}, room(login, ctx))
+    assert message_count(thread_id) == before + 1
+  end
+
   test "NAVIGATION: a suspended member's pages are the denied state: nothing is read, no event writes", ctx do
     login = H.log_in(ctx.member)
     sockets = [{ThreadsLive, "/chat", %{}, inbox(login, ctx)}, {ThreadLive, "/chat/:id", %{"id" => ctx.chat.thread.id}, room(login, ctx)}]

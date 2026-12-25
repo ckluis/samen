@@ -11,6 +11,20 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: an app's own records ask for a role, and a closed conversation takes no messages
+
+- The own tables of demo, driftwood and pawchart ask for the roles the framework's tables ask for: a viewer reads, a member writes, and a reveal needs a
+  member with a grant. Organizations and memberships of demo are written by an admin. `mix samen.gen.app`, `mix samen.gen.resource` and
+  `mix samen.gen.field` write the same rules.
+- `mix samen.verify.resources` names each action of an app's own tables that a lower role, or an actor without one, may run. It prints them; with
+  `--role-floors` it fails on them, and the gate of a new app passes the flag. An action that is open on purpose says why:
+  `samen do open_writes(...) end` or `open_reads(...)`.
+- The policy of a reveal action may ask for a role (`forbid_unless {Samen.Policy.RoleAtLeast, role: :member}`) before `authorize_if actor_present()`.
+- A closed conversation takes no messages until its status is `:open` again. The page says so in place of the composer.
+- The tables of Outreach are described in the catalog, so no scope an app can mount has an undescribed table.
+- driftwood counts its cross-tenant tables every ten minutes.
+- Upgrade: step D64 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Changed: the catalog describes every table of the reference apps, and the check is strict
 
 - Chat, the recorded visits, the mailbox scope, the rows of custom objects and the own tables of demo, driftwood and pawchart have descriptions

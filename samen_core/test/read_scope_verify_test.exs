@@ -222,7 +222,7 @@ defmodule SamenCore.ReadScopeVerifyTest do
         assert ci =~ ~r/^mix samen\.verify\.read_scope --max-sanctioned-writes #{writes} --max-sanctioned-raw #{raw}$/m,
                "#{host}/ci.sh must judge writes and raw repo calls (a whole, uncommented line) at the exact measured ceilings"
 
-        assert ci =~ ~r/^mix samen\.verify\.resources$/m, "#{host}/ci.sh must run samen.verify.resources"
+        assert ci =~ ~r/^mix samen\.verify\.resources --role-floors$/m, "#{host}/ci.sh must run samen.verify.resources"
         assert ci =~ ~r/^mix samen\.verify\.adapters$/m, "#{host}/ci.sh must run samen.verify.adapters"
         # demo serves its API from a plain Plug router and has no Phoenix router to judge
         assert host == :demo or ci =~ ~r/^mix samen\.verify\.routes$/m, "#{host}/ci.sh must run samen.verify.routes"

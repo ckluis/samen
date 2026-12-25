@@ -1,0 +1,18 @@
+# SABOTAGE: The table of a new app is written by a viewer.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/templates_parity_test.exs
+# MUST_FAIL: every emitted file is byte-identical to the frozen golden fixture
+diff --git a/samen_core/priv/templates/vertical_ex_api.eex b/samen_core/priv/templates/vertical_ex_api.eex
+index 1d6401cb..9d434672 100644
+--- a/samen_core/priv/templates/vertical_ex_api.eex
++++ b/samen_core/priv/templates/vertical_ex_api.eex
+@@ -163,7 +163,6 @@ defmodule <%= module %>.Vertical.Record do
+     end
+ 
+     policy action_type([:create, :update, :destroy]) do
+-      forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
+       authorize_if(Samen.Policy.OrgScope)
+     end
+ 

@@ -129,7 +129,7 @@ defmodule Samen.RevealProbeAuthzTest do
         assert src =~ "run({Samen.Reveal.GrantProbe, label: :secret})", "#{name} lost the shared probe"
         refute src =~ "actor_id", "#{name} takes an actor_id"
         refute src =~ "grant_checker()", "#{name} carries its own probe"
-        assert src =~ ~r/policy action\(:reveal_<%= abbrev %>\) do\s+authorize_if\(actor_present\(\)\)/, "#{name}: reveal policy is not actor_present()"
+        assert src =~ ~r/policy action\(:reveal_<%= abbrev %>\) do\s+forbid_unless\(\{Samen\.Policy\.RoleAtLeast, role: :member\}\)\s+authorize_if\(actor_present\(\)\)/, "#{name}: the reveal policy does not ask for a member who is present"
       end
     end
   end
@@ -183,6 +183,17 @@ defmodule Samen.RevealProbeAuthzTest do
 
       assert [{:reveal_x, "takes the arguments [:subject_id, :as]" <> _}] =
                ProbeGuard.violations([:reveal_x], [clean_action(arguments: [%{name: :subject_id}, %{name: :as}])], [gate()])
+    end
+
+    test "the gate may ask for a role first; a role alone, another check before it, or a role that authorizes is no gate" do
+      role = {Samen.Policy.RoleAtLeast, [role: :member]}
+      checks = fn list -> struct(Ash.Policy.Policy, condition: [{Ash.Policy.Check.Action, [action: [:reveal_x]]}], policies: for({type, check} <- list, do: %{type: type, check: check})) end
+      found = fn list -> ProbeGuard.violations([:reveal_x], [clean_action()], [checks.(list)]) end
+
+      assert [] = found.(forbid_unless: role, authorize_if: @present)
+      assert [{:reveal_x, "has no `policy action(:reveal_x)`" <> _}] = found.(forbid_unless: role)
+      assert [{:reveal_x, "has no `policy action(:reveal_x)`" <> _}] = found.(forbid_unless: @always, authorize_if: @present)
+      assert [{:reveal_x, "has no `policy action(:reveal_x)`" <> _} | _] = found.(authorize_if: role, authorize_if: @present)
     end
 
     test "a bypass or policy_group that can reach the action is refused; the AshOban bypass is allow-listed" do

@@ -1,0 +1,21 @@
+# SABOTAGE: A person dispatches without the compliance check.
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/host_roles_test.exs
+# MUST_FAIL: no actor runs the dispatch without the compliance check
+diff --git a/driftwood/lib/driftwood/freight.ex b/driftwood/lib/driftwood/freight.ex
+index 4f6258ba..6ca67aec 100644
+--- a/driftwood/lib/driftwood/freight.ex
++++ b/driftwood/lib/driftwood/freight.ex
+@@ -441,10 +441,6 @@ defmodule Driftwood.Freight.DispatchEvent do
+ 
+   policies do
+     # The create without the compliance check is a control for the tests, which run it with `authorize?: false`.
+-    policy action(:create_ungated) do
+-      forbid_if(always())
+-    end
+-
+     policy action_type(:read) do
+       forbid_unless({Samen.Policy.RoleAtLeast, role: :viewer})
+       authorize_if(Samen.Policy.OrgScope)

@@ -1,0 +1,19 @@
+# SABOTAGE: A conversation that was opened again takes no messages.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/chat_catalog_behaviour_test.exs
+# MUST_FAIL: a closed conversation takes no messages until it is opened again, and the status is open by default
+diff --git a/samen_web/lib/samen/scopes/chat/open_thread.ex b/samen_web/lib/samen/scopes/chat/open_thread.ex
+index 43c0ec16..c79a2d2d 100644
+--- a/samen_web/lib/samen/scopes/chat/open_thread.ex
++++ b/samen_web/lib/samen/scopes/chat/open_thread.ex
+@@ -37,7 +37,7 @@ defmodule Samen.Scopes.Chat.OpenThread do
+     sql = "SELECT #{column.(:status)} FROM #{AshPostgres.DataLayer.Info.table(thread)} WHERE #{column.(:id)} = $1 FOR SHARE"
+ 
+     case repo.query!(sql, [Ecto.UUID.dump!(Ash.Changeset.get_attribute(changeset, :thread_id))]).rows do
+-      [[status]] -> status == "closed"
++      [[status]] -> is_binary(status)
+       [] -> false
+     end
+   end

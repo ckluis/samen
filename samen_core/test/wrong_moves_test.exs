@@ -36,6 +36,8 @@ defmodule SamenCore.WrongMovesTest do
 
     resources do
       resource(SamenCore.WrongMovesTest.Plain)
+      resource(SamenCore.WrongMovesTest.Floored)
+      resource(SamenCore.WrongMovesTest.ViewerWrites)
       resource(SamenCore.WrongMovesTest.Served)
       resource(SamenCore.WrongMovesTest.ServedAndScoped)
       resource(SamenCore.WrongMovesTest.NoPolicies)
@@ -190,6 +192,25 @@ defmodule SamenCore.WrongMovesTest do
              authorize_if(Samen.Policy.OrgScope)
            end
          end},
+        {:Floored, [],
+         quote do
+           policy action_type(:read) do
+             forbid_unless({Samen.Policy.RoleAtLeast, role: :viewer})
+             authorize_if(Samen.Policy.OrgScope)
+           end
+
+           policy action_type([:create, :destroy]) do
+             forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
+             authorize_if(Samen.Policy.OrgScope)
+           end
+         end},
+        {:ViewerWrites, [],
+         quote do
+           policy always() do
+             forbid_unless({Samen.Policy.RoleAtLeast, role: :viewer})
+             authorize_if(Samen.Policy.OrgScope)
+           end
+         end},
         {:Scoped, [],
          quote do
            policy always() do
@@ -232,7 +253,7 @@ defmodule SamenCore.WrongMovesTest do
 
   alias __MODULE__.{JobOnly, OpenForNothing, OpenOnPurpose, OpenWithoutReason}
   alias __MODULE__.{EitherOr, NoPolicies, OpenBypass, OwnCheck, ReadsOnly, Scoped, Served, ServedAndScoped}
-  alias __MODULE__.{SometimesScoped, Unscoped}
+  alias __MODULE__.{Floored, SometimesScoped, Unscoped, ViewerWrites}
 
   defp report(resources, exceptions \\ %{}),
     do: ResourceGovernance.report(List.wrap(resources), [Domain, SameOrgFkFixture], exceptions)
@@ -465,6 +486,41 @@ defmodule SamenCore.WrongMovesTest do
       assert v =~ "is no resource of this app"
       assert [v] = report(SameOrgFkFixture.Parent, %{SameOrgFkFixture.Parent => "why"}).violations
       assert v =~ "has no problem any more"
+    end
+
+    test "an action that needs no role is named with the role to ask for; CONTROL: a resource that asks for it has none" do
+      assert [write, read] = ResourceGovernance.role_problems(OwnCheck)
+      assert write =~ ~r/lower role than member may run :(create, :destroy|destroy, :create) /
+      assert write =~ "forbid_unless {Samen.Policy.RoleAtLeast, role: :member}"
+      assert write =~ "open_writes("
+      assert read =~ "a lower role than viewer may run :read "
+      assert read =~ "open_reads(read:"
+
+      assert [only_writes] = ResourceGovernance.role_problems(ViewerWrites)
+      assert only_writes =~ "a lower role than member may run"
+      assert ResourceGovernance.role_problems(Floored) == []
+    end
+
+    test "an action nobody may run, one open with a reason, and a resource without an organisation or policies are not asked for a role" do
+      assert [write] = ResourceGovernance.role_problems(JobOnly)
+      refute write =~ ":read"
+      assert [write] = ResourceGovernance.role_problems(OpenOnPurpose)
+      refute write =~ ":read"
+      assert ResourceGovernance.role_problems(Plain) == []
+    end
+
+    test "an action that reveals a protected field asks for a member; a generic action that reveals none is not judged" do
+      found = ResourceGovernance.role_problems(SamenCore.Support.RevealDomain.RevealPerson)
+      assert Enum.any?(found, &(&1 =~ "lower role than member" and &1 =~ ":reveal_email"))
+      refute Enum.any?(ResourceGovernance.role_problems(OwnCheck), &(&1 =~ ":count_all"))
+    end
+
+    test "the findings about roles are printed, and fail with --role-floors" do
+      assert [found | _] = found_all = ResourcesTask.role_findings([OwnCheck, Floored])
+      assert found =~ "WrongMovesTest.OwnCheck: a lower role than member"
+      assert length(found_all) == 2
+      assert ResourcesTask.judged(found_all, []) == {[], found_all}
+      assert ResourcesTask.judged(found_all, role_floors: true) == {found_all, []}
     end
 
     test "the task finds the resources among an app's modules, and says so when a module does not load" do

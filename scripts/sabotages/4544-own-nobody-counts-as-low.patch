@@ -1,0 +1,19 @@
+# SABOTAGE: An action nobody may run is reported as open.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/wrong_moves_test.exs
+# MUST_FAIL: an action nobody may run, one open with a reason, and a resource without an organisation or policies are not asked for a role
+diff --git a/samen_core/lib/samen/resource_governance.ex b/samen_core/lib/samen/resource_governance.ex
+index add7113a..115d6592 100644
+--- a/samen_core/lib/samen/resource_governance.ex
++++ b/samen_core/lib/samen/resource_governance.ex
+@@ -168,7 +168,7 @@ defmodule Samen.ResourceGovernance do
+ 
+   # `:nobody` is stricter than every role, `:any` lower than every role
+   defp below?(_floor, nil), do: false
+-  defp below?(:nobody, _needs), do: false
++  defp below?(:nobody, _needs), do: true
+   defp below?(:any, _needs), do: true
+   defp below?(floor, needs), do: not Samen.Scope.Role.at_least?(floor, needs)
+ 

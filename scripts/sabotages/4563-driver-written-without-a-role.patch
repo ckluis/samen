@@ -1,0 +1,18 @@
+# SABOTAGE: A driver of driftwood is written by an actor without a role.
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/host_roles_test.exs
+# MUST_FAIL: every own record of the app asks for a viewer to read and a member to write; RED: an actor without a role gets nothing
+diff --git a/driftwood/lib/driftwood/freight.ex b/driftwood/lib/driftwood/freight.ex
+index 4f6258ba..9a8d2f91 100644
+--- a/driftwood/lib/driftwood/freight.ex
++++ b/driftwood/lib/driftwood/freight.ex
+@@ -214,7 +214,6 @@ defmodule Driftwood.Freight.Driver do
+     end
+ 
+     policy action_type([:create, :update, :destroy]) do
+-      forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
+       authorize_if(Samen.Policy.OrgScope)
+     end
+ 

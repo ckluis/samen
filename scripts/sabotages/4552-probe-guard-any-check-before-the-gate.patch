@@ -1,0 +1,19 @@
+# SABOTAGE: A reveal policy may start with any check.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/reveal_probe_authz_test.exs
+# MUST_FAIL: the gate may ask for a role first; a role alone, another check before it, or a role that authorizes is no gate
+diff --git a/samen_core/lib/samen/reveal/probe_guard.ex b/samen_core/lib/samen/reveal/probe_guard.ex
+index bb87af4e..37e36e07 100644
+--- a/samen_core/lib/samen/reveal/probe_guard.ex
++++ b/samen_core/lib/samen/reveal/probe_guard.ex
+@@ -128,7 +128,7 @@ defmodule Samen.Reveal.ProbeGuard do
+ 
+   # The one required policy: named for this action, and its only check is `authorize_if(actor_present())`, after the role
+   # it asks for when it asks for one.
+-  defp gate?(%{policies: [%{type: :forbid_unless, check: {Samen.Policy.RoleAtLeast, _opts}}, last]} = policy, name),
++  defp gate?(%{policies: [%{type: :forbid_unless, check: {_check, _opts}}, last]} = policy, name),
+     do: gate?(%{policy | policies: [last]}, name)
+ 
+   defp gate?(%{policies: [%{type: :authorize_if, check: check}]} = policy, name) do

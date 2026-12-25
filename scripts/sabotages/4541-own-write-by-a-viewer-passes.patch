@@ -1,0 +1,19 @@
+# SABOTAGE: The gate is content with a viewer who writes.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/wrong_moves_test.exs
+# MUST_FAIL: an action that needs no role is named with the role to ask for; CONTROL: a resource that asks for it has none
+diff --git a/samen_core/lib/samen/resource_governance.ex b/samen_core/lib/samen/resource_governance.ex
+index add7113a..986e6820 100644
+--- a/samen_core/lib/samen/resource_governance.ex
++++ b/samen_core/lib/samen/resource_governance.ex
+@@ -163,7 +163,7 @@ defmodule Samen.ResourceGovernance do
+   end
+ 
+   defp needed(_resource, _name, :read), do: :viewer
+-  defp needed(_resource, _name, type) when type in @writes, do: :member
++  defp needed(_resource, _name, type) when type in @writes, do: :viewer
+   defp needed(resource, name, :action), do: if(Samen.Pii.Info.reveal_action?(resource, name), do: :member)
+ 
+   # `:nobody` is stricter than every role, `:any` lower than every role
