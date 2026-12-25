@@ -1,0 +1,20 @@
+# SABOTAGE: A send into a closed conversation is answered without the reason.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/tenant_role_chat_test.exs
+# MUST_FAIL: a closed conversation says so and offers no composer; a send from a page still open is answered with that sentence
+diff --git a/samen_web/lib/samen/web/chat/thread_live.ex b/samen_web/lib/samen/web/chat/thread_live.ex
+index b07182c0..79e18692 100644
+--- a/samen_web/lib/samen/web/chat/thread_live.ex
++++ b/samen_web/lib/samen/web/chat/thread_live.ex
+@@ -298,9 +298,6 @@ defmodule Samen.Web.Chat.ThreadLive do
+             operator_plane?(socket.assigns.samen_mount) ->
+               "Operator sessions can't post chat messages (the conversation is masked to you), so your message wasn't sent."
+ 
+-            OpenThread.refused?(error) ->
+-              OpenThread.message()
+-
+             true ->
+               "Your message wasn't sent. Nothing was posted — check it and try again."
+           end

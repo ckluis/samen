@@ -1,0 +1,19 @@
+# SABOTAGE: Two survey links may have the same digest
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v05_test.exs
+# MUST_FAIL: one row for each survey link: a second one with the same digest is refused by the database; CONTROL: another digest is not
+diff --git a/samen_core/lib/samen/schema/v05.ex b/samen_core/lib/samen/schema/v05.ex
+index 0a100a03..d4ced7f3 100644
+--- a/samen_core/lib/samen/schema/v05.ex
++++ b/samen_core/lib/samen/schema/v05.ex
+@@ -159,7 +159,7 @@ defmodule Samen.Schema.V05 do
+       {:message, ~w(org_id inserted_at id), "org_inserted_at_id_idx", late: true},
+       {:macro, ~w(org_id id), "org_id_idx", late: true},
+       {:csat, ~w(org_id id), "org_id_idx", late: true},
+-      {:csat_survey_token, ~w(token_digest), "token_digest_uidx", unique: true, also: "digest_idx"}
++      {:csat_survey_token, ~w(token_digest), "token_digest_uidx", also: "digest_idx"}
+     ]
+   ]
+ 

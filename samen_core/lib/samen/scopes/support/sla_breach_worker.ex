@@ -41,8 +41,8 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
   plane action, and the SQL it issues is dead simple (no policy evaluation needed —
   this is a system actor with explicit `authorize?: false` semantics baked in).
 
-  The table name and column prefix are derived from the configured abbrev (or the
-  default `stk`). This is the same convention `Samen.Migration.catalog_sync/1` uses.
+  The table name and column prefix are the ones of the suite Support, in an app that lists
+  it, and are otherwise derived from the configured abbrev (or the default `stk`). This is the same convention `Samen.Migration.catalog_sync/1` uses.
 
   ## Configuration
 
@@ -57,7 +57,8 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
       # Required: the repo to use for the breach scan
       config :samen_core, :support_sla_breach_repo, Demo.Repo
 
-      # Optional: the abbrev prefix for the ticket table (default "stk")
+      # Optional: the abbrev prefix for the ticket table (default "stk"). An app that lists
+      # the suite `Samen.Scopes.Support` leaves it out.
       config :samen_core, :support_sla_ticket_abbrev, "stk"
 
   Or pass per-job args:
@@ -116,10 +117,27 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
     end
   end
 
-  # Resolve the ticket table abbrev from args → config → default.
-  defp resolve_abbrev(%{"ticket_abbrev" => abbrev}) when is_binary(abbrev), do: abbrev
-  defp resolve_abbrev(_args) do
-    Application.get_env(:samen_core, :support_sla_ticket_abbrev, @default_abbrev)
+  # The abbrev of the ticket table: what the job says, then the config. An app that lists the suite Support has one ticket table, and
+  # needs neither: a job or a config that names the table which moved into it means that one.
+  defp resolve_abbrev(args) do
+    named = args["ticket_abbrev"] || Application.get_env(:samen_core, :support_sla_ticket_abbrev)
+
+    case suite() do
+      %{prefixes: %{ticket: abbrev}} = entry -> if named in [nil, entry[:merged_prefixes][:ticket]], do: abbrev, else: named
+      nil -> named || @default_abbrev
+    end
+  end
+
+  defp suite, do: Enum.find_value(Samen.Suite.Names.suites(), fn suite -> with %{prefixes: %{ticket: _}} = entry <- suite.__samen_suite__(), do: entry, else: (_ -> nil) end)
+
+  # Whose tickets count: everybody's, and while Support is off (`Samen.Suites`) the operator organisation's alone. The deadline of
+  # another organisation's ticket stays as it is and is found when Support is on again.
+  defp whose(repo, org_col) do
+    cond do
+      Samen.Suites.on?(:support) -> {"", []}
+      operator = Samen.Suites.operator_org_id(repo) -> {"AND #{org_col} = $2::uuid", [Ecto.UUID.dump!(operator)]}
+      true -> {"AND false", []}
+    end
   end
 
   # Query the ticket table and mark breached rows.
@@ -130,6 +148,7 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
     breached_col = "#{abbrev}_breached"
     org_col = "#{abbrev}_org_id"
     now = DateTime.utc_now()
+    {whose, params} = whose(repo, org_col)
 
     # Find tickets past their SLA deadline, not yet flagged. breach_col is
     # selected BOTH as text (the log-message form) and natively (untyped —
@@ -145,9 +164,10 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
       AND #{abbrev}_archived_at IS NULL
       AND (#{abbrev}_status NOT IN ('resolved', 'closed')
            OR COALESCE(#{abbrev}_resolved_at, #{abbrev}_closed_at) > #{breach_col})
+      #{whose}
     """
 
-    case repo.query(query_sql, [now]) do
+    case repo.query(query_sql, [now | params]) do
       {:ok, %{rows: rows}} ->
         Logger.debug("[SlaBreachWorker] found #{length(rows)} breached tickets in #{table}")
 

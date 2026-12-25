@@ -1,0 +1,19 @@
+# SABOTAGE: The catalog says that a closed conversation still takes messages.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/chat_catalog_behaviour_test.exs
+# MUST_FAIL: a closed conversation takes no messages until it is opened again, and the status is open by default
+diff --git a/samen_web/lib/samen/scopes/chat/blueprint.ex b/samen_web/lib/samen/scopes/chat/blueprint.ex
+index e71d11a6..69680d12 100644
+--- a/samen_web/lib/samen/scopes/chat/blueprint.ex
++++ b/samen_web/lib/samen/scopes/chat/blueprint.ex
+@@ -165,7 +165,7 @@ defmodule Samen.Scopes.Chat.Blueprint do
+             public?: true,
+             default: :open,
+             constraints: [one_of: [:open, :closed]],
+-            description: "Whether the conversation is open or closed, open by default. A closed one takes no new messages until it is opened again."
++            description: "Whether the conversation is open or closed, open by default. A closed one still takes messages."
+           )
+ 
+           # The tenant-wide identity disclosure setting, snapshot at create (§5).

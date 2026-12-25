@@ -1,0 +1,19 @@
+# SABOTAGE: the deadlines of every organisation's tickets are worked on while Support is off
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/suites_off_test.exs
+# MUST_FAIL: RED: while Support is off only the operator's tickets are marked late; CONTROL: on again, the organisation's is found
+diff --git a/samen_core/lib/samen/scopes/support/sla_breach_worker.ex b/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
+index a46e90199..9f877255f 100644
+--- a/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
++++ b/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
+@@ -134,7 +134,7 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
+   # another organisation's ticket stays as it is and is found when Support is on again.
+   defp whose(repo, org_col) do
+     cond do
+-      Samen.Suites.on?(:support) -> {"", []}
++      is_atom(repo) -> {"", []}
+       operator = Samen.Suites.operator_org_id(repo) -> {"AND #{org_col} = $2::uuid", [Ecto.UUID.dump!(operator)]}
+       true -> {"AND false", []}
+     end

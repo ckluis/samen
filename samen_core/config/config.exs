@@ -73,6 +73,13 @@ config :samen_core, SamenCore.Support.MovedSuites.Billing,
     payment: "pmy", usage: "pmu", entitlement: "pme", subscription_event: "pmv", usage_event: "pmx"
   ]
 
+# Support itself, in the same app.
+config :samen_core, SamenCore.Support.MovedSuites.Support,
+  adopted_from: PawChart.Support,
+  prefixes: [ticket: "vsa", conversation: "vsb", message: "vsc", agent: "vsd", sla: "vse", macro: "vsf", csat: "vsg", csat_survey_token: "psc"],
+  merged_from: PawChart.Operator,
+  merged_prefixes: [ticket: "pqk", conversation: "pqc", message: "pqm", agent: "pqg", sla: "pql", macro: "pqn", csat: "pqs", csat_survey_token: "pqo"]
+
 # ADR-058 §6: the operator's fields of the kernel's fixture CRM (test/support/crm_scope_fixture.ex), written the way an operator
 # writes them. Their columns are in priv/test_repo/migrations/20261223100000_operator_fields.exs.
 config :samen_core, :operator_fields, %{

@@ -71,6 +71,7 @@ Jobs are not kept waiting instead. Oban would wake them again and again, and on 
 | A campaign that is being sent | its job ends, the recipients not reached stay queued | a person presses Continue; nobody gets the email twice |
 | A single email of Marketing or Outreach | its row ends as refused with the reason `suite_off`: nothing would look for it later | it is sent again by hand |
 | A step of a workflow | the run is held | a person releases it |
+| The deadline of a ticket | only the operator organisation's tickets are marked late; built | the others are found by the next run |
 
 ## 7. What stays
 
@@ -79,7 +80,7 @@ Jobs are not kept waiting instead. Oban would wake them again and again, and on 
 
 ## 8. Not built yet
 
-- D11: these workers do not ask yet, and neither do the other calls marked `wire`. Tested is what the first row rests on: a campaign whose job was cancelled between two steps goes on where it stood.
+- The first three rows of D11: these workers do not ask yet, and neither do the other calls marked `wire`. Tested is what the first row rests on: a campaign whose job was cancelled between two steps goes on where it stood.
 - The doors: pages and their addresses (404), menus, search, links, the paths of the API, OpenAPI, tools, agents, event types.
 - The verifier for the doors, the probe that switches each suite off in one build, the line in a new app, the steps of the upgrade guide.
 

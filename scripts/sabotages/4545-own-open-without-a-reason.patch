@@ -1,0 +1,19 @@
+# SABOTAGE: An empty reason excuses an open action.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_write_rights_test.exs
+# MUST_FAIL: the gate for an app's own resource takes the reason it gives, and names one that is not needed
+diff --git a/samen_core/lib/samen/resource_governance.ex b/samen_core/lib/samen/resource_governance.ex
+index add7113a..35a74726 100644
+--- a/samen_core/lib/samen/resource_governance.ex
++++ b/samen_core/lib/samen/resource_governance.ex
+@@ -144,7 +144,7 @@ defmodule Samen.ResourceGovernance do
+       writes = Samen.Info.open_writes(resource)
+       too_low = for {name, type, floor} <- Rights.table(resource), name not in excused, needs = needed(resource, name, type), below?(floor, needs), do: {name, type, needs}
+ 
+-      for({name, type, needs} <- too_low, not reason?(if(type in @writes, do: writes[name], else: reads[name])), do: {needs, name})
++      for({name, type, needs} <- too_low, is_nil(if(type in @writes, do: writes[name], else: reads[name])), do: {needs, name})
+       |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+       |> Enum.map(fn {needs, names} ->
+         "a lower role than #{needs} may run #{Enum.map_join(names, ", ", &inspect/1)} — put `forbid_unless {Samen.Policy.RoleAtLeast, role: #{inspect(needs)}}` " <>

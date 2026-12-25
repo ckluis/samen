@@ -1,0 +1,18 @@
+# SABOTAGE: A patient of pawchart is read by an actor without a role.
+#
+# Flips the named test(s).
+# APP: pawchart
+# TEST_FILES: test/host_roles_test.exs
+# MUST_FAIL: every own record of the app asks for a viewer to read and a member to write; RED: an actor without a role gets nothing
+diff --git a/pawchart/lib/pawchart/clinic.ex b/pawchart/lib/pawchart/clinic.ex
+index fc7a43f1..2659dc15 100644
+--- a/pawchart/lib/pawchart/clinic.ex
++++ b/pawchart/lib/pawchart/clinic.ex
+@@ -93,7 +93,6 @@ defmodule PawChart.Clinic.Patient do
+ 
+   policies do
+     policy action_type(:read) do
+-      forbid_unless({Samen.Policy.RoleAtLeast, role: :viewer})
+       authorize_if(Samen.Policy.OrgScope)
+     end
+ 

@@ -1,0 +1,18 @@
+# SABOTAGE: A table of the aggregate actor reads as open to every person.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_write_rights_test.exs
+# MUST_FAIL: a rule about one role is no floor for the others, and what only the aggregate actor may read is read by no person
+diff --git a/samen_core/lib/samen/policy/rights.ex b/samen_core/lib/samen/policy/rights.ex
+index fc72ef34a..a4e3cbc4a 100644
+--- a/samen_core/lib/samen/policy/rights.ex
++++ b/samen_core/lib/samen/policy/rights.ex
+@@ -23,7 +23,6 @@ defmodule Samen.Policy.Rights do
+     Samen.Policy.OperatorFieldRefused,
+     Samen.Policy.OperatorConsoleWrite,
+     Samen.Policy.SuiteOff,
+-    Samen.Policy.AggregateActorOnly,
+     AshOban.Checks.AshObanInteraction,
+     Ash.Policy.Check.SignalIn
+   ]

@@ -92,7 +92,13 @@ defmodule PawChart.Clinic.Patient do
   end
 
   policies do
-    policy action_type([:read, :create, :update, :destroy]) do
+    policy action_type(:read) do
+      forbid_unless({Samen.Policy.RoleAtLeast, role: :viewer})
+      authorize_if(Samen.Policy.OrgScope)
+    end
+
+    policy action_type([:create, :update, :destroy]) do
+      forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
       authorize_if(Samen.Policy.OrgScope)
     end
   end
@@ -205,11 +211,18 @@ defmodule PawChart.Clinic.Pet do
   end
 
   policies do
-    policy action_type([:read, :create, :update, :destroy]) do
+    policy action_type(:read) do
+      forbid_unless({Samen.Policy.RoleAtLeast, role: :viewer})
+      authorize_if(Samen.Policy.OrgScope)
+    end
+
+    policy action_type([:create, :update, :destroy]) do
+      forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
       authorize_if(Samen.Policy.OrgScope)
     end
 
     policy action(:reveal_pet) do
+      forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
       authorize_if(actor_present())
     end
   end

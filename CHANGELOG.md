@@ -37,6 +37,24 @@ All notable changes to Samen are recorded here. The format follows
 - A table of the app with a prefix of the framework gets another abbrev: `--leave-out` leaves its row out, and step D85 has the migration.
 - **Upgrade:** step D85 of the upgrade guide, done as step A4. The database changes only for such a table.
 
+### Changed: a new app has no Billing, Support or operator module of its own
+
+- `mix samen.gen.app` lists `Samen.Scopes.Billing` and `Samen.Scopes.Support` beside the framework's other domains, and the router names the framework's domains. `lib/<app>/billing.ex`, `lib/<app>/operator.ex` and their migrations are gone; an app reserves two abbrevs, its aggregate's and its resource's.
+- What the app's own company sells and answers for is in the rows of the operator organisation. The pages with which an organisation bills its own customers are off, and `--modules billing` or one line in the router turns them on.
+- The health panel of a CRM page finds the framework's Billing and Support in an app that has no module of its own for them.
+- An app generated earlier does not change.
+
+### Added: Support as a domain of the framework, and once in an app
+
+- `Samen.Scopes.Support` is a suite (ADR-058): an app lists it in the place of its own mount and keeps its tables, their names and their rows. Version 5 of the framework's schema takes them over.
+- An app that had a second desk for its operator has one set of tables afterwards, and the operator's desk is in it as the rows of the operator organisation. It is done with the app stopped, and `down`
+  gives the operator its own tables again, with what was written since. The router goes on naming the former namespaces.
+- `Samen.Scopes.Support.SlaBreachWorker` finds the ticket table of the suite without config, and one run looks at the tickets of every organisation and of the operator.
+- `Samen.ObjectKey.same/1` gives every key under which rows about a record may be filed. Tags are found and taken off by all of them, so those of the operator's tickets stay with their ticket.
+- The app consolidates the listeners of the archive signals, those of the framework's tickets with its own; samen_core and samen_web build none.
+- driftwood and pawchart have Support once, demo uses the framework's on the tables it had.
+- **Upgrade:** a choice; mounts of an app's own go on working. Steps D81 and D82 of the upgrade guide, together with Billing or after it.
+
 ### Added: Billing as a domain of the framework, and once in an app
 
 - `Samen.Scopes.Billing` is a suite (ADR-058): an app lists it in the place of its own mount and keeps its tables, their names and their rows. Version 4 of the framework's schema takes them over.
@@ -84,6 +102,30 @@ All notable changes to Samen are recorded here. The format follows
 - `/crm/sequences` has a search by name or email address above "Enroll contact", and the contact is chosen from what it finds: at most 20, of the organization, without archived ones. The search runs when the person asks. Names are encrypted, so it opens a bounded number of contacts a time and offers to look further.
 - `Samen.Web.CRM.Reads.find_contacts_result/4` is that search. An operator gets masked names and finds nobody by them.
 
+### Changed: an app's own records ask for a role, and a closed conversation takes no messages
+
+- The own tables of demo, driftwood and pawchart ask for the roles the framework's tables ask for: a viewer reads, a member writes, and a reveal needs a
+  member with a grant. Organizations and memberships of demo are written by an admin. `mix samen.gen.app`, `mix samen.gen.resource` and
+  `mix samen.gen.field` write the same rules.
+- `mix samen.verify.resources` names each action of an app's own tables that a lower role, or an actor without one, may run. It prints them; with
+  `--role-floors` it fails on them, and the gate of a new app passes the flag. An action that is open on purpose says why:
+  `samen do open_writes(...) end` or `open_reads(...)`.
+- The policy of a reveal action may ask for a role (`forbid_unless {Samen.Policy.RoleAtLeast, role: :member}`) before `authorize_if actor_present()`.
+- A closed conversation takes no messages until its status is `:open` again. The page says so in place of the composer.
+- The tables of Outreach are described in the catalog, so no scope an app can mount has an undescribed table.
+- driftwood counts its cross-tenant tables every ten minutes.
+- Upgrade: step D64 of `docs/upgrade/from-v0.1.0.md`.
+
+### Changed: the catalog describes every table of the reference apps, and the check is strict
+
+- Chat, the recorded visits, the mailbox scope, the rows of custom objects and the own tables of demo, driftwood and pawchart have descriptions
+  now. They say, for example, whose real names support sees in a conversation, which dates stop a dispatch, how a settlement is worked out, and when a
+  number of the operator's dashboards is withheld.
+- demo, driftwood and pawchart have no `catalog_meaning.baseline` any more: `mix samen.verify.catalog_meaning` fails on every table or field
+  without a description. A new app starts the same way, and `mix samen.gen.app` stops when something in it is not described.
+- `mix samen.verify.catalog_meaning --shrink` removes the file when no entry is left, and `--init` writes none when there is nothing to list. The ratchet test
+  refuses a file that comes back.
+- Upgrade: step D70 of `docs/upgrade/from-v0.1.0.md`.
 ### Changed: the allocator gives an app no name of the framework
 
 - `mix samen.abbrev.reserve` and the generators refuse an app three kinds of abbrev: a prefix of the framework's own tables (`aud`, `tnt` and 32 others, now listed under `kernel` in `samen_core/priv/samen/reserved_abbrevs.json`), the default of a framework suite, and every abbrev that starts with `q`, which are kept for tables of later releases (ADR-062).
@@ -136,17 +178,6 @@ All notable changes to Samen are recorded here. The format follows
 
 - `Samen.Scopes.Marketing.SendWorker` takes the row before it calls the provider (`Samen.Delivery.Claim`), reads the lists and the consent again at that moment, and sends an email at most once. A refused or failed email has its reason on the row and is not tried again; one without a configured provider is blocked and goes when there is one.
 - `Samen.Web.Marketing.Reads.enqueue_send/3` writes the row and its job in one transaction, and answers `{:error, :not_queued}` without either when the job cannot be written.
-
-### Changed: the catalog describes every table of the reference apps, and the check is strict
-
-- Chat, the recorded visits, the mailbox scope, the rows of custom objects and the own tables of demo, driftwood and pawchart have descriptions
-  now. They say, for example, whose real names support sees in a conversation, which dates stop a dispatch, how a settlement is worked out, and when a
-  number of the operator's dashboards is withheld.
-- demo, driftwood and pawchart have no `catalog_meaning.baseline` any more: `mix samen.verify.catalog_meaning` fails on every table or field
-  without a description. A new app starts the same way, and `mix samen.gen.app` stops when something in it is not described.
-- `mix samen.verify.catalog_meaning --shrink` removes the file when no entry is left, and `--init` writes none when there is nothing to list. The ratchet test
-  refuses a file that comes back.
-- Upgrade: step D70 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Added: a rehearsal of the upgrade
 

@@ -1,14 +1,14 @@
 defmodule Driftwood.SuitesOffTest do
   @moduledoc """
-  Billing switched off for the whole app (`config :samen_core, Samen.Suites`, ADR-059 §4), on the real router and the real rows: the operator's
-  console is the same page for page, an organisation is refused its own billing, and the rows stay.
+  Billing and Support switched off for the whole app (`config :samen_core, Samen.Suites`, ADR-059 §4), on the real router and the real rows: the operator's
+  console is the same page for page, an organisation is refused its own rows, and the rows stay.
   """
   use Driftwood.DataCase, async: false
 
   import Phoenix.ConnTest
 
   alias Driftwood.Repo
-  alias Samen.Scopes.Billing
+  alias Samen.Scopes.{Billing, Support}
 
   @endpoint DriftwoodWeb.Endpoint
   @operator Application.compile_env!(:driftwood, :operator_org_id)
@@ -54,8 +54,29 @@ defmodule Driftwood.SuitesOffTest do
     assert before["/operator/billing"] =~ ~r/\$[1-9]/
     assert page("/operator/billing") == before["/operator/billing"]
 
-    off!([:billing])
-    for path <- pages, do: assert(page(path) == before[path], "#{path} is another page while Billing is off")
+    for ids <- [[:billing], [:support], [:billing, :support]] do
+      off!(ids)
+      for path <- pages, do: assert(page(path) == before[path], "#{path} is another page while #{inspect(ids)} is off")
+    end
+  end
+
+  test "RED: an organisation is refused its own tickets while Support is off, the operator's desk goes on; CONTROL: on again, the ticket is as it was" do
+    org = Ash.UUID.generate()
+    ticket = fn who, subject -> Support.Ticket |> Ash.Changeset.for_create(:create, %{org_id: who, subject: subject}, authorize?: false) |> Ash.create!(authorize?: false) end
+    %{id: id} = ticket.(org, "a tenant's")
+    %{id: desk} = ticket.(@operator, "the operator's")
+    read = fn who, id -> Support.Ticket |> Ash.Query.for_read(:read, %{}, actor: actor(who)) |> Ash.Query.filter_input(%{id: id}) |> Ash.read() end
+    assert {:ok, [%{id: ^id}]} = read.(org, id)
+
+    off!([:support])
+    assert {:error, %Ash.Error.Forbidden{}} = read.(org, id)
+    assert {:error, %Ash.Error.Forbidden{}} = Support.Ticket |> Ash.Changeset.for_create(:create, %{org_id: org, subject: "x"}, actor: actor(org)) |> Ash.create()
+    assert {:ok, [%{id: ^desk}]} = read.(@operator, desk)
+    # an operator who looks into the tenant has the tenant's organisation
+    assert {:error, %Ash.Error.Forbidden{}} = Ash.read(Support.Ticket, actor: %{actor(org) | kind: :operator, plane: :operator})
+
+    on!()
+    assert {:ok, [%{id: ^id}]} = read.(org, id)
   end
 
   test "RED: an organisation is refused its own billing; CONTROL: it reads it when Billing is on, and the row was never touched" do
@@ -72,6 +93,29 @@ defmodule Driftwood.SuitesOffTest do
 
     on!()
     assert {:ok, [%{name: "Gold"}]} = read.(org)
+  end
+
+  test "RED: while Support is off only the operator's tickets are marked late; CONTROL: on again, the organisation's is found" do
+    org = Ash.UUID.generate()
+    ticket = Samen.Scopes.Support.__samen_suite__().prefixes.ticket
+    late = DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second)
+
+    [tenant, desk] =
+      for who <- [org, @operator] do
+        row = Support.Ticket |> Ash.Changeset.for_create(:create, %{org_id: who, subject: "s"}, authorize?: false) |> Ash.create!(authorize?: false)
+        Repo.query!("UPDATE #{ticket}_ticket SET #{ticket}_sla_breach_at = $1 WHERE #{ticket}_id = $2", [late, Ecto.UUID.dump!(row.id)])
+        row
+      end
+
+    late? = fn %{id: id} -> Repo.query!("SELECT #{ticket}_breached FROM #{ticket}_ticket WHERE #{ticket}_id = $1", [Ecto.UUID.dump!(id)]).rows == [[true]] end
+    run = fn -> assert :ok = Support.SlaBreachWorker.perform(%Oban.Job{args: %{"repo" => "Driftwood.Repo"}}) end
+
+    off!([:support])
+    run.()
+    assert {late?.(tenant), late?.(desk)} == {false, true}
+    on!()
+    run.()
+    assert late?.(tenant)
   end
 
   test "RED: a manual entry, which passes no policy, is refused to the organisation; the operator's own goes on" do

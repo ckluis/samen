@@ -1,0 +1,19 @@
+# SABOTAGE: A table that has its index under the other name is taken with a plain one
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/support_move_test.exs
+# MUST_FAIL: RED: a table of survey links with only the plain index on the digest; CONTROL: with the unique one it moves
+diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
+index 9075b66fe..fa1847692 100644
+--- a/samen_core/lib/samen/schema/suite_move.ex
++++ b/samen_core/lib/samen/schema/suite_move.ex
+@@ -181,7 +181,7 @@ defmodule Samen.Schema.SuiteMove do
+       if found == [[other]] do
+         update_in(shape, [table, "indexes"], fn indexes ->
+           {definition, rest} = Map.pop!(indexes, name)
+-          Map.put(rest, other, String.replace(definition, name, other))
++          Map.put(rest, other, definition |> String.replace(name, other) |> String.replace("CREATE UNIQUE ", "CREATE "))
+         end)
+       else
+         shape

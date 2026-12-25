@@ -1,0 +1,19 @@
+# SABOTAGE: The scan of the deadlines goes to the operator table that is gone
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/support_move_test.exs
+# MUST_FAIL: a job, or a config, that names the operator's former table means the one there is; CONTROL: before the move it scans that table only
+diff --git a/samen_core/lib/samen/scopes/support/sla_breach_worker.ex b/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
+index c6091958..0067c323 100644
+--- a/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
++++ b/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
+@@ -123,7 +123,7 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
+     named = args["ticket_abbrev"] || Application.get_env(:samen_core, :support_sla_ticket_abbrev)
+ 
+     case suite() do
+-      %{prefixes: %{ticket: abbrev}} = entry -> if named in [nil, entry[:merged_prefixes][:ticket]], do: abbrev, else: named
++      %{prefixes: %{ticket: abbrev}} = entry -> if named in [nil, entry[:no_such_prefixes][:ticket]], do: abbrev, else: named
+       nil -> named || @default_abbrev
+     end
+   end

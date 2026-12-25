@@ -16,6 +16,7 @@ defmodule Samen.Reveal.GrantProbe do
       end
 
       policy action(:reveal_x) do
+        forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
         authorize_if(actor_present())
       end
 

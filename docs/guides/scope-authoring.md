@@ -104,7 +104,13 @@ authorizer and the org-scope `FilterCheck`:
 use Samen.Resource, ..., authorizers: [Ash.Policy.Authorizer], abbrev: "abc"
 
 policies do
-  policy action_type([:read, :create, :update, :destroy]) do
+  policy action_type(:read) do
+    forbid_unless {Samen.Policy.RoleAtLeast, role: :viewer}
+    authorize_if Samen.Policy.OrgScope
+  end
+
+  policy action_type([:create, :update, :destroy]) do
+    forbid_unless {Samen.Policy.RoleAtLeast, role: :member}
     authorize_if Samen.Policy.OrgScope
   end
 end
@@ -113,6 +119,8 @@ end
 `Samen.Policy.OrgScope` is a `FilterCheck`: on a read it narrows to `org_id == actor.org_id`
 (foreign-org rows are **invisible**, not merely forbidden — the correct multi-tenant semantic);
 on a write it authorizes only same-org rows. An org-less actor matches **no rows** (fail closed).
+The role comes first: `mix samen.verify.resources --role-floors` fails on an action of an app's own table that somebody
+below a viewer may read with, or somebody below a member may write with.
 
 - The **org anchor itself** (a resource that IS the tenant, e.g. `Identity.Org`) is org-LESS —
   it has no foreign `org_id`. Use `Samen.Policy.OrgIsSelf` (filters `id == actor.org_id`) instead,
@@ -203,7 +211,7 @@ end
   (the `Samen.Type.VaultField` type); plaintext only via the declared `reveal` action **under a
   grant**. The reveal action is a generic probe whose `run` is `{Samen.Reveal.GrantProbe, label: :field}`
   (the grant checker, default deny, asked for the actor that RUNS the action) with the policy
-  `authorize_if(actor_present())`. It takes only `subject_id`: an `actor_id`-style argument, or
+  `forbid_unless({Samen.Policy.RoleAtLeast, role: :member})`, then `authorize_if(actor_present())`. It takes only `subject_id`: an `actor_id`-style argument, or
   `authorize_if(always())`, fails the build (`Samen.Reveal.ProbeGuard`, in `Samen.Transformers.RevealActions`).
 - Once you declare the `pii do` block + run the migration, the `no_plaintext_pii`, `pii_reads`,
   `pii_classify`, `vault_declared`, and `vault_declared_parity` verifiers enforce the
@@ -263,7 +271,7 @@ end
   may not equal another table's label, humanized resource name, table name or synonym; a FIELD synonym may not equal another
   table's label or synonym. Within one resource a synonym is unique (case-insensitive across the table's and every field's)
   and never another field's logical name or label. Each is 1-40 characters. `mix samen.verify.catalog_meaning` enforces this.
-  **Twin mounts are one concept:** a scope a host mounts twice (Support in driftwood and pawchart) gives each
+  **Twin mounts are one concept:** a scope a host mounts twice (Support in an app that has it for its organisations and for its operator) gives each
   table a twin with the SAME label, and a blueprint synonym lands on both mounts. A table's synonym therefore never
   collides with a table that has the same label as itself (the twin), nor with that twin's identical synonym; it still
   collides with any table whose label differs. So one synonym in a twin-mounted blueprint is fine, while "file" on an

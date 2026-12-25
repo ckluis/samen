@@ -1,0 +1,19 @@
+# SABOTAGE: A tag filed under the former key stays when it is taken off
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/support_suite_test.exs
+# MUST_FAIL: a tag is found under the key of each desk, whichever of the two it was filed under; RED: a tag of another ticket is not
+diff --git a/samen_web/lib/samen/web/tags.ex b/samen_web/lib/samen/web/tags.ex
+index 687743f3..27eb2374 100644
+--- a/samen_web/lib/samen/web/tags.ex
++++ b/samen_web/lib/samen/web/tags.ex
+@@ -104,7 +104,7 @@ defmodule Samen.Web.Tags do
+     _ = mount
+ 
+     tagging_resource
+-    |> Ash.Query.filter(tag_id == ^tag_id and subject_key in ^Samen.ObjectKey.same(key) and subject_id == ^id)
++    |> Ash.Query.filter(tag_id == ^tag_id and subject_key == ^key and subject_id == ^id)
+     |> Ash.read(scope: scope)
+     |> case do
+       {:ok, rows} -> Enum.reduce_while(rows, :ok, &destroy_tagging(&1, &2, scope))

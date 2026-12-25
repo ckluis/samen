@@ -165,7 +165,7 @@ defmodule Samen.Scopes.Chat.Blueprint do
             public?: true,
             default: :open,
             constraints: [one_of: [:open, :closed]],
-            description: "Whether the conversation is open or closed, open by default. It is a note for people: a closed one still takes messages."
+            description: "Whether the conversation is open or closed, open by default. A closed one takes no new messages until it is opened again."
           )
 
           # The tenant-wide identity disclosure setting, snapshot at create (§5).
@@ -559,6 +559,7 @@ defmodule Samen.Scopes.Chat.Blueprint do
         # A message may only reference a same-org thread/participant.
         changes do
           change({Samen.Policy.SameOrgFk, relationships: [:thread, :participant]})
+          change(Samen.Scopes.Chat.OpenThread)
         end
 
         policies do

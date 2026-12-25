@@ -11,7 +11,8 @@ defmodule Samen.Reveal.ProbeGuard do
       value the caller supplies), and
     * the policies that can apply to the action (a `policy`, a `bypass`, or one inside a `policy_group`, whatever its
       condition: a condition that is not provably about another action is taken to apply) contain one
-      `policy action(:name)` whose only check is `authorize_if(actor_present())`, no other `authorize_if` /
+      `policy action(:name)` whose only check is `authorize_if(actor_present())` (a `forbid_unless` of
+      `Samen.Policy.RoleAtLeast` may stand before it: it only asks for more), no other `authorize_if` /
       `authorize_unless` (an `always()`, an `expr(true)`, a custom check), and no `bypass` except one whose only check is
       `authorize_if` an allow-listed named check module (`@allowed_bypass_checks`: AshOban's own interaction, which runs the
       trigger with no actor, where the probe itself still answers a missing actor `{:error, :denied}`).
@@ -125,7 +126,11 @@ defmodule Samen.Reveal.ProbeGuard do
       end)
   end
 
-  # The one required policy: named for this action, and its only check is `authorize_if(actor_present())`.
+  # The one required policy: named for this action, and its only check is `authorize_if(actor_present())`, after the role
+  # it asks for when it asks for one.
+  defp gate?(%{policies: [%{type: :forbid_unless, check: {Samen.Policy.RoleAtLeast, _opts}}, last]} = policy, name),
+    do: gate?(%{policy | policies: [last]}, name)
+
   defp gate?(%{policies: [%{type: :authorize_if, check: check}]} = policy, name) do
     named?(policy, name) and normalize(check) == {@actor_present, []}
   end

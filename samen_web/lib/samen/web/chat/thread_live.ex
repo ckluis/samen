@@ -25,6 +25,7 @@ defmodule Samen.Web.Chat.ThreadLive do
   import Samen.Web.Chat.Components
   import Samen.Web.CRM.Live, only: [assign_mount: 2]
 
+  alias Samen.Scopes.Chat.OpenThread
   alias Samen.Web.Chat
   alias Samen.Web.Chat.{Identity, PubSub, Reads}
   alias Samen.Web.CurrentOrg
@@ -290,11 +291,18 @@ defmodule Samen.Web.Chat.ThreadLive do
       # The operator plane can never write a chat body: `Samen.Pii.WriteGuard` (MC-1 / L1) refuses it at
       # the vault write chokepoint as an `Invalid` changeset error. That is a structural fact about the
       # plane, so any `Invalid` post on the operator plane is a denial — decided by plane, not by text.
-      {:error, %Ash.Error.Invalid{}} ->
+      {:error, %Ash.Error.Invalid{} = error} ->
         copy =
-          if operator_plane?(socket.assigns.samen_mount),
-            do: "Operator sessions can't post chat messages (the conversation is masked to you), so your message wasn't sent.",
-            else: "Your message wasn't sent. Nothing was posted — check it and try again."
+          cond do
+            operator_plane?(socket.assigns.samen_mount) ->
+              "Operator sessions can't post chat messages (the conversation is masked to you), so your message wasn't sent."
+
+            OpenThread.refused?(error) ->
+              OpenThread.message()
+
+            true ->
+              "Your message wasn't sent. Nothing was posted — check it and try again."
+          end
 
         {:noreply, put_flash(socket, :error, copy)}
 
@@ -491,7 +499,8 @@ defmodule Samen.Web.Chat.ThreadLive do
                 />
               </div>
 
-              <form :if={@can_write or @impersonation == :active} class="chat-composer" phx-submit="send" id="chat-composer">
+              <p :if={@thread.status == :closed} id="conversation-closed" style="color:var(--muted);font-size:13px;padding:8px 0">{OpenThread.message()}</p>
+              <form :if={@thread.status != :closed and (@can_write or @impersonation == :active)} class="chat-composer" phx-submit="send" id="chat-composer">
                 <input type="text" name="body" placeholder="Message… (paste a samen:crm.person:<id> ref to unfurl)" autocomplete="off" />
                 <.button variant="primary" type="submit">Send</.button>
               </form>

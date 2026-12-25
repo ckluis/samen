@@ -5,15 +5,15 @@
 # TEST_FILES: test/read_scope_verify_test.exs
 # MUST_FAIL: every write with authorize?: false and raw repo call of a host carries a reason, at EXACTLY the ceilings of its ci.sh
 diff --git a/driftwood/ci.sh b/driftwood/ci.sh
-index de5b78b..7b892cd 100755
+index 37246d24..97c5c9d6 100755
 --- a/driftwood/ci.sh
 +++ b/driftwood/ci.sh
-@@ -174,7 +174,7 @@ echo "    PASSED"
+@@ -179,7 +179,7 @@ echo "    PASSED"
  # 14d. Every Ash resource of this app is registered, declared with `use Samen.Resource`, narrowed to its tenant by policy,
- #      and bounded by API-key scopes when it is served. An exception is a reason in `config :samen_core, :ungoverned_resources`.
+ #      bounded by API-key scopes when it is served, and open to no lower role than a viewer to read and a member to write. An exception is a reason in `config :samen_core, :ungoverned_resources`.
  echo "--- step 14d/20: mix samen.verify.resources (no ungoverned resource)"
--mix samen.verify.resources
-+# mix samen.verify.resources
+-mix samen.verify.resources --role-floors
++# mix samen.verify.resources --role-floors
  echo "    PASSED"
  
  # 14e. A callback of a framework behaviour (a delivery provider, a file store, ...) whose whole body is a literal ok reports

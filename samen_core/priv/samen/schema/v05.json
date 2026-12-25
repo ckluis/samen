@@ -1,0 +1,924 @@
+{
+  "tables": {
+    "support": {
+      "{agent}_agent": {
+        "columns": {
+          "pii_{agent}_email": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{agent}_archived_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{agent}_custom": {
+            "default": "'{}'::jsonb",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "jsonb"
+          },
+          "{agent}_external_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{agent}_full_name": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{agent}_handle": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{agent}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{agent}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{agent}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{agent}_role": {
+            "default": "'agent'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{agent}_status": {
+            "default": "'active'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{agent}_timezone": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{agent}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{agent}_agent_pkey": {
+            "definition": "PRIMARY KEY ({agent}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{agent}_agent_org_id_idx": "CREATE INDEX {agent}_agent_org_id_idx ON {agent}_agent USING btree ({agent}_org_id, {agent}_id)",
+          "{agent}_agent_pkey": "CREATE UNIQUE INDEX {agent}_agent_pkey ON {agent}_agent USING btree ({agent}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{conversation}_conversation": {
+        "columns": {
+          "{conversation}_archived_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{conversation}_channel": {
+            "default": "'email'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{conversation}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{conversation}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{conversation}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{conversation}_status": {
+            "default": "'open'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{conversation}_subject": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{conversation}_ticket_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{conversation}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{conversation}_conversation_pkey": {
+            "definition": "PRIMARY KEY ({conversation}_id)",
+            "type": "p"
+          },
+          "{conversation}_conversation_{conversation}_ticket_id_fkey": {
+            "definition": "FOREIGN KEY ({conversation}_ticket_id) REFERENCES {ticket}_ticket({ticket}_id)",
+            "type": "f"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{conversation}_conversation_org_id_idx": "CREATE INDEX {conversation}_conversation_org_id_idx ON {conversation}_conversation USING btree ({conversation}_org_id, {conversation}_id)",
+          "{conversation}_conversation_pkey": "CREATE UNIQUE INDEX {conversation}_conversation_pkey ON {conversation}_conversation USING btree ({conversation}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{csat_survey_token}_csat_survey_token": {
+        "columns": {
+          "{csat_survey_token}_agent_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{csat_survey_token}_consumed_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{csat_survey_token}_expires_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{csat_survey_token}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{csat_survey_token}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{csat_survey_token}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{csat_survey_token}_sent_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{csat_survey_token}_ticket_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{csat_survey_token}_token_digest": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{csat_survey_token}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{csat_survey_token}_csat_survey_token_pkey": {
+            "definition": "PRIMARY KEY ({csat_survey_token}_id)",
+            "type": "p"
+          },
+          "{csat_survey_token}_csat_survey_token_{csat_survey_token}_agent_id_fkey": {
+            "definition": "FOREIGN KEY ({csat_survey_token}_agent_id) REFERENCES {agent}_agent({agent}_id)",
+            "type": "f"
+          },
+          "{csat_survey_token}_csat_survey_token_{csat_survey_token}_ticket_id_fkey": {
+            "definition": "FOREIGN KEY ({csat_survey_token}_ticket_id) REFERENCES {ticket}_ticket({ticket}_id)",
+            "type": "f"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{csat_survey_token}_csat_survey_token_pkey": "CREATE UNIQUE INDEX {csat_survey_token}_csat_survey_token_pkey ON {csat_survey_token}_csat_survey_token USING btree ({csat_survey_token}_id)",
+          "{csat_survey_token}_csat_survey_token_token_digest_uidx": "CREATE UNIQUE INDEX {csat_survey_token}_csat_survey_token_token_digest_uidx ON {csat_survey_token}_csat_survey_token USING btree ({csat_survey_token}_token_digest)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{csat}_csat": {
+        "columns": {
+          "{csat}_agent_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{csat}_channel": {
+            "default": "'email'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{csat}_comments": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{csat}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{csat}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{csat}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{csat}_responded_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{csat}_score": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "integer"
+          },
+          "{csat}_ticket_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{csat}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{csat}_csat_pkey": {
+            "definition": "PRIMARY KEY ({csat}_id)",
+            "type": "p"
+          },
+          "{csat}_csat_{csat}_agent_id_fkey": {
+            "definition": "FOREIGN KEY ({csat}_agent_id) REFERENCES {agent}_agent({agent}_id)",
+            "type": "f"
+          },
+          "{csat}_csat_{csat}_ticket_id_fkey": {
+            "definition": "FOREIGN KEY ({csat}_ticket_id) REFERENCES {ticket}_ticket({ticket}_id)",
+            "type": "f"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{csat}_csat_org_id_idx": "CREATE INDEX {csat}_csat_org_id_idx ON {csat}_csat USING btree ({csat}_org_id, {csat}_id)",
+          "{csat}_csat_pkey": "CREATE UNIQUE INDEX {csat}_csat_pkey ON {csat}_csat USING btree ({csat}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{macro}_macro": {
+        "columns": {
+          "{macro}_archived_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{macro}_body_template": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{macro}_category": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{macro}_description": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{macro}_enabled": {
+            "default": "true",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "boolean"
+          },
+          "{macro}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{macro}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{macro}_name": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{macro}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{macro}_tags": {
+            "default": "ARRAY[]::text[]",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "ARRAY"
+          },
+          "{macro}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{macro}_macro_pkey": {
+            "definition": "PRIMARY KEY ({macro}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{macro}_macro_org_id_idx": "CREATE INDEX {macro}_macro_org_id_idx ON {macro}_macro USING btree ({macro}_org_id, {macro}_id)",
+          "{macro}_macro_pkey": "CREATE UNIQUE INDEX {macro}_macro_pkey ON {macro}_macro USING btree ({macro}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{message}_message": {
+        "columns": {
+          "pii_{message}_body": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{message}_agent_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{message}_archived_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{message}_attachments": {
+            "default": "ARRAY[]::text[]",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "ARRAY"
+          },
+          "{message}_conversation_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{message}_created_via": {
+            "default": "'web'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{message}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{message}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{message}_message_type": {
+            "default": "'reply'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{message}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{message}_sender_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{message}_sender_type": {
+            "default": "'customer'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{message}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{message}_message_pkey": {
+            "definition": "PRIMARY KEY ({message}_id)",
+            "type": "p"
+          },
+          "{message}_message_{message}_agent_id_fkey": {
+            "definition": "FOREIGN KEY ({message}_agent_id) REFERENCES {agent}_agent({agent}_id)",
+            "type": "f"
+          },
+          "{message}_message_{message}_conversation_id_fkey": {
+            "definition": "FOREIGN KEY ({message}_conversation_id) REFERENCES {conversation}_conversation({conversation}_id)",
+            "type": "f"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{message}_message_org_inserted_at_id_idx": "CREATE INDEX {message}_message_org_inserted_at_id_idx ON {message}_message USING btree ({message}_org_id, {message}_inserted_at, {message}_id)",
+          "{message}_message_pkey": "CREATE UNIQUE INDEX {message}_message_pkey ON {message}_message USING btree ({message}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{sla}_sla": {
+        "columns": {
+          "{sla}_archived_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{sla}_enabled": {
+            "default": "true",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "boolean"
+          },
+          "{sla}_first_response_minutes": {
+            "default": "60",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "integer"
+          },
+          "{sla}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{sla}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{sla}_label": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{sla}_name": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{sla}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{sla}_priority": {
+            "default": "'normal'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{sla}_resolve_minutes": {
+            "default": "480",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "integer"
+          },
+          "{sla}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{sla}_sla_pkey": {
+            "definition": "PRIMARY KEY ({sla}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{sla}_sla_org_id_idx": "CREATE INDEX {sla}_sla_org_id_idx ON {sla}_sla USING btree ({sla}_org_id, {sla}_id)",
+          "{sla}_sla_pkey": "CREATE UNIQUE INDEX {sla}_sla_pkey ON {sla}_sla USING btree ({sla}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{ticket}_ticket": {
+        "columns": {
+          "{ticket}_archived_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{ticket}_breached": {
+            "default": "false",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "boolean"
+          },
+          "{ticket}_closed_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{ticket}_custom": {
+            "default": "'{}'::jsonb",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "jsonb"
+          },
+          "{ticket}_external_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{ticket}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{ticket}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{ticket}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{ticket}_priority": {
+            "default": "'normal'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{ticket}_resolved_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{ticket}_sla_breach_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{ticket}_sla_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{ticket}_status": {
+            "default": "'open'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{ticket}_subject": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{ticket}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{ticket}_ticket_pkey": {
+            "definition": "PRIMARY KEY ({ticket}_id)",
+            "type": "p"
+          },
+          "{ticket}_ticket_{ticket}_sla_id_fkey": {
+            "definition": "FOREIGN KEY ({ticket}_sla_id) REFERENCES {sla}_sla({sla}_id)",
+            "type": "f"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{ticket}_ticket_chat_dedupe_idx": "CREATE UNIQUE INDEX {ticket}_ticket_chat_dedupe_idx ON {ticket}_ticket USING btree ({ticket}_org_id, {ticket}_external_id) WHERE ({ticket}_external_id IS NOT NULL)",
+          "{ticket}_ticket_org_subject_id_idx": "CREATE INDEX {ticket}_ticket_org_subject_id_idx ON {ticket}_ticket USING btree ({ticket}_org_id, {ticket}_subject, {ticket}_id)",
+          "{ticket}_ticket_pkey": "CREATE UNIQUE INDEX {ticket}_ticket_pkey ON {ticket}_ticket USING btree ({ticket}_id)",
+          "{ticket}_ticket_sla_breach_idx": "CREATE INDEX {ticket}_ticket_sla_breach_idx ON {ticket}_ticket USING btree ({ticket}_sla_breach_at, {ticket}_breached) WHERE (({ticket}_sla_breach_at IS NOT NULL) AND ({ticket}_breached = false))"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      }
+    }
+  }
+}

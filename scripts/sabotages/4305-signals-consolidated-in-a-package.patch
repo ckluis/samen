@@ -1,0 +1,18 @@
+# SABOTAGE: A package of the framework consolidates the listeners of the archive signals
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/support_suite_test.exs
+# MUST_FAIL: archiving a ticket reaches its conversation and message, through the listeners this app consolidated; restoring brings them back
+diff --git a/samen_core/mix.exs b/samen_core/mix.exs
+index 735d14c3..347fcd67 100644
+--- a/samen_core/mix.exs
++++ b/samen_core/mix.exs
+@@ -23,7 +23,6 @@ defmodule SamenCore.MixProject do
+       # framework's own suites with them. A package of the framework does not: its result would lack the app's listeners, and one
+       # module would be in two applications of a release.
+       compilers: [:ash_signals] ++ Mix.compilers(),
+-      ash: [consolidate_signals: false],
+       # Issue #73: the PLT is cached under _build-adjacent priv/plts (gitignored), so only
+       # the first run pays for building it; the baseline of pre-existing warnings lives in
+       # .dialyzer_ignore.exs, so the gate fails on NEW warnings only.

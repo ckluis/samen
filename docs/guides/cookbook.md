@@ -65,7 +65,7 @@ idiom (fresh `f`-prefixed abbrevs, from the time when all apps shared one regist
 a file of its own can take the scope defaults):
 
 ```elixir
-# lib/harbor/billing.ex — mirrors the generated billing.ex (`mix samen.gen.app --prefix hb`: plan `hbl`, price `hbp`, usage_event `hbx`)
+# lib/harbor/billing.ex
 defmodule Harbor.Billing do
   use Ash.Domain, validate_config_inclusion?: false
 
@@ -83,8 +83,8 @@ end
 ```
 
 Then bend: seed/edit `Harbor.Billing.Plan` and `Harbor.Billing.Price` rows per org (bounded
-enums, admin-gated `RoleAtLeast` writes). `mix samen.gen.app` already emits this mount for
-you — this recipe is for adding it to a hand-rolled host or re-abbreviating a second mount.
+enums, admin-gated `RoleAtLeast` writes). An app of `mix samen.gen.app` needs no mount: it lists the framework's
+`Samen.Scopes.Billing`, and the rows to edit are those of `Samen.Scopes.Billing.Plan` and `.Price`.
 No samen_core code changes; only the data-file registry gains your reserved rows
 (append-only).
 

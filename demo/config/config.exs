@@ -16,7 +16,7 @@ config :ex_money, auto_start_exchange_rate_service: false
 # It uses samen_core as a path dep and exercises EVERY T1 feature.
 config :demo,
   ecto_repos: [Demo.Repo],
-  ash_domains: [Demo.Crm, Samen.Scopes.Identity, Demo.CrmScope, Samen.Scopes.Billing, Demo.MarketingScope, Demo.CmsScope, Demo.SupportScope, Demo.WorkScope, Demo.CalendarScope, Demo.DocsScope, Demo.Tags, Demo.LocationsScope, Demo.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Demo.Analytics, Demo.Aggregate]
+  ash_domains: [Demo.Crm, Samen.Scopes.Identity, Demo.CrmScope, Samen.Scopes.Billing, Demo.MarketingScope, Demo.CmsScope, Samen.Scopes.Support, Demo.WorkScope, Demo.CalendarScope, Demo.DocsScope, Demo.Tags, Demo.LocationsScope, Demo.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Demo.Analytics, Demo.Aggregate]
 
 # The abbrevs of this app, in a file of its own (ADR-062); `mix samen.abbrev.reserve` writes it.
 config :samen_core, :abbrev_registry, Path.expand("../priv/abbrev_registry.json", __DIR__)
@@ -29,9 +29,9 @@ config :samen_core, :abbrev_registry, Path.expand("../priv/abbrev_registry.json"
 # (T3.6), the Primitives scope (T3.7 — resources catalogued in HOST's
 # catalog, scanned by host's UNCHANGED verifiers, per ADR-004), and the
 # SalesOps scope (F6+F7, T48 — Vendor + Lead, converting into Demo.CrmScope).
-config :samen_core, :host_domains, [Demo.Crm, Samen.Scopes.Identity, Demo.CrmScope, Samen.Scopes.Billing, Demo.MarketingScope, Demo.CmsScope, Demo.SupportScope, Demo.WorkScope, Demo.CalendarScope, Demo.DocsScope, Demo.Tags, Demo.LocationsScope, Demo.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Demo.Analytics, Demo.Aggregate]
+config :samen_core, :host_domains, [Demo.Crm, Samen.Scopes.Identity, Demo.CrmScope, Samen.Scopes.Billing, Demo.MarketingScope, Demo.CmsScope, Samen.Scopes.Support, Demo.WorkScope, Demo.CalendarScope, Demo.DocsScope, Demo.Tags, Demo.LocationsScope, Demo.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Demo.Analytics, Demo.Aggregate]
 
-# ADR-058: the tables of Identity, Billing, Primitives and Approvals came from this app's own mounts, and keep their names. This map says which of the
+# ADR-058: the tables of Identity, Billing, Support, Primitives and Approvals came from this app's own mounts, and keep their names. This map says which of the
 # framework's resources has which abbrev; a router or a stored name that says `Demo.PrimitivesScope` still means the suite.
 # `json_api: true` publishes organisations, users and memberships; an API key's scopes keep the family `identity`.
 config :samen_core, Samen.Scopes.Identity,
@@ -53,6 +53,10 @@ config :samen_core, Samen.Scopes.Primitives,
   adopted_from: Demo.PrimitivesScope,
   prefixes: [notification: "pnt", notification_preference: "npr", file: "pfl", search_index: "psh", webhook: "pwh", feature_flag: "pff"]
 
+config :samen_core, Samen.Scopes.Support,
+  adopted_from: Demo.SupportScope,
+  prefixes: [ticket: "stk", conversation: "scv", message: "smg", agent: "sag", sla: "ssl", macro: "smc", csat: "scs", csat_survey_token: "dsc"]
+
 config :samen_core, Samen.Scopes.Approvals, adopted_from: Demo.Approvals, prefixes: [approval: "daa"]
 
 # WS-B / Phase B7 (ADR-021): wire the product-analytics capture seam.
@@ -62,17 +66,12 @@ config :samen_core, Samen.Scopes.Approvals, adopted_from: Demo.Approvals, prefix
 config :samen_core, Samen.Analytics, product_event_resource: Demo.Analytics.ProductEvent
 config :samen_core, Samen.FeatureFlags, emit: {Samen.Analytics, :track}
 
-# T3.6 SLA breach detection: configure the ticket resource for the Oban cron.
-config :samen_core, :support_sla_breach_ticket_resource, Demo.SupportScope.Ticket
-config :samen_core, :support_sla_ticket_abbrev, "stk"
-
-# T122: the `add_tag` automation action's generic F4 Tag/Tagging config seam
-# (mirrors `:support_sla_breach_ticket_resource`'s shape) — declares which
+# T122: the `add_tag` automation action's generic F4 Tag/Tagging config seam: it says which
 # subject resources `add_tag` targets via the generic mechanism, mapped to the
 # host's `Tags.Tagging` module. Without this entry, `add_tag` against a Ticket
 # would fall through to the retired array-attribute seam and honestly no-op
 # with `{:error, :no_tag_surface}` (Ticket dropped its `tags` column, T46).
-config :samen_core, :tags_scope_resources, %{Demo.SupportScope.Ticket => Demo.Tags.Tagging}
+config :samen_core, :tags_scope_resources, %{Samen.Scopes.Support.Ticket => Demo.Tags.Tagging}
 
 # WS-A A4/A5 / ADR-035 §5 A10 — the kernel notification ENGINE wired to the demo's
 # mounted Primitives resources (the ADR-014 SendWorker config convention: the kernel
@@ -148,7 +147,7 @@ config :samen_core, :operator_plane,
   org: Samen.Scopes.Identity.Org,
   subscription: Samen.Scopes.Billing.Subscription,
   plan: Samen.Scopes.Billing.Plan,
-  ticket: Demo.SupportScope.Ticket
+  ticket: Samen.Scopes.Support.Ticket
 
 # T3.8 Tier-1 custom fields: the repo backing the `tnt_field` catalog and the
 # validated-at-write change fallback. The change resolves the resource's own

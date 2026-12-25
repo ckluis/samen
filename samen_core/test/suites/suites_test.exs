@@ -169,7 +169,9 @@ defmodule Samen.SuitesTest do
     assert {:crm, CrmScopeFixture} in found
     domains = for {_id, domain} <- found, do: domain
     assert length(domains) > 5
-    assert domains == Enum.uniq(domains), "a domain is taken for two scopes: #{inspect(domains -- Enum.uniq(domains))}"
+    # one fixture mounts two scopes in one domain, as an operator's domain did; every other is one scope's
+    assert Enum.sort(domains -- Enum.uniq(domains)) == [PawChart.Operator]
+    assert Enum.sort(for {id, PawChart.Operator} <- found, do: id) == [:billing, :support]
   end
 
   describe "the needs" do

@@ -1,0 +1,18 @@
+# SABOTAGE: A new app has a reveal action that asks for no role.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/reveal_probe_authz_test.exs
+# MUST_FAIL: no template takes an actor_id, answers always(), or carries its own copy of the probe
+diff --git a/samen_core/priv/templates/vertical_ex.eex b/samen_core/priv/templates/vertical_ex.eex
+index b80f877f..5bc88820 100644
+--- a/samen_core/priv/templates/vertical_ex.eex
++++ b/samen_core/priv/templates/vertical_ex.eex
+@@ -105,7 +105,6 @@ defmodule <%= module %>.Vertical.Record do
+     end
+ 
+     policy action(:reveal_<%= abbrev %>) do
+-      forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
+       authorize_if(actor_present())
+     end
+   end

@@ -20,12 +20,12 @@ defmodule Samen.Web.AccountHealth do
   the tenant's Billing page reads as its own book") and support-ticket builder comment
   ("freight disputes … referencing THIS tenant's own load numbers + carriers", handled
   by "the tenant's OWN helpdesk staff"). The SEPARATE thing — what a tenant org pays
-  the SaaS platform — lives under a DIFFERENT, independently-mounted instance of this
-  same Billing/Support blueprint, with its own abbrev prefixes
-  (`driftwood/lib/driftwood/operator.ex`: "Driftwood's operator namespace takes fresh
-  prefixes (do Identity, dp Billing, dq Support)" — a SECOND mount, not this one) and
+  the SaaS platform — lives in a DIFFERENT, independently-mounted instance of this
+  same Billing/Support blueprint with its own abbrev prefixes
+  (an app that has not upgraded), or in the rows of the operator organisation of the framework's
+  Billing and Support (ADR-058 §7.3), and has
   its own reader, `Samen.Web.Operator.Reads`/`Samen.Web.Operator.HealthScore`. This
-  module NEVER reads that mount.
+  module NEVER reads them: it reads the rows of the organisation in the scope.
 
   So `snapshot/2` is a **PORTFOLIO view**: totals across EVERY customer/ticket this org
   itself owns (`mrr_cents` sums every active subscription across the whole book;
@@ -796,18 +796,18 @@ defmodule Samen.Web.AccountHealth do
   # segment to reach the host root, then try each candidate scope-segment name (hosts
   # vary: "Billing"/"Support" on driftwood/pawchart/samen_web-test, "BillingScope"/
   # "SupportScope" on demo). `probe_name` is a resource this scope MUST define
-  # (`Customer` / `Ticket`; `Samen.Suite.Names.resource/2` says which module it is, so an
-  # app whose tables a suite took over goes on answering) — used ONLY to confirm the candidate is a live, compiled
+  # (`Customer` / `Ticket`) — used ONLY to confirm the candidate is a live, compiled
   # Ash resource; never queried for this check. `nil` when no host root exists at all
-  # (the CRM mount's namespace has no dot) or neither candidate compiles — the honest
+  # (the CRM mount's namespace has no dot) or no candidate has it — the honest
   # "this scope is not mounted for this host" case.
   defp sibling_mount(%Mount{namespace: ns} = mount, scope_kind, segments, probe_name) do
     root = ns |> Module.split() |> Enum.drop(-1)
 
-    Enum.find_value(segments, fn seg ->
-      candidate = Module.concat(root ++ [seg])
+    # an app that has no module of its own for these, or none any more, lists the framework's domain
+    suites = for suite <- Names.suites(), List.last(Module.split(suite)) in segments, do: suite
 
-      if resource?(Names.resource(candidate, probe_name)) do
+    Enum.find_value(Enum.map(segments, &Module.concat(root ++ [&1])) ++ suites, fn candidate ->
+      if resource?(Module.concat(candidate, probe_name)) do
         %{mount | scope_kind: scope_kind, namespace: candidate, domain: candidate}
       end
     end)

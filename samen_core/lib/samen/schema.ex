@@ -2,12 +2,12 @@ defmodule Samen.Schema do
   @moduledoc """
   THE framework schema (ADR-055): one component, `samen`, one version line. Today it holds the kernel tables a
   generated app needs beyond the substrate its own migrations lay (see `Samen.Schema.V01`), and the tables of the suites an app
-  lists (`Samen.Schema.V02`: Approvals and Primitives; `Samen.Schema.V03`: Identity; `Samen.Schema.V04`: Billing). An app owns one delegate migration per version:
+  lists (`Samen.Schema.V02`: Approvals and Primitives; `Samen.Schema.V03`: Identity; `Samen.Schema.V04`: Billing; `Samen.Schema.V05`: Support). An app owns one delegate migration per version:
 
       def up, do: Samen.Schema.up(__MODULE__, version: 1, otp_app: :my_app, repo: MyApp.Repo)
 
   See `Samen.Schema.Component` for what `up/2` and `down/2` do, and `docs/adr/ADR-055-framework-owned-versioned-schema.md`
   for the decision, the adoption rule and the frozen-step rule.
   """
-  use Samen.Schema.Component, id: "samen", steps: [Samen.Schema.V01, Samen.Schema.V02, Samen.Schema.V03, Samen.Schema.V04]
+  use Samen.Schema.Component, id: "samen", steps: [Samen.Schema.V01, Samen.Schema.V02, Samen.Schema.V03, Samen.Schema.V04, Samen.Schema.V05]
 end

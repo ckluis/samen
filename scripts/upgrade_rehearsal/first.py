@@ -316,7 +316,8 @@ config :samen_core, Samen.Scopes.Identity,
         self.a.migration("20261224100000", "samen_suites", call % ("up", 3), call % ("down", 1))
 
     def D81(self):
-        """The two mounts of Billing go: the framework's Billing has the tables of the first, and the rows of the second in them."""
+        """The mounts go: the framework's Billing has the tables of the first, and the rows of the second in them. Support was the operator's
+        alone, and its tables stay as they are; the module that held it is empty then, and goes too."""
         billing, operator = "lib/ledgerly/billing.ex", "lib/ledgerly/operator.ex"
         s = self.a.read(operator)
         i = s.index("  use Samen.Scopes.Billing,")
@@ -329,9 +330,14 @@ config :samen_core, Samen.Scopes.Identity,
     end""", ":ok", attrs="\n  @sets [%s]\n" % ", ".join('{"%s", "%s"}' % (m["subscription"], m["subscription_event"]) for m in maps))
         self.mix("ecto.migrate")
         self.a.remove(billing)
-        self.a.write(operator, s[:i] + s[j:])
-        lines = ["[%s]" % ", ".join('%s: "%s"' % kv for kv in m.items()) for m in maps]
-        c = re.sub(r"(?m)^( +)Ledgerly\.Billing,\n", r"\1Samen.Scopes.Billing,\n", self.a.read(CONFIG), count=2)
+        desk = dict(re.findall(r'(\w+): "(l\w\w)"', s[j:]))
+        check("the operator's module has nothing but Support left, eight resources", s[j:].count("  use ") == 1 and len(desk) == 8, desk)
+        self.a.remove(operator)
+        lines = ["[%s]" % ", ".join('%s: "%s"' % kv for kv in m.items()) for m in maps + [desk]]
+        c = self.a.read(CONFIG)
+        for old, new in (("Billing", "Billing"), ("Operator", "Support")):
+            c, n = re.subn(r"(?m)^( +)Ledgerly\.%s(,?)$" % old, r"\1Samen.Scopes.%s\2" % new, c)
+            check("%s stands in the two lists of domains" % new, n == 2, n)
         # the operator's revenue is made from its rows of the one table
         old, new = maps[1]["subscription_event"], maps[0]["subscription_event"]
         c = re.sub(r"(\n +)GROUP BY %s_org_id" % old, r"\1WHERE %s_org_id = '%s'\1GROUP BY %s_org_id" % (old, OP, old), c).replace(old + "_", new + "_")
@@ -341,9 +347,11 @@ config :samen_core, Samen.Scopes.Billing,
   prefixes: %s,
   merged_from: Ledgerly.Operator,
   merged_prefixes: %s
+
+config :samen_core, Samen.Scopes.Support, adopted_from: Ledgerly.Operator, prefixes: %s
 """ % tuple(lines))
         call = "Samen.Schema.%s(__MODULE__, version: %d, otp_app: :ledgerly, repo: Ledgerly.Repo)"
-        self.a.migration("20261228100000", "billing_suite", call % ("up", 4), call % ("down", 3))
+        self.a.migration("20261228100000", "billing_and_support_suites", call % ("up", 5), call % ("down", 3))
 
     def D82(self):
         """The dry run on the copy, the migration there and the way back; in production it is one of the migrations of the day."""
@@ -360,6 +368,15 @@ config :samen_core, Samen.Scopes.Billing,
     def A4(self):
         """Is D85."""
         own_registry(self.tree, self.old, self.a)
+
+    def D64(self):
+        """The generated record asked for no role."""
+        check("the step names the app's own table", "Ledgerly.Vertical.Record" in "".join(x for x in self.mix("samen.verify.resources").splitlines() if "role —" in x))
+        p, floor = "lib/ledgerly/vertical.ex", "forbid_unless({Samen.Policy.RoleAtLeast, role: :%s})\n      "
+        one = "    policy action_type([%s]) do\n      %sauthorize_if(Samen.Policy.OrgScope)\n    end\n"
+        self.a.sub(p, one % (":read, :create, :update, :destroy", ""), one % (":read", floor % "viewer") + "\n" + one % (":create, :update, :destroy", floor % "member"))
+        self.a.sub(p, "    policy action(:reveal_ldr) do\n      ", "    policy action(:reveal_ldr) do\n      " + floor % "member")
+        self.mix("samen.verify.resources", "--role-floors")
 
     def D70(self):
         self.mix("ecto.migrate")
@@ -388,7 +405,7 @@ config :samen_core, Samen.Scopes.Billing,
 
 # D30, D33, D34 and D81 come after the generators of C: those read the app's own modules
 ORDER = ("A2 A4 A6 A7 A8 A9 B1 B2 B3 B4 B7 B8 B9 B12 B27 B13 B16 B18 B19 B20 B21 B22 B23 B24 B25 C2 C4 C5 C6 C7 C9 C11 "
-         "D1 D3 D5 D7 D8 D12 D18 D22 D23 D24 D26 D28 D30 D33 D34 D40 D70 D81 D82").split()
+         "D1 D3 D5 D7 D8 D12 D18 D22 D23 D24 D26 D28 D30 D33 D34 D40 D64 D70 D81 D82").split()
 LATER = ["D42", "D43"]
 
 

@@ -6,9 +6,29 @@ defmodule Samen.Scopes.Support do
   loop (not in the original doc scope table — an infrastructure resource, no
   PII, see its own moduledoc).
 
-  Ships as a **library-authored blueprint** (ADR-004): `use`-ing this module inside a
-  host's Ash domain expands into seven host-owned resources in the host's namespace —
-  each a normal `use Samen.Resource` with the host's `otp_app`, `repo`, and `domain`.
+  This module is the framework's own domain of the scope, a suite (`Samen.Suite`, ADR-058): it holds the eight resources
+  `Samen.Scopes.Support.{Sla, Ticket, Conversation, Agent, Message, Macro, Csat, CsatSurveyToken}`, compiled on the app's repo and
+  with the app's table names. They do nothing until the app lists the domain:
+
+      config :samen_core, :host_domains, [MyApp.Crm, Samen.Scopes.Support]
+
+  and step 5 of the framework schema (`Samen.Schema.V05`) has moved its tables.
+
+  ## Whose rows
+
+  `org_id` says whose desk a row is on. An organisation answers its own customers here; what it files with the app's own company is on
+  the desk of the operator organisation (`config :my_app, :operator_org_id`), and the ticket's `custom` says which organisation and
+  which person asked. An organisation reads its own rows only (`Samen.Policy.OrgScope`), so never the operator's, also not the tickets
+  it filed itself.
+
+  An app that mounted the scope twice, for its organisations and for its operator, names both sets in the map. The rows of the second
+  move into the first (`Samen.Schema.SuiteMerge`):
+
+      config :samen_core, Samen.Scopes.Support,
+        adopted_from: MyApp.Support,
+        prefixes: [ticket: "mtk", conversation: "mtc", ...],
+        merged_from: MyApp.Operator,
+        merged_prefixes: [ticket: "mok", conversation: "moc", ...]
 
   ## PII — message🔒 and agent🔒
 
@@ -31,16 +51,12 @@ defmodule Samen.Scopes.Support do
   `ticket` for rows where `sla_breach_at <= now()` and `breached == false`,
   marks them breached, and emits a `support.ticket.breached` `aud_event`.
 
-  Wire the cron in your Oban config:
+  Add it to the cron of the app's Oban config; the default list does not have it:
 
       {Oban.Plugins.Cron,
-        crontab: [
-          {"* * * * *", Samen.Scopes.Support.SlaBreachWorker}
-        ]}
+        crontab: Samen.Jobs.default_crontab() ++ [{"* * * * *", Samen.Scopes.Support.SlaBreachWorker}]}
 
-  And configure the ticket resource:
-
-      config :samen_core, :support_sla_breach_ticket_resource, Demo.SupportScope.Ticket
+  An app that lists the suite configures nothing else: one run looks at the tickets of every organisation, the operator's too.
 
   ## Tier-0 config rows
 
@@ -49,58 +65,58 @@ defmodule Samen.Scopes.Support do
   - `Macro` — per-org reusable canned responses. Agents use macros to reply
     quickly to common ticket types.
 
-  ## Mounting the Support scope (the host side)
+  ## Mounting Support in a host's own domain (the older form)
 
-      defmodule Demo.SupportScope do
+  The older form stays valid: `use`-ing this module inside a host's Ash domain expands the same **library-authored blueprint**
+  (ADR-004) into eight host-owned resources in the host's namespace, each a normal `use Samen.Resource` with the host's `otp_app`,
+  `repo`, and `domain`.
+
+      defmodule MyApp.Support do
         use Ash.Domain, validate_config_inclusion?: false
 
         use Samen.Scopes.Support,
-          otp_app: :demo,
-          repo: Demo.Repo,
-          namespace: Demo.SupportScope
+          otp_app: :my_app,
+          repo: MyApp.Repo,
+          namespace: MyApp.Support
       end
 
   This defines, in the host's namespace:
 
-    * `Demo.SupportScope.Ticket`       — the top-level ticket (SLA deadline, priority, status)
-    * `Demo.SupportScope.Conversation` — a message thread on a ticket
-    * `Demo.SupportScope.Message`      — 🔒 (body vault-routed; free-text)
-    * `Demo.SupportScope.Agent`        — 🔒 (full_name/email vault-routed)
-    * `Demo.SupportScope.Sla`          — Tier-0: SLA policies per org
-    * `Demo.SupportScope.Macro`        — Tier-0: canned responses per org
-    * `Demo.SupportScope.Csat`         — customer satisfaction response
-    * `Demo.SupportScope.CsatSurveyToken` — I6 (T79): single-use survey link
+    * `MyApp.Support.Ticket`       — the top-level ticket (SLA deadline, priority, status)
+    * `MyApp.Support.Conversation` — a message thread on a ticket
+    * `MyApp.Support.Message`      — 🔒 (body vault-routed; free-text)
+    * `MyApp.Support.Agent`        — 🔒 (full_name/email vault-routed)
+    * `MyApp.Support.Sla`          — Tier-0: SLA policies per org
+    * `MyApp.Support.Macro`        — Tier-0: canned responses per org
+    * `MyApp.Support.Csat`         — customer satisfaction response
+    * `MyApp.Support.CsatSurveyToken` — I6 (T79): single-use survey link
 
   ## Abbrevs (permanent, registry-checked)
 
-  Each resource carries a permanent 3-letter abbrev, reserved in
-  `samen_core/priv/abbrev_registry.json` under the HOST module name:
-
-    * `Demo.SupportScope.Ticket`           → `stk`
-    * `Demo.SupportScope.Conversation`     → `scv`
-    * `Demo.SupportScope.Message`          → `smg`
-    * `Demo.SupportScope.Agent`            → `sag`
-    * `Demo.SupportScope.Sla`              → `ssl`
-    * `Demo.SupportScope.Macro`            → `smc`
-    * `Demo.SupportScope.Csat`             → `scs`
-    * `Demo.SupportScope.CsatSurveyToken`  → `dsc`
-
-  The macro does NOT invent abbrevs. Defaults are provided for the demo mount.
+  Each resource carries a permanent 3-letter abbrev. These are the framework's own (`priv/samen/reserved_abbrevs.json`), which a new
+  app uses: `Ticket` `stk`, `Conversation` `scv`, `Message` `smg`, `Agent` `sag`, `Sla` `ssl`, `Macro` `smc`, `Csat` `scs`,
+  `CsatSurveyToken` `dsc`. A host's own mount passes `abbrevs:`, each reserved in the registry for the host's module.
   """
 
-  @default_abbrevs %{
-    ticket: "stk",
-    conversation: "scv",
-    message: "smg",
-    agent: "sag",
-    sla: "ssl",
-    macro: "smc",
-    csat: "scs",
-    csat_survey_token: "dsc"
-  }
+  use Ash.Domain, validate_config_inclusion?: false
+
+  use Samen.Suite,
+    blueprint: Samen.Scopes.Support.Blueprint,
+    # a table comes after those it refers to: the way back drops them in reverse
+    resources: [
+      sla: "ssl",
+      ticket: "stk",
+      conversation: "scv",
+      agent: "sag",
+      message: "smg",
+      macro: "smc",
+      csat: "scs",
+      # the single-use link of the survey that a resolved ticket sends
+      csat_survey_token: "dsc"
+    ]
 
   @doc false
-  def default_abbrevs, do: @default_abbrevs
+  def default_abbrevs, do: Map.new(__samen_suite__().defaults)
 
   defmacro __using__(opts) do
     otp_app = Keyword.fetch!(opts, :otp_app) |> Macro.expand(__CALLER__)
@@ -122,8 +138,6 @@ defmodule Samen.Scopes.Support do
     macro_mod = Module.concat(namespace, Macro)
     csat_mod = Module.concat(namespace, Csat)
     csat_survey_token_mod = Module.concat(namespace, CsatSurveyToken)
-    # The ticket's archival signals (issue #96 D3), one module per mount.
-    ticket_signals = Module.concat(ticket_mod, Archival)
 
     quote do
       require Samen.Scopes.Support.Blueprint
@@ -152,11 +166,6 @@ defmodule Samen.Scopes.Support do
         unquote(abbrevs.sla)
       )
 
-      defmodule unquote(ticket_signals) do
-        @moduledoc "The ticket's `:archived`/`:restored` signals — `Samen.Archival.Signals`."
-        use Samen.Archival.Signals
-      end
-
       Samen.Scopes.Support.Blueprint.define_ticket(
         unquote(ticket_mod),
         unquote(otp_app),
@@ -166,8 +175,7 @@ defmodule Samen.Scopes.Support do
         unquote(sla_mod),
         unquote(conversation_mod),
         unquote(csat_survey_token_mod),
-        unquote(csat_mod),
-        unquote(ticket_signals)
+        unquote(csat_mod)
       )
 
       Samen.Scopes.Support.Blueprint.define_conversation(
@@ -177,8 +185,7 @@ defmodule Samen.Scopes.Support do
         unquote(repo),
         unquote(abbrevs.conversation),
         unquote(ticket_mod),
-        unquote(message_mod),
-        unquote(ticket_signals)
+        unquote(message_mod)
       )
 
       Samen.Scopes.Support.Blueprint.define_agent(
@@ -232,7 +239,7 @@ defmodule Samen.Scopes.Support do
   # Resolve the abbrev override (an AST map literal or nil) to a plain
   # %{atom => string} map, merged over the defaults. Fail closed if a caller passes
   # a non-map or a non-string abbrev.
-  defp resolve_abbrevs(nil, _caller), do: @default_abbrevs
+  defp resolve_abbrevs(nil, _caller), do: default_abbrevs()
 
   defp resolve_abbrevs({:%{}, _, pairs}, caller) do
     override =
@@ -240,7 +247,7 @@ defmodule Samen.Scopes.Support do
         {Macro.expand(k, caller), Macro.expand(v, caller)}
       end)
 
-    Map.merge(@default_abbrevs, override)
+    Map.merge(default_abbrevs(), override)
   end
 
   defp resolve_abbrevs(other, _caller) do
