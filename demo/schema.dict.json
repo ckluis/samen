@@ -4801,7 +4801,12 @@
         {
           "allowed_values": [
             "mail_not_configured",
+            "provider_without_headers",
             "template_missing",
+            "template_disabled",
+            "unsubscribe_not_set_up",
+            "sender_not_verified",
+            "sender_invalid",
             "segment_missing",
             "no_recipients",
             "nobody_reached",
@@ -5510,10 +5515,17 @@
             "subscriber_removed",
             "provider_error",
             "address_unreadable",
-            "interrupted"
+            "interrupted",
+            "gave_up",
+            "provider_without_headers",
+            "template_missing",
+            "template_disabled",
+            "unsubscribe_not_set_up",
+            "sender_not_verified",
+            "sender_invalid"
           ],
           "column_name": "msn_reason",
-          "description": "Why a campaign's email was refused or failed; empty otherwise.",
+          "description": "Why the email was refused or failed; empty otherwise.",
           "label": "Reason",
           "logical_name": "reason",
           "pii": false,
@@ -5562,7 +5574,7 @@
         },
         {
           "column_name": "msn_taken_at",
-          "description": "When the campaign's job took the email from the queue. A taken email never goes back unless the provider was not reached or refused to take it.",
+          "description": "When the job took the email from the queue. A taken email never goes back unless the provider was not reached or refused to take it.",
           "label": "Taken at",
           "logical_name": "taken_at",
           "pii": false,

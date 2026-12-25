@@ -73,6 +73,9 @@ defmodule Samen.Delivery.ClaimTest do
     {:ok, {:send, 1}} = take(ctx)
     assert Claim.interrupted(ctx.spec, DateTime.add(now, -60)) == 0
     assert Claim.interrupted(%{ctx.spec | rows: from(s in Send, where: s.org_id == ^Ash.UUID.generate())}, later) == 0
+    # taken at that very second: not before it
+    taken_at = Repo.one!(from(s in Send, where: s.id == ^ctx.id, select: s.taken_at))
+    assert Claim.interrupted(ctx.spec, taken_at) == 0
     assert outcome(ctx.id) == {:sending, nil}
     assert Claim.interrupted(ctx.spec, later) == 1
     assert outcome(ctx.id) == {:failed, :interrupted}

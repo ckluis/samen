@@ -1,0 +1,19 @@
+# SABOTAGE: An unsubscribe that could not be written is answered as done.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/unsubscribe_test.exs
+# MUST_FAIL: writes nothing when a part of it cannot be written
+diff --git a/samen_core/lib/samen/marketing/unsubscribe.ex b/samen_core/lib/samen/marketing/unsubscribe.ex
+index 3546239c..528c5bf5 100644
+--- a/samen_core/lib/samen/marketing/unsubscribe.ex
++++ b/samen_core/lib/samen/marketing/unsubscribe.ex
+@@ -94,7 +94,7 @@ defmodule Samen.Marketing.Unsubscribe do
+     e ->
+       # by name and module only: the message of an exception can carry the values of the query
+       Failure.report_write(:marketing_unsubscribe, claims.org_id, e)
+-      {:error, :unavailable}
++      :ok
+   end
+ 
+   defp stop(:subscriber, mount, claims) do

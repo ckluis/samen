@@ -1,0 +1,19 @@
+# SABOTAGE: Every taken row ends as interrupted, however short ago it was taken.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/claim_test.exs
+# MUST_FAIL: only a taken row that is old enough ends as interrupted, and only among the caller's rows
+diff --git a/samen_core/lib/samen/delivery/claim.ex b/samen_core/lib/samen/delivery/claim.ex
+index c3687fbe..25eb8c95 100644
+--- a/samen_core/lib/samen/delivery/claim.ex
++++ b/samen_core/lib/samen/delivery/claim.ex
+@@ -93,7 +93,7 @@ defmodule Samen.Delivery.Claim do
+   @spec interrupted(spec(), DateTime.t()) :: non_neg_integer()
+   def interrupted(%{repo: repo, rows: rows}, before) do
+     {count, _} =
+-      repo.update_all(from(s in rows, where: s.status == ^:sending and s.taken_at < ^before),
++      repo.update_all(from(s in rows, where: s.status == ^:sending and (s.taken_at < ^before or true)),
+         set: [status: :failed, reason: :interrupted, updated_at: now()]
+       )
+ 

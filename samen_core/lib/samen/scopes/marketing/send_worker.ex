@@ -102,10 +102,16 @@ defmodule Samen.Scopes.Marketing.SendWorker do
   # Another job has it, or had it and died: then nobody knows whether the email left, and it is not sent again.
   defp taken(ref, row) do
     after_seconds = Campaigns.interrupted_after()
+    now = DateTime.utc_now()
 
-    case DateTime.diff(DateTime.utc_now(), row.taken_at) do
-      since when since > after_seconds -> interrupted(ref, DateTime.add(DateTime.utc_now(), -after_seconds))
-      since -> {:snooze, after_seconds - since + 1}
+    case Claim.interrupted(%{ref | rows: from(s in ref.rows, where: s.id == ^ref.id)}, DateTime.add(now, -after_seconds)) do
+      1 ->
+        tell_failed(ref)
+        {:cancel, :interrupted}
+
+      # too early, or it ended since it was read; then the next attempt finds nothing to do
+      0 ->
+        {:snooze, max(after_seconds - DateTime.diff(now, row.taken_at), 0) + 1}
     end
   end
 
@@ -169,18 +175,6 @@ defmodule Samen.Scopes.Marketing.SendWorker do
     {:failed, ^reason} = Claim.fail(ref, ref.id, reason)
     tell_failed(ref)
     {:cancel, reason}
-  end
-
-  defp interrupted(ref, before) do
-    case Claim.interrupted(%{ref | rows: from(s in ref.rows, where: s.id == ^ref.id)}, before) do
-      1 ->
-        tell_failed(ref)
-        {:cancel, :interrupted}
-
-      # it ended since it was read
-      0 ->
-        :ok
-    end
   end
 
   defp tell_failed(ref), do: notify(ref, "marketing.send.failed", "A marketing email could not be sent.")

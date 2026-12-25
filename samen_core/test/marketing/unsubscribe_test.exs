@@ -98,6 +98,8 @@ defmodule Samen.Marketing.UnsubscribeTest do
 
   describe "confirming" do
     test "writes the state, the withdrawal and the list entry, once", ctx do
+      # somebody else of the organization is on the list already
+      create!(Suppression, %{org_id: ctx.org, subscriber_id: subscriber!(ctx.org, "q@example.test", %{}).id, reason: :unsubscribed})
       assert {:active, :granted, 0, []} = state(ctx)
       done = {:unsubscribed, :withdrawn, 1, [{ctx.org, :unsubscribed, true}]}
       assert Unsubscribe.confirm(Marketing, ctx.claims) == :ok

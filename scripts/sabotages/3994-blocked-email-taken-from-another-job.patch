@@ -1,0 +1,19 @@
+# SABOTAGE: A row that was blocked when it was read is queued again, whatever another job did with it since.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/send_worker_test.exs
+# MUST_FAIL: a blocked email that another job took in the meantime is left to it
+diff --git a/samen_core/lib/samen/scopes/marketing/send_worker.ex b/samen_core/lib/samen/scopes/marketing/send_worker.ex
+index 1321dc8e..310f8ddc 100644
+--- a/samen_core/lib/samen/scopes/marketing/send_worker.ex
++++ b/samen_core/lib/samen/scopes/marketing/send_worker.ex
+@@ -85,7 +85,7 @@ defmodule Samen.Scopes.Marketing.SendWorker do
+     case Email.prepare(ref.mount, ref.org_id, row.template_id) do
+       {:ok, content} ->
+         # only a row that still is blocked: another job may have taken it since it was read
+-        ref.repo.update_all(from(s in ref.rows, where: s.id == ^ref.id and s.status == ^:blocked), set: [status: :queued])
++        ref.repo.update_all(from(s in ref.rows, where: s.id == ^ref.id), set: [status: :queued])
+         send_it(ref, content)
+ 
+       {:stop, :mail_not_configured} ->
