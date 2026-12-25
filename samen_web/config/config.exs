@@ -48,8 +48,8 @@ config :samen_web, :catalog_parity_allow_list, [
   {"swp_person", "swp_engagement_note"}
 ]
 
-# ADR-058 §6: fields of the operator's own, on the company of the CRM, on the organisation itself and on the record screen's two
-# fixtures. Their columns are in priv/repo/migrations/20261223120000_operator_fields.exs.
+# ADR-058 §6: fields of the operator's own, on the company of the CRM, on the organisation itself, on a task and a project of Work, and on the record screen's two
+# fixtures. Their columns are in priv/repo/migrations/20261223120000_operator_fields.exs and 20261231110000_operator_fields_2.exs.
 config :samen_core, :operator_fields, %{
   "Samen.WebTest.Crm.Company" => [
     credit_limit: [type: :money, label: "Credit limit", not_personal: "a commercial term"],
@@ -62,6 +62,14 @@ config :samen_core, :operator_fields, %{
   "Samen.Scopes.Identity.Org" => [
     credit_limit: [type: :money, label: "Credit limit", not_personal: "a commercial term"],
     invoice_day: [type: :number, label: "Invoice day", not_personal: "a day of the month", written_by: :tenant]
+  ],
+  "Samen.Scopes.Work.Task" => [
+    budget: [type: :money, label: "Budget", not_personal: "a commercial term"],
+    contact: [type: :text, label: "Whom to call", vault: :pii_contact, written_by: :tenant],
+    stage: [type: :choice, values: [:first_visit, :follow_up], not_personal: "a step of the work", written_by: :tenant]
+  ],
+  "Samen.Scopes.Work.Project" => [
+    client_code: [type: :text, label: "Client code", not_personal: "a code of the administration", written_by: :tenant]
   ],
   "Samen.WebTest.Records.Item" => [
     limit: [type: :money, label: "Credit limit", not_personal: "a commercial term"],

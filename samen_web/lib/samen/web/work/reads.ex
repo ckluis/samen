@@ -3,12 +3,11 @@ defmodule Samen.Web.Work.Reads do
   The framework Work read layer for the inherited Work pages (task list/detail,
   project list). Resource + repo come from `Samen.Web.Mount` (ADR-009 §3.3).
 
-  ## No PII (INV-1)
+  ## Protected values (INV-1)
 
-  The Work scope carries zero vault-routed fields (`Samen.Scopes.Work` moduledoc;
-  ADR-041 §10) — this module never calls `Samen.Api.PiiResolution.resolve/4`
-  because there is nothing to resolve. `title`/`body`/`custom` are freeform,
-  unvaulted, default-deny-CDC-excluded (Activity parity).
+  The Work scope declares no vault-routed field (`Samen.Scopes.Work` moduledoc; ADR-041 §10): `title`/`body`/`custom` are
+  freeform, unvaulted, default-deny-CDC-excluded. The operator of an app may add one (`Samen.OperatorFields`). Only the read of one
+  task takes those fields, resolved on the acting plane (`Samen.Api.PiiResolution`); lists, the timeline and the tree take none.
 
   ## A3 read-bounding
 
@@ -25,6 +24,7 @@ defmodule Samen.Web.Work.Reads do
   require Ash.Query
 
   alias Samen.Web.Mount
+  alias Samen.Web.OperatorFields
   alias Samen.Web.Reads.Guard
 
   @detail_limit 200
@@ -170,15 +170,29 @@ defmodule Samen.Web.Work.Reads do
   @doc """
   Tagged sibling of `get_task/3` (WP6): `{:ok, task}`, `{:error, :not_found}` for a missing,
   malformed-id or denied record, and `{:error, :unavailable}` ONLY when the read FAILED — a
-  failed read is not "Task not found."
+  failed read is not "Task not found." The operator's own fields come with it, resolved on the acting plane; when that fails they
+  stay masked.
   """
   def get_task_result(mount, scope, id) do
     single_result(:work_get_task, scope, id, fn uuid ->
-      Mount.resource(mount, Task)
+      resource = Mount.resource(mount, Task)
+
+      resource
+      |> Ash.Query.ensure_selected(Enum.map(OperatorFields.fields(resource), & &1.name))
       |> Ash.Query.filter(id == ^uuid)
       |> Ash.Query.limit(1)
       |> Ash.read!(scope: scope)
+      |> resolve_pii(mount, resource, scope)
     end)
+  end
+
+  defp resolve_pii(records, mount, resource, scope) do
+    Samen.Api.PiiResolution.resolve(records, resource, scope.actor, repo: mount.repo)
+  rescue
+    e ->
+      # the values stay masked, and the outage is logged
+      Guard.report(:work_resolve_pii, scope, e)
+      records
   end
 
   @doc "Read the direct Subtasks (children) of `task_id` for `scope`. BOUNDED."

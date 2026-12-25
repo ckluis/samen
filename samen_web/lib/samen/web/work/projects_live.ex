@@ -14,6 +14,7 @@ defmodule Samen.Web.Work.ProjectsLive do
   alias Samen.Web.CurrentOrg
   alias Samen.Web.Reads.Guard
   alias Samen.Web.Mount
+  alias Samen.Web.OperatorFields
   alias Samen.Web.TenantActor
   require TenantActor
   import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
@@ -135,10 +136,12 @@ defmodule Samen.Web.Work.ProjectsLive do
     do: assign(socket, new_form: new_project_form(mount, scope))
 
   defp new_project_form(mount, scope) do
-    Mount.resource(mount, Project) |> AshPhoenix.Form.for_create(:create, scope: scope) |> to_form()
+    Mount.resource(mount, Project) |> AshPhoenix.Form.for_create(:create, scope: scope, context: Samen.OperatorFields.person_context()) |> to_form()
   end
 
-  defp with_org(params, socket), do: Map.put(params, "org_id", socket.assigns.org_id)
+  defp with_org(params, socket) do
+    socket.assigns.samen_mount |> Mount.resource(Project) |> OperatorFields.params(params) |> Map.put("org_id", socket.assigns.org_id)
+  end
 
   @impl true
   def render(assigns) do
@@ -188,6 +191,7 @@ defmodule Samen.Web.Work.ProjectsLive do
           <.modal :if={@show_new and @new_form != nil and @can_write} id="new-project-modal" title="New project" on_cancel="cancel_new">
             <.simple_form :let={f} for={@new_form} id="new-project-form" phx-change="validate_new" phx-submit="save_new">
               <.form_field field={f[:name]} label="Name" />
+              <OperatorFields.inputs resource={Mount.resource(@samen_mount, Project)} form={f} />
               <:actions>
                 <.button variant="primary" type="submit">Save project</.button>
                 <.button type="button" phx-click="cancel_new">Cancel</.button>

@@ -11,6 +11,22 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: Work, Calendar, Docs, Tags, Locations, Analytics and Views as domains of the framework
+
+- An app may list `Samen.Scopes.Work`, `.Calendar`, `.Docs`, `.Tags`, `.Locations`, `.Analytics` and `.Views` instead of mounting them under its own names. Its
+  tables, their names and their rows stay (`adopted_from:` and `prefixes:`, ADR-058), and the release before runs on them. The next version of the framework's schema
+  takes them over and builds the lookup indexes they lack. Mounting the scopes with `use` works as before.
+- One scope finds another in one way (`Samen.Suite.Names.sibling/3`): the tasks on a CRM page, the record a tag goes on, the membership of a record's
+  owner. It is the app's own module, the suite the app moved it into, or the suite a new app lists.
+- An app that lists a suite and still mounts the scope under its former name does not start; the message names the module.
+- `Samen.Analytics` writes to the listed suite's ledger when the config names no `product_event_resource`.
+- The page of a task shows the operator's own fields (`Samen.OperatorFields`), masked per plane, and the forms for a new task and a new project have
+  inputs for those the organisation fills in.
+- samen_core and samen_web leave the dispatch of `Ash.Signals` to the app (`consolidate_signals: false` in their `mix.exs`), so a release has one dispatch module for each
+  signal module, with the app's own listeners in it.
+- `mix samen.gen.operator_fields` gives the migration of a later declaration a name of its own (`operator_fields_2`), as Ecto wants it.
+- **Upgrade:** nothing to do for an app that keeps its mounts. Step D90 of `docs/upgrade/from-v0.1.0.md` moves them.
+
 ### Changed: the allocator gives an app no name of the framework
 
 - `mix samen.abbrev.reserve` and the generators refuse an app three kinds of abbrev: a prefix of the framework's own tables (`aud`, `tnt` and 32 others, now listed under `kernel` in `samen_core/priv/samen/reserved_abbrevs.json`), the default of a framework suite, and every abbrev that starts with `q`, which are kept for tables of later releases (ADR-062).

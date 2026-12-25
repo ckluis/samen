@@ -32,7 +32,8 @@ defmodule Samen.Suite.Names do
 
   The map is compiled into the resources, written in the config, and recorded in the database by the schema step that moves
   the suite (`sch_names`, `Samen.Schema.Version`). `check/2` compares the three for every suite the app lists in
-  `:host_domains`; `Samen.Schema.Status.check/2` runs it, so an app whose names disagree does not start.
+  `:host_domains`; `Samen.Schema.Status.check/2` runs it, so an app whose names disagree does not start. Neither does one that lists the
+  suite and still mounts the scope under its former name.
 
   ## Former names
 
@@ -418,7 +419,16 @@ defmodule Samen.Suite.Names do
         "#{inspect(suite)}: #{role} is compiled with #{inspect(used)} and its domain with #{inspect(prefix)}. Compile samen_core again."
       end
 
-    resources ++ config_problems(suite, compiled, build) ++ recorded_problems(suite, build, recorded)
+    resources ++ twice(suite, compiled) ++ config_problems(suite, compiled, build) ++ recorded_problems(suite, build, recorded)
+  end
+
+  # A former module the app still lists: two resources of one table, and each scope of the app would find the one it names.
+  defp twice(suite, compiled) do
+    listed = for domain <- Samen.HostDomains.registry(), not suite?(domain), Code.ensure_loaded?(domain), Spark.Dsl.is?(domain, Ash.Domain), module <- Ash.Domain.Info.resources(domain), do: module
+
+    for from <- former(compiled), {role, _} <- Enum.sort(compiled.prefixes), module = resource_module(from, role), module in listed do
+      "#{inspect(suite)}: the app also has its own #{inspect(module)} for these rows. Take the scope's `use` out of the app and use the framework's."
+    end
   end
 
   defp used_abbrev(suite, role) do

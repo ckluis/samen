@@ -216,6 +216,22 @@ defmodule Samen.Schema.RecordSuitesMoveTest do
     assert Ash.get!(Driftwood.Work.Task, task.id, actor: actor(org)).title == "Order tiles"
   end
 
+  test "an app that lists the suite and still mounts the scope itself does not start, and hears which module is left over" do
+    move()
+    assert {:ok, _} = Status.check(repo(), component: Moved)
+    before = Application.fetch_env!(:samen_core, :host_domains)
+    on_exit(fn -> Application.put_env(:samen_core, :host_domains, before) end)
+    Application.put_env(:samen_core, :host_domains, before ++ [Driftwood.Work])
+
+    assert {:error, {:names, %{problems: [project, task]}}} = Status.check(repo(), component: Moved)
+    assert project =~ "Driftwood.Work.Project"
+    assert task =~ "Driftwood.Work.Task" and task =~ "Take the scope's `use` out"
+
+    # CONTROL: a domain of the app that holds other resources may stay
+    Application.put_env(:samen_core, :host_domains, before ++ [SamenCore.Support.WorkFixture])
+    assert {:ok, _} = Status.check(repo(), component: Moved)
+  end
+
   test "a resource of a suite is the one the app's own mount defined: the same fields, actions and rules" do
     described = fn module ->
       text = fn term -> term |> inspect(limit: :infinity, printable_limit: :infinity) |> String.replace(["SamenCore.Support.MovedSuites.", "Driftwood."], "") end
