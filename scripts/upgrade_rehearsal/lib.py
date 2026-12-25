@@ -360,6 +360,16 @@ class Release:
             time.sleep(0.2)
         raise Fail("%s did not answer in %s s\n%s" % (self.bin, wait, self.said()))
 
+    def refused(self, wait=60):
+        """What a release says that starts and ends again by itself. Its web server may answer before the last check of the start is done."""
+        try:
+            self.start(wait).p.wait(wait)
+        except Fail as e:
+            return str(e)
+        except subprocess.TimeoutExpired:
+            raise Fail("%s started, and went on" % self.bin)
+        return self.said()
+
     def said(self):
         with open(self.log, encoding="utf-8", errors="replace") as f:
             return f.read()[-5000:]
