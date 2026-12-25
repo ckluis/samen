@@ -80,7 +80,8 @@ defmodule Samen.Web.SuiteGate do
     AI.SupportDraftLive => [:support]
   }
 
-  @doc "The suites the page (a LiveView) cannot do without; `[]` for a page of no suite and for a page of the app."
+  @doc false
+  # The suites the page (a LiveView) cannot do without; `[]` for a page of no suite and for a page of the app.
   @spec suites(module() | nil) :: [Suites.id()]
   def suites(page), do: Map.get(@pages, page, [])
 
@@ -88,7 +89,8 @@ defmodule Samen.Web.SuiteGate do
   @spec on?(module() | nil) :: boolean()
   def on?(page), do: page |> suites() |> Enum.all?(&Suites.on?/1)
 
-  @doc "Raises `Samen.Web.SuiteGate.Off` for a page of a suite that is off. `mount` is the page's: a record screen is of the suite of its resource."
+  @doc false
+  # Raises `Samen.Web.SuiteGate.Off` for a page of a suite that is off. `mount` is the page's: a record screen is of the suite of its resource.
   @spec page!(module() | nil, Mount.t() | nil) :: :ok
   def page!(page, mount \\ nil) do
     Enum.each(suites(page), &gate!/1)
