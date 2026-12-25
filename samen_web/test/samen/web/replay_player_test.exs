@@ -84,6 +84,13 @@ defmodule Samen.Web.ReplayPlayerTest do
 
   # -- harness --------------------------------------------------------------------------
 
+  # The recorded references to what every contact has. The operator's own fields (`x_…`) are recorded too, and are empty here.
+  defp shown(socket) do
+    refs = Enum.reject(socket.assigns.refs, &String.starts_with?(&1.attribute, "x_"))
+    assert refs != []
+    refs
+  end
+
   defp sentinels, do: [@first, @last, Seeds.contact_email()]
 
   defp user!(org_id, role) do
@@ -244,7 +251,7 @@ defmodule Samen.Web.ReplayPlayerTest do
       srcdoc = socket.assigns.frame_html
 
       assert srcdoc =~ @first
-      assert Enum.all?(socket.assigns.refs, &(&1.outcome == :clear))
+      assert Enum.all?(shown(socket), &(&1.outcome == :clear))
       refute_vault_token(srcdoc)
     end
 
@@ -255,7 +262,7 @@ defmodule Samen.Web.ReplayPlayerTest do
       assert socket.assigns.state == :open
 
       assert_masked_dom!(socket.assigns.frame_html, sentinels())
-      assert Enum.all?(socket.assigns.refs, &(&1.outcome == :masked))
+      assert Enum.all?(shown(socket), &(&1.outcome == :masked))
       # The whole player page (srcdoc attribute included) carries no plaintext and no token.
       outer = page(socket)
       for s <- sentinels(), do: refute(outer =~ s)
@@ -289,7 +296,7 @@ defmodule Samen.Web.ReplayPlayerTest do
       srcdoc = socket.assigns.frame_html
       assert srcdoc =~ "[erased]"
       for s <- sentinels(), do: refute(srcdoc =~ s)
-      assert Enum.all?(socket.assigns.refs, &(&1.outcome == :shredded))
+      assert Enum.all?(shown(socket), &(&1.outcome == :shredded))
     end
 
     # claim-evidence RP12: the email/phone cells used to fall through to "—" (the "no email"
@@ -360,7 +367,7 @@ defmodule Samen.Web.ReplayPlayerTest do
       # A full page: 50 rows on screen (the 51st person is past the page).
       assert length(for r <- t_socket.assigns.refs, r.attribute == "full_name", do: r) == 50
       assert t_socket.assigns.frame_html =~ "Row"
-      assert Enum.all?(o_socket.assigns.refs, &(&1.outcome == :masked))
+      assert Enum.all?(shown(o_socket), &(&1.outcome == :masked))
 
       IO.puts(
         "\n[player N+1] 50-row frame: tenant #{elem(fifty_one.tenant, 0)} queries " <>

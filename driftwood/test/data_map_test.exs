@@ -68,7 +68,8 @@ defmodule Driftwood.DataMapTest do
     test "LAYERS: aggregate from its policy, framework from Samen.*, the rest app", %{map: map} do
       assert map.tables["Driftwood.Aggregate.MrrByTier"].layer == :aggregate
       assert map.tables["Samen.Replay.Frame"].layer == :framework
-      assert map.tables["Samen.Scopes.Crm.Person"].layer == :app
+      assert map.tables["Samen.Scopes.Crm.Person"].layer == :framework
+      assert map.tables["Driftwood.Freight.Settlement"].layer == :app
 
       assert Samen.DataMap.domain(map, "aggregate").layer == :aggregate
       assert Samen.DataMap.domain(map, "crm").links_in |> Map.new() |> Map.get("freight") >= 1

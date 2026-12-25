@@ -3,7 +3,7 @@ defmodule Samen.Web.AutomationDraftTest do
   The draft of the workflow editor (ADR-061 §6): what was opened comes back as it is stored, a change changes that and nothing
   else, the steps are built, changed and removed, and every refusal is worded at its step.
   """
-  use Samen.WebTest.DataCase, async: true
+  use Samen.WebTest.DataCase, async: false
   use ExUnitProperties
 
   alias Samen.Automation.Steps

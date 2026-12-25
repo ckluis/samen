@@ -67,10 +67,6 @@ defmodule Samen.Web.Reads.SwallowLint do
       {1, "7cefe26a427e8e10", "a host card override that raises falls back to the default card (which resolves through the same PiiResolution output) — presentation only, never data"},
     {"samen_web/lib/samen/web/object_ref.ex", :selectable_attrs} =>
       {1, "adabf9b5bf3dbd0e", "pure resource introspection (no read): no attributes means the default card shows only what it was handed"},
-    {"samen_web/lib/samen/web/account_health.ex", :sibling_mount} =>
-      {1, "a9cc4f0d21dc208f", "optional-scope probe: an unmounted sibling Billing/Support scope IS 'not mounted' — the framework-level honest absence (documented 'billing_available? false')"},
-    {"samen_web/lib/samen/web/account_health.ex", :resource?} =>
-      {1, "7192ebb4e6398815", "optional-scope probe: a module that is not a compiled Ash resource is 'not mounted'"},
     {"samen_web/lib/samen/web/onboarding/wizard_live.ex", :verified?} =>
       {1, "b81a8aea53fb37c1", "fail-CLOSED capability probe (ADR-035 §5 A2): an unresolvable principal is unverified on an armed host, never an elevated default"},
     {"samen_web/lib/samen/web/first_run.ex", :any_rows?} =>

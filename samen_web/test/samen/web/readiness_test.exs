@@ -72,7 +72,7 @@ defmodule Samen.Web.ReadinessTest do
       assert body =~ "not ready"
       assert body =~ "schema: FAIL"
       assert body =~ "have 0"
-      assert body =~ "need 4"
+      assert body =~ "need 5"
       assert body =~ "mix ecto.migrate"
       assert body =~ "C11"
     end

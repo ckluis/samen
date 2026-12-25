@@ -432,6 +432,13 @@ defmodule Samen.AbbrevRegistryTest do
                  "qae" => "Samen.Scopes.Tags.Tagging",
                  "qaf" => "Samen.Scopes.Locations.Location",
                  "qag" => "Samen.Scopes.Views.SavedView",
+                 "qah" => "Samen.Scopes.SalesOps.Vendor",
+                 "qai" => "Samen.Scopes.SalesOps.Lead",
+                 "qaj" => "Samen.Scopes.Outreach.Sequence",
+                 "qak" => "Samen.Scopes.Outreach.Enrollment",
+                 "qal" => "Samen.Scopes.Outreach.StepSend",
+                 "qam" => "Samen.Scopes.Mailbox.Connection",
+                 "qan" => "Samen.Scopes.Mailbox.MailMessage",
                  # ADR-055: the framework schema version table
                  "sch" => "Samen.Schema.Version",
                  # ADR-057: the tables of the managed key store
@@ -631,7 +638,8 @@ defmodule Samen.AbbrevRegistryTest do
       # +3 ADR-061: the history of the workflow runs in each host that mounts it, `atr`/`wtr`/`dtr` = 464.
       # +1 ADR-063: samen_core host's `aed` (Samen.AI.EvalDataset), allocator-reserved = 465.
       # +7 ADR-058: samen_core host's `qaa` to `qag`, the defaults of the suites Calendar, Docs, Tags, Locations and Views, allocator-reserved = 472.
-      assert map_size(Reg.load()) == 472
+      # +7 ADR-058: samen_core host's `qah` to `qan`, the defaults of the suites SalesOps, Outreach and Mailbox, allocator-reserved = 479.
+      assert map_size(Reg.load()) == 479
     end
 
     test "load/1 (compat shim) reads a flat file byte-identically — hosts empty" do

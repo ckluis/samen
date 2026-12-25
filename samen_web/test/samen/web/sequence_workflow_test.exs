@@ -14,7 +14,8 @@ defmodule Samen.Web.SequenceWorkflowTest do
   alias Samen.Sequences.{Convert, Door}
   alias Samen.Web.Automation.{EditorLive, RunLive}
   alias Samen.Web.CRM.SequencesLive
-  alias Samen.WebTest.{EmailRuns, Outreach, SpineAccounts}
+  alias Samen.Scopes.Outreach
+  alias Samen.WebTest.{EmailRuns, SpineAccounts}
   alias Samen.WebTest.Automation.{Run, Workflow}
   alias Samen.WebTest.AutomationRuns, as: R
   alias Samen.WebTest.EmailRuns.Provider

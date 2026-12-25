@@ -126,4 +126,37 @@ defmodule Samen.Suite.SiblingsTest do
       assert Samen.Analytics.product_event_resource() == MovedSuites.Work.Task
     end
   end
+
+  describe "names the app wrote for later" do
+    test "an adopted suite and its resources keep the former name; a new app's suite, a former module and any other keep their own" do
+      assert Names.stored(MovedSuites.Marketing) == Driftwood.Marketing
+      assert Names.stored(MovedSuites.Marketing.Send) == Driftwood.Marketing.Send
+      assert Names.stored(MovedSuites.Outreach) == Samen.WebTest.Outreach
+      for same <- [Samen.Scopes.Marketing, Samen.Scopes.Marketing.Send, Driftwood.Marketing, Driftwood.Marketing.Send, Shop.Work.Task, Enum], do: assert(Names.stored(same) == same)
+    end
+
+    test "a stored domain is found as the listed suite, as an atom and as text; a name that is no such scope is not" do
+      MovedSuites.run!([MovedSuites.Crm, MovedSuites.Marketing])
+
+      for name <- [Driftwood.Marketing, "Elixir.Driftwood.Marketing", MovedSuites.Marketing, "Elixir.SamenCore.Support.MovedSuites.Marketing"],
+          do: assert(Names.mounted(name, :__marketing__) == {:ok, MovedSuites.Marketing})
+
+      for name <- [Driftwood.Marketing, MovedSuites.Marketing], do: assert(Names.mounted(name, :__outreach__) == :error)
+      for name <- [MovedSuites.Crm, Enum, nil, "Elixir.No.Such.Module.#{System.unique_integer([:positive])}", 7, %{}], do: assert(Names.mounted(name, :__marketing__) == :error)
+    end
+  end
+
+  describe "suites that refer to each other" do
+    test "what an app has to list too, and the abbrevs of both in a statement" do
+      MovedSuites.run!([MovedSuites.SalesOps])
+      assert Names.missing(MovedSuites.SalesOps) == [MovedSuites.Crm]
+      MovedSuites.run!([MovedSuites.Crm, MovedSuites.SalesOps])
+      assert Names.missing(MovedSuites.SalesOps) == []
+      assert Names.missing(MovedSuites.Crm) == []
+
+      assert %{vendor: "dvs", lead: "dls", person: "fpr", opportunity: "fop"} = Names.prefixes(MovedSuites.SalesOps)
+      # CONTROL: one that refers to no other has its own only
+      assert Names.prefixes(MovedSuites.Crm) == MovedSuites.Crm.__samen_suite__().prefixes
+    end
+  end
 end

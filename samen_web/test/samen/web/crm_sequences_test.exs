@@ -428,6 +428,7 @@ defmodule Samen.Web.CRMSequencesTest do
   # ==========================================================================
 
   test "a mount whose host has NOT mounted the Outreach scope reads honest-empty", %{org_id: org_id} do
+    without_suites!([Samen.Scopes.Outreach])
     bare = Mount.new(:crm, NoSuchHost.Crm, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant())
 
     refute SequencesReads.scope_mounted?(bare)
