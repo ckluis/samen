@@ -22,7 +22,7 @@ All notable changes to Samen are recorded here. The format follows
 
 - A campaign with a template that is switched off is refused at the start. Switched off while a campaign is being sent, it stops the campaign at its next step; what is queued stays, and the campaign goes on after the template is on again.
 - `from_name` and `from_address` of a template are the sender of its emails when the address is the mail provider's own or is listed for the organization in `config :samen_core, Samen.Delivery.Senders`. With any other address nothing is sent and the campaign says why.
-- The Resend and SES adapters send the HTML of an email beside its text.
+- The Resend and SES adapters send the HTML of an email beside its text. A send without a subject or a text body is `{:error, :no_content}`, as with Postmark: no recipient is looked up and nothing is mailed.
 
 ### Changed: a single marketing email is sent like one of a campaign
 

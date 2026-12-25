@@ -28,6 +28,7 @@ defmodule SamenSes.ThrottleTest do
       region: "us-east-1",
       from: "sender@example.test"
     }
+    |> Map.merge(%{subject: "Subject", text_body: "Text"})
     |> Map.put(:resolve_recipient, fn _m -> {:ok, "to@example.test"} end)
     |> Map.put(:transport, fn _req -> response end)
   end

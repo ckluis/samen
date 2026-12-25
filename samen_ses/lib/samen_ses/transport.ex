@@ -30,7 +30,9 @@ defmodule SamenSes.Transport do
         secret_access_key: secret_access_key,
         region: region,
         from: _,
-        to_email: _
+        to_email: _,
+        subject: _,
+        text_body: _
       } = request) do
     host = "email.#{region}.amazonaws.com"
     url = "https://#{host}/v2/email/outbound-emails"
@@ -69,13 +71,13 @@ defmodule SamenSes.Transport do
 
   @doc "What SES is sent for `request`, before it is JSON."
   @spec body(map()) :: map()
-  def body(%{from: from, to_email: to_email} = request) do
-    text = %{"Text" => %{"Data" => Map.get(request, :text_body, "(rendering pending — ADR-038 C3/T29)")}}
+  def body(%{from: from, to_email: to_email, subject: subject, text_body: text_body} = request) do
+    text = %{"Text" => %{"Data" => text_body}}
     html = Map.get(request, :html_body)
     headers = for {name, value} <- Map.get(request, :headers) || [], do: %{"Name" => name, "Value" => value}
 
     simple = %{
-      "Subject" => %{"Data" => Map.get(request, :subject, "(rendering pending — template)")},
+      "Subject" => %{"Data" => subject},
       "Body" => if(html in [nil, ""], do: text, else: Map.put(text, "Html", %{"Data" => html}))
     }
 
