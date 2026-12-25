@@ -4219,8 +4219,8 @@ build: `samen_core/test/schema/`.
 
 D85 (the app's own registry) is what demo, driftwood and pawchart did, and the rehearsal does it for both of its apps.
 
-D95 (the API and a suite that is off) comes from the build: demo, driftwood and pawchart have the plug, and `demo/test/suites_off_test.exs` asks an API for a suite
-that is off.
+D95 (the API and a suite that is off): demo, driftwood and pawchart have the plug, `demo/test/suites_off_test.exs` asks an API for a suite that is off, and the
+rehearsal adds the plug to its first app and reads the plan for Billing.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.
