@@ -13,6 +13,8 @@ How upgrading works today, stated plainly.
   the guide and when to stop and ask you.
 - Samen has no version number after `v0.1.0` yet. The guide names the tag you start from and upgrades to the tree you point at.
 
+What a release may change, from 1.0 on, is in [compatibility.md](../compatibility.md).
+
 ## Upgrade guides
 
 | Starting version | Guide | Prompt for your AI agent |

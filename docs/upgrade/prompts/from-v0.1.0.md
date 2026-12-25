@@ -26,7 +26,7 @@ Rules.
   other than the app's own development and test setup that the guide describes: a key that does not come from the existing deployment
   cannot open its vaulted data. Never run `create_master_key` (the mix task or the function) against anything but a throwaway development
   directory, and never to make a refused start pass.
-- Pass `--carried-over` to `mix samen.abbrev.reserve` only for the tables my database has already (guide step A4), never to get a name for a new table. If the framework refuses one of my existing names, stop and show me the message; never rename a table.
+- My app's abbrevs move into a file of the app before the first compile (guide step D85, done as A4): tell me how many rows the command wrote and how many resources the app has. If it refuses one of my existing names, stop and show me the message; never rename a table. Pass `--carried-over` to `mix samen.abbrev.reserve` only for a table my database has already, never to get a name for a new one.
 - A write, a sign-in or a registration refused with `key_missing` is the product working (guide step D20): report it with the log line and stop; never create a key or a key directory to clear it. Restoring the key directory is the operator part of D20; list it for me. A refusal with `blind_index_columns_unknown` names a configuration finding (the app's list of domains, D20): report it with the log line.
 - Moving a field out of `:pii_secret` (guide step D26) is a decision for me: ask which fields hold a person's data. The code change is yours; the `UPDATE` on `pii_vault` is mine to run on production with the deploy, so list it with the table, the id column and the field filled in. Never move the sign-in secrets of `Identity.Credential` or the webhook signing secret.
 - An exception of the gate (guide step D28) is a decision for me: fix the call, the column, the resource, the route or the adapter first. Where you think it must stay, write the reason you found and list it for me to confirm: every `# authz-scope` marker you add, every `:ungoverned_resources`, `:uncatalogued_tables`, `:public_routes` and `:route_gates` entry, every `# adapter-ok` comment, every policy you describe as `open:`, and every `Samen.NonPii` row, whose two names are people who reviewed it and never you.
@@ -67,8 +67,8 @@ Rules.
 - If a production-style start is refused by a boot check (endpoint secret, key directory, schema), report the refusal message verbatim and
   stop: the refusal is the product working, and the fix belongs to the operator step.
 - Never loosen a policy, a test, a verifier, a baseline or a gate to get green. Do not add `authorize?: false` to make a call
-  succeed, widen a role, edit `schema.dict.json` by hand, or add an allow-list entry. Never edit `abbrev_registry.json` by hand;
-  use `mix samen.abbrev.reserve`.
+  succeed, widen a role, edit `schema.dict.json` by hand, or add an allow-list entry. Never edit `abbrev_registry.json` by hand,
+  neither the app's nor the framework's; use `mix samen.abbrev.extract` and `mix samen.abbrev.reserve`.
 - When a test now fails because access was narrowed, stop and decide with me whether the old access was intended. The usual answer
   is to run the test as the right role, not to widen the role.
 - Stop and ask me before any migration that touches real data (the money, Activity, CMS and tags migrations, dropping a column,

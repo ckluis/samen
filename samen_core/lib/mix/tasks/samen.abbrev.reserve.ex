@@ -14,6 +14,13 @@ defmodule Mix.Tasks.Samen.Abbrev.Reserve do
     * still checked against the **global cross-host net** (two hosts sharing physical
       infrastructure cannot silently clash on a prefix).
 
+  In an app with a registry of its own (`config :samen_core, :abbrev_registry`, ADR-062) the row goes into that file and is compared
+  with the app's own rows and the framework's names. No other app matters, and `--host` is not needed:
+
+      mix samen.abbrev.reserve --owner MyApp.Shop.Order --propose
+
+  The rest of this text is about the shared file, which an app without one uses.
+
   ## Usage
 
       # explicit abbrev:
@@ -24,15 +31,16 @@ defmodule Mix.Tasks.Samen.Abbrev.Reserve do
 
   Options:
 
-    * `--host`   (required) — the owning app's otp_app (e.g. `widgetco`). Namespaces the
+    * `--app-dir` — the app's root, when the command runs somewhere else. Defaults to the current directory.
+    * `--host`   (required for the shared file) — the owning app's otp_app (e.g. `widgetco`). Namespaces the
       reservation so `demo`'s `cmp` and `driftwood`'s `cmp` are distinct owners.
     * `--owner`  (required) — the fully-qualified owning module (e.g.
       `Widgetco.Vertical.Widget`).
     * `--abbrev` — the explicit 3-letter lowercase abbrev to reserve. Mutually exclusive
       with `--propose`.
     * `--propose` — derive a deterministic, collision-free abbrev instead of passing one.
-    * `--registry` — path to the registry file to write. Defaults to the committed
-      `samen_core/priv/abbrev_registry.json`. **Probes/tests MUST pass a scratch copy** —
+    * `--registry` — path to the registry file to write. Defaults to the app's own, or the committed
+      `samen_core/priv/abbrev_registry.json` for an app without one. **Probes/tests MUST pass a scratch copy** —
       the committed registry stays byte-untouched from a probe.
     * `--allow-cross-host-reuse` — the EXPLICIT opt-in (T123) for a **deliberate** ADR-025
       Option-B cross-host prefix reuse (two hosts owning the same abbrev for DISTINCT
@@ -55,6 +63,7 @@ defmodule Mix.Tasks.Samen.Abbrev.Reserve do
 
   @switches [
     host: :string,
+    app_dir: :string,
     owner: :string,
     abbrev: :string,
     propose: :boolean,
@@ -67,9 +76,9 @@ defmodule Mix.Tasks.Samen.Abbrev.Reserve do
   def run(argv) do
     opts = Samen.Gen.Args.parse!("samen.abbrev.reserve", argv, @switches)
 
-    host = require_opt!(opts, :host)
     owner = require_opt!(opts, :owner)
-    registry = Keyword.get(opts, :registry, AbbrevRegistry.path())
+    registry = opts[:registry] || AbbrevRegistry.path_for(opts[:app_dir] || File.cwd!())
+    host = opts[:host] || AbbrevRegistry.load_namespaced(registry)[:app] || require_opt!(opts, :host)
 
     explicit = Keyword.get(opts, :abbrev)
     propose? = Keyword.get(opts, :propose, false)

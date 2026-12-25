@@ -280,7 +280,7 @@ defmodule Samen.Gen.Post do
   registry". Because the committed registry has no `hosts` key yet, `load/0`'s flattened
   view equals the legacy flat map, so `validate_resource!/1` is unchanged in behavior.
   """
-  def validate_resource!(%ResourceSpec{} = s), do: validate_resource!(s, AbbrevRegistry.load())
+  def validate_resource!(%ResourceSpec{} = s), do: validate_resource!(s, AbbrevRegistry.load(AbbrevRegistry.path_for(s.app_dir)))
 
   def validate_resource!(%ResourceSpec{} = s, registry) when is_map(registry) do
     unless File.dir?(s.app_dir) do
@@ -370,9 +370,11 @@ defmodule Samen.Gen.Post do
   writing into the app's HOST namespace (`s.otp_app`) — the human never hand-edits
   `abbrev_registry.json`. Append-only + idempotent + fail-closed on cross-owner collision
   within the host namespace *or* the global cross-host net. `path` defaults to the
-  committed registry; probes/tests pass a scratch copy.
+  registry of the app (`AbbrevRegistry.path_for/1`: its own, or the shared one); probes/tests pass a scratch copy.
   """
-  def reserve_abbrevs!(%ResourceSpec{} = s, path \\ AbbrevRegistry.path()) do
+  def reserve_abbrevs!(%ResourceSpec{} = s, path \\ nil) do
+    path = path || AbbrevRegistry.path_for(s.app_dir)
+
     for {abbrev, owner} <- reserved_pairs(s) do
       Samen.Abbrev.Allocator.reserve!(to_string(s.otp_app), abbrev, owner, path)
     end

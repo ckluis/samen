@@ -57,7 +57,7 @@ end
    an **extension allow-list gate (Gate-0 fix #3)**: a fragment declaring a Samen
    extension the base macro does not provide fails compile (Spark would otherwise
    silently union it in). Uses `Code.ensure_compiled/1` to beat the compile race.
-6. **The abbrev registry** — `priv/abbrev_registry.json` is the committed,
+6. **The abbrev registry** — `priv/abbrev_registry.json` of the app is the committed,
    permanent record of abbrev → owning resource. Abbrevs are **3-letter
    lowercase, collision-checked, and never recycled** (ticker-like). Claiming an
    unregistered abbrev, reusing an abbrev for a second resource, or changing a
@@ -65,15 +65,12 @@ end
 
 ## The abbrev registry
 
-To reserve an abbrev for a new resource, add a line to `priv/abbrev_registry.json`
-and commit it:
+An app has a registry of its own, `priv/abbrev_registry.json`, which `config :samen_core, :abbrev_registry` names (ADR-062). The one in
+this package holds the names of its test fixtures, and those of an app that has no file yet. Neither is edited by hand. The allocator
+writes them:
 
-```json
-{
-  "abbrevs": {
-    "com": "MyApp.Crm.Contact"
-  }
-}
+```
+mix samen.abbrev.reserve --owner MyApp.Crm.Contact --propose
 ```
 
 Abbrevs are permanent. Once data exists under `com_name`, that prefix cannot

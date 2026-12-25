@@ -22,7 +22,7 @@ reading all <!--count:adrs-->60+<!--/count-->.
 |---|---|---|---|
 | [004](ADR-004-scope-packaging.md) | Scope packaging: how a universal scope ships and how a host mounts it | Accepted | Every universal scope ships as a library-authored Ash blueprint macro (`use Samen.Scopes.X`) that a host materializes into its own namespace/repo — the packaging seam every later scope copies. |
 | [005](ADR-005-operator-plane-migration-extraction.md) | Extract the `aud_chain` operator-plane migration into a shared core helper | Accepted | Extract the hash-chain audit migration into a shared core template so every host mounting the operator plane gets it without hand copy-paste. |
-| [006](ADR-006-abbrev-registry-scoping.md) | Abbrev registry: global-vs-per-host scoping | Accepted (implemented by ADR-023; verifier host-partition deferred to ADR-025) | Defer the registry refactor for now; adopt per-host-namespaced ownership inside one global registry file (Option B) as the target, explicitly behind a future generator. |
+| [006](ADR-006-abbrev-registry-scoping.md) | Abbrev registry: global-vs-per-host scoping | Accepted (implemented by ADR-023); §4 superseded by ADR-062 | Defer the registry refactor for now; adopt per-host-namespaced ownership inside one global registry file (Option B) as the target, explicitly behind a future generator. |
 | [007](ADR-007-rollup-cron-worker.md) | Rollup refresh as a real AshOban cron worker vs a plain function | Accepted (deferral resolved by ADR-018) | Define the spec-registration bridge for rollups as real cron workers; defer wiring vertical rollups until a 3rd vertical confirms the generalized `Spec` shape. |
 | [008](ADR-008-ui-kit.md) | Samen product-UI kit (function components + shared CSS) | Superseded by ADR-009 | Unify the three approved product-UI mockups into one shared function-component kit + `:root` token CSS (later superseded by ADR-009). |
 | [009](ADR-009-samen-web.md) | `samen_web`: the framework UI library + the two-plane mountable-module pattern | Accepted | Promote the inherited product UI (component kit + CRM/Billing/Support LiveViews) out of driftwood into a shared `samen_web` lib, parameterized by a `Samen.Web.Mount` struct and driven by a `Samen.Web.Plane` two-plane (tenant/operator) abstraction. |
@@ -61,7 +61,7 @@ reading all <!--count:adrs-->60+<!--/count-->.
 | [022](ADR-022-generator-emits-running-product.md) | The generator emits a running product (flagged web/API/seed/observability), not a headless data layer | Accepted | `mix samen.gen.app` scaffolds a real running product (web UI, JSON:API, seeds, observability) behind flags, not just a headless data-and-gate scaffold. |
 | [023](ADR-023-abbrev-reserve-allocator-host-namespace.md) | `mix samen.abbrev.reserve` allocator + host-namespaced registry schema (implementing ADR-006 Option B, bounded) | Accepted | Ship `mix samen.abbrev.reserve` (deterministic propose/reserve) plus a host-namespaced registry schema, implementing ADR-006's deferred Option B, bounded behind the generator. |
 | [024](ADR-024-generated-deploy-fail-honest.md) | Generated deploy artifacts are fail-honest, not aspirational | Accepted | Generated deploy artifacts (Fly/Neon/secrets) must be fail-honest — raising and naming a missing secret rather than shipping an aspirational "just run `fly deploy`" claim. |
-| [025](ADR-025-abbrev-verifier-host-partition-followon.md) | Abbrev registry + verifier host-partition (phased follow-on to ADR-023) | Proposed (deferred) | **Proposed/deferred** — a phased follow-on to fully host-partition the abbrev registry and its verifier, filed as a bounded decompose item, not yet built. |
+| [025](ADR-025-abbrev-verifier-host-partition-followon.md) | Abbrev registry + verifier host-partition (phased follow-on to ADR-023) | Superseded by ADR-062 | Closed by ADR-062, which gives each app a file of its own. Was: a phased follow-on to fully host-partition the abbrev registry and its verifier, filed as a bounded decompose item, not yet built. |
 
 ## WS-E "Table Stakes UX"
 
@@ -169,14 +169,15 @@ reading all <!--count:adrs-->60+<!--/count-->.
 | [ADR-061](ADR-061-workflows.md) | Workflows: one stored shape, made of steps with outcomes, that can branch, wait and ask a person | Accepted; BUILT in part | **Accepted (2026-12-23); BUILT in part.** Built: the step form, its rules, the pure conversion of a list of actions, the dry run and the columns. The engine still runs the list of actions of ADR-039. |
 | [ADR-062](ADR-062-names-and-versions.md) | Names and versions: which abbrevs are the framework's, and Samen as a dependency with a version | Accepted; BUILT in part | **Accepted (2026-12-25); BUILT in part.** Built: the framework's list of names with the kernel's table prefixes, `q??` kept for later releases, and an allocator that gives an app none of them. Decided, not built: the app's own registry file, the git tag as the way to take a release, the promise of 1.x |
 | [ADR-063](ADR-063-evals-of-ai-features.md) | Evals of an app's AI features: datasets, scorers, recorded answers, a bar for CI, comparison | Accepted; BUILT | **Accepted (2026-12-25); BUILT.** A missing score is never a pass; a live run needs a cost cap. |
+| [ADR-062](ADR-062-names-and-versions.md) | Names and versions: which abbrevs are the framework's, and Samen as a dependency with a version | Accepted; BUILT in part | **Accepted (2026-12-25); BUILT in part.** Built: the list of what 1.x promises, open until 1.0; the framework's list of names with the kernel's table prefixes, `q??` kept for later releases, and an allocator that gives an app none of them; the app's own registry file. Decided, not built: the git tag as the way to take a release |
 
 ---
 
 <!--count:adrs-->60+<!--/count--> ADRs total (generated count; every ADR has exactly one row above). The **Status**
 column is derived from each ADR's own header, checked against the code and the other ADRs, and corrected where the
 header was wrong (2026-11-13: ADR-008 is superseded by ADR-009; ADR-048's build is COMPLETE, not "NOT STARTED";
-ADR-047's T182/T183/T184 addenda shipped). Statuses at a glance: **Accepted** is the default; **Proposed (deferred)**
-is only ADR-025; **Superseded** is only ADR-008; the amended ones name the date and the amending ADR. The status
+ADR-047's T182/T183/T184 addenda shipped). Statuses at a glance: **Accepted** is the default; **Superseded**
+is ADR-008 (by ADR-009) and ADR-025 (by ADR-062); the amended ones name the date and the amending ADR. The status
 history of the long ADRs (046–054) is in their own headers, not repeated here. Heavily-built ADRs note `BUILT`; an
 ADR whose Status says only `Accepted` is a design that binds, with no separate build-progress claim.
 

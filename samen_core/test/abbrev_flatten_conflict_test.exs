@@ -131,7 +131,7 @@ defmodule Samen.AbbrevFlattenConflictTest do
         err = assert_raise RuntimeError, fn -> Reg.load(path) end
         assert err.message =~ "LOSSY FLATTENING"
         assert err.message =~ "025-abbrev-verifier-host-partition-followon"
-        assert err.message =~ "validate_host/4"
+        assert err.message =~ "mix samen.abbrev.extract"
         assert err.message =~ "wid"
       after
         File.rm(path)

@@ -5,7 +5,7 @@ import os
 import re
 import shutil
 
-from lib import (HERE, NO_LANE, PASSWORD, SCHEMA_STATUS, SECRET, App, Fail, Release, Web, archive, chain_intact, check, confirmed, lost, release_lines, replace, reserve, sh, statement, the_guide)
+from lib import (HERE, NO_LANE, PASSWORD, SCHEMA_STATUS, SECRET, App, Fail, Release, Web, archive, chain_intact, check, confirmed, lost, own_registry, release_lines, replace, reserve, sh, statement, the_guide)
 
 REV = "v0.1.0"
 APP, MODULE = "ledgerly", "Ledgerly"
@@ -17,7 +17,7 @@ NEW_NAMES = {"lgx": "Billing.UsageEvent", "loc": "Operator.Credential", "lot": "
 
 # steps this app has nothing to do for, with the reason
 NOT_HERE = {
-    "A1": "the app comes from the generator and is not changed before the first step", "A3": "done in `upgrade`: the app is copied beside the new tree", "A4": "done in `upgrade`, before the first step", "A5": "done in `upgrade`, before the first step",
+    "A1": "the app comes from the generator and is not changed before the first step", "A3": "done in `upgrade`: the app is copied beside the new tree", "A5": "done in `upgrade`, before the first step",
     "A10": "a web app has its development key store in the project already", "B5": "the app does not record sessions", "B6": "the app has no agent",
     "B10": "the app names neither dns_cluster nor libcluster", "B11": "every setting of the step is optional", "B14": "no code of the app's own signs people up", "B15": "the app has no identity provider",
     "B17": "the app has no sidebar of its own", "B26": "no code of the app's own opens an account", "C1": "checked in `upgrade`: the gap is empty after the migrations",
@@ -39,12 +39,13 @@ NOT_HERE = {
     "D62": "the app does not mount Outreach; samen_core/test/crm/sequence_migration_test.exs runs its migration both ways",
     "D63": "the app does not mount the AI domain",
     "D80": "neither app sold a plan to an organisation; samen_web/test/samen/billing/platform_rows_test.exs moves such rows",
+    "D85": "done as A4",
 }
 
 
 class Steps:
-    def __init__(self, app, ref, tree, db_env, role):
-        self.a, self.ref, self.tree, self.db_env, self.role = app, ref, tree, db_env, role
+    def __init__(self, app, ref, tree, db_env, role, old):
+        self.a, self.ref, self.tree, self.db_env, self.role, self.old = app, ref, tree, db_env, role, old
 
     def copy(self, *paths):
         for p in paths:
@@ -98,7 +99,7 @@ class Steps:
         for old, new in (('invitation: "lon"', '\n      credential: "loc",\n      auth_token: "lot",\n      session: "los",\n      user_identity: "loi",\n      login_failure: "lof"'),
                          ('subscription_event: "lpv"', '\n      usage_event: "lpx"'), ('csat: "lqs"', '\n      csat_survey_token: "lqt"')):
             self.a.sub("lib/ledgerly/operator.ex", old, old + "," + new)
-        reserve(self.tree, APP, {a: "Ledgerly." + owner for a, owner in NEW_NAMES.items()})
+        reserve(self.tree, APP, {a: "Ledgerly." + owner for a, owner in NEW_NAMES.items()}, app=self.a)
 
     def B4(self):
         p = "lib/ledgerly/vertical.ex"
@@ -317,6 +318,10 @@ config :samen_core, Samen.Scopes.Identity,
     def D40(self):
         self.tasks("kms.after_restore", "kms.erasure_list")
 
+    def A4(self):
+        """Is D85."""
+        own_registry(self.tree, self.old, self.a)
+
     def D70(self):
         self.mix("ecto.migrate")
         self.mix("samen.catalog.dump", "--output", "schema.dict.json")
@@ -343,7 +348,7 @@ config :samen_core, Samen.Scopes.Identity,
 
 
 # D30, D33 and D34 come after the generators of C: those read the app's own modules
-ORDER = ("A2 A6 A7 A8 A9 B1 B2 B3 B4 B7 B8 B9 B12 B27 B13 B16 B18 B19 B20 B21 B22 B23 B24 B25 C2 C4 C5 C6 C7 C9 C11 "
+ORDER = ("A2 A4 A6 A7 A8 A9 B1 B2 B3 B4 B7 B8 B9 B12 B27 B13 B16 B18 B19 B20 B21 B22 B23 B24 B25 C2 C4 C5 C6 C7 C9 C11 "
          "D1 D3 D5 D7 D8 D12 D18 D22 D23 D24 D26 D28 D30 D33 D34 D40 D70").split()
 LATER = ["D42", "D43"]
 
@@ -402,15 +407,13 @@ class Leg:
 
     # ── the guide, step by step ──
     def upgrade(self):
-        with open(self.w + "/old/samen_core/priv/abbrev_registry.json", encoding="utf-8") as f:                                    # A4
-            reserve(self.tree, APP, json.load(f)["hosts"][APP])
         ref = App(self.w + "/reference/ledgerly", APP)                                                                          # A5
         sh(["mix", "samen.gen.app", "--module", MODULE, "--prefix", "lg", "--abbrev", "ldr", "--web", "--api", "--deploy", "--no-reserve-abbrevs", "--no-compile", "--target", os.path.dirname(ref.path)], cwd=self.tree + "/samen_core", env=NO_LANE)
         shutil.copytree(self.old_app.path, self.app.path, ignore=shutil.ignore_patterns("_build", "deps", ".git"))
         # the development database of the rehearsal: a copy of the filled one
         self.app.append("config/dev.exs", 'config :ledgerly, Ledgerly.Repo, hostname: "localhost", port: %d, username: "%s", database: "first_dev"\n' % (self.c.port, self.c.user))
         self.app.append("config/test.exs", 'config :ledgerly, Ledgerly.Repo, hostname: "localhost", port: %d, username: "%s"\n' % (self.c.port, self.c.user))
-        self.steps = Steps(self.app, ref, self.tree, NO_LANE, self.c.user)
+        self.steps = Steps(self.app, ref, self.tree, NO_LANE, self.c.user, self.w + "/old")
         for step in ORDER:
             print("  step " + step, flush=True)
             getattr(self.steps, step)()

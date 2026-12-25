@@ -291,9 +291,14 @@ A completed checkout and every later event of the subscription arrive signed at 
 `Samen.Billing.PlatformMirror`. Ask for a feature with `<App>.Plans.entitled?(org_id, :api_access)`: it is `false` for an
 organisation that has no subscription, does not pay, or whose paid period ended.
 
-## The global abbrev registry (the deliberate coupling)
+## The abbrev registry
 
-Storage abbrevs are **permanent, ticker-like, never recycled** and live in ONE global file:
+An app has its abbrevs in a file of its own, `priv/abbrev_registry.json`, once its config names it (ADR-062,
+[upgrade step D85](../upgrade/from-v0.1.0.md)). `mix samen.gen.resource` and `mix samen.gen.scope` then write there, also with
+`--app-dir`. `mix samen.gen.app` does not write such a file yet: a new app starts in the shared one, as described here, and the
+step moves its rows.
+
+Storage abbrevs are **permanent, ticker-like, never recycled**. Without a file of its own an app has them in one shared file:
 `samen_core/priv/abbrev_registry.json` (`Samen.AbbrevRegistry`). The compile-time verifier
 `Samen.Verifiers.AbbrevRegistry` reads that exact file (`:code.priv_dir(:samen_core)`, which
 symlinks to the source `priv`). A generated app's abbrevs must therefore be reserved **there**,
