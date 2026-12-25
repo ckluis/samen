@@ -3,13 +3,13 @@
 # TEST_FILES: test/crm/sequence_send_test.exs
 # MUST_FAIL: a tenant actor of ANY role cannot queue or requeue a StepSend
 diff --git a/samen_core/lib/samen/scopes/outreach/blueprint.ex b/samen_core/lib/samen/scopes/outreach/blueprint.ex
-index 048197cc..31ede899 100644
+index e1365106..8f879274 100644
 --- a/samen_core/lib/samen/scopes/outreach/blueprint.ex
 +++ b/samen_core/lib/samen/scopes/outreach/blueprint.ex
-@@ -524,7 +524,7 @@ defmodule Samen.Scopes.Outreach.Blueprint do
+@@ -580,7 +580,7 @@ defmodule Samen.Scopes.Outreach.Blueprint do
            # Internal-only: `Samen.Sequences` and `Samen.Sequences.SendWorker` run these as `authorize?: false` calls.
            # No actor may queue or requeue a send (the `ApiKey.mark_used` / `File.promote` precedent).
-           policy action([:queue, :requeue]) do
+           policy action([:queue, :queue_of_run, :requeue]) do
 -            forbid_if(always())
 +            authorize_if(always())
            end
