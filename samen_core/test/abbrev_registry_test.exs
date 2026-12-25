@@ -424,6 +424,14 @@ defmodule Samen.AbbrevRegistryTest do
                  "sam" => "Samen.AI.ModelCall",
                  # ADR-063: the datasets evals of AI features run on, allocator-reserved
                  "aed" => "Samen.AI.EvalDataset",
+                 # ADR-058: the defaults of the framework's suites, allocator-reserved
+                 "qaa" => "Samen.Scopes.Calendar.Event",
+                 "qab" => "Samen.Scopes.Docs.Doc",
+                 "qac" => "Samen.Scopes.Docs.Note",
+                 "qad" => "Samen.Scopes.Tags.Tag",
+                 "qae" => "Samen.Scopes.Tags.Tagging",
+                 "qaf" => "Samen.Scopes.Locations.Location",
+                 "qag" => "Samen.Scopes.Views.SavedView",
                  # ADR-055: the framework schema version table
                  "sch" => "Samen.Schema.Version",
                  # ADR-057: the tables of the managed key store
@@ -622,7 +630,8 @@ defmodule Samen.AbbrevRegistryTest do
       # +1 ADR-057: samen_core host's `kms` (Samen.Kms.StoreSchema, the tables of the managed key store) = 461.
       # +3 ADR-061: the history of the workflow runs in each host that mounts it, `atr`/`wtr`/`dtr` = 464.
       # +1 ADR-063: samen_core host's `aed` (Samen.AI.EvalDataset), allocator-reserved = 465.
-      assert map_size(Reg.load()) == 465
+      # +7 ADR-058: samen_core host's `qaa` to `qag`, the defaults of the suites Calendar, Docs, Tags, Locations and Views, allocator-reserved = 472.
+      assert map_size(Reg.load()) == 472
     end
 
     test "load/1 (compat shim) reads a flat file byte-identically — hosts empty" do

@@ -119,6 +119,20 @@ defmodule Demo.AddTagTagsScopeRewireTest do
       assert Samen.ObjectKey.key_for(Ticket) == "support_scope.ticket"
     end
 
+    test "a config that names the modules of before the move adds the tag too" do
+      before = Application.get_env(:samen_core, :tags_scope_resources)
+      on_exit(fn -> Application.put_env(:samen_core, :tags_scope_resources, before) end)
+      Application.put_env(:samen_core, :tags_scope_resources, %{Demo.SupportScope.Ticket => Demo.Tags.Tagging})
+
+      org = mk_org("Named Before")
+      actor = mk_actor(org.id)
+      ticket = mk_ticket(org.id)
+      {config, run_ctx} = ctx(org.id, actor, ticket, "urgent")
+
+      assert {:ok, %{kind: :add_tag}} = AddTag.run(config, run_ctx)
+      assert [%{tag: %{name: "urgent"}}] = taggings_for(ticket.id, actor)
+    end
+
     test "INV-1: the created Tagging carries no vault-routed field of the ticket — structurally " <>
            "impossible (Tagging's attribute set is closed to the opaque anchor + tag_id)" do
       org = mk_org("Acme")

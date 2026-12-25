@@ -268,7 +268,8 @@ defmodule Samen.Abbrev.AllocatorTest do
       # +1 ADR-057: samen_core host's `kms` (Samen.Kms.StoreSchema, the tables of the managed key store), allocator-reserved, 21_515 bytes.
       # +3 ADR-061 D53: the history of a workflow run on every Automation mount: `atr` (samen_core), `wtr` (samen_web), `dtr` (driftwood), allocator-reserved, 21_678 bytes.
       # +1 ADR-063: samen_core host's `aed` (Samen.AI.EvalDataset), allocator-reserved, 21_715 bytes.
-      assert byte_size(committed) == 21715
+      # +7 ADR-058: samen_core host's `qaa` to `qag`, the defaults of the suites Calendar, Docs, Tags, Locations and Views, allocator-reserved, 22_009 bytes.
+      assert byte_size(committed) == 22009
       # +1 ADR-055: samen_core host's `sch` (Samen.Schema.Version, the samen_schema_version table), allocator-reserved = 455.
       # +1 vault-derived fixtures: samen_core host's `vdu` (SamenCore.Support.VaultDerivedFixture.Subject) = 456.
       # +3 ADR-056 record-screen fixtures (`wrr`/`wrl`/`wro`) = 459.
@@ -276,7 +277,8 @@ defmodule Samen.Abbrev.AllocatorTest do
       # +1 ADR-057: samen_core host's `kms` (Samen.Kms.StoreSchema, the tables of the managed key store) = 461.
       # +3 ADR-061 D53: the history of a workflow run, `atr`/`wtr`/`dtr` = 464.
       # +1 ADR-063: samen_core host's `aed` (Samen.AI.EvalDataset) = 465.
-      assert map_size(R.load()) == 465
+      # +7 ADR-058: samen_core host's `qaa` to `qag`, the defaults of the suites Calendar, Docs, Tags, Locations and Views, allocator-reserved = 472.
+      assert map_size(R.load()) == 472
     end
   end
 

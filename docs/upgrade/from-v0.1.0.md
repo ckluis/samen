@@ -2491,7 +2491,7 @@ skipped: nothing changes for Identity; an app that lists `Samen.Scopes.Primitive
 D34 move them when you want to. Read this when you compare your app with a newly generated one, or generate code into it.
 
 - `mix samen.gen.app` lists `Samen.Scopes.Identity`, `Samen.Scopes.Primitives` and `Samen.Scopes.Approvals` in `config/config.exs`, and
-  its `samen_kernel` migration says `version: 3`. There is no `primitives.ex`, no `approvals.ex` and no Identity in `operator.ex`, and
+  its `samen_kernel` migration names the newest version. There is no `primitives.ex`, no `approvals.ex` and no Identity in `operator.ex`, and
   no migration of the app for their tables. A headless app lists Approvals only.
 - The router of a new app names `MyApp.Operator` for the settings, sign-in, notifications, files, search and flags. In a domain your app
   lists, a name that the domain has no resource for means the framework's resource, when the app lists that suite and has no
