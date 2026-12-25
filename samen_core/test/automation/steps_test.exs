@@ -158,10 +158,10 @@ defmodule Samen.Automation.StepsTest do
       assert reasons(judge([person("p", %{"role" => "admin", "timeout_minutes" => 5}, timeout: "end")])) == [{1, :no_choice}]
     end
 
-    test "the limits: 25 steps, 10 actions in a step, 6 choices, 365 days; each is accepted at the limit" do
+    test "the limits: 75 steps, 10 actions in a step, 6 choices, 365 days; each is accepted at the limit" do
       chain = fn n -> for i <- 1..n, do: actions("s#{i}", if(i == n, do: "end", else: "s#{i + 1}")) end
-      assert judge(chain.(25)) == :ok
-      assert reasons(judge(chain.(26))) == [{nil, :too_many_steps}]
+      assert judge(chain.(75)) == :ok
+      assert reasons(judge(chain.(76))) == [{nil, :too_many_steps}]
 
       assert judge([actions("a", "end", List.duplicate(@notify, 10))]) == :ok
       assert reasons(judge([actions("a", "end", List.duplicate(@notify, 11))])) == [{1, :too_many_actions}]

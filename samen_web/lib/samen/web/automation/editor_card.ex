@@ -18,9 +18,11 @@ defmodule Samen.Web.Automation.EditorCard do
   alias Samen.Web.Automation.{ActionForm, Draft}
 
   @kinds [{"Actions", "actions"}, {"Condition", "condition"}, {"Wait", "wait"}, {"A person decides", "person"}]
+  @email {"Send an email", "email"}
   @modes [{"For a length of time", "for"}, {"Until a date in the record", "until"}, {"Until something happens to the record", "event"}]
   @units [{"minutes", "minutes"}, {"hours", "hours"}, {"days", "days"}]
   @events [{"The record is changed", "updated"}, {"The record is deleted", "destroyed"}]
+  @replied {"The contact replies", "replied"}
   @roles [{"Any member", "role:member"}, {"An admin", "role:admin"}, {"An owner", "role:owner"}]
   @ends [{"End: finished", "end"}, {"End: failed", "end_failed"}]
   @ops [
@@ -118,7 +120,7 @@ defmodule Samen.Web.Automation.EditorCard do
   attr :position, :integer, required: true
   attr :draft, :map, required: true
   attr :opened, :map, required: true
-  attr :pick, :map, required: true, doc: "what the lists offer: `fields`, `dates`, `kinds`, `people`, `two_persons?`"
+  attr :pick, :map, required: true, doc: "what the lists offer: `fields`, `dates`, `kinds`, `people`, `two_persons?`, `emails?`, `replies?`"
   attr :problems, :list, default: [], doc: "the sentences for this step"
   attr :here, :any, default: nil, doc: "`{turn, text}` when the last change was made here"
 
@@ -153,7 +155,7 @@ defmodule Samen.Web.Automation.EditorCard do
 
       <div class="wf-fields">
         <.field id={"#{@id}-title"} name={"#{@name}[title]"} label="Title" value={@card["title"]} maxlength="200" hint={if @position == 1 and @card["title"] == "", do: "What the step is called in the history of a run."} />
-        <.field id={"#{@id}-kind"} name={"#{@name}[kind]"} label="What happens in this step" type="select" options={kinds()} value={@card["kind"]} />
+        <.field id={"#{@id}-kind"} name={"#{@name}[kind]"} label="What happens in this step" type="select" options={kinds(@pick)} value={@card["kind"]} />
       </div>
 
       <.settings {assigns} />
@@ -187,12 +189,12 @@ defmodule Samen.Web.Automation.EditorCard do
     """
   end
 
-  defp kinds, do: @kinds
+  defp kinds(pick), do: if(pick.emails?, do: @kinds ++ [@email], else: @kinds)
 
   @doc "What a step is called on the page: its number, and its title or its kind."
   @spec called(map(), pos_integer()) :: String.t()
   def called(card, position) do
-    kind = with({name, _kind} <- List.keyfind(@kinds, card["kind"], 1), do: name, else: (_ -> "Step of another kind"))
+    kind = with({name, _kind} <- List.keyfind([@email | @kinds], card["kind"], 1), do: name, else: (_ -> "Step of another kind"))
     title = String.trim(card["title"])
     "Step #{position}: #{if title == "", do: kind, else: title}"
   end
@@ -213,6 +215,10 @@ defmodule Samen.Web.Automation.EditorCard do
   defp way(%{"kind" => "actions"}, "failed"), do: "When an action fails"
   defp way(%{"kind" => "condition"}, "true"), do: "When all conditions match"
   defp way(%{"kind" => "condition"}, "false"), do: "When they do not all match"
+  defp way(%{"kind" => "email"}, "sent"), do: "When it was sent"
+  defp way(%{"kind" => "email"}, "replied"), do: "When the contact has replied before it is sent"
+  defp way(%{"kind" => "email"}, "refused"), do: "When the contact may not get it"
+  defp way(%{"kind" => "email"}, "unknown"), do: "When it is not known whether it arrived"
   defp way(%{"kind" => "wait", "mode" => "event"}, "done"), do: "When it happens"
   defp way(%{"kind" => "wait"}, "done"), do: "After the wait"
   defp way(_step, "timeout"), do: "When the time limit passes"
@@ -275,7 +281,7 @@ defmodule Samen.Web.Automation.EditorCard do
         value={field_value(@card["attribute"], @pick.dates)}
         hint={if @pick.dates == [], do: "These records have no date a workflow can use."}
       />
-      <.field :if={@card["mode"] == "event"} id={"#{@id}-event"} name={"#{@name}[event]"} label="What has to happen" type="select" options={events()} value={@card["event"]} />
+      <.field :if={@card["mode"] == "event"} id={"#{@id}-event"} name={"#{@name}[event]"} label="What has to happen" type="select" options={events(@pick)} value={@card["event"]} />
       <.duration :if={@card["mode"] != "until"} id={@id} name={@name} card={@card} label={if @card["mode"] == "event", do: "Wait at most", else: "How long"} />
     </div>
     """
@@ -303,6 +309,24 @@ defmodule Samen.Web.Automation.EditorCard do
     """
   end
 
+  defp settings(%{card: %{"kind" => "email"}} = assigns) do
+    ~H"""
+    <div class="wf-fields">
+      <.field id={"#{@id}-subject"} name={"#{@name}[subject]"} label="Subject" value={@card["subject"]} maxlength="200" wide />
+      <.field
+        id={"#{@id}-text"}
+        name={"#{@name}[text]"}
+        label="Text"
+        type="textarea"
+        rows={8}
+        value={@card["text"]}
+        wide
+        hint="It is sent to the contact as it is written here, with a link to unsubscribe under it. A contact who unsubscribed gets none."
+      />
+    </div>
+    """
+  end
+
   defp settings(assigns), do: ~H""
 
   attr :id, :string, required: true
@@ -320,7 +344,7 @@ defmodule Samen.Web.Automation.EditorCard do
   end
 
   defp modes, do: @modes
-  defp events, do: @events
+  defp events(pick), do: if(pick.replies?, do: @events ++ [@replied], else: @events)
   defp units, do: @units
   defp roles, do: @roles
 

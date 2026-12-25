@@ -19,7 +19,7 @@ defmodule Samen.Web.Automation.RunReads do
   require Ash.Expr
   require Ash.Query
 
-  alias Samen.Automation.{Advance, Decide, Envelope, Steps}
+  alias Samen.Automation.{Advance, Decide, Emails, Envelope, Steps}
   alias Samen.Suite.Names
   alias Samen.Web.{CurrentOrg, Mount, ObjectRef, Page}
   alias Samen.Web.Automation.Reads
@@ -130,6 +130,23 @@ defmodule Samen.Web.Automation.RunReads do
       |> Ash.read!(scope: scope)
       |> Samen.Api.PiiResolution.resolve(transition, scope.actor, repo: mount.repo)
     end)
+  end
+
+  @doc "The emails of a run, in the order of its moves: `visit` is the number of the move that led to the step. `[]` for a run that writes to nobody."
+  @spec emails(Mount.t(), Samen.Scope.t(), struct()) :: Guard.result([struct()])
+  def emails(_mount, scope, run) do
+    with true <- Steps.sends_email?(steps(run)), %{step_send: step_send} <- Emails.mount_of(run.definition["resource_key"]) do
+      Guard.run(:automation_run_emails, scope, fn ->
+        step_send
+        |> Ash.Query.filter(run_id == ^run.id)
+        |> Ash.Query.sort(:visit)
+        |> Ash.Query.limit(@most_moves)
+        |> Ash.Query.ensure_selected([:visit, :status, :reason, :sent_at])
+        |> Ash.read!(scope: scope)
+      end)
+    else
+      _no_emails -> {:ok, []}
+    end
   end
 
   @doc "The people of `ids`, by id, as the Identity resource answers for the plane of `scope`. One who cannot be read is not there."

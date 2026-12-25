@@ -51,6 +51,8 @@ defmodule Samen.Web.CRM.SequencesReads do
   alias Samen.Web.Mount
   alias Samen.Web.Reads.Guard
 
+  require Ash.Query
+
   # A3 read-bounding: every read on this surface carries an explicit hard cap.
   @limit 200
 
@@ -114,12 +116,36 @@ defmodule Samen.Web.CRM.SequencesReads do
         resource ->
           resource
           |> Ash.Query.new()
-          |> Ash.Query.ensure_selected([:name, :status, :steps])
+          |> Ash.Query.ensure_selected([:name, :status, :steps, :workflow_id])
           |> Ash.Query.sort(inserted_at: :desc)
           |> Ash.Query.limit(@limit)
           |> Ash.read!(scope: scope)
       end
     end)
+  end
+
+  @doc """
+  The workflows that `sequences` became, or that an admin opened to the members, by id. A workflow this person cannot read is not there. The
+  rows say what the page shows of a sequence with a workflow: its name, whether it is active, and its steps.
+  """
+  @spec workflows_result(Samen.Scope.t(), [struct()]) :: Guard.result(%{optional(String.t()) => struct()})
+  def workflows_result(scope, sequences) do
+    ids = for %{workflow_id: id} when id != nil <- sequences, uniq: true, do: id
+
+    case ids != [] && Samen.Automation.workflow_module() do
+      none when none in [nil, false] ->
+        {:ok, %{}}
+
+      workflow ->
+        Guard.run(:crm_sequence_workflows, scope, fn ->
+          workflow
+          |> Ash.Query.filter(id in ^ids)
+          |> Ash.Query.ensure_selected([:name, :status, :steps, :actions, :resource_key, :disabled_by_operator_at])
+          |> Ash.Query.limit(@limit)
+          |> Ash.read!(scope: scope)
+          |> Map.new(&{&1.id, &1})
+        end)
+    end
   end
 
   @doc """
@@ -174,8 +200,9 @@ defmodule Samen.Web.CRM.SequencesReads do
           %{}
 
         resource ->
+          # an email of a workflow has no enrollment; the page of its run shows it
           resource
-          |> Ash.Query.new()
+          |> Ash.Query.filter(not is_nil(enrollment_id))
           |> Ash.Query.ensure_selected([:step_index, :status, :reason, :sent_at, :enrollment_id, :queued_at])
           |> Ash.Query.sort(step_index: :asc)
           |> Ash.Query.limit(@limit)
@@ -209,6 +236,19 @@ defmodule Samen.Web.CRM.SequencesReads do
     end
   rescue
     e -> {:error, e}
+  end
+
+  @doc """
+  Enroll a contact in the workflow a sequence became: the `:enroll_person` action of the sequence starts a run, as the person of `scope`
+  (`Samen.Sequences.Door`), and says in plain words why it did not.
+  """
+  @spec enroll_person(Samen.Scope.t(), struct(), String.t()) :: :ok | {:error, String.t() | nil}
+  def enroll_person(scope, sequence, person_id) do
+    case sequence |> Ash.Changeset.for_update(:enroll_person, %{person_id: person_id}, scope: scope) |> Ash.update() do
+      {:ok, _sequence} -> :ok
+      {:error, %{errors: [%Ash.Error.Changes.InvalidArgument{message: message} | _]}} -> {:error, message}
+      {:error, _reason} -> {:error, nil}
+    end
   end
 
   @doc """

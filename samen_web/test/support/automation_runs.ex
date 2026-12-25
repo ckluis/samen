@@ -40,7 +40,7 @@ defmodule Samen.WebTest.AutomationRuns do
   end
 
   @doc "Run the jobs of the engine until there are none."
-  def drain, do: for(queue <- [:automation, :automation_steps], do: Oban.drain_queue(queue: queue, with_recursion: true))
+  def drain, do: for(queue <- [:automation, :automation_steps, :automation_emails], do: Oban.drain_queue(queue: queue, with_recursion: true))
 
   @doc "The run as it is stored now."
   def now(run), do: Ash.get!(Run, run.id, authorize?: false)
