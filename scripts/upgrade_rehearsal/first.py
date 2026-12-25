@@ -321,6 +321,11 @@ config :samen_core, Samen.Scopes.Identity,
         j = s.index("  use ", i + 5)
         maps = [dict(re.findall(r'(\w+): "(l\w\w)"', text)) for text in (self.a.read(billing), s[i:j])]
         check("both mounts name the same ten resources", len(maps[0]) == 10 and set(maps[0]) == set(maps[1]), maps)
+        self.a.migration("20261228090000", "billing_as_the_framework_has_it", """for {subscription, event} <- @sets do
+      execute("ALTER TABLE #{event}_subscription_event ALTER COLUMN #{event}_occurred_at TYPE timestamp")
+      create_if_not_exists unique_index("#{subscription}_subscription", ["#{subscription}_provider_subscription_ref"], name: "#{subscription}_subscription_provider_ref_index")
+    end""", ":ok", attrs="\n  @sets [%s]\n" % ", ".join('{"%s", "%s"}' % (m["subscription"], m["subscription_event"]) for m in maps))
+        self.mix("ecto.migrate")
         self.a.remove(billing)
         self.a.write(operator, s[:i] + s[j:])
         lines = ["[%s]" % ", ".join('%s: "%s"' % kv for kv in m.items()) for m in maps]

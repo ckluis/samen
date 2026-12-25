@@ -3531,6 +3531,28 @@ The examples are for `MyApp.Billing` and `MyApp.Operator`. An app with one mount
 8. `mix samen.schema.status`, `mix ecto.migrate`, `mix ecto.rollback`, `mix ecto.migrate`, `mix samen.catalog.dump`, then your tests and your gate. When the first lists columns without the
    NOT NULL or the default that the framework's table has, bring them to it in a migration of your own before this one, as
    `pawchart/priv/repo/migrations/20261228100000_billing_columns_as_the_resource_says.exs` does. It stops at a NULL and fills none.
+   A generated app needs a small one in any case, for both sets. The time of a subscription change is kept to the microsecond, and an app made with v0.1.0 has no unique index on
+   the provider's reference of a subscription yet:
+
+       defmodule MyApp.Repo.Migrations.BillingAsTheFrameworkHasIt do
+         use Ecto.Migration
+
+         # subscription and subscription_event of each of your two maps
+         @sets [{"abb", "abi"}, {"acb", "aci"}]
+
+         def up do
+           for {subscription, event} <- @sets do
+             execute("ALTER TABLE #{event}_subscription_event ALTER COLUMN #{event}_occurred_at TYPE timestamp")
+             create_if_not_exists unique_index("#{subscription}_subscription", ["#{subscription}_provider_subscription_ref"], name: "#{subscription}_subscription_provider_ref_index")
+           end
+         end
+
+         # the framework's Billing and your former mounts both read the tables like this
+         def down, do: :ok
+       end
+
+   Give such a migration to production in a release before the one with this step: it changes nothing for the code that runs, and the dry run of step D82 compares the tables as they are.
+   When it stops because a reference is there twice, two rows stand for one subscription at the provider: keep the one your provider shows, and run it again.
 
 Find it: `rg -n 'Scopes.Billing|(Billing|Operator)\.(Customer|Subscription|Plan|Price|Invoice|Payment|Usage|Entitlement|SubscriptionEvent|UsageEvent)|tenant_org_id|_subscription_event' lib config test`
 
@@ -3544,7 +3566,7 @@ Why: a fix of Billing then reaches the app with the release, and a report or a r
 
 **Operator part.** The person runs the read-only dry run against the production database, settles what it lists, stops the app, takes a backup, applies the migration and starts the new release.
 
-**When this applies.** You did step D81.
+**When this applies.** You did step D81. The migration of its point 8, when your app has one, is in production already.
 
 1. While the site is up, run from the new release against the production database: `mix samen.schema.status`. It changes nothing, says for each table how many rows move and what of your
    own goes with it, and exits with an error when the migration would refuse:
