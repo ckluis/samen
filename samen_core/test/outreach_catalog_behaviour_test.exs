@@ -51,7 +51,7 @@ defmodule Samen.OutreachCatalogBehaviourTest do
   defp steps(hours), do: for(h <- hours, do: %{"delay_hours" => h, "subject" => "S", "body" => "B"})
 
   defp sequence!(org, hours \\ [0, 24], attrs \\ %{}) do
-    {:ok, sequence} = create(Sequence, org, Map.merge(%{name: "Intro", steps: steps(hours)}, attrs))
+    {:ok, sequence} = create(Sequence, org, Map.merge(%{name: "Intro", status: :active, steps: steps(hours)}, attrs))
     sequence
   end
 
@@ -119,9 +119,121 @@ defmodule Samen.OutreachCatalogBehaviourTest do
     end
   end
 
-  test "a sequence: whatever its status, contacts are enrolled; its steps have a wait, a subject and a body, at most 50", %{org: org} do
-    assert said(Sequence, :status) =~ "contacts can be enrolled whatever it says"
-    for status <- [:draft, :active, :archived], do: assert(%{status: :active} = enroll!(org, sequence!(org, [0], %{status: status})))
+  test "a contact is enrolled in an active sequence only, and the refusal is a sentence", %{org: org} do
+    assert said(Sequence, :status) =~ "draft, the default; active, the only one contacts can be enrolled in; archived, which sends nothing more"
+    attrs = %{person_id: contact!(org).id}
+
+    for {status, sentence} <- [
+          draft: "This sequence is a draft, so it takes no contacts yet. Set it to active first.",
+          archived: "This sequence is archived, so it takes no new contacts. Set it to active first."
+        ] do
+      sequence = sequence!(org, [0], %{status: status})
+      assert {:error, %Ash.Error.Invalid{errors: [%{field: :sequence_id, message: ^sentence}]}} = create(Enrollment, org, Map.put(attrs, :sequence_id, sequence.id), :member, :enroll)
+      assert Repo.all(from(e in Enrollment, where: e.sequence_id == ^sequence.id)) == []
+
+      # the same sequence takes the contact once it is active
+      {:ok, _} = act(sequence, org, :update, :admin, %{status: :active})
+      assert {:ok, %{status: :active, current_step: 0}} = create(Enrollment, org, Map.put(attrs, :sequence_id, sequence.id), :member, :enroll)
+    end
+  end
+
+  test "a sequence that is archived sends nothing more: its enrollments pause, and a person resumes them when it is active again", %{org: org} do
+    assert said(Enrollment, :status) =~ "paused, also when its sequence is archived"
+    assert said(Enrollment, :paused_reason) =~ "manual when a person paused it or archived its sequence"
+    [sequence, other] = [sequence!(org), sequence!(org)]
+    [enrollment, goes_on] = [enroll!(org, sequence), enroll!(org, other)]
+    run!()
+    assert %{status: :active, current_step: 1} = now(enrollment)
+
+    {:ok, archived} = act(sequence, org, :update, :admin, %{status: :archived})
+    again!(enrollment)
+    again!(goes_on)
+    assert %{status: :paused, paused_reason: :manual, current_step: 1, next_send_at: nil} = paused = now(enrollment)
+    assert [%{status: :delivered}] = emails(enrollment)
+    assert %{status: :completed} = now(goes_on)
+
+    sentence = "This sequence is archived, so it sends no emails. Set it to active first."
+    assert {:error, %Ash.Error.Invalid{errors: [%{message: ^sentence}]}} = act(paused, org, :resume)
+    assert %{status: :paused} = now(enrollment)
+
+    {:ok, _} = act(archived, org, :update, :admin, %{status: :active})
+    run!()
+    assert %{status: :paused} = now(enrollment)
+    assert {:ok, %{status: :active}} = act(paused, org, :resume)
+    run!()
+    assert %{status: :completed} = now(enrollment)
+    assert [%{status: :delivered}, %{status: :delivered}] = emails(enrollment)
+  end
+
+  test "a sequence that is archived between the scan and the email sends it no more, and one that goes back to draft goes on", %{org: org} do
+    for {status, enrollment_state, email_state} <- [{:archived, :paused, :skipped}, {:draft, :active, :delivered}] do
+      sequence = sequence!(org)
+      enrollment = enroll!(org, sequence)
+      AshOban.Test.schedule_and_run_triggers(Enrollment)
+      assert [%{status: :queued}] = emails(enrollment)
+      {:ok, _} = act(sequence, org, :update, :admin, %{status: status})
+      Oban.drain_queue(queue: :automation_timers, with_recursion: true)
+      assert [%{status: ^email_state}] = emails(enrollment)
+      assert %{status: ^enrollment_state} = now(enrollment)
+    end
+  end
+
+  test "an email of unknown fate in an archived sequence is not sent again, and the person may go on without it", %{org: org} do
+    AnsweringMailProvider.answer(fn _address, _n -> {:error, :timeout} end)
+    sequence = sequence!(org)
+    enrollment = enroll!(org, sequence)
+    run!()
+    assert %{status: :paused, paused_reason: nil} = asked = now(enrollment)
+    {:ok, archived} = act(sequence, org, :update, :admin, %{status: :archived})
+    assert {:error, %Ash.Error.Invalid{errors: [%{message: "This sequence is archived, so it sends no emails. Set it to active first."}]}} = act(asked, org, :send_again)
+    assert [%{status: :failed}] = emails(enrollment)
+
+    {:ok, _} = act(archived, org, :update, :admin, %{status: :active})
+    assert {:ok, %{status: :active, current_step: 0}} = act(asked, org, :send_again)
+    assert [_, _] = emails(enrollment)
+  end
+
+  test "an email the provider had when the sequence was archived is counted, and one of unknown fate still asks", %{org: org} do
+    for {answer, state} <- [{{:ok, %{provider_message_id: "m"}}, %{status: :paused, paused_reason: :manual, current_step: 1}}, {{:error, :timeout}, %{status: :paused, paused_reason: nil, current_step: 0}}] do
+      sequence = sequence!(org)
+      enrollment = enroll!(org, sequence)
+
+      AnsweringMailProvider.answer(fn _address, _n ->
+        {:ok, _} = act(sequence, org, :update, :admin, %{status: :archived})
+        answer
+      end)
+
+      run!()
+      if now(enrollment).status == :active, do: again!(enrollment)
+      assert Map.take(now(enrollment), Map.keys(state)) == state
+      # what the scan finds later changes nothing
+      assert [_one] = emails(enrollment)
+    end
+  end
+
+  test "an email that the provider may have is left to its job, also in an archived sequence", %{org: org} do
+    sequence = sequence!(org)
+    enrollment = enroll!(org, sequence)
+    AshOban.Test.schedule_and_run_triggers(Enrollment)
+    Repo.update_all(from(s in StepSend, where: s.enrollment_id == ^enrollment.id), set: [status: :handed_to_provider, taken_at: DateTime.utc_now()])
+    {:ok, _} = act(sequence, org, :update, :admin, %{status: :archived})
+    {:ok, _} = Samen.Sequences.transition(now(enrollment), %{next_send_at: DateTime.add(DateTime.utc_now(:second), -60)})
+    AshOban.Test.schedule_and_run_triggers(Enrollment)
+    assert %{status: :active, current_step: 0, next_send_at: next} = now(enrollment)
+    assert DateTime.after?(next, DateTime.utc_now())
+  end
+
+  test "a closed door does not stop the enrollments its sequence still has", %{org: org} do
+    sequence = sequence!(org)
+    enrollment = enroll!(org, sequence)
+    sequence = sequence |> Ash.Changeset.for_update(:hand_over, %{workflow_id: Ash.UUID.generate()}, authorize?: false) |> Ash.update!()
+    {:ok, _} = act(sequence, org, :update, :admin, %{status: :archived})
+    run!()
+    assert %{status: :active, current_step: 1} = now(enrollment)
+    assert [%{status: :delivered}] = emails(enrollment)
+  end
+
+  test "a sequence is a draft at first; its steps have a wait, a subject and a body, at most 50", %{org: org} do
     assert {:ok, %{status: :draft}} = create(Sequence, org, %{name: "New"})
 
     assert said(Sequence, :steps) =~ "at most 50. Each has a subject, a body, and delay_hours: how long to wait after the email before it, or after the enrollment for the first one"

@@ -5,15 +5,15 @@
 # TEST_FILES: test/crm/sequence_claim_test.exs
 # MUST_FAIL: pauses the enrollment, and neither the scan nor a resume sends it again
 diff --git a/samen_core/lib/samen/sequences.ex b/samen_core/lib/samen/sequences.ex
-index 0e702257..9d9094c6 100644
+index 8b954092..d3a52834 100644
 --- a/samen_core/lib/samen/sequences.ex
 +++ b/samen_core/lib/samen/sequences.ex
-@@ -183,7 +183,7 @@ defmodule Samen.Sequences do
+@@ -218,7 +218,7 @@ defmodule Samen.Sequences do
+         is_nil(Enum.at(sequence.steps || [], enrollment.current_step)) -> transition(enrollment, %{status: :completed, next_send_at: nil, completed_at: now()})
          find(rows, [:delivered]) -> advance(enrollment, sequence)
          row = find(rows, [:handed_to_provider]) -> enqueue(enrollment, {:ok, row})
-         row = find(rows, [:queued, :blocked]) -> enqueue(enrollment, requeue_step_send(row))
 -        undecided?(rows) -> ask(enrollment)
 +        rows == [:never] -> ask(enrollment)
+         archived?(sequence) -> archive_pause(enrollment)
+         row = find(rows, [:queued, :blocked]) -> enqueue(enrollment, requeue_step_send(row))
          true -> enqueue(enrollment, create_step_send(step_send_mod, enrollment))
-       end
-     else

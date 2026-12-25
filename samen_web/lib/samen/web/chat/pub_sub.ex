@@ -56,4 +56,12 @@ defmodule Samen.Web.Chat.PubSub do
   rescue
     e -> {:error, e}
   end
+
+  @doc "Tell the pages that show the conversation to read it again. The envelope carries its id and nothing else."
+  @spec broadcast_thread(Mount.t(), String.t()) :: :ok | {:error, term()}
+  def broadcast_thread(%Mount{} = mount, thread_id) do
+    Phoenix.PubSub.broadcast(server(mount), topic(thread_id), {:chat_thread, thread_id})
+  rescue
+    e -> {:error, e}
+  end
 end
