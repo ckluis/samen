@@ -1148,6 +1148,7 @@ flag samen.ai.eval --stub
 flag samen.ai.eval --user
 flag samen.ai.eval.compare --out
 flag samen.ai.smoke --prompt
+flag samen.api_keys.reach --repo
 flag samen.audit.freeform_projection --domain
 flag samen.automation.check --repo
 flag samen.automation.check --workflow-module
@@ -1297,6 +1298,7 @@ function Mix.Tasks.Samen.Gen.ApiKeyDigestUnique.generate/4
 function Mix.Tasks.Samen.Gen.ApiKeyDigestUnique.generate/5
 function Mix.Tasks.Samen.Gen.ApiKeyDigestUnique.render/3
 function Mix.Tasks.Samen.Gen.ApiKeyDigestUnique.render/4
+function Mix.Tasks.Samen.Gen.ApiKeyDigestUnique.write_discovered/5
 function Mix.Tasks.Samen.Gen.ApiKeyScopes.discover/1
 function Mix.Tasks.Samen.Gen.ApiKeyScopes.generate/4
 function Mix.Tasks.Samen.Gen.ApiKeyScopes.render/3
@@ -3973,6 +3975,11 @@ function Samen.Scope.ApiKey.membership_for_user/3
 function Samen.Scope.ApiKey.membership_row/2
 function Samen.Scope.ApiKey.permits?/4
 function Samen.Scope.ApiKey.scope_names/2
+function Samen.Scope.ApiKeyReach.command/1
+function Samen.Scope.ApiKeyReach.command/2
+function Samen.Scope.ApiKeyReach.format/1
+function Samen.Scope.ApiKeyReach.list/0
+function Samen.Scope.ApiKeyReach.list/1
 function Samen.Scope.Role.all/0
 function Samen.Scope.Role.at_least?/2
 function Samen.Scope.Role.may_manage?/2
@@ -4448,6 +4455,7 @@ module Mix.Tasks.Samen.Abbrev.Reserve
 module Mix.Tasks.Samen.Ai.Eval
 module Mix.Tasks.Samen.Ai.Eval.Compare
 module Mix.Tasks.Samen.Ai.Smoke
+module Mix.Tasks.Samen.ApiKeys.Reach
 module Mix.Tasks.Samen.Audit.FreeformProjection
 module Mix.Tasks.Samen.Automation.Check
 module Mix.Tasks.Samen.Automation.Convert
@@ -5219,6 +5227,7 @@ module Samen.Scope.ApiKey.ClampExpiry
 module Samen.Scope.ApiKey.Grammar
 module Samen.Scope.ApiKey.RevokeOnce
 module Samen.Scope.ApiKey.ValidScopes
+module Samen.Scope.ApiKeyReach
 module Samen.Scope.Role
 module Samen.ScopeMaskCase
 module Samen.Scopes.Analytics
@@ -5521,6 +5530,7 @@ task samen.abbrev.reserve
 task samen.ai.eval
 task samen.ai.eval.compare
 task samen.ai.smoke
+task samen.api_keys.reach
 task samen.audit.freeform_projection
 task samen.automation.check
 task samen.automation.convert
