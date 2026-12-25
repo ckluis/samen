@@ -607,10 +607,42 @@ defmodule SamenCore.CatalogMeaningTest do
       assert message =~ "fx_deal.notes"
       assert message =~ "describe it"
 
-      # and --shrink on the empty file keeps it empty (no crash, no entry added)
+      # and --shrink removes the empty file: no entry is added, and the check stays strict
       quiet_shell!()
       assert :ok = Task.shrink(path, debt_tables(), [])
-      assert File.read!(path) == baseline([])
+      refute File.exists?(path)
+      assert {[_], 1} = Task.verify(path, debt_tables(), [])
+    end
+
+    test "the file goes with its last entry under --shrink, and from then on the check is strict" do
+      path = Path.join(scratch!(), "catalog_meaning.baseline")
+      File.write!(path, baseline(["fx_deal.notes"]))
+      quiet_shell!()
+
+      # CONTROL: while the entry is undescribed the file stays, and the check is clean
+      assert :ok = Task.shrink(path, debt_tables(), [])
+      assert File.read!(path) == baseline(["fx_deal.notes"])
+      assert {[], 1} = Task.verify(path, debt_tables(), [])
+
+      # the field is described now
+      assert :ok = Task.shrink(path, [table("fx_deal")], [])
+      refute File.exists?(path)
+      assert {[], 0} = Task.verify(path, [table("fx_deal")], [])
+
+      # RED: the same field without a description is a violation again
+      assert {[message], 1} = Task.verify(path, debt_tables(), [])
+      assert message =~ "fx_deal.notes"
+    end
+
+    test "no file is written by --init when everything is described" do
+      path = Path.join(scratch!(), "catalog_meaning.baseline")
+      quiet_shell!()
+      assert :ok = Task.init(path, [table("fx_deal")], [])
+      refute File.exists?(path)
+
+      # CONTROL: a gap is written
+      assert :ok = Task.init(path, debt_tables(), [])
+      assert File.exists?(path)
     end
 
     test "verify reads the baseline file; an absent file is strict, a matching one is clean" do

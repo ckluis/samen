@@ -11,6 +11,17 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: the catalog describes every table of the reference apps, and the check is strict
+
+- Chat, the recorded visits, the mailbox scope, the rows of custom objects and the own tables of demo, driftwood and pawchart have descriptions
+  now. They say, for example, whose real names support sees in a conversation, which dates stop a dispatch, how a settlement is worked out, and when a
+  number of the operator's dashboards is withheld.
+- demo, driftwood and pawchart have no `catalog_meaning.baseline` any more: `mix samen.verify.catalog_meaning` fails on every table or field
+  without a description. A new app starts the same way, and `mix samen.gen.app` stops when something in it is not described.
+- `mix samen.verify.catalog_meaning --shrink` removes the file when no entry is left, and `--init` writes none when there is nothing to list. The ratchet test
+  refuses a file that comes back.
+- Upgrade: step D70 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: a rehearsal of the upgrade
 
 - `scripts/upgrade_rehearsal.sh` follows `docs/upgrade/from-v0.1.0.md` on an app that the generator of v0.1.0 makes and on an app of

@@ -1,0 +1,19 @@
+# SABOTAGE: The catalog does not say that similar priorities withhold the number of tickets.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/aggregate_privacy_floors_test.exs
+# MUST_FAIL: the catalog says what these tables do: no organization of their own, and numbers that are withheld
+diff --git a/demo/lib/demo/aggregate.ex b/demo/lib/demo/aggregate.ex
+index bd4ad9f2..0d7caaea 100644
+--- a/demo/lib/demo/aggregate.ex
++++ b/demo/lib/demo/aggregate.ex
+@@ -197,7 +197,7 @@ defmodule Demo.Aggregate.TicketQueueDepth do
+     # distinct-sensitive count). A status where every ticket shares one priority
+     # (distinct_priorities == 1) is a homogeneous cohort and suppresses. Non-PII (a count).
+     attribute(:distinct_priorities, :integer, public?: true, default: 0,
+-      description: "How many different priorities those tickets have; too few of them withholds the number of tickets."
++      description: "How many different priorities those tickets have."
+     )
+     attribute(:refreshed_at, :utc_datetime, public?: true,
+       description: "When the row was last counted; the whole table is counted again each time."

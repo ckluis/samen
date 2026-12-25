@@ -1496,37 +1496,31 @@ defmodule Samen.Gen.AppTest do
     opens == closes and opens > 0
   end
 
-  describe "ADR-043 §8a (A3): the new app's catalog_meaning baseline" do
-    test "RED: the post-compile steps dump the catalog, THEN write the baseline with --init" do
+  describe "ADR-043 §8a (A3): a new app is described from its first day" do
+    test "RED: the post-compile steps dump the catalog, THEN check it without a baseline" do
       for api <- [false, true] do
         assert Gen.dump_steps(spec(api: api)) == [
                  ["samen.catalog.dump", "--output", "schema.dict.json"],
-                 ["samen.verify.catalog_meaning", "--init"]
+                 ["samen.verify.catalog_meaning"]
                ]
       end
     end
 
-    defp recording_run(own_entries) do
+    defp recording_run do
       {:ok, log} = Agent.start_link(fn -> [] end)
 
-      run = fn %Gen{app_dir: dir}, args ->
+      run = fn %Gen{}, args ->
         Agent.update(log, &[args | &1])
-
-        if args == ["samen.verify.catalog_meaning", "--init"] do
-          File.mkdir_p!(dir)
-          File.write!(Path.join(dir, "catalog_meaning.baseline"), Samen.CatalogMeaning.Baseline.render(own_entries))
-        end
-
         :ok
       end
 
       {run, fn -> Agent.get(log, &Enum.reverse/1) end}
     end
 
-    test "RED: compile_and_dump! runs the dump, then --init, then the API snapshot, in that order" do
+    test "RED: compile_and_dump! runs the dump, then the strict check, then the API snapshot, in that order" do
       target = Path.join(System.tmp_dir!(), "gen_app_init_#{System.unique_integer([:positive])}")
       s = Gen.build_spec(module: "Widgetco", prefix: "wg", abbrev: "wid", target: target, web: true, api: true)
-      {run, calls} = recording_run(["cus_customer.name"])
+      {run, calls} = recording_run()
 
       assert Gen.compile_and_dump!(s, run) == :ok
 
@@ -1534,43 +1528,25 @@ defmodule Samen.Gen.AppTest do
                ["deps.get"],
                ["compile", "--warnings-as-errors"],
                ["samen.catalog.dump", "--output", "schema.dict.json"],
-               ["samen.verify.catalog_meaning", "--init"],
+               ["samen.verify.catalog_meaning"],
                ["samen.verify.api_contract", "--version", "v1", "--update"],
                ["samen.verify.openapi", "--router", "WidgetcoWeb.Api.Router", "--version", "v1", "--update"]
              ]
     end
 
-    test "RED: compile_and_dump! raises when the written baseline holds the app's OWN generated entries" do
+    test "RED: compile_and_dump! stops at an undescribed table or field and writes no baseline" do
       target = Path.join(System.tmp_dir!(), "gen_app_own_#{System.unique_integer([:positive])}")
       s = Gen.build_spec(module: "Widgetco", prefix: "wg", abbrev: "wid", target: target, web: true, api: true)
-      {run, _calls} = recording_run(["wid_record.name"])
+      {:ok, log} = Agent.start_link(fn -> [] end)
 
-      assert_raise RuntimeError, ~r/OWN generated resources as undescribed \(wid_record\.name\)/, fn ->
-        Gen.compile_and_dump!(s, run)
+      run = fn _s, args ->
+        Agent.update(log, &[args | &1])
+        if hd(args) == "samen.verify.catalog_meaning", do: raise("mix #{hd(args)} failed"), else: :ok
       end
-    end
 
-    test "RED: compile_and_dump! raises when --init left no baseline file" do
-      target = Path.join(System.tmp_dir!(), "gen_app_nofile_#{System.unique_integer([:positive])}")
-      s = Gen.build_spec(module: "Widgetco", prefix: "wg", abbrev: "wid", target: target, web: false, api: false)
-      File.mkdir_p!(s.app_dir)
-
-      assert_raise RuntimeError, ~r/left no .*catalog_meaning\.baseline/, fn ->
-        Gen.compile_and_dump!(s, fn _s, _args -> :ok end)
-      end
-    end
-
-    test "own_debt/2: only the app's OWN tables count; inherited scope debt is allowed" do
-      s = spec()
-      inherited = Samen.CatalogMeaning.Baseline.render(["cus_customer", "cus_customer.name", "zzz_other.x"])
-      assert Gen.own_debt(s, inherited) == []
-
-      own = Samen.CatalogMeaning.Baseline.render(["cus_customer", "wid_record", "wid_record.name", "wga_record_count.segment"])
-      assert Gen.own_debt(s, own) == ["wga_record_count.segment", "wid_record", "wid_record.name"]
-    end
-
-    test "own_debt/2 does not match a table that merely shares the abbrev prefix" do
-      assert Gen.own_debt(spec(), Samen.CatalogMeaning.Baseline.render(["wid_recordings.title"])) == []
+      assert_raise RuntimeError, ~r/catalog_meaning failed/, fn -> Gen.compile_and_dump!(s, run) end
+      assert hd(Agent.get(log, & &1)) == ["samen.verify.catalog_meaning"]
+      refute File.exists?(Path.join(s.app_dir, "catalog_meaning.baseline"))
     end
   end
 end

@@ -44,6 +44,12 @@ defmodule PawChart.Aggregate.PatientVolumeBySpecies do
     authorizers: [Ash.Policy.Authorizer],
     abbrev: "pag"
 
+  resource do
+    description(
+      "Animals seen by all clinics, one row for each species. It stays empty until a job of the app counts them. Read by the operator's token-blind aggregate actor only."
+    )
+  end
+
   postgres do
     table("pag_patient_volume_by_species")
     repo(PawChart.Repo)
@@ -52,14 +58,24 @@ defmodule PawChart.Aggregate.PatientVolumeBySpecies do
   attributes do
     # Cross-tenant aggregate: NO single org. Declared nullable to opt out of the
     # universal non-null org_id injection — a per-species volume spans ALL clinics.
-    attribute(:org_id, :uuid, public?: true, allow_nil?: true)
+    attribute(:org_id, :uuid, public?: true, allow_nil?: true,
+      description: "Always empty: the row counts over all organizations, so it belongs to none."
+    )
     # The species bucket (e.g. "canine"). The COHORT key. Non-PII.
-    attribute(:species, :string, public?: true, allow_nil?: false)
+    attribute(:species, :string, public?: true, allow_nil?: false,
+      description: "Kind of animal the row is about, such as canine."
+    )
     # Number of distinct clinic tenants seeing this species (cohort SIZE — k-anon).
-    attribute(:clinic_count, :integer, public?: true, default: 0)
+    attribute(:clinic_count, :integer, public?: true, default: 0,
+      description: "Number of clinics that see the species; it decides whether pet_count is shown."
+    )
     # Number of pets of this species across all clinics (a count). Non-PII.
-    attribute(:pet_count, :integer, public?: true, default: 0)
-    attribute(:refreshed_at, :utc_datetime, public?: true)
+    attribute(:pet_count, :integer, public?: true, default: 0,
+      description: "Number of animals of the species. It is withheld when the count of organizations behind it is below the privacy floor."
+    )
+    attribute(:refreshed_at, :utc_datetime, public?: true,
+      description: "When the row was last counted."
+    )
   end
 
   actions do

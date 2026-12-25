@@ -3,7 +3,7 @@
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/gen_app_test.exs
-# MUST_FAIL: RED: compile_and_dump! runs the dump, then --init, then the API snapshot, in that order
+# MUST_FAIL: RED: compile_and_dump! runs the dump, then the strict check, then the API snapshot, in that order
 diff --git a/samen_core/lib/samen/gen/app.ex b/samen_core/lib/samen/gen/app.ex
 index 44609b5e..46353290 100644
 --- a/samen_core/lib/samen/gen/app.ex

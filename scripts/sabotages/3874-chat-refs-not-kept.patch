@@ -1,0 +1,19 @@
+# SABOTAGE: A message does not keep the references of its text.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/chat_catalog_behaviour_test.exs
+# MUST_FAIL: refs are the references found in the text when it was sent
+diff --git a/samen_web/lib/samen/web/chat.ex b/samen_web/lib/samen/web/chat.ex
+index 8cc95195..c05c15b5 100644
+--- a/samen_web/lib/samen/web/chat.ex
++++ b/samen_web/lib/samen/web/chat.ex
+@@ -238,7 +238,7 @@ defmodule Samen.Web.Chat do
+   def post_message(%Mount{} = mount, scope, attrs, opts \\ []) do
+     body = Map.get(attrs, :body)
+     refs = body |> ObjectRef.parse() |> Enum.map(& &1.raw)
+-    attrs = Map.put(attrs, :refs, refs)
++    attrs = Map.put(attrs, :refs, Enum.take(refs, 0))
+ 
+     with {:ok, message} <-
+            Mount.resource(mount, ChatMessage)

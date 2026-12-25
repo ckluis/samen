@@ -1,0 +1,19 @@
+# SABOTAGE: The catalog says that a load without a lane is left out.
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/freight_catalog_behaviour_test.exs
+# MUST_FAIL: the lanes and the plans belong to no organization, and a number of too few brokerages is withheld
+diff --git a/driftwood/lib/driftwood/aggregate.ex b/driftwood/lib/driftwood/aggregate.ex
+index ff0e5ef0..c9f99020 100644
+--- a/driftwood/lib/driftwood/aggregate.ex
++++ b/driftwood/lib/driftwood/aggregate.ex
+@@ -93,7 +93,7 @@ defmodule Driftwood.Aggregate.LoadVolumeByLane do
+     )
+     # The lane bucket (a coarse region pair, e.g. "TX->CA"). The COHORT key. Non-PII.
+     attribute(:lane, :string, public?: true, allow_nil?: false,
+-      description: "Pair of regions the freight goes between, such as TX->CA; unknown for loads without one."
++      description: "Pair of regions the freight goes between, such as TX->CA; loads without one are left out."
+     )
+     # Number of distinct brokerage tenants with loads on this lane (the cohort SIZE —
+     # k-anonymity). Non-PII (a count).

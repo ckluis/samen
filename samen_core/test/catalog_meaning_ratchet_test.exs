@@ -1,11 +1,11 @@
 defmodule SamenCore.CatalogMeaningRatchetTest do
   @moduledoc """
-  The growth guard of `mix samen.verify.catalog_meaning` (ADR-043 §8a, A2): a host's `catalog_meaning.baseline` can
-  only shrink. Against the merge base with `origin/main`, no host baseline may hold an entry the base's did not, nor a
-  higher ceiling. Modelled on `SwallowLintTest` ("a ceiling can only go down"): the same merge-base discovery, the
-  same behaviour without one (skipped locally, a FAILURE under `CI`: a shallow checkout must not switch the guard
-  off). A baseline absent at the merge base is the adoption commit and is tolerated only while the merge base predates
-  the verifier itself (`Baseline.ratchet/3`); afterwards it is a failure. The end state keeps the file at ceiling 0.
+  The growth guard of `mix samen.verify.catalog_meaning` (ADR-043 §8a, A2). The three hosts have described everything:
+  none has a `catalog_meaning.baseline`, so the verifier is strict there, and `Baseline.ratchet/3` refuses a file that
+  comes back once the merge base with `origin/main` has the verifier. While a host has a file it can only shrink: no entry the
+  merge base's did not have, nor a higher ceiling. Modelled on `SwallowLintTest` ("a ceiling can only go down"): the same
+  merge-base discovery, the same behaviour without one (skipped locally, a FAILURE under `CI`: a shallow checkout must
+  not switch the guard off).
   """
   use ExUnit.Case, async: false
 
@@ -39,20 +39,23 @@ defmodule SamenCore.CatalogMeaningRatchetTest do
     end
   end
 
-  # The live path: the host's real baseline file judged by `Baseline.ratchet/3` against `base`.
+  # The live path: the host's real baseline file (`nil` for none) judged by `Baseline.ratchet/3` against `base`.
   defp host_violations(host, base, feature_at_base?, current_src \\ nil) do
-    current = current_src || File.read!(Path.join(root(), rel(host)))
+    current =
+      current_src ||
+        case File.read(Path.join(root(), rel(host))) do
+          {:ok, src} -> src
+          {:error, :enoent} -> nil
+        end
+
     Baseline.ratchet(current, base, feature_at_base?)
   end
 
-  test "every host's committed baseline is well-formed and its ceiling is its entry count" do
+  test "no host has a baseline: its catalog is described, and the verifier is strict there" do
     for host <- @hosts do
-      path = Path.join(root(), rel(host))
-      assert File.exists?(path), "#{rel(host)} is missing: a host keeps its baseline (at `# ceiling: 0` when it has no debt)"
-
-      parsed = path |> File.read!() |> Baseline.parse()
-      assert parsed.problems == [], "#{rel(host)}: #{inspect(parsed.problems)}"
-      assert parsed.ceiling == length(parsed.entries), "#{rel(host)}: ceiling #{parsed.ceiling} != #{length(parsed.entries)} entries"
+      # CONTROL: the host is really there, so a renamed directory cannot pass
+      assert File.exists?(Path.join([root(), host, "schema.dict.json"]))
+      refute File.exists?(Path.join(root(), rel(host))), "#{rel(host)} came back: describe the table or field instead"
     end
   end
 
@@ -90,11 +93,8 @@ defmodule SamenCore.CatalogMeaningRatchetTest do
     end
   end
 
-  # The rule, in one place. A baseline file absent at the merge base is tolerated ONLY while the merge base predates
-  # the verifier (`Baseline.ratchet/3`, `feature_at_base?` false): that is the adoption commit, and it ends when this
-  # branch merges. Once `samen_core/lib/samen/catalog_meaning/baseline.ex` exists at the merge base, a missing host
-  # baseline there is a FAILURE: the file was deleted and re-initialised. A host with no debt keeps its file at
-  # `# ceiling: 0`.
+  # The rule, in one place (`Baseline.ratchet/3`): a host without a file is strict; a file that the merge base does not have is
+  # tolerated only while the merge base predates the verifier.
   test "a host baseline can only shrink against the merge base" do
     for host <- @hosts do
       case merge_base_facts(rel(host)) do
@@ -115,19 +115,20 @@ defmodule SamenCore.CatalogMeaningRatchetTest do
 
   describe "Baseline.ratchet/3 (no merge base needed)" do
     test "the live host path refuses a grown baseline and a raised ceiling, and accepts an equal or shrunk one" do
+      entries = ["fx_deal", "fx_deal.notes"]
+      src = Baseline.render(entries)
+
       for host <- @hosts do
-        src = File.read!(Path.join(root(), rel(host)))
-        %{entries: entries} = Baseline.parse(src)
-        assert entries != [], "#{host}: this test needs a non-empty baseline to shrink (the empty end state is tested below)"
-
-        # green controls: the baseline against itself, and against a base that still had one more entry
+        # green controls: a file against itself, against a base with one more entry, and no file at all
+        assert host_violations(host, {:ok, src}, true, src) == []
+        assert host_violations(host, {:ok, Baseline.render(entries ++ ["zz_old_table.field"])}, true, src) == []
         assert host_violations(host, {:ok, src}, true) == []
-        assert host_violations(host, {:ok, Baseline.render(["zz_old_table.field" | entries])}, true) == []
+        assert host_violations(host, :missing, true) == []
 
-        # RED: the base had one fewer entry, so the host's file "grew"
-        assert [_ | _] = host_violations(host, {:ok, Baseline.render(tl(entries))}, true)
-        # RED: the same host file with one extra entry against its own base
-        assert [_ | _] = host_violations(host, {:ok, src}, true, Baseline.render(["zz_new_table.field" | entries]))
+        # RED: the base had one fewer entry, so the file grew; and a file that comes back
+        assert [_ | _] = host_violations(host, {:ok, Baseline.render(tl(entries))}, true, src)
+        assert [_ | _] = host_violations(host, {:ok, src}, true, Baseline.render(entries ++ ["zz_new_table.field"]))
+        assert [_ | _] = host_violations(host, :missing, true, src)
       end
     end
 
@@ -136,7 +137,7 @@ defmodule SamenCore.CatalogMeaningRatchetTest do
 
       assert [message] = Baseline.ratchet(src, :missing, true)
       assert message =~ "deleted and re-initialised"
-      # also when the fresh file is empty: the file must exist at the base
+      # also when the fresh file is empty: strict needs no file
       assert [_] = Baseline.ratchet(Baseline.render([]), :missing, true)
 
       # green control: the same file is the adoption commit while the merge base predates the verifier
@@ -168,25 +169,21 @@ defmodule SamenCore.CatalogMeaningRatchetTest do
     {out, 0} = System.cmd("git", ["ls-files", "-co", "--exclude-standard", "--", "*#{Baseline.file_name()}"], cd: root())
     paths = String.split(out, "\n", trim: true)
 
-    # positive control: the guarded ones are really found, so an empty listing cannot pass vacuously
-    for host <- @hosts, do: assert(rel(host) in paths)
+    # CONTROL: the listing works, so an empty one cannot pass vacuously
+    {dicts, 0} = System.cmd("git", ["ls-files", "-co", "--exclude-standard", "--", "*schema.dict.json"], cd: root())
+    for host <- @hosts, do: assert(dicts =~ "#{host}/schema.dict.json")
 
     assert Baseline.unguarded(paths, @hosts) == [],
            "a catalog_meaning.baseline exists for an app the ratchet does not guard: add it to @hosts in catalog_meaning_ratchet_test.exs"
   end
 
   test "growth/2 is not vacuous: a grown copy of a real baseline is refused, an equal or shrunk one is not" do
-    for host <- @hosts do
-      src = File.read!(Path.join(root(), rel(host)))
-      %{entries: entries} = Baseline.parse(src)
-      # an empty (end-state) baseline has no entry to drop: a synthetic one stands in, never a crash
-      entries = if entries == [], do: ["zz_synthetic_table.field"], else: entries
-      src = if Baseline.parse(src).entries == [], do: Baseline.render(entries), else: src
+    entries = ["fx_deal", "fx_deal.notes"]
+    src = Baseline.render(entries)
 
-      assert Baseline.growth(src, src) == []
-      assert Baseline.growth(Baseline.render(tl(entries)), src) == []
-      assert [_ | _] = Baseline.growth(src, Baseline.render(tl(entries)))
-      assert [_ | _] = Baseline.growth(Baseline.render(["zz_new_table.field" | entries]), src)
-    end
+    assert Baseline.growth(src, src) == []
+    assert Baseline.growth(Baseline.render(tl(entries)), src) == []
+    assert [_ | _] = Baseline.growth(src, Baseline.render(tl(entries)))
+    assert [_ | _] = Baseline.growth(Baseline.render(entries ++ ["zz_new_table.field"]), src)
   end
 end

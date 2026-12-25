@@ -136,6 +136,12 @@ defmodule Samen.Scopes.Chat.Blueprint do
           read_role(:member)
         end
 
+        resource do
+          description(
+            "A conversation inside an organization, or between the organization and support. Archiving it archives its participants and messages too. Reads and writes need the member role in the actor's own organization."
+          )
+        end
+
         postgres do
           table("#{unquote(abbrev)}_thread")
           repo(unquote(repo))
@@ -143,30 +149,37 @@ defmodule Samen.Scopes.Chat.Blueprint do
 
         attributes do
           # Non-PII thread label ("Rate confirmation for load #4471").
-          attribute(:subject, :string, public?: true)
+          attribute(:subject, :string, public?: true,
+            description: "One line saying what the conversation is about, stored in clear; it may be empty."
+          )
 
           # A cross_plane thread has a SaaS participant; a tenant_internal one does not.
           attribute(:kind, :atom,
             public?: true,
             default: :cross_plane,
-            constraints: [one_of: [:tenant_internal, :cross_plane]]
+            constraints: [one_of: [:tenant_internal, :cross_plane]],
+            description: "Whether support takes part: cross_plane for a conversation with support, the default, or tenant_internal for one inside the organization."
           )
 
           attribute(:status, :atom,
             public?: true,
             default: :open,
-            constraints: [one_of: [:open, :closed]]
+            constraints: [one_of: [:open, :closed]],
+            description: "Whether the conversation is open or closed, open by default. It is a note for people: a closed one still takes messages."
           )
 
           # The tenant-wide identity disclosure setting, snapshot at create (§5).
           attribute(:disclosure_mode, :atom,
             public?: true,
             default: :masked,
-            constraints: [one_of: [:masked, :tenant_wide, :initiator_opt_in]]
+            constraints: [one_of: [:masked, :tenant_wide, :initiator_opt_in]],
+            description: "Whose real names support sees: tenant_wide for everybody's; masked, the default, and initiator_opt_in for those of participants who share theirs. The organization's setting is copied when the conversation starts, and a later change of it does not reach here."
           )
 
           # An OPTIONAL Samen object ref this thread is pinned to (opaque; not PII).
-          attribute(:context_ref, :string, public?: true)
+          attribute(:context_ref, :string, public?: true,
+            description: "Reference to the object the conversation is about, in the form samen:key:id; empty for none."
+          )
         end
 
         relationships do
@@ -243,6 +256,12 @@ defmodule Samen.Scopes.Chat.Blueprint do
           read_role(:member)
         end
 
+        resource do
+          description(
+            "One person, agent or member of support staff in a conversation. Reads and writes need the member role in the actor's own organization, and it is archived and restored only with its conversation."
+          )
+        end
+
         postgres do
           table("#{unquote(abbrev)}_participant")
           repo(unquote(repo))
@@ -253,43 +272,57 @@ defmodule Samen.Scopes.Chat.Blueprint do
           attribute(:party, :atom,
             public?: true,
             default: :tenant,
-            constraints: [one_of: [:tenant, :operator]]
+            constraints: [one_of: [:tenant, :operator]],
+            description: "Which side the participant belongs to: tenant, the default, for the organization, or operator for support."
           )
 
           attribute(:principal_kind, :atom,
             public?: true,
             default: :user,
-            constraints: [one_of: [:user, :agent, :operator_staff]]
+            constraints: [one_of: [:user, :agent, :operator_staff]],
+            description: "What the participant is: a user of the organization, the default, an agent, or operator_staff for a member of support staff."
           )
 
           # The referenced identity id (opaque; not PII).
-          attribute(:principal_id, :string, public?: true)
+          attribute(:principal_id, :string, public?: true,
+            description: "Id of who takes part, as text. For a user it is the id of the person's user row, and a mention in a message reaches their inbox through it; empty means that no inbox is known."
+          )
 
           # A non-PII display handle — safe to render on either plane (§5.4).
-          attribute(:handle, :string, public?: true)
+          attribute(:handle, :string, public?: true,
+            description: "Short name shown to everybody in the conversation, stored in clear and never masked. A mention with an at sign uses it."
+          )
 
           # The per-conversation initiator opt-in (§5 state 2). Default masked-floor.
-          attribute(:identity_shared, :boolean, public?: true, default: false)
+          attribute(:identity_shared, :boolean, public?: true, default: false,
+            description: "Whether the participant lets support see their real name in this conversation; off by default."
+          )
 
           attribute(:role, :atom,
             public?: true,
             default: :member,
-            constraints: [one_of: [:member, :owner]]
+            constraints: [one_of: [:member, :owner]],
+            description: "Part played in the conversation: owner for the one who started it, member otherwise. It gives no rights."
           )
 
-          attribute(:online_at, :utc_datetime, public?: true)
+          attribute(:online_at, :utc_datetime, public?: true,
+            description: "Time the participant was last online, empty unless an app writes it. The page shows who is there from the live connection instead."
+          )
         end
 
         pii do
           vault(:pii_name)
           # Composite PII: full_name routes by vault name (no pii_ prefix on the column).
           # The participant's REAL identity, resolved clear/•••• per the chosen plane (§5.1).
-          pii_attribute(:full_name, Samen.Type.FullName, vault: :pii_name)
+          pii_attribute(:full_name, Samen.Type.FullName, vault: :pii_name,
+            description: "Real name of the participant; vault-routed. The organization reads it in clear; support reads it in clear only when the conversation or the participant shares it, or under a grant. AI egress masks it."
+          )
           reveal(:reveal_participant)
         end
 
         relationships do
           belongs_to :thread, unquote(thread_mod) do
+            description("The conversation the participant is in; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(false)
@@ -424,6 +457,12 @@ defmodule Samen.Scopes.Chat.Blueprint do
           read_role(:member)
         end
 
+        resource do
+          description(
+            "What one participant wrote in a conversation, or a note of the system in it. It can be archived on its own or with its conversation. Reads and writes need the member role in the actor's own organization."
+          )
+        end
+
         postgres do
           table("#{unquote(abbrev)}_message")
           repo(unquote(repo))
@@ -434,17 +473,21 @@ defmodule Samen.Scopes.Chat.Blueprint do
           attribute(:sender_party, :atom,
             public?: true,
             default: :tenant,
-            constraints: [one_of: [:tenant, :operator]]
+            constraints: [one_of: [:tenant, :operator]],
+            description: "Which side the message comes from: tenant, the default, for the organization, or operator for support."
           )
 
           attribute(:kind, :atom,
             public?: true,
             default: :message,
-            constraints: [one_of: [:message, :system, :join, :leave]]
+            constraints: [one_of: [:message, :system, :join, :leave]],
+            description: "What the entry is: a message somebody wrote, the default, a note of the system, or that somebody joined or left."
           )
 
           # The parsed object refs found in `body` at send time (opaque). Not PII.
-          attribute(:refs, {:array, :string}, public?: true, default: [])
+          attribute(:refs, {:array, :string}, public?: true, default: [],
+            description: "References to objects found in the text when it was sent, in the form samen:key:id. Each reader sees such an object with their own rights."
+          )
 
           # Attachment storage_keys (T61 / C7). Opaque governed pointers minted ONLY by
           # `Samen.Files.upload/3` (the chokepoint) and stored here via
@@ -453,25 +496,31 @@ defmodule Samen.Scopes.Chat.Blueprint do
           # `:quarantined` (fail-closed) and become viewable only after a clean scan; the
           # File itself is org-scoped, so an attachment on org A's message is unreachable
           # from org B (the File's own `OrgScope` read policy).
-          attribute(:attachments, {:array, :string}, public?: true, default: [])
+          attribute(:attachments, {:array, :string}, public?: true, default: [],
+            description: "Storage keys of the files sent with the message. A file can be opened after a clean scan, with the rights of the file itself."
+          )
         end
 
         pii do
           vault(:pii_body)
           # Scalar PII: body is free-text. Column: pii_<abbrev>_body. Copied from
           # Support.Message — clear to the tenant, •••• to the operator, by construction.
-          pii_attribute(:body, :string, vault: :pii_body)
+          pii_attribute(:body, :string, vault: :pii_body,
+            description: "Text of the message; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
           reveal(:reveal_message)
         end
 
         relationships do
           belongs_to :thread, unquote(thread_mod) do
+            description("The conversation the message belongs to; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(false)
           end
 
           belongs_to :participant, unquote(participant_mod) do
+            description("The participant who wrote it; a write is refused unless they are in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(false)
@@ -565,6 +614,12 @@ defmodule Samen.Scopes.Chat.Blueprint do
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
 
+        resource do
+          description(
+            "The choice of an organization whether support sees the real names of its people in new conversations. Writes need the admin role; reads are limited to the actor's own organization."
+          )
+        end
+
         postgres do
           table("#{unquote(abbrev)}_disclosure_setting")
           repo(unquote(repo))
@@ -572,7 +627,9 @@ defmodule Samen.Scopes.Chat.Blueprint do
 
         attributes do
           # The tenant-wide consent flag — expose participant identity to SaaS support.
-          attribute(:expose_identity_to_support, :boolean, public?: true, default: false)
+          attribute(:expose_identity_to_support, :boolean, public?: true, default: false,
+            description: "Whether new conversations show support the real names of everybody in them; off by default. Conversations that exist keep what they started with, and the text of messages stays masked either way."
+          )
         end
 
         actions do
