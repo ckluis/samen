@@ -43,8 +43,8 @@ mix samen.catalog.dump --output schema.dict.json
 MIX_ENV=test bash ci.sh
 ```
 
-The `--abbrev` must be a fresh 3-letter lowercase abbrev (permanently reserved in
-`samen_core/priv/abbrev_registry.json`; a collision fails the command fail-closed). The
+The `--abbrev` must be a fresh 3-letter lowercase abbrev (permanently reserved in the app's
+abbrev registry; a collision fails the command fail-closed). The
 catalog re-dump re-baselines `schema.dict.json` so the gate's drift step stays green.
 Correct-by-construction: after `mix ecto.migrate`, the four emitted tests pass and the whole
 gate stays green with zero hand-edits (proven by `gen_post_probe.exs` on every root CI run).
@@ -55,17 +55,17 @@ gate stays green with zero hand-edits (proven by `gen_post_probe.exs` on every r
 
 **Mechanism:** `use Samen.Scopes.Billing` with the `abbrevs:` override — one macro, eight
 host-owned resources.
-**Verified against:** `driftwood/lib/driftwood/billing.ex` (the shipped freight vertical's
-mount) and the Tier-0 convention in `docs/guides/scope-authoring.md` §7.
+**Verified against:** `samen_web/test/support/billing.ex` (a mount an app has of its own; Driftwood lists the framework's
+`Samen.Scopes.Billing` in its config and bends the same rows) and the Tier-0 convention in `docs/guides/scope-authoring.md` §7.
 
 You never fork the Billing scope to change billing behavior. The mount gives you
 `Plan` and `Price` as **Tier-0 config rows** — org-scoped reads, admin-gated writes — and
 the tenant *bends* behavior by editing rows, never by forking the product. The Driftwood
-idiom (fresh `f`-prefixed abbrevs, because the scope defaults are already owned by the demo
-mount in the global registry):
+idiom (fresh `f`-prefixed abbrevs, from the time when all apps shared one registry; an app with
+a file of its own can take the scope defaults):
 
 ```elixir
-# lib/harbor/billing.ex — mirrors the generated billing.ex (`mix samen.gen.app --prefix hb`: plan `hbl`, price `hbp`, usage_event `hbx`)
+# lib/harbor/billing.ex
 defmodule Harbor.Billing do
   use Ash.Domain, validate_config_inclusion?: false
 
@@ -83,8 +83,8 @@ end
 ```
 
 Then bend: seed/edit `Harbor.Billing.Plan` and `Harbor.Billing.Price` rows per org (bounded
-enums, admin-gated `RoleAtLeast` writes). `mix samen.gen.app` already emits this mount for
-you — this recipe is for adding it to a hand-rolled host or re-abbreviating a second mount.
+enums, admin-gated `RoleAtLeast` writes). An app of `mix samen.gen.app` needs no mount: it lists the framework's
+`Samen.Scopes.Billing`, and the rows to edit are those of `Samen.Scopes.Billing.Plan` and `.Price`.
 No samen_core code changes; only the data-file registry gains your reserved rows
 (append-only).
 

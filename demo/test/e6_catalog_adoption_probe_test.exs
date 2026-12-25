@@ -11,8 +11,8 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
 
   This probe walks `Samen.Catalog.resource_modules/1` over the EIGHT domains ADR-040
   §5.9's table actually classifies and demo mounts: `Samen.Scopes.Analytics`,
-  `Demo.BillingScope`, `Demo.CmsScope`, `Samen.Scopes.Crm`, `Samen.Scopes.Identity`,
-  `Samen.Scopes.Marketing`, `Samen.Scopes.Primitives`, `Demo.SupportScope`. Demo mounts
+  `Samen.Scopes.Billing`, `Demo.CmsScope`, `Samen.Scopes.Crm`, `Samen.Scopes.Identity`,
+  `Samen.Scopes.Marketing`, `Samen.Scopes.Primitives`, `Samen.Scopes.Support`. Demo mounts
   several OTHER scopes too (`Demo.Crm` legacy, `Samen.Scopes.Work`, `Samen.Scopes.Calendar`,
   `Samen.Scopes.Docs`, `Samen.Scopes.Tags`, `Samen.Scopes.Locations`, `Samen.Scopes.SalesOps`,
   `Demo.Aggregate`) — those are deliberately NOT scanned here: §5.9's table does not
@@ -59,17 +59,17 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
   # {domain, resource, status}
   @roster [
     {Samen.Scopes.Analytics, Samen.Scopes.Analytics.ProductEvent, {:excluded, :ledger}},
-    {Demo.BillingScope, Demo.BillingScope.Plan, :archivable},
-    {Demo.BillingScope, Demo.BillingScope.Price, :archivable},
-    {Demo.BillingScope, Demo.BillingScope.Customer, {:excluded, :mirror}},
-    {Demo.BillingScope, Demo.BillingScope.Subscription, {:excluded, :mirror}},
-    {Demo.BillingScope, Demo.BillingScope.Invoice, {:excluded, :mirror}},
-    {Demo.BillingScope, Demo.BillingScope.Payment, {:excluded, :mirror}},
-    {Demo.BillingScope, Demo.BillingScope.Usage, {:excluded, :ledger}},
-    {Demo.BillingScope, Demo.BillingScope.Entitlement, {:excluded, :mirror_derived}},
-    {Demo.BillingScope, Demo.BillingScope.SubscriptionEvent, {:excluded, :ledger}},
+    {Samen.Scopes.Billing, Samen.Scopes.Billing.Plan, :archivable},
+    {Samen.Scopes.Billing, Samen.Scopes.Billing.Price, :archivable},
+    {Samen.Scopes.Billing, Samen.Scopes.Billing.Customer, {:excluded, :mirror}},
+    {Samen.Scopes.Billing, Samen.Scopes.Billing.Subscription, {:excluded, :mirror}},
+    {Samen.Scopes.Billing, Samen.Scopes.Billing.Invoice, {:excluded, :mirror}},
+    {Samen.Scopes.Billing, Samen.Scopes.Billing.Payment, {:excluded, :mirror}},
+    {Samen.Scopes.Billing, Samen.Scopes.Billing.Usage, {:excluded, :ledger}},
+    {Samen.Scopes.Billing, Samen.Scopes.Billing.Entitlement, {:excluded, :mirror_derived}},
+    {Samen.Scopes.Billing, Samen.Scopes.Billing.SubscriptionEvent, {:excluded, :ledger}},
     # T163 (ADR-051): the insert-only usage-capture ledger — immutable by construction.
-    {Demo.BillingScope, Demo.BillingScope.UsageEvent, {:excluded, :ledger}},
+    {Samen.Scopes.Billing, Samen.Scopes.Billing.UsageEvent, {:excluded, :ledger}},
     {Demo.CmsScope, Demo.CmsScope.Page, :archivable},
     {Demo.CmsScope, Demo.CmsScope.Post, :archivable},
     {Demo.CmsScope, Demo.CmsScope.Block, :archivable},
@@ -118,31 +118,31 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
     {Samen.Scopes.Primitives, Samen.Scopes.Primitives.Notification, {:excluded, :ledger}},
     {Samen.Scopes.Primitives, Samen.Scopes.Primitives.NotificationPreference, {:excluded, :settings}},
     {Samen.Scopes.Primitives, Samen.Scopes.Primitives.SearchIndex, {:excluded, :mirror_derived}},
-    {Demo.SupportScope, Demo.SupportScope.Ticket, :archivable},
-    {Demo.SupportScope, Demo.SupportScope.Conversation, :archivable},
-    {Demo.SupportScope, Demo.SupportScope.Message, :archivable},
-    {Demo.SupportScope, Demo.SupportScope.Agent, :archivable},
-    {Demo.SupportScope, Demo.SupportScope.Sla, :archivable},
-    {Demo.SupportScope, Demo.SupportScope.Macro, :archivable},
-    {Demo.SupportScope, Demo.SupportScope.Csat, {:excluded, :ledger}},
+    {Samen.Scopes.Support, Samen.Scopes.Support.Ticket, :archivable},
+    {Samen.Scopes.Support, Samen.Scopes.Support.Conversation, :archivable},
+    {Samen.Scopes.Support, Samen.Scopes.Support.Message, :archivable},
+    {Samen.Scopes.Support, Samen.Scopes.Support.Agent, :archivable},
+    {Samen.Scopes.Support, Samen.Scopes.Support.Sla, :archivable},
+    {Samen.Scopes.Support, Samen.Scopes.Support.Macro, :archivable},
+    {Samen.Scopes.Support, Samen.Scopes.Support.Csat, {:excluded, :ledger}},
     # T79 (spec §I6): a single-use, expiring, hashed-at-rest secret — the SAME
     # posture as `Identity.AuthToken`/`Identity.Session` above (`:auth` class),
     # not a soft-deletable roster item. Reachable only through
     # `Samen.Scopes.Support.CsatSurvey`'s governed mint/preview/respond
     # functions; a consumed/expired token is a dead row, not something an
     # actor archives/restores.
-    {Demo.SupportScope, Demo.SupportScope.CsatSurveyToken, {:excluded, :auth}}
+    {Samen.Scopes.Support, Samen.Scopes.Support.CsatSurveyToken, {:excluded, :auth}}
   ]
 
   @scanned_domains [
     Samen.Scopes.Analytics,
-    Demo.BillingScope,
+    Samen.Scopes.Billing,
     Demo.CmsScope,
     Samen.Scopes.Crm,
     Samen.Scopes.Identity,
     Samen.Scopes.Marketing,
     Samen.Scopes.Primitives,
-    Demo.SupportScope
+    Samen.Scopes.Support
   ]
 
   describe "§5.9 roster — every archivable-listed resource IS archivable?/1 == true" do
@@ -211,20 +211,20 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
 
   describe "anti-tautology: the 'nothing falls through' accounting is non-vacuous" do
     test "a deliberately incomplete fixture (one live resource dropped from the roster) is CAUGHT" do
-      # Mirrors the real check above but with Demo.BillingScope.Price deliberately
+      # Mirrors the real check above but with Samen.Scopes.Billing.Price deliberately
       # removed from the "roster" — proving the set-equality assertion actually
       # detects an unaccounted resource rather than passing no matter what.
-      live = Demo.BillingScope |> Samen.Catalog.resource_modules() |> MapSet.new()
+      live = Samen.Scopes.Billing |> Samen.Catalog.resource_modules() |> MapSet.new()
 
       incomplete_accounted =
         @roster
-        |> Enum.filter(fn {d, r, _s} -> d == Demo.BillingScope and r != Demo.BillingScope.Price end)
+        |> Enum.filter(fn {d, r, _s} -> d == Samen.Scopes.Billing and r != Samen.Scopes.Billing.Price end)
         |> Enum.map(fn {_d, r, _s} -> r end)
         |> MapSet.new()
 
       missing = MapSet.difference(live, incomplete_accounted)
 
-      assert MapSet.member?(missing, Demo.BillingScope.Price)
+      assert MapSet.member?(missing, Samen.Scopes.Billing.Price)
       refute MapSet.size(missing) == 0
     end
   end

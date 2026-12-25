@@ -26,6 +26,7 @@ defmodule Samen.Suite.Reserved do
   @suites [
     Samen.Scopes.Analytics,
     Samen.Scopes.Approvals,
+    Samen.Scopes.Billing,
     Samen.Scopes.Calendar,
     Samen.Scopes.Crm,
     Samen.Scopes.Docs,
@@ -36,6 +37,7 @@ defmodule Samen.Suite.Reserved do
     Samen.Scopes.Outreach,
     Samen.Scopes.Primitives,
     Samen.Scopes.SalesOps,
+    Samen.Scopes.Support,
     Samen.Scopes.Tags,
     Samen.Scopes.Views,
     Samen.Scopes.Work

@@ -163,10 +163,8 @@ contains:
   config/{config,dev,test,runtime}.exs
   lib/<app>/application.ex    # Repo + Oban + web plane children, start_repo? gate
   lib/<app>/repo.ex          # AshPostgres.Repo (uuid-ossp, citext)
-  lib/<app>/billing.ex       # Samen.Scopes.Billing mounted AS-IS (the "80%")
   lib/<app>/vertical.ex      # the authored resource with a `pii do` scalar vault field (the "20%")
   lib/<app>/aggregate.ex     # a token-blind aggregate projection (no pii_ columns)
-  lib/<app>/operator.ex      # the ADR-010 Operator namespace (Billing + Support)
   lib/<app>_web/             # thin emitted endpoint/router/layouts/page_controller/error_html
   lib/<app>_web/api/         # (--api) AshJsonApi router + endpoint + key_auth_plug
   priv/repo/migrations/…     # the substrate tables + a catalog-in-tx resource migration
@@ -181,15 +179,15 @@ contains:
 ```
 
 The framework's own domains need no file. `config/config.exs` lists `Samen.Scopes.Identity` (organisations, people, sign-in, API
-keys), `Samen.Scopes.Primitives` (notifications, files, search, webhooks, feature flags) and `Samen.Scopes.Approvals`, and
-`<ts>_samen_kernel.exs` creates their tables ([ADR-058](../adr/ADR-058-framework-suites-and-names.md)). A new release of the framework upgrades
-them, with a new delegate migration when a table changes. In your code use their modules, such as `Samen.Scopes.Identity.User`. In the
-router, `<App>.Operator` stands for all of them. An app that wants fields of its own on one of them declares them (step D32 of the
+keys), `Samen.Scopes.Primitives` (notifications, files, search, webhooks, feature flags), `Samen.Scopes.Approvals`, `Samen.Scopes.Billing`
+(plans, subscriptions, invoices) and `Samen.Scopes.Support` (tickets), and `<ts>_samen_kernel.exs` creates their tables ([ADR-058](../adr/ADR-058-framework-suites-and-names.md)). A new release of the framework upgrades
+them, with a new delegate migration when a table changes. In your code and in the router use
+their modules, such as `Samen.Scopes.Identity.User`. An app that wants fields of its own on one of them declares them (step D32 of the
 [upgrade guide](../upgrade/from-v0.1.0.md)).
 
-`--headless` drops every `*_web`/`--api`/`operator.ex` line above, lists only `Samen.Scopes.Approvals` of these domains, and leaves
+`--headless` drops every `*_web`/`--api` line above, lists only `Samen.Scopes.Approvals` and `Samen.Scopes.Billing` of these domains, and leaves
 the data-only output (AC-G4-10): `mix.exs`, `config/{config,dev,test}.exs`,
-`lib/<app>/{application,repo,billing,vertical,aggregate}.ex`, `priv/repo/migrations/…`,
+`lib/<app>/{application,repo,vertical,aggregate}.ex`, `priv/repo/migrations/…`,
 `priv/{ci_bootstrap,anti_tautology_probe}.exs`, `test/…`, `schema.dict.json`, `ci.sh` — see
 `Samen.Gen.App`'s moduledoc (`samen_core/lib/samen/gen/app.ex`) and `mix help samen.gen.app` for
 the byte-exact file list and flag semantics of each layer.
@@ -198,11 +196,12 @@ the byte-exact file list and flag semantics of each layer.
 > [ADR-033](../adr/ADR-033-in-monorepo-distribution-constraint.md) for why Hex publishing and
 > vendoring are deferred, and the trigger that would change it.
 
-### The one scope mount, one authored resource, one aggregate
+### Billing and Support, one authored resource, one aggregate
 
-- **Scope mount (AS-IS):** `use Samen.Scopes.Billing` expands into the eight host-owned
-  Billing resources (Customer🔒 → Subscription → Plan/Price → Invoice → Payment → Usage →
-  Entitlement) with zero vertical billing code — the doc's easy-additive case.
+- **Billing and Support:** the framework's, with no code in the app. The rows of the operator organisation are what the app's own
+  company sells and the tickets it answers; the operator workspace shows them. Each organisation has rows of its own in the same
+  tables, for its own customers. Those pages are off. One line in the router turns the billing ones on, and `--modules billing`
+  writes it: `samen_module_routes(:billing, Samen.Scopes.Billing, repo: <App>.Repo, labels: @current_org_labels)`.
 - **Authored resource:** `<Module>.Vertical.Record` (`use Samen.Resource`) carries a scalar
   `pii_<abbrev>_secret` vault field (masked `••••` by default, `:reveal_<abbrev>` chokepoint,
   crypto-shreddable) + plain `name`/`segment` columns + OrgScope policies.
@@ -226,14 +225,14 @@ surfaces in an `:extra` "Product" nav group. Omit `--modules` and none of this a
 
 | surface | router macro | mount / scope it needs | in the generated app | `--modules` mounts it? |
 |---|---|---|---|---|
-| `files` | `samen_files_routes/3` | **Primitives** (`File`) + a `:browser` session pipe (byte-serve route) | ✅ `Samen.Scopes.Primitives` | **Yes** — the router names `<App>.Operator` |
-| `search` | `samen_search_routes/3` | **Primitives** (`File` + `SearchIndex`) | ✅ `Samen.Scopes.Primitives` | **Yes** — the router names `<App>.Operator` |
+| `files` | `samen_files_routes/3` | **Primitives** (`File`) + a `:browser` session pipe (byte-serve route) | ✅ `Samen.Scopes.Primitives` | **Yes** — over `Samen.Scopes.Primitives` |
+| `search` | `samen_search_routes/3` | **Primitives** (`File` + `SearchIndex`) | ✅ `Samen.Scopes.Primitives` | **Yes** — over `Samen.Scopes.Primitives` |
 | `csv` | `samen_csv_routes/3` | a **domain** whose registered resources are servable (deny-by-default `resolve_resource`) | ✅ `<App>.Vertical` (the authored `Record`) | **Yes** — over `<App>.Vertical` |
-| `settings` | `samen_settings_routes/3` | **Identity** (`User` / `ApiKey` / `Membership`) | ✅ `Samen.Scopes.Identity` | **Yes** — over `<App>.Operator` |
-| `billing` | `samen_module_routes(:billing, …)` | the authored **Billing** scope: an organisation bills its OWN customers | ✅ `<App>.Billing` | **Yes** — over `<App>.Billing`; its links are in the kit's navigation, not in the "Product" group |
+| `settings` | `samen_settings_routes/3` | **Identity** (`User` / `ApiKey` / `Membership`) | ✅ `Samen.Scopes.Identity` | **Yes** — over `Samen.Scopes.Identity` |
+| `billing` | `samen_module_routes(:billing, …)` | **Billing**: an organisation bills its OWN customers | ✅ `Samen.Scopes.Billing` | **Yes** — over `Samen.Scopes.Billing`; its links are in the kit's navigation, not in the "Product" group |
 | `chat` | `samen_chat_routes/3` | a materialized **`Samen.Scopes.Chat`** mount **and** a running `Samen.Web.Chat.Presence` server in the supervision tree (+ PubSub) | ❌ not authored (no Chat scope, no Presence child) | **No** — documented-with-prerequisite (see below) |
 | — notifications | `samen_notifications_routes/3` | Primitives (`Notification`) | ✅ | mounted by DEFAULT (not via `--modules`) |
-| — operator | `samen_operator_routes/2` | Identity, and the Operator namespace (Billing + Support) | ✅ | mounted by DEFAULT (not via `--modules`) |
+| — operator | `samen_operator_routes/2` | Identity, Billing and Support | ✅ | mounted by DEFAULT (not via `--modules`) |
 
 The five mountable surfaces each mount over what the generated app **already has** — as `samen_notifications_routes` does. They are
 plain `:browser`-pipe LiveViews (plus files' byte-serve and csv's export controller routes),
@@ -243,8 +242,8 @@ so they render dead HTML and inherit per-plane masking by construction — no pe
 
 `samen_chat_routes/3` mounts over a host's **materialized `Samen.Scopes.Chat` resources**,
 and its realtime path REQUIRES a running `{Samen.Web.Chat.Presence, pubsub_server: …}` in the
-supervision tree. The generated app authors neither (it has Billing, Operator and the
-framework's domains, not a Chat scope, and its `application.ex` starts PubSub but no Presence server).
+supervision tree. The generated app authors neither (it has the framework's
+domains, not a Chat scope, and its `application.ex` starts PubSub but no Presence server).
 Auto-mounting chat would therefore be a half-mount that fails to boot — so `--modules chat`
 does **not** emit a `samen_chat_routes` call. Instead it writes a **prerequisite comment**
 into the router naming exactly what to author first (a `Samen.Scopes.Chat` mount + the
@@ -252,10 +251,10 @@ Presence child) and the one line to add afterward:
 
 ```elixir
 samen_chat_routes(:chat, <App>.Chat, repo: <App>.Repo,
-  labels: %{pubsub: <App>.PubSub, identity_namespace: <App>.Operator})
+  labels: %{pubsub: <App>.PubSub, identity_namespace: Samen.Scopes.Identity})
 ```
 
-`:identity_namespace` names the mount that holds the Identity spine (`Session`, `User`, `Membership`); without it
+`:identity_namespace` names the domain that holds the Identity spine (`Session`, `User`, `Membership`); without it
 the chat, inbox and preferences mounts look the login session up under the wrong namespace and report
 "unavailable" on every request, so the label is required, not decorative.
 
@@ -291,9 +290,14 @@ A completed checkout and every later event of the subscription arrive signed at 
 `Samen.Billing.PlatformMirror`. Ask for a feature with `<App>.Plans.entitled?(org_id, :api_access)`: it is `false` for an
 organisation that has no subscription, does not pay, or whose paid period ended.
 
-## The global abbrev registry (the deliberate coupling)
+## The abbrev registry
 
-Storage abbrevs are **permanent, ticker-like, never recycled** and live in ONE global file:
+An app has its abbrevs in a file of its own, `priv/abbrev_registry.json`, once its config names it (ADR-062,
+[upgrade step D85](../upgrade/from-v0.1.0.md)). `mix samen.gen.resource` and `mix samen.gen.scope` then write there, also with
+`--app-dir`. `mix samen.gen.app` does not write such a file yet: a new app starts in the shared one, as described here, and the
+step moves its rows.
+
+Storage abbrevs are **permanent, ticker-like, never recycled**. Without a file of its own an app has them in one shared file:
 `samen_core/priv/abbrev_registry.json` (`Samen.AbbrevRegistry`). The compile-time verifier
 `Samen.Verifiers.AbbrevRegistry` reads that exact file (`:code.priv_dir(:samen_core)`, which
 symlinks to the source `priv`). A generated app's abbrevs must therefore be reserved **there**,

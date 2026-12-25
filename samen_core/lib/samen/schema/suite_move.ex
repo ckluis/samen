@@ -129,9 +129,15 @@ defmodule Samen.Schema.SuiteMove do
     case Adopt.plan(with_names(ctx, group, entry.merged_prefixes, step), tables, [missing_indexes(late)]) do
       :create -> {:refuse, "#{inspect(from)} (the config says it has a second set of these tables, and none is here)", absent(tables)}
       {:refuse, _, _} = refused -> refused
-      _ -> with [_ | _] = stops <- SuiteMerge.refusals(ctx, step, group, entry), do: {:refuse, "the tables of #{inspect(from)}", stops}, else: ([] -> nil)
+      plan -> with [_ | _] = stops <- twice(ctx, plan, late) ++ SuiteMerge.refusals(ctx, step, group, entry), do: {:refuse, "the tables of #{inspect(from)}", stops}, else: ([] -> nil)
     end
   end
+
+  # a unique index the second set lacks: the shared table has it, and takes two such rows no more than one
+  defp twice(ctx, {:converge, _variant, differences, _notes}, late), do: differences |> wanted(late) |> Enum.flat_map(&duplicates(ctx, &1))
+  defp twice(_ctx, _plan, _late), do: []
+
+  defp wanted(differences, late), do: for(%{name: name} <- differences, index <- late, index.name == name, do: index)
 
   defp absent(tables), do: for(table <- tables, do: %{table: table, kind: :table, name: nil, expected: :present, actual: :absent})
 
@@ -145,9 +151,7 @@ defmodule Samen.Schema.SuiteMove do
         {:refuse, "#{inspect(suite)} (the config says its tables came from #{inspect(entry.adopted_from)}, and none is here)", absent(tables)}
 
       {:converge, _variant, differences, _notes} = converge ->
-        wanted = for %{name: name} <- differences, index <- late, index.name == name, do: index
-
-        case Enum.flat_map(wanted, &blockers(ctx, &1)) do
+        case differences |> wanted(late) |> Enum.flat_map(&blockers(ctx, &1)) do
           [] -> converge
           blockers -> {:refuse, Enum.join(tables, ", "), blockers}
         end

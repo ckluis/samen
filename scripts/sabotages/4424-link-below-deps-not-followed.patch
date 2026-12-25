@@ -1,0 +1,20 @@
+# SABOTAGE: the link _build has to the framework's copy below deps/ is not followed.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_own_file_test.exs
+# MUST_FAIL: a file below deps/ is never written, also through the link _build has to it
+diff --git a/samen_core/lib/samen/abbrev/allocator.ex b/samen_core/lib/samen/abbrev/allocator.ex
+index 2412be4b..8a397a83 100644
+--- a/samen_core/lib/samen/abbrev/allocator.ex
++++ b/samen_core/lib/samen/abbrev/allocator.ex
+@@ -184,7 +184,8 @@ defmodule Samen.Abbrev.Allocator do
+ 
+   # A row written into the framework's copy below `deps/` is gone with the next `mix deps.get`. `_build` holds a link to it.
+   defp writable!(path) do
+-    parts = path |> real() |> Path.split()
++    _ = real(path)
++    parts = path |> Path.expand() |> Path.split()
+ 
+     if Enum.any?(Enum.zip(parts, tl(parts)), &(&1 == {"deps", "samen_core"})) do
+       raise ArgumentError,

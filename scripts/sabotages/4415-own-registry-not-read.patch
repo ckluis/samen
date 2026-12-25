@@ -1,0 +1,19 @@
+# SABOTAGE: the app's own registry is configured and never read.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_own_file_test.exs
+# MUST_FAIL: two apps own the same abbrev, and one of a third app in the shared file
+diff --git a/samen_core/lib/samen/abbrev_registry.ex b/samen_core/lib/samen/abbrev_registry.ex
+index 76966c20..4eabf5ad 100644
+--- a/samen_core/lib/samen/abbrev_registry.ex
++++ b/samen_core/lib/samen/abbrev_registry.ex
+@@ -117,7 +117,7 @@ defmodule Samen.AbbrevRegistry do
+   Absolute path to the registry file of this build: the app's own (`app_path/0`), or the shared one of an app that has none.
+   """
+   @spec path() :: String.t()
+-  def path, do: if(override?(), do: shared_path(), else: app_path() || shared_path())
++  def path, do: if(override?(), do: shared_path(), else: shared_path())
+ 
+   @doc "The app's own file, as `config :samen_core, :abbrev_registry` says, or `nil`."
+   @spec app_path() :: String.t() | nil

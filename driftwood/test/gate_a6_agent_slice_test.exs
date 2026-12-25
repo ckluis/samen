@@ -52,7 +52,7 @@ defmodule Driftwood.GateA6AgentSliceTest do
   @task_key "Samen.Scopes.Work.Task"
   @agent_key "Driftwood.Support.Agent"
 
-  # A PII canary on the read target: `Driftwood.Support.Agent.full_name`/`email` are
+  # A PII canary on the read target: `Samen.Scopes.Support.Agent.full_name`/`email` are
   # vault-routed (🔒), so what reaches the model must be `••••`, never this.
   @person_canary "a6-triage-canary@leak.example"
 
@@ -101,7 +101,7 @@ defmodule Driftwood.GateA6AgentSliceTest do
   end
 
   defp support_agent!(org_id) do
-    Driftwood.Support.Agent
+    Samen.Scopes.Support.Agent
     |> Ash.Changeset.for_create(
       :create,
       %{

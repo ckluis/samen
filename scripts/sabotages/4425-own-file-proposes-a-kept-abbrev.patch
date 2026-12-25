@@ -1,0 +1,19 @@
+# SABOTAGE: in an app's file the allocator proposes one of the abbrevs kept for later releases.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_own_file_test.exs
+# MUST_FAIL: another name for a framework's resource is not one of those the framework keeps
+diff --git a/samen_core/lib/samen/abbrev/allocator.ex b/samen_core/lib/samen/abbrev/allocator.ex
+index 2412be4b..1df9d184 100644
+--- a/samen_core/lib/samen/abbrev/allocator.ex
++++ b/samen_core/lib/samen/abbrev/allocator.ex
+@@ -99,7 +99,7 @@ defmodule Samen.Abbrev.Allocator do
+     # a name of the framework is not the app's to take, unless this owner has it already
+     allowed? = fn abbrev -> owner in owners_of(ns, abbrev) or Framework.refusal(abbrev, owner, own_file: is_map_key(ns, :app)) == nil end
+ 
+-    candidates = if Framework.module?(owner) and not is_map_key(ns, :app), do: Framework.pool(), else: candidate_stream(owner)
++    candidates = if Framework.module?(owner), do: Framework.pool(), else: candidate_stream(owner)
+ 
+     case Enum.find(candidates, &(free?.(&1) and allowed?.(&1))) do
+       nil ->

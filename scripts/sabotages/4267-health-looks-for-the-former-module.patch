@@ -1,0 +1,19 @@
+# SABOTAGE: A CRM page finds no billing after the app moved it
+#
+# Flips the named test(s).
+# APP: pawchart
+# TEST_FILES: test/billing_suite_test.exs
+# MUST_FAIL: the health of a CRM page reads the organisation's own billing
+diff --git a/samen_web/lib/samen/web/account_health.ex b/samen_web/lib/samen/web/account_health.ex
+index 866f4ee1e..f3b3525a6 100644
+--- a/samen_web/lib/samen/web/account_health.ex
++++ b/samen_web/lib/samen/web/account_health.ex
+@@ -795,7 +795,7 @@ defmodule Samen.Web.AccountHealth do
+   # whether it is a mount of the app or a suite of the framework. `probe_name` is a resource the scope must define; it is only looked up,
+   # never read. `nil` means that this app has no such scope.
+   defp sibling_mount(%Mount{namespace: namespace} = mount, scope_kind, segments, probe_name) do
+-    case Names.sibling(namespace, segments, List.last(Module.split(probe_name))) do
++    case Enum.find(Enum.map(segments, &Module.concat(Enum.drop(Module.split(namespace), -1) ++ [&1, probe_name])), &Code.ensure_loaded?/1) do
+       nil ->
+         nil
+ 

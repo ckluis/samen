@@ -73,11 +73,11 @@ defmodule Demo.SupportScopeCatalogParityRedPathTest do
     demo_domains = Application.get_env(:demo, :ash_domains, [])
     core_domains = Application.get_env(:samen_core, :host_domains, [])
 
-    assert Demo.SupportScope in demo_domains,
-           "Demo.SupportScope must be in :demo :ash_domains config"
+    assert Samen.Scopes.Support in demo_domains,
+           "Samen.Scopes.Support must be in :demo :ash_domains config"
 
-    assert Demo.SupportScope in core_domains,
-           "Demo.SupportScope must be in :samen_core :host_domains config"
+    assert Samen.Scopes.Support in core_domains,
+           "Samen.Scopes.Support must be in :samen_core :host_domains config"
   end
 
   test "all support tables have correct abbrev-prefixed column names in the catalog" do

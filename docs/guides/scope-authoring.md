@@ -263,7 +263,7 @@ end
   may not equal another table's label, humanized resource name, table name or synonym; a FIELD synonym may not equal another
   table's label or synonym. Within one resource a synonym is unique (case-insensitive across the table's and every field's)
   and never another field's logical name or label. Each is 1-40 characters. `mix samen.verify.catalog_meaning` enforces this.
-  **Twin mounts are one concept:** a scope a host mounts twice (Billing and Support in driftwood and pawchart) gives each
+  **Twin mounts are one concept:** a scope a host mounts twice (Support in an app that has it for its organisations and for its operator) gives each
   table a twin with the SAME label, and a blueprint synonym lands on both mounts. A table's synonym therefore never
   collides with a table that has the same label as itself (the twin), nor with that twin's identical synonym; it still
   collides with any table whose label differs. So one synonym in a twin-mounted blueprint is fine, while "file" on an
@@ -336,7 +336,7 @@ Copy the migration template (`demo/priv/repo/migrations/20260705130000_add_ident
   catalog INSERT outside a transaction — fail-open; `catalog_sync` refuses at runtime).
 - Register the host domain in **both** `config :<host>, :ash_domains` and
   `config :samen_core, :host_domains` so the verifiers discover the resources.
-- Reserve each resource's abbrev in `samen_core/priv/abbrev_registry.json` under the **host** module
+- Reserve each resource's abbrev in the host's abbrev registry (`mix samen.abbrev.reserve`) under the **host** module
   name (permanent, 3-letter, collision-free). A missing/colliding abbrev fails compile.
 
 **The catalog-parity red path:** a mounted table with no `catalog_sync` row is a *ghost table* /

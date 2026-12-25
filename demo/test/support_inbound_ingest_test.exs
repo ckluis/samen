@@ -17,7 +17,7 @@ defmodule Demo.SupportInboundIngestTest do
   use Demo.DataCase, async: false
   use Samen.MaskingCase
 
-  alias Demo.SupportScope.{Ticket, Conversation, Message}
+  alias Samen.Scopes.Support.{Ticket, Conversation, Message}
   alias Samen.Scopes.Crm.Person
   alias Samen.Scopes.Primitives.File, as: DemoFile
   alias Samen.Scopes.Identity.Org

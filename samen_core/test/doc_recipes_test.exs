@@ -99,7 +99,7 @@ defmodule Samen.Gen.DocRecipesTest do
     {"flags_namespace", "samen_web/lib/samen/web/router.ex", "flags_namespace"},
     {"use Samen.Scopes.Billing", "samen_core/lib/samen/scopes/billing.ex",
      "defmacro __using__"},
-    {"abbrevs:", "driftwood/lib/driftwood/billing.ex", "abbrevs: %{"},
+    {"abbrevs:", "samen_web/test/support/billing.ex", "abbrevs: %{"},
     {"define_feature_flag", "samen_core/lib/samen/scopes/primitives/blueprint.ex",
      "defmacro define_feature_flag"},
     {"rollout_pct", "samen_core/lib/samen/scopes/primitives/blueprint.ex",

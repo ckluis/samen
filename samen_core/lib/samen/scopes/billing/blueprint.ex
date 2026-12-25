@@ -72,11 +72,33 @@ defmodule Samen.Scopes.Billing.Blueprint do
   — never a dependency of `samen_core` itself (INV-4).
   """
 
+  @doc """
+  The resources of the scope that a definition takes, by role and in the order of its last arguments (`Samen.Suite`).
+  """
+  @spec links() :: keyword([atom()])
+  def links do
+    [
+      subscription: [:customer, :plan, :subscription_event, :price],
+      price: [:plan],
+      invoice: [:customer, :subscription],
+      payment: [:invoice, :customer],
+      usage: [:subscription],
+      entitlement: [:subscription, :plan]
+    ]
+  end
+
+  @doc """
+  The definitions that take, last, whether they are the framework's own domain (`Samen.Suite`). The suite holds the operator's customers
+  and those of every organisation in one table, so its customer has a column that says which organisation it stands for.
+  """
+  @spec suite_roles() :: [atom()]
+  def suite_roles, do: [:customer]
+
   # ---------------------------------------------------------------------------
   # Customer — 🔒 PII: billing_name (vault :pii_name), billing_email (vault :pii_email).
   # Org-scoped. A provider-mirror customer record.
   # ---------------------------------------------------------------------------
-  defmacro define_customer(module, otp_app, domain, repo, abbrev) do
+  defmacro define_customer(module, otp_app, domain, repo, abbrev, suite? \\ false) do
     quote do
       defmodule unquote(module) do
         @moduledoc """
@@ -131,6 +153,13 @@ defmodule Samen.Scopes.Billing.Blueprint do
           )
           # Tier-1 custom bag.
           attribute(:custom, :map, public?: true)
+
+          if unquote(suite?) do
+            # Not public: no action takes it from a caller. `Samen.Billing.Platform` writes and reads it.
+            attribute(:account_org_id, :uuid,
+              description: "The organization an operator's customer stands for; empty on a customer of an organization of its own. Only the billing engines set it."
+            )
+          end
         end
 
         pii do

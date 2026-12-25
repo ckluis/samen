@@ -1,0 +1,18 @@
+# SABOTAGE: The abbrevs of the framework Support are not on the reserved list of suites
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/names_test.exs
+# MUST_FAIL: the committed reserved abbrevs equal the declared defaults, and the registry holds each of them
+diff --git a/samen_core/lib/samen/suite/reserved.ex b/samen_core/lib/samen/suite/reserved.ex
+index a98511eae..ffb55e534 100644
+--- a/samen_core/lib/samen/suite/reserved.ex
++++ b/samen_core/lib/samen/suite/reserved.ex
+@@ -37,7 +37,6 @@ defmodule Samen.Suite.Reserved do
+     Samen.Scopes.Outreach,
+     Samen.Scopes.Primitives,
+     Samen.Scopes.SalesOps,
+-    Samen.Scopes.Support,
+     Samen.Scopes.Tags,
+     Samen.Scopes.Views,
+     Samen.Scopes.Work

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# <%= module %> CI gate — the FULL samen_core verifier gate, run against the mounted
-# Billing scope + the authored vertical resource (<%= module %>.Vertical.Record) + the
+# <%= module %> CI gate — the FULL samen_core verifier gate, run against the
+# framework's domains + the authored vertical resource (<%= module %>.Vertical.Record) + the
 # token-blind aggregate plane + the public /api/v1 JSON:API contract (WS-D D3).
 # Scaffolded by `mix samen.gen.app` (T6.4) — correct-by-construction: green on first run.
 #

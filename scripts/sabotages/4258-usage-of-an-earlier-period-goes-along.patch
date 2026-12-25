@@ -1,0 +1,19 @@
+# SABOTAGE: Usage of a period that ended counts for the operator subscription
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_rows_test.exs
+# MUST_FAIL: usage of the running period goes along; that of an earlier period and of another organisation stays as it was
+diff --git a/samen_core/lib/samen/billing/platform_rows.ex b/samen_core/lib/samen/billing/platform_rows.ex
+index e043d90c..2cef393c 100644
+--- a/samen_core/lib/samen/billing/platform_rows.ex
++++ b/samen_core/lib/samen/billing/platform_rows.ex
+@@ -270,7 +270,7 @@ defmodule Samen.Billing.PlatformRows do
+     {table, prefix} = {Samen.Catalog.table_name(ledger), Samen.Info.abbrev(ledger)}
+ 
+     repo.query!(
+-      "UPDATE #{table} SET #{prefix}_subscription_id = $1::text::uuid WHERE #{prefix}_org_id = $2::text::uuid AND #{prefix}_subscription_id = $3::text::uuid AND #{prefix}_occurred_at >= $4",
++      "UPDATE #{table} SET #{prefix}_subscription_id = $1::text::uuid WHERE #{prefix}_org_id = $2::text::uuid AND #{prefix}_subscription_id = $3::text::uuid AND #{prefix}_occurred_at IS DISTINCT FROM $4",
+       [ours.id, theirs.org_id, theirs.id, DateTime.to_naive(ours.current_period_start)]
+     ).num_rows
+   end

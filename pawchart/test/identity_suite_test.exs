@@ -31,7 +31,7 @@ defmodule PawChart.IdentitySuiteTest do
   end
 
   test "it starts with the abbrevs its tables have, and refuses to when the database recorded another one" do
-    assert {:ok, %{have: 5, need: 5}} = Status.check(Repo)
+    assert {:ok, %{have: 7, need: 7}} = Status.check(Repo)
 
     Repo.query!("UPDATE samen_schema_version SET sch_names = jsonb_set(sch_names, '{Samen.Scopes.Identity,prefixes,session}', '\"zzz\"') WHERE sch_component = 'samen'")
     assert {:error, reason} = Status.check(Repo)
@@ -39,13 +39,13 @@ defmodule PawChart.IdentitySuiteTest do
     assert inspect(reason) =~ "pos"
   end
 
-  test "a mount that names the operator domain serves the framework's Identity and the app's own Billing and Support" do
+  test "a mount that names the operator domain serves the framework's Identity, Billing and Support" do
     mount = Mount.new(:settings, PawChart.Operator, Repo)
 
     assert Mount.resource(mount, Session) == Identity.Session
-    assert Mount.resource(mount, Plan) == PawChart.Operator.Plan
+    assert Mount.resource(mount, Plan) == Samen.Scopes.Billing.Plan
     assert Mount.serves?(mount, Identity.User)
-    assert Mount.serves?(mount, PawChart.Operator.Ticket)
+    assert Mount.serves?(mount, Samen.Scopes.Support.Ticket)
     refute Mount.serves?(mount, Samen.Scopes.Primitives.File)
 
     assert Samen.Catalog.table_name(Identity.Session) == "pos_session"

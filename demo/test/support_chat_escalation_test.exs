@@ -21,7 +21,7 @@ defmodule Demo.SupportChatEscalationTest do
 
   require Ash.Query
 
-  alias Demo.SupportScope.{Ticket, Conversation, Message}
+  alias Samen.Scopes.Support.{Ticket, Conversation, Message}
   alias Samen.Scopes.Crm.Person
   alias Samen.Scopes.Identity.Org
   alias Samen.Delivery.FakeProvider

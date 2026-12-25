@@ -5,15 +5,15 @@
 # TEST_FILES: test/suite/names_test.exs
 # MUST_FAIL: a resource that moved keeps the key of its former module; before the move, and in an app without the suite, it has its own
 diff --git a/samen_core/lib/samen/object_key.ex b/samen_core/lib/samen/object_key.ex
-index 8dce0119..4c91e0a0 100644
+index 49193607..b6cdb6ca 100644
 --- a/samen_core/lib/samen/object_key.ex
 +++ b/samen_core/lib/samen/object_key.ex
-@@ -33,7 +33,7 @@ defmodule Samen.ObjectKey do
+@@ -35,7 +35,7 @@ defmodule Samen.ObjectKey do
+   @spec key_for(module()) :: String.t()
    def key_for(resource) when is_atom(resource) do
-     resource
-     |> Samen.Suite.Names.names_of()
--    |> List.last()
-+    |> List.first()
-     |> String.split(".")
-     |> Enum.take(-2)
-     |> Enum.map_join(".", &Macro.underscore/1)
+     case Names.names_of(resource) do
+-      [_current, former | _] -> key(former)
++      [current, _former | _] -> key(current)
+       [current] -> key(current)
+     end
+   end

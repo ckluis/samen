@@ -24,9 +24,10 @@ defmodule Samen.Gen.Workflows do
 
   @type plan :: %{app: struct(), abbrevs: keyword(String.t()), writes: [{Path.t(), String.t()}]}
 
-  @doc "Every file the installation needs, computed and checked but not written. `registry` is the file of the abbrev registry."
-  @spec plan!(Path.t(), Path.t()) :: plan()
-  def plan!(app_dir, registry \\ AbbrevRegistry.path()) do
+  @doc "Every file the installation needs, computed and checked but not written. `registry` is the file of the abbrev registry, the app's by default."
+  @spec plan!(Path.t(), Path.t() | nil) :: plan()
+  def plan!(app_dir, registry \\ nil) do
+    registry = registry || AbbrevRegistry.path_for(app_dir)
     app = Post.build_scope_spec(app_dir: app_dir, scope: "Automation")
     config = read!(app, "config/config.exs")
     router = read!(app, "lib/#{app.otp_app}_web/router.ex")
@@ -52,8 +53,9 @@ defmodule Samen.Gen.Workflows do
   end
 
   @doc "Reserve the five prefixes of a plan (ADR-023), before its files are written."
-  @spec reserve_abbrevs!(plan(), Path.t()) :: :ok
-  def reserve_abbrevs!(plan, registry \\ AbbrevRegistry.path()) do
+  @spec reserve_abbrevs!(plan(), Path.t() | nil) :: :ok
+  def reserve_abbrevs!(plan, registry \\ nil) do
+    registry = registry || AbbrevRegistry.path_for(plan.app.app_dir)
     for {key, abbrev} <- plan.abbrevs, do: Allocator.reserve!(to_string(plan.app.otp_app), abbrev, owner(plan.app, key), registry)
     :ok
   end
@@ -95,8 +97,10 @@ defmodule Samen.Gen.Workflows do
 
     {abbrevs, _names} =
       Enum.map_reduce(@resources, names, fn {key, _}, names ->
+        rows = if is_map_key(names, :app), do: [:global], else: [:hosts, Access.key(to_string(app.otp_app), %{})]
+
         case Allocator.propose(to_string(app.otp_app), owner(app, key), names) do
-          {:ok, abbrev} -> {{key, abbrev}, put_in(names, [:hosts, Access.key(to_string(app.otp_app), %{}), abbrev], owner(app, key))}
+          {:ok, abbrev} -> {{key, abbrev}, put_in(names, rows ++ [abbrev], owner(app, key))}
           {:error, reason} -> refuse!(reason)
         end
       end)

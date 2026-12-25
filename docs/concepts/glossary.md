@@ -48,11 +48,11 @@ DSL, e.g. the abbrev-registry verifier). The tasks are what the gate runs.
 **abbrev (storage abbrev)** — a permanent three-letter prefix that every column of a resource carries (`pii_com_email`),
 reserved once and never recycled. [ADR-006](../adr/ADR-006-abbrev-registry-scoping.md).
 
-**abbrev registry** — the committed `priv/abbrev_registry.json` recording which module owns which abbrev. Never edited
-by hand; allocation goes through `mix samen.abbrev.reserve` ([ADR-023](../adr/ADR-023-abbrev-reserve-allocator-host-namespace.md)).
+**abbrev registry** — the committed `priv/abbrev_registry.json` of an app, recording which of its modules owns which abbrev;
+`config :samen_core, :abbrev_registry` names it, and an app without that line reads the one of `samen_core`. Never edited by hand; allocation goes through `mix samen.abbrev.reserve` ([ADR-023](../adr/ADR-023-abbrev-reserve-allocator-host-namespace.md)).
 An app cannot reserve a name of the framework: a prefix of the kernel's tables, the default of a suite, or an abbrev that starts with
 `q` ([ADR-062](../adr/ADR-062-names-and-versions.md)).
-Per-host partitioning of the verifier is deferred ([ADR-025](../adr/ADR-025-abbrev-verifier-host-partition-followon.md)).
+Two apps may own the same abbrev, each in its own file.
 
 **catalog** — the machine data dictionary: `tam_table` (every table) and `fld_field` (every column), written in the same
 transaction as the DDL (`catalog_sync` in a `Samen.Migration`) and dumped to `schema.dict.json`. `Samen.Catalog`;

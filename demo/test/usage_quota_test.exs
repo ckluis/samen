@@ -13,7 +13,7 @@ defmodule Demo.UsageQuotaTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.BillingScope.{Customer, Entitlement, Plan, Subscription, UsageEvent}
+  alias Samen.Scopes.Billing.{Customer, Entitlement, Plan, Subscription, UsageEvent}
   alias Samen.Scopes.Identity.Org
   alias Samen.Billing.{Meter, Quota}
 

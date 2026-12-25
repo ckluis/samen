@@ -29,7 +29,7 @@ defmodule Demo.RevenueReconciliationTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.BillingScope.{Customer, Subscription, Plan, Price}
+  alias Samen.Scopes.Billing.{Customer, Subscription, Plan, Price}
   alias Samen.Scopes.Identity.Org
   alias Samen.Revenue.Metrics
   alias Samen.Rollup

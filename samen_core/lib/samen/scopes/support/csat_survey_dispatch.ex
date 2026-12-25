@@ -29,7 +29,8 @@ defmodule Samen.Scopes.Support.CsatSurveyDispatch do
 
     * `:csat_survey_token` — the host's `CsatSurveyToken` resource module
       (threaded at blueprint-expansion time, `Module.concat(namespace,
-      CsatSurveyToken)` — see `Samen.Scopes.Support.__using__/1`)
+      CsatSurveyToken)` — see `Samen.Scopes.Support.__using__/1`, or
+      the suite's own)
     * `:csat` — the host's `Csat` resource module (same threading)
   """
   use Ash.Resource.Change

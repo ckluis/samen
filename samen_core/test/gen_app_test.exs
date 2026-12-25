@@ -41,7 +41,6 @@ defmodule Samen.Gen.AppTest do
     "config/prod.exs",
     "lib/<%= otp_app %>/application.ex",
     "lib/<%= otp_app %>/repo.ex",
-    "lib/<%= otp_app %>/billing.ex",
     "lib/<%= otp_app %>/vertical.ex",
     "lib/<%= otp_app %>/aggregate.ex",
     "priv/repo/migrations/20260705010000_ash_functions.exs",
@@ -71,8 +70,6 @@ defmodule Samen.Gen.AppTest do
   @web_only_paths [
     # The prod block every web app carries: SECRET_KEY_BASE from the environment (`--deploy` extends it).
     "config/runtime.exs",
-    "lib/<%= otp_app %>/operator.ex",
-    "priv/repo/migrations/20260714210000_mount_operator_scopes.exs",
     # ADR-052 P2: the replay capture storage every tenant-LiveView host mounts.
     "priv/repo/migrations/20261009100000_samen_replay.exs",
     "lib/<%= otp_app %>_web/endpoint.ex",
@@ -134,7 +131,7 @@ defmodule Samen.Gen.AppTest do
   ]
 
   describe "build_spec/1 derivation" do
-    test "derives otp_app, app_dir, resource, billing abbrevs, and aggregate abbrev" do
+    test "derives otp_app, app_dir, resource, and aggregate abbrev" do
       s = spec()
 
       assert s.otp_app == :widgetco
@@ -142,77 +139,23 @@ defmodule Samen.Gen.AppTest do
       assert s.resource_module == "Widgetco.Vertical.Record"
       assert s.resource_table == "wid_record"
 
-      assert s.billing_abbrevs == %{
-               customer: "wgc",
-               subscription: "wgs",
-               plan: "wgl",
-               price: "wgp",
-               invoice: "wgi",
-               payment: "wgy",
-               usage: "wgu",
-               entitlement: "wge",
-               # WS-B / G7 (ADR-017): the subscription-movement ledger (`mov`).
-               subscription_event: "wgv",
-               # T163 (ADR-051): the insert-only usage-capture ledger.
-               usage_event: "wgx"
-             }
-
       assert s.agg_abbrev == "wga"
       assert s.agg_table == "wga_record_count"
     end
 
-    test "headless reserved_pairs covers the 10 billing + aggregate + authored abbrevs (12)" do
-      pairs = Gen.reserved_pairs(spec(web: false))
-      abbrevs = Enum.map(pairs, &elem(&1, 0))
-
-      # 10 billing resources (incl. the `mov` subscription-movement ledger, ADR-017,
-      # and the usage-capture ledger, ADR-051) + aggregate + authored = 12.
-      assert length(pairs) == 12
-      assert "wid" in abbrevs
-      assert "wga" in abbrevs
-      assert "wgc" in abbrevs
-      assert "wgv" in abbrevs
-      assert {"wid", "Widgetco.Vertical.Record"} in pairs
-      assert {"wga", "Widgetco.Aggregate.RecordCountBySegment"} in pairs
-      assert {"wgc", "Widgetco.Billing.Customer"} in pairs
-      assert {"wgv", "Widgetco.Billing.SubscriptionEvent"} in pairs
-      assert {"wgx", "Widgetco.Billing.UsageEvent"} in pairs
-    end
-
-    test "web (default) reserved_pairs adds the 18 operator abbrevs (30)" do
-      pairs = Gen.reserved_pairs(spec())
-      abbrevs = Enum.map(pairs, &elem(&1, 0))
-
-      # 12 headless + Billing 10 (ADR-051 added the usage-capture ledger) + Support 8 (T79/I6 added `csat_survey_token`, the
-      # CSAT request→response loop's single-use survey link) = 30. The framework's domains bring their reserved abbrevs.
-      assert length(pairs) == 30
-      assert length(Enum.uniq(abbrevs)) == 30
-      assert {"wpx", "Widgetco.Operator.UsageEvent"} in pairs
-
-      # Operator — <p1> + p/q + the per-resource letter (the driftwood convention).
-      assert {"wpc", "Widgetco.Operator.Customer"} in pairs
-      assert {"wpv", "Widgetco.Operator.SubscriptionEvent"} in pairs
-      assert {"wqk", "Widgetco.Operator.Ticket"} in pairs
-      assert {"wqs", "Widgetco.Operator.Csat"} in pairs
-      # T79 (spec §I6) — the CSAT request→response loop's single-use survey link.
-      assert {"wqt", "Widgetco.Operator.CsatSurveyToken"} in pairs
-    end
-
-    test "web derivation fails closed on an internal collision (prefix ending in p/q)" do
-      # prefix "wp": the tenant Billing customer derives "wpc" AND the operator Billing
-      # customer derives "wpc" (p1="w" + plane "p" + "c") — different owners, same abbrev.
-      assert_raise ArgumentError, ~r/internal collisions/, fn ->
-        Gen.validate_against!(spec(prefix: "wp"), %{})
+    test "the app reserves two abbrevs, with the web layer and without it: its aggregate's and its resource's" do
+      for web? <- [true, false] do
+        assert Gen.reserved_pairs(spec(web: web?)) == [{"wga", "Widgetco.Aggregate.RecordCountBySegment"}, {"wid", "Widgetco.Vertical.Record"}]
       end
     end
   end
 
   describe "the framework's domains" do
-    @suites [Samen.Scopes.Identity, Samen.Scopes.Primitives, Samen.Scopes.Approvals]
+    @suites [Samen.Scopes.Identity, Samen.Scopes.Primitives, Samen.Scopes.Approvals, Samen.Scopes.Billing, Samen.Scopes.Support]
 
-    test "a new app has no identity, primitives or approvals module, abbrev or table of its own, in any variant" do
+    test "a new app has no module, abbrev or table of its own for any of them, in any variant" do
       resources = for suite <- @suites, role <- Map.keys(suite.__samen_suite__().prefixes), do: Macro.camelize(to_string(role))
-      assert "Session" in resources and "Notification" in resources and "Approval" in resources
+      assert "Session" in resources and "Notification" in resources and "Approval" in resources and "Invoice" in resources and "Ticket" in resources
 
       for web? <- [true, false], api? <- Enum.uniq([web?, false]) do
         s = spec(web: web?, api: api?)
@@ -220,26 +163,39 @@ defmodule Samen.Gen.AppTest do
         assert Enum.filter(owners, &(List.last(String.split(&1, ".")) in resources)) == []
 
         for {path, source} <- suite_files(s) do
-          refute source =~ ~r/use Samen\.Scopes\.(Identity|Primitives|Approvals)\b/, path
-          refute source =~ ~r/define_approval|Widgetco\.(Primitives|Approvals|Identity)\b/, path
-          refute source =~ ~r/create\(?\s*table\(:\w{3}_(org|user|membership|role|api_key|session|credential|notification|file|approval)\b/, path
-          refute source =~ ~r/Widgetco\.Operator\.(#{Enum.join(resources, "|")})\b/, path
+          refute source =~ ~r/use Samen\.Scopes\.(Identity|Primitives|Approvals|Billing|Support)\b/, path
+          refute source =~ ~r/define_approval|(?<!Tasks\.)Widgetco\.(Primitives|Approvals|Identity|Billing|Support|Operator)\b/, path
+          refute source =~ ~r/create\(?\s*table\(:\w{3}_(org|user|membership|role|api_key|session|credential|notification|file|approval|customer|invoice|ticket)\b/, path
         end
       end
     end
 
-    test "CONTROL: what the app still has of its own is found by the same patterns" do
+    test "CONTROL: what the app has of its own is found by the same patterns" do
       files = Map.new(suite_files(spec()))
-      assert files["lib/widgetco/operator.ex"] =~ ~r/use Samen\.Scopes\.(Billing|Support)\b/
-      assert files["priv/repo/migrations/20260714210000_mount_operator_scopes.exs"] =~ ~r/create\(?\s*table\(:\w{3}_(customer|ticket)\b/
-      assert {"wpc", "Widgetco.Operator.Customer"} in Gen.reserved_pairs(spec())
+      assert files["lib/widgetco/vertical.ex"] =~ ~r/use Samen\.Resource\b/
+      assert files["priv/repo/migrations/20260709100000_app_resources.exs"] =~ ~r/create\(?\s*table\(:\w{3}_(record|record_count)\b/
+    end
+
+    test "every app lists Approvals and Billing; one with the web layer lists all five, in both lists of domains" do
+      listed = fn web? ->
+        config = Map.new(suite_files(spec(web: web?)))["config/config.exs"]
+
+        for list <- ["  ash_domains: ", ":host_domains, "] do
+          [_, rest] = String.split(config, list, parts: 2)
+          {:ok, ast} = rest |> String.split("]", parts: 2) |> hd() |> Kernel.<>("]") |> Code.string_to_quoted()
+          for {:__aliases__, _, parts} <- ast, Module.concat(parts) in @suites, do: Module.concat(parts)
+        end
+      end
+
+      assert listed.(true) == [@suites, @suites]
+      assert listed.(false) == List.duplicate([Samen.Scopes.Approvals, Samen.Scopes.Billing], 2)
     end
 
     test "generated names equal the reserved list: no prefix map in the config, and nothing the app reserves is on it" do
       reserved = Samen.Suite.Reserved.load()
       names = for suite <- @suites, entry = Samen.Suite.Names.entry!(suite, suite.__samen_suite__().defaults, []), {role, prefix} <- entry.prefixes, do: {prefix, inspect(Samen.Suite.Names.resource_module(suite, role))}
       assert Enum.all?(names, fn {prefix, module} -> reserved[prefix] == module end)
-      assert length(names) == 18
+      assert length(names) == 36
 
       for web? <- [true, false] do
         config = Map.new(suite_files(spec(web: web?)))["config/config.exs"]
@@ -339,14 +295,14 @@ defmodule Samen.Gen.AppTest do
       end
     end
 
-    test "red: the collision message names the registry file ACTUALLY read, the holding host, and the first-letter cause" do
+    test "red: the collision message names the registry file ACTUALLY read, the holding host, and the option it came from" do
       dir = Path.join(System.tmp_dir!(), "gen_app_msg_#{System.unique_integer([:positive])}")
       File.mkdir_p!(dir)
       on_exit(fn -> File.rm_rf(dir) end)
       path = Path.join(dir, "scratch_registry.json")
 
       s = spec(module: "Hx", prefix: "hx", abbrev: "hqz")
-      {clash, _} = Enum.find(Gen.reserved_pairs(s), fn {a, _} -> String.starts_with?(a, "h") and a != "hqz" end)
+      clash = "hxa"
 
       File.write!(path, ~s({"abbrevs": {}, "hosts": {"harbor": {"#{clash}": "Harbor.Primitives.Notification"}}}))
       registry = Samen.AbbrevRegistry.load(path)
@@ -354,7 +310,10 @@ defmodule Samen.Gen.AppTest do
       err = assert_raise ArgumentError, fn -> Gen.validate_against!(s, registry, path) end
       assert err.message =~ ~s(abbrev "#{clash}" is already reserved to Harbor.Primitives.Notification)
       assert err.message =~ ~s(in host "harbor" of #{path})
-      assert err.message =~ "FIRST letter of --prefix"
+      assert err.message =~ ~s|--prefix ("hx") and an "a"|
+
+      err = assert_raise ArgumentError, fn -> Gen.validate_against!(s, %{"hqz" => "Harbor.X"}, path) end
+      assert err.message =~ "Pick a different --abbrev"
     end
 
     test "green: an abbrev already owned by the SAME resource is fine (idempotent re-run)" do
@@ -394,8 +353,6 @@ defmodule Samen.Gen.AppTest do
       host = decoded["hosts"]["widgetco"]
       assert host["wid"] == "Widgetco.Vertical.Record"
       assert host["wga"] == "Widgetco.Aggregate.RecordCountBySegment"
-      assert host["wgc"] == "Widgetco.Billing.Customer"
-      assert host["wge"] == "Widgetco.Billing.Entitlement"
     end
 
     test "is idempotent: a second reservation is a no-op (no duplicates, no raise)",
@@ -599,8 +556,7 @@ defmodule Samen.Gen.AppTest do
       assert config =~ "config :widgetco, WidgetcoWeb.Endpoint"
       assert config =~ "adapter: Bandit.PhoenixAdapter"
       assert config =~ "pubsub_server: Widgetco.PubSub"
-      for suite <- ["Identity", "Primitives", "Approvals"], do: assert(length(String.split(config, "  Samen.Scopes.#{suite},\n")) == 3)
-      assert config =~ "Widgetco.Operator"
+      for suite <- ["Identity", "Primitives", "Approvals", "Billing", "Support"], do: assert(length(String.split(config, "  Samen.Scopes.#{suite},\n")) == 3)
       assert config =~ ~s(config :widgetco, :operator_org_id)
       # The Samen UI stylesheet is served from the samen_web dep (ADR-009).
       assert rendered["lib/widgetco_web/endpoint.ex"] =~
@@ -626,19 +582,19 @@ defmodule Samen.Gen.AppTest do
       # organisation bills its own customers, is not in it (`--modules billing`).
       assert router =~ "import Samen.Web.Router"
       refute router =~ "samen_module_routes("
-      assert router =~ "samen_notifications_routes(:notifications, Widgetco.Operator,"
-      assert router =~ "samen_operator_routes(Widgetco.Operator,"
-      assert router =~ "samen_session_routes(namespace: Widgetco.Operator, repo: Widgetco.Repo, labels: @current_org_labels)"
+      assert router =~ "samen_notifications_routes(:notifications, Samen.Scopes.Primitives,"
+      assert router =~ "samen_operator_routes(Samen.Scopes.Identity,"
+      assert router =~ "samen_session_routes(namespace: Samen.Scopes.Identity, repo: Widgetco.Repo, labels: @current_org_labels)"
       # ADR-056 D4: the operator's masked drill-in shows the resource the tenant's record screen shows.
       assert router =~ "records: [domain: Widgetco.Vertical, resource: Widgetco.Vertical.Record],"
-      assert router =~ "flags_namespace: Widgetco.Operator"
+      assert router =~ "flags_namespace: Samen.Scopes.Primitives"
 
       # A9 (T10) — the FULL auth spine is emitted by DEFAULT: the ADR-035 §5 identity
       # surfaces (signup→verify→invite) + the A8 first-run onboarding wizard, over the
-      # app's sole Identity mount (`Widgetco.Operator`), zero hand-edits.
-      assert router =~ ~s|samen_auth_routes(\n      namespace: Widgetco.Operator,\n      repo: Widgetco.Repo,\n      labels: %{tenant_landing: "/home"}\n    )|
-      assert router =~ "samen_onboarding_routes(Widgetco.Operator, repo: Widgetco.Repo, labels: @current_org_labels)"
-      assert router =~ "samen_home_routes(Widgetco.Operator, repo: Widgetco.Repo, labels: @current_org_labels)"
+      # framework's Identity, zero hand-edits.
+      assert router =~ ~s|samen_auth_routes(\n      namespace: Samen.Scopes.Identity,\n      repo: Widgetco.Repo,\n      labels: %{tenant_landing: "/home"}\n    )|
+      assert router =~ "samen_onboarding_routes(Samen.Scopes.Identity, repo: Widgetco.Repo, labels: @current_org_labels)"
+      assert router =~ "samen_home_routes(Samen.Scopes.Identity, repo: Widgetco.Repo, labels: @current_org_labels)"
 
       # Addendum 3 / ADR-045 §2 — the `:authn` prod-safety gate is wired on every tenant mount
       # by default (ARMED BY DEFAULT in prod), so a generated prod app never resolves an arbitrary
@@ -646,7 +602,7 @@ defmodule Samen.Gen.AppTest do
       # caller's REAL Membership role for admin writes (ADR-045 §4.4) rather than failing closed.
       assert router =~ "@current_org_labels %{"
       assert router =~ "authn: {:app_env, :widgetco, :auth_required?}"
-      assert router =~ "identity_namespace: Widgetco.Operator"
+      assert router =~ "identity_namespace: Samen.Scopes.Identity"
 
       # T117 (P9-F1 fix) — the OPERATOR control plane is conn-gated in prod. The generated
       # router declares the `:require_authenticated_operator` pipeline over `Samen.Web.AuthGate`
@@ -654,10 +610,10 @@ defmodule Samen.Gen.AppTest do
       # prod app redirects an anonymous `/operator/*` request to `/login`. Mirrors driftwood's
       # `plug(DriftwoodWeb.Auth)` house gate, scoped to the operator plane.
       assert router =~ "pipeline :require_authenticated_operator do"
-      assert router =~ "plug(Samen.Web.AuthGate, otp_app: :widgetco, namespace: Widgetco.Operator)"
+      assert router =~ "plug(Samen.Web.AuthGate, otp_app: :widgetco, namespace: Samen.Scopes.Identity)"
       # operator authority is membership of the configured operator organisation, read from the framework sign-in
-      assert router =~ "operator_authority: {Samen.Web.Operator.Authz, :operator_org_member_role, [:widgetco, Widgetco.Operator]}"
-      assert router =~ "identity_namespace: Widgetco.Operator,\n        # WS-B B6"
+      assert router =~ "operator_authority: {Samen.Web.Operator.Authz, :operator_org_member_role, [:widgetco, Samen.Scopes.Identity]}"
+      assert router =~ "identity_namespace: Samen.Scopes.Identity,\n        # WS-B B6"
       assert router =~ "pipe_through([:browser, :require_authenticated_operator])"
 
       assert router =~ ~s{get("/healthz", PageController, :healthz)}
@@ -692,10 +648,7 @@ defmodule Samen.Gen.AppTest do
       assert String.length(b["secret_key_base"]) >= 64
       assert b["secret_key_base"] =~ "widgetco_local_dogfood_secret_key_base_"
       # an abbrev of the framework's own domains is no binding: the app writes none of their names
-      refute Enum.any?(["p_nt", "o_org", "o_key", "approval_abbrev"], &Map.has_key?(b, &1))
-      assert b["o_sev"] == "wpv"
-      assert b["o_csat"] == "wqs"
-      assert b["o_csat_token"] == "wqt"
+      refute Enum.any?(["p_nt", "o_org", "o_key", "approval_abbrev", "bc", "o_sev", "o_csat_token"], &Map.has_key?(b, &1))
 
       # Headless bindings carry NO web keys (the substitution engine stays exact).
       hb = Gen.bindings(spec(web: false))
@@ -1272,11 +1225,11 @@ defmodule Samen.Gen.AppTest do
 
       router = files["lib/widgetco_web/router.ex"]
       assert router =~ ~s|  scope "/" do\n    samen_webhook_routes()\n  end|
-      assert router =~ "samen_plan_routes(Widgetco.Operator, repo: Widgetco.Repo, labels: @current_org_labels)"
+      assert router =~ "samen_plan_routes(Samen.Scopes.Billing, repo: Widgetco.Repo, labels: @current_org_labels)"
       assert router =~ "{Widgetco.Plans, :choices, []}"
 
       config = files["config/config.exs"]
-      assert config =~ "platform = %{namespace: Widgetco.Operator, repo: Widgetco.Repo, otp_app: :widgetco}"
+      assert config =~ "platform = %{namespace: Samen.Scopes.Billing, repo: Widgetco.Repo, otp_app: :widgetco}"
       for slot <- ["billing_checkout_mirror", "billing_mirror"], do: assert(config =~ ":#{slot}, {Samen.Billing.PlatformMirror, platform}")
       assert config =~ "queues: [webhooks_in: 1]"
     end
@@ -1385,10 +1338,10 @@ defmodule Samen.Gen.AppTest do
       # Each mountable surface carries the `@current_org_labels` (:authn prod gate) seam;
       # settings ALSO opts into `spine_totp: true` so its Security surface exposes the
       # real TOTP-enroll route (Addenda 2 & 3).
-      assert router =~ "samen_files_routes(:files, Widgetco.Operator, repo: Widgetco.Repo, labels: @current_org_labels)"
-      assert router =~ "samen_search_routes(:search, Widgetco.Operator, repo: Widgetco.Repo, labels: @current_org_labels)"
+      assert router =~ "samen_files_routes(:files, Samen.Scopes.Primitives, repo: Widgetco.Repo, labels: @current_org_labels)"
+      assert router =~ "samen_search_routes(:search, Samen.Scopes.Primitives, repo: Widgetco.Repo, labels: @current_org_labels)"
       assert router =~ "samen_csv_routes(:csv, Widgetco.Vertical, repo: Widgetco.Repo, labels: @current_org_labels)"
-      assert router =~ "samen_settings_routes(:settings, Widgetco.Operator,"
+      assert router =~ "samen_settings_routes(:settings, Samen.Scopes.Identity,"
       assert router =~ "spine_totp: true"
       # ...and the sessions section of that page is real (the identity spine's own sessions), not "managed by your provider"
       assert router =~ "spine_sessions: true"
@@ -1399,7 +1352,7 @@ defmodule Samen.Gen.AppTest do
     end
 
     test "the Billing suite is mounted by --modules billing only, and the kit's own navigation lists it, not the menu's" do
-      suite = "samen_module_routes(:billing, Widgetco.Billing, repo: Widgetco.Repo, labels: @current_org_labels)"
+      suite = "samen_module_routes(:billing, Samen.Scopes.Billing, repo: Widgetco.Repo, labels: @current_org_labels)"
       refute rendered_router(spec(modules: "files")) =~ suite
       assert rendered_router(spec(modules: "billing")) =~ suite
 
@@ -1411,7 +1364,7 @@ defmodule Samen.Gen.AppTest do
       router = rendered_router(spec(modules: "chat,files"))
 
       # files still mounts for real...
-      assert router =~ "samen_files_routes(:files, Widgetco.Operator"
+      assert router =~ "samen_files_routes(:files, Samen.Scopes.Primitives"
       # ...but chat is a prerequisite COMMENT, not a samen_chat_routes mount.
       assert router =~ "chat requested but NOT auto-mounted"
       assert router =~ "docs/guides/generators.md"

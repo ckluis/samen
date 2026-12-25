@@ -12,8 +12,8 @@ index 1400cc35..ff90ba7d 100644
              unquote(prefixes[role]),
              unquote_splicing(for link <- Keyword.get(links, role, []), do: module(suite, linked, link)),
              unquote_splicing(List.wrap(signals)),
--            unquote_splicing(if role in published, do: [json_api?], else: [])
-+            unquote_splicing(if role in published, do: [json_api? or Code.ensure_loaded?(AshJsonApi)], else: [])
+-            unquote_splicing(if role in published, do: [json_api?], else: []),
++            unquote_splicing(if role in published, do: [json_api? or Code.ensure_loaded?(AshJsonApi)], else: []),
+             unquote_splicing(if role in told, do: [true], else: [])
            )
          end
-       end

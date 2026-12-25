@@ -21,8 +21,7 @@ defmodule Driftwood.OperatorSeeds do
   """
   require Ash.Query
 
-  alias Driftwood.Operator, as: Op
-  alias Samen.Scopes.Identity
+  alias Samen.Scopes.{Identity, Support}
 
   # The well-known operator org id (config'd via `:operator_org_id`).
   @operator_org_id "0f000000-0000-4000-8000-0000000000aa"
@@ -115,7 +114,7 @@ defmodule Driftwood.OperatorSeeds do
   # reusing the existing desk agent.
   defp seed_missing_accounts do
     agent =
-      Op.Agent
+      Support.Agent
       |> Ash.Query.filter(org_id == ^@operator_org_id and handle == "pnakamura")
       |> Ash.Query.limit(1)
       |> Ash.read!(authorize?: false)
@@ -179,7 +178,7 @@ defmodule Driftwood.OperatorSeeds do
     # builds; `email` is a scalar vaulted attribute (stays inline). Factory.create!
     # owns the vault-aware create + physical-column red-path guard.
     Samen.Factory.create!(
-      Op.Agent,
+      Support.Agent,
       Map.merge(
         %{
           org_id: @operator_org_id,
@@ -196,9 +195,8 @@ defmodule Driftwood.OperatorSeeds do
 
   defp define_custom_fields do
     for {table, field} <- [
-          {"dqk_ticket", "requester_org_id"},
-          {"dqk_ticket", "requester_user_id"},
-          {"dpc_customer", Samen.Billing.Platform.tenant_field()}
+          {"fsk_ticket", "requester_org_id"},
+          {"fsk_ticket", "requester_user_id"}
         ] do
       {:ok, _} =
         Samen.CustomFields.define_field(
@@ -249,7 +247,7 @@ defmodule Driftwood.OperatorSeeds do
 
   defp seed_billing(tid, name, email, mrr, health) do
     plan =
-      Op.Plan
+      Samen.Scopes.Billing.Plan
       |> Ash.Changeset.for_create(
         :create,
         %{org_id: @operator_org_id, name: "growth", label: "Growth", interval: :monthly, enabled: true},
@@ -258,7 +256,7 @@ defmodule Driftwood.OperatorSeeds do
       )
       |> Ash.create!()
 
-    Op.Price
+    Samen.Scopes.Billing.Price
     |> Ash.Changeset.for_create(
       :create,
       # ADR-036 §4.5(5): unit_amount_cents/currency dropped by the H1 Money migration.
@@ -269,19 +267,14 @@ defmodule Driftwood.OperatorSeeds do
     |> Ash.create!()
 
     customer =
-      Op.Customer
-      |> Ash.Changeset.for_create(
-        :create,
-        %{
-          org_id: @operator_org_id,
-          billing_name: name,
-          billing_email: email,
-          status: :active,
-          currency: "USD",
-          custom: Samen.Billing.Platform.standing_for(tid).custom
-        },
-        authorize?: false
-      )
+      Samen.Scopes.Billing.Customer
+      |> Samen.Billing.Platform.stand_for(tid, %{
+        org_id: @operator_org_id,
+        billing_name: name,
+        billing_email: email,
+        status: :active,
+        currency: "USD"
+      })
       |> Ash.create!()
 
     # An at-risk account's subscription is PAST-DUE (drives the accounts "at risk" health pill,
@@ -289,7 +282,7 @@ defmodule Driftwood.OperatorSeeds do
     sub_status = if health == :at_risk, do: :past_due, else: :active
 
     subscription =
-      Op.Subscription
+      Samen.Scopes.Billing.Subscription
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -305,7 +298,7 @@ defmodule Driftwood.OperatorSeeds do
       |> Ash.create!()
 
     # A current, open invoice (due in the future).
-    Op.Invoice
+    Samen.Scopes.Billing.Invoice
     |> Ash.Changeset.for_create(
       :create,
       %{
@@ -324,7 +317,7 @@ defmodule Driftwood.OperatorSeeds do
 
     # One PAST-DUE invoice for the dunning surface — ONLY for at-risk accounts.
     if health == :at_risk do
-      Op.Invoice
+      Samen.Scopes.Billing.Invoice
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -394,7 +387,7 @@ defmodule Driftwood.OperatorSeeds do
 
   defp seed_tickets(tid, admin, agent) do
     sla =
-      Op.Sla
+      Support.Sla
       |> Ash.Changeset.for_create(
         :create,
         %{org_id: @operator_org_id, name: "platform", label: "Platform", priority: :normal, enabled: true},
@@ -408,7 +401,7 @@ defmodule Driftwood.OperatorSeeds do
           {"Invoice PDF export failing", :normal}
         ] do
       ticket =
-        Op.Ticket
+        Support.Ticket
         |> Ash.Changeset.for_create(
           :create,
           %{
@@ -425,7 +418,7 @@ defmodule Driftwood.OperatorSeeds do
         |> Ash.create!()
 
       conversation =
-        Op.Conversation
+        Support.Conversation
         |> Ash.Changeset.for_create(
           :create,
           %{org_id: @operator_org_id, ticket_id: ticket.id, channel: :email, status: :open, subject: "Re: #{subject}"},
@@ -434,7 +427,7 @@ defmodule Driftwood.OperatorSeeds do
         )
         |> Ash.create!()
 
-      Op.Message
+      Support.Message
       |> Ash.Changeset.for_create(
         :create,
         %{

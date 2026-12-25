@@ -20,8 +20,8 @@ config :driftwood,
   ecto_repos: [Driftwood.Repo],
   ash_domains: [
     Samen.Scopes.Crm,
-    Driftwood.Billing,
-    Driftwood.Support,
+    Samen.Scopes.Billing,
+    Samen.Scopes.Support,
     Samen.Scopes.Work,
     Samen.Scopes.Calendar,
     Samen.Scopes.Docs,
@@ -31,7 +31,6 @@ config :driftwood,
     Samen.Scopes.Marketing,
     Driftwood.Freight,
     Driftwood.Aggregate,
-    Driftwood.Operator,
     Driftwood.Chat,
     Samen.Scopes.Approvals,
     Samen.Scopes.Primitives,
@@ -47,14 +46,17 @@ config :driftwood,
     Samen.Replay.Domain
   ]
 
+# The abbrevs of this app, in a file of its own (ADR-062); `mix samen.abbrev.reserve` writes it.
+config :samen_core, :abbrev_registry, Path.expand("../priv/abbrev_registry.json", __DIR__)
+
 # The samen_core verifiers (catalog_parity/prefixes/pii_reads/pii_classify/…)
 # discover domains from :samen_core :host_domains. Register Driftwood's domains so
 # the gate scans the mounted CRM scope + the vertical Freight resources + the
 # token-blind aggregate plane (T5.3 clause (b)).
 config :samen_core, :host_domains, [
   Samen.Scopes.Crm,
-  Driftwood.Billing,
-  Driftwood.Support,
+  Samen.Scopes.Billing,
+  Samen.Scopes.Support,
   Samen.Scopes.Work,
   Samen.Scopes.Calendar,
   Samen.Scopes.Docs,
@@ -64,7 +66,6 @@ config :samen_core, :host_domains, [
   Samen.Scopes.Marketing,
   Driftwood.Freight,
   Driftwood.Aggregate,
-  Driftwood.Operator,
   Driftwood.Chat,
   Samen.Scopes.Approvals,
   Samen.Scopes.Primitives,
@@ -105,13 +106,40 @@ config :samen_core, Samen.Scopes.Marketing,
     send: "fmn", email_event: "fme", suppression: "fmp", consent_event: "fmv"
   ]
 
-# Identity too: its tables came from the mount in `Driftwood.Operator`, which keeps Billing and Support. The router, the auth gate and the
-# operator's authority go on naming `Driftwood.Operator`; for a resource of Identity it means the framework's.
+# Identity too: its tables came from the mount in `Driftwood.Operator`, a module this app no longer has. The router, the auth gate and the
+# operator's authority go on naming `Driftwood.Operator`: it means the framework's Identity, Billing and Support.
 config :samen_core, Samen.Scopes.Identity,
   adopted_from: Driftwood.Operator,
   prefixes: [
     org: "doo", user: "dou", membership: "dom", role: "dor", api_key: "dok", invitation: "don",
     credential: "doc", auth_token: "dot", session: "dos", user_identity: "doi", login_failure: "dol"
+  ]
+
+# Billing: the app had it twice, and has it once now. The tables of `Driftwood.Billing` stay; the rows of the operator's own book, from
+# `Driftwood.Operator`, are in them as the rows of `operator_org_id`. Both names go on meaning the framework's Billing.
+config :samen_core, Samen.Scopes.Billing,
+  adopted_from: Driftwood.Billing,
+  prefixes: [
+    customer: "fbc", subscription: "fbs", plan: "fbp", price: "fbr", invoice: "fbi",
+    payment: "fby", usage: "fbu", entitlement: "fbe", subscription_event: "fbv", usage_event: "fbx"
+  ],
+  merged_from: Driftwood.Operator,
+  merged_prefixes: [
+    customer: "dpc", subscription: "dps", plan: "dpp", price: "dpr", invoice: "dpi",
+    payment: "dpy", usage: "dpu", entitlement: "dpe", subscription_event: "dpv", usage_event: "dpx"
+  ]
+
+# Support: twice as well, and once now. The tables of `Driftwood.Support` stay; the operator's desk, from `Driftwood.Operator`, is in them.
+config :samen_core, Samen.Scopes.Support,
+  adopted_from: Driftwood.Support,
+  prefixes: [
+    ticket: "fsk", conversation: "fsc", message: "fsm", agent: "fsa",
+    sla: "fsl", macro: "fsn", csat: "fss", csat_survey_token: "dcs"
+  ],
+  merged_from: Driftwood.Operator,
+  merged_prefixes: [
+    ticket: "dqk", conversation: "dqc", message: "dqm", agent: "dqg",
+    sla: "dql", macro: "dqn", csat: "dqs", csat_survey_token: "dco"
   ]
 
 config :samen_core, Samen.Scopes.Approvals, adopted_from: Driftwood.Approvals, prefixes: [approval: "fap"]
@@ -154,7 +182,8 @@ config :samen_core, Samen.FeatureFlags, emit: {Samen.Analytics, :track}
 # workspace (`/operator/accounts` · `/billing` · `/desk`) scopes to this org over its OWN book
 # of business (tenant orgs as accounts) on the TENANT plane (PII of the SaaS's own customers
 # CLEAR). `Samen.Web.Operator.org_id/1` resolves it: label → this app-env → single seeded row.
-config :driftwood, operator_org_id: "0f000000-0000-4000-8000-0000000000aa"
+operator_org_id = "0f000000-0000-4000-8000-0000000000aa"
+config :driftwood, operator_org_id: operator_org_id
 
 config :ash, disable_async?: true
 
@@ -246,19 +275,19 @@ config :samen_core, :rollups, [
   },
   # WS-B B9 (AC-X1) / ADR-018: the DOMAIN-SOURCED revenue-movement rollup
   # (`mrr_revenue_rollup` — host-invariant table name, the demo B2 spec verbatim),
-  # recomputed from Driftwood's OPERATOR-book movement ledger
-  # (`dpv_subscription_event` — tenants' subscriptions to the SaaS, the operator
-  # cockpit's revenue semantic; the tenant-plane `fbv` ledger is the brokerage's own
-  # book and stays out of the cockpit rollup). Subject-free aggregate by
+  # recomputed from the operator's rows of the movement ledger (`fbv_subscription_event`
+  # of the operator organisation — tenants' subscriptions to the SaaS, the operator
+  # cockpit's revenue semantic; the rows of every other organisation are its own
+  # book and stay out of the cockpit rollup). Subject-free aggregate by
   # construction (period/kind grain); the erasure hook is the ledger-side
   # `subject_delete_sql` keyed on the movement's customer (AC-G7-7 stance).
   %{
     name: :revenue_rollup,
     source: :domain,
     table: "mrr_revenue_rollup",
-    subject_delete_sql: "DELETE FROM dpv_subscription_event WHERE dpv_customer_id::text = $1",
-    domain_table: "dpv_subscription_event",
-    domain_subject_column: "dpv_customer_id",
+    subject_delete_sql: "DELETE FROM fbv_subscription_event WHERE fbv_customer_id::text = $1",
+    domain_table: "fbv_subscription_event",
+    domain_subject_column: "fbv_customer_id",
     bounded_columns:
       ~w(mrr_id mrr_org_id mrr_period_month mrr_kind mrr_delta_cents mrr_count mrr_suppressed mrr_refreshed_at),
     rebuild_sql:
@@ -267,15 +296,16 @@ config :samen_core, :rollups, [
        INSERT INTO mrr_revenue_rollup
          (mrr_org_id, mrr_period_month, mrr_kind, mrr_delta_cents, mrr_count, mrr_suppressed, mrr_refreshed_at)
        SELECT
-         dpv_org_id                              AS mrr_org_id,
-         date_trunc('month', dpv_occurred_at)::date AS mrr_period_month,
-         dpv_kind                                AS mrr_kind,
-         COALESCE(SUM(dpv_mrr_delta_cents),0)::int AS mrr_delta_cents,
+         fbv_org_id                              AS mrr_org_id,
+         date_trunc('month', fbv_occurred_at)::date AS mrr_period_month,
+         fbv_kind                                AS mrr_kind,
+         COALESCE(SUM(fbv_mrr_delta_cents),0)::int AS mrr_delta_cents,
          COUNT(*)::int                           AS mrr_count,
          FALSE                                   AS mrr_suppressed,
          now()                                   AS mrr_refreshed_at
-       FROM dpv_subscription_event
-       GROUP BY dpv_org_id, date_trunc('month', dpv_occurred_at)::date, dpv_kind
+       FROM fbv_subscription_event
+       WHERE fbv_org_id = '#{operator_org_id}'
+       GROUP BY fbv_org_id, date_trunc('month', fbv_occurred_at)::date, fbv_kind
        """}
   },
   # WS-B B9 (AC-X1) / ADR-021: the DOMAIN-SOURCED funnel/retention rollup
