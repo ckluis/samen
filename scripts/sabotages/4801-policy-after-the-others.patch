@@ -1,0 +1,19 @@
+# SABOTAGE: the policy of the suite is appended, so a bypass of the resource stands ahead of it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/suites_test.exs
+# MUST_FAIL: is on every resource of the framework, ahead of all but the policy of the API key, whatever suite it is in
+diff --git a/samen_core/lib/samen/transformers/suite_rules.ex b/samen_core/lib/samen/transformers/suite_rules.ex
+index 8308c6047..1d98e02ea 100644
+--- a/samen_core/lib/samen/transformers/suite_rules.ex
++++ b/samen_core/lib/samen/transformers/suite_rules.ex
+@@ -36,7 +36,7 @@ defmodule Samen.Transformers.SuiteRules do
+         policies: [forbid]
+       )
+ 
+-    Transformer.add_entity(dsl_state, [:policies], policy)
++    Transformer.add_entity(dsl_state, [:policies], policy, type: :append)
+   end
+ 
+   defp scans(dsl_state) do

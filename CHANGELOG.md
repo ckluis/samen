@@ -11,6 +11,15 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: a suite can be switched off (first part)
+
+- `config :samen_core, Samen.Suites, off: [:billing, :chat]` switches suites of the framework off for the whole app (ADR-059). Without the line nothing changes. The app reads it at
+  its start, and does not start with an unknown id, a suite that another one needs, or one it still mounts in a module of its own.
+- Every authorized call to a resource of such a suite is refused, its scans are not scheduled, and a job of a scan that was waiting ends without doing anything. Tables, rows, export,
+  erasure and retention stay as they are, and an export names the suite. The operator organisation goes on with its own Billing and Support.
+- `mix samen.suites` lists the suites; `--plan off <id>` says what would stop and changes nothing.
+- **Not complete:** pages, menus, API paths and AI tools of a suite that is off still show and answer with a refusal, and some of the framework's own jobs go on. Do not use it in production yet.
+
 ### Added: what a version of Samen promises
 
 - `docs/compatibility.md` says what keeps working within 1.x and what does not. Nothing is promised before 1.0 is released.

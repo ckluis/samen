@@ -133,6 +133,7 @@ defmodule Samen.Schema.Status do
   def checked(started, repo, repo_started? \\ true, opts \\ [])
 
   def checked({:ok, supervisor} = started, repo, true, opts) do
+    Samen.Suites.boot_check!()
     boot_check!(repo)
     # a production node whose key directory is the store of another database does not start (`Samen.Kms.Binding`)
     Samen.Kms.Binding.boot_check!(repo, Keyword.take(opts, [:env_reader]))
@@ -140,14 +141,26 @@ defmodule Samen.Schema.Status do
     Samen.Kms.start_check!(Keyword.take(opts, [:env_reader]))
     log_append_only_limitation(repo)
     log_recorded_lost_keys(repo)
+    log_suites_off(repo)
     started
   rescue
-    e in [Samen.Schema.NotReady, Samen.Kms.Binding.Refused, Samen.Kms.StartRefused] ->
+    e in [Samen.Suites.Refused, Samen.Schema.NotReady, Samen.Kms.Binding.Refused, Samen.Kms.StartRefused] ->
       Supervisor.stop(supervisor)
       reraise e, __STACKTRACE__
   end
 
   def checked(started, _repo, _repo_started?, _opts), do: started
+
+  # once per boot: what of the app does not work with the suites that are off (`Samen.Suites`). Names only.
+  defp log_suites_off(repo) do
+    for {resource, relationship, id} <- Samen.Suites.linked(),
+        do: Logger.warning("[Samen.Suites] #{inspect(resource)}.#{relationship} leads to the suite #{inspect(id)}, which is off: it cannot be loaded.")
+
+    for %{id: id, present: true, on: false} <- Samen.Suites.status(), Samen.Suites.operator_side?(id), Samen.Suites.operator_org_id(repo) == nil,
+        do: Logger.warning("[Samen.Suites] #{inspect(id)} is off and `config #{inspect(repo.config()[:otp_app])}, :operator_org_id` is not set: the operator's own rows of it are refused too.")
+
+    :ok
+  end
 
   # once per boot, at warning level, in the log only: the limitation names the database role, which no HTTP body carries
   defp log_append_only_limitation(repo) do

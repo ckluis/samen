@@ -22,6 +22,7 @@ defmodule Samen.Policy.Rights do
     Samen.Policy.ApiKeyScopeRefused,
     Samen.Policy.OperatorFieldRefused,
     Samen.Policy.OperatorConsoleWrite,
+    Samen.Policy.SuiteOff,
     AshOban.Checks.AshObanInteraction,
     Ash.Policy.Check.SignalIn
   ]

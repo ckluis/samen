@@ -1,0 +1,19 @@
+# SABOTAGE: a domain that is off is on the list of what is shown
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/suites_test.exs
+# MUST_FAIL: a domain that is off is still the app's: only what is shown loses it
+diff --git a/samen_core/lib/samen/suites.ex b/samen_core/lib/samen/suites.ex
+index 8e98354e0..c77a77c52 100644
+--- a/samen_core/lib/samen/suites.ex
++++ b/samen_core/lib/samen/suites.ex
+@@ -182,7 +182,7 @@ defmodule Samen.Suites do
+ 
+   @doc "The domains of the app without the suites that are off: what a menu, an API or a schedule shows. The app's data is `Samen.HostDomains.registry/0`."
+   @spec on_domains() :: [module()]
+-  def on_domains, do: Enum.filter(HostDomains.registry(), &on?/1)
++  def on_domains, do: Enum.filter(HostDomains.registry(), &is_atom/1)
+ 
+   @doc """
+   Every suite: whether the app lists it (`present`), whether it is on, and what it needs. `own_mounts` are the domains of the app that mount
