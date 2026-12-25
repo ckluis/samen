@@ -336,7 +336,7 @@ Copy the migration template (`demo/priv/repo/migrations/20260705130000_add_ident
   catalog INSERT outside a transaction — fail-open; `catalog_sync` refuses at runtime).
 - Register the host domain in **both** `config :<host>, :ash_domains` and
   `config :samen_core, :host_domains` so the verifiers discover the resources.
-- Reserve each resource's abbrev in `samen_core/priv/abbrev_registry.json` under the **host** module
+- Reserve each resource's abbrev in the host's abbrev registry (`mix samen.abbrev.reserve`) under the **host** module
   name (permanent, 3-letter, collision-free). A missing/colliding abbrev fails compile.
 
 **The catalog-parity red path:** a mounted table with no `catalog_sync` row is a *ghost table* /

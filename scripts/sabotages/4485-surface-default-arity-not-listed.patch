@@ -1,0 +1,19 @@
+# SABOTAGE: a call that a default argument allows is not in the list
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/surface_test.exs
+# MUST_FAIL: a documented function with every arity a default gives, and none that is hidden or has no documentation
+diff --git a/samen_core/lib/samen/surface.ex b/samen_core/lib/samen/surface.ex
+index bd11cd9b..2eede5ae 100644
+--- a/samen_core/lib/samen/surface.ex
++++ b/samen_core/lib/samen/surface.ex
+@@ -156,7 +156,7 @@ defmodule Samen.Surface do
+   end
+ 
+   defp member(module, {{kind, name, arity}, _, _, %{}, meta}) when kind in [:function, :macro] do
+-    for n <- (arity - Map.get(meta, :defaults, 0))..arity, do: "#{kind} #{inspect(module)}.#{name}/#{n}"
++    for n <- (arity - Map.get(meta, :defaults, 0) * 0)..arity, do: "#{kind} #{inspect(module)}.#{name}/#{n}"
+   end
+ 
+   defp member(module, {{kind, name, arity}, _, _, doc, _}) when kind in [:callback, :macrocallback] and doc != :hidden do

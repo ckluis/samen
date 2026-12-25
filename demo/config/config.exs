@@ -18,6 +18,9 @@ config :demo,
   ecto_repos: [Demo.Repo],
   ash_domains: [Demo.Crm, Samen.Scopes.Identity, Demo.CrmScope, Samen.Scopes.Billing, Demo.MarketingScope, Demo.CmsScope, Demo.SupportScope, Demo.WorkScope, Demo.CalendarScope, Demo.DocsScope, Demo.Tags, Demo.LocationsScope, Demo.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Demo.Analytics, Demo.Aggregate]
 
+# The abbrevs of this app, in a file of its own (ADR-062); `mix samen.abbrev.reserve` writes it.
+config :samen_core, :abbrev_registry, Path.expand("../priv/abbrev_registry.json", __DIR__)
+
 # samen_core verifiers (C1/C2/C3/C4/C5) discover domains from
 # :samen_core :host_domains. Register the demo's domains here so the
 # verifier tasks find the demo resources — including the mounted Identity

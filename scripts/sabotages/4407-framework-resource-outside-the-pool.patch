@@ -5,14 +5,14 @@
 # TEST_FILES: test/abbrev_framework_test.exs
 # MUST_FAIL: a new resource of the framework gets an abbrev that starts with q, and may reserve the one on its list
 diff --git a/samen_core/lib/samen/abbrev/allocator.ex b/samen_core/lib/samen/abbrev/allocator.ex
-index 9ff0c1d2..b81fbe90 100644
+index 2412be4b..f1e39a25 100644
 --- a/samen_core/lib/samen/abbrev/allocator.ex
 +++ b/samen_core/lib/samen/abbrev/allocator.ex
-@@ -91,7 +91,7 @@ defmodule Samen.Abbrev.Allocator do
+@@ -99,7 +99,7 @@ defmodule Samen.Abbrev.Allocator do
      # a name of the framework is not the app's to take, unless this owner has it already
-     allowed? = fn abbrev -> owner in owners_of(ns, abbrev) or Framework.refusal(abbrev, owner) == nil end
+     allowed? = fn abbrev -> owner in owners_of(ns, abbrev) or Framework.refusal(abbrev, owner, own_file: is_map_key(ns, :app)) == nil end
  
--    candidates = if Framework.module?(owner), do: Framework.pool(), else: candidate_stream(owner)
+-    candidates = if Framework.module?(owner) and not is_map_key(ns, :app), do: Framework.pool(), else: candidate_stream(owner)
 +    candidates = candidate_stream(owner)
  
      case Enum.find(candidates, &(free?.(&1) and allowed?.(&1))) do

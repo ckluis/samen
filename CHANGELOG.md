@@ -11,6 +11,20 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: what a version of Samen promises
+
+- `docs/compatibility.md` says what keeps working within 1.x and what does not. Nothing is promised before 1.0 is released.
+- Each package has a list of the names the promise covers, `priv/samen/public_surface.txt`: modules, functions, route macros, callbacks, Mix tasks and options, config keys, the resource DSL, tables, columns, suites and abbrevs. It is open until 1.0 freezes it; then the package's tests refuse a release that drops one (ADR-062).
+
+### Changed: each app keeps its abbrevs in a file of its own
+
+- `config :samen_core, :abbrev_registry` names the file, `priv/abbrev_registry.json` of the app. The build, `mix samen.abbrev.reserve` and the generators use it, and two apps may have the same abbrev (ADR-062). An app without the line reads the framework's file as before and is told so once in a build; from version 1.0 on its build stops.
+- `mix samen.abbrev.extract --from <registry> --owner MyApp` writes the file, with every row of the app and no other. It refuses before it writes when a row has a prefix of the framework's own tables.
+- `mix samen.verify.prefixes` compares the file with the tables of the database. A table without a resource, such as a rollup of the app's own, needs a row too.
+- A suite's `prefixes:` works without `adopted_from:`: it gives a resource of the framework another abbrev where the app has the default one for a table of its own.
+- `mix samen.abbrev.reserve` takes `--app-dir`, needs no `--host` for an app's own file, and writes nothing below `deps/`.
+- **Upgrade:** step D85 of the upgrade guide, done as step A4. The database does not change.
+
 ### Added: Billing as a domain of the framework, and once in an app
 
 - `Samen.Scopes.Billing` is a suite (ADR-058): an app lists it in the place of its own mount and keeps its tables, their names and their rows. Version 4 of the framework's schema takes them over.
@@ -20,11 +34,6 @@ All notable changes to Samen are recorded here. The format follows
   `Samen.Billing.Platform.stand_for/3`, never by an organisation. A mount of the app's own keeps the custom field `tenant_org_id`.
 - driftwood and pawchart have Billing once, demo uses the framework's on the tables it had.
 - **Upgrade:** a choice; mounts of an app's own go on working. Steps D81 and D82 of the upgrade guide.
-
-### Changed: the allocator gives an app no name of the framework
-
-- `mix samen.abbrev.reserve` and the generators refuse an app three kinds of abbrev: a prefix of the framework's own tables (`aud`, `tnt` and 32 others, now listed under `kernel` in `samen_core/priv/samen/reserved_abbrevs.json`), the default of a framework suite, and every abbrev that starts with `q`, which are kept for tables of later releases (ADR-062).
-- An abbrev an app has in its registry stays its own. An app that carries its rows into a new tree states with `--carried-over` that its tables exist: step A4 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Changed: what an organisation pays the app's own company is one row, the operator's
 
@@ -62,6 +71,11 @@ All notable changes to Samen are recorded here. The format follows
 
 - `/crm/sequences` has a search by name or email address above "Enroll contact", and the contact is chosen from what it finds: at most 20, of the organization, without archived ones. The search runs when the person asks. Names are encrypted, so it opens a bounded number of contacts a time and offers to look further.
 - `Samen.Web.CRM.Reads.find_contacts_result/4` is that search. An operator gets masked names and finds nobody by them.
+
+### Changed: the allocator gives an app no name of the framework
+
+- `mix samen.abbrev.reserve` and the generators refuse an app three kinds of abbrev: a prefix of the framework's own tables (`aud`, `tnt` and 32 others, now listed under `kernel` in `samen_core/priv/samen/reserved_abbrevs.json`), the default of a framework suite, and every abbrev that starts with `q`, which are kept for tables of later releases (ADR-062).
+- An abbrev an app has in its registry stays its own. An app that carries its rows into a new tree states with `--carried-over` that its tables exist: step A4 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Added: a sign-in for a user an organisation already has
 

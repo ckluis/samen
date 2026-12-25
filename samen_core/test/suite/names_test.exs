@@ -36,6 +36,10 @@ defmodule Samen.Suite.NamesTest do
       assert Names.entry!(Samen.Scopes.Identity, @defaults, config) == %{adopted_from: Demo.Identity, prefixes: %{org: "doo", api_key: "dok"}}
     end
 
+    test "a new app gives a resource another name, and the others keep the declared one" do
+      assert Names.entry!(Samen.Scopes.Identity, @defaults, prefixes: [org: "aio"]) == %{adopted_from: nil, prefixes: %{org: "aio", api_key: "key"}}
+    end
+
     test "a map that leaves a resource out is refused, and the error prints the block from the registry" do
       error =
         assert_raise ArgumentError, fn ->
@@ -53,8 +57,10 @@ defmodule Samen.Suite.NamesTest do
       whole = [org: "doo", api_key: "dok"]
 
       for {config, reason} <- [
-            {[prefixes: whole], "needs `adopted_from:`"},
-            {[adopted_from: "Demo.Identity", prefixes: whole], "needs `adopted_from:`"},
+            {[prefixes: [team: "dte"]], "has no resource :team"},
+            {[prefixes: [org: "DOO"]], "3 lowercase letters"},
+            {[prefixes: [org: "key"]], "is used once"},
+            {[adopted_from: "Demo.Identity", prefixes: whole], "is the app's own module"},
             {[adopted_from: Demo.Identity, prefixes: whole ++ [team: "dte"]], "has no resource :team"},
             {[adopted_from: Demo.Identity, prefixes: [org: "doo", api_key: "doo"]], "is used once"},
             {[adopted_from: Demo.Identity, prefixes: [org: "doo", api_key: "DOK"]], "3 lowercase letters"},
@@ -80,7 +86,7 @@ defmodule Samen.Suite.NamesTest do
       for {config, reason} <- [
             {[merged_from: Demo.Operator, merged_prefixes: [org: "dpo", api_key: "dpk"]], "`merged_from:` needs `adopted_from:`"},
             {first ++ [merged_from: Demo.Operator], "does not name :org, :api_key"},
-            {first ++ [merged_prefixes: [org: "dpo", api_key: "dpk"]], "needs `adopted_from:`"},
+            {first ++ [merged_prefixes: [org: "dpo", api_key: "dpk"]], "`merged_prefixes:` needs `merged_from:`"},
             {first ++ [merged_from: Demo.Operator, merged_prefixes: [org: "dpo", api_key: "dok"]], "both have: dok"},
             {first ++ [merged_from: Demo.Billing, merged_prefixes: [org: "dpo", api_key: "dpk"]], "both have: Demo.Billing"}
           ] do

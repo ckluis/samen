@@ -47,6 +47,9 @@ config :driftwood,
     Samen.Replay.Domain
   ]
 
+# The abbrevs of this app, in a file of its own (ADR-062); `mix samen.abbrev.reserve` writes it.
+config :samen_core, :abbrev_registry, Path.expand("../priv/abbrev_registry.json", __DIR__)
+
 # The samen_core verifiers (catalog_parity/prefixes/pii_reads/pii_classify/…)
 # discover domains from :samen_core :host_domains. Register Driftwood's domains so
 # the gate scans the mounted CRM scope + the vertical Freight resources + the
