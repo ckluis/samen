@@ -130,6 +130,17 @@ defmodule Driftwood.SuitesOffTest do
     end
   end
 
+  test "RED: a page of the operator's console about Analytics or Automation answers 404 while that suite is off; CONTROL: on, and the other one, they are there" do
+    answer = fn path -> build_conn() |> init_test_session(%{"samen_current_user" => @person}) |> status(path) end
+    pages = [analytics: "/operator/analytics", automation: "/operator/automation/#{Ash.UUID.generate()}"]
+    for {id, path} <- pages do
+      off!(Keyword.keys(pages) -- [id])
+      assert answer.(path) == 200
+      off!([id])
+      assert answer.(path) == 404
+    end
+  end
+
   test "RED: files, references and the scopes of a new API key do not know a suite that is off; CONTROL: on, and another suite, they do" do
     mount = fn kind, namespace -> Samen.Web.Mount.new(kind, namespace, Repo) end
     csv = fn namespace, name -> Samen.Web.Csv.resolve_resource(mount.(:csv, namespace), name) end

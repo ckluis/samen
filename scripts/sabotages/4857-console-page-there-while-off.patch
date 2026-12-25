@@ -1,9 +1,9 @@
 # SABOTAGE: a page of the console about a suite that is off is there
 #
 # Flips the named test(s).
-# APP: samen_web
-# TEST_FILES: test/samen/web/suite_gate_test.exs
-# MUST_FAIL: RED: the pages of a suite that is off answer 404, signed in and signed out
+# APP: driftwood
+# TEST_FILES: test/suites_off_test.exs
+# MUST_FAIL: RED: a page of the operator's console about Analytics or Automation answers 404 while that suite is off
 diff --git a/samen_web/lib/samen/web/operator/authz.ex b/samen_web/lib/samen/web/operator/authz.ex
 index 1d59ed3cc..c43218d27 100644
 --- a/samen_web/lib/samen/web/operator/authz.ex
