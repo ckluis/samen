@@ -11,9 +11,9 @@ index 1c2f9488..372b87b6 100644
 @@ -226,7 +226,7 @@ defmodule Samen.Web.TenantActor do
           )}
  
-       :denied ->
--        {:refused, Phoenix.Component.assign(socket, acting_scope: nil, actor_state: :denied, can_write: false, can_admin: false)}
-+        {:refused, Phoenix.Component.assign(socket, actor_state: :denied, can_write: false, can_admin: false)}
+       refusal when refusal in [:denied, :below_role] ->
+-        {:refused, Phoenix.Component.assign(socket, acting_scope: nil, actor_state: refusal, can_write: false, can_admin: false)}
++        {:refused, Phoenix.Component.assign(socket, actor_state: refusal, can_write: false, can_admin: false)}
  
        {:error, :unavailable} ->
          {:refused, Phoenix.Component.assign(socket, acting_scope: nil, actor_state: :unavailable, can_write: false, can_admin: false)}

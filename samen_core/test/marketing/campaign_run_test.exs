@@ -293,7 +293,7 @@ defmodule Samen.Marketing.CampaignRunTest do
       [person] = people!(ctx.org, 1)
       campaign = campaign!(ctx.org)
       attrs = %{subscriber_id: person.id, org_id: ctx.org, campaign_id: campaign.id}
-      create = fn attrs -> Send |> Ash.Changeset.for_create(:create_checked, attrs, scope: ctx.admin) |> Ash.create() end
+      create = fn attrs -> Samen.Scopes.Marketing.Sends.create(Send, ctx.admin, attrs) end
       assert {:ok, _} = create.(attrs)
       assert {:error, _} = create.(attrs)
       assert {:ok, _} = create.(Map.delete(attrs, :campaign_id))
@@ -303,7 +303,7 @@ defmodule Samen.Marketing.CampaignRunTest do
     test "a row somebody queued by hand for the campaign is left to its own job, and its person gets no second one", ctx do
       [person, _other] = people!(ctx.org, 2)
       campaign = campaign!(ctx.org)
-      {:ok, single} = Send |> Ash.Changeset.for_create(:create_checked, %{subscriber_id: person.id, org_id: ctx.org, campaign_id: campaign.id}, scope: ctx.admin) |> Ash.create()
+      {:ok, single} = Samen.Scopes.Marketing.Sends.create(Send, ctx.admin, %{subscriber_id: person.id, org_id: ctx.org, campaign_id: campaign.id})
       {:ok, campaign} = Campaigns.start(campaign, ctx.template.id, ctx.segment.id, scope: ctx.admin)
       run_jobs()
       assert Provider.addresses() == ["p2@example.test"]

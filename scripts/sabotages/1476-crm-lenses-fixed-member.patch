@@ -52,7 +52,7 @@ index 0b3d71e..c768285 100644
    # ADR-045 §4.4 - WHO acts: the signed-in person's resolved membership role (`Samen.Web.TenantActor`), never
    # `Mount.scope/2`'s fixed `:member`. A denial or a failed lookup is a STATE of the page: nothing is read.
    def load(socket, org_id) do
--    case TenantActor.assign_actor(socket, org_id) do
+-    case TenantActor.assign_actor(socket, org_id, needs: :member) do
 +    case {:ok, Phoenix.Component.assign(socket, acting_scope: Samen.Web.Mount.scope(socket.assigns.samen_mount, org_id), actor_state: :ok)} do
        {:ok, socket} -> load_for(socket, org_id, socket.assigns.acting_scope)
        {:refused, socket} -> load_refused(socket, org_id)

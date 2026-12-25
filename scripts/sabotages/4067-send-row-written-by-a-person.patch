@@ -1,0 +1,19 @@
+# SABOTAGE: A person writes a send without the engine.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/marketing_catalog_behaviour_test.exs
+# MUST_FAIL: Send: a person sends through Samen.Scopes.Marketing.Sends, and no person writes the row
+diff --git a/samen_core/lib/samen/scopes/marketing/blueprint.ex b/samen_core/lib/samen/scopes/marketing/blueprint.ex
+index 3b167212..6b2edb84 100644
+--- a/samen_core/lib/samen/scopes/marketing/blueprint.ex
++++ b/samen_core/lib/samen/scopes/marketing/blueprint.ex
+@@ -801,7 +801,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
+ 
+           # The engine's record: a person's request goes through `Samen.Scopes.Marketing.Sends`, the worker writes the rest.
+           policy action_type([:create, :update, :destroy]) do
+-            forbid_if(always())
++            authorize_if(always())
+           end
+         end
+       end

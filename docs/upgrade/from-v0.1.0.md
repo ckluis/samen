@@ -3164,6 +3164,36 @@ Find it: `rg -n 'EventCapture|event_resources|trigger_manual' lib config test`
 **Check.** Save a workflow for a resource of the list with a `wait` step of the mode `event`, start it on a record and change the record: the
 run's history has a move with the cause `event`.
 
+### D56. Who reads the framework's records, and who sends
+
+**When this applies.** Your app mounts a scope of the framework, reads its records with an actor it builds itself, or sends a campaign
+(`rg -n 'use Samen.Scopes|create_checked|EmailEvent' lib`). There is no migration, and stored rows stay as they are.
+
+1. Every actor that reads a record of the framework has a role in the organisation. `Samen.Web.TenantActor` gives a page the role of the
+   person's membership. Code of yours that builds an actor from an id and an organisation puts the role of the membership in it; a job, a
+   seed or a webhook of the framework's kind passes `authorize?: false` with a filter on `org_id`.
+2. The messages of a mailbox, the chat, the agent runs with their turns, and the replays need at least the member role. A page of yours that
+   shows one of them calls `Samen.Web.TenantActor.assign_actor(socket, org_id, needs: :member)` and renders `actor_refused` for the state
+   `:below_role`. Give a viewer who works with these pages the member role.
+3. A reveal action needs at least the member role and the grant it needed.
+4. Send through `Samen.Scopes.Marketing.Sends.create(send, scope, attrs)` where a person sends. `Send` and `EmailEvent` take no actor: your
+   mail adapter and your worker write them with `authorize?: false`.
+5. A member's change of the title, slug, body or excerpt of a published page or post is refused: publish and correct as an admin, or
+   unpublish first.
+6. `Samen.AI.Prompt.new_version/3` takes the scope of an admin. A seed of prompts uses one.
+7. `owner_id` of a calendar event is the person who writes, or an active member of the organisation, as in step D48.
+8. The tables of the fleet (`App`, `Credential`, `EnrollmentToken`, `Report`, `Directive`, `Assignment`) answer the operator, the fleet's administrator
+   and the heartbeat only. A page of a tenant that showed one reads it in the operator area.
+9. Write the dictionary and the API document again: `mix samen.catalog.dump --output schema.dict.json` and, where the app keeps one,
+   `mix samen.verify.openapi ... --update`.
+
+Find it: `rg -n 'actor: %\{|role: nil|create_checked|EmailEvent|new_version|MailMessage|Agent.Run' lib priv test`
+
+**Check.** `mix test` passes; a viewer who opens the mailbox reads that the page needs the member role, and a member reads the messages.
+
+Why: a role in the organisation is what lets a person read its records. If skipped: the calls above are refused at run time. (CHANGELOG:
+"Changed: who may read the framework's own records")
+
 ### D57. Workflows in an app that has none
 
 **Operator part.** The agent runs the generator and tests the migration in development; the person decides whether the app gets workflows and applies the migration to the production database before the new release starts.
@@ -3569,6 +3599,8 @@ D53 (the history of the runs) comes from the build, not from the upgrade test: t
 D54 (workflows run as steps) comes from the build, not from the upgrade test: `samen_core/test/automation/engine_corpus_test.exs` runs 36 recorded workflows on the new engine and again from jobs in the form of the release before, and `samen_core/test/automation/engine_steps_test.exs` reads the rows of this release with a frozen copy of that release's reader. The rehearsal runs both releases of an app on one database.
 
 D55 (events) comes from the build, not from the upgrade test: `samen_core/test/automation/event_waits_test.exs`, `samen_core/test/suite/former_names_test.exs` for a wait stored under a former name, and the builder tests in `samen_web`. The cost in step 1 was measured once, on a development machine, with 10,000 waiting runs and 100 workflows in one organisation.
+
+D56 (who reads, and who sends) comes from the build, not from the upgrade test: `samen_core/test/suite_read_rights_test.exs`, `samen_web/test/samen/web/suite_read_rights_pages_test.exs` and the behaviour tests of demo. No upgraded app was run through it.
 
 D58 (escalations) comes from the build, not from the upgrade test: `samen_core/test/automation/escalation_steps_test.exs` stores a workflow as the release before did, converts it, runs it and reads it with that release's own reader.
 

@@ -15,5 +15,5 @@ index 0fe81970..d6cd38f1 100644
 -    if operator_plane?(mount) or is_nil(socket.assigns[:acting_scope]),
 +    if true or operator_plane?(mount) or is_nil(socket.assigns[:acting_scope]),
        do: {:ok, socket},
-       else: TenantActor.assign_actor(socket, socket.assigns.org_id)
+       else: TenantActor.assign_actor(socket, socket.assigns.org_id, needs: :member)
    end

@@ -10,7 +10,7 @@ defmodule Samen.AI.Prompt do
 
   ## Versioning semantics — "update creates a new immutable version"
 
-  There is NO update/destroy action. Editing a prompt means calling the `:new_version`
+  Writing a version needs at least the admin role: it is the text every person's AI help runs with. There is NO update/destroy action. Editing a prompt means calling the `:new_version`
   create action again with the same `name`: `Samen.AI.PromptChange` computes the next
   integer `version` for `{org_id, name}` (current max + 1, defaulting to 1) and REFUSES a
   body that carries a `vt_` vault-token sentinel (fail-closed — a committed/managed
@@ -110,7 +110,7 @@ defmodule Samen.AI.Prompt do
 
     policy action_type(:create) do
       forbid_unless(Samen.Policy.OrgScope)
-      forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
+      forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
       authorize_if(always())
     end
   end

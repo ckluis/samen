@@ -220,7 +220,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
 
         resource do
           description(
-            "A page of an organization's website, written as a draft and then published by an admin. Archiving it archives its blocks too. Every change is kept as a version. Writes need the member role; reads are limited to the actor's own organization."
+            "A page of an organization's website, written as a draft and then published by an admin. Archiving it archives its blocks too. Every change is kept as a version. Changing its text once published needs the admin role. Writes need the member role; reads are limited to the actor's own organization."
           )
         end
 
@@ -263,6 +263,10 @@ defmodule Samen.Scopes.Cms.Blueprint do
             public?(true)
             destination_attribute(:page_id)
           end
+        end
+
+        changes do
+          change({Samen.Scopes.Cms.PublishedVisibility, fields: [:title, :slug, :body]}, on: [:update])
         end
 
         actions do
@@ -311,7 +315,8 @@ defmodule Samen.Scopes.Cms.Blueprint do
             authorize_if(always())
           end
 
-          # The default :update action (updating title, body, etc.) — any member.
+          # The default :update action (updating title, body, etc.) — any member while it is a draft; the text of a published
+          # page is an admin's (Samen.Scopes.Cms.PublishedVisibility).
           policy action(:update) do
             forbid_unless(Samen.Policy.OrgScope)
             authorize_if(always())
@@ -413,11 +418,12 @@ defmodule Samen.Scopes.Cms.Blueprint do
         # Where the text stands is the admin's step (Samen.Transformers.SuiteWriteRights).
         samen do
           owned_fields(status: [:publish, :unpublish, :mark_archived], published_at: [:publish, :unpublish])
+          open_reads(read_public: "the public help pages have no actor; the action returns published, public posts of one organization")
         end
 
         resource do
           description(
-            "An article: a blog post, or an article of the help centre. Titles and texts are indexed for search by meaning in an app that uses it. Archivable. Every change is kept as a version. Publishing needs the admin role. Writes need the member role; reads are limited to the actor's own organization."
+            "An article: a blog post, or one of the help centre. Texts are searched by meaning where the app uses it. Archivable. Every change is kept as a version. Publishing it, or changing its published text, needs the admin role. Writes need the member role; reads are limited to the actor's own organization."
           )
         end
 
@@ -463,7 +469,7 @@ defmodule Samen.Scopes.Cms.Blueprint do
         end
 
         changes do
-          change(Samen.Scopes.Cms.PublishedVisibility, on: [:update])
+          change({Samen.Scopes.Cms.PublishedVisibility, fields: [:title, :slug, :body, :excerpt, :visibility]}, on: [:update])
         end
 
         actions do

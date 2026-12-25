@@ -553,7 +553,7 @@ defmodule Samen.Web.Marketing.Reads do
   end
 
   # Create the send row through the kernel's suppression-checked action (the only create
-  # path on Send). We pass the org_id + subscriber_id as arguments; the kernel enforces
+  # path on Send, open to the engine only: `Samen.Scopes.Marketing.Sends`). We pass the org_id + subscriber_id as arguments; the kernel enforces
   # SUPPRESSION (portable Ash read on this mount's Suppression resource) and layers its
   # same-org-FK guard. A suppressed recipient surfaces as a changeset error with the
   # "suppressed" message — map it back to {:error, :suppressed} so the UI renders
@@ -567,8 +567,7 @@ defmodule Samen.Web.Marketing.Reads do
     }
 
     Mount.resource(mount, Send)
-    |> Ash.Changeset.for_create(:create_checked, action_attrs, scope: scope)
-    |> Ash.create()
+    |> Samen.Scopes.Marketing.Sends.create(scope, action_attrs)
     |> normalize_suppression_error()
   end
 

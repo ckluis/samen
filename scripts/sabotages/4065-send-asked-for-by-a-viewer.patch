@@ -1,0 +1,18 @@
+# SABOTAGE: A viewer sends an email to a subscriber.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_read_rights_test.exs
+# MUST_FAIL: RED: no actor writes a send, an owner included; CONTROL: the engine's function does, for a member of the organization
+diff --git a/samen_core/lib/samen/scopes/marketing/sends.ex b/samen_core/lib/samen/scopes/marketing/sends.ex
+index b5b437b0..5b0dd854 100644
+--- a/samen_core/lib/samen/scopes/marketing/sends.ex
++++ b/samen_core/lib/samen/scopes/marketing/sends.ex
+@@ -27,6 +27,6 @@ defmodule Samen.Scopes.Marketing.Sends do
+     end
+   end
+ 
+-  defp may_send?(%{org_id: org_id, role: role}, for_org) when is_binary(org_id), do: org_id == to_string(for_org) and Role.at_least?(role, :member)
++  defp may_send?(%{org_id: org_id, role: role}, for_org) when is_binary(org_id), do: org_id == to_string(for_org) and Role.at_least?(role, :viewer)
+   defp may_send?(_actor, _for_org), do: false
+ end

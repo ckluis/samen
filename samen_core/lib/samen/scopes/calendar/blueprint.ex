@@ -141,7 +141,7 @@ defmodule Samen.Scopes.Calendar.Blueprint do
           # coupling to a specific Identity module shape at mount time).
           attribute(:owner_id, :uuid,
             public?: true,
-            description: "Id of the user who owns the event, stored as a plain uuid rather than a link to a user row."
+            description: "Id of the user who owns the event, stored as a plain uuid rather than a link to a user row; the person who writes or an active member of the organization."
           )
         end
 
@@ -152,6 +152,11 @@ defmodule Samen.Scopes.Calendar.Blueprint do
             vault: :pii_attendees,
             description: "Email addresses of the people invited, each with an optional label; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
           )
+        end
+
+        # The owner is the person who writes, or an active member of the organization (Samen.Policy.OwnerInOrg).
+        changes do
+          change(Samen.Policy.OwnerInOrg)
         end
 
         validations do

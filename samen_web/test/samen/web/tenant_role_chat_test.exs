@@ -6,7 +6,7 @@ defmodule Samen.Web.TenantRoleChatTest do
   Driven with a REAL spine login (`POST /login`) and the REAL tenant gate (`Samen.WebTest.RoleHarness`). Every refusal is
   paired with a positive control.
 
-  Role choice: reading the inbox and a room is open to every active member (a viewer included); starting a conversation
+  Role choice: reading the inbox and a room, starting a conversation
   and posting a message are a member's; flipping the org-wide identity disclosure is an admin's (the kernel says so:
   `ChatDisclosureSetting` writes are `RoleAtLeast :admin`), and the handler checks it itself.
   """
@@ -48,8 +48,8 @@ defmodule Samen.Web.TenantRoleChatTest do
   defp inbox(login, ctx), do: H.live_socket(login, ThreadsLive, "/chat", ctx.org_id)
   defp room(login, ctx), do: H.live_socket(login, ThreadLive, "/chat/:id", ctx.org_id, %{"id" => ctx.chat.thread.id})
 
-  test "both pages act with the RESOLVED role, not :member, and every role reads", ctx do
-    for role <- [:viewer, :member, :admin, :owner] do
+  test "both pages act with the RESOLVED role, not :member, and every role from member up reads", ctx do
+    for role <- [:member, :admin, :owner] do
       login = H.log_in(Map.fetch!(ctx, role))
 
       for socket <- [inbox(login, ctx), room(login, ctx)] do
@@ -58,9 +58,25 @@ defmodule Samen.Web.TenantRoleChatTest do
         assert socket.assigns.acting_scope.actor.resolved == true
       end
 
-      assert html(ThreadsLive, inbox(login, ctx)) =~ "Rate confirmation for load #4471", "#{role}: the inbox is open to every member"
-      assert html(ThreadLive, room(login, ctx)) =~ "Rate confirmation for load #4471", "#{role}: the room is open to every member"
+      assert html(ThreadsLive, inbox(login, ctx)) =~ "Rate confirmation for load #4471", "#{role}: the inbox is open from member up"
+      assert html(ThreadLive, room(login, ctx)) =~ "Rate confirmation for load #4471", "#{role}: the room is open from member up"
     end
+  end
+
+  test "RED: a viewer's pages are the state that names the role they need, with nothing read; CONTROL: a member's are not", ctx do
+    viewer = H.log_in(ctx.viewer)
+
+    for {view, socket} <- [{ThreadsLive, inbox(viewer, ctx)}, {ThreadLive, room(viewer, ctx)}] do
+      assert socket.assigns.actor_state == :below_role
+      assert socket.assigns.acting_scope == nil
+      out = html(view, socket)
+      assert out =~ ~s(id="actor-below-role")
+      assert out =~ "needs at least the member role"
+      refute out =~ "Rate confirmation for load #4471"
+    end
+
+    member = H.log_in(ctx.member)
+    for {view, socket} <- [{ThreadsLive, inbox(member, ctx)}, {ThreadLive, room(member, ctx)}], do: refute(html(view, socket) =~ ~s(id="actor-below-role"))
   end
 
   test "a viewer's crafted new_conversation creates nothing and the form is not offered; a member's does", ctx do
@@ -85,7 +101,7 @@ defmodule Samen.Web.TenantRoleChatTest do
       refute html(ThreadsLive, socket) =~ ~s(id="disclosure-form")
 
       socket = H.event(ThreadsLive, "toggle_disclosure", %{"expose_identity" => "on"}, socket)
-      assert socket.assigns.flash_note =~ "admin only"
+      if role == :member, do: assert(socket.assigns.flash_note =~ "admin only")
       refute disclosure_on?(ctx.org_id), "#{role} flipped org-wide identity disclosure"
     end
 
@@ -104,7 +120,14 @@ defmodule Samen.Web.TenantRoleChatTest do
     refute html(ThreadLive, viewer) =~ ~s(id="chat-composer")
 
     viewer = H.event(ThreadLive, "send", %{"body" => "viewer says hi"}, viewer)
-    assert viewer.assigns.flash["error"] =~ "can read this conversation but not post"
+    assert viewer.assigns.actor_state == :below_role
+    assert message_count(thread_id) == before
+
+    # ... and the room asks by itself, also for a page that already holds the viewer's scope
+    {:ok, scope} = Samen.Web.TenantActor.socket_scope(viewer, ctx.org_id)
+    held = room(H.log_in(ctx.member), ctx) |> Phoenix.Component.assign(:acting_scope, scope)
+    held = H.event(ThreadLive, "send", %{"body" => "viewer says hi"}, held)
+    assert held.assigns.flash["error"] =~ "Your role can't post in this conversation"
     assert message_count(thread_id) == before
 
     member = room(H.log_in(ctx.member), ctx)
@@ -167,7 +190,9 @@ defmodule Samen.Web.TenantRoleChatTest do
 
     SpineAccounts.set_role!(ctx.member, ctx.org_id, :viewer)
     demoted = H.live_event(ThreadLive, "send", %{"body" => "demoted says hi"}, open)
-    assert demoted.assigns.acting_scope.actor.role == :viewer
+    assert demoted.assigns.actor_state == :below_role
+    assert demoted.assigns.messages == []
+    refute html(ThreadLive, demoted) =~ "Rate confirmation for load #4471"
     refute demoted.assigns.can_write
     assert message_count(thread_id) == before
 

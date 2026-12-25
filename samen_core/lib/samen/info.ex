@@ -97,6 +97,18 @@ defmodule Samen.Info do
   @spec open_writes(Spark.Dsl.t() | module()) :: [{atom(), String.t()}]
   def open_writes(resource), do: Spark.Dsl.Extension.get_opt(resource, [:samen], :open_writes, [])
 
+  @doc "The lowest role that reads a framework resource (`Samen.Transformers.SuiteReadRights`)."
+  @spec read_role(Spark.Dsl.t() | module()) :: :viewer | :member
+  def read_role(resource), do: Spark.Dsl.Extension.get_opt(resource, [:samen], :read_role, :viewer)
+
+  @doc "The reads and generic actions a framework resource opens to an actor without a role, each with its reason."
+  @spec open_reads(Spark.Dsl.t() | module()) :: [{atom(), String.t()}]
+  def open_reads(resource), do: Spark.Dsl.Extension.get_opt(resource, [:samen], :open_reads, [])
+
+  @doc "Whether the table belongs to the operator plane, so that no person of an organization reaches it (the fleet's tables)."
+  @spec operator_plane?(Spark.Dsl.t() | module()) :: boolean()
+  def operator_plane?(resource), do: Spark.Dsl.Extension.get_opt(resource, [:samen], :operator_plane, false) == true
+
   @doc """
   The state fields of a resource, each with the actions that may take it as input. `archived_at` of an archivable one is
   always among them: the archive and restore actions set it (`Samen.Transformers.SuiteWriteRights`).

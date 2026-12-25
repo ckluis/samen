@@ -55,6 +55,25 @@ All notable changes to Samen are recorded here. The format follows
 - `mix samen.gen.scope` keeps the indentation of the closing bracket of the domain lists.
 - An existing app that wants workflows: step D57 of `docs/upgrade/from-v0.1.0.md`.
 
+### Changed: who may read the framework's own records
+
+- Reading a record of the framework needs a role in the organisation (`Samen.Transformers.SuiteReadRights`). A viewer reads the business
+  records: contacts, companies, tickets, tasks, invoices. The messages of a mailbox, a chat, the runs of an agent and a replay need at least
+  the member role (`read_role(:member)` on the resource). A reveal action needs at least the member role next to its grant.
+- The public read of a help article answers without a role, and the resource says why (`open_reads`). `samen_core/priv/suite_rights.txt` lists
+  the role each read needs, next to the writes.
+- The pages follow: the mailbox, the chat and the agent runs show a viewer which role they need (`Samen.Web.TenantActor.assign_actor/3` with
+  `needs: :member`), and a contact or company page says that the emails are left out. The agent runs ask who acts on every load and
+  before every decision.
+- The tables of the fleet carry a marker of their own, `operator_plane: true`: they answer the operator plane only, for every action, and
+  the list names them so.
+- A send of a campaign and what happened to it are the engine's records. A person sends through `Samen.Scopes.Marketing.Sends.create/3`, which
+  asks for at least the member role in the organisation of the send.
+- The text of a published page or post (title, web address, summary and body) is changed by an admin; anybody who may edit goes on once it
+  is unpublished. A new version of an AI prompt needs an admin.
+- The owner of a calendar event is the person who writes or an active member of the organisation.
+- What an app does: step D56 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: a page to edit a workflow, step by step
 
 - `samen_automation_routes` also serves `/automation/new` and `/automation/edit/:id` (ADR-061 §6). The page shows when a workflow starts, its conditions, and one card for each step: actions, a condition, a wait, or a decision by a role or a named member, with a second person and a time limit. Each card says where the workflow goes next. A workflow stored as a list of actions opens as one step. The list at `/automation` links to it.
@@ -152,8 +171,6 @@ All notable changes to Samen are recorded here. The format follows
 - `Samen.Dsar.contents/2` says what an export would hold without opening a value. `Samen.Dsar.People` finds records of an organisation that
   are about people. `Samen.Erasure.Requests` asks for an erasure and reads its state from the audit chain; there is no new table.
 - An existing app: step D45 of `docs/upgrade/from-v0.1.0.md`.
-
-
 
 ### Changed: what a record of the framework may name, and which records only the framework writes
 

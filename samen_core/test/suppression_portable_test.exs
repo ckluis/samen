@@ -54,13 +54,7 @@ defmodule Samen.SuppressionPortableTest do
   defp attempt_send(org_id, subscriber_id) do
     scope = scope_for(org_id)
 
-    Send
-    |> Ash.Changeset.for_create(
-      :create_checked,
-      %{subscriber_id: subscriber_id, org_id: org_id},
-      scope: scope
-    )
-    |> Ash.create()
+    Samen.Scopes.Marketing.Sends.create(Send, scope, %{subscriber_id: subscriber_id, org_id: org_id})
   end
 
   describe "AC-G2-4 · suppression is portable under a non-msp mount abbrev (sx*)" do
