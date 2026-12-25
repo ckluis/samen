@@ -18,8 +18,11 @@ defmodule Samen.Suites do
   Billing and Support hold the operator organisation's own book and desk as well. The operator organisation
   (`config :my_app, :operator_org_id`) goes on with them while they are off for everybody else (`operator_side?/1`).
 
-  **Not complete yet.** Pages, menus, the API's paths and the AI tools of a suite that is off still show, and answer with a refusal. Some of the
-  framework's own calls do not ask yet (`samen_core/priv/suites/unauthorized_calls.tsv`, the lines with `wire`).
+  The framework's pages of the suite answer 404 and no menu names them (`Samen.Web.SuiteGate`, which a page of the app can use too). The API
+  answers 404 for its paths when the app's endpoint has `Samen.Api.SuiteGate`. Search, files and the scopes of a new API key leave it out, and
+  the framework's workers send nothing for it.
+
+  **Not complete yet.** The AI tools and Automation's own jobs do not ask (`samen_core/priv/suites/unauthorized_calls.tsv`, the lines with `wire`).
 
   ## Refused at the start
 

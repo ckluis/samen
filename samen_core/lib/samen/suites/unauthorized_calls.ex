@@ -12,7 +12,7 @@ defmodule Samen.Suites.UnauthorizedCalls do
   #   * `asks`: the module in `by` asks `Samen.Suites` before;
   #   * `open`: it goes on, and `by` says why;
   #   * `wire`: nothing stops it yet, and the module in `by` is where the question belongs. A suite with such a line is not complete. Only
-  #     these lines have the last field, the part of ADR-059 §8 that adds the question.
+  #     these lines have the last field, the part of ADR-059 §9 that adds the question.
   #
   # `problems/1` compares the list with the source, both ways.
 

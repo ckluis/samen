@@ -183,9 +183,9 @@ defmodule Samen.Marketing.SendWorkerTest do
     assert Unsubscribe.confirm(SamenCore.Support.SuppressionFixture, person) == :ok
 
     SuiteSwitch.on!()
-    {again, args} = email!(ctx.org, ctx.person, ctx.template.id)
-    assert {:cancel, _reason} = SendWorker.perform(%Oban.Job{args: args, attempt: 1, max_attempts: 20})
-    assert Repo.get!(Send, again.id).status == :suppressed
+    assert_raise Ash.Error.Invalid, ~r/suppressed/, fn -> email!(ctx.org, ctx.person, ctx.template.id) end
+    set(ctx, status: :queued)
+    assert {:cancel, _reason} = run(ctx)
     assert length(Provider.sent()) == 1
   end
 

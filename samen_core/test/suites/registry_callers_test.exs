@@ -25,7 +25,7 @@ defmodule Samen.Suites.RegistryCallersTest do
     "samen_core/lib/samen/suites/plan.ex" => "what would stop, of what is there"
   }
 
-  # these show or offer something and go over to `on_domains/0` with the doors of ADR-059 §6
+  # these show or offer something and go over to `on_domains/0` with the part S5.3 of ADR-059 §9
   @not_yet ~w(
     samen_core/lib/mix/tasks/samen.verify.tool_actor_identity.ex
     samen_core/lib/mix/tasks/samen.verify.tool_surface.ex

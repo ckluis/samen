@@ -85,6 +85,7 @@ defmodule Samen.Suites.Plan do
       if(plan.with != [], do: "off with it, because they need it: #{Enum.map_join(plan.with, ", ", &inspect/1)} (plan them too)"),
       if(plan.operator_goes_on, do: "the operator organisation goes on with it"),
       "refused to everybody else: #{length(plan.resources)} resources",
+      "its pages answer 404 and leave the menus",
       if(plan.api_types != [], do: "API types refused: #{Enum.join(plan.api_types, ", ")}")
     ]
     |> Enum.concat(for scan <- plan.scans, do: "no longer scanned: #{inspect(scan.resource)} #{scan.trigger}, #{scan.due} due now, #{scan.held} held")

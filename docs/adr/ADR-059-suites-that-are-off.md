@@ -1,6 +1,6 @@
 # ADR-059 — A suite of the framework that an app does not use
 
-- **Status:** **ACCEPTED (2026-12-25); BUILT IN PART** (section 8 says what is not).
+- **Status:** **ACCEPTED (2026-12-25); BUILT IN PART** (section 9 says what is not).
 - **Date:** 2026-12-25
 - **Governs:** `Samen.Suites` and the modules under it, `Samen.Policy.SuiteOff`, `Samen.Transformers.SuiteRules`, `mix samen.suites`.
 - **Builds on:** ADR-058 (the suites are domains of the framework), ADR-046 (what is kept, exported and erased).
@@ -53,9 +53,11 @@ organisation. An operator who looks into a tenant is refused as the tenant is. A
 ## 5. Calls the policy does not see
 
 **D9. A call with `authorize?: false` is on a list** (`samen_core/priv/suites/unauthorized_calls.tsv`), one line for each function, with what it does while the suite is off: `closed` (only reached through
-an action the policy refuses), `asks`, `open` with the reason, or `wire` (nothing stops it yet). A test compares the list with the source both ways, so a new call is not left out.
+an action the policy refuses), `asks`, `open` with the reason, or `wire` (nothing stops it yet) with the part of section 9 that adds the question. A test compares the list with the source both ways, so a new call is
+not left out. Where a wrong answer would send an email, call a provider or bill somebody, a test proves it, with the suite off and on again.
 
-What is open on purpose: leaving a mailing list, bounces and complaints, what the payment provider reports, what an organisation pays the app's company, retention, and commands of the operator.
+What is open on purpose: leaving a mailing list, bounces and complaints, a stored reply that stops a sequence, what the payment provider reports, what an organisation pays the app's company, retention, and commands of
+the operator.
 
 ## 6. Jobs
 
@@ -69,8 +71,12 @@ Jobs are not kept waiting instead. Oban would wake them again and again, and on 
 | Work | While off | Afterwards |
 |---|---|---|
 | A campaign that is being sent | its job ends, the recipients not reached stay queued | a person presses Continue; nobody gets the email twice |
-| A single email of Marketing or Outreach | its row ends as refused with the reason `suite_off`: nothing would look for it later | it is sent again by hand |
-| A step of a workflow | the run is held | a person releases it |
+| A single email of Marketing | its row ends as failed with the reason `suite_off`: nothing would look for it later | it is sent again by hand |
+| An email of a sequence | its job ends and the row waits | the scan finds the contact, and the email leaves once |
+| A message or a chat for Support that comes in | no ticket and no answer; the mail provider keeps its copy | nothing is made up for it |
+| A drafted answer of the AI that waits for approval | approving sends nothing and the request stays; it can be rejected | it can be approved |
+| A survey link of Support in somebody's mailbox | the page says that the link is not valid; the link is not used up | it works |
+| A step of a workflow (not built) | the run is held | a person releases it |
 | The deadline of a ticket | only the operator organisation's tickets are marked late; built | the others are found by the next run |
 
 ## 7. What stays
@@ -78,10 +84,21 @@ Jobs are not kept waiting instead. Oban would wake them again and again, and on 
 **D12. Tables, rows and schema steps stay, and so do export, erasure, retention and the data map.** They go through `Samen.HostDomains.registry/0`. What an app shows, offers or schedules goes through
 `Samen.Suites.on_domains/0`. Every file that calls the first one is on a list with its reason, and a test compares it. An export names the suite of a record that the app shows nowhere (`suite_off`).
 
-## 8. Not built yet
+## 8. The doors
 
-- The first three rows of D11: these workers do not ask yet, and neither do the other calls marked `wire`. Tested is what the first row rests on: a campaign whose job was cancelled between two steps goes on where it stood.
-- The doors: pages and their addresses (404), menus, search, links, the paths of the API, OpenAPI, tools, agents, event types.
-- The verifier for the doors, the probe that switches each suite off in one build, the line in a new app, the steps of the upgrade guide.
+**D13. A page of a suite that is off is not there.** 404, and before the sign-in is asked, so nobody learns that the app has it. One table in `Samen.Web.SuiteGate` says which suite a page of the framework is of, and a test
+holds it against every page. It is asked by the two hooks that every page of the framework mounts with, so a router needs no change. The operator's console, the page on which an organisation pays the app's company and the
+settings are of no suite. A page of the app follows with one line.
+
+**D14. A page that shows two suites goes with the one it cannot do without.** The leads page of Marketing reads the people of CRM and goes with either. The articles of the help centre are CMS, wherever they are shown.
+
+**D15. The API's path is a path that does not exist**: 404 with the router's own answer, for a relationship into the suite too. That takes one plug in the app's endpoint (`Samen.Api.SuiteGate`). Without it the policy answers 403.
+The published description leaves the routes out. The key of the operator organisation goes on as D7 says.
+
+**D16. A menu, a search, a file or a link leaves the suite out** and says nothing about it. The scopes of a key that exists are not changed; a new key cannot name them.
+
+## 9. Not built yet
+
+- **S5.3**: Automation (its workers, the row of D11 on workflows, event types), the AI tools, agents and MCP, the verifier for the doors, the probe that switches each suite off in one build, and the line in a new app.
 
 Not part of this decision: a switch for one organisation or one plan, a switch without a restart, removing the tables.

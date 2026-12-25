@@ -3838,6 +3838,25 @@ Only when the command refused. The example is `MyApp.Reports.VisitCount` with th
 The release before cannot read the renamed table. The migration runs with the others while the site is down, and a way back to that
 release starts with `down` of this one.
 
+### D95. The API answers 404 for a suite you switch off
+
+**When this applies.** Your app has an API endpoint of its own (`lib/my_app_web/api/endpoint.ex`). Do it whether or not a suite is off: while everything is
+on the line does nothing.
+
+1. In the endpoint, put the plug between the one that reads the key and the ones that look at the query:
+
+   ```elixir
+   plug(MyAppWeb.Api.KeyAuthPlug)
+   plug(Samen.Api.SuiteGate, router: MyAppWeb.Api.Router)
+   ```
+
+2. Write the committed description again when a suite is off: `mix samen.verify.openapi --router MyAppWeb.Api.Router --version v1 --update`. The routes of that suite leave the file.
+3. A page of your own that is about a suite follows its switch when you say so: `on_mount {Samen.Web.SuiteGate, :crm}` in its `live_session`, or
+   `plug Samen.Web.SuiteGate, :crm` for a controller. The framework's pages, menus, files and search follow it by themselves.
+
+Which suites are off is one line, `config :samen_core, Samen.Suites, off: [:chat]`, and `mix samen.suites --plan off chat` says before what stops.
+If skipped: a request for a suite that is off is refused with 403 instead. (CHANGELOG: "Added: a suite can be switched off")
+
 ## E. Test changes
 
 ### E1. Fixtures need active memberships
@@ -4199,6 +4218,9 @@ D81 to D83 (Billing and Support once): driftwood and pawchart did D81 and D82, a
 build: `samen_core/test/schema/`.
 
 D85 (the app's own registry) is what demo, driftwood and pawchart did, and the rehearsal does it for both of its apps.
+
+D95 (the API and a suite that is off) comes from the build: demo, driftwood and pawchart have the plug, and `demo/test/suites_off_test.exs` asks an API for a suite
+that is off.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.
