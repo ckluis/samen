@@ -53,6 +53,13 @@ config :samen_core, SamenCore.Support.MovedSuites.Identity,
     credential: "doc", auth_token: "dot", session: "dos", user_identity: "doi", login_failure: "dol"
   ]
 
+# Two sets of one suite: the operator's (dp_) move into the organisations' own (fb_).
+config :samen_core, SamenCore.Support.MovedSuites.Book,
+  adopted_from: Driftwood.Billing,
+  prefixes: [customer: "fbc", plan: "fbp", subscription: "fbs"],
+  merged_from: Driftwood.Operator,
+  merged_prefixes: [customer: "dpc", plan: "dpp", subscription: "dps"]
+
 # ADR-058 §6: the operator's fields of the kernel's fixture CRM (test/support/crm_scope_fixture.ex), written the way an operator
 # writes them. Their columns are in priv/test_repo/migrations/20261223100000_operator_fields.exs.
 config :samen_core, :operator_fields, %{
