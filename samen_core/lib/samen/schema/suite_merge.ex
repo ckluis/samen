@@ -221,7 +221,7 @@ defmodule Samen.Schema.SuiteMerge do
     shape = Samen.Schema.SuiteMove.render(step.shape(group), entry.merged_prefixes)
 
     former = for {sql, pair} <- Enum.zip(step.create_sql(group), pairs), do: former(ctx, pair, Samen.Schema.SuiteMove.render(sql, entry.merged_prefixes), shape)
-    links = links(ctx, Enum.map(pairs, & &1.from))
+    links = for link <- links(ctx, Enum.map(pairs, & &1.from)), not link["own"], do: Map.delete(link, "own")
     catalog = catalog(ctx, Enum.map(pairs, & &1.from))
 
     tables =
@@ -324,20 +324,22 @@ defmodule Samen.Schema.SuiteMerge do
   # ---------------------------------------------------------------------------
   # The foreign keys of other tables, and the catalog
 
+  # every foreign key to one of `tables`; `own` for one between them
   defp links(ctx, tables) do
     rows =
       q(
         ctx,
         """
-        SELECT c.oid::regclass::text, quote_ident(con.conname), pg_get_constraintdef(con.oid), t.relname::text
+        SELECT c.oid::regclass::text, quote_ident(con.conname), pg_get_constraintdef(con.oid), t.relname::text,
+               c.relnamespace = t.relnamespace AND c.relname = ANY($1)
         FROM pg_constraint con JOIN pg_class c ON c.oid = con.conrelid JOIN pg_class t ON t.oid = con.confrelid
         WHERE con.contype = 'f' AND con.conparentid = 0 AND t.relnamespace = current_schema()::regnamespace
-          AND t.relname = ANY($1) AND NOT (c.relnamespace = t.relnamespace AND c.relname = ANY($1)) ORDER BY 1, 2
+          AND t.relname = ANY($1) ORDER BY 1, 2
         """,
         [tables]
       )
 
-    for [table, name, definition, target] <- rows, do: %{"table" => table, "name" => name, "definition" => definition, "target" => target}
+    for [table, name, definition, target, own?] <- rows, do: %{"table" => table, "name" => name, "definition" => definition, "target" => target, "own" => own?}
   end
 
   defp relink(ctx, link, pairs) do
@@ -394,11 +396,16 @@ defmodule Samen.Schema.SuiteMerge do
 
     for link <- record["links"], do: q(ctx, "ALTER TABLE #{link["table"]} DROP CONSTRAINT IF EXISTS #{link["name"]}, ADD CONSTRAINT #{link["name"]} #{link["definition"]}")
 
-    for table <- Enum.reverse(tables) do
+    # A foreign key would look for a referring row once for each row deleted, most of them without an index: checked once, afterwards.
+    keys = links(ctx, for(table <- tables, do: table["to"]))
+    for key <- keys, do: q(ctx, "ALTER TABLE #{key["table"]} DROP CONSTRAINT #{key["name"]}")
+
+    for table <- tables do
       q(ctx, "DELETE FROM #{table["to"]} WHERE #{table["to_prefix"]}_org_id = $1::text::uuid", [operator])
       for column <- table["added"], q(ctx, "SELECT EXISTS (SELECT 1 FROM #{table["to"]} WHERE #{column} IS NOT NULL)") == [[false]], do: q(ctx, "ALTER TABLE #{table["to"]} DROP COLUMN #{column}")
     end
 
+    for key <- keys, do: q(ctx, "ALTER TABLE #{key["table"]} ADD CONSTRAINT #{key["name"]} #{key["definition"]}")
     move_definitions(ctx, operator, for(table <- tables, do: {table["to"], table["from"]}))
     for sql <- record["catalog"], do: q(ctx, sql)
     for sql <- Version.forget_merge_sql(ctx.component, inspect(suite)), do: q(ctx, sql)

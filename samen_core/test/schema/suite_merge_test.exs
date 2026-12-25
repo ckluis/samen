@@ -320,6 +320,21 @@ defmodule Samen.Schema.SuiteMergeTest do
       assert %{"merged_from" => "Driftwood.Operator", "adopted_from" => "Driftwood.Billing"} = Version.names(repo(), "samen")[inspect(Book)]
     end
 
+    test "a build that names another second set than the database recorded is told so" do
+      books()
+      merged!()
+      assert Names.check(repo(), "samen") == :ok
+
+      for {path, value, message} <- [
+            {["merged_from"], "Other.Operator", ~s(merged_from: the build has "Driftwood.Operator", the database recorded "Other.Operator")},
+            {["merged_prefixes", "plan"], "xpp", ~s(merged plan: the build has "dpp", the database recorded "xpp")}
+          ] do
+        q("UPDATE samen_schema_version SET sch_names = jsonb_set(sch_names, $1, to_jsonb($2::text))", [[inspect(Book) | path], value])
+        assert {:error, {:names, %{problems: problems}}} = Names.check(repo(), "samen")
+        assert Enum.any?(problems, &(&1 =~ message))
+      end
+    end
+
     test "a column of the operator's own comes along with its values and its default; the app's own index is named before it goes" do
       q("ALTER TABLE dpc_customer ADD COLUMN dpc_x_region TEXT DEFAULT 'north'")
       q("CREATE INDEX my_region_idx ON dpc_customer (dpc_x_region)")
@@ -408,6 +423,22 @@ defmodule Samen.Schema.SuiteMergeTest do
       assert q("SELECT dpp_name FROM dpp_plan") == [["Renamed"]]
       assert ids("fbc_customer") == Enum.sort([book.theirs, theirs])
       assert ids("fbs_subscription") == [book.theirs_subscription]
+    end
+
+    test "gives the operator's tables their triggers and privileges again" do
+      q("CREATE FUNCTION my_note() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$")
+      q("CREATE TRIGGER my_note_trg AFTER UPDATE ON dpp_plan FOR EACH ROW EXECUTE FUNCTION my_note()")
+      q("GRANT SELECT, UPDATE ON dpp_plan TO PUBLIC")
+      Application.put_env(:samen_core, :schema_extras, %{"dpp_plan" => ["my_note_trg"]})
+      privileges = fn -> q("SELECT grantee, privilege_type FROM information_schema.table_privileges WHERE table_name = 'dpp_plan' ORDER BY 1, 2") end
+      books()
+      {before, granted} = {all(), privileges.()}
+      assert ["PUBLIC", "UPDATE"] in granted
+
+      merged!()
+      back()
+      same!(before)
+      assert privileges.() == granted
     end
 
     test "uses the organisation the merge recorded, whatever the config says by then" do
