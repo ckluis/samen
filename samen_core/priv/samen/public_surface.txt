@@ -1194,6 +1194,7 @@ flag samen.verify.read_scope --max-sanctioned
 flag samen.verify.read_scope --max-sanctioned-raw
 flag samen.verify.read_scope --max-sanctioned-writes
 flag samen.verify.read_scope --source-dirs
+flag samen.verify.resources --role-floors
 flag samen.verify.same_org_fk --domain
 flag samen.verify.signals_no_pii --domain
 flag samen.verify.tnt_boundary --domain

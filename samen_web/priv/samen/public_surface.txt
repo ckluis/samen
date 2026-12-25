@@ -24,6 +24,8 @@ config samen_web Samen.Web.Webhook
 function Samen.Scopes.Chat.Attachments.load/3
 function Samen.Scopes.Chat.Attachments.upload/2
 function Samen.Scopes.Chat.Attachments.upload/3
+function Samen.Scopes.Chat.OpenThread.message/0
+function Samen.Scopes.Chat.OpenThread.refused?/1
 function Samen.Scopes.Chat.Search.query/3
 function Samen.Scopes.Chat.Search.query/4
 function Samen.UI.Board.board/1
@@ -1070,6 +1072,7 @@ module Mix.Tasks.SamenWeb.TestSetup
 module Samen.Scopes.Chat
 module Samen.Scopes.Chat.Attachments
 module Samen.Scopes.Chat.Blueprint
+module Samen.Scopes.Chat.OpenThread
 module Samen.Scopes.Chat.Search
 module Samen.Scopes.Chat.Search.Hit
 module Samen.UI
