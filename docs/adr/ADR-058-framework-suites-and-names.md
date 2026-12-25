@@ -191,6 +191,8 @@ set of tables goes into the first (`Samen.Schema.SuiteMerge`); the rows of the a
   organisation in the other set, or a value both sets have where the table allows one. Whose row it is, is the operator's knowledge.
 - **The database's record keeps the DDL of the tables that went**, so `down` makes them again as they were and gives them every row the
   operator organisation has by then, those written since included.
+- **An API key keeps its scope.** A family is the name of one former domain, that of the set whose tables stayed. A scope with the name of the other opens what else goes by that name, and
+  `Samen.Scope.ApiKeyReach` lists such keys with what they open. No key is given more or less by the move.
 
 Billing is the first (`Samen.Schema.V04`). What it needed beside the move:
 
