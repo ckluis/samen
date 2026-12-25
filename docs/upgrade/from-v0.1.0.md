@@ -3974,6 +3974,25 @@ Why: a fix or a new field of these resources then reaches the app with the relea
 skipped: nothing changes.
 (CHANGELOG: "Added: Crm, SalesOps, Marketing, Outreach and Mailbox as domains of the framework")
 
+### D95. The API answers 404 for a suite you switch off
+
+**When this applies.** Your app has an API endpoint of its own (`lib/my_app_web/api/endpoint.ex`). Do it whether or not a suite is off: while everything is
+on the line does nothing.
+
+1. In the endpoint, put the plug between the one that reads the key and the ones that look at the query:
+
+   ```elixir
+   plug(MyAppWeb.Api.KeyAuthPlug)
+   plug(Samen.Api.SuiteGate, router: MyAppWeb.Api.Router)
+   ```
+
+2. Write the committed description again when a suite is off: `mix samen.verify.openapi --router MyAppWeb.Api.Router --version v1 --update`. The routes of that suite leave the file.
+3. A page of your own that is about a suite follows its switch when you say so: `on_mount {Samen.Web.SuiteGate, :crm}` in its `live_session`, or
+   `plug Samen.Web.SuiteGate, :crm` for a controller. The framework's pages, menus, files and search follow it by themselves.
+
+Which suites are off is one line, `config :samen_core, Samen.Suites, off: [:chat]`, and `mix samen.suites --plan off chat` says before what stops.
+If skipped: a request for a suite that is off is refused with 403 instead. (CHANGELOG: "Added: a suite can be switched off")
+
 ## E. Test changes
 
 ### E1. Fixtures need active memberships
@@ -4340,6 +4359,9 @@ D90 (the records every app keeps) comes from the build, not from the upgrade tes
 D91 (the scopes of sales) comes from the build, not from the upgrade test: the `samen_core` tests `test/schema/sales_suites_move_test.exs` and
 `test/schema/suites_v07_test.exs`, which run the step on the tables of an app of that time, and the step on driftwood, pawchart, demo and the test
 host of samen_web.
+
+D95 (the API and a suite that is off): demo, driftwood and pawchart have the plug, `demo/test/suites_off_test.exs` asks an API for a suite that is off, and the
+rehearsal adds the plug to its first app and reads the plan for Billing.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

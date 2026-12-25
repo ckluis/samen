@@ -70,6 +70,17 @@ defmodule Demo.AnalyticsCaptureTest do
       assert hd(rows).org_id == org_id
     end
 
+    test "while Analytics is off (Samen.Suites) nothing is written; CONTROL: on, it is" do
+      org_id = Ash.UUID.generate()
+      track = fn -> Analytics.track(%{org_id: org_id, event_name: "record.created", props: %{"resource" => "crm.contact"}}) end
+      on_exit(fn -> Application.delete_env(:samen_core, Samen.Suites) end)
+      Application.put_env(:samen_core, Samen.Suites, off: [:analytics])
+      assert track.() == {:ok, :dropped}
+      assert events(org_id) == []
+      Application.delete_env(:samen_core, Samen.Suites)
+      assert {:ok, %ProductEvent{}} = track.()
+    end
+
     test "a subject_id is pseudonymized to actor_ref (never stored raw)" do
       org_id = Ash.UUID.generate()
       subject_id = Ash.UUID.generate()

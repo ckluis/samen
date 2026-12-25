@@ -111,7 +111,7 @@ defmodule Samen.Web.Operator.AccountDetailLive do
               Deliverability →
             </a>
             <a
-              :if={@account_id}
+              :if={@account_id && Samen.Suites.on?(:automation)}
               href={"/operator/automation/#{@account_id}"}
               id="account-automation-health-link"
               style="font-size:12px;color:#3B4CCA;margin-right:14px"

@@ -59,12 +59,15 @@ defmodule Samen.Web.ObjectRef.Catalog do
          :error <- own(Names.roots(ns), scope, resource),
          {:ok, module} <- Names.resolve_key(scope, resource),
          true <- catalogued_resource?(module) do
-      {:ok, module}
+      in_use(module)
     else
-      {:ok, module} -> {:ok, module}
+      {:ok, module} -> in_use(module)
       _ -> {:error, :unknown_key}
     end
   end
+
+  # a reference into a suite that is off names nothing (`Samen.Suites`)
+  defp in_use(module), do: if(Samen.Suites.on?(module), do: {:ok, module}, else: {:error, :unknown_key})
 
   # -- private -----------------------------------------------------------------
 

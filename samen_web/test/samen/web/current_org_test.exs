@@ -424,6 +424,17 @@ defmodule Samen.Web.CurrentOrgTest do
     assert CurrentOrg.list_orgs(mount) == []
   end
 
+  test "list_orgs_result/1: a module mounted on the operator's plane (a desk chat) lists the organisations its label names, and without one it has none" do
+    seed = OpSeeds.seed_all(tenants: 1)
+    desk = fn labels -> Mount.new(:chat, Samen.Scopes.Crm, Samen.WebTest.Repo, plane: Samen.Web.Plane.operator("op", nil), labels: Map.put(labels, :operator_org_id, seed.operator_org_id)) end
+
+    assert {:ok, []} = CurrentOrg.list_orgs_result(desk.(%{}))
+    org = Ash.UUID.generate()
+    assert {:ok, [{^org, "Acme"}]} = CurrentOrg.list_orgs_result(desk.(%{org_directory: {__MODULE__, :named, [org]}}))
+  end
+
+  def named(org), do: [{org, "Acme"}]
+
   test "list_orgs_result/1: an aggregate mount whose namespace holds no Org is misconfigured: it answers unavailable, not an empty directory" do
     seed = OpSeeds.seed_all(tenants: 1)
 

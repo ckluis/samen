@@ -1,0 +1,235 @@
+defmodule Samen.Web.SuiteGateTest do
+  @moduledoc """
+  The pages of a suite that is off (ADR-059 §8, `Samen.Web.SuiteGate`), over the real router that mounts every module
+  (`Samen.WebTest.AccountFooterRouter`), with the sign-in armed: they answer 404 signed in and signed out, every other page answers as
+  before, and nothing links to one that is gone.
+  """
+  use Samen.WebTest.DataCase, async: false
+
+  import Phoenix.ConnTest
+  import Phoenix.LiveViewTest, only: [render_component: 2]
+
+  alias Samen.Suites
+  alias Samen.Web.{Mount, SuiteGate}
+  alias Samen.WebTest.SecurityHost
+  alias Samen.WebTest.SpineAccounts, as: Accounts
+
+  @endpoint Samen.WebTest.AccountFooterEndpoint
+  @router Samen.WebTest.AccountFooterRouter
+
+  # The pages of the framework that are of no suite: they are there whatever is off.
+  @of_no_suite [
+    Samen.Web.AI.AgentLive,
+    Samen.Web.AI.AnalyticsLive,
+    Samen.Web.AI.SearchLive,
+    Samen.Web.AI.VerbsLive,
+    Samen.Web.Auth.ConfirmCodeLive,
+    Samen.Web.Auth.ConfirmLive,
+    Samen.Web.Auth.InviteAcceptLive,
+    Samen.Web.Auth.LoginLive,
+    Samen.Web.Auth.RegistrationLive,
+    Samen.Web.Auth.ResetLive,
+    Samen.Web.Auth.ResetRequestLive,
+    Samen.Web.Auth.TotpChallengeLive,
+    Samen.Web.Auth.TotpEnrollLive,
+    # what the organisation pays the app's company
+    Samen.Web.Billing.PlanLive,
+    # the resource in the address decides (`Samen.Web.Csv.resolve_resource/2`)
+    Samen.Web.Csv.ImportLive,
+    Samen.Web.Files.PreviewLive,
+    Samen.Web.Files.UploadLive,
+    Samen.Web.Flags.SettingsLive,
+    Samen.Web.Home.HomeLive,
+    Samen.Web.Notifications.InboxLive,
+    Samen.Web.Notifications.PreferencesLive,
+    Samen.Web.Onboarding.WizardLive,
+    Samen.Web.Operator.AccountDetailLive,
+    Samen.Web.Operator.AccountsLive,
+    Samen.Web.Operator.ActivityLive,
+    Samen.Web.Operator.AgentHealthLive,
+    Samen.Web.Operator.AggregateLive,
+    Samen.Web.Operator.DataMapLive,
+    Samen.Web.Operator.DeliverabilityLive,
+    # the operator organisation's own desk and book
+    Samen.Web.Operator.DeskDetailLive,
+    Samen.Web.Operator.DeskLive,
+    Samen.Web.Operator.FlagAdminLive,
+    Samen.Web.Operator.FleetDetailLive,
+    Samen.Web.Operator.FleetDirectivesLive,
+    Samen.Web.Operator.FleetLive,
+    Samen.Web.Operator.FleetRegisterLive,
+    Samen.Web.Operator.FleetResolveLive,
+    Samen.Web.Operator.PlatformBillingLive,
+    Samen.Web.Operator.RecordsLive,
+    Samen.Web.Operator.RevenueLive,
+    Samen.Web.Operator.WebhookDlqLive,
+    # the resource of the mount decides (`Samen.Web.SuiteGate.page!/2`)
+    Samen.Web.Records.IndexLive,
+    Samen.Web.Replay.IndexLive,
+    Samen.Web.Replay.PlayerLive,
+    Samen.Web.Search.SearchLive,
+    Samen.Web.Settings.ApiKeysLive,
+    Samen.Web.Settings.InvitationsLive,
+    Samen.Web.Settings.MembersLive,
+    Samen.Web.Settings.PasswordLive,
+    Samen.Web.Settings.PrivacyErasuresLive,
+    Samen.Web.Settings.PrivacyLive,
+    Samen.Web.Settings.PrivacyRecordLive,
+    Samen.Web.Settings.ProfileLive,
+    Samen.Web.Settings.RevealApprovalsLive,
+    Samen.Web.Settings.SecurityLive,
+    # the survey link of the operator's own desk goes on; the token decides (`Samen.Scopes.Support.CsatSurvey`)
+    Samen.Web.Support.CsatRespondLive,
+    Samen.Web.UIKitLive
+  ]
+
+  setup do
+    armed = Application.get_env(SecurityHost.otp_app(), :auth_required?)
+    delivery = Application.get_env(:samen_core, :delivery_env)
+    Application.put_env(:samen_core, :delivery_env, :test)
+    SecurityHost.arm!()
+
+    on_exit(fn ->
+      on!()
+      restore(SecurityHost.otp_app(), :auth_required?, armed)
+      restore(:samen_core, :delivery_env, delivery)
+    end)
+  end
+
+  defp restore(app, key, nil), do: Application.delete_env(app, key)
+  defp restore(app, key, value), do: Application.put_env(app, key, value)
+  defp off!(ids), do: Application.put_env(:samen_core, Suites, off: ids)
+  defp on!, do: Application.delete_env(:samen_core, Suites)
+
+  defp signed_in do
+    account = Accounts.register!()
+    scope = %Samen.Scope{actor: %{id: account.user.id, org_id: account.org.id, role: :owner, verified?: true, kind: :tenant, plane: :tenant}}
+    {:ok, _org} = Samen.Web.Onboarding.complete!(Mount.new(:settings, Samen.WebTest.Operator, Samen.WebTest.Repo), scope, account.org.id)
+    conn = build_conn() |> get("/login")
+    [_, token] = Regex.run(~r/name="_csrf_token" value="([^"]+)"/, conn.resp_body) || Regex.run(~r/name="csrf-token" content="([^"]+)"/, conn.resp_body)
+    conn = conn |> recycle() |> post("/login", %{"_csrf_token" => token, "login" => %{"email" => account.email, "password" => Accounts.password()}})
+    assert redirected_to(conn)
+    {recycle(conn), account.org.id}
+  end
+
+  # every page of the router, with an id that names nothing in the place of a parameter
+  defp pages do
+    for %{verb: :get, path: path, metadata: %{phoenix_live_view: {view, _, _, _}}} <- Phoenix.Router.routes(@router), do: {String.replace(path, ~r/:\w+/, Ash.UUID.generate()), view}
+  end
+
+  defp status(conn, path) do
+    get(conn, path).status
+  rescue
+    e -> Plug.Exception.status(e)
+  end
+
+  test "every page of the framework is of the suites named for it, or of none" do
+    {:ok, modules} = :application.get_key(:samen_web, :modules)
+    pages = for module <- modules, String.starts_with?(inspect(module), "Samen.Web."), Code.ensure_loaded?(module), function_exported?(module, :__live__, 0), do: module
+    {gated, others} = Enum.split_with(pages, &(SuiteGate.suites(&1) != []))
+    assert Enum.sort(others) == Enum.sort(@of_no_suite)
+    assert length(gated) > 35
+    assert gated |> Enum.flat_map(&SuiteGate.suites/1) |> Enum.uniq() |> Kernel.--(Suites.ids()) == []
+  end
+
+  test "RED: the pages of a suite that is off answer 404, signed in and signed out; CONTROL: on, they are pages and a redirect to the sign-in" do
+    {conn, org} = signed_in()
+    of = Enum.group_by(for({path, view} <- pages(), id <- SuiteGate.suites(view), do: {id, path}), &elem(&1, 0), &elem(&1, 1))
+    assert Enum.sort(Map.keys(of)) == ~w(analytics automation billing chat cms crm mailbox marketing outreach support work)a
+
+    for {_id, paths} <- of, path <- paths do
+      assert status(conn, "#{path}?org=#{org}") == 200, "#{path} is no page while everything is on"
+      assert status(build_conn(), "#{path}?org=#{org}") == 302
+    end
+
+    for {id, paths} <- of do
+      off!([id])
+
+      for path <- paths do
+        assert status(conn, "#{path}?org=#{org}") == 404, "#{path} is there while #{id} is off"
+        assert status(build_conn(), "#{path}?org=#{org}") == 404, "#{path} tells somebody who is not signed in that it exists"
+      end
+    end
+  end
+
+  test "with every suite off the other pages are there, and none links to a page that is gone" do
+    {conn, org} = signed_in()
+    gone = fn path -> match?(%{phoenix_live_view: {view, _, _, _}} when view != nil, Phoenix.Router.route_info(@router, "GET", path, "")) end
+    {of_a_suite, others} = Enum.split_with(pages(), fn {_path, view} -> SuiteGate.suites(view) != [] end)
+    before = Map.new(others, fn {path, _view} -> {path, status(conn, "#{path}?org=#{org}")} end)
+    linked = fn path -> conn |> get("#{path}?org=#{org}") |> Map.fetch!(:resp_body) |> then(&Regex.scan(~r/href="(\/[^"?#]*)/, &1, capture: :all_but_first)) |> List.flatten() |> Enum.uniq() end
+    views = fn paths -> for path <- paths, gone.(path), %{phoenix_live_view: {view, _, _, _}} = Phoenix.Router.route_info(@router, "GET", path, ""), do: view end
+
+    # CONTROL: the home page links to them while they are on
+    assert Enum.count(views.(linked.("/home")), &(SuiteGate.suites(&1) != [])) > 5
+    off!(Suites.ids())
+
+    for {path, 200} <- before do
+      assert status(conn, "#{path}?org=#{org}") == 200, "#{path} is gone, and it is of no suite"
+      assert Enum.reject(views.(linked.(path)), &SuiteGate.on?/1) == [], "#{path} links to a page that is off"
+    end
+
+    for {path, _view} <- of_a_suite, do: assert(status(conn, path) == 404)
+  end
+
+  test "the menu shows a page of another suite under its group, and no group that is empty, also when the app names the groups" do
+    menu = fn -> render_component(&Samen.UI.module_nav/1, org_id: "o", surfaces: [:crm, :billing, :support, :marketing, :settings, :automation]) end
+    on = menu.()
+    for word <- ~w(Companies Mailbox Sequences Invoices Tickets Leads Automation), do: assert(on =~ word)
+
+    off!([:crm, :outreach, :sales_ops])
+    crm = menu.()
+    assert crm =~ "/crm/mailbox"
+    for path <- ~w(/crm/companies /crm/sequences /marketing/leads), do: refute(crm =~ path)
+    assert crm =~ "/marketing/campaigns"
+
+    off!([:support])
+    assert menu.() =~ "/support/kb"
+    refute menu.() =~ "/support?org"
+
+    off!(Suites.ids())
+    html = menu.()
+    assert Regex.scan(~r/class="grp">([^<]+)/, html, capture: :all_but_first) == [["Workspace"]]
+    assert html =~ "/settings"
+    on!()
+    assert menu.() == on
+  end
+
+  test "a page of the app asks with the hook or the plug; an unknown suite is refused when it is written" do
+    socket = %Phoenix.LiveView.Socket{}
+    assert SuiteGate.on_mount(:crm, %{}, %{}, socket) == {:cont, socket}
+    assert SuiteGate.call(:conn, SuiteGate.init(:crm)) == :conn
+    off!([:crm])
+    assert %{plug_status: 404} = error = assert_raise(SuiteGate.Off, fn -> SuiteGate.on_mount(:crm, %{}, %{}, socket) end)
+    assert Exception.message(error) =~ ":crm, which is switched off"
+    assert_raise SuiteGate.Off, fn -> SuiteGate.call(:conn, :crm) end
+    assert SuiteGate.call(:conn, :billing) == :conn
+
+    for id <- [:crn, :identity], do: assert_raise(ArgumentError, ~r/no suite #{inspect(id)} that can be off/, fn -> SuiteGate.init(id) end)
+  end
+
+  test "RED: the calendar feed is 404 while Calendar is off, whoever asks; CONTROL: on, it answers for itself" do
+    mount = Mount.new(:ics, Samen.Scopes.Calendar, Samen.WebTest.Repo)
+    feed = fn -> build_conn() |> Plug.Test.init_test_session(%{}) |> Plug.Conn.assign(:samen_mount, mount) |> Samen.Web.Ics.ExportController.export(%{}) end
+    assert %{status: status} = feed.()
+    assert is_integer(status)
+    off!([:calendar])
+    assert_raise SuiteGate.Off, feed
+  end
+
+  test "the console links to nothing of Analytics or Automation while they are off" do
+    links = fn -> render_component(&Samen.Web.Operator.Live.operator_sidebar/1, mount: Mount.new(:operator, Samen.WebTest.Operator, Samen.WebTest.Repo), active: :accounts) end
+    assert links.() =~ "/operator/analytics"
+    off!([:analytics])
+    refute links.() =~ "/operator/analytics"
+    assert links.() =~ "/operator/revenue"
+  end
+
+  test "the AI pages of a suite that is off are not in the tabs; the text verbs and the search are" do
+    tabs = fn -> render_component(&Samen.Web.AI.Components.ai_tabs/1, active: :verbs) end
+    assert tabs.() =~ "/ai/crm"
+    off!([:crm, :support, :outreach, :sales_ops])
+    refute tabs.() =~ ~r{/ai/(crm|support)"}
+    assert tabs.() =~ "/ai/search"
+  end
+end

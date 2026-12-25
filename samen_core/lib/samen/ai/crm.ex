@@ -23,6 +23,8 @@ defmodule Samen.AI.Crm do
   never request that (no `:grant`/`:grant_egress?` is threaded here), so CRM AI egress is
   masked-by-default, full stop.
 
+  While CRM is off (`Samen.Suites`) all four answer `{:error, :suite_off}`, and no provider is called.
+
   ## The four D6 surfaces (ADR-043 §6.4: "timeline summary, sequence drafts, inbound
   classify, next-step recommendations")
 
@@ -72,7 +74,7 @@ defmodule Samen.AI.Crm do
   @spec classify_inbound(term(), String.t(), keyword()) ::
           {:ok, Samen.AI.Completion.t()} | {:error, term()}
   def classify_inbound(scope, input, opts \\ []) when is_binary(input),
-    do: Verbs.run(:classify, scope, input, opts)
+    do: if(Samen.Suites.on?(:crm), do: Verbs.run(:classify, scope, input, opts), else: {:error, :suite_off})
 
   @doc "Recommend the next step for a CRM object (masked-path, org-scoped)."
   @spec recommend_next_step(term(), module(), String.t(), keyword()) ::
@@ -111,10 +113,14 @@ defmodule Samen.AI.Crm do
   # --- grounding (masked, org-scoped) -----------------------------------------------------
 
   defp ground_and_run(verb, scope, resource, id, input, opts) do
-    with {:ok, org} <- org_id(scope),
+    with {:on, true} <- {:on, Samen.Suites.on?(:crm)},
+         {:ok, org} <- org_id(scope),
          {:ok, records} <- read_source(org, resource, id, opts) do
       verb_opts = [bindings: [{records, resource}]] ++ Keyword.drop(opts, [:bindings, :input])
       Verbs.run(verb, scope, input, verb_opts)
+    else
+      {:on, false} -> {:error, :suite_off}
+      error -> error
     end
   end
 

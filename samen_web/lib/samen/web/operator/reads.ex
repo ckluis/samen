@@ -963,8 +963,8 @@ defmodule Samen.Web.Operator.Reads do
   # events yet": it raises into the caller's `Guard.run`, so the account list says it could not load
   # rather than scoring every account's activity factor as `:unknown`.
   defp activity_by_account(now) do
-    case Samen.Analytics.product_event_resource() do
-      nil -> %{}
+    case Samen.Suites.on?(:analytics) && Samen.Analytics.product_event_resource() do
+      none when none in [nil, false] -> %{}
       resource -> latest_activity_days(resource, now)
     end
   end

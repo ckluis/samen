@@ -84,6 +84,7 @@ function Samen.UI.Overlay.search_box/1
 function Samen.UI.Routes.for/1
 function Samen.UI.Routes.path/2
 function Samen.UI.Routes.record_screens/1
+function Samen.UI.Routes.shown/1
 function Samen.UI.Shell.app_shell/1
 function Samen.UI.Shell.button/1
 function Samen.UI.State.connection_banner/1
@@ -914,6 +915,9 @@ function Samen.Web.Settings.Reads.user_scope/3
 function Samen.Web.Settings.Reads.user_scope/4
 function Samen.Web.SignedInEvent.signed_in/2
 function Samen.Web.SignedInEvent.switched/3
+function Samen.Web.SuiteGate.gate!/1
+function Samen.Web.SuiteGate.on?/1
+function Samen.Web.SuiteGate.on_mount/4
 function Samen.Web.Support.KbReads.articles/2
 function Samen.Web.Support.KbReads.articles_result/2
 function Samen.Web.Support.KbReads.get_article_result/3
@@ -1273,6 +1277,8 @@ module Samen.Web.Settings.Reads
 module Samen.Web.Settings.RevealApprovalsLive
 module Samen.Web.Settings.SecurityLive
 module Samen.Web.SignedInEvent
+module Samen.Web.SuiteGate
+module Samen.Web.SuiteGate.Off
 module Samen.Web.Support.CsatRespondLive
 module Samen.Web.Support.KbLive
 module Samen.Web.Support.KbReads

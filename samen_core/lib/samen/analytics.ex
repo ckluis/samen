@@ -63,6 +63,8 @@ defmodule Samen.Analytics do
   An app that lists the framework's own domain (`Samen.Scopes.Analytics`, ADR-058) needs no such line: its ledger is the suite's, and
   a line that names the app's former module means the same table.
 
+  While Analytics is off (`Samen.Suites`) `track/1` answers `{:ok, :dropped}` and writes nothing.
+
   Without either, `track/1` is INERT (`{:ok, :dropped}`) — sources are quiet until the
   host mounts the Analytics scope, by design (the notifications-engine posture). This
   is also the `config :samen_core, Samen.FeatureFlags, emit: {Samen.Analytics, :track}`
@@ -232,7 +234,10 @@ defmodule Samen.Analytics do
   # ---------------------------------------------------------------------------
 
   defp write(org_id, name, props, entity_ref, request) do
-    case product_event_resource() do
+    case if(Samen.Suites.on?(:analytics), do: product_event_resource(), else: :off) do
+      :off ->
+        {:ok, :dropped}
+
       nil ->
         # Unwired — inert until the host mounts the Analytics scope (by design).
         Logger.debug(

@@ -11,6 +11,49 @@ defmodule Driftwood.SuitesOffTest do
   alias Samen.Scopes.{Billing, Support}
 
   @endpoint DriftwoodWeb.Endpoint
+
+  defmodule StandIn do
+    @moduledoc "Stands in for a suite with an API of its own: its scope family."
+    use Ash.Domain, validate_config_inclusion?: false, extensions: [AshJsonApi.Domain]
+
+    resources do
+      resource(Driftwood.SuitesOffTest.StandIn.Post)
+    end
+
+    def __samen_suite_id__, do: :cms
+    def samen_api_family, do: "standin"
+  end
+
+  defmodule StandIn.Post do
+    @moduledoc "Its one type."
+    use Ash.Resource, domain: Driftwood.SuitesOffTest.StandIn, data_layer: Ash.DataLayer.Ets, authorizers: [Ash.Policy.Authorizer], extensions: [AshJsonApi.Resource]
+
+    json_api do
+      derive_filter?(false)
+      type("standin_post")
+      show_fields([:id])
+
+      routes do
+        base("/standin")
+        index(:read)
+      end
+    end
+
+    attributes do
+      uuid_primary_key(:id)
+    end
+
+    actions do
+      defaults([:read])
+    end
+
+    policies do
+      policy always() do
+        authorize_if(always())
+      end
+    end
+  end
+
   @operator Application.compile_env!(:driftwood, :operator_org_id)
   @person "0f000000-0000-4000-8000-0000000000b1"
 
@@ -58,6 +101,85 @@ defmodule Driftwood.SuitesOffTest do
       off!(ids)
       for path <- pages, do: assert(page(path) == before[path], "#{path} is another page while #{inspect(ids)} is off")
     end
+  end
+
+  # the pages of a tenant that need no id in their address, with their view
+  defp tenant_pages do
+    for %{verb: :get, path: path, metadata: %{phoenix_live_view: {view, _, _, _}}} <- DriftwoodWeb.Router.__routes__(),
+        not String.starts_with?(path, "/operator"), not String.contains?(path, ":"), do: {path, view}
+  end
+
+  defp status(conn, path) do
+    get(conn, path).status
+  rescue
+    error -> Plug.Exception.status(error)
+  end
+
+  test "RED: the tenant pages of a suite that is off answer 404, signed in or not; CONTROL: every other page answers as before" do
+    signed_in = fn -> init_test_session(build_conn(), %{"samen_current_user" => @person}) end
+    pages = tenant_pages()
+    answers = fn conn -> Map.new(pages, fn {path, _view} -> {path, status(conn.(), path)} end) end
+    {before, before_out} = {answers.(signed_in), answers.(&build_conn/0)}
+    refute 404 in Map.values(before)
+
+    for {ids, some} <- [{[:billing], "/billing"}, {[:support], "/support"}, {[:billing, :support, :marketing, :chat], "/chat"}] do
+      off!(ids)
+      gone = for {path, view} <- pages, not Samen.Web.SuiteGate.on?(view), do: path
+      assert some in gone
+      for {who, was} <- [{signed_in, before}, {&build_conn/0, before_out}], {path, answer} <- answers.(who), do: assert(answer == if(path in gone, do: 404, else: was[path]), "#{path} answers #{answer}")
+    end
+  end
+
+  test "RED: a page of the operator's console about Analytics or Automation answers 404 while that suite is off; CONTROL: on, and the other one, they are there" do
+    answer = fn path -> build_conn() |> init_test_session(%{"samen_current_user" => @person}) |> status(path) end
+    pages = [analytics: "/operator/analytics", automation: "/operator/automation/#{Ash.UUID.generate()}"]
+    for {id, path} <- pages do
+      off!(Keyword.keys(pages) -- [id])
+      assert answer.(path) == 200
+      off!([id])
+      assert answer.(path) == 404
+    end
+  end
+
+  test "RED: files, references and the scopes of a new API key do not know a suite that is off; CONTROL: on, and another suite, they do" do
+    mount = fn kind, namespace -> Samen.Web.Mount.new(kind, namespace, Repo) end
+    csv = fn namespace, name -> Samen.Web.Csv.resolve_resource(mount.(:csv, namespace), name) end
+    ref = fn resource -> Samen.Web.ObjectRef.Catalog.resource_for(mount.(:chat, Driftwood.Chat), Samen.Web.ObjectRef.Catalog.key_for(resource)) end
+    org = Ash.UUID.generate()
+    before = Application.fetch_env!(:driftwood, :ash_domains)
+    on_exit(fn -> Application.put_env(:driftwood, :ash_domains, before) end)
+    Application.put_env(:driftwood, :ash_domains, [StandIn | before])
+
+    # the scopes are checked before anything else of the key
+    key = fn ->
+      Samen.Web.Settings.ApiKeys.mint(mount.(:settings, Driftwood.Operator), %Samen.Scope{actor: actor(org)}, membership_id: Ash.UUID.generate(), minter_role: :viewer, scopes: %{"standin" => [:write]})
+    end
+
+    assert {:ok, Billing.Invoice} = csv.(Driftwood.Billing, "invoice")
+    assert {:ok, Support.Ticket} = ref.(Support.Ticket)
+    assert key.() == {:error, :no_scopes}
+
+    off!([:billing, :support, :cms])
+    assert csv.(Driftwood.Billing, "invoice") == {:error, :unknown_resource}
+    assert ref.(Support.Ticket) == {:error, :unknown_key}
+    assert {:error, {:invalid_scopes, _}} = key.()
+
+    off!([:chat])
+    assert {:ok, _} = csv.(Driftwood.Billing, "invoice")
+    assert {:ok, _} = ref.(Support.Ticket)
+    assert key.() == {:error, :no_scopes}
+  end
+
+  test "the operator's desk chat finds the organisations and shows none of them without a session, and no read of it fails" do
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        page = page("/operator/desk-chat")
+        assert page =~ "Blue Ridge Logistics"
+        assert page =~ "no active impersonation session for this tenant"
+        refute page =~ "No tenant accounts yet"
+      end)
+
+    refute log =~ "read failed"
   end
 
   test "RED: an organisation is refused its own tickets while Support is off, the operator's desk goes on; CONTROL: on again, the ticket is as it was" do

@@ -48,6 +48,7 @@ defmodule Samen.Scope.ApiKeyReach do
     keys
     |> Ash.Query.filter(is_nil(revoked_at) and (is_nil(expires_at) or expires_at > ^now))
     |> Ash.Query.select([:id, :org_id, :plane, :scopes])
+    # authz-scope: an operator command over the keys of every organisation; it prints ids and scope names, nothing else
     |> Ash.read!(authorize?: false)
   end
 

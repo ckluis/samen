@@ -20,6 +20,7 @@ defmodule Samen.Web.Records.RecordsController do
   alias Samen.Web.TenantActor
 
   def create(%{assigns: %{samen_mount: %Mount{} = mount}} = conn, params) do
+    Samen.Web.SuiteGate.records!(mount)
     session = get_session(conn)
     org_id = CurrentOrg.resolve(mount, params, session)
     path = Mount.label(mount, :records_path, "/records")

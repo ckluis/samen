@@ -33,17 +33,18 @@ defmodule Samen.Suites.UnauthorizedCallsTest do
   end
 
   test "RED: a call that is missing, one too many, one that is gone and a wrong answer are each said" do
+    sources = UnauthorizedCalls.sources(@root)
     rows = UnauthorizedCalls.listed()
     [closed | _] = Enum.filter(rows, &(&1.when_off == "closed" and &1.calls == 1))
     others = rows -- [closed]
-    said = fn row -> UnauthorizedCalls.problems(@root, [row | others]) end
+    said = fn row -> UnauthorizedCalls.problems(sources, [row | others]) end
 
-    assert [missing] = UnauthorizedCalls.problems(@root, others)
+    assert [missing] = UnauthorizedCalls.problems(sources, others)
     assert missing =~ "#{closed.file} #{closed.function} has 1 call(s) with `authorize?: false`, the list says nothing"
     assert [two] = said.(%{closed | calls: 2})
     assert two =~ "the list says 2"
     assert Enum.any?(said.(%{closed | function: "nobody/9"}), &(&1 =~ "nobody/9 is listed and has no such call"))
-    assert [twice] = UnauthorizedCalls.problems(@root, [closed | rows])
+    assert [twice] = UnauthorizedCalls.problems(sources, [closed | rows])
     assert twice =~ "is listed twice"
 
     for {wrong, words} <- [
@@ -52,14 +53,18 @@ defmodule Samen.Suites.UnauthorizedCallsTest do
           {%{by: "Samen.Nothing"}, "there is no module Samen.Nothing"},
           {%{when_off: "asks"}, "does not ask Samen.Suites"},
           {%{when_off: "open", by: ""}, "does not say why"},
-          {%{when_off: "wire", by: "Samen.Billing.ManualEntry"}, "asks Samen.Suites now"}
+          {%{when_off: "wire", by: "Samen.Billing.ManualEntry", part: "S5.3"}, "asks Samen.Suites now"},
+          {%{when_off: "wire"}, "does not name the part"},
+          {%{when_off: "wire", part: "later"}, "does not name the part"},
+          {%{part: "S5.3"}, "so no part is to come"}
         ] do
       assert [problem] = said.(Map.merge(closed, wrong))
       assert problem =~ words
     end
   end
 
-  test "the suites with a call that nothing stops yet are named: they are not complete" do
-    assert UnauthorizedCalls.incomplete() == ~w(analytics any automation billing chat crm mailbox marketing outreach support)
+  test "the suites with a call that nothing stops yet are named, and every such call is of Automation" do
+    assert Enum.all?(UnauthorizedCalls.listed(), &(&1.when_off != "wire" or &1.file =~ "/automation"))
+    assert UnauthorizedCalls.incomplete() == ~w(any automation mailbox outreach)
   end
 end

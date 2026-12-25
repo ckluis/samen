@@ -491,6 +491,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
   def reason_text(:subscriber_removed), do: "removed from the subscribers"
   def reason_text(:provider_error), do: "refused by the mail provider or without an answer from it; not repeated"
   def reason_text(:address_unreadable), do: "with an address that could not be read"
+  def reason_text(:suite_off), do: "not sent: Marketing was switched off"
   def reason_text(:interrupted), do: "interrupted at the mail provider, so nobody knows whether they arrived; not repeated"
   def reason_text(_reason), do: "for another reason"
 

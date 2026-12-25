@@ -683,6 +683,11 @@ defmodule Samen.Web.CRMAccountHealthTest do
     assert snap.subscription_status == :active
     assert snap.support_available? == false
     assert snap.open_tickets == nil
+
+    # while Billing is off (Samen.Suites) the company has no customer, and no money is read
+    on_exit(fn -> Application.delete_env(:samen_core, Samen.Suites) end)
+    Application.put_env(:samen_core, Samen.Suites, off: [:billing])
+    assert %{billing_available?: false, billing_customer_id: nil, mrr_cents: nil} = AccountHealth.snapshot_for_company(mount, scope, anchored_company)
   end
 
   test "T160 DOMAIN FALLBACK: no anchor set, but a SINGLE confident domain match resolves that customer" do
