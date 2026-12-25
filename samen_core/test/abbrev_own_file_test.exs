@@ -140,6 +140,17 @@ defmodule Samen.AbbrevOwnFileTest do
       assert_raise RuntimeError, ~r/is not the file of one app/, fn -> Registry.load(mixed) end
     end
 
+    test "a path that depends on the directory of the build is refused with the line to write; CONTROL: the whole path is taken", %{dir: dir} do
+      path = own!(dir, "acme", %{"aso" => "Acme.Sales.Order"})
+      assert Registry.path() == path
+
+      for relative <- [Path.relative_to_cwd(path), "../priv/abbrev_registry.json", "./abbrev_registry.json", "~/abbrev_registry.json"], Path.type(relative) == :relative do
+        configure(:abbrev_registry, relative)
+        error = assert_raise ArgumentError, fn -> Registry.path() end
+        assert error.message =~ inspect(relative) and error.message =~ ~s|config :samen_core, :abbrev_registry, Path.expand("../priv/abbrev_registry.json", __DIR__)|
+      end
+    end
+
     test "no environment variable moves the registry", %{dir: dir} do
       own!(dir, "stray", %{"zqx" => "Stray.Owner"})
       stray = Registry.path()
