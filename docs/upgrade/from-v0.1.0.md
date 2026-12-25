@@ -78,6 +78,7 @@ steps, in order:
 - **D61** Emails of a sequence: sent at most once, to a contact, with a link to unsubscribe — The agent writes the migration, names the contacts, mounts the route and changes the calls and tests; the person applies the migration to the production database before the new release starts, and afterwards decides about the enrollments that wait.
 - **D62** Sequences become workflows — The agent writes the migration, adds the queue and changes the calls and tests; the person applies the migration to the production database before the new release starts, and converts the sequences when no server runs the earlier release any more.
 - **D63** Datasets for evals of AI features — The agent writes the migration, and the evals the person wants; the person applies the migration to the production database with the deploy, and starts and pays for every live run.
+- **D65** A sequence takes contacts while it is active, and closing a conversation is recorded — The agent changes the code and the tests; the person looks at the sequences that are in use and sets their status before the new release starts.
 - **D80** What an organisation pays you stands in your own book — The agent wires the checkout, changes the app's access checks and adds the release function; the person stops the app, reads the dry run on the production database and runs it with `--apply`.
 - **D81** Billing and Support in the framework, once — The agent changes the config, the code and the raw SQL that names the operator's tables, and writes the migration; the person decides whether the app does this step, and applies the migration in step D82.
 - **D82** The day Billing and Support become one — The person runs the read-only dry run against the production database, settles what it lists, stops the app, takes a backup, applies the migration and starts the new release.
@@ -3467,7 +3468,7 @@ Why: a changed prompt or model can make answers worse without a test failing. If
 3. Every actor your code builds itself has a role now, as in step D56: a job, a test or a seed that passes only an `org_id` is refused. The key of an API carries its role already.
 4. When nothing is printed any more, change the line in `ci.sh` to `mix samen.verify.resources --role-floors`. From then on the step fails on such an action.
 5. Chat: a message in a conversation with the status `:closed` is refused, with the sentence "This conversation is closed, so it takes no new messages. Reopen it first." If your code closes
-   conversations, give people a way to set the status back to `:open` with the `:update` action of the thread.
+   conversations, a member opens one again with the button "Reopen" on its page.
 
 Find it: `rg -n 'Samen.Policy.OrgScope|actor: %\{org_id' lib test`
 
@@ -3475,6 +3476,36 @@ Find it: `rg -n 'Samen.Policy.OrgScope|actor: %\{org_id' lib test`
 
 Why: a role in the organisation is what lets a person read or change its records, for your tables as for the framework's. If skipped: your tables keep the policies they have, and the
 step prints what it found. (CHANGELOG: "Changed: an app's own records ask for a role, and a closed conversation takes no messages")
+
+### D65. A sequence takes contacts while it is active, and closing a conversation is recorded
+
+**Operator part.** The agent changes the code and the tests; the person looks at the sequences that are in use and sets their status before the new release starts.
+
+**When this applies.** Your app mounts the Outreach scope (`rg -n 'use Samen.Scopes.Outreach' lib`): steps 1 to 3. Or it mounts Chat (`rg -n 'use Samen.Scopes.Chat' lib`): step 4. There is no
+migration.
+
+1. A contact is enrolled in a sequence with the status `:active` only. A new sequence is a `:draft`, so code, seeds and tests of yours that create one and enroll contacts in it pass
+   `status: :active`: `rg -n ':enroll|Outreach.Sequence' lib test priv`. `:enroll` answers for the others with an error on `sequence_id`, a sentence you can show.
+2. A sequence with the status `:archived` sends no more emails. Its enrollments become `:paused` with the reason `:manual` when their next email is due, and `/crm/sequences` shows them as "Paused
+   (sequence archived)" at once. `:resume` and `:send_again` are refused until the sequence is active again; then a person resumes each enrollment. The enrollments of a draft go on.
+3. **Operator step.** Before the new release starts, list the sequences that are not active and still have open enrollments, and decide for each one. One whose emails should go on becomes
+   active; an archived one that stays so stops:
+
+       select s.<seq>_id, s.<seq>_name, s.<seq>_status, count(*)
+       from <seq>_sequence s join <enr>_enrollment e on e.<enr>_sequence_id = s.<seq>_id
+       where s.<seq>_status <> 'active' and s.<seq>_workflow_id is null and e.<enr>_status in ('active', 'blocked')
+       group by 1, 2, 3;
+
+   `<seq>` and `<enr>` are the abbreviations of the two tables; `priv/abbrev_registry.json` has them.
+4. The page of a conversation has the buttons "Close" and "Reopen" for members. Each change of the status, also by code of yours, writes `conversation_closed` or `conversation_reopened` to the
+   audit chain in the same transaction, so the database needs the audit tables, as it does for archiving a record.
+
+A way back: nothing is stored that the earlier release does not know. It enrolls contacts whatever the status says, and leaves the paused enrollments paused.
+
+**Check.** On `/crm/sequences` the form offers the active sequences and no others.
+
+Why: who gets the emails of a sequence follows what its status says. If skipped: enrolling in a draft or an archived sequence is refused, and the enrollments of an archived one stop at their next
+email. (CHANGELOG: "Changed: a sequence takes contacts while it is active, and a conversation is closed on its page")
 
 ### D70. The framework describes more of its tables
 
@@ -3871,6 +3902,25 @@ Find it: `rg -n 'COPY samen_' Dockerfile`
 
 If skipped: the build stops at `COPY samen_core`, because there is no such directory any more. The release that runs goes on.
 
+### D95. The API answers 404 for a suite you switch off
+
+**When this applies.** Your app has an API endpoint of its own (`lib/my_app_web/api/endpoint.ex`). Do it whether or not a suite is off: while everything is
+on the line does nothing.
+
+1. In the endpoint, put the plug between the one that reads the key and the ones that look at the query:
+
+   ```elixir
+   plug(MyAppWeb.Api.KeyAuthPlug)
+   plug(Samen.Api.SuiteGate, router: MyAppWeb.Api.Router)
+   ```
+
+2. Write the committed description again when a suite is off: `mix samen.verify.openapi --router MyAppWeb.Api.Router --version v1 --update`. The routes of that suite leave the file.
+3. A page of your own that is about a suite follows its switch when you say so: `on_mount {Samen.Web.SuiteGate, :crm}` in its `live_session`, or
+   `plug Samen.Web.SuiteGate, :crm` for a controller. The framework's pages, menus, files and search follow it by themselves.
+
+Which suites are off is one line, `config :samen_core, Samen.Suites, off: [:chat]`, and `mix samen.suites --plan off chat` says before what stops.
+If skipped: a request for a suite that is off is refused with 403 instead. (CHANGELOG: "Added: a suite can be switched off")
+
 ## E. Test changes
 
 ### E1. Fixtures need active memberships
@@ -4221,6 +4271,8 @@ D63 (datasets for evals) comes from the build: `samen_core/test/ai/eval_test.exs
 
 D64 (roles for your own records) comes from the build, not from the upgrade test: `samen_core/test/wrong_moves_test.exs`, `samen_core/test/suite_write_rights_test.exs`, and the suites of demo, driftwood and pawchart, whose own tables were changed as step 2 says. No upgraded app was run through it.
 
+D65 (active sequences) comes from the build, not from the upgrade test: `samen_core/test/outreach_catalog_behaviour_test.exs`, `samen_web/test/samen/web/crm_sequences_test.exs` and `samen_web/test/samen/web/tenant_role_chat_test.exs`. No upgraded app was run through it.
+
 D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries are empty now, so step 2 removed the three files. The rehearsal compiles both apps with it.
 
 D80 (what an organisation pays you): the rehearsal moves a subscription that is in both books. The other cases come from the build: `samen_web/test/samen/billing/platform_rows_test.exs` stores
@@ -4233,6 +4285,9 @@ D85 (the app's own registry) is what demo, driftwood and pawchart did, and the r
 
 D86 (Samen by its git tag) and D87 (the image) come from the build: `samen_core/priv/gen_app_tag_probe.exs` generates an app outside the repository, compiles it from a tag of a repository of its own, and runs the
 lines of its `Dockerfile` without Docker. `samen_core/test/meta/release_scripts_test.exs` tries `scripts/vendor_report`. No copy of an app of someone's own was moved to a tag.
+
+D95 (the API and a suite that is off): demo, driftwood and pawchart have the plug, `demo/test/suites_off_test.exs` asks an API for a suite that is off, and the
+rehearsal adds the plug to its first app and reads the plan for Billing.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

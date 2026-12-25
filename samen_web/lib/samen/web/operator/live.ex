@@ -113,7 +113,7 @@ defmodule Samen.Web.Operator.Live do
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l6-6 4 4 8-8" /><path d="M14 7h7v7" /></svg>
           </:icon>
         </.nav_item>
-        <.nav_item label="Analytics" href="/operator/analytics" active={@active == :analytics}>
+        <.nav_item :if={Samen.Suites.on?(:analytics)} label="Analytics" href="/operator/analytics" active={@active == :analytics}>
           <:icon>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h4l3-8 4 16 3-8h4" /></svg>
           </:icon>

@@ -17,6 +17,7 @@ defmodule Samen.Scopes.Marketing.SendWorker do
     * No provider is configured: `:blocked`, with an audit event and a notification, and the job is tried again. An email that is blocked
       when a provider is there goes.
     * The provider asks to wait: the row is queued again and the job waits, without losing an attempt.
+    * Marketing is off (`Samen.Suites`): `:failed` with `:suite_off`, and no provider is called.
     * The person may not be mailed: `:suppressed`, with the reason. It is not tried again.
     * Anything else: `:failed`, with the reason. It is not tried again, because an error may have been an accepted email. Two failures are
       tried again, since nothing left: the lists, or the address, could not be read.
@@ -82,6 +83,10 @@ defmodule Samen.Scopes.Marketing.SendWorker do
   end
 
   defp prepared(ref, row) do
+    if Samen.Suites.on?(:marketing), do: ready(ref, row), else: failed(waiting(ref), :suite_off)
+  end
+
+  defp ready(ref, row) do
     case Email.prepare(ref.mount, ref.org_id, row.template_id) do
       {:ok, content} ->
         # only a row that still is blocked: another job may have taken it since it was read

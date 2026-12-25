@@ -74,6 +74,19 @@ defmodule Samen.Crm.SequenceDoorTest do
     assert runs(ctx.workflow) == []
   end
 
+  test "while Automation is off nobody is enrolled, and no run is made that would send later", ctx do
+    opened!(ctx)
+    SamenCore.Support.SuiteSwitch.off!([:automation])
+    assert said(enroll(ctx)) == "the workflow of this sequence is not active"
+    SamenCore.Support.SuiteSwitch.on!()
+    AutomationDrain.all()
+    assert {runs(ctx.workflow), sent()} == {[], []}
+    # CONTROL
+    assert {:ok, _} = enroll(ctx)
+    AutomationDrain.all()
+    assert length(sent()) == 1
+  end
+
   test "there is none for a workflow that starts by itself or sends no email", ctx do
     plain = workflow!(ctx, [step("w", "wait", %{"mode" => "for", "minutes" => 5}, [{"done", "end"}])])
     assert Door.state(plain) == {:ok, :none}

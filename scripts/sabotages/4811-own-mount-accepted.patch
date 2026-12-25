@@ -1,0 +1,19 @@
+# SABOTAGE: a suite that the app mounts itself can be named, and nothing is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/suites_test.exs
+# MUST_FAIL: for a suite the app still mounts in a module of its own
+diff --git a/samen_core/lib/samen/suites.ex b/samen_core/lib/samen/suites.ex
+index 8e98354e0..867327537 100644
+--- a/samen_core/lib/samen/suites.ex
++++ b/samen_core/lib/samen/suites.ex
+@@ -220,7 +220,7 @@ defmodule Samen.Suites do
+     present = present()
+ 
+     unmet = for id <- @ids, id not in off, Map.has_key?(present, id), needed <- needs(id), needed in off, do: {id, needed}
+-    mounted = for id <- off, domain <- own_mounts(id), do: {id, domain}
++    mounted = for id <- off, domain <- own_mounts(id), id == domain, do: {id, domain}
+ 
+     case {unmet, mounted} do
+       {[], []} ->

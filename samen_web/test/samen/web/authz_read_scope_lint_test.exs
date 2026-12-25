@@ -188,7 +188,9 @@ defmodule Samen.Web.Authz.ReadScopeLintTest do
     # (The ceiling is 63: `Samen.Automation.Convert` walks the workflow runs of every organisation when an operator goes back to
     # the release before. It has no organization pin because a run whose workflow is gone is parked too; it is started from a
     # command and has no tenant surface.)
-    assert sanctioned in 47..63
+    # (The ceiling is 64: `Samen.Scope.ApiKeyReach` lists the live API keys of every organisation for the operator after Billing and
+    # Support moved. It is started from a command, selects ids and scopes only, and has no tenant surface.)
+    assert sanctioned in 47..64
   end
 
   test "COMPLETENESS ROLL-CALL: the sweep covers both kernels AND the vertical trees, and skips the seed/fixture harnesses" do

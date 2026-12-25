@@ -1,0 +1,19 @@
+# SABOTAGE: the API answers for the paths of a suite that is off
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/suites_off_test.exs
+# MUST_FAIL: RED: a path of the suite is a path that does not exist, also over a relationship and with a filter
+diff --git a/samen_core/lib/samen/api/suite_gate.ex b/samen_core/lib/samen/api/suite_gate.ex
+index 144008a7e..09a965024 100644
+--- a/samen_core/lib/samen/api/suite_gate.ex
++++ b/samen_core/lib/samen/api/suite_gate.ex
+@@ -21,7 +21,7 @@ defmodule Samen.Api.SuiteGate do
+ 
+   @impl true
+   def call(conn, router) do
+-    with [_ | _] <- Suites.off(),
++    with [_, _, _, _, _, _ | _] <- Suites.off(),
+          {resource, route} <- RouteMatch.match_route(router, conn.method, conn.path_info),
+          actor = Ash.PlugHelpers.get_actor(conn),
+          false <- Enum.all?(resources(resource, route), &served?(&1, actor)) do

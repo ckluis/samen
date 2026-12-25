@@ -437,6 +437,9 @@ defmodule Samen.Jobs do
   """
   @spec install_defaults(keyword()) :: keyword()
   def install_defaults(oban_opts) when is_list(oban_opts) do
+    # the crontab is built here, once: a config that cannot be followed stops the start
+    Samen.Suites.boot_check!()
+
     oban_opts
     |> install_default_queues()
     |> install_default_cron()

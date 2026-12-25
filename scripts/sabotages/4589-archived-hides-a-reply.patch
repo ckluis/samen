@@ -1,0 +1,19 @@
+# SABOTAGE: An enrollment that a reply paused reads as paused by the archived sequence.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/crm_sequences_test.exs
+# MUST_FAIL: an enrollment of an archived sequence says that it waits for that; one that ended, was answered or asks a person says so
+diff --git a/samen_web/lib/samen/web/crm/sequences_live.ex b/samen_web/lib/samen/web/crm/sequences_live.ex
+index 100454b9f..616becfb7 100644
+--- a/samen_web/lib/samen/web/crm/sequences_live.ex
++++ b/samen_web/lib/samen/web/crm/sequences_live.ex
+@@ -490,7 +490,7 @@ defmodule Samen.Web.CRM.SequencesLive do
+   end
+ 
+   # Nothing else ended it or waits for a person, so the archived sequence is why no email comes.
+-  defp sends_later?(%{status: status, paused_reason: reason}), do: status in [:active, :blocked] or (status == :paused and reason == :manual)
++  defp sends_later?(%{status: status, paused_reason: reason}), do: status in [:active, :blocked] or (status == :paused and reason != nil)
+ 
+   @doc false
+   def enrollment_status_label(%{status: :paused, paused_reason: reason}) when not is_nil(reason),

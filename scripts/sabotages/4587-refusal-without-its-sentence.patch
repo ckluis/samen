@@ -1,0 +1,19 @@
+# SABOTAGE: The page does not say why the contact was not enrolled.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/crm_sequences_test.exs
+# MUST_FAIL: the form offers active sequences only, and a page still open is answered with the sentence of the refusal
+diff --git a/samen_web/lib/samen/web/crm/sequences_reads.ex b/samen_web/lib/samen/web/crm/sequences_reads.ex
+index 56c7e9102..e2de181a8 100644
+--- a/samen_web/lib/samen/web/crm/sequences_reads.ex
++++ b/samen_web/lib/samen/web/crm/sequences_reads.ex
+@@ -241,7 +241,7 @@ defmodule Samen.Web.CRM.SequencesReads do
+   @doc "The sentence of a refusal by the sequence itself (`Samen.Sequences.not_active/1`, `archived_message/0`); `nil` for any other error."
+   @spec refusal(term()) :: String.t() | nil
+   def refusal(%Ash.Error.Invalid{errors: errors}),
+-    do: Enum.find_value(errors, fn error -> with(%{message: "This sequence is " <> _ = message} <- error, do: message, else: (_ -> nil)) end)
++    do: Enum.find_value(errors, fn error -> with(%{message: "The sequence is " <> _ = message} <- error, do: message, else: (_ -> nil)) end)
+ 
+   def refusal(_error), do: nil
+ 

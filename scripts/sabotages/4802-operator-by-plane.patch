@@ -1,0 +1,19 @@
+# SABOTAGE: an actor of the operator plane passes, inside a tenant too
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/suites_test.exs
+# MUST_FAIL: the operator organisation goes on with Billing; an operator inside a tenant does not, nor anybody without the setting
+diff --git a/samen_core/lib/samen/suites.ex b/samen_core/lib/samen/suites.ex
+index 8e98354e0..7ffdbeec5 100644
+--- a/samen_core/lib/samen/suites.ex
++++ b/samen_core/lib/samen/suites.ex
+@@ -129,6 +129,8 @@ defmodule Samen.Suites do
+   @spec on_for?(id() | module(), map() | nil, module()) :: boolean()
+   def on_for?(id_or_module, actor, repo), do: on?(id_or_module) or operator?(id_or_module, actor, repo)
+ 
++  defp operator?(_id_or_module, %{plane: :operator}, _repo), do: true
++
+   defp operator?(id_or_module, %{org_id: org_id}, repo) when is_binary(org_id) do
+     id = if id_or_module in @ids, do: id_or_module, else: id_of(id_or_module)
+     operator_side?(id) and org_id == operator_org_id(repo)

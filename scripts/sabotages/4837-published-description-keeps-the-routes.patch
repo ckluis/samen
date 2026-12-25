@@ -1,0 +1,19 @@
+# SABOTAGE: the published description of the API shows the routes of a suite that is off
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/suites_off_test.exs
+# MUST_FAIL: the published description leaves its routes out, and the relationship into it
+diff --git a/samen_core/lib/samen/api/help.ex b/samen_core/lib/samen/api/help.ex
+index 0cc67cc68..46497ab78 100644
+--- a/samen_core/lib/samen/api/help.ex
++++ b/samen_core/lib/samen/api/help.ex
+@@ -64,7 +64,7 @@ defmodule Samen.Api.Help do
+   def declared(router) do
+     entries(router, nil, fn resource, _domain ->
+       for route <- routes(resource), is_atom(route.action), action = Ash.Resource.Info.action(resource, route.action), action != nil,
+-          Enum.all?(Samen.Api.SuiteGate.resources(resource, route), &Samen.Suites.on?/1) do
++          Enum.all?(Samen.Api.SuiteGate.resources(resource, route), &is_atom/1) do
+         entry(route, action, :yes, [])
+       end
+     end)

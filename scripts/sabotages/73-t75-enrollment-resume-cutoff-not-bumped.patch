@@ -8,14 +8,14 @@
 # TEST_FILES: test/crm/sequence_send_test.exs
 # MUST_FAIL: resume does NOT re-pause on the OLD reply, but a NEW reply after resume DOES pause
 diff --git a/samen_core/lib/samen/scopes/outreach/blueprint.ex b/samen_core/lib/samen/scopes/outreach/blueprint.ex
-index a38a5bc2..fc2389ea 100644
+index 78bdbb3..10ada02 100644
 --- a/samen_core/lib/samen/scopes/outreach/blueprint.ex
 +++ b/samen_core/lib/samen/scopes/outreach/blueprint.ex
-@@ -282,7 +282,6 @@ defmodule Samen.Scopes.Outreach.Blueprint do
+@@ -354,7 +354,6 @@ defmodule Samen.Scopes.Outreach.Blueprint do
  
                changeset
                |> Ash.Changeset.force_change_attribute(:next_send_at, DateTime.truncate(now, :second))
 -              |> Ash.Changeset.force_change_attribute(:reply_cutoff_at, now)
              end)
-           end
  
+             # An archived sequence sends nothing: its enrollments wait until it is active again.

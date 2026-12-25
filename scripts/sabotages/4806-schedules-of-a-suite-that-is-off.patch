@@ -1,0 +1,19 @@
+# SABOTAGE: the crontab goes over every domain the app has
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/scans_while_off_test.exs
+# MUST_FAIL: the crontab has no scan of a suite that is off; the others stay
+diff --git a/samen_core/lib/samen/jobs/triggers.ex b/samen_core/lib/samen/jobs/triggers.ex
+index 7899216cf..f40cebf39 100644
+--- a/samen_core/lib/samen/jobs/triggers.ex
++++ b/samen_core/lib/samen/jobs/triggers.ex
+@@ -43,7 +43,7 @@ defmodule Samen.Jobs.Triggers do
+   (`plugins: false` among them) are returned unchanged.
+   """
+   @spec install(keyword(), [module()]) :: keyword()
+-  def install(oban_opts, domains \\ Samen.Suites.on_domains()) when is_list(oban_opts) do
++  def install(oban_opts, domains \\ Samen.HostDomains.registry()) when is_list(oban_opts) do
+     case oban_opts[:plugins] do
+       plugins when is_list(plugins) -> Keyword.put(oban_opts, :plugins, Enum.map(plugins, &extend(&1, domains)))
+       _off_or_none -> oban_opts

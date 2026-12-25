@@ -1,0 +1,19 @@
+# SABOTAGE: a marketing email that waited leaves while Marketing is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/send_worker_test.exs
+# MUST_FAIL: while Marketing is off an email fails with the reason
+diff --git a/samen_core/lib/samen/scopes/marketing/send_worker.ex b/samen_core/lib/samen/scopes/marketing/send_worker.ex
+index be9a73d3d..65c411832 100644
+--- a/samen_core/lib/samen/scopes/marketing/send_worker.ex
++++ b/samen_core/lib/samen/scopes/marketing/send_worker.ex
+@@ -83,7 +83,7 @@ defmodule Samen.Scopes.Marketing.SendWorker do
+   end
+ 
+   defp prepared(ref, row) do
+-    if Samen.Suites.on?(:marketing), do: ready(ref, row), else: failed(waiting(ref), :suite_off)
++    if Samen.Suites.on?(:identity), do: ready(ref, row), else: failed(waiting(ref), :suite_off)
+   end
+ 
+   defp ready(ref, row) do

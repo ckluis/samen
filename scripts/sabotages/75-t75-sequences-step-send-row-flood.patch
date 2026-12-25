@@ -3,15 +3,15 @@
 # TEST_FILES: test/crm/sequence_send_test.exs
 # MUST_FAIL: an unconfigured adapter in a non-:test delivery env yields StepSend.status == :blocked, never :delivered
 diff --git a/samen_core/lib/samen/sequences.ex b/samen_core/lib/samen/sequences.ex
-index 0e702257..36ea84ac 100644
+index 8b954092..c75bf260 100644
 --- a/samen_core/lib/samen/sequences.ex
 +++ b/samen_core/lib/samen/sequences.ex
-@@ -182,7 +182,7 @@ defmodule Samen.Sequences do
-         is_nil(Enum.at(sequence.steps || [], enrollment.current_step)) -> transition(enrollment, %{status: :completed, next_send_at: nil, completed_at: now()})
-         find(rows, [:delivered]) -> advance(enrollment, sequence)
+@@ -220,7 +220,7 @@ defmodule Samen.Sequences do
          row = find(rows, [:handed_to_provider]) -> enqueue(enrollment, {:ok, row})
+         undecided?(rows) -> ask(enrollment)
+         archived?(sequence) -> archive_pause(enrollment)
 -        row = find(rows, [:queued, :blocked]) -> enqueue(enrollment, requeue_step_send(row))
 +        row = find(rows, [:queued, :blocked]) -> enqueue(enrollment, create_step_send(step_send_mod, enrollment))
-         undecided?(rows) -> ask(enrollment)
          true -> enqueue(enrollment, create_step_send(step_send_mod, enrollment))
        end
+     else

@@ -6,7 +6,7 @@ defmodule Samen.Sequences.SendWorker do
   ## At most once
 
   The row is taken before the provider is called (`Samen.Delivery.Claim`). In that transaction the enrollment is held, and everything is
-  read that decides whether the email may go: the enrollment is open and still at this step, nobody replied, the contact may be mailed.
+  read that decides whether the email may go: the enrollment is open and still at this step, its sequence is not archived, nobody replied, the contact may be mailed.
   What the provider answers is stored together with the enrollment's next step. So a job that runs twice, or two jobs for the same row,
   send one email, and a worker that dies leaves a row whose state says what is known.
 
@@ -22,6 +22,9 @@ defmodule Samen.Sequences.SendWorker do
 
   When the last ten emails of an organization all failed at the provider, the next ones wait a quarter of an hour, so that an outage does not
   leave a person with a decision for everybody.
+
+  While Outreach is off (`Samen.Suites`) the job ends before it reads anything, and the row waits. When Outreach is on again, the due scan
+  finds the enrollment and writes a new job.
 
   ## Configuration
 
@@ -59,11 +62,13 @@ defmodule Samen.Sequences.SendWorker do
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"send_id" => id} = args}) do
-    with {:ok, mount} <- mount(args),
+    with {:on, true} <- {:on, Samen.Suites.on?(:outreach)},
+         {:ok, mount} <- mount(args),
          {:ok, row} <- Sequences.fetch_by_id(mount.step_send, id) do
       rows = from(s in mount.step_send, where: s.org_id == ^row.org_id)
       attempt(%{mount: mount, repo: mount.repo, taken: :handed_to_provider, rows: rows, org_id: row.org_id, id: id, enrollment_id: row.enrollment_id}, row)
     else
+      {:on, false} -> {:cancel, :suite_off}
       {:error, :unknown_mount} -> {:cancel, :unknown_mount}
       {:error, :not_found} -> :ok
       {:error, _unreadable} -> {:error, :unavailable}
@@ -167,7 +172,13 @@ defmodule Samen.Sequences.SendWorker do
 
   defp step(ref, enrollment) do
     case Sequences.fetch(ref.mount.sequence, enrollment.sequence_id, ref.org_id) do
-      {:ok, sequence} -> if step = Enum.at(sequence.steps || [], enrollment.current_step), do: {:ok, step}, else: {:stop, :not_open}
+      {:ok, sequence} ->
+        cond do
+          Sequences.archived?(sequence) -> {:stop, :archived}
+          step = Enum.at(sequence.steps || [], enrollment.current_step) -> {:ok, step}
+          true -> {:stop, :not_open}
+        end
+
       {:error, _reason} -> {:error, :unavailable}
     end
   end
@@ -203,6 +214,10 @@ defmodule Samen.Sequences.SendWorker do
       case reason do
         :replied ->
           Sequences.transition!(enrollment, %{status: :paused, paused_reason: :replied, next_send_at: nil})
+          skip(ref)
+
+        :archived ->
+          Sequences.archive_pause(enrollment)
           skip(ref)
 
         :not_open ->

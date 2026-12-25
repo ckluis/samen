@@ -107,6 +107,13 @@ defmodule Samen.Web.PlanLiveTest do
       assert success =~ "org_id=#{tenant}" and success =~ "checkout=success" and cancel =~ "checkout=cancel"
     end
 
+    test "while Billing is off (Samen.Suites) it starts one just the same: what it pays the app's company is not the suite an app sells", %{tenant: tenant} do
+      on_exit(fn -> Application.delete_env(:samen_core, Samen.Suites) end)
+      Application.put_env(:samen_core, Samen.Suites, off: [:billing])
+      assert event(page(tenant, :admin), "subscribe", %{"plan" => plan_id("starter")}).redirected == {:redirect, %{external: "https://pay.example.test/checkout", status: 302}}
+      assert_received {"checkout", %{org_id: ^tenant, price_ref: "price_starter"}}
+    end
+
     test "RED: a member and a viewer read the page and cannot start a plan, also when they send the event; CONTROL: an owner can", %{tenant: tenant} do
       for role <- [:member, :viewer] do
         page = page(tenant, role)

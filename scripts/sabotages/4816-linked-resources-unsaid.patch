@@ -1,0 +1,19 @@
+# SABOTAGE: resources that lead into a suite that is off are not named
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/suites_test.exs
+# MUST_FAIL: the app's own resources that lead into a suite that is off are named with the relationship, at the start too
+diff --git a/samen_core/lib/samen/suites.ex b/samen_core/lib/samen/suites.ex
+index 8e98354e0..0dd11afb5 100644
+--- a/samen_core/lib/samen/suites.ex
++++ b/samen_core/lib/samen/suites.ex
+@@ -252,7 +252,7 @@ defmodule Samen.Suites do
+   @spec linked([id()]) :: [{module(), atom(), id()}]
+   def linked(ids \\ off()) do
+     for domain <- HostDomains.registry(), domain_id(domain) == nil, resource <- Ash.Domain.Info.resources(domain),
+-        relationship <- Ash.Resource.Info.relationships(resource), id = id_of(relationship.destination), id in ids,
++        relationship <- Ash.Resource.Info.relationships(resource), id = id_of(relationship.source), id in ids,
+         do: {resource, relationship.name, id}
+   end
+ 

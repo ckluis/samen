@@ -36,7 +36,7 @@ defmodule Samen.Web.Automation.StartOn do
   def none(socket), do: assign(socket, start_on: nil)
 
   defp offered(socket, resource, id) do
-    with true <- is_binary(id) and not is_nil(resource) and TenantActor.admin?(socket), workflow when not is_nil(workflow) <- Automation.workflow_module() do
+    with true <- Samen.Suites.on?(:automation) and is_binary(id) and not is_nil(resource) and TenantActor.admin?(socket), workflow when not is_nil(workflow) <- Automation.workflow_module() do
       names = Names.names_of(resource)
       scope = socket.assigns.acting_scope
 
