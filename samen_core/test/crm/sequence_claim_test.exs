@@ -457,16 +457,29 @@ defmodule Samen.Crm.SequenceClaimTest do
       assert Suppression.suppressed?(Repo, ctx.org, ctx.contact.id)
       assert Repo.all(from(e in Samen.AuditEvent, where: e.subject_id == ^ctx.contact.id and like(e.detail, "outreach.%"), select: e.detail)) == ["outreach.unsubscribed send=#{claims.send_id}"]
 
-      # neither the queued email nor an enrollment that a person starts again reaches them
+      # neither the queued email nor a new enrollment reaches them
       assert run(ctx) == :ok
-      assert {:ok, _} = act(ctx, :resume)
-      again!(ctx)
+      third = queued!(ctx.org, ctx.contact)
+      assert run(third) == :ok
       assert emails() == 0
-      assert %{status: :stopped} = now(ctx)
+      assert %{status: :stopped} = now(third)
 
       assert run(neighbour) == :ok
       assert emails() == 1
       refute Suppression.suppressed?(Repo, Ash.UUID.generate(), ctx.contact.id)
+    end
+
+    test "is final: only a paused enrollment goes on" do
+      ctx = queued!()
+      assert {:ok, _} = act(ctx, :stop)
+      assert {:error, %Ash.Error.Invalid{}} = act(ctx, :resume)
+      assert %{status: :stopped, next_send_at: nil} = now(ctx)
+
+      paused = queued!(ctx.org)
+      assert {:ok, _} = act(paused, :pause)
+      assert {:ok, %{status: :active}} = act(paused, :resume)
+      # an active one has nothing to go on from
+      assert {:error, %Ash.Error.Invalid{}} = act(paused, :resume)
     end
 
     test "writes nothing when it cannot write all" do

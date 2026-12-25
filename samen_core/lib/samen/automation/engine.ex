@@ -54,6 +54,8 @@ defmodule Samen.Automation.Engine do
     Condition,
     Context,
     Definition,
+    Emails,
+    EmailWorker,
     NonPiiPredicates,
     Envelope,
     Notices,
@@ -68,7 +70,7 @@ defmodule Samen.Automation.Engine do
   def start(args, job) do
     case Automation.workflow_module() do
       nil -> :ok
-      workflow_mod -> run(workflow_mod, args, job)
+      workflow_mod -> run(workflow_mod, Definition.taken_over(args), job)
     end
   end
 
@@ -151,7 +153,7 @@ defmodule Samen.Automation.Engine do
   @spec wake(struct()) :: :ok | {:error, :unavailable}
   def wake(run) do
     # authz-scope: the scan's own run, by its id; the scan reads neither the organisation nor the definition
-    case Ash.load(run, [:org_id, :definition, :outcome, :state, :step_seq], authorize?: false) do
+    case Ash.load(run, [:org_id, :definition, :outcome, :state, :step_seq, :inserted_at], authorize?: false) do
       {:ok, %{state: :waiting} = run_row} -> time_has_come(run_row)
       {:ok, _moved_on} -> :ok
 
@@ -168,8 +170,8 @@ defmodule Samen.Automation.Engine do
 
     with {:ok, wf} <- load_workflow(Automation.workflow_module(), run_row.workflow_id, run_row.org_id),
          :ok <- kill_switch(wf),
-         :now <- still_later(step, definition, args) do
-      {outcome, cause} = outcome_of_wait(step, run_row)
+         :now <- still_later(step, definition, args),
+         {:ok, {outcome, cause}} <- outcome_of_wait(step, run_row) do
       move(run_row, outcome, cause, [], definition, args)
     else
       {:skip, :workflow_gone} -> RunRecord.fail!(run_row, [], :killed)
@@ -181,15 +183,27 @@ defmodule Samen.Automation.Engine do
   end
 
   # A run that has seen its event waits for no record any more.
-  defp outcome_of_wait(%{"config" => %{"mode" => "event"}}, %{wait_record_id: nil}), do: {"done", :event}
+  defp outcome_of_wait(%{"config" => %{"mode" => "event"}}, %{wait_record_id: nil}), do: {:ok, {"done", :event}}
+
+  # The mailbox tells of a reply when it reads it (`Emails.reply_came/2`). When the time is up it is asked once more.
+  defp outcome_of_wait(%{"config" => %{"event" => "replied"}}, run_row) do
+    with {:ok, replied?} <- Emails.replied?(run_row), do: {:ok, if(replied?, do: {"done", :event}, else: {"timeout", :clock})}
+  end
 
   # A step that also waits for somebody or something says where to go when its time is up; a plain wait is done.
-  defp outcome_of_wait(step, _run_row), do: {if(Enum.any?(step["outcomes"], &(&1["key"] == "timeout")), do: "timeout", else: "done"), :clock}
+  defp outcome_of_wait(step, _run_row), do: {:ok, timed_out(step)}
+
+  defp timed_out(step), do: {if(Enum.any?(step["outcomes"], &(&1["key"] == "timeout")), do: "timeout", else: "done"), :clock}
 
   defp still_later(%{"config" => %{"mode" => "until"} = config}, definition, args) do
     with {:ok, wake_at} <- wake_at(config, definition, args) do
       if DateTime.compare(wake_at, DateTime.utc_now()) == :gt, do: {:later, wake_at}, else: :now
     end
+  end
+
+  # An email has a job, which moves the run. The time is that of the next look: a job that was lost is written again.
+  defp still_later(%{"kind" => "email"}, definition, args) do
+    with :ok <- EmailWorker.again(definition, args), do: {:later, EmailWorker.next_look()}
   end
 
   defp still_later(_step, _definition, _args), do: :now
@@ -209,6 +223,21 @@ defmodule Samen.Automation.Engine do
       {:error, :unavailable}
     end
   end
+
+  @doc "Whether the email of a run may go now: its workflow is neither paused nor stopped, and its owner is an active member."
+  @spec may_send(struct()) :: :ok | {:error, :held | :unavailable}
+  def may_send(run_row) do
+    with {:ok, wf} <- load_workflow(Automation.workflow_module(), run_row.workflow_id, run_row.org_id), :ok <- kill_switch(wf), {:ok, _owner} <- owner_actor(wf) do
+      :ok
+    else
+      {:skip, _stopped_or_gone} -> {:error, :held}
+      _unreadable -> {:error, :unavailable}
+    end
+  end
+
+  @doc "Hold a run whose email may not go now. It goes on when its workflow is started again (`Samen.Automation.ReleaseHeld`)."
+  @spec hold_email(struct()) :: :ok | {:snooze, pos_integer()} | {:error, :unavailable}
+  def hold_email(run_row), do: hold(run_row)
 
   # The workflow row is locked while the run is held, and read again under that lock. Whoever starts the workflow writes the
   # same row and releases its held runs in the same transaction, so a run is never held after the release that was meant for
@@ -391,9 +420,21 @@ defmodule Samen.Automation.Engine do
   # A workflow whose runs can wait has one open run for each record, and not without limit.
   defp one_of_its_record(definition, wf, args) do
     if Steps.can_wait?(definition["steps"]) do
-      with :ok <- Runs.room(wf.id, wf.org_id), do: {:ok, Runs.open_key(wf.id, args["record_id"])}
+      with :ok <- Runs.room(wf.id, wf.org_id), :ok <- not_enrolled(definition, wf, args), do: {:ok, Runs.open_key(wf.id, args["record_id"])}
     else
       {:ok, nil}
+    end
+  end
+
+  # The person may still be in the sequence the workflow was made of. They get its emails to the end, and not these as well.
+  defp not_enrolled(definition, wf, args) do
+    with true <- Steps.sends_email?(definition["steps"]),
+         %{} = mount <- Emails.mount_of(Definition.resource_key(definition)),
+         {:ok, true} <- Emails.enrolled?(mount, wf.org_id, wf.id, args["record_id"]) do
+      {:skip, :already_open}
+    else
+      {:error, :unavailable} = error -> error
+      _not_enrolled -> :ok
     end
   end
 
@@ -456,27 +497,44 @@ defmodule Samen.Automation.Engine do
   choice that leads to a step the run cannot wait at is taken and recorded, and the run fails with the reason.
   """
   @spec click(struct(), String.t(), keyword()) :: {:ok, struct()} | {:error, Advance.reason()}
-  def click(run_row, choice, opts) do
+  def click(run_row, choice, opts), do: leave_by(run_row, choice, :click, opts)
+
+  @doc "The move that follows the email of the step a run is at: `sent`, `replied`, `refused` or `unknown` (`Samen.Automation.EmailWorker`)."
+  @spec emailed(struct(), String.t()) :: {:ok, struct()} | {:error, Advance.reason()}
+  def emailed(run_row, outcome), do: leave_by(run_row, outcome, :engine, [])
+
+  defp leave_by(run_row, outcome, cause, opts) do
     args = Envelope.of_run(run_row)
     definition = Definition.with_steps(run_row.definition || %{})
 
     more =
-      case waits(run_row, choice, definition, args) do
+      case waits(run_row, outcome, definition, args) do
         {:ok, waits} -> [waits: waits]
         {:refused, reason} -> [refused: reason]
       end
 
-    advance(run_row, choice, :click, [next_job: &next_job(&1, args)] ++ more ++ opts, args)
+    advance(run_row, outcome, cause, [next_job: &next_job(&1, args)] ++ more ++ opts, args)
   end
 
   # What the step that `outcome` leads to waits for. A step that runs waits for nothing, but when an event may end the step
   # after it, the run holds the record already, so an event that comes meanwhile finds it.
   defp waits(run_row, outcome, definition, args) do
     case Advance.target(run_row, outcome) do
-      {:ok, {:waiting, key}} -> definition |> step(key) |> Map.fetch!("config") |> wait(definition, args)
+      {:ok, {:waiting, key}} -> definition |> step(key) |> wait_at(definition, args)
       {:ok, {:running, key}} -> {:ok, if(before_event?(definition, key), do: record_of(definition, args), else: %{})}
       _ends -> {:ok, %{}}
     end
+  end
+
+  defp wait_at(%{"kind" => "email"}, definition, args) do
+    if is_map_key(record_of(definition, args), :wait_record_id), do: {:ok, %{wake_at: EmailWorker.next_look()}}, else: {:refused, :no_subject_record}
+  end
+
+  defp wait_at(%{"config" => config}, definition, args), do: wait(config, definition, args)
+
+  # A reply is no event of the record. The column has no name for it, so a release that does not know this wait reads the run and no more.
+  defp wait(%{"event" => "replied"} = config, definition, args) do
+    with {:ok, waits} <- wait(%{config | "event" => "updated"}, definition, args), do: {:ok, %{waits | wait_event: nil}}
   end
 
   defp wait(%{"mode" => "event", "event" => event, "timeout_minutes" => minutes}, definition, args) do
@@ -793,14 +851,21 @@ defmodule Samen.Automation.Engine do
     args
     |> Map.drop([Definition.pin_key(), Definition.digest_key()])
     |> Map.merge(%{"run_id" => run_row.id, "seq" => run_row.step_seq, "org_id" => run_row.org_id})
-    |> StepWorker.new()
+    |> StepWorker.new(queue: queue(run_row))
   end
 
   defp next_job(run_row, _args), do: ask_job(run_row)
 
-  # A run that begins to wait for a person says so to those who can decide.
-  defp ask_job(%{state: :waiting, assignee_id: nil, assignee_role: nil}), do: nil
-  defp ask_job(%{state: :waiting} = run_row), do: AskWorker.new(%{"run_id" => run_row.id, "seq" => run_row.step_seq, "org_id" => run_row.org_id})
+  defp queue(run_row), do: run_row.definition |> Definition.with_steps() |> Map.get("steps") |> Steps.queue()
+
+  # A run that begins to wait for a person says so to those who can decide. One that gets to an email gets its row and its job.
+  defp ask_job(%{state: :waiting, assignee_id: nil, assignee_role: nil} = run_row) do
+    with %{"kind" => "email"} <- step(Definition.with_steps(run_row.definition), run_row.current_step), do: EmailWorker.first(run_row), else: (_wait -> nil)
+  end
+
+  defp ask_job(%{state: :waiting} = run_row),
+    do: AskWorker.new(%{"run_id" => run_row.id, "seq" => run_row.step_seq, "org_id" => run_row.org_id}, queue: queue(run_row))
+
   defp ask_job(_runs_or_ended), do: nil
 
   defp fire(actions, wf, definition, subject_map, owner, args, run_row, title) do

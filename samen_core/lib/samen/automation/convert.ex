@@ -196,10 +196,10 @@ defmodule Samen.Automation.Convert do
 
   @unfinished ~w(available scheduled executing retryable suspended)
 
-  # The release before has no queue `automation_steps`: a job in it stays there until this release is back.
+  # The release before has neither queue: a job in it stays there until this release is back.
   defp at_work(opts) do
     repo = Automation.repo(opts) || raise ArgumentError, "name the repo of Automation (config :samen_core, Samen.Automation, repo: ...)"
-    repo.aggregate(from(j in Oban.Job, where: j.queue == "automation_steps" and j.state in ^@unfinished), :count)
+    repo.aggregate(from(j in Oban.Job, where: j.queue in ["automation_steps", "automation_emails"] and j.state in ^@unfinished), :count)
   end
 
   defp count(opts, narrow) do

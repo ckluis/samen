@@ -16,7 +16,8 @@ defmodule Samen.Web.Automation.RunText do
     cancelled: {"mut", "Cancelled"}
   }
 
-  @kinds %{"actions" => "Actions", "condition" => "Condition", "wait" => "Wait", "person" => "Decision"}
+  @kinds %{"actions" => "Actions", "condition" => "Condition", "wait" => "Wait", "person" => "Decision", "email" => "Email"}
+  @email %{"sent" => "Sent", "replied" => "The contact had replied", "refused" => "Not sent: the contact may not get it", "unknown" => "Not known whether it arrived"}
 
   @doc "The pill of a run: its variant and its word. A held run says so."
   @spec state(map()) :: {String.t(), String.t()}
@@ -42,9 +43,13 @@ defmodule Samen.Web.Automation.RunText do
          %{"label" => label} when is_binary(label) and label != "" <- Enum.find(outcomes, &(&1["key"] == key)) do
       label
     else
-      _ -> outcome(key)
+      _ -> of_kind(Enum.find(steps, &(&1["key"] == step)), key)
     end
   end
+
+  defp of_kind(%{"kind" => "email"}, key), do: @email[key] || outcome(key)
+  defp of_kind(%{"kind" => "wait", "config" => %{"event" => "replied"}}, "done"), do: "The contact replied"
+  defp of_kind(_step, key), do: outcome(key)
 
   defp outcome("ok"), do: "Done"
   defp outcome("timeout"), do: "The time limit passed"

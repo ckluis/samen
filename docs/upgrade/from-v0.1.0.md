@@ -76,6 +76,7 @@ steps, in order:
 - **D58** An escalation in a workflow is a wait and a notice — The agent reviews code that builds workflows; the person reads the list the dry run prints, converts, and tells the authors what changes.
 - **D60** Marketing emails: a link to unsubscribe, verified senders, one way to send — The agent mounts the route, writes the config and changes the calls and tests; the person has the senders verified with the mail provider and says which organization uses which, lets the queue run empty before the new release starts, and opens a link on the running deployment.
 - **D61** Emails of a sequence: sent at most once, to a contact, with a link to unsubscribe — The agent writes the migration, names the contacts, mounts the route and changes the calls and tests; the person applies the migration to the production database before the new release starts, and afterwards decides about the enrollments that wait.
+- **D62** Sequences become workflows — The agent writes the migration, adds the queue and changes the calls and tests; the person applies the migration to the production database before the new release starts, and converts the sequences when no server runs the earlier release any more.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -3200,7 +3201,6 @@ Find it: `rg -n 'actor: %\{|role: nil|create_checked|EmailEvent|new_version|Mail
 
 Why: a role in the organisation is what lets a person read its records. If skipped: the calls above are refused at run time. (CHANGELOG:
 "Changed: who may read the framework's own records")
-
 ### D57. Workflows in an app that has none
 
 **Operator part.** The agent runs the generator and tests the migration in development; the person decides whether the app gets workflows and applies the migration to the production database before the new release starts.
@@ -3358,6 +3358,50 @@ page ends the enrollment, and the second email does not come.
 Why: a contact gets each email once, can stop them with one click, and an email nobody can account for is shown instead of repeated. If skipped:
 no email of a sequence leaves: without `contact:` or the page every step is blocked, with the reason on `/crm/sequences`; without the migration the
 new release cannot read its emails. (CHANGELOG: "Changed: an email of a sequence is sent at most once")
+### D62. Sequences become workflows
+
+**Operator part.** The agent writes the migration, adds the queue and changes the calls and tests; the person applies the migration to the production database before the new release starts, and converts the sequences when no server runs the earlier release any more.
+
+**When this applies.** Your app mounts the Outreach scope: `rg -n 'use Samen.Scopes.Outreach' lib`. An app without it skips the whole step, also when it has workflows. Do D61 first. Steps 3 to 5 need the Automation
+scope (D57) as well; without it the sequences go on as they are, and only steps 1 and 2 are needed.
+
+1. Add the columns that let an email belong to a run of a workflow, and a sequence name its workflow:
+
+       defmodule MyApp.Repo.Migrations.SequenceRuns do
+         use Samen.Migration
+
+         def up, do: Samen.Sequences.Migration.add_runs(__MODULE__, MyApp.Outreach)
+         def down, do: Samen.Sequences.Migration.remove_runs(MyApp.Outreach)
+       end
+
+   It changes no stored row, and the earlier release runs on with the columns there. The person applies it before the new release starts. The way down is
+   refused by the database once a run has an email.
+2. `:resume` takes a paused enrollment only. Code of yours that resumed a stopped one enrolls the contact again instead:
+   `rg -n ':resume' lib test`. `StepSend.enrollment_id` can be empty now, for an email of a run.
+3. An app that starts Oban with `Samen.Jobs.install_defaults/1` has the new queue `automation_emails`. If you list your queues yourself, or turn off some of the
+   defaults, add it: `automation_emails: 3`. A test that drains `:automation_steps` drains `:automation_emails` too, when its workflows send emails.
+   The module that mounts Outreach has to be among `config :samen_core, :host_domains`, and `config :samen_core, Samen.Identity.ActiveMember` has to name your membership
+   resource: the owner of each workflow is looked up there.
+4. **Operator step.** When every server runs the new release, look at what the command would do, and then let it:
+
+       mix samen.sequences.convert --domain MyApp.Outreach
+       mix samen.sequences.convert --domain MyApp.Outreach --apply
+
+   On a release without Mix call `Samen.Sequences.Convert.dry_run/1` and `apply/1`. Each sequence is one line: what becomes of it, how many enrollments are open, and the owner of its workflow, the
+   longest-standing active owner of the organization. One that stays as it is has its reason there; the command can be run again. The workflow of a sequence is open to members, as the
+   sequence was. Enrollments are not converted.
+5. The last line counts the enrollments that are open. The sequence finishes them, and those contacts can be enrolled in the workflow when it has. Run the command again from
+   time to time until it says 0: a later release removes the sequence engine and will not start its migration before.
+
+A way back: leave the columns in place, and pause every workflow that sends emails before the earlier release starts (`/automation`). Their runs are held; the earlier release
+sends nothing for them. Start the workflows again when the new release is back, and each run goes on where it stood. Without the pause nothing is sent either, but the earlier release logs an error for
+each run that comes due, a contact enrolled in the workflow meanwhile gets no run, and the runs go on later. Do not enroll contacts in a converted sequence on the earlier
+release: it does not know the workflow, and the sequence would send them its own emails.
+
+**Check.** The person enrolls a contact with an address of their own in a converted sequence, on `/crm/sequences`. The email arrives once, and the page of the run says "Delivered".
+
+Why: what a sequence can do is what every workflow can do, on one page and with one history. If skipped: without the migration the new release cannot read its sequences or their
+emails; without the queue a run with an email never starts; without the conversion the sequences go on as before. (CHANGELOG: "Added: a workflow sends emails and waits for a reply, and sequences become workflows")
 
 ### D70. The framework describes more of its tables
 
@@ -3715,6 +3759,10 @@ D58 (escalations) comes from the build, not from the upgrade test: `samen_core/t
 D60 (unsubscribing, senders, one way to send) comes from the build, not from the upgrade test: `samen_core/test/marketing/`, `samen_core/test/delivery/senders_test.exs`, `samen_web/test/samen/web/unsubscribe_page_test.exs`, and the route test of driftwood and pawchart. The requests to Postmark, Resend and SES are checked up to the transport; no email left through a real provider, and no upgraded app was run through it.
 
 D61 (the emails of a sequence) comes from the build, not from the upgrade test: `samen_core/test/crm/sequence_claim_test.exs`, `samen_core/test/crm/sequence_migration_test.exs` and `samen_web/test/samen/web/crm_sequences_test.exs`. The way back was tried with the code of the release before the claim: it sends nothing for an email in the state `:handed_to_provider`. No email left through a real provider, and no upgraded app was run through it.
+
+
+
+D62 (sequences become workflows) comes from the build as well: `samen_core/test/automation/emails_test.exs`, `samen_core/test/crm/sequence_migration_test.exs` and `samen_web/test/samen/web/sequence_workflow_test.exs`. The way back was tried with the code of the release before, on one database: it sent nothing and moved no run, and after a pause and a new start every run finished with each email once. Two releases on one database were tried by killing their processes at random while enrollments and runs were sending; after more than 50 kills in 150 seconds no contact had got an email twice, every enrollment had ended or was paused for a person, and every run had ended or was asking a person about an email whose fate nobody knows. The older of the two was a build with the claim of D61; the worker of the release before that claim can repeat an email by itself when it is killed.
 
 D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries became shorter by 402, 536 and 490. The rehearsal compiles both apps with it.
 

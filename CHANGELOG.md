@@ -18,6 +18,15 @@ All notable changes to Samen are recorded here. The format follows
 
 ### Added: a sign-in for a user an organisation already has
 
+### Added: a workflow sends emails and waits for a reply, and sequences become workflows
+
+- A step of the kind `email` sends one email to the contact the workflow is about, with a link to unsubscribe (ADR-061 §9). It has four ways out: it was sent, the contact had replied, the contact may not get it, and it is not known whether it arrived. An email of the last kind is never sent again by itself.
+- A wait can end when the contact replies. The mailbox tells the run at once, and the run asks once more when its time is up.
+- `mix samen.sequences.convert` makes a workflow of each stored sequence, owned by the longest-standing active owner of its organization. It is a dry run unless you pass `--apply`. Enrollments that are open are finished by the sequence; a contact enrolled from then on starts a run.
+- An admin lets members enroll contacts in a workflow with emails, on the page of the workflow. "Enroll" on `/crm/sequences` then starts a run in the member's name, and the page of the run shows what became of each email.
+- Jobs of these runs have a queue of their own, `automation_emails`. A workflow has at most 75 steps instead of 25.
+- `:resume` of an enrollment takes a paused one only; one that was stopped stays stopped. Upgrading an app: step D62 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Changed: an email of a sequence is sent at most once, to the contact's address, with a link to unsubscribe
 
 - `Samen.Sequences.SendWorker` takes the email before it calls the provider and reads the enrollment, the replies and the suppression list again at that moment (ADR-014 §8). What the provider answers is stored together with the enrollment's next step.
@@ -99,6 +108,7 @@ All notable changes to Samen are recorded here. The format follows
   show that line too. A failed patch counts as processed, not as passed. A patch that does not apply, or a tree that is not restored, ends
   the run at once.
 
+
 ### Added: a page to edit a workflow, step by step
 
 - `samen_automation_routes` also serves `/automation/new` and `/automation/edit/:id` (ADR-061 §6). The page shows when a workflow starts, its conditions, and one card for each step: actions, a condition, a wait, or a decision by a role or a named member, with a second person and a time limit. Each card says where the workflow goes next. A workflow stored as a list of actions opens as one step. The list at `/automation` links to it.
@@ -147,6 +157,7 @@ All notable changes to Samen are recorded here. The format follows
   is restored byte-exact. It ends as FAILED with one line that names all of them; `scripts/sabotage-lanes.sh` and the digest of `scripts/ci`
   show that line too. A failed patch counts as processed, not as passed. A patch that does not apply, or a tree that is not restored, ends
   the run at once.
+
 
 
 ### Added: a campaign is sent in the background

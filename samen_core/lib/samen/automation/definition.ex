@@ -56,6 +56,9 @@ defmodule Samen.Automation.Definition do
   and onto every Run row, and a rotated secret must take effect on the next attempt.
   `Samen.Automation.Engine` keeps reading it from the live row into the fire-time `Context`.
 
+  Steps the release before does not know are pinned under another name than `steps` (`Samen.Automation.Steps.pinned/1`): after a way back
+  that release finds no step to run or to end, so the run stays as it is.
+
   A `webhook` action is pinned with the host (`url_host`) and the SHA-256 (`url_digest`) of its address. The run sends to the
   address with that digest while the workflow still has it (`webhook_addresses/1`); when it does not, the action fails,
   `:webhook_address_gone`, and nothing is sent. A definition an earlier release pinned is followed as it is.
@@ -121,7 +124,7 @@ defmodule Samen.Automation.Definition do
         {:error, _reason} -> nil
       end
 
-    wf |> flat() |> Map.delete("actions") |> Map.merge(%{"v" => 2, "steps" => named(steps), "event" => normalize(field(wf, :event, nil))})
+    wf |> flat() |> Map.delete("actions") |> Map.merge(%{"v" => 2, "event" => normalize(field(wf, :event, nil))}) |> Map.merge(steps |> named() |> Steps.pinned())
   end
 
   defp named(steps) when is_list(steps), do: Enum.map(steps, &named/1)
@@ -187,6 +190,22 @@ defmodule Samen.Automation.Definition do
     |> Map.put(@pin_key, snap)
     |> Map.put(@digest_key, digest(snap))
   end
+
+  @doc """
+  The envelope of a run this release starts. While two releases run, the one before can have pinned steps it does not know under the name it reads.
+  They get the name of `Samen.Automation.Steps.pinned/1` before the row is written, so that release leaves the run to this one.
+  """
+  @spec taken_over(map()) :: map()
+  def taken_over(%{@pin_key => %{"steps" => steps} = pinned} = args) do
+    if Steps.known_before?(steps) do
+      args
+    else
+      definition = pinned |> Map.delete("steps") |> Map.merge(Steps.pinned(steps))
+      Map.merge(args, %{@pin_key => definition, @digest_key => digest(definition)})
+    end
+  end
+
+  def taken_over(args), do: args
 
   @doc """
   The definition this attempt must execute.

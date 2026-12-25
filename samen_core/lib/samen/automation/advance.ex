@@ -13,7 +13,7 @@ defmodule Samen.Automation.Advance do
   written. So a click, a timer and a retry may all try the same move, and one of them makes it.
 
   Where the run goes is read from the definition it is pinned to, never from the workflow as it is today. An `actions` or
-  a `condition` step runs, a `wait` or a `person` step waits, `end` succeeds and `end_failed` fails. A run that has made 200
+  a `condition` step runs, a `wait`, a `person` or an `email` step waits, `end` succeeds and `end_failed` fails. A run that has made 200
   moves and is not at its end fails, `:too_many_moves`: only a loop with a wait on it gets there.
 
   `cancel/3` ends an open run wherever it is, in the same way: of a cancel and a timer that saw the same run, one wins.
@@ -178,7 +178,7 @@ defmodule Samen.Automation.Advance do
   end
 
   defp at(%{"key" => key, "kind" => kind}) when kind in ["actions", "condition"], do: {:ok, {:running, key}}
-  defp at(%{"key" => key, "kind" => kind}) when kind in ["wait", "person"], do: {:ok, {:waiting, key}}
+  defp at(%{"key" => key, "kind" => kind}) when kind in ["wait", "person", "email"], do: {:ok, {:waiting, key}}
   defp at(_step), do: {:error, :invalid_definition}
 
   defp move(%{repo: repo} = wiring, run, move) do

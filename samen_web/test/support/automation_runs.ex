@@ -34,13 +34,18 @@ defmodule Samen.WebTest.AutomationRuns do
         workflow
       )
 
+    before = Enum.map(runs(workflow), & &1.id)
     :ok = Engine.start(args, %Oban.Job{attempt: 1, max_attempts: 3})
     drain()
-    Run |> Ash.Query.filter(workflow_id == ^workflow.id) |> Ash.Query.sort(inserted_at: :desc, id: :desc) |> Ash.Query.limit(1) |> Ash.read_one!(authorize?: false)
+    # by id: two runs can begin in the same instant
+    [run] = Enum.reject(runs(workflow), &(&1.id in before))
+    run
   end
 
+  defp runs(workflow), do: Run |> Ash.Query.filter(workflow_id == ^workflow.id) |> Ash.read!(authorize?: false)
+
   @doc "Run the jobs of the engine until there are none."
-  def drain, do: for(queue <- [:automation, :automation_steps], do: Oban.drain_queue(queue: queue, with_recursion: true))
+  def drain, do: for(queue <- [:automation, :automation_steps, :automation_emails], do: Oban.drain_queue(queue: queue, with_recursion: true))
 
   @doc "The run as it is stored now."
   def now(run), do: Ash.get!(Run, run.id, authorize?: false)

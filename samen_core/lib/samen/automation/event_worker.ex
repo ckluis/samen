@@ -9,7 +9,7 @@ defmodule Samen.Automation.EventWorker do
   """
   use Oban.Worker, queue: :automation_steps, max_attempts: 3
 
-  alias Samen.Automation.{Engine, RunRecord}
+  alias Samen.Automation.{Emails, Engine, RunRecord}
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"run_id" => run_id, "org_id" => org_id, "seq" => seq, "event" => event} = args}) do
@@ -23,5 +23,5 @@ defmodule Samen.Automation.EventWorker do
     end
   end
 
-  defp waits?(run, record_id, event), do: run.wait_record_id == record_id and to_string(run.wait_event) == event
+  defp waits?(run, record_id, event), do: run.wait_record_id == record_id and (to_string(run.wait_event) == event or (event == "replied" and Emails.awaits_reply?(run)))
 end

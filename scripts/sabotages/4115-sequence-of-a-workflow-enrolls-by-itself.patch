@@ -1,0 +1,19 @@
+# SABOTAGE: a contact can still be enrolled in a sequence that is a workflow
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_door_test.exs
+# MUST_FAIL: nobody enrolls in the sequence itself any more, and nobody writes the workflow of a sequence
+diff --git a/samen_core/lib/samen/scopes/outreach/blueprint.ex b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+index e1365106..11738374 100644
+--- a/samen_core/lib/samen/scopes/outreach/blueprint.ex
++++ b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+@@ -267,7 +267,7 @@ defmodule Samen.Scopes.Outreach.Blueprint do
+               org_id = Ash.Changeset.get_attribute(changeset, :org_id)
+ 
+               case Samen.Sequences.fetch(unquote(sequence_mod), sequence_id, org_id) do
+-                {:ok, %{workflow_id: workflow_id}} when not is_nil(workflow_id) ->
++                {:ok, %{workflow_id: workflow_id}} when workflow_id == :none ->
+                   Ash.Changeset.add_error(changeset,
+                     field: :sequence_id,
+                     message: "a workflow sends the emails of this sequence now: enroll the contact with `:enroll_person` of the sequence"
