@@ -1,7 +1,7 @@
 defmodule Driftwood.AutomationWiringTest do
   @moduledoc """
-  Driftwood's automation is complete (ADR-039 §3.2): a run writes its run log, the reminder and escalation actions write
-  their rows, a run that moves writes its history, and the scans that make them fall due are in the crontab the application
+  Driftwood's automation is complete (ADR-039 §3.2): a run writes its run log, the reminder action and the escalation engine
+  write their rows, a run that moves writes its history, and the scans that make them fall due are in the crontab the application
   starts Oban with.
   """
   use Driftwood.ApiCase, async: false
@@ -36,16 +36,21 @@ defmodule Driftwood.AutomationWiringTest do
 
   defp rows(resource, org), do: resource |> Ash.Query.filter(org_id == ^org) |> Ash.read!(authorize?: false)
 
-  test "a run writes its run log, and its reminder and escalation actions write their rows", %{org: org, owner: owner} do
+  test "a run writes its run log and its reminder, and waits for the deadline of its escalation; the escalation engine writes its row", %{org: org, owner: owner} do
     workflow =
       run!(org, owner, [
         %{"kind" => "enqueue_reminder", "offset_minutes" => 60, "note" => "call the carrier"},
         %{"kind" => "escalate", "deadline_minutes" => 30}
       ])
 
-    assert [%{state: :succeeded, workflow_id: workflow_id}] = rows(Run, org)
+    assert [%{state: :waiting, current_step: "wait_1", workflow_id: workflow_id}] = rows(Run, org)
     assert workflow_id == workflow.id
     assert [%{state: :scheduled}] = rows(Reminder, org)
+    assert rows(Escalation, org) == []
+
+    # Support deadlines, dunning and chat open theirs themselves.
+    case_of = %{org_id: org, subject_ref: "samen:support.ticket:#{Ash.UUID.generate()}", kind: "sla_breach", dedupe_key: "late", deadline_at: DateTime.utc_now()}
+    assert {:ok, _escalation} = Samen.Automation.Escalate.open(case_of)
     assert [%{state: :open}] = rows(Escalation, org)
   end
 

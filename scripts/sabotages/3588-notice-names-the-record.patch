@@ -1,0 +1,19 @@
+# SABOTAGE: the text of a notice holds the id of the record
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/escalation_steps_test.exs
+# MUST_FAIL: does the other actions at once and tells after the deadline, once, with a text that holds no id and nothing of the record
+diff --git a/samen_core/lib/samen/automation/notify.ex b/samen_core/lib/samen/automation/notify.ex
+index 0653971f..959b812a 100644
+--- a/samen_core/lib/samen/automation/notify.ex
++++ b/samen_core/lib/samen/automation/notify.ex
+@@ -72,7 +72,7 @@ defmodule Samen.Automation.Notify do
+         event_type: config["event_type"] || config[:event_type] || "workflow.fired",
+         channel: Map.fetch!(@channels, config["channel"] || config[:channel] || "in_app"),
+         # The object ref travels, subject data never does.
+-        rendered_body: text(ctx),
++        rendered_body: text(ctx) <> " " <> ctx.subject_ref,
+         subject_ref: ctx.subject_ref,
+         metadata: if(ctx.run_id, do: %{"workflow_id" => ctx.workflow_id, "run_id" => ctx.run_id}, else: %{"workflow_id" => ctx.workflow_id})
+       }

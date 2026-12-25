@@ -71,40 +71,59 @@ defmodule Samen.Scopes.Automation.Blueprint do
           repo(unquote(repo))
         end
 
+        resource do
+          description("A workflow of the organization: what starts it, the conditions it checks and the steps it takes. Its runs act with the rights of its owner.")
+        end
+
         attributes do
-          attribute(:name, :string, public?: true, allow_nil?: false)
+          attribute(:name, :string, public?: true, allow_nil?: false,
+            description: "What the people of the organization call the workflow; required."
+          )
 
           attribute(:status, :atom,
             public?: true,
             default: :draft,
-            constraints: [one_of: [:draft, :active, :paused]]
+            constraints: [one_of: [:draft, :active, :paused]],
+            description: "Whether the workflow may run: a draft and a paused workflow start nothing, an active one does. The operator's stop is separate."
           )
 
           attribute(:trigger_kind, :atom,
             public?: true,
             default: :resource_event,
-            constraints: [one_of: [:resource_event, :schedule, :manual]]
+            constraints: [one_of: [:resource_event, :schedule, :manual]],
+            description: "What starts the workflow: an event on a record, a time schedule, or a person by hand."
           )
 
           # The catalog identity (fully-qualified resource module string) of the
           # trigger source. Bounded metadata, not subject data.
-          attribute(:resource_key, :string, public?: true)
+          attribute(:resource_key, :string, public?: true,
+            description: "The kind of record the workflow is about, as the full name of its resource module; empty when it is about none."
+          )
 
           # resource_event only.
           attribute(:event, :atom,
             public?: true,
-            constraints: [one_of: [:created, :updated, :destroyed]]
+            constraints: [one_of: [:created, :updated, :destroyed]],
+            description: "Which change of a record starts the workflow; set only when an event starts it."
           )
 
           # schedule only.
-          attribute(:schedule_cron, :string, public?: true)
-          attribute(:next_fire_at, :utc_datetime, public?: true)
+          attribute(:schedule_cron, :string, public?: true,
+            description: "When a scheduled workflow starts, as a five-field cron expression; empty for the other triggers."
+          )
+          attribute(:next_fire_at, :utc_datetime, public?: true,
+            description: "When a scheduled workflow starts next; moved on after each start."
+          )
 
           # Bounded jsonb: a list of condition maps (§4.4) and a list of action config
           # maps (§5). Both are ids/enums/names only — the write-time oracle refuses a
           # vaulted/plaintext key.
-          attribute(:conditions, {:array, :map}, public?: true, default: [])
-          attribute(:actions, {:array, :map}, public?: true, default: [])
+          attribute(:conditions, {:array, :map}, public?: true, default: [],
+            description: "What must all be true of the record before the workflow acts: field names, comparisons and plain values, never protected data."
+          )
+          attribute(:actions, {:array, :map}, public?: true, default: [],
+            description: "The actions in the older flat form, in order. A release that does not know steps reads these; saving steps writes both."
+          )
 
           # What the workflow does (ADR-061). `actions` above mirrors it for the release before; `Steps.Save` writes both.
           attribute(:steps, {:array, :map},
@@ -118,14 +137,19 @@ defmodule Samen.Scopes.Automation.Blueprint do
           )
 
           # The execution principal (§4.5) — a bounded id, not a subject reference.
-          attribute(:owner_id, :uuid, public?: true)
+          attribute(:owner_id, :uuid, public?: true,
+            description: "The person whose rights the runs act with. Without an active owner a run is skipped."
+          )
 
           # Kill-switch (§8.4) — carried from day one; surfaces are T42.
-          attribute(:disabled_by_operator_at, :utc_datetime, public?: true)
+          attribute(:disabled_by_operator_at, :utc_datetime, public?: true,
+            description: "Since when the platform operator, or the limit on starts, keeps the workflow stopped; empty while it may run."
+          )
 
           attribute(:disabled_reason, :atom,
             public?: true,
-            constraints: [one_of: [:operator, :rate_tripped]]
+            constraints: [one_of: [:operator, :rate_tripped]],
+            description: "Who stopped it: the operator, or the limit on how often a workflow may start."
           )
 
           # T40 / ADR-039 §5.3 — the webhook action's HMAC signing secret.
@@ -134,7 +158,9 @@ defmodule Samen.Scopes.Automation.Blueprint do
           # inspect/logs (the credential-material posture — app-level column
           # sealing is a noted post-1.0 hardening candidate, §5.3). Generated
           # server-side by `Samen.Automation.WebhookSecretGenerate` below.
-          attribute(:webhook_secret, :string, public?: false, sensitive?: true)
+          attribute(:webhook_secret, :string, public?: false, sensitive?: true,
+            description: "The key that signs the workflow's outgoing webhook calls. Made by the server and never shown in a list or an answer."
+          )
         end
 
         validations do
@@ -405,29 +431,45 @@ defmodule Samen.Scopes.Automation.Blueprint do
           repo(unquote(repo))
         end
 
+        resource do
+          description("A reminder for one person about one record at a set time. When it is due the person gets a notification.")
+        end
+
         attributes do
-          attribute(:recipient_id, :uuid, public?: true, allow_nil?: false)
-          attribute(:subject_ref, :string, public?: true, allow_nil?: false)
-          attribute(:remind_at, :utc_datetime, public?: true, allow_nil?: false)
+          attribute(:recipient_id, :uuid, public?: true, allow_nil?: false,
+            description: "The person who is reminded."
+          )
+          attribute(:subject_ref, :string, public?: true, allow_nil?: false,
+            description: "The record the reminder is about, as its kind and id."
+          )
+          attribute(:remind_at, :utc_datetime, public?: true, allow_nil?: false,
+            description: "When the person is to be reminded."
+          )
 
           attribute(:source, :atom,
             public?: true,
             default: :user,
-            constraints: [one_of: [:user, :automation, :system]]
+            constraints: [one_of: [:user, :automation, :system]],
+            description: "Who set the reminder: a person, a workflow, or the system."
           )
 
           attribute(:state, :atom,
             public?: true,
             default: :scheduled,
-            constraints: [one_of: [:scheduled, :sent, :cancelled]]
+            constraints: [one_of: [:scheduled, :sent, :cancelled]],
+            description: "Whether the reminder is still to come, has gone out, or was cancelled."
           )
 
-          attribute(:sent_at, :utc_datetime, public?: true)
+          attribute(:sent_at, :utc_datetime, public?: true,
+            description: "When the notification went out; empty until then."
+          )
         end
 
         pii do
           vault(:pii_note)
-          pii_attribute(:note, :string, vault: :pii_note)
+          pii_attribute(:note, :string, vault: :pii_note,
+            description: "What the person wants to be reminded of, in free text. Vault-routed, so a plain read returns a masked vault reference and code must reveal it."
+          )
           reveal(:reveal_reminder)
         end
 
@@ -588,20 +630,40 @@ defmodule Samen.Scopes.Automation.Blueprint do
           end
         end
 
+        resource do
+          description("A matter that must be settled by a deadline. While it is open, the people of its chain are told one after another.")
+        end
+
         attributes do
-          attribute(:kind, :string, public?: true, allow_nil?: false)
-          attribute(:dedupe_key, :string, public?: true, allow_nil?: false)
-          attribute(:subject_ref, :string, public?: true, allow_nil?: false)
-          attribute(:deadline_at, :utc_datetime, public?: true, allow_nil?: false)
+          attribute(:kind, :string, public?: true, allow_nil?: false,
+            description: "What sort of matter it is, for example a support deadline or a failed payment; the part of the product that opened it chooses the word."
+          )
+          attribute(:dedupe_key, :string, public?: true, allow_nil?: false,
+            description: "Names the matter within its kind and organization, so that opening it twice keeps one row."
+          )
+          attribute(:subject_ref, :string, public?: true, allow_nil?: false,
+            description: "The record that needs attention, as its kind and id."
+          )
+          attribute(:deadline_at, :utc_datetime, public?: true, allow_nil?: false,
+            description: "When the matter should have been settled; the first person is told from then on."
+          )
 
           # Bounded jsonb: [{"after_minutes", "recipient", "channel"}, ...] — ids/
           # enums/names only (§7.2). nil/[] at create normalizes to the default
           # single-step org chain.
-          attribute(:chain, {:array, :map}, public?: true, default: [], allow_nil?: true)
+          attribute(:chain, {:array, :map}, public?: true, default: [], allow_nil?: true,
+            description: "Who is told, in order: for each person or role, how many minutes after the deadline and by which channel. Holds no names or addresses."
+          )
 
-          attribute(:current_step, :integer, public?: true, default: 0)
-          attribute(:next_action_at, :utc_datetime, public?: true)
-          attribute(:resolved_at, :utc_datetime, public?: true)
+          attribute(:current_step, :integer, public?: true, default: 0,
+            description: "The position in the chain of the next one to be told, counted from 0."
+          )
+          attribute(:next_action_at, :utc_datetime, public?: true,
+            description: "When the next one in the chain is told; empty when nobody is left."
+          )
+          attribute(:resolved_at, :utc_datetime, public?: true,
+            description: "When the matter was closed, whether settled or cancelled; empty while it is open."
+          )
 
           # Pre-declare the AshStateMachine state attribute so AbbrevStorage
           # prefixes its physical column (the ADR-037 §5.8 C2 self-qualifying-
@@ -611,7 +673,8 @@ defmodule Samen.Scopes.Automation.Blueprint do
             default: :open,
             public?: true,
             writable?: false,
-            constraints: [one_of: [:open, :escalating, :resolved, :exhausted, :cancelled]]
+            constraints: [one_of: [:open, :escalating, :resolved, :exhausted, :cancelled]],
+            description: "Where the matter stands: open, being escalated, settled, cancelled, or everybody in the chain was told without a result."
           )
         end
 
@@ -831,26 +894,41 @@ defmodule Samen.Scopes.Automation.Blueprint do
           end
         end
 
+        resource do
+          description("One start of a workflow and how it went. Holds ids, names, times and numbers, never a value of the record it was about.")
+        end
+
         attributes do
-          attribute(:workflow_id, :uuid, public?: true, allow_nil?: false)
+          attribute(:workflow_id, :uuid, public?: true, allow_nil?: false,
+            description: "The workflow that was started."
+          )
 
           # Tier-2 durable dedupe (ADR-039 §4.6): sha256(workflow_id <> event_id),
           # unique-indexed. A second insert for the same (workflow, event) is a
           # no-op conflict — `Samen.Automation.RunRecord.open!/2` finds the
           # existing row instead of erroring.
-          attribute(:dispatch_key, :string, public?: true, allow_nil?: false)
+          attribute(:dispatch_key, :string, public?: true, allow_nil?: false,
+            description: "A digest of the workflow and the event that started it, so that one event starts it only once."
+          )
 
           attribute(:trigger_kind, :atom,
             public?: true,
-            constraints: [one_of: [:resource_event, :schedule, :manual]]
+            constraints: [one_of: [:resource_event, :schedule, :manual]],
+            description: "What started this run: an event on a record, a time schedule, or a person by hand."
           )
 
-          attribute(:subject_ref, :string, public?: true)
-          attribute(:depth, :integer, public?: true, default: 0)
+          attribute(:subject_ref, :string, public?: true,
+            description: "The record the run is about, as its kind and id; empty when it is about none."
+          )
+          attribute(:depth, :integer, public?: true, default: 0,
+            description: "How many workflows led to this run one after another; 0 when none did. Past a limit the run is skipped."
+          )
 
           # Bounded jsonb: the ordered per-action outcome list — ids/enums/
           # numbers only (ADR-039 §5.1 outcome shape), never a subject value.
-          attribute(:outcome, {:array, :map}, public?: true, default: [])
+          attribute(:outcome, {:array, :map}, public?: true, default: [],
+            description: "What each action did, in order: its name, whether it worked, and the ids and counts it answered."
+          )
 
           # T162 — the PINNED DEFINITION this run executed: the snapshot of the
           # rule (`actions` / `conditions` / `resource_key`) taken at ENQUEUE and
@@ -874,16 +952,28 @@ defmodule Samen.Scopes.Automation.Blueprint do
           # STRUCTURE, never a subject value — so it is NOT the "snapshot-based
           # undo" ADR-039 §13 rejects (that rejection is about persisting prior
           # SUBJECT ATTRIBUTE VALUES), and the §13/INV-1 posture is untouched.
-          attribute(:definition, :map, public?: true)
-          attribute(:definition_digest, :string, public?: true)
+          attribute(:definition, :map, public?: true,
+            description: "The workflow as it was when the run was started. A later edit does not change it."
+          )
+          attribute(:definition_digest, :string, public?: true,
+            description: "The digest of that copy, to prove that it was not changed."
+          )
 
-          attribute(:started_at, :utc_datetime, public?: true)
-          attribute(:finished_at, :utc_datetime, public?: true)
-          attribute(:duration_ms, :integer, public?: true)
+          attribute(:started_at, :utc_datetime, public?: true,
+            description: "When the first action began; empty while the run is queued or was skipped."
+          )
+          attribute(:finished_at, :utc_datetime, public?: true,
+            description: "When the run ended, in whichever way; empty while it is open."
+          )
+          attribute(:duration_ms, :integer, public?: true,
+            description: "How long the run took from its start to its end, in milliseconds."
+          )
 
           # Why the run was skipped or failed (ADR-039 §8.1): one of a CLOSED set, never an error text. The set and what
           # is stored for a value outside it live in `Samen.Automation.ErrorKind`.
-          attribute(:error_kind, :atom, public?: true, constraints: [one_of: Samen.Automation.ErrorKind.all()])
+          attribute(:error_kind, :atom, public?: true, constraints: [one_of: Samen.Automation.ErrorKind.all()],
+            description: "Why the run failed or was skipped, as a word from a fixed list; never the text of an error."
+          )
 
           # Pre-declare the AshStateMachine state attribute (the Escalation
           # precedent) so AbbrevStorage prefixes its physical column.
@@ -892,7 +982,8 @@ defmodule Samen.Scopes.Automation.Blueprint do
             default: :queued,
             public?: true,
             writable?: false,
-            constraints: [one_of: Samen.Automation.Advance.states()]
+            constraints: [one_of: Samen.Automation.Advance.states()],
+            description: "Where the run stands: queued, running, waiting, or ended as succeeded, failed, skipped or cancelled."
           )
 
           # Where the run is among its steps, and what it waits for (ADR-061 §6). Ids, step keys, times and closed lists.

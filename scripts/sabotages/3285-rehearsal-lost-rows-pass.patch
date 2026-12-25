@@ -1,0 +1,19 @@
+# SABOTAGE: A table that is gone does not count as lost
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_rehearsal_test.exs
+# MUST_FAIL: a table that lost a row is noticed
+diff --git a/scripts/upgrade_rehearsal/lib.py b/scripts/upgrade_rehearsal/lib.py
+index 0b70a822..7e0b8c04 100644
+--- a/scripts/upgrade_rehearsal/lib.py
++++ b/scripts/upgrade_rehearsal/lib.py
+@@ -35,7 +35,7 @@ def check(what, ok, seen=""):
+ 
+ def lost(before, after):
+     """The tables that hold fewer rows than before, or are gone."""
+-    return {t: (n, after.get(t)) for t, n in before.items() if after.get(t, 0) < n}
++    return {t: (n, after.get(t)) for t, n in before.items() if after.get(t, n) < n}
+ 
+ 
+ def chain_intact(answer):

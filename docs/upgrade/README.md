@@ -26,7 +26,9 @@ How upgrading works today, stated plainly.
 3. Do the production data checks (group F) yourself or with the agent before you migrate real data. The guide lists, in its section
    "Steps a person does on the running deployment", the steps done on the running deployment (the key directory, the production
    environment, the production database); the prompt tells the agent to hand those back to you, in the order they happen relative to the deploy.
-4. Finish with the verification in group G.
+4. Finish with the verification in group G. Then rehearse the day of the upgrade on a copy (step D36 of the guide), and do it.
+
+`scripts/upgrade_rehearsal.sh` follows the guide on two old apps of its own, with data in every table, and goes the way back too. It runs every night.
 
 Every guide ends with a section that says what was run to test it and what could not be exercised. Read it: a step marked as
 coming from the CHANGELOG alone has not been run end to end.

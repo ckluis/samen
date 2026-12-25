@@ -210,6 +210,12 @@ defmodule Samen.Gen.DocCommands do
         evidence: [{:post_probe, ~s|"samen.gen.scope"|}]
       },
       %{
+        # The framework's workflows, added to an app: the post-app probe runs exactly this.
+        id: :gen_scope_workflows,
+        match: fn argv -> argv == ["mix", "samen.gen.scope", "--workflows"] end,
+        evidence: [{:post_probe, ~s|["samen.gen.scope", "--workflows"]|}]
+      },
+      %{
         id: :gen_resource,
         match: fn argv ->
           task_with_flags?(argv, "samen.gen.resource", ~w(--scope --resource --abbrev --description)) and

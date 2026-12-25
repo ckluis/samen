@@ -1,0 +1,19 @@
+# SABOTAGE: A clone without the old commit is not named as the cause
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_rehearsal_test.exs
+# MUST_FAIL: a check that does not hold ends the rehearsal
+diff --git a/scripts/upgrade_rehearsal/lib.py b/scripts/upgrade_rehearsal/lib.py
+index 0b70a822..8f7fb175 100644
+--- a/scripts/upgrade_rehearsal/lib.py
++++ b/scripts/upgrade_rehearsal/lib.py
+@@ -102,7 +102,7 @@ def sh(cmd, cwd=None, env=None, check=True, inp=None):
+ def archive(rev, to):
+     """The tree of a commit. The history must hold it: a shallow clone is not enough."""
+     if subprocess.run(["git", "-C", ROOT, "cat-file", "-e", rev + "^{commit}"], capture_output=True).returncode:
+-        raise Fail("the commit %s is not in this clone; fetch the full history and the tags" % rev)
++        raise Fail("no tree")
+     os.makedirs(to)
+     sh('git -C "%s" archive %s | tar -x -C "%s"' % (ROOT, rev, to))
+ 

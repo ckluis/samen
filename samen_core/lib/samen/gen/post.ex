@@ -130,7 +130,7 @@ defmodule Samen.Gen.Post do
     File.mkdir_p!(Path.dirname(dest))
     File.write!(dest, App.render(Samen.Gen.PostTemplates.scope_module(), b))
 
-    register_domain!(s.app_dir, s.otp_app, s.app_module, s.scope_module)
+    register_domain!(s.app_dir, s.scope_module)
     write_authn_coverage_guard!(s, b)
     :ok
   end
@@ -160,7 +160,9 @@ defmodule Samen.Gen.Post do
 
   # Emit the app-local authn-coverage guard test — idempotent (a first-run artifact; later
   # `gen.scope` runs leave the existing guard untouched, so it is authored ONCE per app).
-  defp write_authn_coverage_guard!(%ScopeSpec{} = s, bindings) do
+  @doc false
+  def write_authn_coverage_guard!(%ScopeSpec{} = s, bindings \\ nil) do
+    bindings = bindings || scope_bindings(s)
     dest = Path.join(s.app_dir, "test/tenant_authn_coverage_test.exs")
 
     unless File.exists?(dest) do
@@ -566,7 +568,7 @@ defmodule Samen.Gen.Post do
   # Register a new domain in BOTH domain lists in config/config.exs (the app's
   # own ecto/ash registration + the `:samen_core` list the verifier gate scans). The
   # edit is idempotent — a domain already listed is left as-is.
-  defp register_domain!(app_dir, _otp_app, app_module, domain_module) do
+  defp register_domain!(app_dir, domain_module) do
     config = Path.join(app_dir, "config/config.exs")
     src = File.read!(config)
 
@@ -577,8 +579,7 @@ defmodule Samen.Gen.Post do
       # in single-line (headless) OR multi-line (--web) form; the LAST element is the app's
       # last domain. Append the new domain as the last element of BOTH lists, format-
       # agnostically: find each list body, append the domain, and re-emit.
-      updated = insert_into_ash_domains_lists(src, config, app_module, domain_module)
-      File.write!(config, updated)
+      File.write!(config, list_domain(src, config, domain_module))
       :ok
     end
   end
@@ -586,7 +587,8 @@ defmodule Samen.Gen.Post do
   # Append `domain_module` as the last element of every `ash_domains: [ … ]` list in the
   # config source, handling both single-line and multi-line list forms. Fails closed if
   # the expected two lists are not both found.
-  defp insert_into_ash_domains_lists(src, config, _app_module, domain_module) do
+  @doc false
+  def list_domain(src, config, domain_module) do
     # Match `ash_domains: [ … ]` (own list) and `:host_domains, [ … ]` (samen_core list),
     # non-greedy over the bracket body (which may span lines but never nests a `[`).
     re = ~r/((?:ash_domains|host_domains)(?::\s*|,\s*)\[)([^\[\]]*?)(\])/s
@@ -606,7 +608,9 @@ defmodule Samen.Gen.Post do
                 _ -> "  "
               end
 
-            String.trim_trailing(trimmed) <> ",\n#{indent}#{domain_module}\n"
+            # The closing bracket keeps its place.
+            [closing] = Regex.run(~r/[ \t]*\z/, body)
+            trimmed <> ",\n#{indent}#{domain_module}\n#{closing}"
           else
             trimmed <> ", #{domain_module}"
           end

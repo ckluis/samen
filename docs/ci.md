@@ -346,6 +346,21 @@ A line that a command prints for the operator is run as printed. The drill fails
 wrapped key: it would then prove nothing. **What it does not prove:** a restore to a point in time, a replica that takes over, and what a
 managed provider lets a role read.
 
+## 5f. The rehearsal of the upgrade
+
+`upgrade_rehearsal_first` and `upgrade_rehearsal_second` (`scripts/upgrade_rehearsal.sh first` and `second`, mode `full`: every night, one
+Actions job each) follow `docs/upgrade/from-v0.1.0.md` on two old apps:
+
+- `first`: an app as the generator of the tag `v0.1.0` makes it, with rows in every table. Every step that applies, the production day, sign-in,
+  an API key, reveal, export, erase and the audit chain, the release before on the migrated database, the way back from the backup and forward
+  again, and the managed key store in both directions.
+- `second`: an app of 2026-12-23 with passwords, sessions and stored workflows. Steps D28 to D70 while a visitor asks a page the whole time, then back and forward.
+
+Each builds its old app from the clone's history, works on copies of the trees with a Postgres of its own (`initdb`, `pg_ctl` and pgvector are
+needed), and prints the time of each phase and whether the site was down in it. A step added to groups A to D of the guide fails
+`samen_core/test/upgrade_rehearsal_test.exs` until `scripts/upgrade_rehearsal/first.py` or `scripts/upgrade_rehearsal/flow.py` does it, or `NOT_HERE` says why it does not apply.
+`SAMEN_REHEARSAL_KEEP=1` keeps the directory of a run.
+
 ## 6. Sabotages
 
 A sabotage is `scripts/sabotages/NNN-slug.patch`: a header (`# SABOTAGE:` why, `# APP:`, `# TEST_FILES:`,
@@ -408,7 +423,10 @@ its own databases (`SAMEN_TEST_DB_SUFFIX`, each app's `config/test.exs` appends 
 inherited suffix + `_scratch_lane_<k>`, never `_lane<k>`, which a builder checkout exports for itself). Default N = `min(cores/2, RAM GB/3, free Postgres connections/22, 8)`,
 never more than selection/12; `SAMEN_LANES=N` overrides (`1` = plain harness). It refuses a dirty tree
 unless `--working-tree` syncs your edits into every lane (the driver passes it). It FAILS unless every
-lane exits 0 with `PROCESSED n of n`, and the SELECTED and PROCESSED sums equal the selection. In the
+lane exits 0 with `PROCESSED n of n`, and the SELECTED and PROCESSED sums equal the selection.
+A patch that does not do what it claims fails the run and does not end it: `sabotage.sh` replays the patches after it and ends with
+`SABOTAGE HARNESS: FAILED PATCHES (k of m): …`, which the lanes sum up and the driver's digest prints first. Only a patch that does not apply
+or a tree that is not restored byte-exact ends the run at once (`SABGOON` in `scripts/ci_test.sh`). In the
 driver: locally `sabotage_changed` and `sabotage_corpus` use lanes; with `GITHUB_ACTIONS` set, or
 `SAMEN_LANES=1`, they use the plain harness (each Actions slice is already a runner).
 
@@ -468,7 +486,8 @@ partition (union, no duplicate, deterministic), the real tree's slice estimates 
 Never weaken it: (1) baseline green before scoring; (2) a kill is a NAMED test failure — a non-zero exit
 without an `N) test` header is `BUILD-REFUSED`, never a kill, and owning suites deliberately run without
 `--warnings-as-errors`; (3) byte-exact SHA-256 restore; (4) an unexempt survivor fails the run; (5) full
-report, then fail. A survivor is closed one of two honest ways: write the test that kills it, or, only if
+report, then fail; (6) every planned mutant has a verdict: a signal, a missing work directory or a test process ended by a
+signal fails the run (`MUTSTOP` in `scripts/ci_test.sh`). A survivor is closed one of two honest ways: write the test that kills it, or, only if
 the mutation provably cannot change behaviour, add its printed key to `scripts/mutation/ledger.tsv` as
 `EQUIVALENT` + a specific proof, or `ACCEPTED_GAP` + a mandatory `ref=`. Ledger rows hash the source line
 they excuse (editing it expires the exemption; an exemption whose mutant is now killed fails as obsolete, on a full, `--shard`, `--file` or `--changed` run alike).
@@ -663,6 +682,7 @@ when no fixed release exists, the finding is reported, not suppressed.
   | `app_driftwood` | `driftwood` and its verifiers |
   | `small` | spikes, adapters, the `samen_core` and `samen_web` verifiers, the two selection self-tests |
   | `preflight`, `kms_container_drill` | as named |
+  | `upgrade_rehearsal_first`, `upgrade_rehearsal_second` | one leg of the upgrade rehearsal each (nightly) |
   | `sabotage_changed`, `mutation_changed` | the share of the change that runs before the merge (section 7b); `_01` to `_04` when divided |
 
   **A divided suite.** `scripts/suite_shard.sh --shard i/n` runs every n-th test file of a project under `mix test

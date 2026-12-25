@@ -1,0 +1,19 @@
+# SABOTAGE: sabotage.sh goes on after a failed patch and forgets that it failed
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/gate_verdict_test.exs
+# MUST_FAIL: SABGOON sabotage.sh goes on after a patch that does not flip and names every failed patch
+diff --git a/scripts/sabotage.sh b/scripts/sabotage.sh
+index 232b6094..ac4bf65c 100755
+--- a/scripts/sabotage.sh
++++ b/scripts/sabotage.sh
+@@ -547,7 +547,7 @@ fi
+ # goes on: one failure must not hide the others. It can no longer pass (see the end of the file).
+ patch_failed() {
+   echo "SABOTAGE HARNESS: FAILED — $1"
+-  FAILED_PATCHES+=("$name")
++  : "$name"
+ }
+ 
+ # judge_patch — reads $name, $status, $out and $WORK/must_fail of the replay loop

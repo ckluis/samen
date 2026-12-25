@@ -1,0 +1,19 @@
+# SABOTAGE: The statement that connects a password does not stop when nothing matches
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_rehearsal_test.exs
+# MUST_FAIL: the statements are the ones the guide prints
+diff --git a/docs/upgrade/from-v0.1.0.md b/docs/upgrade/from-v0.1.0.md
+index c4cc183a..767690d6 100644
+--- a/docs/upgrade/from-v0.1.0.md
++++ b/docs/upgrade/from-v0.1.0.md
+@@ -1118,7 +1118,7 @@ an address. For each person:
+ 
+    ```sql
+    DO $$ DECLARE cred uuid; BEGIN
+-     SELECT n.uou_credential_id INTO STRICT cred
++     SELECT n.uou_credential_id INTO cred
+        FROM uou_user n JOIN uou_user o ON o.uou_org_id = n.uou_org_id
+       WHERE n.uou_id = '<new>' AND o.uou_id = '<old>'
+         AND n.uou_credential_id IS NOT NULL AND o.uou_credential_id IS NULL;

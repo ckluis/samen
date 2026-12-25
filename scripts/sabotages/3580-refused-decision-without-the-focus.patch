@@ -1,0 +1,19 @@
+# SABOTAGE: after a refused decision the focus stays at the form and the answer is not reached
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_runs_test.exs
+# MUST_FAIL: can be used with a keyboard and a screen reader
+diff --git a/samen_web/lib/samen/web/automation/run_live.ex b/samen_web/lib/samen/web/automation/run_live.ex
+index 5b5b4c78..7f210c10 100644
+--- a/samen_web/lib/samen/web/automation/run_live.ex
++++ b/samen_web/lib/samen/web/automation/run_live.ex
+@@ -278,7 +278,7 @@ defmodule Samen.Web.Automation.RunLive do
+     ~H"""
+     <section id="run-decision" class="card" style="padding:14px 16px" aria-labelledby="run-decision-h">
+       <div class="gtitle" style="margin-top:0"><h3 id="run-decision-h">Your decision: {RunText.step(@steps, @q.step)}</h3></div>
+-      <form id={"decide-#{@run.id}-#{@q.seq}"} phx-submit={JS.focus(to: "#run-answer") |> JS.push("decide")}>
++      <form id={"decide-#{@run.id}-#{@q.seq}"} phx-submit={JS.push("decide")}>
+         <input type="hidden" name="seq" value={@q.seq} />
+         <label for="decision-note" class="field-label" style="display:block;font-size:12px;font-weight:600">Note (optional)</label>
+         <textarea id="decision-note" name="note" rows="3" maxlength="2000" aria-describedby="decision-note-help" style="width:100%;max-width:560px"></textarea>
