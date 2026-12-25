@@ -362,9 +362,28 @@ defmodule Samen.Marketing.CampaignRunTest do
   defp listed(org), do: Repo.all(from(l in Suppression, where: l.org_id == ^org, select: l.subscriber_id))
 
   # One step of the campaign's current run, as its job would run it.
-  defp step(campaign, over \\ %{}) do
+  defp step(campaign, over \\ %{}), do: campaign |> ref() |> Map.merge(over) |> CampaignRun.step()
+
+  defp ref(campaign) do
     {:ok, mount} = Mount.fetch(SuppressionFixture)
-    CampaignRun.step(Map.merge(%{mount: mount, org_id: stored(campaign).org_id, campaign_id: campaign.id, run: stored(campaign).run, streak: 0, last?: false}, over))
+    %{mount: mount, org_id: stored(campaign).org_id, campaign_id: campaign.id, run: stored(campaign).run, streak: 0, last?: false}
+  end
+
+  test "a campaign takes only the emails it queued itself, not one of another campaign and not one queued by hand", ctx do
+    people!(ctx.org, 2)
+    config(batch_size: 10)
+    [campaign, other] = for _ <- 1..2, do: started!(ctx)
+    for each <- [campaign, other], do: assert({:next, 0} = step(each))
+    [own, by_hand] = sends(campaign)
+    Repo.update_all(from(s in Send, where: s.id == ^by_hand.id), set: [run: nil])
+
+    for %{id: id} <- [by_hand | sends(other)] do
+      assert CampaignRun.take(ref(campaign), id) == {:ok, :gone}
+      assert Repo.get!(Send, id).status == :queued
+    end
+
+    # CONTROL
+    assert {:ok, {:send, _person}} = CampaignRun.take(ref(campaign), own.id)
   end
 
   describe "a worker that dies" do
