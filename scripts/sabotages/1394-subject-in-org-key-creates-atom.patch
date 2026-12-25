@@ -5,15 +5,15 @@
 # TEST_FILES: test/tags_scope_test.exs
 # MUST_FAIL: a client-supplied key never creates an atom
 diff --git a/samen_core/lib/samen/policy/subject_in_org.ex b/samen_core/lib/samen/policy/subject_in_org.ex
-index a682576b..ad6b418b 100644
+index c1a1a76b..e2d82eea 100644
 --- a/samen_core/lib/samen/policy/subject_in_org.ex
 +++ b/samen_core/lib/samen/policy/subject_in_org.ex
-@@ -91,7 +91,7 @@ defmodule Samen.Policy.SubjectInOrg do
-   # that already exists (the framework suite's, when it replaced the host's): anything else is an unknown subject key.
-   # An app without a module of its own means the suite it lists.
-   defp safe_module(root, scope, resource) do
--    with :error <- Names.resolve(Enum.join(root ++ [scope, resource], ".")), do: Names.resolve_key(scope, resource)
-+    with :error <- {:ok, Module.concat(root ++ [scope, resource])}, do: Names.resolve_key(scope, resource)
+@@ -97,7 +97,7 @@ defmodule Samen.Policy.SubjectInOrg do
+   # Where the app's own namespace has no such module, the key means a domain or a suite the app lists.
+   defp safe_module(roots, scope, resource) do
+     Enum.find_value(roots, fn root ->
+-      with :error <- Names.resolve(Enum.join(root ++ [scope, resource], ".")), do: nil
++      with :error <- {:ok, Module.concat(root ++ [scope, resource])}, do: nil
+     end) || Names.resolve_key(scope, resource)
    end
  
-   defp resource?(module) do

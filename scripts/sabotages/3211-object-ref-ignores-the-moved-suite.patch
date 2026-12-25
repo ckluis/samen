@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/moved_suite_mount_test.exs
 # MUST_FAIL: an object ref written before the move resolves, and the key of the resource stays what it was
 diff --git a/samen_web/lib/samen/web/object_ref/catalog.ex b/samen_web/lib/samen/web/object_ref/catalog.ex
-index 33ccd6cb..a30541aa 100644
+index 1a509acd..26af9528 100644
 --- a/samen_web/lib/samen/web/object_ref/catalog.ex
 +++ b/samen_web/lib/samen/web/object_ref/catalog.ex
-@@ -56,7 +56,7 @@ defmodule Samen.Web.ObjectRef.Catalog do
-          {:ok, root} <- host_root(ns) do
-       scope = camelize(scope_seg)
-       resource = camelize(resource_seg)
--      module = Names.current(Module.concat([root, scope, resource]))
-+      module = Module.concat([root, scope, resource])
- 
-       with false <- catalogued_resource?(module),
-            {:ok, module} <- Names.resolve_key(scope, resource),
+@@ -79,7 +79,7 @@ defmodule Samen.Web.ObjectRef.Catalog do
+   # The app's own resource of that name, or the suite's it became: `Samen.WebTest.Crm` stands under `Samen.WebTest`.
+   defp own(roots, scope, resource) do
+     Enum.find_value(roots, :error, fn root ->
+-      module = Names.current(Module.concat(root ++ [scope, resource]))
++      module = Module.concat(root ++ [scope, resource])
+       if catalogued_resource?(module), do: {:ok, module}
+     end)
+   end

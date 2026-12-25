@@ -5,13 +5,13 @@
 # TEST_FILES: test/suite/identity_test.exs
 # MUST_FAIL: an app that does not ask for it gets none
 diff --git a/samen_core/lib/samen/suite.ex b/samen_core/lib/samen/suite.ex
-index cada9cea..1b70c854 100644
+index 6865fa95..2f774e4a 100644
 --- a/samen_core/lib/samen/suite.ex
 +++ b/samen_core/lib/samen/suite.ex
-@@ -106,7 +106,7 @@ defmodule Samen.Suite do
-             Samen.Repo.compiled!(:repo),
+@@ -113,7 +113,7 @@ defmodule Samen.Suite do
              unquote(prefixes[role]),
              unquote_splicing(for linked <- Keyword.get(links, role, []), do: modules[linked]),
+             unquote_splicing(List.wrap(signals)),
 -            unquote_splicing(if role in published, do: [json_api?], else: [])
 +            unquote_splicing(if role in published, do: [json_api? or Code.ensure_loaded?(AshJsonApi)], else: [])
            )

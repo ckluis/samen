@@ -5,15 +5,15 @@
 # TEST_FILES: test/suite/recorded_names_test.exs
 # MUST_FAIL: a resource compiled apart from its domain refuses to boot
 diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
-index f4481e83..76bd2fb3 100644
+index 5f16cc5f..6569233a 100644
 --- a/samen_core/lib/samen/suite/names.ex
 +++ b/samen_core/lib/samen/suite/names.ex
-@@ -270,7 +270,7 @@ defmodule Samen.Suite.Names do
+@@ -419,7 +419,7 @@ defmodule Samen.Suite.Names do
          "#{inspect(suite)}: #{role} is compiled with #{inspect(used)} and its domain with #{inspect(prefix)}. Compile samen_core again."
        end
  
--    resources ++ config_problems(suite, compiled, build) ++ recorded_problems(suite, build, recorded)
-+    Enum.take(resources, 0) ++ config_problems(suite, compiled, build) ++ recorded_problems(suite, build, recorded)
+-    resources ++ twice(suite, compiled) ++ config_problems(suite, compiled, build) ++ recorded_problems(suite, build, recorded)
++    Enum.take(resources, 0) ++ twice(suite, compiled) ++ config_problems(suite, compiled, build) ++ recorded_problems(suite, build, recorded)
    end
  
-   defp used_abbrev(suite, role) do
+   # A former module the app still lists: two resources of one table, and each scope of the app would find the one it names.
