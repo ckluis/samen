@@ -11,6 +11,14 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: an email of a sequence is sent at most once, to the contact's address, with a link to unsubscribe
+
+- `Samen.Sequences.SendWorker` takes the email before it calls the provider and reads the enrollment, the replies and the suppression list again at that moment (ADR-014 §8). What the provider answers is stored together with the enrollment's next step.
+- An email whose fate is not known, because the provider gave an error or the server stopped while it was being sent, is not sent again by itself. The enrollment waits, `/crm/sequences` shows the reason, and a member chooses: go on without it (`:go_on`), or send it again (`:send_again`).
+- `use Samen.Scopes.Outreach` takes `contact:`, the resource of the people the emails go to. The address is read from the vault when the email is sent. A contact who is gone or has no address ends their enrollment, with the reason on the email.
+- Each email carries a link to unsubscribe, in the text, in the HTML and in the headers. It puts the contact on the suppression list and ends their open enrollments. `samen_unsubscribe_routes` takes an Outreach domain as well as a Marketing one.
+- An email that cannot go says why: `StepSend` has a `reason`. Upgrading an app: step D61 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: a marketing email has a link to unsubscribe
 
 - Every email of a campaign, and every single marketing email, carries a link of its own to unsubscribe: in the text, in the HTML, and in the headers `List-Unsubscribe` and `List-Unsubscribe-Post`, which mail programs show as a button (RFC 8058). `{{unsubscribe_url}}` in a template says where it stands; otherwise it is added at the end.

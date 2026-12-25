@@ -14,7 +14,7 @@ defmodule Samen.Scopes.Outreach do
       membership in a `Sequence`; carries the AshOban `:sequence_step_due`
       schedule trigger.
     * **`StepSend`** — one step's honest send outcome
-      (`:queued | :delivered | :blocked | :suppressed | :failed | :skipped`).
+      (`:queued | :handed_to_provider | :delivered | :blocked | :suppressed | :failed | :skipped`).
 
   See `Samen.Scopes.Outreach.Blueprint` for the full field map and the C2/reply-
   detection wiring this scope depends on (`Samen.Sequences`).
@@ -38,8 +38,17 @@ defmodule Samen.Scopes.Outreach do
           otp_app: :demo,
           repo: Demo.Repo,
           namespace: Demo.Outreach,
+          contact: Demo.Crm.Person,
           abbrevs: %{sequence: "dqs", enrollment: "dqe", step_send: "dqt"}
       end
+
+  `contact:` is the resource of the people the emails go to, with the vaulted field `emails`: the CRM scope's `Person`. An email is sent to
+  the address it holds at that moment (`Samen.Sequences.Contact`). Without `contact:` every step is blocked, `:no_contact_resource`.
+
+  Each email carries a link to unsubscribe, so the app also mounts its page and names the path (ADR-014 §8):
+
+      samen_unsubscribe_routes(Demo.Outreach, path: "/unsubscribe/contact")
+      config :samen_core, Samen.Marketing.Unsubscribe, paths: %{Demo.Outreach => "/unsubscribe/contact"}
 
   ## Abbrevs (permanent, registry-checked)
 
@@ -58,6 +67,8 @@ defmodule Samen.Scopes.Outreach do
     namespace = Keyword.fetch!(opts, :namespace) |> Macro.expand(__CALLER__)
     domain = __CALLER__.module
 
+    # A name only: the domain does not depend on the contacts' resource at compile time.
+    contact = opts |> Keyword.get(:contact) |> Macro.expand(%{__CALLER__ | function: {:__outreach__, 0}})
     abbrevs = resolve_abbrevs(Keyword.fetch!(opts, :abbrevs), __CALLER__)
 
     sequence_mod = Module.concat(namespace, Sequence)
@@ -66,6 +77,18 @@ defmodule Samen.Scopes.Outreach do
 
     quote do
       require Samen.Scopes.Outreach.Blueprint
+
+      # What a job or a link that carries only this module's name finds the resources by (`Samen.Sequences.Mount`).
+      @doc false
+      def __outreach__ do
+        %{
+          repo: unquote(repo),
+          sequence: unquote(sequence_mod),
+          enrollment: unquote(enrollment_mod),
+          step_send: unquote(step_send_mod),
+          contact: unquote(contact)
+        }
+      end
 
       resources do
         resource(unquote(sequence_mod))

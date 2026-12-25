@@ -38,7 +38,7 @@ defmodule Samen.Marketing.Unsubscribe do
   @type kind :: :subscriber | :contact
   @type claims :: %{org_id: String.t(), kind: kind(), person_id: String.t(), send_id: String.t()}
 
-  @doc "The address the token is appended to for `domain`, a Marketing domain."
+  @doc "The address the token is appended to for `domain`, a Marketing or an Outreach domain."
   @spec base(module()) :: {:ok, String.t()} | {:error, :unsubscribe_not_set_up}
   def base(domain) do
     paths = :samen_core |> Application.get_env(__MODULE__, []) |> Keyword.get(:paths, %{})
@@ -87,6 +87,14 @@ defmodule Samen.Marketing.Unsubscribe do
   @doc "Record that the person of `claims`, from `verify/2` for the same `domain`, wants no more of these emails."
   @spec confirm(module(), claims()) :: :ok | {:error, :unavailable}
   def confirm(domain, claims) do
+    # An email of a sequence: its enrollment ends with it.
+    case Samen.Sequences.Mount.fetch(domain) do
+      {:ok, mount} -> Samen.Sequences.Contact.unsubscribe(mount, claims)
+      {:error, :unknown_mount} -> from_marketing(domain, claims)
+    end
+  end
+
+  defp from_marketing(domain, claims) do
     {:ok, mount} = Mount.fetch(domain)
     {:ok, :ok} = mount.repo.transaction(fn -> stop(claims.kind, mount, claims) end)
     :ok

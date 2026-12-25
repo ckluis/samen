@@ -24,13 +24,19 @@ defmodule Samen.Web.CRM.SequencesLive do
 
   The ESP send is a keyless seam here: a step that comes due with no adapter wired is
   recorded `StepSend.status == :blocked` and the enrollment NEVER advances past it
-  (`Samen.Sequences.resolve_outcome/3`, Invariant D1). This surface renders that status
+  (`Samen.Sequences.advance/2`, Invariant D1). This surface renders that status
   HONESTLY — a `:queued | :blocked | :failed | :suppressed | :skipped` step is NEVER
   labelled "Delivered"/"Sent"; ONLY a genuine `:delivered` (a configured provider truly
   returned `{:ok, _}`) reads as delivered. When no provider is wired for the org
   (`SequencesReads.sends_configured?/1` is false) the page says so up front — the SAME
   fail-honest posture as the Mailbox settings "not configured" state — rather than implying
   a queued step is on its way out the door.
+
+  ## An email whose fate is not known
+
+  When a provider's error may hide an accepted email, or the server stopped while it sent one, the framework does not send it again
+  (`Samen.Sequences.ask/1`). The enrollment reads "Needs a decision", with the reason, and a person who may write chooses: go on without
+  the email, or send it once more, which the page says may reach the contact twice.
 
   ## No PII on this surface
 
@@ -155,7 +161,7 @@ defmodule Samen.Web.CRM.SequencesLive do
   end
 
   defp ensure_notice(socket) do
-    if Map.has_key?(socket.assigns, :enroll_notice), do: socket, else: assign(socket, enroll_notice: nil)
+    socket |> assign_new(:enroll_notice, fn -> nil end) |> assign_new(:answer_notice, fn -> nil end)
   end
 
   @impl true
@@ -188,6 +194,19 @@ defmodule Samen.Web.CRM.SequencesLive do
       end
 
     {:noreply, socket}
+  end
+
+  def handle_event("answer", %{"id" => id, "answer" => answer}, socket) when answer in ["go_on", "send_again"] do
+    %{samen_mount: mount, org_id: org_id, acting_scope: scope} = socket.assigns
+
+    notice =
+      case Reads.answer(mount, scope, id, String.to_existing_atom(answer)) do
+        {:ok, _enrollment} when answer == "go_on" -> {:ok, "The sequence goes on with the next step."}
+        {:ok, _enrollment} -> {:ok, "The email is queued again."}
+        {:error, _reason} -> {:error, "Nothing was changed. Somebody may have decided already, or you may not decide this."}
+      end
+
+    {:noreply, socket |> load(org_id) |> assign(answer_notice: notice)}
   end
 
   defp enroll(socket, mount, scope, org_id, sequence_id, person_id) do
@@ -340,6 +359,9 @@ defmodule Samen.Web.CRM.SequencesLive do
               <%!-- Enrollments list + per-enrollment step-send status --%>
               <section id="enrollments-list">
                 <h3 style="margin:0 0 8px;font-size:13px;font-weight:600">Enrollments</h3>
+                <p :if={@answer_notice} id="sequences-answer-notice" role="status" style="margin:0 0 8px;font-size:12px" class={notice_class(@answer_notice)}>
+                  {notice_text(@answer_notice)}
+                </p>
                 <%= cond do %>
                   <% :enrollments in @read_errors or :step_sends in @read_errors -> %>
                     <.error_state body={Guard.message()} retry_event="retry_load" />
@@ -360,12 +382,24 @@ defmodule Samen.Web.CRM.SequencesLive do
                       <td style="font-size:12px;color:var(--muted)">{e.current_step}</td>
                       <td>
                         <.pill variant={enrollment_status_variant(e.status)}>{enrollment_status_label(e)}</.pill>
+                        <div :if={undecided?(e) and @can_write} class="enrollment-decision" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+                          <.button phx-click="answer" phx-value-id={e.id} phx-value-answer="go_on">Go on without it</.button>
+                          <.button
+                            phx-click="answer"
+                            phx-value-id={e.id}
+                            phx-value-answer="send_again"
+                            data-confirm="It is not known whether this email arrived. If it did, the contact gets it twice. Send it again?"
+                          >
+                            Send it again
+                          </.button>
+                        </div>
                       </td>
                       <td class="enrollment-send-status">
                         <%= for send <- current_and_past_sends(@step_sends, e) do %>
                           <.pill variant={step_status_variant(send.status)}>
                             <span class="step-send-label">{step_status_label(send.status)}</span>
                           </.pill>
+                          <span :if={step_reason(send)} class="step-send-reason" style="font-size:12px;color:var(--muted)">{step_reason(send)}</span>
                         <% end %>
                         <span
                           :if={current_and_past_sends(@step_sends, e) == []}
@@ -408,12 +442,15 @@ defmodule Samen.Web.CRM.SequencesLive do
   def enrollment_status_label(%{status: :paused, paused_reason: reason}) when not is_nil(reason),
     do: "Paused (#{reason})"
 
-  def enrollment_status_label(%{status: :paused}), do: "Paused"
+  # Paused by nobody and for no reply: the email of this step may or may not have arrived (`Samen.Sequences.ask/1`).
+  def enrollment_status_label(%{status: :paused}), do: "Needs a decision"
   def enrollment_status_label(%{status: :active}), do: "Active"
   def enrollment_status_label(%{status: :completed}), do: "Completed"
   def enrollment_status_label(%{status: :stopped}), do: "Stopped"
   def enrollment_status_label(%{status: :blocked}), do: "Blocked"
   def enrollment_status_label(%{status: other}), do: to_string(other)
+
+  defp undecided?(enrollment), do: enrollment.status == :paused and is_nil(enrollment.paused_reason)
 
   defp enrollment_status_variant(:active), do: "ok"
   defp enrollment_status_variant(:completed), do: "ok"
@@ -429,11 +466,29 @@ defmodule Samen.Web.CRM.SequencesLive do
   @doc false
   def step_status_label(:delivered), do: "Delivered"
   def step_status_label(:queued), do: "Queued"
-  def step_status_label(:blocked), do: "Blocked — no sender configured"
+  def step_status_label(:handed_to_provider), do: "Being sent"
+  def step_status_label(:blocked), do: "Blocked"
   def step_status_label(:suppressed), do: "Suppressed"
-  def step_status_label(:failed), do: "Failed"
+  def step_status_label(:failed), do: "Not known whether it arrived"
   def step_status_label(:skipped), do: "Skipped"
   def step_status_label(other), do: to_string(other)
+
+  # Why, in words. A blocked row of the release before has no reason; it knew only this one.
+  @doc false
+  def step_reason(%{status: :blocked, reason: nil}), do: step_reason(%{status: :blocked, reason: :mail_not_configured})
+  def step_reason(%{reason: nil}), do: nil
+  def step_reason(%{reason: :mail_not_configured}), do: "No sender configured"
+  def step_reason(%{reason: :provider_without_headers}), do: "The email provider cannot carry the unsubscribe header"
+  def step_reason(%{reason: :unsubscribe_not_set_up}), do: "The page to unsubscribe is not set up"
+  def step_reason(%{reason: :sender_not_verified}), do: "The sender address is not verified"
+  def step_reason(%{reason: :sender_invalid}), do: "The sender address is not valid"
+  def step_reason(%{reason: :no_contact_resource}), do: "This app does not say who its contacts are"
+  def step_reason(%{reason: :suppression_list}), do: "The contact wants no emails, or an earlier one bounced"
+  def step_reason(%{reason: :contact_removed}), do: "The contact was removed"
+  def step_reason(%{reason: :no_address}), do: "The contact has no email address"
+  def step_reason(%{reason: :provider_error}), do: "The email provider gave an error"
+  def step_reason(%{reason: :interrupted}), do: "The server stopped while it was being sent"
+  def step_reason(%{reason: other}), do: to_string(other)
 
   defp step_status_variant(:delivered), do: "ok"
   defp step_status_variant(:queued), do: "mut"
