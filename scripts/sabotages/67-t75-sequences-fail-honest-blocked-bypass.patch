@@ -1,27 +1,18 @@
-# SABOTAGE: T75 (spec §I2 keyless/fail-honest send outcome, ADR-014 §3 Invariant
-# D1) — `Samen.Sequences.SendWorker.deliver/4`'s `:adapter_unconfigured` branch
-# (no ESP configured — Chokepoint genuinely refused, never called the adapter) is
-# rewritten to mark the `StepSend` `:delivered` and advance the enrollment via the
-# SUCCESS path — precisely the "an unconfigured adapter never returns {:ok, _} for
-# work it did not do" lie the fail-honest contract forbids. `current_step` now
-# fakes progress past a step that was never actually sent.
+# SABOTAGE: an email that no provider took is stored as `:delivered` and the enrollment goes on (`Samen.Sequences.SendWorker`), the
+# answer an adapter that is not configured must never lead to (ADR-014 §3).
 # APP: samen_core
 # TEST_FILES: test/crm/sequence_send_test.exs
 # MUST_FAIL: an unconfigured adapter in a non-:test delivery env yields StepSend.status == :blocked, never :delivered
 diff --git a/samen_core/lib/samen/sequences/send_worker.ex b/samen_core/lib/samen/sequences/send_worker.ex
-index 0feb351..a5fb43d 100644
+index 9edf2f2e..289836e8 100644
 --- a/samen_core/lib/samen/sequences/send_worker.ex
 +++ b/samen_core/lib/samen/sequences/send_worker.ex
-@@ -152,9 +152,9 @@ defmodule Samen.Sequences.SendWorker do
-         Sequences.resolve_outcome(enrollment, sequence, err)
-         :ok
+@@ -256,7 +256,7 @@ defmodule Samen.Sequences.SendWorker do
+   defp blocked(ref, reason), do: finish(ref, &block(ref, &1, reason))
  
--      {:error, :adapter_unconfigured} = err ->
--        mark(send_row, :blocked, cfg)
--        Sequences.resolve_outcome(enrollment, sequence, err)
-+      {:error, :adapter_unconfigured} ->
-+        mark(send_row, :delivered, cfg, sent_at: now())
-+        Sequences.resolve_outcome(enrollment, sequence, {:ok, %{}})
-         :ok
+   defp block(ref, enrollment, reason) do
+-    if waiting(ref, status: :blocked, reason: reason) == 1, do: Sequences.blocked(enrollment)
++    if waiting(ref, status: :delivered, reason: reason) == 1, do: Sequences.advance(enrollment, ref.mount.sequence)
+   end
  
-       {:error, _reason} = err ->
+   defp skip(ref), do: waiting(ref, status: :skipped)

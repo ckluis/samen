@@ -1,0 +1,19 @@
+# SABOTAGE: unsubscribing does not end the open enrollments of the contact
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_claim_test.exs
+# MUST_FAIL: puts the contact on the list and ends all their enrollments, once
+diff --git a/samen_core/lib/samen/sequences/contact.ex b/samen_core/lib/samen/sequences/contact.ex
+index bd11cde7..6c2f242a 100644
+--- a/samen_core/lib/samen/sequences/contact.ex
++++ b/samen_core/lib/samen/sequences/contact.ex
+@@ -81,7 +81,7 @@ defmodule Samen.Sequences.Contact do
+             })
+         end
+ 
+-        Enum.each(enrollments, &Samen.Sequences.transition!(&1, %{status: :stopped, paused_reason: :suppressed, next_send_at: nil}))
++        Enum.each(Enum.take(enrollments, 0), &Samen.Sequences.transition!(&1, %{status: :stopped, paused_reason: :suppressed, next_send_at: nil}))
+       end)
+ 
+     :ok

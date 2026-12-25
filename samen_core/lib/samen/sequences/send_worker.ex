@@ -1,236 +1,297 @@
 defmodule Samen.Sequences.SendWorker do
   @moduledoc """
-  Oban worker for sequence step delivery — **fail-honest** (ADR-014 §3), routed
-  EXCLUSIVELY through the C2 chokepoint (T28), mirroring
-  `Samen.Scopes.Marketing.SendWorker` line for line: the AshOban `:advance_due`
-  action (`Samen.Scopes.Outreach.Blueprint`) only marks a `StepSend` `:queued`
-  and enqueues this worker — the SLOW `Samen.Delivery.Chokepoint.send/2` call
-  (network I/O) never runs inside that action's DB transaction, exactly why
-  Marketing/Lifecycle split "queue" from "deliver" the same way.
+  Sends one email of a sequence (ADR-014 §8). The due scan writes the email's row and this job in one transaction
+  (`Samen.Sequences.handle_due/3`); the arguments are ids and the name of the host's Outreach domain, never an address.
 
-  ## Job args convention (token-only — F2.1)
+  ## At most once
 
-  Job args carry ONLY the `StepSend` row's opaque id — every other reference
-  (org, enrollment, sequence, step content) is loaded from the resources this
-  worker is configured with, never serialized into `oban_jobs.args`.
+  The row is taken before the provider is called (`Samen.Delivery.Claim`). In that transaction the enrollment is held, and everything is
+  read that decides whether the email may go: the enrollment is open and still at this step, nobody replied, the contact may be mailed.
+  What the provider answers is stored together with the enrollment's next step. So a job that runs twice, or two jobs for the same row,
+  send one email, and a worker that dies leaves a row whose state says what is known.
+
+  ## How it ends
+
+    * The provider accepted it: `:delivered`, and the enrollment goes to its next step. Nothing else makes a row `:delivered`.
+    * It cannot be sent as it should be (no provider, one without headers, no link to unsubscribe, no `contact:`): `:blocked` with the
+      reason, and tried again every few minutes. The enrollment does not pass the step.
+    * The contact may not be mailed: `:suppressed`, and the enrollment ends.
+    * A reply, a list or an address that cannot be read, or a provider that asks to wait: nothing left, so it is tried again later.
+    * Anything else, and a worker that died after it took the row: `:failed`. Whether the email arrived is not known, so it is not sent
+      again. The enrollment is paused until a person decides (`:go_on` or `:send_again`).
+
+  When the last ten emails of an organization all failed at the provider, the next ones wait a quarter of an hour, so that an outage does not
+  leave a person with a decision for everybody.
 
   ## Configuration
 
-      config :samen_core, Samen.Sequences.SendWorker,
-        sequence_resource: MyApp.Outreach.Sequence,
-        enrollment_resource: MyApp.Outreach.Enrollment,
-        step_send_resource: MyApp.Outreach.StepSend,
-        adapter: MyApp.SendAdapter,             # optional legacy fallback
-        adapter_config: %{...}
+      config :samen_core, Samen.Sequences.SendWorker, adapter: MyApp.SendAdapter, adapter_config: %{...}
 
-  Mirrors `Samen.Scopes.Marketing.SendWorker`'s config resolution: absent
-  `:adapter` falls back to `Samen.Delivery.LocalSink` in `:test` env (honest
-  capture) and to `nil` (⇒ `:adapter_unconfigured` ⇒ `StepSend.status ==
-  :blocked`) in any other env. `Samen.Delivery.Chokepoint.send/2` ALSO consults
-  `Samen.Delivery.ProviderSelection` first — a host with a real ESP wired via
-  the host-default/per-org-override path needs no `:adapter` here at all.
-
-  ## Fail-honest delivery (Invariant D1, unchanged)
-
-  `perform/1` never marks a `StepSend` `:delivered` unless a CONFIGURED adapter
-  genuinely returned `{:ok, _}`. Suppressed => `:suppressed` (the enrollment
-  stops PERMANENTLY, `Samen.Sequences.resolve_outcome/3`). Unconfigured/failed
-  => `:blocked` / `:failed` (the enrollment retries; `current_step` never
-  advances past an unsent step).
-
-  ## At-least-once, not exactly-once (Phase-6 EDGE-LOW L8, documented)
-
-  If the adapter genuinely sends (`{:ok, receipt}`) but the FOLLOW-ON write —
-  `mark/4`'s `StepSend` update AND/OR `Sequences.resolve_outcome/3`'s
-  enrollment `current_step` advance — fails to persist (a correlated DB blip
-  hitting both writes in the same `perform/1` call), the `StepSend` row is left
-  non-terminal on the SAME step. `find_or_create_step_send/2`'s REUSE branch
-  (`Samen.Sequences`) then legitimately re-selects that SAME row on the next
-  in-flight-watchdog cycle and re-delivers — a genuine, honest **duplicate
-  send**, not a lie (D1 still holds: `:delivered` is never faked, and this really
-  IS a second real send). This is deliberately at-least-once, never silently
-  claimed exactly-once.
-
-  This is bounded, not a runaway loop: the moment a retry's mark+transition
-  writes DO persist, the row/enrollment reach a terminal state and the
-  watchdog stops re-selecting it.
-
-  There is no per-adapter idempotency key negotiated over the wire today, but
-  the idempotency key any real ESP adapter needs is already threaded through
-  on every attempt for free: `message.send_id` (`Samen.Delivery.Message`) is
-  the `StepSend` row's OWN id, which `find_or_create_step_send/2` REUSES
-  (never re-mints) across every retry/watchdog cycle for one step — so it is
-  STABLE across a duplicate. An adapter that dedupes provider-side by
-  `message.send_id` (e.g. as the ESP's own idempotency-key header) turns this
-  framework-level at-least-once into an effectively-once send at the provider;
-  see `sequence_send_test.exs`'s L8 test, which proves the SAME `send_id` is
-  presented on both the original and the duplicate attempt.
+  It is the fallback for an app without `config :samen_core, :delivery_provider`. Without either, a test build uses
+  `Samen.Delivery.LocalSink` and any other one has no provider. `step_send_resource:` finds the domain for a job of an earlier release,
+  which carries only the id of the row.
   """
-  # T75 fix round (bug found while pinning MED-5 with a multi-cycle test): the
-  # unique `:states` list EXCLUDES `:completed`/`:cancelled`/`:discarded`
-  # (Oban's own default INCLUDES `:completed`, per `Oban.Job`'s
-  # `@unique_defaults`). `Samen.Sequences.find_or_create_step_send/2`
-  # deliberately REUSES the same `StepSend` row id (hence the same `send_id`
-  # arg) across every retry/watchdog cycle for one step — a genuine,
-  # legitimate re-enqueue after the row's PRIOR job already reached a
-  # terminal state must never be silently deduped against that finished job.
-  # `:period` still guards the real race this exists for (a double-enqueue
-  # within the SAME transaction/process before either job has run).
+  # A finished job does not stand in the way of a new one for the same row: a blocked email is queued again.
   use Oban.Worker,
     queue: :automation_timers,
     max_attempts: 20,
-    unique: [period: 60, states: :incomplete]
+    unique: [period: 60, keys: [:send_id], states: :incomplete]
 
-  require Logger
+  import Ecto.Query, only: [from: 2]
 
-  alias Samen.Delivery.{Chokepoint, Message}
+  alias Samen.Delivery.Claim
+  alias Samen.Marketing.{Campaigns, Email}
+  alias Samen.Observability.Failure
   alias Samen.Sequences
+  alias Samen.Sequences.{Contact, Mount}
 
   @compiled_env Mix.env()
 
-  @doc "Enqueue a delivery attempt for `step_send_id`. Best-effort: never raises."
-  @spec enqueue(String.t()) :: {:ok, Oban.Job.t()} | {:error, term()}
-  def enqueue(step_send_id) do
-    %{"send_id" => step_send_id} |> new() |> Oban.insert()
-  rescue
-    e ->
-      Logger.warning("[Sequences.SendWorker] enqueue raised: #{Exception.message(e)}")
-      {:error, e}
+  # So many emails of an organization in a row that failed at the provider let the next ones wait.
+  @streak 10
+  @pause_seconds 900
+
+  @doc "Write the job for `row`, a `StepSend` of the organization `org_id`."
+  @spec enqueue(Ash.Resource.Record.t(), String.t()) :: {:ok, Oban.Job.t()} | {:error, term()}
+  def enqueue(row, org_id) do
+    %{"mount" => Mount.name(Mount.of(row.__struct__)), "send_id" => row.id, "org_id" => org_id} |> new() |> Oban.insert()
   end
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"send_id" => send_id}}) do
-    cfg = config!()
-
-    with {:ok, send_row} <- Sequences.fetch_by_id(cfg.step_send_resource, send_id),
-         {:ok, enrollment} <- Sequences.fetch_by_id(cfg.enrollment_resource, send_row.enrollment_id),
-         {:ok, sequence} <- Sequences.fetch_by_id(cfg.sequence_resource, enrollment.sequence_id) do
-      # :blocked is ALSO deliver-eligible (MED-5 — a step queued while the
-      # enrollment was honestly :blocked still gets a genuine delivery
-      # attempt the instant an operator wires an adapter). Any OTHER status
-      # (:paused/:stopped/:completed — e.g. a manual pause landing between
-      # queue and delivery, the race the T75 fix-round verifier's ATK9
-      # proved live) is honestly :skipped: the chokepoint is NEVER called.
-      if enrollment.status in [:active, :blocked] do
-        deliver(send_row, enrollment, sequence, cfg)
-      else
-        mark(send_row, :skipped, cfg)
-        :ok
-      end
+  def perform(%Oban.Job{args: %{"send_id" => id} = args}) do
+    with {:ok, mount} <- mount(args),
+         {:ok, row} <- Sequences.fetch_by_id(mount.step_send, id) do
+      rows = from(s in mount.step_send, where: s.org_id == ^row.org_id)
+      attempt(%{mount: mount, repo: mount.repo, taken: :handed_to_provider, rows: rows, org_id: row.org_id, id: id, enrollment_id: row.enrollment_id}, row)
     else
-      {:error, reason} ->
-        # T75 fix round MED-2: a fetch-chain failure (including a transient DB
-        # blip Samen.Sequences.fetch_by_id/2 rescues) is now RETRIABLE, never
-        # `{:discard, _}`. A discard is Oban's PERMANENT "never try again" —
-        # combined with the caller's in-flight `next_send_at` (previously
-        # `nil`, now a watchdog timestamp — see Samen.Sequences), a discard
-        # here used to strand the enrollment forever with no recovery path.
-        # Oban's own `max_attempts: 20` backoff now gets a real chance to
-        # recover from a transient blip; genuine permanent exhaustion still
-        # surfaces (operator-visible in `oban_jobs WHERE state = 'discarded'`)
-        # rather than vanishing silently.
-        {:error,
-         "sequence send: could not load send/enrollment/sequence row (#{inspect(reason)})"}
+      {:error, :unknown_mount} -> {:cancel, :unknown_mount}
+      {:error, :not_found} -> :ok
+      {:error, _unreadable} -> {:error, :unavailable}
     end
   end
 
-  defp deliver(send_row, enrollment, sequence, cfg) do
-    step = Enum.at(sequence.steps || [], send_row.step_index) || %{}
+  defp mount(%{"mount" => name}), do: Mount.fetch(name)
 
-    message = %Message{
-      send_id: send_row.id,
-      org_id: send_row.org_id,
-      to_subscriber_id: enrollment.person_id,
-      template_id: nil
-    }
-
-    result =
-      Chokepoint.send(message,
-        fallback_adapter: resolve_adapter(cfg),
-        fallback_config: cfg.adapter_config,
-        content: content(step),
-        env: env()
-      )
-
-    # T75 fix round (bug found while pinning MED-5 with a multi-cycle test):
-    # EVERY branch here returns `:ok` to Oban, NEVER the raw error tuple.
-    # `Samen.Sequences`'s own watchdog/backoff mechanism at the ENROLLMENT
-    # level is the ONE retry authority for a sequence step (it knows about
-    # reply-checks, suppression permanence, and sequence config Oban does
-    # not) — a determined outcome (blocked/suppressed/failed) is a
-    # SUCCESSFULLY RECORDED result, not a crashed job. Returning `{:error, _}`
-    # here previously made OBAN'S OWN backoff/retry state machine ALSO retry
-    # the SAME job (`:retryable` state, its own exponential schedule) —
-    # racing the enrollment-level watchdog and starving genuine re-enqueues
-    # (`find_or_create_step_send/2`'s reuse hits Oban's `unique: [period: 60]`
-    # window against the STALE retryable job, blocking a fresh one). Only a
-    # genuine fetch-chain failure (`perform/1`'s `else` clause, below) still
-    # asks Oban to retry — that IS "the job could not even run".
-    case result do
-      {:ok, receipt} ->
-        mark(send_row, :delivered, cfg,
-          sent_at: now(),
-          provider_message_id: Map.get(receipt, :provider_message_id)
-        )
-
-        Sequences.resolve_outcome(enrollment, sequence, {:ok, receipt})
-        :ok
-
-      {:error, :suppressed} = err ->
-        mark(send_row, :suppressed, cfg)
-        Sequences.resolve_outcome(enrollment, sequence, err)
-        :ok
-
-      {:error, :adapter_unconfigured} = err ->
-        mark(send_row, :blocked, cfg)
-        Sequences.resolve_outcome(enrollment, sequence, err)
-        :ok
-
-      {:error, _reason} = err ->
-        mark(send_row, :failed, cfg)
-        Sequences.resolve_outcome(enrollment, sequence, err)
-        :ok
+  defp mount(_job_of_an_earlier_release) do
+    case Application.get_env(:samen_core, __MODULE__, [])[:step_send_resource] do
+      nil -> {:error, :unknown_mount}
+      resource -> {:ok, Mount.of(resource)}
     end
   end
 
-  defp mark(send_row, status, _cfg, extra \\ []) do
-    attrs = extra |> Map.new() |> Map.put(:status, status)
-
-    send_row
-    |> Ash.Changeset.for_update(:mark, attrs, authorize?: false)
-    |> Ash.update()
+  defp attempt(ref, %{status: status} = row) do
+    case status do
+      :queued -> prepared(ref)
+      :handed_to_provider -> taken(ref, row)
+      _ended_or_waiting_for_the_scan -> :ok
+    end
   rescue
     e ->
-      Logger.warning(
-        "[Sequences.SendWorker] mark(#{status}) raised send_id=#{Map.get(send_row, :id)}: " <>
-          Exception.message(e)
-      )
-
-      :ok
+      # By name and module only: the message of an exception can carry the values of the query. A row that was taken stays taken.
+      Failure.report_write(:sequence_send, ref.org_id, e)
+      {:error, :send_failed}
   end
 
-  defp content(step) do
-    subject = Map.get(step, "subject", "")
+  defp prepared(ref) do
+    case ready(ref.mount, ref.org_id) do
+      {:ok, content} -> send_it(ref, content)
+      {:stop, reason} -> blocked(ref, reason)
+    end
+  end
+
+  @doc "What every email of a sequence of `org_id` has in common, or why none can be sent now."
+  @spec ready(Mount.t(), String.t()) :: {:ok, map()} | {:stop, atom()}
+  def ready(%{contact: nil}, _org_id), do: {:stop, :no_contact_resource}
+  def ready(mount, org_id), do: Email.ready(mount.domain, org_id, %{}, provider_opts())
+
+  # Another job has it, or had it and died: then nobody knows whether the email left, and it is not sent again.
+  defp taken(ref, row) do
+    after_seconds = Campaigns.interrupted_after()
+
+    case DateTime.diff(DateTime.utc_now(), row.taken_at) do
+      since when since > after_seconds ->
+        before = DateTime.add(DateTime.utc_now(), -after_seconds)
+
+        finish(ref, fn enrollment ->
+          if Claim.interrupted(%{ref | rows: from(s in ref.rows, where: s.id == ^ref.id)}, before) == 1, do: Sequences.ask(enrollment)
+        end)
+
+      since ->
+        {:snooze, after_seconds - since + 1}
+    end
+  end
+
+  defp send_it(ref, content) do
+    case Claim.take(ref, ref.id, &decide(ref, &1), fn -> open(ref) end) do
+      {:ok, {:send, {contact, step}}} -> hand_over(ref, contact, Map.merge(content, text(step)))
+      {:ok, _refused_or_gone} -> :ok
+      {:error, reason} -> stopped(ref, reason)
+    end
+  end
+
+  # The enrollment is locked before the email's row, here as in the scan and wherever an answer is stored.
+  defp open(ref), do: if(Sequences.lock(ref.mount, ref.enrollment_id, ref.org_id), do: :ok, else: :not_open)
+
+  defp decide(ref, row) do
+    enrollment = Sequences.lock(ref.mount, ref.enrollment_id, ref.org_id)
+
+    with :ok <- at_this_step(enrollment, row),
+         :ok <- the_only_one(ref, row),
+         {:ok, step} <- step(ref, enrollment),
+         :ok <- no_reply(enrollment),
+         :ok <- provider_works(ref),
+         {:ok, contact} <- Contact.mailable(ref.mount, ref.org_id, enrollment.person_id) do
+      {:send, {contact, step}}
+    else
+      {:refuse, reason} ->
+        # in the transaction that ends the row
+        Sequences.refused(enrollment, reason)
+        {:refuse, reason}
+
+      {:error, :unavailable} ->
+        {:stop, :unreadable}
+
+      stop ->
+        stop
+    end
+  end
+
+  defp at_this_step(%{status: status, current_step: step}, %{step_index: step}) when status in [:active, :blocked], do: :ok
+  defp at_this_step(_enrollment, _row), do: {:stop, :not_open}
+
+  # An earlier release could leave a second row for a step. One of them is enough.
+  defp the_only_one(ref, row) do
+    others = from(s in ref.rows, where: s.enrollment_id == ^ref.enrollment_id and s.step_index == ^row.step_index and s.id != ^row.id and s.status in ^[:handed_to_provider, :delivered])
+    if ref.repo.exists?(others), do: {:stop, :not_open}, else: :ok
+  end
+
+  defp step(ref, enrollment) do
+    case Sequences.fetch(ref.mount.sequence, enrollment.sequence_id, ref.org_id) do
+      {:ok, sequence} -> if step = Enum.at(sequence.steps || [], enrollment.current_step), do: {:ok, step}, else: {:stop, :not_open}
+      {:error, _reason} -> {:error, :unavailable}
+    end
+  end
+
+  defp no_reply(enrollment) do
+    case Sequences.replied?(enrollment) do
+      {:ok, false} -> :ok
+      {:ok, true} -> {:stop, :replied}
+      {:error, _reason} -> {:error, :unavailable}
+    end
+  end
+
+  defp provider_works(ref) do
+    last = ref.repo.all(from(s in ref.rows, where: not is_nil(s.taken_at) and s.status in ^[:delivered, :failed], order_by: [desc: s.taken_at], limit: @streak))
+
+    if length(last) == @streak and Enum.all?(last, &(&1.reason == :provider_error)) and DateTime.diff(DateTime.utc_now(), hd(last).taken_at) < @pause_seconds,
+      do: {:stop, :provider_failing},
+      else: :ok
+  end
+
+  # Nothing was taken. The scan comes back to an enrollment that is open.
+  defp stopped(ref, reason) do
+    finish(ref, fn enrollment ->
+      case reason do
+        :replied ->
+          Sequences.transition!(enrollment, %{status: :paused, paused_reason: :replied, next_send_at: nil})
+          skip(ref)
+
+        :not_open ->
+          skip(ref)
+
+        :provider_failing ->
+          Sequences.later(enrollment, @pause_seconds)
+
+        :unreadable ->
+          Sequences.later(enrollment)
+      end
+    end)
+  end
+
+  defp hand_over(ref, contact, content) do
+    case Contact.address(ref.mount, contact) do
+      {:ok, address} ->
+        claims = %{org_id: ref.org_id, kind: :contact, person_id: contact.id, send_id: ref.id}
+        settle(ref, Email.hand_over_to(ref.mount.domain, claims, address, content, provider_opts()))
+
+      no_address ->
+        settle(ref, no_address)
+    end
+  end
+
+  defp settle(ref, answer) do
+    finish(ref, fn enrollment ->
+      if ref.repo.exists?(from(s in ref.rows, where: s.id == ^ref.id and s.status == ^ref.taken)),
+        do: follow(ref, enrollment, written(ref, answer)),
+        else: late(ref, enrollment, answer)
+    end)
+  end
+
+  defp follow(ref, enrollment, result) do
+    case result do
+      :delivered -> Sequences.advance(enrollment, ref.mount.sequence)
+      {:refused, reason} -> Sequences.refused(enrollment, reason)
+      {:back, :not_configured} -> block(ref, enrollment, :mail_not_configured)
+      {:back, {:wait, seconds}} -> Sequences.later(enrollment, seconds)
+      {:back, :unreadable} -> Sequences.later(enrollment)
+      {:failed, _reason} -> Sequences.ask(enrollment)
+    end
+  end
+
+  # The answer came after the email had ended as interrupted. That it was accepted is worth knowing, and it answers the question if nobody
+  # has yet; where a person decided in the meantime the enrollment is not moved a second time.
+  defp late(ref, enrollment, {:ok, _receipt} = accepted) do
+    {:ok, rows} = Sequences.step_sends(ref.mount.step_send, enrollment)
+    unanswered = Sequences.undecided?(rows) and Enum.any?(rows, &(&1.id == ref.id))
+    Claim.settle(ref, ref.id, accepted)
+    if unanswered and enrollment.status == :paused, do: Sequences.advance_paused(enrollment, ref.mount.sequence)
+  end
+
+  defp late(_ref, _enrollment, _no_news), do: :ok
+
+  defp written(ref, :no_address), do: Claim.refuse(ref, ref.id, :no_address)
+  defp written(ref, :unreadable), do: Claim.back(ref, ref.id, :unreadable)
+  defp written(ref, answer), do: Claim.settle(ref, ref.id, answer)
+
+  defp blocked(ref, reason), do: finish(ref, &block(ref, &1, reason))
+
+  defp block(ref, enrollment, reason) do
+    if waiting(ref, status: :blocked, reason: reason) == 1, do: Sequences.blocked(enrollment)
+  end
+
+  defp skip(ref), do: waiting(ref, status: :skipped)
+
+  # Only a row that nobody has taken.
+  defp waiting(ref, set) do
+    now = DateTime.truncate(DateTime.utc_now(), :second)
+    {count, _} = ref.repo.update_all(from(s in ref.rows, where: s.id == ^ref.id and s.status == ^:queued), set: [updated_at: now] ++ set)
+    count
+  end
+
+  # What happened to the email and what follows for its enrollment are written together, or not at all.
+  defp finish(ref, fun) do
+    {:ok, _} =
+      ref.repo.transaction(fn ->
+        case Sequences.lock(ref.mount, ref.enrollment_id, ref.org_id) do
+          nil -> :gone
+          enrollment -> fun.(enrollment)
+        end
+      end)
+
+    :ok
+  end
+
+  # A step's text is written by a person of the tenant: the HTML part is that text, escaped.
+  defp text(step) do
     body = Map.get(step, "body", "")
-    %{subject: subject, text_body: body, html_body: Samen.Delivery.Rendering.html_from_text(body)}
+    %{subject: Map.get(step, "subject", ""), text_body: body, html_body: Samen.Delivery.Rendering.html_from_text(body)}
   end
 
-  defp resolve_adapter(cfg), do: cfg.adapter
-
-  defp config! do
-    raw = Application.get_env(:samen_core, __MODULE__, [])
-
-    %{
-      sequence_resource: Keyword.fetch!(raw, :sequence_resource),
-      enrollment_resource: Keyword.fetch!(raw, :enrollment_resource),
-      step_send_resource: Keyword.fetch!(raw, :step_send_resource),
-      adapter: Keyword.get(raw, :adapter),
-      adapter_config: Keyword.get(raw, :adapter_config, %{})
-    }
+  defp provider_opts do
+    config = Application.get_env(:samen_core, __MODULE__, [])
+    [fallback_adapter: config[:adapter], fallback_config: config[:adapter_config] || %{}, env: env()]
   end
 
   @doc false
   def env, do: Application.get_env(:samen_core, :delivery_env, @compiled_env)
-
-  defp now, do: DateTime.utc_now() |> DateTime.truncate(:second)
 end

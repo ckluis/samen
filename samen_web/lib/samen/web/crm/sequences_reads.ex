@@ -40,7 +40,7 @@ defmodule Samen.Web.CRM.SequencesReads do
 
   Sends route through the SAME `Samen.Delivery.Chokepoint` (C2) every send family uses; a
   keyless host (no ESP adapter) records the step `StepSend.status == :blocked` and NEVER
-  advances the enrollment past it (`Samen.Sequences.resolve_outcome/3`, Invariant D1). This
+  advances the enrollment past it (`Samen.Sequences.advance/2`, Invariant D1). This
   surface renders that honest status verbatim — a `:queued | :blocked | :failed | :suppressed`
   step is NEVER labelled "Delivered"/"Sent" (pinned by the honesty test + sabotage patch 168).
   `sends_configured?/1` reads the delivery provider seam (`ProviderSelection`) so the surface
@@ -159,7 +159,7 @@ defmodule Samen.Web.CRM.SequencesReads do
   @doc """
   A `%{enrollment_id => [step_send]}` map for this org's step sends (org-scoped, bounded).
   `%{}` when the scope is not mounted. Each `StepSend` carries the HONEST outcome status
-  (`:queued | :delivered | :blocked | :suppressed | :failed | :skipped`) the surface
+  (`:queued | :handed_to_provider | :delivered | :blocked | :suppressed | :failed | :skipped`) the surface
   renders verbatim — never re-derived into a fabricated "sent".
   """
   def step_sends_by_enrollment(mount, scope), do: step_sends_by_enrollment_result(mount, scope) |> Guard.value(%{})
@@ -176,7 +176,7 @@ defmodule Samen.Web.CRM.SequencesReads do
         resource ->
           resource
           |> Ash.Query.new()
-          |> Ash.Query.ensure_selected([:step_index, :status, :sent_at, :enrollment_id, :queued_at])
+          |> Ash.Query.ensure_selected([:step_index, :status, :reason, :sent_at, :enrollment_id, :queued_at])
           |> Ash.Query.sort(step_index: :asc)
           |> Ash.Query.limit(@limit)
           |> Ash.read!(scope: scope)
@@ -209,6 +209,22 @@ defmodule Samen.Web.CRM.SequencesReads do
     end
   rescue
     e -> {:error, e}
+  end
+
+  @doc """
+  A person's answer for an enrollment that waits because it is not known whether its email arrived: `:go_on` to the next step, or
+  `:send_again`. Both are actions of the resource, which refuses them where nothing waits, and by the role of the person.
+  """
+  @spec answer(Mount.t(), Samen.Scope.t(), String.t(), :go_on | :send_again) :: {:ok, struct()} | {:error, term()}
+  def answer(mount, scope, enrollment_id, answer) when answer in [:go_on, :send_again] do
+    with resource when not is_nil(resource) <- enrollment_resource(mount),
+         {:ok, enrollment} <- Ash.get(resource, enrollment_id, scope: scope, load: [], not_found_error?: true),
+         {:ok, enrollment} <- Ash.load(enrollment, [:org_id], scope: scope) do
+      enrollment |> Ash.Changeset.for_update(answer, %{}, scope: scope) |> Ash.update()
+    else
+      nil -> {:error, :scope_not_mounted}
+      {:error, _reason} = error -> error
+    end
   end
 
   defp scope_org_id(%Samen.Scope{actor: %{org_id: org_id}}), do: org_id

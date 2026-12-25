@@ -32,11 +32,14 @@ defmodule Samen.Web.Marketing.UnsubscribePage do
     with {:ok, claims} <- Unsubscribe.verify(opts[:domain], token),
          :ok <- RateLimit.check(:unsubscribe_link, :send, claims.send_id),
          :ok <- Unsubscribe.confirm(opts[:domain], claims) do
-      html(conn, 200, opts, "<p role=\"status\">You are unsubscribed. You will get no more of these emails.</p>")
+      html(conn, 200, opts, "<p role=\"status\">You are unsubscribed. You will get no more of these emails.</p>" <> scope())
     else
       {:error, reason} -> refused(conn, opts, reason)
     end
   end
+
+  # It counts for the record the email was sent to, and the person has to know that.
+  defp scope, do: "<p>If your address is stored here more than once, another entry can still get emails. The link in those emails stops them.</p>"
 
   # The form goes to the address of the page.
   defp question do

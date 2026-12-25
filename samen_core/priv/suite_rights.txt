@@ -127,7 +127,7 @@
 
 == Enrollment
   viewer: read
-  member: enroll pause resume stop
+  member: enroll go_on pause resume send_again stop
   admin: destroy
   nobody: advance_due drop_held due_scan release_held system_advance
 
@@ -518,7 +518,7 @@
 == StepSend
   viewer: read
   admin: destroy
-  nobody: mark queue requeue
+  nobody: queue requeue
 
 == Subscriber
   viewer: archived read

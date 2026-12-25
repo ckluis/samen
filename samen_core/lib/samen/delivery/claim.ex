@@ -17,6 +17,9 @@ defmodule Samen.Delivery.Claim do
   (with the values `:queued`, `:sending`, `:delivered`, `:suppressed` and `:failed`), `reason`, `taken_at`, `sent_at`,
   `provider_message_id` and `updated_at`.
 
+  `taken: :a_status` in the spec is another value for the state between the two, instead of `:sending`. A resource whose earlier release
+  repeats an email in an unknown state needs one that this release cannot load.
+
   `take/4` is a transaction of its own and has to be the outermost one, so that the claim is committed before the provider is called. The
   others are single writes: call them alone, or inside a transaction of yours, where the answer is stored together with what follows from it.
   """
@@ -27,7 +30,7 @@ defmodule Samen.Delivery.Claim do
 
   @not_configured [:adapter_unconfigured, :not_configured, :not_implemented]
 
-  @type spec :: %{required(:repo) => module(), required(:rows) => Ecto.Queryable.t(), optional(atom()) => term()}
+  @type spec :: %{required(:repo) => module(), required(:rows) => Ecto.Queryable.t(), optional(:taken) => atom(), optional(atom()) => term()}
   @type decision :: {:send, term()} | {:refuse, atom()} | {:stop, term()}
 
   @doc """
@@ -43,7 +46,7 @@ defmodule Samen.Delivery.Claim do
       with :ok <- first.(),
            %{} = row <- repo.one(from(s in rows, where: s.id == ^id and s.status == ^:queued, lock: "FOR UPDATE SKIP LOCKED")) do
         case decide.(row) do
-          {:send, value} -> write(spec, id, {:send, value}, status: :sending, taken_at: now(), reason: nil)
+          {:send, value} -> write(spec, id, {:send, value}, status: taken(spec), taken_at: now(), reason: nil)
           {:refuse, reason} -> refuse(spec, id, reason)
           {:stop, reason} -> repo.rollback(reason)
         end
@@ -91,14 +94,18 @@ defmodule Samen.Delivery.Claim do
 
   @doc "End the rows as `:interrupted` that were taken before `before` and that nobody finished. Answers how many."
   @spec interrupted(spec(), DateTime.t()) :: non_neg_integer()
-  def interrupted(%{repo: repo, rows: rows}, before) do
+  def interrupted(%{repo: repo, rows: rows} = spec, before) do
+    taken = taken(spec)
+
     {count, _} =
-      repo.update_all(from(s in rows, where: s.status == ^:sending and s.taken_at < ^before),
+      repo.update_all(from(s in rows, where: s.status == ^taken and s.taken_at < ^before),
         set: [status: :failed, reason: :interrupted, updated_at: now()]
       )
 
     count
   end
+
+  defp taken(spec), do: Map.get(spec, :taken, :sending)
 
   defp write(%{repo: repo, rows: rows}, id, result, set) do
     {1, _} = repo.update_all(from(s in rows, where: s.id == ^id), set: [updated_at: now()] ++ set)

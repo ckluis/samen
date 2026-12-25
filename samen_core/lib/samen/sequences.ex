@@ -5,40 +5,25 @@ defmodule Samen.Sequences do
   `Samen.Scopes.Outreach`; this module operates on whatever struct/module it is
   handed, mirroring `Samen.Automation.ReminderFire`'s reload-by-id discipline).
 
-  ## The due-scan pipeline (`handle_due/3`)
+  ## The due scan (`handle_due/3`)
 
-  Driven by `Enrollment`'s AshOban `:sequence_step_due` trigger (via the
-  `:advance_due` action's inline change, `Samen.Scopes.Outreach.Blueprint`):
+  Driven by `Enrollment`'s AshOban `:sequence_step_due` trigger (its `:advance_due` action), which holds the enrollment's row:
 
-    1. **Reply check** (`Samen.Sequences.ReplyCheck`) — if the contact has replied
-       since enrollment, the enrollment transitions straight to `:paused` /
-       `:replied` and NOTHING is queued (spec I2 done-criterion 2). A reply-check
-       that cannot answer (unavailable / raised) does NOT send this cycle either —
-       it retries after a short backoff, never silently treated as "no reply".
-    2. **Queue the due step** — otherwise, one `StepSend` row (`:queued`) is
-       created for `enrollment.current_step` and
-       `Samen.Sequences.SendWorker.enqueue/1` is called in the SAME transaction
-       (`Oban.insert` inside the `:advance_due` action's `after_action`, the exact
-       `Samen.Automation.EventCapture` idiom). `next_send_at` is cleared (the
-       enrollment is "in flight" until the worker resolves the outcome) —
-       `current_step` is NOT advanced yet (a step only advances once the C2
-       chokepoint has genuinely confirmed it, `resolve_outcome/3`).
+    1. **Reply check** (`Samen.Sequences.ReplyCheck`): a contact who replied since the enrollment began pauses it. A check that cannot answer
+       sends nothing; it is asked again after a short wait. The worker asks once more when it takes the email.
+    2. **The email of the step**: one `StepSend` row and its job (`Samen.Sequences.SendWorker`), written in the same transaction. What is
+       already there decides: a delivered row leads on to the next step, one that waits is queued again under its own id, one that is
+       being sent is left to its job, and one whose fate is not known asks a person (`ask/1`). It is never sent again by itself.
 
-  ## The outcome pipeline (`resolve_outcome/3`)
+  `next_send_at` is never empty while an email is on its way, so an enrollment whose job was lost comes up again.
 
-  Called by `Samen.Sequences.SendWorker` AFTER `Samen.Delivery.Chokepoint.send/2`
-  returns:
+  ## What follows an email
 
-    * `{:ok, _receipt}` — advance to the next step (schedule `next_send_at` from
-      its `delay_hours`) or `:completed` when no step remains.
-    * `{:error, :suppressed}` — `:stopped` PERMANENTLY, `paused_reason:
-      :suppressed` (spec I2 done-criterion 3). `current_step` is untouched — the
-      step that was refused never counts as sent.
-    * any other error (`:adapter_unconfigured` included — ADR-014 §3) — retry
-      after a short backoff. `current_step` is untouched: a blocked/failed step
-      NEVER fakes progress (Invariant D1, carried here unchanged).
+  The worker stores the provider's answer and calls one of these in the same transaction: `advance/2`, `refused/2`, `blocked/1`, `later/2`
+  or `ask/1`. An enrollment that was paused or stopped in the meantime stays so.
   """
 
+  import Ecto.Query, only: [from: 2]
   require Ash.Query
   require Logger
 
@@ -46,20 +31,13 @@ defmodule Samen.Sequences do
 
   @retry_backoff_seconds 300
 
-  # T75 fix round MED-2: the in-flight WATCHDOG window. While a step is queued
-  # + an Oban delivery job is outstanding, `next_send_at` is set to "now +
-  # this" (NEVER `nil`) — so if the worker crashes, the job silently
-  # discards, or the enqueue itself never lands, the NEXT due-scan cycle
-  # re-selects the enrollment and retries via `find_or_create_step_send/2`
-  # (which REUSES the existing unresolved row rather than duplicating it).
-  # Without this, an in-flight `next_send_at: nil` enrollment is unselectable
-  # by the AshOban `where` clause FOREVER — a true permanent silent stall.
+  # While an email is on its way the enrollment is due again after this long, so a lost job never leaves it standing.
   @in_flight_watchdog_seconds 600
 
   @doc "The retry backoff (seconds) after a reply-check-unavailable or blocked/failed send."
   def retry_backoff_seconds, do: @retry_backoff_seconds
 
-  @doc "The in-flight watchdog window (seconds) — see moduledoc / MED-2."
+  @doc "The in-flight watchdog window (seconds) — while an email is on its way."
   def in_flight_watchdog_seconds, do: @in_flight_watchdog_seconds
 
   # ---------------------------------------------------------------------------
@@ -160,65 +138,17 @@ defmodule Samen.Sequences do
       {:error, Exception.message(e)}
   end
 
-  @doc """
-  Reload the fields `handle_due/3` needs. Mirrors `Samen.Automation.ReminderFire`'s
-  reload-by-id: the AshOban due-scan's streamed record is only guaranteed to carry
-  its primary key + whatever the trigger's `where` touched.
-  """
-  @spec reload(module(), String.t() | nil) :: struct() | nil
-  def reload(_resource, nil), do: nil
-
-  def reload(resource, id) do
-    resource
-    |> Ash.Query.filter(id == ^id)
-    |> Ash.Query.ensure_selected([
-      :id,
-      :org_id,
-      :sequence_id,
-      :person_id,
-      :current_step,
-      :status,
-      :enrolled_at,
-      :reply_cutoff_at
-    ])
-    |> Ash.read!(authorize?: false)
-    |> case do
-      [row | _] -> row
-      [] -> nil
-    end
-  rescue
-    _ -> nil
-  end
-
   # ---------------------------------------------------------------------------
   # The due-scan pipeline
 
   @spec handle_due(struct(), module(), module()) :: :ok
   def handle_due(enrollment, sequence_mod, step_send_mod) do
-    # MED-4: reply_cutoff_at, NEVER enrolled_at — :resume bumps the former so a
-    # reply-paused enrollment that has been explicitly resumed is not
-    # immediately re-paused by the SAME stale reply.
-    #
-    # T75 closing round DELTA-2: `reply_cutoff_at` is a nullable column (no
-    # default) — a row that predates this column (or one hand-nulled) must
-    # not crash the due-scan (ReplyCheck.replied_since?/4 pattern-matches on
-    # `%DateTime{}`). Fall back to `enrolled_at`, the cutoff's own original
-    # value before MED-4 introduced the separate column.
-    cutoff = enrollment.reply_cutoff_at || enrollment.enrolled_at
-
-    # #116: a reply counts once we LEARNED of it after the cutoff (ingestion, our clock)
-    # and it was SENT after the enrollment began (the provider's clock, a coarse floor
-    # that keeps a backfill of old mail from pausing a fresh enrollment).
-    floor = enrollment.enrolled_at || cutoff
-
-    case ReplyCheck.replied_since?(enrollment.org_id, enrollment.person_id, cutoff, floor) do
+    case replied?(enrollment) do
       {:ok, true} ->
         transition(enrollment, %{status: :paused, paused_reason: :replied, next_send_at: nil})
-        :ok
 
       {:ok, false} ->
         queue_step_send(enrollment, sequence_mod, step_send_mod)
-        :ok
 
       {:error, reason} ->
         Logger.warning(
@@ -226,124 +156,73 @@ defmodule Samen.Sequences do
             "reason=#{inspect(reason)} — NOT sending this cycle, retrying later"
         )
 
-        transition(enrollment, %{next_send_at: in_future(@retry_backoff_seconds, :seconds)})
-        :ok
+        later(enrollment)
     end
+
+    :ok
+  end
+
+  @doc """
+  Whether the contact replied since the enrollment began, or was last resumed. A reply counts when we learned of it after
+  `reply_cutoff_at` (our clock) and it was sent after `enrolled_at` (the provider's clock, a coarse floor that keeps a backfill of old
+  mail from pausing a fresh enrollment).
+  """
+  @spec replied?(struct()) :: {:ok, boolean()} | {:error, term()}
+  def replied?(enrollment) do
+    # `reply_cutoff_at` is empty on a row that is older than the column
+    cutoff = enrollment.reply_cutoff_at || enrollment.enrolled_at
+    ReplyCheck.replied_since?(enrollment.org_id, enrollment.person_id, cutoff, enrollment.enrolled_at || cutoff)
   end
 
   defp queue_step_send(enrollment, sequence_mod, step_send_mod) do
-    with {:ok, sequence} <- fetch(sequence_mod, enrollment.sequence_id, enrollment.org_id) do
-      step = Enum.at(sequence.steps || [], enrollment.current_step)
-
-      if is_nil(step) do
-        # No step at this index (the sequence shrank underneath an in-flight
-        # enrollment) — complete honestly rather than looping forever.
-        transition(enrollment, %{status: :completed, next_send_at: nil, completed_at: now()})
-      else
-        case find_or_create_step_send(step_send_mod, enrollment) do
-          {:ok, send_row} ->
-            # In-flight: a WATCHDOG next_send_at (MED-2 — NEVER nil) so a
-            # stalled/crashed worker still gets re-selected + retried by the
-            # next due-scan cycle. current_step stays put — it only advances
-            # once resolve_outcome/3 sees a genuine chokepoint outcome.
-            transition(enrollment, %{next_send_at: in_future(@in_flight_watchdog_seconds, :seconds)})
-            enqueue_send(enrollment, send_row)
-
-          {:error, reason} ->
-            Logger.warning(
-              "[Samen.Sequences] StepSend queue failed enrollment_id=#{enrollment.id} " <>
-                "reason=#{inspect(reason)} — retrying later"
-            )
-
-            transition(enrollment, %{next_send_at: in_future(@retry_backoff_seconds, :seconds)})
-        end
+    with {:ok, sequence} <- fetch(sequence_mod, enrollment.sequence_id, enrollment.org_id),
+         {:ok, rows} <- step_sends(step_send_mod, enrollment) do
+      cond do
+        # The sequence became shorter than where this enrollment stands.
+        is_nil(Enum.at(sequence.steps || [], enrollment.current_step)) -> transition(enrollment, %{status: :completed, next_send_at: nil, completed_at: now()})
+        find(rows, [:delivered]) -> advance(enrollment, sequence)
+        row = find(rows, [:handed_to_provider]) -> enqueue(enrollment, {:ok, row})
+        row = find(rows, [:queued, :blocked]) -> enqueue(enrollment, requeue_step_send(row))
+        undecided?(rows) -> ask(enrollment)
+        true -> enqueue(enrollment, create_step_send(step_send_mod, enrollment))
       end
     else
-      {:error, reason} ->
-        Logger.warning(
-          "[Samen.Sequences] sequence lookup failed enrollment_id=#{enrollment.id} " <>
-            "reason=#{inspect(reason)} — retrying later"
-        )
-
-        transition(enrollment, %{next_send_at: in_future(@retry_backoff_seconds, :seconds)})
+      {:error, reason} -> failed_to_queue(enrollment, reason)
     end
   end
 
-  # T75 fix round MED-2 door 2: the Oban.insert return is no longer discarded.
-  # A failed enqueue is LOGGED LOUDLY (never silent) — the watchdog window set
-  # by the caller just above still guarantees recovery (the next due-scan
-  # cycle re-attempts via find_or_create_step_send/2's REUSE path), but a
-  # human should see this in logs immediately rather than only after the
-  # watchdog window elapses.
-  defp enqueue_send(enrollment, send_row) do
-    case Samen.Sequences.SendWorker.enqueue(send_row.id) do
-      {:ok, _job} ->
-        :ok
+  @doc "Do these rows of one step hold an email whose fate is not known, and none that was sent or will be?"
+  @spec undecided?([struct()]) :: boolean()
+  def undecided?(rows), do: Enum.any?(rows, &(&1.status == :failed)) and is_nil(find(rows, [:queued, :handed_to_provider, :blocked, :delivered]))
 
-      {:error, reason} ->
-        Logger.error(
-          "[Samen.Sequences] SendWorker enqueue FAILED enrollment_id=#{enrollment.id} " <>
-            "step_send_id=#{send_row.id} reason=#{inspect(reason)} — the next due-scan " <>
-            "watchdog cycle will retry (find_or_create_step_send/2 reuses this SAME row)"
-        )
+  defp find(rows, states), do: Enum.find(rows, &(&1.status in states))
 
-        :ok
+  # The wait is written before the job, so an enrollment whose job is lost is due again.
+  defp enqueue(enrollment, {:ok, row}) do
+    transition(enrollment, %{next_send_at: in_future(@in_flight_watchdog_seconds, :seconds)})
+
+    case Samen.Sequences.SendWorker.enqueue(row, enrollment.org_id) do
+      {:ok, _job} -> :ok
+      {:error, reason} -> Logger.error("[Samen.Sequences] the job of an email was not written enrollment_id=#{enrollment.id} step_send_id=#{row.id} reason=#{inspect(reason)}; the scan tries again")
     end
   end
 
-  # T75 fix round MED-2/MED-5: reuse (never duplicate) the StepSend row for
-  # THIS `(enrollment_id, current_step)` across retry/watchdog cycles — this
-  # is what makes the watchdog recovery loop safe (no new row per stall/retry)
-  # AND what stops the "blocked forever" row flood (one row, updated in place,
-  # not ~288/day).
-  defp find_or_create_step_send(step_send_mod, enrollment) do
-    case existing_step_send(step_send_mod, enrollment) do
-      {:ok, %{status: status} = row} when status in [:queued, :blocked, :failed] ->
-        requeue_step_send(row)
+  defp enqueue(enrollment, {:error, reason}), do: failed_to_queue(enrollment, reason)
 
-      {:ok, resolved_row} ->
-        # Defensive: a row for this step already reached a terminal outcome
-        # (:delivered/:suppressed/:skipped) but the enrollment's current_step
-        # was never advanced past it — an inconsistency that should not arise
-        # given resolve_outcome/3 always advances current_step together with
-        # writing the terminal StepSend status, but fail LOUDLY + safely
-        # (create a fresh row) rather than silently reusing a resolved row's
-        # identity.
-        Logger.warning(
-          "[Samen.Sequences] found an ALREADY-RESOLVED StepSend " <>
-            "(id=#{resolved_row.id}, status=#{resolved_row.status}) for the CURRENT step " <>
-            "enrollment_id=#{enrollment.id} step_index=#{enrollment.current_step} — " <>
-            "creating a fresh row rather than reusing it"
-        )
-
-        create_step_send(step_send_mod, enrollment)
-
-      {:error, :not_found} ->
-        create_step_send(step_send_mod, enrollment)
-
-      {:error, reason} ->
-        {:error, reason}
-    end
+  defp failed_to_queue(enrollment, reason) do
+    Logger.warning("[Samen.Sequences] an email was not queued enrollment_id=#{enrollment.id} reason=#{inspect(reason)}; trying again later")
+    later(enrollment)
   end
 
-  defp existing_step_send(step_send_mod, enrollment) do
+  @doc "Every row of the step the enrollment is at. There is one, or a second one a person asked for."
+  @spec step_sends(module(), struct()) :: {:ok, [struct()]} | {:error, term()}
+  def step_sends(step_send_mod, enrollment) do
     step_send_mod
-    |> Ash.Query.filter(enrollment_id == ^enrollment.id and step_index == ^enrollment.current_step)
-    |> Ash.Query.limit(1)
+    |> Ash.Query.filter(enrollment_id == ^enrollment.id and org_id == ^enrollment.org_id and step_index == ^enrollment.current_step)
+    |> Ash.Query.ensure_selected([:org_id])
+    |> Ash.Query.sort(queued_at: :desc)
+    # authz-scope: the framework's own job; the rows of one enrollment, bounded to its organization
     |> Ash.read(authorize?: false)
-    |> case do
-      {:ok, [row]} -> {:ok, row}
-      {:ok, []} -> {:error, :not_found}
-      {:error, reason} -> {:error, reason}
-    end
-  rescue
-    e ->
-      Logger.error(
-        "[Samen.Sequences] existing_step_send RAISED enrollment_id=#{enrollment.id}: " <>
-          Exception.message(e)
-      )
-
-      {:error, Exception.message(e)}
   end
 
   defp requeue_step_send(row) do
@@ -352,7 +231,9 @@ defmodule Samen.Sequences do
     |> Ash.update()
   end
 
-  defp create_step_send(step_send_mod, enrollment) do
+  @doc "Queue the email of the step the enrollment is at, as a new row."
+  @spec create_step_send(module(), struct()) :: {:ok, struct()} | {:error, term()}
+  def create_step_send(step_send_mod, enrollment) do
     step_send_mod
     |> Ash.Changeset.for_create(
       :queue,
@@ -363,51 +244,90 @@ defmodule Samen.Sequences do
   end
 
   # ---------------------------------------------------------------------------
-  # The outcome pipeline (called by Samen.Sequences.SendWorker)
+  # What follows an email. Each is called with the enrollment's row held (`lock/3`), or by the scan, which holds it.
 
-  @spec resolve_outcome(struct(), struct(), {:ok, map()} | {:error, term()}) :: :ok
-  def resolve_outcome(enrollment, sequence, {:ok, _receipt}) do
-    next_step = enrollment.current_step + 1
-    steps = sequence.steps || []
-
-    attrs =
-      if next_step < length(steps) do
-        delay = steps |> Enum.at(next_step) |> Map.get("delay_hours", 0)
-        %{current_step: next_step, status: :active, next_send_at: in_future(delay, :hours)}
-      else
-        %{current_step: next_step, status: :completed, next_send_at: nil, completed_at: now()}
-      end
-
-    transition(enrollment, attrs)
-    :ok
+  @doc "The enrollment `id` of `org_id`, its row locked until the transaction ends; `nil` when it is gone."
+  @spec lock(Samen.Sequences.Mount.t(), String.t(), String.t()) :: struct() | nil
+  def lock(mount, id, org_id) do
+    mount.repo.one(from(e in mount.enrollment, where: e.id == ^id and e.org_id == ^org_id, lock: "FOR UPDATE"))
   end
 
-  def resolve_outcome(enrollment, _sequence, {:error, :suppressed}) do
-    transition(enrollment, %{status: :stopped, paused_reason: :suppressed, next_send_at: nil})
-    :ok
+  @doc "The step was sent: on to the next one, or the enrollment is completed. `sequence` is the row or its resource."
+  @spec advance(struct(), struct() | module()) :: struct()
+  def advance(enrollment, resource) when is_atom(resource) do
+    {:ok, sequence} = fetch(resource, enrollment.sequence_id, enrollment.org_id)
+    advance(enrollment, sequence)
   end
 
-  # T75 fix round MED-5: :adapter_unconfigured is a KNOWN-PERMANENT condition
-  # (no ESP wired — it will not fix itself without operator action), unlike a
-  # generic transient provider failure. The enrollment surfaces this HONESTLY
-  # as `status: :blocked` — no longer indistinguishable from a healthy
-  # `:active` enrollment. Still due-scan-eligible (the AshOban `where` clause
-  # includes `:blocked`), so the instant an adapter is configured the very
-  # next successful send flips it back to `:active`/`:completed` for free
-  # (the `{:ok, _receipt}` clause above sets status unconditionally).
-  def resolve_outcome(enrollment, _sequence, {:error, :adapter_unconfigured}) do
-    transition(enrollment, %{status: :blocked, next_send_at: in_future(@retry_backoff_seconds, :seconds)})
-    :ok
+  def advance(enrollment, sequence), do: transition!(enrollment, next(enrollment, sequence))
+
+  @doc "`advance/2` for an enrollment that waits for a decision the provider has now made."
+  @spec advance_paused(struct(), module()) :: struct()
+  def advance_paused(%{paused_reason: nil} = enrollment, resource) do
+    {:ok, sequence} = fetch(resource, enrollment.sequence_id, enrollment.org_id)
+    transition!(enrollment, next(%{enrollment | status: :active}, sequence))
   end
 
-  def resolve_outcome(enrollment, _sequence, {:error, _other}) do
-    # Any other provider failure: current_step is untouched, so a failed step
-    # is retried, never silently advanced past. Status is left AS-IS
-    # (transition/2 only writes the attrs given — omitting :status here means
-    # a transient failure on an :active enrollment stays :active; on an
-    # already-:blocked enrollment it stays :blocked).
-    transition(enrollment, %{next_send_at: in_future(@retry_backoff_seconds, :seconds)})
-    :ok
+  def advance_paused(enrollment, resource), do: advance(enrollment, resource)
+
+  @doc "What the enrollment becomes when it leaves the step it stands at. One that was paused or stopped in the meantime stays so."
+  @spec next(struct(), struct()) :: map()
+  def next(enrollment, sequence) do
+    next = enrollment.current_step + 1
+    step = Enum.at(sequence.steps || [], next)
+
+    cond do
+      enrollment.status == :stopped -> %{current_step: next}
+      is_nil(step) -> %{current_step: next, status: :completed, paused_reason: nil, next_send_at: nil, completed_at: now()}
+      enrollment.status == :paused -> %{current_step: next}
+      true -> %{current_step: next, status: :active, next_send_at: in_future(Map.get(step, "delay_hours", 0), :hours)}
+    end
+  end
+
+  @doc "The contact may not be mailed: the enrollment ends. The step it stands at was not sent."
+  @spec refused(struct(), atom()) :: struct()
+  def refused(enrollment, reason) do
+    transition!(enrollment, %{status: :stopped, paused_reason: if(reason == :suppression_list, do: :suppressed), next_send_at: nil})
+  end
+
+  @doc "No email can be sent now, for a reason somebody has to remove. The enrollment says so and is tried again."
+  @spec blocked(struct()) :: struct()
+  def blocked(enrollment), do: if(open?(enrollment), do: transition!(enrollment, %{status: :blocked, next_send_at: in_future(@retry_backoff_seconds, :seconds)}), else: enrollment)
+
+  @reasons [
+    :mail_not_configured,
+    :provider_without_headers,
+    :unsubscribe_not_set_up,
+    :sender_not_verified,
+    :sender_invalid,
+    :no_contact_resource,
+    :suppression_list,
+    :contact_removed,
+    :no_address,
+    :provider_error,
+    :interrupted
+  ]
+
+  @doc "Why an email of a sequence can be blocked, refused or of unknown fate."
+  @spec reasons() :: [atom()]
+  def reasons, do: @reasons
+
+  @doc "Nothing left; try again in `seconds`."
+  @spec later(struct(), pos_integer()) :: struct()
+  def later(enrollment, seconds \\ @retry_backoff_seconds), do: if(open?(enrollment), do: transition!(enrollment, %{next_send_at: in_future(seconds, :seconds)}), else: enrollment)
+
+  @doc "Whether the email arrived is not known. The enrollment waits for a person: `:go_on` or `:send_again`."
+  @spec ask(struct()) :: struct()
+  def ask(enrollment), do: if(open?(enrollment), do: transition!(enrollment, %{status: :paused, paused_reason: nil, next_send_at: nil}), else: enrollment)
+
+  defp open?(%{status: status}), do: status in [:active, :blocked]
+
+  @doc "`transition/2` inside a transaction that has to fail with it."
+  @spec transition!(struct(), map()) :: struct()
+  def transition!(enrollment, attrs) do
+    enrollment
+    |> Ash.Changeset.for_update(:system_advance, attrs, authorize?: false)
+    |> Ash.update!()
   end
 
   @doc false
