@@ -17,5 +17,6 @@ defmodule Samen.WebTest.Outreach do
     otp_app: :samen_web,
     repo: Samen.WebTest.Repo,
     namespace: Samen.WebTest.Outreach,
+    contact: Samen.WebTest.Crm.Person,
     abbrevs: %{sequence: "wso", enrollment: "woe", step_send: "ows"}
 end

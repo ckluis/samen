@@ -116,7 +116,8 @@ defmodule Samen.Delivery.Chokepoint do
     * `:fallback_adapter` / `:fallback_config` — the caller's legacy per-worker
       config (used only when `ProviderSelection` resolves nothing for this org)
     * `:content` — what THIS send carries, a map with any of `:subject`, `:text_body`, `:html_body`,
-      `:action_link` and `:resolve_recipient` (an arity-1 function `message -> {:ok, address} | {:error, reason}`
+      `:action_link`, `:from`, `:headers` (a list of `{name, value}`, for a provider with the capability `:headers`) and
+      `:resolve_recipient` (an arity-1 function `message -> {:ok, address} | {:error, reason}`
       the adapter calls). It is merged onto the provider config the send resolved, from `ProviderSelection` or the
       legacy fallback alike, and wins over a key of the same name there; any other key is ignored.
     * `:env` — the active delivery env (`:test` enables the `LocalSink` fallback)
@@ -129,7 +130,7 @@ defmodule Samen.Delivery.Chokepoint do
       `deliver/2` was NEVER called
     * `{:error, reason}` — the provider itself refused/failed
   """
-  @content_keys [:subject, :text_body, :html_body, :action_link, :resolve_recipient]
+  @content_keys [:subject, :text_body, :html_body, :action_link, :from, :headers, :resolve_recipient]
 
   @spec send(Message.t(), keyword()) :: {:ok, map()} | {:error, term()}
   def send(%Message{} = message, opts \\ []) do
@@ -138,13 +139,7 @@ defmodule Samen.Delivery.Chokepoint do
     fallback_adapter = Keyword.get(opts, :fallback_adapter)
     fallback_config = Keyword.get(opts, :fallback_config, %{})
 
-    {adapter, config} =
-      case resolve_provider(message.org_id, fallback_adapter, fallback_config) do
-        nil -> {nil, %{}}
-        pair -> pair
-      end
-
-    case decide(adapter, config, env) do
+    case resolve(message.org_id, fallback_adapter: fallback_adapter, fallback_config: fallback_config, env: env) do
       {:blocked, reason} ->
         {:error, reason}
 
@@ -186,9 +181,13 @@ defmodule Samen.Delivery.Chokepoint do
   Would a send for `org_id` reach a configured provider? `opts` as in `send/2`. `decide/3` on the provider `send/2` would resolve.
   """
   @spec ready?(String.t() | nil, keyword()) :: boolean()
-  def ready?(org_id, opts \\ []) do
+  def ready?(org_id, opts \\ []), do: match?({:deliver, _, _}, resolve(org_id, opts))
+
+  @doc "The provider a send for `org_id` would reach, with its configuration, or why there is none. `opts` as in `send/2`."
+  @spec resolve(String.t() | nil, keyword()) :: {:blocked, :adapter_unconfigured} | {:deliver, module(), map()}
+  def resolve(org_id, opts \\ []) do
     {adapter, config} = resolve_provider(org_id, opts[:fallback_adapter], Keyword.get(opts, :fallback_config, %{})) || {nil, %{}}
-    match?({:deliver, _, _}, decide(adapter, config, Keyword.get(opts, :env, :prod)))
+    decide(adapter, config, Keyword.get(opts, :env, :prod))
   end
 
   defp suppression_module do

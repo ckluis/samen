@@ -87,6 +87,7 @@ defmodule Samen.Gen.AppTest do
   @account_paths [
     "lib/mix/tasks/<%= otp_app %>.account.create.ex",
     "lib/mix/tasks/<%= otp_app %>.account.password.ex",
+    "lib/mix/tasks/<%= otp_app %>.account.connect.ex",
     "lib/mix/tasks/<%= otp_app %>.member.add.ex",
     "lib/mix/tasks/<%= otp_app %>.operator.create.ex",
     "lib/mix/tasks/<%= otp_app %>.demo.account.ex",

@@ -29,6 +29,9 @@ defmodule SamenSes.Provider do
   shape, response parsing, receipt shape — works, without claiming production
   wiring that does not exist yet.
 
+  A send without a subject or a text body is `{:error, :no_content}`, before the
+  recipient is resolved and before a request is built: no placeholder text is mailed.
+
   ## `verify_and_parse_event/3` — real SNS envelope verification, no host glue needed
 
   Unlike Postmark's Basic-Auth-on-the-URL model, SES publishes deliverability
@@ -124,7 +127,7 @@ defmodule SamenSes.Provider do
   def configured?(_), do: false
 
   @impl true
-  def capabilities, do: [:deliverability_webhooks, :tracking]
+  def capabilities, do: [:deliverability_webhooks, :tracking, :headers]
 
   @impl true
   def deliver(%Message{} = message, config) do
@@ -135,9 +138,12 @@ defmodule SamenSes.Provider do
       not is_function(Map.get(config, :resolve_recipient), 1) ->
         {:error, :not_implemented}
 
+      not (present?(config, :subject) and present?(config, :text_body)) ->
+        {:error, :no_content}
+
       true ->
         case config.resolve_recipient.(message) do
-          {:ok, to_email} when is_binary(to_email) -> do_deliver(message, to_email, config)
+          {:ok, to_email} when is_binary(to_email) -> do_deliver(to_email, config)
           {:error, reason} -> {:error, reason}
           other -> {:error, {:invalid_resolve_recipient_result, other}}
         end
@@ -171,7 +177,7 @@ defmodule SamenSes.Provider do
   # ---------------------------------------------------------------------------
   # deliver/2
 
-  defp do_deliver(message, to_email, config) do
+  defp do_deliver(to_email, config) do
     transport = Map.get(config, :transport, &Transport.live/1)
 
     request =
@@ -181,8 +187,10 @@ defmodule SamenSes.Provider do
         region: Map.fetch!(config, :region),
         from: Map.fetch!(config, :from),
         to_email: to_email,
-        subject: Map.get(config, :subject, "(rendering pending — template #{message.template_id || "none"})"),
-        text_body: Map.get(config, :text_body, "(rendering pending — ADR-038 C3/T29)")
+        subject: Map.fetch!(config, :subject),
+        text_body: Map.fetch!(config, :text_body),
+        html_body: Map.get(config, :html_body),
+        headers: Map.get(config, :headers, [])
       }
       |> maybe_put_session_token(config)
 

@@ -102,7 +102,7 @@ defmodule SamenPostmark.Provider do
   def configured?(_), do: false
 
   @impl true
-  def capabilities, do: [:deliverability_webhooks, :inbound, :tracking]
+  def capabilities, do: [:deliverability_webhooks, :inbound, :tracking, :headers]
 
   @impl true
   def deliver(%Message{} = message, config) do
@@ -195,6 +195,14 @@ defmodule SamenPostmark.Provider do
       "MessageStream" => Map.get(config, :message_stream, "outbound")
     }
     |> put_html(config)
+    |> put_headers(config)
+  end
+
+  defp put_headers(body, config) do
+    case Map.get(config, :headers, []) do
+      [] -> body
+      headers -> Map.put(body, "Headers", for({name, value} <- headers, do: %{"Name" => name, "Value" => value}))
+    end
   end
 
   defp put_html(body, config) do

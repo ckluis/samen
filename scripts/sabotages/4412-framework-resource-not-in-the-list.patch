@@ -1,0 +1,19 @@
+# SABOTAGE: the list names another module for a resource of the framework
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_framework_test.exs
+# MUST_FAIL: it has the abbrev of every resource that is a module of the framework
+diff --git a/samen_core/priv/samen/reserved_abbrevs.json b/samen_core/priv/samen/reserved_abbrevs.json
+index a8f44e89..dca7c276 100644
+--- a/samen_core/priv/samen/reserved_abbrevs.json
++++ b/samen_core/priv/samen/reserved_abbrevs.json
+@@ -46,7 +46,7 @@
+     "rvg": "Samen.Reveal.RevealGrant",
+     "rvl": "Samen.Reveal.RevealAudit",
+     "rvq": "Samen.Reveal.RevealRequest",
+-    "sam": "Samen.AI.ModelCall",
++    "sam": "Samen.AI.Prompt",
+     "sas": "Samen.AI.SupportReplyDraft",
+     "sch": "Samen.Schema.Version",
+     "smm": "Samen.Migration.Meta",

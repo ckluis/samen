@@ -1,0 +1,19 @@
+# SABOTAGE: A user whose address cannot be read does not count as a possible match
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/account_connect_test.exs
+# MUST_FAIL: an address that cannot be read could be a second match: refused, and the user is named instead
+diff --git a/samen_core/lib/samen/identity/account_connect.ex b/samen_core/lib/samen/identity/account_connect.ex
+index baf7b4fa..767a69b7 100644
+--- a/samen_core/lib/samen/identity/account_connect.ex
++++ b/samen_core/lib/samen/identity/account_connect.ex
+@@ -114,7 +114,7 @@ defmodule Samen.Identity.AccountConnect do
+   defp holds(rows, bidx, mods) do
+     rows = PiiResolution.resolve(rows, mods.user, %{plane: :tenant}, repo: mods.repo)
+     unread = for %{id: id, emails: %Samen.Masked{}} <- rows, not erased?(id, mods), do: id
+-    {for(row <- rows, Enum.any?(MailRecipient.addresses(row.emails), &(Samen.Auth.BlindIndex.compute(&1) == {:ok, bidx})), do: row.id), length(unread)}
++    {for(row <- rows, Enum.any?(MailRecipient.addresses(row.emails), &(Samen.Auth.BlindIndex.compute(&1) == {:ok, bidx})), do: row.id), length(Enum.take(unread, 0))}
+   end
+ 
+   defp erased?(user_id, mods), do: Samen.Vault.vault_state(user_id, mods.repo) == :erased

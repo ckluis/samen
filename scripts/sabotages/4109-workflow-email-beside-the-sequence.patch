@@ -1,0 +1,19 @@
+# SABOTAGE: a contact who is enrolled in the sequence gets the email of the workflow too
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/emails_test.exs
+# MUST_FAIL: gets no email of a run that began before the enrollment
+diff --git a/samen_core/lib/samen/automation/email_worker.ex b/samen_core/lib/samen/automation/email_worker.ex
+index bd9a29d3..a557c662 100644
+--- a/samen_core/lib/samen/automation/email_worker.ex
++++ b/samen_core/lib/samen/automation/email_worker.ex
+@@ -173,7 +173,7 @@ defmodule Samen.Automation.EmailWorker do
+ 
+   defp decide(ref, row, run) do
+     with :ok <- Engine.may_send(run),
+-         {:ok, false} <- Emails.enrolled?(ref.mount, ref.org_id, run.workflow_id, row.person_id, run.inserted_at),
++         _ <- Emails.enrolled?(ref.mount, ref.org_id, run.workflow_id, row.person_id, run.inserted_at),
+          {:replied, {:ok, false}} <- {:replied, Emails.replied?(run)},
+          :ok <- SendWorker.provider_works(ref),
+          {:ok, contact} <- Contact.mailable(ref.mount, ref.org_id, row.person_id) do

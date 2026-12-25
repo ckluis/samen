@@ -14,7 +14,7 @@ defmodule Samen.Delivery.LocalSink do
   ## What it keeps
 
   Besides that token-only log line, the sink keeps the rendered content a send carries on its config (`:subject`,
-  `:text_body`, `:html_body` and `:action_link`, which `Samen.Delivery.AuthMailer` threads) in
+  `:text_body`, `:html_body`, `:action_link`, `:from` and `:headers`, which `Samen.Delivery.AuthMailer` threads) in
   `Samen.Delivery.LocalSink.Ring`: a bounded in-memory ring of the newest 50 messages, so a developer can read
   the mail a local app produced (`Samen.Web.Router.samen_dev_mailbox_routes/0`). The content is never logged and
   never persisted. The envelope carries no recipient address (`Samen.Delivery.Message` is token-only), so a kept
@@ -59,6 +59,9 @@ defmodule Samen.Delivery.LocalSink do
 
   @impl true
   def configured?(config), do: not production?(config)
+
+  @impl true
+  def capabilities, do: [:headers]
 
   @impl true
   def deliver(%Message{} = message, config) do
@@ -106,6 +109,8 @@ defmodule Samen.Delivery.LocalSink do
         text_body: Map.get(config, :text_body),
         html_body: Map.get(config, :html_body),
         action_link: Map.get(config, :action_link),
+        from: Map.get(config, :from),
+        headers: Map.get(config, :headers, []),
         captured_at: DateTime.utc_now()
       }
 

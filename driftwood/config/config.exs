@@ -97,6 +97,9 @@ config :samen_core, Samen.Scopes.Approvals, adopted_from: Driftwood.Approvals, p
 # Driftwood's own full-text search on the file table: the framework lists these two and leaves them alone.
 config :samen_core, :schema_extras, %{"ffl_file" => ["ffl_file_search_gin_idx", "ffl_file_search_vector_trg"]}
 
+# Where `samen_unsubscribe_routes` is mounted: the emails of a campaign link to it.
+config :samen_core, Samen.Marketing.Unsubscribe, paths: %{Driftwood.Marketing => "/unsubscribe"}
+
 # The routes anybody may open, each with its reason (`mix samen.verify.routes`; every other route needs a gate).
 config :samen_core, :public_routes, %{
   "GET /" => "only sends the visitor on: to their workspace, or to a page that asks for the sign-in",

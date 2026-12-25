@@ -18,6 +18,11 @@ defmodule Samen.Web.Automation.EditorLive do
   A save says which version it started from. When somebody else saved in the meantime nothing is written, the draft stays on the page,
   and the page says what the other person changed. The person then loads that version, or saves theirs over it.
 
+  ## Who may enroll contacts
+
+  A workflow a person starts, with emails in it, has a switch: whether members may enroll contacts in it (`Samen.Sequences.Door`). It is about
+  the workflow as it is stored, and is no part of the form.
+
   ## What the page never shows
 
   The stored address of a webhook, the stored settings of a kind the app registered, and the name of a field a workflow may not use.
@@ -31,13 +36,14 @@ defmodule Samen.Web.Automation.EditorLive do
   import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
 
   alias Phoenix.LiveView.JS
+  alias Samen.Sequences.Door
   alias Samen.Catalog.Meaning
   alias Samen.Web.Automation.{Draft, EditorCard, Problems, Reads}
   alias Samen.Web.{CurrentOrg, TenantActor}
   alias Samen.Web.Reads.Guard
   require TenantActor
 
-  @events ~w(change save save_over load_theirs add_step remove_step move_step add_row remove_row)
+  @events ~w(change save save_over load_theirs add_step remove_step move_step add_row remove_row open_door close_door)
   @triggers [{"Something happens to a record", "resource_event"}, {"At fixed times", "schedule"}, {"Somebody starts it by hand", "manual"}]
   @happens [{"Anything", ""}, {"It is created", "created"}, {"It is changed", "updated"}, {"It is deleted", "destroyed"}]
 
@@ -78,7 +84,7 @@ defmodule Samen.Web.Automation.EditorLive do
     |> assign_new(:return_to, fn -> nil end)
     |> assign_new(:turn, fn -> 0 end)
     |> assign(no_org: false, org_id: org_id, workflow_id: id, found: :ok, workflow: nil, draft: nil, opened: nil, based_on: nil, own: [], dropped: [], lost: false)
-    |> assign(said: nil, here: nil, problems: [], checked: false, theirs: nil, open_runs: {:ok, 0}, pick: nil)
+    |> assign(said: nil, here: nil, problems: [], checked: false, theirs: nil, open_runs: {:ok, 0}, door: {:ok, :none}, pick: nil)
   end
 
   # Read the workflow and begin a draft of it. `said` is what the page then says at the top.
@@ -96,7 +102,7 @@ defmodule Samen.Web.Automation.EditorLive do
 
     socket
     |> assign(found: :ok, workflow: workflow, opened: opened, based_on: opened.version, own: [opened.version | socket.assigns.own])
-    |> assign(theirs: nil, lost: false, checked: false, problems: [], open_runs: if(workflow, do: Reads.open_runs(workflow.id), else: {:ok, 0}))
+    |> assign(theirs: nil, lost: false, checked: false, problems: [], open_runs: if(workflow, do: Reads.open_runs(workflow.id), else: {:ok, 0}), door: if(workflow, do: Door.state(workflow), else: {:ok, :none}))
     |> put_draft(draft)
     |> say(said)
   end
@@ -141,6 +147,9 @@ defmodule Samen.Web.Automation.EditorLive do
   defp act("save_over", _params, %{assigns: %{theirs: %{version: version}}} = socket), do: socket |> assign(based_on: version) |> save()
   defp act("load_theirs", _params, %{assigns: %{theirs: %{}, based_on: based_on}} = socket),
     do: socket |> assign(own: [], dropped: [based_on]) |> open({:ok, "This is the workflow as it is stored now. What you had typed is gone."})
+
+  defp act("open_door", _params, socket), do: door(socket, &Door.open/2, "Members can now enroll contacts in this workflow.")
+  defp act("close_door", _params, socket), do: door(socket, &Door.close/2, "Only admins can start this workflow now. Runs that are open go on.")
 
   defp act("add_step", params, %{assigns: %{draft: draft}} = socket) do
     case Draft.add_step(draft, params["after"], params["outcome"]) do
@@ -189,6 +198,16 @@ defmodule Samen.Web.Automation.EditorLive do
   end
 
   defp act(_event, _params, socket), do: gone(socket)
+
+  defp door(%{assigns: %{samen_mount: mount, org_id: org_id, acting_scope: acting, workflow: %{} = workflow}} = socket, change, done) do
+    case change.(TenantActor.write_scope(mount, org_id, acting), workflow) do
+      :ok -> socket |> assign(door: Door.state(workflow)) |> say({:ok, done})
+      {:error, :not_possible} -> say(socket, {:error, "Members can only enroll contacts in a workflow that a person starts and that sends emails. Nothing was changed."})
+      {:error, _reason} -> say(socket, {:error, "That could not be done right now. Nothing was changed; try again."})
+    end
+  end
+
+  defp door(socket, _change, _done), do: gone(socket)
 
   defp gone(socket), do: say(socket, {:error, "That is not on this page any more. Nothing was changed."})
 
@@ -307,6 +326,18 @@ defmodule Samen.Web.Automation.EditorLive do
           <div class="wrap wf-editor">
             <p :if={note(@opened.state)} class="card wf-note" id="workflow-note">{note(@opened.state)}</p>
             <p :if={runs(@open_runs)} class="card wf-note" id="workflow-open-runs">{runs(@open_runs)}</p>
+
+            <div :if={@door in [{:ok, :open}, {:ok, :closed}]} class="card wf-note" id="workflow-door">
+              <p style="margin:0 0 8px">
+                <%= if @door == {:ok, :open} do %>
+                  Members can enroll contacts in this workflow, on the page of the sequences.
+                <% else %>
+                  Only admins can start this workflow. You can let members enroll contacts in it, on the page of the sequences.
+                <% end %>
+              </p>
+              <.button :if={@door == {:ok, :closed}} type="button" phx-click="open_door" id="open-door">Let members enroll contacts</.button>
+              <.button :if={@door == {:ok, :open}} type="button" phx-click="close_door" id="close-door">Let only admins start it</.button>
+            </div>
 
             <form id="workflow-form" phx-change="change" phx-submit={JS.focus(to: "#workflow-answer") |> JS.push("save")} novalidate>
               <input type="hidden" name="w[base]" value={@based_on} />

@@ -5,15 +5,15 @@
 # TEST_FILES: test/automation/decide_test.exs
 # MUST_FAIL: leads to a wait like any other step, and to a wait the record cannot give only to a failed run
 diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
-index 059bd257..9c9f506c 100644
+index bd2f9344..d39f5862 100644
 --- a/samen_core/lib/samen/automation/engine.ex
 +++ b/samen_core/lib/samen/automation/engine.ex
-@@ -462,7 +462,7 @@ defmodule Samen.Automation.Engine do
+@@ -510,7 +510,7 @@ defmodule Samen.Automation.Engine do
      more =
-       case waits(run_row, choice, definition, args) do
+       case waits(run_row, outcome, definition, args) do
          {:ok, waits} -> [waits: waits]
 -        {:refused, reason} -> [refused: reason]
 +        {:refused, reason} -> [waits: %{}, error_kind: reason]
        end
  
-     advance(run_row, choice, :click, [next_job: &next_job(&1, args)] ++ more ++ opts, args)
+     advance(run_row, outcome, cause, [next_job: &next_job(&1, args)] ++ more ++ opts, args)

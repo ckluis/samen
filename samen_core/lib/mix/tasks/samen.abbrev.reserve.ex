@@ -41,6 +41,10 @@ defmodule Mix.Tasks.Samen.Abbrev.Reserve do
       T47 orphan that trips `flatten_conflicts/1`'s fail-closed raise at compile. Only pass
       this when the cross-host reuse is intentional (it then trips the ADR-025 tripwire).
 
+    * `--carried-over` — the app's database has this table already, so it keeps the name although the framework reserves it
+      (an abbrev that starts with `q`, or the default of a suite; `Samen.Abbrev.Framework`). A prefix of the kernel's own tables is
+      refused all the same. For a new table leave it out and take another abbrev.
+
   Prints the reserved `host/abbrev → owner` triple.
   """
 
@@ -55,7 +59,8 @@ defmodule Mix.Tasks.Samen.Abbrev.Reserve do
     abbrev: :string,
     propose: :boolean,
     registry: :string,
-    allow_cross_host_reuse: :boolean
+    allow_cross_host_reuse: :boolean,
+    carried_over: :boolean
   ]
 
   @impl Mix.Task
@@ -92,7 +97,8 @@ defmodule Mix.Tasks.Samen.Abbrev.Reserve do
 
     try do
       Allocator.reserve!(host, abbrev, owner, registry,
-        allow_cross_host_reuse: allow_cross_host_reuse?
+        allow_cross_host_reuse: allow_cross_host_reuse?,
+        carried_over: Keyword.get(opts, :carried_over, false)
       )
     rescue
       e in ArgumentError -> Mix.raise("mix samen.abbrev.reserve: #{Exception.message(e)}")

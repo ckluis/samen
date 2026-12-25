@@ -228,6 +228,49 @@ defmodule Samen.Schema.IdentityMoveTest do
       assert stamp() == [[2]]
     end
 
+    test "the unique index of the API keys may carry the name a newer generated app gave it: the move takes it as it is" do
+      upgrade_steps()
+      q("ALTER INDEX dok_api_key_token_digest_uidx RENAME TO dok_api_key_dok_token_digest_index")
+      raw = key!(account!("Ada"))
+      schema = Scratch.everything()
+
+      move()
+
+      assert stamp() == [[2]]
+      assert key_role(moved(), raw) == {:ok, :owner}
+      # nothing but the lookup indexes is new, and the index of the digest is the one it was
+      added = indexes(Scratch.everything()) -- indexes(schema)
+      assert Enum.all?(added, fn {_table, name} -> String.ends_with?(name, "_org_id_idx") end)
+      assert {"dok_api_key", "dok_api_key_dok_token_digest_index"} in indexes(Scratch.everything())
+      refute {"dok_api_key", "dok_api_key_token_digest_uidx"} in indexes(Scratch.everything())
+    end
+
+    test "an index under that other name that is not unique, or on other columns or some rows only, does not count" do
+      upgrade_steps()
+      q("DROP INDEX dok_api_key_token_digest_uidx")
+      other = "dok_api_key_dok_token_digest_index"
+
+      for sql <- [
+            "CREATE INDEX #{other} ON dok_api_key (dok_token_digest)",
+            "CREATE UNIQUE INDEX #{other} ON dok_api_key (dok_org_id, dok_token_digest)",
+            "CREATE UNIQUE INDEX #{other} ON dok_api_key (dok_token_digest) WHERE dok_revoked_at IS NULL"
+          ] do
+        q(sql)
+        assert_raise AdoptionError, ~r/#{other}/, fn -> move() end
+        assert stamp() == [[1]]
+        q("DROP INDEX #{other}")
+      end
+
+      # a third name is not one the step knows
+      q("CREATE UNIQUE INDEX dok_digest ON dok_api_key (dok_token_digest)")
+      assert_raise AdoptionError, ~r/dok_api_key_token_digest_uidx/, fn -> move() end
+
+      # POSITIVE CONTROL: the same name on the same column, unique
+      q("ALTER INDEX dok_digest RENAME TO #{other}")
+      move()
+      assert stamp() == [[2]]
+    end
+
     test "rolling back keeps every table, row and index, and the app's own modules read them" do
       upgrade_steps()
       account = account!("Ada")

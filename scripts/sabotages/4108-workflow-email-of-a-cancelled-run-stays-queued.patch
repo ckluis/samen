@@ -1,0 +1,19 @@
+# SABOTAGE: the email of a run that was cancelled is not given up
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/emails_test.exs
+# MUST_FAIL: does not go when the run was cancelled
+diff --git a/samen_core/lib/samen/automation/email_worker.ex b/samen_core/lib/samen/automation/email_worker.ex
+index bd9a29d3..be410368 100644
+--- a/samen_core/lib/samen/automation/email_worker.ex
++++ b/samen_core/lib/samen/automation/email_worker.ex
+@@ -96,7 +96,7 @@ defmodule Samen.Automation.EmailWorker do
+       cond do
+         # Parked for an earlier release (`Samen.Automation.Convert`), or held: the run is looked at when it goes on, and gets a job then.
+         run && (run.parked_state || run.held_at) -> :ok
+-        run == nil or run.state != :waiting or run.step_seq != row.visit -> left_behind(ref, row)
++        run == nil -> left_behind(ref, row)
+         true -> attempt(ref, row, run)
+       end
+     else

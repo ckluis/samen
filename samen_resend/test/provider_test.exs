@@ -15,6 +15,8 @@ defmodule SamenResend.ProviderTest do
     %Message{send_id: "s1", org_id: "o1", to_subscriber_id: "sub1", template_id: nil}
   end
 
+  @content %{subject: "Subject", text_body: "Text"}
+
   defp base_config do
     %{api_key: "fixture-key", from: "sender@example.test"}
   end
@@ -78,18 +80,19 @@ defmodule SamenResend.ProviderTest do
     end
 
     test "resolve_recipient error is surfaced as-is" do
-      config = Map.put(base_config(), :resolve_recipient, fn _ -> {:error, :vault_locked} end)
+      config = base_config() |> Map.merge(@content) |> Map.put(:resolve_recipient, fn _ -> {:error, :vault_locked} end)
       assert {:error, :vault_locked} = Provider.deliver(msg(), config)
     end
 
     test "an invalid resolve_recipient result is surfaced honestly, never {:ok, _}" do
-      config = Map.put(base_config(), :resolve_recipient, fn _ -> :bogus end)
+      config = base_config() |> Map.merge(@content) |> Map.put(:resolve_recipient, fn _ -> :bogus end)
       assert {:error, {:invalid_resolve_recipient_result, :bogus}} = Provider.deliver(msg(), config)
     end
 
     test "configured + resolve_recipient + transport genuinely dispatches (anti-tautology)" do
       config =
         base_config()
+        |> Map.merge(@content)
         |> Map.put(:resolve_recipient, fn _m -> {:ok, "to@example.test"} end)
         |> Map.put(:transport, fn request ->
           assert request.to_email == "to@example.test"
@@ -102,6 +105,7 @@ defmodule SamenResend.ProviderTest do
     test "a Resend-side error response is surfaced, never {:ok, _}" do
       config =
         base_config()
+        |> Map.merge(@content)
         |> Map.put(:resolve_recipient, fn _m -> {:ok, "to@example.test"} end)
         |> Map.put(:transport, fn _req ->
           {:ok, %{status: 422, body: %{"message" => "Invalid `from` field", "name" => "validation_error"}}}
@@ -114,6 +118,7 @@ defmodule SamenResend.ProviderTest do
     test "a transport-level failure (network) is surfaced, never {:ok, _}" do
       config =
         base_config()
+        |> Map.merge(@content)
         |> Map.put(:resolve_recipient, fn _m -> {:ok, "to@example.test"} end)
         |> Map.put(:transport, fn _req -> {:error, :timeout} end)
 
@@ -265,7 +270,7 @@ defmodule SamenResend.ProviderTest do
   # capabilities/0 — no :inbound (ADR-038 §4.5 adapter split: "samen_resend ... no inbound")
 
   test "capabilities/0 declares deliverability_webhooks + tracking, NOT inbound" do
-    assert Enum.sort(Provider.capabilities()) == Enum.sort([:deliverability_webhooks, :tracking])
+    assert Enum.sort(Provider.capabilities()) == Enum.sort([:deliverability_webhooks, :tracking, :headers])
   end
 
   test "parse_inbound/3 always refuses :not_implemented (undeclared capability, honest `use` default)" do

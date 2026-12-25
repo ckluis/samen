@@ -1,0 +1,20 @@
+# SABOTAGE: Of two users with the address the first is connected
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/account_connect_test.exs
+# MUST_FAIL: two with the address are refused until one is named
+diff --git a/samen_core/lib/samen/identity/account_connect.ex b/samen_core/lib/samen/identity/account_connect.ex
+index baf7b4fa..dac305f3 100644
+--- a/samen_core/lib/samen/identity/account_connect.ex
++++ b/samen_core/lib/samen/identity/account_connect.ex
+@@ -86,8 +86,7 @@ defmodule Samen.Identity.AccountConnect do
+     case holders(org_id, bidx, mods, nil, {[], 0}) do
+       {_, unread} when unread > 0 -> {:error, {:unreadable, unread}}
+       {[], 0} -> {:error, :no_user}
+-      {[id], 0} -> {:ok, id, true}
+-      {ids, 0} -> {:error, {:several_users, length(ids)}}
++      {[id | _], 0} -> {:ok, id, true}
+     end
+   end
+ 

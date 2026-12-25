@@ -5,12 +5,12 @@
 # TEST_FILES: test/automation/decide_test.exs
 # MUST_FAIL: cannot be saved for a named person, for the time limit, or without approvals
 diff --git a/samen_core/lib/samen/automation/steps/validate.ex b/samen_core/lib/samen/automation/steps/validate.ex
-index 04f7aa58..d785c94f 100644
+index 5c3caeec..963a0d16 100644
 --- a/samen_core/lib/samen/automation/steps/validate.ex
 +++ b/samen_core/lib/samen/automation/steps/validate.ex
-@@ -265,7 +265,7 @@ defmodule Samen.Automation.Steps.Validate do
-         NonPiiPredicates.check_steps([step], resource_key) != :ok -> :field_not_eligible
-         step["config"]["mode"] == "until" and not date?(step["config"]["attribute"], resource_key) -> :field_not_a_date
+@@ -281,7 +281,7 @@ defmodule Samen.Automation.Steps.Validate do
+         needs_mount?(step) and Emails.mount_of(resource_key) == nil -> :not_a_contact
+         step["config"]["event"] == "replied" -> if(not Emails.replies?(), do: :replies_not_read)
          step["config"]["mode"] == "event" and not sends?(resource_key, step["config"]["event"]) -> :resource_sends_no_events
 -        Enum.any?(step["outcomes"], & &1["second_person"]) and not Samen.Approvals.configured?() -> :approvals_not_configured
 +        Enum.any?(step["outcomes"], & &1["second_person"]) and is_nil(steps) -> :approvals_not_configured

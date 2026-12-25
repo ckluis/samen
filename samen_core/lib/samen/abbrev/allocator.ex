@@ -49,6 +49,7 @@ defmodule Samen.Abbrev.Allocator do
   host's namespace) must stay byte-untouched.
   """
 
+  alias Samen.Abbrev.Framework
   alias Samen.AbbrevRegistry
 
   @doc """
@@ -59,7 +60,9 @@ defmodule Samen.Abbrev.Allocator do
   3-letter seed), lowercased. On collision it walks a deterministic sequence of
   fallbacks (the seed's letters permuted, then `aaa..zzz` scan) until it finds a slot
   unowned across EVERY host namespace AND the global net (or already owned by exactly
-  this owner). Fails closed if the whole space is somehow exhausted.
+  this owner). Fails closed if the whole space is somehow exhausted. A name of the framework is
+  never proposed to an app, and a module of the framework gets one of the `q??` kept for it
+  (`Samen.Abbrev.Framework`).
 
   Reads the committed registry by default; pass a `namespaced` map (from
   `AbbrevRegistry.load_namespaced/1`) to keep it hermetic in tests.
@@ -85,9 +88,12 @@ defmodule Samen.Abbrev.Allocator do
     # breaking every `use Samen.Resource` compile — see moduledoc, ADR-023, ADR-025).
     free? = fn abbrev -> Enum.all?(owners_of(ns, abbrev), &(&1 == owner)) end
 
-    candidates = candidate_stream(owner)
+    # a name of the framework is not the app's to take, unless this owner has it already
+    allowed? = fn abbrev -> owner in owners_of(ns, abbrev) or Framework.refusal(abbrev, owner) == nil end
 
-    case Enum.find(candidates, free?) do
+    candidates = if Framework.module?(owner), do: Framework.pool(), else: candidate_stream(owner)
+
+    case Enum.find(candidates, &(free?.(&1) and allowed?.(&1))) do
       nil ->
         {:error,
          "abbrev allocator exhausted the 3-letter space proposing for #{owner} in host " <>
@@ -115,7 +121,8 @@ defmodule Samen.Abbrev.Allocator do
   `"abbrevs"` map, never another host's namespace). Preserves the `$comment` and pretty
   formatting. Returns `:ok`.
 
-  `opts` is forwarded verbatim to `validate_host/5`. The only supported key is
+  `opts` is forwarded verbatim to `validate_host/5`. `carried_over: true` states that the app has the table already, so that
+  a name kept for the framework stays the app's (`Samen.Abbrev.Framework`). The other key is
   `allow_cross_host_reuse: true` — the EXPLICIT opt-in for a deliberate ADR-025 Option-B
   cross-host prefix reuse (two hosts owning the same abbrev for distinct modules). WITHOUT
   it, an accidental different-owner cross-host reservation is **refused** (it would persist

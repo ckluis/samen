@@ -1,0 +1,19 @@
+# SABOTAGE: an operator who looks at a tenant gets the buttons of a decision
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/crm_sequences_test.exs
+# MUST_FAIL: an email of unknown fate is shown with its reason and both answers, and an operator gets no buttons
+diff --git a/samen_web/lib/samen/web/crm/sequences_live.ex b/samen_web/lib/samen/web/crm/sequences_live.ex
+index 225c7fdc..42699bb4 100644
+--- a/samen_web/lib/samen/web/crm/sequences_live.ex
++++ b/samen_web/lib/samen/web/crm/sequences_live.ex
+@@ -382,7 +382,7 @@ defmodule Samen.Web.CRM.SequencesLive do
+                       <td style="font-size:12px;color:var(--muted)">{e.current_step}</td>
+                       <td>
+                         <.pill variant={enrollment_status_variant(e.status)}>{enrollment_status_label(e)}</.pill>
+-                        <div :if={undecided?(e) and @can_write} class="enrollment-decision" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
++                        <div :if={undecided?(e)} class="enrollment-decision" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+                           <.button phx-click="answer" phx-value-id={e.id} phx-value-answer="go_on">Go on without it</.button>
+                           <.button
+                             phx-click="answer"

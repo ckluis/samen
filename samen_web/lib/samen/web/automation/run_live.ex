@@ -30,6 +30,7 @@ defmodule Samen.Web.Automation.RunLive do
   alias Samen.Automation.{Decide, Runs}
   alias Samen.UI.Value
   alias Samen.Web.Automation.{RunReads, RunsLive, RunText}
+  alias Samen.Web.CRM.SequencesLive
   alias Samen.Web.{CurrentOrg, TenantActor}
   alias Samen.Web.Reads.Guard
   require TenantActor
@@ -67,7 +68,7 @@ defmodule Samen.Web.Automation.RunLive do
     socket
     |> assign_new(:return_to, fn -> nil end)
     |> assign_new(:said, fn -> nil end)
-    |> assign(no_org: false, org_id: org_id, run_id: id, found: :not_found, run: nil, workflow: nil, history: [], history_error: false, people: %{}, card: nil, question: nil)
+    |> assign(no_org: false, org_id: org_id, run_id: id, found: :not_found, run: nil, workflow: nil, history: [], history_error: false, emails: [], emails_error: false, people: %{}, card: nil, question: nil)
   end
 
   defp read(%{assigns: %{samen_mount: mount, acting_scope: scope, run_id: id}} = socket) do
@@ -75,6 +76,7 @@ defmodule Samen.Web.Automation.RunLive do
       question = question(socket, run)
       history = RunReads.history(mount, scope, run)
       moves = Guard.value(history, [])
+      emails = RunReads.emails(mount, scope, run)
       asked = with({:ok, %{choices: choices}} <- question, do: Enum.map(choices, & &1.first), else: (_ -> []))
 
       assign(socket,
@@ -84,6 +86,8 @@ defmodule Samen.Web.Automation.RunLive do
         question: question,
         history: moves,
         history_error: match?({:error, _}, history),
+        emails: Guard.value(emails, []),
+        emails_error: match?({:error, _}, emails),
         people: RunReads.people(mount, scope, [run.started_by, run.assignee_id] ++ asked ++ Enum.map(moves, & &1.actor_id)),
         card: RunReads.card(mount, scope, run)
       )
@@ -220,7 +224,7 @@ defmodule Samen.Web.Automation.RunLive do
               <dl class="run-facts">
                 <div><dt>Started</dt><dd>{Value.show(@run.inserted_at)}{started_by(@run)}<span :if={@run.started_by}>{name(@people, @run.started_by)}</span></dd></div>
                 <div :if={@run.current_step}><dt>Step</dt><dd>{RunText.step(@steps, @run.current_step)}</dd></div>
-                <div :if={@run.wake_at}><dt>{if asks?(@run), do: "Time limit", else: "Goes on"}</dt><dd>{Value.show(@run.wake_at)}</dd></div>
+                <div :if={@run.wake_at && goes_on?(@run, @steps)}><dt>{if asks?(@run), do: "Time limit", else: "Goes on"}</dt><dd>{Value.show(@run.wake_at)}</dd></div>
                 <div :if={@run.finished_at}><dt>Ended</dt><dd>{Value.show(@run.finished_at)}</dd></div>
                 <div :if={RunText.reason(@run.error_kind)}><dt>Why</dt><dd id="run-reason">{RunText.reason(@run.error_kind)}</dd></div>
                 <div><dt>Workflow</dt><dd><a href={runs_path(@samen_mount, @org_id, @workflow.id)}>All runs of {@workflow.name}</a></dd></div>
@@ -234,6 +238,16 @@ defmodule Samen.Web.Automation.RunLive do
               <div class="gtitle" style="margin-top:0"><h3 id="run-did-h">What it did</h3></div>
               <ul style="margin:0;padding-left:18px">
                 <li :for={done <- @run.outcome}>{RunText.action(done)}: {done(done)}</li>
+              </ul>
+            </section>
+
+            <section :if={@emails != [] or @emails_error} id="run-emails" class="card" style="padding:14px 16px" aria-labelledby="run-emails-h">
+              <div class="gtitle" style="margin-top:0"><h3 id="run-emails-h">Emails</h3></div>
+              <p :if={@emails_error} role="alert">{Guard.message()}</p>
+              <ul style="margin:0;padding-left:18px">
+                <li :for={email <- @emails} class="run-email" id={"email-#{email.visit}"} style="margin-bottom:6px">
+                  <b>{RunText.step(@steps, step_of(email, @history))}</b>: {SequencesLive.step_status_label(email.status)}<span :if={email.sent_at}> on {Value.show(email.sent_at)}</span><span :if={SequencesLive.step_reason(email)}>. {SequencesLive.step_reason(email)}.</span>
+                </li>
               </ul>
             </section>
 
@@ -323,6 +337,12 @@ defmodule Samen.Web.Automation.RunLive do
   defp open?(run), do: run != nil and run.state in @open
   defp held?(run), do: open?(run) and run.held_at != nil
   defp asks?(run), do: run.assignee_id != nil or run.assignee_role != nil
+
+  # At an email the clock only looks whether it went.
+  defp goes_on?(run, steps), do: not Enum.any?(steps, &(&1["key"] == run.current_step and &1["kind"] == "email"))
+
+  # The move with the number of the visit led to the step of the email.
+  defp step_of(email, history), do: with(%{to_step: key} when key != nil <- Enum.find(history, &(&1.seq == email.visit)), do: key, else: (_ -> "?"))
 
   defp started_by(%{started_by: id}) when not is_nil(id), do: " by "
   defp started_by(%{trigger_kind: :schedule}), do: " by the schedule"

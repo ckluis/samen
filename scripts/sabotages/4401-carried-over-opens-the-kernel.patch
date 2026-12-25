@@ -1,0 +1,19 @@
+# SABOTAGE: stating that a table is there takes a prefix of the framework's own tables
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_framework_test.exs
+# MUST_FAIL: a prefix of the kernel's tables, whatever the app says about it
+diff --git a/samen_core/lib/samen/abbrev/framework.ex b/samen_core/lib/samen/abbrev/framework.ex
+index e95e870d..46c4a366 100644
+--- a/samen_core/lib/samen/abbrev/framework.ex
++++ b/samen_core/lib/samen/abbrev/framework.ex
+@@ -45,7 +45,7 @@ defmodule Samen.Abbrev.Framework do
+       owner in [kernel, suite] ->
+         nil
+ 
+-      kernel ->
++      kernel && !opts[:carried_over] ->
+         "abbrev #{inspect(abbrev)} is a prefix of the framework's own tables (#{kernel}), not #{owner}'s to reserve. " <>
+           "Pick a new, unused abbrev."
+ 

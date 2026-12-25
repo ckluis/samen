@@ -1,0 +1,19 @@
+# SABOTAGE: Opening the link unsubscribes, so a mail scanner does it for a person.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/unsubscribe_page_test.exs
+# MUST_FAIL: opening the link asks with one button and changes nothing; the button unsubscribes, and doing it again is fine
+diff --git a/samen_web/lib/samen/web/marketing/unsubscribe_page.ex b/samen_web/lib/samen/web/marketing/unsubscribe_page.ex
+index d6e419c2..6561de8b 100644
+--- a/samen_web/lib/samen/web/marketing/unsubscribe_page.ex
++++ b/samen_web/lib/samen/web/marketing/unsubscribe_page.ex
+@@ -22,7 +22,7 @@ defmodule Samen.Web.Marketing.UnsubscribePage do
+   @spec show(Plug.Conn.t(), term(), keyword()) :: Plug.Conn.t()
+   def show(conn, token, opts) do
+     case Unsubscribe.verify(opts[:domain], token) do
+-      {:ok, _claims} -> html(conn, 200, opts, question())
++      {:ok, claims} -> Unsubscribe.confirm(opts[:domain], claims) && html(conn, 200, opts, question())
+       {:error, reason} -> refused(conn, opts, reason)
+     end
+   end

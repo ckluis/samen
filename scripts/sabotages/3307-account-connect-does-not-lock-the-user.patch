@@ -1,0 +1,19 @@
+# SABOTAGE: The user row is read without a lock before it is connected
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/account_connect_test.exs
+# MUST_FAIL: the second waits for the first and is refused: the user keeps the sign-in the first gave
+diff --git a/samen_core/lib/samen/identity/account_connect.ex b/samen_core/lib/samen/identity/account_connect.ex
+index baf7b4fa..c446382e 100644
+--- a/samen_core/lib/samen/identity/account_connect.ex
++++ b/samen_core/lib/samen/identity/account_connect.ex
+@@ -188,7 +188,7 @@ defmodule Samen.Identity.AccountConnect do
+ 
+   defp lock_user(user_id, mods) do
+     # authz-scope: server command, the one user found above (<=1 row)
+-    case mods.user |> Ash.Query.filter(id == ^user_id) |> Ash.Query.select([:id, :org_id, :credential_id]) |> Ash.Query.lock("FOR NO KEY UPDATE") |> Ash.read!(authorize?: false) do
++    case mods.user |> Ash.Query.filter(id == ^user_id) |> Ash.Query.select([:id, :org_id, :credential_id]) |> Ash.read!(authorize?: false) do
+       [user] -> {:ok, user}
+       [] -> {:error, :no_user}
+     end

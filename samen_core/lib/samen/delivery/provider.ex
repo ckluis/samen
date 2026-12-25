@@ -45,7 +45,7 @@ defmodule Samen.Delivery.Provider do
   alias Samen.Delivery.{InboundMessage, Message, ProviderEvent}
 
   @typedoc "The bounded, honestly-declared capability enum (ADR-038 §4.1)."
-  @type capability :: :deliverability_webhooks | :inbound | :tracking
+  @type capability :: :deliverability_webhooks | :inbound | :tracking | :headers
 
   @doc """
   Returns `true` when the provider has everything it needs to actually dispatch
@@ -58,6 +58,7 @@ defmodule Samen.Delivery.Provider do
   @doc """
   ADR-014 `deliver/2`, unchanged semantics. Returns `{:ok, receipt}` ONLY when
   the message was actually dispatched (or, for `LocalSink`, actually captured).
+  An adapter that declares `:headers` puts `config[:headers]`, a list of `{name, value}`, into the email.
   The receipt MUST include `:provider_message_id` when the provider returns
   one — it is the token-blind join key for deliverability events (§4.4).
   """

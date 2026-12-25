@@ -5,10 +5,10 @@
 # TEST_FILES: test/automation/engine_steps_test.exs
 # MUST_FAIL: naming another organisation finds no run
 diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
-index e8ae9f6..dc93954 100644
+index bd2f9344..d84a57d9 100644
 --- a/samen_core/lib/samen/automation/engine.ex
 +++ b/samen_core/lib/samen/automation/engine.ex
-@@ -87,7 +87,7 @@ defmodule Samen.Automation.Engine do
+@@ -90,7 +90,7 @@ defmodule Samen.Automation.Engine do
      definition = Definition.with_steps(run_row.definition || %{})
      fail = fn reason -> RunRecord.fail!(run_row, [], reason) end
  
@@ -18,15 +18,15 @@ index e8ae9f6..dc93954 100644
           :ok <- followable(definition, run_row),
           {:ok, owner} <- owner_actor(wf),
 diff --git a/samen_core/lib/samen/automation/run_record.ex b/samen_core/lib/samen/automation/run_record.ex
-index 2573857..af114b4 100644
+index d78b8274..e5af3d20 100644
 --- a/samen_core/lib/samen/automation/run_record.ex
 +++ b/samen_core/lib/samen/automation/run_record.ex
-@@ -172,7 +172,7 @@ defmodule Samen.Automation.RunRecord do
+@@ -173,7 +173,7 @@ defmodule Samen.Automation.RunRecord do
    @spec fetch(String.t(), String.t()) :: {:ok, struct() | nil} | {:error, :unavailable}
    def fetch(run_id, org_id) do
      Automation.run_module()
 -    |> filter(id == ^run_id and org_id == ^org_id)
 +    |> filter(id == ^run_id or is_nil(^org_id))
-     |> Ash.Query.ensure_selected([:org_id, :definition, :outcome])
+     |> Ash.Query.ensure_selected([:org_id, :definition, :outcome, :inserted_at])
      # authz-scope: the engine's own read of the run it executes, in the organisation of its job
      |> Ash.read_one(authorize?: false)

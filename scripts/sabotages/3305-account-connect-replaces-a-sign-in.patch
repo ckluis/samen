@@ -1,0 +1,18 @@
+# SABOTAGE: A user who has another sign-in gets the new one
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/account_connect_test.exs
+# MUST_FAIL: a user with another sign-in keeps it
+diff --git a/samen_core/lib/samen/identity/account_connect.ex b/samen_core/lib/samen/identity/account_connect.ex
+index baf7b4fa..c6d4444a 100644
+--- a/samen_core/lib/samen/identity/account_connect.ex
++++ b/samen_core/lib/samen/identity/account_connect.ex
+@@ -128,7 +128,6 @@ defmodule Samen.Identity.AccountConnect do
+     cond do
+       erased?(user_id, mods) -> {:error, :erased}
+       held != nil and held == account -> {:error, :already_connected}
+-      held != nil -> {:error, :has_sign_in}
+       account != nil and in_organisation?(account, org_id, mods) -> {:error, :account_of_another_user}
+       true -> with {:ok, role} <- active_role(user_id, org_id, mods), :ok <- confirmed(account, mods), do: {:ok, %{user_id: user_id, role: role, account: account || :new}}
+     end

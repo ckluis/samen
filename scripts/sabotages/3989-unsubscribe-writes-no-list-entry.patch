@@ -1,0 +1,19 @@
+# SABOTAGE: Unsubscribing changes the state only and makes no entry on the suppression list.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/unsubscribe_test.exs
+# MUST_FAIL: writes the state, the withdrawal and the list entry, once
+diff --git a/samen_core/lib/samen/marketing/unsubscribe.ex b/samen_core/lib/samen/marketing/unsubscribe.ex
+index 3546239c..156a487e 100644
+--- a/samen_core/lib/samen/marketing/unsubscribe.ex
++++ b/samen_core/lib/samen/marketing/unsubscribe.ex
+@@ -125,7 +125,7 @@ defmodule Samen.Marketing.Unsubscribe do
+ 
+     entry = from(l in mount.suppression, where: l.org_id == ^claims.org_id and l.subscriber_id == ^claims.person_id and l.active == ^true)
+ 
+-    unless mount.repo.exists?(entry) do
++    if mount.repo.exists?(entry) do
+       mount.suppression
+       |> Ash.Changeset.for_create(
+         :create,

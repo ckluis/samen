@@ -57,7 +57,7 @@ defmodule Samen.Gen.FieldTest do
 
     for {name, abbrev, domains, operator, expected} <- [
           {"Client", "clt", ", Samen.Scopes.Identity", nil, "Samen.Scopes.Identity"},
-          {"Invoice", "inv", "", "defmodule Widgetco.Operator do\n  use Samen.Scopes.Identity, abbrevs: []\nend\n", "Widgetco.Operator"},
+          {"Invoice", "ivo", "", "defmodule Widgetco.Operator do\n  use Samen.Scopes.Identity, abbrevs: []\nend\n", "Widgetco.Operator"},
           {"Note", "nte", "", nil, "Widgetco.Operator"}
         ] do
       File.write!(config, lists.(domains))
@@ -74,7 +74,7 @@ defmodule Samen.Gen.FieldTest do
 
   test "a resource holds the stated fields and none of the scaffold's", %{dir: dir} do
     resource!(dir, "Client", "clt", ["name:string:required"])
-    resource!(dir, "Invoice", "inv", @types)
+    resource!(dir, "Invoice", "ivo", @types)
     parse_all!(dir)
 
     source = read(dir, @resource)
@@ -98,18 +98,18 @@ defmodule Samen.Gen.FieldTest do
   test "a field added later is written as if it had been stated at the start", %{dir: dir} do
     resource!(dir, "Client", "clt", ["name:string:required"])
     all = ~w(number:string:required paid_on:date mail:email:vault client:ref:Client payer:ref:Client)
-    resource!(dir, "Invoice", "inv", all)
+    resource!(dir, "Invoice", "ivo", all)
     at_once = Map.take(tree(dir), [@index, @show, @form])
     for rel <- Map.keys(at_once) ++ [@resource], do: File.rm!(Path.join(dir, rel))
 
-    resource!(dir, "Invoice", "inv", ["number:string:required"])
+    resource!(dir, "Invoice", "ivo", ["number:string:required"])
     for spec <- tl(all), do: field!(dir, spec)
     parse_all!(dir)
     assert Map.take(tree(dir), [@index, @show, @form]) == at_once
   end
 
   test "a field goes into a resource of the plain scaffold, screens included", %{dir: dir} do
-    resource!(dir, "Invoice", "inv", [], archivable: true)
+    resource!(dir, "Invoice", "ivo", [], archivable: true)
     plan = field!(dir, "paid_on:date")
     parse_all!(dir)
     assert length(plan.files) == 6
@@ -118,20 +118,20 @@ defmodule Samen.Gen.FieldTest do
   end
 
   test "the migration adds an empty column and catalogs it, and can go back", %{dir: dir} do
-    resource!(dir, "Invoice", "inv", ["number:string"])
+    resource!(dir, "Invoice", "ivo", ["number:string"])
     field!(dir, "paid_on:date")
     [path] = Path.wildcard(Path.join(dir, "priv/repo/migrations/*_add_paid_on_to_invoice.exs"))
     source = File.read!(path)
-    for line <- ["phase: :expand", "add(:inv_paid_on, :date)\n", "catalog_sync(@resources, only: [:paid_on])", "remove(:inv_paid_on)"], do: assert(source =~ line)
+    for line <- ["phase: :expand", "add(:ivo_paid_on, :date)\n", "catalog_sync(@resources, only: [:paid_on])", "remove(:ivo_paid_on)"], do: assert(source =~ line)
     refute source =~ "SELECT"
   end
 
   test "red: a required field without a default needs an empty table, here and wherever the migration runs", %{dir: dir} do
-    resource!(dir, "Invoice", "inv", ["number:string"])
+    resource!(dir, "Invoice", "ivo", ["number:string"])
     before = tree(dir)
     refused = fn rows, spec -> assert_raise(ArgumentError, fn -> field!(dir, spec, rows: rows) end).message end
 
-    assert refused.(fn "inv_invoice" -> {:ok, true} end, "count:integer:required") =~ "inv_invoice has entries, and they would have no count. Give it a default"
+    assert refused.(fn "ivo_invoice" -> {:ok, true} end, "count:integer:required") =~ "ivo_invoice has entries, and they would have no count. Give it a default"
     assert refused.(fn _ -> {:error, "no server"} end, "paid_on:date:required") =~ "could not be asked (no server). Leave out `:required`."
     assert tree(dir) == before
 
@@ -139,16 +139,16 @@ defmodule Samen.Gen.FieldTest do
     field!(dir, "count:integer:required:default=1", rows: fn _ -> flunk("asked") end)
     field!(dir, "paid_on:date:required")
     [path] = Path.wildcard(Path.join(dir, "priv/repo/migrations/*_add_paid_on_to_invoice.exs"))
-    assert File.read!(path) =~ "SELECT EXISTS (SELECT 1 FROM inv_invoice)"
+    assert File.read!(path) =~ "SELECT EXISTS (SELECT 1 FROM ivo_invoice)"
   end
 
   test "red: a required field is refused where the resource's own tests make entries without it", %{dir: dir} do
-    resource!(dir, "Invoice", "inv", [])
+    resource!(dir, "Invoice", "ivo", [])
     assert_raise ArgumentError, ~r/makes entries without paid_on/, fn -> field!(dir, "paid_on:date:required") end
   end
 
   test "red: a file without the generated shape is named and nothing is written", %{dir: dir} do
-    resource!(dir, "Invoice", "inv", ["number:string"])
+    resource!(dir, "Invoice", "ivo", ["number:string"])
 
     for {rel, line, instead, looked_for} <- [
           {@resource, "  attributes do\n", "  attributes  do\n", "`attributes do`"},
@@ -170,7 +170,7 @@ defmodule Samen.Gen.FieldTest do
   end
 
   test "red: a field that is there, a missing screen, an unknown resource and an unknown target are refused", %{dir: dir} do
-    resource!(dir, "Invoice", "inv", ["number:string", "mail:email:vault"])
+    resource!(dir, "Invoice", "ivo", ["number:string", "mail:email:vault"])
     assert_raise ArgumentError, ~r/has a number already/, fn -> field!(dir, "number:integer") end
     assert_raise ArgumentError, ~r/has a mail already/, fn -> field!(dir, "mail:string") end
     assert_raise ArgumentError, ~r/no resource Client/, fn -> field!(dir, "client:ref:Client") end

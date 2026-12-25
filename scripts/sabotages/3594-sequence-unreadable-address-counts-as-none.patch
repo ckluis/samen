@@ -1,0 +1,19 @@
+# SABOTAGE: an address the vault cannot read now ends the enrollment
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_claim_test.exs
+# MUST_FAIL: an address that cannot be read now is tried again
+diff --git a/samen_core/lib/samen/sequences/contact.ex b/samen_core/lib/samen/sequences/contact.ex
+index bd11cde7..724484b2 100644
+--- a/samen_core/lib/samen/sequences/contact.ex
++++ b/samen_core/lib/samen/sequences/contact.ex
+@@ -47,7 +47,7 @@ defmodule Samen.Sequences.Contact do
+ 
+     case resolved.emails do
+       %Samen.Masked{} ->
+-        if Samen.Vault.vault_state(contact.id, mount.repo) == :live, do: :unreadable, else: :no_address
++        if Samen.Vault.vault_state(contact.id, mount.repo) == :live, do: :no_address, else: :no_address
+ 
+       emails ->
+         case emails |> MailRecipient.addresses() |> Enum.map(&String.trim/1) |> Enum.find(&(&1 != "")) do

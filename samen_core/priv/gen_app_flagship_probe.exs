@@ -3021,6 +3021,24 @@ try do
 
   IO.puts("FLAGSHIP: release — member_add adds a person to an organisation by its id, says so the second time, and refuses an organisation nobody has")
 
+  # a user whose row lost its sign-in (what the users of an app without sign-in are) gets it back by the address in the profile
+  [rel_user_table] = rel_sql.("select table_name from information_schema.tables where table_schema = 'public' and table_name ~ '^[a-z]+_user$'") |> String.split("\n")
+  usr = String.replace_suffix(rel_user_table, "_user", "")
+  rel_member = rel_sql.("update #{rel_user_table} set #{usr}_credential_id = null where #{usr}_id = (select #{usr}_id from #{rel_user_table} where #{usr}_org_id = '#{acme}' order by #{usr}_inserted_at desc, #{usr}_id limit 1) returning #{usr}_id") |> String.split("\n") |> hd()
+  linked = fn -> rel_sql.("select count(*) from #{rel_user_table} where #{usr}_id = '#{rel_member}' and #{usr}_credential_id is not null") end
+  {k0, g0} = rel_eval.(rel_cmd.("account_connect", ["nobody@example.test", "--org", acme, "--apply"]), [])
+  {k1, g1} = rel_eval.(rel_cmd.("account_connect", ["rel-member@example.test", "--org", acme]), [])
+  dry_linked = linked.()
+  {k2, g2} = rel_eval.(rel_cmd.("account_connect", ["rel-member@example.test", "--org", acme, "--apply"]), [])
+
+  if g0 != 1 or not (k0 =~ "no user of that organisation matches") or g1 != 0 or not (k1 =~ rel_member) or dry_linked != "0" or g2 != 0 or
+       not (k2 =~ "connected: ") or linked.() != "1" or Enum.any?([k0, k1, k2], &(&1 =~ "@example.test")) do
+    show.(k0 <> k1 <> k2, rel_secrets)
+    halt.(1, "FAIL (release): account_connect did not refuse an address nobody has, name the user in a dry run and connect it (exits #{g0}, #{g1}, #{g2}).")
+  end
+
+  IO.puts("FLAGSHIP: release — account_connect refuses an address nobody has, names the user in a dry run without a change, and connects it with --apply")
+
   {op_pw, ac_pw} = :persistent_term.get({:flagship_probe, :rel_pws})
   :persistent_term.erase({:flagship_probe, :rel_pws})
 

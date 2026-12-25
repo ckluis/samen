@@ -10,70 +10,33 @@ defmodule Samen.Marketing.CampaignRunTest do
 
   import Ecto.Query, only: [from: 2]
   import ExUnit.CaptureLog
+  import SamenCore.Support.MarketingEmailFixture, only: [create!: 2, template!: 1, template!: 2, subscriber!: 2, subscriber!: 3]
 
-  alias Samen.Marketing.{CampaignRun, Campaigns, CampaignWorker, Mount}
+  alias Samen.Delivery.Senders
+  alias Samen.Marketing.{CampaignRun, Campaigns, CampaignWorker, Mount, Unsubscribe}
   alias Samen.Scope
+  alias SamenCore.Support.AnsweringMailProvider, as: Provider
+  alias SamenCore.Support.MarketingEmailFixture, as: Fixture
   alias SamenCore.Support.SuppressionFixture
-  alias SamenCore.Support.SuppressionFixture.{Campaign, Segment, Send, Subscriber, Suppression, Template}
+  alias SamenCore.Support.SuppressionFixture.{Campaign, Segment, Send, Subscriber, Suppression}
   alias SamenCore.TestRepo, as: Repo
 
-  defmodule Provider do
-    @moduledoc "Records each email as `{address, content}` and answers with the function the test set."
+  defmodule Bare do
+    @moduledoc "A provider that cannot put headers into an email."
     use Samen.Delivery.Provider
-
-    def start, do: Agent.start_link(fn -> %{sent: [], answer: fn _address, _n -> :ok end} end, name: __MODULE__)
-    def answer(fun), do: Agent.update(__MODULE__, &%{&1 | answer: fun})
-    def sent, do: Agent.get(__MODULE__, &Enum.reverse(&1.sent))
-    def addresses, do: Enum.map(sent(), &elem(&1, 0))
-
     @impl true
-    def configured?(config), do: Map.get(config, :configured, true)
+    def configured?(_config), do: true
     @impl true
-    def capabilities, do: []
-    @impl true
-    def redact_payload(_payload), do: %{}
-    @impl true
-    def verify_and_parse_event(_, _, _), do: {:error, :not_implemented}
-    @impl true
-    def parse_inbound(_, _, _), do: {:error, :not_implemented}
-
-    @impl true
-    def deliver(message, config) do
-      {:ok, address} = config.resolve_recipient.(message)
-
-      {answer, n} =
-        Agent.get_and_update(__MODULE__, fn state ->
-          sent = [{address, Map.take(config, [:subject, :text_body, :html_body])} | state.sent]
-          {{state.answer, length(sent)}, %{state | sent: sent}}
-        end)
-
-      # called here, not in the agent: an answer may write to the database, raise or exit
-      case answer.(address, n) do
-        :ok -> {:ok, %{provider_message_id: "msg-#{n}"}}
-        other -> other
-      end
-    end
+    def deliver(_message, _config), do: {:ok, %{provider_message_id: "bare"}}
   end
 
   setup do
     Samen.TestSandbox.shared!(Repo)
     start_supervised!(%{id: Provider, start: {Provider, :start, []}})
 
-    keys = [:delivery_provider, :delivery_provider_overrides, :delivery_env, Samen.Scopes.Marketing.SendWorker, Campaigns, Samen.Delivery.Chokepoint]
-    before = Map.new(keys, &{&1, Application.fetch_env(:samen_core, &1)})
-
-    on_exit(fn ->
-      for {key, value} <- before do
-        case value do
-          {:ok, value} -> Application.put_env(:samen_core, key, value)
-          :error -> Application.delete_env(:samen_core, key)
-        end
-      end
-    end)
-
-    for key <- keys, do: Application.delete_env(:samen_core, key)
-    Application.put_env(:samen_core, :delivery_env, :prod)
-    Application.put_env(:samen_core, :delivery_provider, {Provider, %{}})
+    before = Fixture.clear()
+    on_exit(fn -> Fixture.restore(before) end)
+    Fixture.configure!(Provider)
     config(batch_size: 2)
 
     org = Ash.UUID.generate()
@@ -82,13 +45,7 @@ defmodule Samen.Marketing.CampaignRunTest do
 
   defp config(opts), do: Application.put_env(:samen_core, Campaigns, Keyword.merge([per_minute: 60_000], opts))
   defp scope(org, role), do: Scope.new(%{id: Ash.UUID.generate(), org_id: org, role: role})
-  defp create!(resource, attrs), do: resource |> Ash.Changeset.for_create(:create, attrs, authorize?: false) |> Ash.create!()
-
-  defp template!(org, attrs \\ %{}),
-    do: create!(Template, Map.merge(%{org_id: org, name: "Letter", subject_line: "News", body_html: "<p>Hello <b>you</b></p><p>1 &lt; 2</p>"}, attrs))
-
   defp segment!(org, status \\ "active"), do: create!(Segment, %{org_id: org, name: "Everybody", filter_criteria: %{"status" => status}})
-  defp subscriber!(org, email, attrs \\ %{}), do: create!(Subscriber, Map.merge(%{org_id: org, email: email}, attrs))
   defp campaign!(org), do: create!(Campaign, %{org_id: org, name: "Spring"})
 
   defp people!(org, n), do: for(i <- 1..n, do: subscriber!(org, "p#{i}@example.test"))
@@ -209,7 +166,7 @@ defmodule Samen.Marketing.CampaignRunTest do
       assert Enum.sort(Provider.addresses()) == for(i <- 1..5, do: "p#{i}@example.test")
 
       assert [{_, content} | _] = Provider.sent()
-      assert content == %{subject: "News", html_body: "<p>Hello <b>you</b></p><p>1 &lt; 2</p>", text_body: "Hello you\n1 < 2"}
+      assert %{subject: "News", html_body: "<p>Hello <b>you</b></p><p>1 &lt; 2</p>" <> _, text_body: "Hello you\n1 < 2\n\n--\n" <> _} = content
 
       assert %{status: :sent, sent_at: %DateTime{}, audience_read_at: %DateTime{}, failure_reason: nil} = stored(campaign)
       assert numbers(campaign) == %{queued: 0, sending: 0, sent: 5, refused: 0, failed: 0}
@@ -228,7 +185,77 @@ defmodule Samen.Marketing.CampaignRunTest do
       run_jobs()
       started!(%{ctx | template: template!(ctx.org, %{body_text: "Written", body_html: "<p>Marked up</p>"})})
       run_jobs()
-      assert [{_, %{text_body: "Plain & simple", html_body: nil}}, {_, %{text_body: "Written", html_body: "<p>Marked up</p>"}}] = Provider.sent()
+      assert [{_, %{text_body: "Plain & simple\n" <> _, html_body: nil}}, {_, %{text_body: "Written\n" <> _, html_body: "<p>Marked up</p><p" <> _}}] = Provider.sent()
+    end
+
+    test "each email has a link of its own to unsubscribe, in the text, the HTML and the headers", ctx do
+      people!(ctx.org, 2)
+      campaign = started!(ctx)
+      run_jobs()
+      rows = Map.new(sends(campaign), &{&1.id, &1.subscriber_id})
+      assert map_size(rows) == 2
+
+      ids =
+        for {_, content} <- Provider.sent() do
+          assert [{"List-Unsubscribe", "<" <> link}, {"List-Unsubscribe-Post", "List-Unsubscribe=One-Click"}] = content.headers
+          link = String.trim_trailing(link, ">")
+          assert content.text_body =~ link <> "\n"
+          assert content.html_body =~ ~s(<a href="#{link}">)
+          token = String.replace_prefix(link, Fixture.base() <> "/", "")
+          assert {:ok, claims} = Unsubscribe.verify(SuppressionFixture, token)
+          assert claims.org_id == ctx.org and claims.kind == :subscriber and rows[claims.send_id] == claims.person_id
+          claims.send_id
+        end
+
+      assert Enum.sort(ids) == Enum.sort(Map.keys(rows))
+    end
+
+    test "a campaign that cannot send as it should stops before the first email, says why, and goes on once that is put right", ctx do
+      people!(ctx.org, 1)
+      put = fn key, value -> Application.put_env(:samen_core, key, value) end
+
+      cases = [
+        {:unsubscribe_not_set_up, %{}, fn -> put.(Unsubscribe, []) end, fn -> put.(Unsubscribe, paths: %{SuppressionFixture => "/unsubscribe"}) end},
+        {:provider_without_headers, %{}, fn -> put.(:delivery_provider, {Bare, %{}}) end, fn -> put.(:delivery_provider, {Provider, %{}}) end},
+        {:sender_not_verified, %{from_address: "news@acme.example"}, fn -> :ok end, fn -> put.(Senders, verified: %{ctx.org => ["news@acme.example"]}) end},
+        {:sender_invalid, %{from_address: "acme.example"}, fn -> :ok end, nil}
+      ]
+
+      for {reason, template, break, repair} <- cases do
+        break.()
+        before = length(Provider.sent())
+        campaign = started!(%{ctx | template: template!(ctx.org, template)})
+        run_jobs()
+        assert {reason, %{status: :failed, failure_reason: reason}} = {reason, stored(campaign)}
+        assert sends(campaign) == [] and length(Provider.sent()) == before
+
+        if repair do
+          repair.()
+          {:ok, _} = Campaigns.continue(campaign, scope: ctx.admin)
+          run_jobs()
+          assert {reason, :sent} == {reason, stored(campaign).status}
+        end
+      end
+
+      assert {_, %{from: "news@acme.example"}} = List.last(Provider.sent())
+    end
+
+    test "a template that is switched off stops the campaign at its next step, and what is queued waits", ctx do
+      people!(ctx.org, 3)
+      campaign = started!(ctx)
+      # two steps of the audience and one that sends two
+      for _ <- 1..3, do: step(campaign)
+      assert numbers(campaign) == %{queued: 1, sending: 0, sent: 2, refused: 0, failed: 0}
+      template = ctx.template |> Ash.Changeset.for_update(:update, %{enabled: false}, authorize?: false) |> Ash.update!()
+      assert :ok = step(campaign)
+      assert %{status: :failed, failure_reason: :template_disabled} = stored(campaign)
+      assert numbers(campaign).queued == 1 and length(Provider.sent()) == 2
+
+      template |> Ash.Changeset.for_update(:update, %{enabled: true}, authorize?: false) |> Ash.update!()
+      {:ok, _} = Campaigns.continue(campaign, scope: ctx.admin)
+      run_jobs()
+      assert %{status: :sent} = stored(campaign)
+      assert length(Provider.sent()) == 3
     end
 
     test "the segment's rule is the audience", ctx do
@@ -335,9 +362,28 @@ defmodule Samen.Marketing.CampaignRunTest do
   defp listed(org), do: Repo.all(from(l in Suppression, where: l.org_id == ^org, select: l.subscriber_id))
 
   # One step of the campaign's current run, as its job would run it.
-  defp step(campaign, over \\ %{}) do
+  defp step(campaign, over \\ %{}), do: campaign |> ref() |> Map.merge(over) |> CampaignRun.step()
+
+  defp ref(campaign) do
     {:ok, mount} = Mount.fetch(SuppressionFixture)
-    CampaignRun.step(Map.merge(%{mount: mount, org_id: stored(campaign).org_id, campaign_id: campaign.id, run: stored(campaign).run, streak: 0, last?: false}, over))
+    %{mount: mount, org_id: stored(campaign).org_id, campaign_id: campaign.id, run: stored(campaign).run, streak: 0, last?: false}
+  end
+
+  test "a campaign takes only the emails it queued itself, not one of another campaign and not one queued by hand", ctx do
+    people!(ctx.org, 2)
+    config(batch_size: 10)
+    [campaign, other] = for _ <- 1..2, do: started!(ctx)
+    for each <- [campaign, other], do: assert({:next, 0} = step(each))
+    [own, by_hand] = sends(campaign)
+    Repo.update_all(from(s in Send, where: s.id == ^by_hand.id), set: [run: nil])
+
+    for %{id: id} <- [by_hand | sends(other)] do
+      assert CampaignRun.take(ref(campaign), id) == {:ok, :gone}
+      assert Repo.get!(Send, id).status == :queued
+    end
+
+    # CONTROL
+    assert {:ok, {:send, _person}} = CampaignRun.take(ref(campaign), own.id)
   end
 
   describe "a worker that dies" do
@@ -390,7 +436,7 @@ defmodule Samen.Marketing.CampaignRunTest do
       log = capture_log(fn -> run_jobs() end)
       assert length(Provider.sent()) == 2
       assert %{sent: 1, failed: 1, reasons: %{provider_error: 1}} = Campaigns.progress(campaign)
-      assert log =~ "marketing_campaign_deliver"
+      assert log =~ "marketing_email_deliver"
       refute log =~ "secret"
       refute log =~ "example.test"
     end

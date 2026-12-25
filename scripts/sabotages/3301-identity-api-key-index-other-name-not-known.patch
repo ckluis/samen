@@ -1,0 +1,19 @@
+# SABOTAGE: The step does not know the other name of the API key index
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/identity_move_test.exs
+# MUST_FAIL: the unique index of the API keys may carry the name a newer generated app gave it: the move takes it as it is
+diff --git a/samen_core/lib/samen/schema/v03.ex b/samen_core/lib/samen/schema/v03.ex
+index 8a1de117..3b27968f 100644
+--- a/samen_core/lib/samen/schema/v03.ex
++++ b/samen_core/lib/samen/schema/v03.ex
+@@ -186,7 +186,7 @@ defmodule Samen.Schema.V03 do
+       {:user, ~w(org_id id), "org_id_idx", late: true},
+       {:membership, ~w(org_id id), "org_id_idx", late: true},
+       {:role, ~w(org_id id), "org_id_idx", late: true},
+-      {:api_key, ~w(token_digest), "token_digest_uidx", unique: true, also: "{api_key}_token_digest_index"},
++      {:api_key, ~w(token_digest), "token_digest_uidx", unique: true},
+       {:api_key, ~w(org_id id), "org_id_idx", late: true},
+       {:invitation, ~w(token_digest), "{invitation}_token_digest_index", unique: true},
+       {:invitation, ~w(org_id id), "org_id_idx", late: true},

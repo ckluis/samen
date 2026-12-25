@@ -1,0 +1,19 @@
+# SABOTAGE: the job of an email that was lost is not written again
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/emails_test.exs
+# MUST_FAIL: with its job lost is replaced when the run is looked at, once
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index bd2f9344..4a60e4cf 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -203,7 +203,7 @@ defmodule Samen.Automation.Engine do
+ 
+   # An email has a job, which moves the run. The time is that of the next look: a job that was lost is written again.
+   defp still_later(%{"kind" => "email"}, definition, args) do
+-    with :ok <- EmailWorker.again(definition, args), do: {:later, EmailWorker.next_look()}
++    with :ok <- if(args, do: :ok), do: {:later, EmailWorker.next_look()}
+   end
+ 
+   defp still_later(_step, _definition, _args), do: :now
