@@ -70,7 +70,7 @@ class Steps:
         self.copy("Dockerfile")
 
     def A6(self):
-        for old, new in (('{:phoenix, "~> 1.7"}', '{:ash, "== 3.42.1"},\n      {:phoenix, "~> 1.7 and >= 1.8.18"}'), ('{:phoenix_live_view, "~> 1.0"}', '{:phoenix_live_view, "~> 1.0 and >= 1.2.17"}'),
+        for old, new in (('{:phoenix, "~> 1.7"}', '{:ash, "~> 3.42 and >= 3.42.1"},\n      {:phoenix, "~> 1.7 and >= 1.8.18"}'), ('{:phoenix_live_view, "~> 1.0"}', '{:phoenix_live_view, "~> 1.0 and >= 1.2.17"}'),
                          ('{:phoenix_html, "~> 4.1"}', '{:phoenix_html, "~> 4.1 and >= 4.4.0"}')):
             self.a.sub("mix.exs", old, new)
         self.mix("deps.get")
