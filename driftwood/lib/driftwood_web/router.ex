@@ -135,6 +135,11 @@ defmodule DriftwoodWeb.Router do
   # The MCP server: the API's read routes as tools, for the same key (`Samen.AI.Mcp.Endpoint`).
   samen_mcp_route(router: DriftwoodWeb.Api.Router, key_auth: DriftwoodWeb.Api.KeyAuthPlug)
 
+  # The page behind the link to unsubscribe in a marketing email (ADR-014 §7). No pipeline: a mail program posts here without a session.
+  scope "/" do
+    samen_unsubscribe_routes(Driftwood.Marketing)
+  end
+
   scope "/", DriftwoodWeb do
     pipe_through(:browser)
 

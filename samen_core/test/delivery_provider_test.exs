@@ -24,10 +24,13 @@ defmodule Samen.Delivery.ProviderTest do
 
   alias Samen.Delivery.{Api, LocalSink, Message, Provider, Smtp}
   alias Samen.Scopes.Marketing.SendWorker
+  alias SamenCore.Support.MarketingEmailFixture, as: Fixture
 
   # A configured, always-succeeding adapter (for the anti-tautology green).
   defmodule OkAdapter do
     use Provider
+    @impl true
+    def capabilities, do: [:headers]
     @impl true
     def configured?(_config), do: true
     @impl true
@@ -38,6 +41,8 @@ defmodule Samen.Delivery.ProviderTest do
   defmodule ErrAdapter do
     use Provider
     @impl true
+    def capabilities, do: [:headers]
+    @impl true
     def configured?(_config), do: true
     @impl true
     def deliver(%Message{}, _config), do: {:error, :smtp_timeout}
@@ -46,6 +51,8 @@ defmodule Samen.Delivery.ProviderTest do
   # An adapter whose configured?/1 is false (creds absent) — must NOT be delivered.
   defmodule UnconfiguredAdapter do
     use Provider
+    @impl true
+    def capabilities, do: [:headers]
     @impl true
     def configured?(_config), do: false
     @impl true
@@ -157,87 +164,55 @@ defmodule Samen.Delivery.ProviderTest do
 
   describe "AC-G2-3: perform/1 honors adapter outcome" do
     setup do
-      # The blocked path writes `marketing.send.blocked` to aud_event via :verify_repo.
-      # Own the connection: without a checkout the insert borrowed whatever {:shared, pid}
-      # mode a previous sync module left behind, and when that owner was still exiting the
-      # checkout died with `** (EXIT) shutdown: "owner … exited"` — an exit, which the
-      # worker's `rescue` does not catch (flaked in CI). An owned checkout takes precedence
-      # over any shared mode.
-      :ok = Ecto.Adapters.SQL.Sandbox.checkout(SamenCore.TestRepo)
+      Samen.TestSandbox.shared!(SamenCore.TestRepo)
+      before = Fixture.clear()
+      on_exit(fn -> Fixture.restore(before) end)
+      Fixture.configure!(OkAdapter)
+      # the provider of this worker's own configuration is what these tests are about
+      Application.delete_env(:samen_core, :delivery_provider)
 
-      # Ensure no host send_module/repo is wired so status-update degrades to a
-      # no-op log (kernel has no marketing send table). We assert on the job
-      # return value, which is the authoritative fail-honest signal.
-      prev = Application.get_env(:samen_core, SendWorker)
-      prev_mod = Application.get_env(:samen_core, :marketing_send_module)
-      Application.delete_env(:samen_core, :marketing_send_module)
-
-      on_exit(fn ->
-        if prev,
-          do: Application.put_env(:samen_core, SendWorker, prev),
-          else: Application.delete_env(:samen_core, SendWorker)
-
-        if prev_mod, do: Application.put_env(:samen_core, :marketing_send_module, prev_mod)
-      end)
-
-      :ok
+      org = Ash.UUID.generate()
+      {send, args} = Fixture.email!(org, Fixture.subscriber!(org, "p@example.test"), Fixture.template!(org).id)
+      %{org: org, send: send, job: %Oban.Job{args: args}}
     end
 
-    defp job(args), do: %Oban.Job{args: args}
+    defp status(send), do: Ash.reload!(send, authorize?: false).status
 
-    defp args do
-      %{
-        "send_id" => "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-        "org_id" => "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
-        "subscriber_id" => "cccccccc-cccc-cccc-cccc-cccccccccccc"
-      }
-    end
-
-    test "adapter {:ok, receipt} → perform returns :ok (the :delivered path)" do
+    test "adapter {:ok, receipt} → perform returns :ok and the row is :delivered", ctx do
       Application.put_env(:samen_core, SendWorker, adapter: OkAdapter, adapter_config: %{})
-      assert SendWorker.perform(job(args())) == :ok
+      assert SendWorker.perform(ctx.job) == :ok
+      assert status(ctx.send) == :delivered
     end
 
-    test "RP-D2: adapter {:error, reason} → perform returns {:error, reason}, provably NOT delivered" do
+    test "RP-D2: adapter {:error, reason} → the row is :failed, provably NOT delivered", ctx do
       Application.put_env(:samen_core, SendWorker, adapter: ErrAdapter, adapter_config: %{})
-      assert {:error, :smtp_timeout} = SendWorker.perform(job(args()))
+      assert {:cancel, :provider_error} = SendWorker.perform(ctx.job)
+      assert status(ctx.send) == :failed
     end
 
-    test "RP-D1 (integration): unconfigured adapter in non-:test env → job errors, not :ok" do
+    test "RP-D1 (integration): unconfigured adapter in non-:test env → job errors, not :ok", ctx do
       Application.put_env(:samen_core, SendWorker, adapter: UnconfiguredAdapter)
-      Application.put_env(:samen_core, :delivery_env, :prod)
-
-      on_exit(fn -> Application.delete_env(:samen_core, :delivery_env) end)
-
-      result = SendWorker.perform(job(args()))
-      assert {:error, :adapter_unconfigured} = result
-      refute result == :ok, "a blocked send must NEVER return :ok (the delivered signal)"
+      assert {:error, :adapter_unconfigured} = SendWorker.perform(ctx.job)
+      assert status(ctx.send) == :blocked
     end
 
-    test "RP-D1 (audit): a blocked send writes its marketing.send.blocked aud_event, token-only" do
+    test "RP-D1 (audit): a blocked send writes its marketing.send.blocked aud_event, token-only", ctx do
       Application.put_env(:samen_core, SendWorker, adapter: UnconfiguredAdapter)
-      Application.put_env(:samen_core, :delivery_env, :prod)
-      on_exit(fn -> Application.delete_env(:samen_core, :delivery_env) end)
-
-      assert {:error, :adapter_unconfigured} = SendWorker.perform(job(args()))
+      assert {:error, :adapter_unconfigured} = SendWorker.perform(ctx.job)
 
       import Ecto.Query
 
       rows =
         SamenCore.TestRepo.all(
-          from(e in Samen.AuditEvent,
-            where: e.subject_id == ^args()["send_id"],
-            select: {e.event_type, e.correlation_id, e.detail}
-          )
+          from(e in Samen.AuditEvent, where: e.subject_id == ^ctx.send.id, select: {e.event_type, e.correlation_id, e.detail})
         )
 
-      assert rows == [
-               {"system", args()["org_id"], "marketing.send.blocked reason=adapter_unconfigured"}
-             ]
+      assert rows == [{"system", ctx.org, "marketing.send.blocked reason=adapter_unconfigured"}]
     end
 
-    test "malformed args (no send_id) are discarded, never delivered" do
-      assert {:discard, _} = SendWorker.perform(job(%{"org_id" => "x"}))
+    test "malformed args (no send_id) are cancelled, never delivered", ctx do
+      assert {:cancel, _} = SendWorker.perform(%Oban.Job{args: %{"org_id" => "x"}})
+      assert status(ctx.send) == :queued
     end
   end
 

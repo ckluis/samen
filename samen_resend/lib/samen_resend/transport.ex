@@ -17,7 +17,7 @@ defmodule SamenResend.Transport do
 
   @doc """
   `request` is `%{api_key: String.t(), from: String.t(), to_email: String.t(),
-  subject: String.t(), text_body: String.t()}`. Returns
+  subject: String.t(), text_body: String.t(), html_body: String.t() | nil, headers: [{name, value}]}`. Returns
   `{:ok, %{status: integer(), body: map() | binary(), headers: map()}}` or
   `{:error, reason}` on a transport-level failure (DNS/connect/timeout — the smoke
   task's offline-skip detection inspects this `reason`).
@@ -28,14 +28,8 @@ defmodule SamenResend.Transport do
   works — the provider defaults it to `%{}`.
   """
   @spec live(map()) :: {:ok, map()} | {:error, term()}
-  def live(%{api_key: api_key, from: from, to_email: to_email} = request) do
-    body =
-      Jason.encode!(%{
-        "from" => from,
-        "to" => [to_email],
-        "subject" => Map.get(request, :subject, "(rendering pending — template)"),
-        "text" => Map.get(request, :text_body, "(rendering pending — ADR-038 C3/T29)")
-      })
+  def live(%{api_key: api_key, from: _, to_email: _} = request) do
+    body = request |> body() |> Jason.encode!()
 
     headers = [
       {"authorization", "Bearer #{api_key}"},
@@ -52,4 +46,20 @@ defmodule SamenResend.Transport do
   end
 
   def live(_request), do: {:error, :invalid_request}
+
+  @doc "What Resend is sent for `request`, before it is JSON."
+  @spec body(map()) :: map()
+  def body(%{from: from, to_email: to_email} = request) do
+    %{
+      "from" => from,
+      "to" => [to_email],
+      "subject" => Map.get(request, :subject, "(rendering pending — template)"),
+      "text" => Map.get(request, :text_body, "(rendering pending — ADR-038 C3/T29)")
+    }
+    |> put_given("html", Map.get(request, :html_body))
+    |> put_given("headers", Map.new(Map.get(request, :headers) || []))
+  end
+
+  defp put_given(body, _key, value) when value in [nil, ""] or value == %{}, do: body
+  defp put_given(body, key, value), do: Map.put(body, key, value)
 end

@@ -27,7 +27,7 @@ defmodule SamenPostmark.ConformanceTest do
   alias Samen.Delivery.{InboundMessage, Message, ProviderEvent}
   alias SamenPostmark.Provider
 
-  @declared_capabilities [:deliverability_webhooks, :inbound, :tracking]
+  @declared_capabilities [:deliverability_webhooks, :inbound, :tracking, :headers]
 
   setup_all do
     {:ok, fixtures: load_fixtures!("test/fixtures")}

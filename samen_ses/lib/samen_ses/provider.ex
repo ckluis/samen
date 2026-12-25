@@ -124,7 +124,7 @@ defmodule SamenSes.Provider do
   def configured?(_), do: false
 
   @impl true
-  def capabilities, do: [:deliverability_webhooks, :tracking]
+  def capabilities, do: [:deliverability_webhooks, :tracking, :headers]
 
   @impl true
   def deliver(%Message{} = message, config) do
@@ -182,7 +182,9 @@ defmodule SamenSes.Provider do
         from: Map.fetch!(config, :from),
         to_email: to_email,
         subject: Map.get(config, :subject, "(rendering pending — template #{message.template_id || "none"})"),
-        text_body: Map.get(config, :text_body, "(rendering pending — ADR-038 C3/T29)")
+        text_body: Map.get(config, :text_body, "(rendering pending — ADR-038 C3/T29)"),
+        html_body: Map.get(config, :html_body),
+        headers: Map.get(config, :headers, [])
       }
       |> maybe_put_session_token(config)
 

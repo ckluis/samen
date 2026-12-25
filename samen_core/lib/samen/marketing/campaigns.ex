@@ -17,6 +17,10 @@ defmodule Samen.Marketing.Campaigns do
     * The suppression list, the subscription and the consent ledger are read when the email is about to be sent.
     * A pause or a cancel stops the next email. An email the provider is taking at that moment still goes.
     * Without a configured mail provider the campaign ends as `:failed` with `:mail_not_configured`, never as `:sent`.
+    * A template that is switched off is not sent: the start is refused, and a campaign that is being sent stops.
+    * Every email has a link to unsubscribe, in its text and in the headers a mail program reads
+      (`Samen.Marketing.Unsubscribe`). A campaign without a working link does not send.
+    * An email has the sender its template names, or does not leave (`Samen.Delivery.Senders`).
 
   ## Configuration
 
@@ -46,7 +50,12 @@ defmodule Samen.Marketing.Campaigns do
 
   @failure_reasons [
     :mail_not_configured,
+    :provider_without_headers,
     :template_missing,
+    :template_disabled,
+    :unsubscribe_not_set_up,
+    :sender_not_verified,
+    :sender_invalid,
     :segment_missing,
     :no_recipients,
     :nobody_reached,
@@ -56,7 +65,18 @@ defmodule Samen.Marketing.Campaigns do
   ]
 
   @refusals [:suppression_list, :unsubscribed, :bounced, :complained, :consent_withdrawn, :no_address, :subscriber_removed]
-  @send_reasons @refusals ++ [:provider_error, :address_unreadable, :interrupted]
+  # An email of a campaign knows the first three. The others end a single email; a campaign stops with them before it takes one.
+  @send_reasons @refusals ++
+                  [:provider_error, :address_unreadable, :interrupted] ++
+                  [
+                    :gave_up,
+                    :provider_without_headers,
+                    :template_missing,
+                    :template_disabled,
+                    :unsubscribe_not_set_up,
+                    :sender_not_verified,
+                    :sender_invalid
+                  ]
 
   @type progress :: %{
           queued: non_neg_integer(),
@@ -75,7 +95,7 @@ defmodule Samen.Marketing.Campaigns do
   @spec failure_reasons() :: [atom()]
   def failure_reasons, do: @failure_reasons
 
-  @doc "Why an email of a campaign can be refused or fail."
+  @doc "Why an email, of a campaign or a single one, can be refused or fail."
   @spec send_reasons() :: [atom()]
   def send_reasons, do: @send_reasons
 

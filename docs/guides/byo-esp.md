@@ -48,7 +48,7 @@ The `%Samen.Delivery.Message{}` you receive is **token-only**: the recipient is 
 not plaintext. Do not expect an address on the struct.
 
 What the send carries arrives on the `config` map `deliver/2` is given: `Samen.Delivery.Chokepoint`
-merges the content of THIS send (`:subject`, `:text_body`, `:html_body`, `:action_link` and
+merges the content of THIS send (`:subject`, `:text_body`, `:html_body`, `:from`, `:headers`, `:action_link` and
 `:resolve_recipient`) onto the provider config, whichever way the provider was selected. Call
 `config.resolve_recipient.(message)` for the address: it answers `{:ok, address}` or `{:error, reason}`
 (for the mail of sign-up, "account exists", password reset and invitations it is the framework's own
@@ -57,6 +57,10 @@ revealed through the vault at that moment; an account none of whose profiles lis
 attempt leaves a warning for the operator, `{:error, :recipient_unresolved}`). Mail a person has
 not been sent content for (a subject and a text body) must not be mailed with placeholder text:
 `SamenPostmark.Provider` answers `{:error, :no_content}`.
+
+**Marketing emails need headers.** They carry `List-Unsubscribe` and `List-Unsubscribe-Post`, so they leave only through an adapter that sends
+`config[:headers]`, a list of `{name, value}`, and says so with `def capabilities, do: [:headers]`. `config[:from]` is the sender for this email: the
+provider's own, or the one a template names and `Samen.Delivery.Senders` lists as verified for the organization.
 
 ---
 

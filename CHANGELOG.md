@@ -11,6 +11,24 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: a marketing email has a link to unsubscribe
+
+- Every email of a campaign, and every single marketing email, carries a link of its own to unsubscribe: in the text, in the HTML, and in the headers `List-Unsubscribe` and `List-Unsubscribe-Post`, which mail programs show as a button (RFC 8058). `{{unsubscribe_url}}` in a template says where it stands; otherwise it is added at the end.
+- `samen_unsubscribe_routes MyApp.Marketing` mounts the page. It needs no sign-in: the link is signed. Opening it asks and changes nothing; the button, or the mail program's request, sets the subscriber to unsubscribed, records the withdrawal in the consent ledger and adds an entry to the suppression list, all or nothing. The page never says who the person is.
+- An email that cannot have the link does not leave: a campaign stops with the reason when the page, its address or a provider that carries headers is missing. Adapters say so with the capability `:headers`; `samen_postmark`, `samen_resend` and `samen_ses` have it.
+- Upgrading an app: step D60 of `docs/upgrade/from-v0.1.0.md`.
+
+### Changed: a template that is switched off is not sent, and a template's sender is used
+
+- A campaign with a template that is switched off is refused at the start. Switched off while a campaign is being sent, it stops the campaign at its next step; what is queued stays, and the campaign goes on after the template is on again.
+- `from_name` and `from_address` of a template are the sender of its emails when the address is the mail provider's own or is listed for the organization in `config :samen_core, Samen.Delivery.Senders`. With any other address nothing is sent and the campaign says why.
+- The Resend and SES adapters send the HTML of an email beside its text.
+
+### Changed: a single marketing email is sent like one of a campaign
+
+- `Samen.Scopes.Marketing.SendWorker` takes the row before it calls the provider (`Samen.Delivery.Claim`), reads the lists and the consent again at that moment, and sends an email at most once. A refused or failed email has its reason on the row and is not tried again; one without a configured provider is blocked and goes when there is one.
+- `Samen.Web.Marketing.Reads.enqueue_send/3` writes the row and its job in one transaction, and answers `{:error, :not_queued}` without either when the job cannot be written.
+
 ### Changed: the mutation gate passes only when every planned mutant has a verdict
 
 - `scripts/mutate.sh` ends as FAILED on SIGINT (exit 130) and SIGTERM (exit 143), stops its test process and restores the target. A work

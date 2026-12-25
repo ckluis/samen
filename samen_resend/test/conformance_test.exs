@@ -33,7 +33,7 @@ defmodule SamenResend.ConformanceTest do
   alias Samen.Delivery.{Message, ProviderEvent}
   alias SamenResend.Provider
 
-  @declared_capabilities [:deliverability_webhooks, :tracking]
+  @declared_capabilities [:deliverability_webhooks, :tracking, :headers]
 
   setup_all do
     {:ok, fixtures: load_fixtures!("test/fixtures")}
