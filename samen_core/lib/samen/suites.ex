@@ -257,6 +257,14 @@ defmodule Samen.Suites do
   end
 
   @doc false
+  # The names a stored row can carry for the resources that are not in use for the organisation (`Samen.Suite.Names`).
+  def off_names(org_id, repo) do
+    for domain <- HostDomains.registry(), not on_for?(domain, %{org_id: org_id}, repo), resource <- Ash.Domain.Info.resources(domain),
+        name <- Samen.Suite.Names.names_of(resource),
+        do: name
+  end
+
+  @doc false
   # The operator organisation of this app. The repo of the suites belongs to the app, and so does the setting.
   def operator_org_id(repo) do
     with otp_app when is_atom(otp_app) and otp_app != nil <- repo.config()[:otp_app],

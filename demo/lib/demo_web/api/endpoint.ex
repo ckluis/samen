@@ -26,6 +26,8 @@ defmodule DemoWeb.Api.Endpoint do
   # First, so it wraps every response the pipeline sends (a key plug's 503 included): API errors point at `/api/help`.
   plug(Samen.Api.Help.ErrorHints, router: DemoWeb.Api.Router)
   plug(DemoWeb.Api.KeyAuthPlug)
+  # A path of a suite that is off (`Samen.Suites`) answers 404, like a path that does not exist.
+  plug(Samen.Api.SuiteGate, router: DemoWeb.Api.Router)
   # Clamp page[limit] to max_page_size BEFORE AshJsonApi — works around the
   # upstream Ash to_page raw-limit split leaking the keyset look-ahead row.
   # Local mirror of Samen.Web.Api.PageLimitClamp (demo is samen_core-only).

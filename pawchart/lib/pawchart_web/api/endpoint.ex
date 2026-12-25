@@ -13,6 +13,8 @@ defmodule PawChartWeb.Api.Endpoint do
   # First, so it wraps every response the pipeline sends (a key plug's 503 included).
   plug(Samen.Api.Help.ErrorHints, router: PawChartWeb.Api.Router)
   plug(PawChartWeb.Api.KeyAuthPlug)
+  # A path of a suite that is off (`Samen.Suites`) answers 404, like a path that does not exist.
+  plug(Samen.Api.SuiteGate, router: PawChartWeb.Api.Router)
   plug(Samen.Web.Api.PageLimitClamp)
   plug(Samen.Api.UnsupportedFilter, router: PawChartWeb.Api.Router)
   plug(PawChartWeb.Api.Router)

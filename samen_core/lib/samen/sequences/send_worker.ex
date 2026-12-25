@@ -23,6 +23,9 @@ defmodule Samen.Sequences.SendWorker do
   When the last ten emails of an organization all failed at the provider, the next ones wait a quarter of an hour, so that an outage does not
   leave a person with a decision for everybody.
 
+  While Outreach is off (`Samen.Suites`) the job ends before it reads anything, and the row waits. When Outreach is on again, the due scan
+  finds the enrollment and writes a new job.
+
   ## Configuration
 
       config :samen_core, Samen.Sequences.SendWorker, adapter: MyApp.SendAdapter, adapter_config: %{...}
@@ -59,11 +62,13 @@ defmodule Samen.Sequences.SendWorker do
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"send_id" => id} = args}) do
-    with {:ok, mount} <- mount(args),
+    with {:on, true} <- {:on, Samen.Suites.on?(:outreach)},
+         {:ok, mount} <- mount(args),
          {:ok, row} <- Sequences.fetch_by_id(mount.step_send, id) do
       rows = from(s in mount.step_send, where: s.org_id == ^row.org_id)
       attempt(%{mount: mount, repo: mount.repo, taken: :handed_to_provider, rows: rows, org_id: row.org_id, id: id, enrollment_id: row.enrollment_id}, row)
     else
+      {:on, false} -> {:cancel, :suite_off}
       {:error, :unknown_mount} -> {:cancel, :unknown_mount}
       {:error, :not_found} -> :ok
       {:error, _unreadable} -> {:error, :unavailable}
