@@ -28,7 +28,8 @@ defmodule Samen.Suite do
   (`Samen.Repo.compiled!/1`) and with the abbrev the map gives it.
 
   A definition that needs other resources of the suite gets their modules after those five: the blueprint's `links/0` says which,
-  `[membership: [:user, :org]]`. A blueprint with an API says in `json_api_roles/0` which definitions take, last, whether the app
+  `[membership: [:user, :org]]`. `signals/0` names the roles whose definition takes, after its links, the module of the resource's
+  archival signals; the suite defines it as `<suite>.<Resource>.Archival` (`Samen.Archival.Signals`). A blueprint with an API says in `json_api_roles/0` which definitions take, last, whether the app
   publishes them. The app asks for it, and needs `ash_json_api` in its build:
 
       config :samen_core, Samen.Scopes.Example, json_api: true
@@ -93,12 +94,17 @@ defmodule Samen.Suite do
 
   defp define(blueprint, suite, roles, prefixes, json_api?) do
     links = of(blueprint, :links)
+    signalling = of(blueprint, :signals)
     published = of(blueprint, :json_api_roles)
     modules = Map.new(roles, &{&1, Samen.Suite.Names.resource_module(suite, &1)})
 
     definitions =
       for role <- roles do
+        signals = if role in signalling, do: Module.concat(modules[role], Archival)
+
         quote do
+          unquote(signals && define_signals(signals))
+
           unquote(blueprint).unquote(:"define_#{role}")(
             unquote(modules[role]),
             :samen_core,
@@ -106,6 +112,7 @@ defmodule Samen.Suite do
             Samen.Repo.compiled!(:repo),
             unquote(prefixes[role]),
             unquote_splicing(for linked <- Keyword.get(links, role, []), do: modules[linked]),
+            unquote_splicing(List.wrap(signals)),
             unquote_splicing(if role in published, do: [json_api?], else: [])
           )
         end
@@ -120,6 +127,15 @@ defmodule Samen.Suite do
       end
 
       unquote_splicing(definitions)
+    end
+  end
+
+  defp define_signals(module) do
+    quote do
+      defmodule unquote(module) do
+        @moduledoc "The `:archived` and `:restored` signals of the resource (`Samen.Archival.Signals`)."
+        use Samen.Archival.Signals
+      end
     end
   end
 end

@@ -278,6 +278,7 @@ defmodule Samen.Automation.Actions.AddTag do
 
   alias Samen.Automation.Actions.Support
   alias Samen.Automation.Context
+  alias Samen.Suite.Names
 
   @impl true
   def kind, do: :add_tag
@@ -309,15 +310,14 @@ defmodule Samen.Automation.Actions.AddTag do
   # The `:tags_scope_resources` config seam — per-host declaration of which
   # subject resources `add_tag` targets via the generic mechanism, mapped to
   # the host's `Tags.Tagging` module (mirrors `:support_sla_breach_ticket_resource`).
+  # Either side may name a module the app moved into a suite (ADR-058).
   # No entry ⇒ falls through to the array-attribute branch (`:error`).
   defp tags_scope_tagging_resource(resource) do
     :samen_core
     |> Application.get_env(:tags_scope_resources, %{})
-    |> Map.get(resource)
-    |> case do
-      nil -> :error
-      tagging_resource -> {:ok, tagging_resource}
-    end
+    |> Enum.find_value(:error, fn {subject, tagging} ->
+      if Names.current(subject) == resource, do: {:ok, Names.current(tagging)}
+    end)
   end
 
   defp run_tags_scope(record, tagging_resource, tag, ctx) do

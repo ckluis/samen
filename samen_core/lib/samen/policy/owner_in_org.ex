@@ -72,14 +72,11 @@ defmodule Samen.Policy.OwnerInOrg do
     end
   end
 
-  # the membership of the app the record belongs to (its module minus the last two parts), or of the suite it lists
+  # the membership of the app the record belongs to, or of the suite it lists
   defp membership(resource) do
-    name = (resource |> Module.split() |> Enum.drop(-2)) ++ ["Identity", "Membership"]
-
-    with :error <- Names.resolve(Enum.join(name, ".")), :error <- Names.resolve_key("Identity", "Membership") do
-      :unknown
-    else
-      {:ok, module} -> if Code.ensure_loaded?(module) and Spark.Dsl.is?(module, Ash.Resource), do: {:ok, module}, else: :unknown
+    case Names.sibling(Names.namespace_of(resource), ["Identity"], "Membership") do
+      nil -> :unknown
+      module -> {:ok, module}
     end
   end
 

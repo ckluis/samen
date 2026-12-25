@@ -188,7 +188,7 @@ defmodule Samen.Suite.Names do
   @doc "The suites this app runs: the domains it lists that are suites."
   @spec suites() :: [module()]
   def suites do
-    Enum.filter(Samen.HostDomains.registry(), &(Code.ensure_loaded?(&1) and function_exported?(&1, :__samen_suite__, 0)))
+    Enum.filter(Samen.HostDomains.registry(), &suite?/1)
   end
 
   @doc "The current name of a resource, given its current or its former name (with or without `Elixir.`)."
@@ -277,16 +277,59 @@ defmodule Samen.Suite.Names do
   def resolve(_name), do: :error
 
   @doc """
-  The resource `<suite>.<resource>` of the listed suite whose last segment is `scope`, or `:error`: what an object key means in an
-  app whose own namespace has no such module. Never creates an atom from the given text.
+  The resource `<domain>.<resource>` of the listed domain whose last segment is `scope`, or `:error`: what an object key means where
+  the app's namespace is not known, or has no such module. A domain of the app comes before a suite. Never creates an atom from the
+  given text.
   """
   @spec resolve_key(String.t(), String.t()) :: {:ok, module()} | :error
   def resolve_key(scope, resource) do
-    case Enum.find(suites(), &(List.last(Module.split(&1)) == scope)) do
-      nil -> :error
-      suite -> resolve("#{inspect(suite)}.#{resource}")
+    suites = suites()
+
+    (Samen.HostDomains.registry() -- suites)
+    |> Enum.concat(suites)
+    |> Enum.filter(&(List.last(Module.split(&1)) == scope))
+    |> Enum.find_value(:error, fn domain ->
+      with :error <- resolve("#{inspect(domain)}.#{resource}"), do: nil
+    end)
+  end
+
+  @doc """
+  The namespaces of the app that `namespace`, a domain or a namespace of one, stands beside, as lists of segments:
+  `MyApp.Crm` stands under `["MyApp"]`. A suite stands beside the modules its tables came from, and in a new app beside none: what
+  the app has is then found by `resolve_key/2`.
+  """
+  @spec roots(module()) :: [[String.t()]]
+  def roots(namespace) when is_atom(namespace) do
+    beside = if suite?(namespace), do: former(namespace.__samen_suite__()), else: [namespace]
+    for module <- beside, {[_ | _] = root, [_]} <- [module |> Module.split() |> Enum.split(-1)], uniq: true, do: root
+  end
+
+  @doc "The namespace `resource` stands in: its module without the last segment."
+  @spec namespace_of(module()) :: module()
+  def namespace_of(resource) do
+    case resource |> Module.split() |> Enum.drop(-1) do
+      [] -> resource
+      segments -> Module.concat(segments)
     end
   end
+
+  @doc """
+  The resource `name` of the scope beside `namespace`, or `nil` when the app has none: the tasks that belong to a CRM page. `scopes`
+  are the names an app may have given that scope, the framework's first (`["Work", "WorkScope"]`). It is the app's own module, or
+  the suite's resource when the app moved the scope, or listed the suite from the start.
+  """
+  @spec sibling(module(), [String.t()], String.t()) :: module() | nil
+  def sibling(namespace, scopes, name) when is_atom(namespace) and is_binary(name) do
+    own = for root <- roots(namespace), scope <- scopes, do: current(Module.concat(root ++ [scope, name]))
+
+    Enum.find(own, &resource?/1) ||
+      Enum.find_value(scopes, fn scope ->
+        with {:ok, module} <- resolve_key(scope, name), true <- resource?(module), do: module, else: (_ -> nil)
+      end)
+  end
+
+  defp suite?(module), do: Code.ensure_loaded?(module) and function_exported?(module, :__samen_suite__, 0)
+  defp resource?(module), do: Code.ensure_loaded?(module) and Spark.Dsl.is?(module, Ash.Resource)
 
   defp renames do
     for suite <- suites(), entry = suite.__samen_suite__(), from <- former(entry), {role, _prefix} <- entry.prefixes do

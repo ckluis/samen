@@ -50,6 +50,13 @@ defmodule Samen.Scopes.Work.Blueprint do
   Samen scope.
   """
 
+  @doc false
+  # which resources of the scope a definition refers to, after its own five arguments, and which one has archival signals (`Samen.Suite`)
+  def links, do: [task: [:project]]
+
+  @doc false
+  def signals, do: [:task]
+
   # ---------------------------------------------------------------------------
   # Project — a container noun (name, status, owner). Org-scoped. No PII.
   # Archivable. Project archival does NOT cascade to Task (a task outlives its

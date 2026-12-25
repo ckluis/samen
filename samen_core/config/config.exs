@@ -37,8 +37,9 @@ config :samen_core, SamenCore.Support.SuiteFixture,
   adopted_from: SamenCore.Support.EmbeddingsDomain,
   prefixes: [article: "emb"]
 
-# The same for an app that had Approvals, Primitives and Identity from its own mounts (test/support/moved_suites_fixture.ex). The names are
-# those the registry holds for Driftwood; the tables are built from the migrations in test/fixtures/old_app_migrations and old_app_identity.
+# The same for an app that had Approvals, Primitives, Identity, Work and Tags from its own mounts (test/support/moved_suites_fixture.ex). The names are
+# those the registry holds for Driftwood; the tables are built from the migrations in test/fixtures/old_app_migrations, old_app_identity
+# and old_app_records.
 config :samen_core, SamenCore.Support.MovedSuites.Approvals, adopted_from: Driftwood.Approvals, prefixes: [approval: "fap"]
 
 config :samen_core, SamenCore.Support.MovedSuites.Primitives,
@@ -52,6 +53,9 @@ config :samen_core, SamenCore.Support.MovedSuites.Identity,
     org: "doo", user: "dou", membership: "dom", role: "dor", api_key: "dok", invitation: "don",
     credential: "doc", auth_token: "dot", session: "dos", user_identity: "doi", login_failure: "dol"
   ]
+
+config :samen_core, SamenCore.Support.MovedSuites.Work, adopted_from: Driftwood.Work, prefixes: [project: "dwp", task: "dwt"]
+config :samen_core, SamenCore.Support.MovedSuites.Tags, adopted_from: Driftwood.Tags, prefixes: [tag: "ftt", tagging: "tft"]
 
 # Two sets of one suite: the operator's (dp_) move into the organisations' own (fb_).
 config :samen_core, SamenCore.Support.MovedSuites.Book,

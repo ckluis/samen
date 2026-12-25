@@ -23,7 +23,18 @@ defmodule Samen.Suite.Reserved do
   @committed_kernel Map.get(@content, "kernel", %{})
 
   # the suites whose resources become the framework's own, with their declared defaults
-  @suites [Samen.Scopes.Approvals, Samen.Scopes.Identity, Samen.Scopes.Primitives]
+  @suites [
+    Samen.Scopes.Analytics,
+    Samen.Scopes.Approvals,
+    Samen.Scopes.Calendar,
+    Samen.Scopes.Docs,
+    Samen.Scopes.Identity,
+    Samen.Scopes.Locations,
+    Samen.Scopes.Primitives,
+    Samen.Scopes.Tags,
+    Samen.Scopes.Views,
+    Samen.Scopes.Work
+  ]
 
   # the kernel's tables. A prefix that several tables share names the module that stands for them.
   @kernel %{

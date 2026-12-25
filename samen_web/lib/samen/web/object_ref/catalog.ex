@@ -18,7 +18,8 @@ defmodule Samen.Web.ObjectRef.Catalog do
   `Module.concat(namespace, Name)` convention) generalized across scopes.
 
   In an app that moved a scope into a suite of the framework (ADR-058), the reconstructed name is that suite's resource, and
-  the key of such a resource stays the one its former module had. A new app's key finds the suite by its last segment.
+  the key of such a resource stays the one its former module had. In a new app, or on a page of a suite,
+  the key finds a listed domain by its last segment.
 
   ## Fail-safe
 
@@ -53,19 +54,15 @@ defmodule Samen.Web.ObjectRef.Catalog do
   @spec resource_for(Mount.t(), String.t()) :: {:ok, module()} | {:error, :unknown_key}
   def resource_for(%Mount{namespace: ns}, key) when is_binary(key) do
     with {:ok, {scope_seg, resource_seg}} <- split_key(key),
-         {:ok, root} <- host_root(ns) do
-      scope = camelize(scope_seg)
-      resource = camelize(resource_seg)
-      module = Names.current(Module.concat([root, scope, resource]))
-
-      with false <- catalogued_resource?(module),
-           {:ok, module} <- Names.resolve_key(scope, resource),
-           true <- catalogued_resource?(module) do
-        {:ok, module}
-      else
-        true -> {:ok, module}
-        _ -> {:error, :unknown_key}
-      end
+         scope = camelize(scope_seg),
+         resource = camelize(resource_seg),
+         :error <- own(Names.roots(ns), scope, resource),
+         {:ok, module} <- Names.resolve_key(scope, resource),
+         true <- catalogued_resource?(module) do
+      {:ok, module}
+    else
+      {:ok, module} -> {:ok, module}
+      _ -> {:error, :unknown_key}
     end
   end
 
@@ -79,13 +76,12 @@ defmodule Samen.Web.ObjectRef.Catalog do
     end
   end
 
-  # The host root is the namespace minus its trailing scope segment:
-  # `Samen.WebTest.Crm` -> `Samen.WebTest`. A one-segment namespace has no root to strip.
-  defp host_root(namespace) do
-    case Module.split(namespace) do
-      [_only] -> {:error, :unknown_key}
-      segments -> {:ok, Module.concat(Enum.drop(segments, -1))}
-    end
+  # The app's own resource of that name, or the suite's it became: `Samen.WebTest.Crm` stands under `Samen.WebTest`.
+  defp own(roots, scope, resource) do
+    Enum.find_value(roots, :error, fn root ->
+      module = Names.current(Module.concat(root ++ [scope, resource]))
+      if catalogued_resource?(module), do: {:ok, module}
+    end)
   end
 
   # Camelize a lowercased-underscored segment back to a module segment

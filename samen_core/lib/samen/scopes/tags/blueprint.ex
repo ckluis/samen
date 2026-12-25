@@ -64,6 +64,10 @@ defmodule Samen.Scopes.Tags.Blueprint do
   Every column is `<abbrev>_<name>`, matching every other Samen scope.
   """
 
+  @doc false
+  # which resources of the scope a definition refers to, after its own five arguments (`Samen.Suite`)
+  def links, do: [tagging: [:tag]]
+
   # ---------------------------------------------------------------------------
   # Tag — an org-scoped, colored label. Archivable. Unique name per org (host
   # migration: partial unique index WHERE <abbrev>_archived_at IS NULL).

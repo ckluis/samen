@@ -291,7 +291,10 @@ defmodule Samen.Schema.SuiteMove do
   # ---------------------------------------------------------------------------
   # Indexes
 
-  @doc "The indexes a step declares as `{role, columns, the end of the index name, options}`, by role. `late: true`, `also: suffix`: see `t:index/0`."
+  @doc """
+  The indexes a step declares as `{role, columns, the end of the index name, options}`, by role. A column that holds a `{role}` is an
+  expression, taken as it is written. `late: true`, `also: suffix`: see `t:index/0`.
+  """
   @spec index_list([{atom(), [String.t()], String.t(), keyword()}]) :: [index()]
   def index_list(declared) do
     for {role, columns, suffix, opts} <- declared do
@@ -302,7 +305,7 @@ defmodule Samen.Schema.SuiteMove do
         table: table,
         name: "#{table}_#{suffix}",
         other_name: opts[:also] && "#{table}_#{opts[:also]}",
-        columns: Enum.map(columns, &"{#{role}}_#{&1}"),
+        columns: Enum.map(columns, &if(String.contains?(&1, "{"), do: &1, else: "{#{role}}_#{&1}")),
         unique?: Keyword.get(opts, :unique, false),
         where: opts[:where],
         late?: Keyword.get(opts, :late, false)

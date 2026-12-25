@@ -27,6 +27,7 @@ defmodule Samen.Web.CRM.Reads do
   require Ash.Query
   import Ash.Expr
 
+  alias Samen.Suite.Names
   alias Samen.Web.Mount
   alias Samen.Web.ObjectRef
   alias Samen.Web.OperatorFields
@@ -1225,28 +1226,14 @@ defmodule Samen.Web.CRM.Reads do
   @doc """
   Derive the host's Work `Task` resource module from a CRM `mount` (the CRM timeline is
   a client of the Work scope, ADR-041 §6.1). The Work scope mounts under the SAME host
-  root as the CRM scope; hosts name the domain `<Root>.Work` (driftwood/pawchart/test
-  host) or `<Root>.WorkScope` (demo). Try both segments and pick the one that is a live
-  Ash resource — CRM-agnostic and host-agnostic, no CRM FK, no hardcoded host module.
+  root as the CRM scope; hosts name the domain `<Root>.Work` or `<Root>.WorkScope`, or they
+  have it from the framework (`Samen.Suite.Names.sibling/3` finds each) — CRM-agnostic and
+  host-agnostic, no CRM FK, no hardcoded host module.
   One Postgres + one org/plane per host, so the CRM mount's scope reads/writes Work
   identically. Returns the module, or `nil` if no Work scope is mounted for this host.
   """
   @spec work_task_resource(Mount.t()) :: module() | nil
-  def work_task_resource(%Mount{namespace: ns}) do
-    root = ns |> Module.split() |> Enum.drop(-1)
-
-    Enum.find_value(["Work", "WorkScope"], fn seg ->
-      mod = Module.concat(root ++ [seg, "Task"])
-      if work_resource?(mod), do: mod
-    end)
-  end
-
-  defp work_resource?(mod) do
-    Code.ensure_loaded?(mod) and function_exported?(mod, :spark_is, 0) and
-      Ash.Resource.Info.resource?(mod)
-  rescue
-    _ -> false
-  end
+  def work_task_resource(%Mount{namespace: ns}), do: Names.sibling(ns, ["Work", "WorkScope"], "Task")
 
   # -- Mailbox-scope bridge (spec §I1 CRM two-way email sync, T74) --------------
   #
@@ -1268,14 +1255,7 @@ defmodule Samen.Web.CRM.Reads do
   @spec mailbox_connection_resource(Mount.t()) :: module() | nil
   def mailbox_connection_resource(mount), do: mailbox_resource(mount, "Connection")
 
-  defp mailbox_resource(%Mount{namespace: ns}, name) do
-    root = ns |> Module.split() |> Enum.drop(-1)
-
-    Enum.find_value(["Mailbox", "MailboxScope"], fn seg ->
-      mod = Module.concat(root ++ [seg, name])
-      if work_resource?(mod), do: mod
-    end)
-  end
+  defp mailbox_resource(%Mount{namespace: ns}, name), do: Names.sibling(ns, ["Mailbox", "MailboxScope"], name)
 
   defp mailbox_resource(_mount, _name), do: nil
 
