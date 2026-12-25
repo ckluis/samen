@@ -1269,7 +1269,9 @@ function Mix.Tasks.Samen.Verify.Prefixes.check_registry/1
 function Mix.Tasks.Samen.Verify.ReadScope.scan/1
 function Mix.Tasks.Samen.Verify.ReadScope.scan/2
 function Mix.Tasks.Samen.Verify.ReadScope.scan/3
+function Mix.Tasks.Samen.Verify.Resources.judged/2
 function Mix.Tasks.Samen.Verify.Resources.resources_of/1
+function Mix.Tasks.Samen.Verify.Resources.role_findings/1
 function Mix.Tasks.Samen.Verify.SameOrgFk.violations/0
 function Mix.Tasks.Samen.Verify.SameOrgFk.violations/1
 function Mix.Tasks.Samen.Verify.TntBoundary.fk_violations/0
@@ -3662,6 +3664,7 @@ function Samen.ResourceGovernance.narrowed?/2
 function Samen.ResourceGovernance.problems/2
 function Samen.ResourceGovernance.report/2
 function Samen.ResourceGovernance.report/3
+function Samen.ResourceGovernance.role_problems/1
 function Samen.ResourceGovernance.tenant_checks/0
 function Samen.Retention.Spec.normalize/1
 function Samen.Retention.archivable_specs/1
