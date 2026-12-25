@@ -4,17 +4,16 @@
 # APP: samen_core
 # TEST_FILES: test/marketing/campaign_two_workers_test.exs
 # MUST_FAIL: each email is taken by exactly one of them
-diff --git a/samen_core/lib/samen/marketing/campaign_run.ex b/samen_core/lib/samen/marketing/campaign_run.ex
-index 67b39922..ba1a9256 100644
---- a/samen_core/lib/samen/marketing/campaign_run.ex
-+++ b/samen_core/lib/samen/marketing/campaign_run.ex
-@@ -259,8 +259,7 @@ defmodule Samen.Marketing.CampaignRun do
-       row =
-         repo.one(
-           from(s in sends,
--            where: s.id == ^id and s.org_id == ^ref.org_id and s.status == ^:queued and not is_nil(s.run),
--            lock: "FOR UPDATE SKIP LOCKED"
-+            where: s.id == ^id and s.org_id == ^ref.org_id and not is_nil(s.run)
-           )
-         )
- 
+diff --git a/samen_core/lib/samen/delivery/claim.ex b/samen_core/lib/samen/delivery/claim.ex
+index e46cbbb5..110a3f4f 100644
+--- a/samen_core/lib/samen/delivery/claim.ex
++++ b/samen_core/lib/samen/delivery/claim.ex
+@@ -44,7 +44,7 @@ defmodule Samen.Delivery.Claim do
+   def take(%{repo: repo, rows: rows} = spec, id, decide, first \\ fn -> :ok end) do
+     repo.transaction(fn ->
+       with :ok <- first.(),
+-           %{} = row <- repo.one(from(s in rows, where: s.id == ^id and s.status == ^:queued, lock: "FOR UPDATE SKIP LOCKED")) do
++           %{} = row <- repo.one(from(s in rows, where: s.id == ^id)) do
+         case decide.(row) do
+           {:send, value} -> write(spec, id, {:send, value}, status: taken(spec), taken_at: now(), reason: nil)
+           {:refuse, reason} -> refuse(spec, id, reason)

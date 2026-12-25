@@ -186,6 +186,13 @@ A person who joins an organisation that exists, named by its id (the last part o
 
     bin/acme eval 'Acme.Release.member_add(["linus@example.com", "--org", "5b0c2f0e-6a53-4a0e-9d0b-0d5b1f6f3c11", "--role", "member"])'
 
+A user an organisation already has, who has no sign-in (somebody who was there before the app had one), gets one and keeps the role and the
+history. Without `--apply` the command changes nothing and says which user it found; it refuses unless exactly one user of the
+organisation has the address in the profile, or `--user` with the user's id names one:
+
+    bin/acme eval 'Acme.Release.account_connect(["linus@example.com", "--org", "5b0c2f0e-6a53-4a0e-9d0b-0d5b1f6f3c11"])'
+    bin/acme eval 'Acme.Release.account_connect(["linus@example.com", "--org", "5b0c2f0e-6a53-4a0e-9d0b-0d5b1f6f3c11", "--apply"])'
+
 Each prints a generated password once to standard output; sign in at `/login` with the address and that password. A
 password printed by a one-off command can be kept in the platform's logs of that command: change it at the first sign-in,
 or give the password on standard input instead (`--password-stdin` in the list, the password as the first line of standard
@@ -197,10 +204,11 @@ Run again:
 - `operator_create` for an address that is already an operator says so (exit 0) and changes nothing; for an address that has an account and is not an operator it adds the operator membership and keeps the password and every other membership (an address nobody proved is refused until `account_password` has confirmed it).
 - `account_password` sets a new password every time and signs every session of the account out; an address with no account is refused (exit 1).
 - `member_add` for an address that is a member already says so (exit 0) and changes nothing; the role `owner` is given only to an organisation with no active owner.
+- `account_connect` for a user who signs in with that address already says so (exit 0) and changes nothing; a user with another sign-in, with no active membership or erased is refused (exit 1).
 - `demo_account` says the account exists (exit 0); with `--new-password` it sets and prints a new password.
 
 With `SAMEN_KMS_KEY_DIR` unset or unusable (a temporary path, a directory inside the release, a mode other than `0700`, no `master.key`) a command exits non-zero, names the cause and writes nothing. Each function takes the arguments of its mix task
-(`mix acme.account.create`, `.account.password`, `.demo.account`, `.operator.create`, `.member.add`), as a list; a message that names a next step
+(`mix acme.account.create`, `.account.password`, `.demo.account`, `.operator.create`, `.member.add`, `.account.connect`), as a list; a message that names a next step
 names the `bin/acme eval` form there. Run them with `bin/acme eval` only: called through `remote` or `rpc` they print a refusal to the caller and raise (`rpc` exits non-zero), and the node keeps running.
 
 ## When a key is gone for good: record it, then finish the erasure

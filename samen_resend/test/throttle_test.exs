@@ -23,6 +23,7 @@ defmodule SamenResend.ThrottleTest do
 
   defp config(response) do
     %{api_key: "re_test", from: "sender@example.test"}
+    |> Map.merge(%{subject: "Subject", text_body: "Text"})
     |> Map.put(:resolve_recipient, fn _m -> {:ok, "to@example.test"} end)
     |> Map.put(:transport, fn _req -> response end)
   end

@@ -1,0 +1,19 @@
+# SABOTAGE: The line of the change holds the address
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/account_connect_test.exs
+# MUST_FAIL: a dry run names the user and changes nothing; with --apply the person signs in as that user
+diff --git a/samen_core/lib/samen/identity/account_command.ex b/samen_core/lib/samen/identity/account_command.ex
+index c2ed7c2d..1e91869a 100644
+--- a/samen_core/lib/samen/identity/account_command.ex
++++ b/samen_core/lib/samen/identity/account_command.ex
+@@ -424,7 +424,7 @@ defmodule Samen.Identity.AccountCommand do
+   defp connect(email, org, found, parsed, mods, io, opts) do
+     with {:ok, password, generated?} <- if(found.account == :new, do: password(parsed, io), else: {:ok, nil, nil}),
+          {:ok, done} <- AccountConnect.connect(email, org.id, password, mods, opts) do
+-      io.out.("connected: the address signs in as user #{done.user_id} of organisation #{org.id}, role #{done.role}")
++      io.out.("connected: #{email} signs in as user #{done.user_id} of organisation #{org.id}, role #{done.role}")
+ 
+       cond do
+         done.account != :new -> io.out.("password: unchanged, the one the account has")

@@ -11,7 +11,7 @@ defmodule Samen.Automation.Steps do
         "outcomes" => [%{"key" => "ok", "label" => nil, "to" => "end"}, %{"key" => "failed", "label" => nil, "to" => "end_failed"}]
       }
 
-  A run starts at the first step. `to` is the key of a step, `"end"` or `"end_failed"`. The four kinds:
+  A run starts at the first step. `to` is the key of a step, `"end"` or `"end_failed"`. The five kinds:
 
   | Kind | `config` | Outcomes |
   |---|---|---|
@@ -19,6 +19,10 @@ defmodule Samen.Automation.Steps do
   | `condition` | `conditions`: condition maps, all must match | `true`, `false` |
   | `wait` | `mode` `for` with `minutes`, `until` with `attribute`, or `event` with `event` and `timeout_minutes` | `done`, and `timeout` for an event |
   | `person` | `role` or `user_id`, and `timeout_minutes` when it has a `timeout` | 1 to 6 choices, and at most one `timeout` |
+  | `email` | `subject` and `text`, sent to the record as they are written | `sent`, `replied`, `refused`, `unknown` |
+
+  The events a `wait` waits for are `updated`, `destroyed` and `replied`. An `email` step and a wait for `replied` belong to a workflow about
+  the contacts of an Outreach mount (`Samen.Automation.Emails`).
 
   A choice of a `person` step with a `role` may have `"second_person" => true`: two persons take it (`Samen.Automation.Decide`).
 
@@ -40,7 +44,7 @@ defmodule Samen.Automation.Steps do
 
   @doc "The step kinds."
   @spec kinds() :: [String.t()]
-  def kinds, do: ["actions", "condition", "wait", "person"]
+  def kinds, do: ["actions", "condition", "wait", "person", "email"]
 
   @doc "The two places an outcome can lead to that are no step."
   @spec ends() :: [String.t()]
@@ -112,19 +116,43 @@ defmodule Samen.Automation.Steps do
   def runnable?(_none), do: false
 
   defp runs?(%{"kind" => "wait", "config" => %{"mode" => mode}}), do: mode in ["for", "until", "event"]
-  defp runs?(%{"kind" => kind}), do: kind in ["actions", "condition", "person"]
+  defp runs?(%{"kind" => kind}), do: kind in ["actions", "condition", "person", "email"]
   defp runs?(_not_a_step), do: false
 
   @doc "Whether a run of these steps can wait. Such a workflow has one open run for each record, and a limit on its open runs."
   @spec can_wait?(term()) :: boolean()
-  def can_wait?(steps) when is_list(steps), do: Enum.any?(steps, &(is_map(&1) and &1["kind"] in ["wait", "person"]))
+  def can_wait?(steps) when is_list(steps), do: Enum.any?(steps, &(is_map(&1) and &1["kind"] in ["wait", "person", "email"]))
   def can_wait?(_none), do: false
+
+  @doc "Whether a run of these steps sends emails of its own."
+  @spec sends_email?(term()) :: boolean()
+  def sends_email?(steps) when is_list(steps), do: Enum.any?(steps, &match?(%{"kind" => "email"}, &1))
+  def sends_email?(_none), do: false
+
+  @doc """
+  Whether the release before this one knows every one of these steps. A run with a step it does not know stands still there: its steps are
+  pinned under a name that release does not read (`pinned/1`), and its jobs are in a queue that release does not have (`queue/1`).
+  """
+  @spec known_before?(term()) :: boolean()
+  def known_before?(steps) when is_list(steps), do: not Enum.any?(steps, &(match?(%{"kind" => "email"}, &1) or match?(%{"config" => %{"event" => "replied"}}, &1)))
+  def known_before?(_none), do: true
+
+  @doc "The queue of the jobs that run these steps."
+  @spec queue(term()) :: :automation_steps | :automation_emails
+  def queue(steps), do: if(known_before?(steps), do: :automation_steps, else: :automation_emails)
+
+  @new_steps "steps_v3"
+
+  @doc "The part of a pinned definition that holds the steps."
+  @spec pinned([step()] | nil) :: map()
+  def pinned(steps), do: if(known_before?(steps), do: %{"steps" => steps}, else: %{@new_steps => steps})
 
   @doc """
   The steps a run follows, from the definition it is pinned to (`Samen.Automation.Definition`): its `steps`, or the one
   step its list of actions is. `{:error, :invalid_definition}` when it holds neither.
   """
   @spec of_definition(map() | nil) :: {:ok, [step(), ...]} | {:error, :invalid_definition}
+  def of_definition(%{@new_steps => steps} = definition) when not is_map_key(definition, "steps"), do: of_definition(%{"steps" => steps})
   def of_definition(%{"steps" => [_ | _] = steps}), do: if(Enum.all?(steps, &is_map/1), do: {:ok, steps}, else: {:error, :invalid_definition})
   def of_definition(%{"steps" => steps}) when not is_nil(steps), do: {:error, :invalid_definition}
 

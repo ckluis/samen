@@ -5,13 +5,13 @@
 # TEST_FILES: test/automation/event_waits_test.exs
 # MUST_FAIL: a wait for an event of a resource that sends none is refused at the save
 diff --git a/samen_core/lib/samen/automation/steps/validate.ex b/samen_core/lib/samen/automation/steps/validate.ex
-index 649a03f..3608922 100644
+index 5c3caeec..e3bced61 100644
 --- a/samen_core/lib/samen/automation/steps/validate.ex
 +++ b/samen_core/lib/samen/automation/steps/validate.ex
-@@ -262,7 +262,7 @@ defmodule Samen.Automation.Steps.Validate do
-         Steps.Unfold.escalates?(step) -> :escalation_in_steps
-         NonPiiPredicates.check_steps([step], resource_key) != :ok -> :field_not_eligible
+@@ -280,7 +280,7 @@ defmodule Samen.Automation.Steps.Validate do
          step["config"]["mode"] == "until" and not date?(step["config"]["attribute"], resource_key) -> :field_not_a_date
+         needs_mount?(step) and Emails.mount_of(resource_key) == nil -> :not_a_contact
+         step["config"]["event"] == "replied" -> if(not Emails.replies?(), do: :replies_not_read)
 -        step["config"]["mode"] == "event" and not sends?(resource_key, step["config"]["event"]) -> :resource_sends_no_events
 +        step["config"]["mode"] == "event" and sends?(resource_key, step["config"]["event"]) == nil -> :resource_sends_no_events
          Enum.any?(step["outcomes"], & &1["second_person"]) and not Samen.Approvals.configured?() -> :approvals_not_configured

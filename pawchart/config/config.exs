@@ -83,6 +83,9 @@ config :samen_core, Samen.Scopes.Identity,
     credential: "poc", auth_token: "pot", session: "pos", user_identity: "poi", login_failure: "pol"
   ]
 
+# Where `samen_unsubscribe_routes` is mounted: the emails of a campaign link to it.
+config :samen_core, Samen.Marketing.Unsubscribe, paths: %{PawChart.Marketing => "/unsubscribe"}
+
 # The routes anybody may open, each with its reason (`mix samen.verify.routes`; every other route needs a gate).
 config :samen_core, :public_routes, %{
   "GET /" => "a fixed page with links; each page it links to has its own gate, and the organisation it names is the sample one",

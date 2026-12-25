@@ -48,6 +48,22 @@ defmodule SamenPostmark.DeliverContentTest do
     on_exit(fn -> Logger.configure(level: prev) end)
   end
 
+  test "the sender and the headers of the send reach the request; without headers the field is left out" do
+    headers = [{"List-Unsubscribe", "<https://app.example.test/unsubscribe/T>"}, {"List-Unsubscribe-Post", "List-Unsubscribe=One-Click"}]
+    assert {:ok, _} = Provider.deliver(message(), config(%{headers: headers, from: ~s("Acme" <news@acme.example>)}))
+    assert_received {:request, %{body: body}}
+    assert body["From"] == ~s("Acme" <news@acme.example>)
+
+    assert body["Headers"] == [
+             %{"Name" => "List-Unsubscribe", "Value" => "<https://app.example.test/unsubscribe/T>"},
+             %{"Name" => "List-Unsubscribe-Post", "Value" => "List-Unsubscribe=One-Click"}
+           ]
+
+    assert {:ok, _} = Provider.deliver(message(), config())
+    assert_received {:request, %{body: body}}
+    refute Map.has_key?(body, "Headers")
+  end
+
   test "the request carries the rendered subject, text body, HTML body and the resolved recipient" do
     assert {:ok, %{provider_message_id: "pm-1"}} = Provider.deliver(message(), config())
 

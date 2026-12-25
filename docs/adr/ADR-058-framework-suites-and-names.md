@@ -54,6 +54,8 @@ registered owner is another module; `Samen.AbbrevRegistry.authorize/2` decides, 
    generated from the declarations, and a test keeps it equal to them. Each is in the registry too, so the allocator hands
    none of them out. In an app that adopts the suite the reserved abbrev is refused, for the reason in section 2.
 
+The same file lists the prefixes of the kernel's tables, and the allocator refuses an app all of these names (ADR-062).
+
 Only a module of the framework (`Samen.*`) may use either. An app's own module never takes an abbrev through a map.
 
 ## 4. The map is recorded, and the app checks it at the start

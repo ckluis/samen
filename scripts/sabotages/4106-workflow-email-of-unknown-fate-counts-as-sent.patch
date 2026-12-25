@@ -1,0 +1,19 @@
+# SABOTAGE: the run goes on as if the email had arrived when nobody knows
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/emails_test.exs
+# MUST_FAIL: is not sent again; a person decides, and may send a new one
+diff --git a/samen_core/lib/samen/automation/email_worker.ex b/samen_core/lib/samen/automation/email_worker.ex
+index bd9a29d3..a2a07503 100644
+--- a/samen_core/lib/samen/automation/email_worker.ex
++++ b/samen_core/lib/samen/automation/email_worker.ex
+@@ -231,7 +231,7 @@ defmodule Samen.Automation.EmailWorker do
+     case row(ref) do
+       %{status: :delivered} -> moved(run, "sent")
+       %{status: :suppressed} -> moved(run, "refused")
+-      %{status: :failed} -> moved(run, "unknown")
++      %{status: :failed} -> moved(run, "sent")
+       _not_ended -> {:snooze, @again_seconds}
+     end
+   end

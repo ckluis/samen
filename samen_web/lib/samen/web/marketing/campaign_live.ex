@@ -442,6 +442,22 @@ defmodule Samen.Web.Marketing.CampaignLive do
   # One sentence for each reason of `Samen.Marketing.Campaigns.failure_reasons/0`.
   def failure_text(:mail_not_configured), do: "The campaign stopped: no mail provider is set up, so nothing more was sent. Continue it when there is one."
   def failure_text(:template_missing), do: "The campaign stopped: its template is gone. Restore the template from the archive, then continue."
+
+  def failure_text(:template_disabled),
+    do: "The campaign stopped: its template is switched off. Switch the template on again, then continue."
+
+  def failure_text(:provider_without_headers),
+    do: "The campaign stopped: the mail provider of this app cannot add an unsubscribe button to an email. Continue it when that is changed."
+
+  def failure_text(:unsubscribe_not_set_up),
+    do: "The campaign stopped: the page to unsubscribe is not set up in this app, and no email goes without its link. Continue it when it is."
+
+  def failure_text(:sender_not_verified),
+    do: "The campaign stopped: the sender's address in its template is not verified for your organization. Change it or have it verified, then continue."
+
+  def failure_text(:sender_invalid),
+    do: "The campaign stopped: the sender in its template is not a valid name and address. Correct it, then continue."
+
   def failure_text(:segment_missing), do: "The campaign stopped: its segment is gone. Restore the segment from the archive, then continue."
   def failure_text(:no_recipients), do: "The campaign stopped: nobody is in its segment. Continue it when the segment has subscribers."
   def failure_text(:nobody_reached), do: "The campaign ended and no email was sent. The reasons are below."
@@ -458,6 +474,13 @@ defmodule Samen.Web.Marketing.CampaignLive do
   def reason_text(:complained), do: "complained before"
   def reason_text(:consent_withdrawn), do: "withdrew their consent"
   def reason_text(:no_address), do: "without an address"
+  def reason_text(:gave_up), do: "not sent after the last attempt"
+  def reason_text(:template_missing), do: "without their template"
+  def reason_text(:template_disabled), do: "with a template that is switched off"
+  def reason_text(:provider_without_headers), do: "not sent: the mail provider cannot add an unsubscribe button"
+  def reason_text(:unsubscribe_not_set_up), do: "not sent: the page to unsubscribe is not set up"
+  def reason_text(:sender_not_verified), do: "not sent: the sender's address is not verified"
+  def reason_text(:sender_invalid), do: "not sent: the sender is not a valid name and address"
   def reason_text(:subscriber_removed), do: "removed from the subscribers"
   def reason_text(:provider_error), do: "refused by the mail provider or without an answer from it; not repeated"
   def reason_text(:address_unreadable), do: "with an address that could not be read"

@@ -41,7 +41,7 @@ steps, in order:
 - **B23** The first operator and the first account on a packaged release — The agent changes `config/runtime.exs` and `lib/<app>/release.ex`; the person sets `SAMEN_KMS_KEY_DIR`, creates the key once and runs one `bin/<app> eval` command for the operator and one for each account.
 - **B24** The database and its key store belong together — The agent adds the migration, the `kms.bind` task and (on a `--deploy` app) `Release.kms_bind/1`; the person applies the migration with the others, restarts the app and, on a deployment that already holds vaulted data, runs `mix <app>.kms.bind` (the dry run) and then the line it prints, once, after recording any lost key (`kms.report`, `kms.accept_lost_keys`).
 - **B25** The app has a record screen: `/records` — The agent edits the router and the authored resource and writes the index migration in development; the person runs that migration against production data, planned with part F, as in step C5.
-- **B27** An app without sign-in: mount it, and give the people it has a password — The agent adds the routes and the config; the person makes the accounts on the deployment, after the new release has started, and connects each to the person's existing user.
+- **B27** An app without sign-in: mount it, and give the people it has a password — The agent adds the routes and the config; the person gives each user a sign-in on the deployment, after the new release has started: a dry run, then the same line with `--apply`.
 - **C4** Reveal requests — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C5** Tenant keyset indexes — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
 - **C6** Unique token digests — The agent writes and tests the migration in development; the person runs it against production data, planned with part F.
@@ -74,6 +74,9 @@ steps, in order:
 - **D55** Workflows that start or wait on a change of a record — The person chooses which resources send events; the agent writes the list into the config, compiles the app again and changes the calls of step 4.
 - **D57** Workflows in an app that has none — The agent runs the generator and tests the migration in development; the person decides whether the app gets workflows and applies the migration to the production database before the new release starts.
 - **D58** An escalation in a workflow is a wait and a notice — The agent reviews code that builds workflows; the person reads the list the dry run prints, converts, and tells the authors what changes.
+- **D60** Marketing emails: a link to unsubscribe, verified senders, one way to send — The agent mounts the route, writes the config and changes the calls and tests; the person has the senders verified with the mail provider and says which organization uses which, lets the queue run empty before the new release starts, and opens a link on the running deployment.
+- **D61** Emails of a sequence: sent at most once, to a contact, with a link to unsubscribe — The agent writes the migration, names the contacts, mounts the route and changes the calls and tests; the person applies the migration to the production database before the new release starts, and afterwards decides about the enrollments that wait.
+- **D62** Sequences become workflows — The agent writes the migration, adds the queue and changes the calls and tests; the person applies the migration to the production database before the new release starts, and converts the sequences when no server runs the earlier release any more.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -135,11 +138,16 @@ has its own registry. Reserve every row of your app in it with the allocator, ne
 
     jq -r '.hosts["<app>"] | to_entries[] | "\(.key) \(.value)"' <old samen tree>/samen_core/priv/abbrev_registry.json |
       while read abbrev owner; do
-        (cd <new samen tree>/samen_core && mix samen.abbrev.reserve --host <app> --abbrev "$abbrev" --owner "$owner")
+        (cd <new samen tree>/samen_core && mix samen.abbrev.reserve --host <app> --abbrev "$abbrev" --owner "$owner" --carried-over)
       done
 
 The allocator is idempotent: a row already present is a no-op, so this is safe when the new tree is your old checkout updated in
 place. Commit the registry change with your app.
+
+`--carried-over` says that your database has these tables already. Without it the allocator refuses an abbrev that starts with `q`, which
+are kept for tables of later releases, and the default of a framework suite. A prefix of the framework's own tables (the `kernel` list in
+`samen_core/priv/samen/reserved_abbrevs.json`) is refused in any case; the message names the framework's module. Leave the flag out when
+you reserve an abbrev for a new table.
 
 Find it: `rg -n 'abbrev' lib | head`
 
@@ -958,7 +966,7 @@ A `--deploy` app built as a release (`MIX_ENV=prod mix release`) has no Mix, so 
 What the agent changes:
 
 1. `config/runtime.exs`: only while it still selects `Samen.Kms.AwsKmsDynamo` (an app that selects any other adapter keeps it, and skips this item; if it selects `Samen.Kms.FileBacked` already, it has what the item gives): in the `--deploy` part, delete the reads of `SAMEN_KMS_KEY_ID` and `SAMEN_KMS_REGION`, the `config :samen_core, Samen.Kms.AwsKmsDynamo, ...` block and the `aws_kms_dynamo_enabled` line, and put `config :samen_core, :kms_adapter, Samen.Kms.FileBacked` in their place. Nothing else reads the removed variables.
-2. `lib/<app>/release.ex`: copy it from a freshly generated `--deploy` app (step A5; recommended), or from the golden file `samen_core/test/fixtures/templates_golden/web_api_deploy/lib/acme/release.ex.golden` with `Acme` replaced by the app module and `acme` by `<app>`. It adds `account_create/1`, `account_password/1`, `demo_account/1`, `operator_create/1` and `member_add/1` next to `migrate/0`, and `kms_report/1`, `kms_accept_lost_keys/1` and `kms_reshred/1` (the key store commands of B21, run through the same boot and with the same refusal). Each takes the arguments of its mix task as a list of strings and goes through `Samen.Identity.AccountBoot.run_command!/4`: a one-off `bin/<app> eval` starts the repo and the key store (`start!/3`; no endpoint, no job queues), runs the same `Samen.Identity.AccountCommand` function as the task, and ends the VM with the command's exit code when it is not 0; called any other way (`remote`, `rpc`) it prints a refusal and raises, and the node keeps running.
+2. `lib/<app>/release.ex`: copy it from a freshly generated `--deploy` app (step A5; recommended), or from the golden file `samen_core/test/fixtures/templates_golden/web_api_deploy/lib/acme/release.ex.golden` with `Acme` replaced by the app module and `acme` by `<app>`. It adds `account_create/1`, `account_password/1`, `demo_account/1`, `operator_create/1`, `member_add/1` and `account_connect/1` (step B27) next to `migrate/0`, and `kms_report/1`, `kms_accept_lost_keys/1` and `kms_reshred/1` (the key store commands of B21, run through the same boot and with the same refusal). Each takes the arguments of its mix task as a list of strings and goes through `Samen.Identity.AccountBoot.run_command!/4`: a one-off `bin/<app> eval` starts the repo and the key store (`start!/3`; no endpoint, no job queues), runs the same `Samen.Identity.AccountCommand` function as the task, and ends the VM with the command's exit code when it is not 0; called any other way (`remote`, `rpc`) it prints a refusal and raises, and the node keeps running.
 3. `docs/runbooks/deploy.md`: copy it from a freshly generated app.
 
 What the person runs, on the packaged release, with the production variables of the runbook set (`DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`, the mail setting and `SAMEN_KMS_KEY_DIR` naming a directory owned by the user the app runs as, mode `0700`; `eval` evaluates `config/runtime.exs`, so all of them are needed), and the `:aud_event_app_role` of the runbook's Operator TODO 3 set in `config/prod.exs` before `mix release` builds the release (it is compile-time config; the first migration needs it). For a new deployment with no vaulted data, once:
@@ -985,7 +993,7 @@ When a key is gone for good, the key store commands of B21 run from the same bin
 
 A new password for an account, and the demo account (a normal owner account: remove it or change its password before real use): `bin/<app> eval '<App>.Release.account_password(["grace@example.com"])'` and `bin/<app> eval '<App>.Release.demo_account([])'`. Each prints a generated password once to standard output; the person signs in on the normal sign-in page. Run again for the same address, `operator_create` says the address is already an operator (exit code 0) and `account_create` says the address already has an account (exit code 1); nothing is written either time. With `SAMEN_KMS_KEY_DIR` unset or unusable a command exits non-zero, names the variable and writes nothing. The password of `account_create` and `operator_create` can be given on standard input: `printf '%s\n' "$PASSWORD" | bin/<app> eval '<App>.Release.account_create(["grace@example.com", "--password-stdin"])'`.
 
-Find it: `rg -n 'FileBacked|AwsKmsDynamo' config/runtime.exs` and `rg -n 'def (account_create|account_password|demo_account|operator_create|member_add)' lib/<app>/release.ex`
+Find it: `rg -n 'FileBacked|AwsKmsDynamo' config/runtime.exs` and `rg -n 'def (account_create|account_password|demo_account|operator_create|member_add|account_connect)' lib/<app>/release.ex`
 
 Why: a person who deploys the packaged release makes the first operator and the first account with one `bin/<app> eval` command each, without Mix and without mail, on the file-backed key store.
 If skipped: the release keeps the key store its `config/runtime.exs` selects, and has no account command.
@@ -1090,7 +1098,7 @@ If skipped: a call to `:open_account` that carries no operator id is refused wit
 
 ### B27. An app without sign-in: mount it, and give the people it has a password
 
-**Operator part.** The agent adds the routes and the config; the person makes the accounts on the deployment, after the new release has started, and connects each to the person's existing user.
+**Operator part.** The agent adds the routes and the config; the person gives each user a sign-in on the deployment, after the new release has started: a dry run, then the same line with `--apply`.
 
 **When this applies.** Your router has no `samen_auth_routes` (`rg -n 'samen_auth_routes' lib`), as an app generated at v0.1.0. Do it before step B13.
 
@@ -1112,29 +1120,28 @@ If skipped: a call to `:open_account` that carries no operator id is refused wit
    Primitives module, those two stay `<App>.Primitives`.
 3. Pass `labels: @current_org_labels` to the tenant mounts you have (step D3), and put the operator console behind the gate (step B20).
 
-The person, on the deployment, once the new release runs. The users of before have no password, and the account commands make a new user for
-an address. For each person:
+4. `lib/<app>/release.ex` needs `account_connect/1`, and the checkout `lib/mix/tasks/<app>.account.connect.ex`: copy both from a freshly
+   generated app (step A5), or from the golden files that steps B22 and B23 name, in the same directories.
 
-4. `bin/<app> eval '<App>.Release.member_add(["ada@example.com", "--org", "<organisation id>", "--role", "viewer"])'`. It prints a password once.
-   The role is only for the moment: an organisation that has an owner refuses a second one, and the next statement takes this membership away.
-5. Connect the password to the user the person had, with the abbrevs of your Identity mount in place of `uou`, `uom`. `<old>` is the id of
-   that user and `<new>` the id of the user the command made. The statement stops, and changes nothing, unless both are in the same organisation, the
-   new user has a password and the old one has none:
+The person, on the deployment, once the new release runs. The users of before have no password. `account_connect` gives one to the user the
+person already has, so the role, the history and the API keys stay. (`member_add` is for a person the organisation does not have yet: it makes
+a new user.) For each person:
 
-   ```sql
-   DO $$ DECLARE cred uuid; BEGIN
-     SELECT n.uou_credential_id INTO STRICT cred
-       FROM uou_user n JOIN uou_user o ON o.uou_org_id = n.uou_org_id
-      WHERE n.uou_id = '<new>' AND o.uou_id = '<old>'
-        AND n.uou_credential_id IS NOT NULL AND o.uou_credential_id IS NULL;
-     DELETE FROM uom_membership WHERE uom_user_id = '<new>';
-     UPDATE uou_user SET uou_credential_id = NULL WHERE uou_id = '<new>';
-     UPDATE uou_user SET uou_credential_id = cred WHERE uou_id = '<old>';
-   END $$;
+5. The dry run. It changes nothing and names the user it found, by id and role:
+
+   ```
+   bin/<app> eval '<App>.Release.account_connect(["ada@example.com", "--org", "<organisation id>"])'
    ```
 
-   The person signs in with the role and the history they had. The user the command made stays as a row without a password and without a
-   membership.
+   It refuses, and says why, unless exactly one user of the organisation has the address in the profile. When two have it, or when the
+   profile has no address, add `"--user", "<user id>"`. A user who has a sign-in, one with no active membership and an erased one are refused.
+   Then the same line with `--apply`. It prints a password once, and never the address:
+
+   ```
+   bin/<app> eval '<App>.Release.account_connect(["ada@example.com", "--org", "<organisation id>", "--apply"])'
+   ```
+
+   A person who has a user in a second organisation gets the same line with that organisation: the password stays the one they have.
 6. An organisation of before has no date for its first setup, so its owner meets the setup wizard. For organisations that are in use:
    `UPDATE uoo_org SET uoo_onboarded_at = now() WHERE uoo_onboarded_at IS NULL;`
 
@@ -1295,7 +1302,7 @@ Run the second after the CSAT table exists (C2). If a table holds a duplicate di
 column, and deletes nothing; fix the duplicates and run it again. A task that finds no table writes nothing.
 
 An app generated from 2026-11 on has the unique index of the API keys from its first migration, and the task writes nothing for it. Its
-name is another one there; step D34 says what to do before Identity moves.
+name is another one there, and step D34 takes it as it is.
 
 Why: the key lookup assumes one row per digest. If skipped: a duplicate digest makes the lookup error (a 503). If the CSAT
 migration runs before its table exists it fails with `relation "<abbrev>_csat_survey_token" does not exist`.
@@ -2436,9 +2443,8 @@ as they are. The examples are for an app whose own domain with Identity is `MyAp
    migrations as they are too. The scopes of your API keys keep the name they have.
 4. If you added an index, a trigger or a column to one of these tables yourself, declare it as in point 6 of step D33.
 
-   An app generated from 2026-11 on has the unique index of the API keys under another name, and the dry run lists that name as not expected and
-   `<api_key>_token_digest_uidx` as absent. Rename it in a migration of its own, with a timestamp before the one of point 5:
-   `execute("ALTER INDEX abe_api_key_abe_token_digest_index RENAME TO abe_api_key_token_digest_uidx")`.
+   The unique index of the API keys is `abe_api_key_token_digest_uidx`, or `abe_api_key_abe_token_digest_index` in an app generated from 2026-11 on.
+   The migration takes either as it is.
 5. Add a migration with the newest timestamp of the directory:
 
        defmodule MyApp.Repo.Migrations.SamenSchemaV3 do
@@ -2458,8 +2464,7 @@ as they are. The examples are for an app whose own domain with Identity is `MyAp
 6. `mix ecto.migrate`, `mix samen.catalog.dump`, then your tests and your gate.
 7. **On the deployment, the person** runs, from the new release and against the production database, `mix samen.schema.status`. It
    changes nothing, exits with an error when the migration would refuse, and lists what step D33 describes in point 8. A line for
-   `<api_key>_token_digest_uidx` or for the `inserted_at` of the auth tokens means that step C6 or C12, or the rename of point 4, has not run
-   there.
+   `<api_key>_token_digest_uidx` or for the `inserted_at` of the auth tokens means that step C6 or C12 has not run there.
 8. Then the person migrates, and starts the new release after it. The release before runs on the moved tables, so nothing has to stop
    and nobody is signed out. Writes to one table wait while its lookup index is built; the migration waits five seconds for a lock and
    then fails with nothing changed.
@@ -3196,7 +3201,6 @@ Find it: `rg -n 'actor: %\{|role: nil|create_checked|EmailEvent|new_version|Mail
 
 Why: a role in the organisation is what lets a person read its records. If skipped: the calls above are refused at run time. (CHANGELOG:
 "Changed: who may read the framework's own records")
-
 ### D57. Workflows in an app that has none
 
 **Operator part.** The agent runs the generator and tests the migration in development; the person decides whether the app gets workflows and applies the migration to the production database before the new release starts.
@@ -3253,6 +3257,151 @@ until this release is back.
 Find it: `rg -n '"escalate"|:escalate|fired for' lib test priv`
 
 **Check.** `mix samen.automation.convert` prints no line that begins with `escalation`, and the page of a run that waits shows its time.
+
+### D60. Marketing emails: a link to unsubscribe, verified senders, one way to send
+
+**Operator part.** The agent mounts the route, writes the config and changes the calls and tests; the person has the senders verified with the mail provider and says which organization uses which, lets the queue run empty before the new release starts, and opens a link on the running deployment.
+
+**When this applies.** Your app mounts the Marketing scope: `rg -n 'use Samen.Scopes.Marketing' lib`. Do D46 first.
+
+1. Mount the page that the link in an email opens, in a scope of your router without a pipeline: a mail program posts there without a session.
+
+       scope "/" do
+         samen_unsubscribe_routes(MyApp.Marketing)
+       end
+
+   Name its path in `config/config.exs`, with the prefix of the scope if it has one:
+
+       config :samen_core, Samen.Marketing.Unsubscribe, paths: %{MyApp.Marketing => "/unsubscribe"}
+
+   The address before it is the one of the sign-in emails, `config :samen_core, Samen.Delivery.AuthMailer, base_url: "https://" <> host` (B16).
+   It has to be `https`. Without the path or the address no marketing email leaves, and a campaign says so.
+2. The mail provider has to put headers into an email. `samen_postmark`, `samen_resend` and `samen_ses` do. An adapter of your own sends
+   `config[:headers]`, a list of `{name, value}`, and `config[:from]` when it is there, and says so:
+
+       def capabilities, do: [:headers]
+
+3. A template with a `from_address` is sent from that address when it is the provider's own `from`, or when you list it for the organization:
+
+       config :samen_core, Samen.Delivery.Senders,
+         verified: %{"<org id>" => ["news@acme.example", "@letters.acme.example"]}
+
+   An entry is an address or a domain with `@` before it. The person lists only what the mail provider has verified and what belongs to that
+   organization; the addresses in use: `SELECT DISTINCT xxx_org_id, xxx_from_address FROM xxx_template` with the names of your `Template` table.
+   With any other address a campaign stops and says so. A template without one uses the provider's.
+4. A template may say where the link stands: `{{unsubscribe_url}}` in its text or HTML. Without it the link is added at the end.
+5. `Samen.Scopes.Marketing.SendWorker` sends a row that exists, once, and needs the name of the Marketing domain in its job. Code of yours that makes
+   such a job calls `SendWorker.queue(send, org_id)` in the transaction that creates the row; code that calls
+   `Samen.Web.Marketing.Reads.enqueue_send/3` has nothing to change and handles one more answer, `{:error, :not_queued}`. The settings
+   `:marketing_send_module` and `:marketing_repo` are not read any more. A test that runs the worker expects `{:cancel, reason}` for an email that is
+   refused or failed: it is not tried again, because an error may have been an accepted email.
+   Find them: `rg -n 'SendWorker|marketing_send_module|marketing_repo' lib config test`
+6. Before the new release starts, the person stops new single emails and lets the queue run empty. This counts what is left:
+
+       SELECT count(*) FROM oban_jobs WHERE worker = 'Samen.Scopes.Marketing.SendWorker' AND state NOT IN ('completed', 'cancelled', 'discarded');
+
+   A job of the earlier release that is still there is cancelled and sends nothing; its row stays queued.
+   Before going back to the earlier release, do the same: stop new single emails and go back when the count is 0. The earlier release sends whatever
+   job it finds and does not look at the row, so a job that is left could send its email again.
+
+**Check.** The person sends a campaign to an address of their own and opens the link in the email: the page asks, and nothing has changed yet. The
+button unsubscribes: the subscriber is `unsubscribed` and on the suppression list, and a second campaign counts the person as refused.
+
+Why: people stop these emails with one click, in the email or in their mail program, and mail providers ask bulk senders for it (RFC 8058). If
+skipped: campaigns stop with the reason that the page to unsubscribe is not set up. (CHANGELOG: "Added: a marketing email has a link to unsubscribe")
+
+### D61. Emails of a sequence: sent at most once, to a contact, with a link to unsubscribe
+
+**Operator part.** The agent writes the migration, names the contacts, mounts the route and changes the calls and tests; the person applies the migration to the production database before the new release starts, and afterwards decides about the enrollments that wait.
+
+**When this applies.** Your app mounts the Outreach scope: `rg -n 'use Samen.Scopes.Outreach' lib`. Do steps 2 and 3 of D60 as well: they are about the mail provider and hold for these emails too.
+
+1. Name the resource of the people the emails go to, the CRM's `Person`, in the module that mounts the scope:
+
+       use Samen.Scopes.Outreach,
+         contact: MyApp.Crm.Person,
+         ...
+
+   The email goes to the first address in its field `emails` at the moment of sending. An adapter of your own that looked the address up by itself
+   gets it from `config[:resolve_recipient]`, as for every other email.
+2. Add two columns and an index to the emails of the sequences:
+
+       defmodule MyApp.Repo.Migrations.SequenceEmailClaim do
+         use Samen.Migration
+
+         def up, do: Samen.Sequences.Migration.add_claim(__MODULE__, MyApp.Outreach)
+         def down, do: Samen.Sequences.Migration.remove_claim(MyApp.Outreach)
+       end
+
+   It changes no stored row, and the earlier release runs on with the columns there. The person applies it before the new release starts.
+3. Mount the page to unsubscribe for this scope too, under a path of its own, in a scope of your router without a pipeline, and name the path:
+
+       samen_unsubscribe_routes(MyApp.Outreach, path: "/unsubscribe/contact")
+
+       config :samen_core, Samen.Marketing.Unsubscribe,
+         paths: %{MyApp.Marketing => "/unsubscribe", MyApp.Outreach => "/unsubscribe/contact"}
+
+4. Of `config :samen_core, Samen.Sequences.SendWorker` keep `step_send_resource` for the jobs of the earlier release, and `adapter` with `adapter_config`
+   when the app has no `:delivery_provider`. `sequence_resource` and `enrollment_resource` are not read any more.
+5. The action `:mark` of `StepSend` is gone; only the worker says how an email ended. An email that failed is not tried again. Code of yours that read
+   `status == :failed` as "will be retried" reads it as "not known whether it arrived". There is one more state, `:handed_to_provider`.
+   Find them: `rg -n 'StepSend|Sequences\.(SendWorker|resolve_outcome|reload)' lib config test`
+6. After the deploy, an enrollment whose current email the earlier release had marked as failed waits for a decision when it comes up. The person
+   opens `/crm/sequences` and chooses for each one that "Needs a decision": go on without the email, or send it again.
+
+A way back: leave the two columns in place. The earlier release does not send an email that was being sent at that moment; after the next deploy of this
+release it waits for a decision.
+
+**Check.** The person enrolls a contact with an address of their own into a sequence with two steps. The email arrives once and has a link; the button on its
+page ends the enrollment, and the second email does not come.
+
+Why: a contact gets each email once, can stop them with one click, and an email nobody can account for is shown instead of repeated. If skipped:
+no email of a sequence leaves: without `contact:` or the page every step is blocked, with the reason on `/crm/sequences`; without the migration the
+new release cannot read its emails. (CHANGELOG: "Changed: an email of a sequence is sent at most once")
+### D62. Sequences become workflows
+
+**Operator part.** The agent writes the migration, adds the queue and changes the calls and tests; the person applies the migration to the production database before the new release starts, and converts the sequences when no server runs the earlier release any more.
+
+**When this applies.** Your app mounts the Outreach scope: `rg -n 'use Samen.Scopes.Outreach' lib`. An app without it skips the whole step, also when it has workflows. Do D61 first. Steps 3 to 5 need the Automation
+scope (D57) as well; without it the sequences go on as they are, and only steps 1 and 2 are needed.
+
+1. Add the columns that let an email belong to a run of a workflow, and a sequence name its workflow:
+
+       defmodule MyApp.Repo.Migrations.SequenceRuns do
+         use Samen.Migration
+
+         def up, do: Samen.Sequences.Migration.add_runs(__MODULE__, MyApp.Outreach)
+         def down, do: Samen.Sequences.Migration.remove_runs(MyApp.Outreach)
+       end
+
+   It changes no stored row, and the earlier release runs on with the columns there. The person applies it before the new release starts. The way down is
+   refused by the database once a run has an email.
+2. `:resume` takes a paused enrollment only. Code of yours that resumed a stopped one enrolls the contact again instead:
+   `rg -n ':resume' lib test`. `StepSend.enrollment_id` can be empty now, for an email of a run.
+3. An app that starts Oban with `Samen.Jobs.install_defaults/1` has the new queue `automation_emails`. If you list your queues yourself, or turn off some of the
+   defaults, add it: `automation_emails: 3`. A test that drains `:automation_steps` drains `:automation_emails` too, when its workflows send emails.
+   The module that mounts Outreach has to be among `config :samen_core, :host_domains`, and `config :samen_core, Samen.Identity.ActiveMember` has to name your membership
+   resource: the owner of each workflow is looked up there.
+4. **Operator step.** When every server runs the new release, look at what the command would do, and then let it:
+
+       mix samen.sequences.convert --domain MyApp.Outreach
+       mix samen.sequences.convert --domain MyApp.Outreach --apply
+
+   On a release without Mix call `Samen.Sequences.Convert.dry_run/1` and `apply/1`. Each sequence is one line: what becomes of it, how many enrollments are open, and the owner of its workflow, the
+   longest-standing active owner of the organization. One that stays as it is has its reason there; the command can be run again. The workflow of a sequence is open to members, as the
+   sequence was. Enrollments are not converted.
+5. The last line counts the enrollments that are open. The sequence finishes them, and those contacts can be enrolled in the workflow when it has. Run the command again from
+   time to time until it says 0: a later release removes the sequence engine and will not start its migration before.
+
+A way back: leave the columns in place, and pause every workflow that sends emails before the earlier release starts (`/automation`). Their runs are held; the earlier release
+sends nothing for them. Start the workflows again when the new release is back, and each run goes on where it stood. Without the pause nothing is sent either, but the earlier release logs an error for
+each run that comes due, a contact enrolled in the workflow meanwhile gets no run, and the runs go on later. Do not enroll contacts in a converted sequence on the earlier
+release: it does not know the workflow, and the sequence would send them its own emails.
+
+**Check.** The person enrolls a contact with an address of their own in a converted sequence, on `/crm/sequences`. The email arrives once, and the page of the run says "Delivered".
+
+Why: what a sequence can do is what every workflow can do, on one page and with one history. If skipped: without the migration the new release cannot read its sequences or their
+emails; without the queue a run with an email never starts; without the conversion the sequences go on as before. (CHANGELOG: "Added: a workflow sends emails and waits for a reply, and sequences become workflows")
 
 ### D70. The framework describes more of its tables
 
@@ -3606,6 +3755,14 @@ D55 (events) comes from the build, not from the upgrade test: `samen_core/test/a
 D56 (who reads, and who sends) comes from the build, not from the upgrade test: `samen_core/test/suite_read_rights_test.exs`, `samen_web/test/samen/web/suite_read_rights_pages_test.exs` and the behaviour tests of demo. No upgraded app was run through it.
 
 D58 (escalations) comes from the build, not from the upgrade test: `samen_core/test/automation/escalation_steps_test.exs` stores a workflow as the release before did, converts it, runs it and reads it with that release's own reader.
+
+D60 (unsubscribing, senders, one way to send) comes from the build, not from the upgrade test: `samen_core/test/marketing/`, `samen_core/test/delivery/senders_test.exs`, `samen_web/test/samen/web/unsubscribe_page_test.exs`, and the route test of driftwood and pawchart. The requests to Postmark, Resend and SES are checked up to the transport; no email left through a real provider, and no upgraded app was run through it.
+
+D61 (the emails of a sequence) comes from the build, not from the upgrade test: `samen_core/test/crm/sequence_claim_test.exs`, `samen_core/test/crm/sequence_migration_test.exs` and `samen_web/test/samen/web/crm_sequences_test.exs`. The way back was tried with the code of the release before the claim: it sends nothing for an email in the state `:handed_to_provider`. No email left through a real provider, and no upgraded app was run through it.
+
+
+
+D62 (sequences become workflows) comes from the build as well: `samen_core/test/automation/emails_test.exs`, `samen_core/test/crm/sequence_migration_test.exs` and `samen_web/test/samen/web/sequence_workflow_test.exs`. The way back was tried with the code of the release before, on one database: it sent nothing and moved no run, and after a pause and a new start every run finished with each email once. Two releases on one database were tried by killing their processes at random while enrollments and runs were sending; after more than 50 kills in 150 seconds no contact had got an email twice, every enrollment had ended or was paused for a person, and every run had ended or was asking a person about an email whose fate nobody knows. The older of the two was a build with the claim of D61; the worker of the release before that claim can repeat an email by itself when it is killed.
 
 D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries became shorter by 402, 536 and 490. The rehearsal compiles both apps with it.
 

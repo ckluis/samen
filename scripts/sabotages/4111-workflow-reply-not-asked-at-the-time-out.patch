@@ -1,0 +1,19 @@
+# SABOTAGE: a reply nobody told the run about is not looked up when its time is up
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/emails_test.exs
+# MUST_FAIL: is found when the time is up, though nobody told the run
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index bd2f9344..c2425709 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -187,7 +187,7 @@ defmodule Samen.Automation.Engine do
+ 
+   # The mailbox tells of a reply when it reads it (`Emails.reply_came/2`). When the time is up it is asked once more.
+   defp outcome_of_wait(%{"config" => %{"event" => "replied"}}, run_row) do
+-    with {:ok, replied?} <- Emails.replied?(run_row), do: {:ok, if(replied?, do: {"done", :event}, else: {"timeout", :clock})}
++    with {:ok, replied?} <- Emails.replied?(run_row), do: {:ok, if(replied? and false, do: {"done", :event}, else: {"timeout", :clock})}
+   end
+ 
+   # A step that also waits for somebody or something says where to go when its time is up; a plain wait is done.

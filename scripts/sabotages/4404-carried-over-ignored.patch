@@ -1,0 +1,20 @@
+# SABOTAGE: an app cannot keep the name of a table it has already
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_framework_test.exs
+# MUST_FAIL: the default of a suite, or an abbrev kept for a later release, unless the app has the table already
+diff --git a/samen_core/lib/samen/abbrev/framework.ex b/samen_core/lib/samen/abbrev/framework.ex
+index e95e870d..b4e20f11 100644
+--- a/samen_core/lib/samen/abbrev/framework.ex
++++ b/samen_core/lib/samen/abbrev/framework.ex
+@@ -49,8 +49,7 @@ defmodule Samen.Abbrev.Framework do
+         "abbrev #{inspect(abbrev)} is a prefix of the framework's own tables (#{kernel}), not #{owner}'s to reserve. " <>
+           "Pick a new, unused abbrev."
+ 
+-      opts[:carried_over] ->
+-        nil
++
+ 
+       suite ->
+         "abbrev #{inspect(abbrev)} is reserved for the framework's resource #{suite}, not #{owner}. " <> hint()

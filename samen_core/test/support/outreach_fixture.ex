@@ -14,5 +14,6 @@ defmodule SamenCore.Support.OutreachFixture do
     otp_app: :samen_core,
     repo: SamenCore.TestRepo,
     namespace: SamenCore.Support.OutreachFixture,
+    contact: SamenCore.Support.CrmScopeFixture.Person,
     abbrevs: %{sequence: "sos", enrollment: "soe", step_send: "sso"}
 end

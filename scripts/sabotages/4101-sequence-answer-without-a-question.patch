@@ -1,0 +1,19 @@
+# SABOTAGE: a paused enrollment without an undecided email can be answered
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_claim_test.exs
+# MUST_FAIL: only where there is something to decide, and not as a viewer or from another organization
+diff --git a/samen_core/lib/samen/sequences/answer.ex b/samen_core/lib/samen/sequences/answer.ex
+index 118a6ecf..a05381d0 100644
+--- a/samen_core/lib/samen/sequences/answer.ex
++++ b/samen_core/lib/samen/sequences/answer.ex
+@@ -24,7 +24,7 @@ defmodule Samen.Sequences.Answer do
+            # the answer is about the step the person saw
+            true <- seen.status == :paused and seen.current_step == enrollment.current_step,
+            {:ok, rows} <- Sequences.step_sends(mount.step_send, enrollment),
+-           true <- Sequences.undecided?(rows),
++           _ <- Sequences.undecided?(rows),
+            {:ok, attrs} <- answer(opts[:answer], mount, enrollment) do
+         Ash.Changeset.force_change_attributes(changeset, Map.put(attrs, :paused_reason, nil))
+       else

@@ -134,6 +134,11 @@ defmodule PawChartWeb.Router do
     plug(Samen.Web.AuthGate, otp_app: :pawchart)
   end
 
+  # The page behind the link to unsubscribe in a marketing email (ADR-014 §7). No pipeline: a mail program posts here without a session.
+  scope "/" do
+    samen_unsubscribe_routes(PawChart.Marketing)
+  end
+
   scope "/", PawChartWeb do
     pipe_through(:browser)
 

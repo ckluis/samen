@@ -65,8 +65,11 @@ def statements():
     guide = lib.the_guide()
     sql = lib.statement(guide, "D26", "UPDATE pii_vault", {"abc_widget": "ldr_record", "abc_id": "ldr_id"})
     assert "FROM ldr_record" in sql and "abc_" not in sql
-    sql = lib.statement(guide, "B27", "DO $$", {"uou": "lou", "uom": "lom", "<old>": "O", "<new>": "N"})
-    assert sql.endswith("END $$") and "uo" not in sql and "INTO STRICT" in sql
+    dry, apply = lib.release_lines(guide, "B27", "account_connect", {"ada@example.com": "x@example.test", "<organisation id>": "ORG"})
+    assert dry == '["x@example.test", "--org", "ORG"]', "the first line of B27 is the dry run"
+    assert apply == '["x@example.test", "--org", "ORG", "--apply"]'
+    assert refuses(lambda: lib.release_lines(guide, "B27", "member_add", {}), "no line that runs member_add")
+    assert refuses(lambda: lib.release_lines(guide, "B27", "account_connect", {"another@name": "x"}), "is not there")
     assert refuses(lambda: lib.statement(guide.replace("UPDATE pii_vault", "UPDATE vault"), "D26", "UPDATE pii_vault", {}), "no statement")
     assert refuses(lambda: lib.statement(guide, "D26", "UPDATE pii_vault", {"another_name": "x"}), "is not there")
 

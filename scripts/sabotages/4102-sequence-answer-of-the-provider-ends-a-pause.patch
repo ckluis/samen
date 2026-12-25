@@ -1,0 +1,18 @@
+# SABOTAGE: an accepted email starts an enrollment again that a person paused
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_claim_test.exs
+# MUST_FAIL: keeps the enrollment paused or stopped when a person did that
+diff --git a/samen_core/lib/samen/sequences.ex b/samen_core/lib/samen/sequences.ex
+index 0e702257..668a0b56 100644
+--- a/samen_core/lib/samen/sequences.ex
++++ b/samen_core/lib/samen/sequences.ex
+@@ -279,7 +279,6 @@ defmodule Samen.Sequences do
+     cond do
+       enrollment.status == :stopped -> %{current_step: next}
+       is_nil(step) -> %{current_step: next, status: :completed, paused_reason: nil, next_send_at: nil, completed_at: now()}
+-      enrollment.status == :paused -> %{current_step: next}
+       true -> %{current_step: next, status: :active, next_send_at: in_future(Map.get(step, "delay_hours", 0), :hours)}
+     end
+   end

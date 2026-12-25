@@ -30,6 +30,11 @@ defmodule Samen.Schema.SuiteMove do
       config :samen_core, :schema_extras, %{"mfl_file" => ["mfl_file_search_gin_idx", "mfl_file_search_vector_trg"]}
 
   A declared one is listed and left alone. A unique index, and a column the framework's inserts would have to fill, stay refused.
+
+  ## An index under another name
+
+  A step can say that deployed apps have one of its indexes under a second name (`also:`). The index is then taken as it is, with that
+  name, when everything else of its definition is what the shape says.
   """
 
   alias Samen.Schema.{Adopt, Ctx, Rollback, Version}
@@ -37,8 +42,20 @@ defmodule Samen.Schema.SuiteMove do
 
   @type suites :: keyword(module())
 
-  @typedoc "One index of a step, by role: `late?` says that the step may build it on a table that lacks it."
-  @type index :: %{role: atom(), name: String.t(), columns: [String.t()], unique?: boolean(), where: String.t() | nil, late?: boolean()}
+  @typedoc """
+  One index of a step, by role: `late?` says that the step may build it on a table that lacks it, `other_name` is a name under which
+  a deployed app may have it too.
+  """
+  @type index :: %{
+          role: atom(),
+          table: String.t(),
+          name: String.t(),
+          other_name: String.t() | nil,
+          columns: [String.t()],
+          unique?: boolean(),
+          where: String.t() | nil,
+          late?: boolean()
+        }
 
   @row_limit 1_000_000
   @listed_duplicates 20
@@ -122,7 +139,24 @@ defmodule Samen.Schema.SuiteMove do
   end
 
   defp with_names(ctx, group, entry, step) do
-    %{ctx | snapshot: render(step.shape(group), entry.prefixes), extras: Application.get_env(:samen_core, :schema_extras, %{})}
+    shape = step.shape(group) |> render(entry.prefixes) |> with_other_names(ctx, for(index <- step.indexes(group), index.other_name, do: render_index(index, entry.prefixes)))
+    %{ctx | snapshot: shape, extras: Application.get_env(:samen_core, :schema_extras, %{})}
+  end
+
+  # the shape as this database names it: an index the table has under its other name, and not under its own, is expected there
+  defp with_other_names(shape, ctx, indexes) do
+    Enum.reduce(indexes, shape, fn %{table: table, name: name, other_name: other}, shape ->
+      %{rows: found} = ctx.repo.query!("SELECT indexname::text FROM pg_indexes WHERE schemaname = current_schema() AND tablename = $1 AND indexname IN ($2, $3)", [table, name, other])
+
+      if found == [[other]] do
+        update_in(shape, [table, "indexes"], fn indexes ->
+          {definition, rest} = Map.pop!(indexes, name)
+          Map.put(rest, other, String.replace(definition, name, other))
+        end)
+      else
+        shape
+      end
+    end)
   end
 
   # the shape without some of the lookup indexes: what the older migrations of an app built
@@ -226,7 +260,7 @@ defmodule Samen.Schema.SuiteMove do
   # ---------------------------------------------------------------------------
   # Indexes
 
-  @doc "The indexes a step declares as `{role, columns, the end of the index name, options}`, by role. `late: true`: see `t:index/0`."
+  @doc "The indexes a step declares as `{role, columns, the end of the index name, options}`, by role. `late: true`, `also: suffix`: see `t:index/0`."
   @spec index_list([{atom(), [String.t()], String.t(), keyword()}]) :: [index()]
   def index_list(declared) do
     for {role, columns, suffix, opts} <- declared do
@@ -236,6 +270,7 @@ defmodule Samen.Schema.SuiteMove do
         role: role,
         table: table,
         name: "#{table}_#{suffix}",
+        other_name: opts[:also] && "#{table}_#{opts[:also]}",
         columns: Enum.map(columns, &"{#{role}}_#{&1}"),
         unique?: Keyword.get(opts, :unique, false),
         where: opts[:where],
@@ -246,7 +281,7 @@ defmodule Samen.Schema.SuiteMove do
 
   defp render_index(index, prefixes) do
     index
-    |> Map.take([:name, :columns, :where, :table])
+    |> Map.take([:name, :other_name, :columns, :where, :table])
     |> render(prefixes)
     |> then(&Map.merge(index, &1))
   end

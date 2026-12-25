@@ -102,6 +102,7 @@ tampered_body = Jason.encode!(tampered_envelope)
     from: "sender@example.test",
     # Fixture-only DI (§7.2): keeps deliver/2 fully hermetic (no network)
     # while proving the REAL request/response handling path.
+    subject: "Subject", text_body: "Text",
     resolve_recipient: fn _message -> {:ok, "recipient@example.test"} end,
     transport: fn _request ->
       {:ok, %{status: 200, body: %{"MessageId" => "fixture-deliver-msg-id-123"}}}
@@ -145,7 +146,8 @@ tampered_body = Jason.encode!(tampered_envelope)
         secret_access_key: "fixture-secret",
         region: "us-east-1",
         from: "sender@example.test",
-        resolve_recipient: fn _message -> {:ok, "recipient@example.test"} end,
+        subject: "Subject", text_body: "Text",
+    resolve_recipient: fn _message -> {:ok, "recipient@example.test"} end,
         transport: capture
       }
     end,

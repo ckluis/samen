@@ -1,0 +1,19 @@
+# SABOTAGE: Without --apply the command connects the sign-in
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/auth/account_connect_test.exs
+# MUST_FAIL: a dry run names the user and changes nothing; with --apply the person signs in as that user
+diff --git a/samen_core/lib/samen/identity/account_command.ex b/samen_core/lib/samen/identity/account_command.ex
+index c2ed7c2d..e5d813af 100644
+--- a/samen_core/lib/samen/identity/account_command.ex
++++ b/samen_core/lib/samen/identity/account_command.ex
+@@ -390,7 +390,7 @@ defmodule Samen.Identity.AccountCommand do
+          {:ok, org} <- find_org(mods, parsed[:org]),
+          opts = Keyword.put(opts, :user_id, user_id),
+          {:ok, found} <- AccountConnect.find(email, org.id, mods, opts) do
+-      if parsed[:apply], do: connect(email, org, found, parsed, mods, io, opts), else: connect_dry_run(org, found, io)
++      if parsed[:apply] != 1, do: connect(email, org, found, parsed, mods, io, opts), else: connect_dry_run(org, found, io)
+     else
+       {:error, :already_connected} ->
+         io.out.("that address already signs in as that user; nothing was changed")

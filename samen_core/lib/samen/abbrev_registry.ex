@@ -447,7 +447,9 @@ defmodule Samen.AbbrevRegistry do
     * `abbrev` is registered to a **different** owner in **ANY OTHER host's namespace**
       (T123 — the accidental cross-host collision that broke the T47 build). This last
       check is **refused by default** and opted out of, deliberately, via
-      `allow_cross_host_reuse: true` (see below).
+      `allow_cross_host_reuse: true` (see below);
+    * `abbrev` is one of the **framework's** (`Samen.Abbrev.Framework.refusal/3`) and `owner` does not hold it already;
+      `carried_over: true` states that the app has the table already.
 
   Returns `:ok` when the abbrev is unowned, or already owned by exactly this owner in ANY
   host (idempotent re-reservation — own-host OR cross-host same-owner).
@@ -483,6 +485,7 @@ defmodule Samen.AbbrevRegistry do
     host_ns = Map.get(hosts, host, %{})
     allow_cross_host_reuse? = Keyword.get(opts, :allow_cross_host_reuse, false)
     cross_host = cross_host_conflict(hosts, host, abbrev, owner)
+    framework_refusal = if not held?(global, hosts, abbrev, owner), do: Samen.Abbrev.Framework.refusal(abbrev, owner, opts)
 
     cond do
       not valid_shape?(abbrev) ->
@@ -520,10 +523,16 @@ defmodule Samen.AbbrevRegistry do
            "opt in explicitly with `allow_cross_host_reuse: true` (that reuse then trips the " <>
            "ADR-025 tripwire — the signal to implement the verifier host-partition)."}
 
+      framework_refusal != nil ->
+        {:error, framework_refusal}
+
       true ->
         :ok
     end
   end
+
+  # whether `owner` has `abbrev` in this registry already: a row stays valid whatever the framework's lists say later
+  defp held?(global, hosts, abbrev, owner), do: Enum.any?([global | Map.values(hosts)], &(Map.get(&1, abbrev) == owner))
 
   # The first {other_host, other_owner} in ANY host namespace OTHER than `host` that owns
   # `abbrev` for a module that is NOT `owner` — i.e. an accidental cross-host collision

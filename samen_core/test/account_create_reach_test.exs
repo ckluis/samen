@@ -39,6 +39,7 @@ defmodule Samen.AccountCreateReachTest do
     samen_core/priv/templates/demo_account_task_ex.eex
     samen_core/priv/templates/account_password_task_ex.eex
     samen_core/priv/templates/member_add_task_ex.eex
+    samen_core/priv/templates/account_connect_task_ex.eex
     samen_core/priv/templates/operator_create_task_ex.eex
   )
   @kms_command_files ~w(
@@ -67,6 +68,7 @@ defmodule Samen.AccountCreateReachTest do
   @kms_named_in ~w(samen_core/lib/samen/gen/templates.ex samen_core/priv/templates/deploy_runbook.eex)
   @allowed %{
     "AccountCreate" => ~w(samen_core/lib/samen/identity/account_create.ex samen_core/lib/samen/identity/account_command.ex),
+    "AccountConnect" => ~w(samen_core/lib/samen/identity/account_connect.ex samen_core/lib/samen/identity/account_command.ex),
     "AccountCommand" => ["samen_core/lib/samen/identity/account_command.ex" | @command_files],
     "change_password" => ~w(samen_core/lib/samen/identity/reset.ex samen_core/lib/samen/identity/account_command.ex),
     # the two halves of the password change an accepted invitation ends in (`Samen.Identity.Invite`, a core module the
@@ -75,13 +77,19 @@ defmodule Samen.AccountCreateReachTest do
     "member_add" =>
       ~w(samen_core/lib/samen/identity/account_command.ex samen_core/priv/templates/member_add_task_ex.eex samen_core/priv/templates/release_ex.eex
          samen_core/priv/templates/deploy_runbook.eex),
+    "account_connect" =>
+      ~w(samen_core/lib/samen/identity/account_command.ex samen_core/priv/templates/account_connect_task_ex.eex samen_core/lib/samen/gen/templates.ex
+         samen_core/priv/templates/release_ex.eex samen_core/priv/templates/deploy_runbook.eex),
     # a removal of a member and a change of one's own password hold the lock a join and a proof take, and write no join
     "lock_claim" =>
       ~w(samen_core/lib/samen/identity/confirm.ex samen_core/lib/samen/identity/invite.ex samen_core/lib/samen/identity/account_create.ex
-         samen_core/lib/samen/identity/members.ex samen_core/lib/samen/identity/reauth.ex),
+         samen_core/lib/samen/identity/account_connect.ex samen_core/lib/samen/identity/members.ex samen_core/lib/samen/identity/reauth.ex),
     "create_records" => ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_create.ex),
-    "existing_credential_id" => ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_create.ex),
-    "address_taken?" => ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_create.ex),
+    "create_credential" => ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_connect.ex),
+    "existing_credential_id" =>
+      ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_create.ex samen_core/lib/samen/identity/account_connect.ex),
+    "address_taken?" =>
+      ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_create.ex samen_core/lib/samen/identity/account_connect.ex),
     "Reconcile" => @kms_command_files,
     # the generator names the task files it emits (`<app>.kms.accept_lost_keys.ex`), and the deploy runbook quotes the
     # commands as prose; neither calls them
@@ -101,12 +109,15 @@ defmodule Samen.AccountCreateReachTest do
 
   @tokens %{
     "AccountCreate" => ~r/\bAccountCreate\b/,
+    "AccountConnect" => ~r/\bAccountConnect\b/,
+    "account_connect" => ~r/\baccount_connect\b/,
     "AccountCommand" => ~r/\bAccountCommand\b/,
     "change_password" => ~r/\bchange_password\b/,
     "change_password_halves" => ~r/\b(?:change_password_in_transaction|finish_change_password)\b/,
     "member_add" => ~r/\bmember_add\b/,
     "lock_claim" => ~r/\block_claim\b/,
     "create_records" => ~r/\bcreate_records\b/,
+    "create_credential" => ~r/\bcreate_credential\b/,
     "existing_credential_id" => ~r/\bexisting_credential_id\b/,
     "address_taken?" => ~r/\baddress_taken\?/,
     "Reconcile" => ~r/\bReconcile\b/,
@@ -199,6 +210,10 @@ defmodule Samen.AccountCreateReachTest do
     "operator command call" => "Samen.Identity.AccountCommand.operator_create(a, m, io, opts)",
     "member command call" => "Samen.Identity.AccountCommand.member_add(a, m, io, opts)",
     "member_add capture" => "f = &Cmd.member_add/4",
+    "connect call" => "Samen.Identity.AccountConnect.connect(email, org_id, pw, mods)",
+    "connect alias" => "alias Samen.Identity.{AccountConnect, Reset}",
+    "account_connect capture" => "f = &Cmd.account_connect/4",
+    "create_credential call" => "Register.create_credential(m, b, h, s)",
     "the halves of the password change" => "Samen.Identity.Reset.change_password_in_transaction(m, id, pw)",
     "the notice half of the password change" => "Samen.Identity.Reset.finish_change_password(m, id, done)",
     "the claim lock" => "Samen.Identity.Confirm.lock_claim(m, id)",

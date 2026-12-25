@@ -5,10 +5,10 @@
 # TEST_FILES: test/automation/escalation_steps_test.exs
 # MUST_FAIL: of steps refuses an escalation; its wait and its notice are accepted, and authors are not offered the kind
 diff --git a/samen_core/lib/samen/automation/steps/validate.ex b/samen_core/lib/samen/automation/steps/validate.ex
-index 649a03fc..1375a50e 100644
+index 5c3caeec..c47f5d86 100644
 --- a/samen_core/lib/samen/automation/steps/validate.ex
 +++ b/samen_core/lib/samen/automation/steps/validate.ex
-@@ -259,7 +259,7 @@ defmodule Samen.Automation.Steps.Validate do
+@@ -275,7 +275,7 @@ defmodule Samen.Automation.Steps.Validate do
      each(steps, fn step ->
        cond do
          step["kind"] == "actions" and SavedCheck.refused(step["config"]["actions"], resource_key) != [] -> :action_refused
@@ -16,4 +16,4 @@ index 649a03fc..1375a50e 100644
 +        Steps.Unfold.escalates?(step) -> nil
          NonPiiPredicates.check_steps([step], resource_key) != :ok -> :field_not_eligible
          step["config"]["mode"] == "until" and not date?(step["config"]["attribute"], resource_key) -> :field_not_a_date
-         step["config"]["mode"] == "event" and not sends?(resource_key, step["config"]["event"]) -> :resource_sends_no_events
+         needs_mount?(step) and Emails.mount_of(resource_key) == nil -> :not_a_contact

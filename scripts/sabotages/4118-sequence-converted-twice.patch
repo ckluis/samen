@@ -1,0 +1,19 @@
+# SABOTAGE: the command makes a second workflow of a sequence that has one
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/sequence_workflow_test.exs
+# MUST_FAIL: makes one workflow of a sequence, which a member can enroll a contact in at once; a second time it makes none
+diff --git a/samen_core/lib/samen/sequences/convert.ex b/samen_core/lib/samen/sequences/convert.ex
+index 1a0cce29..63487e08 100644
+--- a/samen_core/lib/samen/sequences/convert.ex
++++ b/samen_core/lib/samen/sequences/convert.ex
+@@ -99,7 +99,7 @@ defmodule Samen.Sequences.Convert do
+   defp judge(mount, sequence) do
+     row = row(mount, sequence)
+ 
+-    with :ok <- if(sequence.workflow_id, do: :converted, else: :ok),
++    with :ok <- if(sequence.workflow_id == :none, do: :converted, else: :ok),
+          :ok <- possible(mount, sequence),
+          {:ok, owner_id} <- owner(sequence.org_id) do
+       %{row | owner_id: owner_id}

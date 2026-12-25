@@ -5,13 +5,13 @@
 # TEST_FILES: test/automation/event_waits_test.exs
 # MUST_FAIL: during the step before is not missed
 diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
-index 672af20f..28d6f695 100644
+index bd2f9344..a5220066 100644
 --- a/samen_core/lib/samen/automation/engine.ex
 +++ b/samen_core/lib/samen/automation/engine.ex
-@@ -440,7 +440,7 @@ defmodule Samen.Automation.Engine do
+@@ -521,7 +521,7 @@ defmodule Samen.Automation.Engine do
    defp waits(run_row, outcome, definition, args) do
      case Advance.target(run_row, outcome) do
-       {:ok, {:waiting, key}} -> definition |> step(key) |> Map.fetch!("config") |> wait(definition, args)
+       {:ok, {:waiting, key}} -> definition |> step(key) |> wait_at(definition, args)
 -      {:ok, {:running, key}} -> {:ok, if(before_event?(definition, key), do: record_of(definition, args), else: %{})}
 +      {:ok, {:running, key}} -> {:ok, if(before_event?(definition, key) and is_nil(run_row.id), do: record_of(definition, args), else: %{})}
        _ends -> {:ok, %{}}

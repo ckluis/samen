@@ -1,0 +1,19 @@
+# SABOTAGE: a run starts although the contact is still enrolled in the sequence
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/emails_test.exs
+# MUST_FAIL: starts no run until that ends
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index bd2f9344..a6b36728 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -420,7 +420,7 @@ defmodule Samen.Automation.Engine do
+   # A workflow whose runs can wait has one open run for each record, and not without limit.
+   defp one_of_its_record(definition, wf, args) do
+     if Steps.can_wait?(definition["steps"]) do
+-      with :ok <- Runs.room(wf.id, wf.org_id), :ok <- not_enrolled(definition, wf, args), do: {:ok, Runs.open_key(wf.id, args["record_id"])}
++      with :ok <- Runs.room(wf.id, wf.org_id), _ <- not_enrolled(definition, wf, args), do: {:ok, Runs.open_key(wf.id, args["record_id"])}
+     else
+       {:ok, nil}
+     end

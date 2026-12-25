@@ -48,7 +48,7 @@ The `%Samen.Delivery.Message{}` you receive is **token-only**: the recipient is 
 not plaintext. Do not expect an address on the struct.
 
 What the send carries arrives on the `config` map `deliver/2` is given: `Samen.Delivery.Chokepoint`
-merges the content of THIS send (`:subject`, `:text_body`, `:html_body`, `:action_link` and
+merges the content of THIS send (`:subject`, `:text_body`, `:html_body`, `:from`, `:headers`, `:action_link` and
 `:resolve_recipient`) onto the provider config, whichever way the provider was selected. Call
 `config.resolve_recipient.(message)` for the address: it answers `{:ok, address}` or `{:error, reason}`
 (for the mail of sign-up, "account exists", password reset and invitations it is the framework's own
@@ -56,7 +56,11 @@ resolver, `Samen.Identity.MailRecipient`: the address registered, read from the 
 revealed through the vault at that moment; an account none of whose profiles lists it receives no auth mail and each
 attempt leaves a warning for the operator, `{:error, :recipient_unresolved}`). Mail a person has
 not been sent content for (a subject and a text body) must not be mailed with placeholder text:
-`SamenPostmark.Provider` answers `{:error, :no_content}`.
+`samen_postmark`, `samen_resend` and `samen_ses` answer `{:error, :no_content}`.
+
+**Marketing emails need headers.** They carry `List-Unsubscribe` and `List-Unsubscribe-Post`, so they leave only through an adapter that sends
+`config[:headers]`, a list of `{name, value}`, and says so with `def capabilities, do: [:headers]`. `config[:from]` is the sender for this email: the
+provider's own, or the one a template names and `Samen.Delivery.Senders` lists as verified for the organization.
 
 ---
 
@@ -221,9 +225,9 @@ What is tested, and what is not:
   delivered with that token. The task refuses to run where the app configures a delivery provider.
 - Not tested: delivery to a real inbox. It needs your server token and a sender signature; send yourself a
   sign-up code after the first deploy.
-- `samen_resend` and `samen_ses` send plain text, with placeholder text for a send that has no subject or text body;
-  `samen_postmark` is the adapter for the mail above.
-- The marketing send worker, the notification email worker, the send-email automation action, the chat escalation and
+- `samen_resend` and `samen_ses` are checked up to the request they build; the generated `config/runtime.exs` and the mail of
+  sign-up above were run with `samen_postmark`.
+- The notification email worker, the send-email automation action, the chat escalation and
   the support reply handler hand the provider its configuration only. They mail through a provider once the app gives
   them content and a recipient resolver: `SamenPostmark.Provider` answers `{:error, :not_implemented}` when the config
   has no `:resolve_recipient`, and `{:error, :no_content}` when it has one but no subject and text body.

@@ -28,6 +28,11 @@ defmodule Samen.Identity.AccountCommand do
       owner` is accepted only when it is given explicitly and the organisation has no active owner (the one organisation
       nobody in the app can repair); an organisation that has an owner is refused.
 
+    * `account_connect/4` — `<email> --org <slug-or-id> [--user USER_ID] [--password-stdin] [--apply]`: the person of a user the
+      organisation already has can sign in, with the role and the history that user has (`Samen.Identity.AccountConnect`).
+      Without `--apply` it changes nothing and says which user it found. It refuses unless exactly one user of the
+      organisation has the address, or `--user` names one. No line it prints holds the address.
+
   The generated app's mix tasks parse nothing themselves: they call these with the app's identity mods and an `io`
   map (`:stdin`, a zero-arity function returning the password read from standard input, and `:out` / `:err`, one-line
   writers) and exit with the returned code. A password is never taken from an argument (arguments show in the process
@@ -44,7 +49,9 @@ defmodule Samen.Identity.AccountCommand do
   """
 
   alias Samen.Auth.PasswordPolicy
+  alias Samen.Identity.AccountConnect
   alias Samen.Identity.AccountCreate
+  alias Samen.Identity.AccountRef
   alias Samen.Identity.Reset
 
   @demo_email "demo@example.com"
@@ -285,7 +292,7 @@ defmodule Samen.Identity.AccountCommand do
     ref = String.trim(ref)
 
     query =
-      case Samen.Identity.AccountRef.uuid(ref) do
+      case AccountRef.uuid(ref) do
         nil -> Ash.Query.filter(mods.org, slug == ^ref)
         id -> Ash.Query.filter(mods.org, id == ^id)
       end
@@ -368,6 +375,89 @@ defmodule Samen.Identity.AccountCommand do
     do: "that account's membership of this organisation is not active (suspended or invited); it was not changed; reactivate it in the app"
 
   defp member_describe(reason), do: describe(reason)
+
+  @doc """
+  `mix <app>.account.connect`. `opts[:signin_path]` (default `/login`) is printed after the change. Returns the exit code: 0 for a dry run
+  that found one user, for the change, and for a user who already signs in with the address.
+  """
+  @spec account_connect([String.t()], map(), io(), keyword()) :: 0 | 1
+  def account_connect(argv, mods, io, opts \\ []) do
+    switches = [org: :string, user: :string, password_stdin: :boolean, apply: :boolean]
+
+    with {parsed, [email], []} <- OptionParser.parse(argv, strict: switches),
+         :ok <- check_address(email),
+         {:ok, user_id} <- user_ref(parsed[:user]),
+         {:ok, org} <- find_org(mods, parsed[:org]),
+         opts = Keyword.put(opts, :user_id, user_id),
+         {:ok, found} <- AccountConnect.find(email, org.id, mods, opts) do
+      if parsed[:apply], do: connect(email, org, found, parsed, mods, io, opts), else: connect_dry_run(org, found, io)
+    else
+      {:error, :already_connected} ->
+        io.out.("that address already signs in as that user; nothing was changed")
+        0
+
+      {:error, reason} ->
+        refuse(io, connect_describe(reason, form(opts)))
+
+      _ ->
+        refuse(io, "usage: account.connect <email> --org <slug-or-id> [--user USER_ID] [--password-stdin] [--apply]")
+    end
+  end
+
+  defp user_ref(nil), do: {:ok, nil}
+  defp user_ref(ref), do: if(id = AccountRef.uuid(String.trim(ref)), do: {:ok, id}, else: {:error, :bad_user})
+
+  defp connect_dry_run(org, found, io) do
+    io.out.("dry run: user #{found.user_id} of organisation #{org.id}, role #{found.role}, has no sign-in")
+
+    io.out.(
+      if found.account == :new,
+        do: "with --apply the address gets an account with a password and signs in as this user",
+        else: "with --apply the account the address has signs in as this user; its password stays"
+    )
+
+    unlisted_line(found, io)
+    io.out.("nothing was changed; run it again with --apply")
+    0
+  end
+
+  defp connect(email, org, found, parsed, mods, io, opts) do
+    with {:ok, password, generated?} <- if(found.account == :new, do: password(parsed, io), else: {:ok, nil, nil}),
+         {:ok, done} <- AccountConnect.connect(email, org.id, password, mods, opts) do
+      io.out.("connected: the address signs in as user #{done.user_id} of organisation #{org.id}, role #{done.role}")
+
+      cond do
+        done.account != :new -> io.out.("password: unchanged, the one the account has")
+        generated? -> io.out.("password: #{password}")
+        true -> io.out.("password: the one read from standard input")
+      end
+
+      unlisted_line(done, io)
+      io.out.("sign in at: #{Keyword.get(opts, :signin_path, "/login")}")
+      0
+    else
+      {:error, reason} -> refuse(io, connect_describe(reason, form(opts)))
+    end
+  end
+
+  # `Samen.Identity.MailRecipient` sends to an address only when a profile of the account lists it
+  defp unlisted_line(%{listed?: true}, _io), do: :ok
+  defp unlisted_line(_found, io), do: io.out.("note: the user's profile does not have this address, so no mail (a new password, for example) reaches it until it does")
+
+  defp connect_describe(:bad_user, _), do: "--user takes the id of a user; nothing was changed"
+  defp connect_describe(:no_user, _), do: "no user of that organisation matches; nothing was changed"
+  defp connect_describe({:several_users, n}, _), do: "#{n} users of that organisation have that address; name one with --user; nothing was changed"
+
+  defp connect_describe({:unreadable, n}, _),
+    do: "the addresses of #{n} users of that organisation could not be read, so nobody can say that only one matches; check the key store, or name the user with --user; nothing was changed"
+
+  defp connect_describe(:erased, _), do: "that user was erased; nothing was changed"
+  defp connect_describe(:has_sign_in, _), do: "that user already has a sign-in, with another address; nothing was changed"
+  defp connect_describe(:not_a_member, _), do: "that user has no active membership of the organisation, so a sign-in would open nothing; nothing was changed"
+  defp connect_describe(:account_of_another_user, _), do: "the account of that address belongs to another user of the organisation; nothing was changed"
+  defp connect_describe(:changed, _), do: "the user or the account changed while the command ran; run it again; nothing was changed"
+  defp connect_describe(:unconfirmed, form), do: describe(:unconfirmed, form)
+  defp connect_describe(reason, _), do: member_describe(reason)
 
   defp check_address(email) do
     if Regex.match?(~r/\A[^@\s]+@[^@\s]+\.[^@\s]+\z/, String.trim(email)), do: :ok, else: {:error, :bad_email}
