@@ -12,7 +12,7 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
   This probe walks `Samen.Catalog.resource_modules/1` over the EIGHT domains ADR-040
   §5.9's table actually classifies and demo mounts: `Demo.Analytics`,
   `Samen.Scopes.Billing`, `Demo.CmsScope`, `Demo.CrmScope`, `Samen.Scopes.Identity`,
-  `Demo.MarketingScope`, `Samen.Scopes.Primitives`, `Demo.SupportScope`. Demo mounts
+  `Demo.MarketingScope`, `Samen.Scopes.Primitives`, `Samen.Scopes.Support`. Demo mounts
   several OTHER scopes too (`Demo.Crm` legacy, `Demo.WorkScope`, `Demo.CalendarScope`,
   `Demo.DocsScope`, `Demo.Tags`, `Demo.LocationsScope`, `Demo.SalesOps`,
   `Demo.Aggregate`) — those are deliberately NOT scanned here: §5.9's table does not
@@ -118,20 +118,20 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
     {Samen.Scopes.Primitives, Samen.Scopes.Primitives.Notification, {:excluded, :ledger}},
     {Samen.Scopes.Primitives, Samen.Scopes.Primitives.NotificationPreference, {:excluded, :settings}},
     {Samen.Scopes.Primitives, Samen.Scopes.Primitives.SearchIndex, {:excluded, :mirror_derived}},
-    {Demo.SupportScope, Demo.SupportScope.Ticket, :archivable},
-    {Demo.SupportScope, Demo.SupportScope.Conversation, :archivable},
-    {Demo.SupportScope, Demo.SupportScope.Message, :archivable},
-    {Demo.SupportScope, Demo.SupportScope.Agent, :archivable},
-    {Demo.SupportScope, Demo.SupportScope.Sla, :archivable},
-    {Demo.SupportScope, Demo.SupportScope.Macro, :archivable},
-    {Demo.SupportScope, Demo.SupportScope.Csat, {:excluded, :ledger}},
+    {Samen.Scopes.Support, Samen.Scopes.Support.Ticket, :archivable},
+    {Samen.Scopes.Support, Samen.Scopes.Support.Conversation, :archivable},
+    {Samen.Scopes.Support, Samen.Scopes.Support.Message, :archivable},
+    {Samen.Scopes.Support, Samen.Scopes.Support.Agent, :archivable},
+    {Samen.Scopes.Support, Samen.Scopes.Support.Sla, :archivable},
+    {Samen.Scopes.Support, Samen.Scopes.Support.Macro, :archivable},
+    {Samen.Scopes.Support, Samen.Scopes.Support.Csat, {:excluded, :ledger}},
     # T79 (spec §I6): a single-use, expiring, hashed-at-rest secret — the SAME
     # posture as `Identity.AuthToken`/`Identity.Session` above (`:auth` class),
     # not a soft-deletable roster item. Reachable only through
     # `Samen.Scopes.Support.CsatSurvey`'s governed mint/preview/respond
     # functions; a consumed/expired token is a dead row, not something an
     # actor archives/restores.
-    {Demo.SupportScope, Demo.SupportScope.CsatSurveyToken, {:excluded, :auth}}
+    {Samen.Scopes.Support, Samen.Scopes.Support.CsatSurveyToken, {:excluded, :auth}}
   ]
 
   @scanned_domains [
@@ -142,7 +142,7 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
     Samen.Scopes.Identity,
     Demo.MarketingScope,
     Samen.Scopes.Primitives,
-    Demo.SupportScope
+    Samen.Scopes.Support
   ]
 
   describe "§5.9 roster — every archivable-listed resource IS archivable?/1 == true" do

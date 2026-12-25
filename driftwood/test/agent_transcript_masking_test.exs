@@ -50,7 +50,7 @@ defmodule Driftwood.AgentTranscriptMaskingTest do
     org_id = Ash.UUID.generate()
 
     person =
-      Driftwood.Support.Agent
+      Samen.Scopes.Support.Agent
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -148,7 +148,7 @@ defmodule Driftwood.AgentTranscriptMaskingTest do
        %{run: run} do
     # Non-vacuity: the read tool really ran and really rendered that record.
     assert Enum.any?(turn_rows(run), &(&1.tool_kind == "fetch_record"))
-    assert Enum.any?(sent_texts(), &String.contains?(&1, "Driftwood.Support.Agent#"))
+    assert Enum.any?(sent_texts(), &String.contains?(&1, "Samen.Scopes.Support.Agent#"))
 
     refute Enum.any?(sent_texts(), &String.contains?(&1, @person_canary))
     refute Enum.any?(sent_texts(), &String.contains?(&1, "Ostrand"))

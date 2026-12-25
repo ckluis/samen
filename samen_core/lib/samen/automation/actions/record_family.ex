@@ -387,7 +387,7 @@ defmodule Samen.Automation.Actions.AddTag do
 
   defp find_tagging_row(tagging_resource, tag_id, subject_key, subject_id, %Context{actor: actor}) do
     tagging_resource
-    |> Ash.Query.filter(tag_id == ^tag_id and subject_key == ^subject_key and subject_id == ^subject_id)
+    |> Ash.Query.filter(tag_id == ^tag_id and subject_key in ^Samen.ObjectKey.same(subject_key) and subject_id == ^subject_id)
     |> Ash.read(actor: actor)
     |> first_row()
   end

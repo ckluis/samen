@@ -92,7 +92,7 @@ defmodule Demo.AggregatePrivacyFloorsTest do
 
   defp mk_ticket(org_id, status, priority) do
     {:ok, t} =
-      Demo.SupportScope.Ticket
+      Samen.Scopes.Support.Ticket
       |> Ash.Changeset.for_create(:create, %{
         subject: "Ticket #{System.unique_integer([:positive])}",
         status: status,

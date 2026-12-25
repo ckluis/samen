@@ -77,9 +77,9 @@ defmodule PawChart.SamenWebMountTest do
     test "Support mount derives correct resource modules" do
       mount = Mount.new(:support, PawChart.Support, PawChart.Repo)
 
-      assert Mount.resource(mount, Ticket) == PawChart.Support.Ticket
-      assert Mount.resource(mount, Message) == PawChart.Support.Message
-      assert Mount.resource(mount, Agent) == PawChart.Support.Agent
+      assert Mount.resource(mount, Ticket) == Samen.Scopes.Support.Ticket
+      assert Mount.resource(mount, Message) == Samen.Scopes.Support.Message
+      assert Mount.resource(mount, Agent) == Samen.Scopes.Support.Agent
     end
 
     test "mount labels apply PawChart branding over framework defaults" do
@@ -253,7 +253,7 @@ defmodule PawChart.SamenWebMountTest do
       now = DateTime.utc_now() |> DateTime.truncate(:second)
 
       sla =
-        PawChart.Support.Sla
+        Samen.Scopes.Support.Sla
         |> Ash.Changeset.for_create(
           :create,
           %{
@@ -271,7 +271,7 @@ defmodule PawChart.SamenWebMountTest do
         |> Ash.create!()
 
       ticket =
-        PawChart.Support.Ticket
+        Samen.Scopes.Support.Ticket
         |> Ash.Changeset.for_create(
           :create,
           %{

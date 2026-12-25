@@ -529,14 +529,14 @@ defmodule PawChart.ReadsHonestFailureP4Test do
     end
 
     # Real DDL fault that ONLY the seed's last per-account step hits: the support ticket carries the tenant org id in
-    # its custom bag, and nothing else in the seed writes `pqk_ticket`.
+    # its custom bag, and nothing else in the seed writes `vsa_ticket`.
     @last_tenant "c1112d00-0000-4000-8000-000000000003"
 
     test "a seed that fails on its LAST step leaves nothing behind (no marker without its rows), and the re-run completes it" do
       orgs = PawChart.Repo.aggregate(Samen.Scopes.Identity.Org, :count)
 
       ddl!(
-        "ALTER TABLE pqk_ticket ADD CONSTRAINT zz_seed_fault CHECK ((pqk_custom->>'requester_org_id') IS DISTINCT FROM '#{@last_tenant}') NOT VALID"
+        "ALTER TABLE vsa_ticket ADD CONSTRAINT zz_seed_fault CHECK ((vsa_custom->>'requester_org_id') IS DISTINCT FROM '#{@last_tenant}') NOT VALID"
       )
 
       {error, _stack} = quiet(fn -> raised_with_stack(fn -> PawChart.OperatorSeeds.seed() end) end)
@@ -545,12 +545,12 @@ defmodule PawChart.ReadsHonestFailureP4Test do
       assert PawChart.Repo.aggregate(Samen.Scopes.Identity.Org, :count) == orgs
 
       # POSITIVE CONTROL: with the fault lifted the same call completes the whole book.
-      ddl!("ALTER TABLE pqk_ticket DROP CONSTRAINT zz_seed_fault")
+      ddl!("ALTER TABLE vsa_ticket DROP CONSTRAINT zz_seed_fault")
       assert :ok = PawChart.OperatorSeeds.seed()
       assert PawChart.Repo.aggregate(Samen.Scopes.Identity.Org, :count) == orgs + 4
 
       %{rows: [[tickets]]} =
-        Ecto.Adapters.SQL.query!(PawChart.Repo, "SELECT count(*) FROM pqk_ticket WHERE pqk_custom->>'requester_org_id' = '#{@last_tenant}'", [])
+        Ecto.Adapters.SQL.query!(PawChart.Repo, "SELECT count(*) FROM vsa_ticket WHERE vsa_custom->>'requester_org_id' = '#{@last_tenant}'", [])
 
       assert tickets == 1
     end

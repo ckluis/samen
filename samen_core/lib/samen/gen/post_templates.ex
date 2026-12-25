@@ -667,7 +667,7 @@ defmodule Samen.Gen.PostTemplates do
       # "the orgs this principal may act in". Both are compile-time facts of this app, so the
       # mount is built once here. It is used for AUTHORIZATION ONLY — this screen reads its
       # own `Resource` directly and never derives a resource module from it.
-      @samen_authn_mount Samen.Web.Mount.new(:settings, <%= module %>.Operator, <%= module %>.Repo,
+      @samen_authn_mount Samen.Web.Mount.new(:settings, <%= identity %>, <%= module %>.Repo,
                            labels: %{
                              otp_app: :<%= otp_app %>,
                              authn: {:app_env, :<%= otp_app %>, :auth_required?}
@@ -968,7 +968,7 @@ defmodule Samen.Gen.PostTemplates do
       # "the orgs this principal may act in". Both are compile-time facts of this app, so the
       # mount is built once here. It is used for AUTHORIZATION ONLY — this screen reads its
       # own `Resource` directly and never derives a resource module from it.
-      @samen_authn_mount Samen.Web.Mount.new(:settings, <%= module %>.Operator, <%= module %>.Repo,
+      @samen_authn_mount Samen.Web.Mount.new(:settings, <%= identity %>, <%= module %>.Repo,
                            labels: %{
                              otp_app: :<%= otp_app %>,
                              authn: {:app_env, :<%= otp_app %>, :auth_required?}
@@ -1224,7 +1224,7 @@ defmodule Samen.Gen.PostTemplates do
       # "the orgs this principal may act in". Both are compile-time facts of this app, so the
       # mount is built once here. It is used for AUTHORIZATION ONLY — this screen reads its
       # own `Resource` directly and never derives a resource module from it.
-      @samen_authn_mount Samen.Web.Mount.new(:settings, <%= module %>.Operator, <%= module %>.Repo,
+      @samen_authn_mount Samen.Web.Mount.new(:settings, <%= identity %>, <%= module %>.Repo,
                            labels: %{
                              otp_app: :<%= otp_app %>,
                              authn: {:app_env, :<%= otp_app %>, :auth_required?}

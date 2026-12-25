@@ -15,7 +15,7 @@ defmodule Demo.SupportScopeVaultRoutingTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.SupportScope.{Ticket, Conversation, Message, Agent}
+  alias Samen.Scopes.Support.{Ticket, Conversation, Message, Agent}
   alias Samen.Scopes.Identity.{Org}
   alias Samen.Vault.VaultRow
 

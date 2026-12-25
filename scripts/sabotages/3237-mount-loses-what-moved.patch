@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/moved_suite_mount_test.exs
 # MUST_FAIL: , and the mount serves what stayed and what moved
 diff --git a/samen_web/lib/samen/web/mount.ex b/samen_web/lib/samen/web/mount.ex
-index a9cc03e7..41f318b2 100644
+index b22823f0..a28edd3f 100644
 --- a/samen_web/lib/samen/web/mount.ex
 +++ b/samen_web/lib/samen/web/mount.ex
-@@ -94,7 +94,7 @@ defmodule Samen.Web.Mount do
- 
-   @doc "Whether `resource` is one of the mount's domain, or of a suite the app moved a part of that domain into."
+@@ -102,7 +102,7 @@ defmodule Samen.Web.Mount do
+   """
    @spec serves?(t(), module()) :: boolean()
--  def serves?(%__MODULE__{domain: domain}, resource), do: Enum.any?(Names.domains(domain), &(resource in Ash.Domain.Info.resources(&1)))
-+  def serves?(%__MODULE__{domain: domain}, resource), do: Enum.any?(Enum.take(Names.domains(domain), 1), &(resource in Ash.Domain.Info.resources(&1)))
+   def serves?(%__MODULE__{domain: domain, namespace: namespace}, resource),
+-    do: Enum.any?(Names.domains(domain) ++ tl(Names.domains(namespace)), &(resource in Ash.Domain.Info.resources(&1)))
++    do: Enum.any?([domain, namespace], &(resource in Ash.Domain.Info.resources(&1)))
  
    @doc "The `%Samen.Scope{}` for reading this mount's resources, on this mount's plane."
    def scope(%__MODULE__{plane: plane}, org_id), do: Samen.Web.Plane.scope(plane, org_id)

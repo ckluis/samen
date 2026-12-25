@@ -21,7 +21,7 @@ config :pawchart,
   ash_domains: [
     PawChart.Crm,
     Samen.Scopes.Billing,
-    PawChart.Support,
+    Samen.Scopes.Support,
     PawChart.Work,
     PawChart.Calendar,
     PawChart.Docs,
@@ -34,9 +34,6 @@ config :pawchart,
     Samen.Scopes.Primitives,
     Samen.Scopes.Identity,
     PawChart.Analytics,
-    # T157 — the ADR-010 OPERATOR namespace (a second Billing+Support mount over the
-    # SaaS's OWN book of business: what the clinic ACCOUNTS pay + the desk); the accounts and their people are Identity's.
-    PawChart.Operator,
     # ADR-052 P2 — the framework replay capture storage (Samen.Replay.Session / Frame).
     Samen.Replay.Domain
   ]
@@ -51,7 +48,7 @@ config :samen_core, :abbrev_registry, Path.expand("../priv/abbrev_registry.json"
 config :samen_core, :host_domains, [
   PawChart.Crm,
   Samen.Scopes.Billing,
-  PawChart.Support,
+  Samen.Scopes.Support,
   PawChart.Work,
   PawChart.Calendar,
   PawChart.Docs,
@@ -64,9 +61,6 @@ config :samen_core, :host_domains, [
   Samen.Scopes.Primitives,
   Samen.Scopes.Identity,
   PawChart.Analytics,
-  # T157 — register the operator namespace so the verifier gate scans its mounted
-  # Identity/Billing/Support resources (catalog_parity / prefixes / pii_* / vault parity).
-  PawChart.Operator,
   # ADR-052 P2 — verifiers scan the mounted replay capture resources too.
   Samen.Replay.Domain
 ]
@@ -77,8 +71,8 @@ config :samen_core, Samen.Scopes.Primitives,
   adopted_from: PawChart.Primitives,
   prefixes: [notification: "vnt", notification_preference: "vnp", file: "vfl", search_index: "vsh", webhook: "vwh", feature_flag: "vff"]
 
-# Identity too: its tables came from the mount in `PawChart.Operator`, which keeps Support. The router, the auth gate and the
-# operator's authority go on naming `PawChart.Operator`; for a resource of Identity it means the framework's.
+# Identity too: its tables came from the mount in `PawChart.Operator`, a module this app no longer has. The router, the auth gate and the
+# operator's authority go on naming `PawChart.Operator`: it means the framework's Identity, Billing and Support.
 config :samen_core, Samen.Scopes.Identity,
   adopted_from: PawChart.Operator,
   prefixes: [
@@ -98,6 +92,19 @@ config :samen_core, Samen.Scopes.Billing,
   merged_prefixes: [
     customer: "pmc", subscription: "pms", plan: "pmp", price: "pmr", invoice: "pmi",
     payment: "pmy", usage: "pmu", entitlement: "pme", subscription_event: "pmv", usage_event: "pmx"
+  ]
+
+# Support: twice as well, and once now. The tables of `PawChart.Support` stay; the operator's desk, from `PawChart.Operator`, is in them.
+config :samen_core, Samen.Scopes.Support,
+  adopted_from: PawChart.Support,
+  prefixes: [
+    ticket: "vsa", conversation: "vsb", message: "vsc", agent: "vsd",
+    sla: "vse", macro: "vsf", csat: "vsg", csat_survey_token: "psc"
+  ],
+  merged_from: PawChart.Operator,
+  merged_prefixes: [
+    ticket: "pqk", conversation: "pqc", message: "pqm", agent: "pqg",
+    sla: "pql", macro: "pqn", csat: "pqs", csat_survey_token: "pqo"
   ]
 
 # Where `samen_unsubscribe_routes` is mounted: the emails of a campaign link to it.

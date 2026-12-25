@@ -22,20 +22,37 @@ defmodule Samen.ObjectKey do
   own copy, so there is exactly ONE implementation, not two that could drift.
   """
 
+  alias Samen.Suite.Names
+
   @doc """
   The dotted, lowercased ref-key for a resource module — its last two module segments,
   underscored and joined by `.` (`Demo.Crm.Person -> "crm.person"`,
   `Demo.SupportScope.Ticket -> "support_scope.ticket"`).
 
-  A resource the app moved into a suite of the framework (ADR-058) keeps the key of its former module: rows hold that key.
+  A resource the app moved into a suite of the framework (ADR-058) keeps the key of its former module: rows hold that key. Of a suite
+  the app had twice it is the key of the set whose tables stayed; `same/1` is what a reader asks for.
   """
   @spec key_for(module()) :: String.t()
   def key_for(resource) when is_atom(resource) do
-    resource
-    |> Samen.Suite.Names.names_of()
-    |> List.last()
-    |> String.split(".")
-    |> Enum.take(-2)
-    |> Enum.map_join(".", &Macro.underscore/1)
+    case Names.names_of(resource) do
+      [_current, former | _] -> key(former)
+      [current] -> key(current)
+    end
   end
+
+  @doc """
+  Every key under which rows about the resource of `key` may be filed, `key` first. More than one for a resource of a suite the app
+  adopted: the operator's desk filed its tickets under `operator.ticket`, and an organisation's under `support.ticket`. A stored key is
+  never rewritten, so a reader looks for all of them, and a writer uses `key_for/1`.
+  """
+  @spec same(String.t()) :: [String.t()]
+  def same(key) when is_binary(key) do
+    found =
+      for suite <- Names.suites(), role <- Map.keys(suite.__samen_suite__().prefixes),
+          keys = suite |> Names.resource_module(role) |> Names.names_of() |> Enum.map(&key/1), key in keys, do: keys
+
+    [key | List.flatten(found)] |> Enum.uniq()
+  end
+
+  defp key(name), do: name |> String.split(".") |> Enum.take(-2) |> Enum.map_join(".", &Macro.underscore/1)
 end

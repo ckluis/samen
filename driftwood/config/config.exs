@@ -21,7 +21,7 @@ config :driftwood,
   ash_domains: [
     Driftwood.Crm,
     Samen.Scopes.Billing,
-    Driftwood.Support,
+    Samen.Scopes.Support,
     Driftwood.Work,
     Driftwood.Calendar,
     Driftwood.Docs,
@@ -31,7 +31,6 @@ config :driftwood,
     Driftwood.Marketing,
     Driftwood.Freight,
     Driftwood.Aggregate,
-    Driftwood.Operator,
     Driftwood.Chat,
     Samen.Scopes.Approvals,
     Samen.Scopes.Primitives,
@@ -57,7 +56,7 @@ config :samen_core, :abbrev_registry, Path.expand("../priv/abbrev_registry.json"
 config :samen_core, :host_domains, [
   Driftwood.Crm,
   Samen.Scopes.Billing,
-  Driftwood.Support,
+  Samen.Scopes.Support,
   Driftwood.Work,
   Driftwood.Calendar,
   Driftwood.Docs,
@@ -67,7 +66,6 @@ config :samen_core, :host_domains, [
   Driftwood.Marketing,
   Driftwood.Freight,
   Driftwood.Aggregate,
-  Driftwood.Operator,
   Driftwood.Chat,
   Samen.Scopes.Approvals,
   Samen.Scopes.Primitives,
@@ -86,8 +84,8 @@ config :samen_core, Samen.Scopes.Primitives,
   adopted_from: Driftwood.Primitives,
   prefixes: [notification: "fnt", notification_preference: "fnp", file: "ffl", search_index: "fsh", webhook: "fwh", feature_flag: "fff"]
 
-# Identity too: its tables came from the mount in `Driftwood.Operator`, which keeps Support. The router, the auth gate and the
-# operator's authority go on naming `Driftwood.Operator`; for a resource of Identity it means the framework's.
+# Identity too: its tables came from the mount in `Driftwood.Operator`, a module this app no longer has. The router, the auth gate and the
+# operator's authority go on naming `Driftwood.Operator`: it means the framework's Identity, Billing and Support.
 config :samen_core, Samen.Scopes.Identity,
   adopted_from: Driftwood.Operator,
   prefixes: [
@@ -107,6 +105,19 @@ config :samen_core, Samen.Scopes.Billing,
   merged_prefixes: [
     customer: "dpc", subscription: "dps", plan: "dpp", price: "dpr", invoice: "dpi",
     payment: "dpy", usage: "dpu", entitlement: "dpe", subscription_event: "dpv", usage_event: "dpx"
+  ]
+
+# Support: twice as well, and once now. The tables of `Driftwood.Support` stay; the operator's desk, from `Driftwood.Operator`, is in them.
+config :samen_core, Samen.Scopes.Support,
+  adopted_from: Driftwood.Support,
+  prefixes: [
+    ticket: "fsk", conversation: "fsc", message: "fsm", agent: "fsa",
+    sla: "fsl", macro: "fsn", csat: "fss", csat_survey_token: "dcs"
+  ],
+  merged_from: Driftwood.Operator,
+  merged_prefixes: [
+    ticket: "dqk", conversation: "dqc", message: "dqm", agent: "dqg",
+    sla: "dql", macro: "dqn", csat: "dqs", csat_survey_token: "dco"
   ]
 
 config :samen_core, Samen.Scopes.Approvals, adopted_from: Driftwood.Approvals, prefixes: [approval: "fap"]

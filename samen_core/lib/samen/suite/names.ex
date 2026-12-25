@@ -263,8 +263,8 @@ defmodule Samen.Suite.Names do
   `<namespace>.<name>`, or the suite's resource when the app moved that scope into a suite it lists. No other place builds such a
   module name.
 
-  A new app has no former namespace. There a domain of the app stands for the app: a name it has no resource for is the resource of
-  the listed suite that has one, so `MyApp.Operator`, which holds Billing and Support, answers `Samen.Scopes.Identity.Session`. A
+  A new app has no former namespace. There a domain it lists stands for the app: a name the domain has no resource for is the resource
+  of the listed suite that has one, so a workspace mounted on `Samen.Scopes.Identity` finds `Samen.Scopes.Billing.Plan`. A
   resource of the domain itself always comes first, and a namespace that is no listed domain answers for itself only.
   """
   @spec resource(module(), module()) :: module()

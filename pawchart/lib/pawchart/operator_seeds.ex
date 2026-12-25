@@ -20,8 +20,7 @@ defmodule PawChart.OperatorSeeds do
   """
   require Ash.Query
 
-  alias PawChart.Operator, as: Op
-  alias Samen.Scopes.Identity
+  alias Samen.Scopes.{Identity, Support}
 
   @operator_org_id "0f000000-0000-4000-8000-0000000000c1"
 
@@ -98,7 +97,7 @@ defmodule PawChart.OperatorSeeds do
     {first, last, email} = @agent
 
     Samen.Factory.create!(
-      Op.Agent,
+      Support.Agent,
       Map.merge(
         %{org_id: @operator_org_id, handle: "swhitfield", status: :active, role: :agent, email: email},
         Samen.Factory.person(first, last)
@@ -109,8 +108,8 @@ defmodule PawChart.OperatorSeeds do
 
   defp define_custom_fields do
     for {table, field} <- [
-          {"pqk_ticket", "requester_org_id"},
-          {"pqk_ticket", "requester_user_id"}
+          {"vsa_ticket", "requester_org_id"},
+          {"vsa_ticket", "requester_user_id"}
         ] do
       {:ok, _} =
         Samen.CustomFields.define_field(
@@ -247,7 +246,7 @@ defmodule PawChart.OperatorSeeds do
 
   defp seed_ticket(tid, admin, agent) do
     sla =
-      Op.Sla
+      Support.Sla
       |> Ash.Changeset.for_create(
         :create,
         %{org_id: @operator_org_id, name: "platform", label: "Platform", priority: :normal, enabled: true},
@@ -257,7 +256,7 @@ defmodule PawChart.OperatorSeeds do
       |> Ash.create!()
 
     ticket =
-      Op.Ticket
+      Support.Ticket
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -274,7 +273,7 @@ defmodule PawChart.OperatorSeeds do
       |> Ash.create!()
 
     conversation =
-      Op.Conversation
+      Support.Conversation
       |> Ash.Changeset.for_create(
         :create,
         %{org_id: @operator_org_id, ticket_id: ticket.id, channel: :email, status: :open, subject: "Re: vaccination report"},
@@ -283,7 +282,7 @@ defmodule PawChart.OperatorSeeds do
       )
       |> Ash.create!()
 
-    Op.Message
+    Support.Message
     |> Ash.Changeset.for_create(
       :create,
       %{

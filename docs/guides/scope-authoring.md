@@ -271,7 +271,7 @@ end
   may not equal another table's label, humanized resource name, table name or synonym; a FIELD synonym may not equal another
   table's label or synonym. Within one resource a synonym is unique (case-insensitive across the table's and every field's)
   and never another field's logical name or label. Each is 1-40 characters. `mix samen.verify.catalog_meaning` enforces this.
-  **Twin mounts are one concept:** a scope a host mounts twice (Support in driftwood and pawchart) gives each
+  **Twin mounts are one concept:** a scope a host mounts twice (Support in an app that has it for its organisations and for its operator) gives each
   table a twin with the SAME label, and a blueprint synonym lands on both mounts. A table's synonym therefore never
   collides with a table that has the same label as itself (the twin), nor with that twin's identical synonym; it still
   collides with any table whose label differs. So one synonym in a twin-mounted blueprint is fine, while "file" on an

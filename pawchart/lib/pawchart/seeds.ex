@@ -364,7 +364,7 @@ defmodule PawChart.Seeds do
 
     # SLA policy (Tier-0 config).
     sla =
-      PawChart.Support.Sla
+      Samen.Scopes.Support.Sla
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -389,7 +389,7 @@ defmodule PawChart.Seeds do
         # stays inline. `Factory.create!` still owns the vault-aware create + the
         # physical-column red-path guard.
         Samen.Factory.create!(
-          PawChart.Support.Agent,
+          Samen.Scopes.Support.Agent,
           Map.merge(
             %{
               org_id: org_id,
@@ -416,7 +416,7 @@ defmodule PawChart.Seeds do
         if status in [:resolved, :closed], do: DateTime.add(now, -2 * 86_400, :second), else: nil
 
       ticket =
-        PawChart.Support.Ticket
+        Samen.Scopes.Support.Ticket
         |> Ash.Changeset.for_create(
           :create,
           %{
@@ -436,7 +436,7 @@ defmodule PawChart.Seeds do
       # Conversation + messages on the first two tickets.
       if idx < 2 do
         conversation =
-          PawChart.Support.Conversation
+          Samen.Scopes.Support.Conversation
           |> Ash.Changeset.for_create(
             :create,
             %{
@@ -451,7 +451,7 @@ defmodule PawChart.Seeds do
           )
           |> Ash.create!()
 
-        PawChart.Support.Message
+        Samen.Scopes.Support.Message
         |> Ash.Changeset.for_create(
           :create,
           %{
@@ -466,7 +466,7 @@ defmodule PawChart.Seeds do
         )
         |> Ash.create!()
 
-        PawChart.Support.Message
+        Samen.Scopes.Support.Message
         |> Ash.Changeset.for_create(
           :create,
           %{
@@ -486,7 +486,7 @@ defmodule PawChart.Seeds do
 
       # CSAT on the resolved ticket.
       if status == :resolved do
-        PawChart.Support.Csat
+        Samen.Scopes.Support.Csat
         |> Ash.Changeset.for_create(
           :create,
           %{
