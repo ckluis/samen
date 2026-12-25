@@ -250,6 +250,17 @@ defmodule Samen.Gen.TemplatesParityTest do
     for {rel, text} <- Map.merge(path, tag, fn _, a, b -> a <> b end), do: refute(text =~ "@@samen-", rel)
   end
 
+  test "the API of a new app asks whether a suite is off after the key is read and before the query is looked at" do
+    actual = render_all()
+    endpoints = for {set, files} <- actual, text = files["lib/acme_web/api/endpoint.ex"], do: {set, text}
+    assert endpoints != []
+
+    for {set, text} <- endpoints do
+      assert ["Samen.Api.Help.ErrorHints", "AcmeWeb.Api.KeyAuthPlug", "Samen.Api.SuiteGate" | _] = for([_, plug] <- Regex.scan(~r/^  plug\(([\w.]+)/m, text), do: plug), set
+      assert text =~ "plug(Samen.Api.SuiteGate, router: AcmeWeb.Api.Router)", set
+    end
+  end
+
   # The mailbox flag and the mailbox routes go together in EVERY generated variant: a variant whose config sets
   # `config :samen_web, dev_mailbox: true` mounts `samen_dev_mailbox_routes()` in its router, and a variant whose
   # router mounts it sets the flag in its dev and test config.

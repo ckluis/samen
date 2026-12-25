@@ -3905,7 +3905,7 @@ If skipped: the build stops at `COPY samen_core`, because there is no such direc
 ### D95. The API answers 404 for a suite you switch off
 
 **When this applies.** Your app has an API endpoint of its own (`lib/my_app_web/api/endpoint.ex`). Do it whether or not a suite is off: while everything is
-on the line does nothing.
+on the line does nothing. A new app generated with `--api` has the plug.
 
 1. In the endpoint, put the plug between the one that reads the key and the ones that look at the query:
 
