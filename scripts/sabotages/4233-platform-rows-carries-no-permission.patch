@@ -1,0 +1,19 @@
+# SABOTAGE: What the organisation could use beyond the plan is lost
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_rows_test.exs
+# MUST_FAIL: in both books: the operator's state stays, and a permission is never shorter than either said
+diff --git a/samen_core/lib/samen/billing/platform_rows.ex b/samen_core/lib/samen/billing/platform_rows.ex
+index 72fee7aa..aa2c0612 100644
+--- a/samen_core/lib/samen/billing/platform_rows.ex
++++ b/samen_core/lib/samen/billing/platform_rows.ex
+@@ -162,7 +162,7 @@ defmodule Samen.Billing.PlatformRows do
+         with {:ok, operator} <- Platform.operator_org_id(platform),
+              {:ok, theirs} <- still_there(tenant, row),
+              {:ok, ours} <- in_the_book(platform, operator, tenant, theirs, row),
+-             :ok <- carry(platform, ours, standing(tenant, theirs)),
++             :ok <- carry(platform, ours, []),
+              :ok <- let_go(tenant, theirs),
+              {:ok, _} <- audit(platform.repo, row, ours) do
+           :ok

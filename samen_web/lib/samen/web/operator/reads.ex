@@ -40,6 +40,7 @@ defmodule Samen.Web.Operator.Reads do
 
   require Ash.Query
 
+  alias Samen.Billing.Platform
   alias Samen.Identity.AccountRef
   alias Samen.Web.Mount
   alias Samen.Web.Operator.HealthScore
@@ -820,11 +821,11 @@ defmodule Samen.Web.Operator.Reads do
     subscriptions(mount, scope) |> Map.new(&{&1.customer_id, &1})
   end
 
-  # Map each account's tenant_org_id -> its Billing.Customer (via customer.custom.tenant_org_id).
+  # Map each account's tenant_org_id -> its Billing.Customer (`Samen.Billing.Platform.tenant_of/1`).
   defp customers_by_account(mount, scope, _operator_org_id) do
     customers(mount, scope)
     |> Enum.reduce(%{}, fn cust, acc ->
-      case get_in(cust.custom || %{}, ["tenant_org_id"]) do
+      case Platform.tenant_of(cust) do
         nil -> acc
         tid -> Map.put(acc, AccountRef.key(tid), cust)
       end
@@ -908,7 +909,7 @@ defmodule Samen.Web.Operator.Reads do
     invoices(mount, scope)
     |> Enum.filter(&past_due?(&1, now))
     |> Enum.reduce(%{}, fn inv, acc ->
-      case get_in((inv.__customer__ && inv.__customer__.custom) || %{}, ["tenant_org_id"]) do
+      case Platform.tenant_of(inv.__customer__) do
         nil ->
           acc
 

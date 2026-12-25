@@ -57,7 +57,7 @@ defmodule Samen.Billing.Dunning do
      model (`Samen.Billing.Mirror` §"Entitlement transition") to the
      payment-failure path. If the grace boundary elapses before a recovery,
      the SAME already-existing `expires_at`-vs-now check
-     (`Samen.Scopes.Billing.Entitlement.entitled_direct?/4`) naturally flips
+     (`Samen.Billing.Entitlements.entitled_direct?/4`) naturally flips
      to not-entitled — no separate "drop" code path is needed.
   6. Best-effort notification (done-criterion 3): a `:payment_failed`
      lifecycle email is enqueued via `Samen.Delivery.Lifecycle.deliver/2`,
@@ -313,7 +313,7 @@ defmodule Samen.Billing.Dunning do
   # provider always sends it, but a malformed/partial snapshot could omit it (`nil`).
   # Passing that `nil` straight
   # through as `{:grace_until, nil}` sets the entitlement's `expires_at` to NULL — and
-  # `Samen.Scopes.Billing.Entitlement.entitled_direct?/4` reads a NULL `expires_at` as
+  # `Samen.Billing.Entitlements.entitled_direct?/4` reads a NULL `expires_at` as
   # entitled INDEFINITELY. So a FAILED payment would grant PERMANENT access (strictly worse
   # than no dunning at all). Guard the nil: NEVER grant unbounded grace on a payment
   # failure — clip to a BOUNDED default window from now. Bounded, never NULL, so a nil

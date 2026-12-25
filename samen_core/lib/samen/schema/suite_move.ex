@@ -12,7 +12,8 @@ defmodule Samen.Schema.SuiteMove do
     1. The tables are all there and match the shape: nothing is changed.
     2. They match except for lookup indexes the step can build: it builds them, in the migration's transaction.
     3. None is there and the app names no former module: it creates them, with their catalog rows.
-    4. Anything else is refused, with the list. So is a map that names a former module whose tables are not there.
+    4. A suite the app had twice (`merged_from:`): the rows of the second set move into the first (`Samen.Schema.SuiteMerge`).
+    5. Anything else is refused, with the list. So is a map that names a former module whose tables are not there.
 
   Then it records the origin of the group and the names of the suite, and `tam_resource` names the framework's module.
 
@@ -37,7 +38,7 @@ defmodule Samen.Schema.SuiteMove do
   name, when everything else of its definition is what the shape says.
   """
 
-  alias Samen.Schema.{Adopt, Ctx, Rollback, Version}
+  alias Samen.Schema.{Adopt, Ctx, Rollback, SuiteMerge, Version}
   alias Samen.Suite.Names
 
   @type suites :: keyword(module())
@@ -99,14 +100,39 @@ defmodule Samen.Schema.SuiteMove do
   @spec plan(Ctx.t(), {atom(), module()}, module()) :: Adopt.plan()
   def plan(%Ctx{} = ctx, {group, suite}, step) do
     entry = suite.__samen_suite__()
+
+    case {plan_set(ctx, group, suite, entry, step), entry} do
+      {{:refuse, _, _} = refused, _} -> refused
+      {plan, %{merged_from: from}} -> plan_merge(ctx, group, entry, step, from) || add_notes(plan, SuiteMerge.notes(with_names(ctx, group, entry.merged_prefixes, step), step, group, entry))
+      {plan, _} -> plan
+    end
+  end
+
+  defp add_notes({:adopt, notes}, more), do: {:adopt, notes ++ more}
+  defp add_notes({:converge, variant, differences, notes}, more), do: {:converge, variant, differences, notes ++ more}
+
+  # the second set has the suite's shape too, whether or not it has every lookup index: it goes
+  defp plan_merge(ctx, group, entry, step, from) do
+    tables = SuiteMerge.tables(step, group, entry)
+    late = for index <- step.indexes(group), index.late?, do: render_index(index, entry.merged_prefixes)
+
+    case Adopt.plan(with_names(ctx, group, entry.merged_prefixes, step), tables, [missing_indexes(late)]) do
+      :create -> {:refuse, "#{inspect(from)} (the config says it has a second set of these tables, and none is here)", absent(tables)}
+      {:refuse, _, _} = refused -> refused
+      _ -> with [_ | _] = stops <- SuiteMerge.refusals(ctx, step, group, entry), do: {:refuse, "the tables of #{inspect(from)}", stops}, else: ([] -> nil)
+    end
+  end
+
+  defp absent(tables), do: for(table <- tables, do: %{table: table, kind: :table, name: nil, expected: :present, actual: :absent})
+
+  defp plan_set(ctx, group, suite, entry, step) do
     tables = tables(suite)
     late = for index <- step.indexes(group), index.late?, do: render_index(index, entry.prefixes)
-    ctx = with_names(ctx, group, entry, step)
+    ctx = with_names(ctx, group, entry.prefixes, step)
 
     case invalid_indexes(ctx, tables) || Adopt.plan(ctx, tables, [missing_indexes(late)]) do
       :create when entry.adopted_from != nil ->
-        absent = for table <- tables, do: %{table: table, kind: :table, name: nil, expected: :present, actual: :absent}
-        {:refuse, "#{inspect(suite)} (the config says its tables came from #{inspect(entry.adopted_from)}, and none is here)", absent}
+        {:refuse, "#{inspect(suite)} (the config says its tables came from #{inspect(entry.adopted_from)}, and none is here)", absent(tables)}
 
       {:converge, _variant, differences, _notes} = converge ->
         wanted = for %{name: name} <- differences, index <- late, index.name == name, do: index
@@ -138,8 +164,8 @@ defmodule Samen.Schema.SuiteMove do
     end
   end
 
-  defp with_names(ctx, group, entry, step) do
-    shape = step.shape(group) |> render(entry.prefixes) |> with_other_names(ctx, for(index <- step.indexes(group), index.other_name, do: render_index(index, entry.prefixes)))
+  defp with_names(ctx, group, prefixes, step) do
+    shape = step.shape(group) |> render(prefixes) |> with_other_names(ctx, for(index <- step.indexes(group), index.other_name, do: render_index(index, prefixes)))
     %{ctx | snapshot: shape, extras: Application.get_env(:samen_core, :schema_extras, %{})}
   end
 
@@ -219,13 +245,16 @@ defmodule Samen.Schema.SuiteMove do
     end
   end
 
-  defp move(ctx, {group, suite} = entry, step) do
-    prefixes = suite.__samen_suite__().prefixes
-    plan = plan(ctx, entry, step)
+  defp move(ctx, {group, suite} = moved, step) do
+    entry = suite.__samen_suite__()
+    merge? = Map.has_key?(entry, :merged_from)
+    if merge?, do: SuiteMerge.lock(ctx, step, group, entry)
+    plan = plan(ctx, moved, step)
 
     {origin, notes} =
-      Adopt.apply_plan(with_names(ctx, group, suite.__samen_suite__(), step), tables(suite), plan, fn -> create(ctx, group, suite, prefixes, step) end)
+      Adopt.apply_plan(with_names(ctx, group, entry.prefixes, step), tables(suite), plan, fn -> create(ctx, group, suite, entry.prefixes, step) end)
 
+    if merge?, do: SuiteMerge.up(ctx, step, group, suite)
     release = to_string(Application.spec(:samen_core, :vsn))
     Ecto.Migration.execute(Version.record_groups_sql(ctx.component, %{Atom.to_string(group) => Atom.to_string(origin)}, release))
     for sql <- Names.record_sql(ctx.component, suite), do: Ecto.Migration.execute(sql)
@@ -240,11 +269,13 @@ defmodule Samen.Schema.SuiteMove do
 
   @doc """
   The reverse, for the suites `component` has recorded: a created group is dropped under the rules of `Samen.Schema.Rollback`, an
-  adopted one keeps its tables and the indexes the step built; `tam_resource` names the app's module again, and the record goes.
+  adopted one keeps its tables and the indexes the step built; `tam_resource` names the app's module again, and the record goes. A
+  suite the app had twice gets its second set of tables back, with the operator's rows of now (`Samen.Schema.SuiteMerge`).
   """
   @spec down(Ctx.t(), suites()) :: :ok
   def down(%Ctx{} = ctx, suites) do
     moved = suites -- unrecorded(suites, ctx.repo, ctx.component)
+    for {_group, suite} <- moved, do: SuiteMerge.down(ctx, suite)
     created = Rollback.created!(ctx, for({group, suite} <- moved, do: {group, tables(suite)}))
 
     for {group, tables} <- created do

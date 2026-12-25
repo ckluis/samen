@@ -1,0 +1,19 @@
+# SABOTAGE: The operator's rows stay in the organisations' tables after the way back
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_merge_test.exs
+# MUST_FAIL: takes the rows written since the merge along, and leaves the organisations' where they are
+diff --git a/samen_core/lib/samen/schema/suite_merge.ex b/samen_core/lib/samen/schema/suite_merge.ex
+index 3f1dfdfc..d6e6c7f6 100644
+--- a/samen_core/lib/samen/schema/suite_merge.ex
++++ b/samen_core/lib/samen/schema/suite_merge.ex
+@@ -401,7 +401,7 @@ defmodule Samen.Schema.SuiteMerge do
+     for key <- keys, do: q(ctx, "ALTER TABLE #{key["table"]} DROP CONSTRAINT #{key["name"]}")
+ 
+     for table <- tables do
+-      q(ctx, "DELETE FROM #{table["to"]} WHERE #{table["to_prefix"]}_org_id = $1::text::uuid", [operator])
++      q(ctx, "DELETE FROM #{table["to"]} WHERE #{table["to_prefix"]}_org_id = $1::text::uuid AND false", [operator])
+       for column <- table["added"], q(ctx, "SELECT EXISTS (SELECT 1 FROM #{table["to"]} WHERE #{column} IS NOT NULL)") == [[false]], do: q(ctx, "ALTER TABLE #{table["to"]} DROP COLUMN #{column}")
+     end
+ 

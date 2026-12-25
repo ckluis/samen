@@ -1,0 +1,19 @@
+# SABOTAGE: A name stored under the second former module means nothing
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/names_test.exs
+# MUST_FAIL: both former modules of a suite the app had twice are the suite's resource, and a domain that held more is the suite its tables stayed with
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index 279ace53..a035c4cd 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -221,7 +221,7 @@ defmodule Samen.Suite.Names do
+ 
+   @doc "The app's own modules the tables of a suite came from: none for a new app, two for a suite the app had twice."
+   @spec former(entry()) :: [module()]
+-  def former(entry), do: Enum.reject([entry.adopted_from, entry[:merged_from]], &is_nil/1)
++  def former(entry), do: Enum.reject([entry.adopted_from], &is_nil/1)
+ 
+   @doc "The domains whose resources `domain`, a domain of the app or a suite, had before the app moved some of them: itself and the listed suites whose tables came from it."
+   @spec domains(module()) :: [module()]

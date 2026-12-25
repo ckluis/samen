@@ -48,7 +48,7 @@ GAP (T25-G1 → T106, operator-deferred as issue #6). Only `FakeUsageMirror` shi
 `UsageReportWorker` is an honest `:ok` no-op until a host wires `:billing_usage_mirror`.
 
 **Entitlements are boolean, so there are no numeric limits to check against.**
-`Samen.Scopes.Billing.Entitlement` (`entitlement.ex:21-26`) answers "is this org entitled to
+`Samen.Billing.Entitlements` (`entitlements.ex`) answers "is this org entitled to
 feature X" from `feature` / `granted` / `expires_at`. The T163 row's "`within_limit?` joining
 tallies to typed numeric entitlement limits" assumes a column that does not exist
 (`capability-parse.md` Part 5 carries the idea as the "F7-P2-2 typed limits" residue, unbuilt).

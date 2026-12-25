@@ -5,15 +5,15 @@
 # TEST_FILES: test/schema/suite_move_test.exs
 # MUST_FAIL: a map whose former tables are not there is refused: the step creates no empty table beside the app
 diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
-index fdaee0c0..8433d287 100644
+index 5cc9a7ea..416b69d6 100644
 --- a/samen_core/lib/samen/schema/suite_move.ex
 +++ b/samen_core/lib/samen/schema/suite_move.ex
-@@ -87,7 +87,7 @@ defmodule Samen.Schema.SuiteMove do
-     ctx = with_names(ctx, group, entry, step)
+@@ -131,7 +131,7 @@ defmodule Samen.Schema.SuiteMove do
+     ctx = with_names(ctx, group, entry.prefixes, step)
  
      case invalid_indexes(ctx, tables) || Adopt.plan(ctx, tables, [missing_indexes(late)]) do
 -      :create when entry.adopted_from != nil ->
 +      :create when entry.adopted_from == :never ->
-         absent = for table <- tables, do: %{table: table, kind: :table, name: nil, expected: :present, actual: :absent}
-         {:refuse, "#{inspect(suite)} (the config says its tables came from #{inspect(entry.adopted_from)}, and none is here)", absent}
+         {:refuse, "#{inspect(suite)} (the config says its tables came from #{inspect(entry.adopted_from)}, and none is here)", absent(tables)}
  
+       {:converge, _variant, differences, _notes} = converge ->

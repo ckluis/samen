@@ -3,7 +3,7 @@
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/automation/steps_test.exs
-# MUST_FAIL: the limits: 25 steps, 10 actions in a step, 6 choices, 365 days
+# MUST_FAIL: the limits: 75 steps, 10 actions in a step, 6 choices, 365 days
 diff --git a/samen_core/lib/samen/automation/steps/validate.ex b/samen_core/lib/samen/automation/steps/validate.ex
 index 96ae6578..369c5e50 100644
 --- a/samen_core/lib/samen/automation/steps/validate.ex

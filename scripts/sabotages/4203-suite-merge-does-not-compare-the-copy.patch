@@ -1,0 +1,19 @@
+# SABOTAGE: A copied row that reads differently is accepted
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_merge_test.exs
+# MUST_FAIL: a copy that does not read as the original is refused
+diff --git a/samen_core/lib/samen/schema/suite_merge.ex b/samen_core/lib/samen/schema/suite_merge.ex
+index 3f1dfdfc..db3adc92 100644
+--- a/samen_core/lib/samen/schema/suite_merge.ex
++++ b/samen_core/lib/samen/schema/suite_merge.ex
+@@ -307,7 +307,7 @@ defmodule Samen.Schema.SuiteMerge do
+     q(ctx, "INSERT INTO #{target} (#{write}) SELECT #{read} FROM #{source}#{theirs}", [operator])
+     [[count, _]] = before = fingerprint(ctx, source, read, theirs, operator)
+ 
+-    unless fingerprint(ctx, target, write, " WHERE #{to}_org_id = $1::text::uuid", operator) == before do
++    unless fingerprint(ctx, target, write, " WHERE #{to}_org_id = $1::text::uuid", operator) != nil do
+       raise AdoptionError, context: "#{source}, copied into #{target}", differences: [difference(target, :copy, nil, count, source)]
+     end
+   end

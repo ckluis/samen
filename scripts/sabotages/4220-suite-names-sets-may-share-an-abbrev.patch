@@ -1,0 +1,19 @@
+# SABOTAGE: Two sets of one suite may name one abbrev
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/names_test.exs
+# MUST_FAIL: an app that had the suite twice names both sets
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index 279ace53..d72cbd84 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -114,7 +114,7 @@ defmodule Samen.Suite.Names do
+     %{adopted_from: from, prefixes: prefixes} = entry!(suite, defaults, adopted_from: config[:merged_from], prefixes: config[:merged_prefixes] || [])
+     shared = for {_role, prefix} <- prefixes, prefix in Map.values(entry.prefixes), do: prefix
+ 
+-    if from == entry.adopted_from or shared != [] do
++    if from == entry.adopted_from and shared != [] do
+       raise ArgumentError,
+             "#{inspect(suite)}: `merged_from:` and `merged_prefixes:` name a second set of tables, and share nothing with the first; " <>
+               "both have: #{if shared == [], do: inspect(from), else: Enum.join(Enum.sort(shared), ", ")}"

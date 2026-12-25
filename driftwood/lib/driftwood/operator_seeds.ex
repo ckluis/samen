@@ -198,7 +198,7 @@ defmodule Driftwood.OperatorSeeds do
     for {table, field} <- [
           {"dqk_ticket", "requester_org_id"},
           {"dqk_ticket", "requester_user_id"},
-          {"dpc_customer", "tenant_org_id"}
+          {"dpc_customer", Samen.Billing.Platform.tenant_field()}
         ] do
       {:ok, _} =
         Samen.CustomFields.define_field(
@@ -278,7 +278,7 @@ defmodule Driftwood.OperatorSeeds do
           billing_email: email,
           status: :active,
           currency: "USD",
-          custom: %{"tenant_org_id" => tid}
+          custom: Samen.Billing.Platform.standing_for(tid).custom
         },
         authorize?: false
       )

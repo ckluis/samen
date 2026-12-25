@@ -7,6 +7,9 @@ defmodule Samen.Schema.Diff do
   `:invalid_index`, `:duplicates` and `:too_large` (why an index cannot be used or built, found by `Samen.Schema.SuiteMove`), and a missing side is `:absent`. Tables are compared only when they are keys of `expected`:
   a table the snapshot does not know is not this module's business.
 
+  `Samen.Schema.SuiteMerge` adds what keeps two table sets from becoming one: `:operator_org`, `:foreign_rows`, `:operator_rows`,
+  `:shared_values`, `:column_type`, `:reader` and `:copy`.
+
   A nullable column of the operator (`<abbrev>_x_…`, `pii_<abbrev>_x_…`: `Samen.OperatorFields`) that the snapshot does not list is
   not a difference: an insert that does not know it works.
   """
@@ -90,6 +93,34 @@ defmodule Samen.Schema.Diff do
       "a transaction, then the migration again:\n      #{sql};"
   end
 
+  def format(%{kind: :operator_org}),
+    do: "no operator organisation is configured (`config :my_app, :operator_org_id`), so nobody can say whose the rows of the second set are"
+
+  def format(%{table: table, kind: :foreign_rows, name: name, expected: operator, actual: found}) do
+    "#{table} is the operator's, and #{found.count} #{name || "row"}(s) in it belong to another organisation than #{operator}. Move them to the " <>
+      "organisation's own table, or delete them, then run the migration again:" <> listed(found, "of organisation")
+  end
+
+  def format(%{table: table, kind: :operator_rows, name: name, expected: operator, actual: found}) do
+    "#{table} is the organisations' own, and #{found.count} #{name || "row"}(s) in it belong to the operator organisation #{operator}. After the " <>
+      "merge nobody could tell them from the operator's own book. Give them to an organisation made for them, or delete them, then run the " <>
+      "migration again:" <> listed(found, "of organisation")
+  end
+
+  def format(%{table: table, kind: :shared_values, name: index, expected: columns, actual: found}) do
+    "#{table} and #{found.other} have #{found.count} row(s) with the same #{Enum.join(columns, ", ")}, which #{index} allows once. Keep one of " <>
+      "each, then run the migration again; no row is deleted here:" <> listed(found, "and")
+  end
+
+  def format(%{table: table, kind: :column_type, name: name, expected: type, actual: other}),
+    do: "#{table}.#{name} is #{type}, and #{other.column}, whose values it would take, is #{other.type}: give both one type"
+
+  def format(%{table: table, kind: :reader, name: view}),
+    do: "the view #{view} reads #{table}, which goes: drop the view, run the migration, and make it again on the suite's table"
+
+  def format(%{table: table, kind: :copy, expected: count, actual: source}),
+    do: "#{table}: the #{count} row(s) copied from #{source} do not read as they did there. Nothing was changed"
+
   # a trigger that differs: say WHAT differs (its definition, its enabled state, the function's header) and, for the
   # function's body, show the changed lines ("-" the framework's, "+" the one found)
   def format(%{table: table, kind: :trigger, name: name, expected: %{"function" => ef} = e, actual: %{"function" => af} = a}) do
@@ -113,6 +144,11 @@ defmodule Samen.Schema.Diff do
 
   def format(%{table: table, kind: kind, name: name, expected: e, actual: a}),
     do: "#{table} #{kind} #{name}: expected #{inspect(e)}, found #{inspect(a)}"
+
+  defp listed(%{count: count, rows: rows}, between) do
+    more = if count > length(rows), do: "\n      and #{count - length(rows)} more", else: ""
+    Enum.map_join(rows, fn {one, other} -> "\n      #{one} #{between} #{other || "nobody"}" end) <> more
+  end
 
   defp line_diff(expected, actual) do
     expected
