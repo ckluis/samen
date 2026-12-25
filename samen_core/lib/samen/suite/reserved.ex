@@ -39,6 +39,7 @@ defmodule Samen.Suite.Reserved do
   # the kernel's tables. A prefix that several tables share names the module that stands for them.
   @kernel %{
     "ach" => Samen.AuditChain.Entry,
+    "aed" => Samen.AI.EvalDataset,
     "afs" => Samen.AI.Agent.FoldSource,
     "aie" => Samen.AI.Embeddings,
     "aip" => Samen.AI.Prompt,

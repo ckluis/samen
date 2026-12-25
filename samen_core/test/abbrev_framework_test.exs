@@ -143,8 +143,11 @@ defmodule Samen.Abbrev.FrameworkTest do
   describe "the framework's own modules" do
     test "a new resource of the framework gets an abbrev that starts with q, and may reserve the one on its list" do
       path = scratch!()
-      assert {:ok, "qaa"} = Allocator.propose("samen_core", "Samen.Reports.Saved", @empty)
-      assert {:ok, "qab"} = Allocator.propose("samen_core", "Samen.Reports.Saved", put_in(@empty.global["qaa"], "Samen.Reports.Other"))
+      # the first that no suite has, and the next once another module has that one
+      assert {:ok, "q" <> _ = first} = Allocator.propose("samen_core", "Samen.Reports.Saved", @empty)
+      refute Map.has_key?(Reserved.load(), first)
+      assert {:ok, "q" <> _ = second} = Allocator.propose("samen_core", "Samen.Reports.Saved", put_in(@empty.global[first], "Samen.Reports.Other"))
+      assert second > first
       Allocator.reserve!("samen_core", "aud", "Samen.AuditEvent", path)
       assert_raise ArgumentError, fn -> Allocator.reserve!("samen_core", "ach", "Samen.AuditEvent", path) end
     end
@@ -152,7 +155,7 @@ defmodule Samen.Abbrev.FrameworkTest do
     test "a test fixture or a module that only looks like one of the framework is an app's" do
       assert Framework.module?("Samen.Reports.Saved")
       for name <- ["Samen.WebTest.Crm.Deal", "Samen.PrivacyTest.WithSpec", "SamenCore.Support.Thing", "Samenerp.Crm.Deal", "Samen"], do: refute(Framework.module?(name), name)
-      assert Framework.refusal("qaa", "Samen.WebTest.Crm.Deal") =~ "starts with q"
+      assert Framework.refusal("qzz", "Samen.WebTest.Crm.Deal") =~ "starts with q"
     end
   end
 
