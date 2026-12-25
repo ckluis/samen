@@ -1,0 +1,19 @@
+# SABOTAGE: A provider customer of another organisation is no obstacle
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_rows_test.exs
+# MUST_FAIL: RED: the provider's customer stands for another organisation, or has no reference: refused; CONTROL: the others move
+diff --git a/samen_core/lib/samen/billing/platform_rows.ex b/samen_core/lib/samen/billing/platform_rows.ex
+index 72fee7aa..5f92f613 100644
+--- a/samen_core/lib/samen/billing/platform_rows.ex
++++ b/samen_core/lib/samen/billing/platform_rows.ex
+@@ -103,7 +103,7 @@ defmodule Samen.Billing.PlatformRows do
+ 
+     problem =
+       cond do
+-        holder && Platform.tenant_of(holder) != row.org_id -> :customer_of_another_organisation
++        holder && Platform.tenant_of(holder) == nil -> :customer_of_another_organisation
+         held -> nil
+         customer == nil or customer.provider_customer_ref in [nil, ""] -> :no_customer_reference
+         plan == nil -> :no_plan

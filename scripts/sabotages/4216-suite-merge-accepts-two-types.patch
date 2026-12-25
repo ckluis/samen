@@ -1,0 +1,19 @@
+# SABOTAGE: A column both sets have with two types is not refused
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_merge_test.exs
+# MUST_FAIL: a column of the app has two types, or a view reads the operator's table
+diff --git a/samen_core/lib/samen/schema/suite_merge.ex b/samen_core/lib/samen/schema/suite_merge.ex
+index 3f1dfdfc..9dc17521 100644
+--- a/samen_core/lib/samen/schema/suite_merge.ex
++++ b/samen_core/lib/samen/schema/suite_merge.ex
+@@ -171,7 +171,7 @@ defmodule Samen.Schema.SuiteMerge do
+   defp column_types(ctx, pair) do
+     kept = Map.new(columns(ctx, pair.to), &{&1.name, &1.type})
+ 
+-    for column <- columns(ctx, pair.from), name = renamed(column.name, pair.from_prefix, pair.to_prefix), type = kept[name], type != column.type do
++    for column <- columns(ctx, pair.from), name = renamed(column.name, pair.from_prefix, pair.to_prefix), type = kept[name], type == {column.type} do
+       difference(pair.to, :column_type, name, type, %{type: column.type, column: "#{pair.from}.#{column.name}"})
+     end
+   end

@@ -1,0 +1,19 @@
+# SABOTAGE: The quota of one organisation reads the limits of all of them
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_rows_test.exs
+# MUST_FAIL: a limit goes along: the quota reads it in the operator's book and counts the organisation's own usage
+diff --git a/samen_core/lib/samen/billing/quota.ex b/samen_core/lib/samen/billing/quota.ex
+index 9a610448..23ce39b4 100644
+--- a/samen_core/lib/samen/billing/quota.ex
++++ b/samen_core/lib/samen/billing/quota.ex
+@@ -126,7 +126,7 @@ defmodule Samen.Billing.Quota do
+           (is_nil(expires_at) or expires_at > ^now)
+       )
+ 
+-    query = if ids = opts[:of], do: Ash.Query.filter(query, subscription_id in ^ids), else: query
++    query = if opts[:of] == :none, do: Ash.Query.filter(query, false), else: query
+ 
+     query =
+       case Keyword.get(opts, :subscription_id) do

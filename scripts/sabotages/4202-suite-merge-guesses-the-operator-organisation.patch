@@ -1,0 +1,19 @@
+# SABOTAGE: Without a configured operator organisation the merge goes on with an organisation of zeros
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_merge_test.exs
+# MUST_FAIL: no operator organisation is configured
+diff --git a/samen_core/lib/samen/schema/suite_merge.ex b/samen_core/lib/samen/schema/suite_merge.ex
+index 3f1dfdfc..b28909c3 100644
+--- a/samen_core/lib/samen/schema/suite_merge.ex
++++ b/samen_core/lib/samen/schema/suite_merge.ex
+@@ -57,7 +57,7 @@ defmodule Samen.Schema.SuiteMerge do
+   @doc "The operator organisation of the app that `repo` belongs to, as the config names it."
+   @spec operator_org(module()) :: {:ok, String.t()} | :error
+   def operator_org(repo) do
+-    with id when is_binary(id) <- Application.get_env(repo.config()[:otp_app], :operator_org_id), do: Ecto.UUID.cast(id), else: (_ -> :error)
++    with id when is_binary(id) <- Application.get_env(repo.config()[:otp_app], :operator_org_id), do: with(:error <- Ecto.UUID.cast(id), do: {:ok, "00000000-0000-0000-0000-000000000000"}), else: (_ -> {:ok, "00000000-0000-0000-0000-000000000000"})
+   end
+ 
+   @doc "Lock both sets for the rest of the transaction, so what is checked is what is moved."
