@@ -5,10 +5,10 @@
 # TEST_FILES: test/meta/ci_driver_guard_test.exs
 # MUST_FAIL: GENPROBE the gen probes leave the framework's registry alone and sweep only their own scratch dirs
 diff --git a/ci/steps.conf b/ci/steps.conf
-index dbe6524..3045005 100644
+index 665f564cc..c7e99ab4b 100644
 --- a/ci/steps.conf
 +++ b/ci/steps.conf
-@@ -591,6 +591,7 @@ actions_job = gen_flagship
+@@ -944,6 +944,7 @@ actions_job = gen_flagship_sabotage
  cmd = source scripts/gen_probe_guard.sh
      run_gen_probe "priv/gen_post_probe.exs" "gen_app post-app generator probe (WS-D D7a — gen.scope + gen.resource → ci.sh + 4 G26 files + sabotage)"
  modes = pr full
