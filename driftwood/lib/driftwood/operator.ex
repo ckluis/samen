@@ -1,14 +1,15 @@
 defmodule Driftwood.Operator do
   @moduledoc """
-  Driftwood's OPERATOR namespace (ADR-010 §8.1) — a SECOND mount of the Billing +
-  Support blueprints, alongside the vertical's own tenant mounts (`Driftwood.Crm` /
+  Driftwood's OPERATOR namespace (ADR-010 §8.1) — a SECOND mount of the
+  Support blueprint, alongside the vertical's own tenant mounts (`Driftwood.Crm` /
   `Driftwood.Billing` / `Driftwood.Support`). Its rows describe the SaaS company's OWN book of
   business as a vendor: its tenant-org ACCOUNTS (`Identity.Org`), those accounts' tenant-ADMINS
   (`Identity.User` — PII the SaaS OWNS, CLEAR to the operator), each tenant's subscription-to-
   the-SaaS (`Billing`), and the tickets tenants file WITH the SaaS (`Support`).
 
   Identity is the framework's (`Samen.Scopes.Identity`, ADR-058), on the `do*` tables a mount in this module made:
-  `config/config.exs` holds their names, and a router that names `Driftwood.Operator` serves both. The operator's accounts ARE
+  `config/config.exs` holds their names, and a router that names `Driftwood.Operator` serves both. Billing is the framework's too
+  (`Samen.Scopes.Billing`): the operator's book is the rows of the operator organisation in the one set of tables, `fb*`. The operator's accounts ARE
   `Identity.Org`s (ADR-010 §8.1). The vertical's own tenant population is the freight orgs; the
   operator's accounts are those orgs mirrored as the SaaS's customers (Bridge-B).
 
@@ -19,30 +20,13 @@ defmodule Driftwood.Operator do
   shippers) live in the VERTICAL namespace and stay MASKED to the operator (impersonation).
   Two namespaces ⇒ `OrgScope` cannot leak one into the other.
 
-  ## Abbrevs — fresh `dp*/dq*` (driftwood operator), append-only registry rows
+  ## Abbrevs — fresh `dq*` (driftwood operator), append-only registry rows
 
-  The Identity/Billing/Support scope-default abbrevs are owned elsewhere; Driftwood's operator
-  namespace takes fresh prefixes (`dp` Billing, `dq` Support). No samen_core CODE
+  The Support scope-default abbrevs are owned elsewhere; Driftwood's operator
+  namespace takes fresh prefixes (`dq` Support). No samen_core CODE
   changed — only the data-file registry gained append-only rows (ADR-006).
   """
   use Ash.Domain, validate_config_inclusion?: false
-
-  use Samen.Scopes.Billing,
-    otp_app: :driftwood,
-    repo: Driftwood.Repo,
-    namespace: Driftwood.Operator,
-    abbrevs: %{
-      customer: "dpc",
-      subscription: "dps",
-      plan: "dpp",
-      price: "dpr",
-      invoice: "dpi",
-      payment: "dpy",
-      usage: "dpu",
-      entitlement: "dpe",
-      subscription_event: "dpv",
-      usage_event: "dpx"
-    }
 
   use Samen.Scopes.Support,
     otp_app: :driftwood,

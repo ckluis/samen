@@ -222,6 +222,32 @@ defmodule Samen.Web.Billing.PlatformRowsTest do
     assert ask.(tenant, 1, platform: Map.delete(@platform, :operator_org_id)) == {:error, :no_operator_org}
   end
 
+  test "usage of the running period goes along; that of an earlier period and of another organisation stays as it was", %{tenant: tenant, other: other} do
+    mine = bought!(tenant, "sub_1", "price_team", [:basic], %{current_period_start: ~U[2026-02-01 00:00:00Z]})
+    change!(hd(rows(Billing.Entitlement, tenant)), %{metric: :api_calls, limit: 10})
+    others = bought!(other, "sub_2")
+
+    used = fn org, subscription, quantity, at ->
+      {:ok, :recorded} =
+        Samen.Billing.Meter.record(org, %{metric: :api_calls, quantity: quantity, source_ref: "#{quantity}", subscription_id: subscription, occurred_at: at}, resource: Billing.UsageEvent)
+    end
+
+    used.(tenant, mine.id, 1, ~U[2026-01-31 23:59:59.999999Z])
+    used.(tenant, mine.id, 2, ~U[2026-02-01 00:00:00.000000Z])
+    used.(tenant, mine.id, 3, ~U[2026-02-10 00:00:00.000000Z])
+    used.(tenant, nil, 4, ~U[2026-02-10 00:00:00.000000Z])
+    used.(other, others.id, 5, ~U[2026-02-10 00:00:00.000000Z])
+
+    row = Enum.find(list!(), &(&1.id == mine.id))
+    assert PlatformRows.move(@platform, Billing, row) == :ok
+
+    {:ok, %{subscription: ours}} = Platform.subscription(@platform, tenant)
+    of = fn org -> for event <- rows(Billing.UsageEvent, org), into: %{}, do: {event.quantity, event.subscription_id} end
+    assert of.(tenant) == %{1 => mine.id, 2 => ours.id, 3 => ours.id, 4 => nil}
+    assert of.(other) == %{5 => others.id}
+    assert audited(mine) == ["by=server_command kind=tenant_only status=active usage_events=2"]
+  end
+
   test "without an operator organisation nothing is listed", %{tenant: tenant} do
     bought!(tenant, "sub_1")
     assert PlatformRows.list(Map.delete(@platform, :operator_org_id), Billing) == {:error, :no_operator_org}

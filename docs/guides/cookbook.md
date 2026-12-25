@@ -55,8 +55,8 @@ gate stays green with zero hand-edits (proven by `gen_post_probe.exs` on every r
 
 **Mechanism:** `use Samen.Scopes.Billing` with the `abbrevs:` override — one macro, eight
 host-owned resources.
-**Verified against:** `driftwood/lib/driftwood/billing.ex` (the shipped freight vertical's
-mount) and the Tier-0 convention in `docs/guides/scope-authoring.md` §7.
+**Verified against:** `samen_web/test/support/billing.ex` (a mount an app has of its own; Driftwood lists the framework's
+`Samen.Scopes.Billing` in its config and bends the same rows) and the Tier-0 convention in `docs/guides/scope-authoring.md` §7.
 
 You never fork the Billing scope to change billing behavior. The mount gives you
 `Plan` and `Price` as **Tier-0 config rows** — org-scoped reads, admin-gated writes — and

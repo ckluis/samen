@@ -5,15 +5,15 @@
 # TEST_FILES: test/billing_account_link_test.exs
 # MUST_FAIL: what is written is what is read; a customer without the link stands for nobody
 diff --git a/samen_core/lib/samen/billing/platform.ex b/samen_core/lib/samen/billing/platform.ex
-index fdb9cde8..ea8478cf 100644
+index 20f1a086..d41a16b6 100644
 --- a/samen_core/lib/samen/billing/platform.ex
 +++ b/samen_core/lib/samen/billing/platform.ex
-@@ -51,7 +51,7 @@ defmodule Samen.Billing.Platform do
- 
-   @doc "What makes an operator's customer stand for the organisation `tenant_org_id`: the attributes to create it with."
-   @spec standing_for(String.t()) :: %{custom: map()}
--  def standing_for(tenant_org_id), do: %{custom: %{tenant_field() => tenant_org_id}}
-+  def standing_for(tenant_org_id), do: %{custom: %{"account" => tenant_org_id}}
- 
-   @doc "The operator organisation's id, or `{:error, :no_operator_org}`."
-   @spec operator_org_id(platform()) :: {:ok, String.t()} | {:error, :no_operator_org}
+@@ -57,7 +57,7 @@ defmodule Samen.Billing.Platform do
+   @spec stand_for(module(), String.t(), map()) :: Ash.Changeset.t()
+   def stand_for(customer, tenant_org_id, attrs) do
+     if linked?(customer) do
+-      customer |> Ash.Changeset.for_create(:create, attrs, authorize?: false) |> Ash.Changeset.force_change_attribute(:account_org_id, tenant_org_id)
++      customer |> Ash.Changeset.for_create(:create, attrs, authorize?: false) |> Ash.Changeset.force_change_attribute(:account_org_id, String.reverse(tenant_org_id))
+     else
+       custom = Map.put(attrs[:custom] || %{}, tenant_field(), tenant_org_id)
+       Ash.Changeset.for_create(customer, :create, Map.put(attrs, :custom, custom), authorize?: false)

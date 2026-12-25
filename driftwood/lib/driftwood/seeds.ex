@@ -616,7 +616,7 @@ defmodule Driftwood.Seeds do
     plans =
       for %{name: name, label: label, price_cents: cents} <- @plans, into: %{} do
         plan =
-          Driftwood.Billing.Plan
+          Samen.Scopes.Billing.Plan
           |> Ash.Changeset.for_create(
             :create,
             %{org_id: org_id, name: name, label: label, interval: :monthly, enabled: true},
@@ -625,7 +625,7 @@ defmodule Driftwood.Seeds do
           )
           |> Ash.create!()
 
-        Driftwood.Billing.Price
+        Samen.Scopes.Billing.Price
         |> Ash.Changeset.for_create(
           :create,
           %{
@@ -647,7 +647,7 @@ defmodule Driftwood.Seeds do
 
     customers =
       for {_company_name, billing_name, billing_email, status} <- customers_for(spec) do
-        Driftwood.Billing.Customer
+        Samen.Scopes.Billing.Customer
         |> Ash.Changeset.for_create(
           :create,
           %{
@@ -676,7 +676,7 @@ defmodule Driftwood.Seeds do
       plan = Map.fetch!(plans, Enum.at(plan_cycle, rem(idx, 3)))
 
       sub =
-        Driftwood.Billing.Subscription
+        Samen.Scopes.Billing.Subscription
         |> Ash.Changeset.for_create(
           :create,
           %{
@@ -721,7 +721,7 @@ defmodule Driftwood.Seeds do
       end
 
     invoice =
-      Driftwood.Billing.Invoice
+      Samen.Scopes.Billing.Invoice
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -745,7 +745,7 @@ defmodule Driftwood.Seeds do
 
     # A couple of payments (on the paid invoices).
     if status == :paid do
-      Driftwood.Billing.Payment
+      Samen.Scopes.Billing.Payment
       |> Ash.Changeset.for_create(
         :create,
         %{

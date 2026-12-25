@@ -43,12 +43,12 @@ defmodule Demo.OperatorRevenuePlanFloorTest do
     org = mk_org("Rev-#{System.unique_integer([:positive])}")
 
     {:ok, plan} =
-      Demo.BillingScope.Plan
+      Samen.Scopes.Billing.Plan
       |> Ash.Changeset.for_create(:create, %{name: plan_name, org_id: org.id})
       |> Ash.create(authorize?: false)
 
     {:ok, _price} =
-      Demo.BillingScope.Price
+      Samen.Scopes.Billing.Price
       |> Ash.Changeset.for_create(:create, %{
         org_id: org.id,
         plan_id: plan.id,
@@ -59,7 +59,7 @@ defmodule Demo.OperatorRevenuePlanFloorTest do
       |> Ash.create(authorize?: false)
 
     {:ok, cust} =
-      Demo.BillingScope.Customer
+      Samen.Scopes.Billing.Customer
       |> Ash.Changeset.for_create(:create, %{
         org_id: org.id,
         billing_name: "Bill Payer",
@@ -68,7 +68,7 @@ defmodule Demo.OperatorRevenuePlanFloorTest do
       |> Ash.create(authorize?: false)
 
     {:ok, _sub} =
-      Demo.BillingScope.Subscription
+      Samen.Scopes.Billing.Subscription
       |> Ash.Changeset.for_create(:create, %{
         org_id: org.id,
         customer_id: cust.id,

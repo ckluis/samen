@@ -315,6 +315,45 @@ config :samen_core, Samen.Scopes.Identity,
         call = "Samen.Schema.%s(__MODULE__, version: %d, otp_app: :ledgerly, repo: Ledgerly.Repo)"
         self.a.migration("20261224100000", "samen_suites", call % ("up", 3), call % ("down", 1))
 
+    def D81(self):
+        """The two mounts of Billing go: the framework's Billing has the tables of the first, and the rows of the second in them."""
+        billing, operator = "lib/ledgerly/billing.ex", "lib/ledgerly/operator.ex"
+        s = self.a.read(operator)
+        i = s.index("  use Samen.Scopes.Billing,")
+        j = s.index("  use ", i + 5)
+        maps = [dict(re.findall(r'(\w+): "(l\w\w)"', text)) for text in (self.a.read(billing), s[i:j])]
+        check("both mounts name the same ten resources", len(maps[0]) == 10 and set(maps[0]) == set(maps[1]), maps)
+        self.a.migration("20261228090000", "billing_as_the_framework_has_it", """for {subscription, event} <- @sets do
+      execute("ALTER TABLE #{event}_subscription_event ALTER COLUMN #{event}_occurred_at TYPE timestamp")
+      create_if_not_exists unique_index("#{subscription}_subscription", ["#{subscription}_provider_subscription_ref"], name: "#{subscription}_subscription_provider_ref_index")
+    end""", ":ok", attrs="\n  @sets [%s]\n" % ", ".join('{"%s", "%s"}' % (m["subscription"], m["subscription_event"]) for m in maps))
+        self.mix("ecto.migrate")
+        self.a.remove(billing)
+        self.a.write(operator, s[:i] + s[j:])
+        lines = ["[%s]" % ", ".join('%s: "%s"' % kv for kv in m.items()) for m in maps]
+        c = re.sub(r"(?m)^( +)Ledgerly\.Billing,\n", r"\1Samen.Scopes.Billing,\n", self.a.read(CONFIG), count=2)
+        # the operator's revenue is made from its rows of the one table
+        old, new = maps[1]["subscription_event"], maps[0]["subscription_event"]
+        c = re.sub(r"(\n +)GROUP BY %s_org_id" % old, r"\1WHERE %s_org_id = '%s'\1GROUP BY %s_org_id" % (old, OP, old), c).replace(old + "_", new + "_")
+        self.a.write(CONFIG, c + """
+config :samen_core, Samen.Scopes.Billing,
+  adopted_from: Ledgerly.Billing,
+  prefixes: %s,
+  merged_from: Ledgerly.Operator,
+  merged_prefixes: %s
+""" % tuple(lines))
+        call = "Samen.Schema.%s(__MODULE__, version: %d, otp_app: :ledgerly, repo: Ledgerly.Repo)"
+        self.a.migration("20261228100000", "billing_suite", call % ("up", 4), call % ("down", 3))
+
+    def D82(self):
+        """The dry run on the copy, the migration there and the way back; in production it is one of the migrations of the day."""
+        said = self.mix("samen.schema.status")
+        check("the dry run says what moves", "move into" in said, said)
+        self.mix("ecto.migrate")
+        self.mix("ecto.rollback")
+        self.mix("ecto.migrate")
+        self.mix("samen.catalog.dump", "--output", "schema.dict.json")
+
     def D40(self):
         self.tasks("kms.after_restore", "kms.erasure_list")
 
@@ -347,9 +386,9 @@ config :samen_core, Samen.Scopes.Identity,
         """The way back is run from the same release (`managed`)."""
 
 
-# D30, D33 and D34 come after the generators of C: those read the app's own modules
+# D30, D33, D34 and D81 come after the generators of C: those read the app's own modules
 ORDER = ("A2 A4 A6 A7 A8 A9 B1 B2 B3 B4 B7 B8 B9 B12 B27 B13 B16 B18 B19 B20 B21 B22 B23 B24 B25 C2 C4 C5 C6 C7 C9 C11 "
-         "D1 D3 D5 D7 D8 D12 D18 D22 D23 D24 D26 D28 D30 D33 D34 D40 D70").split()
+         "D1 D3 D5 D7 D8 D12 D18 D22 D23 D24 D26 D28 D30 D33 D34 D40 D70 D81 D82").split()
 LATER = ["D42", "D43"]
 
 
@@ -481,8 +520,19 @@ class Leg:
         self.phase("first: the new app starts", self.new.start, down=True)
         self.phase("first: accounts of the people (B27)", self.people)
         after = self.c.counts("first")
+        self.one_book(before, after)
         check("no table lost a row", not lost(before, after), lost(before, after))
         check("the schema is where this release needs it", "RESULT: the migration would succeed" in self.new.with_repo(SCHEMA_STATUS))
+
+    def one_book(self, before, after):
+        """D82: what the operator's billing tables held is in the organisations' tables, and those tables are gone. Moves the counts of before."""
+        moved = [t for t in before if re.match(r"lp\w_", t)]
+        check("the operator's nine billing tables of v0.1.0 are gone", len(moved) == 9 and not set(moved) & set(after), moved)
+        check("and so is the tenth, which the upgrade made", not [t for t in after if re.match(r"lp\w_", t)], sorted(after))
+        for t in moved:
+            to = [x for x in after if re.match(r"lg\w_", x) and x[4:] == t[4:]]
+            check(t + ": its rows are in the organisations' table", len(to) == 1 and after[to[0]] == before[to[0]] + before[t], to)
+            before[to[0]] += before.pop(t)
 
     def records(self, release):
         return Web(release.base).get("/api/v1/records", authorization="Bearer sk_rehearsal_a")[0]
@@ -583,7 +633,7 @@ class Leg:
         self.web.base = app.base
         check("still signed in, and the values read, on the managed store", "clear secret a" in self.web.open("/records"))
         app.stop()
-        check("the release for the key directory does not start on it", self.new.refuses(), self.new.said())
+        check("the release for the key directory does not start on it", self.new.refuses() and "refuses to boot" in self.new.said(), self.new.said())
         self.confirm(app, "kms_export", down=True)
         self.phase("first, managed and back: the app starts", self.new.start, down=True)
         self.web.base = self.new.base
