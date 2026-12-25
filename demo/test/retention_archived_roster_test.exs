@@ -67,8 +67,8 @@ defmodule Demo.RetentionArchivedRosterTest do
       # mounts (billing/cms/crm/marketing/primitives/support — chat is
       # samen_web/driftwood-only, proven in the samen_web suite).
       for resource <- [
-            Demo.BillingScope.Plan,
-            Demo.BillingScope.Price,
+            Samen.Scopes.Billing.Plan,
+            Samen.Scopes.Billing.Price,
             Demo.CmsScope.Page,
             Demo.CmsScope.Post,
             Demo.CmsScope.Block,
@@ -97,7 +97,7 @@ defmodule Demo.RetentionArchivedRosterTest do
 
       # Exclusion-class sanity (ADR-040 §5.9): a known EXCLUDED resource never gets a
       # spec from this walk — proves the filter is `archivable?/1`, not "everything".
-      refute MapSet.member?(spec_resources, Demo.BillingScope.Customer)
+      refute MapSet.member?(spec_resources, Samen.Scopes.Billing.Customer)
       refute MapSet.member?(spec_resources, Demo.MarketingScope.EmailEvent)
     end
   end

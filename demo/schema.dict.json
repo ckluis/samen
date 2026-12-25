@@ -462,6 +462,14 @@
       "description": "Somebody an organization bills, mirrored from the customer the payment provider holds, with a vault-routed name and email address. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
         {
+          "column_name": "bcu_account_org_id",
+          "description": "The organization an operator's customer stands for; empty on a customer of an organization of its own. Only the billing engines set it.",
+          "label": "Account org id",
+          "logical_name": "account_org_id",
+          "pii": false,
+          "type": "UUID"
+        },
+        {
           "column_name": "bcu_currency",
           "description": "Currency code of the customer, such as USD, which is the default. It is stored as text; every price and invoice carries its own currency.",
           "label": "Currency",
@@ -549,7 +557,7 @@
       ],
       "label": "Customer",
       "relationships": [],
-      "resource": "Demo.BillingScope.Customer",
+      "resource": "Samen.Scopes.Billing.Customer",
       "synonyms": [
         "billing customer",
         "payer"
@@ -679,7 +687,7 @@
       "relationships": [
         {
           "description": "The plan the permission comes from; it may be empty.",
-          "destination": "Demo.BillingScope.Plan",
+          "destination": "Samen.Scopes.Billing.Plan",
           "destination_attribute": "id",
           "destination_table": "bpl_plan",
           "name": "plan",
@@ -689,7 +697,7 @@
         },
         {
           "description": "The subscription that has the permission; a write is refused unless it is in the same organization.",
-          "destination": "Demo.BillingScope.Subscription",
+          "destination": "Samen.Scopes.Billing.Subscription",
           "destination_attribute": "id",
           "destination_table": "bsb_subscription",
           "name": "subscription",
@@ -698,7 +706,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.BillingScope.Entitlement",
+      "resource": "Samen.Scopes.Billing.Entitlement",
       "table_name": "ben_entitlement"
     },
     {
@@ -895,7 +903,7 @@
       "relationships": [
         {
           "description": "The customer who is billed; a write is refused unless the customer is in the same organization.",
-          "destination": "Demo.BillingScope.Customer",
+          "destination": "Samen.Scopes.Billing.Customer",
           "destination_attribute": "id",
           "destination_table": "bcu_customer",
           "name": "customer",
@@ -905,7 +913,7 @@
         },
         {
           "description": "The subscription the invoice bills, empty for an invoice without one; a write is refused unless it is in the same organization.",
-          "destination": "Demo.BillingScope.Subscription",
+          "destination": "Samen.Scopes.Billing.Subscription",
           "destination_attribute": "id",
           "destination_table": "bsb_subscription",
           "name": "subscription",
@@ -914,7 +922,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.BillingScope.Invoice",
+      "resource": "Samen.Scopes.Billing.Invoice",
       "synonyms": [
         "bill"
       ],
@@ -1037,7 +1045,7 @@
       ],
       "label": "Plan",
       "relationships": [],
-      "resource": "Demo.BillingScope.Plan",
+      "resource": "Samen.Scopes.Billing.Plan",
       "synonyms": [
         "pricing tier"
       ],
@@ -1147,7 +1155,7 @@
       "relationships": [
         {
           "description": "The plan this is a price of; a write is refused unless the plan is in the same organization.",
-          "destination": "Demo.BillingScope.Plan",
+          "destination": "Samen.Scopes.Billing.Plan",
           "destination_attribute": "id",
           "destination_table": "bpl_plan",
           "name": "plan",
@@ -1156,7 +1164,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.BillingScope.Price",
+      "resource": "Samen.Scopes.Billing.Price",
       "table_name": "bpr_price"
     },
     {
@@ -1303,7 +1311,7 @@
       "relationships": [
         {
           "description": "The customer who pays; a write is refused unless the customer is in the same organization.",
-          "destination": "Demo.BillingScope.Customer",
+          "destination": "Samen.Scopes.Billing.Customer",
           "destination_attribute": "id",
           "destination_table": "bcu_customer",
           "name": "customer",
@@ -1313,7 +1321,7 @@
         },
         {
           "description": "The invoice that is paid, empty for a payment without one; a write is refused unless it is in the same organization.",
-          "destination": "Demo.BillingScope.Invoice",
+          "destination": "Samen.Scopes.Billing.Invoice",
           "destination_attribute": "id",
           "destination_table": "bin_invoice",
           "name": "invoice",
@@ -1322,7 +1330,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.BillingScope.Payment",
+      "resource": "Samen.Scopes.Billing.Payment",
       "table_name": "bpy_payment"
     },
     {
@@ -1453,7 +1461,7 @@
       "relationships": [
         {
           "description": "The customer who holds the subscription; a write is refused unless the customer is in the same organization.",
-          "destination": "Demo.BillingScope.Customer",
+          "destination": "Samen.Scopes.Billing.Customer",
           "destination_attribute": "id",
           "destination_table": "bcu_customer",
           "name": "customer",
@@ -1463,7 +1471,7 @@
         },
         {
           "description": "The plan subscribed to; a write is refused unless the plan is in the same organization.",
-          "destination": "Demo.BillingScope.Plan",
+          "destination": "Samen.Scopes.Billing.Plan",
           "destination_attribute": "id",
           "destination_table": "bpl_plan",
           "name": "plan",
@@ -1472,7 +1480,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.BillingScope.Subscription",
+      "resource": "Samen.Scopes.Billing.Subscription",
       "table_name": "bsb_subscription"
     },
     {
@@ -1579,7 +1587,7 @@
       "relationships": [
         {
           "description": "The subscription that used it; a write is refused unless it is in the same organization.",
-          "destination": "Demo.BillingScope.Subscription",
+          "destination": "Samen.Scopes.Billing.Subscription",
           "destination_attribute": "id",
           "destination_table": "bsb_subscription",
           "name": "subscription",
@@ -1588,7 +1596,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.BillingScope.Usage",
+      "resource": "Samen.Scopes.Billing.Usage",
       "synonyms": [
         "usage total",
         "metered usage"
@@ -1681,7 +1689,7 @@
       ],
       "label": "Usage event",
       "relationships": [],
-      "resource": "Demo.BillingScope.UsageEvent",
+      "resource": "Samen.Scopes.Billing.UsageEvent",
       "synonyms": [
         "metered event"
       ],
@@ -5338,7 +5346,7 @@
       ],
       "label": "Subscription event",
       "relationships": [],
-      "resource": "Demo.BillingScope.SubscriptionEvent",
+      "resource": "Samen.Scopes.Billing.SubscriptionEvent",
       "synonyms": [
         "subscription movement",
         "revenue movement"

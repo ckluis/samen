@@ -15,7 +15,7 @@ defmodule Demo.UsageEventLedgerTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.BillingScope.UsageEvent
+  alias Samen.Scopes.Billing.UsageEvent
   alias Samen.Billing.Meter
 
   defp org_id, do: Ecto.UUID.generate()

@@ -47,12 +47,12 @@ defmodule Driftwood.DemoSeedsTest do
     assert count(Driftwood.Crm.Opportunity, org_id) == 6
 
     # Billing
-    assert count(Driftwood.Billing.Customer, org_id) == 6
-    assert count(Driftwood.Billing.Plan, org_id) == 3
-    assert count(Driftwood.Billing.Price, org_id) == 3
-    assert count(Driftwood.Billing.Subscription, org_id) == 6
-    assert count(Driftwood.Billing.Invoice, org_id) == 12
-    assert count(Driftwood.Billing.Payment, org_id) == 6
+    assert count(Samen.Scopes.Billing.Customer, org_id) == 6
+    assert count(Samen.Scopes.Billing.Plan, org_id) == 3
+    assert count(Samen.Scopes.Billing.Price, org_id) == 3
+    assert count(Samen.Scopes.Billing.Subscription, org_id) == 6
+    assert count(Samen.Scopes.Billing.Invoice, org_id) == 12
+    assert count(Samen.Scopes.Billing.Payment, org_id) == 6
 
     # Support
     assert count(Driftwood.Support.Ticket, org_id) == 10
@@ -69,7 +69,7 @@ defmodule Driftwood.DemoSeedsTest do
     actor = %{org_id: org_id, role: :admin}
 
     statuses =
-      Driftwood.Billing.Invoice
+      Samen.Scopes.Billing.Invoice
       |> Ash.Query.for_read(:read, %{}, actor: actor, authorize?: false)
       |> Ash.Query.filter(org_id == ^org_id)
       |> Ash.read!(actor: actor, authorize?: false)

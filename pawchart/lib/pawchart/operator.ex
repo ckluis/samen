@@ -1,7 +1,7 @@
 defmodule PawChart.Operator do
   @moduledoc """
-  PawChart's OPERATOR namespace (ADR-010 §8.1) — a SECOND mount of the Billing +
-  Support blueprints, alongside the vet vertical's own tenant mounts (`PawChart.Crm` /
+  PawChart's OPERATOR namespace (ADR-010 §8.1) — a SECOND mount of the
+  Support blueprint, alongside the vet vertical's own tenant mounts (`PawChart.Crm` /
   `PawChart.Billing` / `PawChart.Support`). Its rows describe the SaaS company's OWN book of
   business as a vendor: its tenant-org ACCOUNTS (`Identity.Org` — the clinics), those accounts'
   tenant-ADMINS (`Identity.User` — PII the SaaS OWNS, CLEAR to the operator), each clinic's
@@ -15,7 +15,8 @@ defmodule PawChart.Operator do
   TWO verticals (driftwood freight + pawchart vet).
 
   Identity is the framework's (`Samen.Scopes.Identity`, ADR-058), on the `po*` tables a mount in this module made: `config/config.exs`
-  holds their names, and a router that names `PawChart.Operator` serves both.
+  holds their names, and a router that names `PawChart.Operator` serves both. Billing is the framework's too (`Samen.Scopes.Billing`): the
+  operator's book is the rows of the operator organisation in the one set of tables, `pb*`.
 
   ## The identity line as a mount boundary (ADR-010 §3.1)
 
@@ -24,30 +25,13 @@ defmodule PawChart.Operator do
   VERTICAL namespace (`PawChart.Clinic`) and stay MASKED to the operator (impersonation). Two
   namespaces ⇒ `OrgScope` cannot leak one into the other.
 
-  ## Abbrevs — fresh `pm*` (Billing) / `pq*` (Support)
+  ## Abbrevs — fresh `pq*` (Support)
 
-  The Identity/Billing/Support scope-default abbrevs are owned elsewhere; PawChart's operator
+  The Support scope-default abbrevs are owned elsewhere; PawChart's operator
   namespace takes fresh prefixes (reserved append-only via `mix samen.abbrev.reserve`, ADR-023).
   No samen_core CODE changed — only the data-file registry gained append-only rows (ADR-006).
   """
   use Ash.Domain, validate_config_inclusion?: false
-
-  use Samen.Scopes.Billing,
-    otp_app: :pawchart,
-    repo: PawChart.Repo,
-    namespace: PawChart.Operator,
-    abbrevs: %{
-      customer: "pmc",
-      subscription: "pms",
-      plan: "pmp",
-      price: "pmr",
-      invoice: "pmi",
-      payment: "pmy",
-      usage: "pmu",
-      entitlement: "pme",
-      subscription_event: "pmv",
-      usage_event: "pmx"
-    }
 
   use Samen.Scopes.Support,
     otp_app: :pawchart,

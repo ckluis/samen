@@ -110,8 +110,7 @@ defmodule PawChart.OperatorSeeds do
   defp define_custom_fields do
     for {table, field} <- [
           {"pqk_ticket", "requester_org_id"},
-          {"pqk_ticket", "requester_user_id"},
-          {"pmc_customer", Samen.Billing.Platform.tenant_field()}
+          {"pqk_ticket", "requester_user_id"}
         ] do
       {:ok, _} =
         Samen.CustomFields.define_field(
@@ -162,7 +161,7 @@ defmodule PawChart.OperatorSeeds do
 
   defp seed_billing(tid, name, email, mrr, health) do
     plan =
-      Op.Plan
+      Samen.Scopes.Billing.Plan
       |> Ash.Changeset.for_create(
         :create,
         %{org_id: @operator_org_id, name: "growth", label: "Growth", interval: :monthly, enabled: true},
@@ -171,7 +170,7 @@ defmodule PawChart.OperatorSeeds do
       )
       |> Ash.create!()
 
-    Op.Price
+    Samen.Scopes.Billing.Price
     |> Ash.Changeset.for_create(
       :create,
       %{org_id: @operator_org_id, plan_id: plan.id, unit_amount: Samen.Type.Money.from_cents(mrr, :USD), interval: :monthly, active: true},
@@ -181,25 +180,20 @@ defmodule PawChart.OperatorSeeds do
     |> Ash.create!()
 
     customer =
-      Op.Customer
-      |> Ash.Changeset.for_create(
-        :create,
-        %{
-          org_id: @operator_org_id,
-          billing_name: name,
-          billing_email: email,
-          status: :active,
-          currency: "USD",
-          custom: Samen.Billing.Platform.standing_for(tid).custom
-        },
-        authorize?: false
-      )
+      Samen.Scopes.Billing.Customer
+      |> Samen.Billing.Platform.stand_for(tid, %{
+        org_id: @operator_org_id,
+        billing_name: name,
+        billing_email: email,
+        status: :active,
+        currency: "USD"
+      })
       |> Ash.create!()
 
     sub_status = if health == :at_risk, do: :past_due, else: :active
 
     subscription =
-      Op.Subscription
+      Samen.Scopes.Billing.Subscription
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -214,7 +208,7 @@ defmodule PawChart.OperatorSeeds do
       )
       |> Ash.create!()
 
-    Op.Invoice
+    Samen.Scopes.Billing.Invoice
     |> Ash.Changeset.for_create(
       :create,
       %{
@@ -232,7 +226,7 @@ defmodule PawChart.OperatorSeeds do
     |> Ash.create!()
 
     if health == :at_risk do
-      Op.Invoice
+      Samen.Scopes.Billing.Invoice
       |> Ash.Changeset.for_create(
         :create,
         %{
