@@ -1,4 +1,4 @@
-defmodule Samen.Scopes.Billing.Entitlement do
+defmodule Samen.Billing.Entitlements do
   @moduledoc """
   The **entitlement check helper** for the Billing scope (T3.3 spec:
   "Entitlement check helper — is this org entitled to X?").
@@ -8,7 +8,7 @@ defmodule Samen.Scopes.Billing.Entitlement do
 
   ## Usage
 
-      import Samen.Scopes.Billing.Entitlement
+      import Samen.Billing.Entitlements
 
       entitled?(org_id, :advanced_reporting, MyApp.BillingScope.Entitlement, repo: MyApp.Repo)
       # => {:ok, true}

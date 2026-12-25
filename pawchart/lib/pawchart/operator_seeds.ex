@@ -111,7 +111,7 @@ defmodule PawChart.OperatorSeeds do
     for {table, field} <- [
           {"pqk_ticket", "requester_org_id"},
           {"pqk_ticket", "requester_user_id"},
-          {"pmc_customer", "tenant_org_id"}
+          {"pmc_customer", Samen.Billing.Platform.tenant_field()}
         ] do
       {:ok, _} =
         Samen.CustomFields.define_field(
@@ -190,7 +190,7 @@ defmodule PawChart.OperatorSeeds do
           billing_email: email,
           status: :active,
           currency: "USD",
-          custom: %{"tenant_org_id" => tid}
+          custom: Samen.Billing.Platform.standing_for(tid).custom
         },
         authorize?: false
       )
