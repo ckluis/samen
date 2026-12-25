@@ -193,7 +193,7 @@ defmodule Samen.AI do
       {provider, config} ->
         segments = assemble(scope, prompt_ref, bindings)
         {budget, opts} = Keyword.pop(opts, :call_budget_ms)
-        opts = scope |> ensure_grounding(opts) |> model_meta() |> put_trace(scope, agent)
+        opts = scope |> ensure_grounding(Samen.AI.Eval.Lane.put_model(opts)) |> model_meta() |> put_trace(scope, agent)
         Chokepoint.complete(provider, put_call_budget(config, budget), :complete, segments, opts)
     end
   end
@@ -297,7 +297,8 @@ defmodule Samen.AI do
   """
   @spec provider_for(keyword(), atom()) :: {module(), map()} | {:error, :not_configured}
   def provider_for(opts, env) do
-    case Keyword.get(opts, :provider) || configured_provider() do
+    # An eval names the provider of every call made in it (`Samen.AI.Eval.Lane`); outside one this is `nil`.
+    case Samen.AI.Eval.Lane.provider() || Keyword.get(opts, :provider) || configured_provider() do
       {module, config} when is_atom(module) and is_map(config) -> {module, config}
       _ -> unwired(env)
     end

@@ -358,6 +358,10 @@
   member: read
   nobody: decide finalize record
 
+== Samen.AI.EvalDataset
+  viewer: read
+  admin: new_version
+
 == Samen.AI.ModelCall
   admin: read
   nobody: destroy record
