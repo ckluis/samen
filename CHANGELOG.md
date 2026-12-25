@@ -11,7 +11,7 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
-### Added: a suite can be switched off (first part)
+### Added: a suite can be switched off
 
 - `config :samen_core, Samen.Suites, off: [:billing, :chat]` switches suites of the framework off for the whole app (ADR-059). Without the line nothing changes. The app reads it at
   its start, and does not start with an unknown id, a suite that another one needs, or one it still mounts in a module of its own.
@@ -24,8 +24,11 @@ All notable changes to Samen are recorded here. The format follows
 - No work goes out for it: a campaign that is being sent stops and a person continues it later; a single marketing email ends as failed with the reason `suite_off`; an email of a sequence waits for the next scan;
   mailboxes are not read; a message or a chat that comes in makes no ticket; the AI helpers of CRM and Support call no provider, and approving a drafted reply sends nothing. Unsubscribe links, bounces, usage and what an
   organisation pays the app's company go on.
-- **Not complete:** Automation's own jobs and the AI tools do not ask yet. Do not switch Automation off in production.
-- **Upgrade:** step D95 of the upgrade guide adds the plug to an API endpoint.
+- Automation holds the runs that are under way until a person lets them go on, and an event or a schedule starts none. A workflow waits at an email step while Outreach is off. An action of a suite that is off is not offered, and a
+  step that has it fails with `suite_off`. Agents, MCP clients and the catalogue a model reads do without its tools and tables. An action of an app says whose it is with `suite/0`.
+- `mix samen.verify.suite_gates` fails on a page, an API path, a resource, a job or an action of a suite that does not ask whether the suite is on. It runs in the gates of the example apps.
+- `Samen.Automation.trigger_manual/2`, `Samen.Automation.Escalate.open/2`, `Samen.Automation.Remind.schedule/2` and `Samen.Automation.Health` answer `{:error, :suite_off}` while Automation is off.
+- **Upgrade:** step D95 of the upgrade guide adds the plug to an API endpoint, step D96 switches a suite off and on, and step D97 lets the app's own pages, jobs and tools follow.
 
 ### Fixed: an operator's page of a module without organisations
 

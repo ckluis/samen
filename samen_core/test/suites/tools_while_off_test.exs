@@ -64,9 +64,15 @@ defmodule Samen.Suites.ToolsWhileOffTest do
     @impl true
     def validate(config, _resource_key), do: {:ok, config}
     @impl true
-    def run(_config, _ctx), do: send(self(), :ran) && {:ok, %{kind: :invoice_tool}}
+    def run(_config, _ctx) do
+      send(self(), :ran)
+      {:ok, %{kind: :invoice_tool}}
+    end
     @impl true
-    def undo(_config, _meta, _ctx), do: send(self(), :undone) && :ok
+    def undo(_config, _meta, _ctx) do
+      send(self(), :undone)
+      :ok
+    end
     @impl true
     def tool_schema, do: %{name: "invoice_tool", description: "Reads one invoice.", params: []}
     @impl true
@@ -82,7 +88,10 @@ defmodule Samen.Suites.ToolsWhileOffTest do
     @impl true
     def validate(config, _resource_key), do: {:ok, config}
     @impl true
-    def run(_config, _ctx), do: Application.put_env(:samen_core, Samen.Suites, off: [:billing]) && {:error, :write_failed}
+    def run(_config, _ctx) do
+      Application.put_env(:samen_core, Samen.Suites, off: [:billing])
+      {:error, :write_failed}
+    end
   end
 
   setup do

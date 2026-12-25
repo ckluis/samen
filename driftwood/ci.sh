@@ -194,6 +194,12 @@ echo "--- step 14f/20: mix samen.verify.routes (no open route without a reason)"
 mix samen.verify.routes
 echo "    PASSED"
 
+# 14g. What the app serves of a suite of the framework stops when the suite is switched off (`Samen.Suites`): each resource, page
+#      and API path of it asks first, and each worker and action of the framework names its suite.
+echo "--- step 14g/20: mix samen.verify.suite_gates (whatever belongs to a suite asks for it)"
+mix samen.verify.suite_gates
+echo "    PASSED"
+
 # 15. C7 no_pii_columns (token-blind aggregate plane).
 echo "--- step 15/20: mix samen.verify.no_pii_columns"
 mix samen.verify.no_pii_columns

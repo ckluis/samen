@@ -11,6 +11,7 @@ defmodule Samen.Suites.RegistryCallersTest do
   @has %{
     "samen_core/lib/mix/tasks/samen.verify.kms_store.ex" => "checks every table with a vault",
     "samen_core/lib/mix/tasks/samen.verify.movement_continuity.ex" => "checks the ledger",
+    "samen_core/lib/mix/tasks/samen.verify.suite_gates.ex" => "every resource is judged, whether its suite is on or off",
     "samen_core/lib/mix/tasks/samen.verify.tool_actor_identity.ex" => "checks every tool, also one that comes back when its suite does",
     "samen_core/lib/mix/tasks/samen.verify.vault_declared_parity.ex" => "checks every table with a vault",
     "samen_core/lib/mix/tasks/samen.verify.vault_token_binding.ex" => "checks every table with a vault",

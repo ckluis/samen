@@ -232,4 +232,40 @@ defmodule Samen.Web.SuiteGateTest do
     refute tabs.() =~ ~r{/ai/(crm|support)"}
     assert tabs.() =~ "/ai/search"
   end
+
+  defmodule Routes do
+    use Phoenix.Router, helpers: false
+    import Phoenix.LiveView.Router
+    import Samen.Web.Router
+
+    scope "/" do
+      live("/bare", Samen.Web.CRM.CompaniesLive)
+      live("/signup", Samen.Web.Auth.RegistrationLive)
+
+      live_session :other_hook, on_mount: [{Samen.Web.Auth, :fetch}] do
+        live("/other", Samen.Web.Work.TasksLive)
+      end
+
+      live_session :named, on_mount: [{Samen.Web.SuiteGate, :work}] do
+        live("/named", Samen.Web.Work.TaskLive)
+      end
+
+      live_session :wrong, on_mount: [{Samen.Web.SuiteGate, :crn}] do
+        live("/wrong", Samen.Web.Auth.LoginLive)
+      end
+
+      samen_module_routes(:crm, Samen.WebTest.Crm, repo: Samen.WebTest.Repo)
+    end
+  end
+
+  test "RED: mix samen.verify.suite_gates names a page of a suite that nothing asks for, and a gate that names no suite; CONTROL: this app has none" do
+    assert {count, [bare, other, wrong]} = Samen.Lint.SuiteGates.pages([Routes])
+    assert count > 5
+    assert bare =~ "/bare (Samen.Web.CRM.CompaniesLive" and bare =~ "is of :crm" and bare =~ "{Samen.Web.SuiteGate, :crm}"
+    assert other =~ "/other (Samen.Web.Work.TasksLive"
+    assert wrong =~ "/wrong" and wrong =~ "for :crn, which is no suite"
+
+    assert {count, []} = Samen.Lint.SuiteGates.pages([@router])
+    assert count > 30
+  end
 end

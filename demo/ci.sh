@@ -236,6 +236,12 @@ echo "--- step 14e/18: mix samen.verify.adapters (no adapter that only says ok)"
 mix samen.verify.adapters
 echo "    PASSED"
 
+# 14g. What the app serves of a suite of the framework stops when the suite is switched off (`Samen.Suites`): each resource, page
+#      and API path of it asks first, and each worker and action of the framework names its suite.
+echo "--- step 14g/18: mix samen.verify.suite_gates (whatever belongs to a suite asks for it)"
+mix samen.verify.suite_gates
+echo "    PASSED"
+
 # 15. C7 no_pii_columns: the token-blind aggregate plane (T4.2) must have NO pii_
 #     columns at all. Whole-app backstop to the compile-time NoPiiColumns verifier +
 #     transformer: (a) re-runs the C7 rules on every `use Samen.Aggregate.Resource`

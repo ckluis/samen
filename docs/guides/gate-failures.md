@@ -549,6 +549,22 @@ or with a plain Plug router, leaves this step out.
 
 ---
 
+## Step 13g — `mix samen.verify.suite_gates`
+
+**Error** (`samen_core/lib/samen/lint/suite_gates.ex`):
+
+```text
+/companies (Samen.Web.CRM.CompaniesLive, MyAppWeb.Router) is of :crm, and nothing in front of it asks whether that is on: ...
+MyAppWeb.Api.Router serves :billing, and no module of the app has `plug Samen.Api.SuiteGate, router: MyAppWeb.Api.Router`: ...
+```
+
+**Meaning:** a suite of the framework can be switched off (`config :samen_core, Samen.Suites, off: [...]`), and then what belongs to it stops. The step finds what would go on, whether anything is off now or not.
+It does not see that a page, a job or a tool of your own works with a suite.
+**Fix:** mount the page with its `samen_*_routes` macro, or put `{Samen.Web.SuiteGate, :crm}` first in the `on_mount` of its `live_session`. Put the plug in the API endpoint, after the one that reads the key. An action of yours
+names its suite in `suite/0`, with an id that `mix samen.suites` lists.
+
+---
+
 ## Step 1c — `mix samen.verify.catalog_meaning`
 
 **Error** (`samen_core/lib/mix/tasks/samen.verify.catalog_meaning.ex`, rules `samen_core/lib/samen/catalog_meaning.ex`):
