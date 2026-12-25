@@ -72,6 +72,19 @@ defmodule Samen.Web.AutomationSaveTest do
     end
   end
 
+  test "the form of a notice shows how it is sent, and changes that alone" do
+    alias Samen.Web.Automation.ActionForm
+    by_email = %{"kind" => "notify", "recipient" => "org", "event_type" => "escalation_step", "channel" => "email"}
+    assert %{"channel" => "email"} = shown = ActionForm.shown(by_email)
+    assert ActionForm.kept(by_email) == []
+    assert ActionForm.merge(by_email, shown) == by_email
+    assert ActionForm.merge(by_email, %{shown | "channel" => "in_app"}) == %{by_email | "channel" => "in_app"}
+    # One stored without the setting is shown as what it does, and is not rewritten.
+    plain = Map.delete(by_email, "channel")
+    assert %{"channel" => "in_app"} = shown = ActionForm.shown(plain)
+    assert ActionForm.merge(plain, shown) == plain
+  end
+
   test "a stored escalation opens as a wait and a notice, and is saved as them; one typed into a step is refused where it stands", ctx do
     assert Reads.action_kinds() == Samen.Automation.Action.kinds() -- ["escalate"]
     list = [%{"kind" => "add_tag", "tag" => "late"}, %{"kind" => "escalate", "deadline_minutes" => 90}]
