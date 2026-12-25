@@ -19,12 +19,12 @@ index e349b60a..21a2b1bf 100644
    end
  
 diff --git a/samen_core/lib/samen/scopes/outreach/blueprint.ex b/samen_core/lib/samen/scopes/outreach/blueprint.ex
-index 507c3d21..bcf327ee 100644
+index 048197cc..02eae6a9 100644
 --- a/samen_core/lib/samen/scopes/outreach/blueprint.ex
 +++ b/samen_core/lib/samen/scopes/outreach/blueprint.ex
-@@ -401,7 +401,6 @@ defmodule Samen.Scopes.Outreach.Blueprint do
+@@ -416,7 +416,6 @@ defmodule Samen.Scopes.Outreach.Blueprint do
            # sequence's emails to a contact), so a `:viewer` may read the list but not change it.
-           policy action([:enroll, :pause, :resume, :stop]) do
+           policy action([:enroll, :pause, :resume, :stop, :go_on, :send_again]) do
              forbid_unless(Samen.Policy.OrgScope)
 -            forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
              authorize_if(always())
