@@ -1,0 +1,19 @@
+# SABOTAGE: a dataset runs any module of the app by its name
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/eval_test.exs
+# MUST_FAIL: a feature the app does not list is refused, and a dataset cannot name a module
+diff --git a/samen_core/lib/samen/ai/eval/feature.ex b/samen_core/lib/samen/ai/eval/feature.ex
+index 3f0028e1..397f2480 100644
+--- a/samen_core/lib/samen/ai/eval/feature.ex
++++ b/samen_core/lib/samen/ai/eval/feature.ex
+@@ -25,7 +25,7 @@ defmodule Samen.AI.Eval.Feature do
+   @doc "The feature of a name, or a sentence."
+   @spec resolve(String.t()) :: {:ok, t()} | {:error, String.t()}
+   def resolve(name) do
+-    case {Enum.find(Verbs.verbs(), &(to_string(&1) == name)), Map.get(own(), name)} do
++    case {Enum.find(Verbs.verbs(), &(to_string(&1) == name)), Map.get(own(), name) || Module.concat([name])} do
+       {nil, nil} -> {:error, "this app has no AI feature named #{name}; it has #{Enum.join(names(), ", ")}"}
+       {nil, module} -> of_module(name, module)
+       {verb, _own} -> {:ok, {:verb, verb}}

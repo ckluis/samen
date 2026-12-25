@@ -1,0 +1,19 @@
+# SABOTAGE: a feature that names its own provider reaches it from an eval
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/eval_test.exs
+# MUST_FAIL: holds the provider and the model against a feature that names its own
+diff --git a/samen_core/lib/samen/ai.ex b/samen_core/lib/samen/ai.ex
+index 9537b1ac..8eca707f 100644
+--- a/samen_core/lib/samen/ai.ex
++++ b/samen_core/lib/samen/ai.ex
+@@ -298,7 +298,7 @@ defmodule Samen.AI do
+   @spec provider_for(keyword(), atom()) :: {module(), map()} | {:error, :not_configured}
+   def provider_for(opts, env) do
+     # An eval names the provider of every call made in it (`Samen.AI.Eval.Lane`); outside one this is `nil`.
+-    case Samen.AI.Eval.Lane.provider() || Keyword.get(opts, :provider) || configured_provider() do
++    case Keyword.get(opts, :provider) || Samen.AI.Eval.Lane.provider() || configured_provider() do
+       {module, config} when is_atom(module) and is_map(config) -> {module, config}
+       _ -> unwired(env)
+     end

@@ -3420,7 +3420,7 @@ emails; without the queue a run with an email never starts; without the conversi
 3. Run `mix deps.compile samen_core --force`, `mix ecto.migrate` and `mix samen.catalog.dump --output schema.dict.json`, and commit the dictionary.
 4. Optional: write a dataset for an AI feature and add `mix samen.ai.eval <file>` to your CI. "Is the feature still good enough" in `docs/guides/ai-quickstart.md` shows how.
 
-   **Operator step.** The answers CI reads come from a live run, which costs money and needs the provider's key. Look at what it may cost, and then start it:
+   The person starts this part. The answers CI reads come from a live run, which costs money and needs the provider's key. First look at what it may cost, and then start it:
 
        mix samen.ai.eval priv/ai_evals/<name>.json --live
        mix samen.ai.eval priv/ai_evals/<name>.json --live --max-cost 0.50 --record

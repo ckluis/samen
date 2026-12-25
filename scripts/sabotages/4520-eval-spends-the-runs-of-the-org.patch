@@ -1,0 +1,19 @@
+# SABOTAGE: an eval of an agent uses up the runs per hour of the organisation
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/eval_test.exs
+# MUST_FAIL: does not use up the runs of the organisation
+diff --git a/samen_core/lib/samen/ai/eval.ex b/samen_core/lib/samen/ai/eval.ex
+index c3ebbe1b..59ead440 100644
+--- a/samen_core/lib/samen/ai/eval.ex
++++ b/samen_core/lib/samen/ai/eval.ex
+@@ -74,7 +74,7 @@ defmodule Samen.AI.Eval do
+   # Every agent case is a run that counts towards the runs per hour. Reaching the limit would stop the agent for everybody.
+   defp runs_left({:agent, _module}, dataset, scope) do
+     case scope |> Samen.AI.scope_org_id() |> Breaker.runs_left() do
+-      {:ok, left} when left > length(dataset.cases) -> :ok
++      {:ok, left} when left > 0 -> :ok
+       {:ok, left} -> {:error, "the dataset needs #{length(dataset.cases)} agent runs and the organisation has #{max(left - 1, 0)} left in this hour"}
+       {:error, :unavailable} -> {:error, "the agent runs of the last hour cannot be counted"}
+     end

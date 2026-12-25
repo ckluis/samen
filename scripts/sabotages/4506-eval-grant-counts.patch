@@ -1,0 +1,19 @@
+# SABOTAGE: a reveal grant sends a protected value in plain text from an eval
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/eval_test.exs
+# MUST_FAIL: sends a protected value masked although a grant is there
+diff --git a/samen_core/lib/samen/ai/chokepoint.ex b/samen_core/lib/samen/ai/chokepoint.ex
+index 36667acb..694705e0 100644
+--- a/samen_core/lib/samen/ai/chokepoint.ex
++++ b/samen_core/lib/samen/ai/chokepoint.ex
+@@ -432,7 +432,7 @@ defmodule Samen.AI.Chokepoint do
+   # ephemeral egress), and default OFF. `:embed`/`:mcp` never admit grant plaintext (INV-7).
+   # An eval keeps answers and sends the same text again later, so no grant counts in one.
+   defp grant_egress?(:complete, opts) do
+-    not Samen.AI.Eval.Lane.open?() and Keyword.get_lazy(opts, :grant_egress?, fn -> config_grant_egress?() end)
++    Keyword.get_lazy(opts, :grant_egress?, fn -> config_grant_egress?() end)
+   end
+ 
+   defp grant_egress?(_kind, _opts), do: false
