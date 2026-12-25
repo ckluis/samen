@@ -336,9 +336,76 @@ defmodule Samen.Web.CRMSequencesTest do
         SequencesLive.handle_event("enroll", %{"sequence_id" => seq.id, "person_id" => blank}, enroll_socket(org_id))
 
       assert {:error, msg} = after_click.assigns.enroll_notice
-      assert msg =~ "Enter the contact id"
+      assert msg =~ "Find the contact by name first"
       assert after_click.assigns.enrollments == []
     end
+  end
+
+  defp named!(org_id, first, last, attrs \\ %{}) do
+    attrs = Map.merge(%{org_id: org_id, full_name: %{first: first, last: last}, emails: [%{label: "work", address: "#{String.downcase(first)}@example.test"}]}, attrs)
+    Samen.WebTest.Crm.Person |> Ash.Changeset.for_create(:create, attrs, authorize?: false) |> Ash.create!()
+  end
+
+  defp click(socket, event, params), do: with({:noreply, socket} <- SequencesLive.handle_event(event, params, socket), do: socket)
+
+  test "a contact is found by name or address, among those of this org, and enrolled", %{org_id: org_id} do
+    sequence = create_sequence(org_id, "Drip")
+    other = create_sequence(org_id, "Other")
+    mara = named!(org_id, "Mara", "Quill")
+    shown = create_contact(org_id)
+    named!(Ash.UUID.generate(), "Mara", "Elsewhere")
+    create_contact(Ash.UUID.generate())
+    archived = named!(org_id, "Mara", "Archived")
+    archived |> Ash.Changeset.for_destroy(:destroy, %{}, authorize?: false) |> Ash.destroy!()
+
+    socket = enroll_socket(org_id) |> click("choose", %{"sequence_id" => other.id, "person_id" => ""})
+    ids = fn text -> for contact <- click(socket, "find_contact", %{"text" => text}).assigns.found.contacts, do: contact.id end
+    for text <- ["mara", " QUILL ", "mara quill", "mara@example"], do: assert(ids.(text) == [mara.id])
+    assert ids.("enrollable") == [shown.id]
+
+    socket = click(socket, "find_contact", %{"text" => "mara"})
+    html = render_html(SequencesLive, socket.assigns)
+    assert html =~ "Mara Quill, mara@example.test"
+    assert html =~ "1 found."
+    refute html =~ "Elsewhere"
+    refute html =~ "vt_"
+    # the sequence that was chosen before the search is still chosen
+    assert html =~ ~r/<option value="#{other.id}" selected/
+    refute html =~ ~r/<option value="#{sequence.id}" selected/
+
+    socket = click(socket, "enroll", %{"sequence_id" => other.id, "person_id" => mara.id})
+    assert [%{person_id: person}] = socket.assigns.enrollments
+    assert person == mara.id
+  end
+
+  test "a search says when nobody has the name, when more match than it shows, and when it failed", %{org_id: org_id} do
+    create_sequence(org_id, "Drip")
+    socket = enroll_socket(org_id)
+    page = fn text -> render_html(SequencesLive, click(socket, "find_contact", %{"text" => text}).assigns) end
+    assert page.("nobody") =~ "No contact has this name or address."
+    for n <- 1..21, do: named!(org_id, "Same", "Name#{n}")
+    assert page.("same") =~ "More than 20 contacts match."
+    assert page.("name7") =~ "1 found."
+    # a percent sign is a character, not a pattern
+    assert page.("%") =~ "No contact has this name or address."
+
+    inject_read_faults([:crm_find_contacts])
+    assert page.("same") =~ "Could not search the contacts right now."
+  end
+
+  test "somebody who may not enroll gets no search, whatever is posted", %{org_id: org_id} do
+    named!(org_id, "Mara", "Quill")
+    socket = enroll_socket(org_id)
+    assert [_] = click(socket, "find_contact", %{"text" => "mara"}).assigns.found.contacts
+    assert click(Phoenix.Component.assign(socket, can_write: false), "find_contact", %{"text" => "mara"}).assigns.found.contacts == []
+  end
+
+  test "names are masked for an operator, who finds nobody by them", %{org_id: org_id} do
+    named!(org_id, "Mara", "Quill")
+    mount = build_mount(:crm, plane: :operator, target_org_id: org_id)
+    scope = Samen.Web.Mount.scope(mount, org_id)
+    assert {:ok, %{contacts: []}} = Samen.Web.CRM.Reads.find_contacts_result(mount, scope, "mara")
+    assert {:ok, %{contacts: [_]}} = Samen.Web.CRM.Reads.find_contacts_result(build_mount(:crm, plane: :tenant), tenant_scope(org_id), "mara")
   end
 
   test "an id that is not a contact of THIS org is an error (random uuid, malformed, other org's contact)",
