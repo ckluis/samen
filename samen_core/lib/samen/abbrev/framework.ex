@@ -37,7 +37,7 @@ defmodule Samen.Abbrev.Framework do
   Why `owner` may not newly reserve `abbrev`, or `nil`. `carried_over: true` states that the app has the table already.
   """
   @spec refusal(String.t(), String.t(), keyword()) :: String.t() | nil
-  def refusal(abbrev, owner, opts \\ []) when is_binary(abbrev) and is_binary(owner) do
+  def refusal(abbrev, owner, opts \\ []) do
     kernel = Reserved.kernel()[abbrev]
     suite = Reserved.load()[abbrev]
 
