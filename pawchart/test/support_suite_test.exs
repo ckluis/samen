@@ -94,7 +94,7 @@ defmodule PawChart.SupportSuiteTest do
 
   test "archiving a ticket reaches its conversation and message, through the listeners this app consolidated; restoring brings them back", %{own: own} do
     dispatch = Ash.Signals.Registry.dispatch_module(Support.Ticket.Archival)
-    assert to_string(:code.which(dispatch)) =~ "/pawchart/ebin/"
+    assert Code.ensure_loaded?(dispatch) and File.regular?(Application.app_dir(:pawchart, "ebin/#{dispatch}.beam"))
     for package <- [:samen_core, :samen_web], do: assert(Path.wildcard(Application.app_dir(package, "ebin/Elixir.Ash.Signals.Dispatch.*")) == [])
 
     live? = fn -> match?({:ok, %{}}, Ash.get(Support.Conversation, own.conversation_id, authorize?: false)) end
