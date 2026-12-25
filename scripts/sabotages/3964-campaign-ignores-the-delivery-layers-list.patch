@@ -4,16 +4,16 @@
 # APP: samen_core
 # TEST_FILES: test/marketing/campaign_run_test.exs
 # MUST_FAIL: a check of the delivery layer that raises mails nobody
-diff --git a/samen_core/lib/samen/marketing/campaign_run.ex b/samen_core/lib/samen/marketing/campaign_run.ex
-index 67b39922..04400870 100644
---- a/samen_core/lib/samen/marketing/campaign_run.ex
-+++ b/samen_core/lib/samen/marketing/campaign_run.ex
-@@ -286,7 +286,7 @@ defmodule Samen.Marketing.CampaignRun do
+diff --git a/samen_core/lib/samen/marketing/email.ex b/samen_core/lib/samen/marketing/email.ex
+index 8213163b..9da923ce 100644
+--- a/samen_core/lib/samen/marketing/email.ex
++++ b/samen_core/lib/samen/marketing/email.ex
+@@ -106,7 +106,7 @@ defmodule Samen.Marketing.Email do
  
      with {:ok, subscriber} <- subscribed(subscriber),
-          {:ok, false} <- on_list(ref, subscriber_id),
--         {:ok, false} <- Chokepoint.suppression(ref.org_id, subscriber_id),
+          {:ok, false} <- on_list(mount, org_id, subscriber_id),
+-         :ok <- may_mail(mount.repo, org_id, :subscriber, subscriber_id),
 +
-          {:ok, consent} when consent != :withdrawn <- Consent.state_result(ref.mount.consent_event, ref.org_id, subscriber_id) do
+          {:ok, consent} when consent != :withdrawn <- Consent.state_result(mount.consent_event, org_id, subscriber_id) do
        {:ok, subscriber}
      else

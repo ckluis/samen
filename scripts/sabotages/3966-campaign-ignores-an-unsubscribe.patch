@@ -4,16 +4,16 @@
 # APP: samen_core
 # TEST_FILES: test/marketing/campaign_run_test.exs
 # MUST_FAIL: stops the email of that person and no other
-diff --git a/samen_core/lib/samen/marketing/campaign_run.ex b/samen_core/lib/samen/marketing/campaign_run.ex
-index 67b39922..07dcd530 100644
---- a/samen_core/lib/samen/marketing/campaign_run.ex
-+++ b/samen_core/lib/samen/marketing/campaign_run.ex
-@@ -298,7 +298,7 @@ defmodule Samen.Marketing.CampaignRun do
+diff --git a/samen_core/lib/samen/marketing/email.ex b/samen_core/lib/samen/marketing/email.ex
+index 8213163b..5b750c04 100644
+--- a/samen_core/lib/samen/marketing/email.ex
++++ b/samen_core/lib/samen/marketing/email.ex
+@@ -133,7 +133,7 @@ defmodule Samen.Marketing.Email do
  
-   defp subscribed(nil), do: {:refused, :subscriber_removed}
+   defp subscribed(nil), do: {:refuse, :subscriber_removed}
    defp subscribed(%{status: :active} = subscriber), do: {:ok, subscriber}
--  defp subscribed(%{status: status}), do: {:refused, status}
+-  defp subscribed(%{status: status}), do: {:refuse, status}
 +  defp subscribed(subscriber), do: {:ok, subscriber}
  
-   defp on_list(ref, subscriber_id) do
-     {:ok,
+   defp on_list(mount, org_id, subscriber_id) do
+     {:ok, mount.repo.exists?(from(l in mount.suppression, where: l.org_id == ^org_id and l.subscriber_id == ^subscriber_id and l.active == ^true))}

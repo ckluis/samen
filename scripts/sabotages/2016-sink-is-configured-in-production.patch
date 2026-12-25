@@ -5,7 +5,7 @@
 # TEST_FILES: test/delivery/local_sink_ring_test.exs
 # MUST_FAIL: the chokepoint blocks a sink handed over by any sender: never delivered, nothing kept
 diff --git a/samen_core/lib/samen/delivery/local_sink.ex b/samen_core/lib/samen/delivery/local_sink.ex
-index a3266728..747c9d09 100644
+index 37ea92e4..e63bea29 100644
 --- a/samen_core/lib/samen/delivery/local_sink.ex
 +++ b/samen_core/lib/samen/delivery/local_sink.ex
 @@ -58,7 +58,7 @@ defmodule Samen.Delivery.LocalSink do
@@ -16,4 +16,4 @@ index a3266728..747c9d09 100644
 +  def configured?(_config), do: true
  
    @impl true
-   def deliver(%Message{} = message, config) do
+   def capabilities, do: [:headers]
