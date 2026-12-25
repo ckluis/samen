@@ -49,7 +49,8 @@ defmodule Samen.Fleet.Scope.Blueprint do
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
-          abbrev: unquote(abbrev)
+          abbrev: unquote(abbrev),
+          operator_plane: true
 
         postgres do
           table("#{unquote(abbrev)}_app")
@@ -127,7 +128,8 @@ defmodule Samen.Fleet.Scope.Blueprint do
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
-          abbrev: unquote(abbrev)
+          abbrev: unquote(abbrev),
+          operator_plane: true
 
         postgres do
           table("#{unquote(abbrev)}_credential")
@@ -206,7 +208,8 @@ defmodule Samen.Fleet.Scope.Blueprint do
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
-          abbrev: unquote(abbrev)
+          abbrev: unquote(abbrev),
+          operator_plane: true
 
         postgres do
           table("#{unquote(abbrev)}_enrollment_token")
@@ -288,7 +291,8 @@ defmodule Samen.Fleet.Scope.Blueprint do
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
-          abbrev: unquote(abbrev)
+          abbrev: unquote(abbrev),
+          operator_plane: true
 
         postgres do
           table("#{unquote(abbrev)}_report")
@@ -361,7 +365,8 @@ defmodule Samen.Fleet.Scope.Blueprint do
           domain: unquote(domain),
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
-          abbrev: unquote(abbrev)
+          abbrev: unquote(abbrev),
+          operator_plane: true
 
         postgres do
           table("#{unquote(abbrev)}_directive")

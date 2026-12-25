@@ -697,7 +697,7 @@ defmodule Samen.Web.ReplayPlayerTest do
 
       payload = fn lines ->
         ~s|{"view": "Samen.Web.AI.AgentLive", "assigns": {"org_id": {"$id": {"value": "#{ctx.org}"}}, | <>
-          ~s|"samen_acting_as": false, "outcome": null, "runs": [], "detail": {"run": #{run}, | <>
+          ~s|"actor_state": {"$atom": {"value": "ok"}}, "samen_acting_as": false, "outcome": null, "runs": [], "detail": {"run": #{run}, | <>
           ~s|"approval": false, "provenance": null, "goal": 1, "turns": [], "lines": #{lines}}}}|
       end
 

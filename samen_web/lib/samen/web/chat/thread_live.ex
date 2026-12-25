@@ -118,7 +118,7 @@ defmodule Samen.Web.Chat.ThreadLive do
           {:refused, assign(socket, acting_scope: nil, actor_state: state, can_write: false, can_admin: false)}
       end
     else
-      case TenantActor.assign_actor(socket, org_id) do
+      case TenantActor.assign_actor(socket, org_id, needs: :member) do
         {:ok, socket} -> {:ok, socket, socket.assigns.acting_scope}
         {:refused, socket} -> {:refused, socket}
       end
@@ -273,7 +273,7 @@ defmodule Samen.Web.Chat.ThreadLive do
       # and each cause gets its OWN true copy: a lapsed gate, a participants outage, a genuine
       # non-participant, a write denial and a write outage are five different facts.
       {:member, false} ->
-        {:noreply, put_flash(socket, :error, "Your role can read this conversation but not post in it, so your message wasn't sent.")}
+        {:noreply, put_flash(socket, :error, "Your role can't post in this conversation, so your message wasn't sent.")}
 
       false ->
         {:noreply, put_flash(socket, :error, "This conversation is no longer open to you, so your message wasn't sent. Reload to continue.")}
@@ -356,7 +356,7 @@ defmodule Samen.Web.Chat.ThreadLive do
   defp current_actor(socket, mount) do
     if operator_plane?(mount) or is_nil(socket.assigns[:acting_scope]),
       do: {:ok, socket},
-      else: TenantActor.assign_actor(socket, socket.assigns.org_id)
+      else: TenantActor.assign_actor(socket, socket.assigns.org_id, needs: :member)
   end
 
   defp deliver(envelope, mount, scope, socket) do
@@ -394,7 +394,7 @@ defmodule Samen.Web.Chat.ThreadLive do
         </:sidebar>
 
         <%= cond do %>
-          <% @actor_state in [:denied, :unavailable] -> %>
+          <% @actor_state in [:denied, :unavailable, :below_role] -> %>
             <.topbar title="Chat" crumbs={[CurrentOrg.name(@samen_mount, @org_id), "Chat"]} />
             <.actor_refused state={@actor_state} title="Chat" nothing="there is no conversation to show" />
           <% @impersonation == :unavailable -> %>

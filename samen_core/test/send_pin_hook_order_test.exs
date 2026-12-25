@@ -4,7 +4,8 @@ defmodule Samen.SendPinHookOrderTest do
   (`Samen.OrgIdPinnedGuard`) cannot exercise: it takes the org as an ARGUMENT and copies it into the row in a
   `before_action` hook, so the walk's build never carries a foreign `org_id`. What stops an authorized org-A
   actor filing a send under org B (for a subscriber that really lives in B, so the same-org lookup agrees) is
-  the pinned-org recheck that runs AFTER the hook. Every host that mounts Marketing lists this test in its
+  `Samen.Scopes.Marketing.Sends`, the one way a person sends; the action itself is the engine's and refuses every person;
+  and behind both stands the pinned-org recheck that runs AFTER the hook, which the last step asks by itself. Every host that mounts Marketing lists this test in its
   guard's `hook_set:` (the blueprint is one macro; this mount is `sx*`).
   """
   use ExUnit.Case, async: false
@@ -26,11 +27,11 @@ defmodule Samen.SendPinHookOrderTest do
     |> Ash.create!()
   end
 
-  defp send_as(scope, subscriber_id, org_id) do
-    Send
-    |> Ash.Changeset.for_create(:create_checked, %{subscriber_id: subscriber_id, org_id: org_id}, scope: scope)
-    |> Ash.create(scope: scope)
-  end
+  defp send_as(scope, subscriber_id, org_id),
+    do: Samen.Scopes.Marketing.Sends.create(Send, scope, %{subscriber_id: subscriber_id, org_id: org_id})
+
+  defp build(scope, subscriber_id, org_id),
+    do: Ash.Changeset.for_create(Send, :create_checked, %{subscriber_id: subscriber_id, org_id: org_id}, scope: scope)
 
   test "an authorized org-A actor cannot file a send under org B: refused by the org pin, no row; own-org send succeeds" do
     org_a = Ash.UUID.generate()
@@ -42,7 +43,12 @@ defmodule Samen.SendPinHookOrderTest do
     # positive control: the same actor, its own org, its own subscriber
     assert {:ok, _} = send_as(scope, sub_a.id, org_a)
 
-    assert {:error, %Ash.Error.Invalid{errors: errors}} = send_as(scope, sub_b.id, org_b)
+    assert {:error, %Ash.Error.Forbidden{}} = send_as(scope, sub_b.id, org_b)
+    assert {:error, %Ash.Error.Forbidden{}} = scope |> build(sub_b.id, org_b) |> Ash.create(scope: scope)
+
+    # the action's own hooks, with nothing in front of them: the organization is set by the first, and checked by the last
+    assert {%{valid?: true}, _} = scope |> build(sub_a.id, org_a) |> Ash.Changeset.run_before_actions()
+    assert {%{valid?: false, errors: errors}, _} = scope |> build(sub_b.id, org_b) |> Ash.Changeset.run_before_actions()
 
     assert Enum.any?(errors, fn e ->
              Map.get(e, :field) == :org_id and (Map.get(e, :message) || "") =~ "acting organisation's own"

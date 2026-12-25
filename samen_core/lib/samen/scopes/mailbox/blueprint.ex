@@ -62,6 +62,11 @@ defmodule Samen.Scopes.Mailbox.Blueprint do
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
 
+        # what people wrote to each other: read from the member role up (Samen.Transformers.SuiteReadRights)
+        samen do
+          read_role(:member)
+        end
+
         postgres do
           table("#{unquote(abbrev)}_connection")
           repo(unquote(repo))
@@ -168,6 +173,11 @@ defmodule Samen.Scopes.Mailbox.Blueprint do
           data_layer: AshPostgres.DataLayer,
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
+
+        # what people wrote to each other: read from the member role up (Samen.Transformers.SuiteReadRights)
+        samen do
+          read_role(:member)
+        end
 
         postgres do
           table("#{unquote(abbrev)}_mail_message")

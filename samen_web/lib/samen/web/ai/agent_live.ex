@@ -77,9 +77,10 @@ defmodule Samen.Web.AI.AgentLive do
   import Samen.Web.Live, only: [assign_mount: 2]
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, name: 2]
   import Samen.Web.AI.Components
+  import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
 
   alias Samen.Web.AI.AgentReads
-  alias Samen.Web.Mount
+  alias Samen.Web.{Mount, TenantActor}
 
   @impl true
   def mount(params, session, socket) do
@@ -96,6 +97,38 @@ defmodule Samen.Web.AI.AgentLive do
 
   @doc "The framework page-load seam (also the test entry point — no socket required)."
   def load(socket, org_id, opts \\ []) do
+    # Agent runs are read from the member role up (`Samen.AI.Agent.Run`): a refused person is a state of the page, nothing is read.
+    case access(socket, org_id) do
+      :ok -> socket |> Phoenix.Component.assign(:actor_state, :ok) |> load_for(org_id, opts)
+      refused -> load_refused(socket, org_id, refused, opts)
+    end
+  end
+
+  # Who acts, asked on every load and before every decision; with no organisation there is nothing to gate.
+  defp access(_socket, nil), do: :ok
+
+  defp access(socket, org_id) do
+    case TenantActor.socket_scope_from(socket, org_id, :member) do
+      {:ok, _scope} -> :ok
+      {:error, :unavailable} -> :unavailable
+      refused -> refused
+    end
+  end
+
+  defp load_refused(socket, org_id, state, opts) do
+    Phoenix.Component.assign(socket,
+      actor_state: state,
+      org_id: org_id,
+      runs: [],
+      runs_error: false,
+      detail_error: false,
+      run_id: Keyword.get(opts, :run_id),
+      detail: nil,
+      outcome: nil
+    )
+  end
+
+  defp load_for(socket, org_id, opts) do
     mount = socket.assigns[:samen_mount]
     run_id = Keyword.get(opts, :run_id)
 
@@ -120,10 +153,17 @@ defmodule Samen.Web.AI.AgentLive do
   end
 
   @impl true
-  def handle_event("retry_load", _params, socket),
+  def handle_event(event, _params, socket) when event in ["retry_load", "retry_actor"],
     do: {:noreply, load(socket, socket.assigns[:org_id], run_id: socket.assigns[:run_id])}
 
-  def handle_event("cancel", %{"id" => run_id}, socket) do
+  # A write asks again who acts: the role may have changed since the page was loaded.
+  def handle_event(event, params, socket) do
+    if access(socket, socket.assigns[:org_id]) == :ok,
+      do: act(event, params, socket),
+      else: {:noreply, load(socket, socket.assigns[:org_id], run_id: socket.assigns[:run_id])}
+  end
+
+  defp act("cancel", %{"id" => run_id}, socket) do
     outcome =
       case AgentReads.cancel(socket.assigns[:samen_mount], socket.assigns[:org_id], run_id) do
         {:ok, _run} -> {:ok, "Stopping after the current step."}
@@ -135,8 +175,8 @@ defmodule Samen.Web.AI.AgentLive do
     {:noreply, load(socket, socket.assigns[:org_id], run_id: socket.assigns[:run_id], outcome: outcome)}
   end
 
-  def handle_event("approve", %{"id" => approval_id}, socket), do: decide(socket, :approve, approval_id)
-  def handle_event("reject", %{"id" => approval_id}, socket), do: decide(socket, :reject, approval_id)
+  defp act("approve", %{"id" => approval_id}, socket), do: decide(socket, :approve, approval_id)
+  defp act("reject", %{"id" => approval_id}, socket), do: decide(socket, :reject, approval_id)
 
   # The WRITE gate, re-consulted on every decision click and never trusted from the last
   # render: the approval id must be THE pending approval of THE run this page is showing,
@@ -226,7 +266,9 @@ defmodule Samen.Web.AI.AgentLive do
 
       <%= if is_nil(@org_id) do %>
         <.no_org_card mount={@samen_mount} />
-      <% else %>
+      <% end %>
+      <.actor_refused :if={@org_id && @actor_state != :ok} state={@actor_state} title="Agent runs" nothing="there are no agent runs to show" />
+      <%= if @org_id && @actor_state == :ok do %>
         <div class="pane" id="ai-agents" style="display:flex;flex-direction:column;gap:16px;padding:16px">
           <.outcome_card :if={@outcome} outcome={@outcome} />
 

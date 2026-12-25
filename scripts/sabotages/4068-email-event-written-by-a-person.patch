@@ -1,0 +1,19 @@
+# SABOTAGE: A person writes an event of an email.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/marketing_catalog_behaviour_test.exs
+# MUST_FAIL: Writes need the role each table names and stay in the organization
+diff --git a/samen_core/lib/samen/scopes/marketing/blueprint.ex b/samen_core/lib/samen/scopes/marketing/blueprint.ex
+index 3b167212..724be6f9 100644
+--- a/samen_core/lib/samen/scopes/marketing/blueprint.ex
++++ b/samen_core/lib/samen/scopes/marketing/blueprint.ex
+@@ -891,7 +891,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
+ 
+           # What a mail provider reported: the app's adapter writes it (`authorize?: false`), no person does.
+           policy action_type([:create, :update]) do
+-            forbid_if(always())
++            authorize_if(always())
+           end
+         end
+       end

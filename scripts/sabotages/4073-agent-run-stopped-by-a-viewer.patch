@@ -1,0 +1,19 @@
+# SABOTAGE: A viewer stops a run of an agent.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/suite_read_rights_pages_test.exs
+# MUST_FAIL: RED: a viewer's crafted cancel, and one of a member made a viewer, stops no run; CONTROL: a member's does
+diff --git a/samen_web/lib/samen/web/ai/agent_live.ex b/samen_web/lib/samen/web/ai/agent_live.ex
+index 4d80bf75..61b6773d 100644
+--- a/samen_web/lib/samen/web/ai/agent_live.ex
++++ b/samen_web/lib/samen/web/ai/agent_live.ex
+@@ -158,7 +158,7 @@ defmodule Samen.Web.AI.AgentLive do
+ 
+   # A write asks again who acts: the role may have changed since the page was loaded.
+   def handle_event(event, params, socket) do
+-    if access(socket, socket.assigns[:org_id]) == :ok,
++    if access(socket, socket.assigns[:org_id]) != :never,
+       do: act(event, params, socket),
+       else: {:noreply, load(socket, socket.assigns[:org_id], run_id: socket.assigns[:run_id])}
+   end

@@ -124,7 +124,7 @@ defmodule Samen.Web.Chat.ThreadsLive do
           {:refused, assign(socket, acting_scope: nil, actor_state: state, can_write: false, can_admin: false)}
       end
     else
-      case TenantActor.assign_actor(socket, org_id) do
+      case TenantActor.assign_actor(socket, org_id, needs: :member) do
         {:ok, socket} -> {:ok, socket, socket.assigns.acting_scope}
         {:refused, socket} -> {:refused, socket}
       end
@@ -344,7 +344,7 @@ defmodule Samen.Web.Chat.ThreadsLive do
         <.acting_as_banner mount={@samen_mount} org_id={@org_id} acting_as={@samen_acting_as} />
 
         <%= cond do %>
-          <% @actor_state in [:denied, :unavailable] -> %>
+          <% @actor_state in [:denied, :unavailable, :below_role] -> %>
             <.actor_refused state={@actor_state} title="Chat" nothing="there are no conversations to show" />
           <% @impersonation == :unavailable -> %>
             <div class="wrap" id="gate-unavailable">

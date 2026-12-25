@@ -583,7 +583,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
 
         resource do
           description(
-            "One email to one subscriber, for a campaign or on its own, with its outcome. The row is refused when the subscriber is on the suppression list; only the send worker sets its outcome. Writes need the member role; reads are limited to the actor's own organization."
+            "One email to one subscriber, for a campaign or on its own, with its outcome. The row is refused when the subscriber is on the suppression list; only the send worker sets its outcome. Sending needs the member role and no person writes the row; reads are limited to the actor's own organization."
           )
         end
 
@@ -853,7 +853,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         # FK check already proved they are equal — this only covers a nil/absent
         # actor, e.g. a direct kernel call in a test).
         defp suppression_actor(%{org_id: aorg} = actor, org_id) when aorg == org_id, do: actor
-        defp suppression_actor(_actor, org_id), do: %{org_id: org_id}
+        defp suppression_actor(_actor, org_id), do: %{org_id: org_id, role: :viewer}
 
         # Fallback ONLY when the resource is not addressable: derive the table and
         # columns from the resource's DECLARED abbrev (never a hardcoded literal).
@@ -896,12 +896,13 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         end
 
         policies do
-          policy action_type([:read, :update, :destroy]) do
+          policy action_type(:read) do
             authorize_if(Samen.Policy.OrgScope)
           end
 
-          policy action(:create_checked) do
-            authorize_if(Samen.Policy.OrgScope)
+          # The engine's record: a person's request goes through `Samen.Scopes.Marketing.Sends`, the worker writes the rest.
+          policy action_type([:create, :update, :destroy]) do
+            forbid_if(always())
           end
         end
       end
@@ -929,7 +930,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
 
         resource do
           description(
-            "Something that happened to one sent email, such as an open, a click or a bounce. The app or its mail adapter writes these rows; the campaign page counts them. Writes need the member role; reads are limited to the actor's own organization."
+            "Something that happened to one sent email, such as an open, a click or a bounce. The app's mail adapter writes these rows and no person does; the campaign page counts them. Reads are limited to the actor's own organization."
           )
         end
 
@@ -985,8 +986,13 @@ defmodule Samen.Scopes.Marketing.Blueprint do
         end
 
         policies do
-          policy action_type([:read, :create, :update]) do
+          policy action_type(:read) do
             authorize_if(Samen.Policy.OrgScope)
+          end
+
+          # What a mail provider reported: the app's adapter writes it (`authorize?: false`), no person does.
+          policy action_type([:create, :update]) do
+            forbid_if(always())
           end
         end
       end

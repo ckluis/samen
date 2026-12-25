@@ -52,6 +52,11 @@ defmodule Samen.AI.Agent.FoldSource do
     description("Which data subject a summarized part of an agent run drew on, as a pseudonym, so an erasure can withdraw that summary.")
   end
 
+  # what an agent did, and with whose data: read from the member role up (Samen.Transformers.SuiteReadRights)
+  samen do
+    read_role(:member)
+  end
+
   postgres do
     table(@table)
     repo(Samen.Repo.compiled!(:samen_ai_agent_fold_source_repo))

@@ -1,0 +1,18 @@
+# SABOTAGE: A table of the operator plane has no policies.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_read_rights_test.exs
+# MUST_FAIL: RED: the marker without policies, or next to `framework: true`, does not compile
+diff --git a/samen_core/lib/samen/transformers/suite_read_rights.ex b/samen_core/lib/samen/transformers/suite_read_rights.ex
+index f4c93386..979cfc26 100644
+--- a/samen_core/lib/samen/transformers/suite_read_rights.ex
++++ b/samen_core/lib/samen/transformers/suite_read_rights.ex
+@@ -45,7 +45,6 @@ defmodule Samen.Transformers.SuiteReadRights do
+         refuse!(dsl_state, [:samen, :operator_plane], "a table of the operator plane is not a suite resource: `framework: true` and `operator_plane: true` exclude each other")
+ 
+       Info.operator_plane?(dsl_state) ->
+-        need_policies!(dsl_state)
+         {:ok, forbid(dsl_state, Samen.Policy.OutsideOperatorPlane, "the operator plane only")}
+ 
+       framework? ->

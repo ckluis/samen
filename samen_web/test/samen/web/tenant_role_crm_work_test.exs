@@ -270,10 +270,19 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
 
     for page <- pages(ctx.org_id), {who, role} <- [viewer: :viewer, member: :member, owner: :owner] do
       socket = live_socket(Map.fetch!(logins, who), page.view, page.path, ctx.org_id, page.extra)
-      assert socket.assigns.actor_state == :ok, "#{page.name}"
-      assert socket.assigns.acting_scope.actor.role == role, "#{page.name} acted as #{socket.assigns.acting_scope.actor.role}, not #{role}"
-      assert socket.assigns.acting_scope.actor.resolved == true
-      refute String.starts_with?(socket.assigns.acting_scope.actor.id, "broker:")
+
+      if page.view == MailboxLive and who == :viewer do
+        # a mailbox is read from the member role up: the page says so and holds nothing
+        assert socket.assigns.actor_state == :below_role
+        assert socket.assigns.connections == []
+        assert html(MailboxLive, socket) =~ ~s(id="actor-below-role")
+        refute html(MailboxLive, socket) =~ "mailbox-row"
+      else
+        assert socket.assigns.actor_state == :ok, "#{page.name}"
+        assert socket.assigns.acting_scope.actor.role == role, "#{page.name} acted as #{socket.assigns.acting_scope.actor.role}, not #{role}"
+        assert socket.assigns.acting_scope.actor.resolved == true
+        refute String.starts_with?(socket.assigns.acting_scope.actor.id, "broker:")
+      end
     end
   end
 

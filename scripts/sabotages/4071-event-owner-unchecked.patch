@@ -1,0 +1,18 @@
+# SABOTAGE: A calendar event names an owner who is no member.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_value_checks_test.exs
+# MUST_FAIL: RED: somebody who is no member here; CONTROL: a member, the person who writes, or nobody
+diff --git a/samen_core/lib/samen/scopes/calendar/blueprint.ex b/samen_core/lib/samen/scopes/calendar/blueprint.ex
+index 5aeb41ec..26505925 100644
+--- a/samen_core/lib/samen/scopes/calendar/blueprint.ex
++++ b/samen_core/lib/samen/scopes/calendar/blueprint.ex
+@@ -156,7 +156,6 @@ defmodule Samen.Scopes.Calendar.Blueprint do
+ 
+         # The owner is the person who writes, or an active member of the organization (Samen.Policy.OwnerInOrg).
+         changes do
+-          change(Samen.Policy.OwnerInOrg)
+         end
+ 
+         validations do

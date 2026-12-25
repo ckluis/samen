@@ -169,7 +169,7 @@ defmodule Samen.Web.IcsMaskingTest do
       # distinct from operator_scope/1's impersonation session above) resolves
       # attendees to %Ash.ForbiddenField{} per Samen.Api.PiiResolution
       # (mask-by-omission) — exercised through the REAL Ics.export/3 path.
-      api_key_scope = %Samen.Scope{actor: %{plane: :operator, org_id: org_id, id: "apikey"}}
+      api_key_scope = %Samen.Scope{actor: %{plane: :operator, org_id: org_id, id: "apikey", role: :member}}
 
       ics = export!(api_key_scope) |> assert_parseable_vcalendar!()
 

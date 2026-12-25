@@ -1,0 +1,19 @@
+# SABOTAGE: A resource opens a read without saying why.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_read_rights_test.exs
+# MUST_FAIL: RED: an unknown action, a write or an empty reason in open_reads does not compile; CONTROL: an action with its reason is open
+diff --git a/samen_core/lib/samen/transformers/suite_read_rights.ex b/samen_core/lib/samen/transformers/suite_read_rights.ex
+index f4c93386..007c32d8 100644
+--- a/samen_core/lib/samen/transformers/suite_read_rights.ex
++++ b/samen_core/lib/samen/transformers/suite_read_rights.ex
+@@ -71,7 +71,7 @@ defmodule Samen.Transformers.SuiteReadRights do
+   defp check!(dsl_state) do
+     names = for %{type: type, name: name} <- Transformer.get_entities(dsl_state, [:actions]), type in [:read, :action], do: name
+ 
+-    for {name, reason} <- Info.open_reads(dsl_state), name not in names or not is_binary(reason) or String.trim(reason) == "" do
++    for {name, reason} <- Info.open_reads(dsl_state), name not in names and not is_binary(reason) do
+       refuse!(dsl_state, [:samen, :open_reads], "`open_reads` names a read or a generic action of the resource and says why it answers without a role; got #{inspect({name, reason})}")
+     end
+   end

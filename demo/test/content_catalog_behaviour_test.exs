@@ -115,11 +115,34 @@ defmodule Demo.ContentCatalogBehaviourTest do
     assert {:ok, post} = upd(post, %{visibility: :internal}, actor(a, :member))
     {:ok, shown} = upd(post, %{}, actor(a, :admin), :publish)
 
-    # RED: also with a copy loaded while it was a draft; CONTROL: other fields, and an admin
+    # RED: also with a copy loaded while it was a draft; CONTROL: a field that is not shown, and an admin
     assert {:error, %Ash.Error.Invalid{}} = upd(shown, %{visibility: :public}, actor(a, :member))
     assert {:error, %Ash.Error.Invalid{}} = upd(post, %{visibility: :public}, actor(a, :member))
-    assert {:ok, _} = upd(shown, %{title: "More news"}, actor(a, :member))
+    assert {:ok, _} = upd(shown, %{custom: %{}}, actor(a, :member))
     assert {:ok, %{visibility: :public}} = upd(shown, %{visibility: :public}, actor(a, :admin))
+  end
+
+  test "Page and Post: the text of a published record is changed by an admin; a draft's, and one taken back, by its writer" do
+    a = org()
+    member = actor(a, :member)
+
+    for {resource, fields} <- [{Page, [:title, :slug, :body]}, {Post, [:title, :slug, :body, :excerpt]}], field <- fields do
+      assert resource_text(resource) =~ "published" and is_binary(described(resource, to_string(field)))
+      row = mk!(resource, a, %{title: "Pricing", slug: "pricing"})
+      assert {:ok, row} = upd(row, %{field => "first"}, member)
+      {:ok, shown} = upd(row, %{}, actor(a, :admin), :publish)
+
+      # RED: a member, also with a copy loaded before it was published; CONTROL: an admin, the same value again, and a draft
+      for copy <- [shown, row] do
+        assert {:error, %Ash.Error.Invalid{} = error} = upd(copy, %{field => "second"}, member), "#{inspect(resource)}.#{field}"
+        assert Exception.message(error) =~ "of a published text is changed by an admin; or unpublish it first"
+      end
+
+      assert {:ok, shown} = upd(shown, %{field => "first"}, member)
+      assert {:ok, shown} = upd(shown, %{field => "second"}, actor(a, :admin))
+      {:ok, back} = upd(shown, %{}, actor(a, :admin), :unpublish)
+      assert {:ok, %{^field => "third"}} = upd(back, %{field => "third"}, member)
+    end
   end
 
   test "Post: the public read shows an article only when it is public and published" do

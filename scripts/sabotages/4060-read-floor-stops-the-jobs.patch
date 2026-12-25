@@ -1,0 +1,19 @@
+# SABOTAGE: The jobs of the framework are asked for a role.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_read_rights_test.exs
+# MUST_FAIL: a job of AshOban is the framework's own work; the same action by the same actor is not
+diff --git a/samen_core/lib/samen/policy/below_read_floor.ex b/samen_core/lib/samen/policy/below_read_floor.ex
+index 4208e65c..26a7dae3 100644
+--- a/samen_core/lib/samen/policy/below_read_floor.ex
++++ b/samen_core/lib/samen/policy/below_read_floor.ex
+@@ -20,7 +20,7 @@ defmodule Samen.Policy.BelowReadFloor do
+   def match?(actor, %{action: %{type: type, name: name}} = context, opts) when type in [:read, :action] do
+     {:ok,
+      name not in Keyword.get(opts, :open, []) and not Role.at_least?(role(actor), needed(name, opts)) and
+-       AshOban.Checks.AshObanInteraction.match?(actor, context, []) != true}
++       AshOban.Checks.AshObanInteraction.match?(actor, context, []) != :never}
+   end
+ 
+   def match?(_actor, _context, _opts), do: {:ok, false}

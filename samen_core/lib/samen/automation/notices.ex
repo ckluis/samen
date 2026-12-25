@@ -60,9 +60,11 @@ defmodule Samen.Automation.Notices do
   defp only(nil, _run), do: {:ok, []}
 
   defp only(id, run) do
-    case Decide.question(%{actor: %{id: id, org_id: run.org_id}}, run.id) do
-      {:ok, _question} -> {:ok, [id]}
-      {:error, :unavailable} = error -> error
+    # the run is read as that person, with the role of the membership
+    with {:ok, scope} <- ActiveMember.resolve(to_string(id), to_string(run.org_id)), {:ok, _question} <- Decide.question(scope, run.id) do
+      {:ok, [id]}
+    else
+      {:error, unknown} when unknown in [:unavailable, :approver_unresolvable] -> {:error, :unavailable}
       {:error, _cannot} -> {:ok, []}
     end
   end

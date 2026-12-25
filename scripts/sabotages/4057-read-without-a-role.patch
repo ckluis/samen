@@ -1,0 +1,19 @@
+# SABOTAGE: An actor without a role reads the records of the framework.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_read_rights_test.exs
+# MUST_FAIL: RED: a person without a role in the organization reads nothing; CONTROL: a viewer reads a business record
+diff --git a/samen_core/lib/samen/policy/below_read_floor.ex b/samen_core/lib/samen/policy/below_read_floor.ex
+index 4208e65c..9d463064 100644
+--- a/samen_core/lib/samen/policy/below_read_floor.ex
++++ b/samen_core/lib/samen/policy/below_read_floor.ex
+@@ -19,7 +19,7 @@ defmodule Samen.Policy.BelowReadFloor do
+   @impl true
+   def match?(actor, %{action: %{type: type, name: name}} = context, opts) when type in [:read, :action] do
+     {:ok,
+-     name not in Keyword.get(opts, :open, []) and not Role.at_least?(role(actor), needed(name, opts)) and
++     name not in Keyword.get(opts, :open, []) and not is_nil(role(actor)) and not Role.at_least?(role(actor), needed(name, opts)) and
+        AshOban.Checks.AshObanInteraction.match?(actor, context, []) != true}
+   end
+ 
