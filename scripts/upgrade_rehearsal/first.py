@@ -521,7 +521,8 @@ class Leg:
     def one_book(self, before, after):
         """D82: what the operator's billing tables held is in the organisations' tables, and those tables are gone. Moves the counts of before."""
         moved = [t for t in before if re.match(r"lp\w_", t)]
-        check("the operator's ten billing tables are gone", len(moved) == 10 and not set(moved) & set(after), moved)
+        check("the operator's nine billing tables of v0.1.0 are gone", len(moved) == 9 and not set(moved) & set(after), moved)
+        check("and so is the tenth, which the upgrade made", not [t for t in after if re.match(r"lp\w_", t)], sorted(after))
         for t in moved:
             to = [x for x in after if re.match(r"lg\w_", x) and x[4:] == t[4:]]
             check(t + ": its rows are in the organisations' table", len(to) == 1 and after[to[0]] == before[to[0]] + before[t], to)
