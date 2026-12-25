@@ -3045,6 +3045,8 @@ run's history has a move with the cause `event`.
        SELECT count(*) FROM oban_jobs WHERE worker = 'Samen.Scopes.Marketing.SendWorker' AND state NOT IN ('completed', 'cancelled', 'discarded');
 
    A job of the earlier release that is still there is cancelled and sends nothing; its row stays queued.
+   Before going back to the earlier release, do the same: stop new single emails and go back when the count is 0. The earlier release sends whatever
+   job it finds and does not look at the row, so a job that is left could send its email again.
 
 **Check.** The person sends a campaign to an address of their own and opens the link in the email: the page asks, and nothing has changed yet. The
 button unsubscribes: the subscriber is `unsubscribed` and on the suppression list, and a second campaign counts the person as refused.

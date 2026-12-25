@@ -54,7 +54,7 @@ defmodule Samen.Marketing.EmailTest do
     assert Email.ready(SuppressionFixture, ctx.org, %{}, fallback) == {:ok, %{}}
     claims = %{org_id: ctx.org, kind: :contact, person_id: Ash.UUID.generate(), send_id: Ash.UUID.generate()}
     content = %{subject: "Step 1", text_body: "Hi", html_body: nil}
-    assert {:ok, %{provider_message_id: _}} = Email.deliver(SuppressionFixture, claims, "c@example.test", content, fallback)
+    assert {:ok, %{provider_message_id: _}} = Email.hand_over_to(SuppressionFixture, claims, "c@example.test", content, fallback)
 
     assert [{"c@example.test", %{subject: "Step 1", headers: [{"List-Unsubscribe", "<" <> link} | _]} = sent}] = Provider.sent()
     link = String.trim_trailing(link, ">")

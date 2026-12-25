@@ -10,7 +10,7 @@ defmodule Samen.Marketing.Email do
       `List-Unsubscribe-Post` (RFC 8058), and calls the provider.
 
   A person of the CRM who is no subscriber gets an email in the same way, from the parts these are made of: `ready/4` instead of a template,
-  `may_mail/4`, and `deliver/5` with `kind: :contact` and the address the caller read.
+  `may_mail/4`, and `hand_over_to/5` with `kind: :contact` and the address the caller read.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -148,7 +148,7 @@ defmodule Samen.Marketing.Email do
   @spec hand_over(Mount.t(), String.t(), String.t(), Ash.Resource.Record.t(), map()) :: {:ok, map()} | {:error, term()} | :no_address | :unreadable
   def hand_over(mount, org_id, send_id, subscriber, content) do
     with {:ok, address} <- address(mount, subscriber),
-         do: deliver(mount.domain, %{org_id: org_id, kind: :subscriber, person_id: subscriber.id, send_id: send_id}, address, content)
+         do: hand_over_to(mount.domain, %{org_id: org_id, kind: :subscriber, person_id: subscriber.id, send_id: send_id}, address, content)
   end
 
   @doc """
@@ -156,8 +156,8 @@ defmodule Samen.Marketing.Email do
   `:html_body`, and `:from` when `ready/4` says so. The provider's answer, or `:unreadable` when the key of the link could not be read; then
   nothing left. `provider` as in `ready/4`.
   """
-  @spec deliver(module(), Unsubscribe.claims(), String.t(), map(), keyword()) :: {:ok, map()} | {:error, term()} | :unreadable
-  def deliver(domain, claims, address, content, provider \\ provider_opts()) do
+  @spec hand_over_to(module(), Unsubscribe.claims(), String.t(), map(), keyword()) :: {:ok, map()} | {:error, term()} | :unreadable
+  def hand_over_to(domain, claims, address, content, provider \\ provider_opts()) do
     case Unsubscribe.link(domain, claims) do
       {:ok, link} -> call(claims, content |> with_link(link) |> Map.put(:resolve_recipient, fn %Message{} -> {:ok, address} end), provider)
       {:error, _no_link} -> :unreadable

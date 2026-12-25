@@ -57,20 +57,21 @@ defmodule Samen.Marketing.Unsubscribe do
   defp address?(%URI{scheme: "http", host: host}), do: host in ["localhost", "127.0.0.1"]
   defp address?(_uri), do: false
 
+  # A token is 81 bytes, 108 characters: a multiple of three, so it never ends in a padding.
   @doc "The link for one email. `{:error, :unavailable}` when the key store does not answer."
   @spec link(module(), claims()) :: {:ok, String.t()} | {:error, :unsubscribe_not_set_up | :unavailable}
   def link(domain, claims) do
     with {:ok, base} <- base(domain),
          {:ok, key} <- key() do
       ids = <<Map.fetch!(@kinds, claims.kind)>> <> Enum.map_join([claims.org_id, claims.person_id, claims.send_id], &Ecto.UUID.dump!/1)
-      {:ok, base <> "/" <> Base.url_encode64(ids <> mac(key, domain, ids), padding: false)}
+      {:ok, base <> "/" <> Base.url_encode64(ids <> mac(key, domain, ids))}
     end
   end
 
   @doc "Whose link it is. `{:error, :invalid_link}` for anything `link/2` did not make for `domain`."
   @spec verify(module(), term()) :: {:ok, claims()} | {:error, :invalid_link | :unavailable}
-  def verify(domain, token) when is_binary(token) and byte_size(token) == 108 do
-    with {:ok, <<ids::binary-size(49), mac::binary-size(32)>>} <- Base.url_decode64(token, padding: false),
+  def verify(domain, token) when byte_size(token) == 108 do
+    with {:ok, <<ids::binary-size(49), mac::binary-size(32)>>} <- Base.url_decode64(token),
          {:ok, key} <- key(),
          true <- :crypto.hash_equals(mac(key, domain, ids), mac) do
       <<number, org::binary-size(16), person::binary-size(16), send::binary-size(16)>> = ids
