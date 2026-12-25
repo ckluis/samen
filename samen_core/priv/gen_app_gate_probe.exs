@@ -47,13 +47,9 @@ scratch_parent = Path.join([samen_core_root, "..", "_gen_probe_scratch"]) |> Pat
 File.rm_rf!(scratch_parent)
 File.mkdir_p!(scratch_parent)
 
-registry_path = Samen.AbbrevRegistry.path()
-registry_backup = File.read!(registry_path)
-
 cleanup = fn ->
   # Restore the committed registry (the probe reserved app abbrevs into it) and remove the
   # scratch app. The probe must leave NO trace.
-  File.write!(registry_path, registry_backup)
   File.rm_rf!(scratch_parent)
 end
 

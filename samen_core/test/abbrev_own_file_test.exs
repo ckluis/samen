@@ -140,6 +140,26 @@ defmodule Samen.AbbrevOwnFileTest do
       assert_raise RuntimeError, ~r/is not the file of one app/, fn -> Registry.load(mixed) end
     end
 
+    test "no environment variable moves the registry", %{dir: dir} do
+      own!(dir, "stray", %{"zqx" => "Stray.Owner"})
+      stray = Registry.path()
+      path = own!(dir, "acme", %{"aso" => "Acme.Sales.Order"})
+
+      for var <- ["SAMEN_ABBREV_REGISTRY", "SAMEN_ABBREV_REGISTRY_GUARD"] do
+        prior = System.get_env(var)
+        on_exit(fn -> if prior, do: System.put_env(var, prior), else: System.delete_env(var) end)
+      end
+
+      System.put_env("SAMEN_ABBREV_REGISTRY", stray)
+      System.put_env("SAMEN_ABBREV_REGISTRY_GUARD", "gen_probe_guard")
+      assert Registry.path() == path
+      assert Registry.shared_path() |> String.ends_with?("/samen_core/priv/abbrev_registry.json")
+      assert Registry.path_for(Path.join(dir, "stray")) == stray
+      :ok = Allocator.reserve!("acme", "asq", "Acme.Sales.Quote")
+      assert Registry.load(path)["asq"] == "Acme.Sales.Quote"
+      assert Registry.load(stray) == %{"zqx" => "Stray.Owner"}
+    end
+
     test "an app without one is told so, and from version 1.0 on refused; the framework's packages are not", %{dir: dir} do
       assert {:notice, text} = Registry.without_own_file(:acme, "0.9.0")
       assert text =~ "step D85"

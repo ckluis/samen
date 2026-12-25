@@ -14,7 +14,7 @@ defmodule Mix.Tasks.Samen.Gen.Resource do
 
     * the resource module (`use Samen.Resource` base macro idiom);
     * a `Samen.Migration` (abbrev-prefixed columns + `catalog_sync`);
-    * the abbrev reservation in the global registry (append-only; the current mechanism);
+    * the abbrev reservation in the app's registry (append-only);
     * the resource wired into its scope domain's `resources do … end`;
     * the FOUR mandated G26 test files (policy matrix + masked PII, RBAC admin-gate red,
       vault routing, catalog-parity red — thin `Samen.RedPath` macro calls) + a

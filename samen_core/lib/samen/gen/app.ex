@@ -1,7 +1,7 @@
 defmodule Samen.Gen.App do
   @moduledoc """
   The engine behind `mix samen.gen.app` (T6.4). Pure-ish helpers that build a spec,
-  validate it fail-closed, reserve abbrevs in the global registry, render the templated
+  validate it fail-closed, reserve its abbrevs in its own registry, render the templated
   file set, and (optionally) compile + dump the schema dict so the app is gate-green.
 
   Kept out of the Mix.Task module so the generator is unit-testable without invoking the
@@ -251,7 +251,8 @@ defmodule Samen.Gen.App do
   or duplicate abbrevs among the app's own derived set.
   """
   def validate!(%__MODULE__{} = s) do
-    validate_against!(s, AbbrevRegistry.load(AbbrevRegistry.shared_path()), AbbrevRegistry.shared_path())
+    # a new app starts with an empty registry of its own; the names of the framework are refused all the same
+    validate_against!(s, %{}, registry_path(s))
 
     if File.dir?(s.app_dir) do
       raise ArgumentError,
@@ -267,7 +268,7 @@ defmodule Samen.Gen.App do
   IO, no filesystem checks) so the generator's fail-closed rules are unit-testable without
   touching the committed registry.
   """
-  def validate_against!(%__MODULE__{} = s, registry, source \\ AbbrevRegistry.shared_path())
+  def validate_against!(%__MODULE__{} = s, registry, source \\ "the registry")
       when is_map(registry) and is_binary(source) do
     # WS-D D3: the JSON:API surface is FORWARDED from the host web router
     # (`forward "/api/v1", …Web.Api.Endpoint`) — there is no API without the web layer.
@@ -385,21 +386,25 @@ defmodule Samen.Gen.App do
       "(the registry file that was read). Abbrevs are permanent and never recycled. " <> cause
   end
 
-  @doc """
-  Reserve the app's abbrevs via the ADR-023 allocator (`Samen.Abbrev.Allocator`), writing
-  into the app's HOST namespace (`s.otp_app`) in the registry
-  (`samen_core/priv/abbrev_registry.json`). Idempotent — a host+abbrev+owner already
-  present is a byte no-op; fail-closed on cross-owner collision within the host namespace
-  *or* the global cross-host net. Preserves the `$comment` and pretty formatting. The
-  legacy global `"abbrevs"` map is left byte-untouched (the allocator only writes host
-  namespaces).
-  """
-  def reserve_abbrevs!(%__MODULE__{} = s, path \\ AbbrevRegistry.shared_path()) do
-    for {abbrev, owner} <- reserved_pairs(s) do
-      Samen.Abbrev.Allocator.reserve!(to_string(s.otp_app), abbrev, owner, path)
-    end
+  @doc "The app's own abbrev registry (ADR-062), which its `config/config.exs` names."
+  @spec registry_path(%__MODULE__{}) :: String.t()
+  def registry_path(%__MODULE__{} = s), do: Path.join(s.app_dir, "priv/abbrev_registry.json")
 
+  @doc """
+  Reserve the app's abbrevs in its own registry (`registry_path/1`) through the allocator, which makes the file when it is not there.
+  A row that is there is a byte no-op, and an abbrev of another owner or of the framework is refused. No other file is written.
+  """
+  def reserve_abbrevs!(%__MODULE__{} = s) do
+    path = own_registry!(s)
+    for {abbrev, owner} <- reserved_pairs(s), do: Samen.Abbrev.Allocator.reserve!(to_string(s.otp_app), abbrev, owner, path)
     :ok
+  end
+
+  # an app without a row still has the file: its config names it, and a build without it stops
+  defp own_registry!(s) do
+    path = registry_path(s)
+    if not File.exists?(path), do: Samen.Abbrev.Allocator.write_own!(path, to_string(s.otp_app), %{})
+    path
   end
 
   @doc "Render + write the full file set for the app (conditional on the web flag — WS-D D2)."
@@ -411,6 +416,8 @@ defmodule Samen.Gen.App do
       File.mkdir_p!(Path.dirname(dest))
       File.write!(dest, render(template, b))
     end
+
+    own_registry!(s)
 
     # ci.sh must be executable.
     File.chmod!(Path.join(s.app_dir, "ci.sh"), 0o755)

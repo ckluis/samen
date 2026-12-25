@@ -4,7 +4,7 @@
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/meta/ci_driver_guard_test.exs
-# MUST_FAIL: GENPROBE the gen probes run on a private registry copy and sweep only their own scratch dirs
+# MUST_FAIL: GENPROBE the gen probes leave the framework's registry alone and sweep only their own scratch dirs
 diff --git a/scripts/ci_driver.py b/scripts/ci_driver.py
 index f0a6c898..eb4d8581 100755
 --- a/scripts/ci_driver.py

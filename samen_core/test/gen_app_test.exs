@@ -2,8 +2,8 @@ defmodule Samen.Gen.AppTest do
   @moduledoc """
   Unit coverage for the `mix samen.gen.app` generator engine (T6.4). Exercises the pure
   spec derivation, the fail-closed validation rules (the generator's own guardrails), and
-  the idempotent registry reservation — all WITHOUT touching the committed abbrev registry
-  or scaffolding a real app (a temp registry file + a temp target dir keep it hermetic).
+  the reservation in the app's own registry — all WITHOUT touching the framework's
+  or compiling an app (a temp target dir keeps it hermetic).
 
   The end-to-end "generated app passes its own gate" claim is covered by
   `priv/gen_app_gate_probe.exs` (the anti-tautology probe) and, in the workflow, by the
@@ -322,59 +322,64 @@ defmodule Samen.Gen.AppTest do
     end
   end
 
-  describe "reserve_abbrevs!/2 (idempotent, preserves $comment)" do
+  describe "the app's own registry (ADR-062)" do
     setup do
-      dir = Path.join(System.tmp_dir!(), "samen_gen_reg_#{System.unique_integer([:positive])}")
+      dir = Path.join(System.tmp_dir!(), "samen_gen_own_#{System.unique_integer([:positive])}")
       File.mkdir_p!(dir)
-      path = Path.join(dir, "abbrev_registry.json")
+      shared = File.read!(Samen.AbbrevRegistry.shared_path())
 
-      File.write!(
-        path,
-        Jason.encode!(%{"$comment" => "PERMANENT registry.", "abbrevs" => %{"com" => "X.Y"}},
-          pretty: true
-        )
-      )
+      on_exit(fn ->
+        File.rm_rf!(dir)
+        assert File.read!(Samen.AbbrevRegistry.shared_path()) == shared
+      end)
 
-      on_exit(fn -> File.rm_rf!(dir) end)
-      {:ok, path: path}
+      {:ok, dir: dir}
     end
 
-    test "reserves every abbrev into the app HOST namespace (ADR-023), preserving the global net + comment",
-         %{path: path} do
-      :ok = Gen.reserve_abbrevs!(spec(), path)
+    test "reserve_abbrevs!/1 makes the file with the app's rows and no other, and a second run changes no byte", %{dir: dir} do
+      s = spec(target: dir)
+      path = Path.join(dir, "widgetco/priv/abbrev_registry.json")
+      assert Gen.registry_path(s) == path
 
-      decoded = path |> File.read!() |> Jason.decode!()
+      :ok = Gen.reserve_abbrevs!(s)
+      assert Samen.AbbrevRegistry.load_namespaced(path) == %{app: "widgetco", global: %{"wga" => "Widgetco.Aggregate.RecordCountBySegment", "wid" => "Widgetco.Vertical.Record"}, hosts: %{}}
 
-      assert decoded["$comment"] == "PERMANENT registry."
-      # legacy global net (cross-host) byte-untouched — the allocator writes host namespaces only.
-      assert decoded["abbrevs"]["com"] == "X.Y"
-      refute Map.has_key?(decoded["abbrevs"], "wid")
-      # all app abbrevs reserved to their owners inside host "widgetco".
-      host = decoded["hosts"]["widgetco"]
-      assert host["wid"] == "Widgetco.Vertical.Record"
-      assert host["wga"] == "Widgetco.Aggregate.RecordCountBySegment"
-    end
-
-    test "is idempotent: a second reservation is a no-op (no duplicates, no raise)",
-         %{path: path} do
-      :ok = Gen.reserve_abbrevs!(spec(), path)
       first = File.read!(path)
-
-      :ok = Gen.reserve_abbrevs!(spec(), path)
-      second = File.read!(path)
-
-      assert first == second
+      :ok = Gen.reserve_abbrevs!(s)
+      :ok = Gen.write_app!(s)
+      assert File.read!(path) == first
     end
 
-    test "refuses to hand a reserved abbrev to a different owner", %{path: path} do
-      # Pre-seed "wid" to a different owner, then attempt reservation for Widgetco.
-      File.write!(
-        path,
-        Jason.encode!(%{"abbrevs" => %{"wid" => "Intruder.Resource"}}, pretty: true)
-      )
+    test "an abbrev of another resource of the app is refused, and nothing is written", %{dir: dir} do
+      s = spec(target: dir)
+      :ok = Samen.Abbrev.Allocator.write_own!(Gen.registry_path(s), "widgetco", %{"wid" => "Widgetco.Other"})
+      before = File.read!(Gen.registry_path(s))
+      assert_raise ArgumentError, ~r/already (reserved|owned|registered).*Widgetco.Other/, fn -> Gen.reserve_abbrevs!(%{s | agg_abbrev: "wid"}) end
+      assert File.read!(Gen.registry_path(s)) == before
+    end
 
-      assert_raise ArgumentError, ~r/already owned by Intruder.Resource/, fn ->
-        Gen.reserve_abbrevs!(spec(), path)
+    test "a new app may take an abbrev that another app has in the shared file, never one of the framework", %{dir: dir} do
+      assert Samen.AbbrevRegistry.load(Samen.AbbrevRegistry.shared_path())["drv"] == "Driftwood.Freight.Driver"
+      s = spec(target: dir, abbrev: "drv")
+      assert Gen.validate!(s) == :ok
+      :ok = Gen.reserve_abbrevs!(s)
+      assert Samen.AbbrevRegistry.load(Gen.registry_path(s))["drv"] == "Widgetco.Vertical.Record"
+
+      assert_raise ArgumentError, ~r/Samen/, fn -> Gen.validate!(spec(target: dir, module: "Otherco", abbrev: "aud")) end
+    end
+
+    test "the command writes the file, also without a row, and the config of every shape names it", %{dir: dir} do
+      for {flags, i} <- Enum.with_index([[], ["--headless"], ["--deploy"], ["--no-reserve-abbrevs"]]) do
+        target = Path.join(dir, to_string(i))
+        File.mkdir_p!(target)
+        args = ~w(--module Widgetco --prefix wg --abbrev wid --no-compile --target #{target}) ++ flags
+        ExUnit.CaptureIO.capture_io(fn -> Mix.Tasks.Samen.Gen.App.run(args) end)
+
+        app = Path.join(target, "widgetco")
+        config = app |> Path.join("config/config.exs") |> Config.Reader.read!(env: :test)
+        assert config[:samen_core][:abbrev_registry] == Path.join(app, "priv/abbrev_registry.json"), inspect(flags)
+        rows = Samen.AbbrevRegistry.load(config[:samen_core][:abbrev_registry])
+        assert map_size(rows) == if(flags == ["--no-reserve-abbrevs"], do: 0, else: 2)
       end
     end
   end
@@ -404,7 +409,7 @@ defmodule Samen.Gen.AppTest do
         assert out =~ "MIX_ENV=test bash ci.sh"
         assert out =~ "widgetco CI gate: ALL PASSED"
         assert out =~ "docs/guides/gate-failures.md"
-        assert out =~ "mix samen.abbrev.reserve --host widgetco"
+        assert out =~ "mix samen.abbrev.reserve --abbrev <abc>"
         assert out =~ "NEVER add or edit rows"
         assert out =~ "schema.dict.json"
         assert out =~ "## Upgrading samen"

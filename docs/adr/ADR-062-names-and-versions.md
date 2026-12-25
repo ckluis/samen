@@ -47,6 +47,8 @@ the shared file. The build checks an app's resource against the app's file, and 
 module there. A resource is compiled again when the file changes. Two apps may have the same name: ADR-006 kept one file because two
 apps might share a database, and Samen runs as one app per database (ADR-054).
 
+- **A new app starts with one.** `mix samen.gen.app` writes the file and its config line, and nothing outside the new app. The generator
+  probes of this repository run on that too: no environment variable moves a registry.
 - **The file names its app.** `"app"` beside `"abbrevs"` tells it from the shared file, so a command that runs elsewhere finds and writes
   the right one, and the shared file named by mistake is refused.
 - **The shared file keeps its rows,** and none is edited or removed by hand. The framework's test fixtures use it, and so does an app

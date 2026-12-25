@@ -26,6 +26,8 @@ All notable changes to Samen are recorded here. The format follows
 - A suite's `prefixes:` works without `adopted_from:`: it gives a resource of the framework another abbrev where the app has the default one for a table of its own.
 - `mix samen.abbrev.reserve` takes `--app-dir`, needs no `--host` for an app's own file, and writes nothing below `deps/`.
 - A table of the app with a prefix of the framework gets another abbrev: `--leave-out` leaves its row out, and step D85 has the migration.
+- `mix samen.gen.app` writes the file of the new app and its config line, and nothing outside the new app. `--no-reserve-abbrevs` writes the file without a row.
+- No environment variable moves a registry. The generator probes of this repository write only into the app they generate.
 - **Upgrade:** step D85 of the upgrade guide, done as step A4. The database changes only for such a table.
 
 ### Changed: a new app has no Billing, Support or operator module of its own

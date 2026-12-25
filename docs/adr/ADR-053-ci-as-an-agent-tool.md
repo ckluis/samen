@@ -705,6 +705,8 @@ concurrent runs of the real probes (351.2 s and 215.5 s above) plus the closing 
 worktree **215.5 s** [6.2]. The probes are CPU-bound (≈ 62 dependencies compiled per generated app + the app's own
 suite), so concurrency only turns idle cores into wall-clock: no gain on a saturated box, the max of the three
 (≈ 160-210 s) on a quiet one. Not claimed beyond that.
+*Since ADR-062 §4* a generated app has a registry of its own, so the environment override, its companion and the
+shared mode are gone; the guard still proves the committed file byte-identical.
 *Narrowed keys:* the probes and the ten `dialyzer_*` steps now declare `!<app>/test/*_test.exs`. Sound because
 neither runs ExUnit on those apps: dialyzer reads compiled `.ex`; the probes run `mix test` only inside the scratch
 app (gen_agent: its own emitted file). NARROW proves, against the real manifest and tracked files, that the

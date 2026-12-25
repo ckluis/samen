@@ -185,7 +185,7 @@ every key; the ones you will touch:
 | `inputs` | patterns deciding quick selection AND the cache key: `dir/`, globs (`*` crosses `/`), exact paths, `**` (whole tree), `app:NAME`, `!pattern` (exclude), `@base` (key on the base too) |
 | `reads` | extra patterns that feed the cache key only (files read at runtime outside the app) |
 | `always` | `1` = quick selects it whatever the diff |
-| `serial` | `1` = runs alone, in manifest order (anything touching shared files: abbrev registry, source patches, probe files) |
+| `serial` | `1` = runs alone, in manifest order (anything touching shared files: source patches, probe files) |
 | `locks` | resources steps must not share concurrently (`dir:<cwd>` is implicit for non-root cwd; add `db:<name>` per database) |
 | `est_s` | measured seconds; the scheduler plans with `max(est_s, last observed)` (`_ci/timings.json`) |
 | `group`, `actions_job`, `actions_skip` | Actions job placement (below); `actions_skip = <reason of at least 12 characters>` excludes a step and is printed in every job summary |
@@ -257,9 +257,9 @@ when samen_core's source hash changes (~95 s); the other eight keep the framewor
 ignore `Samen.`-scoped unknown calls. Cached runs are ~8 s per project; a first build ~2 min.
 
 The old `ci.sh` order (spikes → samen_core → AI tier → adapters → gen probes → sabotage → app gates) is now
-the manifest's: parallel DB-isolated steps first (the flagship/post/deploy gen probes among them: each works on a
-private copy of the abbrev registry, `SAMEN_ABBREV_REGISTRY` + its companion `SAMEN_ABBREV_REGISTRY_GUARD`, both set
-only by `scripts/gen_probe_guard.sh` and stripped by the driver from every step's environment), then the
+the manifest's: parallel DB-isolated steps first (the flagship/post/deploy gen probes among them: each writes only
+into the app it generates, which has its own abbrev registry, and `scripts/gen_probe_guard.sh` proves the framework's
+unchanged), then the
 `serial` steps (`gen_agent_probe`, which writes a scratch scope into `samen_core/lib` + `test`, selection self-tests,
 `--changed` replays) as a tail. Markers are the same set in a different order.
 

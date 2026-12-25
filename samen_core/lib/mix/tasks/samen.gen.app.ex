@@ -89,8 +89,8 @@ defmodule Mix.Tasks.Samen.Gen.App do
       data-only app (AC-G4-10). Conflicts with an explicit
       `--web`/`--api`/`--deploy`.
     * `--port` (optional, default 4050) — the dev HTTP port wired into the endpoint config.
-    * `--no-reserve-abbrevs` — do NOT append the reserved abbrevs to
-      `samen_core/priv/abbrev_registry.json`. Produces an app whose resource abbrev is
+    * `--no-reserve-abbrevs` — write the app's `priv/abbrev_registry.json` without a row.
+      Produces an app whose resource abbrev is
       UNRESERVED — used by the red-path test to prove the compile-time gate catches a
       missing abbrev. (Default: reserve.)
 
@@ -103,6 +103,7 @@ defmodule Mix.Tasks.Samen.Gen.App do
         lib/<app>/{application,repo,<resource_domain>,aggregate}.ex
         lib/<app>_web/{endpoint,router,layouts,page_controller,error_html}.ex   # --web
         lib/<app>_web/api/{router,endpoint,key_auth_plug}.ex                    # --api
+        priv/abbrev_registry.json  # the app's own storage abbrevs (ADR-062), named in config/config.exs
         priv/repo/migrations/…  # the substrate tables + catalog-in-tx resource migrations
         priv/ci_bootstrap.exs
         priv/anti_tautology_probe.exs
@@ -114,9 +115,8 @@ defmodule Mix.Tasks.Samen.Gen.App do
         openapi.v1.json         # --api: the API as an OpenAPI document (post-compile)
         ci.sh                   # the full verifier gate, wired to the app
 
-  The abbrev registry (`samen_core/priv/abbrev_registry.json`) is a GLOBAL, permanent file
-  (`Samen.AbbrevRegistry`). Reserving abbrevs appends rows to it (append-only, idempotent) —
-  this is the deliberate global-registry coupling the T6.1 extraction retro documents.
+  The app keeps its abbrevs in a file of its own (`Samen.AbbrevRegistry`, ADR-062), so two apps may have the same one. The
+  command writes nothing outside the new app.
 
   ## Correct-by-construction post-steps
 

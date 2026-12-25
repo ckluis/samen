@@ -82,6 +82,6 @@ This app is **correct-by-construction**: it passes its own gate on first run.
 ## Abbrevs
 
 This app's storage abbrevs are permanently reserved in
-`<%= samen_core_path %>/priv/abbrev_registry.json` (the global registry): the
+`priv/abbrev_registry.json`, which only `mix samen.abbrev.reserve` and the generators write: the
 authored resource (`<%= abbrev %>`) and the aggregate plane (`<%= agg_abbrev %>`).
 The framework's own domains (`Samen.Scopes.Identity`, `.Primitives`, `.Approvals`, `.Billing`, `.Support`) bring theirs.
