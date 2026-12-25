@@ -3575,7 +3575,7 @@ D55 (events) comes from the build, not from the upgrade test: `samen_core/test/a
 
 D58 (escalations) comes from the build, not from the upgrade test: `samen_core/test/automation/escalation_steps_test.exs` stores a workflow as the release before did, converts it, runs it and reads it with that release's own reader.
 
-D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries became shorter by 402, 490 and 490. The rehearsal compiles both apps with it.
+D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries became shorter by 402, 536 and 490. The rehearsal compiles both apps with it.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.
