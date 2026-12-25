@@ -72,7 +72,7 @@ defmodule Samen.Web.Reads.SwallowLint do
     {"samen_web/lib/samen/web/object_ref.ex", :selectable_attrs} =>
       {1, "adabf9b5bf3dbd0e", "pure resource introspection (no read): no attributes means the default card shows only what it was handed"},
     {"samen_web/lib/samen/web/account_health.ex", :sibling_mount} =>
-      {1, "c0c4f3ef794682b6", "optional-scope probe: an unmounted sibling Billing/Support scope IS 'not mounted' — the framework-level honest absence (documented 'billing_available? false')"},
+      {1, "10a387933dd09529", "optional-scope probe: an unmounted sibling Billing/Support scope IS 'not mounted' — the framework-level honest absence (documented 'billing_available? false')"},
     {"samen_web/lib/samen/web/account_health.ex", :resource?} =>
       {1, "7192ebb4e6398815", "optional-scope probe: a module that is not a compiled Ash resource is 'not mounted'"},
     {"samen_web/lib/samen/web/onboarding/wizard_live.ex", :verified?} =>

@@ -11,11 +11,13 @@ defmodule Samen.Gen.App do
 
   A generated app mirrors `pawchart` — the proven, correct-by-construction reference:
 
-    * ONE scope mount: `Samen.Scopes.Billing` mounted AS-IS with app-derived abbrevs.
     * ONE authored vertical resource with a `pii do` scalar vault field (masked by default,
       `:reveal_*` chokepoint, crypto-shreddable) + OrgScope policy.
     * ONE token-blind aggregate projection (so the C7 / aggregate-privacy verifiers scan a
       real aggregate plane).
+    * the framework's own domains (ADR-058), listed in `config/config.exs` and nothing else. The app has no module, no abbrev and
+      no migration of its own for them: `<ts>_samen_kernel.exs` calls the framework, which creates their tables. Every app lists
+      `Samen.Scopes.Approvals` and `Samen.Scopes.Billing`.
     * ALL substrate migrations + a catalog-in-transaction resource migration (`Samen.Migration`).
     * A `ci.sh` wired to the full verifier gate + an anti-tautology probe on the vault path.
 
@@ -26,17 +28,15 @@ defmodule Samen.Gen.App do
     * the 5-file `*_web/` tree (thin emitted endpoint — the builder owns their salts/port/
       secret_key_base, ADR-022 — router of `Samen.Web.Router` macro mounts ONLY, a
       `use Samen.Web.Layouts` one-liner, page controller with `/healthz`, error html),
-    * the framework's own domains (ADR-058), listed in `config/config.exs` and nothing else: `Samen.Scopes.Identity`,
-      `Samen.Scopes.Primitives` and `Samen.Scopes.Approvals`. The app has no module, no abbrev and no migration of its own for them:
-      `<ts>_samen_kernel.exs` calls the framework, which creates their tables,
-    * an OPERATOR namespace (ADR-010): a second Billing + Support mount, what the SaaS company sells and answers for,
+    * also `Samen.Scopes.Identity`, `Samen.Scopes.Primitives` and `Samen.Scopes.Support` in the list of domains. Billing and
+      Support hold what the SaaS company sells and answers for (the operator workspace, ADR-010) in the rows of the operator
+      organisation. What an organisation sells to its own customers is in that organisation's rows; its pages are off until the
+      router mounts them (`--modules billing`),
     * web deps (`samen_web`/`phoenix`/`phoenix_live_view`/`phoenix_html`/`bandit`/
       `phoenix_pubsub`), the web plane in `application.ex`, endpoint/pubsub config.
 
-  The operator namespace's abbrevs follow the per-plane first-letter convention (driftwood `dp*/dq*`, samen_web test host `wp*/wq*`):
-  with prefix `<p1><p2>` they are `<p1>p?` (Billing) and `<p1>q?` (Support). Collisions — internal
-  (e.g. a prefix ending in `p/q`) or against the committed registry — FAIL CLOSED in
-  `validate!/1`; pick a different `--prefix`.
+  Two abbrevs come from the options: `--abbrev` (the authored resource) and `<prefix>a` (the aggregate). A collision, internal or
+  against the committed registry, FAILS CLOSED in `validate!/1`; pick a different `--prefix` or `--abbrev`.
 
   ## The JSON:API layer (WS-D D3, ADR-022 — default ON with the web layer)
 
@@ -78,15 +78,12 @@ defmodule Samen.Gen.App do
     :resource_module,
     :resource_name,
     :resource_table,
-    # derived billing abbrevs
-    :billing_abbrevs,
     # derived aggregate abbrev / table
     :agg_abbrev,
     :agg_table,
-    # WS-D D2 (ADR-022): the web layer — flag + derived web-plane abbrevs + port
+    # WS-D D2 (ADR-022): the web layer — flag + port
     web?: true,
     port: 4050,
-    operator_abbrevs: nil,
     # WS-D D3 (ADR-022): the public JSON:API layer — default ON with the web layer.
     api?: true,
     # WS-D D10 (ADR-024): the fail-honest deploy layer — default OFF, opt-in via
@@ -113,7 +110,7 @@ defmodule Samen.Gen.App do
   #   * files/search — over the framework's Primitives (`File`, `SearchIndex`)
   #   * csv          — over the authored `Vertical` domain (deny-by-default resource resolve)
   #   * settings     — over the framework's Identity (`User`/`ApiKey`/`Membership`)
-  #   * billing      — over the authored `Billing` scope: an organisation bills ITS customers (what an organisation pays
+  #   * billing      — over the framework's Billing: an organisation bills ITS customers (what an organisation pays
   #                    the app is `--billing`, another thing)
   # `chat` is NOT here: it needs a materialized `Samen.Scopes.Chat` mount + a running
   # `Samen.Web.Chat.Presence` — a prerequisite the generated app does not author (documented
@@ -168,24 +165,6 @@ defmodule Samen.Gen.App do
     resource_name = "Record"
     resource_table = "#{abbrev}_record"
 
-    # Ten Billing-scope abbrevs derived from the 2-char prefix (mirrors pawchart's
-    # pbc/pbs/pbl/ppc/pbi/pby/pbu/pbe/pbv/pbx — one suffix letter per resource; ADR-051
-    # added the usage-capture ledger's `x`).
-    billing_abbrevs = %{
-      customer: prefix <> "c",
-      subscription: prefix <> "s",
-      plan: prefix <> "l",
-      price: prefix <> "p",
-      invoice: prefix <> "i",
-      payment: prefix <> "y",
-      usage: prefix <> "u",
-      entitlement: prefix <> "e",
-      # WS-B / G7 (ADR-017): the append-only subscription-movement ledger (`mov`).
-      subscription_event: prefix <> "v",
-      # T163 (ADR-051): the insert-only usage-capture ledger.
-      usage_event: prefix <> "x"
-    }
-
     agg_abbrev = prefix <> "a"
     agg_table = "#{agg_abbrev}_record_count"
 
@@ -207,37 +186,6 @@ defmodule Samen.Gen.App do
     key_store = Map.get(@key_stores, to_string(Keyword.get(opts, :key_store) || :file), Keyword.get(opts, :key_store))
     port = Keyword.get(opts, :port, 4050)
 
-    p1 = String.first(prefix)
-
-    # Operator namespace abbrevs — the per-plane convention: <p1> + p (Billing) / q (Support) + the per-resource letter.
-    operator_abbrevs =
-      if web? do
-        %{
-          # Billing — each tenant's subscription TO the SaaS
-          customer: p1 <> "pc",
-          subscription: p1 <> "ps",
-          plan: p1 <> "pp",
-          price: p1 <> "pr",
-          invoice: p1 <> "pi",
-          payment: p1 <> "py",
-          usage: p1 <> "pu",
-          entitlement: p1 <> "pe",
-          subscription_event: p1 <> "pv",
-          usage_event: p1 <> "px",
-          # Support — the SaaS help desk (keys mirror @support_resources; abbrev suffixes
-          # are independent registry-collision-driven data, not derivable from the atom).
-          ticket: p1 <> "qk",
-          conversation: p1 <> "qc",
-          message: p1 <> "qm",
-          agent: p1 <> "qg",
-          sla: p1 <> "ql",
-          macro: p1 <> "qn",
-          csat: p1 <> "qs",
-          # I6 (T79) — the CSAT request→response loop's single-use survey link.
-          csat_survey_token: p1 <> "qt"
-        }
-      end
-
     %__MODULE__{
       module: module,
       otp_app: otp_app,
@@ -248,7 +196,6 @@ defmodule Samen.Gen.App do
       resource_module: resource_module,
       resource_name: resource_name,
       resource_table: resource_table,
-      billing_abbrevs: billing_abbrevs,
       agg_abbrev: agg_abbrev,
       agg_table: agg_table,
       web?: web?,
@@ -257,8 +204,7 @@ defmodule Samen.Gen.App do
       key_store: key_store,
       modules: modules,
       billing: billing,
-      port: port,
-      operator_abbrevs: operator_abbrevs
+      port: port
     }
   end
 
@@ -294,36 +240,10 @@ defmodule Samen.Gen.App do
   end
 
   @doc """
-  All abbrevs the generated app reserves, as `{abbrev, owner_module_string}` pairs
-  (billing scope + aggregate + authored resource; with `web?` also the operator namespace — WS-D D2).
-  The framework's domains bring their reserved abbrevs. Load-bearing for both reservation and
-  collision validation.
+  All abbrevs the generated app reserves, as `{abbrev, owner_module_string}` pairs: the aggregate and the authored resource. The
+  framework's domains bring their reserved abbrevs. Load-bearing for both reservation and collision validation.
   """
-  def reserved_pairs(%__MODULE__{} = s) do
-    billing =
-      Enum.map(billing_resource_order(), fn key ->
-        {Map.fetch!(s.billing_abbrevs, key), "#{s.module}.Billing.#{billing_module(key)}"}
-      end)
-
-    base =
-      billing ++
-        [
-          {s.agg_abbrev, "#{s.module}.Aggregate.RecordCountBySegment"},
-          {s.abbrev, s.resource_module}
-        ]
-
-    if s.web? do
-      base ++ operator_pairs(s)
-    else
-      base
-    end
-  end
-
-  defp operator_pairs(%__MODULE__{} = s) do
-    Enum.map(operator_resource_order(), fn key ->
-      {Map.fetch!(s.operator_abbrevs, key), "#{s.module}.Operator.#{operator_module(key)}"}
-    end)
-  end
+  def reserved_pairs(%__MODULE__{} = s), do: [{s.agg_abbrev, "#{s.module}.Aggregate.RecordCountBySegment"}, {s.abbrev, s.resource_module}]
 
   @doc """
   Fail-closed validation. Raises on: bad module name, non-2-letter prefix, non-3-letter
@@ -377,7 +297,7 @@ defmodule Samen.Gen.App do
     if s.modules != [] and not s.web? do
       raise ArgumentError,
             "--modules requires the web layer (the surfaces are mounted over the app's " <>
-              "Vertical and Operator mounts and the framework's domains). Drop --no-web / --headless."
+              "Vertical and the framework's domains). Drop --no-web / --headless."
     end
 
     # `--billing` mounts a page and an endpoint, and names an adapter the generator has templates for.
@@ -441,8 +361,7 @@ defmodule Samen.Gen.App do
   end
 
   # Names the abbrev, its owner, the host(s) holding it, the registry file that was ACTUALLY read (`source`), and
-  # the cause: the operator abbrevs are `<first letter of --prefix>` + two letters, so every prefix
-  # that starts with the same letter as an already-generated app collides with that app's abbrevs.
+  # the option the abbrev came from.
   defp collision_message(s, abbrev, other, source) do
     hosts =
       try do
@@ -458,13 +377,9 @@ defmodule Samen.Gen.App do
       end
 
     cause =
-      if String.first(abbrev) == String.first(s.prefix) do
-        "Cause: the operator abbrevs are derived from the FIRST letter of --prefix " <>
-          "(#{inspect(String.first(s.prefix))}), so any prefix starting with that letter collides with the app " <>
-          "that already owns them. Pick a --prefix with a different first letter. "
-      else
-        "Pick a different --abbrev (or --prefix). "
-      end
+      if abbrev == s.agg_abbrev,
+        do: "Cause: the aggregate's abbrev is --prefix (#{inspect(s.prefix)}) and an \"a\". Pick a different --prefix. ",
+        else: "Pick a different --abbrev. "
 
     "abbrev #{inspect(abbrev)} is already reserved to #{other} #{held_by} of #{source} " <>
       "(the registry file that was read). Abbrevs are permanent and never recycled. " <> cause
@@ -572,98 +487,11 @@ defmodule Samen.Gen.App do
 
   # ------------------------------------------------------------------ helpers
 
-  defp billing_resource_order,
-    do: [
-      :customer,
-      :subscription,
-      :plan,
-      :price,
-      :invoice,
-      :payment,
-      :usage,
-      :entitlement,
-      :subscription_event,
-      :usage_event
-    ]
-
-  defp billing_module(:customer), do: "Customer"
-  defp billing_module(:subscription), do: "Subscription"
-  defp billing_module(:plan), do: "Plan"
-  defp billing_module(:price), do: "Price"
-  defp billing_module(:invoice), do: "Invoice"
-  defp billing_module(:payment), do: "Payment"
-  defp billing_module(:usage), do: "Usage"
-  defp billing_module(:entitlement), do: "Entitlement"
-  defp billing_module(:subscription_event), do: "SubscriptionEvent"
-  defp billing_module(:usage_event), do: "UsageEvent"
-
-  # P12 (T79 verify) — the Support-scope resource kinds, as a SINGLE canonical ordered
-  # list. `operator_resource_order/0` below splices this in directly (pure membership +
-  # order, no per-atom data — the one site that WAS a byte-for-byte duplicate of this
-  # list, now DRYed). The other three Support-scope sites that mention these same atoms
-  # (`operator_abbrevs` in `derive!/1`, `operator_module/1`'s clauses just below, and the
-  # `o_tick`/`o_conv`/… entries in `web_bindings/1`) are NOT DRYed against this list: each
-  # pairs an atom with a genuinely independent piece of data — a registry-collision-driven
-  # abbrev suffix, an explicit capitalized module name, or a compact binding-key alias —
-  # so collapsing them into a lookup keyed by this list would couple unrelated concerns
-  # (and, for `operator_module/1`, would trade a `FunctionClauseError` for a `KeyError` on
-  # an unmatched atom — a real behaviour change). A 9th Support resource still needs an
-  # entry in all four places; this list is the anchor a future author greps for first.
-  @support_resources [
-    :ticket,
-    :conversation,
-    :message,
-    :agent,
-    :sla,
-    :macro,
-    :csat,
-    :csat_survey_token
-  ]
-
-  # Billing → Support, the operator namespace's mount order.
-  defp operator_resource_order,
-    do: [
-      :customer,
-      :subscription,
-      :plan,
-      :price,
-      :invoice,
-      :payment,
-      :usage,
-      :entitlement,
-      :subscription_event,
-      :usage_event
-    ] ++ @support_resources
-
-  defp operator_module(:customer), do: "Customer"
-  defp operator_module(:subscription), do: "Subscription"
-  defp operator_module(:plan), do: "Plan"
-  defp operator_module(:price), do: "Price"
-  defp operator_module(:invoice), do: "Invoice"
-  defp operator_module(:payment), do: "Payment"
-  defp operator_module(:usage), do: "Usage"
-  defp operator_module(:entitlement), do: "Entitlement"
-  defp operator_module(:subscription_event), do: "SubscriptionEvent"
-  defp operator_module(:usage_event), do: "UsageEvent"
-  # Support scope (keys mirror @support_resources above) — explicit strings, not a
-  # lookup keyed by that list: a map-based rewrite would turn a typo'd/unmatched atom's
-  # `FunctionClauseError` into a `KeyError`, a real behaviour change to this generator.
-  defp operator_module(:ticket), do: "Ticket"
-  defp operator_module(:conversation), do: "Conversation"
-  defp operator_module(:message), do: "Message"
-  defp operator_module(:agent), do: "Agent"
-  defp operator_module(:sla), do: "Sla"
-  defp operator_module(:macro), do: "Macro"
-  defp operator_module(:csat), do: "Csat"
-  defp operator_module(:csat_survey_token), do: "CsatSurveyToken"
-
   @doc false
   # The template variable bindings. Every `<%= key %>` in a template is replaced by
   # bindings[key] (string). A tiny, dependency-free substitution engine (no EEx) keeps the
   # generator's own compile free of the target app's runtime.
   def bindings(%__MODULE__{} = s) do
-    ba = s.billing_abbrevs
-
     base = %{
       "module" => s.module,
       "otp_app" => to_string(s.otp_app),
@@ -679,17 +507,7 @@ defmodule Samen.Gen.App do
       "resource_name" => s.resource_name,
       "resource_table" => s.resource_table,
       "agg_abbrev" => s.agg_abbrev,
-      "agg_table" => s.agg_table,
-      "bc" => ba.customer,
-      "bs" => ba.subscription,
-      "bl" => ba.plan,
-      "bp" => ba.price,
-      "bi" => ba.invoice,
-      "by" => ba.payment,
-      "bu" => ba.usage,
-      "be" => ba.entitlement,
-      "bv" => ba.subscription_event,
-      "bx" => ba.usage_event
+      "agg_table" => s.agg_table
     }
 
     if s.web?, do: Map.merge(base, web_bindings(s)), else: base
@@ -700,8 +518,6 @@ defmodule Samen.Gen.App do
   # decision). The secret_key_base is a fixed local value emitted into config/dev.exs and
   # config/test.exs only; a production build reads SECRET_KEY_BASE in config/runtime.exs.
   defp web_bindings(%__MODULE__{} = s) do
-    oa = s.operator_abbrevs
-
     %{
       "samen_web_path" => samen_web_rel_path(s),
       "http_port" => to_string(s.port),
@@ -712,26 +528,6 @@ defmodule Samen.Gen.App do
       # resolution step 2 reads it from app env). Seeds (`--seeds`, D4) anchor the
       # operator book of business on this id.
       "operator_org_id" => "0f000000-0000-4000-8000-0000000000aa",
-      "o_cus" => oa.customer,
-      "o_sub" => oa.subscription,
-      "o_plan" => oa.plan,
-      "o_price" => oa.price,
-      "o_invoice" => oa.invoice,
-      "o_pay" => oa.payment,
-      "o_usage" => oa.usage,
-      "o_ent" => oa.entitlement,
-      "o_sev" => oa.subscription_event,
-      "o_uev" => oa.usage_event,
-      # Support scope (keys mirror @support_resources above) — binding-key aliases are
-      # independent compact template-variable names, not derivable from the atom.
-      "o_tick" => oa.ticket,
-      "o_conv" => oa.conversation,
-      "o_msg" => oa.message,
-      "o_agent" => oa.agent,
-      "o_sla" => oa.sla,
-      "o_macro" => oa.macro,
-      "o_csat" => oa.csat,
-      "o_csat_token" => oa.csat_survey_token,
       # WS-E `--modules` seams. Each is "" for a default (no-`--modules`) app, so the
       # rendered router/landing are byte-for-byte unchanged; they carry content only when a
       # surface is selected. Values are computed with `s.module` interpolated DIRECTLY (never
@@ -832,17 +628,17 @@ defmodule Samen.Gen.App do
   # (`/settings/security/2fa`) instead of the honest "managed by your identity
   # provider" placeholder — 2FA is reachable, not dormant (Addendum 2).
   defp mount_line(:files, mod),
-    do: "    samen_files_routes(:files, #{mod}.Operator, repo: #{mod}.Repo, labels: @current_org_labels)"
+    do: "    samen_files_routes(:files, Samen.Scopes.Primitives, repo: #{mod}.Repo, labels: @current_org_labels)"
 
   defp mount_line(:search, mod),
-    do: "    samen_search_routes(:search, #{mod}.Operator, repo: #{mod}.Repo, labels: @current_org_labels)"
+    do: "    samen_search_routes(:search, Samen.Scopes.Primitives, repo: #{mod}.Repo, labels: @current_org_labels)"
 
   defp mount_line(:csv, mod),
     do: "    samen_csv_routes(:csv, #{mod}.Vertical, repo: #{mod}.Repo, labels: @current_org_labels)"
 
   defp mount_line(:settings, mod),
     do:
-      "    samen_settings_routes(:settings, #{mod}.Operator,\n" <>
+      "    samen_settings_routes(:settings, Samen.Scopes.Identity,\n" <>
         "      repo: #{mod}.Repo,\n" <>
         "      labels: @current_org_labels,\n" <>
         "      spine_totp: true,\n" <>
@@ -850,7 +646,7 @@ defmodule Samen.Gen.App do
         "    )"
 
   defp mount_line(:billing, mod),
-    do: "    samen_module_routes(:billing, #{mod}.Billing, repo: #{mod}.Repo, labels: @current_org_labels)"
+    do: "    samen_module_routes(:billing, Samen.Scopes.Billing, repo: #{mod}.Repo, labels: @current_org_labels)"
 
   defp chat_prerequisite_comment(mod) do
     "    # chat requested but NOT auto-mounted (≈0-LOC adoption not possible): it needs a\n" <>

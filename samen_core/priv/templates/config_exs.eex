@@ -1,21 +1,20 @@
 import Config
 
-# <%= module %> — a Samen vertical scaffolded by `mix samen.gen.app`. Mounts the
-# samen_core Billing scope AS-IS, authors the vertical resource, and defines a
-# token-blind aggregate projection.
+# <%= module %> — a Samen vertical scaffolded by `mix samen.gen.app`. Authors the
+# vertical resource, defines a token-blind aggregate projection, and runs the framework's Billing and Approvals.
 config :<%= otp_app %>,
   ecto_repos: [<%= module %>.Repo],
-  ash_domains: [<%= module %>.Billing, <%= module %>.Vertical, <%= module %>.Aggregate, Samen.Scopes.Approvals]
+  ash_domains: [<%= module %>.Vertical, <%= module %>.Aggregate, Samen.Scopes.Approvals, Samen.Scopes.Billing]
 
 # The samen_core verifiers discover domains from :samen_core :host_domains (NOT :ash_domains: that is
 # Ash's own key for samen_core and makes host builds print "is not a Spark DSL module"). Register
-# this app's domains so the gate scans the mounted Billing scope + the vertical
-# resource + the token-blind aggregate plane + the framework's approvals (ADR-058).
+# this app's domains so the gate scans the vertical resource + the
+# token-blind aggregate plane + the framework's own domains (ADR-058: approvals and billing).
 config :samen_core, :host_domains, [
-  <%= module %>.Billing,
   <%= module %>.Vertical,
   <%= module %>.Aggregate,
-  Samen.Scopes.Approvals
+  Samen.Scopes.Approvals,
+  Samen.Scopes.Billing
 ]
 
 # Ash 3.32+ (CVE-2026-82752): string `min_length`/`max_length`, the `string_length`
