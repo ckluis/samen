@@ -82,6 +82,20 @@ defmodule Samen.Scopes.Support.Blueprint do
   above. The public API/catalog only ever sees the logical name.
   """
 
+  @doc """
+  The resources of the scope that a definition takes, by role and in the order of its last arguments (`Samen.Suite`).
+  """
+  @spec links() :: keyword([atom()])
+  def links do
+    [
+      ticket: [:sla, :conversation, :csat_survey_token, :csat],
+      conversation: [:ticket, :message],
+      message: [:conversation, :agent],
+      csat: [:ticket, :agent],
+      csat_survey_token: [:ticket, :agent]
+    ]
+  end
+
   # ---------------------------------------------------------------------------
   # Ticket — the top-level support ticket. Org-scoped. No PII.
   # Carries an SLA deadline (`sla_breach_at`) set at create time.
@@ -95,10 +109,17 @@ defmodule Samen.Scopes.Support.Blueprint do
              sla_mod,
              conversation_mod,
              csat_survey_token_mod,
-             csat_mod,
-             signals_mod
+             csat_mod
            ) do
+    # The ticket's archival signals (issue #96 D3), one module per mount.
+    signals_mod = signals(ticket: module)
+
     quote do
+      defmodule unquote(signals_mod) do
+        @moduledoc "The ticket's `:archived`/`:restored` signals — `Samen.Archival.Signals`."
+        use Samen.Archival.Signals
+      end
+
       defmodule unquote(module) do
         @moduledoc """
         Support.Ticket — a support ticket (doc scope table `ticket`). The root
@@ -324,9 +345,10 @@ defmodule Samen.Scopes.Support.Blueprint do
              repo,
              abbrev,
              ticket_mod,
-             message_mod,
-             ticket_signals
+             message_mod
            ) do
+    ticket_signals = signals(ticket: ticket_mod)
+
     quote do
       defmodule unquote(module) do
         @moduledoc """
@@ -1177,4 +1199,6 @@ defmodule Samen.Scopes.Support.Blueprint do
       end
     end
   end
+
+  defp signals(ticket: module), do: Module.concat(module, Archival)
 end
