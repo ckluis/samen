@@ -443,6 +443,8 @@ function Samen.Web.CRM.Reads.crm_dashboard/2
 function Samen.Web.CRM.Reads.crm_dashboard/3
 function Samen.Web.CRM.Reads.delete_company/3
 function Samen.Web.CRM.Reads.delete_contact/3
+function Samen.Web.CRM.Reads.find_contacts_result/3
+function Samen.Web.CRM.Reads.find_contacts_result/4
 function Samen.Web.CRM.Reads.get_company/3
 function Samen.Web.CRM.Reads.get_company_result/3
 function Samen.Web.CRM.Reads.get_contact/3
