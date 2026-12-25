@@ -38,13 +38,22 @@ defmodule Samen.Suites.UnauthorizedCalls do
   @spec incomplete() :: [String.t()]
   def incomplete, do: for(%{when_off: "wire", suites: suites} <- listed(), id <- suites, uniq: true, do: id) |> Enum.sort()
 
+  @typedoc "What `sources/1` read: the modules, each with whether it asks for a suite, and the calls."
+  @type sources :: %{asking: %{String.t() => boolean()}, sites: %{{String.t(), String.t()} => pos_integer()}}
+
+  @doc "The sources under `root`, read once, for several calls of `problems/2`."
+  @spec sources(Path.t()) :: sources()
+  def sources(root), do: %{asking: modules(root), sites: sites(root)}
+
   @doc "Every disagreement between the list and the sources under `root`, a checkout of the framework; `[]` when there is none."
-  @spec problems(Path.t(), [row()] | nil) :: [String.t()]
-  def problems(root, rows \\ nil) do
+  @spec problems(Path.t() | sources(), [row()] | nil) :: [String.t()]
+  def problems(root, rows \\ nil)
+  def problems(root, rows) when is_binary(root), do: root |> sources() |> problems(rows)
+
+  def problems(%{asking: asking, sites: sites}, rows) do
     rows = rows || listed()
-    asking = modules(root)
     whole = for %{function: "*", file: file} <- rows, into: MapSet.new(), do: file
-    found = for {{file, function}, calls} <- sites(root), reduce: %{}, do: (acc -> Map.update(acc, {file, if(file in whole, do: "*", else: function)}, calls, &(&1 + calls)))
+    found = for {{file, function}, calls} <- sites, reduce: %{}, do: (acc -> Map.update(acc, {file, if(file in whole, do: "*", else: function)}, calls, &(&1 + calls)))
     said = Map.new(rows, &{{&1.file, &1.function}, &1.calls})
 
     twice = for {key, [_, _ | _]} <- Enum.group_by(rows, &{&1.file, &1.function}), do: "#{name(key)} is listed twice"
