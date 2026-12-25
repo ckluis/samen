@@ -330,7 +330,9 @@ defmodule Samen.Gen.AppTest do
 
       on_exit(fn ->
         File.rm_rf!(dir)
-        assert File.read!(Samen.AbbrevRegistry.shared_path()) == shared
+        now = File.read!(Samen.AbbrevRegistry.shared_path())
+        if now != shared, do: File.write!(Samen.AbbrevRegistry.shared_path(), shared)
+        assert now == shared
       end)
 
       {:ok, dir: dir}
