@@ -202,6 +202,15 @@ Billing is the first (`Samen.Schema.V04`). What it needed beside the move:
 - **What reads a table without asking whose rows they are** changes meaning. In the framework every read of Billing is scoped by organisation; the revenue rollup of an app is the app's SQL, and gets
   the operator organisation as a condition.
 
+Support is the second (`Samen.Schema.V05`), and needed less, because each of its reads was scoped by organisation already:
+
+- **A ticket of the operator's desk stays the operator's.** An organisation filed it, and `requester_org_id` in its custom bag says which; it reads its own desk only, as before.
+- **The scan of the deadlines runs once.** It had to be told which ticket table to read, once for each mount. The suite's table is known, so the worker needs no config, and an abbrev of a former set in
+  a job or in the config means the suite's.
+- **A record can be filed under two keys.** Rows that point to a record by key and id, such as tags, hold the key of the mount they were written for: `support.ticket` or `operator.ticket`. They are not
+  rewritten. A new row gets the key of the set whose tables stayed, and a reader asks for all of them (`Samen.ObjectKey.same/1`).
+- **An index that a resource declares and a set lacks** is built after its values were compared, when it is unique: a chat must not have two tickets.
+
 ### 7.4 A generated app
 
 `mix samen.gen.app` lists the three suites in the config (a headless app: Approvals alone) and writes one delegate migration at the

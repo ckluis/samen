@@ -25,6 +25,16 @@ All notable changes to Samen are recorded here. The format follows
 - `mix samen.abbrev.reserve` takes `--app-dir`, needs no `--host` for an app's own file, and writes nothing below `deps/`.
 - **Upgrade:** step D85 of the upgrade guide, done as step A4. The database does not change.
 
+### Added: Support as a domain of the framework, and once in an app
+
+- `Samen.Scopes.Support` is a suite (ADR-058): an app lists it in the place of its own mount and keeps its tables, their names and their rows. Version 5 of the framework's schema takes them over.
+- An app that had a second desk for its operator has one set of tables afterwards, and the operator's desk is in it as the rows of the operator organisation. It is done with the app stopped, and `down`
+  gives the operator its own tables again, with what was written since. The router goes on naming the former namespaces.
+- `Samen.Scopes.Support.SlaBreachWorker` finds the ticket table of the suite without config, and one run looks at the tickets of every organisation and of the operator.
+- `Samen.ObjectKey.same/1` gives every key under which rows about a record may be filed. Tags are found and taken off by all of them, so those of the operator's tickets stay with their ticket.
+- driftwood and pawchart have Support once, demo uses the framework's on the tables it had.
+- **Upgrade:** a choice; mounts of an app's own go on working. Steps D81 and D82 of the upgrade guide, together with Billing or after it.
+
 ### Added: Billing as a domain of the framework, and once in an app
 
 - `Samen.Scopes.Billing` is a suite (ADR-058): an app lists it in the place of its own mount and keeps its tables, their names and their rows. Version 4 of the framework's schema takes them over.
