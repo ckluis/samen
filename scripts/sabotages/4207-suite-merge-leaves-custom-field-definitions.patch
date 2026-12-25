@@ -1,0 +1,18 @@
+# SABOTAGE: The definitions of the operator's custom fields keep naming the table that went
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_merge_test.exs
+# MUST_FAIL: the definitions of custom fields and a foreign key of the app's own table follow
+diff --git a/samen_core/lib/samen/schema/suite_merge.ex b/samen_core/lib/samen/schema/suite_merge.ex
+index 3f1dfdfc..b3748de7 100644
+--- a/samen_core/lib/samen/schema/suite_merge.ex
++++ b/samen_core/lib/samen/schema/suite_merge.ex
+@@ -232,7 +232,6 @@ defmodule Samen.Schema.SuiteMerge do
+       end
+ 
+     for link <- links, do: relink(ctx, link, pairs)
+-    move_definitions(ctx, operator, for(pair <- pairs, do: {pair.from, pair.to}))
+     forget_catalog(ctx, Enum.map(pairs, & &1.from))
+     for pair <- Enum.reverse(pairs), do: q(ctx, "DROP TABLE #{pair.from}")
+ 

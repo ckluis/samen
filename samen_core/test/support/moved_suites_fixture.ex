@@ -43,3 +43,59 @@ defmodule SamenCore.Support.MovedSuites.Identity do
       credential: "crd", auth_token: "atk", session: "ses", user_identity: "uid", login_failure: "dil"
     ]
 end
+
+defmodule SamenCore.Support.MovedSuites.Book.Blueprint do
+  @moduledoc """
+  Three resources of Billing's shape: the customer and the plan are Billing's own, the subscription refers to both and has the unique
+  reference of a payment provider.
+  """
+  @doc false
+  def links, do: [subscription: [:customer, :plan]]
+
+  defmacro define_customer(module, otp_app, domain, repo, abbrev), do: billing(:define_customer, [module, otp_app, domain, repo, abbrev])
+  defmacro define_plan(module, otp_app, domain, repo, abbrev), do: billing(:define_plan, [module, otp_app, domain, repo, abbrev])
+
+  defp billing(name, args) do
+    quote do
+      require Samen.Scopes.Billing.Blueprint
+      Samen.Scopes.Billing.Blueprint.unquote(name)(unquote_splicing(args))
+    end
+  end
+
+  defmacro define_subscription(module, otp_app, domain, repo, abbrev, customer, plan) do
+    quote do
+      defmodule unquote(module) do
+        @moduledoc "A subscription of the fixture suite."
+        use Samen.Resource, otp_app: unquote(otp_app), domain: unquote(domain), data_layer: AshPostgres.DataLayer, abbrev: unquote(abbrev)
+
+        postgres do
+          table("#{unquote(abbrev)}_subscription")
+          repo(unquote(repo))
+        end
+
+        attributes do
+          attribute(:provider_subscription_ref, :string, public?: true)
+          attribute(:custom, :map, public?: true)
+        end
+
+        relationships do
+          belongs_to(:customer, unquote(customer), attribute_type: :uuid, allow_nil?: false, public?: true)
+          belongs_to(:plan, unquote(plan), attribute_type: :uuid, public?: true)
+        end
+
+        actions do
+          defaults([:read, :destroy, create: :*, update: :*])
+        end
+      end
+    end
+  end
+end
+
+defmodule SamenCore.Support.MovedSuites.Book do
+  @moduledoc """
+  A suite the app had twice: once for its organisations (`Driftwood.Billing`) and once for its operator (`Driftwood.Operator`). Its
+  config names both sets, and `Samen.Schema.SuiteMerge` brings them together.
+  """
+  use Ash.Domain, validate_config_inclusion?: false
+  use Samen.Suite, blueprint: SamenCore.Support.MovedSuites.Book.Blueprint, resources: [customer: "fbc", plan: "fbp", subscription: "fbs"]
+end

@@ -16,6 +16,28 @@ All notable changes to Samen are recorded here. The format follows
 - `mix samen.abbrev.reserve` and the generators refuse an app three kinds of abbrev: a prefix of the framework's own tables (`aud`, `tnt` and 32 others, now listed under `kernel` in `samen_core/priv/samen/reserved_abbrevs.json`), the default of a framework suite, and every abbrev that starts with `q`, which are kept for tables of later releases (ADR-062).
 - An abbrev an app has in its registry stays its own. An app that carries its rows into a new tree states with `--carried-over` that its tables exist: step A4 of `docs/upgrade/from-v0.1.0.md`.
 
+### Changed: what an organisation pays the app's own company is one row, the operator's
+
+- `mix samen.billing.platform_rows`, and `Samen.Billing.PlatformRows.command/3` on a release, find the subscriptions an organisation has with the
+  app's own company that are stored among the organisation's own billing rows, or in both places, and move them to the operator's book. Without
+  `--apply` it lists them and changes nothing; `--apply` needs the number it listed.
+- The organisation may use afterwards what it could before, with the same end or a later one. Its own row stays for the usage and the invoices that refer to
+  it, inactive and without the provider's reference. What it sells its own customers is not touched. One audit event for each: `billing_platform_row`.
+- `Samen.Billing.Quota.within_limit?/4` takes `platform:` for a limit an organisation bought from the app's own company. The usage it counts stays the
+  organisation's.
+- `Samen.Billing.Platform.tenant_of/1` is the one reader of which organisation an operator's customer stands for, and `standing_for/1` the one writer.
+- **Upgrade:** `Samen.Scopes.Billing.Entitlement` is `Samen.Billing.Entitlements`, with the same functions. Step D80 of the upgrade guide.
+
+### Added: the two table sets of a suite become one
+
+- `Samen.Schema.SuiteMerge` moves the rows of a second table set of a suite, the operator's, into the first, in one transaction with the app stopped. The names
+  map of a suite takes `merged_from:` and `merged_prefixes:` for it. No suite of this release uses it yet.
+- Each copied row keeps its id, so its protected values stay readable and one erasure still removes them, and is compared with its original. Columns, custom
+  fields and foreign keys of the app's own come along.
+- It is refused, with the list and with nothing changed, when a row could not be told apart afterwards: a row of another organisation in the operator's set, a row of
+  the operator organisation in the other, an id or a unique value both have. The dry run of `mix samen.schema.status` says so before.
+- `down` makes the second set again, with its indexes, triggers and privileges, and with every row the operator organisation has by then.
+
 ### Added: a sign-in for a user an organisation already has
 
 ### Added: a workflow sends emails and waits for a reply, and sequences become workflows

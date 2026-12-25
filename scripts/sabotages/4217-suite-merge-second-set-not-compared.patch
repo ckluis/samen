@@ -1,0 +1,18 @@
+# SABOTAGE: The second set is taken whatever its tables look like
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_merge_test.exs
+# MUST_FAIL: the operator's tables are missing, or are not the suite's
+diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
+index 5cc9a7ea..23951e22 100644
+--- a/samen_core/lib/samen/schema/suite_move.ex
++++ b/samen_core/lib/samen/schema/suite_move.ex
+@@ -118,7 +118,6 @@ defmodule Samen.Schema.SuiteMove do
+ 
+     case Adopt.plan(with_names(ctx, group, entry.merged_prefixes, step), tables, [missing_indexes(late)]) do
+       :create -> {:refuse, "#{inspect(from)} (the config says it has a second set of these tables, and none is here)", absent(tables)}
+-      {:refuse, _, _} = refused -> refused
+       _ -> with [_ | _] = stops <- SuiteMerge.refusals(ctx, step, group, entry), do: {:refuse, "the tables of #{inspect(from)}", stops}, else: ([] -> nil)
+     end
+   end

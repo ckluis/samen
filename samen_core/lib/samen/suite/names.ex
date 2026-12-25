@@ -15,6 +15,19 @@ defmodule Samen.Suite.Names do
   abbrevs the registry holds for the app's own modules. A default is never assumed for it: the schema step would find no table
   under that name and create an empty one beside the app's rows.
 
+  ## A suite the app had twice
+
+  An app that mounted a scope for its organisations and again for its operator has two sets of tables. The second one is named too:
+
+      config :samen_core, Samen.Scopes.Billing,
+        adopted_from: MyApp.Billing,
+        prefixes: [customer: "abc", ...],
+        merged_from: MyApp.Operator,
+        merged_prefixes: [customer: "opc", ...]
+
+  The tables of `adopted_from` stay, and the schema step moves the rows of `merged_from` into them (`Samen.Schema.SuiteMerge`). Both
+  modules are former names of the suite.
+
   ## Three places, one answer
 
   The map is compiled into the resources, written in the config, and recorded in the database by the schema step that moves
@@ -30,7 +43,12 @@ defmodule Samen.Suite.Names do
 
   alias Samen.Schema.Version
 
-  @type entry :: %{adopted_from: module() | nil, prefixes: %{atom() => String.t()}}
+  @type entry :: %{
+          required(:adopted_from) => module() | nil,
+          required(:prefixes) => %{atom() => String.t()},
+          optional(:merged_from) => module(),
+          optional(:merged_prefixes) => %{atom() => String.t()}
+        }
 
   @guide "docs/upgrade/from-v0.1.0.md step D31"
 
@@ -46,19 +64,25 @@ defmodule Samen.Suite.Names do
   @doc "The entry a config means for `suite`; raises `ArgumentError` with what to write when it is incomplete or wrong."
   @spec entry!(module(), keyword(String.t()), keyword()) :: entry()
   def entry!(suite, defaults, config) do
-    unless Keyword.keyword?(config) and Keyword.keys(config) -- [:adopted_from, :prefixes, :json_api] == [] do
-      raise ArgumentError, "config :samen_core, #{inspect(suite)} takes `adopted_from:`, `prefixes:` and `json_api:` only, got: #{inspect(config)}"
+    unless Keyword.keyword?(config) and Keyword.keys(config) -- [:adopted_from, :prefixes, :merged_from, :merged_prefixes, :json_api] == [] do
+      raise ArgumentError,
+            "config :samen_core, #{inspect(suite)} takes `adopted_from:`, `prefixes:` and `json_api:` only, and `merged_from:` with " <>
+              "`merged_prefixes:` for a suite the app had twice, got: #{inspect(config)}"
     end
 
     from = config[:adopted_from]
     prefixes = config[:prefixes] || []
     unless Keyword.keyword?(prefixes), do: raise(ArgumentError, "#{inspect(suite)}: `prefixes:` is a keyword list, got: #{inspect(prefixes)}")
+    merged? = config[:merged_from] != nil or config[:merged_prefixes] != nil
     unknown = Keyword.keys(prefixes) -- Keyword.keys(defaults)
     missing = Keyword.keys(defaults) -- Keyword.keys(prefixes)
 
     cond do
       unknown != [] ->
         raise ArgumentError, "#{inspect(suite)} has no resource #{list(unknown)}; it has #{list(Keyword.keys(defaults))}"
+
+      merged? and from == nil ->
+        raise ArgumentError, "#{inspect(suite)}: `merged_from:` needs `adopted_from:`, the app's own module whose tables stay"
 
       from == nil and prefixes == [] ->
         %{adopted_from: nil, prefixes: Map.new(defaults)}
@@ -79,8 +103,24 @@ defmodule Samen.Suite.Names do
         raise ArgumentError, "#{inspect(suite)}: each prefix is 3 lowercase letters and is used once, got: #{inspect(prefixes)}"
 
       true ->
-        %{adopted_from: from, prefixes: Map.new(prefixes)}
+        merge_entry!(%{adopted_from: from, prefixes: Map.new(prefixes)}, suite, defaults, config, merged?)
     end
+  end
+
+  defp merge_entry!(entry, _suite, _defaults, _config, false), do: entry
+
+  # the second set is named like the first, and shares no abbrev and no module with it
+  defp merge_entry!(entry, suite, defaults, config, true) do
+    %{adopted_from: from, prefixes: prefixes} = entry!(suite, defaults, adopted_from: config[:merged_from], prefixes: config[:merged_prefixes] || [])
+    shared = for {_role, prefix} <- prefixes, prefix in Map.values(entry.prefixes), do: prefix
+
+    if from == entry.adopted_from or shared != [] do
+      raise ArgumentError,
+            "#{inspect(suite)}: `merged_from:` and `merged_prefixes:` name a second set of tables, and share nothing with the first; " <>
+              "both have: #{if shared == [], do: inspect(from), else: Enum.join(Enum.sort(shared), ", ")}"
+    end
+
+    Map.merge(entry, %{merged_from: from, merged_prefixes: prefixes})
   end
 
   @doc "The config block that adopts `suite` from `from`, with the abbrevs the registry holds for the app's own modules."
@@ -164,18 +204,28 @@ defmodule Samen.Suite.Names do
   """
   @spec current(module()) :: module()
   def current(module) when is_atom(module) do
-    Enum.find_value(suites(), module, fn suite ->
+    # a domain that held several scopes is the suite its own tables stayed with, before one that merged its second set
+    suites() |> Enum.sort_by(&(&1.__samen_suite__().adopted_from != module)) |> Enum.find_value(module, fn suite ->
       case suite.__samen_suite__() do
         %{adopted_from: nil} -> nil
-        %{adopted_from: ^module} -> if module in Samen.HostDomains.registry(), do: module, else: suite
-        %{adopted_from: from, prefixes: prefixes} -> Enum.find_value(prefixes, fn {role, _} -> if resource_module(from, role) == module, do: resource_module(suite, role) end)
+        entry -> if module in former(entry), do: domain_now(module, suite), else: resource_now(module, suite, entry)
       end
     end)
   end
 
-  @doc "The domains whose resources `domain`, a domain of the app or a suite, had before the app moved some of them: itself and the listed suites adopted from it."
+  defp domain_now(module, suite), do: if(module in Samen.HostDomains.registry(), do: module, else: suite)
+
+  defp resource_now(module, suite, entry) do
+    Enum.find_value(entry.prefixes, fn {role, _} -> if Enum.any?(former(entry), &(resource_module(&1, role) == module)), do: resource_module(suite, role) end)
+  end
+
+  @doc "The app's own modules the tables of a suite came from: none for a new app, two for a suite the app had twice."
+  @spec former(entry()) :: [module()]
+  def former(entry), do: Enum.reject([entry.adopted_from, entry[:merged_from]], &is_nil/1)
+
+  @doc "The domains whose resources `domain`, a domain of the app or a suite, had before the app moved some of them: itself and the listed suites whose tables came from it."
   @spec domains(module()) :: [module()]
-  def domains(domain) when is_atom(domain), do: [domain | Enum.filter(suites(), &(&1.__samen_suite__().adopted_from == domain))]
+  def domains(domain) when is_atom(domain), do: [domain | Enum.filter(suites(), &(domain in former(&1.__samen_suite__())))]
 
   @doc """
   The resource `name` of the app's `namespace`: what a router, a plug or a command that names a namespace means. It is
@@ -208,7 +258,7 @@ defmodule Samen.Suite.Names do
     List.first(found)
   end
 
-  @doc "Every name rows of this resource may carry: the current one first, then the former one."
+  @doc "Every name rows of this resource may carry: the current one first, then the former ones."
   @spec names_of(module() | String.t()) :: [String.t()]
   def names_of(resource) do
     current = current_name(if is_binary(resource), do: resource, else: inspect(resource))
@@ -239,7 +289,7 @@ defmodule Samen.Suite.Names do
   end
 
   defp renames do
-    for suite <- suites(), %{adopted_from: from} = entry when from != nil <- [suite.__samen_suite__()], {role, _prefix} <- entry.prefixes do
+    for suite <- suites(), entry = suite.__samen_suite__(), from <- former(entry), {role, _prefix} <- entry.prefixes do
       {inspect(resource_module(from, role)), inspect(resource_module(suite, role))}
     end
   end
@@ -276,9 +326,13 @@ defmodule Samen.Suite.Names do
     end
   end
 
-  defp encode(%{adopted_from: from, prefixes: prefixes}) do
-    %{"adopted_from" => from && inspect(from), "prefixes" => Map.new(prefixes, fn {role, prefix} -> {Atom.to_string(role), prefix} end)}
+  defp encode(%{adopted_from: from, prefixes: prefixes} = entry) do
+    second = entry[:merged_from]
+    merged = if second, do: %{"merged_from" => inspect(second), "merged_prefixes" => by_name(entry.merged_prefixes)}, else: %{}
+    Map.merge(merged, %{"adopted_from" => from && inspect(from), "prefixes" => by_name(prefixes)})
   end
+
+  defp by_name(prefixes), do: Map.new(prefixes, fn {role, prefix} -> {Atom.to_string(role), prefix} end)
 
   @type state :: %{suite: module(), adopted_from: module() | nil, problems: [String.t()]}
 
@@ -358,7 +412,10 @@ defmodule Samen.Suite.Names do
     end
   end
 
-  defp flat(%{"prefixes" => prefixes} = entry), do: Map.put(prefixes, "adopted_from", entry["adopted_from"])
+  defp flat(%{"prefixes" => prefixes} = entry) do
+    merged = for {role, prefix} <- entry["merged_prefixes"] || %{}, into: %{}, do: {"merged " <> role, prefix}
+    prefixes |> Map.merge(merged) |> Map.merge(Map.take(entry, ["adopted_from", "merged_from"]))
+  end
 
   defp list(roles), do: Enum.map_join(roles, ", ", &inspect/1)
 end

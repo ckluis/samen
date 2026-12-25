@@ -77,6 +77,7 @@ steps, in order:
 - **D60** Marketing emails: a link to unsubscribe, verified senders, one way to send — The agent mounts the route, writes the config and changes the calls and tests; the person has the senders verified with the mail provider and says which organization uses which, lets the queue run empty before the new release starts, and opens a link on the running deployment.
 - **D61** Emails of a sequence: sent at most once, to a contact, with a link to unsubscribe — The agent writes the migration, names the contacts, mounts the route and changes the calls and tests; the person applies the migration to the production database before the new release starts, and afterwards decides about the enrollments that wait.
 - **D62** Sequences become workflows — The agent writes the migration, adds the queue and changes the calls and tests; the person applies the migration to the production database before the new release starts, and converts the sequences when no server runs the earlier release any more.
+- **D80** What an organisation pays you stands in your own book — The agent wires the checkout, changes the app's access checks and adds the release function; the person stops the app, reads the dry run on the production database and runs it with `--apply`.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -2527,14 +2528,14 @@ Why: a new app gets fixes of these parts with a release. If skipped: nothing cha
    | 5 | the final copy of the key directory into its durable place, with owner and modes | A9 | down |
    | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53 | down |
    | 7 | `kms_bind`: the dry run, then the line it prints | B24 | down |
-   | 8 | the `UPDATE` of a field that moved to another vault | D26 | down |
+   | 8 | the `UPDATE` of a field that moved to another vault; the subscriptions that move to your own book | D26, D80 | down |
    | 9 | start the new release; `/readyz` answers 200 | | up again |
    | 10 | the first operator, and an account for each person | B23, B27 | up |
    | 11 | read an old protected value; the overdue timers; the names in plain labels; the stored workflows | A9, D51, D47, D54 | up |
 
    What decides its length is lines 4 to 6: they grow with the database and the number of keys. Everything else is a few seconds.
 4. **What needs the site down, and what does not.** The final copy of the key directory (A9), the migrations of group C that rename or remove a column the
-   release before reads (C2, C3), and moving to the managed key store or back (D42, D43). Nothing else does: the migrations of D32, D33, D34, D46, D52 and D53
+   release before reads (C2, C3), moving to the managed key store or back (D42, D43), and moving subscriptions to your own book (D80). Nothing else does: the migrations of D32, D33, D34, D46, D52 and D53
    run beside the release before, and nobody is signed out. An app that has done group C already takes D30 to D70 in this order, with no
    moment without an answer: backup, migrate, count what is overdue (D51), start the new release, stop the one before, convert the workflows (D54).
    Two releases of one app on one host need two ports and two node names (`RELEASE_NODE` in the release's `env.sh`); on a platform that replaces
@@ -3422,6 +3423,62 @@ Find it: `rg -n 'Samen.Scopes.(Primitives|Tags|Views|Locations|Calendar|Analytic
 
 **Check.** `mix samen.verify.catalog_meaning` ends with `OK`, and the dictionary check of `ci.sh` passes.
 
+### D80. What an organisation pays you stands in your own book
+
+**Operator part.** The agent wires the checkout, changes the app's access checks and adds the release function; the person stops the app, reads the dry run on the production database and runs it with `--apply`.
+
+**When this applies.** Your app sells plans to its organisations, and `config :samen_core, :billing_checkout_mirror` names
+`Samen.Billing.AshCheckoutMirror`, or did once. That module writes the subscription among the organisation's own billing rows, beside what the
+organisation sells its customers. `Samen.Billing.PlatformMirror` writes it to the operator's book, where the operator console counts it. An
+app that never sold a plan does point 2 only.
+
+1. Wire both slots to the operator's book, and write your plans there (`Samen.Billing.Platform.sync_plans/2`):
+
+   ```elixir
+   platform = %{namespace: <App>.Operator, repo: <App>.Repo, otp_app: :<app>}
+   config :samen_core, :billing_checkout_mirror, {Samen.Billing.PlatformMirror, platform}
+   config :samen_core, :billing_mirror, {Samen.Billing.PlatformMirror, platform}
+   ```
+
+2. `Samen.Scopes.Billing.Entitlement`, the module with `entitled?/4` and `entitled_direct?/4`, is `Samen.Billing.Entitlements` now, with the same functions.
+   It answers for a subscription an organisation has in its own book. Where your app asks whether an organisation may use a feature it
+   bought **from you**, ask `Samen.Billing.Platform.entitled?(platform, org_id, :feature)`. A usage limit it bought from you is
+   `Samen.Billing.Quota.within_limit?(org_id, metric, quantity, platform: platform, usage_event: <App>.Billing.UsageEvent)`; capture that usage
+   without a `subscription_id`. Code that reads `custom["tenant_org_id"]` of the operator's customers calls `Samen.Billing.Platform.tenant_of/1`.
+3. On an app with `lib/<app>/release.ex`, add a function for the command:
+
+   ```elixir
+   def platform_rows(args) when is_list(args) do
+     platform = %{namespace: <App>.Operator, repo: <App>.Repo, otp_app: :<app>}
+     server_command(args, fn args, _mods, io -> Samen.Billing.PlatformRows.command(platform, <App>.Billing, args, io.out) end)
+   end
+   ```
+
+   `server_command/2` is the private function `account_create/1` of that file uses.
+4. Stop the app, take a backup, and list the subscriptions. This changes nothing:
+
+   ```
+   mix samen.billing.platform_rows --operator <App>.Operator --billing <App>.Billing
+   bin/<app> eval '<App>.Release.platform_rows([])'
+   ```
+
+   Then run it again with `--apply --count <the number it printed>` (`["--apply", "--count", "2"]` in the release), and start the new release.
+   - *in both books*: your book keeps its own state, and the organisation's row stops counting.
+   - *the organisation's only*: your book gets the subscription with the same state and period.
+   - *cannot move* says why. Without a plan of yours at the provider's price, write the plan first (point 1), or name one with
+     `--subscription <id>=<plan>`.
+   - *not known* is what an organisation sells its own customers, unless you know better.
+
+An organisation may use afterwards what it could before, with the same end or a later one. A subscription the provider calls unpaid gives no access
+in your book. A feature that is not in your plan ends with the provider's next event, unless you add it to the plan. The organisation's own
+row stays, inactive and without the provider's reference, because usage and invoices refer to it. Each move has an audit event, `billing_platform_row`.
+
+Find it: `rg -n 'AshCheckoutMirror|Scopes.Billing.Entitlement|entitled|tenant_org_id' lib config test`
+
+**Check.** The dry run says `no subscription to move`, and the operator console shows each paying organisation with its plan.
+
+If skipped: the operator console does not count what is in the organisations' books, and the organisation sees your bill among its own sales.
+
 ## E. Test changes
 
 ### E1. Fixtures need active memberships
@@ -3760,11 +3817,12 @@ D60 (unsubscribing, senders, one way to send) comes from the build, not from the
 
 D61 (the emails of a sequence) comes from the build, not from the upgrade test: `samen_core/test/crm/sequence_claim_test.exs`, `samen_core/test/crm/sequence_migration_test.exs` and `samen_web/test/samen/web/crm_sequences_test.exs`. The way back was tried with the code of the release before the claim: it sends nothing for an email in the state `:handed_to_provider`. No email left through a real provider, and no upgraded app was run through it.
 
-
-
 D62 (sequences become workflows) comes from the build as well: `samen_core/test/automation/emails_test.exs`, `samen_core/test/crm/sequence_migration_test.exs` and `samen_web/test/samen/web/sequence_workflow_test.exs`. The way back was tried with the code of the release before, on one database: it sent nothing and moved no run, and after a pause and a new start every run finished with each email once. Two releases on one database were tried by killing their processes at random while enrollments and runs were sending; after more than 50 kills in 150 seconds no contact had got an email twice, every enrollment had ended or was paused for a person, and every run had ended or was asking a person about an email whose fate nobody knows. The older of the two was a build with the claim of D61; the worker of the release before that claim can repeat an email by itself when it is killed.
 
 D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries became shorter by 402, 536 and 490. The rehearsal compiles both apps with it.
+
+D80 (what an organisation pays you) comes from the build, not from the upgrade test: `samen_web/test/samen/billing/platform_rows_test.exs` stores
+subscriptions the way `AshCheckoutMirror` does and moves them.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

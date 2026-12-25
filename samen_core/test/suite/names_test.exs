@@ -66,6 +66,29 @@ defmodule Samen.Suite.NamesTest do
       end
     end
 
+    test "an app that had the suite twice names both sets" do
+      first = [adopted_from: Demo.Billing, prefixes: [org: "doo", api_key: "dok"]]
+      config = first ++ [merged_from: Demo.Operator, merged_prefixes: [org: "dpo", api_key: "dpk"]]
+
+      assert Names.entry!(Samen.Scopes.Identity, @defaults, config) == %{
+               adopted_from: Demo.Billing,
+               prefixes: %{org: "doo", api_key: "dok"},
+               merged_from: Demo.Operator,
+               merged_prefixes: %{org: "dpo", api_key: "dpk"}
+             }
+
+      for {config, reason} <- [
+            {[merged_from: Demo.Operator, merged_prefixes: [org: "dpo", api_key: "dpk"]], "`merged_from:` needs `adopted_from:`"},
+            {first ++ [merged_from: Demo.Operator], "does not name :org, :api_key"},
+            {first ++ [merged_prefixes: [org: "dpo", api_key: "dpk"]], "needs `adopted_from:`"},
+            {first ++ [merged_from: Demo.Operator, merged_prefixes: [org: "dpo", api_key: "dok"]], "both have: dok"},
+            {first ++ [merged_from: Demo.Billing, merged_prefixes: [org: "dpo", api_key: "dpk"]], "both have: Demo.Billing"}
+          ] do
+        error = assert_raise ArgumentError, fn -> Names.entry!(Samen.Scopes.Identity, @defaults, config) end
+        assert error.message =~ reason
+      end
+    end
+
     test "the fixture is compiled with the app's names, on the app's table" do
       assert SuiteFixture.__samen_suite__() == %{adopted_from: EmbeddingsDomain, prefixes: %{article: "emb"}, defaults: [article: "sfa"]}
       assert Samen.Catalog.table_name(SuiteFixture.Article) == Samen.Catalog.table_name(EmbeddingsDomain.Article)
@@ -234,6 +257,20 @@ defmodule Samen.Suite.NamesTest do
       assert Names.resolve(@former) == {:ok, SuiteFixture.Article}
       assert Names.names_of(SuiteFixture.Article) == [@current, @former]
       assert Names.names_of(@former) == [@current, @former]
+    end
+
+    test "both former modules of a suite the app had twice are the suite's resource, and a domain that held more is the suite its tables stayed with" do
+      # two suites: one whose tables stayed with Driftwood.Operator, and one that merged its second set from there
+      for suites <- [[MovedSuites.Book, MovedSuites.Identity], [MovedSuites.Identity, MovedSuites.Book]] do
+        MovedSuites.run!(suites)
+        assert Names.current(Driftwood.Billing.Plan) == MovedSuites.Book.Plan
+        assert Names.current(Driftwood.Operator.Plan) == MovedSuites.Book.Plan
+        assert Names.current(Driftwood.Operator.Session) == MovedSuites.Identity.Session
+        assert Names.current(Driftwood.Billing) == MovedSuites.Book
+        assert Names.current(Driftwood.Operator) == MovedSuites.Identity
+        assert Enum.sort(Names.domains(Driftwood.Operator)) == [Driftwood.Operator, MovedSuites.Book, MovedSuites.Identity]
+        assert Names.domains(Driftwood.Billing) == [Driftwood.Billing, MovedSuites.Book]
+      end
     end
 
     test "every other name is itself, and a suite the app does not list renames nothing" do

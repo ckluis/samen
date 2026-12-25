@@ -8,7 +8,7 @@ defmodule PawChart.BillingReuseTest do
     * a clinic bills a monthly SUBSCRIPTION exactly as the kernel models it (Customer🔒 →
       Plan → Price → Subscription), no vertical money model;
     * the customer🔒 name/email are vault-routed and masked (inherited PII vault);
-    * the entitlement helper (`Samen.Scopes.Billing.Entitlement.entitled?/3`) — pure
+    * the entitlement helper (`Samen.Billing.Entitlements.entitled?/3`) — pure
       substrate — answers a feature-gate for the clinic's plan.
 
   This is the load-bearing contrast the vision doc draws: Driftwood had to RESHAPE
@@ -18,7 +18,7 @@ defmodule PawChart.BillingReuseTest do
   use PawChart.DataCase, async: false
   require Ash.Query
 
-  alias Samen.Scopes.Billing.Entitlement
+  alias Samen.Billing.Entitlements
 
   @org "00000000-0000-0000-0000-0000000000f1"
 
@@ -130,9 +130,9 @@ defmodule PawChart.BillingReuseTest do
 
     # Pure substrate helper — no PawChart code.
     assert {:ok, true} =
-             Entitlement.entitled?(@org, :api_access, PawChart.Billing.Entitlement, repo: PawChart.Repo)
+             Entitlements.entitled?(@org, :api_access, PawChart.Billing.Entitlement, repo: PawChart.Repo)
 
     assert {:ok, false} =
-             Entitlement.entitled?(@org, :sso, PawChart.Billing.Entitlement, repo: PawChart.Repo)
+             Entitlements.entitled?(@org, :sso, PawChart.Billing.Entitlement, repo: PawChart.Repo)
   end
 end
