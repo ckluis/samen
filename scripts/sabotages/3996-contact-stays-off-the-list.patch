@@ -1,0 +1,19 @@
+# SABOTAGE: The list a contact is put on is not read before the contact is mailed.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/unsubscribe_test.exs
+# MUST_FAIL: a contact of the CRM goes on the list that is read before it is mailed, and is left alone elsewhere
+diff --git a/samen_core/lib/samen/marketing/email.ex b/samen_core/lib/samen/marketing/email.ex
+index 8213163b..51707210 100644
+--- a/samen_core/lib/samen/marketing/email.ex
++++ b/samen_core/lib/samen/marketing/email.ex
+@@ -123,7 +123,7 @@ defmodule Samen.Marketing.Email do
+   def may_mail(repo, org_id, kind, person_id) do
+     # The list a contact is put on is read here itself: the check of the chokepoint is the app's to name, and may be another or none.
+     with {:ok, false} <- Chokepoint.suppression(org_id, person_id),
+-         false <- kind == :contact and Suppression.suppressed?(repo, org_id, person_id) do
++         false <- kind == :nobody and Suppression.suppressed?(repo, org_id, person_id) do
+       :ok
+     else
+       {:error, :unavailable} = unavailable -> unavailable

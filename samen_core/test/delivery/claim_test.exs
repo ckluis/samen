@@ -66,6 +66,16 @@ defmodule Samen.Delivery.ClaimTest do
     assert %{status: :delivered, provider_message_id: "m-1", sent_at: %DateTime{}} = row(ctx.id)
   end
 
+  test "a spec can name another state for a taken row, and then only that one ends as interrupted", ctx do
+    spec = Map.put(ctx.spec, :taken, :blocked)
+    assert Claim.take(spec, ctx.id, fn _row -> {:send, 1} end) == {:ok, {:send, 1}}
+    assert outcome(ctx.id) == {:blocked, nil}
+    later = DateTime.add(DateTime.utc_now(), 60)
+    assert Claim.interrupted(ctx.spec, later) == 0
+    assert Claim.interrupted(spec, later) == 1
+    assert outcome(ctx.id) == {:failed, :interrupted}
+  end
+
   test "only a taken row that is old enough ends as interrupted, and only among the caller's rows", ctx do
     now = DateTime.utc_now()
     later = DateTime.add(now, 60)
@@ -73,6 +83,9 @@ defmodule Samen.Delivery.ClaimTest do
     {:ok, {:send, 1}} = take(ctx)
     assert Claim.interrupted(ctx.spec, DateTime.add(now, -60)) == 0
     assert Claim.interrupted(%{ctx.spec | rows: from(s in Send, where: s.org_id == ^Ash.UUID.generate())}, later) == 0
+    # taken at that very second: not before it
+    taken_at = Repo.one!(from(s in Send, where: s.id == ^ctx.id, select: s.taken_at))
+    assert Claim.interrupted(ctx.spec, taken_at) == 0
     assert outcome(ctx.id) == {:sending, nil}
     assert Claim.interrupted(ctx.spec, later) == 1
     assert outcome(ctx.id) == {:failed, :interrupted}

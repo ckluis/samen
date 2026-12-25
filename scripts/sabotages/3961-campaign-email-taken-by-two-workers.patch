@@ -5,15 +5,15 @@
 # TEST_FILES: test/marketing/campaign_two_workers_test.exs
 # MUST_FAIL: each email is taken by exactly one of them
 diff --git a/samen_core/lib/samen/delivery/claim.ex b/samen_core/lib/samen/delivery/claim.ex
-index c3687fbe..c148cd73 100644
+index e46cbbb5..110a3f4f 100644
 --- a/samen_core/lib/samen/delivery/claim.ex
 +++ b/samen_core/lib/samen/delivery/claim.ex
-@@ -41,7 +41,7 @@ defmodule Samen.Delivery.Claim do
+@@ -44,7 +44,7 @@ defmodule Samen.Delivery.Claim do
    def take(%{repo: repo, rows: rows} = spec, id, decide, first \\ fn -> :ok end) do
      repo.transaction(fn ->
        with :ok <- first.(),
 -           %{} = row <- repo.one(from(s in rows, where: s.id == ^id and s.status == ^:queued, lock: "FOR UPDATE SKIP LOCKED")) do
 +           %{} = row <- repo.one(from(s in rows, where: s.id == ^id)) do
          case decide.(row) do
-           {:send, value} -> write(spec, id, {:send, value}, status: :sending, taken_at: now(), reason: nil)
+           {:send, value} -> write(spec, id, {:send, value}, status: taken(spec), taken_at: now(), reason: nil)
            {:refuse, reason} -> refuse(spec, id, reason)

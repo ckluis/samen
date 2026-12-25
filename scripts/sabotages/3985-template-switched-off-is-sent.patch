@@ -1,0 +1,19 @@
+# SABOTAGE: A template that is switched off counts as usable, so a campaign goes on sending it.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/campaign_run_test.exs
+# MUST_FAIL: a template that is switched off stops the campaign at its next step, and what is queued waits
+diff --git a/samen_core/lib/samen/marketing/email.ex b/samen_core/lib/samen/marketing/email.ex
+index 8213163b..102b9aca 100644
+--- a/samen_core/lib/samen/marketing/email.ex
++++ b/samen_core/lib/samen/marketing/email.ex
+@@ -72,7 +72,7 @@ defmodule Samen.Marketing.Email do
+     |> Ash.read_one!(authorize?: false)
+     |> case do
+       nil -> {:error, :template_missing}
+-      %{enabled: false} -> {:error, :template_disabled}
++
+       template -> {:ok, template}
+     end
+   end

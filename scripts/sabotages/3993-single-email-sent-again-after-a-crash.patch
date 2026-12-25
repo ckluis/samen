@@ -1,0 +1,19 @@
+# SABOTAGE: A row that another job took is queued again and sent a second time.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/send_worker_test.exs
+# MUST_FAIL: a job that died with the email in the provider's hands: the next one waits, and then ends it as interrupted
+diff --git a/samen_core/lib/samen/scopes/marketing/send_worker.ex b/samen_core/lib/samen/scopes/marketing/send_worker.ex
+index 1321dc8e..da0ab145 100644
+--- a/samen_core/lib/samen/scopes/marketing/send_worker.ex
++++ b/samen_core/lib/samen/scopes/marketing/send_worker.ex
+@@ -71,7 +71,7 @@ defmodule Samen.Scopes.Marketing.SendWorker do
+   defp attempt(ref) do
+     case ref.repo.one(from(s in ref.rows, where: s.id == ^ref.id)) do
+       %{status: status} = row when status in [:queued, :blocked] -> prepared(ref, row)
+-      %{status: :sending} = row -> taken(ref, row)
++      %{status: :sending} = row -> Claim.back(ref, ref.id, :again) && prepared(ref, row)
+       _finished_or_deleted -> :ok
+     end
+   rescue

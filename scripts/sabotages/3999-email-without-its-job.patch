@@ -1,0 +1,19 @@
+# SABOTAGE: A queued email whose job could not be written stays, and nobody sends it.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/marketing_render_test.exs
+# MUST_FAIL: the email and its job are written together: without a job there is no email
+diff --git a/samen_web/lib/samen/web/marketing/reads.ex b/samen_web/lib/samen/web/marketing/reads.ex
+index b7a35169..a495dfc9 100644
+--- a/samen_web/lib/samen/web/marketing/reads.ex
++++ b/samen_web/lib/samen/web/marketing/reads.ex
+@@ -450,7 +450,7 @@ defmodule Samen.Web.Marketing.Reads do
+     with :ok <- refuse_if_undeliverable(mount, scope, subscriber_id) do
+       mount.repo.transaction(fn ->
+         with {:ok, send} <- create_send(mount, scope, attrs),
+-             {:ok, _job} <- queue(send, org_id) do
++             _ <- queue(send, org_id) do
+           send
+         else
+           {:error, reason} -> mount.repo.rollback(reason)
