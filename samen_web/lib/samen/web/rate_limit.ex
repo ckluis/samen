@@ -53,6 +53,11 @@ defmodule Samen.Web.RateLimit do
   | `:webhook_ingress` | `"webhook:{provider}"` (per-provider AGGREGATE) | 1000/min | Over → 429; providers retry with backoff, no loss |
   | `:webhook_bad_sig` | per remote IP | 60/min | Counted on verification FAILURE only; 429 BEFORE the crypto work |
 
+  ## The link to unsubscribe
+
+  `:unsubscribe_link`, 30/min per email (`Samen.Web.Marketing.UnsubscribePage`). Its requests come from a few addresses of mail providers,
+  so there is no limit per IP.
+
   Tune via:
 
       config :samen_web, Samen.Web.RateLimit,
@@ -102,6 +107,9 @@ defmodule Samen.Web.RateLimit do
     # empty body (never a differentiated response a scanner could read as an oracle
     # for whether this cockpit publishes anything).
     public_status_ip: {120, 60_000},
+    # The link to unsubscribe in a marketing email (`Samen.Web.Marketing.UnsubscribePage`), per email. Not per address: a mail provider
+    # sends the requests of many people from a few.
+    unsubscribe_link: {30, 60_000},
     # Bounded `auth.login_failed` audit counter (ADR-035 §5 taxonomy / ADR-038 §6.4;
     # T103). NOT a rate limit — a bidx-keyed FAILURE counter: every failed attempt bumps
     # it, but the append-only `aud_event` row is emitted only on a window EDGE (the first

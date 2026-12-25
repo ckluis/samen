@@ -7,15 +7,14 @@
 # TEST_FILES: test/crm/sequence_send_test.exs
 # MUST_FAIL: a reply pauses enrollment A; a no-reply control (same org) proceeds to completion
 diff --git a/samen_core/lib/samen/sequences.ex b/samen_core/lib/samen/sequences.ex
-index db98973..aa41df6 100644
+index 0e702257..e7924cd6 100644
 --- a/samen_core/lib/samen/sequences.ex
 +++ b/samen_core/lib/samen/sequences.ex
-@@ -213,8 +213,7 @@ defmodule Samen.Sequences do
- 
-     case ReplyCheck.replied_since?(enrollment.org_id, enrollment.person_id, cutoff, floor) do
+@@ -145,7 +145,7 @@ defmodule Samen.Sequences do
+   def handle_due(enrollment, sequence_mod, step_send_mod) do
+     case replied?(enrollment) do
        {:ok, true} ->
 -        transition(enrollment, %{status: :paused, paused_reason: :replied, next_send_at: nil})
--        :ok
 +        queue_step_send(enrollment, sequence_mod, step_send_mod)
  
        {:ok, false} ->

@@ -246,3 +246,50 @@ organisation (`skipped / :too_many_open_runs`).
 - **Reading both forms for good.** Two forms mean two editors, two validators and two readings of every rule.
 - **Converting when a row is read, without a stored form.** The way back to an earlier release and the check of what converts both need
   the stored rows to be known beforehand.
+
+## 9. Emails and sequences
+
+A sequence is a list of emails with a delay before each. It is a workflow with less to choose, so an email is a kind of step, and the stored sequences become
+workflows. The way an email is sent is ADR-014 §8's.
+
+**D39. The step `email` sends one email for each time a run gets to it.** Its config is a subject and a text, sent as they are written with a link to
+unsubscribe; the record of the workflow is a contact, which means the resource an Outreach mount names with `contact:`. The move that leads to the step writes
+one `StepSend` row, unique for the run and the number of the move, and its job, in the transaction of the move. `Samen.Automation.EmailWorker` takes
+the row before it calls the provider, stores the answer, and then moves the run by what the row says. A worker that comes back finds the row and
+does what is left.
+
+| The email | The way out |
+|---|---|
+| The provider accepted it | `sent` |
+| The contact replied since the run began, or since a reply was last followed | `replied`, and nothing is sent |
+| The contact is on the suppression list, is gone, has no address, or is still enrolled in the sequence | `refused` |
+| An error of the provider, or the server stopped while it was being sent | `unknown` |
+
+`unknown` is never repeated by itself. An author leads it to a person, and a way back from there to the step is a new visit with a row of its own. An email that cannot
+go now (no provider, no page to unsubscribe, a list that cannot be read) is tried again every five minutes, and the run waits.
+
+**D40. A stopped workflow sends nothing, and a run that ended sends nothing.** The worker reads the workflow, its owner and the run under the lock with
+which it takes the row. A held run keeps its row; when the workflow is started again its email goes, once.
+
+**D41. A wait can end with a reply.** `replied` is an event of a wait beside `updated` and `destroyed`. The mailbox tells the runs of a contact as it stores their
+message, and the run asks the reply check (`Samen.Sequences.ReplyCheck`) once more when its time is up. An app that reads no replies cannot save such a wait.
+
+**D42. Such a run has a queue and a form of its own.** Its jobs are in `automation_emails`, and its steps are pinned under the name `steps_v3`. The release before has neither: it
+finds no step it could follow, moves nothing and sends nothing. A run without an email or a wait for a reply is pinned as before. While both releases run, the earlier one can dispatch
+such a workflow and pins the steps under the name it knows; the release that starts the run gives them the new name before it writes the row.
+
+**D43. The definition of a sequence is converted; its enrollments are not.** `mix samen.sequences.convert` makes a workflow of each sequence, owned by the longest-standing
+active owner of the organisation, with a person's step after every email. Enrollments that are open get the rest of their emails from the sequence, and
+`Samen.Sequences.Convert.open/1` counts them. A contact in one of them starts no run of the workflow until it ends. The sequence engine stays while one is open.
+
+**D44. A member may start what an admin opened to them.** An admin starts any workflow by hand. A row of `Outreach.Sequence` that names a workflow is
+the door for everybody else who may write (`Samen.Sequences.Door`): its action `:enroll_person` starts a run in the name of the person who asked. A converted
+sequence is such a row, and an admin opens or closes the door of any workflow with emails on the page of the workflow.
+
+**D45. A workflow has at most 75 steps,** so that a sequence of 25 emails, each with its wait and its person, is one workflow.
+
+Unsubscribing puts the contact on the suppression list and ends their enrollments. It does not end a run: the next email takes the way `refused`, and what the author
+put there still happens.
+
+Tests: `samen_core/test/automation/emails_test.exs`, `samen_core/test/crm/sequence_door_test.exs`, `samen_core/test/crm/sequence_migration_test.exs`,
+`samen_web/test/samen/web/sequence_workflow_test.exs`.

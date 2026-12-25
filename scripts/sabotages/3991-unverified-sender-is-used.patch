@@ -1,0 +1,19 @@
+# SABOTAGE: Any address of a template is used as the sender, verified or not.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/senders_test.exs
+# MUST_FAIL: any other address is refused, also one that is verified for another organization
+diff --git a/samen_core/lib/samen/delivery/senders.ex b/samen_core/lib/samen/delivery/senders.ex
+index c8929272..5db7437b 100644
+--- a/samen_core/lib/samen/delivery/senders.ex
++++ b/samen_core/lib/samen/delivery/senders.ex
+@@ -35,7 +35,7 @@ defmodule Samen.Delivery.Senders do
+         cond do
+           not Regex.match?(@address, address) -> {:error, :sender_invalid}
+           same?(address, own) or verified?(org_id, address) -> write(name, address)
+-          true -> {:error, :sender_not_verified}
++          true -> write(name, address)
+         end
+     end
+   end

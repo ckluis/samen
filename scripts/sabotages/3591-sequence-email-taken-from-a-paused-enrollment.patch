@@ -1,0 +1,19 @@
+# SABOTAGE: the worker takes an email although a person paused the enrollment
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_send_test.exs
+# MUST_FAIL: SendWorker's status guard skips delivery
+diff --git a/samen_core/lib/samen/sequences/send_worker.ex b/samen_core/lib/samen/sequences/send_worker.ex
+index 9edf2f2e..0a429f2c 100644
+--- a/samen_core/lib/samen/sequences/send_worker.ex
++++ b/samen_core/lib/samen/sequences/send_worker.ex
+@@ -156,7 +156,7 @@ defmodule Samen.Sequences.SendWorker do
+     end
+   end
+ 
+-  defp at_this_step(%{status: status, current_step: step}, %{step_index: step}) when status in [:active, :blocked], do: :ok
++  defp at_this_step(%{status: status, current_step: step}, %{step_index: step}) when status in [:active, :blocked, :paused], do: :ok
+   defp at_this_step(_enrollment, _row), do: {:stop, :not_open}
+ 
+   # An earlier release could leave a second row for a step. One of them is enough.

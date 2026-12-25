@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/automation_editor_live_test.exs
 # MUST_FAIL: an event that names nothing on the page changes nothing
 diff --git a/samen_web/lib/samen/web/automation/editor_live.ex b/samen_web/lib/samen/web/automation/editor_live.ex
-index 4a36ab68..3ee7a0cd 100644
+index 1eb78229..cd853bc6 100644
 --- a/samen_web/lib/samen/web/automation/editor_live.ex
 +++ b/samen_web/lib/samen/web/automation/editor_live.ex
-@@ -188,7 +188,7 @@ defmodule Samen.Web.Automation.EditorLive do
+@@ -197,7 +197,7 @@ defmodule Samen.Web.Automation.EditorLive do
      end
    end
  
 -  defp act(_event, _params, socket), do: gone(socket)
 +  defp act(_event, %{"nothing" => _}, socket), do: gone(socket)
  
-   defp gone(socket), do: say(socket, {:error, "That is not on this page any more. Nothing was changed."})
- 
+   defp door(%{assigns: %{samen_mount: mount, org_id: org_id, acting_scope: acting, workflow: %{} = workflow}} = socket, change, done) do
+     case change.(TenantActor.write_scope(mount, org_id, acting), workflow) do

@@ -169,9 +169,7 @@ defmodule Samen.Lint.KernelSwallow do
     "samen_core/lib/samen/pii_classify.ex" => 1,
     "samen_core/lib/samen/scopes/identity/notify.ex" => 1,
     "samen_core/lib/samen/scopes/marketing/blueprint.ex" => 2,
-    "samen_core/lib/samen/scopes/marketing/send_worker.ex" => 1,
     "samen_core/lib/samen/scopes/support/sla_breach_worker.ex" => 1,
-    "samen_core/lib/samen/sequences.ex" => 1,
     "samen_core/lib/samen/test_sandbox.ex" => 1,
     "samen_core/lib/samen/transformers/materialize_pii.ex" => 1,
     "samen_core/lib/samen/versioning/select_for_version.ex" => 1,
@@ -192,7 +190,7 @@ defmodule Samen.Lint.KernelSwallow do
   # has to raise this number too (and `SwallowLintTest` compares it with the merge base, so it can only go down). Lower
   # it together with the baseline when a swallow is converted; never raise it.
   @ceilings %{
-    rescue: %{"samen_core/lib" => 52},
+    rescue: %{"samen_core/lib" => 50},
     error_arm: %{"samen_core/lib" => 13}
   }
 

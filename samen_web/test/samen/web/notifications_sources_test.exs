@@ -47,6 +47,8 @@ defmodule Samen.Web.NotificationsSourcesTest do
     @impl true
     def configured?(_config), do: true
     @impl true
+    def capabilities, do: [:headers]
+    @impl true
     def deliver(_message, _config), do: {:error, :smtp_down}
   end
 
@@ -67,11 +69,15 @@ defmodule Samen.Web.NotificationsSourcesTest do
       repo: Samen.WebTest.Repo
     )
 
+    mailer = Application.fetch_env(:samen_core, Samen.Delivery.AuthMailer)
+
     on_exit(fn ->
       Application.delete_env(:samen_core, Samen.Notifications.Engine)
       Application.delete_env(:samen_core, Samen.Automation.Escalate)
       Application.delete_env(:samen_core, :delivery_env)
       Application.delete_env(:samen_core, Samen.Scopes.Marketing.SendWorker)
+      Application.delete_env(:samen_core, Samen.Marketing.Unsubscribe)
+      with {:ok, mailer} <- mailer, do: Application.put_env(:samen_core, Samen.Delivery.AuthMailer, mailer), else: (:error -> Application.delete_env(:samen_core, Samen.Delivery.AuthMailer))
     end)
 
     :ok
@@ -367,57 +373,65 @@ defmodule Samen.Web.NotificationsSourcesTest do
   # SOURCE 3 · system events — blocked + failed sends (ADR-014 fail-honest riders)
   # ---------------------------------------------------------------------------
 
-  defp send_args(org_id) do
-    %{
-      "send_id" => Ash.UUID.generate(),
-      "org_id" => org_id,
-      "subscriber_id" => Ash.UUID.generate(),
-      "repo" => "Samen.WebTest.Repo"
-    }
+  # A queued email of the seed, and its job.
+  defp marketing_email do
+    %{org_id: org_id, marketing: m} = Seeds.seed_all()
+
+    send =
+      Samen.WebTest.Marketing.Send
+      |> Ash.Changeset.for_create(:create_checked, %{org_id: org_id, subscriber_id: m.active_subscriber.id, template_id: m.template.id}, authorize?: false)
+      |> Ash.create!()
+
+    args = %{"mount" => "Elixir.Samen.WebTest.Marketing", "send_id" => send.id, "org_id" => org_id, "subscriber_id" => send.subscriber_id}
+    {org_id, send, %Oban.Job{args: args}}
   end
 
-  test "GREEN marketing.send.blocked: an unconfigured adapter in a non-test env notifies" do
-    org_id = Ash.UUID.generate()
+  defp failing_provider do
+    Application.put_env(:samen_core, Samen.Scopes.Marketing.SendWorker, adapter: FailingAdapter, adapter_config: %{from: "hello@northwind.example"})
+    Application.put_env(:samen_core, Samen.Delivery.AuthMailer, base_url: "https://app.example.test")
+    Application.put_env(:samen_core, Samen.Marketing.Unsubscribe, paths: %{Samen.WebTest.Marketing => "/unsubscribe"})
+  end
+
+  test "GREEN marketing.send.blocked: an unconfigured adapter in a non-test env notifies, once" do
     # Fail-honest posture: no adapter + prod env → :blocked (never :delivered).
     Application.put_env(:samen_core, :delivery_env, :prod)
 
-    args = send_args(org_id)
-    assert {:error, :adapter_unconfigured} = SendWorker.perform(%Oban.Job{args: args})
+    {org_id, send, job} = marketing_email()
+    assert {:error, :adapter_unconfigured} = SendWorker.perform(job)
+    assert {:error, :adapter_unconfigured} = SendWorker.perform(job)
 
     assert [notification] = notifications(org_id, "marketing.send.blocked")
     assert notification.recipient_id == org_id
-    assert notification.metadata["send_id"] == args["send_id"]
+    assert notification.metadata["send_id"] == send.id
   end
 
   test "RED marketing.send.blocked: a suppressed preference writes NO record — the send is still blocked" do
-    org_id = Ash.UUID.generate()
     Application.put_env(:samen_core, :delivery_env, :prod)
+    {org_id, _send, job} = marketing_email()
     suppress!(org_id, org_id, "marketing.send.blocked")
 
     # The fail-honest outcome (the PRIMARY guarantee) is untouched by suppression…
-    assert {:error, :adapter_unconfigured} = SendWorker.perform(%Oban.Job{args: send_args(org_id)})
+    assert {:error, :adapter_unconfigured} = SendWorker.perform(job)
     # …and the suppressed event type wrote NOTHING.
     assert notifications(org_id, "marketing.send.blocked") == []
   end
 
   test "GREEN marketing.send.failed: an adapter delivery error notifies" do
-    org_id = Ash.UUID.generate()
-    Application.put_env(:samen_core, Samen.Scopes.Marketing.SendWorker, adapter: FailingAdapter)
-
-    args = send_args(org_id)
-    assert {:error, :smtp_down} = SendWorker.perform(%Oban.Job{args: args})
+    failing_provider()
+    {org_id, send, job} = marketing_email()
+    assert {:cancel, :provider_error} = SendWorker.perform(job)
 
     assert [notification] = notifications(org_id, "marketing.send.failed")
     assert notification.recipient_id == org_id
-    assert notification.metadata["send_id"] == args["send_id"]
+    assert notification.metadata["send_id"] == send.id
   end
 
   test "RED marketing.send.failed: a suppressed preference writes NO record — the send still fails honestly" do
-    org_id = Ash.UUID.generate()
-    Application.put_env(:samen_core, Samen.Scopes.Marketing.SendWorker, adapter: FailingAdapter)
+    failing_provider()
+    {org_id, _send, job} = marketing_email()
     suppress!(org_id, org_id, "marketing.send.failed")
 
-    assert {:error, :smtp_down} = SendWorker.perform(%Oban.Job{args: send_args(org_id)})
+    assert {:cancel, :provider_error} = SendWorker.perform(job)
     assert notifications(org_id, "marketing.send.failed") == []
   end
 

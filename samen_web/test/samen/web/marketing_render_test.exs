@@ -133,6 +133,26 @@ defmodule Samen.Web.MarketingRenderTest do
     assert Enum.any?(sends, &(&1.id == send.id))
   end
 
+  test "the email and its job are written together: without a job there is no email", %{org_id: org_id, campaign_id: campaign_id, active_subscriber_id: active_id} do
+    mount = build_mount(:marketing)
+    scope = Mount.scope(mount, org_id)
+    enqueue = fn -> Reads.enqueue_send(mount, scope, %{subscriber_id: active_id, org_id: org_id, campaign_id: campaign_id}) end
+    before = Reads.sends_for_campaign(mount, scope, campaign_id)
+
+    Samen.WebTest.Repo.query!("ALTER TABLE oban_jobs ADD CONSTRAINT outage CHECK (false) NOT VALID")
+    {result, log} = ExUnit.CaptureLog.with_log(enqueue)
+    Samen.WebTest.Repo.query!("ALTER TABLE oban_jobs DROP CONSTRAINT outage")
+    assert result == {:error, :not_queued}
+    assert log =~ "marketing_enqueue_worker"
+    assert Reads.sends_for_campaign(mount, scope, campaign_id) == before
+
+    # CONTROL: the job carries the name of the mount and ids
+    assert {:ok, send} = enqueue.()
+    import Ecto.Query, only: [from: 2]
+    assert [args] = Samen.WebTest.Repo.all(from(j in Oban.Job, where: j.queue == "webhooks_out" and fragment("?->>'send_id' = ?", j.args, ^send.id), select: j.args))
+    assert args == %{"mount" => "Elixir.Samen.WebTest.Marketing", "send_id" => send.id, "org_id" => org_id, "subscriber_id" => active_id}
+  end
+
   test "send_to_subscribers surfaces per-recipient refusal for a mixed batch (active queued, suppressed refused)", %{
     org_id: org_id,
     campaign_id: campaign_id,

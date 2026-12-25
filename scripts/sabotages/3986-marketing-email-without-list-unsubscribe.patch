@@ -1,0 +1,19 @@
+# SABOTAGE: An email carries no List-Unsubscribe headers, so a mail program shows no button.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/campaign_run_test.exs
+# MUST_FAIL: each email has a link of its own to unsubscribe, in the text, the HTML and the headers
+diff --git a/samen_core/lib/samen/marketing/email.ex b/samen_core/lib/samen/marketing/email.ex
+index 8213163b..54d2f3e7 100644
+--- a/samen_core/lib/samen/marketing/email.ex
++++ b/samen_core/lib/samen/marketing/email.ex
+@@ -179,7 +179,7 @@ defmodule Samen.Marketing.Email do
+     |> Map.merge(%{
+       text_body: text_link(content.text_body || "", link),
+       html_body: html_link(content.html_body, link),
+-      headers: [{"List-Unsubscribe", "<#{link}>"}, {"List-Unsubscribe-Post", "List-Unsubscribe=One-Click"}]
++      headers: []
+     })
+   end
+ 

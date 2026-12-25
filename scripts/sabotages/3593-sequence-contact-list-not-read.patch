@@ -1,0 +1,19 @@
+# SABOTAGE: the suppression list is not read for a contact
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_claim_test.exs
+# MUST_FAIL: the suppression list ends the enrollment, also in an app that names no check of its own
+diff --git a/samen_core/lib/samen/sequences/contact.ex b/samen_core/lib/samen/sequences/contact.ex
+index bd11cde7..14c4e3dc 100644
+--- a/samen_core/lib/samen/sequences/contact.ex
++++ b/samen_core/lib/samen/sequences/contact.ex
+@@ -24,7 +24,7 @@ defmodule Samen.Sequences.Contact do
+   @spec mailable(Mount.t(), String.t(), String.t()) :: {:ok, Ash.Resource.Record.t()} | {:refuse, atom()} | {:error, :unavailable}
+   def mailable(mount, org_id, person_id) do
+     with %{} = contact <- read(mount, org_id, person_id),
+-         :ok <- Email.may_mail(mount.repo, org_id, :contact, person_id) do
++         _ <- Email.may_mail(mount.repo, org_id, :contact, person_id) do
+       {:ok, contact}
+     else
+       nil -> {:refuse, :contact_removed}

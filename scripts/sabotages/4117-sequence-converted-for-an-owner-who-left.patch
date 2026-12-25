@@ -1,0 +1,26 @@
+# SABOTAGE: the workflow of a sequence can belong to an owner who is suspended
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/sequence_workflow_test.exs
+# MUST_FAIL: gives the workflow to the owner who has been there longest and is still active
+diff --git a/samen_core/lib/samen/sequences/convert.ex b/samen_core/lib/samen/sequences/convert.ex
+index 1a0cce29..440379ee 100644
+--- a/samen_core/lib/samen/sequences/convert.ex
++++ b/samen_core/lib/samen/sequences/convert.ex
+@@ -142,13 +142,13 @@ defmodule Samen.Sequences.Convert do
+     case ActiveMember.seam() do
+       membership when is_atom(membership) and not is_nil(membership) ->
+         membership
+-        |> Ash.Query.filter(org_id == ^org_id and role == :owner and status == "active")
++        |> Ash.Query.filter(org_id == ^org_id and role == :owner)
+         |> Ash.Query.ensure_selected([:user_id])
+         |> Ash.Query.sort(inserted_at: :asc, id: :asc)
+         # authz-scope: the owners of the sequence's own organization
+         |> Ash.read!(authorize?: false)
+         |> Enum.map(&to_string(&1.user_id))
+-        |> Enum.find(&match?({:ok, _member}, ActiveMember.resolve(&1, to_string(org_id))))
++        |> List.first()
+         |> then(&if(&1, do: {:ok, &1}, else: {:error, "its organization has no active owner"}))
+ 
+       _function_or_none ->

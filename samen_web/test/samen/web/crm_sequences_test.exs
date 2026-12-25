@@ -63,11 +63,8 @@ defmodule Samen.Web.CRMSequencesTest do
     |> Ash.create!()
   end
 
-  defp mark_send!(send, status) do
-    send
-    |> Ash.Changeset.for_update(:mark, %{status: status}, authorize?: false)
-    |> Ash.update!()
-  end
+  # The state a worker left the row in.
+  defp mark_send!(send, status, reason \\ nil), do: send |> Ecto.Changeset.change(status: status, reason: reason) |> Repo.update!()
 
   defp tenant_scope(org_id), do: Mount.scope(build_mount(:crm, plane: :tenant), org_id)
 
@@ -116,7 +113,8 @@ defmodule Samen.Web.CRMSequencesTest do
 
     # The honest status shows…
     assert html =~ "enrollment-#{enrollment.id}"
-    assert html =~ "Blocked — no sender configured"
+    assert html =~ "Blocked"
+    assert html =~ "No sender configured"
     # …and the row NEVER claims a delivery for the keyless step.
     row = enrollment_row(html, enrollment.id)
     refute row =~ "Delivered"
@@ -125,7 +123,7 @@ defmodule Samen.Web.CRMSequencesTest do
 
   test "the honest status labels never fabricate a delivery for a non-delivered outcome" do
     # Unit-pin the honesty chokepoint directly: only :delivered reads as delivered.
-    for status <- [:queued, :blocked, :suppressed, :failed, :skipped] do
+    for status <- [:queued, :handed_to_provider, :blocked, :suppressed, :failed, :skipped] do
       label = SequencesLive.step_status_label(status)
       refute label =~ "Delivered"
       refute label =~ "Sent"
@@ -143,6 +141,62 @@ defmodule Samen.Web.CRMSequencesTest do
     row = enrollment_row(html, enrollment.id)
 
     assert row =~ "Delivered"
+  end
+
+  test "every reason an email can have reads as a sentence" do
+    for reason <- Samen.Sequences.reasons() do
+      assert SequencesLive.step_reason(%{status: :failed, reason: reason}) != to_string(reason)
+    end
+
+    assert SequencesLive.step_reason(%{status: :delivered, reason: nil}) == nil
+  end
+
+  # ==========================================================================
+  # An email whose fate is not known waits for a person
+  # ==========================================================================
+
+  defp undecided!(org_id) do
+    enrollment = enroll!(org_id, create_sequence(org_id, "Drip"), Ash.UUID.generate())
+    org_id |> queue_send!(enrollment, 0) |> mark_send!(:failed, :interrupted)
+    Samen.Sequences.ask(enrollment)
+  end
+
+  defp decide(org_id, enrollment, answer) do
+    {:noreply, socket} = SequencesLive.handle_event("answer", %{"id" => enrollment.id, "answer" => answer}, enroll_socket(org_id))
+    socket
+  end
+
+  test "an email of unknown fate is shown with its reason and both answers, and an operator gets no buttons", %{org_id: org_id} do
+    enrollment = undecided!(org_id)
+    row = org_id |> render(plane: :tenant) |> enrollment_row(enrollment.id)
+    for text <- ["Needs a decision", "Not known whether it arrived", "The server stopped while it was being sent"], do: assert(row =~ text)
+    for text <- ["Go on without it", "Send it again", "gets it twice"], do: assert(row =~ text)
+
+    operator = org_id |> render(plane: :operator, target_org_id: org_id) |> enrollment_row(enrollment.id)
+    assert operator =~ "Needs a decision"
+    refute operator =~ "Go on without it"
+
+    # control: one that a person paused asks nothing
+    paused = enroll!(org_id, create_sequence(org_id, "Other"), Ash.UUID.generate()) |> Ash.Changeset.for_update(:pause, %{}, authorize?: false) |> Ash.update!()
+    refute org_id |> render(plane: :tenant) |> enrollment_row(paused.id) =~ "Go on without it"
+  end
+
+  test "going on leaves the email and reaches the next step; sending again queues a new one", %{org_id: org_id} do
+    skipped = undecided!(org_id)
+    socket = decide(org_id, skipped, "go_on")
+    assert {:ok, _} = socket.assigns.answer_notice
+    assert %{status: :active, current_step: 1} = Repo.reload!(skipped)
+
+    repeated = undecided!(org_id)
+    assert {:ok, _} = decide(org_id, repeated, "send_again").assigns.answer_notice
+    assert %{status: :active, current_step: 0} = Repo.reload!(repeated)
+    sends = SequencesReads.step_sends_by_enrollment(build_mount(:crm, plane: :tenant), tenant_scope(org_id))
+    assert [:failed, :queued] = sends[repeated.id] |> Enum.map(& &1.status) |> Enum.sort()
+
+    # a second press, and the enrollment of another organization, change nothing
+    other = undecided!(Ash.UUID.generate())
+    for one <- [repeated, other], do: assert({:error, _} = decide(org_id, one, "send_again").assigns.answer_notice)
+    assert %{status: :paused, current_step: 0} = Repo.reload!(other)
   end
 
   # ==========================================================================

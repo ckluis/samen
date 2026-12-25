@@ -74,6 +74,9 @@ steps, in order:
 - **D55** Workflows that start or wait on a change of a record — The person chooses which resources send events; the agent writes the list into the config, compiles the app again and changes the calls of step 4.
 - **D57** Workflows in an app that has none — The agent runs the generator and tests the migration in development; the person decides whether the app gets workflows and applies the migration to the production database before the new release starts.
 - **D58** An escalation in a workflow is a wait and a notice — The agent reviews code that builds workflows; the person reads the list the dry run prints, converts, and tells the authors what changes.
+- **D60** Marketing emails: a link to unsubscribe, verified senders, one way to send — The agent mounts the route, writes the config and changes the calls and tests; the person has the senders verified with the mail provider and says which organization uses which, lets the queue run empty before the new release starts, and opens a link on the running deployment.
+- **D61** Emails of a sequence: sent at most once, to a contact, with a link to unsubscribe — The agent writes the migration, names the contacts, mounts the route and changes the calls and tests; the person applies the migration to the production database before the new release starts, and afterwards decides about the enrollments that wait.
+- **D62** Sequences become workflows — The agent writes the migration, adds the queue and changes the calls and tests; the person applies the migration to the production database before the new release starts, and converts the sequences when no server runs the earlier release any more.
 - **D80** What an organisation pays you stands in your own book — The agent wires the checkout, changes the app's access checks and adds the release function; the person stops the app, reads the dry run on the production database and runs it with `--apply`.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
@@ -136,11 +139,16 @@ has its own registry. Reserve every row of your app in it with the allocator, ne
 
     jq -r '.hosts["<app>"] | to_entries[] | "\(.key) \(.value)"' <old samen tree>/samen_core/priv/abbrev_registry.json |
       while read abbrev owner; do
-        (cd <new samen tree>/samen_core && mix samen.abbrev.reserve --host <app> --abbrev "$abbrev" --owner "$owner")
+        (cd <new samen tree>/samen_core && mix samen.abbrev.reserve --host <app> --abbrev "$abbrev" --owner "$owner" --carried-over)
       done
 
 The allocator is idempotent: a row already present is a no-op, so this is safe when the new tree is your old checkout updated in
 place. Commit the registry change with your app.
+
+`--carried-over` says that your database has these tables already. Without it the allocator refuses an abbrev that starts with `q`, which
+are kept for tables of later releases, and the default of a framework suite. A prefix of the framework's own tables (the `kernel` list in
+`samen_core/priv/samen/reserved_abbrevs.json`) is refused in any case; the message names the framework's module. Leave the flag out when
+you reserve an abbrev for a new table.
 
 Find it: `rg -n 'abbrev' lib | head`
 
@@ -3194,7 +3202,6 @@ Find it: `rg -n 'actor: %\{|role: nil|create_checked|EmailEvent|new_version|Mail
 
 Why: a role in the organisation is what lets a person read its records. If skipped: the calls above are refused at run time. (CHANGELOG:
 "Changed: who may read the framework's own records")
-
 ### D57. Workflows in an app that has none
 
 **Operator part.** The agent runs the generator and tests the migration in development; the person decides whether the app gets workflows and applies the migration to the production database before the new release starts.
@@ -3251,6 +3258,151 @@ until this release is back.
 Find it: `rg -n '"escalate"|:escalate|fired for' lib test priv`
 
 **Check.** `mix samen.automation.convert` prints no line that begins with `escalation`, and the page of a run that waits shows its time.
+
+### D60. Marketing emails: a link to unsubscribe, verified senders, one way to send
+
+**Operator part.** The agent mounts the route, writes the config and changes the calls and tests; the person has the senders verified with the mail provider and says which organization uses which, lets the queue run empty before the new release starts, and opens a link on the running deployment.
+
+**When this applies.** Your app mounts the Marketing scope: `rg -n 'use Samen.Scopes.Marketing' lib`. Do D46 first.
+
+1. Mount the page that the link in an email opens, in a scope of your router without a pipeline: a mail program posts there without a session.
+
+       scope "/" do
+         samen_unsubscribe_routes(MyApp.Marketing)
+       end
+
+   Name its path in `config/config.exs`, with the prefix of the scope if it has one:
+
+       config :samen_core, Samen.Marketing.Unsubscribe, paths: %{MyApp.Marketing => "/unsubscribe"}
+
+   The address before it is the one of the sign-in emails, `config :samen_core, Samen.Delivery.AuthMailer, base_url: "https://" <> host` (B16).
+   It has to be `https`. Without the path or the address no marketing email leaves, and a campaign says so.
+2. The mail provider has to put headers into an email. `samen_postmark`, `samen_resend` and `samen_ses` do. An adapter of your own sends
+   `config[:headers]`, a list of `{name, value}`, and `config[:from]` when it is there, and says so:
+
+       def capabilities, do: [:headers]
+
+3. A template with a `from_address` is sent from that address when it is the provider's own `from`, or when you list it for the organization:
+
+       config :samen_core, Samen.Delivery.Senders,
+         verified: %{"<org id>" => ["news@acme.example", "@letters.acme.example"]}
+
+   An entry is an address or a domain with `@` before it. The person lists only what the mail provider has verified and what belongs to that
+   organization; the addresses in use: `SELECT DISTINCT xxx_org_id, xxx_from_address FROM xxx_template` with the names of your `Template` table.
+   With any other address a campaign stops and says so. A template without one uses the provider's.
+4. A template may say where the link stands: `{{unsubscribe_url}}` in its text or HTML. Without it the link is added at the end.
+5. `Samen.Scopes.Marketing.SendWorker` sends a row that exists, once, and needs the name of the Marketing domain in its job. Code of yours that makes
+   such a job calls `SendWorker.queue(send, org_id)` in the transaction that creates the row; code that calls
+   `Samen.Web.Marketing.Reads.enqueue_send/3` has nothing to change and handles one more answer, `{:error, :not_queued}`. The settings
+   `:marketing_send_module` and `:marketing_repo` are not read any more. A test that runs the worker expects `{:cancel, reason}` for an email that is
+   refused or failed: it is not tried again, because an error may have been an accepted email.
+   Find them: `rg -n 'SendWorker|marketing_send_module|marketing_repo' lib config test`
+6. Before the new release starts, the person stops new single emails and lets the queue run empty. This counts what is left:
+
+       SELECT count(*) FROM oban_jobs WHERE worker = 'Samen.Scopes.Marketing.SendWorker' AND state NOT IN ('completed', 'cancelled', 'discarded');
+
+   A job of the earlier release that is still there is cancelled and sends nothing; its row stays queued.
+   Before going back to the earlier release, do the same: stop new single emails and go back when the count is 0. The earlier release sends whatever
+   job it finds and does not look at the row, so a job that is left could send its email again.
+
+**Check.** The person sends a campaign to an address of their own and opens the link in the email: the page asks, and nothing has changed yet. The
+button unsubscribes: the subscriber is `unsubscribed` and on the suppression list, and a second campaign counts the person as refused.
+
+Why: people stop these emails with one click, in the email or in their mail program, and mail providers ask bulk senders for it (RFC 8058). If
+skipped: campaigns stop with the reason that the page to unsubscribe is not set up. (CHANGELOG: "Added: a marketing email has a link to unsubscribe")
+
+### D61. Emails of a sequence: sent at most once, to a contact, with a link to unsubscribe
+
+**Operator part.** The agent writes the migration, names the contacts, mounts the route and changes the calls and tests; the person applies the migration to the production database before the new release starts, and afterwards decides about the enrollments that wait.
+
+**When this applies.** Your app mounts the Outreach scope: `rg -n 'use Samen.Scopes.Outreach' lib`. Do steps 2 and 3 of D60 as well: they are about the mail provider and hold for these emails too.
+
+1. Name the resource of the people the emails go to, the CRM's `Person`, in the module that mounts the scope:
+
+       use Samen.Scopes.Outreach,
+         contact: MyApp.Crm.Person,
+         ...
+
+   The email goes to the first address in its field `emails` at the moment of sending. An adapter of your own that looked the address up by itself
+   gets it from `config[:resolve_recipient]`, as for every other email.
+2. Add two columns and an index to the emails of the sequences:
+
+       defmodule MyApp.Repo.Migrations.SequenceEmailClaim do
+         use Samen.Migration
+
+         def up, do: Samen.Sequences.Migration.add_claim(__MODULE__, MyApp.Outreach)
+         def down, do: Samen.Sequences.Migration.remove_claim(MyApp.Outreach)
+       end
+
+   It changes no stored row, and the earlier release runs on with the columns there. The person applies it before the new release starts.
+3. Mount the page to unsubscribe for this scope too, under a path of its own, in a scope of your router without a pipeline, and name the path:
+
+       samen_unsubscribe_routes(MyApp.Outreach, path: "/unsubscribe/contact")
+
+       config :samen_core, Samen.Marketing.Unsubscribe,
+         paths: %{MyApp.Marketing => "/unsubscribe", MyApp.Outreach => "/unsubscribe/contact"}
+
+4. Of `config :samen_core, Samen.Sequences.SendWorker` keep `step_send_resource` for the jobs of the earlier release, and `adapter` with `adapter_config`
+   when the app has no `:delivery_provider`. `sequence_resource` and `enrollment_resource` are not read any more.
+5. The action `:mark` of `StepSend` is gone; only the worker says how an email ended. An email that failed is not tried again. Code of yours that read
+   `status == :failed` as "will be retried" reads it as "not known whether it arrived". There is one more state, `:handed_to_provider`.
+   Find them: `rg -n 'StepSend|Sequences\.(SendWorker|resolve_outcome|reload)' lib config test`
+6. After the deploy, an enrollment whose current email the earlier release had marked as failed waits for a decision when it comes up. The person
+   opens `/crm/sequences` and chooses for each one that "Needs a decision": go on without the email, or send it again.
+
+A way back: leave the two columns in place. The earlier release does not send an email that was being sent at that moment; after the next deploy of this
+release it waits for a decision.
+
+**Check.** The person enrolls a contact with an address of their own into a sequence with two steps. The email arrives once and has a link; the button on its
+page ends the enrollment, and the second email does not come.
+
+Why: a contact gets each email once, can stop them with one click, and an email nobody can account for is shown instead of repeated. If skipped:
+no email of a sequence leaves: without `contact:` or the page every step is blocked, with the reason on `/crm/sequences`; without the migration the
+new release cannot read its emails. (CHANGELOG: "Changed: an email of a sequence is sent at most once")
+### D62. Sequences become workflows
+
+**Operator part.** The agent writes the migration, adds the queue and changes the calls and tests; the person applies the migration to the production database before the new release starts, and converts the sequences when no server runs the earlier release any more.
+
+**When this applies.** Your app mounts the Outreach scope: `rg -n 'use Samen.Scopes.Outreach' lib`. An app without it skips the whole step, also when it has workflows. Do D61 first. Steps 3 to 5 need the Automation
+scope (D57) as well; without it the sequences go on as they are, and only steps 1 and 2 are needed.
+
+1. Add the columns that let an email belong to a run of a workflow, and a sequence name its workflow:
+
+       defmodule MyApp.Repo.Migrations.SequenceRuns do
+         use Samen.Migration
+
+         def up, do: Samen.Sequences.Migration.add_runs(__MODULE__, MyApp.Outreach)
+         def down, do: Samen.Sequences.Migration.remove_runs(MyApp.Outreach)
+       end
+
+   It changes no stored row, and the earlier release runs on with the columns there. The person applies it before the new release starts. The way down is
+   refused by the database once a run has an email.
+2. `:resume` takes a paused enrollment only. Code of yours that resumed a stopped one enrolls the contact again instead:
+   `rg -n ':resume' lib test`. `StepSend.enrollment_id` can be empty now, for an email of a run.
+3. An app that starts Oban with `Samen.Jobs.install_defaults/1` has the new queue `automation_emails`. If you list your queues yourself, or turn off some of the
+   defaults, add it: `automation_emails: 3`. A test that drains `:automation_steps` drains `:automation_emails` too, when its workflows send emails.
+   The module that mounts Outreach has to be among `config :samen_core, :host_domains`, and `config :samen_core, Samen.Identity.ActiveMember` has to name your membership
+   resource: the owner of each workflow is looked up there.
+4. **Operator step.** When every server runs the new release, look at what the command would do, and then let it:
+
+       mix samen.sequences.convert --domain MyApp.Outreach
+       mix samen.sequences.convert --domain MyApp.Outreach --apply
+
+   On a release without Mix call `Samen.Sequences.Convert.dry_run/1` and `apply/1`. Each sequence is one line: what becomes of it, how many enrollments are open, and the owner of its workflow, the
+   longest-standing active owner of the organization. One that stays as it is has its reason there; the command can be run again. The workflow of a sequence is open to members, as the
+   sequence was. Enrollments are not converted.
+5. The last line counts the enrollments that are open. The sequence finishes them, and those contacts can be enrolled in the workflow when it has. Run the command again from
+   time to time until it says 0: a later release removes the sequence engine and will not start its migration before.
+
+A way back: leave the columns in place, and pause every workflow that sends emails before the earlier release starts (`/automation`). Their runs are held; the earlier release
+sends nothing for them. Start the workflows again when the new release is back, and each run goes on where it stood. Without the pause nothing is sent either, but the earlier release logs an error for
+each run that comes due, a contact enrolled in the workflow meanwhile gets no run, and the runs go on later. Do not enroll contacts in a converted sequence on the earlier
+release: it does not know the workflow, and the sequence would send them its own emails.
+
+**Check.** The person enrolls a contact with an address of their own in a converted sequence, on `/crm/sequences`. The email arrives once, and the page of the run says "Delivered".
+
+Why: what a sequence can do is what every workflow can do, on one page and with one history. If skipped: without the migration the new release cannot read its sequences or their
+emails; without the queue a run with an email never starts; without the conversion the sequences go on as before. (CHANGELOG: "Added: a workflow sends emails and waits for a reply, and sequences become workflows")
 
 ### D70. The framework describes more of its tables
 
@@ -3660,6 +3812,14 @@ D55 (events) comes from the build, not from the upgrade test: `samen_core/test/a
 D56 (who reads, and who sends) comes from the build, not from the upgrade test: `samen_core/test/suite_read_rights_test.exs`, `samen_web/test/samen/web/suite_read_rights_pages_test.exs` and the behaviour tests of demo. No upgraded app was run through it.
 
 D58 (escalations) comes from the build, not from the upgrade test: `samen_core/test/automation/escalation_steps_test.exs` stores a workflow as the release before did, converts it, runs it and reads it with that release's own reader.
+
+D60 (unsubscribing, senders, one way to send) comes from the build, not from the upgrade test: `samen_core/test/marketing/`, `samen_core/test/delivery/senders_test.exs`, `samen_web/test/samen/web/unsubscribe_page_test.exs`, and the route test of driftwood and pawchart. The requests to Postmark, Resend and SES are checked up to the transport; no email left through a real provider, and no upgraded app was run through it.
+
+D61 (the emails of a sequence) comes from the build, not from the upgrade test: `samen_core/test/crm/sequence_claim_test.exs`, `samen_core/test/crm/sequence_migration_test.exs` and `samen_web/test/samen/web/crm_sequences_test.exs`. The way back was tried with the code of the release before the claim: it sends nothing for an email in the state `:handed_to_provider`. No email left through a real provider, and no upgraded app was run through it.
+
+
+
+D62 (sequences become workflows) comes from the build as well: `samen_core/test/automation/emails_test.exs`, `samen_core/test/crm/sequence_migration_test.exs` and `samen_web/test/samen/web/sequence_workflow_test.exs`. The way back was tried with the code of the release before, on one database: it sent nothing and moved no run, and after a pause and a new start every run finished with each email once. Two releases on one database were tried by killing their processes at random while enrollments and runs were sending; after more than 50 kills in 150 seconds no contact had got an email twice, every enrollment had ended or was paused for a person, and every run had ended or was asking a person about an email whose fate nobody knows. The older of the two was a build with the claim of D61; the worker of the release before that claim can repeat an email by itself when it is killed.
 
 D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries became shorter by 402, 536 and 490. The rehearsal compiles both apps with it.
 

@@ -5,15 +5,15 @@
 # TEST_FILES: test/crm/sequence_send_test.exs
 # MUST_FAIL: the text body is the step's text as written; the HTML body is that text escaped
 diff --git a/samen_core/lib/samen/sequences/send_worker.ex b/samen_core/lib/samen/sequences/send_worker.ex
-index ad0baffa..97fc8ff3 100644
+index 7be2b8b9..b46b7bec 100644
 --- a/samen_core/lib/samen/sequences/send_worker.ex
 +++ b/samen_core/lib/samen/sequences/send_worker.ex
-@@ -212,7 +212,7 @@ defmodule Samen.Sequences.SendWorker do
-   defp content(step) do
-     subject = Map.get(step, "subject", "")
+@@ -297,7 +297,7 @@ defmodule Samen.Sequences.SendWorker do
+   @spec text(map()) :: %{subject: String.t(), text_body: String.t(), html_body: String.t()}
+   def text(step) do
      body = Map.get(step, "body", "")
--    %{subject: subject, text_body: body, html_body: Samen.Delivery.Rendering.html_from_text(body)}
-+    %{subject: subject, text_body: body, html_body: body}
+-    %{subject: Map.get(step, "subject", ""), text_body: body, html_body: Samen.Delivery.Rendering.html_from_text(body)}
++    %{subject: Map.get(step, "subject", ""), text_body: body, html_body: body}
    end
  
-   defp resolve_adapter(cfg), do: cfg.adapter
+   defp provider_opts do

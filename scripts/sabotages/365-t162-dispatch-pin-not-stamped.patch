@@ -33,7 +33,7 @@
 # MUST_FAIL: the enqueued job args carry the pin, stamped at dispatch with the rule in hand
 # MUST_FAIL: a retry of the same job re-executes the pinned v1, not the edited v2
 diff --git a/samen_core/lib/samen/automation/dispatch_worker.ex b/samen_core/lib/samen/automation/dispatch_worker.ex
-index ac974b16..124828ee 100644
+index 1bec97c1..22fe1303 100644
 --- a/samen_core/lib/samen/automation/dispatch_worker.ex
 +++ b/samen_core/lib/samen/automation/dispatch_worker.ex
 @@ -134,7 +134,6 @@ defmodule Samen.Automation.DispatchWorker do
@@ -42,5 +42,5 @@ index ac974b16..124828ee 100644
            # owner and the subject stay live-read at perform (ADR-039 §8.4/§4.5).
 -          |> Definition.put_pin(wf)
  
-         case Oban.insert(StepWorker.new(run_args)) do
+         case Oban.insert(StepWorker.new(run_args, queue: queue(run_args))) do
            {:ok, _job} -> :ok

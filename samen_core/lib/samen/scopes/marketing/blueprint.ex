@@ -629,12 +629,12 @@ defmodule Samen.Scopes.Marketing.Blueprint do
             description: "The run of the campaign that queued the email; empty for an email that was not queued by a campaign."
           )
           attribute(:taken_at, :utc_datetime, public?: true,
-            description: "When the campaign's job took the email from the queue. A taken email never goes back unless the provider was not reached or refused to take it."
+            description: "When the job took the email from the queue. A taken email never goes back unless the provider was not reached or refused to take it."
           )
           attribute(:reason, :atom,
             public?: true,
             constraints: [one_of: Samen.Marketing.Campaigns.send_reasons()],
-            description: "Why a campaign's email was refused or failed; empty otherwise."
+            description: "Why the email was refused or failed; empty otherwise."
           )
         end
 

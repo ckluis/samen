@@ -11,7 +11,7 @@ defmodule Samen.Web.CampaignSendPageTest do
 
   alias Samen.Marketing.Campaigns
   alias Samen.Web.Marketing.CampaignLive
-  alias Samen.WebTest.Marketing.{Campaign, Send, Subscriber}
+  alias Samen.WebTest.Marketing.{Campaign, Send, Subscriber, Template}
   alias Samen.WebTest.Repo
 
   defmodule Provider do
@@ -21,7 +21,7 @@ defmodule Samen.Web.CampaignSendPageTest do
     @impl true
     def configured?(_config), do: true
     @impl true
-    def capabilities, do: []
+    def capabilities, do: [:headers]
     @impl true
     def redact_payload(_payload), do: %{}
     @impl true
@@ -39,7 +39,7 @@ defmodule Samen.Web.CampaignSendPageTest do
 
   setup do
     seeded = Samen.WebTest.Seeds.seed_all()
-    before = for key <- [:delivery_provider, Campaigns], do: {key, Application.fetch_env(:samen_core, key)}
+    before = for key <- [:delivery_provider, Campaigns, Samen.Delivery.AuthMailer, Samen.Marketing.Unsubscribe], do: {key, Application.fetch_env(:samen_core, key)}
 
     on_exit(fn ->
       for {key, value} <- before do
@@ -47,8 +47,10 @@ defmodule Samen.Web.CampaignSendPageTest do
       end
     end)
 
-    Application.put_env(:samen_core, :delivery_provider, {Provider, %{test: self()}})
+    Application.put_env(:samen_core, :delivery_provider, {Provider, %{test: self(), from: "hello@northwind.example"}})
     Application.put_env(:samen_core, Campaigns, per_minute: 60_000)
+    Application.put_env(:samen_core, Samen.Delivery.AuthMailer, base_url: "https://app.example.test")
+    Application.put_env(:samen_core, Samen.Marketing.Unsubscribe, paths: %{Samen.WebTest.Marketing => "/unsubscribe"})
     m = seeded.marketing
 
     %{
@@ -112,6 +114,22 @@ defmodule Samen.Web.CampaignSendPageTest do
 
     assert event(ctx.page, "send_campaign").assigns.notice == "Choose a template and a segment before sending."
     assert status(ctx.campaign) == :draft
+  end
+
+  test "a template that is switched off is not sent: the start says so, and a campaign under way stops with the reason", ctx do
+    switch = fn on -> Template |> Repo.get!(ctx.params["send"]["template_id"]) |> Ash.Changeset.for_update(:update, %{enabled: on}, authorize?: false) |> Ash.update!() end
+    switch.(false)
+    assert event(ctx.page, "send_campaign", ctx.params).assigns.notice == "This template is switched off."
+    assert status(ctx.campaign) == :draft
+
+    # CONTROL, and the switch between the start and the first email
+    switch.(true)
+    page = event(ctx.page, "send_campaign", ctx.params)
+    assert status(ctx.campaign) == :sending
+    switch.(false)
+    run_jobs()
+    refute_received {:mailed, _}
+    assert page |> again() |> html() =~ "The campaign stopped: its template is switched off."
   end
 
   test "a second start, from a page opened before, is refused with the reason", ctx do

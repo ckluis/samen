@@ -11,6 +11,9 @@ defmodule Samen.Delivery.ThrottleSnoozeStubAdapter do
   def configured?(_config), do: true
 
   @impl true
+  def capabilities, do: [:headers]
+
+  @impl true
   def deliver(_message, config) do
     Map.get(config, :canned_response, {:ok, %{provider_message_id: "stub-1"}})
   end
@@ -21,13 +24,16 @@ defmodule Samen.Delivery.ThrottleSnoozeTest do
   T170 (bug half) RED PATHS at the WORKER boundary — an ESP throttle must come back from
   `perform/1` as `{:snooze, seconds}`, never as `{:error, _}`.
 
-  This is the half of the bug that actually storms: the three Oban workers below return
+  This is the half of the bug that actually storms: the Oban workers below return
   `{:error, reason}` to Oban, and Oban retries it on its ordinary exponential schedule.
   Before T170 an ESP `429` was an ordinary error, so each throttle became a retry against
   an account that had just said "too fast", and burned one of 20 attempts.
 
   `{:snooze, seconds}` is the fix: Oban re-schedules and raises `max_attempts` to
   compensate, so a throttle costs NO attempt.
+
+  `Samen.Scopes.Marketing.SendWorker` works on the row of its email; its throttle is proven in
+  `test/marketing/send_worker_test.exs`.
 
   `Samen.Sequences.SendWorker` is deliberately NOT here: it returns `:ok` to Oban on
   EVERY determined outcome by design (its enrollment-level watchdog is the one retry
@@ -41,12 +47,10 @@ defmodule Samen.Delivery.ThrottleSnoozeTest do
   alias Samen.Delivery.Lifecycle.EmailWorker
   alias Samen.Delivery.ThrottleSnoozeStubAdapter, as: Stub
   alias Samen.Notifications.EmailDispatchWorker
-  alias Samen.Scopes.Marketing.SendWorker
   alias SamenCore.TestRepo
 
   @workers [
     {EmailWorker, %{"send_id" => "s1", "org_id" => nil, "event" => "welcome"}},
-    {SendWorker, %{"send_id" => "s2", "org_id" => nil}},
     {EmailDispatchWorker, %{"send_id" => "s3", "org_id" => nil}}
   ]
 
@@ -64,7 +68,7 @@ defmodule Samen.Delivery.ThrottleSnoozeTest do
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(TestRepo)
 
     previous =
-      Map.new([EmailWorker, SendWorker, EmailDispatchWorker], fn worker ->
+      Map.new([EmailWorker, EmailDispatchWorker], fn worker ->
         {worker, Application.get_env(:samen_core, worker)}
       end)
 

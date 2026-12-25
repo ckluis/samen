@@ -45,6 +45,7 @@ defmodule Samen.Web.Marketing.Reads do
 
   require Ash.Query
 
+  alias Samen.Scopes.Marketing.SendWorker
   alias Samen.Web.Mount
   alias Samen.Web.Reads.Guard
 
@@ -439,17 +440,23 @@ defmodule Samen.Web.Marketing.Reads do
        resource — portable across any abbrev, ADR-014 §4) and layers the same-org-FK guard.
        A suppressed recipient is mapped back to `{:error, :suppressed}`. The send row carries
        only opaque IDs — never the email.
-    3. **Enqueue** the `Samen.Scopes.Marketing.SendWorker` Oban job with TOKEN-ONLY args
-       (`send_id` / `org_id` / `subscriber_id`).
+    3. **Enqueue** the `Samen.Scopes.Marketing.SendWorker` job, whose arguments are names and ids. The row and the job are written in
+       one transaction, so there is no email that nobody sends. The worker reads consent and suppression again when it sends.
 
   Returns `{:ok, send}` on success, or `{:error, reason}` (`:suppressed` / a status atom /
-  `:not_found` / a changeset) on refusal.
+  `:not_found` / a changeset) on refusal, and `{:error, :not_queued}` when the job could not be written.
   """
   def enqueue_send(mount, scope, %{subscriber_id: subscriber_id, org_id: org_id} = attrs) do
-    with :ok <- refuse_if_undeliverable(mount, scope, subscriber_id),
-         {:ok, send} <- create_send(mount, scope, attrs) do
-      enqueue_worker(mount, send, org_id, subscriber_id)
-      {:ok, send}
+    with :ok <- refuse_if_undeliverable(mount, scope, subscriber_id) do
+      mount.repo.transaction(fn ->
+        with {:ok, send} <- create_send(mount, scope, attrs),
+             {:ok, _job} <- queue(send, org_id) do
+          send
+        else
+          {:error, reason} -> mount.repo.rollback(reason)
+        end
+      end)
+      |> normalize_suppression_error()
     end
   end
 
@@ -568,35 +575,31 @@ defmodule Samen.Web.Marketing.Reads do
 
     Mount.resource(mount, Send)
     |> Samen.Scopes.Marketing.Sends.create(scope, action_attrs)
-    |> normalize_suppression_error()
   end
 
   # The kernel refuses a suppressed send by adding a changeset error whose message is
   # exactly "suppressed" (ADR-014 §4). Translate that back to the atom the UI matches on.
-  defp normalize_suppression_error({:error, %Ash.Error.Invalid{errors: errors}} = original) do
-    if Enum.any?(errors, &(Map.get(&1, :message) == "suppressed")) do
-      {:error, :suppressed}
-    else
-      original
+  # An action that fails inside a transaction rolls it back with its changeset; the caller gets the error class.
+  defp normalize_suppression_error({:error, %struct{errors: errors} = failed}) when struct in [Ash.Changeset, Ash.Error.Invalid] do
+    cond do
+      Enum.any?(errors, &(Map.get(&1, :message) == "suppressed")) -> {:error, :suppressed}
+      struct == Ash.Changeset -> {:error, Ash.Error.to_error_class(errors, changeset: failed)}
+      true -> {:error, failed}
     end
   end
 
   defp normalize_suppression_error(other), do: other
 
-  # Enqueue the send worker with TOKEN-ONLY args (no email). Best-effort: a missing Oban
-  # (e.g. a pure render test) does not fail the send-row creation.
-  defp enqueue_worker(_mount, send, org_id, subscriber_id) do
-    args = %{"send_id" => send.id, "org_id" => org_id, "subscriber_id" => subscriber_id}
-
-    args
-    |> Samen.Scopes.Marketing.SendWorker.new()
-    |> Oban.insert()
+  defp queue(send, org_id) do
+    with {:error, reason} <- SendWorker.queue(send, org_id) do
+      Guard.report(:marketing_enqueue_worker, org_id, reason)
+      {:error, :not_queued}
+    end
   rescue
     e ->
-      # Best-effort by design: a missing Oban (a pure render test, an un-migrated host) must not
-      # fail the send-row creation. Not silent: the failure is logged, by name and cause only.
+      # the jobs table is not there, or refused the row: logged by name and cause only
       Guard.report(:marketing_enqueue_worker, org_id, e)
-      :ok
+      {:error, :not_queued}
   end
 
   # Resolve PII fields through the shared chokepoint; resource + repo from the mount.

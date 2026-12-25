@@ -71,6 +71,7 @@ tampered_headers = [
     webhook_secret: fixture_secret,
     # Fixture-only DI (§7.2): keeps deliver/2 fully hermetic (no network)
     # while proving the REAL request/response handling path.
+    subject: "Subject", text_body: "Text",
     resolve_recipient: fn _message -> {:ok, "recipient@example.test"} end,
     transport: fn _request ->
       {:ok, %{status: 200, body: %{"id" => "fixture-deliver-msg-id-123"}}}
@@ -107,7 +108,8 @@ tampered_headers = [
       %{
         api_key: "fixture-api-key",
         from: "sender@example.test",
-        resolve_recipient: fn _message -> {:ok, "recipient@example.test"} end,
+        subject: "Subject", text_body: "Text",
+    resolve_recipient: fn _message -> {:ok, "recipient@example.test"} end,
         transport: capture
       }
     end,

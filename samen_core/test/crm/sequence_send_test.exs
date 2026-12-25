@@ -39,7 +39,7 @@ defmodule Samen.Crm.SequenceSendTest do
   alias Samen.Delivery.{Chokepoint, Deliverability, FakeProvider, ProviderEvent, Suppression, SuppressionCheck}
   alias Samen.Sequences
   alias Samen.Sequences.{MailboxReplyCheck, ReceiptLookup}
-  alias SamenCore.Support.MailboxFixture
+  alias SamenCore.Support.{AnsweringMailProvider, CrmScopeFixture, MailboxFixture, OutreachFixture}
   alias SamenCore.Support.OutreachFixture.{Enrollment, Sequence, StepSend}
   alias SamenCore.TestRepo
 
@@ -52,6 +52,8 @@ defmodule Samen.Crm.SequenceSendTest do
     prev_chokepoint = Application.get_env(:samen_core, Chokepoint)
     prev_suppression_check = Application.get_env(:samen_core, SuppressionCheck)
     prev_delivery_env = Application.get_env(:samen_core, :delivery_env)
+    prev_auth_mailer = Application.get_env(:samen_core, Samen.Delivery.AuthMailer)
+    prev_unsubscribe = Application.get_env(:samen_core, Samen.Marketing.Unsubscribe)
 
     Application.put_env(:samen_core, Samen.Sequences.SendWorker,
       sequence_resource: Sequence,
@@ -69,9 +71,14 @@ defmodule Samen.Crm.SequenceSendTest do
 
     Application.delete_env(:samen_core, Chokepoint)
     Application.delete_env(:samen_core, :delivery_env)
+    Application.put_env(:samen_core, Samen.Delivery.AuthMailer, base_url: "https://app.example.test")
+    Application.put_env(:samen_core, Samen.Marketing.Unsubscribe, paths: %{OutreachFixture => "/unsubscribe/contact"})
     FakeProvider.reset()
+    FakeProvider.set_capabilities([:headers])
 
     on_exit(fn ->
+      restore(Samen.Delivery.AuthMailer, prev_auth_mailer)
+      restore(Samen.Marketing.Unsubscribe, prev_unsubscribe)
       restore(Samen.Sequences.SendWorker, prev_send_worker)
       restore(Samen.Sequences.ReplyCheck, prev_reply_check)
       restore(Samen.Sequences.MailboxReplyCheck, prev_mailbox_reply_check)
@@ -102,11 +109,23 @@ defmodule Samen.Crm.SequenceSendTest do
     |> Ash.create!()
   end
 
+  # The person of the CRM the emails go to.
+  defp contact!(org) do
+    CrmScopeFixture.Person
+    |> Ash.Changeset.for_create(
+      :create,
+      %{org_id: org, full_name: %{first: "Ada", last: "Contact"}, emails: [%{label: "work", address: "contact@example.test"}]},
+      authorize?: false
+    )
+    |> Ash.create!()
+    |> Map.fetch!(:id)
+  end
+
   defp enroll(scope, org, sequence_id, person_id \\ nil) do
     Enrollment
     |> Ash.Changeset.for_create(
       :enroll,
-      %{org_id: org, sequence_id: sequence_id, person_id: person_id || Ash.UUID.generate()},
+      %{org_id: org, sequence_id: sequence_id, person_id: person_id || contact!(org)},
       scope: scope
     )
     |> Ash.create!()
@@ -241,7 +260,7 @@ defmodule Samen.Crm.SequenceSendTest do
   # ---------------------------------------------------------------------------
   # MED-2 (T75 fix round): a stalled in-flight send (the worker never got to
   # run — crashed, discarded, vanished) is NOT a permanent silent stall. The
-  # watchdog `next_send_at` (never `nil`) + `find_or_create_step_send/2`'s
+  # watchdog `next_send_at` (never `nil`) + `step_sends/2`'s
   # REUSE of the SAME unresolved row is what makes recovery possible.
 
   describe "a stalled in-flight send recovers via the watchdog re-scan" do
@@ -287,86 +306,6 @@ defmodule Samen.Crm.SequenceSendTest do
   end
 
   # ---------------------------------------------------------------------------
-  # L8 (Phase-6 EDGE-LOW, documented) — at-least-once, not exactly-once
-
-  describe "L8 — a StepSend left non-terminal after a GENUINE send is re-delivered (at-least-once, honestly documented, bounded)" do
-    test "the watchdog re-selects and genuinely re-sends with the SAME send_id (the adapter's idempotency key) -- then stops once the write succeeds" do
-      org = Ash.UUID.generate()
-      scope = tenant_scope(org)
-      seq = new_sequence(scope, org, [%{"delay_hours" => 0, "subject" => "S1", "body" => "B1"}])
-      enrollment = enroll(scope, org, seq.id)
-
-      scan_and_drain()
-
-      enrollment = reload_enrollment(enrollment.id)
-      assert enrollment.status == :completed
-      assert enrollment.current_step == 1
-
-      [delivered_send] = step_sends_for(enrollment.id)
-      assert delivered_send.status == :delivered
-      assert length(FakeProvider.calls()) == 1
-      [{:deliver, %{message: first_message}}] = FakeProvider.calls()
-
-      # Reconstruct the send_worker.ex moduledoc's documented boundary state:
-      # a genuine send happened (the delivery above IS genuine — FakeProvider
-      # really recorded it), but suppose the FOLLOW-ON writes (`mark/4`'s
-      # StepSend update AND `resolve_outcome/3`'s enrollment `current_step`
-      # advance) both failed to persist (a correlated DB blip within that
-      # SAME `perform/1` call — `mark/4`'s own `rescue` swallows exactly this
-      # to `:ok`, so Oban never sees a retryable error). The reachable
-      # end-state left behind is: the StepSend row stays non-terminal, and
-      # the enrollment stays on the SAME step with a past next_send_at (the
-      # in-flight watchdog window that was already set BEFORE the send ran —
-      # `Samen.Sequences.queue_step_send/3` — having simply elapsed). We
-      # reconstruct that exact end-state directly via the SAME resource
-      # actions the real code path uses (`:mark`, `Sequences.transition/2`),
-      # not a mock -- this is a genuinely reachable row/enrollment shape,
-      # not a hypothetical one.
-      FakeProvider.reset()
-
-      {:ok, _} =
-        delivered_send
-        |> Ash.Changeset.for_update(:mark, %{status: :queued}, authorize?: false)
-        |> Ash.update()
-
-      past = DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
-      {:ok, _} = Sequences.transition(enrollment, %{status: :active, current_step: 0, next_send_at: past})
-
-      # The watchdog cycle legitimately re-selects the SAME row (find_or_create_step_send/2's
-      # REUSE branch — status :queued) and genuinely re-delivers.
-      scan_and_drain()
-
-      assert length(FakeProvider.calls()) == 1
-      [{:deliver, %{message: second_message}}] = FakeProvider.calls()
-
-      # THE idempotency key an ESP adapter needs is already stable across the
-      # duplicate: send_id is the StepSend row's OWN id, reused (never
-      # re-minted) by find_or_create_step_send/2's REUSE path.
-      assert second_message.send_id == first_message.send_id
-      assert second_message.send_id == delivered_send.id
-
-      # Bounded, not a runaway loop: THIS attempt's mark+transition writes
-      # succeed normally (no injected failure this time), so the enrollment
-      # reaches :completed and a THIRD due-scan cycle sends nothing further.
-      recovered = reload_enrollment(enrollment.id)
-      assert recovered.status == :completed
-
-      [only_send] = step_sends_for(enrollment.id)
-      assert only_send.id == delivered_send.id
-      assert only_send.status == :delivered
-
-      # An HONEST duplicate, not a cached/replayed response: the row's
-      # provider_message_id now reflects the SECOND genuine chokepoint call's
-      # OWN receipt, distinct from the first.
-      refute only_send.provider_message_id == delivered_send.provider_message_id
-
-      FakeProvider.reset()
-      scan_and_drain()
-      assert FakeProvider.calls() == []
-    end
-  end
-
-  # ---------------------------------------------------------------------------
   # 2. Suppression is honored — PERMANENTLY (spec I2 done-criterion 3)
 
   describe "suppression at the C2 chokepoint stops the enrollment permanently" do
@@ -375,8 +314,8 @@ defmodule Samen.Crm.SequenceSendTest do
       scope = tenant_scope(org)
       seq = new_sequence(scope, org, @two_steps)
 
-      suppressed_person = Ash.UUID.generate()
-      clean_person = Ash.UUID.generate()
+      suppressed_person = contact!(org)
+      clean_person = contact!(org)
 
       Application.put_env(:samen_core, Chokepoint, suppression_module: SuppressionCheck)
       Application.put_env(:samen_core, SuppressionCheck, repo: TestRepo)
@@ -434,8 +373,8 @@ defmodule Samen.Crm.SequenceSendTest do
       scope = tenant_scope(org)
       seq = new_sequence(scope, org, @two_steps)
 
-      replier = Ash.UUID.generate()
-      no_reply = Ash.UUID.generate()
+      replier = contact!(org)
+      no_reply = contact!(org)
 
       replier_enrollment = enroll(scope, org, seq.id, replier)
       no_reply_enrollment = enroll(scope, org, seq.id, no_reply)
@@ -474,7 +413,7 @@ defmodule Samen.Crm.SequenceSendTest do
       org_b = Ash.UUID.generate()
       scope_a = tenant_scope(org_a)
 
-      shared_person_id = Ash.UUID.generate()
+      shared_person_id = contact!(org_a)
 
       seq = new_sequence(scope_a, org_a, @two_steps)
       enrollment = enroll(scope_a, org_a, seq.id, shared_person_id)
@@ -508,7 +447,7 @@ defmodule Samen.Crm.SequenceSendTest do
       scope = tenant_scope(org)
       seq = new_sequence(scope, org, @two_steps)
 
-      person = Ash.UUID.generate()
+      person = contact!(org)
       enrollment = enroll(scope, org, seq.id, person)
 
       scan_and_drain()
@@ -538,7 +477,7 @@ defmodule Samen.Crm.SequenceSendTest do
       scope = tenant_scope(org)
       seq = new_sequence(scope, org, @two_steps)
 
-      person = Ash.UUID.generate()
+      person = contact!(org)
       enrollment = enroll(scope, org, seq.id, person)
 
       scan_and_drain()
@@ -583,7 +522,7 @@ defmodule Samen.Crm.SequenceSendTest do
       scope = tenant_scope(org)
       seq = new_sequence(scope, org, @two_steps)
 
-      person = Ash.UUID.generate()
+      person = contact!(org)
       enrollment = enroll(scope, org, seq.id, person)
 
       # Step 1 genuinely delivers (FakeProvider), minting a real provider_message_id.
@@ -626,7 +565,7 @@ defmodule Samen.Crm.SequenceSendTest do
       scope_a = tenant_scope(org_a)
       scope_b = tenant_scope(org_b)
 
-      shared_person = Ash.UUID.generate()
+      shared_person = contact!(org_a)
 
       seq_a = new_sequence(scope_a, org_a, @two_steps)
       enrollment_a = enroll(scope_a, org_a, seq_a.id, shared_person)
@@ -650,8 +589,12 @@ defmodule Samen.Crm.SequenceSendTest do
       # scopes the bounce to the org whose step actually bounced.
       refute Suppression.suppressed?(TestRepo, org_b, shared_person)
 
+      # The same holds where the entry names a contact of org_b: it is org_a's entry.
+      person_b = contact!(org_b)
+      assert {:ok, _} = Suppression.suppress(TestRepo, %{org_id: org_a, subscriber_id: person_b, reason: "bounce"})
+
       seq_b = new_sequence(scope_b, org_b, @two_steps)
-      enrollment_b = enroll(scope_b, org_b, seq_b.id, shared_person)
+      enrollment_b = enroll(scope_b, org_b, seq_b.id, person_b)
       scan_and_drain()
 
       [send_b1] = step_sends_for(enrollment_b.id)
@@ -677,7 +620,7 @@ defmodule Samen.Crm.SequenceSendTest do
       scope = tenant_scope(org)
       seq = new_sequence(scope, org, @three_steps)
 
-      person = Ash.UUID.generate()
+      person = contact!(org)
       enrollment = enroll(scope, org, seq.id, person)
 
       # Step 1 fires.
@@ -758,7 +701,7 @@ defmodule Samen.Crm.SequenceSendTest do
       org = Ash.UUID.generate()
       scope = tenant_scope(org)
       seq = new_sequence(scope, org, @three_steps)
-      person = Ash.UUID.generate()
+      person = contact!(org)
       enrollment = enroll(scope, org, seq.id, person)
 
       scan_and_drain()
@@ -793,7 +736,7 @@ defmodule Samen.Crm.SequenceSendTest do
       org = Ash.UUID.generate()
       scope = tenant_scope(org)
       seq = new_sequence(scope, org, @three_steps)
-      person = Ash.UUID.generate()
+      person = contact!(org)
       enrollment = enroll(scope, org, seq.id, person)
 
       scan_and_drain()
@@ -819,7 +762,7 @@ defmodule Samen.Crm.SequenceSendTest do
       org = Ash.UUID.generate()
       scope = tenant_scope(org)
       seq = new_sequence(scope, org, @three_steps)
-      person = Ash.UUID.generate()
+      person = contact!(org)
       enrollment = enroll(scope, org, seq.id, person)
 
       scan_and_drain()
@@ -853,7 +796,7 @@ defmodule Samen.Crm.SequenceSendTest do
       org = Ash.UUID.generate()
       scope = tenant_scope(org)
       seq = new_sequence(scope, org, @three_steps)
-      person = Ash.UUID.generate()
+      person = contact!(org)
       enrollment = enroll(scope, org, seq.id, person)
 
       # A mailbox connected after enrollment: its first sync ingests last month's mail.
@@ -974,7 +917,7 @@ defmodule Samen.Crm.SequenceSendTest do
 
       # MED-5 (self-recovery, "resume-on-configure"): once an operator wires a
       # real adapter, the VERY NEXT successful send flips the enrollment back
-      # to :active with ZERO manual "unblock" action — resolve_outcome/3's
+      # to :active with ZERO manual "unblock" action — advance/2's
       # success clause sets status unconditionally.
       Application.put_env(:samen_core, Samen.Sequences.SendWorker,
         sequence_resource: Sequence,
@@ -1152,7 +1095,7 @@ defmodule Samen.Crm.SequenceSendTest do
       assert {:ok, %{status: :completed}} = Sequences.transition(reload_enrollment(enrollment.id), %{status: :completed})
     end
 
-    test "a tenant actor of ANY role cannot queue, mark or requeue a StepSend", _ do
+    test "a tenant actor of ANY role cannot queue or requeue a StepSend", _ do
       org = Ash.UUID.generate()
       seq = new_sequence(tenant_scope(org), org, @two_steps)
       enrollment = enroll(tenant_scope(org, :member), org, seq.id)
@@ -1170,18 +1113,14 @@ defmodule Samen.Crm.SequenceSendTest do
                "#{role} queued"
 
         assert {:error, %Ash.Error.Forbidden{}} =
-                 row |> Ash.Changeset.for_update(:mark, %{status: :delivered}, scope: scope) |> Ash.update(),
-               "#{role} marked"
-
-        assert {:error, %Ash.Error.Forbidden{}} =
                  row |> Ash.Changeset.for_update(:requeue, %{}, scope: scope) |> Ash.update(),
                "#{role} requeued"
       end
 
       assert [%{step_index: 0, status: :queued}] = step_sends_for(enrollment.id)
 
-      # positive control: the worker's own internal `:mark` and `:requeue` (authorize?: false) work
-      assert {:ok, %{status: :delivered}} = row |> Ash.Changeset.for_update(:mark, %{status: :delivered}, authorize?: false) |> Ash.update()
+      # positive control: the scan's own call (authorize?: false) works
+      assert {:ok, %{status: :queued}} = row |> Ash.Changeset.for_update(:requeue, %{}, authorize?: false) |> Ash.update()
     end
   end
 
@@ -1227,9 +1166,11 @@ defmodule Samen.Crm.SequenceSendTest do
         sequence_resource: Sequence,
         enrollment_resource: Enrollment,
         step_send_resource: StepSend,
-        adapter: Samen.Test.RecordingMailProvider,
-        adapter_config: %{notify: self()}
+        adapter: AnsweringMailProvider,
+        adapter_config: %{}
       )
+
+      start_supervised!(%{id: AnsweringMailProvider, start: {AnsweringMailProvider, :start, []}})
 
       org = Ash.UUID.generate()
       scope = tenant_scope(org)
@@ -1239,13 +1180,17 @@ defmodule Samen.Crm.SequenceSendTest do
 
       scan_and_drain()
 
-      assert_received {:recorded_delivery, _message, config}
-      assert config.text_body == body
+      assert [{"contact@example.test", config}] = AnsweringMailProvider.sent()
+      # the link to unsubscribe comes after the text
+      assert ["", after_text] = String.split(config.text_body, body)
+      assert after_text =~ ~r{\A\n\n--\nUnsubscribe: https://app\.example\.test/unsubscribe/contact/\S+\n\z}
       assert config.subject == "S <1>"
 
-      assert config.html_body ==
+      assert String.starts_with?(
+               config.html_body,
                "<p>Hi &lt;b&gt;there&lt;/b&gt; &amp; welcome<br>second line</p>" <>
-                 "<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>"
+                 "<p>&lt;script&gt;alert(1)&lt;/script&gt;</p><p style="
+             )
     end
   end
 end

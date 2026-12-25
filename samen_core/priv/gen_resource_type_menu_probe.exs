@@ -66,7 +66,7 @@ menu = FieldTypeMenu.menu()
 {abbrevs_by_type, _taken_final} =
   Enum.map_reduce(
     menu,
-    MapSet.new([app_abbrev | Map.keys(registry_loaded)]),
+    MapSet.new([app_abbrev | Map.keys(registry_loaded)] ++ Samen.Abbrev.Framework.closed()),
     fn field_type, taken ->
       seed_candidate = Samen.Gen.ProbeAbbrev.next_clear_abbrev(identity.resource_abbrev, taken)
       abbrev = Samen.Gen.ProbeAbbrev.next_clear_abbrev(seed_candidate, taken)

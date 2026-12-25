@@ -104,6 +104,10 @@ defmodule Samen.Scopes.Outreach.Blueprint do
           )
 
           attribute(:steps, {:array, :map}, public?: true, default: [])
+
+          # The workflow that sends these emails (ADR-061 §9). A contact who is enrolled then starts a run of it, and no new enrollment is
+          # made. Written by `:hand_over` only.
+          attribute(:workflow_id, :uuid, public?: true, writable?: false)
         end
 
         changes do
@@ -112,6 +116,25 @@ defmodule Samen.Scopes.Outreach.Blueprint do
 
         actions do
           defaults([:read, :destroy, create: :*, update: :*])
+
+          # Enroll a contact in the workflow of this sequence (`Samen.Sequences.Door`). The row itself is not changed.
+          update :enroll_person do
+            accept([])
+            require_atomic?(false)
+            argument(:person_id, :uuid, allow_nil?: false)
+            change(Samen.Sequences.Door)
+          end
+
+          # Internal-only: from now on the workflow sends these emails (`Samen.Sequences.Convert`, `Samen.Sequences.Door`).
+          update :hand_over do
+            accept([])
+            require_atomic?(false)
+            argument(:workflow_id, :uuid, allow_nil?: false)
+
+            change(fn changeset, _ctx ->
+              Ash.Changeset.force_change_attribute(changeset, :workflow_id, Ash.Changeset.get_argument(changeset, :workflow_id))
+            end)
+          end
         end
 
         policies do
@@ -119,7 +142,18 @@ defmodule Samen.Scopes.Outreach.Blueprint do
             authorize_if(Samen.Policy.OrgScope)
           end
 
-          policy action_type([:create, :update, :destroy]) do
+          policy action(:hand_over) do
+            forbid_if(always())
+          end
+
+          # A member may enroll a contact, as `Enrollment.:enroll` lets them.
+          policy action(:enroll_person) do
+            forbid_unless(Samen.Policy.OrgScope)
+            forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
+            authorize_if(always())
+          end
+
+          policy action([:create, :update, :destroy]) do
             forbid_unless(Samen.Policy.OrgScope)
             forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
             authorize_if(always())
@@ -146,7 +180,7 @@ defmodule Samen.Scopes.Outreach.Blueprint do
         `Samen.Scopes.Mailbox.MailMessage.company_id`'s "the scope mounts
         independently" posture). `current_step` points at the step NOT YET
         confirmed sent; it only advances on a genuine `{:ok, receipt}` from the
-        C2 chokepoint (`Samen.Sequences.resolve_outcome/3`) — a blocked/failed
+        C2 chokepoint (`Samen.Sequences.advance/2`) — a blocked/failed
         step never fakes progress. `status :stopped` is PERMANENT (suppression);
         `status :paused` with `paused_reason :replied` is the reply-detection
         pause (spec I2 done-criterion 2).
@@ -174,8 +208,8 @@ defmodule Samen.Scopes.Outreach.Blueprint do
           # indistinguishable-from-healthy `:active`. `:blocked` is STILL
           # due-scan-eligible (the AshOban `where` below includes it) so it
           # self-recovers the instant an operator wires an adapter — no manual
-          # "unblock" action needed; a successful send's `resolve_outcome/3`
-          # unconditionally sets `:active`/`:completed` regardless of the prior
+          # "unblock" action needed; a successful send's `advance/2`
+          # sets `:active`/`:completed` regardless of the prior
           # status.
           attribute(:status, :atom,
             public?: true,
@@ -233,6 +267,12 @@ defmodule Samen.Scopes.Outreach.Blueprint do
               org_id = Ash.Changeset.get_attribute(changeset, :org_id)
 
               case Samen.Sequences.fetch(unquote(sequence_mod), sequence_id, org_id) do
+                {:ok, %{workflow_id: workflow_id}} when not is_nil(workflow_id) ->
+                  Ash.Changeset.add_error(changeset,
+                    field: :sequence_id,
+                    message: "a workflow sends the emails of this sequence now: enroll the contact with `:enroll_person` of the sequence"
+                  )
+
                 {:ok, sequence} ->
                   state = Samen.Sequences.initial_state(sequence)
 
@@ -268,9 +308,11 @@ defmodule Samen.Scopes.Outreach.Blueprint do
             end)
           end
 
+          # Only a paused enrollment goes on. A stopped one has ended: its contact may not be mailed, or a person stopped it.
           update :resume do
             accept([])
             require_atomic?(false)
+            change(filter(expr(^ref(:status) == :paused)))
             change(set_attribute(:status, :active))
             change(set_attribute(:paused_reason, nil))
 
@@ -293,6 +335,20 @@ defmodule Samen.Scopes.Outreach.Blueprint do
             require_atomic?(false)
             change(set_attribute(:status, :stopped))
             change(set_attribute(:next_send_at, nil))
+          end
+
+          # A person's answer about an email whose fate is not known (`Samen.Sequences.ask/1`): leave it and go on to the next
+          # step, or send it once more, as a new email.
+          update :go_on do
+            accept([])
+            require_atomic?(false)
+            change({Samen.Sequences.Answer, answer: :go_on})
+          end
+
+          update :send_again do
+            accept([])
+            require_atomic?(false)
+            change({Samen.Sequences.Answer, answer: :send_again})
           end
 
           # Internal cross-org system read used ONLY by the AshOban
@@ -325,13 +381,14 @@ defmodule Samen.Scopes.Outreach.Blueprint do
             require_atomic?(false)
 
             change(fn changeset, _ctx ->
-              id = Ash.Changeset.get_data(changeset, :id)
-              enrollment = Samen.Sequences.reload(changeset.resource, id)
-
               changeset
               |> Ash.Changeset.filter({:status, [in: [:active, :blocked]]})
               |> Ash.Changeset.after_action(fn _changeset, result ->
-                if enrollment do
+                # The row as it is now, held until this transaction ends. The scan's record need not carry its organization.
+                {:ok, %{org_id: org_id}} = Samen.Sequences.fetch_by_id(unquote(module), result.id)
+                enrollment = Samen.Sequences.lock(Samen.Sequences.Mount.of(unquote(module)), result.id, org_id)
+
+                if enrollment && enrollment.status in [:active, :blocked] do
                   Samen.Sequences.handle_due(enrollment, unquote(sequence_mod), unquote(step_send_mod))
                 end
 
@@ -399,7 +456,7 @@ defmodule Samen.Scopes.Outreach.Blueprint do
 
           # Member-or-above, like every other CRM/Work write: an enrollment is a send decision (it starts a
           # sequence's emails to a contact), so a `:viewer` may read the list but not change it.
-          policy action([:enroll, :pause, :resume, :stop]) do
+          policy action([:enroll, :pause, :resume, :stop, :go_on, :send_again]) do
             forbid_unless(Samen.Policy.OrgScope)
             forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
             authorize_if(always())
@@ -416,7 +473,7 @@ defmodule Samen.Scopes.Outreach.Blueprint do
   end
 
   # ---------------------------------------------------------------------------
-  # StepSend — one step's send outcome (queued/delivered/blocked/suppressed/
+  # StepSend — one step's send outcome (queued/handed_to_provider/delivered/blocked/suppressed/
   # failed/skipped). Org-scoped, system-written only. No PII.
   # ---------------------------------------------------------------------------
   defmacro define_step_send(module, otp_app, domain, repo, abbrev, enrollment_mod) do
@@ -447,23 +504,34 @@ defmodule Samen.Scopes.Outreach.Blueprint do
         attributes do
           attribute(:step_index, :integer, public?: true, allow_nil?: false)
 
+          # `:handed_to_provider`: a worker took it, and the provider's answer is not stored yet. The name is on purpose one that a release
+          # without the claim does not know: it cannot load the row, and so it does not send the email a second time after a rollback.
           attribute(:status, :atom,
             public?: true,
             default: :queued,
-            constraints: [one_of: [:queued, :delivered, :blocked, :suppressed, :failed, :skipped]]
+            constraints: [one_of: [:queued, :handed_to_provider, :delivered, :blocked, :suppressed, :failed, :skipped]]
           )
 
+          # Why it is blocked, suppressed or failed.
+          attribute(:reason, :atom, public?: true, constraints: [one_of: Samen.Sequences.reasons()])
           attribute(:queued_at, :utc_datetime, public?: true)
+          # When a worker took it, before it called the provider (`Samen.Delivery.Claim`).
+          attribute(:taken_at, :utc_datetime, public?: true)
           attribute(:sent_at, :utc_datetime, public?: true)
           attribute(:provider_message_id, :string, public?: true)
           attribute(:custom, :map, public?: true)
+
+          # An email of a workflow run instead of an enrollment: the run, the number of the move that led to its step, and the contact.
+          attribute(:run_id, :uuid, public?: true)
+          attribute(:visit, :integer, public?: true)
+          attribute(:person_id, :uuid, public?: true)
         end
 
         relationships do
+          # Empty for an email of a workflow run.
           belongs_to :enrollment, unquote(enrollment_mod) do
             public?(true)
             attribute_type(:uuid)
-            allow_nil?(false)
           end
         end
 
@@ -477,27 +545,26 @@ defmodule Samen.Scopes.Outreach.Blueprint do
           # Internal-only: created by Enrollment's :advance_due action.
           create :queue do
             accept([:org_id, :enrollment_id, :step_index])
+            validate(present(:enrollment_id))
             change(set_attribute(:status, :queued))
             change(fn changeset, _ctx -> Ash.Changeset.force_change_attribute(changeset, :queued_at, DateTime.utc_now() |> DateTime.truncate(:second)) end)
           end
 
-          # Internal-only: the ONE write path Samen.Sequences.SendWorker uses to
-          # resolve a queued StepSend to its final honest outcome.
-          update :mark do
-            accept([:status, :sent_at, :provider_message_id, :custom])
-            require_atomic?(false)
+          # Internal-only: the email of a step a workflow run has moved to (`Samen.Automation.EmailWorker`).
+          create :queue_of_run do
+            accept([:org_id, :run_id, :visit, :person_id, :step_index])
+            validate(present([:run_id, :visit, :person_id]))
+            change(set_attribute(:status, :queued))
+            change(fn changeset, _ctx -> Ash.Changeset.force_change_attribute(changeset, :queued_at, DateTime.utc_now() |> DateTime.truncate(:second)) end)
           end
 
-          # T75 fix round MED-2/MED-5: `Samen.Sequences.find_or_create_step_send/2`
-          # reuses (never duplicates) the SAME row across retry/watchdog cycles
-          # for one `(enrollment_id, step_index)` — this is the REUSE half of
-          # that reuse-or-create: reset an existing `:queued | :blocked | :failed`
-          # row back to `:queued` rather than inserting a new one every cycle
-          # (the fix for the unbounded-StepSend-row-flood finding).
+          # Internal-only: the scan queues an email that waits, under its own id. What a worker does to a row it writes through
+          # `Samen.Delivery.Claim`.
           update :requeue do
             accept([])
             require_atomic?(false)
             change(set_attribute(:status, :queued))
+            change(set_attribute(:reason, nil))
 
             change(fn changeset, _ctx ->
               Ash.Changeset.force_change_attribute(
@@ -511,8 +578,8 @@ defmodule Samen.Scopes.Outreach.Blueprint do
 
         policies do
           # Internal-only: `Samen.Sequences` and `Samen.Sequences.SendWorker` run these as `authorize?: false` calls.
-          # No actor may queue, resolve or requeue a send (the `ApiKey.mark_used` / `File.promote` precedent).
-          policy action([:queue, :mark, :requeue]) do
+          # No actor may queue or requeue a send (the `ApiKey.mark_used` / `File.promote` precedent).
+          policy action([:queue, :queue_of_run, :requeue]) do
             forbid_if(always())
           end
 

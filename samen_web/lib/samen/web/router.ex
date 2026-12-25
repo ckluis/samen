@@ -489,6 +489,36 @@ defmodule Samen.Web.Router do
   end
 
   @doc """
+  Mount the page that the link to unsubscribe in a marketing email opens (ADR-014 §7): `GET` asks, `POST` unsubscribes.
+
+      scope "/" do
+        # no :browser pipeline: a mail program posts here without a session (RFC 8058)
+        samen_unsubscribe_routes(MyApp.Marketing)
+      end
+
+  Mount it in a scope WITHOUT CSRF protection and without a sign-in. The signed link is the proof, and all it can do is stop emails. Then
+  name the path, with the prefix of its scope, so that the emails link to it, and the address of the app:
+
+      config :samen_core, Samen.Marketing.Unsubscribe, paths: %{MyApp.Marketing => "/unsubscribe"}
+      config :samen_core, Samen.Delivery.AuthMailer, base_url: "https://app.example.com"
+
+  A campaign does not send without them.
+
+  ## Options
+
+    * `:path`: the path before the link's own part (default `/unsubscribe`).
+    * `:labels`: `%{title: "..."}`, the heading of the page.
+  """
+  defmacro samen_unsubscribe_routes(domain, opts \\ []) do
+    quote bind_quoted: [domain: domain, path: Keyword.get(opts, :path, "/unsubscribe"), labels: Keyword.get(opts, :labels, quote(do: %{}))] do
+      private = %{samen_unsubscribe: [domain: domain, labels: labels]}
+
+      get(path <> "/:token", Samen.Web.UnsubscribeController, :show, private: private)
+      post(path <> "/:token", Samen.Web.UnsubscribeController, :confirm, private: private)
+    end
+  end
+
+  @doc """
   Mount the FLAGSHIP cross-plane realtime CHAT (ADR-012 §6.3) — the `/chat` inbox + `/chat/:id`
   room — over a host's materialized `Samen.Scopes.Chat` resources. A tenant chat and a
   SaaS-desk chat are the SAME LiveViews on different planes.

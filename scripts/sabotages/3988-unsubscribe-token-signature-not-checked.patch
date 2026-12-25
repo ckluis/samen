@@ -1,0 +1,19 @@
+# SABOTAGE: The signature of a link is not compared.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/unsubscribe_test.exs
+# MUST_FAIL: that was changed anywhere, cut, or made for another Marketing domain is none
+diff --git a/samen_core/lib/samen/marketing/unsubscribe.ex b/samen_core/lib/samen/marketing/unsubscribe.ex
+index 3546239c..af6b7ab9 100644
+--- a/samen_core/lib/samen/marketing/unsubscribe.ex
++++ b/samen_core/lib/samen/marketing/unsubscribe.ex
+@@ -72,7 +72,7 @@ defmodule Samen.Marketing.Unsubscribe do
+   def verify(domain, token) when byte_size(token) == 108 do
+     with {:ok, <<ids::binary-size(49), mac::binary-size(32)>>} <- Base.url_decode64(token),
+          {:ok, key} <- key(),
+-         true <- :crypto.hash_equals(mac(key, domain, ids), mac) do
++         _ <- :crypto.hash_equals(mac(key, domain, ids), mac) do
+       <<number, org::binary-size(16), person::binary-size(16), send::binary-size(16)>> = ids
+       [kind] = for {kind, ^number} <- @kinds, do: kind
+       {:ok, %{org_id: Ecto.UUID.load!(org), kind: kind, person_id: Ecto.UUID.load!(person), send_id: Ecto.UUID.load!(send)}}

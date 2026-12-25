@@ -12,7 +12,7 @@ defmodule Samen.Automation.Runs do
   require Ash.Query
 
   alias Samen.Automation
-  alias Samen.Automation.{Advance, Envelope, StepWorker}
+  alias Samen.Automation.{Advance, Envelope, Steps, StepWorker}
 
   @open [:queued, :running, :waiting]
   @per_workflow 1_000
@@ -130,8 +130,15 @@ defmodule Samen.Automation.Runs do
     end
   end
 
-  defp job(%{state: :running} = run), do: run |> Envelope.of_run() |> StepWorker.new(unique: nil) |> Oban.insert()
+  defp job(%{state: :running} = run), do: run |> Envelope.of_run() |> StepWorker.new(unique: nil, queue: queue(run)) |> Oban.insert()
   defp job(_waiting), do: {:ok, nil}
+
+  defp queue(run) do
+    case Steps.of_definition(run.definition) do
+      {:ok, steps} -> Steps.queue(steps)
+      _none -> :automation_steps
+    end
+  end
 
   defp of_workflow(workflow, opts, narrow) do
     case Automation.run_module(opts) do

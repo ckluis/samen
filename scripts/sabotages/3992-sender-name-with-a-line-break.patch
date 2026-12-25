@@ -1,0 +1,19 @@
+# SABOTAGE: A sender's name may hold a line break, which would start a header of its own.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/senders_test.exs
+# MUST_FAIL: what is no address, or a name with a line break, is refused; quotes in a name are escaped
+diff --git a/samen_core/lib/samen/delivery/senders.ex b/samen_core/lib/samen/delivery/senders.ex
+index c8929272..1e5d51a2 100644
+--- a/samen_core/lib/samen/delivery/senders.ex
++++ b/samen_core/lib/samen/delivery/senders.ex
+@@ -65,7 +65,7 @@ defmodule Samen.Delivery.Senders do
+   defp write(nil, address), do: {:ok, address}
+ 
+   defp write(name, address) do
+-    if String.valid?(name) and not Regex.match?(~r/[[:cntrl:]\x{2028}\x{2029}]/u, name),
++    if String.valid?(name),
+       do: {:ok, ~s("#{String.replace(name, ["\\", "\""], &("\\" <> &1))}" <#{address}>)},
+       else: {:error, :sender_invalid}
+   end

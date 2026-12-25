@@ -4,16 +4,16 @@
 # APP: samen_core
 # TEST_FILES: test/marketing/campaign_run_test.exs
 # MUST_FAIL: a provider that loses its configuration half way puts the email back and stops
-diff --git a/samen_core/lib/samen/marketing/campaign_run.ex b/samen_core/lib/samen/marketing/campaign_run.ex
-index 67b39922..5840f1a4 100644
---- a/samen_core/lib/samen/marketing/campaign_run.ex
-+++ b/samen_core/lib/samen/marketing/campaign_run.ex
-@@ -342,7 +342,7 @@ defmodule Samen.Marketing.CampaignRun do
-   end
+diff --git a/samen_core/lib/samen/delivery/claim.ex b/samen_core/lib/samen/delivery/claim.ex
+index c3687fbe..9179bc51 100644
+--- a/samen_core/lib/samen/delivery/claim.ex
++++ b/samen_core/lib/samen/delivery/claim.ex
+@@ -68,7 +68,7 @@ defmodule Samen.Delivery.Claim do
+     do: write(spec, id, :delivered, status: :delivered, reason: nil, sent_at: now(), provider_message_id: provider_id(receipt))
  
-   defp settle({:error, :suppressed}, ref, id), do: write(ref, id, :refused, status: :suppressed, reason: :suppression_list)
--  defp settle({:error, reason}, ref, id) when reason in @not_configured, do: back(ref, id, :not_configured)
-+  defp settle({:error, reason}, ref, id) when reason in @not_configured, do: settle({:ok, nil}, ref, id)
+   def settle(spec, id, {:error, :suppressed}), do: refuse(spec, id, :suppression_list)
+-  def settle(spec, id, {:error, reason}) when reason in @not_configured, do: back(spec, id, :not_configured)
++  def settle(spec, id, {:error, reason}) when reason in @not_configured, do: settle(spec, id, {:ok, nil})
  
-   defp settle({:error, {:throttled, _}} = throttled, ref, id) do
+   def settle(spec, id, {:error, {:throttled, _}} = throttled) do
      {:snooze, seconds} = Throttle.oban_result(throttled)

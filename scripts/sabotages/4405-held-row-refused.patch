@@ -1,0 +1,19 @@
+# SABOTAGE: a row the app has already is refused because the framework's list names it now
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_framework_test.exs
+# MUST_FAIL: an abbrev the app has in its registry stays its own
+diff --git a/samen_core/lib/samen/abbrev_registry.ex b/samen_core/lib/samen/abbrev_registry.ex
+index b9a6ea01..7d8bf175 100644
+--- a/samen_core/lib/samen/abbrev_registry.ex
++++ b/samen_core/lib/samen/abbrev_registry.ex
+@@ -485,7 +485,7 @@ defmodule Samen.AbbrevRegistry do
+     host_ns = Map.get(hosts, host, %{})
+     allow_cross_host_reuse? = Keyword.get(opts, :allow_cross_host_reuse, false)
+     cross_host = cross_host_conflict(hosts, host, abbrev, owner)
+-    framework_refusal = if not held?(global, hosts, abbrev, owner), do: Samen.Abbrev.Framework.refusal(abbrev, owner, opts)
++    framework_refusal = if held?(global, hosts, abbrev, owner) or true, do: Samen.Abbrev.Framework.refusal(abbrev, owner, opts)
+ 
+     cond do
+       not valid_shape?(abbrev) ->

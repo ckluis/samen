@@ -34,6 +34,9 @@ NOT_HERE = {
     "D56": "no code of either app builds an actor of its own, sends, or shows a mailbox",
     "D57": "the app wants no workflows; the generator probe adds them to a new app",
     "D58": "no workflow of either app escalates; samen_core/test/automation/escalation_steps_test.exs converts one",
+    "D60": "the app does not mount Marketing",
+    "D61": "the app does not mount Outreach",
+    "D62": "the app does not mount Outreach; samen_core/test/crm/sequence_migration_test.exs runs its migration both ways",
     "D80": "neither app sold a plan to an organisation; samen_web/test/samen/billing/platform_rows_test.exs moves such rows",
 }
 

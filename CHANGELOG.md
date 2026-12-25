@@ -33,18 +33,47 @@ All notable changes to Samen are recorded here. The format follows
   the operator organisation in the other, an id or a unique value both have. The dry run of `mix samen.schema.status` says so before.
 - `down` makes the second set again, with its indexes, triggers and privileges, and with every row the operator organisation has by then.
 
+### Changed: the allocator gives an app no name of the framework
+
+- `mix samen.abbrev.reserve` and the generators refuse an app three kinds of abbrev: a prefix of the framework's own tables (`aud`, `tnt` and 32 others, now listed under `kernel` in `samen_core/priv/samen/reserved_abbrevs.json`), the default of a framework suite, and every abbrev that starts with `q`, which are kept for tables of later releases (ADR-062).
+- An abbrev an app has in its registry stays its own. An app that carries its rows into a new tree states with `--carried-over` that its tables exist: step A4 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: a sign-in for a user an organisation already has
 
-- `mix <app>.account.connect <email> --org <slug-or-id>`, and `<App>.Release.account_connect([...])` on a packaged release, connect a sign-in to an
-  existing user: the person signs in with the role, the history and the API keys that user has. Without `--apply` the command changes
-  nothing and names the user it found.
-- It goes on only when exactly one user of the organisation has the address in the profile, or `--user` names one. A user with a sign-in, one with
-  no active membership and an erased one are refused, and so is an account nobody confirmed. An address with no account gets one with a generated
-  password, or the one on standard input; a confirmed account keeps its password.
-- No line the command prints holds the address. The audit row is `identity.auth.account_connected by=server_command` with the id of the user.
-- An existing app takes the task and the release function with step B27 of the upgrade guide, which uses the command.
-- `Samen.Schema.V03` takes the unique index of the API keys under either of its two names, so an app generated from 2026-11 on moves Identity (step
-  D34) with no rename.
+### Added: a workflow sends emails and waits for a reply, and sequences become workflows
+
+- A step of the kind `email` sends one email to the contact the workflow is about, with a link to unsubscribe (ADR-061 §9). It has four ways out: it was sent, the contact had replied, the contact may not get it, and it is not known whether it arrived. An email of the last kind is never sent again by itself.
+- A wait can end when the contact replies. The mailbox tells the run at once, and the run asks once more when its time is up.
+- `mix samen.sequences.convert` makes a workflow of each stored sequence, owned by the longest-standing active owner of its organization. It is a dry run unless you pass `--apply`. Enrollments that are open are finished by the sequence; a contact enrolled from then on starts a run.
+- An admin lets members enroll contacts in a workflow with emails, on the page of the workflow. "Enroll" on `/crm/sequences` then starts a run in the member's name, and the page of the run shows what became of each email.
+- Jobs of these runs have a queue of their own, `automation_emails`. A workflow has at most 75 steps instead of 25.
+- `:resume` of an enrollment takes a paused one only; one that was stopped stays stopped. Upgrading an app: step D62 of `docs/upgrade/from-v0.1.0.md`.
+
+### Changed: an email of a sequence is sent at most once, to the contact's address, with a link to unsubscribe
+
+- `Samen.Sequences.SendWorker` takes the email before it calls the provider and reads the enrollment, the replies and the suppression list again at that moment (ADR-014 §8). What the provider answers is stored together with the enrollment's next step.
+- An email whose fate is not known, because the provider gave an error or the server stopped while it was being sent, is not sent again by itself. The enrollment waits, `/crm/sequences` shows the reason, and a member chooses: go on without it (`:go_on`), or send it again (`:send_again`).
+- `use Samen.Scopes.Outreach` takes `contact:`, the resource of the people the emails go to. The address is read from the vault when the email is sent. A contact who is gone or has no address ends their enrollment, with the reason on the email.
+- Each email carries a link to unsubscribe, in the text, in the HTML and in the headers. It puts the contact on the suppression list and ends their open enrollments. `samen_unsubscribe_routes` takes an Outreach domain as well as a Marketing one.
+- An email that cannot go says why: `StepSend` has a `reason`. Upgrading an app: step D61 of `docs/upgrade/from-v0.1.0.md`.
+
+### Added: a marketing email has a link to unsubscribe
+
+- Every email of a campaign, and every single marketing email, carries a link of its own to unsubscribe: in the text, in the HTML, and in the headers `List-Unsubscribe` and `List-Unsubscribe-Post`, which mail programs show as a button (RFC 8058). `{{unsubscribe_url}}` in a template says where it stands; otherwise it is added at the end.
+- `samen_unsubscribe_routes MyApp.Marketing` mounts the page. It needs no sign-in: the link is signed. Opening it asks and changes nothing; the button, or the mail program's request, sets the subscriber to unsubscribed, records the withdrawal in the consent ledger and adds an entry to the suppression list, all or nothing. The page never says who the person is.
+- An email that cannot have the link does not leave: a campaign stops with the reason when the page, its address or a provider that carries headers is missing. Adapters say so with the capability `:headers`; `samen_postmark`, `samen_resend` and `samen_ses` have it.
+- Upgrading an app: step D60 of `docs/upgrade/from-v0.1.0.md`.
+
+### Changed: a template that is switched off is not sent, and a template's sender is used
+
+- A campaign with a template that is switched off is refused at the start. Switched off while a campaign is being sent, it stops the campaign at its next step; what is queued stays, and the campaign goes on after the template is on again.
+- `from_name` and `from_address` of a template are the sender of its emails when the address is the mail provider's own or is listed for the organization in `config :samen_core, Samen.Delivery.Senders`. With any other address nothing is sent and the campaign says why.
+- The Resend and SES adapters send the HTML of an email beside its text. A send without a subject or a text body is `{:error, :no_content}`, as with Postmark: no recipient is looked up and nothing is mailed.
+
+### Changed: a single marketing email is sent like one of a campaign
+
+- `Samen.Scopes.Marketing.SendWorker` takes the row before it calls the provider (`Samen.Delivery.Claim`), reads the lists and the consent again at that moment, and sends an email at most once. A refused or failed email has its reason on the row and is not tried again; one without a configured provider is blocked and goes when there is one.
+- `Samen.Web.Marketing.Reads.enqueue_send/3` writes the row and its job in one transaction, and answers `{:error, :not_queued}` without either when the job cannot be written.
 
 ### Added: a rehearsal of the upgrade
 
@@ -96,6 +125,12 @@ All notable changes to Samen are recorded here. The format follows
 - The owner of a calendar event is the person who writes or an active member of the organisation.
 - What an app does: step D56 of `docs/upgrade/from-v0.1.0.md`.
 
+- `scripts/sabotage.sh` goes on after a patch whose suite passes, whose named test does not flip or whose build is refused, once the tree
+  is restored byte-exact. It ends as FAILED with one line that names all of them; `scripts/sabotage-lanes.sh` and the digest of `scripts/ci`
+  show that line too. A failed patch counts as processed, not as passed. A patch that does not apply, or a tree that is not restored, ends
+  the run at once.
+
+
 ### Added: a page to edit a workflow, step by step
 
 - `samen_automation_routes` also serves `/automation/new` and `/automation/edit/:id` (ADR-061 §6). The page shows when a workflow starts, its conditions, and one card for each step: actions, a condition, a wait, or a decision by a role or a named member, with a second person and a time limit. Each card says where the workflow goes next. A workflow stored as a list of actions opens as one step. The list at `/automation` links to it.
@@ -144,6 +179,8 @@ All notable changes to Samen are recorded here. The format follows
   is restored byte-exact. It ends as FAILED with one line that names all of them; `scripts/sabotage-lanes.sh` and the digest of `scripts/ci`
   show that line too. A failed patch counts as processed, not as passed. A patch that does not apply, or a tree that is not restored, ends
   the run at once.
+
+
 
 ### Added: a campaign is sent in the background
 
