@@ -404,8 +404,9 @@ try do
 
   app_files = fn -> for f <- Path.wildcard(Path.join(app_dir, "{lib,priv,test}/**/*.{ex,exs}")), into: %{}, do: {f, File.read!(f)} end
 
-  client_abbrev = Samen.Gen.ProbeAbbrev.next_clear_abbrev("qca", Map.keys(Samen.AbbrevRegistry.load()))
-  bill_abbrev = Samen.Gen.ProbeAbbrev.next_clear_abbrev("qcb", [client_abbrev | Map.keys(Samen.AbbrevRegistry.load())])
+  taken = Map.keys(Samen.AbbrevRegistry.load()) ++ Samen.Abbrev.Framework.closed()
+  client_abbrev = Samen.Gen.ProbeAbbrev.next_clear_abbrev("xca", taken)
+  bill_abbrev = Samen.Gen.ProbeAbbrev.next_clear_abbrev("xcb", [client_abbrev | taken])
 
   run!.(
     ~w(samen.gen.resource Client name:string:required --scope Crm --live --abbrev) ++ [client_abbrev, "--description", "A company that is sent bills."],

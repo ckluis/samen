@@ -1,0 +1,19 @@
+# SABOTAGE: the generator checks the registry only, and fails after it began to write
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_framework_test.exs
+# MUST_FAIL: an app whose --prefix or --abbrev gives a name of the framework is refused before anything is written
+diff --git a/samen_core/lib/samen/gen/app.ex b/samen_core/lib/samen/gen/app.ex
+index 5d9e9443..a3f0cd0a 100644
+--- a/samen_core/lib/samen/gen/app.ex
++++ b/samen_core/lib/samen/gen/app.ex
+@@ -429,7 +429,7 @@ defmodule Samen.Gen.App do
+     for {abbrev, owner} <- pairs do
+       case Map.get(registry, abbrev) do
+         nil ->
+-          if reason = Samen.Abbrev.Framework.refusal(abbrev, owner), do: raise(ArgumentError, "the app's abbrevs come from --prefix and --abbrev: #{reason}")
++          if reason = Samen.Abbrev.Framework.refusal(abbrev, owner, carried_over: true) && nil, do: raise(ArgumentError, "the app's abbrevs come from --prefix and --abbrev: #{reason}")
+ 
+         ^owner -> :ok
+         other ->

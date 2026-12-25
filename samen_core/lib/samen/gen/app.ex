@@ -428,7 +428,9 @@ defmodule Samen.Gen.App do
 
     for {abbrev, owner} <- pairs do
       case Map.get(registry, abbrev) do
-        nil -> :ok
+        nil ->
+          if reason = Samen.Abbrev.Framework.refusal(abbrev, owner), do: raise(ArgumentError, "the app's abbrevs come from --prefix and --abbrev: #{reason}")
+
         ^owner -> :ok
         other ->
           raise ArgumentError, collision_message(s, abbrev, other, source)

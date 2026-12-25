@@ -154,3 +154,4 @@ samen_core/lib/samen/delivery/senders.ex	samen_core	test/delivery/senders_test.e
 samen_core/lib/samen/marketing/email.ex	samen_core	test/marketing/email_test.exs test/marketing/campaign_run_test.exs
 samen_core/lib/samen/marketing/unsubscribe.ex	samen_core	test/marketing/unsubscribe_test.exs
 samen_core/lib/samen/scopes/marketing/send_worker.ex	samen_core	test/marketing/send_worker_test.exs
+samen_core/lib/samen/abbrev/framework.ex	samen_core	test/abbrev_framework_test.exs

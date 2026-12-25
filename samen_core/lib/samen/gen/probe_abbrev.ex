@@ -173,7 +173,7 @@ defmodule Samen.Gen.ProbeAbbrev do
 
   Returns `%{module: ..., prefix: ..., abbrev: ...}` (plus `:resource_abbrev` when
   `extra_resource?: true`). The returned identity is GUARANTEED to make
-  `App.validate_against!/2` pass against `registry`: the whole derived reserved set is clear
+  `App.validate_against!/2` pass against `registry`: the whole derived reserved set is clear of it and of the framework's names
   and internally distinct, and any extra `resource_abbrev` is clear of the registry, the
   family AND the app abbrev.
   """
@@ -187,7 +187,7 @@ defmodule Samen.Gen.ProbeAbbrev do
       when is_binary(base) and is_map(registry) and is_integer(seed) do
     extra_resource? = Keyword.get(opts, :extra_resource?, false)
 
-    registry_keys = MapSet.new(Map.keys(registry))
+    registry_keys = MapSet.new(Map.keys(registry) ++ Samen.Abbrev.Framework.closed())
 
     # 1. A prefix whose derived family (billing + aggregate + primitives + operator) is
     #    registry-clear AND internally distinct. Searched over the WHOLE 2-letter space
