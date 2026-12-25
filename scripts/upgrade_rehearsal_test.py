@@ -15,6 +15,7 @@ import time
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "upgrade_rehearsal"))
+import books  # noqa: E402
 import first  # noqa: E402
 import flow  # noqa: E402
 import lib  # noqa: E402
@@ -29,12 +30,12 @@ def refuses(fn, needle=""):
 
 
 def steps():
-    guide, done = lib.the_guide(), first.ORDER + first.LATER + flow.DONE
+    guide, done = lib.the_guide(), first.ORDER + first.ONE_SET + first.LATER + flow.DONE
     assert len(lib.headings(guide)) > 70, "the steps of the guide were not found"
     missing, unknown = lib.uncovered(guide, done, first.NOT_HERE)
     assert not missing, "the guide has steps that the rehearsal neither does nor names with a reason: %s" % missing
     assert not unknown, "the rehearsal names steps that the guide does not have: %s" % unknown
-    assert all(callable(getattr(first.Steps, s, None)) for s in first.ORDER + first.LATER), "a step without its function"
+    assert all(callable(getattr(first.Steps, s, None)) for s in first.ORDER + first.ONE_SET + first.LATER), "a step without its function"
     assert all(len(reason.split()) > 2 for reason in first.NOT_HERE.values()), "a step is left out without a reason"
     more = guide.replace("\n### D40. ", "\n### D39. A step nobody rehearsed\n\n### D40. ", 1)
     assert lib.uncovered(more, done, first.NOT_HERE) == (["D39"], []), "a new step was not noticed"
@@ -45,8 +46,8 @@ def order():
     """The rehearsal does the steps in the guide's order; B27 stands before B13, as the guide says."""
     place = {s: i for i, s in enumerate(lib.headings(lib.the_guide()))}
     place["B27"] = place["B13"] - 0.5
-    seen = [place[s] for s in first.ORDER]
-    assert seen == sorted(seen), "out of the guide's order: %s" % [s for s, a, b in zip(first.ORDER[1:], seen, seen[1:]) if a > b]
+    seen = [place[s] for s in first.ORDER + first.ONE_SET]
+    assert seen == sorted(seen), "out of the guide's order: %s" % [s for s, a, b in zip((first.ORDER + first.ONE_SET)[1:], seen, seen[1:]) if a > b]
 
 
 def day():
@@ -93,6 +94,21 @@ def dry_run():
     assert lib.confirmed(line, "kms_export") is None, "the line of another command was taken"
     assert lib.confirmed("already bound; nothing was changed", "kms_bind") is None
     assert lib.confirmed('kms_bind([])', "kms_bind") is None, "a dry run was taken for its result"
+
+
+def one_set():
+    """What the day of steps D80 to D83 decides by: the rows of two sets in one, the number of a dry run, and what a person reads on a page."""
+    sets = [{"plan": "abp", "price": "abr"}, {"plan": "acp", "price": "acr"}]
+    before = {"abp_plan": 2, "abr_price": 0, "acp_plan": 1, "acr_price": 4, "abx_other": 7}
+    want = books.joined(before, sets)
+    assert want == {"abp_plan": 3, "abr_price": 4, "abx_other": 7} and len(before) == 5
+    assert lib.lost(want, {**want, "abp_plan": 2}) == {"abp_plan": (3, 2)}, "a row of the operator that was not copied went unnoticed"
+    assert books.to_move("1 to move; nothing was changed. To move them, add --apply --count 1") == "1"
+    assert books.to_move("2 to move; nothing was changed. To move them, add --apply --count 3") is None, "two numbers that differ were taken"
+    assert books.to_move("no subscription to move") is None
+    assert books.words("<head><title>x</title></head><p>MRR <b>$49</b>&nbsp;a&amp;b</p><script>var t = 'p'</script>") == "MRR $49 a&b"
+    assert books.words("<p>MRR $49</p>") != books.words("<p>MRR $50</p>"), "two pages that say different things read the same"
+    assert books.abbrevs('abbrevs: %{\n plan: "abp",\n price: "abr"}') == sets[0]
 
 
 def edits():
@@ -218,7 +234,7 @@ def verdict():
     assert refuses(lambda: lib.archive("0" * 40, "/nonexistent"), "is not in this clone")
 
 
-CASES = {f.__name__: f for f in (steps, order, day, statements, rows, chain, dry_run, edits, browser, visitor, release, verdict)}
+CASES = {f.__name__: f for f in (steps, order, day, statements, rows, chain, dry_run, one_set, edits, browser, visitor, release, verdict)}
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--list"]:

@@ -32,6 +32,14 @@ All notable changes to Samen are recorded here. The format follows
 - The health panel of a CRM page finds the framework's Billing and Support in an app that has no module of its own for them.
 - An app generated earlier does not change.
 
+### Added: what the scopes of API keys open is listed
+
+- `mix samen.api_keys.reach`, and `Samen.Scope.ApiKeyReach.command/1` on a release, list the live API keys whose scopes name the second former domain of Billing or Support, or nothing the app publishes, with
+  what each scope opens. A key is named by its id and its organisation. Nothing is changed: every key keeps its scopes.
+- `mix samen.gen.api_key_digest_unique` and `mix samen.gen.csat_token_digest_unique` leave out the tables of the framework's Identity and Support, whose schema has the unique index, and say there is nothing to do when no other is left.
+- The rehearsal of the upgrade guide makes Billing and Support one in both of its apps, on a day of its own, with the way back and forward again.
+- **Upgrade:** step D83 of the upgrade guide, after step D82.
+
 ### Added: Support as a domain of the framework, and once in an app
 
 - `Samen.Scopes.Support` is a suite (ADR-058): an app lists it in the place of its own mount and keeps its tables, their names and their rows. Version 5 of the framework's schema takes them over.

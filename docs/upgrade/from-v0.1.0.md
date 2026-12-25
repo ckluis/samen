@@ -81,6 +81,7 @@ steps, in order:
 - **D80** What an organisation pays you stands in your own book — The agent wires the checkout, changes the app's access checks and adds the release function; the person stops the app, reads the dry run on the production database and runs it with `--apply`.
 - **D81** Billing and Support in the framework, once — The agent changes the config, the code and the raw SQL that names the operator's tables, and writes the migration; the person decides whether the app does this step, and applies the migration in step D82.
 - **D82** The day Billing and Support become one — The person runs the read-only dry run against the production database, settles what it lists, stops the app, takes a backup, applies the migration and starts the new release.
+- **D83** What the scopes of API keys open — The person runs this read-only command against the production database after step D82, and decides which clients get a new key.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -2523,7 +2524,7 @@ Why: a new app gets fixes of these parts with a release. If skipped: nothing cha
    | 3 | stop the release before | A9 | down |
    | 4 | backup of the database | C | down |
    | 5 | the final copy of the key directory into its durable place, with owner and modes | A9 | down |
-   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53, D82 | down |
+   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53 | down |
    | 7 | `kms_bind`: the dry run, then the line it prints | B24 | down |
    | 8 | the `UPDATE` of a field that moved to another vault; the subscriptions that move to your own book | D26, D80 | down |
    | 9 | start the new release; `/readyz` answers 200 | | up again |
@@ -2531,6 +2532,7 @@ Why: a new app gets fixes of these parts with a release. If skipped: nothing cha
    | 11 | read an old protected value; the overdue timers; the names in plain labels; the stored workflows | A9, D51, D47, D54 | up |
 
    What decides its length is lines 4 to 6: they grow with the database and the number of keys. Everything else is a few seconds.
+   An app that also makes Billing and Support one has a second day for it, step D82, with a release of its own.
 4. **What needs the site down, and what does not.** The final copy of the key directory (A9), the migrations of group C that rename or remove a column the
    release before reads (C2, C3), moving to the managed key store or back (D42, D43), moving subscriptions to your own book (D80), and making Billing and Support one (D82). Nothing else does: the migrations of D32, D33, D34, D46, D52 and D53
    run beside the release before, and nobody is signed out. An app that has done group C already takes D30 to D70 in this order, with no
@@ -3614,7 +3616,8 @@ Why: a fix of Billing or Support then reaches the app with the release, and a re
 
 **When this applies.** You did step D81. The migration of its point 8, when your app has one, is in production already.
 
-1. While the site is up, run from the new release against the production database: `mix samen.schema.status`. It changes nothing, says for each table how many rows move and what of your
+1. While the site is up, run from the new release against the production database: `mix samen.schema.status`, or without Mix
+   `bin/<app> eval 'Ecto.Migrator.with_repo(<App>.Repo, fn repo -> Samen.Schema.Status.dry_run(repo) |> Samen.Schema.Status.format() |> Enum.each(&IO.puts/1) end)'`. It changes nothing, says for each table how many rows move and what of your
    own goes with it, and exits with an error when the migration would refuse:
    - *a row of another organisation in the operator's set*: it belongs to the organisations' set, or to nobody. Decide for each, with a backup.
    - *a row of the operator organisation in the organisations' set*: somebody entered it on that organisation's own billing page. Remove it, or give it to the organisation it is of.
@@ -3626,7 +3629,7 @@ Why: a fix of Billing or Support then reaches the app with the release, and a re
    beside half a million customers of organisations took 24 seconds on a development machine; an ordinary operator's book takes less than a second.
 5. Start the new release.
 
-**The way back.** Stop the new release, run `mix ecto.rollback` from it, and start the release before. The operator's tables are there again, with every row of the operator organisation,
+**The way back.** Stop the new release, run `mix ecto.rollback` from it, or without Mix `bin/<app> eval 'Ecto.Migrator.with_repo(<App>.Repo, &Ecto.Migrator.run(&1, :down, step: 1))'`, and start the release before. The operator's tables are there again, with every row of the operator organisation,
 those written since included. This took 18 seconds for the million rows. A tag that somebody put on a ticket of your desk after the day is filed under the organisations' key, `support.ticket`: the row stays, and the
 release before does not show it.
 
@@ -3635,6 +3638,28 @@ Find it: `rg -n 'merged_from' config`
 **Check.** The operator console shows the same number of paying accounts, the same revenue and the same number of open tickets as before the day.
 
 If skipped: a release with step D81 in it does not start on a database without the migration, and says so.
+
+### D83. What the scopes of API keys open
+
+**Operator step.** The person runs this read-only command against the production database after step D82, and decides which clients get a new key.
+
+**When this applies.** You did step D82, and your app gives API keys to clients (`<app>/lib/<app>_web/api/key_auth_plug.ex` is there).
+
+A scope names a domain in small letters, `billing` or `operator`, or one resource of it, `billing.customer`. A suite you had once keeps the name of your former domain. Billing and Support, where you had them
+twice, go by the name of the organisations' domain, `billing` and `support`. A key that says `operator` keeps its scope, and opens what is published under `operator` still: the framework's
+Identity, when it came from that module and your API publishes it, and the resources your own module has there.
+
+1. Run `mix samen.api_keys.reach`, or `bin/<app> eval 'Samen.Scope.ApiKeyReach.command(<App>.Repo)'`. It lists each live key with a scope that names the second of two former domains, or that opens nothing, by its
+   id and its organisation, and says for every scope what it opens now. It changes nothing.
+2. For a client that needs something else, make a new key with the scope it needs on the organisation's API-key page, give it to the client, and revoke the old one. A key that opens nothing can be revoked.
+
+Billing and Support have no routes in the API of a generated app, so in most apps the list is about keys that opened nothing there before either.
+
+Find it: `rg -n 'json_api|AshJsonApi' lib`
+
+**Check.** The command says `Nothing to do`, or you know the client of every key it lists.
+
+If skipped: nothing changes. A client whose key opens nothing gets the answer it got before.
 
 ### D85. Your app keeps its abbrevs in a file of its own
 
@@ -3890,11 +3915,17 @@ This is what was run, stated as fact.
 `upgrade_rehearsal_second`). Both run as packaged production releases against a Postgres with TLS.
 
 - *An app of v0.1.0*, generated at the tag with `--web --api --deploy`, with rows in every table. Done in it: A2 to A9, B1 to B4, B7 to B9, B12, B13, B16,
-  B18 to B25, B27, C1, C2, C4 to C9, C11, C12, D1, D3, D5, D7, D8, D12, D18, D22 to D26, D28, D30, D33, D34, D36, D40, D42, D43 and D70. Then: the gate of the upgraded app (G2), the old API key, the owner of
+  B18 to B25, B27, C1, C2, C4 to C9, C11, C12, D1, D3, D5, D7, D8, D12, D18, D22 to D26, D28, D30, D33, D34, D36, D40, D42, D43, D70, and in a release of its own D80 to D83. Then: the gate of the upgraded app (G2), the old API key, the owner of
   before signs in, reveal, export and erase through the pages, the audit chain, the release before on the migrated database, the way back from the backup
   with the current keys, forward again, and the managed key store in both directions.
 - *An app of 2026-12-23*, with passwords, sessions, API keys and stored workflows. Done in it: D28, D30, D33, D34, D40, D45, D50 to D55 and D70, while a visitor asked for a page all
-  the time and always got it. Then the workflows of before ran on both releases, before and after they were converted, and through a way back and forward.
+  the time and always got it. Then the workflows of before ran on both releases, before and after they were converted, and through a way back and forward. After that D80 to D83, with
+  the site down.
+
+On that second day both apps have rows of billing and of the desk for the operator organisation, and one subscription an organisation pays for that stands in both books. The dry run refuses that subscription, a row of
+an organisation in the operator's set, and a row of the operator in the organisations' set; each passes once it is settled. The operator's accounts, revenue, billing and desk read the same before the merge, after it,
+on the release before after the way back, and after going forward again. An organisation's billing page shows its own customer only. A customer that moved is revealed with a grant, exported and
+erased, and stays erased on the way back. The key whose scope names the operator's domain is listed and not changed.
 
 The rehearsal names each step of groups A to D that it leaves out, with the reason (`NOT_HERE` in `scripts/upgrade_rehearsal/first.py`). What it does not
 show: a hosting platform, a mounted volume, a real mail provider, an identity provider, a database with much data, and an app with pages, sidebars or modules of
@@ -4019,8 +4050,11 @@ D63 (datasets for evals) comes from the build: `samen_core/test/ai/eval_test.exs
 
 D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries are empty now, so step 2 removed the three files. The rehearsal compiles both apps with it.
 
-D80 (what an organisation pays you) comes from the build, not from the upgrade test: `samen_web/test/samen/billing/platform_rows_test.exs` stores
+D80 (what an organisation pays you): the rehearsal moves a subscription that is in both books. The other cases come from the build: `samen_web/test/samen/billing/platform_rows_test.exs` stores
 subscriptions the way `AshCheckoutMirror` does and moves them.
+
+D81 to D83 (Billing and Support once): driftwood and pawchart did D81 and D82, and the rehearsal does D80 to D83 for both of its apps. A foreign key, a custom field and a column of an app's own on these tables come from the
+build: `samen_core/test/schema/`.
 
 D85 (the app's own registry) is what demo, driftwood and pawchart did, and the rehearsal does it for both of its apps.
 
