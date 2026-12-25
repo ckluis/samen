@@ -1,0 +1,19 @@
+# SABOTAGE: The step adds the column of the link and leaves it out of the catalog
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/billing_move_test.exs
+# MUST_FAIL: is catalogued like every other column, and after the way back it is not
+diff --git a/samen_core/lib/samen/schema/account_link.ex b/samen_core/lib/samen/schema/account_link.ex
+index 99ff27aa..9bda5a6b 100644
+--- a/samen_core/lib/samen/schema/account_link.ex
++++ b/samen_core/lib/samen/schema/account_link.ex
+@@ -49,7 +49,7 @@ defmodule Samen.Schema.AccountLink do
+     end
+ 
+     q(ctx, "CREATE INDEX #{table}_account_org_id_idx ON #{table} (#{prefix}_org_id, #{column(suite)}) WHERE #{column(suite)} IS NOT NULL")
+-    Samen.Migration.__catalog_sync__(ctx.caller, Names.resource_module(suite, :customer), only: [:account_org_id])
++    Samen.Migration.__catalog_sync__(ctx.caller, Names.resource_module(suite, :customer), only: [])
+     :ok
+   end
+ 

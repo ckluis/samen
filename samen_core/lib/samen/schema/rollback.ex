@@ -1,18 +1,17 @@
 defmodule Samen.Schema.Rollback do
-  @moduledoc """
-  What a step's `down/1` may destroy (ADR-055 §5). `Samen.Schema.Version` records, per table group, whether the component
-  CREATED it or ADOPTED it from the host's own migrations.
-
-    * a group recorded `adopted`, or not recorded at all, is never dropped (a missing record is read as the safe answer);
-    * a created group is dropped when its tables are empty (each table is locked exclusively while it is checked, and
-      row-level security is off for the check, so rows a policy would hide are counted or the check fails);
-    * a created group with rows is dropped only when `SAMEN_SCHEMA_ALLOW_DATA_LOSS=1` is set in the environment of the
-      process running the rollback, and the tables dropped with rows are logged. Never a migration option: a file in the
-      repository is not a decision made at the moment of the rollback;
-    * a non-empty `aud_chain` is never dropped, consent or not: its history is the evidence, so restore a backup instead.
-
-  Refusals raise `Samen.Schema.RollbackRefused` before anything is queued, so nothing is changed.
-  """
+  @moduledoc false
+  # What a step's `down/1` may destroy (ADR-055 §5). `Samen.Schema.Version` records, per table group, whether the component
+  # CREATED it or ADOPTED it from the host's own migrations.
+  #
+  #   * a group recorded `adopted`, or not recorded at all, is never dropped (a missing record is read as the safe answer);
+  #   * a created group is dropped when its tables are empty (each table is locked exclusively while it is checked, and
+  #     row-level security is off for the check, so rows a policy would hide are counted or the check fails);
+  #   * a created group with rows is dropped only when `SAMEN_SCHEMA_ALLOW_DATA_LOSS=1` is set in the environment of the
+  #     process running the rollback, and the tables dropped with rows are logged. Never a migration option: a file in the
+  #     repository is not a decision made at the moment of the rollback;
+  #   * a non-empty `aud_chain` is never dropped, consent or not: its history is the evidence, so restore a backup instead.
+  #
+  # Refusals raise `Samen.Schema.RollbackRefused` before anything is queued, so nothing is changed.
 
   require Logger
 

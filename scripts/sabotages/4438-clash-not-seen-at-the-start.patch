@@ -1,0 +1,19 @@
+# SABOTAGE: a suite listed after the framework was compiled shares an abbrev with the app.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_own_file_test.exs
+# MUST_FAIL: a suite that was listed after the framework was compiled is refused by the check at the start
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index 2d65d007..6d07ed5b 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -434,7 +434,7 @@ defmodule Samen.Suite.Names do
+         "#{inspect(suite)}: #{difference}. Compile samen_core again with this config (`mix deps.compile samen_core --force`)."
+       end
+ 
+-    changed ++ clashes(suite, compiled)
++    changed ++ Enum.take(clashes(suite, compiled), 0)
+   rescue
+     e in ArgumentError -> [Exception.message(e)]
+   end

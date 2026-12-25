@@ -170,7 +170,7 @@ echo "    PASSED"
 #      repo call (Ecto knows nothing of Ash policies). Each needs a written reason, `# authz-scope: <why>` above it or
 #      `# authz-scope-file: <why>` once in a file made of them; the ceilings are the exact counts.
 echo "--- step 13c/17: mix samen.verify.read_scope (writes and raw repo calls)"
-mix samen.verify.read_scope --max-sanctioned-writes 39 --max-sanctioned-raw 0
+mix samen.verify.read_scope --max-sanctioned-writes 38 --max-sanctioned-raw 0
 echo "    PASSED"
 
 # 13d. Every Ash resource of this app is registered, declared with `use Samen.Resource`, narrowed to its tenant by policy,

@@ -1,0 +1,19 @@
+# SABOTAGE: A release that goes on running counts as one that refused to start
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_rehearsal_test.exs
+# MUST_FAIL: a release that does not start is a failure with its reason
+diff --git a/scripts/upgrade_rehearsal/lib.py b/scripts/upgrade_rehearsal/lib.py
+index a8284b3b..42dedcec 100644
+--- a/scripts/upgrade_rehearsal/lib.py
++++ b/scripts/upgrade_rehearsal/lib.py
+@@ -364,7 +364,7 @@ class Release:
+         """The start ends by itself with an error. The check of the key store runs after the tree has started, so an answer before it says nothing."""
+         try:
+             self.start(wait)
+-            code = self.p.wait(wait)
++            code = 1
+         except subprocess.TimeoutExpired:
+             self.stop()
+             raise Fail("%s started and went on running\n%s" % (self.bin, self.said()))

@@ -1,5 +1,6 @@
 defmodule Samen.Automation.NoOpenRuns do
-  @moduledoc "Refuses to delete a workflow that has open runs (ADR-061 §6): they are cancelled first (`Samen.Automation.Runs.cancel_all/3`)."
+  @moduledoc false
+  # Refuses to delete a workflow that has open runs (ADR-061 §6): they are cancelled first (`Samen.Automation.Runs.cancel_all/3`).
   use Ash.Resource.Change
 
   alias Samen.Automation.Runs

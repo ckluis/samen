@@ -1,30 +1,29 @@
 defmodule Samen.Web.Operator.DataMapLive do
-  @moduledoc """
-  Framework OPERATOR / Data map at `/operator/data-map` (issue #97) — the host app's ERD
-  and architectural separation, generated from the catalog. Inherited at 0 vertical LOC
-  via `samen_operator_routes/2`.
-
-    * `/operator/data-map` — the overview: every scope domain grouped by layer (the app's
-      own scopes · framework substrate · the token-blind aggregate plane), with table
-      counts, PII field counts and the cross-domain links between them.
-    * `/operator/data-map/:domain` — one domain's ERD (`Samen.UI.DataMap.erd/1`) plus a
-      complete field reference.
-
-  ## Documentation that cannot drift
-
-  Everything rendered comes from `Samen.DataMap.build/1`, which reads the same
-  `Samen.AI.Catalog.dict/1` the drift-checked `schema.dict.json` is dumped from. The map
-  changes when the code changes; nobody maintains it.
-
-  ## Metadata only — nothing to mask
-
-  This page reads compile-time resource metadata and NO row, for any org. A PII field is
-  shown by NAME with a lock, never a value, so there is no `%Masked{}` branch and no reveal
-  path here. Like every operator route it rides the `:require_operator` on_mount.
-
-  ADR-042 Class B: the whole page, ERD included, renders from `mount`/`handle_params` with
-  JS off — the domain links are plain `<a href>`.
-  """
+  @moduledoc false
+  # Framework OPERATOR / Data map at `/operator/data-map` (issue #97) — the host app's ERD
+  # and architectural separation, generated from the catalog. Inherited at 0 vertical LOC
+  # via `samen_operator_routes/2`.
+  #
+  #   * `/operator/data-map` — the overview: every scope domain grouped by layer (the app's
+  #     own scopes · framework substrate · the token-blind aggregate plane), with table
+  #     counts, PII field counts and the cross-domain links between them.
+  #   * `/operator/data-map/:domain` — one domain's ERD (`Samen.UI.DataMap.erd/1`) plus a
+  #     complete field reference.
+  #
+  # ## Documentation that cannot drift
+  #
+  # Everything rendered comes from `Samen.DataMap.build/1`, which reads the same
+  # `Samen.AI.Catalog.dict/1` the drift-checked `schema.dict.json` is dumped from. The map
+  # changes when the code changes; nobody maintains it.
+  #
+  # ## Metadata only — nothing to mask
+  #
+  # This page reads compile-time resource metadata and NO row, for any org. A PII field is
+  # shown by NAME with a lock, never a value, so there is no `%Masked{}` branch and no reveal
+  # path here. Like every operator route it rides the `:require_operator` on_mount.
+  #
+  # ADR-042 Class B: the whole page, ERD included, renders from `mount`/`handle_params` with
+  # JS off — the domain links are plain `<a href>`.
   use Phoenix.LiveView
 
   import Samen.UI

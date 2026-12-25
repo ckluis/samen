@@ -101,7 +101,7 @@ defmodule Samen.Billing.DunningTest do
     )
   end
 
-  # Mirrors `Samen.Scopes.Billing.Entitlement`'s own predicate: granted &&
+  # Mirrors `Samen.Billing.Entitlements`'s own predicate: granted &&
   # (expires_at is nil OR expires_at is in the future).
   defp entitled?(row, now),
     do: row.granted == true and (is_nil(row.expires_at) or DateTime.compare(row.expires_at, now) == :gt)

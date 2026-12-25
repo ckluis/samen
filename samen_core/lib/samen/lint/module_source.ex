@@ -1,9 +1,8 @@
 defmodule Samen.Lint.ModuleSource do
-  @moduledoc """
-  The source of a compiled module, for checks that must see what a person wrote rather than what `use` generated: its
-  `def` clauses, its file's comment lines and its aliases. Used by `Samen.Lint.StubbedAdapters` and
-  `Samen.Lint.RouteGovernance`.
-  """
+  @moduledoc false
+  # The source of a compiled module, for checks that must see what a person wrote rather than what `use` generated: its
+  # `def` clauses, its file's comment lines and its aliases. Used by `Samen.Lint.StubbedAdapters` and
+  # `Samen.Lint.RouteGovernance`.
 
   @type clause :: %{name: atom(), args: [Macro.t()], body: Macro.t(), line: pos_integer()}
   @type t :: %{file: String.t(), lines: [String.t()], ast: Macro.t(), aliases: %{atom() => module()}}

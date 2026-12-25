@@ -118,6 +118,7 @@ defmodule Samen.Resource do
       Samen.Resource.verify_fragment_extensions!(base, __CALLER__)
     end
 
+    own_registry!(__CALLER__)
     validate_registry!(abbrev, __CALLER__)
 
     # E6 soft-delete adoption (ADR-040 §5.2/§5.9, ADR-037 §5.3, T36): `archivable:
@@ -143,6 +144,7 @@ defmodule Samen.Resource do
 
     quote do
       use Ash.Resource, unquote(ash_opts)
+      unquote(own_registry_resource())
 
       # First-class `samen do abbrev "..." end` section (F4). This is the source
       # of truth for the abbrev, introspectable via Samen.Info.abbrev/1. The
@@ -492,6 +494,30 @@ defmodule Samen.Resource do
           raise %CompileError{file: caller.file, line: caller.line, description: reason}
       end
     end
+  end
+
+  # An app without a registry of its own is told once in a build, and from version 1.0 of Samen on it is refused (ADR-062).
+  defp own_registry!(caller) do
+    app = if Code.ensure_loaded?(Mix.Project), do: Mix.Project.config()[:app]
+
+    case Samen.AbbrevRegistry.without_own_file(app) do
+      {:refuse, text} ->
+        raise %CompileError{file: caller.file, line: caller.line, description: text}
+
+      {:notice, text} ->
+        if :persistent_term.get({__MODULE__, :told}, false) == false do
+          :persistent_term.put({__MODULE__, :told}, true)
+          Mix.shell().info("notice: " <> text)
+        end
+
+      nil ->
+        :ok
+    end
+  end
+
+  # A row that goes or changes in the app's own file compiles the app's resources again, so the check above sees it.
+  defp own_registry_resource do
+    if path = Samen.AbbrevRegistry.app_path(), do: quote(do: @external_resource(unquote(path)))
   end
 
   # Caller-local abbrev validation with a friendly message. `nil` (no abbrev given)

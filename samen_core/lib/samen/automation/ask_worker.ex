@@ -1,11 +1,10 @@
 defmodule Samen.Automation.AskWorker do
-  @moduledoc """
-  The job that tells the people who can decide that a run waits for them (ADR-061 §6). The move that takes the run to its
-  `person` step puts it in the queue in the same transaction, so a run that waits is always announced and one that does not is not.
-  It holds ids only.
-
-  A run that has moved on by then is announced to nobody.
-  """
+  @moduledoc false
+  # The job that tells the people who can decide that a run waits for them (ADR-061 §6). The move that takes the run to its
+  # `person` step puts it in the queue in the same transaction, so a run that waits is always announced and one that does not is not.
+  # It holds ids only.
+  #
+  # A run that has moved on by then is announced to nobody.
   use Oban.Worker, queue: :automation_steps, max_attempts: 3
 
   alias Samen.Automation.{Notices, RunRecord}

@@ -23,9 +23,9 @@ defmodule Samen.AI.AgentInstallTest do
     Map.merge(%{ash_domains: [Samen.AI.Domain], host_domains: [Samen.AI.Domain], repos: [TestRepo]}, Map.new(overrides))
   end
 
-  test "the seven resources of the domain are the ones checked" do
+  test "the eight resources of the domain are the ones checked" do
     assert Enum.sort(Ash.Domain.Info.resources(Samen.AI.Domain)) == Enum.sort(Enum.map(Install.repo_keys(), &elem(&1, 0)))
-    assert length(Install.tables()) == 7
+    assert length(Install.tables()) == 8
   end
 
   test "an app's agents are its own modules that use Samen.AI.Agent" do

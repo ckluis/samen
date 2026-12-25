@@ -13,7 +13,8 @@ defmodule Samen.RepoKeyTest do
   defmodule OtherRepo do
   end
 
-  @part_keys ~w(tnt_record_repo samen_ai_support_reply_draft_repo samen_ai_prompt_repo samen_ai_model_call_repo samen_ai_agent_run_repo
+  @part_keys ~w(tnt_record_repo samen_ai_support_reply_draft_repo samen_ai_prompt_repo samen_ai_model_call_repo samen_ai_eval_dataset_repo
+                samen_ai_agent_run_repo
                 samen_ai_agent_turn_repo samen_ai_agent_kill_repo samen_ai_agent_fold_source_repo samen_replay_repo)a
   @runtime_keys ~w(vault_repo verify_repo reveal_grant_repo non_pii_repo impersonation_repo audit_chain_repo operator_suspension_repo
                    query_budget_ledger_repo aud_event_repo webhook_repo marketing_repo support_sla_breach_repo break_glass_anchor_repo)a

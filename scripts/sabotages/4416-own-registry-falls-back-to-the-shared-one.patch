@@ -1,0 +1,19 @@
+# SABOTAGE: a module of the app that its file does not know is looked up in the shared one.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_own_file_test.exs
+# MUST_FAIL: a resource without a row in it does not compile, and the message has the command
+diff --git a/samen_core/lib/samen/abbrev_registry.ex b/samen_core/lib/samen/abbrev_registry.ex
+index 76966c20..ff64e27f 100644
+--- a/samen_core/lib/samen/abbrev_registry.ex
++++ b/samen_core/lib/samen/abbrev_registry.ex
+@@ -493,7 +493,7 @@ defmodule Samen.AbbrevRegistry do
+     answer =
+       with {:error, reason} <- validate(registry, abbrev, owner) do
+         case Samen.Suite.Names.ownership(registry, Samen.Suite.Reserved.load(), abbrev, module) do
+-          :not_a_suite -> if own_file? and Samen.Abbrev.Framework.module?(owner), do: validate(load(shared_path()), abbrev, owner), else: {:error, reason}
++          :not_a_suite -> if own_file?, do: validate(load(shared_path()), abbrev, owner), else: {:error, reason}
+           answer -> answer
+         end
+       end

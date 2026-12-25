@@ -1,0 +1,19 @@
+# SABOTAGE: the extract writes a file that leaves a compiled resource out.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_own_file_test.exs
+# MUST_FAIL: a compiled resource without a row is refused
+diff --git a/samen_core/lib/samen/abbrev/extract.ex b/samen_core/lib/samen/abbrev/extract.ex
+index 2bad8434..333ef5a1 100644
+--- a/samen_core/lib/samen/abbrev/extract.ex
++++ b/samen_core/lib/samen/abbrev/extract.ex
+@@ -33,7 +33,7 @@ defmodule Samen.Abbrev.Extract do
+     problems =
+       for({abbrev, owner} <- Enum.sort(have), rows[abbrev] not in [nil, owner], do: "#{to} gives #{inspect(abbrev)} to #{owner}, and the registry to #{rows[abbrev]}") ++
+         for({abbrev, owner} <- Enum.sort(all), reason = kernel(abbrev, owner), do: reason) ++
+-        for({module, abbrev} <- Enum.sort(compiled), all[abbrev] != inspect(module), do: "#{inspect(module)} uses #{inspect(abbrev)}, and no row says so")
++        for({module, abbrev} <- Enum.sort(compiled), is_map_key(all, abbrev) and all[abbrev] != all[abbrev], do: "#{inspect(module)} uses #{inspect(abbrev)}, and no row says so")
+ 
+     if problems != [], do: raise(ArgumentError, Enum.join(problems, "\n"))
+     :ok = Allocator.write_own!(to, app, all)

@@ -1,0 +1,19 @@
+# SABOTAGE: a resource is not compiled again when the app's registry changes.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_own_file_test.exs
+# MUST_FAIL: two apps own the same abbrev, and one of a third app in the shared file
+diff --git a/samen_core/lib/samen/resource.ex b/samen_core/lib/samen/resource.ex
+index d2a01690..475a9ed6 100644
+--- a/samen_core/lib/samen/resource.ex
++++ b/samen_core/lib/samen/resource.ex
+@@ -144,7 +144,7 @@ defmodule Samen.Resource do
+ 
+     quote do
+       use Ash.Resource, unquote(ash_opts)
+-      unquote(own_registry_resource())
++      _ = unquote(own_registry_resource() && nil)
+ 
+       # First-class `samen do abbrev "..." end` section (F4). This is the source
+       # of truth for the abbrev, introspectable via Samen.Info.abbrev/1. The

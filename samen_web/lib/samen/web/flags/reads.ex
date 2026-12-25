@@ -1,32 +1,31 @@
 defmodule Samen.Web.Flags.Reads do
-  @moduledoc """
-  The framework FEATURE-FLAG read/write layer for the two-plane flag admin
-  (WS-B B6; ADR-020; design G6 §3.5). Flags are Tier-0, org-scoped, NON-PII config
-  rows (`pff`: name / enabled / rollout_pct / stage / target_rules / variants) —
-  this surface introduces NO PII path.
-
-  ## A3 read-bounding
-
-  The list reads through `flags_page/3` built on `Samen.Web.Reads.page!/3` (BOUNDED
-  BY CONSTRUCTION); every lookup read carries an explicit `limit(1)`.
-
-  ## A3 write side (sanctioned domain actions only; kernel-enforced)
-
-  Flag writes go through the blueprint's `:update` action, so the KERNEL runs the
-  whole guarantee stack on every mutation: `OrgScope` (same-org confinement),
-  `RoleAtLeast :admin` (config-row convention), and `Samen.FeatureFlags.NonPiiTargeting`
-  (RP-F3 — a targeting rule keyed on a PII-classified attribute is REFUSED at the
-  write boundary). This module adds NO policy of its own; the tenant-plane write path
-  uses `write_scope/2`, the same-org PLANE-PRESERVING role elevation established by
-  `Samen.Web.Billing.Reads.write_scope/2`.
-
-  ## Write-through cache invalidation (the kill-switch mechanism, design §3.3)
-
-  Every successful flag write calls `Samen.FeatureFlags.Cache.invalidate/1` for the
-  flag's name — the write-through hop that makes a kill-switch flip (`enabled →
-  false`) observable by the NEXT `evaluate/2` (bounded staleness = one hop; RP-F4
-  proves the invalidate is load-bearing).
-  """
+  @moduledoc false
+  # The framework FEATURE-FLAG read/write layer for the two-plane flag admin
+  # (WS-B B6; ADR-020; design G6 §3.5). Flags are Tier-0, org-scoped, NON-PII config
+  # rows (`pff`: name / enabled / rollout_pct / stage / target_rules / variants) —
+  # this surface introduces NO PII path.
+  #
+  # ## A3 read-bounding
+  #
+  # The list reads through `flags_page/3` built on `Samen.Web.Reads.page!/3` (BOUNDED
+  # BY CONSTRUCTION); every lookup read carries an explicit `limit(1)`.
+  #
+  # ## A3 write side (sanctioned domain actions only; kernel-enforced)
+  #
+  # Flag writes go through the blueprint's `:update` action, so the KERNEL runs the
+  # whole guarantee stack on every mutation: `OrgScope` (same-org confinement),
+  # `RoleAtLeast :admin` (config-row convention), and `Samen.FeatureFlags.NonPiiTargeting`
+  # (RP-F3 — a targeting rule keyed on a PII-classified attribute is REFUSED at the
+  # write boundary). This module adds NO policy of its own; the tenant-plane write path
+  # uses `write_scope/2`, the same-org PLANE-PRESERVING role elevation established by
+  # `Samen.Web.Billing.Reads.write_scope/2`.
+  #
+  # ## Write-through cache invalidation (the kill-switch mechanism, design §3.3)
+  #
+  # Every successful flag write calls `Samen.FeatureFlags.Cache.invalidate/1` for the
+  # flag's name — the write-through hop that makes a kill-switch flip (`enabled →
+  # false`) observable by the NEXT `evaluate/2` (bounded staleness = one hop; RP-F4
+  # proves the invalidate is load-bearing).
 
   require Ash.Query
 

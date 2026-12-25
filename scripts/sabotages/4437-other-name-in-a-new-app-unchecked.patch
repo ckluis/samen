@@ -1,0 +1,19 @@
+# SABOTAGE: `prefixes:` without `adopted_from:` takes an abbrev of a wrong shape, or one twice.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/names_test.exs
+# MUST_FAIL: each other wrong map is refused with its reason
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index 22080c69..74796dfc 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -85,7 +85,7 @@ defmodule Samen.Suite.Names do
+         raise ArgumentError, "#{inspect(suite)}: `merged_from:` needs `adopted_from:`, the app's own module whose tables stay"
+ 
+       from == nil ->
+-        well_formed!(suite, defaults, Keyword.merge(defaults, prefixes))
++        well_formed!(suite, defaults, defaults)
+         %{adopted_from: nil, prefixes: Map.merge(Map.new(defaults), Map.new(prefixes))}
+ 
+       not is_atom(from) ->

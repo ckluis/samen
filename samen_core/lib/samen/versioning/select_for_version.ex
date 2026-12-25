@@ -1,33 +1,32 @@
 defmodule Samen.Versioning.SelectForVersion do
-  @moduledoc """
-  Loads a `versioned` resource's attributes onto the write result so ash_paper_trail can
-  build its version diff (ADR-040 §6) — the E7 glue for a samen write result.
-
-  ## Why this exists
-
-  ash_paper_trail's `CreateNewVersion` builds the diff from the action **result**,
-  dumping each tracked attribute via `Ash.Type.dump_to_embedded/2`. But a samen create/
-  update result does NOT eagerly materialize every attribute:
-
-    * vault-routed (🔒) attributes (`Samen.Type.VaultField`) are deliberately NOT selected
-      by default (masking-by-omission — a read never materializes a token unasked); and
-    * even `org_id` and other columns can come back as `%Ash.NotLoaded{}` on the write
-      result.
-
-  A `%Ash.NotLoaded{}` reaching `dump_to_embedded/2` fails (for a vault field it hits
-  `VaultField.dump_to_native/2`'s fail-closed `:error` clause) and aborts the whole write.
-
-  This change adds a **prepended** `after_action` hook (so it runs BEFORE
-  `CreateNewVersion`'s version build, which is also an `after_action`) that loads every
-  attribute onto `result`. Vault attributes load as `%Samen.Masked{}` — which
-  `dump_to_embedded/2` turns back into the bare `vt_*` token — so INV-1 holds by
-  construction: the diff records the token, never plaintext, for both `:changes_only` and
-  the full-row `:snapshot` reconstruction (§6.3(1)). Non-vault attributes load as their
-  values. Added only on `versioned` resources (via `resource.ex`).
-
-  A destroy that removes the row leaves nothing to load afterwards. Its attributes are read before the delete
-  (`Samen.Policy.StoredRow`), so the last version holds the record as it was.
-  """
+  @moduledoc false
+  # Loads a `versioned` resource's attributes onto the write result so ash_paper_trail can
+  # build its version diff (ADR-040 §6) — the E7 glue for a samen write result.
+  #
+  # ## Why this exists
+  #
+  # ash_paper_trail's `CreateNewVersion` builds the diff from the action **result**,
+  # dumping each tracked attribute via `Ash.Type.dump_to_embedded/2`. But a samen create/
+  # update result does NOT eagerly materialize every attribute:
+  #
+  #   * vault-routed (🔒) attributes (`Samen.Type.VaultField`) are deliberately NOT selected
+  #     by default (masking-by-omission — a read never materializes a token unasked); and
+  #   * even `org_id` and other columns can come back as `%Ash.NotLoaded{}` on the write
+  #     result.
+  #
+  # A `%Ash.NotLoaded{}` reaching `dump_to_embedded/2` fails (for a vault field it hits
+  # `VaultField.dump_to_native/2`'s fail-closed `:error` clause) and aborts the whole write.
+  #
+  # This change adds a **prepended** `after_action` hook (so it runs BEFORE
+  # `CreateNewVersion`'s version build, which is also an `after_action`) that loads every
+  # attribute onto `result`. Vault attributes load as `%Samen.Masked{}` — which
+  # `dump_to_embedded/2` turns back into the bare `vt_*` token — so INV-1 holds by
+  # construction: the diff records the token, never plaintext, for both `:changes_only` and
+  # the full-row `:snapshot` reconstruction (§6.3(1)). Non-vault attributes load as their
+  # values. Added only on `versioned` resources (via `resource.ex`).
+  #
+  # A destroy that removes the row leaves nothing to load afterwards. Its attributes are read before the delete
+  # (`Samen.Policy.StoredRow`), so the last version holds the record as it was.
   use Ash.Resource.Change
 
   alias Samen.Masked

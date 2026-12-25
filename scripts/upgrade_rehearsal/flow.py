@@ -7,7 +7,7 @@ import re
 import shutil
 import time
 
-from lib import (HERE, NO_LANE, PASSWORD, SCHEMA_STATUS, SECRET, App, Release, Visitor, Web, archive, chain_intact, check, lost, reserve, sh)
+from lib import (HERE, NO_LANE, PASSWORD, SCHEMA_STATUS, SECRET, App, Release, Visitor, Web, archive, chain_intact, check, lost, own_registry, reserve, sh)
 
 REV = "69778cf9cf97886beede39c26874a3ca2234fdce"
 APP, MODULE, PERSON, KEY = "loadbook", "Loadbook", "ada-c@example.test", "Bearer sk_rehearsal_c"
@@ -15,7 +15,7 @@ CONFIG, ROUTER = "config/config.exs", "lib/loadbook_web/router.ex"
 AUTOMATION = {"lwf": "Workflow", "lbm": "Reminder", "les": "Escalation", "lbn": "Run"}
 OURS = {"dwf": "lwf", "drm": "lbm", "des": "les", "dru": "lbn"}
 # the steps of the guide this leg does
-DONE = "D28 D30 D33 D34 D40 D50 D51 D52 D53 D54 D55 D70".split()
+DONE = "D28 D30 D33 D34 D40 D50 D51 D52 D53 D54 D55 D70 D85".split()
 
 SUITES = """
 config :samen_core, :repo, Loadbook.Repo
@@ -91,10 +91,10 @@ class Leg:
         check("the flat workflow runs before", self.fire(self.old, "manual") == "succeeded")
 
     def upgrade(self):
-        with open(self.w + "/old2/samen_core/priv/abbrev_registry.json", encoding="utf-8") as f:                                   # A4, D53
-            reserve(self.tree, APP, {**json.load(f)["hosts"][APP], "lbh": "Loadbook.Automation.Transition"})
         shutil.copytree(self.old_app.path, self.app.path, ignore=shutil.ignore_patterns("_build", "deps", ".git"))
         a = self.app
+        own_registry(self.tree, self.w + "/old2", a)                                                                               # D85
+        reserve(self.tree, APP, {"lbh": "Loadbook.Automation.Transition"}, app=a)                                                  # D53
         s = a.read(CONFIG)
         for key in "reveal_grant_repo non_pii_repo verify_repo tnt_record_repo query_budget_ledger_repo".split():                 # D30
             s = re.sub(r"config :samen_core, :%s, .*\n" % key, "", s)

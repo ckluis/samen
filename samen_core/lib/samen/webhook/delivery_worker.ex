@@ -1,98 +1,97 @@
 defmodule Samen.Webhook.DeliveryWorker do
-  @moduledoc """
-  Oban worker for durable outbound webhook delivery (doc §external-surface;
-  plan T3.13).
-
-  ## At-least-once delivery
-
-  `perform/1` receives the delivery job args and:
-
-    1. Loads the webhook endpoint row (URL + encrypted signing secret).
-    2. Reveals the signing secret through the vault chokepoint.
-    3. Signs the body (already serialized at enqueue time) via `Samen.Webhook.Signer`.
-    4. Posts to the endpoint URL over HTTP.
-    5. Returns `:ok` on HTTP 2xx, `{:error, reason}` otherwise (triggers Oban
-       retry with capped exponential backoff).
-
-  ## Capped exponential backoff + DLQ
-
-  Uses Oban's built-in backoff schedule: `max_attempts: 20` covers approximately
-  6 hours of exponential backoff (base 15s, `2^attempt - 1` seconds). After 20
-  attempts Oban moves the job to `:discarded` state — the Samen DLQ bucket.
-  Monitor `SELECT * FROM oban_jobs WHERE queue = 'webhooks_out' AND state = 'discarded'`.
-
-  ## Per-event idempotency keys
-
-  The job args include an `idempotency_key` (unique-per-event UUID). The Oban
-  `unique` option is set to `[fields: [:args], keys: [:idempotency_key], period: 86_400]`
-  (24-hour window). Redelivery of the same event (same idempotency_key) within 24
-  hours is a no-op (`:ok` from the conflicting insert, job not enqueued again).
-
-  > Note: Oban (2.23) requires `:keys` to be a list of ATOMS — `keys: [:idempotency_key]`.
-  > The atom keys are matched against the JSON-encoded args at enqueue time. (The
-  > Gate-3 housekeeping note suggested a string form, but Oban rejects strings at
-  > compile time, so the atom form is authoritative — the moduledoc now matches it.)
-
-  ## Payload allowlist
-
-  The payload is serialized to JSON at enqueue time by `Samen.Webhook.Payload.build/3`
-  + `Payload.encode/1`. The serialized body is stored in the job args as `"body"`.
-  The delivery worker NEVER re-fetches the record — it delivers the already-allowlisted
-  body verbatim. This ensures:
-
-    * The payload is frozen at delivery-time (no TOCTOU between enqueue and delivery).
-    * The delivery worker has NO access to PII beyond the already-masked `"••••"` strings
-      in the pre-serialized body.
-    * The signing secret is the ONLY PII the worker handles — and it handles it ONLY in
-      memory, never logging it.
-
-  ## Job args shape
-
-  The job args are opaque-ID/token/enum/number — the F2.1 token-only-args convention:
-
-      %{
-        "endpoint_id"      => "uuid-of-webhook-row",    # opaque ID
-        "idempotency_key"  => "uuid-per-event",          # opaque ID
-        "event_type"       => "invoice.created",         # enum / bounded string
-        "body"             => "{\"event\":\"invoice.created\",...}",  # pre-serialized JSON
-        "org_id"           => "uuid-of-org"              # opaque ID (scoping)
-      }
-
-  The `body` field is an opaque pre-serialized JSON string — it carries the masked
-  payload but NOT the signing secret, NOT decrypted PII, and NOT any storage name.
-  This satisfies the token-only-args invariant: the args hold references and bounded
-  data, never plaintext PII values.
-
-  ## SSRF / egress guard (issue #25)
-
-  The endpoint URL is a TENANT-SUPPLIED value: an org admin registers it on the
-  `webhook🔒` Tier-0 config row. Before #25 the worker POSTed it verbatim through a
-  redirect-following adapter, so any tenant that could register an endpoint could make
-  the platform issue signed POSTs to `169.254.169.254` (cloud instance metadata),
-  loopback, or RFC1918 — and a redirect let a benign-looking public URL pivot inward.
-
-  `perform/1` now runs `Samen.Egress.Guard.check/2` — the SAME guard the automation
-  `webhook` action uses — BEFORE `deliver/3`, and before the signing secret is even
-  revealed (a request we are going to refuse has no business decrypting a credential).
-  The guard is https-only outside `:dev`/`:test` and resolve-then-deny for
-  loopback/RFC1918/link-local/CGNAT and their IPv6 forms; an unresolvable host is
-  refused too.
-
-  A blocked URL is a `{:discard, reason}`, NOT an `{:error, reason}`: it is a permanent
-  configuration fault, not a transient network one. Discarding means the job is never
-  POSTed and never retried — 20 attempts against the metadata service would be the same
-  defect twenty times over. The reason string names the endpoint and the guard verdict so
-  the DLQ read (`state = 'discarded'`) says why.
-
-  Redirects are off in `Samen.Webhook.HttpAdapter.Httpc` as of #25, so a 3xx is a
-  delivery failure rather than a followed hop.
-
-  ## HTTP adapter injection
-
-  The HTTP client is injected via `:http_adapter` in job args (for tests) or via
-  `Application.get_env(:samen_core, :webhook_http_adapter)`. The default is
-  `Samen.Webhook.HttpAdapter.Httpc` (uses Erlang's built-in `httpc`).
-  """
+  @moduledoc false
+  # Oban worker for durable outbound webhook delivery (doc §external-surface;
+  # plan T3.13).
+  #
+  # ## At-least-once delivery
+  #
+  # `perform/1` receives the delivery job args and:
+  #
+  #   1. Loads the webhook endpoint row (URL + encrypted signing secret).
+  #   2. Reveals the signing secret through the vault chokepoint.
+  #   3. Signs the body (already serialized at enqueue time) via `Samen.Webhook.Signer`.
+  #   4. Posts to the endpoint URL over HTTP.
+  #   5. Returns `:ok` on HTTP 2xx, `{:error, reason}` otherwise (triggers Oban
+  #      retry with capped exponential backoff).
+  #
+  # ## Capped exponential backoff + DLQ
+  #
+  # Uses Oban's built-in backoff schedule: `max_attempts: 20` covers approximately
+  # 6 hours of exponential backoff (base 15s, `2^attempt - 1` seconds). After 20
+  # attempts Oban moves the job to `:discarded` state — the Samen DLQ bucket.
+  # Monitor `SELECT * FROM oban_jobs WHERE queue = 'webhooks_out' AND state = 'discarded'`.
+  #
+  # ## Per-event idempotency keys
+  #
+  # The job args include an `idempotency_key` (unique-per-event UUID). The Oban
+  # `unique` option is set to `[fields: [:args], keys: [:idempotency_key], period: 86_400]`
+  # (24-hour window). Redelivery of the same event (same idempotency_key) within 24
+  # hours is a no-op (`:ok` from the conflicting insert, job not enqueued again).
+  #
+  # > Note: Oban (2.23) requires `:keys` to be a list of ATOMS — `keys: [:idempotency_key]`.
+  # > The atom keys are matched against the JSON-encoded args at enqueue time. (The
+  # > Gate-3 housekeeping note suggested a string form, but Oban rejects strings at
+  # > compile time, so the atom form is authoritative — the moduledoc now matches it.)
+  #
+  # ## Payload allowlist
+  #
+  # The payload is serialized to JSON at enqueue time by `Samen.Webhook.Payload.build/3`
+  # + `Payload.encode/1`. The serialized body is stored in the job args as `"body"`.
+  # The delivery worker NEVER re-fetches the record — it delivers the already-allowlisted
+  # body verbatim. This ensures:
+  #
+  #   * The payload is frozen at delivery-time (no TOCTOU between enqueue and delivery).
+  #   * The delivery worker has NO access to PII beyond the already-masked `"••••"` strings
+  #     in the pre-serialized body.
+  #   * The signing secret is the ONLY PII the worker handles — and it handles it ONLY in
+  #     memory, never logging it.
+  #
+  # ## Job args shape
+  #
+  # The job args are opaque-ID/token/enum/number — the F2.1 token-only-args convention:
+  #
+  #     %{
+  #       "endpoint_id"      => "uuid-of-webhook-row",    # opaque ID
+  #       "idempotency_key"  => "uuid-per-event",          # opaque ID
+  #       "event_type"       => "invoice.created",         # enum / bounded string
+  #       "body"             => "{"event":"invoice.created",...}",  # pre-serialized JSON
+  #       "org_id"           => "uuid-of-org"              # opaque ID (scoping)
+  #     }
+  #
+  # The `body` field is an opaque pre-serialized JSON string — it carries the masked
+  # payload but NOT the signing secret, NOT decrypted PII, and NOT any storage name.
+  # This satisfies the token-only-args invariant: the args hold references and bounded
+  # data, never plaintext PII values.
+  #
+  # ## SSRF / egress guard (issue #25)
+  #
+  # The endpoint URL is a TENANT-SUPPLIED value: an org admin registers it on the
+  # `webhook🔒` Tier-0 config row. Before #25 the worker POSTed it verbatim through a
+  # redirect-following adapter, so any tenant that could register an endpoint could make
+  # the platform issue signed POSTs to `169.254.169.254` (cloud instance metadata),
+  # loopback, or RFC1918 — and a redirect let a benign-looking public URL pivot inward.
+  #
+  # `perform/1` now runs `Samen.Egress.Guard.check/2` — the SAME guard the automation
+  # `webhook` action uses — BEFORE `deliver/3`, and before the signing secret is even
+  # revealed (a request we are going to refuse has no business decrypting a credential).
+  # The guard is https-only outside `:dev`/`:test` and resolve-then-deny for
+  # loopback/RFC1918/link-local/CGNAT and their IPv6 forms; an unresolvable host is
+  # refused too.
+  #
+  # A blocked URL is a `{:discard, reason}`, NOT an `{:error, reason}`: it is a permanent
+  # configuration fault, not a transient network one. Discarding means the job is never
+  # POSTed and never retried — 20 attempts against the metadata service would be the same
+  # defect twenty times over. The reason string names the endpoint and the guard verdict so
+  # the DLQ read (`state = 'discarded'`) says why.
+  #
+  # Redirects are off in `Samen.Webhook.HttpAdapter.Httpc` as of #25, so a 3xx is a
+  # delivery failure rather than a followed hop.
+  #
+  # ## HTTP adapter injection
+  #
+  # The HTTP client is injected via `:http_adapter` in job args (for tests) or via
+  # `Application.get_env(:samen_core, :webhook_http_adapter)`. The default is
+  # `Samen.Webhook.HttpAdapter.Httpc` (uses Erlang's built-in `httpc`).
 
   use Oban.Worker,
     queue: :webhooks_out,

@@ -1,0 +1,19 @@
+# SABOTAGE: A view on the operator's table is met only when the table goes
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_merge_test.exs
+# MUST_FAIL: a column of the app has two types, or a view reads the operator's table
+diff --git a/samen_core/lib/samen/schema/suite_merge.ex b/samen_core/lib/samen/schema/suite_merge.ex
+index 3f1dfdfc..0997555d 100644
+--- a/samen_core/lib/samen/schema/suite_merge.ex
++++ b/samen_core/lib/samen/schema/suite_merge.ex
+@@ -190,7 +190,7 @@ defmodule Samen.Schema.SuiteMerge do
+         [Enum.map(pairs, & &1.from)]
+       )
+ 
+-    for [table, view] <- rows, do: difference(table, :reader, view, :absent, :present)
++    for [table, view] <- rows, view == nil, do: difference(table, :reader, view, :absent, :present)
+   end
+ 
+   defp columns(ctx, table) do

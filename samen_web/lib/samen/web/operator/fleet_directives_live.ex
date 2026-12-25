@@ -1,27 +1,26 @@
 defmodule Samen.Web.Operator.FleetDirectivesLive do
-  @moduledoc """
-  J4 — the fleet flag/announcement PUBLISH surface (`/operator/fleet/directives`,
-  ADR-044 §7, T84b). Publishing (`roles[:fleet] == :operator_admin`) writes a
-  `flt_directive` row via `Samen.Fleet.Registry.record_directive/3` (§4.1
-  storage — T82) under a `Samen.Fleet.AdminActor` (this LiveView is the
-  ALREADY-AUTHORIZED caller `AdminActor`'s moduledoc names). Every push is
-  audited per-app with the publishing identity (P10, T84a).
-
-  ## Drift disclosure (§7.4) — never a fake "applied"
-
-  Per product tile: `applied` (its reported `applied_fleet_revision` matches the
-  current published `fleet_revision`), `pending (published N, applied M)`, or
-  `unreachable` (§7.5 — a stale/unreachable row NEVER shows `applied`).
-
-  ## Precedence (§7.3, RP-J-8b — `Samen.Fleet.Directive.Precedence`)
-
-  This page PUBLISHES a directive; whether a given product's local flag ends up
-  ON is decided at the PRODUCT, by `Samen.Fleet.Directive.Precedence.decide/3`
-  (or the `merge_config/2` write helper a host's `:fleet_directive_applier`
-  wires) — the one-way OFF authority: any local off-state beats fleet, always.
-  This cockpit page cannot see (and does not claim) each product's local flag
-  state — it renders ONLY what it can honestly know: publish + ack/drift.
-  """
+  @moduledoc false
+  # J4 — the fleet flag/announcement PUBLISH surface (`/operator/fleet/directives`,
+  # ADR-044 §7, T84b). Publishing (`roles[:fleet] == :operator_admin`) writes a
+  # `flt_directive` row via `Samen.Fleet.Registry.record_directive/3` (§4.1
+  # storage — T82) under a `Samen.Fleet.AdminActor` (this LiveView is the
+  # ALREADY-AUTHORIZED caller `AdminActor`'s moduledoc names). Every push is
+  # audited per-app with the publishing identity (P10, T84a).
+  #
+  # ## Drift disclosure (§7.4) — never a fake "applied"
+  #
+  # Per product tile: `applied` (its reported `applied_fleet_revision` matches the
+  # current published `fleet_revision`), `pending (published N, applied M)`, or
+  # `unreachable` (§7.5 — a stale/unreachable row NEVER shows `applied`).
+  #
+  # ## Precedence (§7.3, RP-J-8b — `Samen.Fleet.Directive.Precedence`)
+  #
+  # This page PUBLISHES a directive; whether a given product's local flag ends up
+  # ON is decided at the PRODUCT, by `Samen.Fleet.Directive.Precedence.decide/3`
+  # (or the `merge_config/2` write helper a host's `:fleet_directive_applier`
+  # wires) — the one-way OFF authority: any local off-state beats fleet, always.
+  # This cockpit page cannot see (and does not claim) each product's local flag
+  # state — it renders ONLY what it can honestly know: publish + ack/drift.
   use Phoenix.LiveView
 
   import Samen.UI

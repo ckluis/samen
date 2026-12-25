@@ -1,0 +1,19 @@
+# SABOTAGE: A build that names another second set than the recorded one starts
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_merge_test.exs
+# MUST_FAIL: a build that names another second set than the database recorded is told so
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index 279ace53..655f4269 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -414,7 +414,7 @@ defmodule Samen.Suite.Names do
+ 
+   defp flat(%{"prefixes" => prefixes} = entry) do
+     merged = for {role, prefix} <- entry["merged_prefixes"] || %{}, into: %{}, do: {"merged " <> role, prefix}
+-    prefixes |> Map.merge(merged) |> Map.merge(Map.take(entry, ["adopted_from", "merged_from"]))
++    if(merged == [], do: %{}, else: prefixes) |> Map.merge(Map.take(entry, ["adopted_from"]))
+   end
+ 
+   defp list(roles), do: Enum.map_join(roles, ", ", &inspect/1)

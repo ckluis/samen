@@ -1,48 +1,47 @@
 defmodule Samen.NoPlaintextPii.Tiers.AuditRows do
-  @moduledoc """
-  CI-mode tier (b): **the projected audit-row surfaces expose only
-  pii_-token / bounded-ID / enum / timestamp columns — never a plaintext PII
-  column** (T1.8d clause (b); doc §runs oracle "aud_event … the token-only
-  invariant").
-
-  The projected surfaces that exist so far are the reveal-grant / erasure
-  lifecycle rows T1.6/T1.7 write:
-
-    * `rvl_reveal_audit`   — the append-only reveal-grant lifecycle log (G4).
-    * `rvg_reveal_grant`   — the grant rows.
-    * `rvq_reveal_request` — the reveal requests.
-    * `era_erasure_report` — the erasure report artifact the oracle consumes.
-
-  Every column on these tables must be a **bounded ID** (uuid / bounded string
-  id), a **token**, an **enum** (a bounded status/event string), a **number**, a
-  **timestamp**, or a **JSON tier-descriptor** (the `era_tiers` map, which itself
-  carries only counts + token references). A column whose *name* or *value shape*
-  looks like plaintext PII (an `ssn`, an `email`, a free-text `reason`/`detail`
-  carrying subject content) is the leak this tier catches.
-
-  ## How the scan decides
-
-  Because these are plain Ecto tables (not Ash resources with a type registry),
-  the tier scans the PHYSICAL columns via `information_schema` and applies TWO
-  gates, both fail-safe:
-
-    1. **Name gate** — a column whose name hits the `Samen.PiiClassify` PII
-       identifier heuristic (`ssn`, `dob`, `email`, `phone`, `full_name`, …) on a
-       plaintext (text/varchar/date) physical type is a violation. This is the
-       seeded-plaintext-PII red path: `ALTER TABLE rvl_reveal_audit ADD ssn text`
-       fails here.
-
-    2. **Allow-list gate** — every column NOT on the audited-surface allow-list
-       for its table (the known bounded-ID/token/enum/timestamp columns the
-       T1.6/T1.7 schemas declare) is a violation on a plaintext physical type,
-       UNLESS it is a registered `non_pii!` exemption (then it is listed, not
-       failed). This is the fail-CLOSED half: a NEW unrecognised text column on an
-       audit projection is a leak until it is either removed, tokenised, or
-       reviewed as `non_pii!`. Absence of a name-hit is not evidence of safety.
-
-  Both gates skip non-plaintext physical types (uuid, int, bool, timestamp, jsonb)
-  — those cannot carry raw subject PII by shape.
-  """
+  @moduledoc false
+  # CI-mode tier (b): **the projected audit-row surfaces expose only
+  # pii_-token / bounded-ID / enum / timestamp columns — never a plaintext PII
+  # column** (T1.8d clause (b); doc §runs oracle "aud_event … the token-only
+  # invariant").
+  #
+  # The projected surfaces that exist so far are the reveal-grant / erasure
+  # lifecycle rows T1.6/T1.7 write:
+  #
+  #   * `rvl_reveal_audit`   — the append-only reveal-grant lifecycle log (G4).
+  #   * `rvg_reveal_grant`   — the grant rows.
+  #   * `rvq_reveal_request` — the reveal requests.
+  #   * `era_erasure_report` — the erasure report artifact the oracle consumes.
+  #
+  # Every column on these tables must be a **bounded ID** (uuid / bounded string
+  # id), a **token**, an **enum** (a bounded status/event string), a **number**, a
+  # **timestamp**, or a **JSON tier-descriptor** (the `era_tiers` map, which itself
+  # carries only counts + token references). A column whose *name* or *value shape*
+  # looks like plaintext PII (an `ssn`, an `email`, a free-text `reason`/`detail`
+  # carrying subject content) is the leak this tier catches.
+  #
+  # ## How the scan decides
+  #
+  # Because these are plain Ecto tables (not Ash resources with a type registry),
+  # the tier scans the PHYSICAL columns via `information_schema` and applies TWO
+  # gates, both fail-safe:
+  #
+  #   1. **Name gate** — a column whose name hits the `Samen.PiiClassify` PII
+  #      identifier heuristic (`ssn`, `dob`, `email`, `phone`, `full_name`, …) on a
+  #      plaintext (text/varchar/date) physical type is a violation. This is the
+  #      seeded-plaintext-PII red path: `ALTER TABLE rvl_reveal_audit ADD ssn text`
+  #      fails here.
+  #
+  #   2. **Allow-list gate** — every column NOT on the audited-surface allow-list
+  #      for its table (the known bounded-ID/token/enum/timestamp columns the
+  #      T1.6/T1.7 schemas declare) is a violation on a plaintext physical type,
+  #      UNLESS it is a registered `non_pii!` exemption (then it is listed, not
+  #      failed). This is the fail-CLOSED half: a NEW unrecognised text column on an
+  #      audit projection is a leak until it is either removed, tokenised, or
+  #      reviewed as `non_pii!`. Absence of a name-hit is not evidence of safety.
+  #
+  # Both gates skip non-plaintext physical types (uuid, int, bool, timestamp, jsonb)
+  # — those cannot carry raw subject PII by shape.
 
   @behaviour Samen.NoPlaintextPii.Tier
 

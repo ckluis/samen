@@ -1,6 +1,8 @@
 # ADR-025 — Abbrev registry + verifier host-partition (phased follow-on to ADR-023)
 
-**Status:** Proposed (deferred) — filed per ADR-023 §2/§4 "decompose cross-cutting changes" bounded line.
+**Status:** Superseded by ADR-062 §4 (2026-12-25): each app has a registry file of its own, so two apps with one prefix never meet in one
+file. The refusal of two owners in the shared file (§2 below) stays for as long as an app may still read that file. Filed per ADR-023 §2/§4
+"decompose cross-cutting changes" bounded line.
 **Relates to:** ADR-006 (Option B target), ADR-023 (allocator + namespaced schema — SHIPPED in WS-D D8).
 
 ## 1. Context

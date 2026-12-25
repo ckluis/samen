@@ -1,12 +1,11 @@
 defmodule Samen.Web.Settings.PasswordLive do
-  @moduledoc """
-  The change-password page, `<settings>/security/password`, mounted by `samen_settings_routes` with
-  `spine_sessions: true` in a `live_session` that requires a signed-in person.
-
-  It is one plain card with a `<form method="post">` to `Samen.Web.Settings.PasswordController`: no password crosses the
-  LiveView socket, and nothing typed is shown again. A person with two-factor on is asked for a code as well. A person
-  without a password (they sign in through an identity provider) gets the way to set one instead of the form.
-  """
+  @moduledoc false
+  # The change-password page, `<settings>/security/password`, mounted by `samen_settings_routes` with
+  # `spine_sessions: true` in a `live_session` that requires a signed-in person.
+  #
+  # It is one plain card with a `<form method="post">` to `Samen.Web.Settings.PasswordController`: no password crosses the
+  # LiveView socket, and nothing typed is shown again. A person with two-factor on is asked for a code as well. A person
+  # without a password (they sign in through an identity provider) gets the way to set one instead of the form.
   use Phoenix.LiveView
 
   alias Samen.Auth.PasswordPolicy

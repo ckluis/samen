@@ -1,0 +1,19 @@
+# SABOTAGE: the extract ignores --leave-out when it writes.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_own_file_test.exs
+# MUST_FAIL: the row of a table that gets another abbrev is left out, and no other can be
+diff --git a/samen_core/lib/samen/abbrev/extract.ex b/samen_core/lib/samen/abbrev/extract.ex
+index 585da623..a8bbc460 100644
+--- a/samen_core/lib/samen/abbrev/extract.ex
++++ b/samen_core/lib/samen/abbrev/extract.ex
+@@ -23,7 +23,7 @@ defmodule Samen.Abbrev.Extract do
+       raise ArgumentError, "--leave-out #{abbrev}: that is no row of the app with a prefix of the framework's own tables"
+     end
+ 
+-    for {abbrev, rows} <- Enum.group_by(all, &elem(&1, 0), &elem(&1, 1)), abbrev not in leave_out, into: %{} do
++    for {abbrev, rows} <- Enum.group_by(all, &elem(&1, 0), &elem(&1, 1)), abbrev != nil, into: %{} do
+       case Enum.uniq(rows) do
+         [module] -> {abbrev, module}
+         modules -> raise ArgumentError, "#{from} gives #{inspect(abbrev)} to #{Enum.join(Enum.sort(modules), " and to ")}: which table has it?"

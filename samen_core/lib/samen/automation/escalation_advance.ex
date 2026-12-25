@@ -1,34 +1,33 @@
 defmodule Samen.Automation.EscalationAdvance do
-  @moduledoc """
-  The body of the `:advance_step` update action driven by the Escalation's AshOban
-  `:escalation_due` trigger (ADR-039 §7.2/§7.3). Per due escalation it:
-
-    1. **Emits the current chain step's notification** (`event_type:
-       "escalation_step"`) — framework copy + bounded ids/refs only, the
-       SlaBreach-notification precedent (§7.2: "framework copy only... subject
-       data never travels").
-    2. **Advances `current_step`** and computes `next_action_at` from the NEXT
-       step's `after_minutes` offset (relative to `deadline_at` — step 0 fires AT
-       `deadline_at`; step n at `deadline_at + after_minutes`).
-    3. **Transitions state** — `:escalating` when a further step remains,
-       `:exhausted` when the chain is exhausted. The `:advance_step` transition
-       declares BOTH legal targets (`to: [:escalating, :exhausted]`); this module
-       picks the correct one at runtime via `AshStateMachine.transition_state/2`
-       (the underlying runtime function the `transition_state/1` DSL builtin
-       wraps at compile time — used here because the target is data-dependent).
-       An illegal target (neither declared `to`) is refused by the machine
-       (`NoMatchingTransition`) — a resolved/exhausted/cancelled escalation can
-       never be re-advanced (§7.1: "never walks further steps").
-
-  ## One advance per step (ADR-039 §7.3)
-
-  The update is guarded in SQL on `current_step`: it applies only while the row is still at
-  the step this advance was read at (`filter(current_step == ^step)`). Of two advances of the
-  same step, one applies and the other matches no row and is refused as a stale record (AshOban
-  maps it to a cancelled job, `:trigger_no_longer_applies`, which is not retried), so a step is
-  notified once. The step is the one on the record the scan handed over; a record that arrives
-  without it is refused, never advanced against a freshly reloaded value.
-  """
+  @moduledoc false
+  # The body of the `:advance_step` update action driven by the Escalation's AshOban
+  # `:escalation_due` trigger (ADR-039 §7.2/§7.3). Per due escalation it:
+  #
+  #   1. **Emits the current chain step's notification** (`event_type:
+  #      "escalation_step"`) — framework copy + bounded ids/refs only, the
+  #      SlaBreach-notification precedent (§7.2: "framework copy only... subject
+  #      data never travels").
+  #   2. **Advances `current_step`** and computes `next_action_at` from the NEXT
+  #      step's `after_minutes` offset (relative to `deadline_at` — step 0 fires AT
+  #      `deadline_at`; step n at `deadline_at + after_minutes`).
+  #   3. **Transitions state** — `:escalating` when a further step remains,
+  #      `:exhausted` when the chain is exhausted. The `:advance_step` transition
+  #      declares BOTH legal targets (`to: [:escalating, :exhausted]`); this module
+  #      picks the correct one at runtime via `AshStateMachine.transition_state/2`
+  #      (the underlying runtime function the `transition_state/1` DSL builtin
+  #      wraps at compile time — used here because the target is data-dependent).
+  #      An illegal target (neither declared `to`) is refused by the machine
+  #      (`NoMatchingTransition`) — a resolved/exhausted/cancelled escalation can
+  #      never be re-advanced (§7.1: "never walks further steps").
+  #
+  # ## One advance per step (ADR-039 §7.3)
+  #
+  # The update is guarded in SQL on `current_step`: it applies only while the row is still at
+  # the step this advance was read at (`filter(current_step == ^step)`). Of two advances of the
+  # same step, one applies and the other matches no row and is refused as a stale record (AshOban
+  # maps it to a cancelled job, `:trigger_no_longer_applies`, which is not retried), so a step is
+  # notified once. The step is the one on the record the scan handed over; a record that arrives
+  # without it is refused, never advanced against a freshly reloaded value.
   use Ash.Resource.Change
 
   require Ash.Query

@@ -1,0 +1,19 @@
+# SABOTAGE: The earlier of two ends counts
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_rows_test.exs
+# MUST_FAIL: in both books: the operator's state stays, and a permission is never shorter than either said
+diff --git a/samen_core/lib/samen/billing/platform_rows.ex b/samen_core/lib/samen/billing/platform_rows.ex
+index 72fee7aa..cbffff01 100644
+--- a/samen_core/lib/samen/billing/platform_rows.ex
++++ b/samen_core/lib/samen/billing/platform_rows.ex
+@@ -249,7 +249,7 @@ defmodule Samen.Billing.PlatformRows do
+   # no end is the latest end
+   defp later(nil, _), do: nil
+   defp later(_, nil), do: nil
+-  defp later(one, other), do: if(DateTime.compare(one, other) == :gt, do: one, else: other)
++  defp later(one, other), do: if(DateTime.compare(one, other) == :lt, do: one, else: other)
+ 
+   defp let_go(tenant, theirs) do
+     with :ok <- tenant |> of_subscription(theirs) |> Enum.filter(& &1.granted) |> each(&update(&1, %{granted: false})),

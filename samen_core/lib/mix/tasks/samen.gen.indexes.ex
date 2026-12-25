@@ -37,7 +37,7 @@ defmodule Mix.Tasks.Samen.Gen.Indexes do
   """
   use Mix.Task
 
-  @created_with_table [Samen.Replay.Session, Samen.Replay.Frame, Samen.AI.ModelCall]
+  @created_with_table [Samen.Replay.Session, Samen.Replay.Frame, Samen.AI.ModelCall, Samen.AI.EvalDataset]
 
   @impl Mix.Task
   def run(argv) do

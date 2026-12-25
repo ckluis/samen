@@ -1,19 +1,18 @@
 defmodule Samen.Archival.Audit do
-  @moduledoc """
-  Governance-audit sink for archive/restore (ADR-040 §5.2, T36 c4). Writes a
-  token/id-only `record_archived` / `record_restored` event through
-  `Samen.AuditChain.Writer.write/2` on the resource's own repo, inside the caller's
-  action transaction (called from an `after_action` hook).
-
-  STRICT: archiving and restoring are governance state changes the tamper-evident chain must see. The event is written
-  inside the action's transaction and a failed write returns `{:error, _}`, which the callers' `after_action` hooks
-  hand back so the whole archive/restore rolls back. (Only a failure that does not poison the transaction — an
-  unreachable chain probe, a rejected detail — reaches this return at all; a SQL error aborts the transaction itself.)
-
-  Detail is `resource=<Module> action=<name>` — enum/id-only, never subject PII;
-  it still passes `Samen.PiiReasonScan` at the chain boundary. `subject_id` is the
-  opaque record id; `actor_id` is the opaque governed actor id (nil-safe).
-  """
+  @moduledoc false
+  # Governance-audit sink for archive/restore (ADR-040 §5.2, T36 c4). Writes a
+  # token/id-only `record_archived` / `record_restored` event through
+  # `Samen.AuditChain.Writer.write/2` on the resource's own repo, inside the caller's
+  # action transaction (called from an `after_action` hook).
+  #
+  # STRICT: archiving and restoring are governance state changes the tamper-evident chain must see. The event is written
+  # inside the action's transaction and a failed write returns `{:error, _}`, which the callers' `after_action` hooks
+  # hand back so the whole archive/restore rolls back. (Only a failure that does not poison the transaction — an
+  # unreachable chain probe, a rejected detail — reaches this return at all; a SQL error aborts the transaction itself.)
+  #
+  # Detail is `resource=<Module> action=<name>` — enum/id-only, never subject PII;
+  # it still passes `Samen.PiiReasonScan` at the chain boundary. `subject_id` is the
+  # opaque record id; `actor_id` is the opaque governed actor id (nil-safe).
 
   @doc "Second/usec-precision now for `archived_at` writes."
   @spec now() :: DateTime.t()

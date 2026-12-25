@@ -4,7 +4,7 @@
 # signed events arrive at `POST /webhooks/stripe`, are stored, and are written to the operator organisation's book: its
 # customers, subscriptions, entitlements and invoices (`Samen.Billing.PlatformMirror`). The keys are in config/runtime.exs;
 # without them the app runs, no plan can be started, and `/plan` says that payments are not set up.
-platform = %{namespace: <%= module %>.Operator, repo: <%= module %>.Repo, otp_app: :<%= otp_app %>}
+platform = %{namespace: Samen.Scopes.Billing, repo: <%= module %>.Repo, otp_app: :<%= otp_app %>}
 
 config :samen_core, :webhook_dispatch, Samen.Billing.WebhookDispatch
 config :samen_core, Samen.Webhook, repo: <%= module %>.Repo
@@ -16,9 +16,9 @@ config :samen_core, :billing_mirror, {Samen.Billing.PlatformMirror, platform}
 config :samen_core, :billing_invoice_mirror,
   {Samen.Billing.AshInvoiceMirror,
    %{
-     invoice: <%= module %>.Operator.Invoice,
-     subscription: <%= module %>.Operator.Subscription,
-     customer: <%= module %>.Operator.Customer,
+     invoice: Samen.Scopes.Billing.Invoice,
+     subscription: Samen.Scopes.Billing.Subscription,
+     customer: Samen.Scopes.Billing.Customer,
      invoice_ref_attr: :provider_invoice_ref,
      subscription_ref_attr: :provider_subscription_ref,
      customer_ref_attr: :provider_customer_ref

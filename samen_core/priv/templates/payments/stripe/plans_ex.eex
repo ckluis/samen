@@ -40,7 +40,7 @@ defmodule <%= module %>.Plans do
   def all, do: @plans
 
   @doc "Where the plans and subscriptions are: the operator organisation's rows."
-  def platform, do: %{namespace: <%= module %>.Operator, repo: <%= module %>.Repo, otp_app: :<%= otp_app %>}
+  def platform, do: %{namespace: Samen.Scopes.Billing, repo: <%= module %>.Repo, otp_app: :<%= otp_app %>}
 
   @doc "The choices of the setup wizard (the `:plan_labels` label in the router)."
   def choices(_org_id), do: for(plan <- @plans, Map.get(plan, :enabled, true), do: %{key: plan.key, label: plan.label})

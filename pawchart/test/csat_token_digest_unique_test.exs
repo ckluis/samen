@@ -1,13 +1,12 @@
 defmodule PawChart.CsatTokenDigestUniqueTest do
   @moduledoc """
-  `psc_csat_survey_token` (support) and `pqo_csat_survey_token` (operator) carry a UNIQUE index on the survey-token digest. `preview` reads the row by digest with `limit(1)` and
+  `psc_csat_survey_token` carries a UNIQUE index on the survey-token digest. `preview` reads the row by digest with `limit(1)` and
   `respond` consumes by digest, so one row per digest is an invariant the database now enforces (the plain index only made
   it a matter of 32 random bytes). Raw SQL on purpose: the guarantee is the index, not the minting code.
   """
   use PawChart.DataCase, async: false
 
-  @psc %{prefix: "psc", table: "psc_csat_survey_token", ticket: PawChart.Support.Ticket}
-  @pqo %{prefix: "pqo", table: "pqo_csat_survey_token", ticket: PawChart.Operator.Ticket}
+  @psc %{prefix: "psc", table: "psc_csat_survey_token", ticket: Samen.Scopes.Support.Ticket}
 
   # `mode: :savepoint` rolls the refused statement back to a savepoint, so the sandbox transaction stays usable.
   defp insert(%{table: table, prefix: p}, ticket_id, digest) do
@@ -57,14 +56,6 @@ defmodule PawChart.CsatTokenDigestUniqueTest do
 
   test "psc_csat_survey_token: the unique index replaced the plain lookup index (one valid index on the digest, and it is unique)" do
     assert_unique_replaced_plain(@psc)
-  end
-
-  test "pqo_csat_survey_token: a duplicate digest is refused by the database, a distinct one is not" do
-    assert_duplicate_refused(@pqo)
-  end
-
-  test "pqo_csat_survey_token: the unique index replaced the plain lookup index (one valid index on the digest, and it is unique)" do
-    assert_unique_replaced_plain(@pqo)
   end
 
 end

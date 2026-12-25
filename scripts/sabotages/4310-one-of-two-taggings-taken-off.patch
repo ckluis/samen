@@ -1,0 +1,19 @@
+# SABOTAGE: Of a tag filed under both keys one row stays
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/support_suite_test.exs
+# MUST_FAIL: a tag is found under the key of each desk, whichever of the two it was filed under; RED: a tag of another ticket is not
+diff --git a/samen_web/lib/samen/web/tags.ex b/samen_web/lib/samen/web/tags.ex
+index 687743f3..c6c54bdf 100644
+--- a/samen_web/lib/samen/web/tags.ex
++++ b/samen_web/lib/samen/web/tags.ex
+@@ -115,7 +115,7 @@ defmodule Samen.Web.Tags do
+   # more than one row when the subject was tagged under each of its keys (`Samen.ObjectKey.same/1`)
+   defp destroy_tagging(row, :ok, scope) do
+     case row |> Ash.Changeset.for_destroy(:destroy, %{}, scope: scope) |> Ash.destroy() do
+-      :ok -> {:cont, :ok}
++      :ok -> {:halt, :ok}
+       {:error, reason} -> {:halt, {:error, reason}}
+     end
+   end

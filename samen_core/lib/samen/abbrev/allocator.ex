@@ -41,6 +41,12 @@ defmodule Samen.Abbrev.Allocator do
       `"abbrevs"` net is left byte-untouched — the allocator writes host namespaces, never
       the legacy global map.
 
+  ## The file of one app
+
+  An app with a registry of its own (`Samen.AbbrevRegistry.app_path/0`, ADR-062) holds only its own rows, so `propose/3` and
+  `reserve!/5` compare with those and with the framework's names, and with no other app. `reserve!/5` writes into the app's
+  `"abbrevs"`. A file below `deps/` is never written.
+
   ## Never point at the committed registry from a probe
 
   `reserve!/5` takes the registry path explicitly (defaulting to the committed file only
@@ -70,6 +76,8 @@ defmodule Samen.Abbrev.Allocator do
   @spec propose(String.t(), String.t()) :: {:ok, String.t()} | {:error, String.t()}
   def propose(host, owner), do: propose(host, owner, AbbrevRegistry.load_namespaced())
 
+  # In a file of one app (`ns.app`) the app names a resource of the framework as it names its own, so `q??` is not for it.
+
   @spec propose(String.t(), String.t(), map()) :: {:ok, String.t()} | {:error, String.t()}
   def propose(host, owner, %{global: global, hosts: hosts} = ns)
       when is_binary(host) and is_binary(owner) do
@@ -89,9 +97,9 @@ defmodule Samen.Abbrev.Allocator do
     free? = fn abbrev -> Enum.all?(owners_of(ns, abbrev), &(&1 == owner)) end
 
     # a name of the framework is not the app's to take, unless this owner has it already
-    allowed? = fn abbrev -> owner in owners_of(ns, abbrev) or Framework.refusal(abbrev, owner) == nil end
+    allowed? = fn abbrev -> owner in owners_of(ns, abbrev) or Framework.refusal(abbrev, owner, own_file: is_map_key(ns, :app)) == nil end
 
-    candidates = if Framework.module?(owner), do: Framework.pool(), else: candidate_stream(owner)
+    candidates = if Framework.module?(owner) and not is_map_key(ns, :app), do: Framework.pool(), else: candidate_stream(owner)
 
     case Enum.find(candidates, &(free?.(&1) and allowed?.(&1))) do
       nil ->
@@ -135,32 +143,65 @@ defmodule Samen.Abbrev.Allocator do
   def reserve!(host, abbrev, owner, path \\ AbbrevRegistry.path(), opts \\ [])
       when is_binary(host) and is_binary(abbrev) and is_binary(owner) and is_binary(path) and
              is_list(opts) do
-    raw = File.read!(path)
-    decoded = Jason.decode!(raw)
-
-    global = Map.get(decoded, "abbrevs", %{})
-    hosts = Map.get(decoded, "hosts", %{})
-    host_ns = Map.get(hosts, host, %{})
-
-    ns = %{global: global, hosts: hosts}
+    writable!(path)
+    decoded = path |> File.read!() |> Jason.decode!()
+    ns = AbbrevRegistry.load_namespaced(path)
+    own_file? = is_map_key(ns, :app)
+    rows = if own_file?, do: ns.global, else: Map.get(ns.hosts, host, %{})
 
     case AbbrevRegistry.validate_host(ns, host, abbrev, owner, opts) do
       :ok -> :ok
       {:error, reason} -> raise ArgumentError, "cannot reserve #{inspect(abbrev)}: #{reason}"
     end
 
-    case Map.get(host_ns, abbrev) do
+    case Map.get(rows, abbrev) do
       # Idempotent: already this exact owner in this host — byte no-op, do not rewrite.
       ^owner ->
         :ok
 
+      _ when own_file? ->
+        write_own!(path, ns.app, Map.put(rows, abbrev, owner))
+
       _ ->
-        new_host_ns = Map.put(host_ns, abbrev, owner)
-        new_hosts = Map.put(hosts, host, new_host_ns)
-        updated = Map.put(decoded, "hosts", new_hosts)
+        updated = Map.put(decoded, "hosts", Map.put(ns.hosts, host, Map.put(rows, abbrev, owner)))
         File.write!(path, Jason.encode!(updated, pretty: true) <> "\n")
         :ok
     end
+  end
+
+  @comment "The storage abbrevs of this app: permanent, one owner each, never recycled. Written by mix samen.abbrev.reserve and " <>
+             "the generators, never by hand (docs/adr/ADR-062-names-and-versions.md)."
+
+  @doc "Write the file of one app: its name and all its rows, in the order of the abbrevs."
+  @spec write_own!(String.t(), String.t(), %{String.t() => String.t()}) :: :ok
+  def write_own!(path, app, rows) do
+    writable!(path)
+    lines = rows |> Enum.sort() |> Enum.map_join(",\n", fn {abbrev, owner} -> "    #{Jason.encode!(abbrev)}: #{Jason.encode!(owner)}" end)
+    text = ~s({\n  "$comment": #{Jason.encode!(@comment)},\n  "app": #{Jason.encode!(app)},\n  "abbrevs": {\n#{lines}\n  }\n}\n)
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, text)
+  end
+
+  # A row written into the framework's copy below `deps/` is gone with the next `mix deps.get`. `_build` holds a link to it.
+  defp writable!(path) do
+    parts = path |> real() |> Path.split()
+
+    if Enum.any?(Enum.zip(parts, tl(parts)), &(&1 == {"deps", "samen_core"})) do
+      raise ArgumentError,
+            "#{path} is in the framework's copy below deps/, which the next `mix deps.get` writes again, so the row would be lost. " <>
+              "Give the app a registry of its own (docs/upgrade/from-v0.1.0.md step D85)."
+    end
+  end
+
+  # the path with every link in it followed
+  defp real(path) do
+    path
+    |> Path.expand()
+    |> Path.split()
+    |> Enum.reduce(fn part, above ->
+      here = Path.join(above, part)
+      case File.read_link(here), do: ({:ok, target} -> real(Path.expand(target, above)); {:error, _} -> here)
+    end)
   end
 
   # --- host-aware collision union (T123) --------------------------------------

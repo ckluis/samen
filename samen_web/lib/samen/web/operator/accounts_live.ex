@@ -1,34 +1,33 @@
 defmodule Samen.Web.Operator.AccountsLive do
-  @moduledoc """
-  Framework OPERATOR / Accounts page (ADR-010 §4a) — the operator CRM where each account IS a
-  tenant org. Reads `Identity.Org` rows (operator namespace, operator-org-scoped) as ACCOUNTS,
-  each joined to its admin `Identity.User`s (the tenant-ADMINS — PII CLEAR, the SaaS's own
-  signup contacts), its subscription-to-the-SaaS (plan/MRR/status), a seat proxy, and its open
-  desk-ticket count.
-
-  ## The identity line, clear side (ADR-010 §5)
-
-  This page reads the OPERATOR ORG's OWN book of business on the TENANT plane
-  (`Samen.Web.Operator.scope/1`). The tenant-admin's name/email render IN THE CLEAR because the
-  `plane: :tenant` resolver clears own-org PII — the SaaS owns this data. The tenant's DOWNSTREAM
-  end-customers are NOT read here; "Open account" LINKS to the ADR-009 impersonation surface
-  (`plane: :operator`, masked) via the `tenant_org_id` back-reference. This LiveView NEVER calls
-  the vault, NEVER unwraps a `%Masked{}`, and has NO plaintext branch.
-
-  ## A3 retrofit — ListLive + the ONE sanctioned write
-
-  The list rides the A2 kit contract: `use Samen.Web.ListLive` + the BOUNDED
-  `Reads.accounts_page/3` buys sort/filter/keyset-pagination/empty-state as kit defaults
-  (no unbounded `read!`, no list `handle_event/3` of its own). The write side (AC-G1-1/2):
-  "New account" is the `<details>` form on the page (a native form POST, and the `save_new` event with script)
-  over the Identity `Org` `:open_account` create, run by `Samen.Web.Operator.Accounts.open/4` — the only account write
-  the domain defines for this surface (NO PII fields — `Org` carries name/plan/slug only, ADR-010 §8.3; the optional
-  owner email is an invitation, not a stored column). There is deliberately NO
-  account delete: the Org anchor's destroy is `OrgIsSelf`-gated and the domain defines no
-  operator offboarding action. Write affordances are offered on the operator workspace's
-  tenant plane only (`Samen.Web.Operator.Live.writable?/1`); enforcement stays in the
-  kernel (the Org policy + `Samen.Pii.WriteGuard` on any PII-bearing resource).
-  """
+  @moduledoc false
+  # Framework OPERATOR / Accounts page (ADR-010 §4a) — the operator CRM where each account IS a
+  # tenant org. Reads `Identity.Org` rows (operator namespace, operator-org-scoped) as ACCOUNTS,
+  # each joined to its admin `Identity.User`s (the tenant-ADMINS — PII CLEAR, the SaaS's own
+  # signup contacts), its subscription-to-the-SaaS (plan/MRR/status), a seat proxy, and its open
+  # desk-ticket count.
+  #
+  # ## The identity line, clear side (ADR-010 §5)
+  #
+  # This page reads the OPERATOR ORG's OWN book of business on the TENANT plane
+  # (`Samen.Web.Operator.scope/1`). The tenant-admin's name/email render IN THE CLEAR because the
+  # `plane: :tenant` resolver clears own-org PII — the SaaS owns this data. The tenant's DOWNSTREAM
+  # end-customers are NOT read here; "Open account" LINKS to the ADR-009 impersonation surface
+  # (`plane: :operator`, masked) via the `tenant_org_id` back-reference. This LiveView NEVER calls
+  # the vault, NEVER unwraps a `%Masked{}`, and has NO plaintext branch.
+  #
+  # ## A3 retrofit — ListLive + the ONE sanctioned write
+  #
+  # The list rides the A2 kit contract: `use Samen.Web.ListLive` + the BOUNDED
+  # `Reads.accounts_page/3` buys sort/filter/keyset-pagination/empty-state as kit defaults
+  # (no unbounded `read!`, no list `handle_event/3` of its own). The write side (AC-G1-1/2):
+  # "New account" is the `<details>` form on the page (a native form POST, and the `save_new` event with script)
+  # over the Identity `Org` `:open_account` create, run by `Samen.Web.Operator.Accounts.open/4` — the only account write
+  # the domain defines for this surface (NO PII fields — `Org` carries name/plan/slug only, ADR-010 §8.3; the optional
+  # owner email is an invitation, not a stored column). There is deliberately NO
+  # account delete: the Org anchor's destroy is `OrgIsSelf`-gated and the domain defines no
+  # operator offboarding action. Write affordances are offered on the operator workspace's
+  # tenant plane only (`Samen.Web.Operator.Live.writable?/1`); enforcement stays in the
+  # kernel (the Org policy + `Samen.Pii.WriteGuard` on any PII-bearing resource).
   use Phoenix.LiveView
 
   import Samen.UI

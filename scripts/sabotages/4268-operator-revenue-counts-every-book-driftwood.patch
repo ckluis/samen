@@ -1,0 +1,19 @@
+# SABOTAGE: The operator revenue has the sales of the organisations in it
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/cockpit_inheritance_test.exs
+# MUST_FAIL: both specs are registered and refresh materializes the host-invariant tables
+diff --git a/driftwood/config/config.exs b/driftwood/config/config.exs
+index a62293dc..18a80590 100644
+--- a/driftwood/config/config.exs
++++ b/driftwood/config/config.exs
+@@ -268,7 +268,7 @@ config :samen_core, :rollups, [
+          FALSE                                   AS mrr_suppressed,
+          now()                                   AS mrr_refreshed_at
+        FROM fbv_subscription_event
+-       WHERE fbv_org_id = '#{operator_org_id}'
++       WHERE fbv_org_id::text <> '' OR '#{operator_org_id}' = ''
+        GROUP BY fbv_org_id, date_trunc('month', fbv_occurred_at)::date, fbv_kind
+        """}
+   },

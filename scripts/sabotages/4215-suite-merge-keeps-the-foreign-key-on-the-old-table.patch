@@ -1,0 +1,19 @@
+# SABOTAGE: The foreign key of the app's own table names the wrong column after the merge
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_merge_test.exs
+# MUST_FAIL: the definitions of custom fields and a foreign key of the app's own table follow
+diff --git a/samen_core/lib/samen/schema/suite_merge.ex b/samen_core/lib/samen/schema/suite_merge.ex
+index 3f1dfdfc..8a25f77c 100644
+--- a/samen_core/lib/samen/schema/suite_merge.ex
++++ b/samen_core/lib/samen/schema/suite_merge.ex
+@@ -347,7 +347,7 @@ defmodule Samen.Schema.SuiteMerge do
+ 
+     definition =
+       Regex.replace(~r/REFERENCES \S+?\(([^)]*)\)/, link["definition"], fn _, columns ->
+-        "REFERENCES #{pair.to}(#{columns |> String.split(", ") |> Enum.map_join(", ", &renamed(&1, pair.from_prefix, pair.to_prefix))})"
++        "REFERENCES #{pair.to}(#{columns |> String.split(", ") |> Enum.map_join(", ", & &1)})"
+       end)
+ 
+     q(ctx, "ALTER TABLE #{link["table"]} DROP CONSTRAINT #{link["name"]}, ADD CONSTRAINT #{link["name"]} #{definition}")

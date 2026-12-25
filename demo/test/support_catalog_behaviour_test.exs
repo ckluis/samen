@@ -10,7 +10,7 @@ defmodule Demo.SupportCatalogBehaviourTest do
 
   require Ash.Query
 
-  alias Demo.SupportScope.{Agent, Conversation, Csat, CsatSurveyToken, Macro, Message, Sla, Ticket}
+  alias Samen.Scopes.Support.{Agent, Conversation, Csat, CsatSurveyToken, Macro, Message, Sla, Ticket}
   alias Samen.Archival
   alias Samen.Scopes.Support.{CsatSurvey, SlaBreachWorker}
   alias Samen.AI.Catalog

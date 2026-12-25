@@ -101,6 +101,39 @@ which must be PROPOSED and stop at the approval gate with nothing executed. Each
 (INV-4): the test loads the adapter's source at run time and gives it an `:httpc` transport, so
 the request it sends and the response it parses are the adapter's own.
 
+## 5 · Is the feature still good enough
+
+Write a few cases for a feature, with invented people, in `priv/ai_evals/triage.json`:
+
+    {"name": "triage", "version": 1, "feature": "classify", "bar": 0.9,
+     "cases": [
+       {"id": "late-parcel", "input": "My parcel has not come.",
+        "params": {"labels": "billing, delivery"},
+        "expect": [{"scorer": "equals", "value": "delivery"}]}]}
+
+`feature` is one of the six verbs, or a name of your own for an agent or a module with `run/3` (`Samen.AI.Eval.Feature`):
+
+    config :samen_core, Samen.AI.Eval, features: %{"support.reply" => MyApp.Evals.SupportReply}
+
+`Samen.AI.Eval.Scorer` lists the scorers. The first run asks the provider. It needs the key, and a price for the model in `config :samen_core, Samen.AI.Trace`; without `--max-cost` it only
+prints what it may cost:
+
+    mix samen.ai.eval priv/ai_evals/triage.json --live
+    mix samen.ai.eval priv/ai_evals/triage.json --live --max-cost 0.50 --record
+
+Commit the file of answers it writes. From then on CI needs no key and sends nothing, and ends with status 1 under the bar:
+
+    mix samen.ai.eval priv/ai_evals/triage.json
+
+After a changed prompt or model the recorded answers no longer fit, and the run says INCOMPLETE until you record again. To compare two models or two versions of a prompt your organisation
+wrote, write two results and let the command say what changed:
+
+    mix samen.ai.eval priv/ai_evals/triage.json --live --max-cost 0.50 --out before.json
+    mix samen.ai.eval priv/ai_evals/triage.json --live --max-cost 0.50 --model claude-haiku-5-5 --out after.json
+    mix samen.ai.eval.compare before.json after.json --no-worse
+
+A few cases say little: one of ten is already a tenth of the score, and a model does not answer the same way twice.
+
 ## Honesty recap
 
 | lane | provider | `simulated` | in CI? |
@@ -108,4 +141,6 @@ the request it sends and the response it parses are the adapter's own.
 | keyless (default) | `Samen.AI.Provider.Fake` (`:test`) | `true` | yes (deterministic) |
 | unwired, non-test | — | — (`{:error, :not_configured}`) | n/a |
 | live (`SAMEN_AI_LIVE=1` + key) | e.g. `SamenAnthropic.Provider` | `false` | **never** |
+| recorded eval (`mix samen.ai.eval FILE`) | the recorded answers | `true` | yes (no key, no call) |
+| live eval (`--live --max-cost`) | the app's provider | `false` | **never** |
 | live agent eval (`SAMEN_AI_LIVE=1` + key, `--only ai_live`) | `SamenAnthropic.Provider` | `false` | **never** |

@@ -1,23 +1,22 @@
 defmodule Samen.Web.Auth.TotpEnrollController do
-  @moduledoc """
-  The three writes of the two-factor page (`Samen.Web.Auth.TotpEnrollLive`, ADR-035 §5 A7): enrolling (also again, with
-  another authenticator), new recovery codes, and turning two-factor off. They are plain POSTs, the same with and
-  without JavaScript, so a code or a password rides the body, never a URL and never the LiveView socket.
-
-  Each asks for a confirmation first (`Samen.Web.Auth.Reauth`, in the transaction of the change): a current
-  authenticator or recovery code when two-factor is on, else the current password. The attempts are limited as a sign-in
-  is. A person with neither (they sign in through an identity provider) sets a password through the emailed reset link
-  before they turn two-factor on.
-
-  `credential_id` is resolved from the authenticated SESSION here, NEVER from a client-controlled field (a hidden
-  credential id would let one user enroll 2FA on another's credential). Only the freshly-generated enrollment secret
-  rides the form (a hidden field): it is the user's own not-yet-persisted secret, confirmed by a live code.
-
-  One-time recovery codes cannot ride a redirect URL, so they are handed back via the Phoenix FLASH (a signed,
-  single-use, same-user channel) and `TotpEnrollLive` renders them once on the `?enrolled=1` landing.
-
-  Mounted by `Samen.Web.Router.samen_settings_routes/3` ONLY under the `spine_totp` opt.
-  """
+  @moduledoc false
+  # The three writes of the two-factor page (`Samen.Web.Auth.TotpEnrollLive`, ADR-035 §5 A7): enrolling (also again, with
+  # another authenticator), new recovery codes, and turning two-factor off. They are plain POSTs, the same with and
+  # without JavaScript, so a code or a password rides the body, never a URL and never the LiveView socket.
+  #
+  # Each asks for a confirmation first (`Samen.Web.Auth.Reauth`, in the transaction of the change): a current
+  # authenticator or recovery code when two-factor is on, else the current password. The attempts are limited as a sign-in
+  # is. A person with neither (they sign in through an identity provider) sets a password through the emailed reset link
+  # before they turn two-factor on.
+  #
+  # `credential_id` is resolved from the authenticated SESSION here, NEVER from a client-controlled field (a hidden
+  # credential id would let one user enroll 2FA on another's credential). Only the freshly-generated enrollment secret
+  # rides the form (a hidden field): it is the user's own not-yet-persisted secret, confirmed by a live code.
+  #
+  # One-time recovery codes cannot ride a redirect URL, so they are handed back via the Phoenix FLASH (a signed,
+  # single-use, same-user channel) and `TotpEnrollLive` renders them once on the `?enrolled=1` landing.
+  #
+  # Mounted by `Samen.Web.Router.samen_settings_routes/3` ONLY under the `spine_totp` opt.
   use Phoenix.Controller, formats: [:html]
 
   alias Samen.Scopes.Identity.Audit

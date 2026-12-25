@@ -1,28 +1,27 @@
 defmodule Samen.Transformers.SuiteReadRights do
-  @moduledoc """
-  Who may read a resource the framework declares, by construction, next to who may write it (`Samen.Transformers.SuiteWriteRights`).
-  An app's own resource keeps its own policies.
-
-  A read or a generic action of a resource marked `framework: true` needs at least the viewer role, a reveal action at least the
-  member role next to its grant. One policy, placed ahead of those the resource declares:
-
-      policy {Samen.Policy.BelowReadFloor, role: :viewer, reveals: [...], open: [...]} do
-        forbid_if always()
-      end
-
-  A resource that holds what people wrote to each other, or what an agent did, asks for more; one that answers without a role says
-  why:
-
-      samen do
-        read_role(:member)
-        open_reads(read_public: "the public help pages have no actor")
-      end
-
-  A resource marked `operator_plane: true` (the fleet's tables) belongs to no organization: `Samen.Policy.OutsideOperatorPlane`
-  refuses every person of one, for every action. Neither policy authorizes: the resource's own policies still decide.
-
-  `Samen.Policy.Rights` reads the result back.
-  """
+  @moduledoc false
+  # Who may read a resource the framework declares, by construction, next to who may write it (`Samen.Transformers.SuiteWriteRights`).
+  # An app's own resource keeps its own policies.
+  #
+  # A read or a generic action of a resource marked `framework: true` needs at least the viewer role, a reveal action at least the
+  # member role next to its grant. One policy, placed ahead of those the resource declares:
+  #
+  #     policy {Samen.Policy.BelowReadFloor, role: :viewer, reveals: [...], open: [...]} do
+  #       forbid_if always()
+  #     end
+  #
+  # A resource that holds what people wrote to each other, or what an agent did, asks for more; one that answers without a role says
+  # why:
+  #
+  #     samen do
+  #       read_role(:member)
+  #       open_reads(read_public: "the public help pages have no actor")
+  #     end
+  #
+  # A resource marked `operator_plane: true` (the fleet's tables) belongs to no organization: `Samen.Policy.OutsideOperatorPlane`
+  # refuses every person of one, for every action. Neither policy authorizes: the resource's own policies still decide.
+  #
+  # `Samen.Policy.Rights` reads the result back.
   use Spark.Dsl.Transformer
 
   alias Samen.Info

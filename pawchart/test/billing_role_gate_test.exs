@@ -72,11 +72,11 @@ defmodule PawChart.BillingRoleGateTest do
 
   defp seed_billing_settings(org_id) do
     plan =
-      PawChart.Billing.Plan
+      Samen.Scopes.Billing.Plan
       |> Ash.Changeset.for_create(:create, %{org_id: org_id, name: "vet_pro", label: "Vet Pro", interval: :monthly, enabled: true}, authorize?: false)
       |> Ash.create!()
 
-    PawChart.Billing.Price
+    Samen.Scopes.Billing.Price
     |> Ash.Changeset.for_create(
       :create,
       %{
@@ -91,7 +91,7 @@ defmodule PawChart.BillingRoleGateTest do
     )
     |> Ash.create!()
 
-    PawChart.Billing.Customer
+    Samen.Scopes.Billing.Customer
     |> Ash.Changeset.for_create(
       :create,
       %{

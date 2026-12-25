@@ -1,18 +1,17 @@
 defmodule Samen.Delivery.LocalSink.Ring do
-  @moduledoc """
-  The bounded in-memory ring behind `Samen.Delivery.LocalSink`: the newest 50 captured messages (subject, text
-  body, HTML body, action link, plus the opaque ids the sink already logs). A supervised process
-  (`SamenCore.Application`) owns one named, protected ETS table; every write is a call to that process, and reads
-  go to the table directly. Content is never logged and never written to a database, a file or a job row. A
-  restart empties the ring.
-
-  The ring holds a copy of what a send carries, so it is a development and test facility. In a production build
-  the sink refuses every send (`Samen.Delivery.LocalSink`), so the ring stays empty there.
-
-  Capacity is enforced inside the owner on every write (entry `n` evicts entry `n - 50`), so the table never holds
-  more than 50 messages. When the owner is not running, or does not answer within a second, `put/1` answers
-  `{:error, :unavailable}`; `list/0` is empty while there is no table.
-  """
+  @moduledoc false
+  # The bounded in-memory ring behind `Samen.Delivery.LocalSink`: the newest 50 captured messages (subject, text
+  # body, HTML body, action link, plus the opaque ids the sink already logs). A supervised process
+  # (`SamenCore.Application`) owns one named, protected ETS table; every write is a call to that process, and reads
+  # go to the table directly. Content is never logged and never written to a database, a file or a job row. A
+  # restart empties the ring.
+  #
+  # The ring holds a copy of what a send carries, so it is a development and test facility. In a production build
+  # the sink refuses every send (`Samen.Delivery.LocalSink`), so the ring stays empty there.
+  #
+  # Capacity is enforced inside the owner on every write (entry `n` evicts entry `n - 50`), so the table never holds
+  # more than 50 messages. When the owner is not running, or does not answer within a second, `put/1` answers
+  # `{:error, :unavailable}`; `list/0` is empty while there is no table.
   use GenServer
 
   @table :samen_local_sink_ring

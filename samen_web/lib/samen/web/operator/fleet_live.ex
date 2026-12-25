@@ -1,49 +1,48 @@
 defmodule Samen.Web.Operator.FleetLive do
-  @moduledoc """
-  The WS-J fleet cockpit's TIER-1 surface (`/operator/fleet`, ADR-044 §5.4/§9,
-  T84b) — the merged T156 cross-tenant platform-health dashboards land here as
-  computed roll-ups over the SAME `FleetReport` rows (no divergent aggregate
-  stack, per T156's own cross-ref).
-
-  ## Gating (§5.4 tier 1 — ROLE-gated, not session-gated)
-
-  `roles[:fleet] != nil` (`Samen.Web.Operator.Fleet.gate/2`). This is IN ADDITION
-  to the `live_session`'s `{Samen.Web.Operator.Authz, :require_operator}`
-  `on_mount` (T146) — every fleet route inherits that hook by construction
-  (RP-J-12); this LiveView's own `mount/3` adds the NARROWER `:fleet` scope
-  check. No `roles[:fleet]` ⇒ redirect, renders NOTHING (RP-J-5).
-
-  ## Token-blind, no tenant axis (§5.1/§5.2)
-
-  Every value on this page comes from `Samen.Fleet.read/2` — the registry rows
-  built ONLY from `flt_*` (token-blind, C7-verified) + top-level `FleetReport`
-  scalars. There is NO per-tenant row here; tier-2 cohort rows are
-  `FleetDetailLive`'s surface.
-
-  ## Honesty (J5, §8.2, RP-J-9)
-
-    * a metric a reporting app did not compute renders `—`, never `0`
-      (`Samen.Web.Operator.Fleet.metric/2`);
-    * a `:stale`/`:unreachable`/`:revoked`/`:deregistered` row is EXCLUDED from
-      the deliverability/automation ROLL-UPS (never silently summed as its
-      last-known-good value) but still RENDERED, labelled as such;
-    * the roll-up header is always `"across R of T products reporting"` —
-      DERIVED from `Samen.Fleet.read/2`'s own `reporting`/`total`, never a
-      literal.
-
-  ## n=1 == n=N (RP-J-9b, §8.3) — DERIVED, not branched
-
-  The header (`Samen.Web.Operator.Fleet.pluralize/2`) is the ONE place a
-  row-count literal (the number one) appears — the pluralization helper
-  itself, named so the RP-J-9b grep assertion can carve it out explicitly.
-  Every comparison affordance (the "vs fleet median" delta, the peer shelf) is
-  computed as a PEERS LIST per tile (`Enum.reject(tiles, &(&1.app_id ==
-  tile.app_id))`) and rendered `:if={peers != []}` — an EMPTINESS check on a
-  derived list, never a row-count-EQUALS-one-style literal comparison. At n=1
-  the peers list is always empty (nothing else to reject down to), so the
-  affordance is simply never emitted — a CONSEQUENCE of the list
-  comprehension, not a conditional branch keyed on the row count.
-  """
+  @moduledoc false
+  # The WS-J fleet cockpit's TIER-1 surface (`/operator/fleet`, ADR-044 §5.4/§9,
+  # T84b) — the merged T156 cross-tenant platform-health dashboards land here as
+  # computed roll-ups over the SAME `FleetReport` rows (no divergent aggregate
+  # stack, per T156's own cross-ref).
+  #
+  # ## Gating (§5.4 tier 1 — ROLE-gated, not session-gated)
+  #
+  # `roles[:fleet] != nil` (`Samen.Web.Operator.Fleet.gate/2`). This is IN ADDITION
+  # to the `live_session`'s `{Samen.Web.Operator.Authz, :require_operator}`
+  # `on_mount` (T146) — every fleet route inherits that hook by construction
+  # (RP-J-12); this LiveView's own `mount/3` adds the NARROWER `:fleet` scope
+  # check. No `roles[:fleet]` ⇒ redirect, renders NOTHING (RP-J-5).
+  #
+  # ## Token-blind, no tenant axis (§5.1/§5.2)
+  #
+  # Every value on this page comes from `Samen.Fleet.read/2` — the registry rows
+  # built ONLY from `flt_*` (token-blind, C7-verified) + top-level `FleetReport`
+  # scalars. There is NO per-tenant row here; tier-2 cohort rows are
+  # `FleetDetailLive`'s surface.
+  #
+  # ## Honesty (J5, §8.2, RP-J-9)
+  #
+  #   * a metric a reporting app did not compute renders `—`, never `0`
+  #     (`Samen.Web.Operator.Fleet.metric/2`);
+  #   * a `:stale`/`:unreachable`/`:revoked`/`:deregistered` row is EXCLUDED from
+  #     the deliverability/automation ROLL-UPS (never silently summed as its
+  #     last-known-good value) but still RENDERED, labelled as such;
+  #   * the roll-up header is always `"across R of T products reporting"` —
+  #     DERIVED from `Samen.Fleet.read/2`'s own `reporting`/`total`, never a
+  #     literal.
+  #
+  # ## n=1 == n=N (RP-J-9b, §8.3) — DERIVED, not branched
+  #
+  # The header (`Samen.Web.Operator.Fleet.pluralize/2`) is the ONE place a
+  # row-count literal (the number one) appears — the pluralization helper
+  # itself, named so the RP-J-9b grep assertion can carve it out explicitly.
+  # Every comparison affordance (the "vs fleet median" delta, the peer shelf) is
+  # computed as a PEERS LIST per tile (`Enum.reject(tiles, &(&1.app_id ==
+  # tile.app_id))`) and rendered `:if={peers != []}` — an EMPTINESS check on a
+  # derived list, never a row-count-EQUALS-one-style literal comparison. At n=1
+  # the peers list is always empty (nothing else to reject down to), so the
+  # affordance is simply never emitted — a CONSEQUENCE of the list
+  # comprehension, not a conditional branch keyed on the row count.
   use Phoenix.LiveView
 
   import Samen.UI

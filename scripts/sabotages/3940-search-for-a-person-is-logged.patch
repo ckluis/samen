@@ -5,13 +5,13 @@
 # TEST_FILES: test/samen/web/privacy_page_test.exs
 # MUST_FAIL: a search finds by name or address and stands in no address and no log
 diff --git a/samen_web/lib/samen/web/settings/privacy_live.ex b/samen_web/lib/samen/web/settings/privacy_live.ex
-index 63ef5c49..744db014 100644
+index 4e961d3e..6ade12e7 100644
 --- a/samen_web/lib/samen/web/settings/privacy_live.ex
 +++ b/samen_web/lib/samen/web/settings/privacy_live.ex
-@@ -8,7 +8,7 @@ defmodule Samen.Web.Settings.PrivacyLive do
- 
-   On the operator plane names and addresses are masked and there is no search.
-   """
+@@ -7,7 +7,7 @@ defmodule Samen.Web.Settings.PrivacyLive do
+   # says how far it came. The text of a search stands in no URL and, with this page's own logging off, in no log.
+   #
+   # On the operator plane names and addresses are masked and there is no search.
 -  use Phoenix.LiveView, log: false
 +  use Phoenix.LiveView
  

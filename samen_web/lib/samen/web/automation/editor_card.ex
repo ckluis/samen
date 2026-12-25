@@ -1,14 +1,13 @@
 defmodule Samen.Web.Automation.EditorCard do
-  @moduledoc """
-  The parts of the workflow editor's form (`Samen.Web.Automation.EditorLive`): a card for each step with its settings and where it
-  goes next, and the rows of conditions and actions. Function components over a `Samen.Web.Automation.Draft`; they read nothing.
-
-  Every field has a label, every button says what it is about, and nothing needs a pointer: steps are added, moved and removed
-  with buttons, and "then go to" is a list to choose from.
-
-  The lists offer what `pick` holds, and that is eligible fields only. A stored field that is not eligible any more is shown as not
-  available, without its name.
-  """
+  @moduledoc false
+  # The parts of the workflow editor's form (`Samen.Web.Automation.EditorLive`): a card for each step with its settings and where it
+  # goes next, and the rows of conditions and actions. Function components over a `Samen.Web.Automation.Draft`; they read nothing.
+  #
+  # Every field has a label, every button says what it is about, and nothing needs a pointer: steps are added, moved and removed
+  # with buttons, and "then go to" is a list to choose from.
+  #
+  # The lists offer what `pick` holds, and that is eligible fields only. A stored field that is not eligible any more is shown as not
+  # available, without its name.
   use Phoenix.Component
 
   import Samen.UI, only: [button: 1]

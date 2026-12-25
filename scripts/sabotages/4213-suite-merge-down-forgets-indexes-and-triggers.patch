@@ -1,0 +1,18 @@
+# SABOTAGE: The tables of the way back have no index, trigger or privilege of their own
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_merge_test.exs
+# MUST_FAIL: gives the same database, and the merge can run again
+diff --git a/samen_core/lib/samen/schema/suite_merge.ex b/samen_core/lib/samen/schema/suite_merge.ex
+index 3f1dfdfc..88be84a1 100644
+--- a/samen_core/lib/samen/schema/suite_merge.ex
++++ b/samen_core/lib/samen/schema/suite_merge.ex
+@@ -391,7 +391,6 @@ defmodule Samen.Schema.SuiteMerge do
+       for sql <- [table["create"] | table["columns"]], do: q(ctx, sql)
+       add_columns(ctx, table["to"], table["from"], table["to_prefix"], table["from_prefix"])
+       copy(ctx, table["to"], table["from"], table["to_prefix"], table["from_prefix"], operator)
+-      for sql <- table["after"], do: q(ctx, sql)
+     end
+ 
+     for link <- record["links"], do: q(ctx, "ALTER TABLE #{link["table"]} DROP CONSTRAINT IF EXISTS #{link["name"]}, ADD CONSTRAINT #{link["name"]} #{link["definition"]}")

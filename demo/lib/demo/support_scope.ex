@@ -1,60 +1,4 @@
 # authz-scope-file: the seed and smoke helpers below create sample rows for the one org they are given, before any user exists
-defmodule Demo.SupportScope do
-  @moduledoc """
-  The Demo host's Support domain — mounted from the `samen_core` Support scope
-  blueprint (ADR-004; T3.6).
-
-  One `use Samen.Scopes.Support` expands into seven host-owned resources
-  (`Demo.SupportScope.{Ticket,Conversation,Message,Agent,Sla,Macro,Csat}`),
-  each a normal `use Samen.Resource` in the DEMO's `otp_app`/`repo`, so:
-
-    * their columns are catalogued in the DEMO's `tam_table`/`fld_field`
-      (the `AddSupportScope` migration's `catalog_sync/1`);
-    * the DEMO's unchanged verifiers scan them;
-    * `Message` PII (body) and `Agent` PII (full_name/email) route into the DEMO's
-      one Postgres vault;
-    * org-scope + RBAC policies are inherited, not re-authored;
-    * SLA breach detection is wired via `Samen.Scopes.Support.SlaBreachWorker`.
-
-  ## SLA breach detection
-
-  Add the cron to your Oban config and configure the ticket resource:
-
-      config :samen_core, :support_sla_breach_ticket_resource, Demo.SupportScope.Ticket
-
-  The worker runs in the `:maintenance` queue (concurrency 1). Each minute it finds
-  tickets with `sla_breach_at <= now()` and `breached == false`, marks them breached,
-  and emits `support.ticket.breached` audit events.
-
-  ## Tier-0 config rows
-
-  `Sla` and `Macro` are the Tier-0 config resources. See `Demo.SupportScope.Seeds`
-  for the default rows.
-
-  ## Non-PII classification (`csat.comments`)
-
-  `csat_comments` is a free-text operator-authored response field. It is NOT flagged
-  as PII by the `pii_classify` heuristic (the name "comments" is not in the token list).
-  However, because it is a free-text field that could contain subject-identifying content
-  in practice, we register it explicitly via `Demo.SupportScope.NonPiiSetup` with
-  distinct-reviewer sign-off (same pattern as CMS `csm_description`). This demonstrates
-  the mask-unknown-by-default discipline (D9) was applied consciously.
-
-  ## Thin smoke usage (T3.6 acceptance: proves host-mounting works)
-
-  `Demo.SupportScope.Smoke.run/1` exercises one round-trip per resource — a ticket,
-  a conversation, a message (vaulted body), an agent (vaulted name/email), an SLA row,
-  a macro, and a CSAT response — confirming host-mount and vault routing work end-to-end
-  against a real Postgres DB.
-  """
-  use Ash.Domain, validate_config_inclusion?: false
-
-  use Samen.Scopes.Support,
-    otp_app: :demo,
-    repo: Demo.Repo,
-    namespace: Demo.SupportScope
-end
-
 defmodule Demo.SupportScope.NonPiiSetup do
   @moduledoc """
   Runtime registration of deliberate non-PII columns in the Support scope.
@@ -131,7 +75,7 @@ defmodule Demo.SupportScope.Seeds do
   safe to run multiple times.
   """
 
-  alias Demo.SupportScope.{Sla, Macro}
+  alias Samen.Scopes.Support.{Sla, Macro}
 
   def seed_sla(org_id) do
     Enum.each(
@@ -208,7 +152,7 @@ defmodule Demo.SupportScope.Smoke do
     * CSAT responses are linked to tickets and agents
   """
 
-  alias Demo.SupportScope.{Ticket, Conversation, Message, Agent, Sla, Macro, Csat}
+  alias Samen.Scopes.Support.{Ticket, Conversation, Message, Agent, Sla, Macro, Csat}
 
   @doc "Create an SLA policy row."
   def mk_sla(org_id, name \\ "standard") do

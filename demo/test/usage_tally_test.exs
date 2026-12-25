@@ -11,7 +11,7 @@ defmodule Demo.UsageTallyTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.BillingScope.{Customer, Plan, Subscription, Usage, UsageEvent}
+  alias Samen.Scopes.Billing.{Customer, Plan, Subscription, Usage, UsageEvent}
   alias Samen.Scopes.Identity.Org
   alias Samen.Billing.{Meter, UsageTally}
 

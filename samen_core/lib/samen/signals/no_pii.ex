@@ -1,34 +1,33 @@
 defmodule Samen.Signals.NoPii do
-  @moduledoc """
-  No PII in an `Ash.Signals` signal (issue #96 D2) — the check behind
-  `mix samen.verify.signals_no_pii`.
-
-  A signal's arguments are its payload. With the default inline delivery they stay in
-  memory, but a listener may choose its own delivery (`AshOban.Signals` runs it in a job),
-  and that serialises the payload into `oban_jobs.args` — a sink the ADR-037 §5.9 /
-  ADR-039 §4.3 rule keeps to bounded ids and enums, never attribute values or `vt_*`
-  tokens. The emitter cannot know which delivery its listeners pick (a listener can switch
-  to a job without the emitter changing), so the rule holds for EVERY signal, whatever its
-  listeners do today.
-
-  ## What it refuses
-
-    1. **A signal argument whose type classifies `:pii`** under
-       `Samen.Pii.Classification` — the same mask-unknown-by-default oracle the column
-       verifiers use. A vault/PII type is refused, and so is any type not provably
-       non-PII: a free `:string` (a laundered name has nowhere to land), a map, an
-       unknown custom type. The only way out is the existing two-party type clearance
-       (ADR-034); this check adds no allow-list of its own. `{:array, inner}` is judged
-       by `inner`.
-    2. **An `emit` that copies a declared PII attribute into a signal**, by the same
-       name or through `fields:`. This catches what (1) cannot: a `pii_attribute`
-       declared with a scalar type that does classify `:non_pii` (an integer tax id),
-       whose value would otherwise ride a well-typed argument.
-
-  An `emit ..., dynamic?: true` builds its payload in code; (1) still binds it, because the
-  payload is cast into the signal's typed struct. Generic actions source fields from their
-  own arguments and result, not attributes, so (2) does not apply to them.
-  """
+  @moduledoc false
+  # No PII in an `Ash.Signals` signal (issue #96 D2) — the check behind
+  # `mix samen.verify.signals_no_pii`.
+  #
+  # A signal's arguments are its payload. With the default inline delivery they stay in
+  # memory, but a listener may choose its own delivery (`AshOban.Signals` runs it in a job),
+  # and that serialises the payload into `oban_jobs.args` — a sink the ADR-037 §5.9 /
+  # ADR-039 §4.3 rule keeps to bounded ids and enums, never attribute values or `vt_*`
+  # tokens. The emitter cannot know which delivery its listeners pick (a listener can switch
+  # to a job without the emitter changing), so the rule holds for EVERY signal, whatever its
+  # listeners do today.
+  #
+  # ## What it refuses
+  #
+  #   1. **A signal argument whose type classifies `:pii`** under
+  #      `Samen.Pii.Classification` — the same mask-unknown-by-default oracle the column
+  #      verifiers use. A vault/PII type is refused, and so is any type not provably
+  #      non-PII: a free `:string` (a laundered name has nowhere to land), a map, an
+  #      unknown custom type. The only way out is the existing two-party type clearance
+  #      (ADR-034); this check adds no allow-list of its own. `{:array, inner}` is judged
+  #      by `inner`.
+  #   2. **An `emit` that copies a declared PII attribute into a signal**, by the same
+  #      name or through `fields:`. This catches what (1) cannot: a `pii_attribute`
+  #      declared with a scalar type that does classify `:non_pii` (an integer tax id),
+  #      whose value would otherwise ride a well-typed argument.
+  #
+  # An `emit ..., dynamic?: true` builds its payload in code; (1) still binds it, because the
+  # payload is cast into the signal's typed struct. Generic actions source fields from their
+  # own arguments and result, not attributes, so (2) does not apply to them.
 
   alias Samen.Pii.Classification
 

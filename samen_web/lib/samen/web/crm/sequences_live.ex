@@ -20,6 +20,9 @@ defmodule Samen.Web.CRM.SequencesLive do
   the tenant plane only (`Samen.Web.CRM.Live.writable?/1` — an operator does not author into
   a tenant's data; the kernel enforces regardless via OrgScope on the write).
 
+  The contact is found by name or address (`Samen.Web.CRM.Reads.find_contacts_result/4`), when the person asks and not at every key: names
+  are encrypted, so each search opens contacts of the organisation. The form keeps the sequence and the contact that are chosen.
+
   ## Honest send state (the whole point — never a fabricated "delivered")
 
   The ESP send is a keyless seam here: a step that comes due with no adapter wired is
@@ -70,6 +73,10 @@ defmodule Samen.Web.CRM.SequencesLive do
   alias Samen.Web.TenantActor
   require TenantActor
   import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
+
+  alias Samen.Web.ObjectRef.FieldValue
+
+  @nothing_found %{text: "", contacts: [], more?: false, next: nil, error: nil}
 
   @impl true
   def mount(params, session, socket) do
@@ -124,6 +131,7 @@ defmodule Samen.Web.CRM.SequencesLive do
 
   defp load_refused(socket, org_id) do
     socket
+    |> assign(found: @nothing_found, chosen: %{sequence_id: nil, person_id: nil})
     |> ensure_return_to()
     |> ensure_notice()
     |> assign(
@@ -177,7 +185,11 @@ defmodule Samen.Web.CRM.SequencesLive do
   end
 
   defp ensure_notice(socket) do
-    socket |> assign_new(:enroll_notice, fn -> nil end) |> assign_new(:answer_notice, fn -> nil end)
+    socket
+    |> assign_new(:enroll_notice, fn -> nil end)
+    |> assign_new(:answer_notice, fn -> nil end)
+    |> assign_new(:chosen, fn -> %{sequence_id: nil, person_id: nil} end)
+    |> assign_new(:found, fn -> @nothing_found end)
   end
 
   @impl true
@@ -187,6 +199,21 @@ defmodule Samen.Web.CRM.SequencesLive do
     {:noreply, load(socket, socket.assigns.org_id)}
   end
 
+  # The page draws the form again with every search, so what is chosen is kept here.
+  def handle_event("choose", params, socket) do
+    {:noreply, assign(socket, chosen: %{sequence_id: params["sequence_id"], person_id: params["person_id"]})}
+  end
+
+  def handle_event("find_contact", %{"text" => text}, %{assigns: %{can_write: true}} = socket) do
+    {:noreply, find(socket, String.slice(text, 0, 200), nil)}
+  end
+
+  def handle_event("find_further", _params, %{assigns: %{can_write: true, found: %{next: next, text: text}}} = socket) when next != nil do
+    {:noreply, find(socket, text, next)}
+  end
+
+  def handle_event(event, _params, socket) when event in ["find_contact", "find_further"], do: {:noreply, socket}
+
   def handle_event("enroll", %{"sequence_id" => sequence_id, "person_id" => person_id}, socket) do
     %{samen_mount: mount, org_id: org_id, acting_scope: scope} = socket.assigns
 
@@ -194,7 +221,7 @@ defmodule Samen.Web.CRM.SequencesLive do
 
     socket =
       if is_nil(person_id) do
-        assign(socket, enroll_notice: {:error, "Enter the contact id to enroll."})
+        assign(socket, enroll_notice: {:error, "Find the contact by name first, then choose one."})
       else
         # A FAILED existence check is not "not a contact" (WP6): say the check failed.
         case Samen.Web.CRM.Reads.contact_exists_result(mount, scope, person_id) do
@@ -223,6 +250,19 @@ defmodule Samen.Web.CRM.SequencesLive do
       end
 
     {:noreply, socket |> load(org_id) |> assign(answer_notice: notice)}
+  end
+
+  defp find(socket, text, after_id) do
+    %{samen_mount: mount, acting_scope: scope, chosen: chosen} = socket.assigns
+
+    found =
+      case Samen.Web.CRM.Reads.find_contacts_result(mount, scope, text, after_id) do
+        {:ok, found} -> Map.merge(found, %{text: text, error: nil})
+        {:error, _reason} -> %{@nothing_found | text: text, error: "Could not search the contacts right now. Try again."}
+      end
+
+    first = with [%{id: id} | _] <- found.contacts, do: id, else: (_ -> nil)
+    assign(socket, found: found, enroll_notice: nil, chosen: %{chosen | person_id: first})
   end
 
   defp enroll(socket, mount, scope, org_id, sequence_id, person_id) do
@@ -335,23 +375,30 @@ defmodule Samen.Web.CRM.SequencesLive do
                     No sequence is active, so there is none to enroll a contact in. An admin sets one to active.
                   </p>
                 <% true -> %>
-                  <form phx-submit="enroll" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
+                  <form phx-submit="find_contact" id="find-contact" role="search" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:10px">
+                    <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600">
+                      Find a contact by name or email address
+                      <input type="search" name="text" id="find-contact-text" value={@found.text} autocomplete="off" maxlength="200" required style="min-width:260px" />
+                    </label>
+                    <.button type="submit">Find</.button>
+                  </form>
+                  <p :if={found_text(@found)} id="find-contact-result" role="status" style="margin:0 0 10px;font-size:12px">
+                    {found_text(@found)}
+                    <.button :if={@found.next} id="find-further" phx-click="find_further">Look further</.button>
+                  </p>
+                  <form id="enroll-form" phx-submit="enroll" phx-change="choose" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
                     <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600">
                       Sequence
                       <select name="sequence_id" id="enroll-sequence" required style="min-width:200px">
-                        <option :for={s <- enrollable(@sequences)} value={s.id}>{name(s, @workflows)}</option>
+                        <option :for={s <- enrollable(@sequences)} value={s.id} selected={s.id == @chosen.sequence_id}>{name(s, @workflows)}</option>
                       </select>
                     </label>
                     <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600">
-                      Contact id (uuid)
-                      <input
-                        type="text"
-                        name="person_id"
-                        id="enroll-person-id"
-                        placeholder="contact uuid"
-                        aria-label="Contact id"
-                        style="min-width:260px"
-                      />
+                      Contact
+                      <select name="person_id" id="enroll-person-id" required style="min-width:260px">
+                        <option :if={@found.contacts == []} value="">Find a contact first</option>
+                        <option :for={c <- @found.contacts} value={c.id} selected={c.id == @chosen.person_id}>{contact_text(c)}</option>
+                      </select>
                     </label>
                     <.button variant="primary" type="submit">Enroll contact</.button>
                   </form>
@@ -568,6 +615,23 @@ defmodule Samen.Web.CRM.SequencesLive do
   # SAME posture the CRM dashboard leaderboard renders Task.owner_id. NEVER a vault read.
   defp person_chip(person_id) when is_binary(person_id), do: "Contact " <> String.slice(person_id, 0, 8)
   defp person_chip(other), do: to_string(other)
+
+  defp found_text(%{text: "", error: nil}), do: nil
+  defp found_text(%{error: error}) when error != nil, do: error
+  defp found_text(%{contacts: [], next: nil}), do: "No contact has this name or address."
+  defp found_text(%{contacts: []}), do: "Not among the contacts looked at so far."
+  defp found_text(%{more?: true, contacts: contacts}), do: "More than #{length(contacts)} contacts match. Write more of the name, or choose one below."
+  defp found_text(%{contacts: contacts}), do: "#{length(contacts)} found. Choose one below."
+
+  # Two contacts can have one name: the address, or the start of the id, tells them apart.
+  defp contact_text(contact) do
+    name = FieldValue.full_name(contact.full_name, contact.display_name)
+
+    case FieldValue.email(contact.emails) do
+      "—" -> "#{name} (#{String.slice(contact.id, 0, 8)})"
+      address -> "#{name}, #{address}"
+    end
+  end
 
   # Only an active one takes a contact, whether it sends the emails itself or its workflow does.
   defp enrollable(sequences), do: Enum.filter(sequences, &(&1.status == :active))

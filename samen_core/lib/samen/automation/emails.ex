@@ -1,10 +1,9 @@
 defmodule Samen.Automation.Emails do
-  @moduledoc """
-  What a workflow has to know about the contacts it writes to (ADR-061 §9): whether its record is a contact, whether the contact has replied,
-  and whether they are still enrolled in the sequence the workflow was made of. `Samen.Automation.EmailWorker` sends the emails.
-
-  A record is a contact when an Outreach mount of the app (`Samen.Scopes.Outreach`) names its resource with `contact:`.
-  """
+  @moduledoc false
+  # What a workflow has to know about the contacts it writes to (ADR-061 §9): whether its record is a contact, whether the contact has replied,
+  # and whether they are still enrolled in the sequence the workflow was made of. `Samen.Automation.EmailWorker` sends the emails.
+  #
+  # A record is a contact when an Outreach mount of the app (`Samen.Scopes.Outreach`) names its resource with `contact:`.
 
   import Ecto.Query, only: [from: 2]
   require Ash.Query

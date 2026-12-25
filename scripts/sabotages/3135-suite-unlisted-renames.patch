@@ -5,15 +5,15 @@
 # TEST_FILES: test/suite/names_test.exs
 # MUST_FAIL: and a suite the app does not list renames nothing
 diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
-index f88428b3..19b18812 100644
+index 279ace53..089c7bff 100644
 --- a/samen_core/lib/samen/suite/names.ex
 +++ b/samen_core/lib/samen/suite/names.ex
-@@ -201,7 +201,7 @@ defmodule Samen.Suite.Names do
+@@ -289,7 +289,7 @@ defmodule Samen.Suite.Names do
    end
  
    defp renames do
--    for suite <- suites(), %{adopted_from: from} = entry when from != nil <- [suite.__samen_suite__()], {role, _prefix} <- entry.prefixes do
-+    for suite <- Enum.uniq([SamenCore.Support.SuiteFixture | suites()]), %{adopted_from: from} = entry when from != nil <- [suite.__samen_suite__()], {role, _prefix} <- entry.prefixes do
+-    for suite <- suites(), entry = suite.__samen_suite__(), from <- former(entry), {role, _prefix} <- entry.prefixes do
++    for suite <- Enum.uniq([SamenCore.Support.SuiteFixture | suites()]), entry = suite.__samen_suite__(), from <- former(entry), {role, _prefix} <- entry.prefixes do
        {inspect(resource_module(from, role)), inspect(resource_module(suite, role))}
      end
    end

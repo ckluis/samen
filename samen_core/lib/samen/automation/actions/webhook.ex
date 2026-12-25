@@ -1,61 +1,60 @@
 defmodule Samen.Automation.Actions.Webhook do
-  @moduledoc """
-  ADR-039 §5.2 #7 / §5.3 — `webhook`: THE leak surface (ADR-039 §11 — "webhook
-  snapshot assert (no plaintext, no `vt_*`)"; the payload builder is the named
-  sabotage target). Fixed, non-PII-by-construction payload schema:
-
-      {"delivery_id": "...", "org_id": "...", "workflow_id": "...",
-       "event": "updated", "subject_ref": "samen:crm.opportunity:<id>",
-       "occurred_at": "...", "data": {only §4.4-eligible attrs in `include`}}
-
-  `data` is built EXCLUSIVELY by reading `ctx.subject` — the
-  `Samen.Automation.Engine` eligible-only projection (ADR-039 §4.4 read-side
-  twin). A vault field is not merely FILTERED here — it structurally never
-  reaches this module's memory in the first place, because `ctx.subject` never
-  carries it. `include` names WHICH eligible attributes to expose (a subset);
-  even a config that (incorrectly) names an ineligible one yields nothing for
-  that key — `ctx.subject` simply has no such entry to serve.
-
-  ## Signing (§5.3)
-
-  HMAC-SHA256 via `Samen.Webhook.Signer` — the SAME `Samen-Signature:
-  t=...,v1=...` scheme the B9 outbound-webhook subsystem already ships
-  (reused, not reinvented — house CLAUDE.md "framework-first"). The
-  per-workflow secret travels via `ctx.webhook_secret` (populated by
-  `Samen.Automation.Engine` from the Workflow row; never logged, never
-  placed in any outcome meta, excluded from every projection by the column's
-  own `public?: false`).
-
-  ## SSRF guard (§5.3)
-
-  `ssrf_check/1` delegates to the SHARED `Samen.Egress.Guard` (issue #25): it
-  resolves the URL's hostname and REFUSES loopback, RFC1918, link-local
-  (including `169.254.0.0/16`, the cloud metadata service), CGNAT and the IPv6
-  equivalents; outside `:dev`/`:test` the scheme must be `https`; an
-  unresolvable host is refused too (fail closed). The guard used to live HERE,
-  in this module, while B9's outbound-webhook delivery worker had none — #25
-  extracted it so both egress surfaces share one implementation and cannot
-  drift. This module's configuration surface is unchanged: the `:resolver` key
-  under `config :samen_core, Samen.Automation.Actions.Webhook` is still what
-  the action resolves with, passed through to the guard.
-
-  No redirect following: the production adapter
-  (`Samen.Automation.Actions.WebhookHttpAdapter.Httpc`) explicitly disables
-  `:autoredirect`, and as of #25 so does the shared
-  `Samen.Webhook.HttpAdapter.Httpc` — the two adapters remain separate modules
-  only because this one predates the fix, not because their redirect posture
-  differs any more.
-
-  ## Idempotency (§4.6 / §5.3)
-
-  `delivery_id` is a stable `sha256(workflow_id <> ":" <> event_id)` (falling
-  back to `subject_ref` when no `event_id` — a manual/schedule trigger) for the
-  workflow's first action, and `sha256(workflow_id <> ":" <> event_id <> ":" <> index)`
-  for the action at `index > 0`: unique per (run, action) and the SAME value
-  across Oban retries of the same run, so a receiver dedupes a redelivered
-  attempt on it without taking two webhook actions of one run for one delivery
-  (at-least-once, receiver-side dedupe, ADR-039 §4.6).
-  """
+  @moduledoc false
+  # ADR-039 §5.2 #7 / §5.3 — `webhook`: THE leak surface (ADR-039 §11 — "webhook
+  # snapshot assert (no plaintext, no `vt_*`)"; the payload builder is the named
+  # sabotage target). Fixed, non-PII-by-construction payload schema:
+  #
+  #     {"delivery_id": "...", "org_id": "...", "workflow_id": "...",
+  #      "event": "updated", "subject_ref": "samen:crm.opportunity:<id>",
+  #      "occurred_at": "...", "data": {only §4.4-eligible attrs in `include`}}
+  #
+  # `data` is built EXCLUSIVELY by reading `ctx.subject` — the
+  # `Samen.Automation.Engine` eligible-only projection (ADR-039 §4.4 read-side
+  # twin). A vault field is not merely FILTERED here — it structurally never
+  # reaches this module's memory in the first place, because `ctx.subject` never
+  # carries it. `include` names WHICH eligible attributes to expose (a subset);
+  # even a config that (incorrectly) names an ineligible one yields nothing for
+  # that key — `ctx.subject` simply has no such entry to serve.
+  #
+  # ## Signing (§5.3)
+  #
+  # HMAC-SHA256 via `Samen.Webhook.Signer` — the SAME `Samen-Signature:
+  # t=...,v1=...` scheme the B9 outbound-webhook subsystem already ships
+  # (reused, not reinvented — house CLAUDE.md "framework-first"). The
+  # per-workflow secret travels via `ctx.webhook_secret` (populated by
+  # `Samen.Automation.Engine` from the Workflow row; never logged, never
+  # placed in any outcome meta, excluded from every projection by the column's
+  # own `public?: false`).
+  #
+  # ## SSRF guard (§5.3)
+  #
+  # `ssrf_check/1` delegates to the SHARED `Samen.Egress.Guard` (issue #25): it
+  # resolves the URL's hostname and REFUSES loopback, RFC1918, link-local
+  # (including `169.254.0.0/16`, the cloud metadata service), CGNAT and the IPv6
+  # equivalents; outside `:dev`/`:test` the scheme must be `https`; an
+  # unresolvable host is refused too (fail closed). The guard used to live HERE,
+  # in this module, while B9's outbound-webhook delivery worker had none — #25
+  # extracted it so both egress surfaces share one implementation and cannot
+  # drift. This module's configuration surface is unchanged: the `:resolver` key
+  # under `config :samen_core, Samen.Automation.Actions.Webhook` is still what
+  # the action resolves with, passed through to the guard.
+  #
+  # No redirect following: the production adapter
+  # (`Samen.Automation.Actions.WebhookHttpAdapter.Httpc`) explicitly disables
+  # `:autoredirect`, and as of #25 so does the shared
+  # `Samen.Webhook.HttpAdapter.Httpc` — the two adapters remain separate modules
+  # only because this one predates the fix, not because their redirect posture
+  # differs any more.
+  #
+  # ## Idempotency (§4.6 / §5.3)
+  #
+  # `delivery_id` is a stable `sha256(workflow_id <> ":" <> event_id)` (falling
+  # back to `subject_ref` when no `event_id` — a manual/schedule trigger) for the
+  # workflow's first action, and `sha256(workflow_id <> ":" <> event_id <> ":" <> index)`
+  # for the action at `index > 0`: unique per (run, action) and the SAME value
+  # across Oban retries of the same run, so a receiver dedupes a redelivered
+  # attempt on it without taking two webhook actions of one run for one delivery
+  # (at-least-once, receiver-side dedupe, ADR-039 §4.6).
 
   @behaviour Samen.Automation.Action
 

@@ -1,22 +1,21 @@
 defmodule Samen.Web.Automation.Draft do
-  @moduledoc """
-  What the workflow editor holds while somebody edits: the text of every field, for the trigger, the conditions and each
-  step. Pure: it reads and writes nothing, and it judges nothing (`Samen.Web.Automation.Problems` does).
-
-  `open/1` makes the draft of a stored workflow, with what was opened beside it. `from_params/2` takes the posted form.
-  `attrs/2` gives what a save has to write.
-
-  ## Nothing is lost between opening and saving
-
-  Every condition and action of a draft names the stored one it came from (`"ref"`). `attrs/2` changes in that one only the
-  fields whose text was changed, so a setting this editor does not know, a number, or the address of a webhook stays as it is
-  stored. A field of the workflow that was not changed is not written at all.
-
-  ## A field that is no longer available
-
-  A stored field that a workflow may not use any more has the value `unavailable/0` in the form, so its name is not in the
-  page; a posted `unavailable/0` means the field as it was.
-  """
+  @moduledoc false
+  # What the workflow editor holds while somebody edits: the text of every field, for the trigger, the conditions and each
+  # step. Pure: it reads and writes nothing, and it judges nothing (`Samen.Web.Automation.Problems` does).
+  #
+  # `open/1` makes the draft of a stored workflow, with what was opened beside it. `from_params/2` takes the posted form.
+  # `attrs/2` gives what a save has to write.
+  #
+  # ## Nothing is lost between opening and saving
+  #
+  # Every condition and action of a draft names the stored one it came from (`"ref"`). `attrs/2` changes in that one only the
+  # fields whose text was changed, so a setting this editor does not know, a number, or the address of a webhook stays as it is
+  # stored. A field of the workflow that was not changed is not written at all.
+  #
+  # ## A field that is no longer available
+  #
+  # A stored field that a workflow may not use any more has the value `unavailable/0` in the form, so its name is not in the
+  # page; a posted `unavailable/0` means the field as it was.
 
   alias Samen.Automation.{Definition, Steps}
   alias Samen.Web.Automation.ActionForm

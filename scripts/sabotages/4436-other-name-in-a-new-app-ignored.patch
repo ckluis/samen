@@ -1,0 +1,19 @@
+# SABOTAGE: `prefixes:` without `adopted_from:` is read and changes nothing.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/names_test.exs
+# MUST_FAIL: a new app gives a resource another name, and the others keep the declared one
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index 22080c69..f47518d5 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -86,7 +86,7 @@ defmodule Samen.Suite.Names do
+ 
+       from == nil ->
+         well_formed!(suite, defaults, Keyword.merge(defaults, prefixes))
+-        %{adopted_from: nil, prefixes: Map.merge(Map.new(defaults), Map.new(prefixes))}
++        %{adopted_from: nil, prefixes: Map.merge(Map.new(prefixes), Map.new(defaults))}
+ 
+       not is_atom(from) ->
+         raise ArgumentError, "#{inspect(suite)}: `adopted_from:` is the app's own module these tables came from, got: #{inspect(from)}"

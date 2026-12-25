@@ -19,6 +19,87 @@ All notable changes to Samen are recorded here. The format follows
 - The page of a conversation has a button that closes it, after a confirm, and one that reopens it, both for members. Each change of the status is a record in the audit
   chain, and the other pages that show the conversation learn of it.
 - Upgrade: step D65 of `docs/upgrade/from-v0.1.0.md`.
+### Added: what a version of Samen promises
+
+- `docs/compatibility.md` says what keeps working within 1.x and what does not. Nothing is promised before 1.0 is released.
+- Each package has a list of the names the promise covers, `priv/samen/public_surface.txt`: modules, functions, route macros, callbacks, Mix tasks and options, config keys, the resource DSL, tables, columns, suites and abbrevs. It is open until 1.0 freezes it; then the package's tests refuse a release that drops one (ADR-062).
+- 297 modules no app calls are internal (`@moduledoc false`) and not in the list: pages and controllers behind the route macros, jobs, changes and checks
+  the framework's own resources use, transformers and verifiers. They work as before. What a guide, a generator, a host app or an adapter uses stays public.
+
+### Changed: each app keeps its abbrevs in a file of its own
+
+- `config :samen_core, :abbrev_registry` names the file, `priv/abbrev_registry.json` of the app. The build, `mix samen.abbrev.reserve` and the generators use it, and two apps may have the same abbrev (ADR-062). An app without the line reads the framework's file as before and is told so once in a build; from version 1.0 on its build stops.
+- `mix samen.abbrev.extract --from <registry> --owner MyApp` writes the file, with every row of the app and no other. It refuses before it writes when a row has a prefix of the framework's own tables.
+- `mix samen.verify.prefixes` compares the file with the tables of the database. A table without a resource, such as a rollup of the app's own, needs a row too.
+- A suite's `prefixes:` works without `adopted_from:`: it gives a resource of the framework another abbrev where the app has the default one for a table of its own.
+- `mix samen.abbrev.reserve` takes `--app-dir`, needs no `--host` for an app's own file, and writes nothing below `deps/`.
+- A table of the app with a prefix of the framework gets another abbrev: `--leave-out` leaves its row out, and step D85 has the migration.
+- **Upgrade:** step D85 of the upgrade guide, done as step A4. The database changes only for such a table.
+
+### Changed: a new app has no Billing, Support or operator module of its own
+
+- `mix samen.gen.app` lists `Samen.Scopes.Billing` and `Samen.Scopes.Support` beside the framework's other domains, and the router names the framework's domains. `lib/<app>/billing.ex`, `lib/<app>/operator.ex` and their migrations are gone; an app reserves two abbrevs, its aggregate's and its resource's.
+- What the app's own company sells and answers for is in the rows of the operator organisation. The pages with which an organisation bills its own customers are off, and `--modules billing` or one line in the router turns them on.
+- The health panel of a CRM page finds the framework's Billing and Support in an app that has no module of its own for them.
+- An app generated earlier does not change.
+
+### Added: Support as a domain of the framework, and once in an app
+
+- `Samen.Scopes.Support` is a suite (ADR-058): an app lists it in the place of its own mount and keeps its tables, their names and their rows. Version 5 of the framework's schema takes them over.
+- An app that had a second desk for its operator has one set of tables afterwards, and the operator's desk is in it as the rows of the operator organisation. It is done with the app stopped, and `down`
+  gives the operator its own tables again, with what was written since. The router goes on naming the former namespaces.
+- `Samen.Scopes.Support.SlaBreachWorker` finds the ticket table of the suite without config, and one run looks at the tickets of every organisation and of the operator.
+- `Samen.ObjectKey.same/1` gives every key under which rows about a record may be filed. Tags are found and taken off by all of them, so those of the operator's tickets stay with their ticket.
+- The app consolidates the listeners of the archive signals, those of the framework's tickets with its own; samen_core and samen_web build none.
+- driftwood and pawchart have Support once, demo uses the framework's on the tables it had.
+- **Upgrade:** a choice; mounts of an app's own go on working. Steps D81 and D82 of the upgrade guide, together with Billing or after it.
+
+### Added: Billing as a domain of the framework, and once in an app
+
+- `Samen.Scopes.Billing` is a suite (ADR-058): an app lists it in the place of its own mount and keeps its tables, their names and their rows. Version 4 of the framework's schema takes them over.
+- An app that had Billing a second time for its operator has it once afterwards. The operator's rows move into the organisations' tables as rows of the operator organisation, with the app
+  stopped; `down` gives the operator its own tables again, with what was written since. The router and the platform map go on naming the former namespaces.
+- In the framework's Billing, a customer of the operator says in the column `account_org_id` which organisation it stands for. The column is set by the billing engines and by
+  `Samen.Billing.Platform.stand_for/3`, never by an organisation. A mount of the app's own keeps the custom field `tenant_org_id`.
+- driftwood and pawchart have Billing once, demo uses the framework's on the tables it had.
+- **Upgrade:** a choice; mounts of an app's own go on working. Steps D81 and D82 of the upgrade guide.
+
+### Changed: what an organisation pays the app's own company is one row, the operator's
+
+- `mix samen.billing.platform_rows`, and `Samen.Billing.PlatformRows.command/3` on a release, find the subscriptions an organisation has with the
+  app's own company that are stored among the organisation's own billing rows, or in both places, and move them to the operator's book. Without
+  `--apply` it lists them and changes nothing; `--apply` needs the number it listed.
+- The organisation may use afterwards what it could before, with the same end or a later one. Its own row stays for the usage and the invoices that refer to
+  it, inactive and without the provider's reference. The usage events of the running period count for the operator's row. What it sells its own customers is not touched. One audit event for each: `billing_platform_row`.
+- `Samen.Billing.Quota.within_limit?/4` takes `platform:` for a limit an organisation bought from the app's own company. The usage it counts stays the
+  organisation's.
+- `Samen.Billing.Platform.tenant_of/1` is the one reader of which organisation an operator's customer stands for, and `stand_for/3` the one writer.
+- **Upgrade:** `Samen.Scopes.Billing.Entitlement` is `Samen.Billing.Entitlements`, with the same functions. Step D80 of the upgrade guide.
+
+### Added: the two table sets of a suite become one
+
+- `Samen.Schema.SuiteMerge` moves the rows of a second table set of a suite, the operator's, into the first, in one transaction with the app stopped. The names
+  map of a suite takes `merged_from:` and `merged_prefixes:` for it.
+- Each copied row keeps its id, so its protected values stay readable and one erasure still removes them, and is compared with its original. Columns, custom
+  fields and foreign keys of the app's own come along.
+- It is refused, with the list and with nothing changed, when a row could not be told apart afterwards: a row of another organisation in the operator's set, a row of
+  the operator organisation in the other, an id or a unique value both have. The dry run of `mix samen.schema.status` says so before.
+- `down` makes the second set again, with its indexes, triggers and privileges, and with every row the operator organisation has by then.
+
+### Added: evals of an app's AI features
+
+- `mix samen.ai.eval priv/ai_evals/triage.json` sends the cases of a dataset through an AI feature of the app, scores the answers and ends with status 1 under the bar of the dataset (ADR-063). A feature is one of the six verbs, an agent, or a module the app lists.
+- The answers come from a file that an earlier live run recorded, so CI needs no key and sends nothing. An answer is found by a digest of what was sent and the model: after a changed prompt or model there is none until it is recorded again. A case without a score makes the run incomplete, which is never a pass.
+- `--live` prints what the run may cost and sends nothing; with `--max-cost` it asks the provider of the app and stops before a call that could pass the amount. `--record` stores the answers.
+- `--model` and `--prompt NAME@VERSION` run the same cases with another model or prompt. The result names dataset, prompt and model with their versions, and `mix samen.ai.eval.compare` says which cases got worse or better and what it cost.
+- `Samen.AI.EvalDataset` keeps datasets in the organization, as versions that are never edited. A dataset that looks like it holds personal data is refused, in a file as in the table.
+- In an eval the masks hold as in production, a reveal grant does not count, and an agent can use only tools that are on the surface `:ci_eval` too.
+- Upgrading an app: step D63 of `docs/upgrade/from-v0.1.0.md`.
+
+### Added: a contact is found by name in the form that enrolls them
+
+- `/crm/sequences` has a search by name or email address above "Enroll contact", and the contact is chosen from what it finds: at most 20, of the organization, without archived ones. The search runs when the person asks. Names are encrypted, so it opens a bounded number of contacts a time and offers to look further.
+- `Samen.Web.CRM.Reads.find_contacts_result/4` is that search. An operator gets masked names and finds nobody by them.
 
 ### Changed: an app's own records ask for a role, and a closed conversation takes no messages
 
@@ -50,6 +131,17 @@ All notable changes to Samen are recorded here. The format follows
 - An abbrev an app has in its registry stays its own. An app that carries its rows into a new tree states with `--carried-over` that its tables exist: step A4 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Added: a sign-in for a user an organisation already has
+
+- `mix <app>.account.connect <email> --org <slug-or-id>`, and `<App>.Release.account_connect([...])` on a packaged release, connect a sign-in to an
+  existing user: the person signs in with the role, the history and the API keys that user has. Without `--apply` the command changes
+  nothing and names the user it found.
+- It goes on only when exactly one user of the organisation has the address in the profile, or `--user` names one. A user with a sign-in, one with
+  no active membership and an erased one are refused, and so is an account nobody confirmed. An address with no account gets one with a generated
+  password, or the one on standard input; a confirmed account keeps its password.
+- No line the command prints holds the address. The audit row is `identity.auth.account_connected by=server_command` with the id of the user.
+- An existing app takes the task and the release function with step B27 of the upgrade guide, which uses the command.
+- `Samen.Schema.V03` takes the unique index of the API keys under either of its two names, so an app generated from 2026-11 on moves Identity (step
+  D34) with no rename.
 
 ### Added: a workflow sends emails and waits for a reply, and sequences become workflows
 
@@ -85,7 +177,6 @@ All notable changes to Samen are recorded here. The format follows
 
 - `Samen.Scopes.Marketing.SendWorker` takes the row before it calls the provider (`Samen.Delivery.Claim`), reads the lists and the consent again at that moment, and sends an email at most once. A refused or failed email has its reason on the row and is not tried again; one without a configured provider is blocked and goes when there is one.
 - `Samen.Web.Marketing.Reads.enqueue_send/3` writes the row and its job in one transaction, and answers `{:error, :not_queued}` without either when the job cannot be written.
-
 
 ### Added: a rehearsal of the upgrade
 

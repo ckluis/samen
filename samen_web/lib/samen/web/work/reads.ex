@@ -1,26 +1,25 @@
 defmodule Samen.Web.Work.Reads do
-  @moduledoc """
-  The framework Work read layer for the inherited Work pages (task list/detail,
-  project list). Resource + repo come from `Samen.Web.Mount` (ADR-009 §3.3).
-
-  ## No PII (INV-1)
-
-  The Work scope carries zero vault-routed fields (`Samen.Scopes.Work` moduledoc;
-  ADR-041 §10) — this module never calls `Samen.Api.PiiResolution.resolve/4`
-  because there is nothing to resolve. `title`/`body`/`custom` are freeform,
-  unvaulted, default-deny-CDC-excluded (Activity parity).
-
-  ## A3 read-bounding
-
-  The Task Inbox reads through the paginated `tasks_page/3` (built on
-  `Samen.Web.Reads.page!/3` — BOUNDED BY CONSTRUCTION); every remaining detail
-  read carries an explicit `limit(#{200})`.
-
-  ## A3 write side (sanctioned domain actions only)
-
-  The Work blueprint defines `defaults([:read, :destroy, create: :*, update: :*])`;
-  this module only exposes those.
-  """
+  @moduledoc false
+  # The framework Work read layer for the inherited Work pages (task list/detail,
+  # project list). Resource + repo come from `Samen.Web.Mount` (ADR-009 §3.3).
+  #
+  # ## No PII (INV-1)
+  #
+  # The Work scope carries zero vault-routed fields (`Samen.Scopes.Work` moduledoc;
+  # ADR-041 §10) — this module never calls `Samen.Api.PiiResolution.resolve/4`
+  # because there is nothing to resolve. `title`/`body`/`custom` are freeform,
+  # unvaulted, default-deny-CDC-excluded (Activity parity).
+  #
+  # ## A3 read-bounding
+  #
+  # The Task Inbox reads through the paginated `tasks_page/3` (built on
+  # `Samen.Web.Reads.page!/3` — BOUNDED BY CONSTRUCTION); every remaining detail
+  # read carries an explicit `limit(#{200})`.
+  #
+  # ## A3 write side (sanctioned domain actions only)
+  #
+  # The Work blueprint defines `defaults([:read, :destroy, create: :*, update: :*])`;
+  # this module only exposes those.
 
   require Ash.Query
 

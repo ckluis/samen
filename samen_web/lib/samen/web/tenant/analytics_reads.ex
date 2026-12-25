@@ -1,54 +1,53 @@
 defmodule Samen.Web.Tenant.AnalyticsReads do
-  @moduledoc """
-  P17 (ADR-045 §3) — the TENANT-plane, **own-org** analytics read layer: a tenant sees
-  aggregate insight over its OWN org's activity ("how many of my people reached each
-  activation stage") WITHOUT any surface exposing an individual subject. This is the
-  intra-org, org-SCOPED twin of the cross-tenant operator analytics
-  (`Samen.Web.Operator.AnalyticsReads`, T144 operator-only) — a SEPARATE org-scoped path,
-  NOT a relaxation of T144.
-
-  ## The org boundary + the floor — the two load-bearing invariants
-
-    1. **Org-scoped, from the AUTHENTICATED scope (never user input).** Every read binds
-       `paf_org_id = $1` where `$1` is the org id off the caller's own authenticated
-       `%Samen.Scope{}` (`scope.actor.org_id`), resolved by `Samen.Web.CurrentOrg`. There
-       is no `?org=` affordance and no cohort spans orgs — cross-org is impossible by
-       construction, the tenant-plane isolation the whole foundry rests on.
-
-    2. **The shipped k-anonymity floor, REUSED not reimplemented.** Every released cell
-       passes through `Samen.Aggregate.Privacy.apply/3` (T4.5, config default k=5) with an
-       explicit `%Samen.Aggregate.CohortSpec{}` — the SAME floor module + sentinel the
-       cross-tenant plane and `Samen.Aggregate.read_all_for_org/3` use. A stage reached by
-       fewer than `k` of the org's OWN subjects has its actor count REPLACED by
-       `%Samen.Aggregate.Suppressed{}` (renders `⊘`, carries no value). This is the intra-
-       org enforcement of the two-plane masking rule projected onto the OUTPUT plane:
-       within an org, k-anonymity stops a lower-privilege, `••••`-masked role from
-       reconstructing a count-of-one subject's activity by enumerating the cohort key.
-
-  ## Covert-channel discipline (what this surface will NOT emit)
-
-  Only aggregates the floor can prove safe: a per-stage distinct-actor COUNT, floored.
-  NEVER a count-of-one (re-identifies), NEVER a min/max/sample-row (leaks a raw value),
-  NEVER a raw value below the floor. A sub-floor cohort is SUPPRESSED (`⊘`), never emitted
-  — fail closed. There is no un-suppress affordance.
-
-  ## Masking / PII posture
-
-  Token-blind by construction: it reads the `paf_product_event_rollup` (the same rollup
-  the operator analytics stands on), whose every column is a bounded stage label, a week
-  bucket, or a count — no `pii_` column exists there (AC-G12-3), so there is NOTHING to
-  mask and no `Samen.Vault` / `PiiResolution` call, ever. Erasure-safe by construction:
-  the read is LIVE-COMPUTED at query time over the current rollup (no NEW precomputed
-  store, ADR-046) — an erased subject whose rollup contribution is gone contributes 0 to a
-  fresh read; there is no ungoverned analytics store to resurrect them from.
-
-  ## Role gate (P17 Q3)
-
-  Analytics is available to the org's admins AND its lower-privilege members
-  (`queryable_roles/0` — the DELIBERATE choice that a masked `:member` gets floored
-  insight-without-PII). A caller with no org membership (no `org_id`) is refused —
-  `can_query?/1` fail-closes.
-  """
+  @moduledoc false
+  # P17 (ADR-045 §3) — the TENANT-plane, **own-org** analytics read layer: a tenant sees
+  # aggregate insight over its OWN org's activity ("how many of my people reached each
+  # activation stage") WITHOUT any surface exposing an individual subject. This is the
+  # intra-org, org-SCOPED twin of the cross-tenant operator analytics
+  # (`Samen.Web.Operator.AnalyticsReads`, T144 operator-only) — a SEPARATE org-scoped path,
+  # NOT a relaxation of T144.
+  #
+  # ## The org boundary + the floor — the two load-bearing invariants
+  #
+  #   1. **Org-scoped, from the AUTHENTICATED scope (never user input).** Every read binds
+  #      `paf_org_id = $1` where `$1` is the org id off the caller's own authenticated
+  #      `%Samen.Scope{}` (`scope.actor.org_id`), resolved by `Samen.Web.CurrentOrg`. There
+  #      is no `?org=` affordance and no cohort spans orgs — cross-org is impossible by
+  #      construction, the tenant-plane isolation the whole foundry rests on.
+  #
+  #   2. **The shipped k-anonymity floor, REUSED not reimplemented.** Every released cell
+  #      passes through `Samen.Aggregate.Privacy.apply/3` (T4.5, config default k=5) with an
+  #      explicit `%Samen.Aggregate.CohortSpec{}` — the SAME floor module + sentinel the
+  #      cross-tenant plane and `Samen.Aggregate.read_all_for_org/3` use. A stage reached by
+  #      fewer than `k` of the org's OWN subjects has its actor count REPLACED by
+  #      `%Samen.Aggregate.Suppressed{}` (renders `⊘`, carries no value). This is the intra-
+  #      org enforcement of the two-plane masking rule projected onto the OUTPUT plane:
+  #      within an org, k-anonymity stops a lower-privilege, `••••`-masked role from
+  #      reconstructing a count-of-one subject's activity by enumerating the cohort key.
+  #
+  # ## Covert-channel discipline (what this surface will NOT emit)
+  #
+  # Only aggregates the floor can prove safe: a per-stage distinct-actor COUNT, floored.
+  # NEVER a count-of-one (re-identifies), NEVER a min/max/sample-row (leaks a raw value),
+  # NEVER a raw value below the floor. A sub-floor cohort is SUPPRESSED (`⊘`), never emitted
+  # — fail closed. There is no un-suppress affordance.
+  #
+  # ## Masking / PII posture
+  #
+  # Token-blind by construction: it reads the `paf_product_event_rollup` (the same rollup
+  # the operator analytics stands on), whose every column is a bounded stage label, a week
+  # bucket, or a count — no `pii_` column exists there (AC-G12-3), so there is NOTHING to
+  # mask and no `Samen.Vault` / `PiiResolution` call, ever. Erasure-safe by construction:
+  # the read is LIVE-COMPUTED at query time over the current rollup (no NEW precomputed
+  # store, ADR-046) — an erased subject whose rollup contribution is gone contributes 0 to a
+  # fresh read; there is no ungoverned analytics store to resurrect them from.
+  #
+  # ## Role gate (P17 Q3)
+  #
+  # Analytics is available to the org's admins AND its lower-privilege members
+  # (`queryable_roles/0` — the DELIBERATE choice that a masked `:member` gets floored
+  # insight-without-PII). A caller with no org membership (no `org_id`) is refused —
+  # `can_query?/1` fail-closes.
 
   alias Samen.Aggregate.{CohortSpec, Privacy, Suppressed}
   alias Samen.Web.Reads.Guard

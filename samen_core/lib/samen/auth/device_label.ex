@@ -1,12 +1,11 @@
 defmodule Samen.Auth.DeviceLabel do
-  @moduledoc """
-  ADR-035 §4.3 — derives the Session row's `device_label` from a request's raw
-  `User-Agent` header: a bounded "<browser family> on <OS family>" string.
-  The RAW user-agent is NEVER stored (mask-unknown-by-default posture) — this
-  module's job is exactly to reduce the (potentially fingerprinting-grade) raw
-  string down to a coarse, non-PII pair before anything touches the DB. Called
-  once, at session create; the raw header never reaches `Samen.Auth.SessionCreate`.
-  """
+  @moduledoc false
+  # ADR-035 §4.3 — derives the Session row's `device_label` from a request's raw
+  # `User-Agent` header: a bounded "<browser family> on <OS family>" string.
+  # The RAW user-agent is NEVER stored (mask-unknown-by-default posture) — this
+  # module's job is exactly to reduce the (potentially fingerprinting-grade) raw
+  # string down to a coarse, non-PII pair before anything touches the DB. Called
+  # once, at session create; the raw header never reaches `Samen.Auth.SessionCreate`.
 
   @unknown "Unknown device"
 

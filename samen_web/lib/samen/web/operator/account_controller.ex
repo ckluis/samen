@@ -1,28 +1,27 @@
 defmodule Samen.Web.Operator.AccountController do
-  @moduledoc """
-  The no-JavaScript door of the operator console's account writes, mounted by `Samen.Web.Router.samen_operator_routes/2`:
-
-    * `POST /operator/accounts` — "Open an account" (the form on the accounts page, `Samen.Web.Operator.AccountsLive`);
-    * `POST /operator/accounts/:id/owner` — "Invite an owner" (the form on the account's page,
-      `Samen.Web.Operator.AccountDetailLive`).
-
-  Each is a real `<form method="post">` a browser submits with no script; the pages' own events (`save_new`,
-  `invite_owner`) run the same `Samen.Web.Operator.Accounts` functions with the same arguments, and both doors show the
-  message `Samen.Web.Operator.Accounts.message/1` words.
-
-  ## The same authority as the console
-
-  The operator role is derived from the AUTHENTICATED session (`Samen.Web.Operator.Authz.resolve_role/2`: the host's
-  `:operator_authority` seam, fail closed), never from the mount or a param:
-
-    * a visitor who is not an operator (anonymous, a tenant owner, a member of the operator organisation below the
-      console roles) is sent to the sign-in path and nothing is written;
-    * an operator without a write role (`:operator_readonly`) is refused with a message and nothing is written;
-    * the router's browser pipeline checks the CSRF token: a POST without the page's token never reaches an action.
-
-  Every outcome is a redirect to the list (or the account's page) with a flash: no mail link, token or address is put in
-  the response.
-  """
+  @moduledoc false
+  # The no-JavaScript door of the operator console's account writes, mounted by `Samen.Web.Router.samen_operator_routes/2`:
+  #
+  #   * `POST /operator/accounts` — "Open an account" (the form on the accounts page, `Samen.Web.Operator.AccountsLive`);
+  #   * `POST /operator/accounts/:id/owner` — "Invite an owner" (the form on the account's page,
+  #     `Samen.Web.Operator.AccountDetailLive`).
+  #
+  # Each is a real `<form method="post">` a browser submits with no script; the pages' own events (`save_new`,
+  # `invite_owner`) run the same `Samen.Web.Operator.Accounts` functions with the same arguments, and both doors show the
+  # message `Samen.Web.Operator.Accounts.message/1` words.
+  #
+  # ## The same authority as the console
+  #
+  # The operator role is derived from the AUTHENTICATED session (`Samen.Web.Operator.Authz.resolve_role/2`: the host's
+  # `:operator_authority` seam, fail closed), never from the mount or a param:
+  #
+  #   * a visitor who is not an operator (anonymous, a tenant owner, a member of the operator organisation below the
+  #     console roles) is sent to the sign-in path and nothing is written;
+  #   * an operator without a write role (`:operator_readonly`) is refused with a message and nothing is written;
+  #   * the router's browser pipeline checks the CSRF token: a POST without the page's token never reaches an action.
+  #
+  # Every outcome is a redirect to the list (or the account's page) with a flash: no mail link, token or address is put in
+  # the response.
   use Phoenix.Controller, formats: [:html]
 
   alias Samen.Web.Mount

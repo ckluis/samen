@@ -1,32 +1,31 @@
 defmodule Samen.PiiValueShape do
-  @moduledoc """
-  Shared **value-shape heuristic** for PII-shaped literals (email / SSN / phone /
-  space-separated name).
-
-  This is the single source of truth for "does this string *look like* a PII
-  value?" — extracted so the two call sites share one set of regexes instead of
-  duplicating them:
-
-    * `Samen.PiiClassify` (C4) — flags a NEW plain-typed column whose seed/default
-      value is PII-shaped (build-time schema lint).
-    * `Samen.WideEvent` (J2 runtime guard) — rejects a PII-shaped literal stuffed
-      into a bounded `:opaque_id` / `:token` field, or a PII/name-shaped atom in an
-      open `:enum` (`:action`).
-
-  ## What this is — and is NOT
-
-  This is a **value-shape heuristic, not a taint proof.** It recognises the obvious
-  literal shapes (an email has an `@` and a dotted domain; an SSN is `NNN-NN-NNNN`;
-  a phone is a grouped 10-digit run; a personal name has an internal space). It does
-  **not** and cannot prove a value is or isn't PII — a single-token opaque handle
-  that happens to be a real surname (`"anders"`) is indistinguishable from a
-  legitimate token by shape alone.
-
-  For `Samen.WideEvent` the load-bearing J2 defence is the **schema** (no
-  free-string field exists — `mix samen.verify.sink_schema`), not this runtime
-  heuristic. The heuristic is a belt that catches the obvious "a host typed a PII
-  literal into an opaque-ID field" mistake; it is not a completeness guarantee.
-  """
+  @moduledoc false
+  # Shared **value-shape heuristic** for PII-shaped literals (email / SSN / phone /
+  # space-separated name).
+  #
+  # This is the single source of truth for "does this string *look like* a PII
+  # value?" — extracted so the two call sites share one set of regexes instead of
+  # duplicating them:
+  #
+  #   * `Samen.PiiClassify` (C4) — flags a NEW plain-typed column whose seed/default
+  #     value is PII-shaped (build-time schema lint).
+  #   * `Samen.WideEvent` (J2 runtime guard) — rejects a PII-shaped literal stuffed
+  #     into a bounded `:opaque_id` / `:token` field, or a PII/name-shaped atom in an
+  #     open `:enum` (`:action`).
+  #
+  # ## What this is — and is NOT
+  #
+  # This is a **value-shape heuristic, not a taint proof.** It recognises the obvious
+  # literal shapes (an email has an `@` and a dotted domain; an SSN is `NNN-NN-NNNN`;
+  # a phone is a grouped 10-digit run; a personal name has an internal space). It does
+  # **not** and cannot prove a value is or isn't PII — a single-token opaque handle
+  # that happens to be a real surname (`"anders"`) is indistinguishable from a
+  # legitimate token by shape alone.
+  #
+  # For `Samen.WideEvent` the load-bearing J2 defence is the **schema** (no
+  # free-string field exists — `mix samen.verify.sink_schema`), not this runtime
+  # heuristic. The heuristic is a belt that catches the obvious "a host typed a PII
+  # literal into an opaque-ID field" mistake; it is not a completeness guarantee.
 
   # Email-shaped value: local@domain.tld
   @email_regex ~r/^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/

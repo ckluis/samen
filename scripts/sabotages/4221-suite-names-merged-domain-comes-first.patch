@@ -1,0 +1,19 @@
+# SABOTAGE: A domain that held several scopes is any suite that came from it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/names_test.exs
+# MUST_FAIL: both former modules of a suite the app had twice are the suite's resource, and a domain that held more is the suite its tables stayed with
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index 279ace53..ec598580 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -205,7 +205,7 @@ defmodule Samen.Suite.Names do
+   @spec current(module()) :: module()
+   def current(module) when is_atom(module) do
+     # a domain that held several scopes is the suite its own tables stayed with, before one that merged its second set
+-    suites() |> Enum.sort_by(&(&1.__samen_suite__().adopted_from != module)) |> Enum.find_value(module, fn suite ->
++    suites() |> Enum.sort_by(&(&1.__samen_suite__().adopted_from == module)) |> Enum.find_value(module, fn suite ->
+       case suite.__samen_suite__() do
+         %{adopted_from: nil} -> nil
+         entry -> if module in former(entry), do: domain_now(module, suite), else: resource_now(module, suite, entry)

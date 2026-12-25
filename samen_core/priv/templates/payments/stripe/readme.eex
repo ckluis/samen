@@ -22,4 +22,4 @@ In development use the keys of Stripe's test mode and `stripe listen --forward-t
 the webhook secret. `test/plans_test.exs` proves the way from a signed event to a feature without a call to Stripe.
 
 This is what organisations pay <%= module %>. For an organisation that bills its own customers there is the Billing suite, which is not
-mounted: `samen_module_routes(:billing, <%= module %>.Billing, repo: <%= module %>.Repo, labels: @current_org_labels)` in the router.
+mounted: `samen_module_routes(:billing, Samen.Scopes.Billing, repo: <%= module %>.Repo, labels: @current_org_labels)` in the router.

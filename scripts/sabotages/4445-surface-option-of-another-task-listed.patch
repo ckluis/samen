@@ -1,0 +1,19 @@
+# SABOTAGE: an option in the command of another task is listed as this task's.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/surface_test.exs
+# MUST_FAIL: Mix tasks with their documented options
+diff --git a/samen_core/lib/samen/surface.ex b/samen_core/lib/samen/surface.ex
+index 02234678..e53d3910 100644
+--- a/samen_core/lib/samen/surface.ex
++++ b/samen_core/lib/samen/surface.ex
+@@ -175,7 +175,7 @@ defmodule Samen.Surface do
+       name = Mix.Task.task_name(module)
+       # an option in the command of another task is that task's
+       own = Regex.replace(~r/mix (?!#{Regex.escape(name)}(?![\w.]))samen\.[^`\n]*/, doc, "")
+-      named = ~r/--([a-z][a-z0-9-]*)/ |> Regex.scan(own, capture: :all_but_first) |> List.flatten() |> Enum.uniq()
++      named = ~r/--([a-z][a-z0-9-]*)/ |> Regex.scan(doc <> own, capture: :all_but_first) |> List.flatten() |> Enum.uniq()
+       ["task #{name}" | for(flag <- named, String.replace_prefix(flag, "no-", "") in switches, do: "flag #{name} --#{flag}")]
+     else
+       _ -> []

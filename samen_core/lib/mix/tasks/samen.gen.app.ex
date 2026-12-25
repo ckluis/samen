@@ -36,20 +36,14 @@ defmodule Mix.Tasks.Samen.Gen.App do
 
     * `--module`  (required) — the app's base module, e.g. `Widgetco`. The otp_app is the
       Macro.underscore of this (`:widgetco`).
-    * `--prefix`  (required) — a **2-letter lowercase** app prefix used to derive the nine
-      permanent Billing-scope abbrevs (`<p>c/<p>s/<p>l/<p>p/<p>i/<p>y/<p>u/<p>e/<p>v` — the
-      last is the ADR-017 subscription-movement ledger) and the aggregate-plane abbrev (`<p>a`).
-      With `--web` the FIRST prefix letter also derives the operator namespace's
-      (`<p1>p?/<p1>q?` — the driftwood per-plane convention). Must not collide with
-      abbrevs already reserved in the registry (checked; fails closed on collision — this
-      includes prefixes ending in `p/q`, which collide internally with the derived
-      operator set).
+    * `--prefix`  (required) — a **2-letter lowercase** app prefix. The aggregate's permanent abbrev is `<p>a`. It must not be
+      reserved already (checked; fails closed on collision). The framework's domains bring their own abbrevs.
     * `--abbrev`  (required) — the **3-letter lowercase** abbrev for the authored vertical
       resource (e.g. `wid`). Reserved permanently in the registry.
     * `--target`  (optional) — the PARENT directory the new app dir is created under. Defaults
       to the parent of `samen_core` (i.e. the monorepo root) so `../samen_core` resolves.
     * `--web` / `--no-web` (default: `--web`, ADR-022) — emit the web layer (the `*_web/`
-      tree, the framework's domains, the Operator mount and its migration, samen_web/phoenix deps,
+      tree, the framework's domains, samen_web/phoenix deps,
       web plane + endpoint config).
     * `--api` / `--no-api` (default: follows `--web`, WS-D D3) — emit the public `/api/v1`
       JSON:API layer (the `*_web/api/` tree, the deny-by-default allowlist + bounded
@@ -78,7 +72,7 @@ defmodule Mix.Tasks.Samen.Gen.App do
       `<app>Web.HomeLive`). Each mountable surface mounts over what the app already
       has: `files`/`search`/`settings` over the framework's domains, `csv` over the authored
       `Vertical` domain, `billing` (the suite in which
-      an organisation bills its OWN customers) over the authored `Billing` scope. `chat` is
+      an organisation bills its OWN customers) over the framework's Billing. `chat` is
       RECOGNIZED but NOT auto-mounted — it needs a materialized `Samen.Scopes.Chat` mount
       plus a `Samen.Web.Chat.Presence` server in the supervision tree, which is beyond an
       ≈0-LOC adoption; requesting it emits a documented prerequisite comment in the router
@@ -106,8 +100,7 @@ defmodule Mix.Tasks.Samen.Gen.App do
         mix.exs                 # samen_core (+ samen_web/phoenix/bandit under --web,
                                 # + ash_json_api under --api) deps
         config/{config,dev,test}.exs
-        lib/<app>/{application,repo,billing,<resource_domain>,aggregate}.ex
-        lib/<app>/operator.ex                       # --web: the operator namespace
+        lib/<app>/{application,repo,<resource_domain>,aggregate}.ex
         lib/<app>_web/{endpoint,router,layouts,page_controller,error_html}.ex   # --web
         lib/<app>_web/api/{router,endpoint,key_auth_plug}.ex                    # --api
         priv/repo/migrations/…  # the substrate tables + catalog-in-tx resource migrations

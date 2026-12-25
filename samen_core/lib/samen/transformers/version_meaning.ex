@@ -1,10 +1,9 @@
 defmodule Samen.Transformers.VersionMeaning do
-  @moduledoc """
-  Describes a generated `<Resource>.Version` table: the table, its fields and its link to the record.
-
-  `ash_paper_trail` generates the resource, so no author has a place to write these texts. A text that is already there is kept.
-  A resource is a history table when it has the three attributes the generator always declares.
-  """
+  @moduledoc false
+  # Describes a generated `<Resource>.Version` table: the table, its fields and its link to the record.
+  #
+  # `ash_paper_trail` generates the resource, so no author has a place to write these texts. A text that is already there is kept.
+  # A resource is a history table when it has the three attributes the generator always declares.
   use Spark.Dsl.Transformer
 
   alias Ash.Resource.Info

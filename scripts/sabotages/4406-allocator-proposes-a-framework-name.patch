@@ -5,15 +5,15 @@
 # TEST_FILES: test/abbrev_framework_test.exs
 # MUST_FAIL: the allocator proposes none of them to an app
 diff --git a/samen_core/lib/samen/abbrev/allocator.ex b/samen_core/lib/samen/abbrev/allocator.ex
-index 9ff0c1d2..f4676d08 100644
+index 2412be4b..de98cb00 100644
 --- a/samen_core/lib/samen/abbrev/allocator.ex
 +++ b/samen_core/lib/samen/abbrev/allocator.ex
-@@ -89,7 +89,7 @@ defmodule Samen.Abbrev.Allocator do
+@@ -97,7 +97,7 @@ defmodule Samen.Abbrev.Allocator do
      free? = fn abbrev -> Enum.all?(owners_of(ns, abbrev), &(&1 == owner)) end
  
      # a name of the framework is not the app's to take, unless this owner has it already
--    allowed? = fn abbrev -> owner in owners_of(ns, abbrev) or Framework.refusal(abbrev, owner) == nil end
+-    allowed? = fn abbrev -> owner in owners_of(ns, abbrev) or Framework.refusal(abbrev, owner, own_file: is_map_key(ns, :app)) == nil end
 +    allowed? = fn abbrev -> owner in owners_of(ns, abbrev) or is_binary(abbrev) end
  
-     candidates = if Framework.module?(owner), do: Framework.pool(), else: candidate_stream(owner)
+     candidates = if Framework.module?(owner) and not is_map_key(ns, :app), do: Framework.pool(), else: candidate_stream(owner)
  

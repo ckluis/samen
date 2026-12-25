@@ -5,12 +5,12 @@
 # TEST_FILES: test/suite/names_test.exs
 # MUST_FAIL: a map that leaves a resource out is refused, and the error prints the block from the registry
 diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
-index f4481e83..7f0daa0a 100644
+index 22080c6..c806313 100644
 --- a/samen_core/lib/samen/suite/names.ex
 +++ b/samen_core/lib/samen/suite/names.ex
-@@ -66,7 +66,7 @@ defmodule Samen.Suite.Names do
-       from == nil or not is_atom(from) ->
-         raise ArgumentError, "#{inspect(suite)}: `prefixes:` needs `adopted_from:`, the app's own module these tables came from"
+@@ -91,7 +91,7 @@ defmodule Samen.Suite.Names do
+       not is_atom(from) ->
+         raise ArgumentError, "#{inspect(suite)}: `adopted_from:` is the app's own module these tables came from, got: #{inspect(from)}"
  
 -      missing != [] ->
 +      missing != [] and prefixes == [] ->

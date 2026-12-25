@@ -8,7 +8,7 @@ defmodule Samen.Gen.AgentInstall do
   edited so far that an item has no place to go, `plan!/1` raises, names the line to add by hand, and nothing is written.
 
     * `Samen.AI.Domain` in the app's `ash_domains` and in `config :samen_core, :host_domains`;
-    * the seven `:samen_ai_*_repo` keys;
+    * the eight `:samen_ai_*_repo` keys;
     * the approval kind `ai_agent_write` in the `kinds:` map of `Samen.Approvals.Registry`;
     * `Samen.Identity.ActiveMember, membership:`, when the app has Identity, as a web app is generated with;
     * the migration that delegates to `Samen.AI.Migration`, when no migration of the app creates one of its tables.
@@ -194,7 +194,8 @@ defmodule Samen.Gen.AgentInstall do
 
   defp lays?(source, table) do
     source =~ "Samen.AI.Migration.up" or source =~ ~r/create(?:_if_not_exists)?[\s(]+table\(:#{table}\b/ or
-      (table == "ai_model_call" and source =~ "Samen.AI.ModelCall.Migration.up")
+      (table == "ai_model_call" and source =~ "Samen.AI.ModelCall.Migration.up") or
+      (table == "ai_eval_dataset" and source =~ "Samen.AI.EvalDataset.Migration.up")
   end
 
   defp migration_source(spec) do

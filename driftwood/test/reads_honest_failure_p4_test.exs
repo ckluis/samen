@@ -914,12 +914,12 @@ defmodule Driftwood.ReadsHonestFailureP4Test do
     end
 
     # Real DDL fault that ONLY the seed's last per-account step hits: the support ticket carries the tenant org id in its
-    # custom bag, and nothing else in the seed writes `dqk_ticket`.
+    # custom bag, and nothing else in the seed writes `fsk_ticket`.
     @fault_tenant "b1112d00-0000-4000-8000-000000000006"
     defp fault_ticket_for!(tenant),
-      do: ddl!("ALTER TABLE dqk_ticket ADD CONSTRAINT zz_seed_fault CHECK ((dqk_custom->>'requester_org_id') IS DISTINCT FROM '#{tenant}') NOT VALID")
+      do: ddl!("ALTER TABLE fsk_ticket ADD CONSTRAINT zz_seed_fault CHECK ((fsk_custom->>'requester_org_id') IS DISTINCT FROM '#{tenant}') NOT VALID")
 
-    defp lift_fault!, do: ddl!("ALTER TABLE dqk_ticket DROP CONSTRAINT zz_seed_fault")
+    defp lift_fault!, do: ddl!("ALTER TABLE fsk_ticket DROP CONSTRAINT zz_seed_fault")
 
     defp count!(sql) do
       %{rows: [[n]]} = Ecto.Adapters.SQL.query!(Driftwood.Repo, sql, [])
@@ -941,7 +941,7 @@ defmodule Driftwood.ReadsHonestFailureP4Test do
       assert quiet(fn -> raised(fn -> Driftwood.OperatorSeeds.seed() end) end)
       # Old behaviour: the operator org, the agent and five whole accounts stayed, and a re-run called that seeded.
       assert count!("SELECT count(*) FROM doo_org") == orgs
-      assert count!("SELECT count(*) FROM dqg_agent WHERE dqg_handle = 'pnakamura'") == 0
+      assert count!("SELECT count(*) FROM fsa_agent WHERE fsa_handle = 'pnakamura'") == 0
 
       # POSITIVE CONTROL: with the fault lifted the same call completes the whole book, leads included.
       lift_fault!()
@@ -954,7 +954,7 @@ defmodule Driftwood.ReadsHonestFailureP4Test do
 
     test "one account is ONE unit: a failure on its last step does not leave the 'already seeded' marker, and the re-run completes it" do
       assert :ok = Driftwood.OperatorSeeds.seed()
-      agent = Driftwood.Operator.Agent |> Ash.Query.filter(handle == "pnakamura") |> Ash.read!(authorize?: false) |> hd()
+      agent = Samen.Scopes.Support.Agent |> Ash.Query.filter(handle == "pnakamura") |> Ash.read!(authorize?: false) |> hd()
       extra_tenant = Ecto.UUID.generate()
 
       extra = %{tenant_org_id: extra_tenant, name: "Extra Freight", mrr: 90_000, health: :healthy, admin: {"Eve", "Extra", "eve.extra@extra.example"}}
@@ -970,7 +970,7 @@ defmodule Driftwood.ReadsHonestFailureP4Test do
       Driftwood.OperatorSeeds.seed_account(extra, agent)
       assert count!("SELECT count(*) FROM doo_org WHERE doo_slug = '#{extra_tenant}'") == 1
       assert count!("SELECT count(*) FROM dou_user") == users + 1
-      assert count!("SELECT count(*) FROM dqk_ticket WHERE dqk_custom->>'requester_org_id' = '#{extra_tenant}'") == 2
+      assert count!("SELECT count(*) FROM fsk_ticket WHERE fsk_custom->>'requester_org_id' = '#{extra_tenant}'") == 2
     end
 
     test "a re-run restores the operator leads when they are missing (seed_leads is no longer fresh-path only)" do
@@ -997,7 +997,7 @@ defmodule Driftwood.ReadsHonestFailureP4Test do
 
     test "an interrupted earlier run (accounts missing, desk agent gone) is an error, not a silent 'nothing to do'" do
       assert :ok = Driftwood.OperatorSeeds.seed()
-      ddl!("UPDATE dqg_agent SET dqg_handle = 'renamed-by-test' WHERE dqg_handle = 'pnakamura'")
+      ddl!("UPDATE fsa_agent SET fsa_handle = 'renamed-by-test' WHERE fsa_handle = 'pnakamura'")
       ddl!("DELETE FROM doo_org WHERE doo_slug = 'b1112d00-0000-4000-8000-000000000001'")
 
       error = assert_raise RuntimeError, fn -> Driftwood.OperatorSeeds.seed() end

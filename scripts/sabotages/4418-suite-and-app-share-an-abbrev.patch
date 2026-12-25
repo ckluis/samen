@@ -1,0 +1,19 @@
+# SABOTAGE: a listed suite compiles on an abbrev the app has for another table.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_own_file_test.exs
+# MUST_FAIL: a listed suite does not take the app's abbrev; it gets another name in the config
+diff --git a/samen_core/lib/samen/abbrev_registry.ex b/samen_core/lib/samen/abbrev_registry.ex
+index 76966c20..5c117363 100644
+--- a/samen_core/lib/samen/abbrev_registry.ex
++++ b/samen_core/lib/samen/abbrev_registry.ex
+@@ -505,7 +505,7 @@ defmodule Samen.AbbrevRegistry do
+     kernel = Samen.Suite.Reserved.kernel()[abbrev]
+     taken = if kernel && not Samen.Abbrev.Framework.module?(inspect(module)), do: Samen.Abbrev.Framework.refusal(abbrev, inspect(module))
+ 
+-    case taken || Samen.Suite.Names.clash(registry, abbrev, module) do
++    case taken || (registry && nil) do
+       nil -> :ok
+       reason -> {:error, reason}
+     end

@@ -1,18 +1,17 @@
 defmodule Samen.Automation.Notices do
-  @moduledoc """
-  Tells people of an organisation that a workflow of theirs needs them, in the app: one notification for each person, with
-  framework copy and ids, never the workflow's name, a step's title or anything of a record.
-
-    * `tell_admins/2` - the admins, when the rate breaker stopped a workflow or its runs are held because its owner has left
-      (ADR-039 §4.7, ADR-061 §6).
-    * `ask/1` - the people who can take the decision a run waits for: the named person, or the holders of at least the named
-      role. The inbox links the notification to the run. At most 500 people are told of one decision; everybody who can take
-      it finds it under "My decisions".
-
-  They are the active memberships of the resource the app names for `Samen.Identity.ActiveMember`. When that is a function, it
-  cannot be asked for a list, and the workflow's owner is told instead: of a decision only when they can take it. A notice never
-  fails what it is about: one that could not be sent is reported by name.
-  """
+  @moduledoc false
+  # Tells people of an organisation that a workflow of theirs needs them, in the app: one notification for each person, with
+  # framework copy and ids, never the workflow's name, a step's title or anything of a record.
+  #
+  #   * `tell_admins/2` - the admins, when the rate breaker stopped a workflow or its runs are held because its owner has left
+  #     (ADR-039 §4.7, ADR-061 §6).
+  #   * `ask/1` - the people who can take the decision a run waits for: the named person, or the holders of at least the named
+  #     role. The inbox links the notification to the run. At most 500 people are told of one decision; everybody who can take
+  #     it finds it under "My decisions".
+  #
+  # They are the active memberships of the resource the app names for `Samen.Identity.ActiveMember`. When that is a function, it
+  # cannot be asked for a list, and the workflow's owner is told instead: of a decision only when they can take it. A notice never
+  # fails what it is about: one that could not be sent is reported by name.
 
   require Ash.Query
 

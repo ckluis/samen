@@ -107,10 +107,10 @@ defmodule Samen.Schema.TableCoverageTest do
     assert optional["ai_agent_fold_source"] =~ "to_regclass"
   end
 
-  test "a table in a doc example is not a table; a table in code is" do
+  test "a table in a doc example or a comment is not a table; a table in code is" do
     dir =
       fixture!(%{
-        "a.ex" => ~s|defmodule A do\n  @moduledoc """\n  Example:\n      table("doc_example")\n  """\n  postgres do\n    table("real_one")\n  end\nend\n|
+        "a.ex" => ~s|defmodule A do\n  @moduledoc """\n  Example:\n      table("doc_example")\n  """\n  # `FROM abc_comment` in a comment\n  postgres do\n    table("real_one")\n  end\nend\n|
       })
 
     assert Map.keys(TableCoverage.scan([dir]).literal) == ["real_one"]

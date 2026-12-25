@@ -1,45 +1,44 @@
 defmodule Samen.Vault.BindingScan do
-  @moduledoc """
-  Does every vault token stored in a domain table belong to the record that holds it?
-  (the engine behind `mix samen.verify.vault_token_binding`; evaluation 2026-11-13,
-  `spec/evaluation-2026-11-13/token-binding-design.md` §2.3).
-
-  `Samen.Vault.Change` binds a `%Masked{}` to the record's subject and field on every governed
-  write, and `Samen.Api.PiiResolution` reveals bound-only. This scan covers what those cannot
-  see: rows written before the binding existed, and writes that bypassed Ash (raw SQL, a data
-  migration, a restore).
-
-  ## What it reads
-
-  For every resource with `pii do` fields and every vault-routed column, a keyset-paged
-  `LEFT JOIN pii_vault v ON v.token = d.<column>` over the cells that are not NULL. The expected
-  owner of a cell is the record's primary key (the vault subject), the field's declared vault and
-  its logical name — exactly what `Samen.Vault.Change` writes.
-
-  ## Classes (one finding per cell for the first that applies, in this order)
-
-    * `non_token_value` — the cell is not token-shaped (`Samen.Vault.token?/1`): plaintext at
-      rest in a vault column (a `"vt_"`-prefixed plaintext was persisted verbatim before the type
-      layer refused it).
-    * `dangling_token` — token-shaped, but no `pii_vault` row.
-    * `foreign_subject` — the row's subject is not this record's primary key.
-    * `field_mismatch` — the row is this record's, but for another vault or field.
-
-  and, independently of the above:
-
-    * `shared_token` — the same token sits in more than one domain cell (across all tables and
-      columns). Every holder is reported; which one is the rightful owner is a review decision.
-
-  ## Output discipline
-
-  A finding carries the resource, the field, the record id and the class. It NEVER carries a
-  token or a value, and `format/1` prints nothing else.
-
-  ## Report only
-
-  Nothing is repaired here. NULLing a cell is destructive and re-minting a foreign subject's
-  plaintext into this record would launder it, so remediation is a reviewed owner decision.
-  """
+  @moduledoc false
+  # Does every vault token stored in a domain table belong to the record that holds it?
+  # (the engine behind `mix samen.verify.vault_token_binding`; evaluation 2026-11-13,
+  # `spec/evaluation-2026-11-13/token-binding-design.md` §2.3).
+  #
+  # `Samen.Vault.Change` binds a `%Masked{}` to the record's subject and field on every governed
+  # write, and `Samen.Api.PiiResolution` reveals bound-only. This scan covers what those cannot
+  # see: rows written before the binding existed, and writes that bypassed Ash (raw SQL, a data
+  # migration, a restore).
+  #
+  # ## What it reads
+  #
+  # For every resource with `pii do` fields and every vault-routed column, a keyset-paged
+  # `LEFT JOIN pii_vault v ON v.token = d.<column>` over the cells that are not NULL. The expected
+  # owner of a cell is the record's primary key (the vault subject), the field's declared vault and
+  # its logical name — exactly what `Samen.Vault.Change` writes.
+  #
+  # ## Classes (one finding per cell for the first that applies, in this order)
+  #
+  #   * `non_token_value` — the cell is not token-shaped (`Samen.Vault.token?/1`): plaintext at
+  #     rest in a vault column (a `"vt_"`-prefixed plaintext was persisted verbatim before the type
+  #     layer refused it).
+  #   * `dangling_token` — token-shaped, but no `pii_vault` row.
+  #   * `foreign_subject` — the row's subject is not this record's primary key.
+  #   * `field_mismatch` — the row is this record's, but for another vault or field.
+  #
+  # and, independently of the above:
+  #
+  #   * `shared_token` — the same token sits in more than one domain cell (across all tables and
+  #     columns). Every holder is reported; which one is the rightful owner is a review decision.
+  #
+  # ## Output discipline
+  #
+  # A finding carries the resource, the field, the record id and the class. It NEVER carries a
+  # token or a value, and `format/1` prints nothing else.
+  #
+  # ## Report only
+  #
+  # Nothing is repaired here. NULLing a cell is destructive and re-minting a foreign subject's
+  # plaintext into this record would launder it, so remediation is a reviewed owner decision.
 
   alias Samen.Vault
 

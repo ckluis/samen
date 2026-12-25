@@ -1,14 +1,13 @@
 defmodule Samen.Schema.V02 do
-  @moduledoc """
-  Step 2 of the `samen` schema: the tables of the suites Approvals and Primitives (`Samen.Scopes.Approvals`,
-  `Samen.Scopes.Primitives`; ADR-058). `Samen.Schema.SuiteMove` says what a step does with a suite.
-
-  Only an app that lists one of the two domains in `config :samen_core, :host_domains` needs this step. For every other app the
-  schema stays at version 1 and nothing asks for a migration. A suite an app lists later is moved by a new delegate migration of
-  the same version.
-
-  Every name is written by role (`{file}_filename`): the app's abbrevs come from its map. The step is frozen once it is released.
-  """
+  @moduledoc false
+  # Step 2 of the `samen` schema: the tables of the suites Approvals and Primitives (`Samen.Scopes.Approvals`,
+  # `Samen.Scopes.Primitives`; ADR-058). `Samen.Schema.SuiteMove` says what a step does with a suite.
+  #
+  # Only an app that lists one of the two domains in `config :samen_core, :host_domains` needs this step. For every other app the
+  # schema stays at version 1 and nothing asks for a migration. A suite an app lists later is moved by a new delegate migration of
+  # the same version.
+  #
+  # Every name is written by role (`{file}_filename`): the app's abbrevs come from its map. The step is frozen once it is released.
   @behaviour Samen.Schema.Step
 
   alias Samen.Schema.SuiteMove

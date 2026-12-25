@@ -1,0 +1,19 @@
+# SABOTAGE: The privileges on the operator's tables are not recorded
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_merge_test.exs
+# MUST_FAIL: gives the operator's tables their triggers and privileges again
+diff --git a/samen_core/lib/samen/schema/suite_merge.ex b/samen_core/lib/samen/schema/suite_merge.ex
+index 3f1dfdfc..27a46de4 100644
+--- a/samen_core/lib/samen/schema/suite_merge.ex
++++ b/samen_core/lib/samen/schema/suite_merge.ex
+@@ -252,7 +252,7 @@ defmodule Samen.Schema.SuiteMerge do
+       "to_prefix" => pair.to_prefix,
+       "create" => create,
+       "columns" => for(column <- columns(ctx, pair.from), not Map.has_key?(own, column.name), do: column_sql(pair.from, column)),
+-      "after" => indexes(ctx, pair.from) ++ triggers(ctx, pair.from) ++ privileges(ctx, pair.from)
++      "after" => indexes(ctx, pair.from) ++ triggers(ctx, pair.from)
+     }
+   end
+ 

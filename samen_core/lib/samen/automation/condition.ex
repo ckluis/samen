@@ -1,41 +1,40 @@
 defmodule Samen.Automation.Condition do
-  @moduledoc """
-  The E1 condition evaluator (ADR-039 §4.4) — the `Samen.FeatureFlags.TargetRule`
-  precedent, generalized from first-match routing to an **AND-gate**.
-
-  A workflow's `conditions` are a bounded jsonb list. ALL of them must match for the
-  workflow's actions to run (these are gates, not routers — no first-match-wins).
-  Shape of one condition:
-
-      %{"attribute" => "priority", "op" => "gte", "values" => ["high"]}
-
-  ## Op set (ADR-039 §4.4)
-
-  `eq | neq | in | not_in | gt | gte | lt | lte | is_nil | not_nil | changed`.
-  `changed` tests membership in the envelope's `changed` attribute-name list (so
-  "when status changes" is expressible); every other op compares the subject's
-  attribute value against `values`.
-
-  ## Tolerant parse, but fail-CLOSED on drop (the automation-safety divergence)
-
-  Like `TargetRule.parse/1`, `parse/1` never raises and DROPS a structurally-invalid
-  condition. But automation diverges from flag targeting in the consequence: a flag
-  degrades to its rollout/default when a rule is dropped, whereas an **automation must
-  never fire on fewer gates than the tenant authored**. So callers compare
-  `parse_count/1` against the stored length via `valid?/2`: if the parsed list is
-  shorter than the stored list the run is recorded `:skipped / :invalid_conditions`
-  and the actions do NOT run. `parse/1` is the tolerant reader; `valid?/2` is the
-  fire-gate guard.
-
-  ## PII is structurally out of reach here
-
-  `matches?/2` only ever sees a subject map built from **condition-eligible**
-  attributes (ADR-039 §4.4 oracle — `Samen.Automation.NonPiiPredicates`). A vault
-  field is refused at WRITE time (it can never appear in a stored condition) and is
-  excluded from the subject map at read time (`Samen.Automation.Engine`), so a
-  vaulted value cannot reach this evaluator by construction. Nothing here needs to
-  know about masking — the boundary upstream guarantees it.
-  """
+  @moduledoc false
+  # The E1 condition evaluator (ADR-039 §4.4) — the `Samen.FeatureFlags.TargetRule`
+  # precedent, generalized from first-match routing to an **AND-gate**.
+  #
+  # A workflow's `conditions` are a bounded jsonb list. ALL of them must match for the
+  # workflow's actions to run (these are gates, not routers — no first-match-wins).
+  # Shape of one condition:
+  #
+  #     %{"attribute" => "priority", "op" => "gte", "values" => ["high"]}
+  #
+  # ## Op set (ADR-039 §4.4)
+  #
+  # `eq | neq | in | not_in | gt | gte | lt | lte | is_nil | not_nil | changed`.
+  # `changed` tests membership in the envelope's `changed` attribute-name list (so
+  # "when status changes" is expressible); every other op compares the subject's
+  # attribute value against `values`.
+  #
+  # ## Tolerant parse, but fail-CLOSED on drop (the automation-safety divergence)
+  #
+  # Like `TargetRule.parse/1`, `parse/1` never raises and DROPS a structurally-invalid
+  # condition. But automation diverges from flag targeting in the consequence: a flag
+  # degrades to its rollout/default when a rule is dropped, whereas an **automation must
+  # never fire on fewer gates than the tenant authored**. So callers compare
+  # `parse_count/1` against the stored length via `valid?/2`: if the parsed list is
+  # shorter than the stored list the run is recorded `:skipped / :invalid_conditions`
+  # and the actions do NOT run. `parse/1` is the tolerant reader; `valid?/2` is the
+  # fire-gate guard.
+  #
+  # ## PII is structurally out of reach here
+  #
+  # `matches?/2` only ever sees a subject map built from **condition-eligible**
+  # attributes (ADR-039 §4.4 oracle — `Samen.Automation.NonPiiPredicates`). A vault
+  # field is refused at WRITE time (it can never appear in a stored condition) and is
+  # excluded from the subject map at read time (`Samen.Automation.Engine`), so a
+  # vaulted value cannot reach this evaluator by construction. Nothing here needs to
+  # know about masking — the boundary upstream guarantees it.
 
   @type condition :: %{
           attribute: String.t(),

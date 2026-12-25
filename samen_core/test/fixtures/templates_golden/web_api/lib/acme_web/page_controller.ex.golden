@@ -17,7 +17,7 @@ defmodule AcmeWeb.PageController do
   import Plug.Conn
 
   def index(conn, _params) do
-    Samen.Web.Home.RootPage.render(conn, name: "Acme", namespace: Acme.Operator, repo: Acme.Repo)
+    Samen.Web.Home.RootPage.render(conn, name: "Acme", namespace: Samen.Scopes.Identity, repo: Acme.Repo)
   end
 
   def healthz(conn, _params) do

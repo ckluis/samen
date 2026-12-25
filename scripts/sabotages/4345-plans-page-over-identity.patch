@@ -1,0 +1,16 @@
+# SABOTAGE: The page of the plans is mounted over another domain than Billing
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: with it the app has the plans, the page, the endpoint outside the browser pipeline
+diff --git a/samen_core/priv/templates/payments/stripe/plan_route.eex b/samen_core/priv/templates/payments/stripe/plan_route.eex
+index f7ba92a5..69474d91 100644
+--- a/samen_core/priv/templates/payments/stripe/plan_route.eex
++++ b/samen_core/priv/templates/payments/stripe/plan_route.eex
+@@ -2,4 +2,4 @@
+ 
+     # What an organisation buys from <%= module %> (`GET /plan`): the plans of `lib/<%= otp_app %>/plans.ex`, its subscription, "Subscribe"
+     # and "Manage payment" for an administrator.
+-    samen_plan_routes(Samen.Scopes.Billing, repo: <%= module %>.Repo, labels: @current_org_labels)
++    samen_plan_routes(Samen.Scopes.Identity, repo: <%= module %>.Repo, labels: @current_org_labels)

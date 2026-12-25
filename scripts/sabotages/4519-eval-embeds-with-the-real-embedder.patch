@@ -1,0 +1,19 @@
+# SABOTAGE: an eval sends text to a real embedder
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/eval_test.exs
+# MUST_FAIL: embeds with a simulated embedder or not at all
+diff --git a/samen_core/lib/samen/ai/eval/lane.ex b/samen_core/lib/samen/ai/eval/lane.ex
+index 3130a04f..d9daabe9 100644
+--- a/samen_core/lib/samen/ai/eval/lane.ex
++++ b/samen_core/lib/samen/ai/eval/lane.ex
+@@ -79,7 +79,7 @@ defmodule Samen.AI.Eval.Lane do
+     case current() do
+       nil -> fun.()
+       lane when kind == :complete -> complete(lane, provider, payload, config, fun)
+-      _lane -> if Chokepoint.simulated_provider?(provider), do: fun.(), else: {:error, :eval_embeds_simulated_only}
++      _lane -> if Chokepoint.simulated_provider?(provider) or kind == :embed, do: fun.(), else: {:error, :eval_embeds_simulated_only}
+     end
+   end
+ 

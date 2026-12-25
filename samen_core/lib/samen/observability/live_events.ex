@@ -1,46 +1,45 @@
 defmodule Samen.Observability.LiveEvents do
-  @moduledoc """
-  The bounded `event` value of a LiveView wide event (ADR-052 §2.1, red path R2).
-
-  `handle_event/3`'s first argument is a string the **client** sends. It is attacker
-  controlled: turning it into an atom would let a client exhaust the atom table (atoms are
-  never garbage-collected), and recording it verbatim would let any string — a name, an
-  email typed into a `phx-click` payload by a hostile client — reach the trace sink. So the
-  client string is NEVER converted, interned or recorded. It is only ever used as a
-  **lookup key** into a set the server already owns.
-
-  ## The bounded set: the view's own static event literals
-
-  The set of events a view can meaningfully receive is the set its code handles. For a
-  module, `events/1` returns `%{"save" => :save, …}` built from the developer-authored
-  string literals in the first argument of its `handle_event/3` clauses:
-
-      def handle_event("save", params, socket)            # → "save"   => :save
-      def handle_event("sort" = ev, params, socket)       # → "sort"   => :sort
-      def handle_event("row:" <> id, params, socket)      # prefix — not a literal → :other
-      def handle_event(event, params, socket)             # catch-all  → :other
-
-  Atoms are minted ONLY from those literals (bounded by the code, created once per loaded
-  module version) and only when the literal is a short, identifier-shaped label
-  (1–64 chars of `[A-Za-z0-9_.:-]`) that is not PII-shaped. `resolve/2` maps a
-  client string to the literal's atom with a plain `Map.fetch/2` — or `:other`. There is no
-  code path from the client string to `String.to_atom/1`.
-
-  ## Where the literals come from
-
-    1. `__samen_live_events__/0`, if the module defines it — an explicit declaration
-       (a list of strings), for views whose events are not plain literals, and for
-       releases built without debug info.
-    2. Otherwise the module's compiled **debug info** (the Elixir definitions in the BEAM's
-       `Dbgi` chunk): the clause heads of `handle_event/3`. Read once per module version and
-       memoized in `:persistent_term` keyed by the module's MD5.
-    3. Neither available (a stripped release BEAM, a cover-compiled module) → the empty
-       set, so every event is `:other`. Fail-safe: less detail, never more.
-
-  `mix release` strips `Dbgi` by default (`strip_beams: true`); a release that wants event
-  names in production keeps it (`strip_beams: [keep: ["Dbgi"]]`) or declares
-  `__samen_live_events__/0`.
-  """
+  @moduledoc false
+  # The bounded `event` value of a LiveView wide event (ADR-052 §2.1, red path R2).
+  #
+  # `handle_event/3`'s first argument is a string the **client** sends. It is attacker
+  # controlled: turning it into an atom would let a client exhaust the atom table (atoms are
+  # never garbage-collected), and recording it verbatim would let any string — a name, an
+  # email typed into a `phx-click` payload by a hostile client — reach the trace sink. So the
+  # client string is NEVER converted, interned or recorded. It is only ever used as a
+  # **lookup key** into a set the server already owns.
+  #
+  # ## The bounded set: the view's own static event literals
+  #
+  # The set of events a view can meaningfully receive is the set its code handles. For a
+  # module, `events/1` returns `%{"save" => :save, …}` built from the developer-authored
+  # string literals in the first argument of its `handle_event/3` clauses:
+  #
+  #     def handle_event("save", params, socket)            # → "save"   => :save
+  #     def handle_event("sort" = ev, params, socket)       # → "sort"   => :sort
+  #     def handle_event("row:" <> id, params, socket)      # prefix — not a literal → :other
+  #     def handle_event(event, params, socket)             # catch-all  → :other
+  #
+  # Atoms are minted ONLY from those literals (bounded by the code, created once per loaded
+  # module version) and only when the literal is a short, identifier-shaped label
+  # (1–64 chars of `[A-Za-z0-9_.:-]`) that is not PII-shaped. `resolve/2` maps a
+  # client string to the literal's atom with a plain `Map.fetch/2` — or `:other`. There is no
+  # code path from the client string to `String.to_atom/1`.
+  #
+  # ## Where the literals come from
+  #
+  #   1. `__samen_live_events__/0`, if the module defines it — an explicit declaration
+  #      (a list of strings), for views whose events are not plain literals, and for
+  #      releases built without debug info.
+  #   2. Otherwise the module's compiled **debug info** (the Elixir definitions in the BEAM's
+  #      `Dbgi` chunk): the clause heads of `handle_event/3`. Read once per module version and
+  #      memoized in `:persistent_term` keyed by the module's MD5.
+  #   3. Neither available (a stripped release BEAM, a cover-compiled module) → the empty
+  #      set, so every event is `:other`. Fail-safe: less detail, never more.
+  #
+  # `mix release` strips `Dbgi` by default (`strip_beams: true`); a release that wants event
+  # names in production keeps it (`strip_beams: [keep: ["Dbgi"]]`) or declares
+  # `__samen_live_events__/0`.
 
   @other :other
 

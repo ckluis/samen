@@ -1,57 +1,56 @@
 defmodule Samen.NoPlaintextPii.Tiers.LoggerGovernance do
-  @moduledoc """
-  CI-mode tier **`:logger`** (ADR-052 §2.1 item 3, red path R4): the application LOG is a
-  projected surface too, and it is governed.
-
-  Phoenix logs request params (`Phoenix.Logger`) and every LiveView `handle_event`'s params
-  (`Phoenix.LiveView.Logger`, at `:debug`) through ONE filter, `config :phoenix,
-  :filter_parameters`. Phoenix's default filters only `"password"` — so an unconfigured host
-  logs every form value a user types, before any of it reaches the vault. This tier asserts:
-
-    1. **`filter_parameters` is a keep-list** — `{:keep, [key, …]}`: default-DENY, every
-       param value not on the list prints as `[FILTERED]`. A deny-list (the Phoenix default
-       shape, `["password", …]`) fails: it is default-ALLOW, and the next PII key nobody
-       listed leaks. A kept key that is PII-named (`Samen.PiiClassify.pii_name?/1`) or
-       secret-named (`password`/`secret`/`token`) fails too. Checked in the host's PROD config
-       AND in the running app env. Only asserted when Phoenix is a dependency (the surface
-       does not exist otherwise).
-    2. **The prod Logger level is `:info` or above** — so `:debug` call sites (including
-       LiveView's `handle_event` log line, which prints the client-sent event name) never
-       reach the production log. A missing level counts as below `:info` (Logger's default
-       logs everything).
-
-  The prod config is read with `Config.Reader` from the host's `config/config.exs` evaluated
-  for `env: :prod` (its `import_config "\#{config_env()}.exs"` pulls in `prod.exs`). A host
-  whose prod config cannot be read FAILS (fail closed — "I couldn't check" is a violation).
-
-  ## `config/runtime.exs` (ADR-052 §2.1.2 item 3)
-
-  A release evaluates `config/runtime.exs` at BOOT, after the compiled config — so a
-  `config :logger, level: String.to_atom(System.get_env("LOG_LEVEL"))` there undoes check (2)
-  with an env var nobody reviews. Evaluating runtime.exs here would need the deploy's secrets
-  (it raises on a missing `DATABASE_URL` by design) and would still only prove the env vars the
-  check happened to pick, so the file is checked STATICALLY, fail closed. Every level it can
-  set — `config :logger, …` (any `level:` under it, handler sub-keys included),
-  `Logger.configure/1`, `Logger.put_*_level/2`, and `:logger.set_*` / `:logger.update_*` — must
-  be a LITERAL at or above `:info`, or `Samen.Observability.prod_log_level/1` (which clamps an
-  env-var level to `:info` or above). A non-literal level, a `config :logger` whose options are
-  not a literal keyword list, or a runtime.exs that does not parse is a violation. A host with
-  no runtime.exs has nothing to check.
-
-  The check is shape-based, so every shape that HIDES a Logger write from it fails closed too
-  (ADR-052 §2.4.1, P3 gate note 5): `alias`/`import` of `Logger` or `:logger` (and `require
-  Logger, as: …`); `apply/2,3` (`Kernel.apply`, `:erlang.apply`) whose module is `Logger`,
-  `:logger` or not a literal; `Application.put_env`/`put_all_env`/`:application.set_env` that
-  touch `:logger` or `:kernel` (or name a non-literal app); `config :kernel` setting
-  `logger_level`/`logger`; `config` with a non-literal app; a capture of a Logger
-  level-writing function; a level-writing call on a variable module; and any
-  `Code.eval_*`/`Code.require_file`/`Code.compile_*`/`Code.load_file`/`import_config` (code
-  the check cannot see).
-
-  LiveView `log:` — with (1) and (2) both enforced, LiveView's `:debug` event logging is
-  dropped in prod and its params are keep-list filtered in every env, so the framework does
-  not additionally set `log:` per LiveView (ADR-052 as-built note).
-  """
+  @moduledoc false
+  # CI-mode tier **`:logger`** (ADR-052 §2.1 item 3, red path R4): the application LOG is a
+  # projected surface too, and it is governed.
+  #
+  # Phoenix logs request params (`Phoenix.Logger`) and every LiveView `handle_event`'s params
+  # (`Phoenix.LiveView.Logger`, at `:debug`) through ONE filter, `config :phoenix,
+  # :filter_parameters`. Phoenix's default filters only `"password"` — so an unconfigured host
+  # logs every form value a user types, before any of it reaches the vault. This tier asserts:
+  #
+  #   1. **`filter_parameters` is a keep-list** — `{:keep, [key, …]}`: default-DENY, every
+  #      param value not on the list prints as `[FILTERED]`. A deny-list (the Phoenix default
+  #      shape, `["password", …]`) fails: it is default-ALLOW, and the next PII key nobody
+  #      listed leaks. A kept key that is PII-named (`Samen.PiiClassify.pii_name?/1`) or
+  #      secret-named (`password`/`secret`/`token`) fails too. Checked in the host's PROD config
+  #      AND in the running app env. Only asserted when Phoenix is a dependency (the surface
+  #      does not exist otherwise).
+  #   2. **The prod Logger level is `:info` or above** — so `:debug` call sites (including
+  #      LiveView's `handle_event` log line, which prints the client-sent event name) never
+  #      reach the production log. A missing level counts as below `:info` (Logger's default
+  #      logs everything).
+  #
+  # The prod config is read with `Config.Reader` from the host's `config/config.exs` evaluated
+  # for `env: :prod` (its `import_config "#{config_env()}.exs"` pulls in `prod.exs`). A host
+  # whose prod config cannot be read FAILS (fail closed — "I couldn't check" is a violation).
+  #
+  # ## `config/runtime.exs` (ADR-052 §2.1.2 item 3)
+  #
+  # A release evaluates `config/runtime.exs` at BOOT, after the compiled config — so a
+  # `config :logger, level: String.to_atom(System.get_env("LOG_LEVEL"))` there undoes check (2)
+  # with an env var nobody reviews. Evaluating runtime.exs here would need the deploy's secrets
+  # (it raises on a missing `DATABASE_URL` by design) and would still only prove the env vars the
+  # check happened to pick, so the file is checked STATICALLY, fail closed. Every level it can
+  # set — `config :logger, …` (any `level:` under it, handler sub-keys included),
+  # `Logger.configure/1`, `Logger.put_*_level/2`, and `:logger.set_*` / `:logger.update_*` — must
+  # be a LITERAL at or above `:info`, or `Samen.Observability.prod_log_level/1` (which clamps an
+  # env-var level to `:info` or above). A non-literal level, a `config :logger` whose options are
+  # not a literal keyword list, or a runtime.exs that does not parse is a violation. A host with
+  # no runtime.exs has nothing to check.
+  #
+  # The check is shape-based, so every shape that HIDES a Logger write from it fails closed too
+  # (ADR-052 §2.4.1, P3 gate note 5): `alias`/`import` of `Logger` or `:logger` (and `require
+  # Logger, as: …`); `apply/2,3` (`Kernel.apply`, `:erlang.apply`) whose module is `Logger`,
+  # `:logger` or not a literal; `Application.put_env`/`put_all_env`/`:application.set_env` that
+  # touch `:logger` or `:kernel` (or name a non-literal app); `config :kernel` setting
+  # `logger_level`/`logger`; `config` with a non-literal app; a capture of a Logger
+  # level-writing function; a level-writing call on a variable module; and any
+  # `Code.eval_*`/`Code.require_file`/`Code.compile_*`/`Code.load_file`/`import_config` (code
+  # the check cannot see).
+  #
+  # LiveView `log:` — with (1) and (2) both enforced, LiveView's `:debug` event logging is
+  # dropped in prod and its params are keep-list filtered in every env, so the framework does
+  # not additionally set `log:` per LiveView (ADR-052 as-built note).
 
   @behaviour Samen.NoPlaintextPii.Tier
 

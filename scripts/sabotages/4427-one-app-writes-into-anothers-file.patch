@@ -1,0 +1,19 @@
+# SABOTAGE: a command for one app writes into the registry of another.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_own_file_test.exs
+# MUST_FAIL: a name of the framework is refused, and nothing is written
+diff --git a/samen_core/lib/samen/abbrev_registry.ex b/samen_core/lib/samen/abbrev_registry.ex
+index 76966c20..fa3f3be5 100644
+--- a/samen_core/lib/samen/abbrev_registry.ex
++++ b/samen_core/lib/samen/abbrev_registry.ex
+@@ -619,7 +619,7 @@ defmodule Samen.AbbrevRegistry do
+            "not #{owner}. Abbrevs are permanent within a host and never recycled — pick a " <>
+            "new, unused 3-letter abbrev."}
+ 
+-      names[:app] != nil and names.app != host ->
++      names[:app] != nil and names.app == nil and names.app != host ->
+         {:error, "the registry is the file of #{names.app}, not of #{host}: #{owner} cannot reserve an abbrev in it."}
+ 
+       names[:app] != nil and Map.get(global, abbrev, owner) != owner ->

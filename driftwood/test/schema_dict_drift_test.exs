@@ -7,7 +7,7 @@ defmodule Driftwood.SchemaDictDriftTest do
   ## Why (B2-P1-schema-dict-stale, vertical propagation)
 
   The B1 movement ledger (`SubscriptionEvent`) landed in Driftwood's Billing
-  AND Operator domains (`dpv_subscription_event`, `fbv_subscription_event`)
+  (`fbv_subscription_event`)
   but `schema.dict.json` was not regenerated — the same omission that turned
   the demo gate red, propagated into this vertical. This test makes that class
   of drift fail loudly in `mix test`.
@@ -17,7 +17,7 @@ defmodule Driftwood.SchemaDictDriftTest do
   alias Mix.Tasks.Samen.Catalog.Dump
 
   @committed_path Path.expand("../schema.dict.json", __DIR__)
-  @mov_tables ~w(dpv_subscription_event fbv_subscription_event)
+  @mov_tables ~w(fbv_subscription_event)
 
   defp domains do
     Application.get_env(:ash, :domains) ||

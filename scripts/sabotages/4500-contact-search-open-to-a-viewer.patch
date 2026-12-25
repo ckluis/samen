@@ -1,0 +1,19 @@
+# SABOTAGE: somebody who may not enroll can search the contacts by name
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/crm_sequences_test.exs
+# MUST_FAIL: somebody who may not enroll gets no search, whatever is posted
+diff --git a/samen_web/lib/samen/web/crm/sequences_live.ex b/samen_web/lib/samen/web/crm/sequences_live.ex
+index 0a21fb96..d7842de5 100644
+--- a/samen_web/lib/samen/web/crm/sequences_live.ex
++++ b/samen_web/lib/samen/web/crm/sequences_live.ex
+@@ -199,7 +199,7 @@ defmodule Samen.Web.CRM.SequencesLive do
+     {:noreply, assign(socket, chosen: %{sequence_id: params["sequence_id"], person_id: params["person_id"]})}
+   end
+ 
+-  def handle_event("find_contact", %{"text" => text}, %{assigns: %{can_write: true}} = socket) do
++  def handle_event("find_contact", %{"text" => text}, socket) do
+     {:noreply, find(socket, String.slice(text, 0, 200), nil)}
+   end
+ 

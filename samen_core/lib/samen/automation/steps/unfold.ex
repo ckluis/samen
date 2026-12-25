@@ -1,14 +1,13 @@
 defmodule Samen.Automation.Steps.Unfold do
-  @moduledoc """
-  An `escalate` action as the steps it stands for (ADR-061 D37): the other actions of its step, then a wait until the deadline,
-  then a notice to each person of its chain with the waits between them.
-
-  In a list of actions the actions beside an escalation run at once, wherever it stands in the list, and only the notice
-  comes later. So they come first here. A notice that cannot be delivered does not keep the next person of the chain from hearing.
-  Two escalations of one step are one, as they always were: the people of the first, at the deadline of the last.
-
-  A list of actions keeps its escalation, which the release before runs. `of_list?/2` says whether steps are what such a list stands for.
-  """
+  @moduledoc false
+  # An `escalate` action as the steps it stands for (ADR-061 D37): the other actions of its step, then a wait until the deadline,
+  # then a notice to each person of its chain with the waits between them.
+  #
+  # In a list of actions the actions beside an escalation run at once, wherever it stands in the list, and only the notice
+  # comes later. So they come first here. A notice that cannot be delivered does not keep the next person of the chain from hearing.
+  # Two escalations of one step are one, as they always were: the people of the first, at the deadline of the last.
+  #
+  # A list of actions keeps its escalation, which the release before runs. `of_list?/2` says whether steps are what such a list stands for.
 
   alias Samen.Automation.Steps
 

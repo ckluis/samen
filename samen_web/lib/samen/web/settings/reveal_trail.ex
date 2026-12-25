@@ -1,13 +1,12 @@
 defmodule Samen.Web.Settings.RevealTrail do
-  @moduledoc """
-  What the organisation's Security page and its approval queue say about a reveal besides the stored event (ADR-056 D4):
-  which operator it is about, which record, and what a grant covers.
-
-  * The record is named by its ID, with a link to the organisation's own record screen (`links/4`). No field of the record
-    is read here.
-  * The operator is the REQUESTER (`operators/3`): the event of a grant, a denial or an end stores who made that event, which
-    is the approver or the system.
-  """
+  @moduledoc false
+  # What the organisation's Security page and its approval queue say about a reveal besides the stored event (ADR-056 D4):
+  # which operator it is about, which record, and what a grant covers.
+  #
+  # * The record is named by its ID, with a link to the organisation's own record screen (`links/4`). No field of the record
+  #   is read here.
+  # * The operator is the REQUESTER (`operators/3`): the event of a grant, a denial or an end stores who made that event, which
+  #   is the approver or the system.
 
   import Ecto.Query, only: [from: 2]
 

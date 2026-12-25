@@ -17,7 +17,7 @@ defmodule <%= module %>Web.PageController do
   import Plug.Conn
 
   def index(conn, _params) do
-    Samen.Web.Home.RootPage.render(conn, name: "<%= module %>", namespace: <%= module %>.Operator, repo: <%= module %>.Repo)
+    Samen.Web.Home.RootPage.render(conn, name: "<%= module %>", namespace: Samen.Scopes.Identity, repo: <%= module %>.Repo)
   end
 
   def healthz(conn, _params) do

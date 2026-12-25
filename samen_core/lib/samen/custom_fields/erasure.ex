@@ -1,64 +1,63 @@
 defmodule Samen.CustomFields.Erasure do
-  @moduledoc """
-  The **Tier-1 custom-bag erasure arm** (ADR-046 §4.2 · D3) — the arm that makes
-  crypto-shred reach `pii_declared: true` plaintext PII stored in a resource's
-  `<abbrev>_custom` jsonb bag.
-
-  `Samen.Erasure.shred/2` is a key-destruction job: it makes every *vaulted* value
-  for a subject undecryptable at once. But a Tier-1 field declared `pii_declared: true`
-  stores its value as **plaintext in the sealed jsonb bag, never routed to the vault**
-  (`Samen.CustomFields.FieldRow` moduledoc — the honest seam). That plaintext lives
-  OUTSIDE the per-subject-DEK envelope, so key-shred does not reach it — the same class
-  of residue as the `non_pii!` plaintext carve-out, the file-blob carve-out, and the
-  `email_bidx` blind index.
-
-  `Samen.NonPii` redacts whole *columns*; the bag is ONE `:map` column with many keys,
-  only SOME of which are pii_declared. So this arm does **per-KEY** redaction: on shred
-  of a subject it removes exactly the org's `tnt_pii_declared: true` keys from that
-  subject's bag rows (`jsonb - text[]`), leaving every non-PII key intact.
-
-  ## Which keys — read from the org's `tnt_field` catalog
-
-  `pii_declared` is a RUNTIME per-org fact (an org turns it on via
-  `Samen.CustomFields.define_field(…, pii_declared: true)`), so the arm reads the
-  key set from the org's `tnt_field` rows (the SAME catalog the masking resolver
-  reads — `Samen.Api.PiiResolution`). It groups the subject's rows by org and removes
-  that org's pii_declared keys, so a multi-org subject is handled correctly.
-
-  ## Spec-driven, framework-first (the registry)
-
-  The kernel does not know a host's resource modules / physical column names, so the
-  arm is expressed as a list of specs the host registers
-  (`config :samen_core, :custom_bag_erasure_specs`), exactly like the file-erasure and
-  blind-index-erasure registries. Each spec is a map:
-
-      %{
-        table_name:     "per_person",  # the physical (abbrev-prefixed) table
-        bag_column:     "per_custom",  # the jsonb bag column (default "custom")
-        subject_column: "per_id",      # the column carrying the data-subject id (default "id")
-        org_column:     "per_org_id",  # the org column (default "org_id")
-        label:          "person"       # optional; for the token-only report
-      }
-
-  Absent any spec the arm is a no-op (returns `[]`) — a host that has not registered
-  it is unchanged. This is why `Samen.CustomFields.define_field/2` **refuses**
-  `pii_declared: true` unless an erasure spec covers the table (the fail-closed guard):
-  a pii_declared bag cannot exist without a registered arm to erase it, so the arm is
-  never absent for a live pii_declared field.
-
-  ## Fail-closed, in the erasure transaction
-
-  This arm is a pure in-DB `UPDATE` on the erasure transaction's own repo (no external
-  system), so it runs **inside** `Samen.Erasure.shred/2`'s transaction and is
-  **fail-closed**: a failure (e.g. a spec naming a table not in this repo) raises and
-  rolls the transaction back — the subject's DEK is already destroyed, so no PII is at
-  risk, and the redaction is not silently skipped.
-
-  SECURITY NOTE: `table_name`/`bag_column`/`subject_column`/`org_column` come from the
-  registry (developer-controlled config identifiers, never end-user input). They are
-  still validated as safe SQL identifiers (`safe_ident!/1`); the key list and subject/org
-  values are bound parameters.
-  """
+  @moduledoc false
+  # The **Tier-1 custom-bag erasure arm** (ADR-046 §4.2 · D3) — the arm that makes
+  # crypto-shred reach `pii_declared: true` plaintext PII stored in a resource's
+  # `<abbrev>_custom` jsonb bag.
+  #
+  # `Samen.Erasure.shred/2` is a key-destruction job: it makes every *vaulted* value
+  # for a subject undecryptable at once. But a Tier-1 field declared `pii_declared: true`
+  # stores its value as **plaintext in the sealed jsonb bag, never routed to the vault**
+  # (`Samen.CustomFields.FieldRow` moduledoc — the honest seam). That plaintext lives
+  # OUTSIDE the per-subject-DEK envelope, so key-shred does not reach it — the same class
+  # of residue as the `non_pii!` plaintext carve-out, the file-blob carve-out, and the
+  # `email_bidx` blind index.
+  #
+  # `Samen.NonPii` redacts whole *columns*; the bag is ONE `:map` column with many keys,
+  # only SOME of which are pii_declared. So this arm does **per-KEY** redaction: on shred
+  # of a subject it removes exactly the org's `tnt_pii_declared: true` keys from that
+  # subject's bag rows (`jsonb - text[]`), leaving every non-PII key intact.
+  #
+  # ## Which keys — read from the org's `tnt_field` catalog
+  #
+  # `pii_declared` is a RUNTIME per-org fact (an org turns it on via
+  # `Samen.CustomFields.define_field(…, pii_declared: true)`), so the arm reads the
+  # key set from the org's `tnt_field` rows (the SAME catalog the masking resolver
+  # reads — `Samen.Api.PiiResolution`). It groups the subject's rows by org and removes
+  # that org's pii_declared keys, so a multi-org subject is handled correctly.
+  #
+  # ## Spec-driven, framework-first (the registry)
+  #
+  # The kernel does not know a host's resource modules / physical column names, so the
+  # arm is expressed as a list of specs the host registers
+  # (`config :samen_core, :custom_bag_erasure_specs`), exactly like the file-erasure and
+  # blind-index-erasure registries. Each spec is a map:
+  #
+  #     %{
+  #       table_name:     "per_person",  # the physical (abbrev-prefixed) table
+  #       bag_column:     "per_custom",  # the jsonb bag column (default "custom")
+  #       subject_column: "per_id",      # the column carrying the data-subject id (default "id")
+  #       org_column:     "per_org_id",  # the org column (default "org_id")
+  #       label:          "person"       # optional; for the token-only report
+  #     }
+  #
+  # Absent any spec the arm is a no-op (returns `[]`) — a host that has not registered
+  # it is unchanged. This is why `Samen.CustomFields.define_field/2` **refuses**
+  # `pii_declared: true` unless an erasure spec covers the table (the fail-closed guard):
+  # a pii_declared bag cannot exist without a registered arm to erase it, so the arm is
+  # never absent for a live pii_declared field.
+  #
+  # ## Fail-closed, in the erasure transaction
+  #
+  # This arm is a pure in-DB `UPDATE` on the erasure transaction's own repo (no external
+  # system), so it runs **inside** `Samen.Erasure.shred/2`'s transaction and is
+  # **fail-closed**: a failure (e.g. a spec naming a table not in this repo) raises and
+  # rolls the transaction back — the subject's DEK is already destroyed, so no PII is at
+  # risk, and the redaction is not silently skipped.
+  #
+  # SECURITY NOTE: `table_name`/`bag_column`/`subject_column`/`org_column` come from the
+  # registry (developer-controlled config identifiers, never end-user input). They are
+  # still validated as safe SQL identifiers (`safe_ident!/1`); the key list and subject/org
+  # values are bound parameters.
 
   alias Samen.CustomFields
 

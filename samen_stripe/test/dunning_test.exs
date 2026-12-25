@@ -23,7 +23,7 @@ defmodule SamenStripe.DunningTest do
     2. grace-period policy: entitlement remains active THROUGH the failing
        invoice's period end (even though payment failed) — asserted before
        AND after that boundary via the SAME `expires_at`-vs-`now` predicate
-       `Samen.Scopes.Billing.Entitlement` uses in production; a recovered
+       `Samen.Billing.Entitlements` uses in production; a recovered
        payment restores full access (control: `expires_at` cleared, entitled
        at any time).
 
@@ -50,7 +50,7 @@ defmodule SamenStripe.DunningTest do
   @t3_unix 1_783_100_000
   @grace_until DateTime.from_unix!(1_784_600_000)
 
-  # Mirrors `Samen.Scopes.Billing.Entitlement`'s own predicate: granted &&
+  # Mirrors `Samen.Billing.Entitlements`'s own predicate: granted &&
   # (expires_at is nil OR expires_at is in the future).
   defp entitled?(row, now),
     do: row.granted == true and (is_nil(row.expires_at) or DateTime.compare(row.expires_at, now) == :gt)

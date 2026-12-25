@@ -1,0 +1,19 @@
+# SABOTAGE: a member writes a version of a dataset
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/eval_dataset_test.exs
+# MUST_FAIL: an admin writes, members read, and another organisation sees nothing
+diff --git a/samen_core/lib/samen/ai/eval_dataset.ex b/samen_core/lib/samen/ai/eval_dataset.ex
+index e8c8ca06..f060d13e 100644
+--- a/samen_core/lib/samen/ai/eval_dataset.ex
++++ b/samen_core/lib/samen/ai/eval_dataset.ex
+@@ -76,7 +76,7 @@ defmodule Samen.AI.EvalDataset do
+ 
+     policy action_type(:create) do
+       forbid_unless(Samen.Policy.OrgScope)
+-      forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
++      forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
+       authorize_if(always())
+     end
+   end

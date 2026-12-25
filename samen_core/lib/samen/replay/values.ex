@@ -1,13 +1,12 @@
 defmodule Samen.Replay.Ref do
-  @moduledoc """
-  A captured vault-routed attribute, recorded **by reference** (ADR-052 §2.2 rule 1).
-
-  The sanitizer replaces every vault-routed attribute of an Ash record with one of these:
-  the resource, the record's primary key, the attribute name and its label. The value itself
-  — plaintext on the tenant plane, a `%Samen.Pii.Plaintext{}` in flight, a `%Samen.Masked{}`
-  token — is never captured. The P3 player resolves a `Ref` at view time, on the VIEWER's
-  plane, through `Samen.Api.PiiResolution`.
-  """
+  @moduledoc false
+  # A captured vault-routed attribute, recorded **by reference** (ADR-052 §2.2 rule 1).
+  #
+  # The sanitizer replaces every vault-routed attribute of an Ash record with one of these:
+  # the resource, the record's primary key, the attribute name and its label. The value itself
+  # — plaintext on the tenant plane, a `%Samen.Pii.Plaintext{}` in flight, a `%Samen.Masked{}`
+  # token — is never captured. The P3 player resolves a `Ref` at view time, on the VIEWER's
+  # plane, through `Samen.Api.PiiResolution`.
   @enforce_keys [:resource, :attribute]
   defstruct [:resource, :pk, :attribute, :label]
 
@@ -20,13 +19,12 @@ defmodule Samen.Replay.Ref do
 end
 
 defmodule Samen.Replay.Redacted do
-  @moduledoc """
-  A captured value whose content was dropped and whose SHAPE was kept (ADR-052 §2.2 rule 1).
-
-  `kind` is a closed set (`kinds/0`); `length` is the value's length where that is a
-  meaningful shape (a string's codepoint count, a map's size); `label` is a code-defined
-  label (a vault field's declared label for a bare `%Samen.Masked{}`), never data.
-  """
+  @moduledoc false
+  # A captured value whose content was dropped and whose SHAPE was kept (ADR-052 §2.2 rule 1).
+  #
+  # `kind` is a closed set (`kinds/0`); `length` is the value's length where that is a
+  # meaningful shape (a string's codepoint count, a map's size); `label` is a code-defined
+  # label (a vault field's declared label for a bare `%Samen.Masked{}`), never data.
   @kinds [:free_text, :string, :binary, :atom, :masked, :vault_plaintext, :charlist]
 
   @enforce_keys [:kind]
@@ -42,12 +40,11 @@ defmodule Samen.Replay.Redacted do
 end
 
 defmodule Samen.Replay.Dropped do
-  @moduledoc """
-  A captured value that was dropped whole: a scope, an actor, a socket, a PID, a function, an
-  unknown struct, a form, or something the sanitizer could not walk. `struct` names the
-  struct MODULE (a code identifier) when the value was a struct, so a player can say what was
-  there without showing it.
-  """
+  @moduledoc false
+  # A captured value that was dropped whole: a scope, an actor, a socket, a PID, a function, an
+  # unknown struct, a form, or something the sanitizer could not walk. `struct` names the
+  # struct MODULE (a code identifier) when the value was a struct, so a player can say what was
+  # there without showing it.
   @kinds [
     :scope,
     :actor,
@@ -74,11 +71,10 @@ defmodule Samen.Replay.Dropped do
 end
 
 defmodule Samen.Replay.Kept do
-  @moduledoc """
-  A string kept verbatim because the view DECLARED its assign key on the replay keep-list
-  (`use Samen.Replay, keep_assigns: [...]`) and it passed the bounded checks (length cap, not
-  email/SSN/phone-shaped). The only way free text reaches a frame.
-  """
+  @moduledoc false
+  # A string kept verbatim because the view DECLARED its assign key on the replay keep-list
+  # (`use Samen.Replay, keep_assigns: [...]`) and it passed the bounded checks (length cap, not
+  # email/SSN/phone-shaped). The only way free text reaches a frame.
   @enforce_keys [:value]
   defstruct [:value]
 
@@ -86,7 +82,8 @@ defmodule Samen.Replay.Kept do
 end
 
 defmodule Samen.Replay.Id do
-  @moduledoc "A bare UUID string, kept as an id (ADR-052 §2.2 rule 1: ids are kept)."
+  @moduledoc false
+  # A bare UUID string, kept as an id (ADR-052 §2.2 rule 1: ids are kept).
   @enforce_keys [:value]
   defstruct [:value]
 
@@ -94,11 +91,10 @@ defmodule Samen.Replay.Id do
 end
 
 defmodule Samen.Replay.Record do
-  @moduledoc """
-  A captured Ash record: its resource, primary key and the per-attribute decisions of the
-  sanitizer (`Ref` for vault-routed attributes, the value for attributes the ADR-015 CDC
-  classifier would project, `Redacted{kind: :free_text}` for the rest).
-  """
+  @moduledoc false
+  # A captured Ash record: its resource, primary key and the per-attribute decisions of the
+  # sanitizer (`Ref` for vault-routed attributes, the value for attributes the ADR-015 CDC
+  # classifier would project, `Redacted{kind: :free_text}` for the rest).
   @enforce_keys [:resource, :fields]
   defstruct [:resource, :pk, :fields]
 
@@ -106,7 +102,8 @@ defmodule Samen.Replay.Record do
 end
 
 defmodule Samen.Replay.Count do
-  @moduledoc "A LiveView stream or upload, recorded as a count only (ADR-052 §7)."
+  @moduledoc false
+  # A LiveView stream or upload, recorded as a count only (ADR-052 §7).
   @enforce_keys [:kind, :n]
   defstruct [:kind, :n]
 
@@ -114,7 +111,8 @@ defmodule Samen.Replay.Count do
 end
 
 defmodule Samen.Replay.More do
-  @moduledoc "The tail of a list or map cut by the sanitizer's size cap: `n` elements not walked."
+  @moduledoc false
+  # The tail of a list or map cut by the sanitizer's size cap: `n` elements not walked.
   @enforce_keys [:n]
   defstruct [:n]
 

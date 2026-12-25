@@ -1,0 +1,19 @@
+# SABOTAGE: The way back gives the values and not the definition of the field
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/billing_move_test.exs
+# MUST_FAIL: gives every row as it was, and the move can run again
+diff --git a/samen_core/lib/samen/schema/account_link.ex b/samen_core/lib/samen/schema/account_link.ex
+index 13a4f8f3..9dd2cbc7 100644
+--- a/samen_core/lib/samen/schema/account_link.ex
++++ b/samen_core/lib/samen/schema/account_link.ex
+@@ -63,7 +63,7 @@ defmodule Samen.Schema.AccountLink do
+         """
+         INSERT INTO tnt_field (tnt_org_id, tnt_table_name, tnt_field_name, tnt_type, inserted_at, updated_at)
+         SELECT DISTINCT #{prefix}_org_id, $1::text, $2::text, 'string', now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc' FROM #{table}
+-        WHERE #{column(suite)} IS NOT NULL ON CONFLICT (tnt_org_id, tnt_table_name, tnt_field_name) DO NOTHING
++        WHERE #{column(suite)} IS NULL ON CONFLICT (tnt_org_id, tnt_table_name, tnt_field_name) DO NOTHING
+         """,
+         [table, field]
+       )

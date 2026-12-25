@@ -1,15 +1,14 @@
 defmodule Samen.Automation.Actions.EnqueueReminder do
-  @moduledoc """
-  ADR-039 §5.2 #8 — `enqueue_reminder`: builds DIRECTLY on the T41 E4 primitive
-  (`Samen.Automation.Remind.schedule/2`) — no stub phase, the same T41
-  dependency rationale as `escalate`. `remind_at` is EITHER `offset_minutes`
-  from now OR `at_attribute` (an eligible timestamp attribute read from
-  `ctx.subject` — eligible-only by construction, never a raw re-fetch). `note`
-  is FRAMEWORK COPY ONLY (ADR-039 §5.2 #8: "user-freeform notes are the E4 UI's
-  business, not E2's") — automation never authors freeform reminder text, so no
-  `{{subject.*}}` interpolation is performed on it. `undo/3` cancels the
-  created reminder.
-  """
+  @moduledoc false
+  # ADR-039 §5.2 #8 — `enqueue_reminder`: builds DIRECTLY on the T41 E4 primitive
+  # (`Samen.Automation.Remind.schedule/2`) — no stub phase, the same T41
+  # dependency rationale as `escalate`. `remind_at` is EITHER `offset_minutes`
+  # from now OR `at_attribute` (an eligible timestamp attribute read from
+  # `ctx.subject` — eligible-only by construction, never a raw re-fetch). `note`
+  # is FRAMEWORK COPY ONLY (ADR-039 §5.2 #8: "user-freeform notes are the E4 UI's
+  # business, not E2's") — automation never authors freeform reminder text, so no
+  # `{{subject.*}}` interpolation is performed on it. `undo/3` cancels the
+  # created reminder.
 
   @behaviour Samen.Automation.Action
 

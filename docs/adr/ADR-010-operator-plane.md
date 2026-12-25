@@ -133,6 +133,10 @@ no new resource type, no `is_operator` boolean bolted onto the kernel Org (that 
 `samen_core`). It is a *convention over existing rows*: one org id, known to the host, that the
 operator LiveViews scope to on the tenant plane.
 
+> **Amended (ADR-058 §7.3).** The second mount is how an app of its own mounts does it. With Billing and Support as suites of the framework there is one set of tables, and the operator's
+> book of business is the rows of the operator org in it. What §5.3 calls the mount barrier is then the organisation on the row, read by `OrgScope`, together with the plane; an operator seat reads
+> its own org on the tenant plane, and an organisation's rows only by impersonation, masked. The router still names two namespaces, and both mean the suite's resources. The mirrored accounts of Bridge-B stay as they are.
+
 Three framing questions and their answers:
 
 - **Where do its scopes live?** In an **operator namespace** the host mounts, e.g.

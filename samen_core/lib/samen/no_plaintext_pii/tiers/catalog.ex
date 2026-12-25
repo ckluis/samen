@@ -1,31 +1,30 @@
 defmodule Samen.NoPlaintextPii.Tiers.Catalog do
-  @moduledoc """
-  CI-mode tier (b): **the catalog itself exposes only catalogued metadata, and
-  every vault-routed column's catalog `fld_field` type is the token type, never a
-  plaintext PII type** (T1.8d clause (b); doc §"A catalog for machines").
-
-  Two assertions:
-
-    1. **Catalog-of-vault-columns type parity.** For every vault-routed storage
-       column (from `Samen.Pii.Info`), the `fld_field.fld_type` recorded for that
-       `(table, column)` must be the token type (`"VaultField"`) — NOT a plaintext
-       PII type string like `"String"`/`"Date"`/`"FullName"`. The catalog is the
-       machine-readable projection of the schema; if it advertises a vault column
-       as a plaintext type, either the transformer didn't retype it (tier (a)
-       would also catch it) or the catalog drifted — both are leaks of the
-       token-only invariant AT THE CATALOG SURFACE.
-
-    2. **Catalog storage tables carry only metadata.** The `tam_table` / `fld_field`
-       rows themselves must not contain subject PII. Their columns are fixed
-       metadata (`fld_table_name`, `fld_column_name`, `fld_logical_name`,
-       `fld_type`, ids) — this tier asserts no plaintext-PII-named column has been
-       added to the catalog storage tables.
-
-  A vault column with NO catalog row is a `catalog_parity` (C1) concern, not this
-  tier's — this tier only asserts the TYPE of the rows that exist. It reports a
-  missing row as an informational note routed to C1, not a violation here, to keep
-  the tiers single-purpose (fail-closed coverage is C1's job for that case).
-  """
+  @moduledoc false
+  # CI-mode tier (b): **the catalog itself exposes only catalogued metadata, and
+  # every vault-routed column's catalog `fld_field` type is the token type, never a
+  # plaintext PII type** (T1.8d clause (b); doc §"A catalog for machines").
+  #
+  # Two assertions:
+  #
+  #   1. **Catalog-of-vault-columns type parity.** For every vault-routed storage
+  #      column (from `Samen.Pii.Info`), the `fld_field.fld_type` recorded for that
+  #      `(table, column)` must be the token type (`"VaultField"`) — NOT a plaintext
+  #      PII type string like `"String"`/`"Date"`/`"FullName"`. The catalog is the
+  #      machine-readable projection of the schema; if it advertises a vault column
+  #      as a plaintext type, either the transformer didn't retype it (tier (a)
+  #      would also catch it) or the catalog drifted — both are leaks of the
+  #      token-only invariant AT THE CATALOG SURFACE.
+  #
+  #   2. **Catalog storage tables carry only metadata.** The `tam_table` / `fld_field`
+  #      rows themselves must not contain subject PII. Their columns are fixed
+  #      metadata (`fld_table_name`, `fld_column_name`, `fld_logical_name`,
+  #      `fld_type`, ids) — this tier asserts no plaintext-PII-named column has been
+  #      added to the catalog storage tables.
+  #
+  # A vault column with NO catalog row is a `catalog_parity` (C1) concern, not this
+  # tier's — this tier only asserts the TYPE of the rows that exist. It reports a
+  # missing row as an informational note routed to C1, not a violation here, to keep
+  # the tiers single-purpose (fail-closed coverage is C1's job for that case).
 
   @behaviour Samen.NoPlaintextPii.Tier
 

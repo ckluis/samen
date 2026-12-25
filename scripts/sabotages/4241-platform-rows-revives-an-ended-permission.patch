@@ -1,0 +1,19 @@
+# SABOTAGE: A permission that ended counts as one that stands
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_rows_test.exs
+# MUST_FAIL: a permission that ended before does not come back
+diff --git a/samen_core/lib/samen/billing/platform_rows.ex b/samen_core/lib/samen/billing/platform_rows.ex
+index 72fee7aa..439e5ab0 100644
+--- a/samen_core/lib/samen/billing/platform_rows.ex
++++ b/samen_core/lib/samen/billing/platform_rows.ex
+@@ -146,7 +146,7 @@ defmodule Samen.Billing.PlatformRows do
+ 
+     book
+     |> Platform.resource(Entitlement)
+-    |> Ash.Query.filter(org_id == ^org_id and subscription_id == ^id and granted == true and (is_nil(expires_at) or expires_at > ^now))
++    |> Ash.Query.filter(org_id == ^org_id and subscription_id == ^id and granted == true and (is_nil(expires_at) or expires_at != ^now))
+     |> Ash.read!(authorize?: false)
+   end
+ 

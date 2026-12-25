@@ -1,0 +1,19 @@
+# SABOTAGE: The way back deletes a row of the app's own table with the operator's row it refers to
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_merge_test.exs
+# MUST_FAIL: is refused while a row of the app's own table, written since, refers to one of the operator's
+diff --git a/samen_core/lib/samen/schema/suite_merge.ex b/samen_core/lib/samen/schema/suite_merge.ex
+index 3f1dfdfc..4b45b515 100644
+--- a/samen_core/lib/samen/schema/suite_merge.ex
++++ b/samen_core/lib/samen/schema/suite_merge.ex
+@@ -435,7 +435,7 @@ defmodule Samen.Schema.SuiteMerge do
+ 
+     mixed =
+       for [name, relation, table, target, same] <- rows,
+-          {table, name} not in returning,
++          {table, name} not in returning and Map.has_key?(prefixes, relation),
+           apart = if(own = prefixes[relation], do: " <> " <> operators.("c", own), else: ""),
+           [[count]] = q(ctx, "SELECT count(*) FROM #{table} c JOIN #{target} t ON #{same} WHERE #{operators.("t", prefixes[target])}#{apart}", [operator]),
+           count > 0,

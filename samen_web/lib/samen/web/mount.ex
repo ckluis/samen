@@ -96,9 +96,13 @@ defmodule Samen.Web.Mount do
   @spec resource(t(), atom()) :: module()
   def resource(%__MODULE__{namespace: ns}, name), do: Names.resource(ns, name)
 
-  @doc "Whether `resource` is one of the mount's domain, or of a suite the app moved a part of that domain into."
+  @doc """
+  Whether `resource` is one of the mount's domain, or of a suite the app moved a part of that domain into. A namespace whose domain is
+  gone, because all of it moved, serves each suite its parts are in.
+  """
   @spec serves?(t(), module()) :: boolean()
-  def serves?(%__MODULE__{domain: domain}, resource), do: Enum.any?(Names.domains(domain), &(resource in Ash.Domain.Info.resources(&1)))
+  def serves?(%__MODULE__{domain: domain, namespace: namespace}, resource),
+    do: Enum.any?(Names.domains(domain) ++ tl(Names.domains(namespace)), &(resource in Ash.Domain.Info.resources(&1)))
 
   @doc "The `%Samen.Scope{}` for reading this mount's resources, on this mount's plane."
   def scope(%__MODULE__{plane: plane}, org_id), do: Samen.Web.Plane.scope(plane, org_id)

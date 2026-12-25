@@ -1,17 +1,16 @@
 defmodule Samen.Automation.Steps.Save do
-  @moduledoc """
-  What a save of a workflow stores (ADR-061 §5): its `steps`, the list of `actions` that mirrors them for the release
-  before (`Samen.Automation.Steps.mirror/1`), and the digest of the flat fields as they stood at this save.
-
-  A save gives either form, not both. One that gives a list of actions gets the step it is, and keeps the title and the key
-  of a step the workflow already has. A list with more actions than a step may hold is stored without a step form and runs
-  as the list it is. A workflow of several steps has no list to change, so a save that changes its actions is refused.
-
-  A list with an `escalate` action is stored with the wait and the notice the escalation stands for
-  (`Samen.Automation.Steps.Unfold`), and the list keeps the escalation for the release before.
-
-  A save that touches neither the actions, the conditions nor the resource leaves all of this alone.
-  """
+  @moduledoc false
+  # What a save of a workflow stores (ADR-061 §5): its `steps`, the list of `actions` that mirrors them for the release
+  # before (`Samen.Automation.Steps.mirror/1`), and the digest of the flat fields as they stood at this save.
+  #
+  # A save gives either form, not both. One that gives a list of actions gets the step it is, and keeps the title and the key
+  # of a step the workflow already has. A list with more actions than a step may hold is stored without a step form and runs
+  # as the list it is. A workflow of several steps has no list to change, so a save that changes its actions is refused.
+  #
+  # A list with an `escalate` action is stored with the wait and the notice the escalation stands for
+  # (`Samen.Automation.Steps.Unfold`), and the list keeps the escalation for the release before.
+  #
+  # A save that touches neither the actions, the conditions nor the resource leaves all of this alone.
   use Ash.Resource.Change
 
   alias Samen.Automation.Steps

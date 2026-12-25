@@ -1,25 +1,24 @@
 defmodule Samen.Web.Chat.ThreadLive do
-  @moduledoc """
-  Framework Chat / room (ADR-012 §6.2) — the realtime conversation view. The SAME LiveView
-  renders the tenant plane (own data, clear) and the operator-desk plane (impersonation over a
-  tenant org, masked) — the two-plane thesis, extended to chat.
-
-  ## The realtime + masking flow (masking BY CONSTRUCTION)
-
-    * `mount/3` (connected): `subscribe` to the thread topic, `Presence.track` self (party +
-      handle — non-PII), load messages (PII-resolved for THIS viewer) + participants
-      (identity-resolved per the 3-state model) + pre-resolve each message's refs into unfurl
-      cards (per viewer).
-    * `handle_event "send"`: parse refs on the PLAINTEXT → persist via Ash (vault + org-scope) →
-      broadcast an ID-ONLY envelope. The sender appends optimistically (its own scope).
-    * `handle_info {:chat_message, envelope}`: re-read the message for THIS viewer's scope →
-      resolve its refs into per-viewer cards → append. A tenant subscriber gets the clear body;
-      an operator subscriber gets `••••` — from the SAME broadcast, because the envelope carries
-      the id, never the body (§3.2, red path 3).
-
-  Every rendered PII value is the resolver's ALREADY-RESOLVED field; this LiveView has NO
-  unmasking branch and NEVER calls the vault.
-  """
+  @moduledoc false
+  # Framework Chat / room (ADR-012 §6.2) — the realtime conversation view. The SAME LiveView
+  # renders the tenant plane (own data, clear) and the operator-desk plane (impersonation over a
+  # tenant org, masked) — the two-plane thesis, extended to chat.
+  #
+  # ## The realtime + masking flow (masking BY CONSTRUCTION)
+  #
+  #   * `mount/3` (connected): `subscribe` to the thread topic, `Presence.track` self (party +
+  #     handle — non-PII), load messages (PII-resolved for THIS viewer) + participants
+  #     (identity-resolved per the 3-state model) + pre-resolve each message's refs into unfurl
+  #     cards (per viewer).
+  #   * `handle_event "send"`: parse refs on the PLAINTEXT → persist via Ash (vault + org-scope) →
+  #     broadcast an ID-ONLY envelope. The sender appends optimistically (its own scope).
+  #   * `handle_info {:chat_message, envelope}`: re-read the message for THIS viewer's scope →
+  #     resolve its refs into per-viewer cards → append. A tenant subscriber gets the clear body;
+  #     an operator subscriber gets `••••` — from the SAME broadcast, because the envelope carries
+  #     the id, never the body (§3.2, red path 3).
+  #
+  # Every rendered PII value is the resolver's ALREADY-RESOLVED field; this LiveView has NO
+  # unmasking branch and NEVER calls the vault.
   use Phoenix.LiveView
 
   import Samen.UI

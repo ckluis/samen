@@ -137,7 +137,7 @@ defmodule Acme.Release do
   # and returns `{:error, :server_running}`: only a one-off `eval` runs it.
   defp server_command(args, command) do
     load_app()
-    mods = Samen.Identity.AccountCommand.mods(Acme.Operator, Acme.Repo)
+    mods = Samen.Identity.AccountCommand.mods(Samen.Scopes.Identity, Acme.Repo)
 
     Samen.Identity.AccountBoot.run_command!(@app, Acme.Repo, fn ->
       command.(args, mods, Samen.Identity.AccountCommand.stdio())

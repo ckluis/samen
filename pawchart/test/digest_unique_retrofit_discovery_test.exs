@@ -25,12 +25,18 @@ defmodule PawChart.DigestUniqueRetrofitDiscoveryTest do
 
   defp domains, do: Application.fetch_env!(:pawchart, :ash_domains)
 
+  defp merged do
+    abbrev = Application.fetch_env!(:samen_core, Samen.Scopes.Support)[:merged_prefixes][:csat_survey_token]
+    ["#{abbrev}_csat_survey_token"]
+  end
+
   for {kind, file} <- [api_key: "20261119120000_api_key_digest_unique.exs", csat: "20261120100000_csat_token_digest_unique.exs"] do
     @kind kind
     @mig_file file
 
     test "discovery of #{kind} tables finds exactly what the shipped migration names (table and stored column)" do
-      expected = shipped(@mig_file)
+      # a table that step 5 of the framework's schema merged into another is gone since
+      expected = Enum.reject(shipped(@mig_file), fn {table, _} -> table in merged() end)
       assert expected != []
       assert Enum.sort(Engine.discover(domains(), @kind)) == expected
       # the stored column differs from the logical attribute name: the shape discovery used to miss

@@ -58,7 +58,7 @@ defmodule PawChart.DogfoodWalkthroughTest do
 
     # 3. Plain subscription (Billing reused as-is).
     customer =
-      PawChart.Billing.Customer
+      Samen.Scopes.Billing.Customer
       |> Ash.Changeset.for_create(:create, %{
         org_id: @org,
         billing_name: "Happy Paws Veterinary Clinic LLC",
@@ -67,12 +67,12 @@ defmodule PawChart.DogfoodWalkthroughTest do
       |> Ash.create!(authorize?: false)
 
     plan =
-      PawChart.Billing.Plan
+      Samen.Scopes.Billing.Plan
       |> Ash.Changeset.for_create(:create, %{org_id: @org, name: "clinic_pro", interval: :monthly})
       |> Ash.create!(authorize?: false)
 
     subscription =
-      PawChart.Billing.Subscription
+      Samen.Scopes.Billing.Subscription
       |> Ash.Changeset.for_create(:create, %{
         org_id: @org,
         customer_id: customer.id,

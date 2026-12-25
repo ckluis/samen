@@ -1,0 +1,19 @@
+# SABOTAGE: a new callback that every implementation must have goes into a listed behaviour
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/surface_test.exs
+# MUST_FAIL: a new callback an implementation must have breaks a listed behaviour; an optional one, or one of a new behaviour, does not
+diff --git a/samen_core/lib/samen/surface.ex b/samen_core/lib/samen/surface.ex
+index bd11cd9b..afcf056e 100644
+--- a/samen_core/lib/samen/surface.ex
++++ b/samen_core/lib/samen/surface.ex
+@@ -75,7 +75,7 @@ defmodule Samen.Surface do
+   # a new callback without a default, in a behaviour an app or an adapter may have implemented
+   defp demanded?("callback! " <> callback, listed) do
+     [_, module] = Regex.run(~r/\A(.+)\.[^.]+\z/, callback)
+-    "module #{module}" in listed
++    "module #{module}" in listed and false
+   end
+ 
+   defp demanded?(_entry, _listed), do: false

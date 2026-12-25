@@ -1,0 +1,19 @@
+# SABOTAGE: a live eval starts with a provider that has no key
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/eval_test.exs
+# MUST_FAIL: is refused without a provider, without a key, with a simulated provider and for a model without a price
+diff --git a/samen_core/lib/samen/ai/eval.ex b/samen_core/lib/samen/ai/eval.ex
+index c3ebbe1b..86fdd348 100644
+--- a/samen_core/lib/samen/ai/eval.ex
++++ b/samen_core/lib/samen/ai/eval.ex
+@@ -113,7 +113,7 @@ defmodule Samen.AI.Eval do
+       {module, %{} = config} ->
+         cond do
+           Chokepoint.simulated_provider?(module) -> {:error, "#{inspect(module)} is a simulated provider; a live run needs a real one"}
+-          not key?(module, config) -> {:error, "the provider #{inspect(module)} has no key"}
++          not key?(module, config) and config == %{} -> {:error, "the provider #{inspect(module)} has no key"}
+           true -> {:ok, {module, config}}
+         end
+ 

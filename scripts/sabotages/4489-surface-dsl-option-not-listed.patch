@@ -1,0 +1,19 @@
+# SABOTAGE: an option of a DSL entity is not in the list
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/surface_test.exs
+# MUST_FAIL: the resource DSL, the framework's tables with their columns, its suites and its abbrevs
+diff --git a/samen_core/lib/samen/surface.ex b/samen_core/lib/samen/surface.ex
+index bd11cd9b..057a5da0 100644
+--- a/samen_core/lib/samen/surface.ex
++++ b/samen_core/lib/samen/surface.ex
+@@ -286,7 +286,7 @@ defmodule Samen.Surface do
+   defp entity(above, entity) do
+     here = "#{above} #{entity.name}"
+     nested = for {_field, entities} <- entity.entities, nested <- List.wrap(entities), line <- entity(here, nested), do: line
+-    ["dsl #{here}"] ++ options(here, entity.schema) ++ nested
++    ["dsl #{here}"] ++ options(here, []) ++ nested
+   end
+ 
+   defp options(here, schema), do: for({name, _} <- schema, do: "dsl #{here} #{name}:")

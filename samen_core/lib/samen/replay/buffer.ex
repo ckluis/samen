@@ -1,27 +1,26 @@
 defmodule Samen.Replay.Buffer do
-  @moduledoc """
-  The in-flight replay buffer: ONE public ETS table, written by each recorded LiveView process
-  for its own session (so recording never waits on another process), read back and cleared by
-  `Samen.Replay.Monitor` when that process exits.
-
-  Rows:
-
-    * `{{:proc, pid}, session_id, started_mono_ms, max_frames, max_bytes}` — finds the session
-      of the calling process (one lookup per event for an unrecorded LiveView);
-    * `{{:meta, session_id}, pid, meta}` — the session's bounded metadata (org, actor
-      pseudonym, view, view MD5, start time);
-    * `{{:ctr, session_id}, seq, bytes, interactions, truncated}` — counters;
-    * `{{:frame, session_id, seq}, frame}` — one per captured frame;
-    * `{:sessions, n}` — live sessions on this node (the `max_sessions` memory cap).
-
-  ## Caps — truncate, never crash
-
-  A session stops storing frames once it has `max_frames` frames or `max_bytes` bytes (the
-  external term size of the sanitized payloads). The first frame past a cap is replaced by ONE
-  `:truncated` marker frame naming the cap; later frames are dropped (interactions are still
-  counted, so the persist decision stays right). Every function here returns a value — a
-  missing table (capture not running) is `:error`, never a raise into the LiveView.
-  """
+  @moduledoc false
+  # The in-flight replay buffer: ONE public ETS table, written by each recorded LiveView process
+  # for its own session (so recording never waits on another process), read back and cleared by
+  # `Samen.Replay.Monitor` when that process exits.
+  #
+  # Rows:
+  #
+  #   * `{{:proc, pid}, session_id, started_mono_ms, max_frames, max_bytes}` — finds the session
+  #     of the calling process (one lookup per event for an unrecorded LiveView);
+  #   * `{{:meta, session_id}, pid, meta}` — the session's bounded metadata (org, actor
+  #     pseudonym, view, view MD5, start time);
+  #   * `{{:ctr, session_id}, seq, bytes, interactions, truncated}` — counters;
+  #   * `{{:frame, session_id, seq}, frame}` — one per captured frame;
+  #   * `{:sessions, n}` — live sessions on this node (the `max_sessions` memory cap).
+  #
+  # ## Caps — truncate, never crash
+  #
+  # A session stops storing frames once it has `max_frames` frames or `max_bytes` bytes (the
+  # external term size of the sanitized payloads). The first frame past a cap is replaced by ONE
+  # `:truncated` marker frame naming the cap; later frames are dropped (interactions are still
+  # counted, so the persist decision stays right). Every function here returns a value — a
+  # missing table (capture not running) is `:error`, never a raise into the LiveView.
 
   @table :samen_replay_buffer
 

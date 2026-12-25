@@ -1,4 +1,4 @@
-defmodule Demo.BillingScopePolicyMatrixTest do
+defmodule Samen.Scopes.BillingPolicyMatrixTest do
   @moduledoc """
   The Billing scope org-scope + RBAC policy matrix (T3.3). Exercises the REAL
   mounted Billing resources against the REAL Postgres, through the REAL Ash policy
@@ -16,7 +16,7 @@ defmodule Demo.BillingScopePolicyMatrixTest do
   use Demo.DataCase, async: false
   use ExUnitProperties
 
-  alias Demo.BillingScope.{Customer, Subscription, Plan, Price, Invoice, Payment, Usage, Entitlement}
+  alias Samen.Scopes.Billing.{Customer, Subscription, Plan, Price, Invoice, Payment, Usage, Entitlement}
   alias Samen.Scopes.Identity.{Org, User}
 
   # --- helpers ---------------------------------------------------------------
@@ -310,7 +310,7 @@ defmodule Demo.BillingScopePolicyMatrixTest do
       |> Ash.create(authorize?: false)
 
     result =
-      Samen.Scopes.Billing.Entitlement.entitled_direct?(
+      Samen.Billing.Entitlements.entitled_direct?(
         org.id,
         :advanced_reporting,
         "ben_entitlement",
@@ -324,7 +324,7 @@ defmodule Demo.BillingScopePolicyMatrixTest do
     org = mk_org("ent-check-false")
 
     result =
-      Samen.Scopes.Billing.Entitlement.entitled_direct?(
+      Samen.Billing.Entitlements.entitled_direct?(
         org.id,
         :sso,
         "ben_entitlement",
@@ -353,7 +353,7 @@ defmodule Demo.BillingScopePolicyMatrixTest do
       |> Ash.create(authorize?: false)
 
     result =
-      Samen.Scopes.Billing.Entitlement.entitled_direct?(
+      Samen.Billing.Entitlements.entitled_direct?(
         org.id,
         :api_access,
         "ben_entitlement",
@@ -407,7 +407,7 @@ defmodule Demo.BillingScopePolicyMatrixTest do
         org_b.id,
         %{metric: :api_calls, quantity: 1000, source_ref: "matrix:1", subscription_id: sub_b.id,
           occurred_at: ~U[2026-07-15 12:00:00Z]},
-        resource: Demo.BillingScope.UsageEvent
+        resource: Samen.Scopes.Billing.UsageEvent
       )
 
     {:ok, %{api_calls: 1000}} =
@@ -417,7 +417,7 @@ defmodule Demo.BillingScopePolicyMatrixTest do
         ~U[2026-07-01 00:00:00Z],
         ~U[2026-08-01 00:00:00Z],
         usage: Usage,
-        usage_event: Demo.BillingScope.UsageEvent
+        usage_event: Samen.Scopes.Billing.UsageEvent
       )
 
     # org_a actor sees ZERO of org_b's rows across all resources.

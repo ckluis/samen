@@ -1,19 +1,18 @@
 defmodule Samen.Web.Settings.InvitationsLive do
-  @moduledoc """
-  The framework TEAM INVITATIONS settings LiveView (ADR-035 §5 A5; T05) —
-  mounted at `/settings/invitations` by `Samen.Web.Router.samen_settings_routes/3`.
-
-  Invite-by-email with role selection · list (pending/accepted/revoked/expired,
-  `email` masked per plane — INV-1) · revoke a pending invite. Sending is
-  tenant-plane, admin-gated (the `Invitation.:create` rank-ceiling policy); an
-  operator-plane view is read-only, same posture as `ApiKeysLive`.
-
-  The invite link is in the mail and nowhere else: the inviter is never shown it, because the person who holds the
-  token proves the address (`Samen.Identity.Invite`). A deployment that sends no mail (`Samen.Delivery.MailDeclaredNone`)
-  shows no form and says the administrator adds people with the server command; the `invite` event does nothing there.
-  A row that was not sent (`sending`, `send_failed`) or is still pending has a Resend button, which ends the earlier
-  tokens of the address.
-  """
+  @moduledoc false
+  # The framework TEAM INVITATIONS settings LiveView (ADR-035 §5 A5; T05) —
+  # mounted at `/settings/invitations` by `Samen.Web.Router.samen_settings_routes/3`.
+  #
+  # Invite-by-email with role selection · list (pending/accepted/revoked/expired,
+  # `email` masked per plane — INV-1) · revoke a pending invite. Sending is
+  # tenant-plane, admin-gated (the `Invitation.:create` rank-ceiling policy); an
+  # operator-plane view is read-only, same posture as `ApiKeysLive`.
+  #
+  # The invite link is in the mail and nowhere else: the inviter is never shown it, because the person who holds the
+  # token proves the address (`Samen.Identity.Invite`). A deployment that sends no mail (`Samen.Delivery.MailDeclaredNone`)
+  # shows no form and says the administrator adds people with the server command; the `invite` event does nothing there.
+  # A row that was not sent (`sending`, `send_failed`) or is still pending has a Resend button, which ends the earlier
+  # tokens of the address.
   use Phoenix.LiveView
 
   import Samen.UI

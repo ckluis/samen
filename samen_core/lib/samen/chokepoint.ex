@@ -1,37 +1,36 @@
 defmodule Samen.Chokepoint do
-  @moduledoc """
-  The **single decrypt chokepoint** structural scanner (T1.5 clause (b), ported
-  from the S0.5 spike `plaintext_leak_test`).
-
-  There must be exactly ONE place in `samen_core` that decrypts vault ciphertext
-  for a read: `Samen.Vault.do_decrypt/2`, invoked only by the reveal path. A
-  second `Kms.Crypto.decrypt/…` call site anywhere else is a structural violation:
-  a laundered decrypt that bypasses `%Masked{}` and the `Samen.Reveal` grant gate.
-  This scanner finds every literal `Crypto.decrypt(` call site in a source tree so
-  a test can assert there is exactly one, in the sanctioned module.
-
-  ## Literal-match limitation (C3 is the real check)
-
-  This is a **literal string scan**, deliberately. It matches the text
-  `Crypto.decrypt(`. It therefore does NOT catch:
-
-    * an aliased module — `alias Samen.Kms.Crypto, as: C; C.decrypt(...)`
-    * a fully-qualified call — `Samen.Kms.Crypto.decrypt(...)`
-    * a direct `:crypto.crypto_one_time/…` / `:crypto` primitive call
-    * a decrypt reached through a captured/`apply/3` indirection
-
-  These are precisely the evasions the C3 `pii_reads` AST verifier (T1.8b) exists
-  to catch — an AST/dataflow check keyed on the vault DECLARATION, not on a text
-  match. The Gate-0 report (S0.5 caveat) records this explicitly: the structural
-  scanner is a cheap in-repo backstop that proves the single-chokepoint property
-  is *real and enforceable in tests*, while C3 is the sound-ish check. Keeping both
-  is the layered design.
-
-  The scanner also normalizes for its own limitation by matching only the exact
-  sanctioned alias form the vault uses (`Crypto.decrypt(`), so if someone renames
-  the alias to evade this scan, the C2/C3 verifiers and the aliased-call awareness
-  in C3 are the backstop.
-  """
+  @moduledoc false
+  # The **single decrypt chokepoint** structural scanner (T1.5 clause (b), ported
+  # from the S0.5 spike `plaintext_leak_test`).
+  #
+  # There must be exactly ONE place in `samen_core` that decrypts vault ciphertext
+  # for a read: `Samen.Vault.do_decrypt/2`, invoked only by the reveal path. A
+  # second `Kms.Crypto.decrypt/…` call site anywhere else is a structural violation:
+  # a laundered decrypt that bypasses `%Masked{}` and the `Samen.Reveal` grant gate.
+  # This scanner finds every literal `Crypto.decrypt(` call site in a source tree so
+  # a test can assert there is exactly one, in the sanctioned module.
+  #
+  # ## Literal-match limitation (C3 is the real check)
+  #
+  # This is a **literal string scan**, deliberately. It matches the text
+  # `Crypto.decrypt(`. It therefore does NOT catch:
+  #
+  #   * an aliased module — `alias Samen.Kms.Crypto, as: C; C.decrypt(...)`
+  #   * a fully-qualified call — `Samen.Kms.Crypto.decrypt(...)`
+  #   * a direct `:crypto.crypto_one_time/…` / `:crypto` primitive call
+  #   * a decrypt reached through a captured/`apply/3` indirection
+  #
+  # These are precisely the evasions the C3 `pii_reads` AST verifier (T1.8b) exists
+  # to catch — an AST/dataflow check keyed on the vault DECLARATION, not on a text
+  # match. The Gate-0 report (S0.5 caveat) records this explicitly: the structural
+  # scanner is a cheap in-repo backstop that proves the single-chokepoint property
+  # is *real and enforceable in tests*, while C3 is the sound-ish check. Keeping both
+  # is the layered design.
+  #
+  # The scanner also normalizes for its own limitation by matching only the exact
+  # sanctioned alias form the vault uses (`Crypto.decrypt(`), so if someone renames
+  # the alias to evade this scan, the C2/C3 verifiers and the aliased-call awareness
+  # in C3 are the backstop.
 
   @sanctioned_module "samen/vault.ex"
   @sanctioned_fun "do_decrypt"

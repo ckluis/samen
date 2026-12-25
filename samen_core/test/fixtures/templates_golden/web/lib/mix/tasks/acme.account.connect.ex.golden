@@ -27,7 +27,7 @@ defmodule Mix.Tasks.Acme.Account.Connect do
     Mix.Task.run("app.config")
     Samen.Identity.AccountBoot.start!(:acme, Acme.Repo)
 
-    mods = Samen.Identity.AccountCommand.mods(Acme.Operator, Acme.Repo)
+    mods = Samen.Identity.AccountCommand.mods(Samen.Scopes.Identity, Acme.Repo)
 
     case Samen.Identity.AccountCommand.account_connect(args, mods, Samen.Identity.AccountCommand.stdio()) do
       0 -> :ok

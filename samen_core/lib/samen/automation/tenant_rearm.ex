@@ -1,8 +1,7 @@
 defmodule Samen.Automation.TenantRearm do
-  @moduledoc """
-  The body of the Workflow's `:rearm` action (ADR-039 §4.7): an admin of the organisation starts a workflow again that the
-  rate breaker stopped. One that the operator of the app stopped is refused; only the operator starts it.
-  """
+  @moduledoc false
+  # The body of the Workflow's `:rearm` action (ADR-039 §4.7): an admin of the organisation starts a workflow again that the
+  # rate breaker stopped. One that the operator of the app stopped is refused; only the operator starts it.
   use Ash.Resource.Change
 
   @impl true

@@ -1,38 +1,37 @@
 defmodule Samen.Web.Auth.RegistrationLive do
-  @moduledoc """
-  A1 — self-serve registration (ADR-035 §5 A1; spec §WS-A A1). Mounted at
-  `/signup` by `Samen.Web.Router.samen_auth_routes/1`. **Pre-actor public**
-  (ADR-035 §6): no org actor exists yet, so this surface renders no org data and
-  is plane-less by construction.
-
-  Submitting the form calls `Samen.Identity.Register.register/2` — the ONE
-  atomic transaction creating Org + Credential + User (PII vaulted at write) +
-  owner Membership + the `:email_verify` AuthToken and its six-digit code. The response is the SAME
-  redirect to the code page (`Samen.Web.Auth.ConfirmCodeLive`) whether the email was fresh or already
-  registered (ADR-035 §5 A1 — no account-existence oracle); a weak password is
-  the one distinguishable, non-oracle-leaking rejection (it says nothing about
-  whether the account exists).
-
-  The verify email (or, for an address that already has an account, the "account exists" notice) is sent
-  by `Samen.Web.Auth.AccountController.register/2` through the Delivery chokepoint. The page also serves the
-  state after `POST /verify/resend` (`?resent=1`, `?throttled=1`), with a form to ask for a new link.
-
-  ## No-JS HTTP fallback (T110)
-
-  Since ADR-042 the LiveView client ships, so with JS this form enhances in
-  place and the socket connects; but signup is Class A (ADR-042 §5), so its
-  controller-POST fallback is a BINDING no-JS floor. The form therefore carries a
-  REAL `action="/signup"` + `method="post"` (the `LoginLive`/`SessionController`
-  precedent), so a no-JS browser POSTs to
-  `Samen.Web.Auth.AccountController.register/2` — the password
-  rides the POST body, never a GET query string. When JS IS connected,
-  `phx-submit="register"` does a cheap inline password-length check for UX and,
-  on success, arms `phx-trigger-action` to fire that SAME real POST (the
-  authoritative rate-limit + `Register.register/2` mutation lives in the
-  controller, the ONE enforcement point a no-JS submit also hits). Status flows
-  back as NON-secret query flags (`?error=weak_password`,
-  `?error=rate_limited`) read in `handle_params/3` — never a credential.
-  """
+  @moduledoc false
+  # A1 — self-serve registration (ADR-035 §5 A1; spec §WS-A A1). Mounted at
+  # `/signup` by `Samen.Web.Router.samen_auth_routes/1`. **Pre-actor public**
+  # (ADR-035 §6): no org actor exists yet, so this surface renders no org data and
+  # is plane-less by construction.
+  #
+  # Submitting the form calls `Samen.Identity.Register.register/2` — the ONE
+  # atomic transaction creating Org + Credential + User (PII vaulted at write) +
+  # owner Membership + the `:email_verify` AuthToken and its six-digit code. The response is the SAME
+  # redirect to the code page (`Samen.Web.Auth.ConfirmCodeLive`) whether the email was fresh or already
+  # registered (ADR-035 §5 A1 — no account-existence oracle); a weak password is
+  # the one distinguishable, non-oracle-leaking rejection (it says nothing about
+  # whether the account exists).
+  #
+  # The verify email (or, for an address that already has an account, the "account exists" notice) is sent
+  # by `Samen.Web.Auth.AccountController.register/2` through the Delivery chokepoint. The page also serves the
+  # state after `POST /verify/resend` (`?resent=1`, `?throttled=1`), with a form to ask for a new link.
+  #
+  # ## No-JS HTTP fallback (T110)
+  #
+  # Since ADR-042 the LiveView client ships, so with JS this form enhances in
+  # place and the socket connects; but signup is Class A (ADR-042 §5), so its
+  # controller-POST fallback is a BINDING no-JS floor. The form therefore carries a
+  # REAL `action="/signup"` + `method="post"` (the `LoginLive`/`SessionController`
+  # precedent), so a no-JS browser POSTs to
+  # `Samen.Web.Auth.AccountController.register/2` — the password
+  # rides the POST body, never a GET query string. When JS IS connected,
+  # `phx-submit="register"` does a cheap inline password-length check for UX and,
+  # on success, arms `phx-trigger-action` to fire that SAME real POST (the
+  # authoritative rate-limit + `Register.register/2` mutation lives in the
+  # controller, the ONE enforcement point a no-JS submit also hits). Status flows
+  # back as NON-secret query flags (`?error=weak_password`,
+  # `?error=rate_limited`) read in `handle_params/3` — never a credential.
   use Phoenix.LiveView
 
   import Samen.UI

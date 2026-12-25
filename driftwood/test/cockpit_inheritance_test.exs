@@ -72,16 +72,15 @@ defmodule Driftwood.CockpitInheritanceTest do
     end
   end
 
-  describe "2 — mov ledger mounted on both billing namespaces (B1)" do
-    test "fbv + dpv subscription-event resources exist with fresh abbrevs" do
-      assert Ash.Resource.Info.resource?(Driftwood.Billing.SubscriptionEvent)
-      assert Ash.Resource.Info.resource?(Driftwood.Operator.SubscriptionEvent)
+  describe "2 — one mov ledger, under both names the app had (B1)" do
+    test "the billing and the operator namespace mean the same subscription-event resource" do
+      assert Ash.Resource.Info.resource?(Samen.Scopes.Billing.SubscriptionEvent)
 
       assert "fbv_subscription_event" ==
-               AshPostgres.DataLayer.Info.table(Driftwood.Billing.SubscriptionEvent)
+               AshPostgres.DataLayer.Info.table(Samen.Scopes.Billing.SubscriptionEvent)
 
-      assert "dpv_subscription_event" ==
-               AshPostgres.DataLayer.Info.table(Driftwood.Operator.SubscriptionEvent)
+      for namespace <- [Driftwood.Billing, Driftwood.Operator],
+          do: assert(Samen.Suite.Names.resource(namespace, SubscriptionEvent) == Samen.Scopes.Billing.SubscriptionEvent)
     end
   end
 
@@ -136,32 +135,29 @@ defmodule Driftwood.CockpitInheritanceTest do
       revenue = Enum.find(specs, &(&1.name == :revenue_rollup))
       assert revenue.source == :domain
       assert revenue.table == "mrr_revenue_rollup"
-      assert revenue.domain_table == "dpv_subscription_event"
+      assert revenue.domain_table == "fbv_subscription_event"
 
-      # Seed one operator-book movement, refresh, read the rollup to the cent.
+      # One movement of the operator's own book and one of an organisation's: the cockpit rollup has the first, to the cent, only.
       org_id = Ash.UUID.generate()
+      operator_org_id = Application.fetch_env!(:driftwood, :operator_org_id)
       now = DateTime.utc_now() |> DateTime.truncate(:second)
 
-      Driftwood.Repo.query!(
-        """
-        INSERT INTO dpv_subscription_event
-          (dpv_subscription_id, dpv_kind, dpv_mrr_delta_cents, dpv_mrr_before_cents,
-           dpv_mrr_after_cents, dpv_occurred_at, dpv_org_id, dpv_inserted_at, dpv_updated_at)
-        VALUES ($1, 'new', 4900, 0, 4900, $2, $3, $2, $2)
-        """,
-        [Ecto.UUID.dump!(Ash.UUID.generate()), now, Ecto.UUID.dump!(org_id)]
-      )
+      for {owner, cents} <- [{operator_org_id, 4900}, {org_id, 700}] do
+        Driftwood.Repo.query!(
+          """
+          INSERT INTO fbv_subscription_event
+            (fbv_subscription_id, fbv_kind, fbv_mrr_delta_cents, fbv_mrr_before_cents,
+             fbv_mrr_after_cents, fbv_occurred_at, fbv_org_id, fbv_inserted_at, fbv_updated_at)
+          VALUES ($1, 'new', $4, 0, $4, $2, $3, $2, $2)
+          """,
+          [Ecto.UUID.dump!(Ash.UUID.generate()), now, Ecto.UUID.dump!(owner), cents]
+        )
+      end
 
       assert {:ok, _} = Rollup.refresh(Driftwood.Repo, revenue)
 
-      %{rows: [[delta, count]]} =
-        Driftwood.Repo.query!(
-          "SELECT mrr_delta_cents, mrr_count FROM mrr_revenue_rollup WHERE mrr_org_id = $1",
-          [Ecto.UUID.dump!(org_id)]
-        )
-
-      assert delta == 4900
-      assert count == 1
+      assert %{rows: [[Ecto.UUID.dump!(operator_org_id), 4900, 1]]} ==
+               Driftwood.Repo.query!("SELECT mrr_org_id, mrr_delta_cents, mrr_count FROM mrr_revenue_rollup") |> Map.take([:rows])
 
       # The paf rollup refreshes over the fae ledger (funnel arm).
       {:ok, _} =

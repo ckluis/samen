@@ -1,0 +1,20 @@
+# SABOTAGE: The way back takes the organisation the config names by then
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_merge_test.exs
+# MUST_FAIL: uses the organisation the merge recorded, whatever the config says by then
+diff --git a/samen_core/lib/samen/schema/suite_merge.ex b/samen_core/lib/samen/schema/suite_merge.ex
+index 3f1dfdfc..fb3a3f9e 100644
+--- a/samen_core/lib/samen/schema/suite_merge.ex
++++ b/samen_core/lib/samen/schema/suite_merge.ex
+@@ -381,7 +381,8 @@ defmodule Samen.Schema.SuiteMerge do
+     end
+   end
+ 
+-  defp undo(ctx, suite, %{"operator_org_id" => operator, "tables" => tables} = record) do
++  defp undo(ctx, suite, %{"operator_org_id" => _, "tables" => tables} = record) do
++    {:ok, operator} = operator_org(ctx.repo)
+     q(ctx, "SET LOCAL lock_timeout = '5s'")
+     q(ctx, "SET LOCAL row_security = off")
+     for table <- tables, do: q(ctx, "LOCK TABLE #{table["to"]} IN ACCESS EXCLUSIVE MODE")

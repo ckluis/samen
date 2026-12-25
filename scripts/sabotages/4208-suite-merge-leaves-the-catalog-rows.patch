@@ -1,0 +1,18 @@
+# SABOTAGE: The catalog keeps the rows of tables that went
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_merge_test.exs
+# MUST_FAIL: the catalog names the suite's resources only, and the former modules still mean them
+diff --git a/samen_core/lib/samen/schema/suite_merge.ex b/samen_core/lib/samen/schema/suite_merge.ex
+index 3f1dfdfc..55ca6a29 100644
+--- a/samen_core/lib/samen/schema/suite_merge.ex
++++ b/samen_core/lib/samen/schema/suite_merge.ex
+@@ -233,7 +233,6 @@ defmodule Samen.Schema.SuiteMerge do
+ 
+     for link <- links, do: relink(ctx, link, pairs)
+     move_definitions(ctx, operator, for(pair <- pairs, do: {pair.from, pair.to}))
+-    forget_catalog(ctx, Enum.map(pairs, & &1.from))
+     for pair <- Enum.reverse(pairs), do: q(ctx, "DROP TABLE #{pair.from}")
+ 
+     q(ctx, Version.merges_column_sql())

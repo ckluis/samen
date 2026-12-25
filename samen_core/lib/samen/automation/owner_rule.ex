@@ -1,19 +1,18 @@
 defmodule Samen.Automation.OwnerRule do
-  @moduledoc """
-  Nobody saves a workflow that acts with more rights than they hold (ADR-039 §4.5).
-
-  A run acts as the workflow's owner, with the role the owner holds then. So the person who names an owner, or changes
-  what an owned workflow does, needs a role at least as high as that owner's:
-
-    * naming yourself is always allowed;
-    * another person must be an active member of the organisation, with a role no higher than yours;
-    * changing the steps, the conditions or the trigger is judged against the owner the workflow has. An owner who is no
-      longer a member grants nothing (their runs are skipped), so such a workflow can be repaired by any admin;
-    * a name or a pause is not judged: stopping a workflow is open to every person who may write it.
-
-  A membership that cannot be looked up is refused, never assumed. A write without an actor (`authorize?: false`, the
-  system's own) is not judged.
-  """
+  @moduledoc false
+  # Nobody saves a workflow that acts with more rights than they hold (ADR-039 §4.5).
+  #
+  # A run acts as the workflow's owner, with the role the owner holds then. So the person who names an owner, or changes
+  # what an owned workflow does, needs a role at least as high as that owner's:
+  #
+  #   * naming yourself is always allowed;
+  #   * another person must be an active member of the organisation, with a role no higher than yours;
+  #   * changing the steps, the conditions or the trigger is judged against the owner the workflow has. An owner who is no
+  #     longer a member grants nothing (their runs are skipped), so such a workflow can be repaired by any admin;
+  #   * a name or a pause is not judged: stopping a workflow is open to every person who may write it.
+  #
+  # A membership that cannot be looked up is refused, never assumed. A write without an actor (`authorize?: false`, the
+  # system's own) is not judged.
   use Ash.Resource.Validation
 
   alias Samen.Identity.ActiveMember

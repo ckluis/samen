@@ -23,7 +23,7 @@ defmodule Mix.Tasks.<%= task_module %>.Account.Create do
     Mix.Task.run("app.config")
     Samen.Identity.AccountBoot.start!(:<%= otp_app %>, <%= module %>.Repo)
 
-    mods = Samen.Identity.AccountCommand.mods(<%= module %>.Operator, <%= module %>.Repo)
+    mods = Samen.Identity.AccountCommand.mods(Samen.Scopes.Identity, <%= module %>.Repo)
 
     case Samen.Identity.AccountCommand.account_create(args, mods, Samen.Identity.AccountCommand.stdio()) do
       0 -> :ok

@@ -1,0 +1,19 @@
+# SABOTAGE: A record is looked for under one key only
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/support_move_test.exs
+# MUST_FAIL: rows about a ticket are filed under the key of either desk: a new one under that of the organisations, a reader finds both
+diff --git a/samen_core/lib/samen/object_key.ex b/samen_core/lib/samen/object_key.ex
+index 49193607..8cae75f1 100644
+--- a/samen_core/lib/samen/object_key.ex
++++ b/samen_core/lib/samen/object_key.ex
+@@ -51,7 +51,7 @@ defmodule Samen.ObjectKey do
+       for suite <- Names.suites(), role <- Map.keys(suite.__samen_suite__().prefixes),
+           keys = suite |> Names.resource_module(role) |> Names.names_of() |> Enum.map(&key/1), key in keys, do: keys
+ 
+-    [key | List.flatten(found)] |> Enum.uniq()
++    [key | found |> List.flatten() |> Enum.take(0)] |> Enum.uniq()
+   end
+ 
+   defp key(name), do: name |> String.split(".") |> Enum.take(-2) |> Enum.map_join(".", &Macro.underscore/1)

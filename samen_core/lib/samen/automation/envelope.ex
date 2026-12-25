@@ -1,9 +1,8 @@
 defmodule Samen.Automation.Envelope do
-  @moduledoc """
-  The arguments of a step's job, from the run alone (ADR-061 §6). While a run waits it has no job, so what started it is read
-  back from its row: ids, the event and the depth, as `Samen.Automation.EventCapture` wrote them. The names of the changed
-  fields belong to the moment of the event and are not kept: after a wait nothing counts as changed.
-  """
+  @moduledoc false
+  # The arguments of a step's job, from the run alone (ADR-061 §6). While a run waits it has no job, so what started it is read
+  # back from its row: ids, the event and the depth, as `Samen.Automation.EventCapture` wrote them. The names of the changed
+  # fields belong to the moment of the event and are not kept: after a wait nothing counts as changed.
 
   @doc "The arguments of the job that runs the step `run` is at. The run needs its `org_id` and `definition`."
   @spec of_run(struct()) :: map()

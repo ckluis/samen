@@ -1,0 +1,19 @@
+# SABOTAGE: mix samen.ai.eval without --live leaves the provider of the app in place
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/eval_task_test.exs
+# MUST_FAIL: without --live the app's provider is taken away, and a key that is missing refuses a live run
+diff --git a/samen_core/lib/mix/tasks/samen.ai.eval.ex b/samen_core/lib/mix/tasks/samen.ai.eval.ex
+index 8a9b1773..2030d8bf 100644
+--- a/samen_core/lib/mix/tasks/samen.ai.eval.ex
++++ b/samen_core/lib/mix/tasks/samen.ai.eval.ex
+@@ -59,7 +59,7 @@ defmodule Mix.Tasks.Samen.Ai.Eval do
+     max_cost = max_cost!(opts[:max_cost])
+     Mix.Task.run("app.start")
+     # A process the feature starts on its own does not see the lane of the eval: without a provider it cannot call one either.
+-    unless opts[:live], do: Application.put_env(:samen_core, Samen.AI, Keyword.drop(Application.get_env(:samen_core, Samen.AI, []), [:provider]))
++    unless opts[:live], do: Application.put_env(:samen_core, Samen.AI, Keyword.drop(Application.get_env(:samen_core, Samen.AI, []), [:providers]))
+ 
+     scope = scope!(opts)
+     dataset = dataset!(opts, files, scope)

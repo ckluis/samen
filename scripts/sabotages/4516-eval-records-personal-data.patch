@@ -1,0 +1,19 @@
+# SABOTAGE: an answer that looks like personal data is written to the file of answers
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/eval_test.exs
+# MUST_FAIL: leave out an answer that looks like personal data
+diff --git a/samen_core/lib/samen/ai/eval/recorded.ex b/samen_core/lib/samen/ai/eval/recorded.ex
+index 4de43fcd..e9190c6d 100644
+--- a/samen_core/lib/samen/ai/eval/recorded.ex
++++ b/samen_core/lib/samen/ai/eval/recorded.ex
+@@ -85,7 +85,7 @@ defmodule Samen.AI.Eval.Recorded do
+     common = %{"model" => call.model, "tokens" => Tuple.to_list(call.tokens), "day" => Date.to_iso8601(Date.utc_today()), "schema" => call.schema}
+ 
+     cond do
+-      call.answer != nil and Dataset.unsafe(call.answer) == :ok and jason?(call.answer.tool_calls) ->
++      call.answer != nil and jason?(call.answer.tool_calls) ->
+         Map.merge(common, %{"text" => call.answer.text, "tool_calls" => call.answer.tool_calls})
+ 
+       call.answer == nil and call.error in Lane.model_ends() ->

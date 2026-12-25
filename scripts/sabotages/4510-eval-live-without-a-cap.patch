@@ -1,0 +1,19 @@
+# SABOTAGE: a live eval sends its cases although no cost was allowed
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/eval_test.exs
+# MUST_FAIL: sends nothing before a cost is allowed, and says what it may cost
+diff --git a/samen_core/lib/samen/ai/eval.ex b/samen_core/lib/samen/ai/eval.ex
+index c3ebbe1b..523446fa 100644
+--- a/samen_core/lib/samen/ai/eval.ex
++++ b/samen_core/lib/samen/ai/eval.ex
+@@ -100,7 +100,7 @@ defmodule Samen.AI.Eval do
+          {:ok, table} <- Cost.table() do
+       lane = Map.merge(lane, %{mode: :live, provider: provider, prices: table})
+ 
+-      if is_integer(lane.cap) and lane.cap > 0 do
++      if lane.cap == nil or lane.cap > 0 do
+         {:ok, lane}
+       else
+         with {:ok, estimate} <- estimate(lane, feature, dataset, scope, opts), do: {:error, {:max_cost_needed, estimate}}

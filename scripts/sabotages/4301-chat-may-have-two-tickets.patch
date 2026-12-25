@@ -1,0 +1,19 @@
+# SABOTAGE: The index that keeps a chat to one ticket is a plain one
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/support_move_test.exs
+# MUST_FAIL: RED: two tickets of the operator for one chat, which the one table takes once; CONTROL: settled, both desks move, and the table refuses a third
+diff --git a/samen_core/lib/samen/schema/v05.ex b/samen_core/lib/samen/schema/v05.ex
+index 0a100a03..33752eef 100644
+--- a/samen_core/lib/samen/schema/v05.ex
++++ b/samen_core/lib/samen/schema/v05.ex
+@@ -151,7 +151,7 @@ defmodule Samen.Schema.V05 do
+   @indexes [
+     support: [
+       {:sla, ~w(org_id id), "org_id_idx", late: true},
+-      {:ticket, ~w(org_id external_id), "chat_dedupe_idx", unique: true, late: true, where: "{ticket}_external_id IS NOT NULL"},
++      {:ticket, ~w(org_id external_id), "chat_dedupe_idx", late: true, where: "{ticket}_external_id IS NOT NULL"},
+       {:ticket, ~w(sla_breach_at breached), "sla_breach_idx", late: true, where: "{ticket}_sla_breach_at IS NOT NULL AND {ticket}_breached = false"},
+       {:ticket, ~w(org_id subject id), "org_subject_id_idx", late: true},
+       {:conversation, ~w(org_id id), "org_id_idx", late: true},

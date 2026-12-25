@@ -1,8 +1,7 @@
 defmodule Samen.Kms.SubjectKeyRow do
-  @moduledoc """
-  One row of `kms_subject_key` (`Samen.Kms.StoreSchema.V01`), as `Samen.Kms.DatabaseBacked` reads and writes it. A plain Ecto
-  schema, never an Ash resource. `inspect/2` shows neither the wrapped key nor the subject.
-  """
+  @moduledoc false
+  # One row of `kms_subject_key` (`Samen.Kms.StoreSchema.V01`), as `Samen.Kms.DatabaseBacked` reads and writes it. A plain Ecto
+  # schema, never an Ash resource. `inspect/2` shows neither the wrapped key nor the subject.
   use Ecto.Schema
 
   @primary_key {:subject_id, :string, source: :kms_subject_id, autogenerate: false, redact: true}

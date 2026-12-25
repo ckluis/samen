@@ -1,9 +1,10 @@
 # Fills every table of a running app through the app's own write actions, twice: for two organisations.
 # Generic on purpose: it reads the resources, so it works in an app of any age. Prints one line of JSON.
 defmodule Rehearsal.Fill do
-  def run(domains, repo, orgs) do
+  # `except` says, for a resource and the tag of an organisation, that this organisation has no such row
+  def run(domains, repo, orgs, except \\ fn _, _ -> false end) do
     resources = domains |> Enum.flat_map(&Ash.Domain.Info.resources/1) |> Enum.reject(&String.starts_with?(inspect(&1), "Samen.Replay")) |> Enum.uniq() |> Enum.reject(&skip?/1)
-    ids = for {org, tag} <- orgs, into: %{}, do: {tag, fill(resources, org, tag, repo)}
+    ids = for {org, tag} <- orgs, into: %{}, do: {tag, resources |> Enum.reject(&except.(&1, tag)) |> fill(org, tag, repo)}
     ids
   end
 

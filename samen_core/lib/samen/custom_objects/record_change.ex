@@ -1,34 +1,33 @@
 defmodule Samen.CustomObjects.RecordChange do
-  @moduledoc """
-  Validated-at-write for a Tier-2 `tnt_record` (plan T3.9; vision doc §core
-  "tenant Tier-1/2 customization is validated-at-write").
-
-  An `Ash.Resource.Change` on `Samen.CustomObjects.Record`. On `:create`/`:update`
-  it runs, in `before_action` (inside the action's Ecto transaction, consistent
-  with `Samen.CustomFields.Change` and `Samen.Vault.Change`):
-
-    1. **object gate** — the record's `object_key` must name an *enabled*
-       `tnt_object` for the acting org. Writing a record for an object the org
-       never defined (or disabled) is rejected (fail closed). This is the Tier-2
-       parallel of Tier-1's "no undefined custom field".
-
-    2. **attributes bag** — validated by `Samen.CustomFields.validate_bag/4` (the
-       SAME engine T3.8 built) against the object's `tnt_field` rows, keyed on the
-       object's synthetic table name (`Samen.CustomObjects.object_table/1`). So an
-       undefined key, a wrong-typed value, a constraint violation, or a PII-shaped
-       value on a non-`pii_declared` field is REJECTED at write — the Tier-1 red
-       paths, reused verbatim for Tier-2.
-
-    3. **refs bag** — every OUT-reference value must be an **opaque ID** (uuid) or
-       a bounded token, never a PII-shaped or free-text value. A ref that is
-       PII-shaped (`Samen.PiiValueShape`) is rejected: a "reference" can never be a
-       vault bypass that smuggles a name across the one-way boundary. Refs are
-       stored as data, not FKs (the one-way boundary is structural + verifier-
-       enforced elsewhere; this change guards the *value shape* of a ref).
-
-  Rejection is `Ash.Changeset.add_error/2` — the action fails closed and the bad
-  record never reaches Postgres.
-  """
+  @moduledoc false
+  # Validated-at-write for a Tier-2 `tnt_record` (plan T3.9; vision doc §core
+  # "tenant Tier-1/2 customization is validated-at-write").
+  #
+  # An `Ash.Resource.Change` on `Samen.CustomObjects.Record`. On `:create`/`:update`
+  # it runs, in `before_action` (inside the action's Ecto transaction, consistent
+  # with `Samen.CustomFields.Change` and `Samen.Vault.Change`):
+  #
+  #   1. **object gate** — the record's `object_key` must name an *enabled*
+  #      `tnt_object` for the acting org. Writing a record for an object the org
+  #      never defined (or disabled) is rejected (fail closed). This is the Tier-2
+  #      parallel of Tier-1's "no undefined custom field".
+  #
+  #   2. **attributes bag** — validated by `Samen.CustomFields.validate_bag/4` (the
+  #      SAME engine T3.8 built) against the object's `tnt_field` rows, keyed on the
+  #      object's synthetic table name (`Samen.CustomObjects.object_table/1`). So an
+  #      undefined key, a wrong-typed value, a constraint violation, or a PII-shaped
+  #      value on a non-`pii_declared` field is REJECTED at write — the Tier-1 red
+  #      paths, reused verbatim for Tier-2.
+  #
+  #   3. **refs bag** — every OUT-reference value must be an **opaque ID** (uuid) or
+  #      a bounded token, never a PII-shaped or free-text value. A ref that is
+  #      PII-shaped (`Samen.PiiValueShape`) is rejected: a "reference" can never be a
+  #      vault bypass that smuggles a name across the one-way boundary. Refs are
+  #      stored as data, not FKs (the one-way boundary is structural + verifier-
+  #      enforced elsewhere; this change guards the *value shape* of a ref).
+  #
+  # Rejection is `Ash.Changeset.add_error/2` — the action fails closed and the bad
+  # record never reaches Postgres.
   use Ash.Resource.Change
 
   alias Samen.CustomFields

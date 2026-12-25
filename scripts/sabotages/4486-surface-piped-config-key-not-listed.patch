@@ -1,0 +1,19 @@
+# SABOTAGE: a config key read through a pipe is not in the list
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/surface_test.exs
+# MUST_FAIL: config keys, read directly, through a pipe, an alias, an attribute or the module itself, without the seams of tests
+diff --git a/samen_core/lib/samen/surface.ex b/samen_core/lib/samen/surface.ex
+index bd11cd9b..e93177dd 100644
+--- a/samen_core/lib/samen/surface.ex
++++ b/samen_core/lib/samen/surface.ex
+@@ -230,7 +230,7 @@ defmodule Samen.Surface do
+   end
+ 
+   defp read_key({:|>, _, [target, {{:., _, [{:__aliases__, _, [:Application]}, reader]}, _, args}]}, app, scope) when reader in @readers,
+-    do: read([target | args], app, scope)
++    do: read([target | tl(args)], app, scope)
+ 
+   defp read_key({{:., _, [{:__aliases__, _, [:Application]}, reader]}, _, [_, _ | _] = args}, app, scope) when reader in @readers, do: read(args, app, scope)
+   defp read_key(_node, _app, _scope), do: []

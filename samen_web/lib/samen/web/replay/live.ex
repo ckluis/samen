@@ -1,17 +1,16 @@
 defmodule Samen.Web.Replay.Live do
-  @moduledoc """
-  Shared chrome + plumbing for the two replay LiveViews (`Samen.Web.Replay.IndexLive`,
-  `Samen.Web.Replay.PlayerLive`; ADR-052 §2.3), which run on BOTH planes:
-
-    * the operator plane — `/operator/replays/:org_id[/:id]` in `samen_operator_routes/2`
-      (operator sidebar; the per-tenant impersonation gate);
-    * the tenant plane — `/settings/replays[/:id]` in `samen_settings_routes/3` (settings
-      sidebar; an admin-class member of the same org).
-
-  `viewer_context/3` resolves who is asking (never deciding — `Samen.Web.Replay.Access` decides);
-  `denied/1` renders a refusal with NOTHING of the replay in it (operator: the
-  open-session-with-reason form, the `Samen.Web.Operator.ActivityLive` affordance).
-  """
+  @moduledoc false
+  # Shared chrome + plumbing for the two replay LiveViews (`Samen.Web.Replay.IndexLive`,
+  # `Samen.Web.Replay.PlayerLive`; ADR-052 §2.3), which run on BOTH planes:
+  #
+  #   * the operator plane — `/operator/replays/:org_id[/:id]` in `samen_operator_routes/2`
+  #     (operator sidebar; the per-tenant impersonation gate);
+  #   * the tenant plane — `/settings/replays[/:id]` in `samen_settings_routes/3` (settings
+  #     sidebar; an admin-class member of the same org).
+  #
+  # `viewer_context/3` resolves who is asking (never deciding — `Samen.Web.Replay.Access` decides);
+  # `denied/1` renders a refusal with NOTHING of the replay in it (operator: the
+  # open-session-with-reason form, the `Samen.Web.Operator.ActivityLive` affordance).
   use Phoenix.Component
 
   import Samen.UI

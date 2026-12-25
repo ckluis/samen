@@ -1,12 +1,11 @@
 defmodule Samen.Automation.RunMove do
-  @moduledoc """
-  The body of `Automation.Run`'s `:advance` action (ADR-061 §6): one move of a run, written only while the stored row is
-  still in the state and at the number of moves the caller saw. A move that lost changes nothing and answers a
-  stale-record error.
-
-  It counts the move and stamps the times: `started_at` when the run leaves the queue, `finished_at` and `duration_ms`
-  when it ends. A run that has ended is no longer open, so its `open_key` is cleared.
-  """
+  @moduledoc false
+  # The body of `Automation.Run`'s `:advance` action (ADR-061 §6): one move of a run, written only while the stored row is
+  # still in the state and at the number of moves the caller saw. A move that lost changes nothing and answers a
+  # stale-record error.
+  #
+  # It counts the move and stamps the times: `started_at` when the run leaves the queue, `finished_at` and `duration_ms`
+  # when it ends. A run that has ended is no longer open, so its `open_key` is cleared.
   use Ash.Resource.Change
 
   require Ash.Expr

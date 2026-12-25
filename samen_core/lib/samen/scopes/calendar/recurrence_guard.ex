@@ -1,11 +1,10 @@
 defmodule Samen.Scopes.Calendar.RecurrenceGuard do
-  @moduledoc """
-  Write-time validation for `Event.recurrence` (F2) — fail-honest at the
-  changeset boundary rather than deferring the error to the first ICS export
-  or recurrence expansion that touches the row. Delegates entirely to
-  `Samen.Scopes.Calendar.Recurrence.cast_rule/1` (the single source of truth
-  for what a legal rule shape is) — nothing is re-derived here.
-  """
+  @moduledoc false
+  # Write-time validation for `Event.recurrence` (F2) — fail-honest at the
+  # changeset boundary rather than deferring the error to the first ICS export
+  # or recurrence expansion that touches the row. Delegates entirely to
+  # `Samen.Scopes.Calendar.Recurrence.cast_rule/1` (the single source of truth
+  # for what a legal rule shape is) — nothing is re-derived here.
   use Ash.Resource.Validation
 
   alias Samen.Scopes.Calendar.Recurrence

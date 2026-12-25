@@ -1,16 +1,15 @@
 defmodule Samen.Kms.StoreCheck do
-  @moduledoc """
-  Whether the tables of the managed key store (`Samen.Kms.StoreSchema`, ADR-057) are what the framework laid, and whether nothing
-  but the store can reach them: the engine of `mix samen.verify.kms_store`. It reads the catalog of the database only, never a
-  row of a key table.
-
-  A finding is one line. The rules:
-
-    * the tables equal the committed snapshot: the checks and triggers that keep an erasure on record are there and enabled;
-    * no rewrite rule is on them;
-    * they are in no publication: a wrapped key in a change stream is a copy no erasure reaches;
-    * the catalog has no row for them, and no Ash resource reads one.
-  """
+  @moduledoc false
+  # Whether the tables of the managed key store (`Samen.Kms.StoreSchema`, ADR-057) are what the framework laid, and whether nothing
+  # but the store can reach them: the engine of `mix samen.verify.kms_store`. It reads the catalog of the database only, never a
+  # row of a key table.
+  #
+  # A finding is one line. The rules:
+  #
+  #   * the tables equal the committed snapshot: the checks and triggers that keep an erasure on record are there and enabled;
+  #   * no rewrite rule is on them;
+  #   * they are in no publication: a wrapped key in a change stream is a copy no erasure reaches;
+  #   * the catalog has no row for them, and no Ash resource reads one.
 
   alias Samen.Kms.StoreSchema
   alias Samen.Schema.{Diff, Introspect, Snapshot}

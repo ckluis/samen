@@ -1,22 +1,21 @@
 defmodule Samen.Web.Ics.ExportController do
-  @moduledoc """
-  Framework `.ics` download route (F2; spec §F2/§F8 c8) — the ONLY `.ics`
-  byte-delivery path. Mirrors `Samen.Web.Csv.ExportController` exactly in
-  shape (Mount/session posture, org-scoping, masking rationale):
-
-    1. **Org-scope** — the org comes from the session (`Samen.Web.CurrentOrg`),
-       the scope from the mount's plane. Rows are read org-scoped and keyset-
-       bounded (`Ics.export/2` → `Reads.page!/3`).
-
-    2. **Masking (INV-1)** — there is NO plane gate here and none is needed:
-       export is safe on EVERY plane because every row is resolved through
-       `PiiResolution` on the acting plane before serialization. An operator
-       downloads a `.ics` whose attendee lines are masked — the same pixels
-       the UI would show.
-
-  Mount/session posture mirrors `Samen.Web.Csv.ExportController`: mount from
-  `conn.assigns[:samen_mount]`, org via `CurrentOrg.resolve/3`.
-  """
+  @moduledoc false
+  # Framework `.ics` download route (F2; spec §F2/§F8 c8) — the ONLY `.ics`
+  # byte-delivery path. Mirrors `Samen.Web.Csv.ExportController` exactly in
+  # shape (Mount/session posture, org-scoping, masking rationale):
+  #
+  #   1. **Org-scope** — the org comes from the session (`Samen.Web.CurrentOrg`),
+  #      the scope from the mount's plane. Rows are read org-scoped and keyset-
+  #      bounded (`Ics.export/2` → `Reads.page!/3`).
+  #
+  #   2. **Masking (INV-1)** — there is NO plane gate here and none is needed:
+  #      export is safe on EVERY plane because every row is resolved through
+  #      `PiiResolution` on the acting plane before serialization. An operator
+  #      downloads a `.ics` whose attendee lines are masked — the same pixels
+  #      the UI would show.
+  #
+  # Mount/session posture mirrors `Samen.Web.Csv.ExportController`: mount from
+  # `conn.assigns[:samen_mount]`, org via `CurrentOrg.resolve/3`.
   use Phoenix.Controller, formats: [:html]
 
   import Plug.Conn

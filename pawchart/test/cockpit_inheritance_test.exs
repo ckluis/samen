@@ -38,10 +38,10 @@ defmodule PawChart.CockpitInheritanceTest do
 
   describe "1 — mov ledger mounted on the Billing namespace (B1)" do
     test "pbv subscription-event resource exists with the fresh abbrev" do
-      assert Ash.Resource.Info.resource?(PawChart.Billing.SubscriptionEvent)
+      assert Ash.Resource.Info.resource?(Samen.Scopes.Billing.SubscriptionEvent)
 
       assert "pbv_subscription_event" ==
-               AshPostgres.DataLayer.Info.table(PawChart.Billing.SubscriptionEvent)
+               AshPostgres.DataLayer.Info.table(Samen.Scopes.Billing.SubscriptionEvent)
     end
   end
 
@@ -98,30 +98,27 @@ defmodule PawChart.CockpitInheritanceTest do
       assert revenue.table == "mrr_revenue_rollup"
       assert revenue.domain_table == "pbv_subscription_event"
 
-      # Seed one clinic movement, refresh, read the rollup to the cent.
+      # One movement of the operator's own book and one of an organisation's: the cockpit rollup has the first, to the cent, only.
       org_id = Ash.UUID.generate()
+      operator_org_id = Application.fetch_env!(:pawchart, :operator_org_id)
       now = DateTime.utc_now() |> DateTime.truncate(:second)
 
-      PawChart.Repo.query!(
-        """
-        INSERT INTO pbv_subscription_event
-          (pbv_subscription_id, pbv_kind, pbv_mrr_delta_cents, pbv_mrr_before_cents,
-           pbv_mrr_after_cents, pbv_occurred_at, pbv_org_id, pbv_inserted_at, pbv_updated_at)
-        VALUES ($1, 'new', 2900, 0, 2900, $2, $3, $2, $2)
-        """,
-        [Ecto.UUID.dump!(Ash.UUID.generate()), now, Ecto.UUID.dump!(org_id)]
-      )
+      for {owner, cents} <- [{operator_org_id, 2900}, {org_id, 700}] do
+        PawChart.Repo.query!(
+          """
+          INSERT INTO pbv_subscription_event
+            (pbv_subscription_id, pbv_kind, pbv_mrr_delta_cents, pbv_mrr_before_cents,
+             pbv_mrr_after_cents, pbv_occurred_at, pbv_org_id, pbv_inserted_at, pbv_updated_at)
+          VALUES ($1, 'new', $4, 0, $4, $2, $3, $2, $2)
+          """,
+          [Ecto.UUID.dump!(Ash.UUID.generate()), now, Ecto.UUID.dump!(owner), cents]
+        )
+      end
 
       assert {:ok, _} = Rollup.refresh(PawChart.Repo, revenue)
 
-      %{rows: [[delta, count]]} =
-        PawChart.Repo.query!(
-          "SELECT mrr_delta_cents, mrr_count FROM mrr_revenue_rollup WHERE mrr_org_id = $1",
-          [Ecto.UUID.dump!(org_id)]
-        )
-
-      assert delta == 2900
-      assert count == 1
+      assert %{rows: [[Ecto.UUID.dump!(operator_org_id), 2900, 1]]} ==
+               PawChart.Repo.query!("SELECT mrr_org_id, mrr_delta_cents, mrr_count FROM mrr_revenue_rollup") |> Map.take([:rows])
 
       # The paf rollup refreshes over the vae ledger (funnel arm).
       {:ok, _} =

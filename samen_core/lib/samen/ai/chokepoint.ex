@@ -430,8 +430,9 @@ defmodule Samen.AI.Chokepoint do
 
   # The `grant_plaintext_egress` gate (ADR-043 §6.1): effective ONLY for `:complete` (the
   # ephemeral egress), and default OFF. `:embed`/`:mcp` never admit grant plaintext (INV-7).
+  # An eval keeps answers and sends the same text again later, so no grant counts in one.
   defp grant_egress?(:complete, opts) do
-    Keyword.get_lazy(opts, :grant_egress?, fn -> config_grant_egress?() end)
+    not Samen.AI.Eval.Lane.open?() and Keyword.get_lazy(opts, :grant_egress?, fn -> config_grant_egress?() end)
   end
 
   defp grant_egress?(_kind, _opts), do: false
@@ -448,8 +449,11 @@ defmodule Samen.AI.Chokepoint do
   # here, so a refusal emits nothing. The trace context rides `:trace` in the options, never in
   # the sealed payload.
   defp traced_dispatch(provider, kind, %MaskedPayload{} = payload, config, opts) do
-    Samen.AI.Trace.span(provider, kind, payload, config, Keyword.get(opts, :trace), fn ->
-      dispatch(provider, kind, payload, config)
+    # In an eval the lane notes the call and refuses one that would pass its cost cap; outside one it only calls the function.
+    Samen.AI.Eval.Lane.around(kind, provider, payload, config, fn ->
+      Samen.AI.Trace.span(provider, kind, payload, config, Keyword.get(opts, :trace), fn ->
+        dispatch(provider, kind, payload, config)
+      end)
     end)
   end
 

@@ -1,117 +1,116 @@
 defmodule Samen.Web.Operator.ActivityReads do
-  @moduledoc """
-  Operator activity/audit read layer (R3/T115; `_orch/ux/dogfood-report.md` R4 —
-  P4 job-test 4, "what changed in org X in the last 24h?"). Answers it by merging
-  a governance tier + a business-history tier for ONE tenant org, bounded to a
-  time window.
-
-  ## Governance tier (`Samen.AuditEvent`, `aud_event` — T2.2)
-
-  The append-only event log EVERY host carries (unlike the T4.3 `aud_chain`
-  hash-chain, which is not yet deployed on every host — this reader
-  deliberately does not depend on it, so it works everywhere `aud_event`
-  does). `aud_event` has NO `org_id` column — every writer smuggles org
-  context through EITHER `subject_id` OR `correlation_id`, by convention, and
-  the convention is NOT uniform across event types. Reads therefore use THREE
-  separately-scoped sub-queries, each keyed on the field its writer(s)
-  provably set to a real `org_id` — never a blanket filter over either field:
-
-    1. **Impersonation family** (`subject_id == org_id`) — `impersonation_write`
-       (T38's P7-F1-mandated per-write row, `Samen.Audit.ImpersonationEmit`)
-       and `impersonation` (session open/close bookends,
-       `Samen.Impersonation.Sessions.emit_event/3`) — both provably set
-       `subject_id` to the target org.
-    2. **The "system" bucket** (`event_type == "system" AND correlation_id ==
-       org_id`) — every LIVE "system"-typed writer that sets `correlation_id`
-       at all sets it to the mutated record's OWN `org_id`, read directly off
-       that record (never derived/guessed): `primitives.notification.sent`
-       (`Samen.Scopes.Primitives.Audit.notification_sent/3`),
-       `primitives.file.uploaded` / `primitives.file.promoted`
-       (`.../primitives/audit.ex`), `support.ticket.breached`
-       (`Samen.Scopes.Support.Audit.ticket_breached/3`),
-       `automation.workflow.<kill|rearm>` (`Samen.Automation.Health.audit_switch/4`),
-       `automation.workflow.rate_tripped` (`Samen.Automation.Breaker`),
-       `marketing.send.blocked` (`Samen.Scopes.Marketing.SendWorker`). A
-       "system" row whose writer never sets `correlation_id` (the dead
-       `identity.auth.*` family, `identity.role_changed`, `identity.api_key`)
-       has `correlation_id = nil`, which never matches `== org_id` — excluded,
-       fails closed, never mis-attributed.
-    3. **The approval family** (`approval_requested | approval_approved |
-       approval_rejected | approval_cancelled | approval_self_decide_refused`,
-       `Samen.Approvals`) — `correlation_id` here is the Approval row's OWN
-       id, NOT an org id (INDIRECT). Org-scoping resolves it by first querying
-       the host's configured Approval resource
-       (`Application.get_env(:samen_core, Samen.Approvals)[:approval_resource]`
-       — the SAME host-wiring seam `Samen.Approvals.wiring/1` reads) for the
-       set of approval ids belonging to `org_id`, THEN filtering `aud_event`
-       to `correlation_id in that_set`. The org-filter is therefore pushed
-       into the id-set construction itself — an approval id belonging to a
-       DIFFERENT org can never appear in `org_id`'s set, so this cannot bleed
-       cross-org even under a busy multi-tenant window. Unwired (no host
-       config) or an org with zero approvals ⇒ `[]`, immediately, no query —
-       fail-honest, never a partial join.
-
-  **Explicitly NOT included** (no safe org-linkage exists on `aud_event`
-  alone for these — see the T115 fix-round disposition, `work/summary.md`):
-  `operator_suspension` (`correlation_id` is the OPERATOR id, not an org — no
-  org signal on this tier at all); `break_glass` (`correlation_id` defaults to
-  a fresh random UUID, unrelated to org); `grant_lifecycle` / `erasure`
-  (neither `subject_id` nor `correlation_id` maps to an org on ANY call site —
-  the real org, when the caller even supplies one, lands ONLY on the
-  `aud_chain` sibling row via `AuditChain.Writer.write/2`'s `:org_id` key,
-  which `do_write/2` never copies onto the `aud_event` row itself);
-  `record_archived` / `record_restored` (`correlation_id` is unset/nil;
-  resolving org requires parsing an arbitrary resource-module token out of
-  `detail` and issuing a per-row lookback query against that resource,
-  including archived rows — real, unverified complexity this fix round does
-  not take on). Every one of these would need either a universal `aud_chain`
-  migration (the org lives there) or a bespoke indirect join — filed as
-  follow-up, not silently dropped.
-
-  Every governance-tier field is a bounded id/enum/token/timestamp by
-  construction (no writer above ever puts an attribute VALUE in `aud_event` —
-  only object-refs/ids); `detail` is `Samen.PiiReasonScan`-gated at write
-  time. There is nothing to mask on this tier — the same "token-blind by
-  construction" posture `Samen.Web.Operator.WebhookDlqLive` documents for its
-  own tier.
-
-  ## Business-history tier (T119's `<Resource>.Version` rows, ADR-040 §6)
-
-  The per-attribute diff for any resource a host has opted into `versioned:`.
-  Enumerated generically via `Samen.Catalog` + `Samen.Info.versioned?/1`
-  (framework-first: a host with zero `versioned` resources sees this half of
-  the feed honestly empty; a host that adopts T119 later gets it merged in at
-  0 additional LOC here).
-
-  ## Masking (INV-1) — NEVER resolved, only ever token/class markers
-
-  A `Version` row's `changes` diff can carry a vault-routed (🔒) attribute's
-  `vt_*` token (proven never plaintext by T119's own INV-1 gate,
-  `versioned_change_log_test.exs`). This reader renders EXACTLY what T119
-  stores: any key that is vault-routed on its source resource
-  (`Samen.Pii.Info.pii_attributes/1`) is passed through
-  `Samen.Type.VaultField.cast_stored/2` — a STATIC cast with no grant/vault
-  argument at all, so it is structurally incapable of resolving to plaintext —
-  never through `Samen.Api.PiiResolution` (which COULD, under a live reveal
-  grant, hand back cleartext; that side channel is deliberately never opened
-  here, per CLAUDE.md: "this UI must not 'helpfully' resolve a diff's vaulted
-  value ... it renders exactly what the change-log row stores"). Every other
-  key renders as its stored value untouched (proving the token is the vault
-  type's doing, not blanket redaction, mirroring `versioned_change_log_test.exs`).
-
-  ## Org-scoped, cross-tenant drill-down (INV-2)
-
-  Like `DeliverabilityReads`/`Automation.Health`, this is an operator reaching
-  ANY tenant org by id (not the operator's own book) — every sub-query above
-  is EXPLICITLY org-scoped (never a blanket `authorize?: true` policy read,
-  which `Samen.Policy.OrgScope` — trusting the *actor's* own org — cannot
-  express for a cross-tenant drill-down) and `authorize?: false`. No
-  cross-org bleed: every row returned carries the SAME org_id passed in,
-  never a second org's data — proven per sub-query (impersonation family,
-  "system" bucket, approval family) in `activity_masking_test.exs`, each with
-  its own two-org no-bleed proof and a fails-closed edge (nil/unmatched
-  correlation_id, an unrelated event type, an unresolvable approval id).
-  """
+  @moduledoc false
+  # Operator activity/audit read layer (R3/T115; `_orch/ux/dogfood-report.md` R4 —
+  # P4 job-test 4, "what changed in org X in the last 24h?"). Answers it by merging
+  # a governance tier + a business-history tier for ONE tenant org, bounded to a
+  # time window.
+  #
+  # ## Governance tier (`Samen.AuditEvent`, `aud_event` — T2.2)
+  #
+  # The append-only event log EVERY host carries (unlike the T4.3 `aud_chain`
+  # hash-chain, which is not yet deployed on every host — this reader
+  # deliberately does not depend on it, so it works everywhere `aud_event`
+  # does). `aud_event` has NO `org_id` column — every writer smuggles org
+  # context through EITHER `subject_id` OR `correlation_id`, by convention, and
+  # the convention is NOT uniform across event types. Reads therefore use THREE
+  # separately-scoped sub-queries, each keyed on the field its writer(s)
+  # provably set to a real `org_id` — never a blanket filter over either field:
+  #
+  #   1. **Impersonation family** (`subject_id == org_id`) — `impersonation_write`
+  #      (T38's P7-F1-mandated per-write row, `Samen.Audit.ImpersonationEmit`)
+  #      and `impersonation` (session open/close bookends,
+  #      `Samen.Impersonation.Sessions.emit_event/3`) — both provably set
+  #      `subject_id` to the target org.
+  #   2. **The "system" bucket** (`event_type == "system" AND correlation_id ==
+  #      org_id`) — every LIVE "system"-typed writer that sets `correlation_id`
+  #      at all sets it to the mutated record's OWN `org_id`, read directly off
+  #      that record (never derived/guessed): `primitives.notification.sent`
+  #      (`Samen.Scopes.Primitives.Audit.notification_sent/3`),
+  #      `primitives.file.uploaded` / `primitives.file.promoted`
+  #      (`.../primitives/audit.ex`), `support.ticket.breached`
+  #      (`Samen.Scopes.Support.Audit.ticket_breached/3`),
+  #      `automation.workflow.<kill|rearm>` (`Samen.Automation.Health.audit_switch/4`),
+  #      `automation.workflow.rate_tripped` (`Samen.Automation.Breaker`),
+  #      `marketing.send.blocked` (`Samen.Scopes.Marketing.SendWorker`). A
+  #      "system" row whose writer never sets `correlation_id` (the dead
+  #      `identity.auth.*` family, `identity.role_changed`, `identity.api_key`)
+  #      has `correlation_id = nil`, which never matches `== org_id` — excluded,
+  #      fails closed, never mis-attributed.
+  #   3. **The approval family** (`approval_requested | approval_approved |
+  #      approval_rejected | approval_cancelled | approval_self_decide_refused`,
+  #      `Samen.Approvals`) — `correlation_id` here is the Approval row's OWN
+  #      id, NOT an org id (INDIRECT). Org-scoping resolves it by first querying
+  #      the host's configured Approval resource
+  #      (`Application.get_env(:samen_core, Samen.Approvals)[:approval_resource]`
+  #      — the SAME host-wiring seam `Samen.Approvals.wiring/1` reads) for the
+  #      set of approval ids belonging to `org_id`, THEN filtering `aud_event`
+  #      to `correlation_id in that_set`. The org-filter is therefore pushed
+  #      into the id-set construction itself — an approval id belonging to a
+  #      DIFFERENT org can never appear in `org_id`'s set, so this cannot bleed
+  #      cross-org even under a busy multi-tenant window. Unwired (no host
+  #      config) or an org with zero approvals ⇒ `[]`, immediately, no query —
+  #      fail-honest, never a partial join.
+  #
+  # **Explicitly NOT included** (no safe org-linkage exists on `aud_event`
+  # alone for these — see the T115 fix-round disposition, `work/summary.md`):
+  # `operator_suspension` (`correlation_id` is the OPERATOR id, not an org — no
+  # org signal on this tier at all); `break_glass` (`correlation_id` defaults to
+  # a fresh random UUID, unrelated to org); `grant_lifecycle` / `erasure`
+  # (neither `subject_id` nor `correlation_id` maps to an org on ANY call site —
+  # the real org, when the caller even supplies one, lands ONLY on the
+  # `aud_chain` sibling row via `AuditChain.Writer.write/2`'s `:org_id` key,
+  # which `do_write/2` never copies onto the `aud_event` row itself);
+  # `record_archived` / `record_restored` (`correlation_id` is unset/nil;
+  # resolving org requires parsing an arbitrary resource-module token out of
+  # `detail` and issuing a per-row lookback query against that resource,
+  # including archived rows — real, unverified complexity this fix round does
+  # not take on). Every one of these would need either a universal `aud_chain`
+  # migration (the org lives there) or a bespoke indirect join — filed as
+  # follow-up, not silently dropped.
+  #
+  # Every governance-tier field is a bounded id/enum/token/timestamp by
+  # construction (no writer above ever puts an attribute VALUE in `aud_event` —
+  # only object-refs/ids); `detail` is `Samen.PiiReasonScan`-gated at write
+  # time. There is nothing to mask on this tier — the same "token-blind by
+  # construction" posture `Samen.Web.Operator.WebhookDlqLive` documents for its
+  # own tier.
+  #
+  # ## Business-history tier (T119's `<Resource>.Version` rows, ADR-040 §6)
+  #
+  # The per-attribute diff for any resource a host has opted into `versioned:`.
+  # Enumerated generically via `Samen.Catalog` + `Samen.Info.versioned?/1`
+  # (framework-first: a host with zero `versioned` resources sees this half of
+  # the feed honestly empty; a host that adopts T119 later gets it merged in at
+  # 0 additional LOC here).
+  #
+  # ## Masking (INV-1) — NEVER resolved, only ever token/class markers
+  #
+  # A `Version` row's `changes` diff can carry a vault-routed (🔒) attribute's
+  # `vt_*` token (proven never plaintext by T119's own INV-1 gate,
+  # `versioned_change_log_test.exs`). This reader renders EXACTLY what T119
+  # stores: any key that is vault-routed on its source resource
+  # (`Samen.Pii.Info.pii_attributes/1`) is passed through
+  # `Samen.Type.VaultField.cast_stored/2` — a STATIC cast with no grant/vault
+  # argument at all, so it is structurally incapable of resolving to plaintext —
+  # never through `Samen.Api.PiiResolution` (which COULD, under a live reveal
+  # grant, hand back cleartext; that side channel is deliberately never opened
+  # here, per CLAUDE.md: "this UI must not 'helpfully' resolve a diff's vaulted
+  # value ... it renders exactly what the change-log row stores"). Every other
+  # key renders as its stored value untouched (proving the token is the vault
+  # type's doing, not blanket redaction, mirroring `versioned_change_log_test.exs`).
+  #
+  # ## Org-scoped, cross-tenant drill-down (INV-2)
+  #
+  # Like `DeliverabilityReads`/`Automation.Health`, this is an operator reaching
+  # ANY tenant org by id (not the operator's own book) — every sub-query above
+  # is EXPLICITLY org-scoped (never a blanket `authorize?: true` policy read,
+  # which `Samen.Policy.OrgScope` — trusting the *actor's* own org — cannot
+  # express for a cross-tenant drill-down) and `authorize?: false`. No
+  # cross-org bleed: every row returned carries the SAME org_id passed in,
+  # never a second org's data — proven per sub-query (impersonation family,
+  # "system" bucket, approval family) in `activity_masking_test.exs`, each with
+  # its own two-org no-bleed proof and a fails-closed edge (nil/unmatched
+  # correlation_id, an unrelated event type, an unresolvable approval id).
 
   import Ecto.Query, warn: false
   require Ash.Query

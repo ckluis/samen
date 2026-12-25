@@ -68,8 +68,8 @@ alias Samen.Gen.App, as: Gen
 # --- unique, COLLISION-CHECKED identity (fresh each run, collision-proof by construction) --
 # Delegated to `Samen.Gen.ProbeAbbrev.app_identity/4`: it searches the prefix + abbrev space
 # (the seed is NOT fresh per run; per-checkout distinctness comes from `probe_base/2`) for an identity whose ENTIRE derived
-# reserved set — billing + aggregate + the authored resource + the web Primitives/Operator
-# families — is clear of the committed registry (`Samen.AbbrevRegistry.load/0`, the flattened
+# reserved set — aggregate + the authored resource —
+# is clear of the committed registry (`Samen.AbbrevRegistry.load/0`, the flattened
 # global collision oracle) AND internally distinct, advancing deterministically to the next
 # candidate on ANY collision. This can never clash no matter how the committed registry grows;
 # the old fixed-`j*` derivation + hand-remapped collisions could, and did, flake ci.sh.

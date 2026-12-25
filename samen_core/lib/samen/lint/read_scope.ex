@@ -1,142 +1,141 @@
 defmodule Samen.Lint.ReadScope do
-  @moduledoc """
-  The DEFENSE-IN-DEPTH `authorize?: false` read-scope lint (T132, companion to T127).
-
-  ## What T127 already closed, and the hole this backstops
-
-  `Samen.Web.Reads.page!/3` now RAISES on `authorize?: false` (it refuses to drop
-  `OrgScope`) and `page_operator!/3` pins `org_id` by construction — so the *reads
-  layer* can no longer mount a cross-tenant read. But `authorize?: false` reads exist
-  DIRECTLY across the kernel (`samen_core`) and the web app (`samen_web`) too: the
-  operator plane's single-org sweeps, the identity/auth by-credential lookups, the
-  billing/notifications/automation system reads. Every one shipped today is
-  audited-safe — each carries an explicit narrowing filter (`org_id`, an `id`/PK, or a
-  unique credential key), is a by-id `Ash.get`, is a scalar aggregate, or is a
-  deliberately org-less system sweep.
-
-  The latent P0 (T127 verify) is a FUTURE one: a new
-  `SomeResource |> Ash.read!(authorize?: false)` with NO narrowing returns EVERY org's
-  rows — `OrgScope` is a policy, and `authorize?: false` turns policy off. Nothing
-  structural stops that from being added. This lint makes the boundary
-  governed-by-construction rather than audited-safe-today: a bare, unnarrowed
-  `authorize?: false` read FAILS the gate.
-
-  ## The rule
-
-  A function clause performs a GOVERNED read when it calls `Ash.read`, `read!`,
-  `read_one`, `read_one!`, `stream!`, `get`, `get!`, `get_by`, `count`, `count!`,
-  `exists?`, `aggregate`, `sum!`, `avg!`, `min!` or `max!` **and** that call's own
-  arguments carry `authorize?: false` (directly, or spread via `[authorize?: false] ++
-  opts`). Such a read is PINNED — and passes — when ANY of the following holds:
-
-    * it is a by-primary-key lookup — the read fn is `get`/`get!`/`get_by` (the id is
-      an argument; a single row the caller already holds the id for);
-    * it is a scalar aggregate — `count`/`count!`/`exists?`/`aggregate`/`sum!`/…
-      (transfers a scalar, never a cross-tenant row set — the aggregate plane);
-    * its clause carries a genuine ORG/PK SCOPING filter — a narrowing call
-      (`filter`, `filter_input`, or `for_read`, whether `Ash.Query.`-qualified or the
-      bare imported form) whose OWN arguments reference `org_id`/`id` (the atom, or
-      the `"org_id"`/`"id"` string key `filter_input` takes). Select-forcing and
-      ordering calls (`ensure_selected`, `select`, `sort`, `distinct`, `load`,
-      `limit`, …) NEVER count — `ensure_selected([:org_id])` forces `org_id` into the
-      SELECT of every org's rows, it scopes nothing (the S15 defect this rule
-      closed); nor does a filter on some OTHER field alone — the lint cannot prove a
-      non-org/non-PK predicate bounds the read to one tenant, so it demands the
-      sanction marker instead;
-    * the read carries an explicit, greppable `# authz-scope:` SANCTION marker on or
-      just above the read line — the principled exemption for reads that are safe for
-      a reason a static org/PK check cannot see: a system-plane sweep (retention,
-      digest fan-out, erasure), a pre-auth boot-path lookup keyed on a unique
-      credential/token digest (sign-in, invite, API-key auth — org-less because the
-      org is not KNOWN yet; the lookup IS the auth step), a webhook-ingest lookup
-      keyed on a unique provider ref, or an FK-pinned cascade inside an already
-      org-authorized parent write. The marker names WHY it is safe; the lint COUNTS
-      every sanctioned read and reports the total, so a sanction is auditable, never
-      a silent whitelist.
-
-  A read with NONE of the above is FLAGGED: a bare, unnarrowed `authorize?: false`
-  read — the exact reintroduction T127 warns about. The failure names
-  `file:line — fun/arity` and tells the author to pin with an `org_id`/`id` filter
-  (or, if the read is deliberately org-less, add the `# authz-scope:` marker).
-
-  ## Granularity: a pin/marker justifies EXACTLY its own read (Phase-4 addendum R3/R4/R5)
-
-  The pin and the sanction marker are bound to the INDIVIDUAL read, never to the
-  whole clause — closing the three laundering paths the Phase-4 addendum recorded:
-
-    * **R3 (clause-scoped pin/marker launder — the addendum's "most plausible future
-      laundering path").** A clause may hold several `authorize?: false` reads. A pin is
-      credited to a read only when the scoping construct is in THAT read's own value
-      (its pipe chain, its own args, or a variable it reads whose binding carries the
-      pin — see below); a filter attached to a SIBLING read never launders it. A
-      `# authz-scope:` marker sanctions EXACTLY ONE read — the first governed read at or
-      below the marker line, within the clause; a second org-less sibling needs its own
-      marker. So `scoped = q |> filter(org_id==^o) |> Ash.read!(...); all = Ash.read!(r,
-      authorize?: false)` flags `all` (the pin belongs to `scoped`), and one marker over
-      two org-less reads sanctions one and flags the other.
-    * **R4 (opts-variable smuggling).** `authorize?: false` reaches a read either
-      inline OR via a locally-bound opts variable (`opts = [authorize?: false] ++ …;
-      Ash.read(q, opts)`). The lint constant-propagates such a variable INSIDE the
-      clause, so the smuggled read is SEEN (governed) and must be pinned/marked like any
-      other — it can no longer slip past by hiding `authorize?: false` behind a name.
-      The clause-crossing case (opts arriving as a function PARAMETER) is
-      un-static-analyzable and is the bounded residual — but it necessarily surfaces as
-      an inline `authorize?: false` literal at some CALL site inside the swept trees,
-      where R5's relaxed matcher (below) governs it.
-    * **R5 (non-`Ash` read wrappers).** The read-verb matcher recognizes the read funs
-      on ANY module segment, not only a literal `Ash.` — so an aliased-`Ash` call
-      (`alias Ash, as: A; A.read!(…)`) or a same-named wrapper (`ScopedReads.read!(q,
-      authorize?: false)`) is governed too, never silently unswept. The bounded residual
-      is a wrapper whose name is NOT a read verb (`Reads.page!/3`): fundamentally
-      un-static-analyzable from the call site — closed structurally instead, since
-      `Samen.Web.Reads.page!/3` RAISES on `authorize?: false` (T127) and every real
-      `authorize?: false` read ultimately reaches a matched read verb in the swept
-      source, where the clause-local rules above apply.
-
-  ## `authorize?: false` set while the query is built
-
-  `R |> Ash.Query.for_read(:list, %{}, authorize?: false) |> Ash.read!()` turns the policy off just as well, so a read is
-  governed too when a `for_read`/`for_create`/`for_update`/`for_destroy`/`for_action` stage of its own pipe (or of a
-  variable that pipe starts from) carries the option.
-
-  ## Writes and raw repo calls (`scan_calls/2`)
-
-  Two more kinds of call pass by the tenant policy:
-
-    * **a write** (`create`, `update`, `destroy`, their `bulk_` and `!` forms, on any module segment) with
-      `authorize?: false`, on the call or on the changeset stage it is piped from;
-    * **a raw repo call** (`Repo.all`, `repo.query!`, `Ecto.Adapters.SQL.query!`, …): Ecto knows nothing of Ash policies.
-      The receiver is a module whose last segment ends in `Repo` (or an `as:` alias of one), a variable, function or module
-      attribute named `repo`/`…_repo`, `Ecto.Adapters.SQL` or `Postgrex`. `transaction` and the other calls that read or
-      write no row are not raw calls.
-
-  Neither has a pin the lint could check, so each needs a written reason: `# authz-scope: <why>` on or just above the call
-  (one marker, one call), or `# authz-scope-file: <why>` once in a file made of such calls (seeds, a rebuild of aggregate
-  tables). A file marker covers writes and raw calls only, never a read, and every call it covers still counts toward the
-  ceiling. A marker that covers no call is itself a finding. Not seen: a call through `apply/3` or a captured
-  function stored elsewhere, and a wrapper whose name is none of the verbs above.
-
-  ## Scope & posture
-
-  The lint reads SOURCE only — it never executes a query, never touches a record,
-  never resolves or reveals a field. This module is the ONE implementation; it lives in
-  `samen_core` so every host and every generated app can run it without `samen_web`:
-
-    * `mix samen.verify.read_scope` scans the CURRENT app's `lib/` tree (a host's
-      `ci.sh`, and every generated app's `ci.sh`, run it as a gate step). An unreadable or
-      unparseable file is a violation, never a pass; a tree with no `.ex` file at all is a
-      violation too (it could not inspect anything).
-    * `Samen.Web.Authz.ReadScopeLint` (samen_web) sweeps the five framework + vertical trees
-      together — `samen_core/lib`, `samen_web/lib`, `demo/lib`, `driftwood/lib`,
-      `pawchart/lib` (the S15 gap: the verticals carried ~150 `authorize?: false` sites no
-      lint ever swept) — and skips only the seed / fixture harnesses (`factory.ex`,
-      `red_path.ex`) whose reads run under a system actor at setup. New modules and new
-      reads are swept in automatically — an unpinned read cannot go green by simply not
-      being named in a test.
-
-  This is a companion to `Samen.Web.Reads.Lint` (the unbounded-read completeness
-  scan): same AST-completeness discipline, a different invariant (scope, not bound).
-  """
+  @moduledoc false
+  # The DEFENSE-IN-DEPTH `authorize?: false` read-scope lint (T132, companion to T127).
+  #
+  # ## What T127 already closed, and the hole this backstops
+  #
+  # `Samen.Web.Reads.page!/3` now RAISES on `authorize?: false` (it refuses to drop
+  # `OrgScope`) and `page_operator!/3` pins `org_id` by construction — so the *reads
+  # layer* can no longer mount a cross-tenant read. But `authorize?: false` reads exist
+  # DIRECTLY across the kernel (`samen_core`) and the web app (`samen_web`) too: the
+  # operator plane's single-org sweeps, the identity/auth by-credential lookups, the
+  # billing/notifications/automation system reads. Every one shipped today is
+  # audited-safe — each carries an explicit narrowing filter (`org_id`, an `id`/PK, or a
+  # unique credential key), is a by-id `Ash.get`, is a scalar aggregate, or is a
+  # deliberately org-less system sweep.
+  #
+  # The latent P0 (T127 verify) is a FUTURE one: a new
+  # `SomeResource |> Ash.read!(authorize?: false)` with NO narrowing returns EVERY org's
+  # rows — `OrgScope` is a policy, and `authorize?: false` turns policy off. Nothing
+  # structural stops that from being added. This lint makes the boundary
+  # governed-by-construction rather than audited-safe-today: a bare, unnarrowed
+  # `authorize?: false` read FAILS the gate.
+  #
+  # ## The rule
+  #
+  # A function clause performs a GOVERNED read when it calls `Ash.read`, `read!`,
+  # `read_one`, `read_one!`, `stream!`, `get`, `get!`, `get_by`, `count`, `count!`,
+  # `exists?`, `aggregate`, `sum!`, `avg!`, `min!` or `max!` **and** that call's own
+  # arguments carry `authorize?: false` (directly, or spread via `[authorize?: false] ++
+  # opts`). Such a read is PINNED — and passes — when ANY of the following holds:
+  #
+  #   * it is a by-primary-key lookup — the read fn is `get`/`get!`/`get_by` (the id is
+  #     an argument; a single row the caller already holds the id for);
+  #   * it is a scalar aggregate — `count`/`count!`/`exists?`/`aggregate`/`sum!`/…
+  #     (transfers a scalar, never a cross-tenant row set — the aggregate plane);
+  #   * its clause carries a genuine ORG/PK SCOPING filter — a narrowing call
+  #     (`filter`, `filter_input`, or `for_read`, whether `Ash.Query.`-qualified or the
+  #     bare imported form) whose OWN arguments reference `org_id`/`id` (the atom, or
+  #     the `"org_id"`/`"id"` string key `filter_input` takes). Select-forcing and
+  #     ordering calls (`ensure_selected`, `select`, `sort`, `distinct`, `load`,
+  #     `limit`, …) NEVER count — `ensure_selected([:org_id])` forces `org_id` into the
+  #     SELECT of every org's rows, it scopes nothing (the S15 defect this rule
+  #     closed); nor does a filter on some OTHER field alone — the lint cannot prove a
+  #     non-org/non-PK predicate bounds the read to one tenant, so it demands the
+  #     sanction marker instead;
+  #   * the read carries an explicit, greppable `# authz-scope:` SANCTION marker on or
+  #     just above the read line — the principled exemption for reads that are safe for
+  #     a reason a static org/PK check cannot see: a system-plane sweep (retention,
+  #     digest fan-out, erasure), a pre-auth boot-path lookup keyed on a unique
+  #     credential/token digest (sign-in, invite, API-key auth — org-less because the
+  #     org is not KNOWN yet; the lookup IS the auth step), a webhook-ingest lookup
+  #     keyed on a unique provider ref, or an FK-pinned cascade inside an already
+  #     org-authorized parent write. The marker names WHY it is safe; the lint COUNTS
+  #     every sanctioned read and reports the total, so a sanction is auditable, never
+  #     a silent whitelist.
+  #
+  # A read with NONE of the above is FLAGGED: a bare, unnarrowed `authorize?: false`
+  # read — the exact reintroduction T127 warns about. The failure names
+  # `file:line — fun/arity` and tells the author to pin with an `org_id`/`id` filter
+  # (or, if the read is deliberately org-less, add the `# authz-scope:` marker).
+  #
+  # ## Granularity: a pin/marker justifies EXACTLY its own read (Phase-4 addendum R3/R4/R5)
+  #
+  # The pin and the sanction marker are bound to the INDIVIDUAL read, never to the
+  # whole clause — closing the three laundering paths the Phase-4 addendum recorded:
+  #
+  #   * **R3 (clause-scoped pin/marker launder — the addendum's "most plausible future
+  #     laundering path").** A clause may hold several `authorize?: false` reads. A pin is
+  #     credited to a read only when the scoping construct is in THAT read's own value
+  #     (its pipe chain, its own args, or a variable it reads whose binding carries the
+  #     pin — see below); a filter attached to a SIBLING read never launders it. A
+  #     `# authz-scope:` marker sanctions EXACTLY ONE read — the first governed read at or
+  #     below the marker line, within the clause; a second org-less sibling needs its own
+  #     marker. So `scoped = q |> filter(org_id==^o) |> Ash.read!(...); all = Ash.read!(r,
+  #     authorize?: false)` flags `all` (the pin belongs to `scoped`), and one marker over
+  #     two org-less reads sanctions one and flags the other.
+  #   * **R4 (opts-variable smuggling).** `authorize?: false` reaches a read either
+  #     inline OR via a locally-bound opts variable (`opts = [authorize?: false] ++ …;
+  #     Ash.read(q, opts)`). The lint constant-propagates such a variable INSIDE the
+  #     clause, so the smuggled read is SEEN (governed) and must be pinned/marked like any
+  #     other — it can no longer slip past by hiding `authorize?: false` behind a name.
+  #     The clause-crossing case (opts arriving as a function PARAMETER) is
+  #     un-static-analyzable and is the bounded residual — but it necessarily surfaces as
+  #     an inline `authorize?: false` literal at some CALL site inside the swept trees,
+  #     where R5's relaxed matcher (below) governs it.
+  #   * **R5 (non-`Ash` read wrappers).** The read-verb matcher recognizes the read funs
+  #     on ANY module segment, not only a literal `Ash.` — so an aliased-`Ash` call
+  #     (`alias Ash, as: A; A.read!(…)`) or a same-named wrapper (`ScopedReads.read!(q,
+  #     authorize?: false)`) is governed too, never silently unswept. The bounded residual
+  #     is a wrapper whose name is NOT a read verb (`Reads.page!/3`): fundamentally
+  #     un-static-analyzable from the call site — closed structurally instead, since
+  #     `Samen.Web.Reads.page!/3` RAISES on `authorize?: false` (T127) and every real
+  #     `authorize?: false` read ultimately reaches a matched read verb in the swept
+  #     source, where the clause-local rules above apply.
+  #
+  # ## `authorize?: false` set while the query is built
+  #
+  # `R |> Ash.Query.for_read(:list, %{}, authorize?: false) |> Ash.read!()` turns the policy off just as well, so a read is
+  # governed too when a `for_read`/`for_create`/`for_update`/`for_destroy`/`for_action` stage of its own pipe (or of a
+  # variable that pipe starts from) carries the option.
+  #
+  # ## Writes and raw repo calls (`scan_calls/2`)
+  #
+  # Two more kinds of call pass by the tenant policy:
+  #
+  #   * **a write** (`create`, `update`, `destroy`, their `bulk_` and `!` forms, on any module segment) with
+  #     `authorize?: false`, on the call or on the changeset stage it is piped from;
+  #   * **a raw repo call** (`Repo.all`, `repo.query!`, `Ecto.Adapters.SQL.query!`, …): Ecto knows nothing of Ash policies.
+  #     The receiver is a module whose last segment ends in `Repo` (or an `as:` alias of one), a variable, function or module
+  #     attribute named `repo`/`…_repo`, `Ecto.Adapters.SQL` or `Postgrex`. `transaction` and the other calls that read or
+  #     write no row are not raw calls.
+  #
+  # Neither has a pin the lint could check, so each needs a written reason: `# authz-scope: <why>` on or just above the call
+  # (one marker, one call), or `# authz-scope-file: <why>` once in a file made of such calls (seeds, a rebuild of aggregate
+  # tables). A file marker covers writes and raw calls only, never a read, and every call it covers still counts toward the
+  # ceiling. A marker that covers no call is itself a finding. Not seen: a call through `apply/3` or a captured
+  # function stored elsewhere, and a wrapper whose name is none of the verbs above.
+  #
+  # ## Scope & posture
+  #
+  # The lint reads SOURCE only — it never executes a query, never touches a record,
+  # never resolves or reveals a field. This module is the ONE implementation; it lives in
+  # `samen_core` so every host and every generated app can run it without `samen_web`:
+  #
+  #   * `mix samen.verify.read_scope` scans the CURRENT app's `lib/` tree (a host's
+  #     `ci.sh`, and every generated app's `ci.sh`, run it as a gate step). An unreadable or
+  #     unparseable file is a violation, never a pass; a tree with no `.ex` file at all is a
+  #     violation too (it could not inspect anything).
+  #   * `Samen.Web.Authz.ReadScopeLint` (samen_web) sweeps the five framework + vertical trees
+  #     together — `samen_core/lib`, `samen_web/lib`, `demo/lib`, `driftwood/lib`,
+  #     `pawchart/lib` (the S15 gap: the verticals carried ~150 `authorize?: false` sites no
+  #     lint ever swept) — and skips only the seed / fixture harnesses (`factory.ex`,
+  #     `red_path.ex`) whose reads run under a system actor at setup. New modules and new
+  #     reads are swept in automatically — an unpinned read cannot go green by simply not
+  #     being named in a test.
+  #
+  # This is a companion to `Samen.Web.Reads.Lint` (the unbounded-read completeness
+  # scan): same AST-completeness discipline, a different invariant (scope, not bound).
 
   @read_funs [
     :read,

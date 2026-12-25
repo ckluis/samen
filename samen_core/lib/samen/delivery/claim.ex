@@ -1,28 +1,27 @@
 defmodule Samen.Delivery.Claim do
-  @moduledoc """
-  An email that is a row leaves at most once (ADR-014 §7). A worker takes the row and commits, and only then calls the provider. A row
-  that was taken is not taken again: when the worker dies in between, nobody knows whether the email left, and it ends as `:interrupted`
-  instead of leaving twice.
-
-      spec = %{repo: MyApp.Repo, rows: from(s in Send, where: s.org_id == ^org_id)}
-
-      case Claim.take(spec, id, fn row -> {:send, row.subscriber_id} end) do
-        {:ok, {:send, subscriber_id}} -> Claim.settle(spec, id, call_the_provider(subscriber_id))
-        {:ok, {:refused, _reason}} -> :ok
-        {:ok, :gone} -> :ok
-        {:error, stopped} -> stopped
-      end
-
-  `rows` is the query of the rows this worker may touch; it has to name the organization. The resource has the attributes `status`
-  (with the values `:queued`, `:sending`, `:delivered`, `:suppressed` and `:failed`), `reason`, `taken_at`, `sent_at`,
-  `provider_message_id` and `updated_at`.
-
-  `taken: :a_status` in the spec is another value for the state between the two, instead of `:sending`. A resource whose earlier release
-  repeats an email in an unknown state needs one that this release cannot load.
-
-  `take/4` is a transaction of its own and has to be the outermost one, so that the claim is committed before the provider is called. The
-  others are single writes: call them alone, or inside a transaction of yours, where the answer is stored together with what follows from it.
-  """
+  @moduledoc false
+  # An email that is a row leaves at most once (ADR-014 §7). A worker takes the row and commits, and only then calls the provider. A row
+  # that was taken is not taken again: when the worker dies in between, nobody knows whether the email left, and it ends as `:interrupted`
+  # instead of leaving twice.
+  #
+  #     spec = %{repo: MyApp.Repo, rows: from(s in Send, where: s.org_id == ^org_id)}
+  #
+  #     case Claim.take(spec, id, fn row -> {:send, row.subscriber_id} end) do
+  #       {:ok, {:send, subscriber_id}} -> Claim.settle(spec, id, call_the_provider(subscriber_id))
+  #       {:ok, {:refused, _reason}} -> :ok
+  #       {:ok, :gone} -> :ok
+  #       {:error, stopped} -> stopped
+  #     end
+  #
+  # `rows` is the query of the rows this worker may touch; it has to name the organization. The resource has the attributes `status`
+  # (with the values `:queued`, `:sending`, `:delivered`, `:suppressed` and `:failed`), `reason`, `taken_at`, `sent_at`,
+  # `provider_message_id` and `updated_at`.
+  #
+  # `taken: :a_status` in the spec is another value for the state between the two, instead of `:sending`. A resource whose earlier release
+  # repeats an email in an unknown state needs one that this release cannot load.
+  #
+  # `take/4` is a transaction of its own and has to be the outermost one, so that the claim is committed before the provider is called. The
+  # others are single writes: call them alone, or inside a transaction of yours, where the answer is stored together with what follows from it.
 
   import Ecto.Query, only: [from: 2]
 

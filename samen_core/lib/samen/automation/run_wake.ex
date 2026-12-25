@@ -1,9 +1,8 @@
 defmodule Samen.Automation.RunWake do
-  @moduledoc """
-  The body of `Automation.Run`'s `:wake` action, which the `:step_due` scan runs each minute for every run whose time has
-  come (ADR-061 §6). `Samen.Automation.Engine.wake/1` decides and writes, each in a transaction of its own; this action
-  writes nothing itself. A run that could not be read or moved stays due and is tried again.
-  """
+  @moduledoc false
+  # The body of `Automation.Run`'s `:wake` action, which the `:step_due` scan runs each minute for every run whose time has
+  # come (ADR-061 §6). `Samen.Automation.Engine.wake/1` decides and writes, each in a transaction of its own; this action
+  # writes nothing itself. A run that could not be read or moved stays due and is tried again.
   use Ash.Resource.Change
 
   @impl true

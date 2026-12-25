@@ -1,28 +1,27 @@
 defmodule Samen.Web.Auth.ResetLive do
-  @moduledoc """
-  A3 — Password reset consume (ADR-035 §5 A3). Mounted at
-  `GET /reset/:token` by `Samen.Web.Router.samen_auth_routes/1`. **Pre-actor
-  public** (ADR-035 §6): no org data rendered.
-
-  Submitting the new password calls `Samen.Identity.Reset.consume/3`: atomic
-  single-use/expiring token consume, rehash, revoke ALL the credential's
-  sessions (c3), audit. A weak password is rejected WITHOUT touching the
-  token (it can be retried against the same link); an invalid/expired/
-  already-used token renders the SAME generic message RegistrationLive's
-  weak-password path never leaks into an account-existence oracle.
-
-  ## No-JS HTTP fallback (T110)
-
-  The reset `:token` is legitimately PART of the URL path (`/reset/:token` —
-  that's how the link arrives), but the NEW PASSWORD must never be. The form
-  carries a REAL `action="/reset/:token"` + `method="post"` so a no-JS browser
-  POSTs the password in the BODY to `Samen.Web.Auth.AccountController.reset/2`
-  (never a GET query string). On the JS path, `phx-submit` does a cheap inline
-  password-length check for UX, then arms `phx-trigger-action` to fire that
-  SAME POST — the authoritative `Reset.consume/3` mutation lives in the
-  controller. Status returns as `?reset=1` / `?error=weak_password` /
-  `?error=invalid_token`, read in `handle_params/3`.
-  """
+  @moduledoc false
+  # A3 — Password reset consume (ADR-035 §5 A3). Mounted at
+  # `GET /reset/:token` by `Samen.Web.Router.samen_auth_routes/1`. **Pre-actor
+  # public** (ADR-035 §6): no org data rendered.
+  #
+  # Submitting the new password calls `Samen.Identity.Reset.consume/3`: atomic
+  # single-use/expiring token consume, rehash, revoke ALL the credential's
+  # sessions (c3), audit. A weak password is rejected WITHOUT touching the
+  # token (it can be retried against the same link); an invalid/expired/
+  # already-used token renders the SAME generic message RegistrationLive's
+  # weak-password path never leaks into an account-existence oracle.
+  #
+  # ## No-JS HTTP fallback (T110)
+  #
+  # The reset `:token` is legitimately PART of the URL path (`/reset/:token` —
+  # that's how the link arrives), but the NEW PASSWORD must never be. The form
+  # carries a REAL `action="/reset/:token"` + `method="post"` so a no-JS browser
+  # POSTs the password in the BODY to `Samen.Web.Auth.AccountController.reset/2`
+  # (never a GET query string). On the JS path, `phx-submit` does a cheap inline
+  # password-length check for UX, then arms `phx-trigger-action` to fire that
+  # SAME POST — the authoritative `Reset.consume/3` mutation lives in the
+  # controller. Status returns as `?reset=1` / `?error=weak_password` /
+  # `?error=invalid_token`, read in `handle_params/3`.
   use Phoenix.LiveView
 
   import Samen.UI

@@ -33,6 +33,13 @@ defmodule Mix.Tasks.Samen.Verify.Prefixes do
   `Samen.Info.abbrev/1` — so the check keys on the registered abbrev, not a
   pattern guess.
 
+  ## The app's registry
+
+  In an app with an abbrev registry of its own (`config :samen_core, :abbrev_registry`, ADR-062) each table of the catalogue is
+  compared with that file: the prefix its columns have must be in it, for the module the catalogue names. A row that was lost is
+  found here, also for a table whose module is gone from the code: its abbrev would be free for another resource to take. A table that
+  no resource declares, such as a rollup of the app's own, needs a row as well.
+
   ## PII scalar column exception
 
   Scalar `pii_attribute` fields carry the `pii_<abbrev>_` prefix by design
@@ -94,7 +101,37 @@ defmodule Mix.Tasks.Samen.Verify.Prefixes do
     fld_violations = check_fld_field_prefixes(repo, table_abbrevs)
     physical_violations = check_physical_column_prefixes(repo, table_abbrevs)
 
-    fld_violations ++ physical_violations
+    fld_violations ++ physical_violations ++ check_registry(repo)
+  end
+
+  @doc "The tables of the catalogue whose abbrev the app's own registry does not hold; none for an app without one."
+  @spec check_registry(module()) :: [String.t()]
+  def check_registry(repo) do
+    if path = Samen.AbbrevRegistry.app_path() do
+      registry = Samen.AbbrevRegistry.load(path)
+
+      %{rows: rows} =
+        repo.query!("""
+        SELECT t.tam_table_name, t.tam_resource, array_agg(DISTINCT substring(f.fld_column_name FROM '^(?:pii_)?([a-z]{3})_'))
+          FROM tam_table t JOIN fld_field f ON f.fld_table_name = t.tam_table_name
+         GROUP BY 1, 2 ORDER BY 1
+        """)
+
+      for [table, resource, abbrevs] <- rows, abbrev <- abbrevs, abbrev != nil, not registered?(registry, abbrev, resource) do
+        "abbrev not in the app's registry: #{abbrev} of #{table} [resource: #{resource}, file: #{path}]. The registry has " <>
+          "#{registry[abbrev] || "nobody"}. A row that was lost comes back from the history of the file; a table that no resource declares, " <>
+          "such as a rollup, gets one with `mix samen.abbrev.reserve --abbrev #{abbrev} --owner #{resource}`"
+      end
+    else
+      []
+    end
+  end
+
+  # The framework's own names are not in an app's file. The app labels some of the kernel's tables itself (the revenue rollup), so for
+  # those the prefix decides. A table a suite adopted stands in the file under the app's former module.
+  defp registered?(registry, abbrev, resource) do
+    is_map_key(Samen.Suite.Reserved.kernel(), abbrev) or registry[abbrev] in Samen.Suite.Names.names_of(resource) or
+      Samen.Suite.Reserved.load()[abbrev] == Samen.Suite.Names.current_name(resource)
   end
 
   # ---------------------------------------------------------------------------

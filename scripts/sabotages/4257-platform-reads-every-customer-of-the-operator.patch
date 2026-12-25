@@ -1,0 +1,19 @@
+# SABOTAGE: An organisation gets the plan of whichever customer the operator has
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/billing_move_test.exs
+# MUST_FAIL: an organisation may use what it could before, under the former names of the config too
+diff --git a/samen_core/lib/samen/billing/platform.ex b/samen_core/lib/samen/billing/platform.ex
+index 20f1a086..935ef3ec 100644
+--- a/samen_core/lib/samen/billing/platform.ex
++++ b/samen_core/lib/samen/billing/platform.ex
+@@ -217,7 +217,7 @@ defmodule Samen.Billing.Platform do
+ 
+     query =
+       if linked?(customer),
+-        do: Ash.Query.filter(customer, account_org_id == ^tenant_org_id),
++        do: Ash.Query.filter(customer, not is_nil(account_org_id) or is_nil(^tenant_org_id)),
+         else: Ash.Query.filter(customer, get_path(custom, [^tenant_field()]) == ^tenant_org_id)
+ 
+     query

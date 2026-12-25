@@ -1,13 +1,12 @@
 defmodule Samen.Scopes.Cms.PublishedVisibility do
-  @moduledoc """
-  What a published page or post says, and who it is for, is an admin's decision, like publishing it.
-
-      change({Samen.Scopes.Cms.PublishedVisibility, fields: [:title, :body]}, on: [:update])
-
-  A change of one of `fields` (`:visibility` alone by default) on a record whose stored status is `:published` needs an actor of at
-  least the admin role. Anybody who may edit goes on once an admin has unpublished it: while it is a draft, whoever may edit it may
-  choose. Framework code that writes without an actor is not asked.
-  """
+  @moduledoc false
+  # What a published page or post says, and who it is for, is an admin's decision, like publishing it.
+  #
+  #     change({Samen.Scopes.Cms.PublishedVisibility, fields: [:title, :body]}, on: [:update])
+  #
+  # A change of one of `fields` (`:visibility` alone by default) on a record whose stored status is `:published` needs an actor of at
+  # least the admin role. Anybody who may edit goes on once an admin has unpublished it: while it is a draft, whoever may edit it may
+  # choose. Framework code that writes without an actor is not asked.
   use Ash.Resource.Change
 
   alias Ash.Changeset

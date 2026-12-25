@@ -1,42 +1,41 @@
 defmodule Samen.Replay.FrameSchema do
-  @moduledoc """
-  The declared, bounded **frame schema** for `Samen.Replay` (ADR-052 §2.2 rule 3) — the replay
-  twin of `Samen.WideEvent.Schema`.
-
-  Every field a persisted frame may carry is declared here with a bounded type. The
-  build-time check `mix samen.verify.replay_schema` fails on any field typed as a free-form
-  string (or any type not in `bounded_types/0`), on an enum with no closed set, on the reserved
-  `allowed: :open` sentinel outside `open_enum_fields/0`, and on a `:keep_listed` field without
-  a bounded `max_length`. At persist time `validate/1` walks every encoded frame against the
-  same declaration, so a frame carrying a bare string anywhere in its tree is refused, not
-  stored.
-
-  ## Bounded field types
-
-    * `:opaque_id`   — a code identifier (a route template). `[A-Za-z0-9_./:*-]{1,200}`, never
-      email/SSN/phone-shaped.
-    * `:module_name` — an Elixir module name as `inspect/1` prints it (`Samen.Web.Page`).
-    * `:md5`         — 32 lowercase hex characters.
-    * `:uuid`        — a lowercase UUID (the sanitizer downcases every id it keeps).
-    * `:pk`          — a primary key: a lowercase UUID or an integer.
-    * `:field_name`  — an attribute name (`[a-z_][A-Za-z0-9_]*[?!]?`, ≤ 64).
-    * `:label`       — a short label-shaped, non-PII string (`Samen.Replay.Sanitizer.label?/1`).
-    * `:param_key`   — a params key: a positional `$kN`, or a label-shaped string that names
-      something the server already knows (an existing atom, a UUID, a list index of ≤ 3
-      digits) — exactly `Samen.Replay.Sanitizer.known_key?/1`.
-    * `:enum`        — a value from a declared closed set (`allowed:`), or — only for
-      `open_enum_fields/0` — a label resolved from developer code (an event literal, an
-      atom), validated label-shaped at persist.
-    * `:number`, `:boolean`, `:timestamp` (ISO-8601).
-    * `:tree`        — a sanitized term (`Samen.Replay.Sanitizer`): JSON scalars, arrays,
-      objects with label keys, and the marker nodes declared in `markers/0`. **No bare string.**
-    * `:shape`       — a `Samen.Replay.Shape` param shape (key/type/length/class).
-    * `:keep_listed` — the ONE text type: a string a view explicitly declared on its keep-list,
-      bounded by `max_length:` and refused when email/SSN/phone-shaped.
-
-  Anything else — `:string`, `:binary`, `:text`, `:map`, `:any`, `:term`, … — is a
-  name-carrier and fails the build.
-  """
+  @moduledoc false
+  # The declared, bounded **frame schema** for `Samen.Replay` (ADR-052 §2.2 rule 3) — the replay
+  # twin of `Samen.WideEvent.Schema`.
+  #
+  # Every field a persisted frame may carry is declared here with a bounded type. The
+  # build-time check `mix samen.verify.replay_schema` fails on any field typed as a free-form
+  # string (or any type not in `bounded_types/0`), on an enum with no closed set, on the reserved
+  # `allowed: :open` sentinel outside `open_enum_fields/0`, and on a `:keep_listed` field without
+  # a bounded `max_length`. At persist time `validate/1` walks every encoded frame against the
+  # same declaration, so a frame carrying a bare string anywhere in its tree is refused, not
+  # stored.
+  #
+  # ## Bounded field types
+  #
+  #   * `:opaque_id`   — a code identifier (a route template). `[A-Za-z0-9_./:*-]{1,200}`, never
+  #     email/SSN/phone-shaped.
+  #   * `:module_name` — an Elixir module name as `inspect/1` prints it (`Samen.Web.Page`).
+  #   * `:md5`         — 32 lowercase hex characters.
+  #   * `:uuid`        — a lowercase UUID (the sanitizer downcases every id it keeps).
+  #   * `:pk`          — a primary key: a lowercase UUID or an integer.
+  #   * `:field_name`  — an attribute name (`[a-z_][A-Za-z0-9_]*[?!]?`, ≤ 64).
+  #   * `:label`       — a short label-shaped, non-PII string (`Samen.Replay.Sanitizer.label?/1`).
+  #   * `:param_key`   — a params key: a positional `$kN`, or a label-shaped string that names
+  #     something the server already knows (an existing atom, a UUID, a list index of ≤ 3
+  #     digits) — exactly `Samen.Replay.Sanitizer.known_key?/1`.
+  #   * `:enum`        — a value from a declared closed set (`allowed:`), or — only for
+  #     `open_enum_fields/0` — a label resolved from developer code (an event literal, an
+  #     atom), validated label-shaped at persist.
+  #   * `:number`, `:boolean`, `:timestamp` (ISO-8601).
+  #   * `:tree`        — a sanitized term (`Samen.Replay.Sanitizer`): JSON scalars, arrays,
+  #     objects with label keys, and the marker nodes declared in `markers/0`. **No bare string.**
+  #   * `:shape`       — a `Samen.Replay.Shape` param shape (key/type/length/class).
+  #   * `:keep_listed` — the ONE text type: a string a view explicitly declared on its keep-list,
+  #     bounded by `max_length:` and refused when email/SSN/phone-shaped.
+  #
+  # Anything else — `:string`, `:binary`, `:text`, `:map`, `:any`, `:term`, … — is a
+  # name-carrier and fails the build.
 
   alias Samen.Replay.{Count, Dropped, Id, Kept, More, Record, Redacted, Ref, Shape}
 

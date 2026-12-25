@@ -1,61 +1,60 @@
 defmodule Samen.NoPlaintextPii.Tiers.AudEvent do
-  @moduledoc """
-  CI-mode tier: **the `aud_event` append-only event/audit table carries only
-  bounded-ID / token / enum / timestamp columns — never a plaintext PII column**
-  (T2.2 (d); doc §runs oracle "aud_event … the token-only invariant").
-
-  `aud_event` is the Samen event/audit tier added in Phase 2.  Like the T1.6/T1.7
-  surfaces scanned by `AuditRows`, it must hold only opaque ids, vault-FK tokens,
-  bounded enum strings, timestamps, and operator-authored metadata.  A plaintext PII
-  column on `aud_event` would defeat the token-only-downstream invariant.
-
-  ## Scope
-
-  This tier scans the PARENT partitioned table (`aud_event`).  Child partitions
-  (e.g. `aud_event_y2026m07`) inherit the parent's column layout and are NOT scanned
-  separately — `information_schema.columns` returns the parent's columns for the
-  parent table name, which is the correct set.  If a child partition somehow
-  diverged in schema it would not be caught here; that is acceptable because
-  `ALTER TABLE` on a partition would also affect the parent, and partition column
-  divergence is not possible in standard Postgres.
-
-  ## What the scan asserts
-
-  1. **Name gate** — a column whose name (after stripping the `aud_` prefix)
-     matches the `Samen.PiiClassify` PII-identifier heuristic (`ssn`, `dob`,
-     `email`, `phone`, …) on a plaintext physical type is a violation.
-
-  2. **Allow-list gate (fail closed)** — every column NOT on the known
-     bounded-ID/token/enum allow-list for `aud_event` is a violation on a
-     plaintext physical type, UNLESS registered as a `non_pii!` exemption.
-     A new unrecognised text column is a leak until it is removed, tokenised,
-     or registered as a review-gated `non_pii!` override.
-
-  ## Allow-list
-
-  The allow-listed columns are exactly the ones the `Samen.AuditEvent` schema
-  declares — all are opaque IDs, bounded enums, or timestamps:
-
-    * `aud_id`             — UUID (opaque row id)
-    * `aud_event_type`     — bounded enum ("grant_lifecycle" | "erasure" | …)
-    * `aud_subject_id`     — opaque subject UUID / token (NOT the subject's name)
-    * `aud_actor_id`       — opaque operator actor id
-    * `aud_correlation_id` — UUID correlation ref (request_id / grant_id / job_id)
-    * `aud_detail`         — operator-authored lifecycle metadata; carries actor-
-                             authored reason strings and system outcome tokens
-                             ("granted", "denied", "shredded"), NOT subject PII.
-                             Allow-listed as bounded audit field (same treatment as
-                             `rvl_detail` / `rvg_reason` in `AuditRows`).
-    * `aud_occurred_at`    — partition key timestamp
-
-  ## If `aud_event` table is absent
-
-  If the `aud_event` table does not exist in this app's schema (a host that
-  has not yet run the T2.2 migration), this tier returns NO finding — it only
-  asserts over surfaces that EXIST, per T1.8d.  An absent table is not a
-  violation; it is simply not yet deployed.  This is distinct from the
-  `:audit_rows` tier behaviour, where all four tables are expected to exist.
-  """
+  @moduledoc false
+  # CI-mode tier: **the `aud_event` append-only event/audit table carries only
+  # bounded-ID / token / enum / timestamp columns — never a plaintext PII column**
+  # (T2.2 (d); doc §runs oracle "aud_event … the token-only invariant").
+  #
+  # `aud_event` is the Samen event/audit tier added in Phase 2.  Like the T1.6/T1.7
+  # surfaces scanned by `AuditRows`, it must hold only opaque ids, vault-FK tokens,
+  # bounded enum strings, timestamps, and operator-authored metadata.  A plaintext PII
+  # column on `aud_event` would defeat the token-only-downstream invariant.
+  #
+  # ## Scope
+  #
+  # This tier scans the PARENT partitioned table (`aud_event`).  Child partitions
+  # (e.g. `aud_event_y2026m07`) inherit the parent's column layout and are NOT scanned
+  # separately — `information_schema.columns` returns the parent's columns for the
+  # parent table name, which is the correct set.  If a child partition somehow
+  # diverged in schema it would not be caught here; that is acceptable because
+  # `ALTER TABLE` on a partition would also affect the parent, and partition column
+  # divergence is not possible in standard Postgres.
+  #
+  # ## What the scan asserts
+  #
+  # 1. **Name gate** — a column whose name (after stripping the `aud_` prefix)
+  #    matches the `Samen.PiiClassify` PII-identifier heuristic (`ssn`, `dob`,
+  #    `email`, `phone`, …) on a plaintext physical type is a violation.
+  #
+  # 2. **Allow-list gate (fail closed)** — every column NOT on the known
+  #    bounded-ID/token/enum allow-list for `aud_event` is a violation on a
+  #    plaintext physical type, UNLESS registered as a `non_pii!` exemption.
+  #    A new unrecognised text column is a leak until it is removed, tokenised,
+  #    or registered as a review-gated `non_pii!` override.
+  #
+  # ## Allow-list
+  #
+  # The allow-listed columns are exactly the ones the `Samen.AuditEvent` schema
+  # declares — all are opaque IDs, bounded enums, or timestamps:
+  #
+  #   * `aud_id`             — UUID (opaque row id)
+  #   * `aud_event_type`     — bounded enum ("grant_lifecycle" | "erasure" | …)
+  #   * `aud_subject_id`     — opaque subject UUID / token (NOT the subject's name)
+  #   * `aud_actor_id`       — opaque operator actor id
+  #   * `aud_correlation_id` — UUID correlation ref (request_id / grant_id / job_id)
+  #   * `aud_detail`         — operator-authored lifecycle metadata; carries actor-
+  #                            authored reason strings and system outcome tokens
+  #                            ("granted", "denied", "shredded"), NOT subject PII.
+  #                            Allow-listed as bounded audit field (same treatment as
+  #                            `rvl_detail` / `rvg_reason` in `AuditRows`).
+  #   * `aud_occurred_at`    — partition key timestamp
+  #
+  # ## If `aud_event` table is absent
+  #
+  # If the `aud_event` table does not exist in this app's schema (a host that
+  # has not yet run the T2.2 migration), this tier returns NO finding — it only
+  # asserts over surfaces that EXIST, per T1.8d.  An absent table is not a
+  # violation; it is simply not yet deployed.  This is distinct from the
+  # `:audit_rows` tier behaviour, where all four tables are expected to exist.
 
   @behaviour Samen.NoPlaintextPii.Tier
 

@@ -1,36 +1,35 @@
 defmodule Samen.NoPlaintextPii.Tiers.Replay do
-  @moduledoc """
-  CI-mode tier **`:replay`** (ADR-052 §2.4): the session-replay tables hold no plaintext.
-
-  `replay_session` (`rps`) and `replay_frame` (`rpf`) are framework-owned and mounted in every
-  host that serves tenant LiveViews (`Samen.Replay.Migration`). The capture path writes them
-  through a sanitizer, the frame schema and `Samen.Replay.RowGuard` — this tier proves the
-  ROWS, whatever wrote them (a raw SQL insert skips all three):
-
-    1. **Every frame passes the frame schema** (`Samen.Replay.FrameSchema.validate/1`): no
-       bare free string anywhere in its tree, every field of its declared bounded type, every
-       identifier exactly what the sanitizer emits. A row the schema refuses is a violation
-       (its content is never printed — only its id).
-    2. **Every session row is what the kernel writes**: `view` a module name, `view_md5` a hex
-       MD5, `actor_ref` the 64-hex HMAC pseudonym, `exit_reason` the bounded enum.
-    3. **No referenced subject's plaintext is in any row.** Every subject a frame references
-       (a `$ref` / `$record` primary key, a `$id`) has its vault rows decrypted HERE, through
-       `Samen.Vault.reveal/3`, and each plaintext value (its string leaves, ≥ 4 characters) is
-       searched for in every string of every replay row — keys included. Plus any
-       caller-SEEDED probe (`Samen.NoPlaintextPii.Context` `:plaintext_probes`). A hit is a
-       violation naming the row, never the value.
-
-  ## Fail-closed
-
-  No repo → violation. The two tables absent → no finding (the host does not mount replay;
-  the tier asserts over surfaces that EXIST). Only ONE of the two present, a read that fails,
-  more referenced subjects than the scan bound (#{5_000}), or a vault row that cannot be
-  decrypted for a reason other than erasure (a KMS outage) → violation: what the tier could
-  not prove is not passed.
-
-  The scan is exhaustive (keyset pages of #{500} frames), not sampled: replay rows are bounded
-  by retention (`Samen.Replay.retention_specs/1`, ≤ 90 days).
-  """
+  @moduledoc false
+  # CI-mode tier **`:replay`** (ADR-052 §2.4): the session-replay tables hold no plaintext.
+  #
+  # `replay_session` (`rps`) and `replay_frame` (`rpf`) are framework-owned and mounted in every
+  # host that serves tenant LiveViews (`Samen.Replay.Migration`). The capture path writes them
+  # through a sanitizer, the frame schema and `Samen.Replay.RowGuard` — this tier proves the
+  # ROWS, whatever wrote them (a raw SQL insert skips all three):
+  #
+  #   1. **Every frame passes the frame schema** (`Samen.Replay.FrameSchema.validate/1`): no
+  #      bare free string anywhere in its tree, every field of its declared bounded type, every
+  #      identifier exactly what the sanitizer emits. A row the schema refuses is a violation
+  #      (its content is never printed — only its id).
+  #   2. **Every session row is what the kernel writes**: `view` a module name, `view_md5` a hex
+  #      MD5, `actor_ref` the 64-hex HMAC pseudonym, `exit_reason` the bounded enum.
+  #   3. **No referenced subject's plaintext is in any row.** Every subject a frame references
+  #      (a `$ref` / `$record` primary key, a `$id`) has its vault rows decrypted HERE, through
+  #      `Samen.Vault.reveal/3`, and each plaintext value (its string leaves, ≥ 4 characters) is
+  #      searched for in every string of every replay row — keys included. Plus any
+  #      caller-SEEDED probe (`Samen.NoPlaintextPii.Context` `:plaintext_probes`). A hit is a
+  #      violation naming the row, never the value.
+  #
+  # ## Fail-closed
+  #
+  # No repo → violation. The two tables absent → no finding (the host does not mount replay;
+  # the tier asserts over surfaces that EXIST). Only ONE of the two present, a read that fails,
+  # more referenced subjects than the scan bound (#{5_000}), or a vault row that cannot be
+  # decrypted for a reason other than erasure (a KMS outage) → violation: what the tier could
+  # not prove is not passed.
+  #
+  # The scan is exhaustive (keyset pages of #{500} frames), not sampled: replay rows are bounded
+  # by retention (`Samen.Replay.retention_specs/1`, ≤ 90 days).
 
   @behaviour Samen.NoPlaintextPii.Tier
 

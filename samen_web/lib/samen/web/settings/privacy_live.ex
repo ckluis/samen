@@ -1,13 +1,12 @@
 defmodule Samen.Web.Settings.PrivacyLive do
-  @moduledoc """
-  Finding the record an export or an erasure is about: `<settings>/privacy`, mounted by `samen_settings_routes`.
-
-  An owner or an admin chooses a kind of record, pages through it, searches it by name or address, or opens any record by
-  its id. Names are encrypted, so a search opens records one after the other, `Samen.Dsar.People.scan_size/0` a step, and
-  says how far it came. The text of a search stands in no URL and, with this page's own logging off, in no log.
-
-  On the operator plane names and addresses are masked and there is no search.
-  """
+  @moduledoc false
+  # Finding the record an export or an erasure is about: `<settings>/privacy`, mounted by `samen_settings_routes`.
+  #
+  # An owner or an admin chooses a kind of record, pages through it, searches it by name or address, or opens any record by
+  # its id. Names are encrypted, so a search opens records one after the other, `Samen.Dsar.People.scan_size/0` a step, and
+  # says how far it came. The text of a search stands in no URL and, with this page's own logging off, in no log.
+  #
+  # On the operator plane names and addresses are masked and there is no search.
   use Phoenix.LiveView, log: false
 
   import Samen.UI

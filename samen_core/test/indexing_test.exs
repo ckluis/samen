@@ -521,7 +521,14 @@ defmodule Samen.IndexingTest do
         ]
 
       {resources, []} = Indexing.org_scoped(domains)
-      assert File.read!(path) == Gen.render(SamenCore.TestRepo, resources, "20261114100000")
+      # A table that came after this migration has its index from the migration that creates it.
+      later = [Samen.AI.EvalDataset]
+      assert later -- resources == []
+
+      assert %{rows: [[1]]} =
+               SamenCore.TestRepo.query!("SELECT count(*) FROM pg_indexes WHERE tablename = 'ai_eval_dataset' AND indexdef LIKE '%(aed_org_id, aed_id)%'")
+
+      assert File.read!(path) == Gen.render(SamenCore.TestRepo, resources -- later, "20261114100000")
     end
 
     test "the replay tables' indexes are built by up but never dropped by down (their own migration owns them)" do

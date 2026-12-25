@@ -1,0 +1,19 @@
+# SABOTAGE: the extract takes the rows of another app whose name begins the same.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_own_file_test.exs
+# MUST_FAIL: it writes every row of the owner and no other, and reads only
+diff --git a/samen_core/lib/samen/abbrev/extract.ex b/samen_core/lib/samen/abbrev/extract.ex
+index 2bad8434..77a02bac 100644
+--- a/samen_core/lib/samen/abbrev/extract.ex
++++ b/samen_core/lib/samen/abbrev/extract.ex
+@@ -22,7 +22,7 @@ defmodule Samen.Abbrev.Extract do
+     end
+   end
+ 
+-  defp below?(module, owner), do: module == owner or String.starts_with?(module, owner <> ".")
++  defp below?(module, owner), do: module == owner or String.starts_with?(module, owner)
+ 
+   @doc "Write `rows` as the file of `app` at `to`. Rows the file has already stay. Refuses before anything is written; returns all rows."
+   @spec write!(Path.t(), String.t(), %{String.t() => String.t()}, %{module() => String.t()}) :: %{String.t() => String.t()}

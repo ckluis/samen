@@ -1,13 +1,12 @@
 defmodule Samen.Web.FleetStatusController do
-  @moduledoc """
-  `GET /status` — the PUBLIC, unauthenticated fleet status page (T166 / ADR-050,
-  closing G11). Mounted by `Samen.Web.Router.samen_fleet_status_route/1`.
-
-  The `Samen.Web.FleetController` / `BytesController` seam shape: route wiring
-  here, enforcement (rate limit, opt-in filter, masking, fail-closed) in
-  `Samen.Web.Fleet.PublicStatus`. Nothing branches in this module, so nothing can
-  be gated in it either.
-  """
+  @moduledoc false
+  # `GET /status` — the PUBLIC, unauthenticated fleet status page (T166 / ADR-050,
+  # closing G11). Mounted by `Samen.Web.Router.samen_fleet_status_route/1`.
+  #
+  # The `Samen.Web.FleetController` / `BytesController` seam shape: route wiring
+  # here, enforcement (rate limit, opt-in filter, masking, fail-closed) in
+  # `Samen.Web.Fleet.PublicStatus`. Nothing branches in this module, so nothing can
+  # be gated in it either.
   use Phoenix.Controller, formats: [:html]
 
   alias Samen.Web.Fleet.PublicStatus

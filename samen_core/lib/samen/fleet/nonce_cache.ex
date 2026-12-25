@@ -1,10 +1,9 @@
 defmodule Samen.Fleet.NonceCache do
-  @moduledoc """
-  The replay-bound nonce cache (ADR-044 §4.4): a `nonce` seen inside the 600s TTL
-  window ⇒ `409` (replay). ETS-backed, ETS-owner auto-started (the
-  `Samen.Web.RateLimit`/`Samen.FeatureFlags.Cache` house pattern), so it works even
-  outside a full application supervision tree in a unit test.
-  """
+  @moduledoc false
+  # The replay-bound nonce cache (ADR-044 §4.4): a `nonce` seen inside the 600s TTL
+  # window ⇒ `409` (replay). ETS-backed, ETS-owner auto-started (the
+  # `Samen.Web.RateLimit`/`Samen.FeatureFlags.Cache` house pattern), so it works even
+  # outside a full application supervision tree in a unit test.
 
   @table __MODULE__
   @ttl_s 600

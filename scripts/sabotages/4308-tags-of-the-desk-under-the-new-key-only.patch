@@ -1,0 +1,19 @@
+# SABOTAGE: The operator desk shows the tags of the new key only
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/support_suite_test.exs
+# MUST_FAIL: a tag is found under the key of each desk, whichever of the two it was filed under; RED: a tag of another ticket is not
+diff --git a/samen_web/lib/samen/web/tags.ex b/samen_web/lib/samen/web/tags.ex
+index 687743f3..86f8732f 100644
+--- a/samen_web/lib/samen/web/tags.ex
++++ b/samen_web/lib/samen/web/tags.ex
+@@ -176,7 +176,7 @@ defmodule Samen.Web.Tags do
+       {:ok, tagging_mod} ->
+         Guard.run(:tags_names_by_subject_key, scope, fn ->
+           tagging_mod
+-          |> Ash.Query.filter(subject_key in ^Samen.ObjectKey.same(subject_key))
++          |> Ash.Query.filter(subject_key == ^subject_key)
+           |> Ash.Query.limit(limit)
+           |> Ash.Query.load(:tag)
+           |> Ash.read!(scope: scope)

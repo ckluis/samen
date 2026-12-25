@@ -1,165 +1,164 @@
 defmodule Samen.AI.Agent.Secrets do
-  @moduledoc """
-  Pattern-based secrets-redaction lane at the tool-result INGRESS chokepoint (T184; ADR-047
-  §4.3b, PROPOSED) — **distinct from the declared-field `pii_*` vault-class taxonomy**.
-
-  ## Why a second lane, not a wider `pii_*`
-
-  `pii_*` (`Samen.Pii.Info`, the vault, `PiiResolution.resolve/4`) governs content the schema
-  **declares**: a resource author marks a column `pii_attribute(:ssn, ..., vault: :pii_ssn)` and
-  every read resolves it through the vault. That machinery has no opinion about a column NOBODY
-  declared — a tenant's freeform `notes` field that happens to contain an operator's leaked AWS
-  key, or an app config value copied into a support ticket body. Those bytes carry no vault
-  token, no `Ash.ForbiddenField`, nothing `PiiResolution` can key on. They are attacker/tenant
-  **free text** that merely happens to be secret-SHAPED, so the only mechanism that can catch
-  them is a pattern scan over the rendered content itself — the "distinct lane" this item is.
-
-  ## Where it runs (the ingress chokepoint, not a second policy seam)
-
-  Exactly `Samen.AI.Agent.Ingress`'s two call sites (T182, ADR-047 §4.3a): `render_scalar/2`
-  (values) and `render_key/1` (model-emitted argument names) in `Samen.AI.Agent.ToolResult` — the
-  ONE site that turns a governed action's outcome into the binaries that enter `:history`. No new
-  dispatch point, no `Samen.AI.Agent.Hook` chain consumer (the same reasoning `Ingress`'s
-  moduledoc gives: `:after_tool_execution` is optional, host-configured, narrowing-only, and
-  content-blind by design — hosting a redaction pass there would make a security guarantee
-  opt-in). Two policy seams in one loop is exactly the failure the T181→T182→T183→T184 ordering
-  exists to prevent; this is a THIRD content transform inside the one existing render chokepoint,
-  not a fourth seam.
-
-  `redact/1` runs BEFORE `Ingress.sanitize/1` in both call sites: on the untouched raw binary, so
-  a control/bidi character `Ingress` would later collapse to its own marker cannot first split a
-  `label = value` adjacency the generic fallback pattern (below) depends on. `Ingress.sanitize/1`
-  then mops up whatever control/instruction content remains in the (now possibly redacted) text.
-  Running the passes in the other order would let ingress noise silently defeat the labeled
-  fallback without ever touching a KNOWN vendor-prefixed secret (those match on contiguous
-  printable characters `Ingress` never touches either way) — see RESIDUAL below for the honest
-  boundary of what this still cannot see.
-
-  ## What it catches
-
-  Two ordered classes, both many-to-one onto the SAME fixed marker:
-
-    1. **Known vendor-shaped prefixes** — AWS access/session key ids, GitHub tokens (classic and
-       fine-grained), Slack tokens, payment-processor-style live/restricted secret keys, npm tokens,
-       Google API keys, PEM
-       private-key headers, JWTs (three base64url segments), `Authorization: Bearer` values, and
-       connection-string schemes (`postgres(ql)?/mysql/mongodb(+srv)?/redis/amqp`) carrying an
-       embedded `user:pass@host` credential.
-    2. **The fail-closed generic fallback** — an `api_key=`/`token=`/`secret=`/`password=`-shaped
-       label assigned to a non-trivial value, regardless of whether the value matches any known
-       vendor format. This is the "unrecognized-but-secret-shaped string is redacted, not passed
-       through" floor: a secret with no known vendor signature is still caught because it is
-       still *labeled* as one in the tool output.
-
-  Neither class fires on ordinary business data of the same rough shape — a UUID, a plain
-  sentence, a numeric id — because both require either a vendor's distinctive character prefix or
-  an explicit secret-shaped label; nothing here is a generic high-entropy-string heuristic (that
-  would over-redact every record id the loop needs to keep referencing).
-
-  ## Not reversible, and provably so
-
-  Every matched span of every class collapses to the SAME fixed marker (`marker/0`), so `redact/1`
-  is many-to-one exactly like `Ingress.sanitize/1`: two DIFFERENT secrets redact to byte-identical
-  output, which is a collision, and a function with a collision has no inverse. It is also
-  idempotent (the marker itself matches no vendor pattern and satisfies no labeled-secret shape),
-  so a second pass changes nothing.
-
-  ## `pii_*` masking is untouched
-
-  This module never calls `Samen.Api.PiiResolution`, never reads `Samen.Pii.Info`, and is not
-  invoked from `render_field/2`, `render_records/4`, or anywhere on the vault-resolution path —
-  those are byte-unchanged by this item. The two lanes compose (a vault-routed field still masks
-  to `••••` before it would ever reach `redact/1`) but neither can substitute for the other: a
-  `pii_*` field with no declared secret shape still vault-masks; a secret-shaped string with no
-  `pii_*` declaration still redacts here.
-
-  ## Known residual (documented, not silently accepted)
-
-  **Label/value adjacency noise — the NON-LANGUAGE class is CLOSED; four fragments remain STATED
-  LIMITS (T14, UXD-14).** The generic labeled fallback used to require STRICT
-  label/separator/value adjacency in the raw string, so an attacker who interleaved a comment span
-  or zero-width/bidi characters between an unrecognized secret's label and its value (e.g.
-  `token = /* leaked */ <value>`) could defeat pattern (2) — and `redact/1` runs before
-  `Ingress.sanitize/1` would have collapsed that noise, precisely so it does not ALSO break
-  vendor-prefix matching (which does not depend on adjacency to a label at all).
-
-  The gap is no longer an enumerated vocabulary of "noise" characters. An enumeration is exactly
-  what the next unlisted code point walks around: attempt 1 of this item enumerated twelve code
-  points plus self-terminating comment spans and was then defeated by NBSP (U+00A0), the
-  ideographic space (U+3000), an unterminated `/*`, an unterminated `<!--`, a backslash-newline
-  continuation, and a comment body crossing a newline. The rule is now the COMPLEMENT of language,
-  applied on BOTH sides of the separator: the gap is any run of characters that are **neither
-  Unicode letters (`\p{L}`) nor Unicode numbers (`\p{N}`)**. That single rule covers every space
-  variant (NBSP, ideographic, em, thin, narrow-nbsp, Ogham), every format/zero-width/bidi code
-  point including ones Unicode has not assigned yet, every combining mark, every punctuation run,
-  and a backslash-newline continuation — none of which is prose, so a sentence containing a long
-  token still cannot be bridged. Applying it BEFORE the separator too is what finally redacts
-  `{"api_key": "<value>"}`, the JSON object-key shape a tool result most often has, which no
-  earlier version of this lane caught. A second, additive pattern bridges a recognized
-  comment/annotation opener (`/*`, `<!--`, `<![CDATA[`, `//`, `#`, `--`) plus up to 200 following
-  characters of ANY kind, so a comment defeats nothing whether or not it ever closes and whether or
-  not its body crosses a newline. A KNOWN vendor-shaped secret is unaffected either way, because
-  its signature is internal to the token, not a separate label.
-
-  **The gaps are UNBOUNDED, and that is a correction.** Attempt 2 of this item capped both gaps at
-  4096 characters to keep backtracking bounded, and the cap SUBTRACTED coverage the lane already
-  had: the pre-T14 pattern spelled both gaps `\s*`, unbounded, so `password=<4097 spaces><value>`
-  redacted before this item and stopped redacting under the cap — a labeled non-vendor secret
-  leaking in cleartext for the price of pressing the space bar, which is the exact UXD-14 harm.
-  Backtracking is now bounded STRUCTURALLY instead, at no cost in coverage: the label-to-separator
-  gap is possessive over a class that excludes `:` and `=`, so it has exactly one way to match and
-  never re-tries at a later separator, and the two gaps therefore no longer multiply. The result is
-  both safer and faster — a 64KB colon flood cost 270ms under attempt 2's caps and costs 1.7ms
-  without them. `secrets_test.exs`'s two "REGRESSION GUARD" tests fail if a length cap is ever
-  re-introduced on either adjacent gap.
-
-  **STATED LIMITS — four fragments this does NOT close.** Each is pinned by a test in
-  `secrets_test.exs`'s "T14/UXD-14 STATED LIMIT" describe block, so deleting a disclosure here
-  turns a test red rather than quietly widening the claim. **None of the four is a regression: every
-  one of them was equally uncaught by the lane before this item.**
-
-    1. **Anything that is a letter or a number.** The gap ends at the first `\p{L}`/`\p{N}`, so
-       words between the separator and the value that no recognized comment opener introduces are
-       not bridged — `auth_token = leaked <value>` passes through. Neither is a SINGLE letter or
-       number of any script: `auth_token=<U+03A9><value>`, `<U+2160>` (a Roman numeral, `\p{Nl}`)
-       and `<U+0660>` (an Arabic-Indic digit) each block the bridge on their own. Unrecognized
-       comment syntaxes (`;`, `%`, `REM`, an HTML tag like `<b>x</b>`) are letters under this rule
-       and belong here too. Bridging arbitrary letters is indistinguishable from the false positive
-       this module refuses to pay for.
-    2. **Noise INSIDE the value.** Splitting the value itself below the 12-character floor
-       (`api_key=abcdefgh<ZWSP>ijklmnop`) still evades: a value class that tolerated embedded noise
-       would tolerate embedded prose, which is fragment 1's false positive by another route.
-    3. **More than 4096 non-language characters BEFORE a recognized comment opener.** The bound is
-       on the BRIDGED pattern only — the one pattern whose gap multiplies by a second quantifier
-       (fragment 4's 200-character budget). The adjacent pattern's gaps carry no bound at all.
-    4. **More than 200 characters between a recognized comment opener and the value.**
-
-  **The price, measured rather than estimated.** This rule is fail-closed and over-redacts in two
-  named ways, both pinned by tests: prose that FOLLOWS a recognized opener can be redacted
-  (`auth_token = /* set by the administrator later`, and the real-world shape
-  `api_key: # see https://docs.example.com/getting-started`), because a value inside an unterminated
-  comment is still a leaked value; and a label with an EMPTY value followed only by punctuation
-  redacts the next 12-character token (`password:\n  - first-item-name`, and a comment divider
-  under an empty key). Over 52 ordinary non-secret strings measured against the pre-T14 lane,
-  **2 redact here that did not redact before this item** (both of them instances of the two costs
-  just named, both now pinned at `secrets_test.exs:351` and `:358`), and 4 more redact at this
-  commit AND at `c41e169` — `pwd` in
-  ordinary shell output, an `.env.example` placeholder, a commented-out placeholder, and
-  `api_key: System.get_env(...)` in Elixir source — which are the T184-era cost of the label
-  vocabulary, not this item's. A false positive costs a reader one visible marker; a false negative
-  here is a real credential leak.
-
-  **Unlisted-label high-entropy blob — STATED LIMIT, not closed.** The fallback's label vocabulary
-  (`@labeled_pattern` below) is a closed, bounded, reviewed list, deliberately not a generic
-  high-entropy-string heuristic (see "What it catches" above). A value under a label OUTSIDE that
-  list (e.g. `backup_blob=<base64 blob>`) is not redacted, by design: an entropy heuristic broad
-  enough to catch an arbitrary-labeled blob would also flag ordinary record ids, hashes, and other
-  high-entropy-but-non-secret business data the loop needs to keep referencing verbatim — the same
-  false-positive cost this module already refuses to pay for the listed labels. Closing this needs
-  either a deliberately reviewed, still-bounded label-vocabulary expansion or a genuinely new
-  detector class, never a widening of THIS regex into free-form entropy scanning. Pinned by
-  `secrets_test.exs`'s "DOCUMENTED LIMIT" test so this stays a fact, not just a sentence.
-  """
+  @moduledoc false
+  # Pattern-based secrets-redaction lane at the tool-result INGRESS chokepoint (T184; ADR-047
+  # §4.3b, PROPOSED) — **distinct from the declared-field `pii_*` vault-class taxonomy**.
+  #
+  # ## Why a second lane, not a wider `pii_*`
+  #
+  # `pii_*` (`Samen.Pii.Info`, the vault, `PiiResolution.resolve/4`) governs content the schema
+  # **declares**: a resource author marks a column `pii_attribute(:ssn, ..., vault: :pii_ssn)` and
+  # every read resolves it through the vault. That machinery has no opinion about a column NOBODY
+  # declared — a tenant's freeform `notes` field that happens to contain an operator's leaked AWS
+  # key, or an app config value copied into a support ticket body. Those bytes carry no vault
+  # token, no `Ash.ForbiddenField`, nothing `PiiResolution` can key on. They are attacker/tenant
+  # **free text** that merely happens to be secret-SHAPED, so the only mechanism that can catch
+  # them is a pattern scan over the rendered content itself — the "distinct lane" this item is.
+  #
+  # ## Where it runs (the ingress chokepoint, not a second policy seam)
+  #
+  # Exactly `Samen.AI.Agent.Ingress`'s two call sites (T182, ADR-047 §4.3a): `render_scalar/2`
+  # (values) and `render_key/1` (model-emitted argument names) in `Samen.AI.Agent.ToolResult` — the
+  # ONE site that turns a governed action's outcome into the binaries that enter `:history`. No new
+  # dispatch point, no `Samen.AI.Agent.Hook` chain consumer (the same reasoning `Ingress`'s
+  # moduledoc gives: `:after_tool_execution` is optional, host-configured, narrowing-only, and
+  # content-blind by design — hosting a redaction pass there would make a security guarantee
+  # opt-in). Two policy seams in one loop is exactly the failure the T181→T182→T183→T184 ordering
+  # exists to prevent; this is a THIRD content transform inside the one existing render chokepoint,
+  # not a fourth seam.
+  #
+  # `redact/1` runs BEFORE `Ingress.sanitize/1` in both call sites: on the untouched raw binary, so
+  # a control/bidi character `Ingress` would later collapse to its own marker cannot first split a
+  # `label = value` adjacency the generic fallback pattern (below) depends on. `Ingress.sanitize/1`
+  # then mops up whatever control/instruction content remains in the (now possibly redacted) text.
+  # Running the passes in the other order would let ingress noise silently defeat the labeled
+  # fallback without ever touching a KNOWN vendor-prefixed secret (those match on contiguous
+  # printable characters `Ingress` never touches either way) — see RESIDUAL below for the honest
+  # boundary of what this still cannot see.
+  #
+  # ## What it catches
+  #
+  # Two ordered classes, both many-to-one onto the SAME fixed marker:
+  #
+  #   1. **Known vendor-shaped prefixes** — AWS access/session key ids, GitHub tokens (classic and
+  #      fine-grained), Slack tokens, payment-processor-style live/restricted secret keys, npm tokens,
+  #      Google API keys, PEM
+  #      private-key headers, JWTs (three base64url segments), `Authorization: Bearer` values, and
+  #      connection-string schemes (`postgres(ql)?/mysql/mongodb(+srv)?/redis/amqp`) carrying an
+  #      embedded `user:pass@host` credential.
+  #   2. **The fail-closed generic fallback** — an `api_key=`/`token=`/`secret=`/`password=`-shaped
+  #      label assigned to a non-trivial value, regardless of whether the value matches any known
+  #      vendor format. This is the "unrecognized-but-secret-shaped string is redacted, not passed
+  #      through" floor: a secret with no known vendor signature is still caught because it is
+  #      still *labeled* as one in the tool output.
+  #
+  # Neither class fires on ordinary business data of the same rough shape — a UUID, a plain
+  # sentence, a numeric id — because both require either a vendor's distinctive character prefix or
+  # an explicit secret-shaped label; nothing here is a generic high-entropy-string heuristic (that
+  # would over-redact every record id the loop needs to keep referencing).
+  #
+  # ## Not reversible, and provably so
+  #
+  # Every matched span of every class collapses to the SAME fixed marker (`marker/0`), so `redact/1`
+  # is many-to-one exactly like `Ingress.sanitize/1`: two DIFFERENT secrets redact to byte-identical
+  # output, which is a collision, and a function with a collision has no inverse. It is also
+  # idempotent (the marker itself matches no vendor pattern and satisfies no labeled-secret shape),
+  # so a second pass changes nothing.
+  #
+  # ## `pii_*` masking is untouched
+  #
+  # This module never calls `Samen.Api.PiiResolution`, never reads `Samen.Pii.Info`, and is not
+  # invoked from `render_field/2`, `render_records/4`, or anywhere on the vault-resolution path —
+  # those are byte-unchanged by this item. The two lanes compose (a vault-routed field still masks
+  # to `••••` before it would ever reach `redact/1`) but neither can substitute for the other: a
+  # `pii_*` field with no declared secret shape still vault-masks; a secret-shaped string with no
+  # `pii_*` declaration still redacts here.
+  #
+  # ## Known residual (documented, not silently accepted)
+  #
+  # **Label/value adjacency noise — the NON-LANGUAGE class is CLOSED; four fragments remain STATED
+  # LIMITS (T14, UXD-14).** The generic labeled fallback used to require STRICT
+  # label/separator/value adjacency in the raw string, so an attacker who interleaved a comment span
+  # or zero-width/bidi characters between an unrecognized secret's label and its value (e.g.
+  # `token = /* leaked */ <value>`) could defeat pattern (2) — and `redact/1` runs before
+  # `Ingress.sanitize/1` would have collapsed that noise, precisely so it does not ALSO break
+  # vendor-prefix matching (which does not depend on adjacency to a label at all).
+  #
+  # The gap is no longer an enumerated vocabulary of "noise" characters. An enumeration is exactly
+  # what the next unlisted code point walks around: attempt 1 of this item enumerated twelve code
+  # points plus self-terminating comment spans and was then defeated by NBSP (U+00A0), the
+  # ideographic space (U+3000), an unterminated `/*`, an unterminated `<!--`, a backslash-newline
+  # continuation, and a comment body crossing a newline. The rule is now the COMPLEMENT of language,
+  # applied on BOTH sides of the separator: the gap is any run of characters that are **neither
+  # Unicode letters (`\p{L}`) nor Unicode numbers (`\p{N}`)**. That single rule covers every space
+  # variant (NBSP, ideographic, em, thin, narrow-nbsp, Ogham), every format/zero-width/bidi code
+  # point including ones Unicode has not assigned yet, every combining mark, every punctuation run,
+  # and a backslash-newline continuation — none of which is prose, so a sentence containing a long
+  # token still cannot be bridged. Applying it BEFORE the separator too is what finally redacts
+  # `{"api_key": "<value>"}`, the JSON object-key shape a tool result most often has, which no
+  # earlier version of this lane caught. A second, additive pattern bridges a recognized
+  # comment/annotation opener (`/*`, `<!--`, `<![CDATA[`, `//`, `#`, `--`) plus up to 200 following
+  # characters of ANY kind, so a comment defeats nothing whether or not it ever closes and whether or
+  # not its body crosses a newline. A KNOWN vendor-shaped secret is unaffected either way, because
+  # its signature is internal to the token, not a separate label.
+  #
+  # **The gaps are UNBOUNDED, and that is a correction.** Attempt 2 of this item capped both gaps at
+  # 4096 characters to keep backtracking bounded, and the cap SUBTRACTED coverage the lane already
+  # had: the pre-T14 pattern spelled both gaps `\s*`, unbounded, so `password=<4097 spaces><value>`
+  # redacted before this item and stopped redacting under the cap — a labeled non-vendor secret
+  # leaking in cleartext for the price of pressing the space bar, which is the exact UXD-14 harm.
+  # Backtracking is now bounded STRUCTURALLY instead, at no cost in coverage: the label-to-separator
+  # gap is possessive over a class that excludes `:` and `=`, so it has exactly one way to match and
+  # never re-tries at a later separator, and the two gaps therefore no longer multiply. The result is
+  # both safer and faster — a 64KB colon flood cost 270ms under attempt 2's caps and costs 1.7ms
+  # without them. `secrets_test.exs`'s two "REGRESSION GUARD" tests fail if a length cap is ever
+  # re-introduced on either adjacent gap.
+  #
+  # **STATED LIMITS — four fragments this does NOT close.** Each is pinned by a test in
+  # `secrets_test.exs`'s "T14/UXD-14 STATED LIMIT" describe block, so deleting a disclosure here
+  # turns a test red rather than quietly widening the claim. **None of the four is a regression: every
+  # one of them was equally uncaught by the lane before this item.**
+  #
+  #   1. **Anything that is a letter or a number.** The gap ends at the first `\p{L}`/`\p{N}`, so
+  #      words between the separator and the value that no recognized comment opener introduces are
+  #      not bridged — `auth_token = leaked <value>` passes through. Neither is a SINGLE letter or
+  #      number of any script: `auth_token=<U+03A9><value>`, `<U+2160>` (a Roman numeral, `\p{Nl}`)
+  #      and `<U+0660>` (an Arabic-Indic digit) each block the bridge on their own. Unrecognized
+  #      comment syntaxes (`;`, `%`, `REM`, an HTML tag like `<b>x</b>`) are letters under this rule
+  #      and belong here too. Bridging arbitrary letters is indistinguishable from the false positive
+  #      this module refuses to pay for.
+  #   2. **Noise INSIDE the value.** Splitting the value itself below the 12-character floor
+  #      (`api_key=abcdefgh<ZWSP>ijklmnop`) still evades: a value class that tolerated embedded noise
+  #      would tolerate embedded prose, which is fragment 1's false positive by another route.
+  #   3. **More than 4096 non-language characters BEFORE a recognized comment opener.** The bound is
+  #      on the BRIDGED pattern only — the one pattern whose gap multiplies by a second quantifier
+  #      (fragment 4's 200-character budget). The adjacent pattern's gaps carry no bound at all.
+  #   4. **More than 200 characters between a recognized comment opener and the value.**
+  #
+  # **The price, measured rather than estimated.** This rule is fail-closed and over-redacts in two
+  # named ways, both pinned by tests: prose that FOLLOWS a recognized opener can be redacted
+  # (`auth_token = /* set by the administrator later`, and the real-world shape
+  # `api_key: # see https://docs.example.com/getting-started`), because a value inside an unterminated
+  # comment is still a leaked value; and a label with an EMPTY value followed only by punctuation
+  # redacts the next 12-character token (`password:\n  - first-item-name`, and a comment divider
+  # under an empty key). Over 52 ordinary non-secret strings measured against the pre-T14 lane,
+  # **2 redact here that did not redact before this item** (both of them instances of the two costs
+  # just named, both now pinned at `secrets_test.exs:351` and `:358`), and 4 more redact at this
+  # commit AND at `c41e169` — `pwd` in
+  # ordinary shell output, an `.env.example` placeholder, a commented-out placeholder, and
+  # `api_key: System.get_env(...)` in Elixir source — which are the T184-era cost of the label
+  # vocabulary, not this item's. A false positive costs a reader one visible marker; a false negative
+  # here is a real credential leak.
+  #
+  # **Unlisted-label high-entropy blob — STATED LIMIT, not closed.** The fallback's label vocabulary
+  # (`@labeled_pattern` below) is a closed, bounded, reviewed list, deliberately not a generic
+  # high-entropy-string heuristic (see "What it catches" above). A value under a label OUTSIDE that
+  # list (e.g. `backup_blob=<base64 blob>`) is not redacted, by design: an entropy heuristic broad
+  # enough to catch an arbitrary-labeled blob would also flag ordinary record ids, hashes, and other
+  # high-entropy-but-non-secret business data the loop needs to keep referencing verbatim — the same
+  # false-positive cost this module already refuses to pay for the listed labels. Closing this needs
+  # either a deliberately reviewed, still-bounded label-vocabulary expansion or a genuinely new
+  # detector class, never a widening of THIS regex into free-form entropy scanning. Pinned by
+  # `secrets_test.exs`'s "DOCUMENTED LIMIT" test so this stays a fact, not just a sentence.
 
   # One marker for EVERY redacted span of EVERY class — the same discipline as
   # `Samen.AI.Agent.Ingress.marker/0`: sharing it makes the transform many-to-one, therefore not

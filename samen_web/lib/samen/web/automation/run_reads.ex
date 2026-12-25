@@ -1,20 +1,19 @@
 defmodule Samen.Web.Automation.RunReads do
-  @moduledoc """
-  What the run pages read (ADR-061 §6): the runs of the organisation, one run with its history, and the decisions that wait for
-  the person who asks. Every read is that person's own (`scope:`).
-
-  ## A run is seen with its workflow
-
-  A run is listed, and shown, only to somebody who can read its workflow: the list asks the database for the workflow under the
-  same scope, so a run of another organisation's workflow or of one that was deleted is not there. One run answers
-  `{:error, :not_found}` then, as for an id that does not exist.
-
-  ## Protected fields
-
-  A decision's note is a vault field. It leaves this module only through `Samen.Api.PiiResolution`: clear for the organisation,
-  `••••` on the operator plane. The record of a run is a card of `Samen.Web.ObjectRef`, and a person's name is read by
-  the Identity resource, both by the same rule. A webhook's address is never here: a pinned definition holds its host.
-  """
+  @moduledoc false
+  # What the run pages read (ADR-061 §6): the runs of the organisation, one run with its history, and the decisions that wait for
+  # the person who asks. Every read is that person's own (`scope:`).
+  #
+  # ## A run is seen with its workflow
+  #
+  # A run is listed, and shown, only to somebody who can read its workflow: the list asks the database for the workflow under the
+  # same scope, so a run of another organisation's workflow or of one that was deleted is not there. One run answers
+  # `{:error, :not_found}` then, as for an id that does not exist.
+  #
+  # ## Protected fields
+  #
+  # A decision's note is a vault field. It leaves this module only through `Samen.Api.PiiResolution`: clear for the organisation,
+  # `••••` on the operator plane. The record of a run is a card of `Samen.Web.ObjectRef`, and a person's name is read by
+  # the Identity resource, both by the same rule. A webhook's address is never here: a pinned definition holds its host.
 
   require Ash.Expr
   require Ash.Query

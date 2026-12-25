@@ -20,8 +20,8 @@ defmodule Samen.Gen.ProbeAbbrev do
   ## The guarantee
 
   `app_identity/4` derives a `{module, prefix, abbrev}` (plus an optional second
-  `resource_abbrev`) whose **entire** derived reserved set — billing + aggregate + the
-  authored resource + the web `Primitives`/`Operator` families — is checked against the
+  `resource_abbrev`) whose **entire** derived reserved set — aggregate + the
+  authored resource — is checked against the
   loaded registry (`Samen.AbbrevRegistry.load/0`, the flattened global collision oracle)
   **and** is internally distinct, and it advances deterministically to the next candidate on
   any collision. Because the whole family (both prefix letters included) is searched — not a
@@ -157,8 +157,7 @@ defmodule Samen.Gen.ProbeAbbrev do
       used before: `"Genflag" <> "KB"`).
     * `shape_opts` — the `build_spec/1` options that determine the derived family
       SHAPE (`:web`, `:api`, `:modules`, `:deploy`, `:port`, `:target`) — everything EXCEPT
-      `:module`/`:prefix`/`:abbrev`, which this function supplies. `web: true` is what pulls
-      in the Primitives/Operator families.
+      `:module`/`:prefix`/`:abbrev`, which this function supplies.
     * `registry` — the collision oracle, a `%{abbrev => owner}` map
       (`Samen.AbbrevRegistry.load/0`).
     * `seed` — an integer (a `System.unique_integer([:positive])`) that seeds the search
@@ -189,7 +188,7 @@ defmodule Samen.Gen.ProbeAbbrev do
 
     registry_keys = MapSet.new(Map.keys(registry) ++ Samen.Abbrev.Framework.closed())
 
-    # 1. A prefix whose derived family (billing + aggregate + primitives + operator) is
+    # 1. A prefix whose derived family (the aggregate) is
     #    registry-clear AND internally distinct. Searched over the WHOLE 2-letter space
     #    starting at the seed, so no fixed-`j*` assumption survives.
     {prefix, family} = clear_prefix(base, shape_opts, registry_keys, seed)

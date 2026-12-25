@@ -1,12 +1,11 @@
 defmodule Samen.Context.Alias do
-  @moduledoc """
-  A single `alias_resource Kernel, as: Name` entry (T3.10).
-
-  `resource` is the kernel resource being re-identified; `as` is the vertical's
-  ubiquitous-language name for it. This is a NAME mapping only — it deliberately
-  does not carry a second Ash resource, so the kernel's policies/vault/audit
-  cannot be widened or bypassed by the rename.
-  """
+  @moduledoc false
+  # A single `alias_resource Kernel, as: Name` entry (T3.10).
+  #
+  # `resource` is the kernel resource being re-identified; `as` is the vertical's
+  # ubiquitous-language name for it. This is a NAME mapping only — it deliberately
+  # does not carry a second Ash resource, so the kernel's policies/vault/audit
+  # cannot be widened or bypassed by the rename.
   defstruct [:resource, :as, __spark_metadata__: nil]
 
   @type t :: %__MODULE__{resource: module(), as: module()}
@@ -26,11 +25,10 @@ defmodule Samen.Context.Calculation do
 end
 
 defmodule Samen.Context.Reshape do
-  @moduledoc """
-  A `reshape Kernel do … end` block (T3.10): a set of derived calculations against
-  ONE kernel resource. `calculations` is the list of `Samen.Context.Calculation`
-  entries declared inside the block.
-  """
+  @moduledoc false
+  # A `reshape Kernel do … end` block (T3.10): a set of derived calculations against
+  # ONE kernel resource. `calculations` is the list of `Samen.Context.Calculation`
+  # entries declared inside the block.
   defstruct resource: nil, calculations: [], __spark_metadata__: nil
 
   @type t :: %__MODULE__{resource: module(), calculations: [Samen.Context.Calculation.t()]}

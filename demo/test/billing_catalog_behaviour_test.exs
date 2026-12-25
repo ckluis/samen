@@ -11,7 +11,7 @@ defmodule Demo.BillingCatalogBehaviourTest do
 
   require Ash.Query
 
-  alias Demo.BillingScope.{Customer, Entitlement, Invoice, Payment, Plan, Price, Subscription, SubscriptionEvent, Usage, UsageEvent}
+  alias Samen.Scopes.Billing.{Customer, Entitlement, Invoice, Payment, Plan, Price, Subscription, SubscriptionEvent, Usage, UsageEvent}
   alias Samen.AI.Catalog
   alias Samen.Billing.{Meter, Quota, UsageTally}
 

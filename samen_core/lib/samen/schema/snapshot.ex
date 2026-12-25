@@ -1,11 +1,10 @@
 defmodule Samen.Schema.Snapshot do
-  @moduledoc """
-  The committed expected shape of a component's tables at one version: `priv/samen/schema/v<NN>.json` for the `samen`
-  component, `priv/samen/schema/<component>/v<NN>.json` for another, a
-  `Samen.Schema.Introspect` snapshot taken from an empty database after the step ran (ADR-055). Adoption compares a
-  database's existing tables against it (`Samen.Schema.Adopt`); `Samen.Schema.V01Test` proves the file equals what
-  the step builds, and `SAMEN_UPDATE_GOLDEN=1` rewrites it (a RELEASED step's file is never rewritten: the step is frozen).
-  """
+  @moduledoc false
+  # The committed expected shape of a component's tables at one version: `priv/samen/schema/v<NN>.json` for the `samen`
+  # component, `priv/samen/schema/<component>/v<NN>.json` for another, a
+  # `Samen.Schema.Introspect` snapshot taken from an empty database after the step ran (ADR-055). Adoption compares a
+  # database's existing tables against it (`Samen.Schema.Adopt`); `Samen.Schema.V01Test` proves the file equals what
+  # the step builds, and `SAMEN_UPDATE_GOLDEN=1` rewrites it (a RELEASED step's file is never rewritten: the step is frozen).
 
   @doc "The path of the snapshot file of `component` at `version`."
   @spec path(pos_integer(), String.t()) :: String.t()

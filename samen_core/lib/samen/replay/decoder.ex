@@ -1,27 +1,26 @@
 defmodule Samen.Replay.Decoder do
-  @moduledoc """
-  Decode stored replay frames back into the capture vocabulary (ADR-052 §2.3) — the inverse of
-  `Samen.Replay.FrameSchema.encode/1`, written for STORED, therefore untrusted, data.
-
-  ## Decode safety
-
-    * A frame is decoded only if it passes `Samen.Replay.FrameSchema.validate/1` again — the
-      same declaration the store checked at persist time. A row that fails it (written by a
-      future or past schema, or tampered with) becomes ONE `:invalid` frame; nothing in it is
-      decoded.
-    * No stored string ever becomes a NEW atom. Module names, attribute names, map keys and
-      `$atom` values go through `existing_atom/1` (`String.to_existing_atom/1` under a rescue);
-      an unknown one becomes `Samen.Replay.Placeholder` `:code_changed` (a value) or is dropped
-      (a key) — never a crash.
-    * A bare string inside a tree (the validator refuses one, so this is defence in depth)
-      decodes to a `:redacted` placeholder: no stored free string reaches a template.
-    * Closed-set fields (`$redacted.kind`, `$dropped.kind`, `$count.kind`, `$dt.type`) are
-      matched against their declared sets as STRINGS.
-
-  The output is the capture vocabulary (`Ref`, `Record`, `Redacted`, `Dropped`, `Kept`, `Id`,
-  `Count`, `Shape`) plus plain terms; `Samen.Replay.Resolver` turns it into render terms on
-  the viewer's plane.
-  """
+  @moduledoc false
+  # Decode stored replay frames back into the capture vocabulary (ADR-052 §2.3) — the inverse of
+  # `Samen.Replay.FrameSchema.encode/1`, written for STORED, therefore untrusted, data.
+  #
+  # ## Decode safety
+  #
+  #   * A frame is decoded only if it passes `Samen.Replay.FrameSchema.validate/1` again — the
+  #     same declaration the store checked at persist time. A row that fails it (written by a
+  #     future or past schema, or tampered with) becomes ONE `:invalid` frame; nothing in it is
+  #     decoded.
+  #   * No stored string ever becomes a NEW atom. Module names, attribute names, map keys and
+  #     `$atom` values go through `existing_atom/1` (`String.to_existing_atom/1` under a rescue);
+  #     an unknown one becomes `Samen.Replay.Placeholder` `:code_changed` (a value) or is dropped
+  #     (a key) — never a crash.
+  #   * A bare string inside a tree (the validator refuses one, so this is defence in depth)
+  #     decodes to a `:redacted` placeholder: no stored free string reaches a template.
+  #   * Closed-set fields (`$redacted.kind`, `$dropped.kind`, `$count.kind`, `$dt.type`) are
+  #     matched against their declared sets as STRINGS.
+  #
+  # The output is the capture vocabulary (`Ref`, `Record`, `Redacted`, `Dropped`, `Kept`, `Id`,
+  # `Count`, `Shape`) plus plain terms; `Samen.Replay.Resolver` turns it into render terms on
+  # the viewer's plane.
 
   alias Samen.Replay.{Count, Dropped, FrameSchema, Id, Kept, Placeholder, Record, Redacted, Ref}
   alias Samen.Replay.Shape

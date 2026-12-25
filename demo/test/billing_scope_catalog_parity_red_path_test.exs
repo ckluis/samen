@@ -1,4 +1,4 @@
-defmodule Demo.BillingScopeCatalogParityRedPathTest do
+defmodule Samen.Scopes.BillingCatalogParityRedPathTest do
   @moduledoc """
   Anti-tautology probe for the Billing scope catalog-parity guarantee (T3.3;
   scope-authoring guide §9 "Catalog-parity red path").

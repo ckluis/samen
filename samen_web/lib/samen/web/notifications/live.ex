@@ -1,10 +1,9 @@
 defmodule Samen.Web.Notifications.Live do
-  @moduledoc """
-  Shared notifications LiveView helpers: mount assignment (re-exported from
-  `Samen.Web.Live`) and the notifications sidebar — the inherited `module_nav` with the
-  Inbox group's `nav_item` badge FED (`notifications_unread`, AC-G2-7). Host-agnostic:
-  title/glyph come from `mount.labels` with neutral defaults (ADR-009).
-  """
+  @moduledoc false
+  # Shared notifications LiveView helpers: mount assignment (re-exported from
+  # `Samen.Web.Live`) and the notifications sidebar — the inherited `module_nav` with the
+  # Inbox group's `nav_item` badge FED (`notifications_unread`, AC-G2-7). Host-agnostic:
+  # title/glyph come from `mount.labels` with neutral defaults (ADR-009).
   use Phoenix.Component
 
   import Samen.UI

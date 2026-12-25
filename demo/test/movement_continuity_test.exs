@@ -14,7 +14,7 @@ defmodule Demo.MovementContinuityTest do
   import Ecto.Query
   require Ash.Query
 
-  alias Demo.BillingScope.{Customer, Plan, Price, Subscription, SubscriptionEvent}
+  alias Samen.Scopes.Billing.{Customer, Plan, Price, Subscription, SubscriptionEvent}
   alias Samen.Scopes.Identity.Org
   alias Mix.Tasks.Samen.Verify.MovementContinuity, as: Task
   alias Samen.Billing.{MovementContinuity, SubscriptionMovement}

@@ -1,8 +1,7 @@
 defmodule Samen.Kms.Move.Command do
-  @moduledoc """
-  The words of `mix samen.kms.import` and `mix samen.kms.export` (`Samen.Kms.Import`, `Samen.Kms.Export`), and their exit codes: 0 when
-  it did what it was asked, 1 when nothing was changed.
-  """
+  @moduledoc false
+  # The words of `mix samen.kms.import` and `mix samen.kms.export` (`Samen.Kms.Import`, `Samen.Kms.Export`), and their exit codes: 0 when
+  # it did what it was asked, 1 when nothing was changed.
 
   alias Samen.Kms
   alias Samen.Kms.{Binding, Export, FileBacked, Import, Move, Reconcile}

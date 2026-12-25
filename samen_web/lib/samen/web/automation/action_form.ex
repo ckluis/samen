@@ -1,21 +1,20 @@
 defmodule Samen.Web.Automation.ActionForm do
-  @moduledoc """
-  The workflow editor's form for one action (ADR-039 §5.2): which settings each action kind has, how the form's text
-  becomes the stored configuration, and how a stored action is shown and changed.
-
-  The form checks nothing itself. A number that is no number, or a line that is no `name=value`, goes to the kernel as it
-  was typed, and the action's own `validate/2` refuses it there. Only the settings of the chosen kind are stored, whatever
-  else is posted.
-
-  A stored action is edited without loss: `shown/1` gives what its form shows, and `merge/2` changes only the settings whose
-  text is another one. Settings this form has no field for are kept.
-
-  The address of a webhook and the settings of a kind the app registered itself can hold a credential, so a stored one is
-  never shown again: its field is empty, and an empty field keeps it (`hidden?/1`, `kept/1`).
-
-  A kind the app registered itself (`config :samen_core, Samen.Automation.Action, extra:`) takes its settings as
-  `name=value` lines, each value as text.
-  """
+  @moduledoc false
+  # The workflow editor's form for one action (ADR-039 §5.2): which settings each action kind has, how the form's text
+  # becomes the stored configuration, and how a stored action is shown and changed.
+  #
+  # The form checks nothing itself. A number that is no number, or a line that is no `name=value`, goes to the kernel as it
+  # was typed, and the action's own `validate/2` refuses it there. Only the settings of the chosen kind are stored, whatever
+  # else is posted.
+  #
+  # A stored action is edited without loss: `shown/1` gives what its form shows, and `merge/2` changes only the settings whose
+  # text is another one. Settings this form has no field for are kept.
+  #
+  # The address of a webhook and the settings of a kind the app registered itself can hold a credential, so a stored one is
+  # never shown again: its field is empty, and an empty field keeps it (`hidden?/1`, `kept/1`).
+  #
+  # A kind the app registered itself (`config :samen_core, Samen.Automation.Action, extra:`) takes its settings as
+  # `name=value` lines, each value as text.
 
   @type field :: %{
           name: String.t(),

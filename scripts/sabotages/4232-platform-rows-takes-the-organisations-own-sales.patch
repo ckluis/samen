@@ -1,0 +1,18 @@
+# SABOTAGE: A subscription of the organisation's own customer counts as the app's sale
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_rows_test.exs
+# MUST_FAIL: RED: what an organisation sells its own customers stays; CONTROL: named with a plan of the operator, it moves
+diff --git a/samen_core/lib/samen/billing/platform_rows.ex b/samen_core/lib/samen/billing/platform_rows.ex
+index 72fee7aa..9966826f 100644
+--- a/samen_core/lib/samen/billing/platform_rows.ex
++++ b/samen_core/lib/samen/billing/platform_rows.ex
+@@ -106,7 +106,6 @@ defmodule Samen.Billing.PlatformRows do
+         holder && Platform.tenant_of(holder) != row.org_id -> :customer_of_another_organisation
+         held -> nil
+         customer == nil or customer.provider_customer_ref in [nil, ""] -> :no_customer_reference
+-        plan == nil -> :no_plan
+         true -> nil
+       end
+ 

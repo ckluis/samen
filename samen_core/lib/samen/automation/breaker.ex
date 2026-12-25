@@ -1,30 +1,29 @@
 defmodule Samen.Automation.Breaker do
-  @moduledoc """
-  The E8 rate breaker (ADR-039 §4.7 guard 3; T42) — the third loop/rate
-  protection, alongside T39's cycle refusal (`:loop`) and depth cap
-  (`:depth_exceeded`). Called from `Samen.Automation.Engine` after a run
-  finalizes: counts this workflow's runs over the trailing window (via the
-  Run log itself — `Samen.Automation.Run`, so the breaker adds no second
-  counting mechanism) and, past the threshold, auto-trips the OPERATOR
-  kill-switch (`disabled_reason: :rate_tripped`) — the SAME columns/action
-  `Samen.Automation.Health`'s human-invoked kill uses (`:operator_kill`), never
-  a parallel mechanism.
-
-  ## Re-arming (§4.7(3))
-
-  "Re-arming is an explicit operator (or, for rate trips, tenant-owner) action —
-  never automatic." This module only ever TRIPS, and tells the organisation's admins
-  (`Samen.Automation.Notices`). An operator re-arms with `Samen.Automation.Health.rearm/4`, an admin
-  of the organisation with the Workflow's `:rearm` action.
-
-  ## Fail-safe, and said
-
-  A missing/unwired Run log (`run_module` not configured) makes the breaker
-  INERT (`check!/2` is a no-op) rather than raising — exactly
-  `Samen.Automation.RunRecord`'s posture. The breaker runs AFTER the run finalized, so a count that
-  cannot be read has nothing left to refuse: it never blocks or crashes the run, but it is not
-  silent either — it is reported (`automation_breaker_count`) and the next run counts again.
-  """
+  @moduledoc false
+  # The E8 rate breaker (ADR-039 §4.7 guard 3; T42) — the third loop/rate
+  # protection, alongside T39's cycle refusal (`:loop`) and depth cap
+  # (`:depth_exceeded`). Called from `Samen.Automation.Engine` after a run
+  # finalizes: counts this workflow's runs over the trailing window (via the
+  # Run log itself — `Samen.Automation.Run`, so the breaker adds no second
+  # counting mechanism) and, past the threshold, auto-trips the OPERATOR
+  # kill-switch (`disabled_reason: :rate_tripped`) — the SAME columns/action
+  # `Samen.Automation.Health`'s human-invoked kill uses (`:operator_kill`), never
+  # a parallel mechanism.
+  #
+  # ## Re-arming (§4.7(3))
+  #
+  # "Re-arming is an explicit operator (or, for rate trips, tenant-owner) action —
+  # never automatic." This module only ever TRIPS, and tells the organisation's admins
+  # (`Samen.Automation.Notices`). An operator re-arms with `Samen.Automation.Health.rearm/4`, an admin
+  # of the organisation with the Workflow's `:rearm` action.
+  #
+  # ## Fail-safe, and said
+  #
+  # A missing/unwired Run log (`run_module` not configured) makes the breaker
+  # INERT (`check!/2` is a no-op) rather than raising — exactly
+  # `Samen.Automation.RunRecord`'s posture. The breaker runs AFTER the run finalized, so a count that
+  # cannot be read has nothing left to refuse: it never blocks or crashes the run, but it is not
+  # silent either — it is reported (`automation_breaker_count`) and the next run counts again.
 
   require Ash.Query
   import Ash.Query

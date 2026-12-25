@@ -1,12 +1,11 @@
 defmodule Samen.Jobs.HeldChange do
-  @moduledoc """
-  The guard of `:release_held` and `:drop_held` (`Samen.Jobs.OverdueHold`): the update applies only while the stored row
-  still has the due time the person saw, and only if that time is held. A row that was released, dropped or moved on in the
-  meantime is refused as stale.
-
-  With `release: true` the row falls due now. `shift:` names other times that keep their distance to it: an escalation
-  counts its later steps from its deadline, so the deadline moves along.
-  """
+  @moduledoc false
+  # The guard of `:release_held` and `:drop_held` (`Samen.Jobs.OverdueHold`): the update applies only while the stored row
+  # still has the due time the person saw, and only if that time is held. A row that was released, dropped or moved on in the
+  # meantime is refused as stale.
+  #
+  # With `release: true` the row falls due now. `shift:` names other times that keep their distance to it: an escalation
+  # counts its later steps from its deadline, so the deadline moves along.
   use Ash.Resource.Change
 
   alias Samen.Jobs.OverdueHold

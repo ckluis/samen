@@ -30,7 +30,7 @@ defmodule Mix.Tasks.<%= task_module %>.Operator.Create do
     Mix.Task.run("app.config")
     Samen.Identity.AccountBoot.start!(:<%= otp_app %>, <%= module %>.Repo)
 
-    mods = Samen.Identity.AccountCommand.mods(<%= module %>.Operator, <%= module %>.Repo)
+    mods = Samen.Identity.AccountCommand.mods(Samen.Scopes.Identity, <%= module %>.Repo)
     opts = [operator_org_id: Application.get_env(:<%= otp_app %>, :operator_org_id), operator_org_name: "<%= module %> operator"]
 
     case Samen.Identity.AccountCommand.operator_create(args, mods, Samen.Identity.AccountCommand.stdio(), opts) do

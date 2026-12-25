@@ -1,15 +1,14 @@
 defmodule Samen.Transformers.SoftDestroy do
-  @moduledoc """
-  Every soft destroy of an archivable resource does what `:archive` does (ADR-040 §5.2).
-
-  ash_archival turns each destroy action of an archivable resource into a soft one: it stamps `archived_at` and keeps the row. This
-  transformer gives those actions the other half of `:archive` as well: the change `Samen.Archival.Archive` (the `record_archived`
-  audit event, and the original instant on a second call) and the `:archived` signal of `archival_signals:`, which takes the parts of a
-  composition along (ADR-040 §5.4). So `Ash.destroy(ticket)` and `Samen.Archival.archive(ticket)` have the same result.
-
-  An action the resource's `archive` section excludes stays as it is: `:destroy_permanently` deletes the row. So does an action that
-  already carries `Samen.Archival.Archive`.
-  """
+  @moduledoc false
+  # Every soft destroy of an archivable resource does what `:archive` does (ADR-040 §5.2).
+  #
+  # ash_archival turns each destroy action of an archivable resource into a soft one: it stamps `archived_at` and keeps the row. This
+  # transformer gives those actions the other half of `:archive` as well: the change `Samen.Archival.Archive` (the `record_archived`
+  # audit event, and the original instant on a second call) and the `:archived` signal of `archival_signals:`, which takes the parts of a
+  # composition along (ADR-040 §5.4). So `Ash.destroy(ticket)` and `Samen.Archival.archive(ticket)` have the same result.
+  #
+  # An action the resource's `archive` section excludes stays as it is: `:destroy_permanently` deletes the row. So does an action that
+  # already carries `Samen.Archival.Archive`.
   use Spark.Dsl.Transformer
 
   alias Spark.Dsl.Transformer

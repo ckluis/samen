@@ -36,6 +36,10 @@ defmodule Samen.Suite.NamesTest do
       assert Names.entry!(Samen.Scopes.Identity, @defaults, config) == %{adopted_from: Demo.Identity, prefixes: %{org: "doo", api_key: "dok"}}
     end
 
+    test "a new app gives a resource another name, and the others keep the declared one" do
+      assert Names.entry!(Samen.Scopes.Identity, @defaults, prefixes: [org: "aio"]) == %{adopted_from: nil, prefixes: %{org: "aio", api_key: "key"}}
+    end
+
     test "a map that leaves a resource out is refused, and the error prints the block from the registry" do
       error =
         assert_raise ArgumentError, fn ->
@@ -53,13 +57,38 @@ defmodule Samen.Suite.NamesTest do
       whole = [org: "doo", api_key: "dok"]
 
       for {config, reason} <- [
-            {[prefixes: whole], "needs `adopted_from:`"},
-            {[adopted_from: "Demo.Identity", prefixes: whole], "needs `adopted_from:`"},
+            {[prefixes: [team: "dte"]], "has no resource :team"},
+            {[prefixes: [org: "DOO"]], "3 lowercase letters"},
+            {[prefixes: [org: "key"]], "is used once"},
+            {[adopted_from: "Demo.Identity", prefixes: whole], "is the app's own module"},
             {[adopted_from: Demo.Identity, prefixes: whole ++ [team: "dte"]], "has no resource :team"},
             {[adopted_from: Demo.Identity, prefixes: [org: "doo", api_key: "doo"]], "is used once"},
             {[adopted_from: Demo.Identity, prefixes: [org: "doo", api_key: "DOK"]], "3 lowercase letters"},
             {[adopted_from: Demo.Identity, prefixes: %{org: "doo"}], "is a keyword list"},
             {[adopted: Demo.Identity], "takes `adopted_from:`, `prefixes:` and `json_api:` only"}
+          ] do
+        error = assert_raise ArgumentError, fn -> Names.entry!(Samen.Scopes.Identity, @defaults, config) end
+        assert error.message =~ reason
+      end
+    end
+
+    test "an app that had the suite twice names both sets" do
+      first = [adopted_from: Demo.Billing, prefixes: [org: "doo", api_key: "dok"]]
+      config = first ++ [merged_from: Demo.Operator, merged_prefixes: [org: "dpo", api_key: "dpk"]]
+
+      assert Names.entry!(Samen.Scopes.Identity, @defaults, config) == %{
+               adopted_from: Demo.Billing,
+               prefixes: %{org: "doo", api_key: "dok"},
+               merged_from: Demo.Operator,
+               merged_prefixes: %{org: "dpo", api_key: "dpk"}
+             }
+
+      for {config, reason} <- [
+            {[merged_from: Demo.Operator, merged_prefixes: [org: "dpo", api_key: "dpk"]], "`merged_from:` needs `adopted_from:`"},
+            {first ++ [merged_from: Demo.Operator], "does not name :org, :api_key"},
+            {first ++ [merged_prefixes: [org: "dpo", api_key: "dpk"]], "`merged_prefixes:` needs `merged_from:`"},
+            {first ++ [merged_from: Demo.Operator, merged_prefixes: [org: "dpo", api_key: "dok"]], "both have: dok"},
+            {first ++ [merged_from: Demo.Billing, merged_prefixes: [org: "dpo", api_key: "dpk"]], "both have: Demo.Billing"}
           ] do
         error = assert_raise ArgumentError, fn -> Names.entry!(Samen.Scopes.Identity, @defaults, config) end
         assert error.message =~ reason
@@ -135,7 +164,7 @@ defmodule Samen.Suite.NamesTest do
     test "the committed reserved abbrevs equal the declared defaults, and the registry holds each of them" do
       assert Reserved.load() == Reserved.expected()
       assert File.read!(Path.expand("../../priv/samen/reserved_abbrevs.json", __DIR__)) == Reserved.encode()
-      suites = [Samen.Scopes.Approvals, Samen.Scopes.Identity, Samen.Scopes.Primitives]
+      suites = [Samen.Scopes.Approvals, Samen.Scopes.Billing, Samen.Scopes.Identity, Samen.Scopes.Primitives, Samen.Scopes.Support]
       assert map_size(Reserved.load()) == suites |> Enum.map(&map_size(&1.default_abbrevs())) |> Enum.sum()
 
       registry = AbbrevRegistry.load()
@@ -234,6 +263,20 @@ defmodule Samen.Suite.NamesTest do
       assert Names.resolve(@former) == {:ok, SuiteFixture.Article}
       assert Names.names_of(SuiteFixture.Article) == [@current, @former]
       assert Names.names_of(@former) == [@current, @former]
+    end
+
+    test "both former modules of a suite the app had twice are the suite's resource, and a domain that held more is the suite its tables stayed with" do
+      # two suites: one whose tables stayed with Driftwood.Operator, and one that merged its second set from there
+      for suites <- [[MovedSuites.Book, MovedSuites.Identity], [MovedSuites.Identity, MovedSuites.Book]] do
+        MovedSuites.run!(suites)
+        assert Names.current(Driftwood.Billing.Plan) == MovedSuites.Book.Plan
+        assert Names.current(Driftwood.Operator.Plan) == MovedSuites.Book.Plan
+        assert Names.current(Driftwood.Operator.Session) == MovedSuites.Identity.Session
+        assert Names.current(Driftwood.Billing) == MovedSuites.Book
+        assert Names.current(Driftwood.Operator) == MovedSuites.Identity
+        assert Enum.sort(Names.domains(Driftwood.Operator)) == [Driftwood.Operator, MovedSuites.Book, MovedSuites.Identity]
+        assert Names.domains(Driftwood.Billing) == [Driftwood.Billing, MovedSuites.Book]
+      end
     end
 
     test "every other name is itself, and a suite the app does not list renames nothing" do

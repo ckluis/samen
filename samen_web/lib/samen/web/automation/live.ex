@@ -1,18 +1,17 @@
 defmodule Samen.Web.Automation.Live do
-  @moduledoc """
-  Shared AUTOMATION LiveView helpers (ADR-039 §12 done-criterion 4; T118): mount
-  assignment (re-exported from `Samen.Web.Live`), the `writable?/1` posture, the sidebar, the addresses of the pages, and the
-  parts the run pages share.
-
-  ## Tenant plane only (INV-2)
-
-  Unlike `Samen.Web.Flags.Live` (which the `writable?/1` shape is modeled on), THIS
-  surface is never mounted on the operator plane at all — `samen_automation_routes/3`
-  offers no `:plane` option (see its moduledoc). `writable?/1` is kept for the same
-  defensive-posture reason every other module `Live` keeps it (a belt-and-suspenders
-  UI guard alongside the kernel's own `OrgScope` + `RoleAtLeast :member` enforcement)
-  even though the only mount this framework ships is already tenant.
-  """
+  @moduledoc false
+  # Shared AUTOMATION LiveView helpers (ADR-039 §12 done-criterion 4; T118): mount
+  # assignment (re-exported from `Samen.Web.Live`), the `writable?/1` posture, the sidebar, the addresses of the pages, and the
+  # parts the run pages share.
+  #
+  # ## Tenant plane only (INV-2)
+  #
+  # Unlike `Samen.Web.Flags.Live` (which the `writable?/1` shape is modeled on), THIS
+  # surface is never mounted on the operator plane at all — `samen_automation_routes/3`
+  # offers no `:plane` option (see its moduledoc). `writable?/1` is kept for the same
+  # defensive-posture reason every other module `Live` keeps it (a belt-and-suspenders
+  # UI guard alongside the kernel's own `OrgScope` + `RoleAtLeast :member` enforcement)
+  # even though the only mount this framework ships is already tenant.
   use Phoenix.Component
 
   @doc "Read the mount out of the session (see `Samen.Web.Live.assign_mount/2`)."

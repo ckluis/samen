@@ -1,0 +1,19 @@
+# SABOTAGE: A usage limit does not go along
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_rows_test.exs
+# MUST_FAIL: a limit goes along: the quota reads it in the operator's book and counts the organisation's own usage
+diff --git a/samen_core/lib/samen/billing/platform_rows.ex b/samen_core/lib/samen/billing/platform_rows.ex
+index 72fee7aa..7bbf3290 100644
+--- a/samen_core/lib/samen/billing/platform_rows.ex
++++ b/samen_core/lib/samen/billing/platform_rows.ex
+@@ -224,7 +224,7 @@ defmodule Samen.Billing.PlatformRows do
+ 
+   defp carry(platform, ours, had) do
+     each(had, fn permission ->
+-      wanted = %{granted: true, expires_at: permission.expires_at, metric: permission.metric, limit: permission.limit}
++      wanted = %{granted: true, expires_at: permission.expires_at, metric: nil, limit: nil}
+ 
+       # the row of the plan's feature has no metric yet; a second limit on the same feature is a row of its own
+       held = platform |> of_subscription(ours) |> Enum.filter(&(&1.feature == permission.feature and &1.metric in [nil, permission.metric]))

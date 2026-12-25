@@ -1,14 +1,13 @@
 defmodule Samen.Policy.OperatorFieldRefused do
-  @moduledoc """
-  The condition of the policy on operator-written fields (`Samen.Transformers.OperatorFieldsRules`): true ONLY for a create or
-  update that sets such a field without the operator's authority.
-
-  The authority is `context: %{samen_operator_write: true}`, which a console sets after it checked the operator's write role, the
-  same marker as `Samen.Policy.OperatorConsoleWrite`. The plane of the actor is not enough: it does not say which role the
-  operator has. A write with `authorize?: false` is the app's own code and is never asked.
-
-  A create that leaves the field empty does not set it. An update that empties it does.
-  """
+  @moduledoc false
+  # The condition of the policy on operator-written fields (`Samen.Transformers.OperatorFieldsRules`): true ONLY for a create or
+  # update that sets such a field without the operator's authority.
+  #
+  # The authority is `context: %{samen_operator_write: true}`, which a console sets after it checked the operator's write role, the
+  # same marker as `Samen.Policy.OperatorConsoleWrite`. The plane of the actor is not enough: it does not say which role the
+  # operator has. A write with `authorize?: false` is the app's own code and is never asked.
+  #
+  # A create that leaves the field empty does not set it. An update that empties it does.
   use Ash.Policy.SimpleCheck
 
   alias Samen.OperatorFields

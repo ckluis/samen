@@ -387,11 +387,11 @@ The multi-tenant plane's authentication gate is **armed by default in production
 - **Arming has two prerequisites (or operators are locked out).** Arming without them yields a
   locked-out app, not a broken-open one — the right direction of failure, but wire both:
     1. **A login path** that sets the authenticated principal (`Samen.Web.Auth`). The generated
-       app serves the framework auth spine (`/login`, `/signup`, …) over `Acme.Operator`;
+       app serves the framework auth spine (`/login`, `/signup`, …) over `Samen.Scopes.Identity`;
        provision credentials / SSO for your operators + tenants (the `:auth_credentials` /
        `:operator_roster` seams, or real `Identity.Membership` rows).
     2. **The tenant `:identity_namespace` seam.** The generated router already wires
-       `identity_namespace: Acme.Operator` on every tenant/shared mount
+       `identity_namespace: Samen.Scopes.Identity` on every tenant/shared mount
        (`@current_org_labels`), so on an armed host admin-rank writes derive the caller's REAL
        `Identity.Membership` role instead of failing closed to `:member` (ADR-045 §4.4). Keep
        that label if you author your own mounts — a role-gated tenant mount WITHOUT it is

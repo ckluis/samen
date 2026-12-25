@@ -44,9 +44,18 @@ defmodule Samen.Billing.Quota do
         subscription: MyApp.Billing.Subscription,
         usage_event: MyApp.Billing.UsageEvent)
       #=> {:ok, true}
+
+  ## What an organisation bought from the app's own company
+
+  That subscription and its limits are rows of the operator (`Samen.Billing.Platform`), and the usage stays the organisation's. Give
+  `platform:` in place of `entitlement:` and `subscription:`, and capture the usage without a `subscription_id`:
+
+      Samen.Billing.Quota.within_limit?(org_id, :api_calls, 1, platform: platform, usage_event: MyApp.Billing.UsageEvent)
   """
 
   require Ash.Query
+
+  alias Samen.Billing.Platform
 
   @metrics [:api_calls, :seats, :storage_gb, :events, :messages, :custom_metric]
 
@@ -55,7 +64,7 @@ defmodule Samen.Billing.Quota do
   `org_id` within its limit for the current period?
 
   Options: `:entitlement`, `:subscription` and `:usage_event`, the host's resources,
-  all required; `:subscription_id` to pick one subscription's limit; `:at`, the
+  all required (or `:platform` for the first two); `:subscription_id` to pick one subscription's limit; `:at`, the
   instant to check at (default now).
 
   Returns `{:ok, true}` when `used + quantity <= limit` or the limit is `nil`,
@@ -68,7 +77,8 @@ defmodule Samen.Billing.Quota do
     with {:ok, org_id} <- cast_org_id(org_id),
          :ok <- check_metric(metric),
          :ok <- check_quantity(quantity),
-         {:ok, entitlement} <- fetch_limit_row(org_id, metric, opts),
+         {:ok, opts} <- book(org_id, opts),
+         {:ok, entitlement} <- fetch_limit_row(metric, opts),
          {:ok, within?} <- check_limit(org_id, metric, quantity, entitlement, opts) do
       {:ok, within?}
     else
@@ -91,16 +101,32 @@ defmodule Samen.Billing.Quota do
     end
   end
 
-  defp fetch_limit_row(org_id, metric, opts) do
+  # whose rows hold the limit: the organisation's own, or the operator's for the subscriptions that stand for it
+  defp book(org_id, opts) do
+    case opts[:platform] do
+      nil ->
+        {:ok, Keyword.merge(opts, owner: org_id, of: nil)}
+
+      platform ->
+        with {:ok, operator, ids} <- Platform.subscription_ids(platform, org_id) do
+          {:ok, Keyword.merge(opts, owner: operator, of: ids, entitlement: Platform.resource(platform, Entitlement), subscription: Platform.resource(platform, Subscription))}
+        end
+    end
+  end
+
+  defp fetch_limit_row(metric, opts) do
     resource = Keyword.fetch!(opts, :entitlement)
+    owner = opts[:owner]
     now = Keyword.get(opts, :at, DateTime.utc_now())
 
     query =
       Ash.Query.filter(
         resource,
-        org_id == ^org_id and metric == ^metric and granted == true and
+        org_id == ^owner and metric == ^metric and granted == true and
           (is_nil(expires_at) or expires_at > ^now)
       )
+
+    query = if ids = opts[:of], do: Ash.Query.filter(query, subscription_id in ^ids), else: query
 
     query =
       case Keyword.get(opts, :subscription_id) do

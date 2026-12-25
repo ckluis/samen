@@ -1,27 +1,26 @@
 defmodule Samen.Automation.Notify do
-  @moduledoc """
-  The `notify` action (ADR-039 §5.2 #1) — the minimal end-to-end proof T39 ships so
-  the engine can be exercised create→dispatch→run→effect. It routes through
-  `Samen.Notifications.Engine.emit/1`, so it inherits the whole masking posture for
-  free (INV-1): the engine is preference-gated, vault-routes the rendered body, and
-  the request this action builds carries the author's names of the workflow and the step
-  + an object ref — never a subject attribute value, never a `vt_*` token (ADR-039 §10.3,
-  the SlaBreach notification precedent).
-
-  The text says which workflow it is and at which step, and holds no id. The run is named in the
-  metadata, and the inbox links to its page.
-
-  ## Config (bounded)
-
-      %{"recipient" => "owner" | "org" | "<user_id>",
-        "event_type" => "workflow.fired",           # bounded label
-        "template_key" => "workflow_notify",         # framework copy key
-        "channel" => "in_app" | "email"}             # in_app when it is left out
-
-  No config field ever carries a subject value: `template_key` selects framework copy,
-  never interpolated PII. (Subject interpolation into notification bodies is a T40
-  concern, and even there the interpolated attribute must be condition-eligible.)
-  """
+  @moduledoc false
+  # The `notify` action (ADR-039 §5.2 #1) — the minimal end-to-end proof T39 ships so
+  # the engine can be exercised create→dispatch→run→effect. It routes through
+  # `Samen.Notifications.Engine.emit/1`, so it inherits the whole masking posture for
+  # free (INV-1): the engine is preference-gated, vault-routes the rendered body, and
+  # the request this action builds carries the author's names of the workflow and the step
+  # + an object ref — never a subject attribute value, never a `vt_*` token (ADR-039 §10.3,
+  # the SlaBreach notification precedent).
+  #
+  # The text says which workflow it is and at which step, and holds no id. The run is named in the
+  # metadata, and the inbox links to its page.
+  #
+  # ## Config (bounded)
+  #
+  #     %{"recipient" => "owner" | "org" | "<user_id>",
+  #       "event_type" => "workflow.fired",           # bounded label
+  #       "template_key" => "workflow_notify",         # framework copy key
+  #       "channel" => "in_app" | "email"}             # in_app when it is left out
+  #
+  # No config field ever carries a subject value: `template_key` selects framework copy,
+  # never interpolated PII. (Subject interpolation into notification bodies is a T40
+  # concern, and even there the interpolated attribute must be condition-eligible.)
 
   @behaviour Samen.Automation.Action
 

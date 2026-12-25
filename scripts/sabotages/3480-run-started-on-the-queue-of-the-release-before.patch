@@ -4,16 +4,16 @@
 # APP: samen_core
 # TEST_FILES: test/automation/engine_steps_test.exs
 # MUST_FAIL: a run of this release is in a queue the other does not have; the dispatch is in one it has
-diff --git a/samen_core/lib/samen/automation/step_worker.ex b/samen_core/lib/samen/automation/step_worker.ex
-index bc2592c7..95931379 100644
---- a/samen_core/lib/samen/automation/step_worker.ex
-+++ b/samen_core/lib/samen/automation/step_worker.ex
-@@ -11,7 +11,7 @@ defmodule Samen.Automation.StepWorker do
-   Jobs are unique by workflow and event, and a later job by its run and move as well (ADR-039 §4.6).
-   """
-   use Oban.Worker,
--    queue: :automation_steps,
-+    queue: :automation,
-     max_attempts: 3,
-     unique: [keys: [:workflow_id, :event_id, :run_id, :seq], period: 300, states: Oban.Job.states()]
+diff --git a/samen_core/lib/samen/automation/steps.ex b/samen_core/lib/samen/automation/steps.ex
+index 31a3b8d2..2d51110a 100644
+--- a/samen_core/lib/samen/automation/steps.ex
++++ b/samen_core/lib/samen/automation/steps.ex
+@@ -139,7 +139,7 @@ defmodule Samen.Automation.Steps do
+ 
+   @doc "The queue of the jobs that run these steps."
+   @spec queue(term()) :: :automation_steps | :automation_emails
+-  def queue(steps), do: if(known_before?(steps), do: :automation_steps, else: :automation_emails)
++  def queue(steps), do: if(known_before?(steps), do: :automation, else: :automation_emails)
+ 
+   @new_steps "steps_v3"
  

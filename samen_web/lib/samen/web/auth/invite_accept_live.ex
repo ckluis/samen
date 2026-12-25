@@ -1,38 +1,37 @@
 defmodule Samen.Web.Auth.InviteAcceptLive do
-  @moduledoc """
-  A5 — team invitation accept (ADR-035 §5 A5). Mounted at `GET
-  /invite/:token` by `Samen.Web.Router.samen_auth_routes/1`. **Pre-actor
-  public** (ADR-035 §6): the page shows only what the token holder needs.
-
-  On mount, `Samen.Identity.Invite.preview/2` (non-mutating) checks the raw
-  `:token` path param and says which of three cases the token is in. A GET never joins anyone: a
-  mail scanner that fetches the link changes nothing.
-
-    * an address whose account is confirmed: the page names the organisation and shows a Join button, a POST to
-      `Samen.Web.Auth.AccountController.accept_invite/2` with no password;
-    * an address with no account: a password form (token possession is the email-ownership proof, the account is made
-      confirmed);
-    * an address whose account was never confirmed: the same form, asking for a NEW password (the accept proves the
-      address through the reset path and replaces the password).
-
-  `{:error, :expired | :revoked | :already_accepted | :invalid_token}` all
-  render distinct, honest copy — unlike sign-in/reset, an invite link is not
-  an account-existence oracle surface (the recipient already knows they were
-  invited; distinguishing "expired" from "revoked" is a real UX kindness,
-  not a leak).
-
-  ## No-JS HTTP fallback (T110)
-
-  The invite `:token` is legitimately PART of the URL path, but a joining
-  member's PASSWORD must never be. The needs-registration password form carries
-  a REAL `action="/invite/:token"` + `method="post"` so a no-JS browser POSTs
-  the password in the BODY to `Samen.Web.Auth.AccountController.accept_invite/2`
-  (the authoritative `Invite.accept/3` site). On the JS path, `phx-submit` does
-  a cheap inline password-length check for UX, then arms `phx-trigger-action`
-  to fire that SAME POST. Status returns as `?joined=1` / `?error=weak_password` / `?error=<terminal>`,
-  honored by `mount/3` BEFORE re-running `preview/2` (which, post-accept, would
-  otherwise report `already_accepted`).
-  """
+  @moduledoc false
+  # A5 — team invitation accept (ADR-035 §5 A5). Mounted at `GET
+  # /invite/:token` by `Samen.Web.Router.samen_auth_routes/1`. **Pre-actor
+  # public** (ADR-035 §6): the page shows only what the token holder needs.
+  #
+  # On mount, `Samen.Identity.Invite.preview/2` (non-mutating) checks the raw
+  # `:token` path param and says which of three cases the token is in. A GET never joins anyone: a
+  # mail scanner that fetches the link changes nothing.
+  #
+  #   * an address whose account is confirmed: the page names the organisation and shows a Join button, a POST to
+  #     `Samen.Web.Auth.AccountController.accept_invite/2` with no password;
+  #   * an address with no account: a password form (token possession is the email-ownership proof, the account is made
+  #     confirmed);
+  #   * an address whose account was never confirmed: the same form, asking for a NEW password (the accept proves the
+  #     address through the reset path and replaces the password).
+  #
+  # `{:error, :expired | :revoked | :already_accepted | :invalid_token}` all
+  # render distinct, honest copy — unlike sign-in/reset, an invite link is not
+  # an account-existence oracle surface (the recipient already knows they were
+  # invited; distinguishing "expired" from "revoked" is a real UX kindness,
+  # not a leak).
+  #
+  # ## No-JS HTTP fallback (T110)
+  #
+  # The invite `:token` is legitimately PART of the URL path, but a joining
+  # member's PASSWORD must never be. The needs-registration password form carries
+  # a REAL `action="/invite/:token"` + `method="post"` so a no-JS browser POSTs
+  # the password in the BODY to `Samen.Web.Auth.AccountController.accept_invite/2`
+  # (the authoritative `Invite.accept/3` site). On the JS path, `phx-submit` does
+  # a cheap inline password-length check for UX, then arms `phx-trigger-action`
+  # to fire that SAME POST. Status returns as `?joined=1` / `?error=weak_password` / `?error=<terminal>`,
+  # honored by `mount/3` BEFORE re-running `preview/2` (which, post-accept, would
+  # otherwise report `already_accepted`).
   use Phoenix.LiveView
 
   import Samen.UI

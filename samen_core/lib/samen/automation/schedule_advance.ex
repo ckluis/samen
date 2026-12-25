@@ -1,29 +1,28 @@
 defmodule Samen.Automation.ScheduleAdvance do
-  @moduledoc """
-  The body of the `:dispatch_due` update action driven by the Workflow's AshOban
-  `:schedule_scan` trigger (ADR-039 §4.1(2), §4.3). Per due workflow it:
-
-    1. **Advances `next_fire_at`** to the next occurrence of the tenant's
-       `schedule_cron`, computed with `Oban.Cron.Expression` (already in the tree — no
-       new dep), so the same workflow is not re-scheduled until its next cron minute.
-    2. **Enqueues one `DispatchWorker`** (trigger_kind `:schedule`) inside the update's
-       transaction — the same in-txn insert discipline as event capture.
-
-  ## Idempotency (ADR-039 §4.1, §4.6)
-
-  Two scans can read the same due workflow. The update is a compare-and-set on the
-  `next_fire_at` the scan read: it matches no row once another scan has advanced it, so only
-  one scan advances the workflow and enqueues its dispatch; the other gets a stale-record
-  error and enqueues nothing (AshOban maps it to a cancelled job, `:trigger_no_longer_applies`,
-  which is not retried). A scan that did not read the fire time at all is refused the same way: with
-  nothing to compare against, the advance is never applied unguarded. The dispatch's `event_id` is also derived from
-  `(workflow id, the fire time it was read at)`, so even a dispatch enqueued twice for one
-  fire time is one run (Oban uniqueness on `{workflow_id, event_id}` and the Run's
-  `dispatch_key`). The next fire time has a different `event_id`.
-
-  This is a system maintenance action (bypass-authorized), streamed per-record by
-  AshOban — it never reads across orgs.
-  """
+  @moduledoc false
+  # The body of the `:dispatch_due` update action driven by the Workflow's AshOban
+  # `:schedule_scan` trigger (ADR-039 §4.1(2), §4.3). Per due workflow it:
+  #
+  #   1. **Advances `next_fire_at`** to the next occurrence of the tenant's
+  #      `schedule_cron`, computed with `Oban.Cron.Expression` (already in the tree — no
+  #      new dep), so the same workflow is not re-scheduled until its next cron minute.
+  #   2. **Enqueues one `DispatchWorker`** (trigger_kind `:schedule`) inside the update's
+  #      transaction — the same in-txn insert discipline as event capture.
+  #
+  # ## Idempotency (ADR-039 §4.1, §4.6)
+  #
+  # Two scans can read the same due workflow. The update is a compare-and-set on the
+  # `next_fire_at` the scan read: it matches no row once another scan has advanced it, so only
+  # one scan advances the workflow and enqueues its dispatch; the other gets a stale-record
+  # error and enqueues nothing (AshOban maps it to a cancelled job, `:trigger_no_longer_applies`,
+  # which is not retried). A scan that did not read the fire time at all is refused the same way: with
+  # nothing to compare against, the advance is never applied unguarded. The dispatch's `event_id` is also derived from
+  # `(workflow id, the fire time it was read at)`, so even a dispatch enqueued twice for one
+  # fire time is one run (Oban uniqueness on `{workflow_id, event_id}` and the Run's
+  # `dispatch_key`). The next fire time has a different `event_id`.
+  #
+  # This is a system maintenance action (bypass-authorized), streamed per-record by
+  # AshOban — it never reads across orgs.
   use Ash.Resource.Change
 
   alias Samen.Automation.DispatchWorker

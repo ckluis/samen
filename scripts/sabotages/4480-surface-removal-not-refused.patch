@@ -1,0 +1,19 @@
+# SABOTAGE: an entry a release promised can go in a minor release
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/surface_test.exs
+# MUST_FAIL: a frozen list refuses an entry that is gone, until the next major version
+diff --git a/samen_core/lib/samen/surface.ex b/samen_core/lib/samen/surface.ex
+index bd11cd9b..338ba8a3 100644
+--- a/samen_core/lib/samen/surface.ex
++++ b/samen_core/lib/samen/surface.ex
+@@ -64,7 +64,7 @@ defmodule Samen.Surface do
+     gone = listed |> MapSet.difference(now) |> Enum.sort()
+     new = now |> MapSet.difference(listed) |> Enum.sort()
+     held? = frozen != nil and Version.parse!(version).major <= Version.parse!(frozen).major
+-    breaking = if held?, do: Enum.reject(gone, &now_optional?(&1, now)) ++ Enum.filter(new, &demanded?(&1, listed)), else: []
++    breaking = if held?, do: Enum.filter(new, &demanded?(&1, listed)), else: []
+     %{breaking: breaking, gone: gone, new: new}
+   end
+ 

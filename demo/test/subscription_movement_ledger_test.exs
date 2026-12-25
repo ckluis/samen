@@ -15,7 +15,7 @@ defmodule Demo.SubscriptionMovementLedgerTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.BillingScope.{Customer, Subscription, Plan, Price, SubscriptionEvent}
+  alias Samen.Scopes.Billing.{Customer, Subscription, Plan, Price, SubscriptionEvent}
   alias Samen.Scopes.Identity.Org
 
   import Ecto.Query

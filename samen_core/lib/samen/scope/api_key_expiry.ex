@@ -1,32 +1,31 @@
 defmodule Samen.Scope.ApiKey.ClampExpiry do
-  @moduledoc """
-  Resource change: every write that sets a key's `expires_at` enforces the F3.4 ceiling
-  (`Samen.Scope.ApiKey.max_ttl_seconds/0`) ON THE RESOURCE, so it holds for EVERY write
-  path (the settings mint, the default create/update, a host's own call), not just
-  `Samen.Web.Settings.ApiKeys.mint/3`.
-
-  ## On CREATE
-
-    * a missing (`nil`) expiry becomes `now + default_ttl` — a key is never unbounded;
-    * a time beyond `now + max_ttl` clamps down to it;
-    * a time at/before `now` is KEPT (a born-dead key authorizes nothing).
-
-  ## On UPDATE — an update may only SHORTEN a key's life
-
-    * the new value is `min(requested, clamp ceiling, STORED expires_at)`, computed in the UPDATE statement
-      from the stored row (not from the struct in hand); a later time than the stored one is ignored (the
-      stored value is kept), never an extension;
-    * `nil` keeps the current value (it used to become `now + default_ttl`, which
-      extended any key and revived expired ones);
-    * a row whose current `expires_at` is `nil` (a legacy, pre-gate row) may be given an
-      expiry (clamped to the ceiling) — the only direction open to it;
-    * an update to an already-EXPIRED or REVOKED row is refused outright: the statement carries the filter
-      `revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now)`, so a stale struct of a key retired
-      since matches zero rows and the update fails; no action can turn a dead key back into a live one (a new
-      key is minted under the role ceiling).
-
-  An update that does not touch `expires_at` is left alone.
-  """
+  @moduledoc false
+  # Resource change: every write that sets a key's `expires_at` enforces the F3.4 ceiling
+  # (`Samen.Scope.ApiKey.max_ttl_seconds/0`) ON THE RESOURCE, so it holds for EVERY write
+  # path (the settings mint, the default create/update, a host's own call), not just
+  # `Samen.Web.Settings.ApiKeys.mint/3`.
+  #
+  # ## On CREATE
+  #
+  #   * a missing (`nil`) expiry becomes `now + default_ttl` — a key is never unbounded;
+  #   * a time beyond `now + max_ttl` clamps down to it;
+  #   * a time at/before `now` is KEPT (a born-dead key authorizes nothing).
+  #
+  # ## On UPDATE — an update may only SHORTEN a key's life
+  #
+  #   * the new value is `min(requested, clamp ceiling, STORED expires_at)`, computed in the UPDATE statement
+  #     from the stored row (not from the struct in hand); a later time than the stored one is ignored (the
+  #     stored value is kept), never an extension;
+  #   * `nil` keeps the current value (it used to become `now + default_ttl`, which
+  #     extended any key and revived expired ones);
+  #   * a row whose current `expires_at` is `nil` (a legacy, pre-gate row) may be given an
+  #     expiry (clamped to the ceiling) — the only direction open to it;
+  #   * an update to an already-EXPIRED or REVOKED row is refused outright: the statement carries the filter
+  #     `revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now)`, so a stale struct of a key retired
+  #     since matches zero rows and the update fails; no action can turn a dead key back into a live one (a new
+  #     key is minted under the role ceiling).
+  #
+  # An update that does not touch `expires_at` is left alone.
   use Ash.Resource.Change
 
   alias Samen.Scope.ApiKey

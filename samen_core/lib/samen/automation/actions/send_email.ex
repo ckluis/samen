@@ -1,25 +1,24 @@
 defmodule Samen.Automation.Actions.SendEmail do
-  @moduledoc """
-  ADR-039 §5.2 #2 — `send_email`: routes through the ADR-038 `Samen.Delivery.Chokepoint`
-  (C1) — the SAME suppression-checked, fail-honest send path every other C2
-  consumer (`Samen.Scopes.Marketing.SendWorker`, `Samen.Delivery.Lifecycle.EmailWorker`,
-  `Samen.Delivery.AuthMailer`, `Samen.Notifications.EmailDispatchWorker`) uses,
-  never a second send path (T40 c2).
-
-  `to` is a RECIPIENT SELECTOR (`"owner"` | a literal user id) — freeform
-  to-addresses are deliberately excluded this run (a to-address is PII input
-  flowing into an unattended sender, ADR-039 §13 "rejected alternatives").
-  `assigns` values are validated as eligible-only interpolation targets (the
-  same `{{subject.<attr>}}` convention every other action uses) but the shipped
-  `Samen.Delivery.Message`/`Chokepoint` transport carries opaque ids only — it
-  has no template-variable slot yet, so `assigns` is a forward seam (like
-  `add_tag`'s Ticket-today seam): validated now, wired to a real template
-  renderer when one lands.
-
-  The chokepoint resolves the actual recipient email from the vault at DELIVER
-  time (never here) — this action never touches plaintext PII; it hands the
-  chokepoint an opaque `to_subscriber_id` only.
-  """
+  @moduledoc false
+  # ADR-039 §5.2 #2 — `send_email`: routes through the ADR-038 `Samen.Delivery.Chokepoint`
+  # (C1) — the SAME suppression-checked, fail-honest send path every other C2
+  # consumer (`Samen.Scopes.Marketing.SendWorker`, `Samen.Delivery.Lifecycle.EmailWorker`,
+  # `Samen.Delivery.AuthMailer`, `Samen.Notifications.EmailDispatchWorker`) uses,
+  # never a second send path (T40 c2).
+  #
+  # `to` is a RECIPIENT SELECTOR (`"owner"` | a literal user id) — freeform
+  # to-addresses are deliberately excluded this run (a to-address is PII input
+  # flowing into an unattended sender, ADR-039 §13 "rejected alternatives").
+  # `assigns` values are validated as eligible-only interpolation targets (the
+  # same `{{subject.<attr>}}` convention every other action uses) but the shipped
+  # `Samen.Delivery.Message`/`Chokepoint` transport carries opaque ids only — it
+  # has no template-variable slot yet, so `assigns` is a forward seam (like
+  # `add_tag`'s Ticket-today seam): validated now, wired to a real template
+  # renderer when one lands.
+  #
+  # The chokepoint resolves the actual recipient email from the vault at DELIVER
+  # time (never here) — this action never touches plaintext PII; it hands the
+  # chokepoint an opaque `to_subscriber_id` only.
 
   @behaviour Samen.Automation.Action
 

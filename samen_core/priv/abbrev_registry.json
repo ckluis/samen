@@ -406,6 +406,7 @@
       "rps": "Samen.Replay.Session",
       "sdn": "SamenCore.Support.DocsFixture.Note",
       "oen": "SamenCore.Support.OrgAnalyticsFixture.NoPartition",
+      "aed": "Samen.AI.EvalDataset",
       "sro": "SamenCore.Support.RichTypes.OrgFixture",
       "spd": "SamenCore.Support.PanFixture.DirtyProjection",
       "svc": "SamenCore.Support.Versioning.Contact",

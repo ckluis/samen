@@ -1,0 +1,19 @@
+# SABOTAGE: A row of another organisation in the operator's set is left behind when the table goes
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_merge_test.exs
+# MUST_FAIL: the operator's set has a row or a custom field of another organisation
+diff --git a/samen_core/lib/samen/schema/suite_merge.ex b/samen_core/lib/samen/schema/suite_merge.ex
+index 3f1dfdfc..62f01505 100644
+--- a/samen_core/lib/samen/schema/suite_merge.ex
++++ b/samen_core/lib/samen/schema/suite_merge.ex
+@@ -83,7 +83,7 @@ defmodule Samen.Schema.SuiteMerge do
+         [difference(hd(pairs).from, :operator_org, nil, :configured, :absent)]
+ 
+       {:ok, operator} ->
+-        Enum.flat_map(pairs, &(rows_of(ctx, :foreign_rows, &1.from, &1.from_prefix, "IS DISTINCT FROM", operator) ++ rows_of(ctx, :operator_rows, &1.to, &1.to_prefix, "=", operator))) ++
++        Enum.flat_map(pairs, &(rows_of(ctx, :foreign_rows, &1.from, &1.from_prefix, "IS NULL AND NULL =", operator) ++ rows_of(ctx, :operator_rows, &1.to, &1.to_prefix, "=", operator))) ++
+           Enum.flat_map(pairs, &(definitions_of(ctx, :foreign_rows, &1.from, "<>", operator) ++ definitions_of(ctx, :operator_rows, &1.to, "=", operator))) ++
+           Enum.flat_map(pairs, &(shared_values(ctx, &1) ++ column_types(ctx, &1))) ++ readers(ctx, pairs)
+     end

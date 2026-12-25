@@ -20,7 +20,8 @@ defmodule Samen.AI.Install do
     {Samen.AI.Agent.Turn, :samen_ai_agent_turn_repo},
     {Samen.AI.Agent.Kill, :samen_ai_agent_kill_repo},
     {Samen.AI.Agent.FoldSource, :samen_ai_agent_fold_source_repo},
-    {Samen.AI.ModelCall, :samen_ai_model_call_repo}
+    {Samen.AI.ModelCall, :samen_ai_model_call_repo},
+    {Samen.AI.EvalDataset, :samen_ai_eval_dataset_repo}
   ]
 
   @type host :: %{

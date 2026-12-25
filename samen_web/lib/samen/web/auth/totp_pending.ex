@@ -1,24 +1,23 @@
 defmodule Samen.Web.Auth.TotpPending do
-  @moduledoc """
-  The not-yet-confirmed TOTP secret of an in-progress enrolment, kept STABLE across the mounts of
-  `Samen.Web.Auth.TotpEnrollLive` (eval 2026-11-13 tenant-b F14).
-
-  The page used to generate a fresh secret on every `mount/3` — the dead render, the connected
-  render, and every socket reconnect — so a user who scanned the QR code and whose socket then
-  reconnected was asked to verify a code against a DIFFERENT secret than the one in their
-  authenticator app.
-
-  One secret per credential is held here for `#{15} minutes` (an enrolment attempt) and dropped on
-  confirm or disable. It lives ONLY in this node's process memory (a protected ETS table owned by
-  this GenServer) — the same class of storage as the LiveView socket assigns it replaces. It is
-  never written to the database, a cookie, the session, a URL or a log, so it is no less protected
-  than before: it still only reaches the database through `Samen.Identity.Totp.enroll/4`, vaulted,
-  after a valid code. (Single-node by design: a reconnect that lands on another node starts a new
-  attempt, exactly as before.)
-
-  If the table is unavailable (the supervisor is not running) `fetch_or_create/1` degrades to a
-  fresh unstored secret — the old behaviour, never a crash.
-  """
+  @moduledoc false
+  # The not-yet-confirmed TOTP secret of an in-progress enrolment, kept STABLE across the mounts of
+  # `Samen.Web.Auth.TotpEnrollLive` (eval 2026-11-13 tenant-b F14).
+  #
+  # The page used to generate a fresh secret on every `mount/3` — the dead render, the connected
+  # render, and every socket reconnect — so a user who scanned the QR code and whose socket then
+  # reconnected was asked to verify a code against a DIFFERENT secret than the one in their
+  # authenticator app.
+  #
+  # One secret per credential is held here for `#{15} minutes` (an enrolment attempt) and dropped on
+  # confirm or disable. It lives ONLY in this node's process memory (a protected ETS table owned by
+  # this GenServer) — the same class of storage as the LiveView socket assigns it replaces. It is
+  # never written to the database, a cookie, the session, a URL or a log, so it is no less protected
+  # than before: it still only reaches the database through `Samen.Identity.Totp.enroll/4`, vaulted,
+  # after a valid code. (Single-node by design: a reconnect that lands on another node starts a new
+  # attempt, exactly as before.)
+  #
+  # If the table is unavailable (the supervisor is not running) `fetch_or_create/1` degrades to a
+  # fresh unstored secret — the old behaviour, never a crash.
   use GenServer
 
   @table __MODULE__

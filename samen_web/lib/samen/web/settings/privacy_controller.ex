@@ -1,11 +1,10 @@
 defmodule Samen.Web.Settings.PrivacyController do
-  @moduledoc """
-  The POSTs of the pages under `<settings>/privacy`: `:id/export` answers with the file itself, `:id/erase` asks for an
-  erasure and goes back to the record's page. The host's `:browser` pipeline checks the CSRF token, and
-  `Samen.Web.Settings.Privacy` decides. A refusal by plane or role is 403, an outage is 503.
-
-  `search` is where the search form goes in a browser without JavaScript: it says so, and the text it carried goes nowhere.
-  """
+  @moduledoc false
+  # The POSTs of the pages under `<settings>/privacy`: `:id/export` answers with the file itself, `:id/erase` asks for an
+  # erasure and goes back to the record's page. The host's `:browser` pipeline checks the CSRF token, and
+  # `Samen.Web.Settings.Privacy` decides. A refusal by plane or role is 403, an outage is 503.
+  #
+  # `search` is where the search form goes in a browser without JavaScript: it says so, and the text it carried goes nowhere.
   use Phoenix.Controller, formats: []
 
   import Plug.Conn

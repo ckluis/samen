@@ -1,15 +1,14 @@
 defmodule Samen.Web.Authz.ReadScopeLint do
-  @moduledoc """
-  The five-tree sweep over the `authorize?: false` read-scope lint (T132, companion to T127;
-  S15 widened it to the verticals).
-
-  The scanner itself — the rule, the pin / sanction-marker granularity (R3/R4/R5) and the
-  moduledoc that explains them — is `Samen.Lint.ReadScope` in `samen_core`, so any host or
-  generated app can run it with `mix samen.verify.read_scope` (no `samen_web` needed). This
-  module owns only the repo-wide configuration: WHICH trees the framework's own suite sweeps
-  (`samen_core/lib`, `samen_web/lib`, `demo/lib`, `driftwood/lib`, `pawchart/lib`) and the
-  seed / fixture harnesses it skips.
-  """
+  @moduledoc false
+  # The five-tree sweep over the `authorize?: false` read-scope lint (T132, companion to T127;
+  # S15 widened it to the verticals).
+  #
+  # The scanner itself — the rule, the pin / sanction-marker granularity (R3/R4/R5) and the
+  # moduledoc that explains them — is `Samen.Lint.ReadScope` in `samen_core`, so any host or
+  # generated app can run it with `mix samen.verify.read_scope` (no `samen_web` needed). This
+  # module owns only the repo-wide configuration: WHICH trees the framework's own suite sweeps
+  # (`samen_core/lib`, `samen_web/lib`, `demo/lib`, `driftwood/lib`, `pawchart/lib`) and the
+  # seed / fixture harnesses it skips.
 
   alias Samen.Lint.ReadScope
   alias Samen.Web.Authz.UnscopedReadError

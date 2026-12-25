@@ -8,7 +8,7 @@ defmodule Demo.SchemaDictDriftTest do
 
   B1 shipped the `mov_subscription_event` resource (the append-only movement
   ledger) + its migration but never regenerated `schema.dict.json`, so the
-  committed artifact was missing the `Demo.BillingScope.SubscriptionEvent`
+  committed artifact was missing the `Samen.Scopes.Billing.SubscriptionEvent`
   table block. The next full-gate run (B2) went RED at step 1b. This test is
   the in-suite tripwire for that class of regression: ship a resource, forget
   the dict, and the suite is red *before* the gate is.
@@ -65,7 +65,7 @@ defmodule Demo.SchemaDictDriftTest do
 
       assert block, "mov_subscription_event table block missing from committed dict"
 
-      assert block["resource"] == "Demo.BillingScope.SubscriptionEvent"
+      assert block["resource"] == "Samen.Scopes.Billing.SubscriptionEvent"
 
       column_names = Enum.map(block["fields"], & &1["column_name"])
       assert "mov_mrr_delta_cents" in column_names

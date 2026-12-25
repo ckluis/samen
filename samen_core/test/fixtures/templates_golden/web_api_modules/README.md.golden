@@ -1,7 +1,7 @@
 # Acme
 
 A Samen vertical app scaffolded by `mix samen.gen.app` (T6.4 + WS-D D2/D3 / ADR-022). It
-mounts the samen_core Billing scope AS-IS, authors one vertical resource
+runs on the framework's own domains (people and sign-in, billing, support), authors one vertical resource
 (`Acme.Vertical.Record`, abbrev `acm`) with a scalar
 `pii_acm_secret` vault field, defines a token-blind aggregate projection,
 and ships a RUNNING web product: the router mounts the home page, the record screen, the
@@ -83,7 +83,7 @@ In development use the keys of Stripe's test mode and `stripe listen --forward-t
 the webhook secret. `test/plans_test.exs` proves the way from a signed event to a feature without a call to Stripe.
 
 This is what organisations pay Acme. For an organisation that bills its own customers there is the Billing suite, which is not
-mounted: `samen_module_routes(:billing, Acme.Billing, repo: Acme.Repo, labels: @current_org_labels)` in the router.
+mounted: `samen_module_routes(:billing, Samen.Scopes.Billing, repo: Acme.Repo, labels: @current_org_labels)` in the router.
 
 ## Verifier gate
 
@@ -101,9 +101,6 @@ This app is **correct-by-construction**: it passes its own gate on first run.
 ## Abbrevs
 
 This app's storage abbrevs are permanently reserved in
-`../samen_core/priv/abbrev_registry.json` (the global registry): Billing scope
-(`acc/acs/acl/acp/aci/acy/acu/ace`), the
-authored resource (`acm`), the aggregate plane (`aca`)
-and the operator namespace (`apc…/aqk…`, the per-plane first-letter
-convention). The framework's own domains (`Samen.Scopes.Identity`, `.Primitives`,
-`.Approvals`) bring theirs.
+`../samen_core/priv/abbrev_registry.json` (the global registry): the
+authored resource (`acm`) and the aggregate plane (`aca`).
+The framework's own domains (`Samen.Scopes.Identity`, `.Primitives`, `.Approvals`, `.Billing`, `.Support`) bring theirs.

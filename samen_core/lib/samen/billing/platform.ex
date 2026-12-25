@@ -2,8 +2,7 @@ defmodule Samen.Billing.Platform do
   @moduledoc """
   What an organisation pays the app's own company: the plans on sale, one organisation's subscription, and which features it
   gets. The rows are the operator organisation's (its `Customer`, `Subscription`, `Plan`, `Price` and `Entitlement` in the
-  operator namespace); a customer names the organisation it stands for in `custom["tenant_org_id"]`, the link the operator
-  console reads. An organisation's own billing of ITS customers is another thing (the Billing suite, `/billing`).
+  operator namespace); a customer names the organisation it stands for (`tenant_of/1`), the link the operator console reads. An organisation's own billing of ITS customers is another thing (the Billing suite, `/billing`).
 
       platform = %{namespace: MyApp.Operator, repo: MyApp.Repo, otp_app: :my_app}
 
@@ -41,9 +40,36 @@ defmodule Samen.Billing.Platform do
   @access_statuses [:active, :trialing, :past_due, :cancelled]
   @live_statuses [:active, :trialing, :past_due, :unpaid]
 
-  @doc "The field of an operator's customer that names the organisation it stands for."
+  @doc "The custom field that names the organisation an operator's customer stands for, in an app that mounts Billing in a module of its own."
   @spec tenant_field() :: String.t()
   def tenant_field, do: "tenant_org_id"
+
+  @doc "The organisation an operator's customer stands for, or `nil`. The only place that reads the link."
+  @spec tenant_of(map() | nil) :: String.t() | nil
+  def tenant_of(%{account_org_id: id}), do: id
+  def tenant_of(%{custom: %{} = custom}), do: custom[tenant_field()]
+  def tenant_of(_customer), do: nil
+
+  @doc """
+  The changeset that creates `customer` with `attrs`, an operator's customer that stands for the organisation `tenant_org_id`. The
+  framework's Billing has a column for it that no action takes from a caller; a mount in the app's own module has a custom field.
+  """
+  @spec stand_for(module(), String.t(), map()) :: Ash.Changeset.t()
+  def stand_for(customer, tenant_org_id, attrs) do
+    if linked?(customer) do
+      customer |> Ash.Changeset.for_create(:create, attrs, authorize?: false) |> Ash.Changeset.force_change_attribute(:account_org_id, tenant_org_id)
+    else
+      custom = Map.put(attrs[:custom] || %{}, tenant_field(), tenant_org_id)
+      Ash.Changeset.for_create(customer, :create, Map.put(attrs, :custom, custom), authorize?: false)
+    end
+  end
+
+  @doc "The field `tenant_of/1` reads, for a query that selects its fields."
+  @spec link_field(module()) :: :account_org_id | :custom
+  def link_field(customer), do: if(linked?(customer), do: :account_org_id, else: :custom)
+
+  # the customer of the framework's Billing (`Samen.Schema.AccountLink`)
+  defp linked?(customer), do: Ash.Resource.Info.attribute(customer, :account_org_id) != nil
 
   @doc "The operator organisation's id, or `{:error, :no_operator_org}`."
   @spec operator_org_id(platform()) :: {:ok, String.t()} | {:error, :no_operator_org}
@@ -58,7 +84,7 @@ defmodule Samen.Billing.Platform do
   defp configured_org(otp_app), do: Application.get_env(otp_app, :operator_org_id)
 
   @doc false
-  def resource(%{namespace: namespace}, name), do: Module.concat(namespace, name)
+  def resource(%{namespace: namespace}, name), do: Samen.Suite.Names.resource(namespace, name)
 
   # --- reads -----------------------------------------------------------------------------------------------------
 
@@ -151,10 +177,7 @@ defmodule Samen.Billing.Platform do
   """
   @spec entitled?(platform(), String.t(), atom()) :: boolean()
   def entitled?(platform, tenant_org_id, feature) when is_atom(feature) do
-    with {:ok, operator} <- operator_org_id(platform),
-         {:ok, customers} <- customers(platform, operator, tenant_org_id),
-         {:ok, subscriptions} <- subscriptions(platform, operator, Enum.map(customers, & &1.id)),
-         ids = for(row <- subscriptions, row.status in @access_statuses, do: row.id),
+    with {:ok, operator, ids} <- subscription_ids(platform, tenant_org_id),
          {:ok, granted?} <- granted?(platform, operator, ids, feature) do
       granted?
     else
@@ -179,12 +202,27 @@ defmodule Samen.Billing.Platform do
   end
 
   @doc false
+  # the operator organisation, and its subscriptions that stand for one organisation
+  def subscription_ids(platform, tenant_org_id) do
+    with {:ok, operator} <- operator_org_id(platform),
+         {:ok, customers} <- customers(platform, operator, tenant_org_id),
+         {:ok, subscriptions} <- subscriptions(platform, operator, Enum.map(customers, & &1.id)),
+         do: {:ok, operator, for(row <- subscriptions, row.status in @access_statuses, do: row.id)}
+  end
+
+  @doc false
   # The operator's customers that stand for one organisation, oldest first. No personal field is selected.
   def customers(platform, operator, tenant_org_id) when is_binary(tenant_org_id) do
-    platform
-    |> resource(Customer)
-    |> Ash.Query.filter(org_id == ^operator and get_path(custom, [^tenant_field()]) == ^tenant_org_id)
-    |> Ash.Query.select([:id, :org_id, :provider_customer_ref, :custom, :inserted_at])
+    customer = resource(platform, Customer)
+
+    query =
+      if linked?(customer),
+        do: Ash.Query.filter(customer, account_org_id == ^tenant_org_id),
+        else: Ash.Query.filter(customer, get_path(custom, [^tenant_field()]) == ^tenant_org_id)
+
+    query
+    |> Ash.Query.filter(org_id == ^operator)
+    |> Ash.Query.select([:id, :org_id, :provider_customer_ref, link_field(customer), :inserted_at])
     |> Ash.Query.sort(inserted_at: :asc, id: :asc)
     |> Ash.read(authorize?: false)
   end
@@ -227,7 +265,7 @@ defmodule Samen.Billing.Platform do
   def sync_plans(platform, specs) do
     with {:ok, operator} <- operator_org_id(platform), :ok <- check_specs(platform, specs) do
       platform.repo.transaction(fn ->
-        {:ok, _} = declare_tenant_field(platform, operator)
+        declare_tenant_field(platform, operator)
         done = for spec <- specs, do: platform |> sync_plan(operator, spec) |> written!(platform.repo)
         Map.merge(%{created: 0, updated: 0, unchanged: 0}, Enum.frequencies(done))
       end)
@@ -263,10 +301,14 @@ defmodule Samen.Billing.Platform do
   defp written!({:ok, outcome}, _repo), do: outcome
   defp written!({:error, reason}, repo), do: repo.rollback(reason)
 
-  # The operator's customers carry the organisation they stand for in a declared custom field.
+  # Customers of a mount in the app's own module carry the organisation they stand for in a declared custom field.
   defp declare_tenant_field(platform, operator) do
-    table = platform |> resource(Customer) |> AshPostgres.DataLayer.Info.table()
-    Samen.CustomFields.define_field(%{org_id: operator, table_name: table, field_name: tenant_field(), type: :string}, platform.repo)
+    customer = resource(platform, Customer)
+
+    unless linked?(customer) do
+      table = AshPostgres.DataLayer.Info.table(customer)
+      {:ok, _} = Samen.CustomFields.define_field(%{org_id: operator, table_name: table, field_name: tenant_field(), type: :string}, platform.repo)
+    end
   end
 
   defp check_specs(platform, specs) do

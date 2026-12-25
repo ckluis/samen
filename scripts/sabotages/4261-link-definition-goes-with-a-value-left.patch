@@ -1,0 +1,19 @@
+# SABOTAGE: The definition of the custom field goes while a customer still has a value in it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/billing_move_test.exs
+# MUST_FAIL: a value that names no organisation stays in the custom field, with its definition
+diff --git a/samen_core/lib/samen/schema/account_link.ex b/samen_core/lib/samen/schema/account_link.ex
+index 13a4f8f3..c7931eb6 100644
+--- a/samen_core/lib/samen/schema/account_link.ex
++++ b/samen_core/lib/samen/schema/account_link.ex
+@@ -43,7 +43,7 @@ defmodule Samen.Schema.AccountLink do
+         [operator, field, @uuid]
+       )
+ 
+-      if custom_fields?(ctx) and q(ctx, "SELECT 1 FROM #{table} WHERE #{prefix}_org_id = $1::text::uuid AND #{prefix}_custom->>$2 IS NOT NULL LIMIT 1", [operator, field]) == [] do
++      if custom_fields?(ctx) and q(ctx, "SELECT 1 FROM #{table} WHERE #{prefix}_org_id = $1::text::uuid AND #{prefix}_custom->>$2 IS NOT NULL LIMIT 1", [operator, field]) != nil do
+         q(ctx, "DELETE FROM tnt_field WHERE tnt_table_name = $1 AND tnt_field_name = $2 AND tnt_org_id = $3::text::uuid", [table, field, operator])
+       end
+     end

@@ -11,7 +11,7 @@ defmodule Demo.HonestBillingReadsTest do
   import Ecto.Query
   require Ash.Query
 
-  alias Demo.BillingScope.{Customer, Plan, Price, Subscription, SubscriptionEvent}
+  alias Samen.Scopes.Billing.{Customer, Plan, Price, Subscription, SubscriptionEvent}
   alias Samen.Scopes.Identity.Org
   alias Samen.Billing.{MovementBackfill, SubscriptionMovement}
 

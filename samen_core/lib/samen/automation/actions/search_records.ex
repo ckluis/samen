@@ -1,41 +1,40 @@
 defmodule Samen.Automation.Actions.SearchRecords do
-  @moduledoc """
-  The `search_records` READ-effect action (ADR-047 §5.1, batch A3) — org-scoped
-  search over the calling actor's own org, registered in the ONE
-  `Samen.Automation.Action` registry (never a forked second read-tool allowlist)
-  and opted in as an agent tool (`tool_schema/0` + `effect/0 :: :read`).
-
-  ## Two arms, each honest about its availability
-
-    * **Semantic** — `Samen.AI.Embeddings.search/3` (ADR-043 §7): the query embeds
-      through the SAME chokepoint as the documents, ranks org-scoped vectors only
-      (org B's rows are never even ranked for org A), and every `%Hit{}` snippet is
-      masking-safe BY CONSTRUCTION (an embedded field is non-vault by the
-      deny-by-default allowlist; a snippet is only ever a `vt_`-free binary).
-      Keyless in `:test` (the deterministic embedder); unwired elsewhere ⇒ the arm
-      reports `"not_configured"` honestly.
-    * **Full-text** — `Samen.Search.query/3` (ADR-027, the tsvector baseline this
-      composes with): registered-non-PII-columns-only, org-scoped, ranked. It needs
-      host seams (`resources` + the `SearchIndex` registry module + a repo), wired via
-      `config :samen_core, Samen.Automation.Actions.SearchRecords, search: [...]`.
-      Unwired ⇒ the arm reports `"not_configured"` honestly. Only the registered
-      non-PII `display` fields of a hit are carried into the result meta — never the
-      resolved record (whose tenant-plane resolution may hold plaintext).
-
-  **Fail-honest floor (ADR-014/024/026):** an arm that did not run NEVER contributes
-  hits, and when BOTH arms are unavailable the action returns
-  `{:error, :not_configured}` — no empty-`{:ok, ...}` dressed as "searched, nothing
-  found". A scope with no org refuses `{:error, :no_org}` (fail-closed, §7.3).
-
-  ## As an agent tool (EG2)
-
-  The tool schema below is a COMPILE-TIME CONSTANT of this module (ADR-047 §4.2's
-  static-schema rule — dynamic choices are resolved by calling the tool, never baked
-  into a definition). Tool args are untrusted model output: `validate/2` is a
-  default-deny allowlist (`"query"` + optional `"limit"`; unknown keys refused,
-  bounds enforced) run by the agent engine BEFORE execution — the same validator a
-  Workflow changeset would use.
-  """
+  @moduledoc false
+  # The `search_records` READ-effect action (ADR-047 §5.1, batch A3) — org-scoped
+  # search over the calling actor's own org, registered in the ONE
+  # `Samen.Automation.Action` registry (never a forked second read-tool allowlist)
+  # and opted in as an agent tool (`tool_schema/0` + `effect/0 :: :read`).
+  #
+  # ## Two arms, each honest about its availability
+  #
+  #   * **Semantic** — `Samen.AI.Embeddings.search/3` (ADR-043 §7): the query embeds
+  #     through the SAME chokepoint as the documents, ranks org-scoped vectors only
+  #     (org B's rows are never even ranked for org A), and every `%Hit{}` snippet is
+  #     masking-safe BY CONSTRUCTION (an embedded field is non-vault by the
+  #     deny-by-default allowlist; a snippet is only ever a `vt_`-free binary).
+  #     Keyless in `:test` (the deterministic embedder); unwired elsewhere ⇒ the arm
+  #     reports `"not_configured"` honestly.
+  #   * **Full-text** — `Samen.Search.query/3` (ADR-027, the tsvector baseline this
+  #     composes with): registered-non-PII-columns-only, org-scoped, ranked. It needs
+  #     host seams (`resources` + the `SearchIndex` registry module + a repo), wired via
+  #     `config :samen_core, Samen.Automation.Actions.SearchRecords, search: [...]`.
+  #     Unwired ⇒ the arm reports `"not_configured"` honestly. Only the registered
+  #     non-PII `display` fields of a hit are carried into the result meta — never the
+  #     resolved record (whose tenant-plane resolution may hold plaintext).
+  #
+  # **Fail-honest floor (ADR-014/024/026):** an arm that did not run NEVER contributes
+  # hits, and when BOTH arms are unavailable the action returns
+  # `{:error, :not_configured}` — no empty-`{:ok, ...}` dressed as "searched, nothing
+  # found". A scope with no org refuses `{:error, :no_org}` (fail-closed, §7.3).
+  #
+  # ## As an agent tool (EG2)
+  #
+  # The tool schema below is a COMPILE-TIME CONSTANT of this module (ADR-047 §4.2's
+  # static-schema rule — dynamic choices are resolved by calling the tool, never baked
+  # into a definition). Tool args are untrusted model output: `validate/2` is a
+  # default-deny allowlist (`"query"` + optional `"limit"`; unknown keys refused,
+  # bounds enforced) run by the agent engine BEFORE execution — the same validator a
+  # Workflow changeset would use.
 
   @behaviour Samen.Automation.Action
 

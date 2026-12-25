@@ -1,31 +1,30 @@
 defmodule Samen.Automation.Steps.Validate do
-  @moduledoc """
-  Says whether a list of steps is a definition the engine can follow to an end (ADR-061 §3). Pure, and the one place these
-  rules are kept.
-
-  `check/2` is what a save asks for. It refuses:
-
-    * a step without a valid key of its own, of an unknown kind, or with a configuration its kind does not have;
-    * outcomes other than the ones the kind has, and an outcome that leads to a step that does not exist;
-    * a step no path reaches, and a loop on which nothing waits: such a run would never end;
-    * more than 75 steps, 10 actions in a step or 6 choices, and a wait of more than 365 days;
-    * an action its own `c:Samen.Automation.Action.validate/2` refuses (`Samen.Automation.SavedCheck`);
-    * an `escalate` action: in steps an escalation is a wait and a notice (`Samen.Automation.Steps.Unfold`);
-    * a condition, a wait or an interpolation on a field that is not condition-eligible
-      (`Samen.Automation.NonPiiPredicates`), wherever in the steps it stands, and a wait for a field that holds no date;
-    * a wait for an event the resource does not send (`Samen.Automation.EventSources`);
-    * an email, or a wait for a reply, in a workflow that is not about the contacts of an Outreach mount, and a wait for a reply in an app
-      that reads none (`Samen.Automation.Emails`);
-    * a choice for two persons in an app without approvals (`Samen.Approvals`).
-
-  A save also refuses a step for a named person who is not an active member of the workflow's organisation
-  (`Samen.Identity.ActiveMember`). Somebody who leaves later is refused when they decide.
-
-  `shape/1` judges the first four only. The conversion of stored workflows uses it: an action that a save would refuse
-  today is kept and reported there, not refused.
-
-  A problem names the step by its position and says what is wrong; it repeats no configured value.
-  """
+  @moduledoc false
+  # Says whether a list of steps is a definition the engine can follow to an end (ADR-061 §3). Pure, and the one place these
+  # rules are kept.
+  #
+  # `check/2` is what a save asks for. It refuses:
+  #
+  #   * a step without a valid key of its own, of an unknown kind, or with a configuration its kind does not have;
+  #   * outcomes other than the ones the kind has, and an outcome that leads to a step that does not exist;
+  #   * a step no path reaches, and a loop on which nothing waits: such a run would never end;
+  #   * more than 75 steps, 10 actions in a step or 6 choices, and a wait of more than 365 days;
+  #   * an action its own `c:Samen.Automation.Action.validate/2` refuses (`Samen.Automation.SavedCheck`);
+  #   * an `escalate` action: in steps an escalation is a wait and a notice (`Samen.Automation.Steps.Unfold`);
+  #   * a condition, a wait or an interpolation on a field that is not condition-eligible
+  #     (`Samen.Automation.NonPiiPredicates`), wherever in the steps it stands, and a wait for a field that holds no date;
+  #   * a wait for an event the resource does not send (`Samen.Automation.EventSources`);
+  #   * an email, or a wait for a reply, in a workflow that is not about the contacts of an Outreach mount, and a wait for a reply in an app
+  #     that reads none (`Samen.Automation.Emails`);
+  #   * a choice for two persons in an app without approvals (`Samen.Approvals`).
+  #
+  # A save also refuses a step for a named person who is not an active member of the workflow's organisation
+  # (`Samen.Identity.ActiveMember`). Somebody who leaves later is refused when they decide.
+  #
+  # `shape/1` judges the first four only. The conversion of stored workflows uses it: an action that a save would refuse
+  # today is kept and reported there, not refused.
+  #
+  # A problem names the step by its position and says what is wrong; it repeats no configured value.
   use Ash.Resource.Validation
 
   alias Samen.Identity.ActiveMember

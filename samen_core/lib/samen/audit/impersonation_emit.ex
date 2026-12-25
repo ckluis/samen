@@ -1,14 +1,13 @@
 defmodule Samen.Audit.ImpersonationEmit do
-  @moduledoc """
-  Shared emission of the P7-F1 impersonation-write `aud_event` (ADR-040 §6.6), used by
-  `Samen.Audit.ImpersonationWrite` — the single in-transaction, fail-closed
-  `Ash.Resource.Change` (registered `on: [:create, :update, :destroy]`) that covers EVERY
-  impersonated write path: create/update/destroy/archive/restore, single AND bulk
-  (bulk_create / bulk_update / bulk_destroy).
-
-  The row is token-only (INV-1): no attribute values, only the mutated record's object-ref
-  + the operator/session/org ids. See the change moduledoc for the field layout.
-  """
+  @moduledoc false
+  # Shared emission of the P7-F1 impersonation-write `aud_event` (ADR-040 §6.6), used by
+  # `Samen.Audit.ImpersonationWrite` — the single in-transaction, fail-closed
+  # `Ash.Resource.Change` (registered `on: [:create, :update, :destroy]`) that covers EVERY
+  # impersonated write path: create/update/destroy/archive/restore, single AND bulk
+  # (bulk_create / bulk_update / bulk_destroy).
+  #
+  # The row is token-only (INV-1): no attribute values, only the mutated record's object-ref
+  # + the operator/session/org ids. See the change moduledoc for the field layout.
 
   # The context flag the change sets when it has attached its audit hook, so its own
   # `change/3` + `atomic/3` callbacks never double-add the hook for one changeset.

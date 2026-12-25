@@ -1,28 +1,27 @@
 defmodule Samen.Replay.Placeholder do
-  @moduledoc """
-  What the replay PLAYER (ADR-052 §2.3) puts in a rebuilt assign where the recording holds no
-  value it may show: a value recorded as shape only, a reference that no longer resolves, or a
-  term the current code cannot decode.
-
-  Kinds (a closed set, `kinds/0`):
-
-    * `:redacted`     — recorded as shape only (`Samen.Replay.Redacted` other than `:masked`);
-      renders `▒▒▒` with a length hint when one was recorded.
-    * `:masked`       — a bare `%Samen.Masked{}` recorded label-only (ADR-052 §2.2.1 item 7: no
-      token, no provenance, so it can never be resolved); renders `••••`.
-    * `:shredded`     — a reference whose subject has been crypto-shredded; renders `[erased]`.
-    * `:gone`         — a reference whose record the viewer can no longer read (deleted, or
-      outside the viewer's org); renders `[gone]`.
-    * `:code_changed` — a stored module, attribute or atom the loaded code no longer knows;
-      renders `[changed]`.
-    * `:dropped`      — a value the recorder dropped whole (a socket, a PID, a scope);
-      renders nothing.
-    * `:count`        — a LiveView stream or upload recorded as a count; renders `▒ n items`.
-
-  It implements `Phoenix.HTML.Safe`, `String.Chars`, `Inspect` and `Jason.Encoder`, so a
-  template that interpolates one renders the placeholder text and never raises. The text is a
-  fixed string plus an integer — no recorded data reaches it.
-  """
+  @moduledoc false
+  # What the replay PLAYER (ADR-052 §2.3) puts in a rebuilt assign where the recording holds no
+  # value it may show: a value recorded as shape only, a reference that no longer resolves, or a
+  # term the current code cannot decode.
+  #
+  # Kinds (a closed set, `kinds/0`):
+  #
+  #   * `:redacted`     — recorded as shape only (`Samen.Replay.Redacted` other than `:masked`);
+  #     renders `▒▒▒` with a length hint when one was recorded.
+  #   * `:masked`       — a bare `%Samen.Masked{}` recorded label-only (ADR-052 §2.2.1 item 7: no
+  #     token, no provenance, so it can never be resolved); renders `••••`.
+  #   * `:shredded`     — a reference whose subject has been crypto-shredded; renders `[erased]`.
+  #   * `:gone`         — a reference whose record the viewer can no longer read (deleted, or
+  #     outside the viewer's org); renders `[gone]`.
+  #   * `:code_changed` — a stored module, attribute or atom the loaded code no longer knows;
+  #     renders `[changed]`.
+  #   * `:dropped`      — a value the recorder dropped whole (a socket, a PID, a scope);
+  #     renders nothing.
+  #   * `:count`        — a LiveView stream or upload recorded as a count; renders `▒ n items`.
+  #
+  # It implements `Phoenix.HTML.Safe`, `String.Chars`, `Inspect` and `Jason.Encoder`, so a
+  # template that interpolates one renders the placeholder text and never raises. The text is a
+  # fixed string plus an integer — no recorded data reaches it.
 
   @kinds [:redacted, :masked, :shredded, :gone, :code_changed, :dropped, :count]
 

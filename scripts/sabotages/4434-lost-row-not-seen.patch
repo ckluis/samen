@@ -1,0 +1,19 @@
+# SABOTAGE: the gate does not compare the app's registry with the database.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/verify_prefixes_test.exs
+# MUST_FAIL: a table whose row was lost is named, also when its module is gone; the framework's need none
+diff --git a/samen_core/lib/mix/tasks/samen.verify.prefixes.ex b/samen_core/lib/mix/tasks/samen.verify.prefixes.ex
+index ff7b1709..8cb35449 100644
+--- a/samen_core/lib/mix/tasks/samen.verify.prefixes.ex
++++ b/samen_core/lib/mix/tasks/samen.verify.prefixes.ex
+@@ -101,7 +101,7 @@ defmodule Mix.Tasks.Samen.Verify.Prefixes do
+     fld_violations = check_fld_field_prefixes(repo, table_abbrevs)
+     physical_violations = check_physical_column_prefixes(repo, table_abbrevs)
+ 
+-    fld_violations ++ physical_violations ++ check_registry(repo)
++    fld_violations ++ physical_violations ++ Enum.take(check_registry(repo), 0)
+   end
+ 
+   @doc "The tables of the catalogue whose abbrev the app's own registry does not hold; none for an app without one."

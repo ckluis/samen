@@ -1,26 +1,25 @@
 defmodule Samen.Web.AI.AnalyticsLive do
-  @moduledoc """
-  Surface 4/5 — the D7 token-blind analytics ask-box. A natural-language question is answered
-  over a `use Samen.Aggregate.Resource` projection whose schema structurally contains NO PII
-  columns; the read runs as the singleton aggregate actor with k-anon/l-diversity floors
-  (`Samen.AI.Analytics.ask/4`). Per the T144 gate the CALLER must hold a platform/operator
-  capability — a tenant-plane session is refused `{:error, :unauthorized}` fail-closed BEFORE
-  any row is read, and `ai_result/1` renders that honestly (never a fabricated aggregate). The
-  aggregate resource is the host-configured `:ai_aggregate_resource` mount label.
-
-  ## M4 dogfood fix — no dead-tab ask input on the tenant plane
-
-  A tenant-plane caller is refused DETERMINISTICALLY, before any row is read, on
-  every single question — the ask form could never once succeed for that persona.
-  Presenting a live-looking input + Ask button that can never succeed is a dead
-  tab, not honesty. `Samen.Web.AI.Components.analytics_ask_offered?/1` (mirroring
-  `Samen.Web.CRM.Live.writable?/1`'s tenant/operator UI posture split) gates the
-  INPUT ITSELF: on the tenant plane this page renders the SAME honest
-  `ai_result/1` `:unauthorized` card up front (no input to type into); on the
-  operator plane the real input still renders. T144 itself is UNCHANGED — this is
-  a UI posture, not a security gate; the kernel's deny-by-default check still runs
-  on every submit regardless.
-  """
+  @moduledoc false
+  # Surface 4/5 — the D7 token-blind analytics ask-box. A natural-language question is answered
+  # over a `use Samen.Aggregate.Resource` projection whose schema structurally contains NO PII
+  # columns; the read runs as the singleton aggregate actor with k-anon/l-diversity floors
+  # (`Samen.AI.Analytics.ask/4`). Per the T144 gate the CALLER must hold a platform/operator
+  # capability — a tenant-plane session is refused `{:error, :unauthorized}` fail-closed BEFORE
+  # any row is read, and `ai_result/1` renders that honestly (never a fabricated aggregate). The
+  # aggregate resource is the host-configured `:ai_aggregate_resource` mount label.
+  #
+  # ## M4 dogfood fix — no dead-tab ask input on the tenant plane
+  #
+  # A tenant-plane caller is refused DETERMINISTICALLY, before any row is read, on
+  # every single question — the ask form could never once succeed for that persona.
+  # Presenting a live-looking input + Ask button that can never succeed is a dead
+  # tab, not honesty. `Samen.Web.AI.Components.analytics_ask_offered?/1` (mirroring
+  # `Samen.Web.CRM.Live.writable?/1`'s tenant/operator UI posture split) gates the
+  # INPUT ITSELF: on the tenant plane this page renders the SAME honest
+  # `ai_result/1` `:unauthorized` card up front (no input to type into); on the
+  # operator plane the real input still renders. T144 itself is UNCHANGED — this is
+  # a UI posture, not a security gate; the kernel's deny-by-default check still runs
+  # on every submit regardless.
   use Phoenix.LiveView
 
   import Samen.UI

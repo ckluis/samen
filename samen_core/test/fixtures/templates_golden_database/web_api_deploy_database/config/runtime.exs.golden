@@ -174,7 +174,7 @@ if config_env() == :prod do
   # ARMING PREREQUISITES (else operators are locked out — the deploy runbook's Operator TODO):
   #   * a real login path that sets the authenticated principal (Samen.Web.Auth), and
   #   * the tenant `:identity_namespace` seam (the generated router already wires it to
-  #     `Acme.Operator`) so admin-rank writes derive the caller's REAL Membership role
+  #     `Samen.Scopes.Identity`) so admin-rank writes derive the caller's REAL Membership role
   #     instead of failing closed to `:member`.
   config :acme, auth_required?: true
 

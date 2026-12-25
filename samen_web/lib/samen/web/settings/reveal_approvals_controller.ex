@@ -1,19 +1,18 @@
 defmodule Samen.Web.Settings.RevealApprovalsController do
-  @moduledoc """
-  The plain-POST form of a reveal decision (ADR-056 D4), for a browser without JavaScript:
-  `POST <settings>/reveal-approvals/:request_id/approve` and `.../deny`, mounted by
-  `Samen.Web.Router.samen_settings_routes/3`.
-
-  It runs the SAME decision as the page event (`Samen.Web.Settings.RevealDecision.decide/5`). The organisation and the person
-  come from the server-side gate and the session (`Samen.Web.CurrentOrg`, `Samen.Web.Settings.Reads.party/3`); the request
-  carries only which request and an organisation selection the gate validates. CSRF is enforced by the host's `:browser`
-  pipeline.
-
-    * nobody signed in on an armed host, or no organisation: redirect to the login path;
-    * the operator plane, or a person below admin: 403; a lookup that failed: 503 (nothing decided);
-    * every other outcome: redirect to the page with a fixed `status` code the page words
-      (`Samen.Web.Settings.RevealDecision.message/1`). The answer never carries a value.
-  """
+  @moduledoc false
+  # The plain-POST form of a reveal decision (ADR-056 D4), for a browser without JavaScript:
+  # `POST <settings>/reveal-approvals/:request_id/approve` and `.../deny`, mounted by
+  # `Samen.Web.Router.samen_settings_routes/3`.
+  #
+  # It runs the SAME decision as the page event (`Samen.Web.Settings.RevealDecision.decide/5`). The organisation and the person
+  # come from the server-side gate and the session (`Samen.Web.CurrentOrg`, `Samen.Web.Settings.Reads.party/3`); the request
+  # carries only which request and an organisation selection the gate validates. CSRF is enforced by the host's `:browser`
+  # pipeline.
+  #
+  #   * nobody signed in on an armed host, or no organisation: redirect to the login path;
+  #   * the operator plane, or a person below admin: 403; a lookup that failed: 503 (nothing decided);
+  #   * every other outcome: redirect to the page with a fixed `status` code the page words
+  #     (`Samen.Web.Settings.RevealDecision.message/1`). The answer never carries a value.
   use Phoenix.Controller, formats: [:html]
 
   import Plug.Conn

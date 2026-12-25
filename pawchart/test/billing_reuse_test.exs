@@ -8,7 +8,7 @@ defmodule PawChart.BillingReuseTest do
     * a clinic bills a monthly SUBSCRIPTION exactly as the kernel models it (Customer🔒 →
       Plan → Price → Subscription), no vertical money model;
     * the customer🔒 name/email are vault-routed and masked (inherited PII vault);
-    * the entitlement helper (`Samen.Scopes.Billing.Entitlement.entitled?/3`) — pure
+    * the entitlement helper (`Samen.Billing.Entitlements.entitled?/3`) — pure
       substrate — answers a feature-gate for the clinic's plan.
 
   This is the load-bearing contrast the vision doc draws: Driftwood had to RESHAPE
@@ -18,13 +18,13 @@ defmodule PawChart.BillingReuseTest do
   use PawChart.DataCase, async: false
   require Ash.Query
 
-  alias Samen.Scopes.Billing.Entitlement
+  alias Samen.Billing.Entitlements
 
   @org "00000000-0000-0000-0000-0000000000f1"
 
   test "a clinic bills a plain monthly subscription (Customer🔒 → Plan → Price → Subscription)" do
     customer =
-      PawChart.Billing.Customer
+      Samen.Scopes.Billing.Customer
       |> Ash.Changeset.for_create(:create, %{
         org_id: @org,
         billing_name: "Happy Paws Veterinary Clinic LLC",
@@ -33,12 +33,12 @@ defmodule PawChart.BillingReuseTest do
       |> Ash.create!(authorize?: false)
 
     plan =
-      PawChart.Billing.Plan
+      Samen.Scopes.Billing.Plan
       |> Ash.Changeset.for_create(:create, %{org_id: @org, name: "clinic_pro", interval: :monthly})
       |> Ash.create!(authorize?: false)
 
     _price =
-      PawChart.Billing.Price
+      Samen.Scopes.Billing.Price
       |> Ash.Changeset.for_create(:create, %{
         org_id: @org,
         plan_id: plan.id,
@@ -48,7 +48,7 @@ defmodule PawChart.BillingReuseTest do
       |> Ash.create!(authorize?: false)
 
     subscription =
-      PawChart.Billing.Subscription
+      Samen.Scopes.Billing.Subscription
       |> Ash.Changeset.for_create(:create, %{
         org_id: @org,
         customer_id: customer.id,
@@ -64,7 +64,7 @@ defmodule PawChart.BillingReuseTest do
 
   test "the customer🔒 billing_name/email are vault-routed + masked (inherited PII vault)" do
     customer =
-      PawChart.Billing.Customer
+      Samen.Scopes.Billing.Customer
       |> Ash.Changeset.for_create(:create, %{
         org_id: @org,
         billing_name: "Vault Test Clinic",
@@ -85,7 +85,7 @@ defmodule PawChart.BillingReuseTest do
 
     # A normal read masks.
     read =
-      PawChart.Billing.Customer
+      Samen.Scopes.Billing.Customer
       |> Ash.Query.filter(id == ^customer.id)
       |> Ash.Query.ensure_selected([:billing_email])
       |> Ash.read_one!(authorize?: false)
@@ -95,17 +95,17 @@ defmodule PawChart.BillingReuseTest do
 
   test "the inherited entitlement helper answers a feature gate for the clinic's plan" do
     customer =
-      PawChart.Billing.Customer
+      Samen.Scopes.Billing.Customer
       |> Ash.Changeset.for_create(:create, %{org_id: @org, billing_name: "Entitlement Helper Clinic"})
       |> Ash.create!(authorize?: false)
 
     plan =
-      PawChart.Billing.Plan
+      Samen.Scopes.Billing.Plan
       |> Ash.Changeset.for_create(:create, %{org_id: @org, name: "clinic_basic"})
       |> Ash.create!(authorize?: false)
 
     subscription =
-      PawChart.Billing.Subscription
+      Samen.Scopes.Billing.Subscription
       |> Ash.Changeset.for_create(:create, %{
         org_id: @org,
         customer_id: customer.id,
@@ -118,7 +118,7 @@ defmodule PawChart.BillingReuseTest do
     # an honest edge of the additive case: PawChart reuses the substrate's feature-gate
     # model as-is; a vet-specific feature key would be a Tier-1 custom extension, not a
     # billing reshape.
-    PawChart.Billing.Entitlement
+    Samen.Scopes.Billing.Entitlement
     |> Ash.Changeset.for_create(:create, %{
       org_id: @org,
       subscription_id: subscription.id,
@@ -130,9 +130,9 @@ defmodule PawChart.BillingReuseTest do
 
     # Pure substrate helper — no PawChart code.
     assert {:ok, true} =
-             Entitlement.entitled?(@org, :api_access, PawChart.Billing.Entitlement, repo: PawChart.Repo)
+             Entitlements.entitled?(@org, :api_access, Samen.Scopes.Billing.Entitlement, repo: PawChart.Repo)
 
     assert {:ok, false} =
-             Entitlement.entitled?(@org, :sso, PawChart.Billing.Entitlement, repo: PawChart.Repo)
+             Entitlements.entitled?(@org, :sso, Samen.Scopes.Billing.Entitlement, repo: PawChart.Repo)
   end
 end

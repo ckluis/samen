@@ -1,28 +1,27 @@
 defmodule Samen.Observability.JobSpans do
-  @moduledoc """
-  Generic Oban job spans (ADR-052 §2.1, P1 item 2) — the `with_job_span/3` effect for EVERY
-  worker, without editing each worker.
-
-  `Samen.Jobs.enqueue_in_tx/4` stamps the enqueuing span's W3C context into
-  `meta["trace_context"]` (`Samen.Tracer.inject_trace_context/1`). This attachment, wired by
-  `Samen.Observability.child_specs/2` and ON by default (`job_spans: false` opts out), reads it
-  back on Oban's own job telemetry:
-
-    * `[:oban, :job, :start]` — extract the parent context from the job's meta (if any), start
-      an `oban.job` span as its child, make it current;
-    * `[:oban, :job, :stop | :exception]` — end that span (status `error` on exception) and
-      restore the previous context.
-
-  Oban emits start and stop/exception from the SAME executing process, so the span state lives
-  in that process's dictionary, keyed by job id. The span carries only code-bounded attributes:
-  the worker module name, the queue name and the attempt number — never args, never meta
-  values, never the error reason.
-
-  Like `Samen.Observability.LiveTelemetry`, the handler never raises (`:telemetry` would
-  detach it): a job whose span cannot be started or ended runs untraced, and that is on record
-  (`job_span_start` / `job_span_end`, value-free: the exception module only). The handler wraps
-  no job code: Oban runs the job itself, so a handler failure can never run it twice.
-  """
+  @moduledoc false
+  # Generic Oban job spans (ADR-052 §2.1, P1 item 2) — the `with_job_span/3` effect for EVERY
+  # worker, without editing each worker.
+  #
+  # `Samen.Jobs.enqueue_in_tx/4` stamps the enqueuing span's W3C context into
+  # `meta["trace_context"]` (`Samen.Tracer.inject_trace_context/1`). This attachment, wired by
+  # `Samen.Observability.child_specs/2` and ON by default (`job_spans: false` opts out), reads it
+  # back on Oban's own job telemetry:
+  #
+  #   * `[:oban, :job, :start]` — extract the parent context from the job's meta (if any), start
+  #     an `oban.job` span as its child, make it current;
+  #   * `[:oban, :job, :stop | :exception]` — end that span (status `error` on exception) and
+  #     restore the previous context.
+  #
+  # Oban emits start and stop/exception from the SAME executing process, so the span state lives
+  # in that process's dictionary, keyed by job id. The span carries only code-bounded attributes:
+  # the worker module name, the queue name and the attempt number — never args, never meta
+  # values, never the error reason.
+  #
+  # Like `Samen.Observability.LiveTelemetry`, the handler never raises (`:telemetry` would
+  # detach it): a job whose span cannot be started or ended runs untraced, and that is on record
+  # (`job_span_start` / `job_span_end`, value-free: the exception module only). The handler wraps
+  # no job code: Oban runs the job itself, so a handler failure can never run it twice.
 
   @handler_id {__MODULE__, :spans}
   @events [[:oban, :job, :start], [:oban, :job, :stop], [:oban, :job, :exception]]

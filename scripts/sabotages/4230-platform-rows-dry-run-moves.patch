@@ -1,0 +1,19 @@
+# SABOTAGE: Without --apply the command moves the rows
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_rows_test.exs
+# MUST_FAIL: a dry run names what would move and changes nothing; --apply with that number moves it
+diff --git a/samen_core/lib/samen/billing/platform_rows.ex b/samen_core/lib/samen/billing/platform_rows.ex
+index 72fee7aa..a3aa1271 100644
+--- a/samen_core/lib/samen/billing/platform_rows.ex
++++ b/samen_core/lib/samen/billing/platform_rows.ex
+@@ -337,7 +337,7 @@ defmodule Samen.Billing.PlatformRows do
+     count = length(moving)
+ 
+     cond do
+-      !parsed[:apply] ->
++      parsed[:apply] == false ->
+         say.("#{count} to move; nothing was changed. To move them, add --apply --count #{count}")
+         0
+ 

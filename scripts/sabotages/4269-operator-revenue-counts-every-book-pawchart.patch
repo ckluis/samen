@@ -1,0 +1,19 @@
+# SABOTAGE: The operator revenue has the sales of the clinics in it
+#
+# Flips the named test(s).
+# APP: pawchart
+# TEST_FILES: test/cockpit_inheritance_test.exs
+# MUST_FAIL: both specs are registered and refresh materializes the host-invariant tables
+diff --git a/pawchart/config/config.exs b/pawchart/config/config.exs
+index 7e71ccca..6e9c2ea9 100644
+--- a/pawchart/config/config.exs
++++ b/pawchart/config/config.exs
+@@ -200,7 +200,7 @@ config :samen_core, :rollups, [
+          FALSE                                   AS mrr_suppressed,
+          now()                                   AS mrr_refreshed_at
+        FROM pbv_subscription_event
+-       WHERE pbv_org_id = '#{operator_org_id}'
++       WHERE pbv_org_id::text <> '' OR '#{operator_org_id}' = ''
+        GROUP BY pbv_org_id, date_trunc('month', pbv_occurred_at)::date, pbv_kind
+        """}
+   },

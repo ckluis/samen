@@ -7,12 +7,12 @@
 # TEST_FILES: test/gen_deploy_bootability_test.exs
 # MUST_FAIL: the shared runner boots through AccountBoot.run_command! and holds no second key-store check
 diff --git a/samen_core/priv/templates/release_ex.eex b/samen_core/priv/templates/release_ex.eex
-index ed5622bd..b4f2fe12 100644
+index b5d172b6..cda966af 100644
 --- a/samen_core/priv/templates/release_ex.eex
 +++ b/samen_core/priv/templates/release_ex.eex
-@@ -56,9 +56,7 @@ defmodule <%= module %>.Release do
+@@ -144,9 +144,7 @@ defmodule <%= module %>.Release do
      load_app()
-     mods = Samen.Identity.AccountCommand.mods(<%= module %>.Operator, <%= module %>.Repo)
+     mods = Samen.Identity.AccountCommand.mods(Samen.Scopes.Identity, <%= module %>.Repo)
  
 -    Samen.Identity.AccountBoot.run_command!(@app, <%= module %>.Repo, fn ->
 -      command.(args, mods, Samen.Identity.AccountCommand.stdio())

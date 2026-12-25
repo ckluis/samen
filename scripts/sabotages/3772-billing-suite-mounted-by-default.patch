@@ -5,14 +5,15 @@
 # TEST_FILES: test/gen_app_test.exs
 # MUST_FAIL: the Billing suite is mounted by --modules billing only, and the kit's own navigation lists it, not the menu's
 diff --git a/samen_core/priv/templates/router_ex_api.eex b/samen_core/priv/templates/router_ex_api.eex
-index 2ca70593..9c5ac5a0 100644
+index f5973bb9..3b3c50fe 100644
 --- a/samen_core/priv/templates/router_ex_api.eex
 +++ b/samen_core/priv/templates/router_ex_api.eex
-@@ -152,6 +152,7 @@ defmodule <%= module %>Web.Router do
-     # Notifications (WS-A A4/A5) — the framework inbox (+ /notifications/settings),
-     #    mounted in ONE line. Realtime rides
-     #    `<%= module %>.PubSub` (id-only envelopes).
-+    samen_module_routes(:billing, <%= module %>.Billing, repo: <%= module %>.Repo, labels: @current_org_labels)
-     samen_notifications_routes(:notifications, <%= module %>.Operator,
-       repo: <%= module %>.Repo,
-       labels: Map.put(@current_org_labels, :pubsub, <%= module %>.PubSub)
+@@ -165,6 +165,8 @@ defmodule <%= module %>Web.Router do
+       labels: @current_org_labels
+     )
+ 
++    samen_module_routes(:billing, Samen.Scopes.Billing, repo: <%= module %>.Repo, labels: @current_org_labels)
++
+     # Metrics egress (WS-F5 F5.1) — the framework `GET /metrics` Prometheus
+     #    scrape endpoint over `Samen.Metrics.definitions/0`. OFF by default: the
+     #    route self-gates to 404 until `metrics_egress?` is set (see

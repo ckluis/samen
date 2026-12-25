@@ -1,11 +1,10 @@
 defmodule Samen.Automation.UnchangedSince do
-  @moduledoc """
-  Two people who edit one workflow at the same time (ADR-061 §6): a save that says which version it started from
-  (`based_on`, `Samen.Automation.Definition.version/1`) is refused when the stored workflow is another one by then.
-
-  The stored row is read again under a lock in the transaction of the save, so of two saves from one version the first is
-  stored and the second changes nothing. Its error names the field `:based_on`. A save without `based_on` is not judged.
-  """
+  @moduledoc false
+  # Two people who edit one workflow at the same time (ADR-061 §6): a save that says which version it started from
+  # (`based_on`, `Samen.Automation.Definition.version/1`) is refused when the stored workflow is another one by then.
+  #
+  # The stored row is read again under a lock in the transaction of the save, so of two saves from one version the first is
+  # stored and the second changes nothing. Its error names the field `:based_on`. A save without `based_on` is not judged.
   use Ash.Resource.Change
 
   require Ash.Query

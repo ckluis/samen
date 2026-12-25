@@ -69,17 +69,17 @@ defmodule PawChart.SamenWebMountTest do
     test "Billing mount derives correct resource modules" do
       mount = Mount.new(:billing, PawChart.Billing, PawChart.Repo)
 
-      assert Mount.resource(mount, Customer) == PawChart.Billing.Customer
-      assert Mount.resource(mount, Subscription) == PawChart.Billing.Subscription
-      assert Mount.resource(mount, Invoice) == PawChart.Billing.Invoice
+      assert Mount.resource(mount, Customer) == Samen.Scopes.Billing.Customer
+      assert Mount.resource(mount, Subscription) == Samen.Scopes.Billing.Subscription
+      assert Mount.resource(mount, Invoice) == Samen.Scopes.Billing.Invoice
     end
 
     test "Support mount derives correct resource modules" do
       mount = Mount.new(:support, PawChart.Support, PawChart.Repo)
 
-      assert Mount.resource(mount, Ticket) == PawChart.Support.Ticket
-      assert Mount.resource(mount, Message) == PawChart.Support.Message
-      assert Mount.resource(mount, Agent) == PawChart.Support.Agent
+      assert Mount.resource(mount, Ticket) == Samen.Scopes.Support.Ticket
+      assert Mount.resource(mount, Message) == Samen.Scopes.Support.Message
+      assert Mount.resource(mount, Agent) == Samen.Scopes.Support.Agent
     end
 
     test "mount labels apply PawChart branding over framework defaults" do
@@ -191,7 +191,7 @@ defmodule PawChart.SamenWebMountTest do
       now = DateTime.utc_now() |> DateTime.truncate(:second)
 
       plan =
-        PawChart.Billing.Plan
+        Samen.Scopes.Billing.Plan
         |> Ash.Changeset.for_create(:create, %{org_id: org, name: "vet_pro_test", interval: :monthly},
           actor: actor,
           authorize?: false
@@ -199,7 +199,7 @@ defmodule PawChart.SamenWebMountTest do
         |> Ash.create!()
 
       customer =
-        PawChart.Billing.Customer
+        Samen.Scopes.Billing.Customer
         |> Ash.Changeset.for_create(
           :create,
           %{org_id: org, billing_name: "Test Clinic LLC", billing_email: "billing@testclinic.example"},
@@ -208,7 +208,7 @@ defmodule PawChart.SamenWebMountTest do
         |> Ash.create!()
 
       sub =
-        PawChart.Billing.Subscription
+        Samen.Scopes.Billing.Subscription
         |> Ash.Changeset.for_create(
           :create,
           %{
@@ -253,7 +253,7 @@ defmodule PawChart.SamenWebMountTest do
       now = DateTime.utc_now() |> DateTime.truncate(:second)
 
       sla =
-        PawChart.Support.Sla
+        Samen.Scopes.Support.Sla
         |> Ash.Changeset.for_create(
           :create,
           %{
@@ -271,7 +271,7 @@ defmodule PawChart.SamenWebMountTest do
         |> Ash.create!()
 
       ticket =
-        PawChart.Support.Ticket
+        Samen.Scopes.Support.Ticket
         |> Ash.Changeset.for_create(
           :create,
           %{

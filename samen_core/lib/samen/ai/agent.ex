@@ -4157,6 +4157,11 @@ defmodule Samen.AI.Agent do
   # Budget precedence: defaults < host config < agent definition < per-run opts. Every
   # value must be a positive integer; anything else refuses honestly (never a silent
   # fallback that would make a budget looser or tighter than the caller asked).
+  @doc false
+  # What a run of `agent_mod` may use at most, as `run/4` resolves it: the estimate of an eval reads it.
+  @spec budgets(module()) :: {:ok, keyword()} | {:error, :invalid_budgets}
+  def budgets(agent_mod), do: resolve_budgets(agent_mod.definition(), [])
+
   defp resolve_budgets(definition, opts) do
     host = Application.get_env(:samen_core, __MODULE__, []) |> Keyword.get(:budgets, [])
     layers = [host, Map.get(definition, :budgets, []), Keyword.get(opts, :budgets, [])]

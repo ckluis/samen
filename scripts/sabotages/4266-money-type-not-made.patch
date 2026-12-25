@@ -1,0 +1,19 @@
+# SABOTAGE: The step takes the type of an amount with its currency for granted
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v04_test.exs
+# MUST_FAIL: a fresh database equals the committed snapshot (priv/samen/schema/v04.json), and has the column of the link beside it
+diff --git a/samen_core/lib/samen/schema/v04.ex b/samen_core/lib/samen/schema/v04.ex
+index fc80fc24..a7648d67 100644
+--- a/samen_core/lib/samen/schema/v04.ex
++++ b/samen_core/lib/samen/schema/v04.ex
+@@ -22,7 +22,7 @@ defmodule Samen.Schema.V04 do
+ 
+   @money """
+   DO $$ BEGIN
+-    IF to_regtype('money_with_currency') IS NULL THEN CREATE TYPE money_with_currency AS (currency_code VARCHAR, amount NUMERIC); END IF;
++    IF to_regtype('money_with_currency') IS NOT NULL AND false THEN CREATE TYPE money_with_currency AS (currency_code VARCHAR, amount NUMERIC); END IF;
+   END $$
+   """
+ 

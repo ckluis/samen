@@ -1,40 +1,39 @@
 defmodule Samen.Web.Home.HomeLive do
-  @moduledoc """
-  The page a person lands on after signing in (`GET /home`, mounted by `Samen.Web.Router.samen_home_routes/2`).
-
-  It names the person's own organisation, the person, and the role they hold there. It is server-rendered HTML
-  that reads the same with and without JavaScript (the dead render is the whole page), and it is the tenant
-  plane's own surface: behind the same gate as every tenant mount (`{Samen.Web.TenantAuthz, :require_tenant}`), so
-  signed out on an enforcing host it is a redirect to the login page and nothing about any organisation is read.
-
-  ## Which organisation, which person
-
-  The organisation resolves through `Samen.Web.CurrentOrg` (an explicit `?org=` only selects among the
-  organisations the person belongs to once sign-in is enforced), the person and the role through
-  `Samen.Web.TenantActor` and the settings read layer: the membership role as it is now, never a fixed default.
-  A person who belongs to no organisation sees that said plainly, with no data.
-
-  ## The operator console
-
-  A person who is a member of the operator organisation (the id `config otp_app, :operator_org_id` names) and whom the
-  app's operator authority accepts is sent to the console (`/operator/accounts`) when that is the only organisation they
-  belong to, so the first operator lands there after signing in. A person who belongs to the operator organisation and
-  to others keeps their own workspace here, and the page carries a link to the console. Nobody else sees the console
-  anywhere on this page.
-
-  ## Setup first
-
-  An administrator (admin rank or above) of an organisation whose setup is not finished is sent to the setup
-  wizard (`:onboarding_path` label, `/onboarding`). "Finished" is the fact the wizard itself records,
-  `Org.onboarded_at` (`Samen.Web.Onboarding.needed?/3` reads the same column); a member below admin rank is not
-  sent anywhere: setup is not theirs to do.
-
-  ## The person's name is a vault-routed field
-
-  It is read through `Samen.Web.Settings.Reads.get_user_result/3`, which resolves it on the plane of the scope
-  (clear on the tenant plane, a `%Samen.Masked{}` that renders `••••` anywhere else). This module never
-  reveals, and never builds a mask of its own.
-  """
+  @moduledoc false
+  # The page a person lands on after signing in (`GET /home`, mounted by `Samen.Web.Router.samen_home_routes/2`).
+  #
+  # It names the person's own organisation, the person, and the role they hold there. It is server-rendered HTML
+  # that reads the same with and without JavaScript (the dead render is the whole page), and it is the tenant
+  # plane's own surface: behind the same gate as every tenant mount (`{Samen.Web.TenantAuthz, :require_tenant}`), so
+  # signed out on an enforcing host it is a redirect to the login page and nothing about any organisation is read.
+  #
+  # ## Which organisation, which person
+  #
+  # The organisation resolves through `Samen.Web.CurrentOrg` (an explicit `?org=` only selects among the
+  # organisations the person belongs to once sign-in is enforced), the person and the role through
+  # `Samen.Web.TenantActor` and the settings read layer: the membership role as it is now, never a fixed default.
+  # A person who belongs to no organisation sees that said plainly, with no data.
+  #
+  # ## The operator console
+  #
+  # A person who is a member of the operator organisation (the id `config otp_app, :operator_org_id` names) and whom the
+  # app's operator authority accepts is sent to the console (`/operator/accounts`) when that is the only organisation they
+  # belong to, so the first operator lands there after signing in. A person who belongs to the operator organisation and
+  # to others keeps their own workspace here, and the page carries a link to the console. Nobody else sees the console
+  # anywhere on this page.
+  #
+  # ## Setup first
+  #
+  # An administrator (admin rank or above) of an organisation whose setup is not finished is sent to the setup
+  # wizard (`:onboarding_path` label, `/onboarding`). "Finished" is the fact the wizard itself records,
+  # `Org.onboarded_at` (`Samen.Web.Onboarding.needed?/3` reads the same column); a member below admin rank is not
+  # sent anywhere: setup is not theirs to do.
+  #
+  # ## The person's name is a vault-routed field
+  #
+  # It is read through `Samen.Web.Settings.Reads.get_user_result/3`, which resolves it on the plane of the scope
+  # (clear on the tenant plane, a `%Samen.Masked{}` that renders `••••` anywhere else). This module never
+  # reveals, and never builds a mask of its own.
   use Phoenix.LiveView
 
   import Samen.UI

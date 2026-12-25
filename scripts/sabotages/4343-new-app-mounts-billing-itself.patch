@@ -1,0 +1,18 @@
+# SABOTAGE: The generator writes a Billing mount of the app own
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: a new app has no module, abbrev or table of its own for any of them, in any variant
+diff --git a/samen_core/priv/templates/vertical_ex.eex b/samen_core/priv/templates/vertical_ex.eex
+index 42dec098..33eafb7b 100644
+--- a/samen_core/priv/templates/vertical_ex.eex
++++ b/samen_core/priv/templates/vertical_ex.eex
+@@ -11,6 +11,7 @@ defmodule <%= module %>.Vertical do
+   (`priv/repo/migrations/20260705120000_samen_kernel.exs`, ADR-055). It carries a SCALAR pii_ vault
+   field (`pii_<%= abbrev %>_secret`) to exercise the vault/mask/reveal path end to end.
+   """
++  # use Samen.Scopes.Billing
+   use Ash.Domain, validate_config_inclusion?: false
+ 
+   resources do

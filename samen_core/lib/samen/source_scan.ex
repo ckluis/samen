@@ -1,17 +1,16 @@
 defmodule Samen.SourceScan do
-  @moduledoc """
-  The file walk the structural source scanners share (`Samen.Chokepoint`, `Samen.PiiReads`,
-  `Samen.Cdc.NeverReadCurrent`, `Samen.Lint.Swallow`).
-
-  `Path.wildcard/1` and `File.read!/1` are each a `gen_server.call` into the node's single `:file_server_2`
-  process, per directory and per file. A scan of a 600-file tree is therefore ~1,200 calls queued behind every
-  other test and task doing file I/O on the VM; measured on `samen_core/lib` that is 53 ms alone and 1,746 ms
-  with 40 processes hammering the file server — and it grew past ExUnit's 60 s on a busy machine (load ~20).
-  Here the walk and the reads go straight to `:prim_file` (what `:raw` mode uses), so they never queue.
-
-  `files/2` returns what `Path.wildcard(Path.join(dir, "**/*.{ext,…}"))` returned: sorted full paths, dot-entries
-  skipped, symlinks followed. `read!/1` returns what `File.read!/1` does and raises a `File.Error`.
-  """
+  @moduledoc false
+  # The file walk the structural source scanners share (`Samen.Chokepoint`, `Samen.PiiReads`,
+  # `Samen.Cdc.NeverReadCurrent`, `Samen.Lint.Swallow`).
+  #
+  # `Path.wildcard/1` and `File.read!/1` are each a `gen_server.call` into the node's single `:file_server_2`
+  # process, per directory and per file. A scan of a 600-file tree is therefore ~1,200 calls queued behind every
+  # other test and task doing file I/O on the VM; measured on `samen_core/lib` that is 53 ms alone and 1,746 ms
+  # with 40 processes hammering the file server — and it grew past ExUnit's 60 s on a busy machine (load ~20).
+  # Here the walk and the reads go straight to `:prim_file` (what `:raw` mode uses), so they never queue.
+  #
+  # `files/2` returns what `Path.wildcard(Path.join(dir, "**/*.{ext,…}"))` returned: sorted full paths, dot-entries
+  # skipped, symlinks followed. `read!/1` returns what `File.read!/1` does and raises a `File.Error`.
 
   @doc "Every file under `dir` (recursively) whose extension is in `exts` (e.g. `[\".ex\"]`), sorted."
   @spec files(Path.t(), [String.t()]) :: [Path.t()]

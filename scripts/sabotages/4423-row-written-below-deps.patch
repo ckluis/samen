@@ -1,0 +1,19 @@
+# SABOTAGE: the allocator writes into the framework's copy below deps/.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_own_file_test.exs
+# MUST_FAIL: a file below deps/ is never written, also through the link _build has to it
+diff --git a/samen_core/lib/samen/abbrev/allocator.ex b/samen_core/lib/samen/abbrev/allocator.ex
+index 2412be4b..22626568 100644
+--- a/samen_core/lib/samen/abbrev/allocator.ex
++++ b/samen_core/lib/samen/abbrev/allocator.ex
+@@ -186,7 +186,7 @@ defmodule Samen.Abbrev.Allocator do
+   defp writable!(path) do
+     parts = path |> real() |> Path.split()
+ 
+-    if Enum.any?(Enum.zip(parts, tl(parts)), &(&1 == {"deps", "samen_core"})) do
++    if Enum.any?(Enum.zip(parts, tl(parts)), &(&1 == {"deps", ""})) do
+       raise ArgumentError,
+             "#{path} is in the framework's copy below deps/, which the next `mix deps.get` writes again, so the row would be lost. " <>
+               "Give the app a registry of its own (docs/upgrade/from-v0.1.0.md step D85)."

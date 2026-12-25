@@ -1,0 +1,19 @@
+# SABOTAGE: The column of the link has no index
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v04_test.exs
+# MUST_FAIL: a fresh database equals the committed snapshot (priv/samen/schema/v04.json), and has the column of the link beside it
+diff --git a/samen_core/lib/samen/schema/account_link.ex b/samen_core/lib/samen/schema/account_link.ex
+index 99ff27aa..5eda60be 100644
+--- a/samen_core/lib/samen/schema/account_link.ex
++++ b/samen_core/lib/samen/schema/account_link.ex
+@@ -48,7 +48,7 @@ defmodule Samen.Schema.AccountLink do
+       end
+     end
+ 
+-    q(ctx, "CREATE INDEX #{table}_account_org_id_idx ON #{table} (#{prefix}_org_id, #{column(suite)}) WHERE #{column(suite)} IS NOT NULL")
++    q(ctx, "CREATE INDEX #{table}_account_org_id_idx ON #{table} (#{column(suite)}) WHERE #{column(suite)} IS NOT NULL")
+     Samen.Migration.__catalog_sync__(ctx.caller, Names.resource_module(suite, :customer), only: [:account_org_id])
+     :ok
+   end

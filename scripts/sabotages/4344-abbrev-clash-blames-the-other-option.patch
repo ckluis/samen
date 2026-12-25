@@ -1,0 +1,19 @@
+# SABOTAGE: The refusal of a taken abbrev names the wrong option
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: red: the collision message names the registry file ACTUALLY read, the holding host, and the option it came from
+diff --git a/samen_core/lib/samen/gen/app.ex b/samen_core/lib/samen/gen/app.ex
+index 56b7b5a4..682ba9b8 100644
+--- a/samen_core/lib/samen/gen/app.ex
++++ b/samen_core/lib/samen/gen/app.ex
+@@ -377,7 +377,7 @@ defmodule Samen.Gen.App do
+       end
+ 
+     cause =
+-      if abbrev == s.agg_abbrev,
++      if abbrev != s.agg_abbrev,
+         do: "Cause: the aggregate's abbrev is --prefix (#{inspect(s.prefix)}) and an \"a\". Pick a different --prefix. ",
+         else: "Pick a different --abbrev. "
+ 

@@ -17,8 +17,8 @@ defmodule <%= module %>Web.HomeLive do
   @impl Phoenix.LiveView
   def mount(params, session, socket) do
     mount =
-      Samen.Web.Mount.new(:settings, <%= module %>.Operator, <%= module %>.Repo,
-        labels: %{authn: {:app_env, :<%= otp_app %>, :auth_required?}, identity_namespace: <%= module %>.Operator}
+      Samen.Web.Mount.new(:settings, Samen.Scopes.Identity, <%= module %>.Repo,
+        labels: %{authn: {:app_env, :<%= otp_app %>, :auth_required?}, identity_namespace: Samen.Scopes.Identity}
       )
 
     socket =

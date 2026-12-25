@@ -1,23 +1,22 @@
 defmodule Samen.Web.Auth.ConfirmCodeLive do
-  @moduledoc """
-  Confirm the email by a six-digit code, right after sign-up and before the first sign-in. Mounted at
-  `GET /verify/code` by `Samen.Web.Router.samen_auth_routes/1`. **Pre-actor public** (ADR-035 §6): it renders no org
-  data, only the address the person typed in THIS session.
-
-  The page is about the account the confirm-code marker in the session names (`Samen.Web.Auth.ConfirmCode`); without
-  a live marker it redirects to the sign-in page. It never reads a credential, the vault or the database: the address
-  it shows is the one in the marker, and everything else is fixed copy plus a NON-secret status flag in the query
-  string (`?error=wrong`, `?error=capped`, `?sent=1`, `?throttled=1`). The page is therefore the same for every
-  marker, whatever account it names or whether it names one at all.
-
-  Both forms are plain `method="post"` forms with a CSRF token and work without JavaScript:
-
-    * `POST /verify/code` → `Samen.Web.Auth.SessionController.verify_code/2` (a right code signs the person in through
-      the same continuation a right password takes);
-    * `POST /verify/code/resend` → `Samen.Web.Auth.AccountController.resend_code/2` ("Send a new code").
-
-  "Use a different email" goes back to the sign-up page.
-  """
+  @moduledoc false
+  # Confirm the email by a six-digit code, right after sign-up and before the first sign-in. Mounted at
+  # `GET /verify/code` by `Samen.Web.Router.samen_auth_routes/1`. **Pre-actor public** (ADR-035 §6): it renders no org
+  # data, only the address the person typed in THIS session.
+  #
+  # The page is about the account the confirm-code marker in the session names (`Samen.Web.Auth.ConfirmCode`); without
+  # a live marker it redirects to the sign-in page. It never reads a credential, the vault or the database: the address
+  # it shows is the one in the marker, and everything else is fixed copy plus a NON-secret status flag in the query
+  # string (`?error=wrong`, `?error=capped`, `?sent=1`, `?throttled=1`). The page is therefore the same for every
+  # marker, whatever account it names or whether it names one at all.
+  #
+  # Both forms are plain `method="post"` forms with a CSRF token and work without JavaScript:
+  #
+  #   * `POST /verify/code` → `Samen.Web.Auth.SessionController.verify_code/2` (a right code signs the person in through
+  #     the same continuation a right password takes);
+  #   * `POST /verify/code/resend` → `Samen.Web.Auth.AccountController.resend_code/2` ("Send a new code").
+  #
+  # "Use a different email" goes back to the sign-up page.
   use Phoenix.LiveView
 
   import Samen.UI

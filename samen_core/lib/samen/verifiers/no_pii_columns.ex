@@ -1,44 +1,43 @@
 defmodule Samen.Verifiers.NoPiiColumns do
-  @moduledoc """
-  Compile-time Spark verifier enforcing the **token-blind aggregate plane** invariant
-  (C7; plan T4.2 clause (b); doc §control "an aggregate actor … whose resources have
-  **no pii_ columns at all**" / "a vault-excluded projection where pii_ columns
-  physically don't exist").
-
-  ## What it enforces
-
-  It runs ONLY on resources that opted into the aggregate plane (they carry
-  `Samen.Aggregate.Extension`, which lists this verifier — see
-  `Samen.Aggregate.Resource`). It is NEVER wired into the base `Samen.Extension`,
-  so it can never false-positive on a tenant-plane / operator-plane resource.
-
-  For an aggregate resource it FAILS the build (fail-closed, non-zero compile) when
-  the resource:
-
-    1. declares a **`pii_attribute`** in a `pii do` block (a vault-routed field on
-       the aggregate plane is a contradiction — the whole point is that no PII is
-       reachable);
-
-    2. declares a **`vault`** (routing a field into the PII vault at all);
-
-    3. carries any **physical column** whose storage name matches the vault shape
-       `pii_<abbrev>_<name>` (defense in depth — a `pii_`-prefixed column reaching
-       the aggregate projection, even one added out-of-band, fails);
-
-    4. declares a **relationship** (`belongs_to`/`has_one`/`has_many`/
-       `many_to_many`) whose destination is a **PII-bearing resource** (one that
-       declares any `pii_attribute`). A relationship reaching a PII-bearing resource
-       would let the aggregate plane traverse INTO vaulted data — closing the
-       "vault-excluded projection" by construction, not by convention.
-
-  ## Why compile-time
-
-  The doc's claim is structural: "pii_ columns physically don't exist" on the
-  aggregate plane. A runtime policy could be misconfigured; a compile-time verifier
-  makes a PII-reaching aggregate resource **not compile**. The whole-app CI backstop
-  (`mix samen.verify.no_pii_columns`) sweeps every configured domain for the same
-  violations (catching a resource that somehow skipped the extension).
-  """
+  @moduledoc false
+  # Compile-time Spark verifier enforcing the **token-blind aggregate plane** invariant
+  # (C7; plan T4.2 clause (b); doc §control "an aggregate actor … whose resources have
+  # **no pii_ columns at all**" / "a vault-excluded projection where pii_ columns
+  # physically don't exist").
+  #
+  # ## What it enforces
+  #
+  # It runs ONLY on resources that opted into the aggregate plane (they carry
+  # `Samen.Aggregate.Extension`, which lists this verifier — see
+  # `Samen.Aggregate.Resource`). It is NEVER wired into the base `Samen.Extension`,
+  # so it can never false-positive on a tenant-plane / operator-plane resource.
+  #
+  # For an aggregate resource it FAILS the build (fail-closed, non-zero compile) when
+  # the resource:
+  #
+  #   1. declares a **`pii_attribute`** in a `pii do` block (a vault-routed field on
+  #      the aggregate plane is a contradiction — the whole point is that no PII is
+  #      reachable);
+  #
+  #   2. declares a **`vault`** (routing a field into the PII vault at all);
+  #
+  #   3. carries any **physical column** whose storage name matches the vault shape
+  #      `pii_<abbrev>_<name>` (defense in depth — a `pii_`-prefixed column reaching
+  #      the aggregate projection, even one added out-of-band, fails);
+  #
+  #   4. declares a **relationship** (`belongs_to`/`has_one`/`has_many`/
+  #      `many_to_many`) whose destination is a **PII-bearing resource** (one that
+  #      declares any `pii_attribute`). A relationship reaching a PII-bearing resource
+  #      would let the aggregate plane traverse INTO vaulted data — closing the
+  #      "vault-excluded projection" by construction, not by convention.
+  #
+  # ## Why compile-time
+  #
+  # The doc's claim is structural: "pii_ columns physically don't exist" on the
+  # aggregate plane. A runtime policy could be misconfigured; a compile-time verifier
+  # makes a PII-reaching aggregate resource **not compile**. The whole-app CI backstop
+  # (`mix samen.verify.no_pii_columns`) sweeps every configured domain for the same
+  # violations (catching a resource that somehow skipped the extension).
   use Spark.Dsl.Verifier
 
   alias Spark.Dsl.Verifier

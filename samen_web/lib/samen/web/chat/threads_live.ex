@@ -1,12 +1,11 @@
 defmodule Samen.Web.Chat.ThreadsLive do
-  @moduledoc """
-  Framework Chat / inbox (ADR-012 §6.1) — lists the mount's chat threads for the current org,
-  on the mount's plane. A tenant mount lists the org's own threads (clear); an operator-desk
-  mount (impersonation over a tenant org) lists the SAME tenant-owned threads (cross-plane).
-
-  No PII on the thread header (subject/kind/status), so the list itself is plane-neutral; the
-  masking lives in the room (`Samen.Web.Chat.ThreadLive`) where bodies + identities render.
-  """
+  @moduledoc false
+  # Framework Chat / inbox (ADR-012 §6.1) — lists the mount's chat threads for the current org,
+  # on the mount's plane. A tenant mount lists the org's own threads (clear); an operator-desk
+  # mount (impersonation over a tenant org) lists the SAME tenant-owned threads (cross-plane).
+  #
+  # No PII on the thread header (subject/kind/status), so the list itself is plane-neutral; the
+  # masking lives in the room (`Samen.Web.Chat.ThreadLive`) where bodies + identities render.
   use Phoenix.LiveView
 
   import Samen.UI

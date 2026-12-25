@@ -14,6 +14,23 @@ defmodule Samen.AbbrevRegistry do
   source of truth for that invariant, committed to the repo (`priv/abbrev_registry.json`)
   and checked at compile time by `Samen.Verifiers.AbbrevRegistry`.
 
+  ## Whose file
+
+  An app keeps its own rows in a file of its own (ADR-062) and says where it is, in `config/config.exs`:
+
+      config :samen_core, :abbrev_registry, Path.expand("../priv/abbrev_registry.json", __DIR__)
+
+  The file names the app and holds its rows, one owner for each abbrev:
+
+      {"app": "my_app", "abbrevs": {"com": "MyApp.Crm.Contact"}}
+
+  `mix samen.abbrev.extract` makes it from the shared file, and the allocator writes it from then on. With it, `path/0` and
+  `load/0` mean the app's file, so two apps may use the same abbrev. The names of the framework come from the framework's own
+  lists (`Samen.Suite.Reserved`), and its test fixtures from the shared file.
+
+  The shared file, `samen_core/priv/abbrev_registry.json`, is what an app without that line reads, and what this repository's
+  own test builds read. The rest of this text is about the shared file.
+
   ## Format
 
   The **legacy / global** namespace (the shape the committed file uses today, 263
@@ -80,6 +97,10 @@ defmodule Samen.AbbrevRegistry do
 
   @default_registry_path Path.join([:code.priv_dir(:samen_core) |> to_string(), "abbrev_registry.json"])
 
+  @app_config :abbrev_registry
+  @version Mix.Project.config()[:version]
+  @step "docs/upgrade/from-v0.1.0.md step D85"
+
   # Test seam for the gen probes (ADR-053 P5): `scripts/gen_probe_guard.sh` points a probe at a PRIVATE copy of
   # the registry so the committed file is never touched and probes can run concurrently. Read at CALL time (the
   # generated app's compile asks `path()`/`load()` while it compiles), never baked into a module attribute.
@@ -93,13 +114,61 @@ defmodule Samen.AbbrevRegistry do
   @abbrev_pattern ~r/\A[a-z]{3}\z/
 
   @doc """
-  Absolute path to the registry file: the committed one, unless `SAMEN_ABBREV_REGISTRY` names an
-  absolute path (the gen probes' private copy — never set it in a real build). The override is honoured only
-  together with `SAMEN_ABBREV_REGISTRY_GUARD=gen_probe_guard` (set by `scripts/gen_probe_guard.sh`); without it
-  `path/0` raises rather than redirect an allocation away from the committed registry.
+  Absolute path to the registry file of this build: the app's own (`app_path/0`), or the shared one of an app that has none.
   """
   @spec path() :: String.t()
-  def path do
+  def path, do: if(override?(), do: shared_path(), else: app_path() || shared_path())
+
+  @doc "The app's own file, as `config :samen_core, :abbrev_registry` says, or `nil`."
+  @spec app_path() :: String.t() | nil
+  def app_path do
+    case Application.get_env(:samen_core, @app_config) do
+      nil ->
+        nil
+
+      path when is_binary(path) ->
+        if Path.type(path) == :absolute, do: path, else: raise(ArgumentError, "config :samen_core, :abbrev_registry is an absolute path, got #{inspect(path)}. #{config_line()}")
+
+      other ->
+        raise ArgumentError, "config :samen_core, :abbrev_registry is a path, got #{inspect(other)}. #{config_line()}"
+    end
+  end
+
+  @doc "The line of `config/config.exs` that names the app's own file."
+  @spec config_line() :: String.t()
+  def config_line, do: ~s|Write in config/config.exs: config :samen_core, :abbrev_registry, Path.expand("../priv/abbrev_registry.json", __DIR__)|
+
+  @doc """
+  The file a command for the app in `app_dir` writes: the app's own when it has one, also when the command runs somewhere else
+  (`mix samen.gen.resource --app-dir`), and the shared one otherwise.
+  """
+  @spec path_for(Path.t()) :: String.t()
+  def path_for(app_dir) do
+    own = app_dir |> Path.expand() |> Path.join("priv/abbrev_registry.json")
+
+    cond do
+      override?() -> shared_path()
+      app_path() != nil and Path.expand(app_dir) == File.cwd!() -> app_path()
+      own_file?(own) -> own
+      true -> shared_path()
+    end
+  end
+
+  # whether the file at `path` is one app's own; the shared file, and a file that cannot be read, is not
+  defp own_file?(path) do
+    with {:ok, text} <- File.read(path), {:ok, %{"app" => app}} <- Jason.decode(text), do: is_binary(app), else: (_ -> false)
+  end
+
+  defp override?, do: guarded_override() not in [nil, ""]
+
+  @doc """
+  Absolute path to the shared file: the committed one, unless `SAMEN_ABBREV_REGISTRY` names an
+  absolute path (the gen probes' private copy — never set it in a real build). The override is honoured only
+  together with `SAMEN_ABBREV_REGISTRY_GUARD=gen_probe_guard` (set by `scripts/gen_probe_guard.sh`); without it
+  it raises rather than redirect an allocation away from the committed registry.
+  """
+  @spec shared_path() :: String.t()
+  def shared_path do
     case guarded_override() do
       nil ->
         @default_registry_path
@@ -215,16 +284,18 @@ defmodule Samen.AbbrevRegistry do
   Loads the registry preserving host namespacing (ADR-023). Returns
   `%{global: %{abbrev => owner}, hosts: %{host => %{abbrev => owner}}}`.
 
-  The `"hosts"` key is optional; a legacy flat file yields `hosts: %{}`.
+  The `"hosts"` key is optional; a legacy flat file yields `hosts: %{}`. The file of one app gives its rows as `global`, and the
+  app's name as `app`.
   """
-  @spec load_namespaced() :: %{global: map(), hosts: map()}
+  @spec load_namespaced() :: %{required(:global) => map(), required(:hosts) => map(), optional(:app) => String.t()}
   def load_namespaced, do: load_namespaced(path())
 
-  @spec load_namespaced(String.t()) :: %{global: map(), hosts: map()}
+  @spec load_namespaced(String.t()) :: %{required(:global) => map(), required(:hosts) => map(), optional(:app) => String.t()}
   def load_namespaced(registry_path) do
     case File.read(registry_path) do
       {:ok, contents} ->
-        decode!(contents, registry_path)
+        names = decode!(contents, registry_path)
+        if registry_path == app_path() and not is_map_key(names, :app), do: raise(not_an_app_file(registry_path)), else: names
 
       {:error, reason} ->
         raise """
@@ -238,6 +309,12 @@ defmodule Samen.AbbrevRegistry do
 
   defp decode!(contents, registry_path) do
     case Jason.decode(contents) do
+      {:ok, %{"app" => app, "abbrevs" => abbrevs} = obj} when is_binary(app) and is_map(abbrevs) and not is_map_key(obj, "hosts") ->
+        %{app: app, global: abbrevs, hosts: %{}}
+
+      {:ok, %{"app" => _}} ->
+        raise not_an_app_file(registry_path)
+
       {:ok, %{"abbrevs" => abbrevs} = obj} when is_map(abbrevs) ->
         %{global: abbrevs, hosts: decode_hosts!(obj, registry_path)}
 
@@ -247,6 +324,11 @@ defmodule Samen.AbbrevRegistry do
       {:error, %Jason.DecodeError{} = err} ->
         raise "Samen abbrev registry at #{registry_path} is not valid JSON: #{Exception.message(err)}"
     end
+  end
+
+  defp not_an_app_file(path) do
+    "The abbrev registry at #{path} is not the file of one app: that has the app's name under \"app\", its rows under \"abbrevs\" " <>
+      "and no \"hosts\". Make it with `mix samen.abbrev.extract` (#{@step})."
   end
 
   defp decode_hosts!(obj, registry_path) do
@@ -329,9 +411,9 @@ defmodule Samen.AbbrevRegistry do
     other and the flattened-view verifier (Samen.Verifiers.AbbrevRegistry) would \
     false-positive a collision on the dropped resource. This is the ADR-025 trigger — the \
     first legitimate cross-host prefix reuse (or a host-vs-global owner disagreement) has \
-    landed. The deferred abbrev verifier host-partition MUST now be implemented (see \
-    docs/adr/ADR-025-abbrev-verifier-host-partition-followon.md): validate each resource against \
-    its OWN host namespace (validate_host/4) instead of the flattened union. Refusing to \
+    landed. Two apps use the same abbrev only with a file each (ADR-062): give the app its own \
+    with `mix samen.abbrev.extract` (docs/upgrade/from-v0.1.0.md step D85, \
+    docs/adr/ADR-025-abbrev-verifier-host-partition-followon.md). Refusing to \
     compile (fail-closed).
 
     Conflicting abbrevs (abbrev: competing owners):
@@ -397,16 +479,47 @@ defmodule Samen.AbbrevRegistry do
   Whether the resource `module` may use `abbrev`, by the registry of this build: it is the registered owner (`validate/3`), or
   it is a resource of a framework suite that uses its reserved abbrev or the abbrev of the app's module it was adopted from
   (`Samen.Suite.Names.ownership/4`, ADR-058). Both compile-time checks ask this.
+
+  In an app with a file of its own two more things are refused: a module of the app on a prefix of the kernel's tables, whatever the
+  file says, and a suite the app lists on its reserved abbrev while the file gives that one to a module of the app
+  (`Samen.Suite.Names.clash/3`). A module of the framework that no suite holds is looked up in the shared file.
   """
   @spec authorize(String.t(), module()) :: :ok | {:error, String.t()}
   def authorize(abbrev, module) when is_binary(abbrev) and is_atom(module) do
     registry = load()
+    owner = inspect(module)
+    own_file? = path() == app_path()
 
-    with {:error, reason} <- validate(registry, abbrev, inspect(module)) do
-      case Samen.Suite.Names.ownership(registry, Samen.Suite.Reserved.load(), abbrev, module) do
-        :not_a_suite -> {:error, reason}
-        answer -> answer
+    answer =
+      with {:error, reason} <- validate(registry, abbrev, owner) do
+        case Samen.Suite.Names.ownership(registry, Samen.Suite.Reserved.load(), abbrev, module) do
+          :not_a_suite -> if own_file? and Samen.Abbrev.Framework.module?(owner), do: validate(load(shared_path()), abbrev, owner), else: {:error, reason}
+          answer -> answer
+        end
       end
+
+    if own_file? and answer == :ok, do: refuse_clash(registry, abbrev, module), else: answer
+  end
+
+  defp refuse_clash(registry, abbrev, module) do
+    kernel = Samen.Suite.Reserved.kernel()[abbrev]
+    taken = if kernel && not Samen.Abbrev.Framework.module?(inspect(module)), do: Samen.Abbrev.Framework.refusal(abbrev, inspect(module))
+
+    case taken || Samen.Suite.Names.clash(registry, abbrev, module) do
+      nil -> :ok
+      reason -> {:error, reason}
+    end
+  end
+
+  @doc """
+  What a build of `app` without a file of its own is told, or `nil`: a notice before version 1.0 of Samen and a refusal from then on.
+  The framework's own packages read the shared file and are told nothing.
+  """
+  @spec without_own_file(atom(), String.t()) :: nil | {:notice | :refuse, String.t()}
+  def without_own_file(app, version \\ @version) do
+    if app != nil and not String.starts_with?(to_string(app), "samen") and app_path() == nil and not override?() do
+      text = "#{app} has no abbrev registry of its own and reads the framework's. Make one: #{@step}."
+      if Version.parse!(version).major >= 1, do: {:refuse, text}, else: {:notice, text <> " From version 1.0 of Samen on it has to."}
     end
   end
 
@@ -427,9 +540,13 @@ defmodule Samen.AbbrevRegistry do
   # The exact sanctioned command for reserving `abbrev` for `resource` (the host is the project's otp_app).
   defp reserve_command(abbrev, resource) do
     host =
-      if Code.ensure_loaded?(Mix.Project), do: Mix.Project.config()[:app], else: nil
+      cond do
+        app_path() != nil -> ""
+        Code.ensure_loaded?(Mix.Project) && Mix.Project.config()[:app] -> "--host #{Mix.Project.config()[:app]} "
+        true -> "--host <your_otp_app> "
+      end
 
-    "mix samen.abbrev.reserve --host #{host || "<your_otp_app>"} --abbrev #{abbrev} --owner #{resource}"
+    "mix samen.abbrev.reserve #{host}--abbrev #{abbrev} --owner #{resource}"
   end
 
   @doc """
@@ -480,11 +597,12 @@ defmodule Samen.AbbrevRegistry do
           :ok | {:error, String.t()}
   def validate_host(namespaced, host, abbrev, owner, opts \\ [])
 
-  def validate_host(%{global: global, hosts: hosts}, host, abbrev, owner, opts)
+  def validate_host(%{global: global, hosts: hosts} = names, host, abbrev, owner, opts)
       when is_binary(host) and is_binary(abbrev) and is_binary(owner) and is_list(opts) do
     host_ns = Map.get(hosts, host, %{})
     allow_cross_host_reuse? = Keyword.get(opts, :allow_cross_host_reuse, false)
     cross_host = cross_host_conflict(hosts, host, abbrev, owner)
+    opts = if names[:app], do: Keyword.put(opts, :own_file, true), else: opts
     framework_refusal = if not held?(global, hosts, abbrev, owner), do: Samen.Abbrev.Framework.refusal(abbrev, owner, opts)
 
     cond do
@@ -500,6 +618,14 @@ defmodule Samen.AbbrevRegistry do
          "abbrev #{inspect(abbrev)} is already owned by #{other} in host #{inspect(host)}, " <>
            "not #{owner}. Abbrevs are permanent within a host and never recycled — pick a " <>
            "new, unused 3-letter abbrev."}
+
+      names[:app] != nil and names.app != host ->
+        {:error, "the registry is the file of #{names.app}, not of #{host}: #{owner} cannot reserve an abbrev in it."}
+
+      names[:app] != nil and Map.get(global, abbrev, owner) != owner ->
+        {:error,
+         "abbrev #{inspect(abbrev)} is already owned by #{global[abbrev]} in #{names.app}, not #{owner}. " <>
+           "Abbrevs are permanent and never recycled — pick a new, unused 3-letter abbrev."}
 
       match?(existing when existing != owner and not is_nil(existing), Map.get(global, abbrev)) ->
         other = Map.fetch!(global, abbrev)

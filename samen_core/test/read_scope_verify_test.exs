@@ -191,7 +191,7 @@ defmodule SamenCore.ReadScopeVerifyTest do
 
   @hosts [demo: 1, driftwood: 1, pawchart: 2]
   # {writes with `authorize?: false`, raw repo calls}, each with a written reason
-  @direct_calls [demo: {22, 6}, driftwood: {56, 15}, pawchart: {39, 0}]
+  @direct_calls [demo: {22, 6}, driftwood: {55, 15}, pawchart: {38, 0}]
 
   describe "the reference hosts run it (D3 phase 1)" do
     test "every host's lib/ passes, and its ci.sh pins EXACTLY the measured sanction count" do

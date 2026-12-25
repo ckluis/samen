@@ -1,12 +1,11 @@
 defmodule Samen.Catalog.Domains do
-  @moduledoc """
-  The ONE resolver of "which Ash domains does this host catalogue", shared by `mix samen.catalog.dump` and
-  `mix samen.verify.catalog_meaning` so the dump and the verifier can never look at different sets of resources.
-
-  Priority: `--domain` arguments (explicit, each must compile), else `config :ash, :domains`, else the host app's
-  `config <app>, :ash_domains`. Pure of Mix: the caller passes the OTP app name and turns an `{:error, message}` into
-  its own raise.
-  """
+  @moduledoc false
+  # The ONE resolver of "which Ash domains does this host catalogue", shared by `mix samen.catalog.dump` and
+  # `mix samen.verify.catalog_meaning` so the dump and the verifier can never look at different sets of resources.
+  #
+  # Priority: `--domain` arguments (explicit, each must compile), else `config :ash, :domains`, else the host app's
+  # `config <app>, :ash_domains`. Pure of Mix: the caller passes the OTP app name and turns an `{:error, message}` into
+  # its own raise.
 
   @doc """
   Resolve the domain modules. `domain_args` are the `--domain` strings (may be empty); `app` is the host's OTP app.

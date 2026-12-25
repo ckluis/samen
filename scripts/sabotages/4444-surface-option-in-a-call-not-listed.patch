@@ -1,0 +1,19 @@
+# SABOTAGE: an option a task gives to Samen.Gen.Args.parse! in the call is not in the list.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/surface_test.exs
+# MUST_FAIL: Mix tasks with their documented options
+diff --git a/samen_core/lib/samen/surface.ex b/samen_core/lib/samen/surface.ex
+index 02234678..e9c889e5 100644
+--- a/samen_core/lib/samen/surface.ex
++++ b/samen_core/lib/samen/surface.ex
+@@ -194,7 +194,7 @@ defmodule Samen.Surface do
+   end
+ 
+   defp switch_keys({{:., _, [{:__aliases__, _, args}, :parse!]}, _, [_task, _argv, list | _]}) when is_list(list) do
+-    if List.last(args) == :Args, do: keys(list), else: []
++    if List.last(args) == :Arg, do: keys(list), else: []
+   end
+ 
+   defp switch_keys(_node), do: []

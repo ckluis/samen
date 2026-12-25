@@ -30,7 +30,7 @@ defmodule Mix.Tasks.Acme.Operator.Create do
     Mix.Task.run("app.config")
     Samen.Identity.AccountBoot.start!(:acme, Acme.Repo)
 
-    mods = Samen.Identity.AccountCommand.mods(Acme.Operator, Acme.Repo)
+    mods = Samen.Identity.AccountCommand.mods(Samen.Scopes.Identity, Acme.Repo)
     opts = [operator_org_id: Application.get_env(:acme, :operator_org_id), operator_org_name: "Acme operator"]
 
     case Samen.Identity.AccountCommand.operator_create(args, mods, Samen.Identity.AccountCommand.stdio(), opts) do

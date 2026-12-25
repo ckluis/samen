@@ -1,0 +1,18 @@
+# SABOTAGE: A column of the app's own arrives without its default
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_merge_test.exs
+# MUST_FAIL: a column of the operator's own comes along with its values and its default; the app's own index is named before it goes
+diff --git a/samen_core/lib/samen/schema/suite_merge.ex b/samen_core/lib/samen/schema/suite_merge.ex
+index 3f1dfdfc..cca139ad 100644
+--- a/samen_core/lib/samen/schema/suite_merge.ex
++++ b/samen_core/lib/samen/schema/suite_merge.ex
+@@ -292,7 +292,6 @@ defmodule Samen.Schema.SuiteMerge do
+ 
+     for column <- columns(ctx, source), name = renamed(column.name, from, to), name not in known do
+       q(ctx, "ALTER TABLE #{target} ADD COLUMN #{name} #{column.type}")
+-      if column.default, do: q(ctx, "ALTER TABLE #{target} ALTER COLUMN #{name} SET DEFAULT #{column.default}")
+       name
+     end
+   end

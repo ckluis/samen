@@ -6,7 +6,7 @@ defmodule PawChart.SchemaDictDriftTest do
 
   ## Why (B2-P1-schema-dict-stale, vertical propagation)
 
-  The B1 movement ledger (`PawChart.Billing.SubscriptionEvent` →
+  The B1 movement ledger (`Samen.Scopes.Billing.SubscriptionEvent` →
   `pbv_subscription_event`) landed but `schema.dict.json` was not regenerated —
   the same omission that turned the demo gate red, propagated into this
   vertical. This test makes that class of drift fail loudly in `mix test`.

@@ -1,43 +1,42 @@
 defmodule Samen.NoPlaintextPii.Tiers.PostShred.CdcMirror do
-  @moduledoc """
-  **Post-shred CDC-mirror tier — ACTIVE (Phase-6 H4 / T6.5)** (doc §runs oracle
-  block "live·replica·cdc_mirror·rollup·audit·registered_non_pii"; doc line 637;
-  plan T6.5).
-
-  The ClickHouse CDC mirror is opt-in per product, default off (doc line 635). This
-  tier's behaviour therefore has THREE states, each honest:
-
-    1. **Tier OFF** (`Samen.Cdc.enabled?/0` false, no legacy key) — the mirror is
-       not enabled in this deployment. Emit a single `:pass` stating so. Most
-       products live here.
-
-    2. **Tier ON** (an adapter wired via `config :samen_core, :cdc`) — perform a
-       REAL content scan against the (simulated or real) mirror:
-
-         * **schema assertion** — every physical column on every mirror table is a
-           token / bounded-ID / enum / timestamp / number / metadata column; a
-           plaintext-PII-shaped column is a `:violation` (this is the projection's
-           `assert_no_plaintext!` proved at the physical tier);
-         * **post-shred content scan** — for the erased subject, no `vt_*` token in
-           the mirror still decrypts (the vault key is destroyed, so the mirror
-           holds only DANGLING tokens — it inherited erasure for free, doc line
-           637). A decryptable mirror token is a `:violation`;
-         * **never-read-current attestation** — a `:pass` recording that the
-           analytics repo is governed by the never-read-current lint/runtime guard.
-
-    3. **Legacy configured-but-unscanned** (`:cdc_mirror_repo` set but no `:cdc`
-       adapter) — a configured mirror with no adapter to scan it is a fail-closed
-       GAP, not a pass (the T2.9 rule). `:violation`, pointing at the `:cdc` wiring.
-
-  ## Simulation vs production (plan HARD note — no ClickHouse here)
-
-  In this environment the wired adapter is `Samen.Cdc.LocalPostgres`, which mirrors
-  into a second local Postgres schema (`cdc_mirror`) standing in for ClickHouse.
-  The scan logic is adapter-independent (`Samen.Cdc.scan_no_plaintext/2` +
-  `mirrored_columns/2`), so the SAME oracle tier drives a real ClickHouse mirror in
-  production once `Samen.Cdc.ClickHouse` is connected (operator TODO in that
-  module).
-  """
+  @moduledoc false
+  # **Post-shred CDC-mirror tier — ACTIVE (Phase-6 H4 / T6.5)** (doc §runs oracle
+  # block "live·replica·cdc_mirror·rollup·audit·registered_non_pii"; doc line 637;
+  # plan T6.5).
+  #
+  # The ClickHouse CDC mirror is opt-in per product, default off (doc line 635). This
+  # tier's behaviour therefore has THREE states, each honest:
+  #
+  #   1. **Tier OFF** (`Samen.Cdc.enabled?/0` false, no legacy key) — the mirror is
+  #      not enabled in this deployment. Emit a single `:pass` stating so. Most
+  #      products live here.
+  #
+  #   2. **Tier ON** (an adapter wired via `config :samen_core, :cdc`) — perform a
+  #      REAL content scan against the (simulated or real) mirror:
+  #
+  #        * **schema assertion** — every physical column on every mirror table is a
+  #          token / bounded-ID / enum / timestamp / number / metadata column; a
+  #          plaintext-PII-shaped column is a `:violation` (this is the projection's
+  #          `assert_no_plaintext!` proved at the physical tier);
+  #        * **post-shred content scan** — for the erased subject, no `vt_*` token in
+  #          the mirror still decrypts (the vault key is destroyed, so the mirror
+  #          holds only DANGLING tokens — it inherited erasure for free, doc line
+  #          637). A decryptable mirror token is a `:violation`;
+  #        * **never-read-current attestation** — a `:pass` recording that the
+  #          analytics repo is governed by the never-read-current lint/runtime guard.
+  #
+  #   3. **Legacy configured-but-unscanned** (`:cdc_mirror_repo` set but no `:cdc`
+  #      adapter) — a configured mirror with no adapter to scan it is a fail-closed
+  #      GAP, not a pass (the T2.9 rule). `:violation`, pointing at the `:cdc` wiring.
+  #
+  # ## Simulation vs production (plan HARD note — no ClickHouse here)
+  #
+  # In this environment the wired adapter is `Samen.Cdc.LocalPostgres`, which mirrors
+  # into a second local Postgres schema (`cdc_mirror`) standing in for ClickHouse.
+  # The scan logic is adapter-independent (`Samen.Cdc.scan_no_plaintext/2` +
+  # `mirrored_columns/2`), so the SAME oracle tier drives a real ClickHouse mirror in
+  # production once `Samen.Cdc.ClickHouse` is connected (operator TODO in that
+  # module).
 
   @behaviour Samen.NoPlaintextPii.Tier
 

@@ -26,8 +26,9 @@ defmodule Samen.Archival.Signals do
   one app (the tenant Support scope and the operator ticket desk) or by several apps
   therefore declares a module per mount, next to the resource (`<Resource>.Archival`), never
   one shared module: a shared one would deliver one mount's archive to every mount's
-  listeners, and a host's listeners would be missing from a dispatch consolidated in
-  samen_core.
+  listeners. A suite of the framework has its module in samen_core; the listeners are
+  consolidated in the build of the app only (`consolidate_signals: false` in the packages of
+  the framework), so those of the app are among them.
   """
 
   defmacro __using__(_opts) do

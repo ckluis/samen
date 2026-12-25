@@ -1,0 +1,20 @@
+# SABOTAGE: A headless app does not list Billing among the domains the framework serves
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: every app lists Approvals and Billing; one with the web layer lists all five, in both lists of domains
+diff --git a/samen_core/priv/templates/config_exs.eex b/samen_core/priv/templates/config_exs.eex
+index 03b9e4ab..09069058 100644
+--- a/samen_core/priv/templates/config_exs.eex
++++ b/samen_core/priv/templates/config_exs.eex
+@@ -13,8 +13,7 @@ config :<%= otp_app %>,
+ config :samen_core, :host_domains, [
+   <%= module %>.Vertical,
+   <%= module %>.Aggregate,
+-  Samen.Scopes.Approvals,
+-  Samen.Scopes.Billing
++  Samen.Scopes.Approvals
+ ]
+ 
+ # Ash 3.32+ (CVE-2026-82752): string `min_length`/`max_length`, the `string_length`

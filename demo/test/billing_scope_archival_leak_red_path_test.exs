@@ -1,4 +1,4 @@
-defmodule Demo.BillingScopeArchivalLeakRedPathTest do
+defmodule Samen.Scopes.BillingArchivalLeakRedPathTest do
   @moduledoc """
   E6 soft-delete adoption for the Billing scope (ADR-040 §5.9, T37a): `Plan` and
   `Price` flip `archivable true` (T36's `use Samen.Resource, archivable: true`
@@ -27,7 +27,7 @@ defmodule Demo.BillingScopeArchivalLeakRedPathTest do
 
   require Ash.Query
 
-  alias Demo.BillingScope.{Customer, Entitlement, Plan, Price, Subscription}
+  alias Samen.Scopes.Billing.{Customer, Entitlement, Plan, Price, Subscription}
 
   # ── helpers ──────────────────────────────────────────────────────────────
 

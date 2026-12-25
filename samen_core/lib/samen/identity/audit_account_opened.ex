@@ -1,12 +1,11 @@
 defmodule Samen.Identity.AuditAccountOpened do
-  @moduledoc """
-  `Identity.Org :open_account` change: the account's opening is audited in the SAME transaction that writes the org.
-
-  The row is `identity.account_opened` with the new organisation's id as subject and the operator who opened it
-  (`context.samen_operator_id`, the signed-in operator person's id, set by the console after its role check) as actor;
-  the detail names the plan. If the audit row cannot be written the action fails and the org is not created. A changeset
-  that carries no operator id is refused: an account opened with nobody on record is not opened.
-  """
+  @moduledoc false
+  # `Identity.Org :open_account` change: the account's opening is audited in the SAME transaction that writes the org.
+  #
+  # The row is `identity.account_opened` with the new organisation's id as subject and the operator who opened it
+  # (`context.samen_operator_id`, the signed-in operator person's id, set by the console after its role check) as actor;
+  # the detail names the plan. If the audit row cannot be written the action fails and the org is not created. A changeset
+  # that carries no operator id is refused: an account opened with nobody on record is not opened.
   use Ash.Resource.Change
 
   @impl true

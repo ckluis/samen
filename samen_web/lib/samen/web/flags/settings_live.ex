@@ -1,30 +1,29 @@
 defmodule Samen.Web.Flags.SettingsLive do
-  @moduledoc """
-  Framework TENANT flag admin — `/flags` (WS-B B6; ADR-020; design G6 §3.5), mounted
-  via `Samen.Web.Router.samen_flags_routes/2` over the host's Primitives-scope
-  `FeatureFlag` (`pff`) rows. A tenant admin sees the flags applicable to THEIR org
-  (kernel `OrgScope` — never another org's rows) and each flag's EVALUATED state
-  (the cache-free `evaluate_config/4` preview), and manages them without forking the
-  product — the bottom rung of the malleability ladder:
-
-    * **Toggle** — the sanctioned `:update` enable/disable (row button).
-    * **Percentage ramp** — `rollout_pct` via the kit `simple_form/1` in the edit
-      `modal/1` (deterministic `phash2` bucketing: raising the ramp only ever ADDS
-      orgs — the B5 monotonic-stability invariant).
-    * **Targeting rules** — add/remove bounded non-PII rules. The kernel
-      `NonPiiTargeting` validation runs INSIDE the update action; a rule keyed on a
-      PII-classified attribute (email/phone/…) is REFUSED at the write boundary and
-      the refusal SURFACES here as a friendly inline validation error (RP-F3 —
-      the UI cannot submit a PII-keyed rule).
-
-  ## A3 posture + kernel enforcement (AC-G6-7)
-
-  Write affordances render on the tenant plane only (`Flags.Live.writable?/1`) and
-  every mutating event is `writable?`-guarded — POSTURE. ENFORCEMENT is the kernel's:
-  flag writes are `OrgScope` + `RoleAtLeast :admin` gated, so writes go through
-  `Reads.write_scope/2` (same-org, PLANE-PRESERVING role elevation — never built on
-  an impersonation mount). No PII on this surface (flags are Tier-0 config rows).
-  """
+  @moduledoc false
+  # Framework TENANT flag admin — `/flags` (WS-B B6; ADR-020; design G6 §3.5), mounted
+  # via `Samen.Web.Router.samen_flags_routes/2` over the host's Primitives-scope
+  # `FeatureFlag` (`pff`) rows. A tenant admin sees the flags applicable to THEIR org
+  # (kernel `OrgScope` — never another org's rows) and each flag's EVALUATED state
+  # (the cache-free `evaluate_config/4` preview), and manages them without forking the
+  # product — the bottom rung of the malleability ladder:
+  #
+  #   * **Toggle** — the sanctioned `:update` enable/disable (row button).
+  #   * **Percentage ramp** — `rollout_pct` via the kit `simple_form/1` in the edit
+  #     `modal/1` (deterministic `phash2` bucketing: raising the ramp only ever ADDS
+  #     orgs — the B5 monotonic-stability invariant).
+  #   * **Targeting rules** — add/remove bounded non-PII rules. The kernel
+  #     `NonPiiTargeting` validation runs INSIDE the update action; a rule keyed on a
+  #     PII-classified attribute (email/phone/…) is REFUSED at the write boundary and
+  #     the refusal SURFACES here as a friendly inline validation error (RP-F3 —
+  #     the UI cannot submit a PII-keyed rule).
+  #
+  # ## A3 posture + kernel enforcement (AC-G6-7)
+  #
+  # Write affordances render on the tenant plane only (`Flags.Live.writable?/1`) and
+  # every mutating event is `writable?`-guarded — POSTURE. ENFORCEMENT is the kernel's:
+  # flag writes are `OrgScope` + `RoleAtLeast :admin` gated, so writes go through
+  # `Reads.write_scope/2` (same-org, PLANE-PRESERVING role elevation — never built on
+  # an impersonation mount). No PII on this surface (flags are Tier-0 config rows).
   use Phoenix.LiveView
 
   import Samen.UI

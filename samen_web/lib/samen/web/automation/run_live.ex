@@ -1,24 +1,23 @@
 defmodule Samen.Web.Automation.RunLive do
-  @moduledoc """
-  One run of a workflow - `/automation/runs/:id` (ADR-061 §6): where it is, the record it is about, the decision it waits for, what
-  it did, and its history. Every active member who can read the workflow reads it; any other id is "not found".
-
-  ## The decision
-
-  Somebody who can take it gets a form: a note, and one button for each choice. The form carries the number of the move the page
-  showed, so a button pressed on a page that is out of date changes nothing, and the page says who decided meanwhile. Whether the
-  person may decide is judged by `Samen.Automation.Decide` at the click, by their membership as it is then. The page of somebody else
-  says who is asked.
-
-  ## Cancel and release
-
-  An admin can cancel an open run, and let the held runs of its workflow go on. `Samen.Automation.Runs` judges the person again.
-
-  ## Protected fields
-
-  The note of a decision, the names of people and the card of the record come resolved for the plane of the viewer
-  (`Samen.Web.Automation.RunReads`): clear for the organisation, `••••` on the operator plane, where the page has no buttons.
-  """
+  @moduledoc false
+  # One run of a workflow - `/automation/runs/:id` (ADR-061 §6): where it is, the record it is about, the decision it waits for, what
+  # it did, and its history. Every active member who can read the workflow reads it; any other id is "not found".
+  #
+  # ## The decision
+  #
+  # Somebody who can take it gets a form: a note, and one button for each choice. The form carries the number of the move the page
+  # showed, so a button pressed on a page that is out of date changes nothing, and the page says who decided meanwhile. Whether the
+  # person may decide is judged by `Samen.Automation.Decide` at the click, by their membership as it is then. The page of somebody else
+  # says who is asked.
+  #
+  # ## Cancel and release
+  #
+  # An admin can cancel an open run, and let the held runs of its workflow go on. `Samen.Automation.Runs` judges the person again.
+  #
+  # ## Protected fields
+  #
+  # The note of a decision, the names of people and the card of the record come resolved for the plane of the viewer
+  # (`Samen.Web.Automation.RunReads`): clear for the organisation, `••••` on the operator plane, where the page has no buttons.
   use Phoenix.LiveView
 
   import Samen.UI

@@ -1,41 +1,40 @@
 defmodule Samen.Versioning.VersionMixin do
-  @moduledoc """
-  The E7 version-resource governance mixin (ADR-040 §6.2, INV-3).
-
-  ash_paper_trail generates the `<Resource>.Version` resource with a bare
-  `use Ash.Resource` (see `AshPaperTrail.Resource.Transformers.CreateVersionResource`).
-  On its own that generated table would be an ungoverned exemption: no abbrev, no
-  self-qualifying storage prefix, no catalog registration, no `no_plaintext_pii`
-  roster membership. §6.2 forbids that — version resources are real AshPostgres
-  tables and "get zero exemptions."
-
-  This mixin is passed as the ash_paper_trail `mixin:` option (an `{module, :inject,
-  [version_module]}` MFA). `CreateVersionResource` calls `inject/1` and splices the
-  returned AST into the generated module body, where the `samen do … end` section
-  becomes available because `Samen.Extension` is wired via `version_extensions`
-  (`resource.ex`). The section carries the **allocator-owned abbrev** for the version
-  resource — reverse-looked-up from the committed registry at build time
-  (`Samen.AbbrevRegistry.abbrev_for!/1`), NEVER pinned in code (ADR-023) and never
-  hand-edited (the registry is HANDS-OFF; reserve via `mix samen.abbrev.reserve`).
-
-  With the abbrev in place, the version module's own `Samen.Extension` transformers
-  give it exactly what any Samen table gets: `<abbrev>_`-prefixed columns
-  (`Samen.Transformers.AbbrevStorage`), the universal `org_id`/timestamps
-  (`Samen.Transformers.CoreAttributes` — `id` is skipped, the generated resource
-  already declares its `uuid_primary_key`), catalog registration (`Samen.Catalog`),
-  the registry verifier, and the `NoPanColumns` guard. `org_id` is mirrored from the
-  source record via ash_paper_trail's `attributes_as_attributes: [:org_id]` (wired in
-  `resource.ex`), so version rows are OrgScope-boundable exactly like the source.
-
-  The jsonb `changes` column rides the existing freeform-projection audit
-  (`mix samen.audit.freeform_projection`) — excluded from the CDC projection under
-  default-deny, so a `vt_*` token in a diff never mirrors out. INV-1 holds by
-  construction upstream (the diff is `Ash.Type.dump_to_embedded/2` output, which for a
-  `Samen.Type.VaultField` is the token, never plaintext), for both `:changes_only`
-  and `:snapshot` modes.
-
-  The catalog text of the table and its fields comes from `Samen.Transformers.VersionMeaning`.
-  """
+  @moduledoc false
+  # The E7 version-resource governance mixin (ADR-040 §6.2, INV-3).
+  #
+  # ash_paper_trail generates the `<Resource>.Version` resource with a bare
+  # `use Ash.Resource` (see `AshPaperTrail.Resource.Transformers.CreateVersionResource`).
+  # On its own that generated table would be an ungoverned exemption: no abbrev, no
+  # self-qualifying storage prefix, no catalog registration, no `no_plaintext_pii`
+  # roster membership. §6.2 forbids that — version resources are real AshPostgres
+  # tables and "get zero exemptions."
+  #
+  # This mixin is passed as the ash_paper_trail `mixin:` option (an `{module, :inject,
+  # [version_module]}` MFA). `CreateVersionResource` calls `inject/1` and splices the
+  # returned AST into the generated module body, where the `samen do … end` section
+  # becomes available because `Samen.Extension` is wired via `version_extensions`
+  # (`resource.ex`). The section carries the **allocator-owned abbrev** for the version
+  # resource — reverse-looked-up from the committed registry at build time
+  # (`Samen.AbbrevRegistry.abbrev_for!/1`), NEVER pinned in code (ADR-023) and never
+  # hand-edited (the registry is HANDS-OFF; reserve via `mix samen.abbrev.reserve`).
+  #
+  # With the abbrev in place, the version module's own `Samen.Extension` transformers
+  # give it exactly what any Samen table gets: `<abbrev>_`-prefixed columns
+  # (`Samen.Transformers.AbbrevStorage`), the universal `org_id`/timestamps
+  # (`Samen.Transformers.CoreAttributes` — `id` is skipped, the generated resource
+  # already declares its `uuid_primary_key`), catalog registration (`Samen.Catalog`),
+  # the registry verifier, and the `NoPanColumns` guard. `org_id` is mirrored from the
+  # source record via ash_paper_trail's `attributes_as_attributes: [:org_id]` (wired in
+  # `resource.ex`), so version rows are OrgScope-boundable exactly like the source.
+  #
+  # The jsonb `changes` column rides the existing freeform-projection audit
+  # (`mix samen.audit.freeform_projection`) — excluded from the CDC projection under
+  # default-deny, so a `vt_*` token in a diff never mirrors out. INV-1 holds by
+  # construction upstream (the diff is `Ash.Type.dump_to_embedded/2` output, which for a
+  # `Samen.Type.VaultField` is the token, never plaintext), for both `:changes_only`
+  # and `:snapshot` modes.
+  #
+  # The catalog text of the table and its fields comes from `Samen.Transformers.VersionMeaning`.
 
   @doc """
   Returns the AST spliced into a generated `<Resource>.Version` module: its

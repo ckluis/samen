@@ -88,6 +88,9 @@ config :samen_core, :samen_ai_agent_fold_source_repo, Samen.WebTest.Repo
 # (migration: the two-line Samen.AI.ModelCall.Migration delegate), so the test host stores a row per model call.
 config :samen_core, :samen_ai_model_call_repo, Samen.WebTest.Repo
 
+# ADR-063: the datasets evals of AI features run on (`ai_eval_dataset`, `Samen.AI.EvalDataset`).
+config :samen_core, :samen_ai_eval_dataset_repo, Samen.WebTest.Repo
+
 # The support-reply drafts keep a repo of their own that this host never starts: the tests of a host whose draft repo is absent
 # or down need one. Every other framework resource without a key here compiles for this host's repo (`Samen.Repo`).
 config :samen_core, :samen_ai_support_reply_draft_repo, SamenCore.TestRepo

@@ -1,15 +1,14 @@
 defmodule Samen.Automation.RunPark do
-  @moduledoc """
-  The body of `Automation.Run`'s `:park` and `:unpark` actions: puts a run into a form the release before reads, and takes
-  it out again with nothing lost (ADR-061 §4).
-
-  A run that waits, or is held between two steps, is parked as skipped, `:killed`. A run that ended with an error kind that release has no name for
-  (`unreadable_kinds/0`) keeps its state and shows `:action_failed`; its own kind stands as the last entry of its outcome.
-  `parked_state` holds the state before. An open run comes back held.
-
-  Both apply only while the stored run is as the caller read it. A run there is nothing to park of, or that is not parked, is
-  refused.
-  """
+  @moduledoc false
+  # The body of `Automation.Run`'s `:park` and `:unpark` actions: puts a run into a form the release before reads, and takes
+  # it out again with nothing lost (ADR-061 §4).
+  #
+  # A run that waits, or is held between two steps, is parked as skipped, `:killed`. A run that ended with an error kind that release has no name for
+  # (`unreadable_kinds/0`) keeps its state and shows `:action_failed`; its own kind stands as the last entry of its outcome.
+  # `parked_state` holds the state before. An open run comes back held.
+  #
+  # Both apply only while the stored run is as the caller read it. A run there is nothing to park of, or that is not parked, is
+  # refused.
   use Ash.Resource.Change
 
   alias Samen.Automation.RunStateGuard

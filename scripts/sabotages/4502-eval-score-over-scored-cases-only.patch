@@ -1,0 +1,19 @@
+# SABOTAGE: an eval leaves out the cases without a score and passes on the rest
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/eval_test.exs
+# MUST_FAIL: stops before the call that could pass the cap, and is then incomplete
+diff --git a/samen_core/lib/samen/ai/eval.ex b/samen_core/lib/samen/ai/eval.ex
+index c3ebbe1b..b455ce99 100644
+--- a/samen_core/lib/samen/ai/eval.ex
++++ b/samen_core/lib/samen/ai/eval.ex
+@@ -230,7 +230,7 @@ defmodule Samen.AI.Eval do
+   defp result(dataset, lane, done, calls, left_out) do
+     cases = Enum.map(done, & &1.case)
+     count = fn status -> Enum.count(cases, &(&1["status"] == status)) end
+-    score = if count.("unscored") == 0, do: Float.round(count.("passed") / length(cases), 4)
++    score = Float.round(count.("passed") / max(length(cases) - count.("unscored"), 1), 4)
+ 
+     %{
+       "format" => @format,

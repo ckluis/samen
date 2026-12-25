@@ -1,0 +1,19 @@
+# SABOTAGE: The link is written under another name than it is read
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/billing_account_link_test.exs
+# MUST_FAIL: what is written is what is read; a customer without the link stands for nobody
+diff --git a/samen_core/lib/samen/billing/platform.ex b/samen_core/lib/samen/billing/platform.ex
+index 20f1a086..d41a16b6 100644
+--- a/samen_core/lib/samen/billing/platform.ex
++++ b/samen_core/lib/samen/billing/platform.ex
+@@ -57,7 +57,7 @@ defmodule Samen.Billing.Platform do
+   @spec stand_for(module(), String.t(), map()) :: Ash.Changeset.t()
+   def stand_for(customer, tenant_org_id, attrs) do
+     if linked?(customer) do
+-      customer |> Ash.Changeset.for_create(:create, attrs, authorize?: false) |> Ash.Changeset.force_change_attribute(:account_org_id, tenant_org_id)
++      customer |> Ash.Changeset.for_create(:create, attrs, authorize?: false) |> Ash.Changeset.force_change_attribute(:account_org_id, String.reverse(tenant_org_id))
+     else
+       custom = Map.put(attrs[:custom] || %{}, tenant_field(), tenant_org_id)
+       Ash.Changeset.for_create(customer, :create, Map.put(attrs, :custom, custom), authorize?: false)

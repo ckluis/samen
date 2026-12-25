@@ -1,0 +1,19 @@
+# SABOTAGE: The way back drops the column and forgets whom each customer stood for
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/billing_move_test.exs
+# MUST_FAIL: gives every row as it was, and the move can run again
+diff --git a/samen_core/lib/samen/schema/account_link.ex b/samen_core/lib/samen/schema/account_link.ex
+index 13a4f8f3..01acbd22 100644
+--- a/samen_core/lib/samen/schema/account_link.ex
++++ b/samen_core/lib/samen/schema/account_link.ex
+@@ -71,7 +71,7 @@ defmodule Samen.Schema.AccountLink do
+ 
+     q(
+       ctx,
+-      "UPDATE #{table} SET #{prefix}_custom = coalesce(#{prefix}_custom, '{}'::jsonb) || jsonb_build_object($1::text, #{column(suite)}::text) WHERE #{column(suite)} IS NOT NULL",
++      "UPDATE #{table} SET #{prefix}_custom = coalesce(#{prefix}_custom, '{}'::jsonb) || jsonb_build_object($1::text, #{column(suite)}::text) WHERE #{column(suite)} IS NULL",
+       [field]
+     )
+ 

@@ -1,15 +1,14 @@
 defmodule Samen.Transformers.OperatorFields do
-  @moduledoc """
-  Adds the operator's fields (`Samen.OperatorFields`) to a resource: a clear one as an attribute, a vaulted one as a
-  `pii_attribute`, so that masking, export and erasure treat it as any other. Both are optional.
-
-  A field declared `api: true` is public and joins the `show_fields` of the resource, which has to be exposed over JSON:API. Any
-  other field is not public, and nothing that serves public attributes shows it.
-
-  It runs before `Samen.Transformers.MaterializePii` and `Samen.Transformers.AbbrevStorage`, which give each its column.
-
-  An attribute of the resource itself may not start with `x_`: that prefix keeps the framework's names and the operator's apart.
-  """
+  @moduledoc false
+  # Adds the operator's fields (`Samen.OperatorFields`) to a resource: a clear one as an attribute, a vaulted one as a
+  # `pii_attribute`, so that masking, export and erasure treat it as any other. Both are optional.
+  #
+  # A field declared `api: true` is public and joins the `show_fields` of the resource, which has to be exposed over JSON:API. Any
+  # other field is not public, and nothing that serves public attributes shows it.
+  #
+  # It runs before `Samen.Transformers.MaterializePii` and `Samen.Transformers.AbbrevStorage`, which give each its column.
+  #
+  # An attribute of the resource itself may not start with `x_`: that prefix keeps the framework's names and the operator's apart.
   use Spark.Dsl.Transformer
 
   alias Samen.OperatorFields

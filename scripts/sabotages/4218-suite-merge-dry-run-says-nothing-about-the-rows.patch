@@ -1,0 +1,19 @@
+# SABOTAGE: The dry run does not say which rows move
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_merge_test.exs
+# MUST_FAIL: both books are in one set of tables, each row with its id, its organisation and what it refers to
+diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
+index 5cc9a7ea..d28cdb4d 100644
+--- a/samen_core/lib/samen/schema/suite_move.ex
++++ b/samen_core/lib/samen/schema/suite_move.ex
+@@ -109,7 +109,7 @@ defmodule Samen.Schema.SuiteMove do
+   end
+ 
+   defp add_notes({:adopt, notes}, more), do: {:adopt, notes ++ more}
+-  defp add_notes({:converge, variant, differences, notes}, more), do: {:converge, variant, differences, notes ++ more}
++  defp add_notes({:converge, variant, differences, notes}, _more), do: {:converge, variant, differences, notes}
+ 
+   # the second set has the suite's shape too, whether or not it has every lookup index: it goes
+   defp plan_merge(ctx, group, entry, step, from) do

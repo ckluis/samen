@@ -1,0 +1,19 @@
+# SABOTAGE: an eval starts an agent that has a tool which is not for evals
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/eval_test.exs
+# MUST_FAIL: with a tool that is not for evals is refused by the name of the tool, and none runs in the lane
+diff --git a/samen_core/lib/samen/ai/eval/feature.ex b/samen_core/lib/samen/ai/eval/feature.ex
+index 3f0028e1..04442553 100644
+--- a/samen_core/lib/samen/ai/eval/feature.ex
++++ b/samen_core/lib/samen/ai/eval/feature.ex
+@@ -46,7 +46,7 @@ defmodule Samen.AI.Eval.Feature do
+ 
+   # An agent with a tool that is not for evals is refused before a case runs, and by the name of the tool.
+   defp agent(name, module) do
+-    case Enum.reject(module.definition().tools, &ToolSurface.on_surface?(:ci_eval, &1)) do
++    case Enum.reject(module.definition().tools, &ToolSurface.on_surface?(:tenant, &1)) do
+       [] -> {:ok, {:agent, module}}
+       [tool | _] -> {:error, "the agent #{name} has the tool #{tool}, which is not for evals (its tool_surfaces/0 does not name :ci_eval)"}
+     end

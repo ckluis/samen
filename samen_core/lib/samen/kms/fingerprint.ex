@@ -1,26 +1,25 @@
 defmodule Samen.Kms.Fingerprint do
-  @moduledoc """
-  Whether this database is the one the managed key store last recorded, or a restored one (ADR-057).
-
-  A restored database holds the keys of the people erased since its backup was taken, and nothing in it says so. The store
-  therefore records which database it is in, in the one row of `kms_store_state`:
-
-    * `system`: the identifier Postgres gives a cluster when it is made (`pg_control_system()`);
-    * `timeline`: the number a cluster counts up when it is restored to a point in time, or when a replica takes over (the first
-      part of the name of the write-ahead log file in use);
-    * `database`: the id of the database in its cluster, another one for a dump that was loaded into a new database.
-
-  `state/1` compares the record with the database it is read from. The app compares when it starts and once a minute
-  (`refresh/1`, run by `Samen.Kms.Binding.Refresher`; `read/0` is the cached answer `/readyz` shows).
-
-  ## What it cannot see
-
-  A disk snapshot put back in place and a dump loaded into the same database change none of the three. Nor can a value be
-  compared that the role of the app may not read; `state/1` then answers `:not_available`, never that all is well. So
-  `kms.after_restore` belongs after EVERY restore, detected or not.
-
-  The record is written by the first start on a database (`record_first/1`) and by a completed `kms.after_restore` (`record/2`).
-  """
+  @moduledoc false
+  # Whether this database is the one the managed key store last recorded, or a restored one (ADR-057).
+  #
+  # A restored database holds the keys of the people erased since its backup was taken, and nothing in it says so. The store
+  # therefore records which database it is in, in the one row of `kms_store_state`:
+  #
+  #   * `system`: the identifier Postgres gives a cluster when it is made (`pg_control_system()`);
+  #   * `timeline`: the number a cluster counts up when it is restored to a point in time, or when a replica takes over (the first
+  #     part of the name of the write-ahead log file in use);
+  #   * `database`: the id of the database in its cluster, another one for a dump that was loaded into a new database.
+  #
+  # `state/1` compares the record with the database it is read from. The app compares when it starts and once a minute
+  # (`refresh/1`, run by `Samen.Kms.Binding.Refresher`; `read/0` is the cached answer `/readyz` shows).
+  #
+  # ## What it cannot see
+  #
+  # A disk snapshot put back in place and a dump loaded into the same database change none of the three. Nor can a value be
+  # compared that the role of the app may not read; `state/1` then answers `:not_available`, never that all is well. So
+  # `kms.after_restore` belongs after EVERY restore, detected or not.
+  #
+  # The record is written by the first start on a database (`record_first/1`) and by a completed `kms.after_restore` (`record/2`).
 
   require Logger
 

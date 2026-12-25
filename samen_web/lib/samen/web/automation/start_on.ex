@@ -1,17 +1,16 @@
 defmodule Samen.Web.Automation.StartOn do
-  @moduledoc """
-  "Start a workflow" on the page of one record (ADR-061 §6). The page takes three lines:
-
-      socket |> StartOn.offer(Company, company.id)          # in its load, after `Samen.Web.TenantActor.assign_actor/2`
-      <StartOn.start_on start_on={@start_on} admin={@can_admin} />
-
-  It offers an admin the workflows that are started by hand and are about this type of record, and renders nothing when there are
-  none or the app runs no workflows.
-
-  The click is answered here, by a `:handle_event` hook that runs after the one that looks up again who acts, so a person who is
-  no admin any more is refused. The record is the one the page showed, not a value of the form; the workflow is looked up again
-  among those offered, and `Samen.Automation.trigger_manual/2` reads the record as that person before anything is started.
-  """
+  @moduledoc false
+  # "Start a workflow" on the page of one record (ADR-061 §6). The page takes three lines:
+  #
+  #     socket |> StartOn.offer(Company, company.id)          # in its load, after `Samen.Web.TenantActor.assign_actor/2`
+  #     <StartOn.start_on start_on={@start_on} admin={@can_admin} />
+  #
+  # It offers an admin the workflows that are started by hand and are about this type of record, and renders nothing when there are
+  # none or the app runs no workflows.
+  #
+  # The click is answered here, by a `:handle_event` hook that runs after the one that looks up again who acts, so a person who is
+  # no admin any more is refused. The record is the one the page showed, not a value of the form; the workflow is looked up again
+  # among those offered, and `Samen.Automation.trigger_manual/2` reads the record as that person before anything is started.
   use Phoenix.Component
 
   require Ash.Query

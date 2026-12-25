@@ -228,6 +228,44 @@ defmodule Samen.Web.CRM.Reads do
     end)
   end
 
+  @contacts_found 20
+
+  @doc """
+  The (non-archived) contacts of the scope's org that `text` names: `%{contacts:, more?:, next:}`, at most #{@contacts_found}, with the name
+  and address resolved on the reader's plane. `more?` says that others match as well.
+
+  Names and addresses are encrypted, so the contacts are opened one after the other (`Samen.Dsar.People.search/5`), a bounded number a call:
+  `next` is where the following call goes on (`after_id`), `nil` when all were opened. A display name is looked up at once, in the first
+  call. What was found is then read under the scope's policies, so a contact this person may not read is not there. A reader who gets a
+  masked name finds nothing by it.
+  """
+  def find_contacts_result(mount, scope, text, after_id \\ nil) do
+    text = text |> to_string() |> String.trim()
+    if text == "", do: {:ok, %{contacts: [], more?: false, next: nil}}, else: Guard.run(:crm_find_contacts, scope, fn -> find_contacts(mount, scope, text, after_id) end)
+  end
+
+  defp find_contacts(mount, scope, text, after_id) do
+    person = Mount.resource(mount, Person)
+    %{org_id: org_id} = actor = actor_of(scope)
+    %{rows: rows, next: next} = Samen.Dsar.People.search(person, org_id, actor, text, repo: mount.repo, after: after_id)
+    ids = for %{archived_at: nil, id: id} <- rows, do: id
+
+    query =
+      if after_id,
+        do: Ash.Query.filter(person, id in ^ids),
+        else: Ash.Query.filter(person, id in ^ids or contains(string_downcase(display_name), ^String.downcase(text)))
+
+    found =
+      query
+      |> Ash.Query.ensure_selected([:full_name, :emails, :display_name])
+      |> Ash.Query.sort(display_name: :asc, id: :asc)
+      |> Ash.Query.limit(@contacts_found + 1)
+      |> Ash.read!(scope: scope)
+      |> resolve_pii(mount, Person, scope)
+
+    %{contacts: Enum.take(found, @contacts_found), more?: length(found) > @contacts_found, next: next}
+  end
+
   @doc """
   Read a single CRM person (contact) by id for `scope`, with PII plane-resolved
   (tenant clear / operator ••••). `{:ok, person}` or `:error`. **This is the new

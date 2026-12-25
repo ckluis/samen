@@ -1,4 +1,4 @@
-defmodule Demo.BillingScopeVaultRoutingTest do
+defmodule Samen.Scopes.BillingVaultRoutingTest do
   @moduledoc """
   Proves Billing Customer's PII (billing_name/billing_email) is genuinely vault-routed
   at runtime (T3.3 acceptance: "PII vault round-trip for each 🔒 object"):
@@ -14,7 +14,7 @@ defmodule Demo.BillingScopeVaultRoutingTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.BillingScope.Customer
+  alias Samen.Scopes.Billing.Customer
   alias Samen.Scopes.Identity.Org
   alias Samen.Vault.VaultRow
 

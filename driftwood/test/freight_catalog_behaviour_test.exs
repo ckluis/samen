@@ -40,7 +40,7 @@ defmodule Driftwood.FreightCatalogBehaviourTest do
   end
 
   test "every table of driftwood is described" do
-    assert length(Catalog.schema()["tables"]) > 90
+    assert length(Catalog.schema()["tables"]) > 80
     assert Enum.filter(Catalog.schema()["tables"], &(&1["description"] in [nil, ""])) == []
   end
 

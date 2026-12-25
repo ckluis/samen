@@ -1,32 +1,31 @@
 defmodule Samen.Automation.Actions.Support do
-  @moduledoc """
-  Shared helpers for the E2 action library (ADR-039 §5.2): resource resolution,
-  governed subject fetch/write, `{{subject.attr}}` interpolation, and
-  recipient-selector resolution (`"owner" | "org" | <literal id>` — the
-  convention T39's `Notify` established). Every `Samen.Automation.Actions.*`
-  module builds on these instead of re-deriving them (leverage guard, house
-  CLAUDE.md "framework-first").
-
-  ## Interpolation is a projection, not a second gate (INV-1)
-
-  `interpolate/2` substitutes `{{subject.<attr>}}` against `ctx.subject` — the
-  `Samen.Automation.Engine` eligible-only projection (ADR-039 §4.4 read-side
-  twin). A vaulted/plaintext-PII attribute reference is refused at WRITE time by
-  `Samen.Automation.NonPiiPredicates` (it can never be STORED in a config), and
-  even if one somehow reached fire time, `ctx.subject` structurally does not
-  carry the value — the substitution silently yields `""`, never a crash, never
-  a leak. This module never needs to know about masking; the boundary upstream
-  guarantees it (the same posture `Samen.Automation.Condition`'s moduledoc
-  documents for the evaluator).
-
-  ## Governed writes only (INV-2 / T40 c3)
-
-  `governed_update/3` and `governed_create/3` ALWAYS pass `actor: ctx.actor` (the
-  run's OWNER, re-resolved by `Engine` — ADR-039 §4.5) — never
-  `authorize?: false`. A policy that refuses the owner's write surfaces as
-  `{:error, :unauthorized}`, exactly like any other actor-authorized Ash call —
-  no system-actor bypass exists anywhere in the action library.
-  """
+  @moduledoc false
+  # Shared helpers for the E2 action library (ADR-039 §5.2): resource resolution,
+  # governed subject fetch/write, `{{subject.attr}}` interpolation, and
+  # recipient-selector resolution (`"owner" | "org" | <literal id>` — the
+  # convention T39's `Notify` established). Every `Samen.Automation.Actions.*`
+  # module builds on these instead of re-deriving them (leverage guard, house
+  # CLAUDE.md "framework-first").
+  #
+  # ## Interpolation is a projection, not a second gate (INV-1)
+  #
+  # `interpolate/2` substitutes `{{subject.<attr>}}` against `ctx.subject` — the
+  # `Samen.Automation.Engine` eligible-only projection (ADR-039 §4.4 read-side
+  # twin). A vaulted/plaintext-PII attribute reference is refused at WRITE time by
+  # `Samen.Automation.NonPiiPredicates` (it can never be STORED in a config), and
+  # even if one somehow reached fire time, `ctx.subject` structurally does not
+  # carry the value — the substitution silently yields `""`, never a crash, never
+  # a leak. This module never needs to know about masking; the boundary upstream
+  # guarantees it (the same posture `Samen.Automation.Condition`'s moduledoc
+  # documents for the evaluator).
+  #
+  # ## Governed writes only (INV-2 / T40 c3)
+  #
+  # `governed_update/3` and `governed_create/3` ALWAYS pass `actor: ctx.actor` (the
+  # run's OWNER, re-resolved by `Engine` — ADR-039 §4.5) — never
+  # `authorize?: false`. A policy that refuses the owner's write surfaces as
+  # `{:error, :unauthorized}`, exactly like any other actor-authorized Ash call —
+  # no system-actor bypass exists anywhere in the action library.
 
   alias Samen.Automation.Context
 

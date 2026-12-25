@@ -1,0 +1,19 @@
+# SABOTAGE: the config may name the shared file as the app's own.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_own_file_test.exs
+# MUST_FAIL: a path that is none, a file that is missing, and the shared file are refused
+diff --git a/samen_core/lib/samen/abbrev_registry.ex b/samen_core/lib/samen/abbrev_registry.ex
+index 76966c20..8100b768 100644
+--- a/samen_core/lib/samen/abbrev_registry.ex
++++ b/samen_core/lib/samen/abbrev_registry.ex
+@@ -295,7 +295,7 @@ defmodule Samen.AbbrevRegistry do
+     case File.read(registry_path) do
+       {:ok, contents} ->
+         names = decode!(contents, registry_path)
+-        if registry_path == app_path() and not is_map_key(names, :app), do: raise(not_an_app_file(registry_path)), else: names
++        if false and registry_path == app_path() and not is_map_key(names, :app), do: raise(not_an_app_file(registry_path)), else: names
+ 
+       {:error, reason} ->
+         raise """

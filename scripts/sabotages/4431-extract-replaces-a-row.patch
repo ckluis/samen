@@ -1,0 +1,19 @@
+# SABOTAGE: the extract replaces a row of the app's file that names another owner.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_own_file_test.exs
+# MUST_FAIL: an owner without a row, an abbrev of two owners and a file of another app are refused
+diff --git a/samen_core/lib/samen/abbrev/extract.ex b/samen_core/lib/samen/abbrev/extract.ex
+index 2bad8434..3e7700bb 100644
+--- a/samen_core/lib/samen/abbrev/extract.ex
++++ b/samen_core/lib/samen/abbrev/extract.ex
+@@ -31,7 +31,7 @@ defmodule Samen.Abbrev.Extract do
+     all = Map.merge(have, rows)
+ 
+     problems =
+-      for({abbrev, owner} <- Enum.sort(have), rows[abbrev] not in [nil, owner], do: "#{to} gives #{inspect(abbrev)} to #{owner}, and the registry to #{rows[abbrev]}") ++
++      for({abbrev, owner} <- Enum.sort(have), rows[abbrev] not in [nil, owner, rows[abbrev]], do: "#{to} gives #{inspect(abbrev)} to #{owner}, and the registry to #{rows[abbrev]}") ++
+         for({abbrev, owner} <- Enum.sort(all), reason = kernel(abbrev, owner), do: reason) ++
+         for({module, abbrev} <- Enum.sort(compiled), all[abbrev] != inspect(module), do: "#{inspect(module)} uses #{inspect(abbrev)}, and no row says so")
+ 

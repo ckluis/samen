@@ -1,25 +1,24 @@
 defmodule Samen.Web.Flags.Live do
-  @moduledoc """
-  Shared FEATURE-FLAG LiveView helpers (WS-B B6; ADR-020 §2 decision 1 — the admin
-  UI half of the flag engine): mount assignment (re-exported from `Samen.Web.Live`),
-  the A3 `writable?/1` posture, the flags sidebar, and the small shared render
-  helpers (decision pill, rules table) both planes use.
-
-  ## Two-plane posture (design G6 §3.5)
-
-  The SAME kernel `FeatureFlag` rows power both planes; only the mount differs:
-
-    * **Tenant** — `Samen.Web.Flags.SettingsLive` over the org's OWN flags
-      (`samen_flags_routes/2`); toggle / ramp / targeting rules, gated `admin` by the
-      KERNEL policy (`OrgScope` + `RoleAtLeast :admin`) — `writable?/1` is UI posture
-      only.
-    * **Operator** — `Samen.Web.Operator.FlagAdminLive` over the operator org's own
-      flag rows (the PLATFORM flags — tenant plane of the operator org, writable),
-      plus the kill switch and per-tenant-org evaluated state.
-
-  An impersonation (`plane: :operator`) mount is read-only UI on either surface;
-  enforcement stays in the kernel Ash policy, never here.
-  """
+  @moduledoc false
+  # Shared FEATURE-FLAG LiveView helpers (WS-B B6; ADR-020 §2 decision 1 — the admin
+  # UI half of the flag engine): mount assignment (re-exported from `Samen.Web.Live`),
+  # the A3 `writable?/1` posture, the flags sidebar, and the small shared render
+  # helpers (decision pill, rules table) both planes use.
+  #
+  # ## Two-plane posture (design G6 §3.5)
+  #
+  # The SAME kernel `FeatureFlag` rows power both planes; only the mount differs:
+  #
+  #   * **Tenant** — `Samen.Web.Flags.SettingsLive` over the org's OWN flags
+  #     (`samen_flags_routes/2`); toggle / ramp / targeting rules, gated `admin` by the
+  #     KERNEL policy (`OrgScope` + `RoleAtLeast :admin`) — `writable?/1` is UI posture
+  #     only.
+  #   * **Operator** — `Samen.Web.Operator.FlagAdminLive` over the operator org's own
+  #     flag rows (the PLATFORM flags — tenant plane of the operator org, writable),
+  #     plus the kill switch and per-tenant-org evaluated state.
+  #
+  # An impersonation (`plane: :operator`) mount is read-only UI on either surface;
+  # enforcement stays in the kernel Ash policy, never here.
   use Phoenix.Component
 
   import Samen.UI

@@ -1,0 +1,19 @@
+# SABOTAGE: --apply moves another number of rows than the person saw
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_rows_test.exs
+# MUST_FAIL: a dry run names what would move and changes nothing; --apply with that number moves it
+diff --git a/samen_core/lib/samen/billing/platform_rows.ex b/samen_core/lib/samen/billing/platform_rows.ex
+index 72fee7aa..00160d2f 100644
+--- a/samen_core/lib/samen/billing/platform_rows.ex
++++ b/samen_core/lib/samen/billing/platform_rows.ex
+@@ -341,7 +341,7 @@ defmodule Samen.Billing.PlatformRows do
+         say.("#{count} to move; nothing was changed. To move them, add --apply --count #{count}")
+         0
+ 
+-      parsed[:count] != count ->
++      parsed[:count] == nil ->
+         refused(say, "nothing was changed: --count must be the number of rows to move, #{count}")
+ 
+       true ->

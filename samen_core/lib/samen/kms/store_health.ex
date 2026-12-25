@@ -1,11 +1,10 @@
 defmodule Samen.Kms.StoreHealth do
-  @moduledoc """
-  Whether the managed key store (`Samen.Kms.DatabaseBacked`, ADR-057) can be vouched for, read only: its tables are there, the
-  master keys it is given are the ones its keys are wrapped under, and an empty store is not standing where a full one belongs.
-
-  `check/1` names the first thing that is wrong, as a cause with what a message needs to say about it, and `message/2` says it to
-  an operator: what is wrong, and what puts it right. No answer and no message carries a key, or a part of one.
-  """
+  @moduledoc false
+  # Whether the managed key store (`Samen.Kms.DatabaseBacked`, ADR-057) can be vouched for, read only: its tables are there, the
+  # master keys it is given are the ones its keys are wrapped under, and an empty store is not standing where a full one belongs.
+  #
+  # `check/1` names the first thing that is wrong, as a cause with what a message needs to say about it, and `message/2` says it to
+  # an operator: what is wrong, and what puts it right. No answer and no message carries a key, or a part of one.
 
   alias Samen.Kms.{DatabaseBacked, StoreSchema, Wrapper}
 

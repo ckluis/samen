@@ -122,8 +122,8 @@ alias Samen.Gen.App, as: Gen
 # --- unique, COLLISION-CHECKED app identity (fresh each run, collision-proof by construction)
 # Delegated to `Samen.Gen.ProbeAbbrev.app_identity/4`: it searches the prefix + abbrev space
 # (the seed is NOT fresh per run; per-checkout distinctness comes from `probe_base/2`) for an identity whose ENTIRE derived
-# reserved set — billing + aggregate + the authored resource + the web Operator
-# families — is clear of the committed registry (`Samen.AbbrevRegistry.load/0`, the flattened
+# reserved set — aggregate + the authored resource —
+# is clear of the committed registry (`Samen.AbbrevRegistry.load/0`, the flattened
 # global collision oracle) AND internally distinct, advancing deterministically to the next
 # candidate on ANY collision. This can never clash no matter how the committed registry grows;
 # the old fixed-`j*` derivation + hand-remapped collisions (`jfl`) could, and DID, flake ci.sh.
@@ -1254,7 +1254,7 @@ try do
   end
 
   # --- A8 first-run wizard: OFFERED for the fresh org; plan hook is the HONEST empty state ---
-  onboard_mount = Samen.Web.Mount.new(:settings, #{module}.Operator, #{module}.Repo, labels: %{})
+  onboard_mount = Samen.Web.Mount.new(:settings, Samen.Scopes.Identity, #{module}.Repo, labels: %{})
 
   unless Samen.Web.Onboarding.needed?(onboard_mount, inviter_scope, inviter.org.id) do
     IO.puts("FLAGSHIP FAIL: the A8 onboarding wizard is not offered for a fresh org")
@@ -1275,7 +1275,7 @@ try do
   # --- Addendum 3: the :authn prod gate closes the spoofable ?org= URL-param path ---
   # Built EXACTLY as the generated router's billing mount is (labels: @current_org_labels).
   authn_mount =
-    Samen.Web.Mount.new(:billing, #{module}.Billing, #{module}.Repo,
+    Samen.Web.Mount.new(:billing, Samen.Scopes.Billing, #{module}.Repo,
       labels: %{authn: {:app_env, :#{otp_app}, :auth_required?}}
     )
 
@@ -1410,7 +1410,7 @@ try do
   router_path = Path.join(app_dir, "lib/#{otp_app}_web/router.ex")
   router_pristine = File.read!(router_path)
   auth_anchor =
-    "    samen_auth_routes(\n      namespace: #{module}.Operator,\n      repo: #{module}.Repo,\n" <>
+    "    samen_auth_routes(\n      namespace: Samen.Scopes.Identity,\n      repo: #{module}.Repo,\n" <>
       "      labels: %{tenant_landing: \"/home\"}\n    )\n"
 
   unless String.contains?(router_pristine, auth_anchor) do

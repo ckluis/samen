@@ -1,0 +1,19 @@
+# SABOTAGE: The way back starts although a row that stays refers to one of the operator's
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suite_merge_test.exs
+# MUST_FAIL: is refused while an organisation's row refers to one of the operator's, or the other way round
+diff --git a/samen_core/lib/samen/schema/suite_merge.ex b/samen_core/lib/samen/schema/suite_merge.ex
+index 3f1dfdfc..7979264f 100644
+--- a/samen_core/lib/samen/schema/suite_merge.ex
++++ b/samen_core/lib/samen/schema/suite_merge.ex
+@@ -385,7 +385,7 @@ defmodule Samen.Schema.SuiteMerge do
+     q(ctx, "SET LOCAL lock_timeout = '5s'")
+     q(ctx, "SET LOCAL row_security = off")
+     for table <- tables, do: q(ctx, "LOCK TABLE #{table["to"]} IN ACCESS EXCLUSIVE MODE")
+-    refuse_mixed!(ctx, tables, record["links"], operator)
++    if tables == [], do: refuse_mixed!(ctx, tables, record["links"], operator)
+ 
+     for table <- tables do
+       for sql <- [table["create"] | table["columns"]], do: q(ctx, sql)

@@ -1,24 +1,23 @@
 defmodule Samen.Kms.ErasureList do
-  @moduledoc """
-  The erasures a database holds on record, read from that database or from a file, for `Samen.Kms.AfterRestore`.
-
-  An entry says that a subject was erased and when: `subject_id`, `outcome` (of the latest completed report in
-  `era_erasure_report`, or `pending` for an erasure that was started and has not completed), `recorded_at` and the
-  `attestation_id` of the destroyed key, when there was one. A key that the managed key store destroyed in that database, while the
-  erasure has no completed report there, is an entry too: a restore brings that key back. No name, address or other field value is in it.
-
-  ## The file
-
-  Text, one line per entry with tab-separated fields, between a first and a last line:
-
-      samen-erasures\\t1\\t<identity of the key store, or ->
-      <subject_id>\\t<outcome>\\t<recorded_at, ISO 8601>\\t<attestation_id, or ->
-      end\\t<number of entries>\\t<digest of the subject ids>
-
-  A file that ends early, holds a line of another form, or whose number or digest does not match its lines is refused whole: a
-  shortened list would read as "these people were never erased". `write/2` never overwrites a file and creates it readable
-  by its owner only.
-  """
+  @moduledoc false
+  # The erasures a database holds on record, read from that database or from a file, for `Samen.Kms.AfterRestore`.
+  #
+  # An entry says that a subject was erased and when: `subject_id`, `outcome` (of the latest completed report in
+  # `era_erasure_report`, or `pending` for an erasure that was started and has not completed), `recorded_at` and the
+  # `attestation_id` of the destroyed key, when there was one. A key that the managed key store destroyed in that database, while the
+  # erasure has no completed report there, is an entry too: a restore brings that key back. No name, address or other field value is in it.
+  #
+  # ## The file
+  #
+  # Text, one line per entry with tab-separated fields, between a first and a last line:
+  #
+  #     samen-erasures\t1\t<identity of the key store, or ->
+  #     <subject_id>\t<outcome>\t<recorded_at, ISO 8601>\t<attestation_id, or ->
+  #     end\t<number of entries>\t<digest of the subject ids>
+  #
+  # A file that ends early, holds a line of another form, or whose number or digest does not match its lines is refused whole: a
+  # shortened list would read as "these people were never erased". `write/2` never overwrites a file and creates it readable
+  # by its owner only.
 
   import Ecto.Query, only: [from: 2]
 

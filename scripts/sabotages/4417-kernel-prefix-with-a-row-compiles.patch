@@ -1,0 +1,20 @@
+# SABOTAGE: the build takes a kernel prefix when the app's file has a row for it.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_own_file_test.exs
+# MUST_FAIL: a module of the app on a prefix of the kernel is refused, also with a row
+diff --git a/samen_core/lib/samen/abbrev_registry.ex b/samen_core/lib/samen/abbrev_registry.ex
+index 76966c20..f2b79624 100644
+--- a/samen_core/lib/samen/abbrev_registry.ex
++++ b/samen_core/lib/samen/abbrev_registry.ex
+@@ -505,7 +505,8 @@ defmodule Samen.AbbrevRegistry do
+     kernel = Samen.Suite.Reserved.kernel()[abbrev]
+     taken = if kernel && not Samen.Abbrev.Framework.module?(inspect(module)), do: Samen.Abbrev.Framework.refusal(abbrev, inspect(module))
+ 
+-    case taken || Samen.Suite.Names.clash(registry, abbrev, module) do
++    _ = taken
++    case Samen.Suite.Names.clash(registry, abbrev, module) do
+       nil -> :ok
+       reason -> {:error, reason}
+     end

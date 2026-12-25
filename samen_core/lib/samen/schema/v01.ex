@@ -1,38 +1,37 @@
 defmodule Samen.Schema.V01 do
-  @moduledoc """
-  Kernel step 1 of the `samen` schema component (ADR-055). FROZEN: never edited once released; a change is step 2.
-
-  It creates the kernel tables a generated app does not get from its own substrate migrations (the vault, the
-  reveal grants, the audit event tier, the catalog and the Tier-1/2 tenant tables stay in the app's own migrations
-  for now), each by the ONE framework body module that defines it:
-
-  | group | tables | body |
-  |---|---|---|
-  | version | `samen_schema_version` | `Samen.Schema.Version` |
-  | suspension | `osp_operator_suspension` | `Samen.OperatorPlane.Migration.create_operator_suspension/0` |
-  | audit chain | `aud_chain` | `Samen.OperatorPlane.Migration.create_aud_chain/1` |
-  | query ledger | `aqb_query_ledger` | `Samen.Aggregate.QueryLedgerMigration` |
-  | break glass | `brl_reveal_ledger`, `brc_break_glass_anchor` | `Samen.BreakGlass.Migration` |
-  | impersonation | `imp_impersonation_session` | `Samen.Impersonation.Migration` |
-  | webhooks | `whk_event` | `Samen.Webhook.EventMigration` |
-  | deliverability | `dlv_email_event`, `dlv_suppression` | `Samen.Delivery.DeliverabilityMigration` |
-  | revenue rollup | `mrr_revenue_rollup` | `Samen.Revenue.RollupMigration` |
-  | product-event rollup | `paf_product_event_rollup` | `Samen.Analytics.ProductEventRollupMigration` |
-
-  ## Adoption
-
-  Each group goes through `Samen.Schema.Adopt.ensure/4`: absent -> created; present and equal to the committed
-  snapshot (`priv/samen/schema/v01.json`) -> left alone; present and one of the group's KNOWN VARIANTS (`variants/1`) ->
-  converged in the same transaction and re-checked against the snapshot; present and different (or half present) -> the
-  migration raises `Samen.Schema.AdoptionError` listing the differences. The version table is created when absent. Catalog rows
-  (`tam_table`/`fld_field`) are written only for the tables this step creates, so it must run after the catalog tables
-  exist.
-
-  Each group's origin (`created` or `adopted`) is recorded in the version row (`sch_groups`). `down/1` drops only the
-  created groups, never an adopted table, and refuses to drop rows without run-time consent (`Samen.Schema.Rollback`).
-
-  Needs `otp_app:` and `repo:` from the delegate (the audit chain's role).
-  """
+  @moduledoc false
+  # Kernel step 1 of the `samen` schema component (ADR-055). FROZEN: never edited once released; a change is step 2.
+  #
+  # It creates the kernel tables a generated app does not get from its own substrate migrations (the vault, the
+  # reveal grants, the audit event tier, the catalog and the Tier-1/2 tenant tables stay in the app's own migrations
+  # for now), each by the ONE framework body module that defines it:
+  #
+  # | group | tables | body |
+  # |---|---|---|
+  # | version | `samen_schema_version` | `Samen.Schema.Version` |
+  # | suspension | `osp_operator_suspension` | `Samen.OperatorPlane.Migration.create_operator_suspension/0` |
+  # | audit chain | `aud_chain` | `Samen.OperatorPlane.Migration.create_aud_chain/1` |
+  # | query ledger | `aqb_query_ledger` | `Samen.Aggregate.QueryLedgerMigration` |
+  # | break glass | `brl_reveal_ledger`, `brc_break_glass_anchor` | `Samen.BreakGlass.Migration` |
+  # | impersonation | `imp_impersonation_session` | `Samen.Impersonation.Migration` |
+  # | webhooks | `whk_event` | `Samen.Webhook.EventMigration` |
+  # | deliverability | `dlv_email_event`, `dlv_suppression` | `Samen.Delivery.DeliverabilityMigration` |
+  # | revenue rollup | `mrr_revenue_rollup` | `Samen.Revenue.RollupMigration` |
+  # | product-event rollup | `paf_product_event_rollup` | `Samen.Analytics.ProductEventRollupMigration` |
+  #
+  # ## Adoption
+  #
+  # Each group goes through `Samen.Schema.Adopt.ensure/4`: absent -> created; present and equal to the committed
+  # snapshot (`priv/samen/schema/v01.json`) -> left alone; present and one of the group's KNOWN VARIANTS (`variants/1`) ->
+  # converged in the same transaction and re-checked against the snapshot; present and different (or half present) -> the
+  # migration raises `Samen.Schema.AdoptionError` listing the differences. The version table is created when absent. Catalog rows
+  # (`tam_table`/`fld_field`) are written only for the tables this step creates, so it must run after the catalog tables
+  # exist.
+  #
+  # Each group's origin (`created` or `adopted`) is recorded in the version row (`sch_groups`). `down/1` drops only the
+  # created groups, never an adopted table, and refuses to drop rows without run-time consent (`Samen.Schema.Rollback`).
+  #
+  # Needs `otp_app:` and `repo:` from the delegate (the audit chain's role).
   @behaviour Samen.Schema.Step
 
   alias Samen.Schema.{Adopt, Ctx, Rollback, Version}

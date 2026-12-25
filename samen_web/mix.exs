@@ -33,9 +33,11 @@ defmodule SamenWeb.MixProject do
       # test/fixtures/*.ex are DATA for tests (the swallow lint's positive control), never loaded or compiled.
       test_ignore_filters: [~r{test/fixtures/}],
       consolidate_protocols: Mix.env() != :test,
-      # Issue #96 D3: consolidates Ash.Signals listeners once per build, like protocols, so an
-      # emit never searches the code path for them (`Mix.Tasks.Compile.AshSignals`).
+      # Issue #96 D3: the app consolidates the listeners of Ash.Signals once per build (`Mix.Tasks.Compile.AshSignals`), those of the
+      # framework's own suites with them. A package of the framework does not: its result would lack the app's listeners, and one
+      # module would be in two applications of a release.
       compilers: [:ash_signals] ++ Mix.compilers(),
+      ash: [consolidate_signals: false],
       start_permanent: Mix.env() == :prod,
       deps: deps(),
       aliases: aliases(),

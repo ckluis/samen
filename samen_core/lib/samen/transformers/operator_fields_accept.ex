@@ -1,10 +1,9 @@
 defmodule Samen.Transformers.OperatorFieldsAccept do
-  @moduledoc """
-  The primary create and update of a resource accept its operator fields (`Samen.OperatorFields`). A field that is not public is not
-  in `accept: :*`. An action that accepts nothing keeps accepting nothing.
-
-  It runs after Ash has expanded each action's `accept`.
-  """
+  @moduledoc false
+  # The primary create and update of a resource accept its operator fields (`Samen.OperatorFields`). A field that is not public is not
+  # in `accept: :*`. An action that accepts nothing keeps accepting nothing.
+  #
+  # It runs after Ash has expanded each action's `accept`.
   use Spark.Dsl.Transformer
 
   alias Spark.Dsl.Transformer

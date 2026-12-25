@@ -1,29 +1,28 @@
 defmodule Samen.Web.AI.Components do
-  @moduledoc """
-  Shared chrome + the LOAD-BEARING honesty renderers for the tenant-plane AI UI kit (T155).
-
-  This kit is a tenant-FACING surface, so the keyless/fail-honest signposting matters most
-  here (ADR-043 §4): a tenant must NEVER be misled into thinking simulated output is a real
-  model result, and an unconfigured plane must render the `Samen.AI.configuration_hint/0`
-  path VERBATIM — never a fabricated confident answer.
-
-  `ai_result/1` is the single honesty chokepoint every surface renders its outcome through:
-
-    * `{:ok, %Samen.AI.Completion{simulated: true}}` — a KEYLESS/deterministic result. Renders
-      a loud "SIMULATED — not a real model" badge next to the text. The flag is read from the
-      T152 `%Completion{}.simulated` field (stamped by construction at the ONE provider site,
-      `Samen.AI.Chokepoint`) — NEVER parsed from `:text`. Patch 139 flips this badge and a
-      named test fails.
-    * `{:ok, %Samen.AI.Completion{simulated: false}}` — a genuine live-model result. Renders a
-      neutral "live model" badge. The kit never marks a live output simulated.
-    * `{:error, :not_configured}` — renders `Samen.AI.configuration_hint/0` VERBATIM in a
-      code block, framed as "no provider wired — this is not an answer". No fabricated text.
-      Patch 140 replaces the hint with a fake answer and a named test fails.
-    * `{:error, :unauthorized}` — the analytics token-blind gate (T144): honest "requires
-      platform/operator authority", never a fabricated aggregate.
-    * `{:error, :pii_egress_refused}` — the chokepoint refused the payload (INV-7); honest.
-    * any other `{:error, _}` — honest error, payload-free (EG6).
-  """
+  @moduledoc false
+  # Shared chrome + the LOAD-BEARING honesty renderers for the tenant-plane AI UI kit (T155).
+  #
+  # This kit is a tenant-FACING surface, so the keyless/fail-honest signposting matters most
+  # here (ADR-043 §4): a tenant must NEVER be misled into thinking simulated output is a real
+  # model result, and an unconfigured plane must render the `Samen.AI.configuration_hint/0`
+  # path VERBATIM — never a fabricated confident answer.
+  #
+  # `ai_result/1` is the single honesty chokepoint every surface renders its outcome through:
+  #
+  #   * `{:ok, %Samen.AI.Completion{simulated: true}}` — a KEYLESS/deterministic result. Renders
+  #     a loud "SIMULATED — not a real model" badge next to the text. The flag is read from the
+  #     T152 `%Completion{}.simulated` field (stamped by construction at the ONE provider site,
+  #     `Samen.AI.Chokepoint`) — NEVER parsed from `:text`. Patch 139 flips this badge and a
+  #     named test fails.
+  #   * `{:ok, %Samen.AI.Completion{simulated: false}}` — a genuine live-model result. Renders a
+  #     neutral "live model" badge. The kit never marks a live output simulated.
+  #   * `{:error, :not_configured}` — renders `Samen.AI.configuration_hint/0` VERBATIM in a
+  #     code block, framed as "no provider wired — this is not an answer". No fabricated text.
+  #     Patch 140 replaces the hint with a fake answer and a named test fails.
+  #   * `{:error, :unauthorized}` — the analytics token-blind gate (T144): honest "requires
+  #     platform/operator authority", never a fabricated aggregate.
+  #   * `{:error, :pii_egress_refused}` — the chokepoint refused the payload (INV-7); honest.
+  #   * any other `{:error, _}` — honest error, payload-free (EG6).
   use Phoenix.Component
 
   import Samen.UI, only: [pill: 1, nav_group: 1, nav_item: 1]

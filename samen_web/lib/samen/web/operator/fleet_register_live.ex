@@ -1,15 +1,14 @@
 defmodule Samen.Web.Operator.FleetRegisterLive do
-  @moduledoc """
-  J1 — register a mode-A app / mint a mode-B enrollment token
-  (`/operator/fleet/register`, ADR-044 §4.2/§4.3, T84b). Admin-gated
-  (`roles[:fleet] == :operator_admin`, §6.3). A minimal admin surface over the
-  registry mutations T82 already built (`Samen.Fleet.Registry.register_app/3`,
-  `mint_enrollment_token/3`) — no vertical-specific chrome, framework-owned.
-
-  The mode-A secret / mode-B token is shown EXACTLY ONCE (§4.2 step 2 / §4.3
-  step 1) — `@revealed` is a one-shot flash assign, never persisted to the
-  socket beyond the render that follows the mutation.
-  """
+  @moduledoc false
+  # J1 — register a mode-A app / mint a mode-B enrollment token
+  # (`/operator/fleet/register`, ADR-044 §4.2/§4.3, T84b). Admin-gated
+  # (`roles[:fleet] == :operator_admin`, §6.3). A minimal admin surface over the
+  # registry mutations T82 already built (`Samen.Fleet.Registry.register_app/3`,
+  # `mint_enrollment_token/3`) — no vertical-specific chrome, framework-owned.
+  #
+  # The mode-A secret / mode-B token is shown EXACTLY ONCE (§4.2 step 2 / §4.3
+  # step 1) — `@revealed` is a one-shot flash assign, never persisted to the
+  # socket beyond the render that follows the mutation.
   use Phoenix.LiveView
 
   import Samen.UI

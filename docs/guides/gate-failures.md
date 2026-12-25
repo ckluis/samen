@@ -81,9 +81,15 @@ unprefixed fld_field row: <table>.<column> [expected prefix: <abbrev>_]
 3-letter abbrev prefix — the global column-naming invariant that makes every storage name
 self-identifying.
 **Fix:** name the column `<abbrev>_<name>` in the migration (scalar vault fields:
-`pii_<abbrev>_<name>`). The abbrev is the one reserved for this resource in
-`samen_core/priv/abbrev_registry.json`; `mix samen.gen.resource` gets this right by
+`pii_<abbrev>_<name>`). The abbrev is the one reserved for this resource in the app's abbrev
+registry; `mix samen.gen.resource` gets this right by
 construction.
+
+**Error:** `abbrev not in the app's registry: dbs of dbs_broker_summary [resource: …, file: …]`
+**Meaning:** a table of the database uses an abbrev that the app's abbrev registry does not hold for it,
+so another resource could take it.
+**Fix:** bring a lost row back from the history of the file. A table without a resource, such as a rollup, has no row
+yet: the message has the `mix samen.abbrev.reserve` command.
 
 ---
 

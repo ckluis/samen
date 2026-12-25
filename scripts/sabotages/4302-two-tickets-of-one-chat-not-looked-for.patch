@@ -1,0 +1,20 @@
+# SABOTAGE: The move does not look for two rows of the second set that a unique index of the shared table 
+#   takes once
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/support_move_test.exs
+# MUST_FAIL: RED: two tickets of the operator for one chat, which the one table takes once; CONTROL: settled, both desks move, and the table refuses a third
+diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
+index 9075b66f..011d2538 100644
+--- a/samen_core/lib/samen/schema/suite_move.ex
++++ b/samen_core/lib/samen/schema/suite_move.ex
+@@ -119,7 +119,7 @@ defmodule Samen.Schema.SuiteMove do
+     case Adopt.plan(with_names(ctx, group, entry.merged_prefixes, step), tables, [missing_indexes(late)]) do
+       :create -> {:refuse, "#{inspect(from)} (the config says it has a second set of these tables, and none is here)", absent(tables)}
+       {:refuse, _, _} = refused -> refused
+-      plan -> with [_ | _] = stops <- twice(ctx, plan, late) ++ SuiteMerge.refusals(ctx, step, group, entry), do: {:refuse, "the tables of #{inspect(from)}", stops}, else: ([] -> nil)
++      plan -> with [_ | _] = stops <- Enum.take(twice(ctx, plan, late), 0) ++ SuiteMerge.refusals(ctx, step, group, entry), do: {:refuse, "the tables of #{inspect(from)}", stops}, else: ([] -> nil)
+     end
+   end
+ 

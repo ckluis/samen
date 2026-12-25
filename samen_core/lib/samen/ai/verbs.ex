@@ -74,7 +74,7 @@ defmodule Samen.AI.Verbs do
 
   defp resolve_body(verb, scope, opts) do
     case Keyword.get(opts, :prompt) do
-      nil -> default_body(verb)
+      nil -> with({:ok, body} <- default_body(verb), do: noted("#{verb}_default", nil, body))
       {name, version} -> fetch_body(scope, name, version)
       name when is_binary(name) or is_atom(name) -> fetch_body(scope, name, :latest)
     end
@@ -89,9 +89,15 @@ defmodule Samen.AI.Verbs do
 
   defp fetch_body(scope, name, version) do
     case Prompt.fetch(scope, name, version) do
-      {:ok, prompt} -> {:ok, prompt.body}
+      {:ok, prompt} -> noted(prompt.name, prompt.version, prompt.body)
       {:error, _} = err -> err
     end
+  end
+
+  # An eval names the prompt it ran with (`Samen.AI.Eval`); outside one this notes nothing.
+  defp noted(name, version, body) do
+    Samen.AI.Eval.Lane.note_prompt(name, version, body)
+    {:ok, body}
   end
 
   # --- rendering (free text, §3.2 step 2 — scrubbed by the chokepoint like any segment) ----

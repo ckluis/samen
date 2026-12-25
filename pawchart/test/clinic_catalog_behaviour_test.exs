@@ -17,7 +17,7 @@ defmodule PawChart.ClinicCatalogBehaviourTest do
   defp create(resource, org, attrs), do: resource |> Ash.Changeset.for_create(:create, Map.put(attrs, :org_id, org), actor: actor(org)) |> Ash.create()
 
   test "every table of pawchart is described" do
-    assert length(Catalog.schema()["tables"]) > 70
+    assert length(Catalog.schema()["tables"]) > 60
     assert Enum.filter(Catalog.schema()["tables"], &(&1["description"] in [nil, ""])) == []
   end
 

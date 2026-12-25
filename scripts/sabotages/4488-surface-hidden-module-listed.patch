@@ -1,0 +1,19 @@
+# SABOTAGE: an internal module is in the list
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/surface_test.exs
+# MUST_FAIL: a documented function with every arity a default gives, and none that is hidden or has no documentation
+diff --git a/samen_core/lib/samen/surface.ex b/samen_core/lib/samen/surface.ex
+index bd11cd9b..7e5058a8 100644
+--- a/samen_core/lib/samen/surface.ex
++++ b/samen_core/lib/samen/surface.ex
+@@ -150,7 +150,7 @@ defmodule Samen.Surface do
+   defp documented(module) do
+     case Code.fetch_docs(module) do
+       {:docs_v1, _, _, _, %{}, _, docs} -> ["module #{inspect(module)}" | Enum.flat_map(docs, &member(module, &1))]
+-      {:docs_v1, _, _, _, _none_or_hidden, _, _} -> []
++      {:docs_v1, _, _, _, _none_or_hidden, _, _} -> ["module #{inspect(module)}"]
+       {:error, reason} -> raise "#{inspect(module)} has no documentation chunk (#{inspect(reason)}); compile the package with docs"
+     end
+   end

@@ -1,0 +1,19 @@
+# SABOTAGE: The organisation gets every feature of the plan with the move
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_rows_test.exs
+# MUST_FAIL: the operator's row is the only one, and the organisation may use what it could before, no more and no less
+diff --git a/samen_core/lib/samen/billing/platform_rows.ex b/samen_core/lib/samen/billing/platform_rows.ex
+index 72fee7aa..a72a3268 100644
+--- a/samen_core/lib/samen/billing/platform_rows.ex
++++ b/samen_core/lib/samen/billing/platform_rows.ex
+@@ -210,7 +210,7 @@ defmodule Samen.Billing.PlatformRows do
+   defp only_theirs(_platform, _ours, :duplicate, _had), do: :ok
+ 
+   defp only_theirs(platform, ours, _made, had) do
+-    features = Enum.map(had, & &1.feature)
++    features = Enum.map(had ++ standing(platform, ours), & &1.feature)
+     platform |> standing(ours) |> Enum.reject(&(&1.feature in features)) |> each(&update(&1, %{granted: false}))
+   end
+ 

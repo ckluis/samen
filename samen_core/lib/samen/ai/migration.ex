@@ -11,8 +11,8 @@ defmodule Samen.AI.Migration do
       end
 
   `mix samen.gen.agent` writes this migration with the first agent of an app. It creates `ai_prompt`,
-  `ai_support_reply_draft`, `ai_agent_run`, `ai_agent_turn`, `ai_agent_kill`, `ai_agent_fold_source` and
-  `ai_model_call` (the last one through `Samen.AI.ModelCall.Migration`).
+  `ai_support_reply_draft`, `ai_agent_run`, `ai_agent_turn`, `ai_agent_kill`, `ai_agent_fold_source`,
+  `ai_model_call` and `ai_eval_dataset` (the last two through `Samen.AI.ModelCall.Migration` and `Samen.AI.EvalDataset.Migration`).
 
   A host whose own migrations already create these tables keeps them and does not add the delegate: `up/1` creates
   tables and fails on one that exists. `mix samen.verify.agent_install` names what such a host is missing.
@@ -27,7 +27,7 @@ defmodule Samen.AI.Migration do
   alias Samen.AI.Prompt
   alias Samen.AI.SupportReplyDraft
 
-  # `ai_model_call` has its own migration module, which lays its catalog rows and its keyset index.
+  # `ai_model_call` and `ai_eval_dataset` have their own migration modules, which lay their catalog rows and keyset indexes.
   @resources [Prompt, SupportReplyDraft, Run, Turn, Kill, FoldSource]
 
   @doc "Create the tables, their indexes and their catalog rows. `caller` is the migration module."
@@ -44,11 +44,13 @@ defmodule Samen.AI.Migration do
     Samen.Migration.__org_keyset_indexes__(:up, caller, @resources, [])
     Samen.Migration.__catalog_sync__(caller, @resources, [])
     Samen.AI.ModelCall.Migration.up(caller)
+    Samen.AI.EvalDataset.Migration.up(caller)
   end
 
   @doc "Drop the tables and their catalog rows."
   @spec down() :: :ok
   def down do
+    Samen.AI.EvalDataset.Migration.down()
     Samen.AI.ModelCall.Migration.down()
     Samen.Migration.__catalog_sync_down__(@resources, [])
 
