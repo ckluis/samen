@@ -1729,11 +1729,11 @@
       "table_name": "dct_thread"
     },
     {
-      "description": null,
+      "description": "A matter that must be settled by a deadline. While it is open, the people of its chain are told one after another.",
       "fields": [
         {
           "column_name": "des_chain",
-          "description": null,
+          "description": "Who is told, in order: for each person or role, how many minutes after the deadline and by which channel. Holds no names or addresses.",
           "label": "Chain",
           "logical_name": "chain",
           "pii": false,
@@ -1741,7 +1741,7 @@
         },
         {
           "column_name": "des_current_step",
-          "description": null,
+          "description": "The position in the chain of the next one to be told, counted from 0.",
           "label": "Current step",
           "logical_name": "current_step",
           "pii": false,
@@ -1749,7 +1749,7 @@
         },
         {
           "column_name": "des_deadline_at",
-          "description": null,
+          "description": "When the matter should have been settled; the first person is told from then on.",
           "label": "Deadline at",
           "logical_name": "deadline_at",
           "pii": false,
@@ -1757,7 +1757,7 @@
         },
         {
           "column_name": "des_dedupe_key",
-          "description": null,
+          "description": "Names the matter within its kind and organization, so that opening it twice keeps one row.",
           "label": "Dedupe key",
           "logical_name": "dedupe_key",
           "pii": false,
@@ -1781,7 +1781,7 @@
         },
         {
           "column_name": "des_kind",
-          "description": null,
+          "description": "What sort of matter it is, for example a support deadline or a failed payment; the part of the product that opened it chooses the word.",
           "label": "Kind",
           "logical_name": "kind",
           "pii": false,
@@ -1789,7 +1789,7 @@
         },
         {
           "column_name": "des_next_action_at",
-          "description": null,
+          "description": "When the next one in the chain is told; empty when nobody is left.",
           "label": "Next action at",
           "logical_name": "next_action_at",
           "pii": false,
@@ -1805,7 +1805,7 @@
         },
         {
           "column_name": "des_resolved_at",
-          "description": null,
+          "description": "When the matter was closed, whether settled or cancelled; empty while it is open.",
           "label": "Resolved at",
           "logical_name": "resolved_at",
           "pii": false,
@@ -1820,7 +1820,7 @@
             "cancelled"
           ],
           "column_name": "des_state",
-          "description": null,
+          "description": "Where the matter stands: open, being escalated, settled, cancelled, or everybody in the chain was told without a result.",
           "label": "State",
           "logical_name": "state",
           "pii": false,
@@ -1828,7 +1828,7 @@
         },
         {
           "column_name": "des_subject_ref",
-          "description": null,
+          "description": "The record that needs attention, as its kind and id.",
           "label": "Subject ref",
           "logical_name": "subject_ref",
           "pii": false,
@@ -5377,7 +5377,7 @@
       "table_name": "dqs_csat"
     },
     {
-      "description": null,
+      "description": "A reminder for one person about one record at a set time. When it is due the person gets a notification.",
       "fields": [
         {
           "column_name": "drm_id",
@@ -5405,7 +5405,7 @@
         },
         {
           "column_name": "drm_recipient_id",
-          "description": null,
+          "description": "The person who is reminded.",
           "label": "Recipient id",
           "logical_name": "recipient_id",
           "pii": false,
@@ -5413,7 +5413,7 @@
         },
         {
           "column_name": "drm_remind_at",
-          "description": null,
+          "description": "When the person is to be reminded.",
           "label": "Remind at",
           "logical_name": "remind_at",
           "pii": false,
@@ -5421,7 +5421,7 @@
         },
         {
           "column_name": "drm_sent_at",
-          "description": null,
+          "description": "When the notification went out; empty until then.",
           "label": "Sent at",
           "logical_name": "sent_at",
           "pii": false,
@@ -5434,7 +5434,7 @@
             "system"
           ],
           "column_name": "drm_source",
-          "description": null,
+          "description": "Who set the reminder: a person, a workflow, or the system.",
           "label": "Source",
           "logical_name": "source",
           "pii": false,
@@ -5447,7 +5447,7 @@
             "cancelled"
           ],
           "column_name": "drm_state",
-          "description": null,
+          "description": "Whether the reminder is still to come, has gone out, or was cancelled.",
           "label": "State",
           "logical_name": "state",
           "pii": false,
@@ -5455,7 +5455,7 @@
         },
         {
           "column_name": "drm_subject_ref",
-          "description": null,
+          "description": "The record the reminder is about, as its kind and id.",
           "label": "Subject ref",
           "logical_name": "subject_ref",
           "pii": false,
@@ -5471,7 +5471,7 @@
         },
         {
           "column_name": "pii_drm_note",
-          "description": null,
+          "description": "What the person wants to be reminded of, in free text. Vault-routed, so a plain read returns a masked vault reference and code must reveal it.",
           "label": "Note",
           "logical_name": "note",
           "pii": true,
@@ -5484,7 +5484,7 @@
       "table_name": "drm_reminder"
     },
     {
-      "description": null,
+      "description": "One start of a workflow and how it went. Holds ids, names, times and numbers, never a value of the record it was about.",
       "fields": [
         {
           "column_name": "dru_assignee_id",
@@ -5525,7 +5525,7 @@
         },
         {
           "column_name": "dru_definition",
-          "description": null,
+          "description": "The workflow as it was when the run was started. A later edit does not change it.",
           "label": "Definition",
           "logical_name": "definition",
           "pii": false,
@@ -5533,7 +5533,7 @@
         },
         {
           "column_name": "dru_definition_digest",
-          "description": null,
+          "description": "The digest of that copy, to prove that it was not changed.",
           "label": "Definition digest",
           "logical_name": "definition_digest",
           "pii": false,
@@ -5541,7 +5541,7 @@
         },
         {
           "column_name": "dru_depth",
-          "description": null,
+          "description": "How many workflows led to this run one after another; 0 when none did. Past a limit the run is skipped.",
           "label": "Depth",
           "logical_name": "depth",
           "pii": false,
@@ -5549,7 +5549,7 @@
         },
         {
           "column_name": "dru_dispatch_key",
-          "description": null,
+          "description": "A digest of the workflow and the event that started it, so that one event starts it only once.",
           "label": "Dispatch key",
           "logical_name": "dispatch_key",
           "pii": false,
@@ -5557,7 +5557,7 @@
         },
         {
           "column_name": "dru_duration_ms",
-          "description": null,
+          "description": "How long the run took from its start to its end, in milliseconds.",
           "label": "Duration ms",
           "logical_name": "duration_ms",
           "pii": false,
@@ -5647,7 +5647,7 @@
             "write_failed"
           ],
           "column_name": "dru_error_kind",
-          "description": null,
+          "description": "Why the run failed or was skipped, as a word from a fixed list; never the text of an error.",
           "label": "Error kind",
           "logical_name": "error_kind",
           "pii": false,
@@ -5655,7 +5655,7 @@
         },
         {
           "column_name": "dru_finished_at",
-          "description": null,
+          "description": "When the run ended, in whichever way; empty while it is open.",
           "label": "Finished at",
           "logical_name": "finished_at",
           "pii": false,
@@ -5711,7 +5711,7 @@
         },
         {
           "column_name": "dru_outcome",
-          "description": null,
+          "description": "What each action did, in order: its name, whether it worked, and the ids and counts it answered.",
           "label": "Outcome",
           "logical_name": "outcome",
           "pii": false,
@@ -5736,7 +5736,7 @@
         },
         {
           "column_name": "dru_started_at",
-          "description": null,
+          "description": "When the first action began; empty while the run is queued or was skipped.",
           "label": "Started at",
           "logical_name": "started_at",
           "pii": false,
@@ -5761,7 +5761,7 @@
             "cancelled"
           ],
           "column_name": "dru_state",
-          "description": null,
+          "description": "Where the run stands: queued, running, waiting, or ended as succeeded, failed, skipped or cancelled.",
           "label": "State",
           "logical_name": "state",
           "pii": false,
@@ -5777,7 +5777,7 @@
         },
         {
           "column_name": "dru_subject_ref",
-          "description": null,
+          "description": "The record the run is about, as its kind and id; empty when it is about none.",
           "label": "Subject ref",
           "logical_name": "subject_ref",
           "pii": false,
@@ -5790,7 +5790,7 @@
             "manual"
           ],
           "column_name": "dru_trigger_kind",
-          "description": null,
+          "description": "What started this run: an event on a record, a time schedule, or a person by hand.",
           "label": "Trigger kind",
           "logical_name": "trigger_kind",
           "pii": false,
@@ -5843,7 +5843,7 @@
         },
         {
           "column_name": "dru_workflow_id",
-          "description": null,
+          "description": "The workflow that was started.",
           "label": "Workflow id",
           "logical_name": "workflow_id",
           "pii": false,
@@ -6454,11 +6454,11 @@
       "table_name": "dvs_vendor"
     },
     {
-      "description": null,
+      "description": "A workflow of the organization: what starts it, the conditions it checks and the steps it takes. Its runs act with the rights of its owner.",
       "fields": [
         {
           "column_name": "dwf_actions",
-          "description": null,
+          "description": "The actions in the older flat form, in order. A release that does not know steps reads these; saving steps writes both.",
           "label": "Actions",
           "logical_name": "actions",
           "pii": false,
@@ -6466,7 +6466,7 @@
         },
         {
           "column_name": "dwf_conditions",
-          "description": null,
+          "description": "What must all be true of the record before the workflow acts: field names, comparisons and plain values, never protected data.",
           "label": "Conditions",
           "logical_name": "conditions",
           "pii": false,
@@ -6474,7 +6474,7 @@
         },
         {
           "column_name": "dwf_disabled_by_operator_at",
-          "description": null,
+          "description": "Since when the platform operator, or the limit on starts, keeps the workflow stopped; empty while it may run.",
           "label": "Disabled by operator at",
           "logical_name": "disabled_by_operator_at",
           "pii": false,
@@ -6486,7 +6486,7 @@
             "rate_tripped"
           ],
           "column_name": "dwf_disabled_reason",
-          "description": null,
+          "description": "Who stopped it: the operator, or the limit on how often a workflow may start.",
           "label": "Disabled reason",
           "logical_name": "disabled_reason",
           "pii": false,
@@ -6499,7 +6499,7 @@
             "destroyed"
           ],
           "column_name": "dwf_event",
-          "description": null,
+          "description": "Which change of a record starts the workflow; set only when an event starts it.",
           "label": "Event",
           "logical_name": "event",
           "pii": false,
@@ -6523,7 +6523,7 @@
         },
         {
           "column_name": "dwf_name",
-          "description": null,
+          "description": "What the people of the organization call the workflow; required.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -6531,7 +6531,7 @@
         },
         {
           "column_name": "dwf_next_fire_at",
-          "description": null,
+          "description": "When a scheduled workflow starts next; moved on after each start.",
           "label": "Next fire at",
           "logical_name": "next_fire_at",
           "pii": false,
@@ -6547,7 +6547,7 @@
         },
         {
           "column_name": "dwf_owner_id",
-          "description": null,
+          "description": "The person whose rights the runs act with. Without an active owner a run is skipped.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -6555,7 +6555,7 @@
         },
         {
           "column_name": "dwf_resource_key",
-          "description": null,
+          "description": "The kind of record the workflow is about, as the full name of its resource module; empty when it is about none.",
           "label": "Resource key",
           "logical_name": "resource_key",
           "pii": false,
@@ -6563,7 +6563,7 @@
         },
         {
           "column_name": "dwf_schedule_cron",
-          "description": null,
+          "description": "When a scheduled workflow starts, as a five-field cron expression; empty for the other triggers.",
           "label": "Schedule cron",
           "logical_name": "schedule_cron",
           "pii": false,
@@ -6576,7 +6576,7 @@
             "paused"
           ],
           "column_name": "dwf_status",
-          "description": null,
+          "description": "Whether the workflow may run: a draft and a paused workflow start nothing, an active one does. The operator's stop is separate.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,
@@ -6605,7 +6605,7 @@
             "manual"
           ],
           "column_name": "dwf_trigger_kind",
-          "description": null,
+          "description": "What starts the workflow: an event on a record, a time schedule, or a person by hand.",
           "label": "Trigger kind",
           "logical_name": "trigger_kind",
           "pii": false,
@@ -6621,7 +6621,7 @@
         },
         {
           "column_name": "dwf_webhook_secret",
-          "description": null,
+          "description": "The key that signs the workflow's outgoing webhook calls. Made by the server and never shown in a list or an answer.",
           "label": "Webhook secret",
           "logical_name": "webhook_secret",
           "pii": false,

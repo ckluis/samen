@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# scripts/upgrade_rehearsal.sh [first|second] — docs/upgrade/from-v0.1.0.md, followed on two old apps with data in every table (step D36).
+#
+#   first   an app as `mix samen.gen.app` of v0.1.0 made it: every step, the production day, the way back, the managed key store
+#   second  an app of 2026-12-23 with people, passwords, sessions and workflows: D28 to D70 with no moment without an answer
+#
+# Works on copies of the trees in a directory of its own, with a Postgres of its own (the server programs and pgvector are needed) and
+# the clone's history. Leaves nothing behind. SAMEN_REHEARSAL_KEEP=1 keeps the directory and prints it.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+work="$(mktemp -d "${TMPDIR:-/tmp}/samen_rehearsal.XXXXXX")"
+work="$(cd "$work" && pwd -P)"
+trap '[ "${SAMEN_REHEARSAL_KEEP:-}" = 1 ] && echo "kept: $work" || rm -rf "$work"' EXIT
+
+SAMEN_REHEARSAL_WORK="$work" PYTHONDONTWRITEBYTECODE=1 python3 "$HERE/upgrade_rehearsal/rehearse.py" "$@"
+echo "==> upgrade rehearsal${1:+, $1 leg}: PASSED"

@@ -736,8 +736,8 @@ defmodule Samen.Automation.Engine do
 
   defp run_step(wf, definition, subject_map, owner, args, run_row) do
     case Enum.find(definition["steps"], &(&1["key"] == run_row.current_step)) do
-      %{"kind" => "actions", "config" => %{"actions" => actions}} ->
-        {outcome, outcomes, error_kind} = fire(actions, wf, definition, subject_map, owner, args, run_row.step_seq)
+      %{"kind" => "actions", "config" => %{"actions" => actions}} = step ->
+        {outcome, outcomes, error_kind} = fire(actions, wf, definition, subject_map, owner, args, run_row, step["title"])
         leave(run_row, outcome, [outcomes: outcomes, error_kind: error_kind], wf, definition, subject_map, owner, args)
 
       %{"kind" => "condition", "config" => %{"conditions" => conditions}} ->
@@ -803,7 +803,7 @@ defmodule Samen.Automation.Engine do
   defp ask_job(%{state: :waiting} = run_row), do: AskWorker.new(%{"run_id" => run_row.id, "seq" => run_row.step_seq, "org_id" => run_row.org_id})
   defp ask_job(_runs_or_ended), do: nil
 
-  defp fire(actions, wf, definition, subject_map, owner, args, visit) do
+  defp fire(actions, wf, definition, subject_map, owner, args, run_row, title) do
     ctx = %Context{
       org_id: wf.org_id,
       workflow_id: to_string(wf.id),
@@ -819,7 +819,11 @@ defmodule Samen.Automation.Engine do
       resource_key: args["resource_key"] || Definition.resource_key(definition),
       record_id: args["record_id"],
       event_id: args["event_id"],
-      visit: visit,
+      visit: run_row.step_seq,
+      # A host without a run log has no run to name.
+      run_id: Map.get(run_row, :id),
+      workflow_name: wf.name,
+      step_title: title,
       webhook_secret: Map.get(wf, :webhook_secret),
       webhook_addresses: Definition.webhook_addresses(wf),
       depth: args["depth"] || 0,

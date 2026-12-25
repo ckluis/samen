@@ -34,6 +34,14 @@ defmodule Driftwood.Automation do
   `Samen.Jobs.install_defaults/1` (`Driftwood.Application`) installs the queues and the scans of these resources, so
   schedules, reminders and escalations fall due with no list here.
 
+  ## The example
+
+  `Driftwood.Seeds.demo_all/1` gives each organisation the workflow "Credit check for a customer": an admin starts it on the page of a
+  company, an admin decides whether the customer may pay by invoice, and the run waits until the company is changed. Its changes reach the run because
+  `event_resources` lists `Driftwood.Crm.Company`. A decision is taken by a person who is signed in, so on the development mount, which
+  names nobody, the page of the run refuses it: set `config :driftwood, auth_required?: true`, sign up at `/signup` and call `demo_all/1` with
+  the id of the new organisation. `test/automation_example_test.exs` runs it to its end.
+
   ## Abbrev allocation (fresh abbrevs — the ADR-039 defaults were already claimed)
 
   `Samen.Scopes.Automation`'s built-in defaults (`awf`/`arm`/`aes`/`sar`) are

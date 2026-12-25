@@ -33,6 +33,7 @@ defmodule Samen.Automation.Steps do
   """
 
   alias Samen.Automation.{Action, Definition}
+  alias Samen.Automation.Steps.Unfold
 
   @type step :: %{String.t() => term()}
   @type unknown_action :: %{position: pos_integer(), kind: String.t() | nil}
@@ -78,8 +79,9 @@ defmodule Samen.Automation.Steps do
   @doc """
   The steps of a stored workflow as they are now.
 
-    * The stored steps, while the list of actions is still their mirror. The conditions and the resource are the row's own
-      either way, so a release that changed only those leaves the steps standing.
+    * The stored steps, while the list of actions is still their mirror, or holds the escalation they are unfolded from
+      (`Samen.Automation.Steps.Unfold`). The conditions and the resource are the row's own either way, so a release that changed
+      only those leaves the steps standing.
     * The step form of the list of actions, when there are no steps yet or the list was written after them.
     * `{:error, :two_versions}` when the list was changed and still stands for steps it does not hold: which of the two
       the author meant is not known.
@@ -93,6 +95,7 @@ defmodule Samen.Automation.Steps do
         cond do
           Definition.flat(%{actions: mirror(steps)})["actions"] == actions -> {:ok, steps}
           is_list(actions) and @mirror_of_steps in actions -> {:error, :two_versions}
+          Unfold.of_list?(steps, actions) -> {:ok, steps}
           true -> flat_steps(workflow)
         end
 

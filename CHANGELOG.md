@@ -37,18 +37,37 @@ All notable changes to Samen are recorded here. The format follows
 - `Samen.Scopes.Marketing.SendWorker` takes the row before it calls the provider (`Samen.Delivery.Claim`), reads the lists and the consent again at that moment, and sends an email at most once. A refused or failed email has its reason on the row and is not tried again; one without a configured provider is blocked and goes when there is one.
 - `Samen.Web.Marketing.Reads.enqueue_send/3` writes the row and its job in one transaction, and answers `{:error, :not_queued}` without either when the job cannot be written.
 
-### Changed: the mutation gate passes only when every planned mutant has a verdict
+### Added: a rehearsal of the upgrade
 
-- `scripts/mutate.sh` ends as FAILED on SIGINT (exit 130) and SIGTERM (exit 143), stops its test process and restores the target. A work
-  directory, app or target that is gone fails the run. A test process ended by a signal is "no verdict" and fails the run at its end.
-  `ALL PASSED` needs killed, ledger-exempt and build-refused mutants to add up to the planned number (ADR-049, contract 6).
+- `scripts/upgrade_rehearsal.sh` follows `docs/upgrade/from-v0.1.0.md` on an app that the generator of v0.1.0 makes and on an app of
+  2026-12-23, both with rows in every table: every step that applies, the day of the upgrade, sign-in with a password and an API key of before,
+  reveal, export, erase and the audit chain, the release before on the new database, the way back and forward again, and the managed key
+  store in both directions. It prints how long each phase takes and whether the site was down in it. It runs every night.
+- Step D36 of the guide is new: rehearse on a copy, the lines of the day in their order, which of them need the site down, and the way back.
+- Step B27 is new: an app without sign-in mounts it, and the people it has keep their user, role and history when they get a password.
+- The guide says in more places what an app of before needs: the abbrevs of the operator Identity (B3), the framework's scripts and fonts (B13), the
+  database role in the config of the build (C11), the dry run on a release without Mix (C11), the name of the API keys' index in an
+  app of 2026-11 or later (D34), the order of a restore and the bind (D40), the settings routes (D45), and that overdue work is counted after the
+  migrations (D51).
 
-### Changed: a sabotage run names every patch that fails
+### Changed: an escalation in a workflow is a wait and a notice
 
-- `scripts/sabotage.sh` goes on after a patch whose suite passes, whose named test does not flip or whose build is refused, once the tree
-  is restored byte-exact. It ends as FAILED with one line that names all of them; `scripts/sabotage-lanes.sh` and the digest of `scripts/ci`
-  show that line too. A failed patch counts as processed, not as passed. A patch that does not apply, or a tree that is not restored, ends
-  the run at once.
+- The `escalate` action of a workflow becomes steps (ADR-061 D37): the other actions at once, a wait until the deadline, and a notice to each person of its chain. The run shows until when it waits, and an admin can cancel it. Saving a list of actions stores these steps, and `mix samen.automation.convert --apply` gives them to stored workflows; its dry run lists each workflow with an escalation and says what changes. The list of actions stays as it is for the release before.
+- While a run waits for a record, another start of the workflow for the same record is skipped. It no longer moves the deadline.
+- The editor does not offer the kind, opens a stored escalation as its steps, and a save of steps refuses it.
+- The notification of a `notify` action names the workflow and the step and links to the run. It holds no id. `notify` takes `channel: "email"` for people who asked for email, and the editor has a field for it.
+- The notification preferences list "A workflow has a message for you" and "An escalation reached you".
+- Escalations of support deadlines, dunning and chat are unchanged. An existing app: step D58 of `docs/upgrade/from-v0.1.0.md`.
+
+### Added: `mix samen.gen.scope --workflows` gives an app workflows
+
+- The command adds the framework's workflows (ADR-061) to an app that has none, new or old: the domain with its five resources, the config, one migration, the pages under `/automation` behind the app's sign-in gate, and a test in which a workflow runs to its decision and to its end. It writes about forty lines beside the tests, and nothing at all when something it needs is missing.
+- `mix samen.gen.app` makes the same app as before, without workflows.
+- `Samen.Automation.Migration.create_all/2` creates the five tables of the Automation scope with their indexes and catalog rows, and `drop_all/1` removes them.
+- Driftwood's demo data has an example, "Credit check for a customer": an admin starts it on a company, an admin decides, and the run waits until the company is changed. Driftwood lists `Driftwood.Crm.Company` in `event_resources`.
+- After a decision the focus goes to the answer, also when the decision is refused and the form stays.
+- `mix samen.gen.scope` keeps the indentation of the closing bracket of the domain lists.
+- An existing app that wants workflows: step D57 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Added: a page to edit a workflow, step by step
 
@@ -85,6 +104,19 @@ All notable changes to Samen are recorded here. The format follows
 - `mix samen.gen.resource`, `mix samen.gen.field` and `mix samen.gen.agent` name the Identity the app has, the framework's or its own.
 - The page of erasures in the settings names the person who asked, also when the app's people are in the framework's Identity.
 - An existing app changes nothing: step D35 of `docs/upgrade/from-v0.1.0.md`.
+
+### Changed: the mutation gate passes only when every planned mutant has a verdict
+
+- `scripts/mutate.sh` ends as FAILED on SIGINT (exit 130) and SIGTERM (exit 143), stops its test process and restores the target. A work
+  directory, app or target that is gone fails the run. A test process ended by a signal is "no verdict" and fails the run at its end.
+  `ALL PASSED` needs killed, ledger-exempt and build-refused mutants to add up to the planned number (ADR-049, contract 6).
+
+### Changed: a sabotage run names every patch that fails
+
+- `scripts/sabotage.sh` goes on after a patch whose suite passes, whose named test does not flip or whose build is refused, once the tree
+  is restored byte-exact. It ends as FAILED with one line that names all of them; `scripts/sabotage-lanes.sh` and the digest of `scripts/ci`
+  show that line too. A failed patch counts as processed, not as passed. A patch that does not apply, or a tree that is not restored, ends
+  the run at once.
 
 ### Added: a campaign is sent in the background
 
@@ -192,7 +224,8 @@ All notable changes to Samen are recorded here. The format follows
 - The app's own names win: a framework synonym that is the label, module name, table name or synonym of a table of the app is left out,
   in `schema.dict.json`, `/api/help`, its MCP form and `mix samen.verify.catalog_meaning` alike (`Samen.Catalog.Synonyms`). An app with
   a table `Bill` keeps that word, and the framework's invoice does without it. A synonym the app wrote itself still has one owner.
-- The lists of entries still without a text are shorter: 419 to 17 (demo), 624 to 134 (driftwood) and 524 to 34 (pawchart).
+- The lists of entries still without a text are shorter: 419 to 17 (demo), 624 to 88 (driftwood) and 524 to 34 (pawchart).
+- The four older tables of workflows (workflow, run, reminder, escalation) describe themselves and every field too, so an app that adds workflows with the generator has no undescribed entry.
 - No column, migration or behaviour changes. An app writes its dictionary again: step D70 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Added: Identity as a domain of the framework

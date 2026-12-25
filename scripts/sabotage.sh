@@ -542,6 +542,23 @@ if [[ $FILTER_ACTIVE -eq 1 ]]; then
   echo "  (a filtered run certifies ONLY this subset; full coverage needs an unfiltered/background run)"
 fi
 
+# What to run for a patch: its TEST_FILES, whole. One file is the exception. In the driver's guard every test runs one self-contained
+# case of scripts/ci_test.sh, and all 64 of them take minutes (164 s per patch on Actions, 151 patches), so only the tests a MUST_FAIL
+# names are run, as `<file>:<line>:<line>`. What is demanded of them does not change: each one must fail. A name that is found on no
+# `test "` line of the file runs the whole file. Reads $WORK/must_fail.
+CASE_FILE="samen_core/test/meta/ci_driver_guard_test.exs"
+named_cases() { # app, test files
+  local lines="" must found
+  if [[ "$1/$2" == "$CASE_FILE" ]]; then
+    while IFS= read -r must; do
+      found="$(grep -nF -- "  test \"$must" "$REPO_ROOT/$CASE_FILE" | cut -d: -f1 | tr '\n' ':')"
+      [[ -n "$found" ]] || { echo "$2"; return; }
+      lines="$lines:${found%:}"
+    done < "$WORK/must_fail"
+  fi
+  echo "$2$lines"
+}
+
 # ── the judgement of one replayed patch ──────────────────────────────────────
 # patch_failed <reason> — the patch does not do what it claims. The tree is as it was (checked before the judgement), so the run
 # goes on: one failure must not hide the others. It can no longer pass (see the end of the file).
@@ -603,23 +620,6 @@ judge_patch() {
       return
     fi
   done < "$WORK/must_fail"
-}
-
-# What to run for a patch: its TEST_FILES, whole. One file is the exception. In the driver's guard every test runs one self-contained
-# case of scripts/ci_test.sh, and all 64 of them take minutes (164 s per patch on Actions, 151 patches), so only the tests a MUST_FAIL
-# names are run, as `<file>:<line>:<line>`. What is demanded of them does not change: each one must fail. A name that is found on no
-# `test "` line of the file runs the whole file. Reads $WORK/must_fail.
-CASE_FILE="samen_core/test/meta/ci_driver_guard_test.exs"
-named_cases() { # app, test files
-  local lines="" must found
-  if [[ "$1/$2" == "$CASE_FILE" ]]; then
-    while IFS= read -r must; do
-      found="$(grep -nF -- "  test \"$must" "$REPO_ROOT/$CASE_FILE" | cut -d: -f1 | tr '\n' ':')"
-      [[ -n "$found" ]] || { echo "$2"; return; }
-      lines="$lines:${found%:}"
-    done < "$WORK/must_fail"
-  fi
-  echo "$2$lines"
 }
 
 # ── replay the selected patches ──────────────────────────────────────────────

@@ -1,0 +1,19 @@
+# SABOTAGE: The sign-in page counts as the page that was asked for
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_rehearsal_test.exs
+# MUST_FAIL: a page that is not the page asked for is a failure
+diff --git a/scripts/upgrade_rehearsal/lib.py b/scripts/upgrade_rehearsal/lib.py
+index 0b70a822..0d389f3e 100644
+--- a/scripts/upgrade_rehearsal/lib.py
++++ b/scripts/upgrade_rehearsal/lib.py
+@@ -293,7 +293,7 @@ class Web:
+             if c not in (301, 302, 303):
+                 break
+             path = h["location"].replace(self.base, "")
+-        if c != 200 or (path.startswith("/login") and not asked.startswith("/login")):
++        if c != 200:
+             raise Fail("GET %s ended at %s with %s: %s" % (asked, path, c, b[:300]))
+         return b
+ 

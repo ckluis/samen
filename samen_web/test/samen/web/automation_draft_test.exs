@@ -242,7 +242,7 @@ defmodule Samen.Web.AutomationDraftTest do
                actions("s1", [], "s2"),
                step("s2", "condition", %{"conditions" => [%{"attribute" => "company_id", "op" => "not_nil", "values" => []}]}, [out("true", "s3"), out("false", "end")]),
                step("s3", "person", %{"role" => "admin", "timeout_minutes" => 2880}, [out("yes", "s4", %{"label" => "Yes"}), out("no", "end", %{"label" => "No"}), out("timeout", "s5")]),
-               actions("s5", [%{"kind" => "notify", "recipient" => "owner", "event_type" => "workflow.fired", "template_key" => "workflow_notify"}]),
+               actions("s5", [%{"kind" => "notify", "recipient" => "owner", "channel" => "in_app", "event_type" => "workflow.fired", "template_key" => "workflow_notify"}]),
                step("s4", "wait", %{"mode" => "for", "minutes" => 180}, [out("done", "end")])
              ]
     end

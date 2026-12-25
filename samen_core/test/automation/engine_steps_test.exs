@@ -520,8 +520,8 @@ defmodule Samen.Automation.EngineStepsTest do
 
       for %{actions: actions, conditions: conditions} <- AutomationCorpus.cases(), ctx |> changeset(%{actions: actions, conditions: conditions}) |> Map.fetch!(:valid?) do
         workflow = create!(ctx, %{actions: actions, conditions: conditions})
-        {:ok, [step]} = Steps.of_workflow(workflow)
-        named = for %{"kind" => kind} = action <- step["config"]["actions"], kind != "", do: action
+        named = for %{"kind" => kind} = action <- Definition.flat(%{actions: actions})["actions"], kind != "", do: action
+        if not Enum.any?(actions, &(&1["kind"] == "escalate")), do: assert({:ok, [%{"config" => %{"actions" => ^named}}]} = Steps.of_workflow(workflow))
         assert AutomationReleaseBefore.reads(workflow, known) == {:runs, named, Definition.snapshot(workflow)["conditions"]}
       end
 

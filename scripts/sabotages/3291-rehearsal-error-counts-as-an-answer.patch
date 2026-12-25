@@ -1,0 +1,19 @@
+# SABOTAGE: A page with an error counts as an answer
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_rehearsal_test.exs
+# MUST_FAIL: a moment without an answer is noticed
+diff --git a/scripts/upgrade_rehearsal/lib.py b/scripts/upgrade_rehearsal/lib.py
+index 0b70a822..4588bc4d 100644
+--- a/scripts/upgrade_rehearsal/lib.py
++++ b/scripts/upgrade_rehearsal/lib.py
+@@ -390,7 +390,7 @@ class Visitor(threading.Thread):
+             answered = False
+             for r in self.releases:
+                 try:
+-                    answered = answered or Web(r.base).get(self.path, **self.headers)[0] == 200
++                    answered = answered or Web(r.base).get(self.path, **self.headers)[0] > 0
+                 except OSError:
+                     pass
+             self.calls += 1

@@ -1,0 +1,19 @@
+# SABOTAGE: The rehearsal reads only the first three groups of the guide
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_rehearsal_test.exs
+# MUST_FAIL: every step of groups A to D is done or left out with a reason
+diff --git a/scripts/upgrade_rehearsal/lib.py b/scripts/upgrade_rehearsal/lib.py
+index 0b70a822..4508154d 100644
+--- a/scripts/upgrade_rehearsal/lib.py
++++ b/scripts/upgrade_rehearsal/lib.py
+@@ -57,7 +57,7 @@ def replace(text, old, new, where="", n=1):
+     return text.replace(old, new, n)
+ 
+ 
+-def headings(guide, groups="ABCD"):
++def headings(guide, groups="ABC"):
+     return re.findall(r"^### ([%s]\d+)\." % groups, guide, re.M)
+ 
+ 

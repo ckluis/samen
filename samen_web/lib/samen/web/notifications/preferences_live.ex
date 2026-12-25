@@ -56,7 +56,9 @@ defmodule Samen.Web.Notifications.PreferencesLive do
     {"marketing.send.failed", "Marketing send failed"},
     {"invoice.open", "Invoice issued"},
     {"invoice.paid", "Invoice paid"},
-    {"workflow_decision", "A workflow waits for your decision"}
+    {"workflow_decision", "A workflow waits for your decision"},
+    {"workflow.fired", "A workflow has a message for you"},
+    {"escalation_step", "An escalation reached you"}
   ]
 
   @doc false

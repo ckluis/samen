@@ -1,0 +1,19 @@
+# SABOTAGE: a host without a run log gets a wait no run of it can make
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/escalation_steps_test.exs
+# MUST_FAIL: where no run log is kept leaves the escalation as it was, because no run can wait there
+diff --git a/samen_core/lib/samen/automation/steps/save.ex b/samen_core/lib/samen/automation/steps/save.ex
+index d0df111e..70a1cfaf 100644
+--- a/samen_core/lib/samen/automation/steps/save.ex
++++ b/samen_core/lib/samen/automation/steps/save.ex
+@@ -80,7 +80,7 @@ defmodule Samen.Automation.Steps.Save do
+   end
+ 
+   defp unfolded(step) do
+-    with true <- Samen.Automation.run_module() != nil, {:ok, steps} <- Steps.Unfold.steps([step]), do: steps, else: (_stays -> [step])
++    with {:ok, steps} <- Steps.Unfold.steps([step]), do: steps, else: (_stays -> [step])
+   end
+ 
+   defp store(changeset, nil), do: Ash.Changeset.force_change_attributes(changeset, %{steps: nil, steps_from_digest: nil})

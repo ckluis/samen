@@ -27,7 +27,7 @@ defmodule Samen.Web.PasswordChangeTest do
   @new "a different long sentence"
 
   setup do
-    OpenWindow.pin!([:password_change_credential])
+    OpenWindow.pin!([:password_change_credential, :totp_verify_credential])
     H.wire_notices()
     H.setup_accounts()
   end

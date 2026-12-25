@@ -3,7 +3,7 @@ defmodule Mix.Tasks.Samen.Automation.Convert do
 
   @moduledoc """
   `mix samen.automation.convert` reads every stored workflow and says what converting it to the step form (ADR-061) would do
-  (`docs/upgrade/from-v0.1.0.md` steps D52 and D54). Without `--apply` or `--back` it changes nothing.
+  (`docs/upgrade/from-v0.1.0.md` steps D52, D54 and D58). Without `--apply` or `--back` it changes nothing.
 
       mix samen.automation.convert
       mix samen.automation.convert --apply
@@ -15,8 +15,8 @@ defmodule Mix.Tasks.Samen.Automation.Convert do
   run and parks the runs it cannot read. `--dry-run` prints what either would do. `--repo` and `--workflow-module` name them
   when the configuration does not.
 
-  It prints the counts, then one line for each workflow that has no step form, and for each action of a kind the app does not
-  register. A line holds ids and a reason; names and configured values are not printed. When something could not be changed the
+  It prints the counts, then one line for each workflow that has no step form, for each with an escalation (it becomes a wait and
+  a notice, or stays for an admin to replace), and for each action of a kind the app does not register. A line holds ids and a reason; names and configured values are not printed. When something could not be changed the
   task ends with an error, and can be run again. On a release without Mix, call `dry_run/1`, `convert/1`, `back_dry_run/1` and
   `back/1` of `Samen.Automation.Convert`.
   """
@@ -81,8 +81,8 @@ defmodule Mix.Tasks.Samen.Automation.Convert do
     ["#{checked} workflow(s) checked, #{converts} convert, #{length(refused)} refused; nothing was changed", "#{current} hold their steps already"] ++ rows(report)
   end
 
-  defp rows(%{refused: refused, unknown: unknown}),
-    do: Enum.map(refused, &"refused #{line(&1)}") ++ Enum.map(unknown, &"reported #{line(&1)}")
+  defp rows(%{refused: refused, unknown: unknown, escalations: escalations}),
+    do: Enum.map(refused, &"refused #{line(&1)}") ++ Enum.map(escalations, &"escalation #{line(&1)}") ++ Enum.map(unknown, &"reported #{line(&1)}")
 
   defp line(row), do: "workflow #{row.id} org #{row.org_id}: #{row.reason}"
 

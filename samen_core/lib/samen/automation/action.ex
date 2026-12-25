@@ -37,6 +37,11 @@ defmodule Samen.Automation.Context do
   `Samen.Automation.ActionStep` for the one action it runs (`nil` outside a run). An action
   that must tell its siblings apart, such as `webhook`'s per-action `delivery_id`, reads it.
 
+  ## `:workflow_name`, `:step_title` and `:run_id`
+
+  What a notification says and links to (`Samen.Automation.Notify`): the author's own names for the workflow and the step,
+  and the run. They go into no outcome and no log.
+
   ## A3 addition (ADR-047 §5.1): `:origin`
 
   An AGENT tool call also fires a governed action, but an agent run is not a
@@ -67,6 +72,8 @@ defmodule Samen.Automation.Context do
     :origin,
     :action_index,
     :visit,
+    :workflow_name,
+    :step_title,
     webhook_addresses: %{},
     depth: 0,
     chain: []
@@ -88,6 +95,8 @@ defmodule Samen.Automation.Context do
           origin: {:workflow, String.t()} | {:agent, String.t()} | nil,
           action_index: non_neg_integer() | nil,
           visit: pos_integer() | nil,
+          workflow_name: String.t() | nil,
+          step_title: String.t() | nil,
           depth: non_neg_integer(),
           chain: [String.t()]
         }
@@ -203,6 +212,13 @@ defmodule Samen.Automation.Action do
   @doc "The bounded set of known action kind strings."
   @spec kinds() :: [String.t()]
   def kinds, do: registry() |> Map.keys() |> Enum.sort()
+
+  @doc """
+  The kinds an author can choose for a step. `escalate` is not one: a step that waits and one that notifies say the same
+  (`Samen.Automation.Steps.Unfold`). It stays registered for the runs and the lists of actions that hold it.
+  """
+  @spec offered_kinds() :: [String.t()]
+  def offered_kinds, do: kinds() -- ["escalate"]
 
   @doc """
   The action module's agent-tool schema, or `:not_a_tool` (ADR-047 §5.1 — the
