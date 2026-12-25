@@ -28,7 +28,7 @@ defmodule SamenResend.Transport do
   works — the provider defaults it to `%{}`.
   """
   @spec live(map()) :: {:ok, map()} | {:error, term()}
-  def live(%{api_key: api_key, from: _, to_email: _} = request) do
+  def live(%{api_key: api_key, from: _, to_email: _, subject: _, text_body: _} = request) do
     body = request |> body() |> Jason.encode!()
 
     headers = [
@@ -49,12 +49,12 @@ defmodule SamenResend.Transport do
 
   @doc "What Resend is sent for `request`, before it is JSON."
   @spec body(map()) :: map()
-  def body(%{from: from, to_email: to_email} = request) do
+  def body(%{from: from, to_email: to_email, subject: subject, text_body: text_body} = request) do
     %{
       "from" => from,
       "to" => [to_email],
-      "subject" => Map.get(request, :subject, "(rendering pending — template)"),
-      "text" => Map.get(request, :text_body, "(rendering pending — ADR-038 C3/T29)")
+      "subject" => subject,
+      "text" => text_body
     }
     |> put_given("html", Map.get(request, :html_body))
     |> put_given("headers", Map.new(Map.get(request, :headers) || []))
