@@ -56,6 +56,19 @@ defmodule Samen.Suite.SiblingsTest do
       # an app's own module comes first
       assert Names.sibling(Shop.Crm, @work, "Task") == Shop.Work.Task
     end
+
+    test "a suite that is switched off is not there for its neighbours; an app's own module has no switch; CONTROL: on again it is" do
+      MovedSuites.run!([Samen.Scopes.Work, Samen.Scopes.Crm])
+      SamenCore.Support.SuiteSwitch.off!([:work])
+      assert Names.sibling(MyShop.Crm, @work, "Task") == nil
+      assert Names.sibling(Samen.Scopes.Crm, @work, "Task") == nil
+      assert Names.sibling(Shop.Crm, @work, "Task") == Shop.Work.Task
+      # what the app has is still found by its name: export and erasure go by it
+      assert Names.resolve_key("Work", "Task") == {:ok, Samen.Scopes.Work.Task}
+
+      SamenCore.Support.SuiteSwitch.on!()
+      assert Names.sibling(MyShop.Crm, @work, "Task") == Samen.Scopes.Work.Task
+    end
   end
 
   describe "resolve_key/2" do

@@ -1,0 +1,19 @@
+# SABOTAGE: A change of the subject is recorded as a change of the status.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/tenant_role_chat_test.exs
+# MUST_FAIL: a member, an admin and an owner close a conversation after a confirm and reopen it, and each is in the audit chain with the person
+diff --git a/samen_web/lib/samen/scopes/chat/status_audit.ex b/samen_web/lib/samen/scopes/chat/status_audit.ex
+index 0f5e387b..42e7f0d8 100644
+--- a/samen_web/lib/samen/scopes/chat/status_audit.ex
++++ b/samen_web/lib/samen/scopes/chat/status_audit.ex
+@@ -12,7 +12,7 @@ defmodule Samen.Scopes.Chat.StatusAudit do
+   @impl true
+   def change(changeset, _opts, _context) do
+     Ash.Changeset.after_action(changeset, fn changeset, thread ->
+-      if Ash.Changeset.changing_attribute?(changeset, :status) do
++      if changeset.valid? do
+         with :ok <- Samen.Archival.Audit.write(changeset, thread, @events[thread.status]), do: {:ok, thread}
+       else
+         {:ok, thread}

@@ -132,7 +132,13 @@ defmodule Demo.Crm.Org do
   end
 
   policies do
-    policy always() do
+    policy action_type(:read) do
+      forbid_unless({Samen.Policy.RoleAtLeast, role: :viewer})
+      authorize_if(Samen.Policy.OrgScope)
+    end
+
+    policy action_type([:create, :update, :destroy]) do
+      forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
       authorize_if(Samen.Policy.OrgScope)
     end
   end
@@ -191,7 +197,13 @@ defmodule Demo.Crm.Membership do
   end
 
   policies do
-    policy always() do
+    policy action_type(:read) do
+      forbid_unless({Samen.Policy.RoleAtLeast, role: :viewer})
+      authorize_if(Samen.Policy.OrgScope)
+    end
+
+    policy action_type([:create, :update, :destroy]) do
+      forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
       authorize_if(Samen.Policy.OrgScope)
     end
   end
@@ -393,6 +405,7 @@ defmodule Demo.Crm.Contact do
     # boundary never opens by omission). The T1.9 PII-vault dogfood seeds/reads with
     # `authorize?: false`, so it is unaffected by this policy.
     policy action_type(:read) do
+      forbid_unless({Samen.Policy.RoleAtLeast, role: :viewer})
       authorize_if(Samen.Policy.OrgScope)
     end
 
@@ -405,6 +418,7 @@ defmodule Demo.Crm.Contact do
     end
 
     policy action(:reveal_contact) do
+      forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
       authorize_if(actor_present())
     end
   end

@@ -1,55 +1,54 @@
 defmodule Samen.Web.Operator.ActivityLive do
-  @moduledoc """
-  Framework OPERATOR / per-tenant activity feed at `/operator/activity/:org_id`
-  (R3/T115; `_orch/ux/dogfood-report.md` R4 — P4's "what changed in org X in
-  the last 24h?" job-test FAIL, `_orch/ux/persona-4-operator-daily.md` F7).
-  Answers it with a chronological, org-scoped, time-windowed reader over
-  `Samen.Web.Operator.ActivityReads.activity/3` — the governance tier
-  (`aud_event`: T38's mandatory impersonation-write rows (P7-F1) + the org's
-  OTHER governance events — webhook/file/notification/ticket-breach/
-  workflow/marketing "system" events + the Approval decision lifecycle, each
-  independently org-scoped per the reads module's INV-2 discipline) merged
-  with the business-history tier (T119's `versioned` Version-row diffs, when a
-  host has adopted them). Reached from the account drill-down's "Activity →"
-  link, mirroring `DeliverabilityLive`/`AutomationHealthLive`'s org_id-keyed,
-  no-separate-index shape.
-
-  ## Coverage caveat is RENDERED, not just documented (T115 fix round 3)
-
-  Four `aud_event` families carry no org-linkable field and are excluded from
-  `ActivityReads`'s queries (see its moduledoc): `operator_suspension`,
-  `break_glass`, `grant_lifecycle`/`erasure`, `record_archived`/
-  `record_restored`. That exclusion is disclosed ON THE PAGE ITSELF (the
-  `#coverage-caveat` block below the token-blind bar) — an operator reading
-  this screen must be able to see the feed is NOT a complete org governance
-  change-log without reading source or a status doc.
-
-  ## Read-only feed (done-criterion 4) + the T150 open-session affordance
-
-  The feed itself is a pure reader — the only feed navigation is plain `<a href>`
-  window-selector links (24h / 7d / 30d), which work identically with or without the
-  LiveView client wired (ADR-042 Class B). The ONE `phx-submit` on this page is the
-  T150 open-session affordance rendered EXCLUSIVELY on the deny state (no active
-  impersonation session): a per-tenant activity drill-in requires a real, reason-
-  required `Samen.Impersonation` session so the access lands in the tenant's ledger.
-  Once a session is open the feed renders and no form is shown.
-
-  ## Masking (INV-1)
-
-  Governance-tier rows are token-blind BY CONSTRUCTION: no attribute value is
-  ever written to `aud_event`'s `event_type`/`subject_id`/`actor_id`/
-  `correlation_id` (`Samen.Audit.ImpersonationEmit` writes only object-refs/ids,
-  never a subject value). The one free-text field, `detail`, is rendered
-  VERBATIM — it is PII-reason-scanned at WRITE time (`Samen.PiiReasonScan`,
-  `Samen.AuditChain.Writer.write/2`, fail-closed REJECT on a bare PII-shaped
-  string) BEFORE it ever reaches this table, so this page never needs to (and
-  never does) touch it further. Business-history-tier rows can carry a
-  vault-routed diff value; `ActivityReads.mask_changes/2` renders it as its
-  token/class marker via `Samen.Type.VaultField.cast_stored/2` — a STATIC cast
-  with no grant argument, so this page is structurally incapable of resolving a
-  diff to plaintext. It never calls `Samen.Api.PiiResolution`, never unwraps a
-  `%Masked{}` — see the reads module moduledoc.
-  """
+  @moduledoc false
+  # Framework OPERATOR / per-tenant activity feed at `/operator/activity/:org_id`
+  # (R3/T115; `_orch/ux/dogfood-report.md` R4 — P4's "what changed in org X in
+  # the last 24h?" job-test FAIL, `_orch/ux/persona-4-operator-daily.md` F7).
+  # Answers it with a chronological, org-scoped, time-windowed reader over
+  # `Samen.Web.Operator.ActivityReads.activity/3` — the governance tier
+  # (`aud_event`: T38's mandatory impersonation-write rows (P7-F1) + the org's
+  # OTHER governance events — webhook/file/notification/ticket-breach/
+  # workflow/marketing "system" events + the Approval decision lifecycle, each
+  # independently org-scoped per the reads module's INV-2 discipline) merged
+  # with the business-history tier (T119's `versioned` Version-row diffs, when a
+  # host has adopted them). Reached from the account drill-down's "Activity →"
+  # link, mirroring `DeliverabilityLive`/`AutomationHealthLive`'s org_id-keyed,
+  # no-separate-index shape.
+  #
+  # ## Coverage caveat is RENDERED, not just documented (T115 fix round 3)
+  #
+  # Four `aud_event` families carry no org-linkable field and are excluded from
+  # `ActivityReads`'s queries (see its moduledoc): `operator_suspension`,
+  # `break_glass`, `grant_lifecycle`/`erasure`, `record_archived`/
+  # `record_restored`. That exclusion is disclosed ON THE PAGE ITSELF (the
+  # `#coverage-caveat` block below the token-blind bar) — an operator reading
+  # this screen must be able to see the feed is NOT a complete org governance
+  # change-log without reading source or a status doc.
+  #
+  # ## Read-only feed (done-criterion 4) + the T150 open-session affordance
+  #
+  # The feed itself is a pure reader — the only feed navigation is plain `<a href>`
+  # window-selector links (24h / 7d / 30d), which work identically with or without the
+  # LiveView client wired (ADR-042 Class B). The ONE `phx-submit` on this page is the
+  # T150 open-session affordance rendered EXCLUSIVELY on the deny state (no active
+  # impersonation session): a per-tenant activity drill-in requires a real, reason-
+  # required `Samen.Impersonation` session so the access lands in the tenant's ledger.
+  # Once a session is open the feed renders and no form is shown.
+  #
+  # ## Masking (INV-1)
+  #
+  # Governance-tier rows are token-blind BY CONSTRUCTION: no attribute value is
+  # ever written to `aud_event`'s `event_type`/`subject_id`/`actor_id`/
+  # `correlation_id` (`Samen.Audit.ImpersonationEmit` writes only object-refs/ids,
+  # never a subject value). The one free-text field, `detail`, is rendered
+  # VERBATIM — it is PII-reason-scanned at WRITE time (`Samen.PiiReasonScan`,
+  # `Samen.AuditChain.Writer.write/2`, fail-closed REJECT on a bare PII-shaped
+  # string) BEFORE it ever reaches this table, so this page never needs to (and
+  # never does) touch it further. Business-history-tier rows can carry a
+  # vault-routed diff value; `ActivityReads.mask_changes/2` renders it as its
+  # token/class marker via `Samen.Type.VaultField.cast_stored/2` — a STATIC cast
+  # with no grant argument, so this page is structurally incapable of resolving a
+  # diff to plaintext. It never calls `Samen.Api.PiiResolution`, never unwraps a
+  # `%Masked{}` — see the reads module moduledoc.
   use Phoenix.LiveView
 
   import Samen.UI

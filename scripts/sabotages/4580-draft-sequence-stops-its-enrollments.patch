@@ -1,0 +1,19 @@
+# SABOTAGE: A sequence that goes back to draft stops the enrollments it has.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/outreach_catalog_behaviour_test.exs
+# MUST_FAIL: a sequence that is archived between the scan and the email sends it no more, and one that goes back to draft goes on
+diff --git a/samen_core/lib/samen/sequences.ex b/samen_core/lib/samen/sequences.ex
+index 8b9540923..8a60bb341 100644
+--- a/samen_core/lib/samen/sequences.ex
++++ b/samen_core/lib/samen/sequences.ex
+@@ -94,7 +94,7 @@ defmodule Samen.Sequences do
+ 
+   @doc "Does `sequence` send nothing because it is archived? One with a workflow is a door, and its status is about who may start the workflow."
+   @spec archived?(struct()) :: boolean()
+-  def archived?(%{status: :archived, workflow_id: nil}), do: true
++  def archived?(%{status: status, workflow_id: nil}) when status != :active, do: true
+   def archived?(_sequence), do: false
+ 
+   @doc "What a person is told who resumes, or sends again, in an archived sequence."

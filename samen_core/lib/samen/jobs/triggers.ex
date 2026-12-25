@@ -4,7 +4,7 @@ defmodule Samen.Jobs.Triggers do
 
   A resource declares its scan next to its data: `trigger :reminder_due do … scheduler_cron("* * * * *")`. The scan runs
   only when its scheduler is in the crontab of the Oban instance. `Samen.Jobs.install_defaults/1` puts it there, for every
-  resource of the app's `config :samen_core, :host_domains` (`Samen.HostDomains`), so an app that mounts Automation, Outreach
+  resource of the app's `config :samen_core, :host_domains` whose suite is on (`Samen.Suites.on_domains/0`), so an app that mounts Automation, Outreach
   or the AI domain has working schedules, reminders, escalations, sequences and agent watchdogs with no list of its own.
 
   An app that already has a scheduler in its own crontab keeps its entry and gets no second one. `plugins: false` installs
@@ -19,7 +19,7 @@ defmodule Samen.Jobs.Triggers do
 
   @doc "Every scan with a schedule that the resources of `domains` declare, in a stable order."
   @spec scans([module()]) :: [scan()]
-  def scans(domains \\ Samen.HostDomains.registry()) do
+  def scans(domains \\ Samen.Suites.on_domains()) do
     for resource <- resources(domains),
         %{scheduler_cron: cron, scheduler: scheduler} = trigger when is_binary(cron) and not is_nil(scheduler) <-
           AshOban.Info.oban_triggers(resource) do
@@ -29,7 +29,7 @@ defmodule Samen.Jobs.Triggers do
 
   @doc "The crontab entries of `scans/1`, plus the hourly report on held work when a scan holds any."
   @spec crontab([module()]) :: [{String.t(), module()}]
-  def crontab(domains \\ Samen.HostDomains.registry()) do
+  def crontab(domains \\ Samen.Suites.on_domains()) do
     scans = scans(domains)
     entries = Enum.map(scans, &{&1.cron, &1.scheduler})
 
@@ -43,7 +43,7 @@ defmodule Samen.Jobs.Triggers do
   (`plugins: false` among them) are returned unchanged.
   """
   @spec install(keyword(), [module()]) :: keyword()
-  def install(oban_opts, domains \\ Samen.HostDomains.registry()) when is_list(oban_opts) do
+  def install(oban_opts, domains \\ Samen.Suites.on_domains()) when is_list(oban_opts) do
     case oban_opts[:plugins] do
       plugins when is_list(plugins) -> Keyword.put(oban_opts, :plugins, Enum.map(plugins, &extend(&1, domains)))
       _off_or_none -> oban_opts

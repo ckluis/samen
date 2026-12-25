@@ -1,0 +1,278 @@
+# The calls of the framework with `authorize?: false`, and what each does while its suite is off. Samen.Suites.UnauthorizedCalls reads this
+# file and says what the words mean; samen_core/test/suites/unauthorized_calls_test.exs compares it with the source.
+samen_core/lib/samen/agent_case.ex	*	3	none
+samen_core/lib/samen/ai/agent.ex	*	35	none
+samen_core/lib/samen/ai/agent/breaker.ex	*	6	none
+samen_core/lib/samen/ai/agent/compaction.ex	*	2	none
+samen_core/lib/samen/ai/agent/fold_source.ex	*	1	none
+samen_core/lib/samen/ai/agent/health.ex	*	3	none
+samen_core/lib/samen/ai/agent/write_proposal.ex	*	1	none
+samen_core/lib/samen/ai/crm.ex	read_source/4	1	crm	wire	Samen.AI.Crm
+samen_core/lib/samen/ai/embeddings.ex	default_record_loader/2	1	any	wire	Samen.AI.Embeddings
+samen_core/lib/samen/ai/eval/feature.ex	*	1	none
+samen_core/lib/samen/ai/eval_dataset.ex	*	1	none
+samen_core/lib/samen/ai/prompt_change.ex	*	1	none
+samen_core/lib/samen/ai/support_operator.ex	load_draft/2	1	none
+samen_core/lib/samen/ai/support_operator.ex	persist_draft/5	1	none
+samen_core/lib/samen/ai/support_operator.ex	read_source/4	1	support	wire	Samen.AI.SupportOperator
+samen_core/lib/samen/ai/support_operator/reply_handler.ex	*	2	none
+samen_core/lib/samen/ai/trace.ex	*	1	none
+samen_core/lib/samen/analytics.ex	write/5	1	analytics	wire	Samen.Analytics
+samen_core/lib/samen/approvals.ex	*	6	none
+samen_core/lib/samen/approvals/gate.ex	on_approve/2	1	any	wire	Samen.Approvals.Gate
+samen_core/lib/samen/archival/cascade.ex	archive_at!/2	2	any	closed	Samen.Archival.Cascade
+samen_core/lib/samen/archival/cascade.ex	restore_each/1	1	any	closed	Samen.Archival.Cascade
+samen_core/lib/samen/auth/org_actor.ex	*	3	none
+samen_core/lib/samen/auth/session_create.ex	*	6	none
+samen_core/lib/samen/auth/session_list.ex	*	1	none
+samen_core/lib/samen/auth/session_resolve.ex	*	2	none
+samen_core/lib/samen/auth/session_revoke.ex	*	5	none
+samen_core/lib/samen/auth/token_consume.ex	*	4	none
+samen_core/lib/samen/auth/token_mint.ex	*	1	none
+samen_core/lib/samen/automation.ex	one/5	1	any	wire	Samen.Automation
+samen_core/lib/samen/automation/advance.ex	loaded/1	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker
+samen_core/lib/samen/automation/advance.ex	record/4	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker
+samen_core/lib/samen/automation/advance.ex	update_run/2	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker
+samen_core/lib/samen/automation/breaker.ex	count_runs/2	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker
+samen_core/lib/samen/automation/breaker.ex	trip/3	2	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker
+samen_core/lib/samen/automation/convert.ex	batch/2	1	automation	open	a command of the operator at an upgrade, and its way back
+samen_core/lib/samen/automation/convert.ex	count/2	1	automation	open	a command of the operator at an upgrade, and its way back
+samen_core/lib/samen/automation/convert.ex	pause/2	1	automation	open	a command of the operator at an upgrade, and its way back
+samen_core/lib/samen/automation/convert.ex	store/1	1	automation	open	a command of the operator at an upgrade, and its way back
+samen_core/lib/samen/automation/convert.ex	write/3	1	automation	open	a command of the operator at an upgrade, and its way back
+samen_core/lib/samen/automation/convert.ex	write_run/3	1	automation	open	a command of the operator at an upgrade, and its way back
+samen_core/lib/samen/automation/dispatch_worker.ex	matching_workflows/3	2	automation	wire	Samen.Automation.DispatchWorker
+samen_core/lib/samen/automation/email_worker.ex	first/1	1	automation,outreach	wire	Samen.Automation.EmailWorker
+samen_core/lib/samen/automation/emails.ex	last_reply/1	1	automation,outreach,mailbox	wire	Samen.Automation.Emails
+samen_core/lib/samen/automation/emails.ex	reply_came/2	1	automation,outreach,mailbox	wire	Samen.Automation.Emails
+samen_core/lib/samen/automation/engine.ex	event/2	2	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker
+samen_core/lib/samen/automation/engine.ex	first_held/2	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker
+samen_core/lib/samen/automation/engine.ex	hold/1	2	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker
+samen_core/lib/samen/automation/engine.ex	load_workflow/3	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker
+samen_core/lib/samen/automation/engine.ex	lock_record/2	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker
+samen_core/lib/samen/automation/engine.ex	postpone/2	2	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker
+samen_core/lib/samen/automation/engine.ex	read_eligible/4	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker
+samen_core/lib/samen/automation/engine.ex	saw_deletion?/2	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker
+samen_core/lib/samen/automation/engine.ex	stopped/1	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker
+samen_core/lib/samen/automation/engine.ex	wake/1	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker
+samen_core/lib/samen/automation/escalate.ex	create/6	1	automation	wire	Samen.Automation.Escalate
+samen_core/lib/samen/automation/escalate.ex	existing_active/4	1	automation	wire	Samen.Automation.Escalate
+samen_core/lib/samen/automation/escalate.ex	fetch_escalation/2	2	automation	wire	Samen.Automation.Escalate
+samen_core/lib/samen/automation/escalate.ex	refresh/2	1	automation	wire	Samen.Automation.Escalate
+samen_core/lib/samen/automation/escalate.ex	resolve/3	1	automation	wire	Samen.Automation.Escalate
+samen_core/lib/samen/automation/escalation_advance.ex	reload/2	1	automation	closed	Samen.Automation.EscalationAdvance
+samen_core/lib/samen/automation/event_capture.ex	active_match?/4	1	automation	wire	Samen.Automation.EventCapture
+samen_core/lib/samen/automation/event_capture.ex	reload_org_id/2	1	automation	wire	Samen.Automation.EventCapture
+samen_core/lib/samen/automation/event_capture.ex	waiting/4	1	automation	wire	Samen.Automation.EventCapture
+samen_core/lib/samen/automation/health.ex	fetch_workflow/3	1	automation	wire	Samen.Automation.Health
+samen_core/lib/samen/automation/health.ex	list_runs/2	1	automation	wire	Samen.Automation.Health
+samen_core/lib/samen/automation/health.ex	read_by_org/2	1	automation	wire	Samen.Automation.Health
+samen_core/lib/samen/automation/health.ex	runs_for_workflow/4	1	automation	wire	Samen.Automation.Health
+samen_core/lib/samen/automation/health.ex	switch/6	2	automation	wire	Samen.Automation.Health
+samen_core/lib/samen/automation/notices.ex	holders/2	1	none
+samen_core/lib/samen/automation/notices.ex	owner/1	1	automation	wire	Samen.Automation.AskWorker,Samen.Automation.StepWorker
+samen_core/lib/samen/automation/release_held.ex	change/3	1	automation	closed	Samen.Automation.ReleaseHeld
+samen_core/lib/samen/automation/remind.ex	schedule/2	1	automation	wire	Samen.Automation.Remind
+samen_core/lib/samen/automation/reminder_fire.ex	reload/2	1	automation	closed	Samen.Automation.ReminderFire
+samen_core/lib/samen/automation/run_record.ex	compare_and_set/3	2	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker
+samen_core/lib/samen/automation/run_record.ex	do_open/4	2	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker
+samen_core/lib/samen/automation/run_record.ex	fetch/2	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker
+samen_core/lib/samen/automation/run_record.ex	finalize/4	2	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker
+samen_core/lib/samen/automation/run_record.ex	find_by_key/3	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker
+samen_core/lib/samen/automation/run_recovery_worker.ex	lost/1	1	automation	wire	Samen.Automation.RunRecoveryWorker
+samen_core/lib/samen/automation/runs.ex	count/1	1	automation	wire	Samen.Automation.Runs
+samen_core/lib/samen/automation/runs.ex	find_own/2	1	automation	wire	Samen.Automation.Runs
+samen_core/lib/samen/automation/runs.ex	go_on/1	2	automation	wire	Samen.Automation.Runs
+samen_core/lib/samen/automation/runs.ex	of_workflow/3	1	automation	wire	Samen.Automation.Runs
+samen_core/lib/samen/automation/saved_check.ex	stored/1	1	automation	open	a check of stored workflows, reads only
+samen_core/lib/samen/automation/schedule_advance.ex	reload_org_id/2	1	automation	closed	Samen.Automation.ScheduleAdvance
+samen_core/lib/samen/automation/steps/validate.ex	org_id/1	1	automation	closed	Samen.Automation.Steps.Validate
+samen_core/lib/samen/automation/unchanged_since.ex	judge/2	1	automation	closed	Samen.Automation.UnchangedSince
+samen_core/lib/samen/billing/ash_checkout_mirror.ex	create_entitlements/4	1	billing	open	what the payment provider reports is recorded, whoever looks at it
+samen_core/lib/samen/billing/ash_checkout_mirror.ex	create_subscription_and_entitlements/7	2	billing	open	what the payment provider reports is recorded, whoever looks at it
+samen_core/lib/samen/billing/ash_checkout_mirror.ex	find_or_create_customer/3	2	billing	open	what the payment provider reports is recorded, whoever looks at it
+samen_core/lib/samen/billing/ash_checkout_mirror.ex	resolve_plan/3	1	billing	open	what the payment provider reports is recorded, whoever looks at it
+samen_core/lib/samen/billing/ash_checkout_mirror.ex	subscription_exists?/2	1	billing	open	what the payment provider reports is recorded, whoever looks at it
+samen_core/lib/samen/billing/ash_invoice_mirror.ex	find_invoice/2	1	billing	open	what the payment provider reports is recorded, whoever looks at it
+samen_core/lib/samen/billing/ash_invoice_mirror.ex	resolve_customer/2	1	billing	open	what the payment provider reports is recorded, whoever looks at it
+samen_core/lib/samen/billing/ash_invoice_mirror.ex	resolve_subscription/2	1	billing	open	what the payment provider reports is recorded, whoever looks at it
+samen_core/lib/samen/billing/ash_invoice_mirror.ex	write/6	2	billing	open	what the payment provider reports is recorded, whoever looks at it
+samen_core/lib/samen/billing/manual_entry.ex	changeset/4	1	billing	asks	Samen.Billing.ManualEntry
+samen_core/lib/samen/billing/manual_entry.ex	one/2	1	billing	asks	Samen.Billing.ManualEntry
+samen_core/lib/samen/billing/meter.ex	record/3	2	billing	open	usage is counted for the plan and its limits, which the platform sells
+samen_core/lib/samen/billing/movement_backfill.ex	active_subscriptions/2	1	billing	open	a command of the operator that completes the ledger
+samen_core/lib/samen/billing/movement_backfill.ex	has_movement?/3	1	billing	open	a command of the operator that completes the ledger
+samen_core/lib/samen/billing/movement_backfill.ex	monthly_prices_by_plan/2	1	billing	open	a command of the operator that completes the ledger
+samen_core/lib/samen/billing/movement_backfill.ex	seed_new/5	1	billing	open	a command of the operator that completes the ledger
+samen_core/lib/samen/billing/movement_continuity.ex	prices_by_org_plan/2	1	billing	open	a check of the ledger, reads only
+samen_core/lib/samen/billing/movement_continuity.ex	read_subscriptions/2	1	billing	open	a check of the ledger, reads only
+samen_core/lib/samen/billing/movement_continuity.ex	rows_by_subscription/2	1	billing	open	a check of the ledger, reads only
+samen_core/lib/samen/billing/platform.ex	active_prices/2	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform.ex	customers/3	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform.ex	granted?/4	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform.ex	plan/3	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform.ex	plan_by_name/3	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform.ex	plans/1	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform.ex	put/4	2	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform.ex	retire/1	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform.ex	stand_for/3	2	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform.ex	subscriptions/3	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_mirror.ex	create/3	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_mirror.ex	customer_of_ref/3	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_mirror.ex	entitle/5	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_mirror.ex	find/3	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_mirror.ex	plan_of_price/3	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_mirror.ex	update/2	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_rows.ex	book/2	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_rows.ex	carry/3	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_rows.ex	of_ref/3	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_rows.ex	of_subscription/2	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_rows.ex	one/4	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_rows.ex	plan_names/1	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_rows.ex	plan_refs/2	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_rows.ex	referenced/2	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_rows.ex	standing/2	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_rows.ex	still_there/2	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/platform_rows.ex	update/2	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/quota.ex	current_period/3	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/quota.ex	fetch_limit_row/2	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/quota.ex	used/6	1	billing	open	the platform's own book: what an organisation pays the app's company
+samen_core/lib/samen/billing/subscription_movement.ex	append_row/7	1	billing	closed	Samen.Billing.SubscriptionMovement
+samen_core/lib/samen/billing/subscription_movement.ex	monthly_prices_by_plan/2	1	billing	closed	Samen.Billing.SubscriptionMovement
+samen_core/lib/samen/billing/subscription_movement.ex	org_id_of/2	1	billing	closed	Samen.Billing.SubscriptionMovement
+samen_core/lib/samen/billing/subscription_movement.ex	prior_active?/3	1	billing	closed	Samen.Billing.SubscriptionMovement
+samen_core/lib/samen/billing/usage_tally.ex	ledger_sum/6	1	billing	open	usage is counted for the plan and its limits, which the platform sells
+samen_core/lib/samen/billing/usage_tally.ex	upsert/7	2	billing	open	usage is counted for the plan and its limits, which the platform sells
+samen_core/lib/samen/clear_names.ex	page/3	1	any	open	a command of the operator that removes copies of names
+samen_core/lib/samen/clone.ex	reload_org_scoped/3	1	any	closed	Samen.Clone
+samen_core/lib/samen/crm/account_link.ex	anchor_match/2	1	billing,crm	wire	Samen.CRM.AccountLink
+samen_core/lib/samen/crm/account_link.ex	domain_match/2	1	billing,crm	wire	Samen.CRM.AccountLink
+samen_core/lib/samen/delivery/marketing_receipt_lookup.ex	lookup/2	1	marketing	open	a bounce or a complaint is recorded, so nobody is mailed again
+samen_core/lib/samen/factory.ex	*	1	none
+samen_core/lib/samen/feature_flags/cache.ex	*	1	none
+samen_core/lib/samen/files.ex	*	3	none
+samen_core/lib/samen/files/erasure.ex	*	1	none
+samen_core/lib/samen/fleet/registry.ex	*	5	none
+samen_core/lib/samen/fleet/resolution.ex	*	1	none
+samen_core/lib/samen/identity/account_command.ex	*	2	none
+samen_core/lib/samen/identity/account_connect.ex	*	8	none
+samen_core/lib/samen/identity/account_create.ex	*	10	none
+samen_core/lib/samen/identity/confirm.ex	*	3	none
+samen_core/lib/samen/identity/invite.ex	*	20	none
+samen_core/lib/samen/identity/login_failure.ex	*	2	none
+samen_core/lib/samen/identity/mail_recipient.ex	*	3	none
+samen_core/lib/samen/identity/members.ex	*	8	none
+samen_core/lib/samen/identity/oidc_link.ex	*	11	none
+samen_core/lib/samen/identity/password_change.ex	*	1	none
+samen_core/lib/samen/identity/register.ex	*	5	none
+samen_core/lib/samen/identity/reset.ex	*	3	none
+samen_core/lib/samen/identity/sign_in.ex	*	1	none
+samen_core/lib/samen/identity/slug_free.ex	*	2	none
+samen_core/lib/samen/identity/totp.ex	*	7	none
+samen_core/lib/samen/jobs/overdue.ex	read/3	1	any	open	the operator's answer to rows that are held
+samen_core/lib/samen/jobs/overdue.ex	report/1	2	any	closed	Samen.Jobs.Triggers
+samen_core/lib/samen/jobs/overdue.ex	write/2	2	any	open	the operator's answer to rows that are held
+samen_core/lib/samen/lint/read_scope.ex	*	1	none
+samen_core/lib/samen/mailbox/match.ex	candidate_people/1	1	crm	wire	Samen.Mailbox.Match
+samen_core/lib/samen/mailbox/match.ex	company_by_domain/2	1	crm	wire	Samen.Mailbox.Match
+samen_core/lib/samen/mailbox/match.ex	company_by_id/2	1	crm	wire	Samen.Mailbox.Match
+samen_core/lib/samen/mailbox/sync.ex	connect/2	1	mailbox	wire	Samen.Mailbox.Sync
+samen_core/lib/samen/mailbox/sync.ex	disconnect/2	1	mailbox	wire	Samen.Mailbox.Sync
+samen_core/lib/samen/mailbox/sync.ex	duplicate?/2	1	mailbox	wire	Samen.Mailbox.Sync
+samen_core/lib/samen/mailbox/sync.ex	insert_record/7	1	mailbox	wire	Samen.Mailbox.Sync
+samen_core/lib/samen/mailbox/sync.ex	touch_connection/3	1	mailbox	wire	Samen.Mailbox.Sync
+samen_core/lib/samen/marketing/campaign_change.ex	locked/2	1	marketing	closed	Samen.Marketing.CampaignChange
+samen_core/lib/samen/marketing/campaign_change.ex	own/4	1	marketing	closed	Samen.Marketing.CampaignChange
+samen_core/lib/samen/marketing/campaign_run.ex	own/3	1	marketing	wire	Samen.Marketing.CampaignWorker
+samen_core/lib/samen/marketing/consent.ex	state_result/3	1	marketing	wire	Samen.Marketing.Consent
+samen_core/lib/samen/marketing/consent_change.ex	append_row/4	1	marketing	closed	Samen.Marketing.ConsentChange
+samen_core/lib/samen/marketing/consent_change.ex	org_id_of/2	1	marketing	closed	Samen.Marketing.ConsentChange
+samen_core/lib/samen/marketing/email.ex	mailable/3	1	marketing	wire	Samen.Marketing.CampaignWorker,Samen.Scopes.Marketing.SendWorker
+samen_core/lib/samen/marketing/email.ex	template/3	1	marketing	wire	Samen.Marketing.CampaignWorker,Samen.Scopes.Marketing.SendWorker
+samen_core/lib/samen/marketing/unsubscribe.ex	leave/3	2	marketing	open	whoever got an email can always leave the list
+samen_core/lib/samen/notifications/digest.ex	*	5	none
+samen_core/lib/samen/notifications/engine.ex	*	2	none
+samen_core/lib/samen/notifications/status_change.ex	org_id_of/2	1	any	closed	Samen.Notifications.StatusChange
+samen_core/lib/samen/operator_plane.ex	safe_get/2	1	billing,support	open	the operator's view of one account, for the operator role only
+samen_core/lib/samen/operator_plane.ex	safe_read_by_org/2	1	billing,support	open	the operator's view of one account, for the operator role only
+samen_core/lib/samen/policy/manage_user.ex	*	1	none
+samen_core/lib/samen/policy/operator_account_target.ex	*	2	none
+samen_core/lib/samen/policy/stored_row.ex	read/4	1	any	closed	Samen.Policy.StoredRow
+samen_core/lib/samen/red_path.ex	*	20	none
+samen_core/lib/samen/replay/store.ex	*	2	none
+samen_core/lib/samen/retention.ex	read_expired/1	1	any	open	retention goes on deleting what has reached its age
+samen_core/lib/samen/retention.ex	sweep/2	1	any	open	retention goes on deleting what has reached its age
+samen_core/lib/samen/retention.ex	terminal_destroy_opts/1	2	any	open	retention goes on deleting what has reached its age
+samen_core/lib/samen/scope/api_key_reach.ex	*	1	none
+samen_core/lib/samen/scopes/cms/cascade_archive.ex	run/3	1	cms	closed	Samen.Scopes.Cms.CascadeArchive
+samen_core/lib/samen/scopes/cms/cascade_restore.ex	run/3	1	cms	closed	Samen.Scopes.Cms.CascadeRestore
+samen_core/lib/samen/scopes/identity/notify.ex	*	1	none
+samen_core/lib/samen/scopes/marketing/sends.ex	create/3	1	marketing	wire	Samen.Scopes.Marketing.Sends
+samen_core/lib/samen/scopes/sales_ops/convert_lead.ex	convert/4	1	sales_ops,crm	closed	Samen.Scopes.SalesOps.ConvertLead
+samen_core/lib/samen/scopes/sales_ops/convert_lead.ex	create_opportunity/4	2	sales_ops,crm	closed	Samen.Scopes.SalesOps.ConvertLead
+samen_core/lib/samen/scopes/sales_ops/convert_lead.ex	create_person/7	2	sales_ops,crm	closed	Samen.Scopes.SalesOps.ConvertLead
+samen_core/lib/samen/scopes/sales_ops/convert_lead.ex	link/3	2	sales_ops,crm	closed	Samen.Scopes.SalesOps.ConvertLead
+samen_core/lib/samen/scopes/support/cascade_archive.ex	archive_live_messages/3	1	support	closed	Samen.Scopes.Support.CascadeArchive
+samen_core/lib/samen/scopes/support/cascade_archive.ex	live_conversations/2	1	support	closed	Samen.Scopes.Support.CascadeArchive
+samen_core/lib/samen/scopes/support/cascade_restore.ex	matching_archived_conversations/3	1	support	closed	Samen.Scopes.Support.CascadeRestore
+samen_core/lib/samen/scopes/support/cascade_restore.ex	matching_archived_messages/3	1	support	closed	Samen.Scopes.Support.CascadeRestore
+samen_core/lib/samen/scopes/support/csat_survey.ex	consume_once/2	1	support	wire	Samen.Scopes.Support.CsatSurvey
+samen_core/lib/samen/scopes/support/csat_survey.ex	create_csat/4	2	support	wire	Samen.Scopes.Support.CsatSurvey
+samen_core/lib/samen/scopes/support/csat_survey.ex	mark_sent/1	2	support	closed	Samen.Scopes.Support.CsatSurveyDispatch
+samen_core/lib/samen/scopes/support/csat_survey.ex	preview/2	1	support	wire	Samen.Scopes.Support.CsatSurvey
+samen_core/lib/samen/scopes/support/csat_survey.ex	send_survey/3	2	support	closed	Samen.Scopes.Support.CsatSurveyDispatch
+samen_core/lib/samen/scopes/support/csat_survey_dispatch.ex	org_id_of/1	1	support	closed	Samen.Scopes.Support.CsatSurveyDispatch
+samen_core/lib/samen/scopes/support/sla_deadline.ex	level/2	1	support	closed	Samen.Scopes.Support.SlaDeadline
+samen_core/lib/samen/scopes/work/cascade_archive.ex	run/3	1	work	closed	Samen.Scopes.Work.CascadeArchive
+samen_core/lib/samen/scopes/work/cascade_restore.ex	run/3	1	work	closed	Samen.Scopes.Work.CascadeRestore
+samen_core/lib/samen/sequences.ex	create_step_send/2	1	outreach	wire	Samen.Sequences.SendWorker
+samen_core/lib/samen/sequences.ex	fetch/3	1	outreach	wire	Samen.Sequences.SendWorker
+samen_core/lib/samen/sequences.ex	fetch_by_id/2	1	outreach	wire	Samen.Sequences.SendWorker
+samen_core/lib/samen/sequences.ex	requeue_step_send/1	1	outreach	wire	Samen.Sequences.SendWorker
+samen_core/lib/samen/sequences.ex	step_sends/2	1	outreach	wire	Samen.Sequences.SendWorker
+samen_core/lib/samen/sequences.ex	transition!/2	1	outreach	wire	Samen.Sequences.SendWorker
+samen_core/lib/samen/sequences.ex	transition/2	1	outreach	wire	Samen.Sequences.SendWorker
+samen_core/lib/samen/sequences/contact.ex	read/3	1	crm,outreach	wire	Samen.Sequences.SendWorker
+samen_core/lib/samen/sequences/convert.ex	make/3	1	outreach,automation	open	a command of the operator at an upgrade
+samen_core/lib/samen/sequences/convert.ex	owner/1	1	outreach,automation	open	a command of the operator at an upgrade
+samen_core/lib/samen/sequences/door.ex	enroll/3	1	outreach	closed	Samen.Sequences.Door
+samen_core/lib/samen/sequences/door.ex	hand_over/2	1	outreach	closed	Samen.Sequences.Door
+samen_core/lib/samen/sequences/door.ex	open_run?/2	1	automation	wire	Samen.Sequences.Door
+samen_core/lib/samen/sequences/door.ex	running/2	1	automation	wire	Samen.Sequences.Door
+samen_core/lib/samen/sequences/mailbox_reply_check.ex	replied_since?/4	1	mailbox	wire	Samen.Sequences.MailboxReplyCheck
+samen_core/lib/samen/sequences/receipt_lookup.ex	fetch_send/2	1	outreach	open	a bounce or a complaint is recorded, so nobody is mailed again
+samen_core/lib/samen/support/chat/escalation.ex	find_existing/2	1	support,chat	wire	Samen.Support.Chat.Escalation
+samen_core/lib/samen/support/inbound/ingest.ex	conversation_ids/2	1	support	wire	Samen.Support.Inbound.Ingest
+samen_core/lib/samen/support/inbound/ingest.ex	create_conversation/2	1	support	wire	Samen.Support.Inbound.Ingest
+samen_core/lib/samen/support/inbound/ingest.ex	create_message/4	1	support	wire	Samen.Support.Inbound.Ingest
+samen_core/lib/samen/support/inbound/ingest.ex	create_ticket/2	1	support	wire	Samen.Support.Inbound.Ingest
+samen_core/lib/samen/support/inbound/ingest.ex	read_one/2	1	support	wire	Samen.Support.Inbound.Ingest
+samen_core/lib/samen/support/inbound/ingest.ex	thread_message_count/2	1	support	wire	Samen.Support.Inbound.Ingest
+samen_core/lib/samen/support/inbound/ingest.ex	upsert_contact/2	1	support	wire	Samen.Support.Inbound.Ingest
+samen_core/lib/samen/support/inbound/threading.ex	read_one/2	1	support	wire	Samen.Support.Inbound.Ingest
+samen_core/lib/samen/versioning/select_for_version.ex	load_all/2	1	any	closed	Samen.Versioning.SelectForVersion
+samen_web/lib/samen/scopes/chat/cascade_archive.ex	run/3	1	chat	closed	Samen.Scopes.Chat.CascadeArchive
+samen_web/lib/samen/scopes/chat/cascade_restore.ex	run/3	1	chat	closed	Samen.Scopes.Chat.CascadeRestore
+samen_web/lib/samen/web/ai/agent_reads.ex	*	4	none
+samen_web/lib/samen/web/ai/server.ex	crm_preview/4	1	crm	wire	Samen.Web.AI.Server
+samen_web/lib/samen/web/ai/server.ex	read_drafts/1	1	none
+samen_web/lib/samen/web/auth/invite_accept_live.ex	*	1	none
+samen_web/lib/samen/web/auth/reauth.ex	*	1	none
+samen_web/lib/samen/web/auth/session_controller.ex	*	2	none
+samen_web/lib/samen/web/auth/totp_step_up.ex	*	1	none
+samen_web/lib/samen/web/flags/reads.ex	*	1	none
+samen_web/lib/samen/web/generated_screens.ex	*	6	none
+samen_web/lib/samen/web/onboarding/wizard_controller.ex	*	1	none
+samen_web/lib/samen/web/onboarding/wizard_live.ex	*	1	none
+samen_web/lib/samen/web/operator.ex	*	1	none
+samen_web/lib/samen/web/operator/accounts.ex	*	2	none
+samen_web/lib/samen/web/operator/activity_reads.ex	approval_ids_for_org/1	1	none
+samen_web/lib/samen/web/operator/activity_reads.ex	version_rows_for/3	1	any	wire	Samen.Web.Operator.ActivityReads
+samen_web/lib/samen/web/operator/authz.ex	*	1	none
+samen_web/lib/samen/web/operator/deliverability_reads.ex	*	1	none
+samen_web/lib/samen/web/operator/reads.ex	account_orgs/3	1	none
+samen_web/lib/samen/web/operator/reads.ex	find_account_org/3	1	none
+samen_web/lib/samen/web/operator/reads.ex	latest_activity_days/2	1	analytics	wire	Samen.Web.Operator.Reads
+samen_web/lib/samen/web/reads.ex	*	1	none
+samen_web/lib/samen/web/settings/invitations_live.ex	*	1	none
+samen_web/lib/samen/web/settings/reveal_decision.ex	*	1	none

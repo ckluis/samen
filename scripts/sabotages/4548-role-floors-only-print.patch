@@ -1,0 +1,19 @@
+# SABOTAGE: The flag of the gate does not make it fail.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/wrong_moves_test.exs
+# MUST_FAIL: the findings about roles are printed, and fail with --role-floors
+diff --git a/samen_core/lib/mix/tasks/samen.verify.resources.ex b/samen_core/lib/mix/tasks/samen.verify.resources.ex
+index f4e32eef..989437f5 100644
+--- a/samen_core/lib/mix/tasks/samen.verify.resources.ex
++++ b/samen_core/lib/mix/tasks/samen.verify.resources.ex
+@@ -61,7 +61,7 @@ defmodule Mix.Tasks.Samen.Verify.Resources do
+ 
+   @doc "`{fails, printed}`: the findings about roles fail with `--role-floors` and are printed without it."
+   @spec judged([String.t()], keyword()) :: {[String.t()], [String.t()]}
+-  def judged(findings, opts), do: if(opts[:role_floors], do: {findings, []}, else: {[], findings})
++  def judged(findings, opts), do: if(opts[:role_floors] == :never, do: {findings, []}, else: {[], findings})
+ 
+   defp print_roles([]), do: :ok
+ 

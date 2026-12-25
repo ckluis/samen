@@ -1,22 +1,21 @@
 defmodule Samen.Automation.ReminderFire do
-  @moduledoc """
-  The body of the `:fire` update action driven by the Reminder's AshOban
-  `:reminder_due` trigger (ADR-039 §6.3). Per due reminder it:
-
-    1. **Idempotent state-guard** — `Ash.Changeset.filter/2` (the same mechanism
-       `optimistic_lock/1` uses) adds `WHERE state = 'scheduled'` to the actual
-       UPDATE statement, the SlaBreachWorker `breached = false` discipline applied
-       here. A concurrent duplicate (two overlapping fires of the same row) loses
-       the race at the DB layer — the second attempt's filter mismatch surfaces as
-       `Ash.Error.Changes.StaleRecord` and the notification below never runs twice.
-    2. **Transitions `scheduled -> sent`**, stamping `sent_at`.
-    3. **Emits through `Notifications.Engine.emit/1`** (`event_type:
-       "reminder_due"`) — digest batching (C8) applies with zero new plumbing. The
-       body is FRAMEWORK COPY + the object ref only (never the reminder's own
-       `note`, which stays exclusively a tenant-plane-readable vault field —
-       INV-1; the Notify/SlaBreach precedent: "automations render framework copy
-       + object refs, never plaintext").
-  """
+  @moduledoc false
+  # The body of the `:fire` update action driven by the Reminder's AshOban
+  # `:reminder_due` trigger (ADR-039 §6.3). Per due reminder it:
+  #
+  #   1. **Idempotent state-guard** — `Ash.Changeset.filter/2` (the same mechanism
+  #      `optimistic_lock/1` uses) adds `WHERE state = 'scheduled'` to the actual
+  #      UPDATE statement, the SlaBreachWorker `breached = false` discipline applied
+  #      here. A concurrent duplicate (two overlapping fires of the same row) loses
+  #      the race at the DB layer — the second attempt's filter mismatch surfaces as
+  #      `Ash.Error.Changes.StaleRecord` and the notification below never runs twice.
+  #   2. **Transitions `scheduled -> sent`**, stamping `sent_at`.
+  #   3. **Emits through `Notifications.Engine.emit/1`** (`event_type:
+  #      "reminder_due"`) — digest batching (C8) applies with zero new plumbing. The
+  #      body is FRAMEWORK COPY + the object ref only (never the reminder's own
+  #      `note`, which stays exclusively a tenant-plane-readable vault field —
+  #      INV-1; the Notify/SlaBreach precedent: "automations render framework copy
+  #      + object refs, never plaintext").
   use Ash.Resource.Change
 
   require Ash.Query

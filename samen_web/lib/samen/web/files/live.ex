@@ -1,11 +1,10 @@
 defmodule Samen.Web.Files.Live do
-  @moduledoc """
-  Shared files LiveView helpers: mount assignment (re-exported from `Samen.Web.Live`),
-  the write-posture gate, and the files sidebar — the inherited `module_nav` for the
-  files surface (WS-E E2.1; ADR-026).
-
-  Host-agnostic: title/glyph come from `mount.labels` with neutral defaults.
-  """
+  @moduledoc false
+  # Shared files LiveView helpers: mount assignment (re-exported from `Samen.Web.Live`),
+  # the write-posture gate, and the files sidebar — the inherited `module_nav` for the
+  # files surface (WS-E E2.1; ADR-026).
+  #
+  # Host-agnostic: title/glyph come from `mount.labels` with neutral defaults.
   use Phoenix.Component
 
   import Samen.UI

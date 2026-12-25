@@ -8,6 +8,12 @@ defmodule Mix.Tasks.Samen.Verify.Resources do
 
   It reads compiled modules only — no database.
 
+  ## The role an action needs
+
+  It also names each action of the app's own resources that needs no role, or a lower one than the framework's own resources ask for
+  (`Samen.ResourceGovernance.role_problems/1`): a read for less than a viewer, a write or a reveal for less than a member. Without a
+  flag these are printed and do not fail; with `--role-floors` they do. A new app's gate passes the flag.
+
   ## Exceptions
 
       config :samen_core, :ungoverned_resources, %{MyApp.Import.Row => "why it is safe"}
@@ -28,7 +34,7 @@ defmodule Mix.Tasks.Samen.Verify.Resources do
 
   @impl Mix.Task
   def run(argv) do
-    Samen.Gen.Args.parse!(@task_name, argv, [])
+    opts = Samen.Gen.Args.parse!(@task_name, argv, role_floors: :boolean)
     Mix.Task.run("app.config")
 
     otp_app = Mix.Project.config()[:app]
@@ -43,7 +49,25 @@ defmodule Mix.Tasks.Samen.Verify.Resources do
 
     if report.violations == [], do: IO.puts("#{@task_name}: checked #{report.checked} resource(s) of #{otp_app}")
 
-    Samen.Verifier.halt_if_violations(@task_name, floor(resources, otp_app) ++ unloadable ++ report.violations)
+    {failing, printed} = resources |> Enum.reject(&List.keymember?(report.exceptions, &1, 0)) |> role_findings() |> judged(opts)
+    print_roles(printed)
+
+    Samen.Verifier.halt_if_violations(@task_name, floor(resources, otp_app) ++ unloadable ++ report.violations ++ failing)
+  end
+
+  @doc "What `--role-floors` fails on: each action of `resources` that needs no role or too low a one, with its fix."
+  @spec role_findings([module()]) :: [String.t()]
+  def role_findings(resources), do: for(resource <- Enum.sort(resources), problem <- Samen.ResourceGovernance.role_problems(resource), do: "#{inspect(resource)}: #{problem}")
+
+  @doc "`{fails, printed}`: the findings about roles fail with `--role-floors` and are printed without it."
+  @spec judged([String.t()], keyword()) :: {[String.t()], [String.t()]}
+  def judged(findings, opts), do: if(opts[:role_floors], do: {findings, []}, else: {[], findings})
+
+  defp print_roles([]), do: :ok
+
+  defp print_roles(roles) do
+    for problem <- roles, do: IO.puts("#{@task_name}: role — #{problem}")
+    IO.puts("#{@task_name}: #{length(roles)} finding(s) about roles, printed only; `--role-floors` fails on them")
   end
 
   @doc "The Ash resources among `modules` (embedded ones hold no rows of their own and are left out), and the modules that do not load."

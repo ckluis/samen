@@ -173,14 +173,16 @@ defmodule Samen.Surface do
   defp task(module, switches) do
     with "Mix.Tasks." <> _ <- inspect(module), {:docs_v1, _, _, _, %{"en" => doc}, _, _} <- Code.fetch_docs(module) do
       name = Mix.Task.task_name(module)
-      named = ~r/--([a-z][a-z0-9-]*)/ |> Regex.scan(doc, capture: :all_but_first) |> List.flatten() |> Enum.uniq()
+      # an option in the command of another task is that task's
+      own = Regex.replace(~r/mix (?!#{Regex.escape(name)}(?![\w.]))samen\.[^`\n]*/, doc, "")
+      named = ~r/--([a-z][a-z0-9-]*)/ |> Regex.scan(own, capture: :all_but_first) |> List.flatten() |> Enum.uniq()
       ["task #{name}" | for(flag <- named, String.replace_prefix(flag, "no-", "") in switches, do: "flag #{name} --#{flag}")]
     else
       _ -> []
     end
   end
 
-  # every option name the package gives to OptionParser: the keys of a `strict:` list and of a `@...switches` attribute
+  # every option name the package gives to OptionParser: the keys of a `strict:` list, of a `@...switches` attribute and of a call of `Samen.Gen.Args.parse!`
   defp switches(root) do
     for ast <- sources(root), key <- collect(ast, &switch_keys/1), uniq: true, do: key |> to_string() |> String.replace("_", "-")
   end
@@ -189,6 +191,10 @@ defmodule Samen.Surface do
 
   defp switch_keys({:@, _, [{name, _, [list]}]}) when is_list(list) do
     if name |> to_string() |> String.ends_with?("switches"), do: keys(list), else: []
+  end
+
+  defp switch_keys({{:., _, [{:__aliases__, _, args}, :parse!]}, _, [_task, _argv, list | _]}) when is_list(list) do
+    if List.last(args) == :Args, do: keys(list), else: []
   end
 
   defp switch_keys(_node), do: []

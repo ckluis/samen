@@ -1,14 +1,13 @@
 defmodule Samen.Web.Operator.Live do
-  @moduledoc """
-  Shared operator-workspace LiveView helpers: mount assignment (re-exported from
-  `Samen.Web.Live`) and the operator sidebar with the operator nav
-  (Accounts · Platform billing · Revenue · Analytics · Desk · Flags · Portfolio —
-  ADR-010 §7.1; Revenue is the WS-B / B3 G7 surface, Analytics the WS-B / B8 G12 seed).
-
-  The operator workspace is host-agnostic: its title/glyph come from `mount.labels` with
-  neutral defaults, exactly as the CRM/Billing/Support sidebars (ADR-009). The nav is the
-  framework's; a host supplies only branding copy on the mount.
-  """
+  @moduledoc false
+  # Shared operator-workspace LiveView helpers: mount assignment (re-exported from
+  # `Samen.Web.Live`) and the operator sidebar with the operator nav
+  # (Accounts · Platform billing · Revenue · Analytics · Desk · Flags · Portfolio —
+  # ADR-010 §7.1; Revenue is the WS-B / B3 G7 surface, Analytics the WS-B / B8 G12 seed).
+  #
+  # The operator workspace is host-agnostic: its title/glyph come from `mount.labels` with
+  # neutral defaults, exactly as the CRM/Billing/Support sidebars (ADR-009). The nav is the
+  # framework's; a host supplies only branding copy on the mount.
   use Phoenix.Component
 
   import Samen.UI

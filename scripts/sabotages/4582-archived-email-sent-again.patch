@@ -1,0 +1,19 @@
+# SABOTAGE: A person sends an email of an archived sequence again.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/outreach_catalog_behaviour_test.exs
+# MUST_FAIL: an email of unknown fate in an archived sequence is not sent again, and the person may go on without it
+diff --git a/samen_core/lib/samen/sequences/answer.ex b/samen_core/lib/samen/sequences/answer.ex
+index bff59179c..28c241854 100644
+--- a/samen_core/lib/samen/sequences/answer.ex
++++ b/samen_core/lib/samen/sequences/answer.ex
+@@ -27,7 +27,7 @@ defmodule Samen.Sequences.Answer do
+            true <- Sequences.undecided?(rows),
+            {:ok, sequence} <- Sequences.fetch(mount.sequence, enrollment.sequence_id, enrollment.org_id),
+            # an archived sequence sends nothing, also not again
+-           {:send, true} <- {:send, opts[:answer] == :go_on or not Sequences.archived?(sequence)},
++           {:send, true} <- {:send, opts[:answer] == :go_on or is_struct(sequence)},
+            {:ok, attrs} <- answer(opts[:answer], mount, enrollment, sequence) do
+         Ash.Changeset.force_change_attributes(changeset, Map.put(attrs, :paused_reason, nil))
+       else

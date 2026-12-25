@@ -1,40 +1,39 @@
 defmodule Samen.NoPlaintextPii.Tiers.LogTelemetry do
-  @moduledoc """
-  CI-mode tier (c): **dual assertion — `db_statement` must be disabled** if
-  `opentelemetry_ecto` is present (T1.8d clause (c); T2.6 live-setup check;
-  doc §runs 4a "`OpentelemetryEcto db_statement: :disabled`").
-
-  `OpentelemetryEcto` attaches to Ecto's telemetry and, by default, records the
-  full SQL statement (and, depending on config, bind parameters) as a span
-  attribute. On a Samen substrate the SQL text is a projected surface: a query
-  filtering/among vaulted rows would put tokens (safe) — but a query that ever
-  touches plaintext, or a bind param carrying a revealed value, would leak into
-  the trace sink. The doc's posture is therefore categorical: if
-  `opentelemetry_ecto` is a dependency, its `db_statement` MUST be `:disabled`.
-
-  ## Two-layer assertion (Phase 2 / T2.6 extension)
-
-  The tier now checks BOTH layers:
-
-    1. **Config-level** (T1.8d, Phase 1): the app config must declare
-       `config :my_app, :opentelemetry_ecto, db_statement: :disabled`. A missing
-       or non-`:disabled` value fails the tier.
-
-    2. **Live telemetry handler check** (T2.6, Phase 2): inspect all registered
-       `:telemetry` handlers whose handler_id is `{OpentelemetryEcto, _}`. For
-       each one, verify that the attached `config` keyword list has
-       `db_statement: :disabled` (or omits it — the default in
-       `opentelemetry_ecto` 1.2.x is `:disabled`). A handler with
-       `db_statement: :enabled` or a custom function fails closed.
-
-  If `opentelemetry_ecto` is NOT a dependency, both checks are skipped and the
-  tier passes (the leak surface does not exist).
-
-  ## Fail-closed guarantee
-
-  A present OTel-Ecto dep with an unproven/enabled `db_statement` is a leak until
-  proven disabled — the tier exits non-zero on any uncertainty.
-  """
+  @moduledoc false
+  # CI-mode tier (c): **dual assertion — `db_statement` must be disabled** if
+  # `opentelemetry_ecto` is present (T1.8d clause (c); T2.6 live-setup check;
+  # doc §runs 4a "`OpentelemetryEcto db_statement: :disabled`").
+  #
+  # `OpentelemetryEcto` attaches to Ecto's telemetry and, by default, records the
+  # full SQL statement (and, depending on config, bind parameters) as a span
+  # attribute. On a Samen substrate the SQL text is a projected surface: a query
+  # filtering/among vaulted rows would put tokens (safe) — but a query that ever
+  # touches plaintext, or a bind param carrying a revealed value, would leak into
+  # the trace sink. The doc's posture is therefore categorical: if
+  # `opentelemetry_ecto` is a dependency, its `db_statement` MUST be `:disabled`.
+  #
+  # ## Two-layer assertion (Phase 2 / T2.6 extension)
+  #
+  # The tier now checks BOTH layers:
+  #
+  #   1. **Config-level** (T1.8d, Phase 1): the app config must declare
+  #      `config :my_app, :opentelemetry_ecto, db_statement: :disabled`. A missing
+  #      or non-`:disabled` value fails the tier.
+  #
+  #   2. **Live telemetry handler check** (T2.6, Phase 2): inspect all registered
+  #      `:telemetry` handlers whose handler_id is `{OpentelemetryEcto, _}`. For
+  #      each one, verify that the attached `config` keyword list has
+  #      `db_statement: :disabled` (or omits it — the default in
+  #      `opentelemetry_ecto` 1.2.x is `:disabled`). A handler with
+  #      `db_statement: :enabled` or a custom function fails closed.
+  #
+  # If `opentelemetry_ecto` is NOT a dependency, both checks are skipped and the
+  # tier passes (the leak surface does not exist).
+  #
+  # ## Fail-closed guarantee
+  #
+  # A present OTel-Ecto dep with an unproven/enabled `db_statement` is a leak until
+  # proven disabled — the tier exits non-zero on any uncertainty.
 
   @behaviour Samen.NoPlaintextPii.Tier
 

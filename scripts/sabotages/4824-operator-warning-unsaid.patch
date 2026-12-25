@@ -1,0 +1,19 @@
+# SABOTAGE: the start does not say that the operator is refused
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/suites_off_test.exs
+# MUST_FAIL: the start says that the operator's own rows are refused when the app names no operator organisation
+diff --git a/samen_core/lib/samen/schema/status.ex b/samen_core/lib/samen/schema/status.ex
+index 9d1700404..48ce9417a 100644
+--- a/samen_core/lib/samen/schema/status.ex
++++ b/samen_core/lib/samen/schema/status.ex
+@@ -156,7 +156,7 @@ defmodule Samen.Schema.Status do
+     for {resource, relationship, id} <- Samen.Suites.linked(),
+         do: Logger.warning("[Samen.Suites] #{inspect(resource)}.#{relationship} leads to the suite #{inspect(id)}, which is off: it cannot be loaded.")
+ 
+-    for %{id: id, present: true, on: false} <- Samen.Suites.status(), Samen.Suites.operator_side?(id), Samen.Suites.operator_org_id(repo) == nil,
++    for %{id: id, present: true, on: false} <- Samen.Suites.status(), Samen.Suites.operator_side?(id), Samen.Suites.operator_org_id(repo) == :none,
+         do: Logger.warning("[Samen.Suites] #{inspect(id)} is off and `config #{inspect(repo.config()[:otp_app])}, :operator_org_id` is not set: the operator's own rows of it are refused too.")
+ 
+     :ok

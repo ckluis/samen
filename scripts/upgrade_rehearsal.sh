@@ -4,6 +4,8 @@
 #   first   an app as `mix samen.gen.app` of v0.1.0 made it: every step, the production day, the way back, the managed key store
 #   second  an app of 2026-12-23 with people, passwords, sessions and workflows: D28 to D70 with no moment without an answer
 #
+# Both then make Billing and Support one (D80 to D83), a day of its own with the site down, with the way back and forward again.
+#
 # Works on copies of the trees in a directory of its own, with a Postgres of its own (the server programs and pgvector are needed) and
 # the clone's history. Leaves nothing behind. SAMEN_REHEARSAL_KEEP=1 keeps the directory and prints it.
 set -euo pipefail

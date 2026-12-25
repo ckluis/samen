@@ -1,35 +1,34 @@
 defmodule Samen.Web.SessionController do
-  @moduledoc """
-  The framework endpoint that WRITES the session current org (ADR-013 §4.3).
-
-  A LiveView cannot set a cookie mid-mount — the session is established on the dead render —
-  so the ONE state-changing nav (choose the current org) goes through a plain Phoenix
-  controller so the cookie is set on a real HTTP response. This mirrors the ADR-010 rule of
-  thumb: reads happen in LiveViews; the durable current-org write happens here.
-
-  `put_current_org/2` — `POST /session/org/:org_id` — sets
-  `session["samen_current_org"] = org_id` and redirects to `return_to` (default
-  `/crm/contacts`). This is the target of BOTH the workspace switcher (§5.1) and the operator
-  "Open account →" clear act-as drill-in (§5.2). Mounted via the one-line host helper
-  `samen_session_routes()` (`Samen.Web.Router`), so every vertical inherits it.
-
-  ## POST-only: the org switch is a STATE CHANGE (luminary S7/S16)
-
-  Switching the active org writes the session — a state change — so it rides a
-  CSRF-protected POST (the callers render a zero-JS `<form method="post">` carrying the
-  Phoenix `_csrf_token`; the host `:browser` pipeline's `protect_from_forgery` enforces
-  it). It was originally a GET, which made it CSRF-forgeable (`<img src=/session/org/X>`
-  on an attacker page flips a logged-in operator's current org) and prefetch-triggerable
-  (a link-hover prefetcher mutates the session). The GET route still exists but is
-  STALE-SAFE: `stale_get/2` redirects to the sanitized `return_to` WITHOUT touching the
-  session — an old bookmark or a prefetch can never switch the org.
-
-  ## `return_to` is same-origin only (no open redirect)
-
-  `return_to` is sanitized to a same-site path by `Samen.Web.ReturnPath` (the one rule sign-in uses too: a path starting `//`, a backslash or a tab directly after the slash, and an absolute URL, are refused).
-  A missing/foreign value falls back to `/crm/contacts`. So a crafted `?return_to=https://evil`
-  can never bounce a viewer off-site.
-  """
+  @moduledoc false
+  # The framework endpoint that WRITES the session current org (ADR-013 §4.3).
+  #
+  # A LiveView cannot set a cookie mid-mount — the session is established on the dead render —
+  # so the ONE state-changing nav (choose the current org) goes through a plain Phoenix
+  # controller so the cookie is set on a real HTTP response. This mirrors the ADR-010 rule of
+  # thumb: reads happen in LiveViews; the durable current-org write happens here.
+  #
+  # `put_current_org/2` — `POST /session/org/:org_id` — sets
+  # `session["samen_current_org"] = org_id` and redirects to `return_to` (default
+  # `/crm/contacts`). This is the target of BOTH the workspace switcher (§5.1) and the operator
+  # "Open account →" clear act-as drill-in (§5.2). Mounted via the one-line host helper
+  # `samen_session_routes()` (`Samen.Web.Router`), so every vertical inherits it.
+  #
+  # ## POST-only: the org switch is a STATE CHANGE (luminary S7/S16)
+  #
+  # Switching the active org writes the session — a state change — so it rides a
+  # CSRF-protected POST (the callers render a zero-JS `<form method="post">` carrying the
+  # Phoenix `_csrf_token`; the host `:browser` pipeline's `protect_from_forgery` enforces
+  # it). It was originally a GET, which made it CSRF-forgeable (`<img src=/session/org/X>`
+  # on an attacker page flips a logged-in operator's current org) and prefetch-triggerable
+  # (a link-hover prefetcher mutates the session). The GET route still exists but is
+  # STALE-SAFE: `stale_get/2` redirects to the sanitized `return_to` WITHOUT touching the
+  # session — an old bookmark or a prefetch can never switch the org.
+  #
+  # ## `return_to` is same-origin only (no open redirect)
+  #
+  # `return_to` is sanitized to a same-site path by `Samen.Web.ReturnPath` (the one rule sign-in uses too: a path starting `//`, a backslash or a tab directly after the slash, and an absolute URL, are refused).
+  # A missing/foreign value falls back to `/crm/contacts`. So a crafted `?return_to=https://evil`
+  # can never bounce a viewer off-site.
   use Phoenix.Controller, formats: [:html]
 
   import Plug.Conn

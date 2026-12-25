@@ -1,21 +1,20 @@
 defmodule Samen.Web.Auth.TotpChallengeLive do
-  @moduledoc """
-  A7 — the second-factor interstitial (ADR-035 §5 A7). Mounted at `GET /2fa`
-  by `Samen.Web.Router.samen_auth_routes/1`. **Pre-actor public** (ADR-035
-  §6): reached only after `SessionController.create/2` finds
-  `Credential.totp_enabled_at` set on the password-verified credential — no
-  `Identity.Session` row exists yet ("no half-authenticated session rows
-  exist").
-
-  Like `LoginLive`, this page never verifies the code itself. Verifying is
-  STATEFUL (the `totp_last_verified_at` anti-replay watermark; the
-  single-use recovery-code consume) — checking it twice, once for an inline
-  LiveView preview and once for real, would BURN the first attempt and fail
-  the real one. So the form always arms `phx-trigger-action` on submit, and
-  `Samen.Web.Auth.SessionController.verify_totp/2` is the ONE place a code is
-  actually checked, on a real HTTP response (a LiveView cannot set a cookie
-  mid-mount).
-  """
+  @moduledoc false
+  # A7 — the second-factor interstitial (ADR-035 §5 A7). Mounted at `GET /2fa`
+  # by `Samen.Web.Router.samen_auth_routes/1`. **Pre-actor public** (ADR-035
+  # §6): reached only after `SessionController.create/2` finds
+  # `Credential.totp_enabled_at` set on the password-verified credential — no
+  # `Identity.Session` row exists yet ("no half-authenticated session rows
+  # exist").
+  #
+  # Like `LoginLive`, this page never verifies the code itself. Verifying is
+  # STATEFUL (the `totp_last_verified_at` anti-replay watermark; the
+  # single-use recovery-code consume) — checking it twice, once for an inline
+  # LiveView preview and once for real, would BURN the first attempt and fail
+  # the real one. So the form always arms `phx-trigger-action` on submit, and
+  # `Samen.Web.Auth.SessionController.verify_totp/2` is the ONE place a code is
+  # actually checked, on a real HTTP response (a LiveView cannot set a cookie
+  # mid-mount).
   use Phoenix.LiveView
 
   import Samen.UI

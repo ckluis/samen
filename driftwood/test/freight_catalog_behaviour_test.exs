@@ -147,5 +147,20 @@ defmodule Driftwood.FreightCatalogBehaviourTest do
     {:ok, _} = create(Samen.Scopes.Crm.Opportunity, org, %{name: "Load"})
     {:ok, _} = Driftwood.Aggregate.Rebuild.run()
     assert %{rows: [["unknown"]]} = Driftwood.Repo.query!("SELECT dag_lane FROM dag_load_volume_by_lane")
+
+    # the scheduled job counts too, next to the framework's own schedule
+    Driftwood.Repo.query!("DELETE FROM dag_load_volume_by_lane")
+    assert :ok = Driftwood.Jobs.AggregateWorker.perform(%Oban.Job{})
+    assert %{rows: [["unknown"]]} = Driftwood.Repo.query!("SELECT dag_lane FROM dag_load_volume_by_lane")
+  end
+
+  test "the cross-tenant counts are scheduled with the framework's own jobs" do
+    opts = [repo: Driftwood.Repo, plugins: [Oban.Plugins.Pruner]] |> Driftwood.Jobs.AggregateWorker.schedule() |> Samen.Jobs.install_defaults()
+    assert [{_, cron}] = Enum.filter(opts[:plugins], &match?({Oban.Plugins.Cron, _}, &1))
+    scheduled = Enum.map(cron[:crontab], &elem(&1, 1))
+    assert Driftwood.Jobs.AggregateWorker in scheduled
+    assert Samen.Jobs.default_crontab() -- cron[:crontab] == []
+    assert Oban.Plugins.Pruner in opts[:plugins]
+    assert Driftwood.Jobs.AggregateWorker.schedule(plugins: false) == [plugins: false]
   end
 end

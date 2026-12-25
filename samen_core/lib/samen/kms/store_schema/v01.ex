@@ -1,27 +1,26 @@
 defmodule Samen.Kms.StoreSchema.V01 do
-  @moduledoc """
-  Step 1 of the `samen_kms_store` component (ADR-057). FROZEN once released: a change is step 2.
-
-  | table | one row per | holds |
-  |---|---|---|
-  | `kms_subject_key` | subject | the wrapped key, the version it is wrapped under, the first version it ever had; or a tombstone |
-  | `kms_key_version` | master key version | its name and a check value that only this master key opens |
-  | `kms_store_state` | database (one row) | what the start check, a restore and an import record about the store |
-
-  What the database itself refuses, whoever writes:
-
-    * a state and a wrapped key that do not belong together: only an `active` row has a wrapped key, only a `shredded` row a
-      destruction time and an attestation id;
-    * any change to a `shredded` row, a change of a row's subject or first version, and a `DELETE` or `TRUNCATE` of the table:
-      an erasure stays on record;
-    * a key under a version that `kms_key_version` does not name.
-
-  The owner of the tables can remove these rules. The tables are never an Ash resource, never in the catalog and never in a
-  publication (`Samen.Kms.StoreCheck`).
-
-  Rolling back drops the tables only while no subject has a row. With rows it is refused, with or without the consent variable:
-  the keys are what makes the protected fields readable.
-  """
+  @moduledoc false
+  # Step 1 of the `samen_kms_store` component (ADR-057). FROZEN once released: a change is step 2.
+  #
+  # | table | one row per | holds |
+  # |---|---|---|
+  # | `kms_subject_key` | subject | the wrapped key, the version it is wrapped under, the first version it ever had; or a tombstone |
+  # | `kms_key_version` | master key version | its name and a check value that only this master key opens |
+  # | `kms_store_state` | database (one row) | what the start check, a restore and an import record about the store |
+  #
+  # What the database itself refuses, whoever writes:
+  #
+  #   * a state and a wrapped key that do not belong together: only an `active` row has a wrapped key, only a `shredded` row a
+  #     destruction time and an attestation id;
+  #   * any change to a `shredded` row, a change of a row's subject or first version, and a `DELETE` or `TRUNCATE` of the table:
+  #     an erasure stays on record;
+  #   * a key under a version that `kms_key_version` does not name.
+  #
+  # The owner of the tables can remove these rules. The tables are never an Ash resource, never in the catalog and never in a
+  # publication (`Samen.Kms.StoreCheck`).
+  #
+  # Rolling back drops the tables only while no subject has a row. With rows it is refused, with or without the consent variable:
+  # the keys are what makes the protected fields readable.
   @behaviour Samen.Schema.Step
 
   alias Samen.Schema.{Adopt, Ctx, Rollback, RollbackRefused, Version}

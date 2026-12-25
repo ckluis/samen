@@ -2,41 +2,40 @@ defmodule Samen.SingleNode.Peers do
   @redisconnect_ms 10
   @stuck_report_every 100
 
-  @moduledoc """
-  The runtime half of the distributed-Erlang guard (`Samen.SingleNode`, ADR-054).
-
-  Subscribes to `:net_kernel` node events of BOTH kinds (`node_type: :all`) and decides per event:
-
-    * `:hidden` — ALLOWED. `bin/app remote`, `bin/app rpc` and `iex --hidden --remsh` start hidden nodes (Mix
-      releases pass `--hidden`), and so should `:observer`. They never enter `Node.list/0` and cannot share
-      state with this node; refusing them would remove the operator's only way into a wedged production node.
-    * `:visible` (or an event that does not say) — REFUSED, fail closed: reported loudly (`Logger.error`, a
-      value-free `Samen.Observability.Failure` report, `[:samen, :single_node, :peer, :refused]`) and the peer is
-      DISCONNECTED.
-
-  ### Why disconnect and not stop the node
-
-  Stopping would let anyone holding the release cookie take the service down with one connect call, and gains
-  nothing: no Samen code uses distribution, so the invariant ("no node-local state is read by another node") holds
-  the moment the peer is gone. A peer that reconnects is refused and reported again — every time, so a persistent
-  clusterer is a rising series, not a quiet success.
-
-  ### No race
-
-  The subscription is made BEFORE `Node.list/0` is scanned in `init/1`, so a node that connects between the two
-  is seen by one, the other, or both (handled idempotently) — never by neither.
-
-  ### A disconnect that did nothing is repeated until the peer is gone
-
-  `Node.disconnect/1` returns `false` for a node `:net_kernel` does not hold as up. That is also true for a
-  short window right AFTER the node-up event: the runtime announces the connection (`erlang:setnode`) before
-  the connection's setup process has told `:net_kernel` about it, so a guard that reacts at once finds the
-  connection still "pending" there, the call is a no-op, and the peer STAYS CONNECTED (measured on OTP 29
-  under CPU load: about 1 connect in 300). So an outcome other than `true` is never taken as "gone": while the
-  node is still in `Node.list(:connected)` the disconnect is repeated every `#{@redisconnect_ms}` ms, and a
-  peer that survives `#{@stuck_report_every}` attempts is reported again (`:peer_still_connected`) — each time.
-  The loop ends only when the runtime no longer lists the node.
-  """
+  @moduledoc false
+  # The runtime half of the distributed-Erlang guard (`Samen.SingleNode`, ADR-054).
+  #
+  # Subscribes to `:net_kernel` node events of BOTH kinds (`node_type: :all`) and decides per event:
+  #
+  #   * `:hidden` — ALLOWED. `bin/app remote`, `bin/app rpc` and `iex --hidden --remsh` start hidden nodes (Mix
+  #     releases pass `--hidden`), and so should `:observer`. They never enter `Node.list/0` and cannot share
+  #     state with this node; refusing them would remove the operator's only way into a wedged production node.
+  #   * `:visible` (or an event that does not say) — REFUSED, fail closed: reported loudly (`Logger.error`, a
+  #     value-free `Samen.Observability.Failure` report, `[:samen, :single_node, :peer, :refused]`) and the peer is
+  #     DISCONNECTED.
+  #
+  # ### Why disconnect and not stop the node
+  #
+  # Stopping would let anyone holding the release cookie take the service down with one connect call, and gains
+  # nothing: no Samen code uses distribution, so the invariant ("no node-local state is read by another node") holds
+  # the moment the peer is gone. A peer that reconnects is refused and reported again — every time, so a persistent
+  # clusterer is a rising series, not a quiet success.
+  #
+  # ### No race
+  #
+  # The subscription is made BEFORE `Node.list/0` is scanned in `init/1`, so a node that connects between the two
+  # is seen by one, the other, or both (handled idempotently) — never by neither.
+  #
+  # ### A disconnect that did nothing is repeated until the peer is gone
+  #
+  # `Node.disconnect/1` returns `false` for a node `:net_kernel` does not hold as up. That is also true for a
+  # short window right AFTER the node-up event: the runtime announces the connection (`erlang:setnode`) before
+  # the connection's setup process has told `:net_kernel` about it, so a guard that reacts at once finds the
+  # connection still "pending" there, the call is a no-op, and the peer STAYS CONNECTED (measured on OTP 29
+  # under CPU load: about 1 connect in 300). So an outcome other than `true` is never taken as "gone": while the
+  # node is still in `Node.list(:connected)` the disconnect is repeated every `#{@redisconnect_ms}` ms, and a
+  # peer that survives `#{@stuck_report_every}` attempts is reported again (`:peer_still_connected`) — each time.
+  # The loop ends only when the runtime no longer lists the node.
   use GenServer
 
   require Logger

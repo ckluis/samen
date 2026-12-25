@@ -1,12 +1,11 @@
 defmodule Samen.Automation.ErrorKind do
-  @moduledoc """
-  The closed set of error kinds a run stores (ADR-039 §8.1), in one place: the `error_kind` column of `Automation.Run`
-  accepts `all/0`, and `Samen.Automation.RunRecord` stores `bound/1` of what an action answered.
-
-  The set holds the reasons a run is skipped for, the engine's own kinds, and every kind an action of the library can
-  answer, those it passes on from a mail adapter or the egress guard included. An action's error is never text: a value
-  outside the set is stored as `:action_failed`. The kind an action answered itself stays in the run's outcome.
-  """
+  @moduledoc false
+  # The closed set of error kinds a run stores (ADR-039 §8.1), in one place: the `error_kind` column of `Automation.Run`
+  # accepts `all/0`, and `Samen.Automation.RunRecord` stores `bound/1` of what an action answered.
+  #
+  # The set holds the reasons a run is skipped for, the engine's own kinds, and every kind an action of the library can
+  # answer, those it passes on from a mail adapter or the egress guard included. An action's error is never text: a value
+  # outside the set is stored as `:action_failed`. The kind an action answered itself stays in the run's outcome.
 
   @skipped ~w(conditions_unmet invalid_conditions killed loop depth_exceeded rate_tripped owner_unavailable
     invalid_definition already_open too_many_open_runs)a

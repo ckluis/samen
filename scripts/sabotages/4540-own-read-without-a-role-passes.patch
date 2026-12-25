@@ -1,0 +1,19 @@
+# SABOTAGE: The gate asks no role for a read of an own table.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/wrong_moves_test.exs
+# MUST_FAIL: an action that needs no role is named with the role to ask for; CONTROL: a resource that asks for it has none
+diff --git a/samen_core/lib/samen/resource_governance.ex b/samen_core/lib/samen/resource_governance.ex
+index add7113a..ccec1f9e 100644
+--- a/samen_core/lib/samen/resource_governance.ex
++++ b/samen_core/lib/samen/resource_governance.ex
+@@ -162,7 +162,7 @@ defmodule Samen.ResourceGovernance do
+       Ash.Policy.Authorizer in Ash.Resource.Info.authorizers(resource) and Ash.Resource.Info.attribute(resource, :org_id) != nil
+   end
+ 
+-  defp needed(_resource, _name, :read), do: :viewer
++  defp needed(_resource, _name, :read), do: nil
+   defp needed(_resource, _name, type) when type in @writes, do: :member
+   defp needed(resource, name, :action), do: if(Samen.Pii.Info.reveal_action?(resource, name), do: :member)
+ 

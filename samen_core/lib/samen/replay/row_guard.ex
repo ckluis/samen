@@ -1,18 +1,17 @@
 defmodule Samen.Replay.RowGuard do
-  @moduledoc """
-  The LAST LINE for the replay tables (ADR-052 §2.2.1, gate fix): a validation on the
-  `:record` create action of `Samen.Replay.Frame` and `Samen.Replay.Session`, so EVERY write —
-  `Samen.Replay.Store`, or any other code calling `Ash.create`/`Ash.bulk_create` with
-  `authorize?: false` (which skips the `forbid_if always()` policy) — passes the same checks.
-
-    * a **frame** must validate against `Samen.Replay.FrameSchema` (`validate/1`): no bare string
-      anywhere in its tree, every field of its declared bounded type;
-    * a **session**'s three strings must be what the kernel writes: `view` a module name
-      (`FrameSchema.module_name?/1`), `view_md5` 32 lowercase hex characters, `actor_ref` the
-      P1 HMAC pseudonym (64 lowercase hex characters) — never a principal id, a name or an email.
-
-  The error names the field, never the offending value (an error can be logged).
-  """
+  @moduledoc false
+  # The LAST LINE for the replay tables (ADR-052 §2.2.1, gate fix): a validation on the
+  # `:record` create action of `Samen.Replay.Frame` and `Samen.Replay.Session`, so EVERY write —
+  # `Samen.Replay.Store`, or any other code calling `Ash.create`/`Ash.bulk_create` with
+  # `authorize?: false` (which skips the `forbid_if always()` policy) — passes the same checks.
+  #
+  #   * a **frame** must validate against `Samen.Replay.FrameSchema` (`validate/1`): no bare string
+  #     anywhere in its tree, every field of its declared bounded type;
+  #   * a **session**'s three strings must be what the kernel writes: `view` a module name
+  #     (`FrameSchema.module_name?/1`), `view_md5` 32 lowercase hex characters, `actor_ref` the
+  #     P1 HMAC pseudonym (64 lowercase hex characters) — never a principal id, a name or an email.
+  #
+  # The error names the field, never the offending value (an error can be logged).
   use Ash.Resource.Validation
 
   @hex32 ~r/\A[0-9a-f]{32}\z/

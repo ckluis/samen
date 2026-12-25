@@ -22,6 +22,8 @@ defmodule Samen.Policy.Rights do
     Samen.Policy.ApiKeyScopeRefused,
     Samen.Policy.OperatorFieldRefused,
     Samen.Policy.OperatorConsoleWrite,
+    Samen.Policy.SuiteOff,
+    Samen.Policy.AggregateActorOnly,
     AshOban.Checks.AshObanInteraction,
     Ash.Policy.Check.SignalIn
   ]
@@ -130,6 +132,9 @@ defmodule Samen.Policy.Rights do
   defp true?({Ash.Policy.Check.Action, opts}, _resource, action, _role), do: action.name in List.wrap(opts[:action])
   defp true?({Ash.Policy.Check.ActionType, opts}, _resource, action, _role), do: action.type in List.wrap(opts[:type])
   defp true?({Samen.Policy.RoleAtLeast, opts}, _resource, _action, role), do: Role.at_least?(role, opts[:role])
+
+  defp true?({Ash.Policy.Check.ActorAttributeEquals, opts}, _resource, _action, role) when is_list(opts),
+    do: if(opts[:attribute] == :role, do: opts[:value] == role, else: true)
 
   defp true?({Samen.Policy.BelowWriteFloor, opts}, resource, action, role) do
     {:ok, result} = Samen.Policy.BelowWriteFloor.match?(%{role: role}, %{resource: resource, action: action}, opts)

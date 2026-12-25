@@ -1,25 +1,24 @@
 defmodule Samen.Web.Work.Reads do
-  @moduledoc """
-  The framework Work read layer for the inherited Work pages (task list/detail,
-  project list). Resource + repo come from `Samen.Web.Mount` (ADR-009 §3.3).
-
-  ## Protected values (INV-1)
-
-  The Work scope declares no vault-routed field (`Samen.Scopes.Work` moduledoc; ADR-041 §10): `title`/`body`/`custom` are
-  freeform, unvaulted, default-deny-CDC-excluded. The operator of an app may add one (`Samen.OperatorFields`). Only the read of one
-  task resolves it, on the acting plane (`Samen.Api.PiiResolution`); in lists, the timeline and the tree it stays masked.
-
-  ## A3 read-bounding
-
-  The Task Inbox reads through the paginated `tasks_page/3` (built on
-  `Samen.Web.Reads.page!/3` — BOUNDED BY CONSTRUCTION); every remaining detail
-  read carries an explicit `limit(#{200})`.
-
-  ## A3 write side (sanctioned domain actions only)
-
-  The Work blueprint defines `defaults([:read, :destroy, create: :*, update: :*])`;
-  this module only exposes those.
-  """
+  @moduledoc false
+  # The framework Work read layer for the inherited Work pages (task list/detail,
+  # project list). Resource + repo come from `Samen.Web.Mount` (ADR-009 §3.3).
+  #
+  # ## Protected values (INV-1)
+  #
+  # The Work scope declares no vault-routed field (`Samen.Scopes.Work` moduledoc; ADR-041 §10): `title`/`body`/`custom` are
+  # freeform, unvaulted, default-deny-CDC-excluded. The operator of an app may add one (`Samen.OperatorFields`). Only the read of one
+  # task resolves it, on the acting plane (`Samen.Api.PiiResolution`); in lists, the timeline and the tree it stays masked.
+  #
+  # ## A3 read-bounding
+  #
+  # The Task Inbox reads through the paginated `tasks_page/3` (built on
+  # `Samen.Web.Reads.page!/3` — BOUNDED BY CONSTRUCTION); every remaining detail
+  # read carries an explicit `limit(#{200})`.
+  #
+  # ## A3 write side (sanctioned domain actions only)
+  #
+  # The Work blueprint defines `defaults([:read, :destroy, create: :*, update: :*])`;
+  # this module only exposes those.
 
   require Ash.Query
 

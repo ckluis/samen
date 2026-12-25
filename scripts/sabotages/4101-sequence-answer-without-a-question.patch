@@ -5,7 +5,7 @@
 # TEST_FILES: test/crm/sequence_claim_test.exs
 # MUST_FAIL: only where there is something to decide, and not as a viewer or from another organization
 diff --git a/samen_core/lib/samen/sequences/answer.ex b/samen_core/lib/samen/sequences/answer.ex
-index 118a6ecf..a05381d0 100644
+index bff59179..12c8f8e3 100644
 --- a/samen_core/lib/samen/sequences/answer.ex
 +++ b/samen_core/lib/samen/sequences/answer.ex
 @@ -24,7 +24,7 @@ defmodule Samen.Sequences.Answer do
@@ -14,6 +14,6 @@ index 118a6ecf..a05381d0 100644
             {:ok, rows} <- Sequences.step_sends(mount.step_send, enrollment),
 -           true <- Sequences.undecided?(rows),
 +           _ <- Sequences.undecided?(rows),
-            {:ok, attrs} <- answer(opts[:answer], mount, enrollment) do
-         Ash.Changeset.force_change_attributes(changeset, Map.put(attrs, :paused_reason, nil))
-       else
+            {:ok, sequence} <- Sequences.fetch(mount.sequence, enrollment.sequence_id, enrollment.org_id),
+            # an archived sequence sends nothing, also not again
+            {:send, true} <- {:send, opts[:answer] == :go_on or not Sequences.archived?(sequence)},

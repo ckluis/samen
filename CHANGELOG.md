@@ -38,10 +38,22 @@ All notable changes to Samen are recorded here. The format follows
 - `mix samen.gen.operator_fields` gives the migration of a later declaration a name of its own (`operator_fields_2`), as Ecto wants it.
 - **Upgrade:** nothing to do for an app that keeps its mounts. Step D90 of `docs/upgrade/from-v0.1.0.md` moves them.
 
+### Added: a suite can be switched off (first part)
+
+- `config :samen_core, Samen.Suites, off: [:billing, :chat]` switches suites of the framework off for the whole app (ADR-059). Without the line nothing changes. The app reads it at
+  its start, and does not start with an unknown id, a suite that another one needs, or one it still mounts in a module of its own.
+- Every authorized call to a resource of such a suite is refused, its scans are not scheduled, and a job of a scan that was waiting ends without doing anything. Tables, rows, export,
+  erasure and retention stay as they are, and an export names the suite. The operator organisation goes on with its own Billing and Support.
+- A page that shows something of another suite, such as the tasks of a contact, has no such section while that suite is off (`Samen.Suite.Names.sibling/3`).
+- `mix samen.suites` lists the suites; `--plan off <id>` says what would stop and changes nothing.
+- **Not complete:** pages, menus, API paths and AI tools of a suite that is off still show and answer with a refusal, and some of the framework's own jobs go on. Do not use it in production yet.
+
 ### Added: what a version of Samen promises
 
 - `docs/compatibility.md` says what keeps working within 1.x and what does not. Nothing is promised before 1.0 is released.
 - Each package has a list of the names the promise covers, `priv/samen/public_surface.txt`: modules, functions, route macros, callbacks, Mix tasks and options, config keys, the resource DSL, tables, columns, suites and abbrevs. It is open until 1.0 freezes it; then the package's tests refuse a release that drops one (ADR-062).
+- 297 modules no app calls are internal (`@moduledoc false`) and not in the list: pages and controllers behind the route macros, jobs, changes and checks
+  the framework's own resources use, transformers and verifiers. They work as before. What a guide, a generator, a host app or an adapter uses stays public.
 
 ### Changed: each app keeps its abbrevs in a file of its own
 
@@ -50,7 +62,8 @@ All notable changes to Samen are recorded here. The format follows
 - `mix samen.verify.prefixes` compares the file with the tables of the database. A table without a resource, such as a rollup of the app's own, needs a row too.
 - A suite's `prefixes:` works without `adopted_from:`: it gives a resource of the framework another abbrev where the app has the default one for a table of its own.
 - `mix samen.abbrev.reserve` takes `--app-dir`, needs no `--host` for an app's own file, and writes nothing below `deps/`.
-- **Upgrade:** step D85 of the upgrade guide, done as step A4. The database does not change.
+- A table of the app with a prefix of the framework gets another abbrev: `--leave-out` leaves its row out, and step D85 has the migration.
+- **Upgrade:** step D85 of the upgrade guide, done as step A4. The database changes only for such a table.
 
 ### Changed: a new app has no Billing, Support or operator module of its own
 
@@ -58,6 +71,14 @@ All notable changes to Samen are recorded here. The format follows
 - What the app's own company sells and answers for is in the rows of the operator organisation. The pages with which an organisation bills its own customers are off, and `--modules billing` or one line in the router turns them on.
 - The health panel of a CRM page finds the framework's Billing and Support in an app that has no module of its own for them.
 - An app generated earlier does not change.
+
+### Added: what the scopes of API keys open is listed
+
+- `mix samen.api_keys.reach`, and `Samen.Scope.ApiKeyReach.command/1` on a release, list the live API keys whose scopes name the second former domain of Billing or Support, or nothing the app publishes, with
+  what each scope opens. A key is named by its id and its organisation. Nothing is changed: every key keeps its scopes.
+- `mix samen.gen.api_key_digest_unique` and `mix samen.gen.csat_token_digest_unique` leave out the tables of the framework's Identity and Support, whose schema has the unique index, and say there is nothing to do when no other is left.
+- The rehearsal of the upgrade guide makes Billing and Support one in both of its apps, on a day of its own, with the way back and forward again.
+- **Upgrade:** step D83 of the upgrade guide, after step D82.
 
 ### Added: Support as a domain of the framework, and once in an app
 
@@ -117,6 +138,39 @@ All notable changes to Samen are recorded here. The format follows
 - `/crm/sequences` has a search by name or email address above "Enroll contact", and the contact is chosen from what it finds: at most 20, of the organization, without archived ones. The search runs when the person asks. Names are encrypted, so it opens a bounded number of contacts a time and offers to look further.
 - `Samen.Web.CRM.Reads.find_contacts_result/4` is that search. An operator gets masked names and finds nobody by them.
 
+### Changed: a sequence takes contacts while it is active, and a conversation is closed on its page
+
+- A contact is enrolled in an active sequence only. The action refuses a draft or an archived one with a sentence, and `/crm/sequences` offers the active ones.
+- A sequence that is archived sends no more emails. Its enrollments pause at the step they have reached, and the page shows "Paused (sequence archived)". When the
+  sequence is active again, a person resumes them.
+- The page of a conversation has a button that closes it, after a confirm, and one that reopens it, both for members. Each change of the status is a record in the audit
+  chain, and the other pages that show the conversation learn of it.
+- Upgrade: step D65 of `docs/upgrade/from-v0.1.0.md`.
+
+### Changed: an app's own records ask for a role, and a closed conversation takes no messages
+
+- The own tables of demo, driftwood and pawchart ask for the roles the framework's tables ask for: a viewer reads, a member writes, and a reveal needs a
+  member with a grant. Organizations and memberships of demo are written by an admin. `mix samen.gen.app`, `mix samen.gen.resource` and
+  `mix samen.gen.field` write the same rules.
+- `mix samen.verify.resources` names each action of an app's own tables that a lower role, or an actor without one, may run. It prints them; with
+  `--role-floors` it fails on them, and the gate of a new app passes the flag. An action that is open on purpose says why:
+  `samen do open_writes(...) end` or `open_reads(...)`.
+- The policy of a reveal action may ask for a role (`forbid_unless {Samen.Policy.RoleAtLeast, role: :member}`) before `authorize_if actor_present()`.
+- A closed conversation takes no messages until its status is `:open` again. The page says so in place of the composer.
+- The tables of Outreach are described in the catalog, so no scope an app can mount has an undescribed table.
+- driftwood counts its cross-tenant tables every ten minutes.
+- Upgrade: step D64 of `docs/upgrade/from-v0.1.0.md`.
+
+### Changed: the catalog describes every table of the reference apps, and the check is strict
+
+- Chat, the recorded visits, the mailbox scope, the rows of custom objects and the own tables of demo, driftwood and pawchart have descriptions
+  now. They say, for example, whose real names support sees in a conversation, which dates stop a dispatch, how a settlement is worked out, and when a
+  number of the operator's dashboards is withheld.
+- demo, driftwood and pawchart have no `catalog_meaning.baseline` any more: `mix samen.verify.catalog_meaning` fails on every table or field
+  without a description. A new app starts the same way, and `mix samen.gen.app` stops when something in it is not described.
+- `mix samen.verify.catalog_meaning --shrink` removes the file when no entry is left, and `--init` writes none when there is nothing to list. The ratchet test
+  refuses a file that comes back.
+- Upgrade: step D70 of `docs/upgrade/from-v0.1.0.md`.
 ### Changed: the allocator gives an app no name of the framework
 
 - `mix samen.abbrev.reserve` and the generators refuse an app three kinds of abbrev: a prefix of the framework's own tables (`aud`, `tnt` and 32 others, now listed under `kernel` in `samen_core/priv/samen/reserved_abbrevs.json`), the default of a framework suite, and every abbrev that starts with `q`, which are kept for tables of later releases (ADR-062).
@@ -169,17 +223,6 @@ All notable changes to Samen are recorded here. The format follows
 
 - `Samen.Scopes.Marketing.SendWorker` takes the row before it calls the provider (`Samen.Delivery.Claim`), reads the lists and the consent again at that moment, and sends an email at most once. A refused or failed email has its reason on the row and is not tried again; one without a configured provider is blocked and goes when there is one.
 - `Samen.Web.Marketing.Reads.enqueue_send/3` writes the row and its job in one transaction, and answers `{:error, :not_queued}` without either when the job cannot be written.
-
-### Changed: the catalog describes every table of the reference apps, and the check is strict
-
-- Chat, the recorded visits, the mailbox scope, the rows of custom objects and the own tables of demo, driftwood and pawchart have descriptions
-  now. They say, for example, whose real names support sees in a conversation, which dates stop a dispatch, how a settlement is worked out, and when a
-  number of the operator's dashboards is withheld.
-- demo, driftwood and pawchart have no `catalog_meaning.baseline` any more: `mix samen.verify.catalog_meaning` fails on every table or field
-  without a description. A new app starts the same way, and `mix samen.gen.app` stops when something in it is not described.
-- `mix samen.verify.catalog_meaning --shrink` removes the file when no entry is left, and `--init` writes none when there is nothing to list. The ratchet test
-  refuses a file that comes back.
-- Upgrade: step D70 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Added: a rehearsal of the upgrade
 

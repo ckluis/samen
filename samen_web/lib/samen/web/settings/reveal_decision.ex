@@ -1,30 +1,29 @@
 defmodule Samen.Web.Settings.RevealDecision do
-  @moduledoc """
-  The ONE decision on a pending reveal request in the framework web layer (ADR-056 D4). The page's `approve` / `deny` events
-  (`Samen.Web.Settings.RevealApprovalsLive`) and the plain POSTs (`Samen.Web.Settings.RevealApprovalsController`) both call
-  `decide/5`; `reveal_approve_call_site_scan_test.exs` holds that no other module of `samen_web` calls the engine's
-  `Samen.Reveal.Grants.approve/2` or `deny/2`.
-
-  `decide/5` resolves everything again at the moment of the decision, in this order, and the first rule that does not hold
-  is the answer:
-
-    1. **Plane**: the tenant plane only (`:operator_plane`).
-    2. **Role**: the signed-in person holds an ACTIVE owner or admin membership in the organisation (`:admin_required`).
-    3. **Organisation**: the request is in this organisation's own pending queue (`:not_in_queue`, or `:already_decided`
-       for a request of this organisation that is closed).
-    4. **A different person**: the approver is not the person who asked (`:same_person`).
-
-  A lookup that failed is `:unavailable`: nothing is decided.
-
-  ## A party is a person
-
-  A request carries the id the operator console acts with: the signed-in session's PRINCIPAL (the credential on the
-  identity spine, or the host's own user id where the host brings its sign-in). A person has one principal and a different
-  `Identity.User` id in every organisation, so the approver is compared, and recorded (`granted_by` / `denied_by`), by the
-  session principal, never by the per-organisation user id. The engine's own check and the `rvg_distinct_party` and
-  approvals constraints then compare persons as well. A request filed under another id of the same person (a second sign-in
-  the session carries, a user row that belongs to the same credential) is refused here too.
-  """
+  @moduledoc false
+  # The ONE decision on a pending reveal request in the framework web layer (ADR-056 D4). The page's `approve` / `deny` events
+  # (`Samen.Web.Settings.RevealApprovalsLive`) and the plain POSTs (`Samen.Web.Settings.RevealApprovalsController`) both call
+  # `decide/5`; `reveal_approve_call_site_scan_test.exs` holds that no other module of `samen_web` calls the engine's
+  # `Samen.Reveal.Grants.approve/2` or `deny/2`.
+  #
+  # `decide/5` resolves everything again at the moment of the decision, in this order, and the first rule that does not hold
+  # is the answer:
+  #
+  #   1. **Plane**: the tenant plane only (`:operator_plane`).
+  #   2. **Role**: the signed-in person holds an ACTIVE owner or admin membership in the organisation (`:admin_required`).
+  #   3. **Organisation**: the request is in this organisation's own pending queue (`:not_in_queue`, or `:already_decided`
+  #      for a request of this organisation that is closed).
+  #   4. **A different person**: the approver is not the person who asked (`:same_person`).
+  #
+  # A lookup that failed is `:unavailable`: nothing is decided.
+  #
+  # ## A party is a person
+  #
+  # A request carries the id the operator console acts with: the signed-in session's PRINCIPAL (the credential on the
+  # identity spine, or the host's own user id where the host brings its sign-in). A person has one principal and a different
+  # `Identity.User` id in every organisation, so the approver is compared, and recorded (`granted_by` / `denied_by`), by the
+  # session principal, never by the per-organisation user id. The engine's own check and the `rvg_distinct_party` and
+  # approvals constraints then compare persons as well. A request filed under another id of the same person (a second sign-in
+  # the session carries, a user row that belongs to the same credential) is refused here too.
 
   require Ash.Query
   import Ecto.Query, only: [from: 2]

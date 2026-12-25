@@ -1,23 +1,22 @@
 defmodule Samen.AI.PromptChange do
-  @moduledoc """
-  Write-time governance for `Samen.AI.Prompt`'s `:new_version` create action
-  (ADR-043 §7.5, T68):
-
-    1. **Refuses a `vt_` vault-token sentinel in `:body`**, fail-closed — a
-       committed/managed prompt template must never embed a raw vault FK token
-       (the runtime twin of the `mix samen.verify.ai_prompt_masking` check-(c)
-       compile-time scan; this catches it for an ORG-AUTHORED prompt row, which the
-       compile-time scan cannot see).
-    2. **Computes the next immutable `version`** for `{org_id, name}` — current max
-       + 1, or 1 for a brand-new name — via `force_change_attribute/3`, so `version`
-       is NEVER caller-writable (the attribute is `writable?: false`).
-
-  The PII-SHAPE scan on `:body` (email/SSN/phone value shapes) is a SEPARATE change
-  on the resource (`change({Samen.Pii.FreeTextScan, fields: [:body]})`) — the SAME
-  chokepoint `Samen.Approvals` uses to scan its `reason` field. Composing two
-  changes rather than folding PII-shape scanning in here keeps each concern its own
-  reusable unit.
-  """
+  @moduledoc false
+  # Write-time governance for `Samen.AI.Prompt`'s `:new_version` create action
+  # (ADR-043 §7.5, T68):
+  #
+  #   1. **Refuses a `vt_` vault-token sentinel in `:body`**, fail-closed — a
+  #      committed/managed prompt template must never embed a raw vault FK token
+  #      (the runtime twin of the `mix samen.verify.ai_prompt_masking` check-(c)
+  #      compile-time scan; this catches it for an ORG-AUTHORED prompt row, which the
+  #      compile-time scan cannot see).
+  #   2. **Computes the next immutable `version`** for `{org_id, name}` — current max
+  #      + 1, or 1 for a brand-new name — via `force_change_attribute/3`, so `version`
+  #      is NEVER caller-writable (the attribute is `writable?: false`).
+  #
+  # The PII-SHAPE scan on `:body` (email/SSN/phone value shapes) is a SEPARATE change
+  # on the resource (`change({Samen.Pii.FreeTextScan, fields: [:body]})`) — the SAME
+  # chokepoint `Samen.Approvals` uses to scan its `reason` field. Composing two
+  # changes rather than folding PII-shape scanning in here keeps each concern its own
+  # reusable unit.
   use Ash.Resource.Change
 
   require Ash.Query

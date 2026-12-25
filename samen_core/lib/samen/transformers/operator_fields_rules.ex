@@ -1,19 +1,18 @@
 defmodule Samen.Transformers.OperatorFieldsRules do
-  @moduledoc """
-  Holds the writes of a resource to what its operator fields declare (`Samen.OperatorFields`).
-
-  For a resource with a field that only the operator writes, this puts ahead of the policies the resource declares:
-
-      policy Samen.Policy.OperatorFieldRefused do
-        forbid_if always()
-      end
-
-  The condition is true only for a write that sets such a field without the operator's authority, so the policy forbids that
-  write and applies to no other. It never authorizes. It comes before every policy of the resource, so a `bypass` cannot skip it.
-  A resource without `Ash.Policy.Authorizer` has nothing that tells the operator from anybody else, so it takes no such field.
-
-  For a resource with a required field it adds `Samen.OperatorFields.Required` to every create and update.
-  """
+  @moduledoc false
+  # Holds the writes of a resource to what its operator fields declare (`Samen.OperatorFields`).
+  #
+  # For a resource with a field that only the operator writes, this puts ahead of the policies the resource declares:
+  #
+  #     policy Samen.Policy.OperatorFieldRefused do
+  #       forbid_if always()
+  #     end
+  #
+  # The condition is true only for a write that sets such a field without the operator's authority, so the policy forbids that
+  # write and applies to no other. It never authorizes. It comes before every policy of the resource, so a `bypass` cannot skip it.
+  # A resource without `Ash.Policy.Authorizer` has nothing that tells the operator from anybody else, so it takes no such field.
+  #
+  # For a resource with a required field it adds `Samen.OperatorFields.Required` to every create and update.
   use Spark.Dsl.Transformer
 
   alias Samen.OperatorFields

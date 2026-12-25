@@ -1,16 +1,15 @@
 defmodule Samen.Web.Records.RecordsController do
-  @moduledoc """
-  The plain-POST fallback of the record screen (ADR-056 D2): `POST /records`, for a browser without JavaScript.
-
-  It runs the SAME governed create as the LiveView event (`Samen.Web.Records.create/4`). The organisation and the actor come
-  from the server-side gate (`Samen.Web.CurrentOrg`, `Samen.Web.TenantActor`), never from a parameter: a posted `org_id`
-  or `id` is not a form field and is dropped. CSRF is enforced by the host's `:browser` pipeline.
-
-    * no signed-in person on an armed host, or no organisation: redirect to the login path;
-    * no active membership: 403; a lookup that failed: 503 (nothing saved);
-    * a person below `:member`, or the operator plane: 403;
-    * saved: redirect to the screen with `status=saved`; refused values: `status=invalid` (a fixed code the page words; no flash, so the host pipeline needs no `fetch_flash`).
-  """
+  @moduledoc false
+  # The plain-POST fallback of the record screen (ADR-056 D2): `POST /records`, for a browser without JavaScript.
+  #
+  # It runs the SAME governed create as the LiveView event (`Samen.Web.Records.create/4`). The organisation and the actor come
+  # from the server-side gate (`Samen.Web.CurrentOrg`, `Samen.Web.TenantActor`), never from a parameter: a posted `org_id`
+  # or `id` is not a form field and is dropped. CSRF is enforced by the host's `:browser` pipeline.
+  #
+  #   * no signed-in person on an armed host, or no organisation: redirect to the login path;
+  #   * no active membership: 403; a lookup that failed: 503 (nothing saved);
+  #   * a person below `:member`, or the operator plane: 403;
+  #   * saved: redirect to the screen with `status=saved`; refused values: `status=invalid` (a fixed code the page words; no flash, so the host pipeline needs no `fetch_flash`).
   use Phoenix.Controller, formats: [:html]
 
   import Plug.Conn

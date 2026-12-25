@@ -496,14 +496,18 @@ MyApp.Crm.Note: has no policy authorizer, so every caller may do everything — 
 MyApp.Crm.Deal: has an `org_id`, but no tenant policy always narrows :read — ...
 MyApp.Crm.Deal: is served over JSON:API, but its first policy is not the API-key scope check, ...
 config :ungoverned_resources names MyApp.Crm.Old, but it has no problem any more — remove the entry
+MyApp.Crm.Deal: a lower role than member may run :create, :update — put `forbid_unless {Samen.Policy.RoleAtLeast, role: :member}` ...
 ```
 
 **Meaning:** the other steps look at registered Samen resources, so a plain Ash resource, or one outside `:ash_domains`, would pass
 them unseen. An action counts as narrowed when a policy that always applies to it admits nobody but through a tenant check
 (`Samen.Policy.OrgScope`, `OrgIsSelf`, `OwnerOnly`, `RecipientOnly`, and the operator, aggregate and fleet checks). Generic actions are not judged. The checks of
 one policy are alternatives, so `authorize_if OrgScope` next to `authorize_if always()` narrows nothing.
-**Fix:** declare the resource with `use Samen.Resource` (`mix samen.gen.resource` writes one), register it, and start its policies
-with `policy always() do authorize_if Samen.Policy.OrgScope end`. A tenant check of your own counts once you name it:
+With `--role-floors` the step also asks which role an action of your own tables needs: at least a viewer to read, a member to create, change, delete or
+reveal. Without the flag it prints these findings and does not fail on them.
+**Fix:** declare the resource with `use Samen.Resource` (`mix samen.gen.resource` writes one), register it, and give reads and writes a policy
+each: `forbid_unless {Samen.Policy.RoleAtLeast, role: :viewer}` (`:member` for writes), then `authorize_if Samen.Policy.OrgScope`. An action that a lower role
+may run on purpose says why: `samen do open_writes(rate: "<why>") end`, or `open_reads(...)`. A tenant check of your own counts once you name it:
 `config :samen_core, :tenant_policy_checks, [MyApp.Policy.InMyClinic]`. One action that is open on purpose says why in its
 policy, `description "open: <why>"`. A resource that must stay outside takes a written reason:
 `config :samen_core, :ungoverned_resources, %{MyApp.Import.Row => "why"}`; the gate prints it, and fails once it excuses nothing.

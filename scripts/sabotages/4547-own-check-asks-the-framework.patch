@@ -1,0 +1,19 @@
+# SABOTAGE: An app is asked about the roles of a framework table.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_write_rights_test.exs
+# MUST_FAIL: the gate for an app's own resource takes the reason it gives, and names one that is not needed
+diff --git a/samen_core/lib/samen/resource_governance.ex b/samen_core/lib/samen/resource_governance.ex
+index add7113a..9eeb083d 100644
+--- a/samen_core/lib/samen/resource_governance.ex
++++ b/samen_core/lib/samen/resource_governance.ex
+@@ -158,7 +158,7 @@ defmodule Samen.ResourceGovernance do
+ 
+   # The framework's own resources carry their floors by construction, and a table outside every organisation has no role to ask for.
+   defp own?(resource) do
+-    not Samen.Info.framework?(resource) and
++    is_boolean(Samen.Info.framework?(resource)) and
+       Ash.Policy.Authorizer in Ash.Resource.Info.authorizers(resource) and Ash.Resource.Info.attribute(resource, :org_id) != nil
+   end
+ 

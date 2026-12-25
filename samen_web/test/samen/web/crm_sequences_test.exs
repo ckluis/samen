@@ -328,6 +328,64 @@ defmodule Samen.Web.CRMSequencesTest do
     assert html =~ "Contact enrolled"
   end
 
+  defp mark_sequence!(sequence, status), do: sequence |> Ash.Changeset.for_update(:update, %{status: status}, authorize?: false) |> Ash.update!()
+  defp offered(html), do: ~r/<option value="([^"]+)"/ |> Regex.scan(html) |> Enum.map(&List.last/1)
+
+  test "the form offers active sequences only, and a page still open is answered with the sentence of the refusal", %{org_id: org_id} do
+    [active, draft, archived] = for name <- ["Runs", "Being written", "Over"], do: create_sequence(org_id, name)
+    open = enroll_socket(org_id)
+    assert Enum.sort(offered(render_html(SequencesLive, open.assigns))) == Enum.sort([active.id, draft.id, archived.id])
+    mark_sequence!(draft, :draft)
+    mark_sequence!(archived, :archived)
+
+    html = render(org_id, plane: :tenant)
+    assert offered(html) == [active.id]
+    for name <- ["Being written", "Over"], do: assert(html =~ name, "the list below the form still shows it")
+
+    contact = create_contact(org_id)
+
+    for {sequence, sentence} <- [
+          {draft, "This sequence is a draft, so it takes no contacts yet. Set it to active first."},
+          {archived, "This sequence is archived, so it takes no new contacts. Set it to active first."}
+        ] do
+      {:noreply, told} = SequencesLive.handle_event("enroll", %{"sequence_id" => sequence.id, "person_id" => contact.id}, open)
+      assert told.assigns.enroll_notice == {:error, sentence}
+    end
+
+    assert SequencesReads.enrollments(build_mount(:crm, plane: :tenant), tenant_scope(org_id)) == []
+
+    mark_sequence!(active, :archived)
+    html = render(org_id, plane: :tenant)
+    assert html =~ ~s(id="sequences-none-active")
+    refute html =~ ~s(id="enroll-sequence")
+  end
+
+  test "an enrollment of an archived sequence says that it waits for that; one that ended, was answered or asks a person says so", %{org_id: org_id} do
+    sequence = create_sequence(org_id, "Drip")
+    [open, by_person, replied, ended] = for _ <- 1..4, do: enroll!(org_id, sequence, Ash.UUID.generate())
+    by_person |> Ash.Changeset.for_update(:pause, %{}, authorize?: false) |> Ash.update!()
+    replied |> Ash.Changeset.for_update(:pause, %{paused_reason: :replied}, authorize?: false) |> Ash.update!()
+    ended |> Ash.Changeset.for_update(:stop, %{}, authorize?: false) |> Ash.update!()
+    said = fn -> html = render(org_id, plane: :tenant); for(one <- [open, by_person, replied, ended], do: label(html, one)) end
+
+    assert said.() == [["Active"], ["Paused (manual)"], ["Paused (replied)"], ["Stopped"]]
+    mark_sequence!(sequence, :archived)
+    assert said.() == [["Paused (sequence archived)"], ["Paused (sequence archived)"], ["Paused (replied)"], ["Stopped"]]
+  end
+
+  defp label(html, enrollment) do
+    row = enrollment_row(html, enrollment.id)
+    for text <- ["Active", "Paused (manual)", "Paused (replied)", "Paused (sequence archived)", "Stopped"], row =~ text, do: text
+  end
+
+  test "sending again in an archived sequence is refused with a sentence; going on without the email is not", %{org_id: org_id} do
+    enrollment = undecided!(org_id)
+    Samen.Scopes.Outreach.Sequence |> Ash.get!(Repo.reload!(enrollment).sequence_id, authorize?: false) |> mark_sequence!(:archived)
+    assert decide(org_id, enrollment, "send_again").assigns.answer_notice == {:error, "This sequence is archived, so it sends no emails. Set it to active first."}
+    assert %{status: :paused, current_step: 0} = Repo.reload!(enrollment)
+    assert {:ok, _} = decide(org_id, enrollment, "go_on").assigns.answer_notice
+  end
+
   test "a BLANK contact id is an error — nothing is enrolled, nothing is minted", %{org_id: org_id} do
     seq = create_sequence(org_id, "Drip")
 

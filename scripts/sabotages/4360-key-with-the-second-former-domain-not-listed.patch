@@ -1,0 +1,19 @@
+# SABOTAGE: A key whose scope names the second former domain of a suite is not listed
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/scope_api_key_reach_test.exs
+# MUST_FAIL: a key with the name of the second former domain is listed with what it opens still, one that opens nothing too; CONTROL: `all` is not
+diff --git a/samen_core/lib/samen/scope/api_key_reach.ex b/samen_core/lib/samen/scope/api_key_reach.ex
+index a1c31d98a..0852ebe1d 100644
+--- a/samen_core/lib/samen/scope/api_key_reach.ex
++++ b/samen_core/lib/samen/scope/api_key_reach.ex
+@@ -34,7 +34,7 @@ defmodule Samen.Scope.ApiKeyReach do
+ 
+     rows =
+       for keys <- key_resources(domains), key <- live(keys, now), scopes = Enum.map(key.scopes || %{}, &name(&1, published, merged)),
+-          Enum.any?(scopes, &(&1.former != nil or &1.reaches == [])),
++          Enum.any?(scopes, &(&1.reaches == [])),
+           do: %{id: key.id, org_id: key.org_id, plane: key.plane, scopes: Enum.sort_by(scopes, & &1.name)}
+ 
+     Enum.sort_by(rows, &{&1.org_id, &1.id})

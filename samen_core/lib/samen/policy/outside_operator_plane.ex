@@ -1,13 +1,12 @@
 defmodule Samen.Policy.OutsideOperatorPlane do
-  @moduledoc """
-  True for every actor that is not one of the operator plane's own: the condition of the forbid-only policy
-  `Samen.Transformers.SuiteReadRights` puts first on a resource marked `operator_plane: true`.
-
-  The operator plane acts as an operator (`Samen.OperatorPlane.Actor`), as the fleet's administrator
-  (`Samen.Fleet.AdminActor`), as a product that reports its heartbeat (`Samen.Fleet.HeartbeatActor`) or as the reader of totals
-  (`Samen.Aggregate.Actor`). A person of an organization is none of them, whatever the role; an impersonating operator acts as a
-  member of the organization and is none of them either.
-  """
+  @moduledoc false
+  # True for every actor that is not one of the operator plane's own: the condition of the forbid-only policy
+  # `Samen.Transformers.SuiteReadRights` puts first on a resource marked `operator_plane: true`.
+  #
+  # The operator plane acts as an operator (`Samen.OperatorPlane.Actor`), as the fleet's administrator
+  # (`Samen.Fleet.AdminActor`), as a product that reports its heartbeat (`Samen.Fleet.HeartbeatActor`) or as the reader of totals
+  # (`Samen.Aggregate.Actor`). A person of an organization is none of them, whatever the role; an impersonating operator acts as a
+  # member of the organization and is none of them either.
   use Ash.Policy.SimpleCheck
 
   @impl true

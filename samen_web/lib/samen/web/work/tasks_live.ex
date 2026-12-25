@@ -1,21 +1,20 @@
 defmodule Samen.Web.Work.TasksLive do
-  @moduledoc """
-  Framework Work / Task Inbox — the inherited Work domain rendered as real UI,
-  host-agnostic (ADR-009), mirroring `Samen.Web.Support.TicketsLive`'s shape.
-
-  No PII (INV-1) — `title` is freeform authored content, unvaulted, and never
-  resolved through `PiiResolution`. The list reads no field of the operator's own; the form for a new task has their inputs
-  (`Samen.Web.OperatorFields`).
-
-  ## ListLive + sanctioned CRUD
-
-  The inbox rides the A2 kit contract: `use Samen.Web.ListLive` + the BOUNDED
-  `Reads.tasks_page/3` buys sort/filter/keyset-pagination/empty-state as kit
-  defaults. The write side: "New task" opens a `modal/1` hosting an
-  `AshPhoenix.Form`-backed `simple_form/1` create; each row carries a
-  `delete_confirm/1` (=archive, ADR-040 §5.9 — never a hard delete via this
-  surface). Write affordances are offered on the tenant plane only.
-  """
+  @moduledoc false
+  # Framework Work / Task Inbox — the inherited Work domain rendered as real UI,
+  # host-agnostic (ADR-009), mirroring `Samen.Web.Support.TicketsLive`'s shape.
+  #
+  # No PII (INV-1) — `title` is freeform authored content, unvaulted, and never
+  # resolved through `PiiResolution`. The list reads no field of the operator's own; the form for a new task has their inputs
+  # (`Samen.Web.OperatorFields`).
+  #
+  # ## ListLive + sanctioned CRUD
+  #
+  # The inbox rides the A2 kit contract: `use Samen.Web.ListLive` + the BOUNDED
+  # `Reads.tasks_page/3` buys sort/filter/keyset-pagination/empty-state as kit
+  # defaults. The write side: "New task" opens a `modal/1` hosting an
+  # `AshPhoenix.Form`-backed `simple_form/1` create; each row carries a
+  # `delete_confirm/1` (=archive, ADR-040 §5.9 — never a hard delete via this
+  # surface). Write affordances are offered on the tenant plane only.
   use Phoenix.LiveView
 
   import Samen.UI

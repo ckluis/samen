@@ -1,23 +1,22 @@
 defmodule Samen.Scopes.Primitives.SearchIndexPiiChange do
-  @moduledoc """
-  The write-side half of `Samen.Scopes.Primitives.SearchIndexGuard`: an `Ash.Resource.Change` on the
-  `SearchIndex` create AND update that refuses to register a vault-routed field.
-
-  Until this change only the query path (`Samen.Search`) applied the guard, so a row naming a
-  `pii_attribute` could be registered; the query path then skipped it, which limited the exposure but
-  left the registry saying a vaulted column was indexed. Now the registration itself is refused, on every
-  path including `authorize?: false`.
-
-  It refuses, as a changeset error and never a raise:
-
-    * a `resource_name` that is not a loaded Ash resource (the guard cannot read its PII declarations, so
-      it cannot clear the field: fail honest, never "no PII");
-    * a `field_name` that is a `pii_attribute` of that resource, or the storage column of one;
-    * a resource whose PII declarations cannot be introspected.
-
-  Only the fields being written are checked (an update that touches neither `resource_name` nor
-  `field_name` is not re-checked).
-  """
+  @moduledoc false
+  # The write-side half of `Samen.Scopes.Primitives.SearchIndexGuard`: an `Ash.Resource.Change` on the
+  # `SearchIndex` create AND update that refuses to register a vault-routed field.
+  #
+  # Until this change only the query path (`Samen.Search`) applied the guard, so a row naming a
+  # `pii_attribute` could be registered; the query path then skipped it, which limited the exposure but
+  # left the registry saying a vaulted column was indexed. Now the registration itself is refused, on every
+  # path including `authorize?: false`.
+  #
+  # It refuses, as a changeset error and never a raise:
+  #
+  #   * a `resource_name` that is not a loaded Ash resource (the guard cannot read its PII declarations, so
+  #     it cannot clear the field: fail honest, never "no PII");
+  #   * a `field_name` that is a `pii_attribute` of that resource, or the storage column of one;
+  #   * a resource whose PII declarations cannot be introspected.
+  #
+  # Only the fields being written are checked (an update that touches neither `resource_name` nor
+  # `field_name` is not re-checked).
   use Ash.Resource.Change
 
   alias Samen.Scopes.Primitives.SearchIndexGuard

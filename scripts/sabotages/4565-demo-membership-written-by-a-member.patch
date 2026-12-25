@@ -1,0 +1,18 @@
+# SABOTAGE: A membership of demo is written by a member.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/host_roles_test.exs
+# MUST_FAIL: organizations and memberships are written by an admin; CONTROL: a member reads them
+diff --git a/demo/lib/demo/crm.ex b/demo/lib/demo/crm.ex
+index 87bfce74..b1741589 100644
+--- a/demo/lib/demo/crm.ex
++++ b/demo/lib/demo/crm.ex
+@@ -203,7 +203,6 @@ defmodule Demo.Crm.Membership do
+     end
+ 
+     policy action_type([:create, :update, :destroy]) do
+-      forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
+       authorize_if(Samen.Policy.OrgScope)
+     end
+   end

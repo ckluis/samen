@@ -14,8 +14,8 @@ defmodule Driftwood.Aggregate.Rebuild do
   destination tables have no `pii_` columns (the C7 verifier + `mix
   samen.verify.no_pii_columns` enforce this).
 
-  In production this would be an AshOban rollup worker; here it is a plain function
-  the operator dashboard test / dogfood drives — mirroring `Demo.Aggregate.Rebuild`.
+  `Driftwood.Jobs.AggregateWorker` runs it every ten minutes; the operator dashboard
+  test and the dogfood call it directly.
   """
 
   @doc """

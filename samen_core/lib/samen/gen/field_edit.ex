@@ -85,7 +85,7 @@ defmodule Samen.Gen.FieldEdit do
         "  run({Samen.Reveal.GrantProbe, label: :#{f.name}})",
         "end"
       ])
-      |> before_end!("policies do", ["", "policy action(:reveal_#{abbrev}) do", "  authorize_if(actor_present())", "end"])
+      |> before_end!("policies do", ["", "policy action(:reveal_#{abbrev}) do", "  forbid_unless({Samen.Policy.RoleAtLeast, role: :member})", "  authorize_if(actor_present())", "end"])
     end
   end
 

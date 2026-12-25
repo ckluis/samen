@@ -1,10 +1,9 @@
 defmodule Samen.Web.Work.ProjectsLive do
-  @moduledoc """
-  Framework Work / Projects — the container-noun list, host-agnostic (ADR-009).
-  No PII (INV-1). A plain bounded list (not `ListLive` — Projects is a smaller,
-  Tier-0-shaped surface, same posture as `Samen.Web.Support.Live`'s Sla/Macro
-  config rows) + sanctioned create/archive.
-  """
+  @moduledoc false
+  # Framework Work / Projects — the container-noun list, host-agnostic (ADR-009).
+  # No PII (INV-1). A plain bounded list (not `ListLive` — Projects is a smaller,
+  # Tier-0-shaped surface, same posture as `Samen.Web.Support.Live`'s Sla/Macro
+  # config rows) + sanctioned create/archive.
   use Phoenix.LiveView
 
   import Samen.UI

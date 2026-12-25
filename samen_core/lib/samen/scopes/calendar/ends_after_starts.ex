@@ -1,13 +1,12 @@
 defmodule Samen.Scopes.Calendar.EndsAfterStarts do
-  @moduledoc """
-  Write-time validation for `Event`: `ends_at` may not precede `starts_at` (equal instants and no end at
-  all are allowed). Runs on create and update.
-
-  An update that changes only one of the two is compared against the STORED other (the record in hand).
-  When that stored value is not loaded the check cannot run, and the write is refused rather than passed:
-  an unreadable comparison is an error, never a pass. An update that touches neither instant is not
-  re-checked (a row stored out of order can still have its title edited).
-  """
+  @moduledoc false
+  # Write-time validation for `Event`: `ends_at` may not precede `starts_at` (equal instants and no end at
+  # all are allowed). Runs on create and update.
+  #
+  # An update that changes only one of the two is compared against the STORED other (the record in hand).
+  # When that stored value is not loaded the check cannot run, and the write is refused rather than passed:
+  # an unreadable comparison is an error, never a pass. An update that touches neither instant is not
+  # re-checked (a row stored out of order can still have its title edited).
   use Ash.Resource.Validation
 
   @impl true

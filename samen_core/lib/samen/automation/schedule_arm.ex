@@ -1,16 +1,15 @@
 defmodule Samen.Automation.ScheduleArm do
-  @moduledoc """
-  Gives a saved schedule its next fire time (ADR-039 §4.1). The scan finds a workflow by `next_fire_at`, so a schedule
-  without one would never run.
-
-  On a create or update of a workflow whose trigger is a schedule, the time is computed from `schedule_cron`:
-
-    * when it has none, or the cron expression or the trigger changed;
-    * when the workflow becomes active and its stored time has passed: a pause skips what fell due during it.
-
-  A caller that sets `next_fire_at` itself is left alone. A new or changed expression that cannot be read is refused, as is
-  an active schedule without one: neither has a next time. On the operator's `:drop_held` the time always moves on.
-  """
+  @moduledoc false
+  # Gives a saved schedule its next fire time (ADR-039 §4.1). The scan finds a workflow by `next_fire_at`, so a schedule
+  # without one would never run.
+  #
+  # On a create or update of a workflow whose trigger is a schedule, the time is computed from `schedule_cron`:
+  #
+  #   * when it has none, or the cron expression or the trigger changed;
+  #   * when the workflow becomes active and its stored time has passed: a pause skips what fell due during it.
+  #
+  # A caller that sets `next_fire_at` itself is left alone. A new or changed expression that cannot be read is refused, as is
+  # an active schedule without one: neither has a next time. On the operator's `:drop_held` the time always moves on.
   use Ash.Resource.Change
 
   @impl true

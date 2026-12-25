@@ -1,12 +1,11 @@
 defmodule Samen.Web.Settings.PasswordController do
-  @moduledoc """
-  `POST <settings>/security/password` (`samen_settings_routes` with `spine_sessions: true`): the one write of
-  `Samen.Web.Settings.PasswordLive`, with and without JavaScript. The passwords ride the body of a plain form; the
-  host's `:browser` pipeline checks the CSRF token.
-
-  The credential and the session are the caller's own signed-in session's (`Samen.Web.Auth.Reauth.principal/2`), never a
-  posted field. The answer is a redirect with a fixed `status` code that the page words. The operator plane gets 403.
-  """
+  @moduledoc false
+  # `POST <settings>/security/password` (`samen_settings_routes` with `spine_sessions: true`): the one write of
+  # `Samen.Web.Settings.PasswordLive`, with and without JavaScript. The passwords ride the body of a plain form; the
+  # host's `:browser` pipeline checks the CSRF token.
+  #
+  # The credential and the session are the caller's own signed-in session's (`Samen.Web.Auth.Reauth.principal/2`), never a
+  # posted field. The answer is a redirect with a fixed `status` code that the page words. The operator plane gets 403.
   use Phoenix.Controller, formats: []
 
   import Plug.Conn

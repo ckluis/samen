@@ -1,0 +1,19 @@
+# SABOTAGE: the parsed line is kept whatever the line is now
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/suites_test.exs
+# MUST_FAIL: switches off by id, by domain and by resource; what belongs to no suite stays on
+diff --git a/samen_core/lib/samen/suites.ex b/samen_core/lib/samen/suites.ex
+index 8e98354e0..1d7bce5e2 100644
+--- a/samen_core/lib/samen/suites.ex
++++ b/samen_core/lib/samen/suites.ex
+@@ -148,7 +148,7 @@ defmodule Samen.Suites do
+   # kept under the value it was read from, so another value is read anew
+   defp read(config) do
+     case :persistent_term.get(__MODULE__, nil) do
+-      {^config, off} ->
++      {_config, off} ->
+         off
+ 
+       _ ->

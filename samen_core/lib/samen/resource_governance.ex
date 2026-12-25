@@ -1,51 +1,68 @@
 defmodule Samen.ResourceGovernance do
-  @moduledoc """
-  What every Ash resource of an app must carry so that the framework's guarantees reach it (`mix samen.verify.resources`).
-
-  A plain `use Ash.Resource`, or a resource without policies, compiles and works, and every other gate step looks at what is
-  registered and extended, so it would not see one. For each resource module of the app, `problems/2` checks that it:
-
-    1. is registered in a domain of `:ash_domains` (an unregistered one is invisible to the other steps), or is the app's
-       approvals table, which `config :samen_core, Samen.Approvals, approval_resource:` names;
-    2. is declared with `use Samen.Resource` (`Samen.Extension`: prefixed columns, `org_id`, catalog, vault routing);
-    3. has the policy authorizer and at least one policy;
-    4. when it has an `org_id`, narrows EVERY read, create, update and destroy by a known tenant policy (below);
-    5. when it declares a JSON:API type, starts its policies with the API-key scope check
-       (`Samen.ApiKeyScopeGuard.guarded?/1`).
-
-  ## What counts as narrowed
-
-  An action is narrowed when a policy that always applies to it (its condition names only actions or action types, or is
-  `always()`) admits nobody but through a tenant check: `Samen.Policy.OrgScope`, `OrgIsSelf`, `OwnerOnly`, `RecipientOnly`,
-  `AggregateActorOnly`, `FilesUnderActorOrg`, `OperatorAccountTarget`, `OperatorAdminOnly`, `FleetAdminOnly`,
-  `FleetIngressOnly` or `FleetOwnAppOnly`. A policy that admits nobody counts too, and so does one that admits only the
-  job runner (`AshOban.Checks.AshObanInteraction`), which no request can be. `authorize_if OrgScope` followed by `authorize_if always()` in ONE policy does not: checks of a policy are
-  alternatives. An unconditional `bypass` that admits everybody opens the action again. An app's own check module is
-  accepted when the app names it in `config :samen_core, :tenant_policy_checks, [MyApp.Policy.InMyClinic]`.
-
-  Not judged: a `bypass` under a condition on the actor, what a check module does inside, and generic actions
-  (`action :name`): they load no rows of the resource by themselves, and the read-scope check judges the calls in their code.
-
-  ## Actions that are open on purpose
-
-  A policy that lets everybody through says why, where it stands, in a `description` that starts with `open:`:
-
-      bypass action(:read_public) do
-        description "open: the public help pages have no actor; the action itself returns published posts only"
-        authorize_if always()
-      end
-
-  The gate prints each one. An `open:` policy that opens nothing fails.
-
-  ## Exceptions
-
-      config :samen_core, :ungoverned_resources, %{MyApp.Import.Row => "staging table, read by one job, no HTTP surface"}
-
-  The gate prints each exception with its reason. One without a reason, for a module that is no resource of the app, or for
-  a resource with no problem left, fails.
-  """
+  @moduledoc false
+  # What every Ash resource of an app must carry so that the framework's guarantees reach it (`mix samen.verify.resources`).
+  #
+  # A plain `use Ash.Resource`, or a resource without policies, compiles and works, and every other gate step looks at what is
+  # registered and extended, so it would not see one. For each resource module of the app, `problems/2` checks that it:
+  #
+  #   1. is registered in a domain of `:ash_domains` (an unregistered one is invisible to the other steps), or is the app's
+  #      approvals table, which `config :samen_core, Samen.Approvals, approval_resource:` names;
+  #   2. is declared with `use Samen.Resource` (`Samen.Extension`: prefixed columns, `org_id`, catalog, vault routing);
+  #   3. has the policy authorizer and at least one policy;
+  #   4. when it has an `org_id`, narrows EVERY read, create, update and destroy by a known tenant policy (below);
+  #   5. when it declares a JSON:API type, starts its policies with the API-key scope check
+  #      (`Samen.ApiKeyScopeGuard.guarded?/1`).
+  #
+  # ## What counts as narrowed
+  #
+  # An action is narrowed when a policy that always applies to it (its condition names only actions or action types, or is
+  # `always()`) admits nobody but through a tenant check: `Samen.Policy.OrgScope`, `OrgIsSelf`, `OwnerOnly`, `RecipientOnly`,
+  # `AggregateActorOnly`, `FilesUnderActorOrg`, `OperatorAccountTarget`, `OperatorAdminOnly`, `FleetAdminOnly`,
+  # `FleetIngressOnly` or `FleetOwnAppOnly`. A policy that admits nobody counts too, and so does one that admits only the
+  # job runner (`AshOban.Checks.AshObanInteraction`), which no request can be. `authorize_if OrgScope` followed by `authorize_if always()` in ONE policy does not: checks of a policy are
+  # alternatives. An unconditional `bypass` that admits everybody opens the action again. An app's own check module is
+  # accepted when the app names it in `config :samen_core, :tenant_policy_checks, [MyApp.Policy.InMyClinic]`.
+  #
+  # Not judged: a `bypass` under a condition on the actor, what a check module does inside, and generic actions
+  # (`action :name`): they load no rows of the resource by themselves, and the read-scope check judges the calls in their code.
+  #
+  # ## Which role an action needs
+  #
+  # `role_problems/1` asks a second question of each resource with an `org_id` that the app declares itself: is there an action
+  # that needs no role, or too low a one? As for the framework's own resources (`Samen.Transformers.SuiteReadRights`,
+  # `SuiteWriteRights`), a read needs at least the viewer role, a create, update or destroy the member role, and an action that
+  # reveals a protected field the member role. The answer comes from `Samen.Policy.Rights`: a check module of the app's own is no role, so
+  # an action it guards alone is named too. An action that is open to a lower role on purpose says so on the resource, with the reason:
+  #
+  #     samen do
+  #       open_writes(mark_read: "a person marks their own row read")
+  #       open_reads(read_public: "the public pages have no actor")
+  #     end
+  #
+  # `mix samen.verify.resources` prints these problems, and fails on them with `--role-floors`.
+  #
+  # ## Actions that are open on purpose
+  #
+  # A policy that lets everybody through says why, where it stands, in a `description` that starts with `open:`:
+  #
+  #     bypass action(:read_public) do
+  #       description "open: the public help pages have no actor; the action itself returns published posts only"
+  #       authorize_if always()
+  #     end
+  #
+  # The gate prints each one. An `open:` policy that opens nothing fails.
+  #
+  # ## Exceptions
+  #
+  #     config :samen_core, :ungoverned_resources, %{MyApp.Import.Row => "staging table, read by one job, no HTTP surface"}
+  #
+  # The gate prints each exception with its reason. One without a reason, for a module that is no resource of the app, or for
+  # a resource with no problem left, fails.
 
   alias Ash.Policy.Check.{Action, ActionType, Static}
+  alias Samen.Policy.Rights
+
+  @writes [:create, :update, :destroy]
 
   @tenant_checks [
     Samen.Policy.OrgScope,
@@ -116,6 +133,43 @@ defmodule Samen.ResourceGovernance do
     ])
     |> Enum.reject(&is_nil/1)
   end
+
+  @doc "The actions of `resource` that need no role, or a lower one than the framework's own resources ask for, each with its fix."
+  @spec role_problems(module()) :: [String.t()]
+  def role_problems(resource) do
+    if own?(resource) do
+      excused = open_policies(resource) |> Enum.flat_map(&elem(&1, 1))
+      reads = Samen.Info.open_reads(resource)
+      writes = Samen.Info.open_writes(resource)
+      too_low = for {name, type, floor} <- Rights.table(resource), name not in excused, needs = needed(resource, name, type), below?(floor, needs), do: {name, type, needs}
+
+      for({name, type, needs} <- too_low, not reason?(if(type in @writes, do: writes[name], else: reads[name])), do: {needs, name})
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+      |> Enum.map(fn {needs, names} ->
+        "a lower role than #{needs} may run #{Enum.map_join(names, ", ", &inspect/1)} — put `forbid_unless {Samen.Policy.RoleAtLeast, role: #{inspect(needs)}}` " <>
+          "first in the policy, or say why it is open: `samen do #{if needs == :member, do: "open_writes", else: "open_reads"}(#{hd(names)}: \"<why>\") end`"
+      end)
+      |> Kernel.++(for {name, _} <- reads ++ writes, name not in Enum.map(too_low, &elem(&1, 0)), do: "`open_reads` or `open_writes` names #{inspect(name)}, which is open to no lower role — remove it")
+    else
+      []
+    end
+  end
+
+  # The framework's own resources carry their floors by construction, and a table outside every organisation has no role to ask for.
+  defp own?(resource) do
+    not Samen.Info.framework?(resource) and
+      Ash.Policy.Authorizer in Ash.Resource.Info.authorizers(resource) and Ash.Resource.Info.attribute(resource, :org_id) != nil
+  end
+
+  defp needed(_resource, _name, :read), do: :viewer
+  defp needed(_resource, _name, type) when type in @writes, do: :member
+  defp needed(resource, name, :action), do: if(Samen.Pii.Info.reveal_action?(resource, name), do: :member)
+
+  # `:nobody` is stricter than every role, `:any` lower than every role
+  defp below?(_floor, nil), do: false
+  defp below?(:nobody, _needs), do: false
+  defp below?(:any, _needs), do: true
+  defp below?(floor, needs), do: not Samen.Scope.Role.at_least?(floor, needs)
 
   # The approvals engine finds its table through its own config; the table's domain stays out of `:ash_domains` on purpose.
   defp approvals_table, do: Keyword.get(Application.get_env(:samen_core, Samen.Approvals, []), :approval_resource)

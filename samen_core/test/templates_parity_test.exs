@@ -341,7 +341,7 @@ defmodule Samen.Gen.TemplatesParityTest do
       assert ci =~ ~r/^mix samen\.verify\.read_scope --max-sanctioned-writes #{writes} --max-sanctioned-raw #{raw}$/m,
              "#{set}/ci.sh must judge writes and raw repo calls at the measured #{writes} and #{raw}"
 
-      assert ci =~ ~r/^mix samen\.verify\.resources$/m, "#{set}/ci.sh must run samen.verify.resources"
+      assert ci =~ ~r/^mix samen\.verify\.resources --role-floors$/m, "#{set}/ci.sh must run samen.verify.resources"
       assert ci =~ ~r/^mix samen\.verify\.adapters$/m, "#{set}/ci.sh must run samen.verify.adapters"
       web? = Enum.any?(files, fn {path, _} -> String.ends_with?(path, "_web/router.ex") end)
       assert (ci =~ ~r/^mix samen\.verify\.routes$/m) == web?, "#{set}/ci.sh must run samen.verify.routes exactly when it has a router"

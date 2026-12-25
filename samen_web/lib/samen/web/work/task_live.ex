@@ -1,18 +1,17 @@
 defmodule Samen.Web.Work.TaskLive do
-  @moduledoc """
-  Framework Work / Task Detail — task metadata + its direct Subtask children,
-  host-agnostic (ADR-009), mirroring `Samen.Web.Support.TicketLive`'s shape but
-  simpler (no PII, no conversation thread).
-
-  A task has no protected field of its own. "More fields" shows the fields the operator of the app added (`Samen.Web.OperatorFields`),
-  resolved on the acting plane by the read.
-
-  ## A3 write side — status only (the sanctioned "task status" write)
-
-  The status select's submitted value is matched against the BOUNDED enum in
-  `Reads.update_task_status/4` (client input never mints an atom; garbage is
-  refused). Write affordances are offered on the tenant plane only.
-  """
+  @moduledoc false
+  # Framework Work / Task Detail — task metadata + its direct Subtask children,
+  # host-agnostic (ADR-009), mirroring `Samen.Web.Support.TicketLive`'s shape but
+  # simpler (no PII, no conversation thread).
+  #
+  # A task has no protected field of its own. "More fields" shows the fields the operator of the app added (`Samen.Web.OperatorFields`),
+  # resolved on the acting plane by the read.
+  #
+  # ## A3 write side — status only (the sanctioned "task status" write)
+  #
+  # The status select's submitted value is matched against the BOUNDED enum in
+  # `Reads.update_task_status/4` (client input never mints an atom; garbage is
+  # refused). Write affordances are offered on the tenant plane only.
   use Phoenix.LiveView
 
   import Samen.UI

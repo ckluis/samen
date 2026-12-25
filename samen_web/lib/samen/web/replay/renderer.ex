@@ -1,31 +1,30 @@
 defmodule Samen.Web.Replay.Renderer do
-  @moduledoc """
-  Renders ONE replay frame to an inert, self-contained HTML document (ADR-052 §2.3 rule 3).
-
-  The player never mounts the recorded LiveView and never runs a handler: it calls the
-  recorded view's CURRENT `render/1` on the rebuilt, viewer-resolved assigns
-  (`Samen.Replay.Resolver`), turns the result into a string server-side, and the player shows
-  that string in `<iframe srcdoc sandbox="">` — no scripts, no forms, no same-origin, no
-  LiveSocket. Nothing can be re-driven:
-
-    * the string is built here, in the player's process, with `Phoenix.HTML.Safe` — no socket,
-      no `handle_event`, no `handle_info`, no `mount`;
-    * every `phx-*` binding attribute and every inline `on*` handler is stripped, and every
-      `<script>` element removed, before the document is assembled;
-    * the document carries a Content-Security-Policy that forbids scripts, connections,
-      frames and form submission (`default-src 'none'`), and the player's iframe is
-      `sandbox=""` (no `allow-scripts`) — two independent locks over the same door;
-    * the template runs in a throwaway process with a capped heap and a deadline
-      (`budget/0`): stored rows are untrusted, and no row can make a render unbounded.
-
-  A template that raises (a placeholder where it expected a struct, a renamed assign, code
-  that changed since the recording) returns `{:error, :render_failed}`; the player shows a
-  placeholder for that frame and carries on. The exception is never rendered or logged with
-  its message (a message can carry a value).
-
-  `view_mount/4` finds the `Samen.Web.Mount` the recorded view is routed with in the HOST
-  router (the recorder drops the mount — it is not data), rebuilt on the VIEWER's plane.
-  """
+  @moduledoc false
+  # Renders ONE replay frame to an inert, self-contained HTML document (ADR-052 §2.3 rule 3).
+  #
+  # The player never mounts the recorded LiveView and never runs a handler: it calls the
+  # recorded view's CURRENT `render/1` on the rebuilt, viewer-resolved assigns
+  # (`Samen.Replay.Resolver`), turns the result into a string server-side, and the player shows
+  # that string in `<iframe srcdoc sandbox="">` — no scripts, no forms, no same-origin, no
+  # LiveSocket. Nothing can be re-driven:
+  #
+  #   * the string is built here, in the player's process, with `Phoenix.HTML.Safe` — no socket,
+  #     no `handle_event`, no `handle_info`, no `mount`;
+  #   * every `phx-*` binding attribute and every inline `on*` handler is stripped, and every
+  #     `<script>` element removed, before the document is assembled;
+  #   * the document carries a Content-Security-Policy that forbids scripts, connections,
+  #     frames and form submission (`default-src 'none'`), and the player's iframe is
+  #     `sandbox=""` (no `allow-scripts`) — two independent locks over the same door;
+  #   * the template runs in a throwaway process with a capped heap and a deadline
+  #     (`budget/0`): stored rows are untrusted, and no row can make a render unbounded.
+  #
+  # A template that raises (a placeholder where it expected a struct, a renamed assign, code
+  # that changed since the recording) returns `{:error, :render_failed}`; the player shows a
+  # placeholder for that frame and carries on. The exception is never rendered or logged with
+  # its message (a message can carry a value).
+  #
+  # `view_mount/4` finds the `Samen.Web.Mount` the recorded view is routed with in the HOST
+  # router (the recorder drops the mount — it is not data), rebuilt on the VIEWER's plane.
 
   alias Samen.Web.Mount
 

@@ -393,18 +393,20 @@ defmodule Samen.Suite.Names do
   @doc """
   The resource `name` of the scope beside `namespace`, or `nil` when the app has none: the tasks that belong to a CRM page. `scopes`
   are the names an app may have given that scope, the framework's first (`["Work", "WorkScope"]`). It is the app's own module, or
-  the suite's resource when the app moved the scope, or listed the suite from the start.
+  the suite's resource when the app moved the scope, or listed the suite from the start. A suite that is switched off (`Samen.Suites`)
+  is not there for its neighbours, those of the operator organisation too: the page has no such section.
   """
   @spec sibling(module(), [String.t()], String.t()) :: module() | nil
   def sibling(namespace, scopes, name) when is_atom(namespace) and is_binary(name) do
     own = for root <- roots(namespace), scope <- scopes, do: current(Module.concat(root ++ [scope, name]))
 
-    Enum.find(own, &resource?/1) ||
+    Enum.find(own, &in_use?/1) ||
       Enum.find_value(scopes, fn scope ->
-        with {:ok, module} <- resolve_key(scope, name), true <- resource?(module), do: module, else: (_ -> nil)
+        with {:ok, module} <- resolve_key(scope, name), true <- in_use?(module), do: module, else: (_ -> nil)
       end)
   end
 
+  defp in_use?(module), do: resource?(module) and Samen.Suites.on?(module)
   defp suite?(module), do: Code.ensure_loaded?(module) and function_exported?(module, :__samen_suite__, 0)
   defp resource?(module), do: Code.ensure_loaded?(module) and Spark.Dsl.is?(module, Ash.Resource)
 

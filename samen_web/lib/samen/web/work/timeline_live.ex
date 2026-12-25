@@ -1,44 +1,43 @@
 defmodule Samen.Web.Work.TimelineLive do
-  @moduledoc """
-  Framework Work / Timeline page — Tasks positioned as horizontal BARS on a Gantt by their
-  `:inserted_at`..`:due_at` range, grouped into STATUS lanes. The G3 TIMELINE view and the FIRST
-  client of the generic `Samen.Web.Reads.timeline_window!/3` (T53/WS-G) rendered through
-  `Samen.UI.gantt/1` — the horizontal counterpart of the CRM calendar (`Samen.Web.CRM.CalendarLive`).
-
-  ## Framework-first (T53)
-
-  This LiveView is THIN wiring over two framework primitives — it re-implements neither the
-  window/overlap read nor the bar layout:
-
-    * READ — `Samen.Web.Work.Reads.tasks_timeline/4` builds a lane-keyed `%Samen.Web.Board{}` via
-      `timeline_window!/3`: Tasks WINDOWED to the displayed range (a DB-level start..end OVERLAP
-      filter) and grouped by `:status` into ORDERED, per-lane-BOUNDED lanes, org-scoped by
-      construction (unconditional OrgScope, inherited from `group_by!/3` — the T50 boundary).
-    * RENDER — `Samen.UI.gantt/1` lays that `%Board{}` out as horizontal lanes with server-computed
-      bar positions; this module supplies only the Work-specific `:bar` (task title/priority/due)
-      and computes the window + prev/next navigation params. Any other domain reuses `gantt/1` with
-      its own bar slot at ≈0 LOC.
-
-  ## NULL due date (open-ended bar)
-
-  A Task with no `:due_at` renders as a POINT marker at its `:inserted_at` — never an infinite bar
-  (handled by `timeline_window!/3` treating a NULL end as a point).
-
-  ## No-JS navigation floor (ADR-042/T113)
-
-  Window navigation is `?from=YYYY-MM-DD` on this same route: prev/next render as real `<a href>`
-  links, so a JS-off client shifts the window by ordinary GET (`handle_params/3` re-reads it). The
-  lanes, every bar (with its computed position), the axis ticks, and each per-lane count are all
-  server-rendered — the Gantt is not JS-only. A hostile/garbage `?from=` is parsed fail-safe to
-  today, never a crash.
-
-  ## Masking
-
-  Tasks are NON-PII (no vault field on a bar) and the axis fields `:inserted_at`/`:due_at` are
-  non-vaulted (`timeline_window!/3` would REFUSE a vaulted axis via
-  `Samen.Web.Reads.MaskedGroupKeyError`), so no bar field masks and no per-plane masking proof is
-  required for this surface. Reads still ride Ash/OrgScope.
-  """
+  @moduledoc false
+  # Framework Work / Timeline page — Tasks positioned as horizontal BARS on a Gantt by their
+  # `:inserted_at`..`:due_at` range, grouped into STATUS lanes. The G3 TIMELINE view and the FIRST
+  # client of the generic `Samen.Web.Reads.timeline_window!/3` (T53/WS-G) rendered through
+  # `Samen.UI.gantt/1` — the horizontal counterpart of the CRM calendar (`Samen.Web.CRM.CalendarLive`).
+  #
+  # ## Framework-first (T53)
+  #
+  # This LiveView is THIN wiring over two framework primitives — it re-implements neither the
+  # window/overlap read nor the bar layout:
+  #
+  #   * READ — `Samen.Web.Work.Reads.tasks_timeline/4` builds a lane-keyed `%Samen.Web.Board{}` via
+  #     `timeline_window!/3`: Tasks WINDOWED to the displayed range (a DB-level start..end OVERLAP
+  #     filter) and grouped by `:status` into ORDERED, per-lane-BOUNDED lanes, org-scoped by
+  #     construction (unconditional OrgScope, inherited from `group_by!/3` — the T50 boundary).
+  #   * RENDER — `Samen.UI.gantt/1` lays that `%Board{}` out as horizontal lanes with server-computed
+  #     bar positions; this module supplies only the Work-specific `:bar` (task title/priority/due)
+  #     and computes the window + prev/next navigation params. Any other domain reuses `gantt/1` with
+  #     its own bar slot at ≈0 LOC.
+  #
+  # ## NULL due date (open-ended bar)
+  #
+  # A Task with no `:due_at` renders as a POINT marker at its `:inserted_at` — never an infinite bar
+  # (handled by `timeline_window!/3` treating a NULL end as a point).
+  #
+  # ## No-JS navigation floor (ADR-042/T113)
+  #
+  # Window navigation is `?from=YYYY-MM-DD` on this same route: prev/next render as real `<a href>`
+  # links, so a JS-off client shifts the window by ordinary GET (`handle_params/3` re-reads it). The
+  # lanes, every bar (with its computed position), the axis ticks, and each per-lane count are all
+  # server-rendered — the Gantt is not JS-only. A hostile/garbage `?from=` is parsed fail-safe to
+  # today, never a crash.
+  #
+  # ## Masking
+  #
+  # Tasks are NON-PII (no vault field on a bar) and the axis fields `:inserted_at`/`:due_at` are
+  # non-vaulted (`timeline_window!/3` would REFUSE a vaulted axis via
+  # `Samen.Web.Reads.MaskedGroupKeyError`), so no bar field masks and no per-plane masking proof is
+  # required for this surface. Reads still ride Ash/OrgScope.
   use Phoenix.LiveView
 
   import Samen.UI

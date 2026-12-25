@@ -1,31 +1,31 @@
 defmodule Samen.Web.Chat.ThreadLive do
-  @moduledoc """
-  Framework Chat / room (ADR-012 §6.2) — the realtime conversation view. The SAME LiveView
-  renders the tenant plane (own data, clear) and the operator-desk plane (impersonation over a
-  tenant org, masked) — the two-plane thesis, extended to chat.
-
-  ## The realtime + masking flow (masking BY CONSTRUCTION)
-
-    * `mount/3` (connected): `subscribe` to the thread topic, `Presence.track` self (party +
-      handle — non-PII), load messages (PII-resolved for THIS viewer) + participants
-      (identity-resolved per the 3-state model) + pre-resolve each message's refs into unfurl
-      cards (per viewer).
-    * `handle_event "send"`: parse refs on the PLAINTEXT → persist via Ash (vault + org-scope) →
-      broadcast an ID-ONLY envelope. The sender appends optimistically (its own scope).
-    * `handle_info {:chat_message, envelope}`: re-read the message for THIS viewer's scope →
-      resolve its refs into per-viewer cards → append. A tenant subscriber gets the clear body;
-      an operator subscriber gets `••••` — from the SAME broadcast, because the envelope carries
-      the id, never the body (§3.2, red path 3).
-
-  Every rendered PII value is the resolver's ALREADY-RESOLVED field; this LiveView has NO
-  unmasking branch and NEVER calls the vault.
-  """
+  @moduledoc false
+  # Framework Chat / room (ADR-012 §6.2) — the realtime conversation view. The SAME LiveView
+  # renders the tenant plane (own data, clear) and the operator-desk plane (impersonation over a
+  # tenant org, masked) — the two-plane thesis, extended to chat.
+  #
+  # ## The realtime + masking flow (masking BY CONSTRUCTION)
+  #
+  #   * `mount/3` (connected): `subscribe` to the thread topic, `Presence.track` self (party +
+  #     handle — non-PII), load messages (PII-resolved for THIS viewer) + participants
+  #     (identity-resolved per the 3-state model) + pre-resolve each message's refs into unfurl
+  #     cards (per viewer).
+  #   * `handle_event "send"`: parse refs on the PLAINTEXT → persist via Ash (vault + org-scope) →
+  #     broadcast an ID-ONLY envelope. The sender appends optimistically (its own scope).
+  #   * `handle_info {:chat_message, envelope}`: re-read the message for THIS viewer's scope →
+  #     resolve its refs into per-viewer cards → append. A tenant subscriber gets the clear body;
+  #     an operator subscriber gets `••••` — from the SAME broadcast, because the envelope carries
+  #     the id, never the body (§3.2, red path 3).
+  #
+  # Every rendered PII value is the resolver's ALREADY-RESOLVED field; this LiveView has NO
+  # unmasking branch and NEVER calls the vault.
   use Phoenix.LiveView
 
   import Samen.UI
   import Samen.Web.Chat.Components
   import Samen.Web.CRM.Live, only: [assign_mount: 2]
 
+  alias Samen.Scopes.Chat.OpenThread
   alias Samen.Web.Chat
   alias Samen.Web.Chat.{Identity, PubSub, Reads}
   alias Samen.Web.CurrentOrg
@@ -234,7 +234,7 @@ defmodule Samen.Web.Chat.ThreadLive do
   # ---------------------------------------------------------------------------
   # The kit error state's "Try again" (a failed thread / messages / participants read).
   @impl true
-  TenantActor.refuse_events(["send"])
+  TenantActor.refuse_events(["send", "close_conversation", "reopen_conversation"])
 
   def handle_event("retry_load", _params, socket),
     do: {:noreply, load(socket, socket.assigns.org_id, socket.assigns.thread_id)}
@@ -291,11 +291,18 @@ defmodule Samen.Web.Chat.ThreadLive do
       # The operator plane can never write a chat body: `Samen.Pii.WriteGuard` (MC-1 / L1) refuses it at
       # the vault write chokepoint as an `Invalid` changeset error. That is a structural fact about the
       # plane, so any `Invalid` post on the operator plane is a denial — decided by plane, not by text.
-      {:error, %Ash.Error.Invalid{}} ->
+      {:error, %Ash.Error.Invalid{} = error} ->
         copy =
-          if operator_plane?(socket.assigns.samen_mount),
-            do: "Operator sessions can't post chat messages (the conversation is masked to you), so your message wasn't sent.",
-            else: "Your message wasn't sent. Nothing was posted — check it and try again."
+          cond do
+            operator_plane?(socket.assigns.samen_mount) ->
+              "Operator sessions can't post chat messages (the conversation is masked to you), so your message wasn't sent."
+
+            OpenThread.refused?(error) ->
+              OpenThread.message()
+
+            true ->
+              "Your message wasn't sent. Nothing was posted — check it and try again."
+          end
 
         {:noreply, put_flash(socket, :error, copy)}
 
@@ -305,6 +312,10 @@ defmodule Samen.Web.Chat.ThreadLive do
   end
 
   def handle_event("send", _params, socket), do: {:noreply, socket}
+
+  # Closing and reopening are the tenant's: `can_write` is false on the operator plane, whose session reads.
+  def handle_event("close_conversation", _params, socket), do: {:noreply, set_status(socket, :closed)}
+  def handle_event("reopen_conversation", _params, socket), do: {:noreply, set_status(socket, :open)}
 
   # T153 — the open-session-with-reason affordance the OPERATOR denied state renders.
   def handle_event("open_session", %{"reason" => reason}, socket) do
@@ -320,6 +331,27 @@ defmodule Samen.Web.Chat.ThreadLive do
       end
     else
       {:noreply, load(socket, org_id, socket.assigns[:thread_id])}
+    end
+  end
+
+  defp set_status(socket, status) do
+    %{samen_mount: mount, acting_scope: scope, thread_id: thread_id} = socket.assigns
+    what = if status == :closed, do: "close this conversation", else: "reopen this conversation"
+
+    with true <- socket.assigns.can_write and TenantActor.member?(socket),
+         {:ok, _thread} <- Guard.write(:chat_set_status, scope, fn -> Chat.set_status(mount, scope, thread_id, status) end) do
+      reread_thread(socket)
+    else
+      {:error, reason} when reason != :forbidden and not is_struct(reason, Ash.Error.Forbidden) -> put_flash(socket, :error, Guard.write_copy(:unavailable, what))
+      _denied -> put_flash(socket, :error, Guard.write_copy(:forbidden, what))
+    end
+  end
+
+  # The conversation's own row, read again as this viewer. What the page holds of its messages stays.
+  defp reread_thread(socket) do
+    case Reads.get_thread_result(socket.assigns.samen_mount, socket.assigns.acting_scope, socket.assigns.thread_id) do
+      {:ok, thread} -> assign(socket, thread: thread)
+      {:error, _reason} -> put_flash(socket, :error, "The conversation has changed. Reload to see it as it is now.")
     end
   end
 
@@ -347,6 +379,14 @@ defmodule Samen.Web.Chat.ThreadLive do
     # refused state, and receives nothing.
     case current_actor(socket, mount) do
       {:ok, socket} -> deliver(envelope, mount, socket.assigns.acting_scope, socket)
+      {:refused, socket} -> {:noreply, actor_lost(socket)}
+    end
+  end
+
+  # Somebody closed or reopened it.
+  def handle_info({:chat_thread, thread_id}, socket) do
+    case current_actor(socket, socket.assigns.samen_mount) do
+      {:ok, socket} -> {:noreply, if(thread_id == socket.assigns.thread_id and socket.assigns.thread != nil and delivery_authorized?(socket), do: reread_thread(socket), else: socket)}
       {:refused, socket} -> {:noreply, actor_lost(socket)}
     end
   end
@@ -463,6 +503,13 @@ defmodule Samen.Web.Chat.ThreadLive do
             >
               <:actions>
                 <span class="lane">{plane_note(@samen_mount)} · disclosure: {@thread.disclosure_mode}</span>
+                <.button
+                  :if={@can_write and @thread.status == :open}
+                  id="close-conversation"
+                  phx-click="close_conversation"
+                  confirm="Close this conversation? Nobody can write in it until somebody reopens it."
+                >Close</.button>
+                <.button :if={@can_write and @thread.status == :closed} id="reopen-conversation" phx-click="reopen_conversation">Reopen</.button>
               </:actions>
             </.topbar>
 
@@ -492,7 +539,8 @@ defmodule Samen.Web.Chat.ThreadLive do
                 />
               </div>
 
-              <form :if={@can_write or @impersonation == :active} class="chat-composer" phx-submit="send" id="chat-composer">
+              <p :if={@thread.status == :closed} id="conversation-closed" style="color:var(--muted);font-size:13px;padding:8px 0">{OpenThread.message()}</p>
+              <form :if={@thread.status != :closed and (@can_write or @impersonation == :active)} class="chat-composer" phx-submit="send" id="chat-composer">
                 <input type="text" name="body" placeholder="Message… (paste a samen:crm.person:<id> ref to unfurl)" autocomplete="off" />
                 <.button variant="primary" type="submit">Send</.button>
               </form>

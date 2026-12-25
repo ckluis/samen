@@ -78,9 +78,11 @@ steps, in order:
 - **D61** Emails of a sequence: sent at most once, to a contact, with a link to unsubscribe — The agent writes the migration, names the contacts, mounts the route and changes the calls and tests; the person applies the migration to the production database before the new release starts, and afterwards decides about the enrollments that wait.
 - **D62** Sequences become workflows — The agent writes the migration, adds the queue and changes the calls and tests; the person applies the migration to the production database before the new release starts, and converts the sequences when no server runs the earlier release any more.
 - **D63** Datasets for evals of AI features — The agent writes the migration, and the evals the person wants; the person applies the migration to the production database with the deploy, and starts and pays for every live run.
+- **D65** A sequence takes contacts while it is active, and closing a conversation is recorded — The agent changes the code and the tests; the person looks at the sequences that are in use and sets their status before the new release starts.
 - **D80** What an organisation pays you stands in your own book — The agent wires the checkout, changes the app's access checks and adds the release function; the person stops the app, reads the dry run on the production database and runs it with `--apply`.
 - **D81** Billing and Support in the framework, once — The agent changes the config, the code and the raw SQL that names the operator's tables, and writes the migration; the person decides whether the app does this step, and applies the migration in step D82.
 - **D82** The day Billing and Support become one — The person runs the read-only dry run against the production database, settles what it lists, stops the app, takes a backup, applies the migration and starts the new release.
+- **D83** What the scopes of API keys open — The person runs this read-only command against the production database after step D82, and decides which clients get a new key.
 - **D90** Tasks, events, documents, tags, locations, analytics and saved views in the framework — The agent changes the config and the code and writes the migration; the person runs the read-only dry run against the production database, settles what it lists, and applies the migration before the new release starts.
 - **D91** Contacts and deals, vendors and leads, campaigns, sequences and mailboxes in the framework — The agent changes the config and the code and writes the migration; the person runs the read-only dry run against the production database, settles what it lists, and applies the migration before the new release starts.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
@@ -2525,7 +2527,7 @@ Why: a new app gets fixes of these parts with a release. If skipped: nothing cha
    | 3 | stop the release before | A9 | down |
    | 4 | backup of the database | C | down |
    | 5 | the final copy of the key directory into its durable place, with owner and modes | A9 | down |
-   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53, D82, D90, D91 | down |
+   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53, D90, D91 | down |
    | 7 | `kms_bind`: the dry run, then the line it prints | B24 | down |
    | 8 | the `UPDATE` of a field that moved to another vault; the subscriptions that move to your own book | D26, D80 | down |
    | 9 | start the new release; `/readyz` answers 200 | | up again |
@@ -2533,8 +2535,9 @@ Why: a new app gets fixes of these parts with a release. If skipped: nothing cha
    | 11 | read an old protected value; the overdue timers; the names in plain labels; the stored workflows | A9, D51, D47, D54 | up |
 
    What decides its length is lines 4 to 6: they grow with the database and the number of keys. Everything else is a few seconds.
+   An app that also makes Billing and Support one has a second day for it, step D82, with a release of its own.
 4. **What needs the site down, and what does not.** The final copy of the key directory (A9), the migrations of group C that rename or remove a column the
-   release before reads (C2, C3), moving to the managed key store or back (D42, D43), moving subscriptions to your own book (D80), and making Billing and Support one (D82). Nothing else does: the migrations of D32, D33, D34, D46, D52, D53 and D90
+   release before reads (C2, C3), moving to the managed key store or back (D42, D43), moving subscriptions to your own book (D80), and making Billing and Support one (D82). Nothing else does: the migrations of D32, D33, D34, D46, D52, D53, D90 and D91
    run beside the release before, and nobody is signed out. An app that has done group C already takes D30 to D70 in this order, with no
    moment without an answer: backup, migrate, count what is overdue (D51), start the new release, stop the one before, convert the workflows (D54).
    Two releases of one app on one host need two ports and two node names (`RELEASE_NODE` in the release's `env.sh`); on a platform that replaces
@@ -3435,24 +3438,93 @@ The migration changes no other table, and the release before runs on with the ta
 Why: a changed prompt or model can make answers worse without a test failing. If skipped: reading or writing a stored dataset fails with an error of the database, and
 `mix samen.verify.agent_install` names the table; everything else runs on. (CHANGELOG: "Added: evals of an app's AI features")
 
+### D64. Your own records ask for a role, and a closed conversation takes no messages
+
+**When this applies.** Your app has a table of its own (`rg -n 'use Samen.Resource' lib`), or mounts Chat (`rg -n 'use Samen.Scopes.Chat' lib`). There is no migration.
+
+1. Run `mix samen.verify.resources`. Lines that contain `role —` name the actions of your own tables that somebody below a viewer may read with, or somebody below a member may
+   write or reveal with. They are printed only; the step stays green.
+2. Put the role first in the policies it names. A generated resource had one policy for all four types; make two of it:
+
+   ```elixir
+   policy action_type(:read) do
+     forbid_unless({Samen.Policy.RoleAtLeast, role: :viewer})
+     authorize_if(Samen.Policy.OrgScope)
+   end
+
+   policy action_type([:create, :update, :destroy]) do
+     forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
+     authorize_if(Samen.Policy.OrgScope)
+   end
+
+   policy action(:reveal_note) do
+     forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
+     authorize_if(actor_present())
+   end
+   ```
+
+   Ask for `:admin` where your page does. An action that is open to a lower role on purpose says why: `samen do open_writes(rate: "a viewer rates an article") end`, or
+   `open_reads(...)` for a read or a generic action.
+3. Every actor your code builds itself has a role now, as in step D56: a job, a test or a seed that passes only an `org_id` is refused. The key of an API carries its role already.
+4. When nothing is printed any more, change the line in `ci.sh` to `mix samen.verify.resources --role-floors`. From then on the step fails on such an action.
+5. Chat: a message in a conversation with the status `:closed` is refused, with the sentence "This conversation is closed, so it takes no new messages. Reopen it first." If your code closes
+   conversations, a member opens one again with the button "Reopen" on its page.
+
+Find it: `rg -n 'Samen.Policy.OrgScope|actor: %\{org_id' lib test`
+
+**Check.** `mix samen.verify.resources --role-floors` ends with `OK`, and `mix test` passes.
+
+Why: a role in the organisation is what lets a person read or change its records, for your tables as for the framework's. If skipped: your tables keep the policies they have, and the
+step prints what it found. (CHANGELOG: "Changed: an app's own records ask for a role, and a closed conversation takes no messages")
+
+### D65. A sequence takes contacts while it is active, and closing a conversation is recorded
+
+**Operator part.** The agent changes the code and the tests; the person looks at the sequences that are in use and sets their status before the new release starts.
+
+**When this applies.** Your app mounts the Outreach scope (`rg -n 'use Samen.Scopes.Outreach' lib`): steps 1 to 3. Or it mounts Chat (`rg -n 'use Samen.Scopes.Chat' lib`): step 4. There is no
+migration.
+
+1. A contact is enrolled in a sequence with the status `:active` only. A new sequence is a `:draft`, so code, seeds and tests of yours that create one and enroll contacts in it pass
+   `status: :active`: `rg -n ':enroll|Outreach.Sequence' lib test priv`. `:enroll` answers for the others with an error on `sequence_id`, a sentence you can show.
+2. A sequence with the status `:archived` sends no more emails. Its enrollments become `:paused` with the reason `:manual` when their next email is due, and `/crm/sequences` shows them as "Paused
+   (sequence archived)" at once. `:resume` and `:send_again` are refused until the sequence is active again; then a person resumes each enrollment. The enrollments of a draft go on.
+3. **Operator step.** Before the new release starts, list the sequences that are not active and still have open enrollments, and decide for each one. One whose emails should go on becomes
+   active; an archived one that stays so stops:
+
+       select s.<seq>_id, s.<seq>_name, s.<seq>_status, count(*)
+       from <seq>_sequence s join <enr>_enrollment e on e.<enr>_sequence_id = s.<seq>_id
+       where s.<seq>_status <> 'active' and s.<seq>_workflow_id is null and e.<enr>_status in ('active', 'blocked')
+       group by 1, 2, 3;
+
+   `<seq>` and `<enr>` are the abbreviations of the two tables; `priv/abbrev_registry.json` has them.
+4. The page of a conversation has the buttons "Close" and "Reopen" for members. Each change of the status, also by code of yours, writes `conversation_closed` or `conversation_reopened` to the
+   audit chain in the same transaction, so the database needs the audit tables, as it does for archiving a record.
+
+A way back: nothing is stored that the earlier release does not know. It enrolls contacts whatever the status says, and leaves the paused enrollments paused.
+
+**Check.** On `/crm/sequences` the form offers the active sequences and no others.
+
+Why: who gets the emails of a sequence follows what its status says. If skipped: enrolling in a draft or an archived sequence is refused, and the enrollments of an archived one stop at their next
+email. (CHANGELOG: "Changed: a sequence takes contacts while it is active, and a conversation is closed on its page")
+
 ### D70. The framework describes more of its tables
 
 **When this applies.** Your app has a `schema.dict.json` and mounts Primitives, Tags, Views, Locations, Calendar, Analytics, Billing, Support,
-Marketing, SalesOps, CMS, Docs, Work, Automation, Chat or Mailbox, records replays, or has a versioned resource. Those tables and the rows of a custom object, their fields and relationships now carry descriptions, synonyms and units. No column, migration or behaviour changes; only committed files do.
+Marketing, SalesOps, CMS, Docs, Work, Automation, Chat, Mailbox or Outreach, records replays, or has a versioned resource. Those tables and the rows of a custom object, their fields and relationships now carry descriptions, synonyms and units. No column, migration or behaviour changes; only committed files do.
 
 1. Write the dictionary again: `mix samen.catalog.dump --output schema.dict.json`. Until then the gate answers `schema.dict.json is stale`.
 2. If you have a `catalog_meaning.baseline`, run `mix samen.verify.catalog_meaning --shrink`. It takes out the entries that are described
    now; until then the gate names each of them. When no entry is left it removes the file: commit that too. From then on every table and field
    needs a description, and the file does not come back. A file that is there with `# ceiling: 0` goes the same way. Entries that are left are tables of
-   your own, or those of Outreach: keep the file until they are described.
-3. Run `mix samen.verify.catalog_meaning`. An app that mounts Mailbox or Outreach without a baseline is told of each undescribed table; only those of Outreach are left. A table of your own keeps its names: a framework synonym that is one of them is left out of the
+   your own: keep the file until they are described.
+3. Run `mix samen.verify.catalog_meaning`. A table of your own keeps its names: a framework synonym that is one of them is left out of the
    dictionary by itself. A synonym you wrote has one owner in an app, so the gate names it when it is the name of another table, or when
    a field of yours uses a word the framework has for a table (`supplier` for a vendor). Change your own word.
 4. If you commit `openapi.v1.json` and it shows one of these tables, run `mix samen.verify.openapi` with its `--update`. An app with the API that has no such file
    makes it once, because the `ci.sh` of a new app compares it:
    `mix samen.verify.openapi --router <App>Web.Api.Router --version v1 --update`. Commit the files.
 
-Find it: `rg -n 'Samen.Scopes.(Primitives|Tags|Views|Locations|Calendar|Analytics|Billing|Support|Marketing|SalesOps|Cms|Docs|Work|Automation|Chat|Mailbox)|Samen.Replay|versioned:' lib`
+Find it: `rg -n 'Samen.Scopes.(Primitives|Tags|Views|Locations|Calendar|Analytics|Billing|Support|Marketing|SalesOps|Cms|Docs|Work|Automation|Chat|Mailbox|Outreach)|Samen.Replay|versioned:' lib`
 
 **Check.** `mix samen.verify.catalog_meaning` ends with `OK`, and the dictionary check of `ci.sh` passes.
 
@@ -3561,8 +3633,8 @@ The examples are for `MyApp.Billing`, `MyApp.Support` and `MyApp.Operator`. An a
    `Samen.Billing.Platform.stand_for(Samen.Scopes.Billing.Customer, org_id, attrs) |> Ash.create!()`.
    For Support: the scan of the deadlines, `Samen.Scopes.Support.SlaBreachWorker`, finds the one table by itself, for all organisations and your own desk. Keep one entry for it in the
    crontab, without `args` that name a ticket abbrev, and remove `config :samen_core, :support_sla_ticket_abbrev`.
-5. SQL of your own that reads one of the operator's tables reads the organisations' table now and says whose rows it wants. In a generated app that is `:revenue_rollup` of
-   `config :samen_core, :rollups`: the rebuild gets `WHERE <subscription_event>_org_id = '<operator_org_id>'`. The other direction needs a look too: SQL that reads all rows of an
+5. SQL of your own that reads one of the operator's tables reads the organisations' table now and says whose rows it wants. When your app registers `:revenue_rollup` in
+   `config :samen_core, :rollups`, that is one of them: the rebuild gets `WHERE <subscription_event>_org_id = '<operator_org_id>'`. The other direction needs a look too: SQL that reads all rows of an
    organisations' table finds yours there as well.
 6. If you added an index, a trigger or a column to one of these tables, declare it as in point 6 of step D33. A column on an operator's table needs one of the same name and type on the
    other.
@@ -3618,7 +3690,8 @@ Why: a fix of Billing or Support then reaches the app with the release, and a re
 
 **When this applies.** You did step D81. The migration of its point 8, when your app has one, is in production already.
 
-1. While the site is up, run from the new release against the production database: `mix samen.schema.status`. It changes nothing, says for each table how many rows move and what of your
+1. While the site is up, run from the new release against the production database: `mix samen.schema.status`, or without Mix
+   `bin/<app> eval 'Ecto.Migrator.with_repo(<App>.Repo, fn repo -> Samen.Schema.Status.dry_run(repo) |> Samen.Schema.Status.format() |> Enum.each(&IO.puts/1) end)'`. It changes nothing, says for each table how many rows move and what of your
    own goes with it, and exits with an error when the migration would refuse:
    - *a row of another organisation in the operator's set*: it belongs to the organisations' set, or to nobody. Decide for each, with a backup.
    - *a row of the operator organisation in the organisations' set*: somebody entered it on that organisation's own billing page. Remove it, or give it to the organisation it is of.
@@ -3630,7 +3703,7 @@ Why: a fix of Billing or Support then reaches the app with the release, and a re
    beside half a million customers of organisations took 24 seconds on a development machine; an ordinary operator's book takes less than a second.
 5. Start the new release.
 
-**The way back.** Stop the new release, run `mix ecto.rollback` from it, and start the release before. The operator's tables are there again, with every row of the operator organisation,
+**The way back.** Stop the new release, run `mix ecto.rollback` from it, or without Mix `bin/<app> eval 'Ecto.Migrator.with_repo(<App>.Repo, &Ecto.Migrator.run(&1, :down, step: 1))'`, and start the release before. The operator's tables are there again, with every row of the operator organisation,
 those written since included. This took 18 seconds for the million rows. A tag that somebody put on a ticket of your desk after the day is filed under the organisations' key, `support.ticket`: the row stays, and the
 release before does not show it.
 
@@ -3640,9 +3713,31 @@ Find it: `rg -n 'merged_from' config`
 
 If skipped: a release with step D81 in it does not start on a database without the migration, and says so.
 
+### D83. What the scopes of API keys open
+
+**Operator step.** The person runs this read-only command against the production database after step D82, and decides which clients get a new key.
+
+**When this applies.** You did step D82, and your app gives API keys to clients (`<app>/lib/<app>_web/api/key_auth_plug.ex` is there).
+
+A scope names a domain in small letters, `billing` or `operator`, or one resource of it, `billing.customer`. A suite you had once keeps the name of your former domain. Billing and Support, where you had them
+twice, go by the name of the organisations' domain, `billing` and `support`. A key that says `operator` keeps its scope, and opens what is published under `operator` still: the framework's
+Identity, when it came from that module and your API publishes it, and the resources your own module has there.
+
+1. Run `mix samen.api_keys.reach`, or `bin/<app> eval 'Samen.Scope.ApiKeyReach.command(<App>.Repo)'`. It lists each live key with a scope that names the second of two former domains, or that opens nothing, by its
+   id and its organisation, and says for every scope what it opens now. It changes nothing.
+2. For a client that needs something else, make a new key with the scope it needs on the organisation's API-key page, give it to the client, and revoke the old one. A key that opens nothing can be revoked.
+
+Billing and Support have no routes in the API of a generated app, so in most apps the list is about keys that opened nothing there before either.
+
+Find it: `rg -n 'json_api|AshJsonApi' lib`
+
+**Check.** The command says `Nothing to do`, or you know the client of every key it lists.
+
+If skipped: nothing changes. A client whose key opens nothing gets the answer it got before.
+
 ### D85. Your app keeps its abbrevs in a file of its own
 
-**When this applies.** Every app. Nothing in the database changes. Do it as step A4, before the first compile.
+**When this applies.** Every app. The database changes only for a table with a prefix of the framework. Do it as step A4, before the first compile.
 
 An app used to reserve its abbrevs in the framework's own `samen_core/priv/abbrev_registry.json`, and to carry them over at each upgrade.
 Now they are in `priv/abbrev_registry.json` of the app. Two apps may use the same abbrev.
@@ -3662,9 +3757,9 @@ Now they are in `priv/abbrev_registry.json` of the app. Two apps may use the sam
 4. Commit both files. Never edit the registry by hand: `mix samen.abbrev.reserve --owner <App>.Shop.Order --propose`, run in the app, or
    with `--app-dir` in `samen_core` while the app does not compile. The generators write into it too.
 
-The command refuses, and writes nothing, when one of your abbrevs is a prefix of the framework's own tables; it names both owners. Stop
-there: such a table needs a decision, and no flag allows it. An abbrev that starts with `q` stays yours if a table has it, and no new
-one can: those are kept for tables of later releases.
+The command refuses, and writes nothing, when one of your abbrevs is a prefix of the framework's own tables; it names both owners, and no
+flag allows it. That table gets another abbrev: see "A table with a prefix of the framework" below. An abbrev that starts with `q` stays
+yours if a table has it, and no new one can: those are kept for tables of later releases.
 
 A suite of the framework whose default abbrev your app has for another table gets another name, before its table exists. The compile
 error has the command and the line for the config, for example:
@@ -3678,6 +3773,74 @@ declares, such as a rollup of your own, has no row yet: the message has the comm
 Find it: `rg -n 'abbrev_registry' config Dockerfile`
 
 If skipped: the build reads the framework's file and says so, and from version 1.0 on it stops.
+
+#### A table with a prefix of the framework
+
+Only when the command refused. The example is `MyApp.Reports.VisitCount` with the table `era_visit_count`: `era` is the framework's.
+
+1. Find every clash. The command lists them all, one line for each. Leave each one out, and the rest is written:
+
+       mix samen.abbrev.extract --from <old samen tree>/samen_core/priv/abbrev_registry.json --owner MyApp --app-dir <your app> --leave-out era
+
+2. Do point 2 above (the config line), then reserve another abbrev. It prints the one it took, here `avc`:
+
+       mix samen.abbrev.reserve --owner MyApp.Reports.VisitCount --propose --app-dir <your app>
+
+3. Give it to the resource: `abbrev: "avc"`, and `table "avc_visit_count"`. The attributes keep their names. Then find what names the
+   table or a column as text, such as the SQL that fills a rollup, a report or a trigger function, and change it too:
+   `rg -n '\bera_|pii_era_' lib priv config test`. Leave the migrations that ran as they are.
+4. Add this migration, after the ones you have. It renames the table, its columns, constraints and indexes, and moves the rows of the
+   catalog. It copies no data, and vault tokens stay valid.
+
+   ```elixir
+   defmodule MyApp.Repo.Migrations.GiveVisitCountItsOwnAbbrev do
+     use Samen.Migration
+
+     def up, do: rename_abbrev("era", "avc", "visit_count")
+     def down, do: rename_abbrev("avc", "era", "visit_count")
+
+     defp rename_abbrev(old, new, name) do
+       execute("""
+       DO $$
+       DECLARE
+         new_table regclass;
+         item text;
+       BEGIN
+         ALTER TABLE #{old}_#{name} RENAME TO #{new}_#{name};
+         new_table := '#{new}_#{name}'::regclass;
+
+         FOR item IN SELECT attname FROM pg_attribute
+                     WHERE attrelid = new_table AND attnum > 0 AND NOT attisdropped AND attname ~ '^(pii_)?#{old}_' LOOP
+           EXECUTE format('ALTER TABLE %s RENAME COLUMN %I TO %I', new_table, item, regexp_replace(item, '^(pii_)?#{old}_', '\\1#{new}_'));
+         END LOOP;
+
+         FOR item IN SELECT conname FROM pg_constraint WHERE conrelid = new_table AND conname ~ '^#{old}_' LOOP
+           EXECUTE format('ALTER TABLE %s RENAME CONSTRAINT %I TO %I', new_table, item, regexp_replace(item, '^#{old}_', '#{new}_'));
+         END LOOP;
+
+         FOR item IN SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+                     WHERE i.indrelid = new_table AND c.relname ~ '^#{old}_' LOOP
+           EXECUTE format('ALTER INDEX %I RENAME TO %I', item, regexp_replace(item, '^#{old}_', '#{new}_'));
+         END LOOP;
+
+         UPDATE tam_table SET tam_table_name = '#{new}_#{name}' WHERE tam_table_name = '#{old}_#{name}';
+         UPDATE fld_field SET fld_table_name = '#{new}_#{name}',
+           fld_column_name = regexp_replace(fld_column_name, '^(pii_)?#{old}_', '\\1#{new}_') WHERE fld_table_name = '#{old}_#{name}';
+
+         IF to_regclass('tnt_field') IS NOT NULL THEN
+           UPDATE tnt_field SET tnt_table_name = '#{new}_#{name}' WHERE tnt_table_name = '#{old}_#{name}';
+         END IF;
+       END $$
+       """)
+     end
+   end
+   ```
+
+5. Run `mix ecto.migrate`, write the dictionary again (`mix samen.catalog.dump --output schema.dict.json`) and commit it with the
+   registry. `mix samen.verify.prefixes` and your gate then pass.
+
+The release before cannot read the renamed table. The migration runs with the others while the site is down, and a way back to that
+release starts with `down` of this one.
 
 ### D90. Tasks, events, documents, tags, locations, analytics and saved views in the framework
 
@@ -3722,7 +3885,7 @@ task (`work.task`) still finds it. The example is for an app whose own domains a
        end
 
    `down` says the version your last such migration has: 3 when Billing and Support are still your own mounts. If you move another of the
-   suites later, add one more migration like this one, with `version: 6` in both. Do steps D81 and D82 before this step, or with it, if you want them.
+   suites later, add one more migration like this one, with `version: 6` in both. If you want steps D81 and D82, do them first.
 5. `mix ecto.migrate`, `mix samen.catalog.dump`, then your tests and your gate.
 6. **On the deployment, the person** runs, from the new release and against the production database, `mix samen.schema.status`. It changes
    nothing, exits with an error when the migration would refuse, and lists what step D33 describes in point 8. The migration builds missing lookup
@@ -3788,7 +3951,7 @@ sent before keeps working, and so does a workflow about contacts. The example is
        end
 
    `down` says the version your last such migration has. If you move another of the suites later, add one more migration like this one, with
-   `version: 7` in both. Do steps D81 and D82 before this step, or with it, if you want them. Its tables
+   `version: 7` in both. If you want steps D81 and D82, do them first. Its tables
    must be as the migrations of this guide leave them: an app with campaigns has done step D46 before, one with sequences steps D61 and D62.
 6. `mix ecto.migrate`, `mix samen.catalog.dump`, then your tests and your gate.
 7. **On the deployment, the person** runs, from the new release and against the production database, `mix samen.schema.status`. It changes
@@ -4026,11 +4189,17 @@ This is what was run, stated as fact.
 `upgrade_rehearsal_second`). Both run as packaged production releases against a Postgres with TLS.
 
 - *An app of v0.1.0*, generated at the tag with `--web --api --deploy`, with rows in every table. Done in it: A2 to A9, B1 to B4, B7 to B9, B12, B13, B16,
-  B18 to B25, B27, C1, C2, C4 to C9, C11, C12, D1, D3, D5, D7, D8, D12, D18, D22 to D26, D28, D30, D33, D34, D36, D40, D42, D43 and D70. Then: the gate of the upgraded app (G2), the old API key, the owner of
+  B18 to B25, B27, C1, C2, C4 to C9, C11, C12, D1, D3, D5, D7, D8, D12, D18, D22 to D26, D28, D30, D33, D34, D36, D40, D42, D43, D70, and in a release of its own D80 to D83. Then: the gate of the upgraded app (G2), the old API key, the owner of
   before signs in, reveal, export and erase through the pages, the audit chain, the release before on the migrated database, the way back from the backup
   with the current keys, forward again, and the managed key store in both directions.
 - *An app of 2026-12-23*, with passwords, sessions, API keys and stored workflows. Done in it: D28, D30, D33, D34, D40, D45, D50 to D55 and D70, while a visitor asked for a page all
-  the time and always got it. Then the workflows of before ran on both releases, before and after they were converted, and through a way back and forward.
+  the time and always got it. Then the workflows of before ran on both releases, before and after they were converted, and through a way back and forward. After that D80 to D83, with
+  the site down.
+
+On that second day both apps have rows of billing and of the desk for the operator organisation, and one subscription an organisation pays for that stands in both books. The dry run refuses that subscription, a row of
+an organisation in the operator's set, and a row of the operator in the organisations' set; each passes once it is settled. The operator's accounts, revenue, billing and desk read the same before the merge, after it,
+on the release before after the way back, and after going forward again. An organisation's billing page shows its own customer only. A customer that moved is revealed with a grant, exported and
+erased, and stays erased on the way back. The key whose scope names the operator's domain is listed and not changed.
 
 The rehearsal names each step of groups A to D that it leaves out, with the reason (`NOT_HERE` in `scripts/upgrade_rehearsal/first.py`). What it does not
 show: a hosting platform, a mounted volume, a real mail provider, an identity provider, a database with much data, and an app with pages, sidebars or modules of
@@ -4153,10 +4322,17 @@ D62 (sequences become workflows) comes from the build as well: `samen_core/test/
 
 D63 (datasets for evals) comes from the build: `samen_core/test/ai/eval_test.exs`, `samen_core/test/ai/eval_task_test.exs` and `samen_core/test/ai/eval_dataset_test.exs`, and its migration ran on driftwood. No live run through a real provider was made.
 
+D64 (roles for your own records) comes from the build, not from the upgrade test: `samen_core/test/wrong_moves_test.exs`, `samen_core/test/suite_write_rights_test.exs`, and the suites of demo, driftwood and pawchart, whose own tables were changed as step 2 says. No upgraded app was run through it.
+
+D65 (active sequences) comes from the build, not from the upgrade test: `samen_core/test/outreach_catalog_behaviour_test.exs`, `samen_web/test/samen/web/crm_sequences_test.exs` and `samen_web/test/samen/web/tenant_role_chat_test.exs`. No upgraded app was run through it.
+
 D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries are empty now, so step 2 removed the three files. The rehearsal compiles both apps with it.
 
-D80 (what an organisation pays you) comes from the build, not from the upgrade test: `samen_web/test/samen/billing/platform_rows_test.exs` stores
+D80 (what an organisation pays you): the rehearsal moves a subscription that is in both books. The other cases come from the build: `samen_web/test/samen/billing/platform_rows_test.exs` stores
 subscriptions the way `AshCheckoutMirror` does and moves them.
+
+D81 to D83 (Billing and Support once): driftwood and pawchart did D81 and D82, and the rehearsal does D80 to D83 for both of its apps. A foreign key, a custom field and a column of an app's own on these tables come from the
+build: `samen_core/test/schema/`.
 
 D85 (the app's own registry) is what demo, driftwood and pawchart did, and the rehearsal does it for both of its apps.
 D90 (the records every app keeps) comes from the build, not from the upgrade test: the `samen_core` tests `test/schema/record_suites_move_test.exs` and `test/schema/suites_v06_test.exs`, which run the step on a database built from the migrations of an app of that time, and the three reference apps, which moved. Its `Find it:` command was not run against an upgraded app.

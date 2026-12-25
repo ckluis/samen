@@ -136,6 +136,130 @@ defmodule Samen.Web.TenantRoleChatTest do
     assert message_count(thread_id) == before + 1
   end
 
+  test "a closed conversation says so and offers no composer; a send from a page still open is answered with that sentence", ctx do
+    thread_id = ctx.chat.thread.id
+    login = H.log_in(ctx.member)
+    before = message_count(thread_id)
+    open = room(login, ctx)
+    assert html(ThreadLive, open) =~ ~s(id="chat-composer")
+    refute html(ThreadLive, open) =~ ~s(id="conversation-closed")
+
+    set = fn status -> ctx.chat.thread |> Ash.Changeset.for_update(:update, %{status: status}, authorize?: false) |> Ash.update!() end
+    set.(:closed)
+
+    told = H.event(ThreadLive, "send", %{"body" => "one more"}, open)
+    assert told.assigns.flash["error"] == "This conversation is closed, so it takes no new messages. Reopen it first."
+    assert message_count(thread_id) == before
+
+    page = html(ThreadLive, room(login, ctx))
+    assert page =~ ~s(id="conversation-closed")
+    assert page =~ "This conversation is closed, so it takes no new messages."
+    refute page =~ ~s(id="chat-composer")
+
+    ctx.chat.thread |> Ash.reload!(authorize?: false) |> Ash.Changeset.for_update(:update, %{status: :open}, authorize?: false) |> Ash.update!()
+    H.event(ThreadLive, "send", %{"body" => "again"}, room(login, ctx))
+    assert message_count(thread_id) == before + 1
+  end
+
+  defp status(ctx), do: Ash.reload!(ctx.chat.thread, authorize?: false).status
+
+  defp audited(ctx) do
+    for %{event_type: "conversation_" <> _ = type} = event <- Samen.AuditEvent.for_subject(Repo, ctx.chat.thread.id) |> Enum.sort_by(& &1.occurred_at, DateTime), do: {type, event.actor_id}
+  end
+
+  test "a member, an admin and an owner close a conversation after a confirm and reopen it, and each is in the audit chain with the person", ctx do
+    # a change of something else is no closing
+    ctx.chat.thread |> Ash.Changeset.for_update(:update, %{subject: "Rate confirmation"}, authorize?: false) |> Ash.update!()
+    assert audited(ctx) == []
+
+    for role <- [:member, :admin, :owner] do
+      page = room(H.log_in(Map.fetch!(ctx, role)), ctx)
+      before = audited(ctx)
+      shown = html(ThreadLive, page)
+      assert [button] = Regex.run(~r/<button[^>]*id="close-conversation"[^>]*>/, shown)
+      assert button =~ ~s(data-confirm="Close this conversation? Nobody can write in it until somebody reopens it.")
+      refute shown =~ ~s(id="reopen-conversation")
+
+      closed = H.event(ThreadLive, "close_conversation", %{}, page)
+      assert status(ctx) == :closed
+      shown = html(ThreadLive, closed)
+      assert shown =~ ~s(id="conversation-closed")
+      assert shown =~ ~s(id="reopen-conversation")
+      refute shown =~ ~s(id="close-conversation")
+      refute shown =~ ~s(id="chat-composer")
+
+      # a second press, from a page that still shows it open, changes and records nothing
+      H.event(ThreadLive, "close_conversation", %{}, page)
+
+      open = H.event(ThreadLive, "reopen_conversation", %{}, closed)
+      assert status(ctx) == :open
+      assert html(ThreadLive, open) =~ ~s(id="chat-composer")
+
+      actor = to_string(page.assigns.acting_scope.actor.id)
+      assert audited(ctx) -- before == [{"conversation_closed", actor}, {"conversation_reopened", actor}]
+    end
+  end
+
+  test "RED: a viewer closes and reopens nothing, also from a page that holds the viewer's scope; CONTROL: a member does", ctx do
+    viewer = room(H.log_in(ctx.viewer), ctx)
+    refute html(ThreadLive, viewer) =~ ~s(id="close-conversation")
+    refused = H.event(ThreadLive, "close_conversation", %{}, viewer)
+    assert refused.assigns.actor_state == :below_role
+    assert status(ctx) == :open
+
+    {:ok, scope} = Samen.Web.TenantActor.socket_scope(viewer, ctx.org_id)
+    held = room(H.log_in(ctx.member), ctx) |> Phoenix.Component.assign(:acting_scope, scope)
+    told = H.event(ThreadLive, "close_conversation", %{}, held)
+    assert told.assigns.flash["error"] == "You don't have permission to close this conversation."
+    assert status(ctx) == :open
+
+    # the action asks by itself, whatever the page thinks
+    mount = held.assigns.samen_mount
+    assert {:error, _} = Samen.Web.Chat.set_status(mount, scope, ctx.chat.thread.id, :closed)
+    assert status(ctx) == :open
+    assert audited(ctx) == []
+
+    H.event(ThreadLive, "close_conversation", %{}, room(H.log_in(ctx.member), ctx))
+    assert status(ctx) == :closed
+  end
+
+  defmodule NoAudit do
+    @moduledoc false
+    def query(_sql, _params \\ [], _opts \\ []), do: {:error, %DBConnection.ConnectionError{message: "no audit"}}
+    def query!(_sql, _params \\ [], _opts \\ []), do: raise(DBConnection.ConnectionError, "no audit")
+    def in_transaction?, do: true
+  end
+
+  test "a closing that cannot be recorded does not happen; CONTROL: with the audit chain it does", ctx do
+    close = fn context -> ctx.chat.thread |> Ash.Changeset.for_update(:update, %{status: :closed}, authorize?: false, context: context) |> Ash.update() end
+    {result, _log} = ExUnit.CaptureLog.with_log(fn -> close.(%{samen_audit_repo: NoAudit}) end)
+    assert {:error, _} = result
+    assert status(ctx) == :open
+    assert {:ok, _} = close.(%{})
+    assert status(ctx) == :closed
+  end
+
+  test "another page that shows the conversation learns that it was closed, and keeps its messages", ctx do
+    start_supervised!({Phoenix.PubSub, name: Driftwood.PubSub})
+    other = H.open_socket(H.log_in(ctx.admin), ThreadLive, "/chat/:id", ctx.org_id, %{"id" => ctx.chat.thread.id})
+    :ok = Phoenix.PubSub.subscribe(Samen.Web.Chat.PubSub.server(other.assigns.samen_mount), Samen.Web.Chat.PubSub.topic(ctx.chat.thread.id))
+    H.event(ThreadLive, "close_conversation", %{}, room(H.log_in(ctx.member), ctx))
+    thread_id = ctx.chat.thread.id
+    assert_received {:chat_thread, ^thread_id} = told
+
+    assert other.assigns.thread.status == :open
+    {:noreply, elsewhere} = ThreadLive.handle_info({:chat_thread, Ash.UUID.generate()}, other)
+    assert elsewhere.assigns.thread.status == :open
+    {:noreply, now} = ThreadLive.handle_info(told, other)
+    assert now.assigns.thread.status == :closed
+    assert now.assigns.messages == other.assigns.messages and now.assigns.messages != []
+
+    SpineAccounts.suspend!(ctx.admin, ctx.org_id)
+    {:noreply, refused} = ThreadLive.handle_info(told, other)
+    assert refused.assigns.actor_state == :denied
+    assert refused.assigns.messages == []
+  end
+
   test "NAVIGATION: a suspended member's pages are the denied state: nothing is read, no event writes", ctx do
     login = H.log_in(ctx.member)
     sockets = [{ThreadsLive, "/chat", %{}, inbox(login, ctx)}, {ThreadLive, "/chat/:id", %{"id" => ctx.chat.thread.id}, room(login, ctx)}]

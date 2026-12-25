@@ -1,34 +1,33 @@
 defmodule Samen.Web.Operator.FleetDetailLive do
-  @moduledoc """
-  The WS-J fleet cockpit's TIER-2 surface (`/operator/fleet/:app_id`, ADR-044
-  §5.3/§5.4/§16, T84b) — the merged T156 per-tenant cohort rows
-  (deliverability/automation/activity), each keyed by an opaque `fleet_handle`
-  and, per Amendment 1, a MASKED-BY-DEFAULT tenant display name resolved
-  per-viewer.
-
-  ## Gating (§5.4 tier 2)
-
-  `roles[:fleet] != nil` **and** `roles[app_id] != nil` for THIS row —
-  `Samen.Web.Operator.Fleet.gate/2` + `app_role/2`. No role in FLEET at all ⇒
-  redirect (RP-J-5, same as `FleetLive`). A role in fleet but NOT in this
-  specific product ⇒ this page renders "not in your product scope" — the
-  ROW-counts are still gated per-app even though the container page rendered.
-
-  ## Name resolution — the amendment's core obligation (§16.2/§16.3, RP-J-14)
-
-  A row's *counts* are gated by `roles[app_id]` (above); that SAME row's tenant
-  NAME is additionally gated by `handle ∈ scope_of(principal, app_id)`
-  (`Samen.Fleet.Resolution.resolve/3`, T84a's `scope_of/2` under the hood via
-  the host's `:fleet_name_resolver` seam). **Mask by omission**: the resolver
-  returns `%{handle => name}` containing ONLY resolvable handles; every OTHER
-  handle in the cohort renders with **no name, no `org_id`, no deep link, and
-  no handle in any DOM attribute** (§16.4a) — the `masked?` branch below never
-  emits a `data-*`/`href` carrying the raw handle.
-
-  This is what makes the `Samen.ScopeMaskCase` 3-proof (green/red/sabotage) +
-  the mixed-render case (named + masked rows, ONE table, ONE viewer — "the
-  salesperson case") assertable directly against this LiveView's rendered HTML.
-  """
+  @moduledoc false
+  # The WS-J fleet cockpit's TIER-2 surface (`/operator/fleet/:app_id`, ADR-044
+  # §5.3/§5.4/§16, T84b) — the merged T156 per-tenant cohort rows
+  # (deliverability/automation/activity), each keyed by an opaque `fleet_handle`
+  # and, per Amendment 1, a MASKED-BY-DEFAULT tenant display name resolved
+  # per-viewer.
+  #
+  # ## Gating (§5.4 tier 2)
+  #
+  # `roles[:fleet] != nil` **and** `roles[app_id] != nil` for THIS row —
+  # `Samen.Web.Operator.Fleet.gate/2` + `app_role/2`. No role in FLEET at all ⇒
+  # redirect (RP-J-5, same as `FleetLive`). A role in fleet but NOT in this
+  # specific product ⇒ this page renders "not in your product scope" — the
+  # ROW-counts are still gated per-app even though the container page rendered.
+  #
+  # ## Name resolution — the amendment's core obligation (§16.2/§16.3, RP-J-14)
+  #
+  # A row's *counts* are gated by `roles[app_id]` (above); that SAME row's tenant
+  # NAME is additionally gated by `handle ∈ scope_of(principal, app_id)`
+  # (`Samen.Fleet.Resolution.resolve/3`, T84a's `scope_of/2` under the hood via
+  # the host's `:fleet_name_resolver` seam). **Mask by omission**: the resolver
+  # returns `%{handle => name}` containing ONLY resolvable handles; every OTHER
+  # handle in the cohort renders with **no name, no `org_id`, no deep link, and
+  # no handle in any DOM attribute** (§16.4a) — the `masked?` branch below never
+  # emits a `data-*`/`href` carrying the raw handle.
+  #
+  # This is what makes the `Samen.ScopeMaskCase` 3-proof (green/red/sabotage) +
+  # the mixed-render case (named + masked rows, ONE table, ONE viewer — "the
+  # salesperson case") assertable directly against this LiveView's rendered HTML.
   use Phoenix.LiveView
 
   import Samen.UI

@@ -1,20 +1,19 @@
 defmodule Samen.Scopes.Identity.Audit do
-  @moduledoc """
-  Identity's `audit` surface (doc scope table `audit`) — a thin set of writers over
-  the **existing** T2.2 `aud_event` tier. Identity does NOT define its own audit
-  table (ADR-004 §5, scope-authoring guide §6): a scope contributes *writers* to the
-  append-only, partitioned, REVOKE+trigger-guarded `aud_event` tier, never a new
-  schema.
-
-  Each writer inserts a token-only row (bounded IDs + operator tokens, never subject
-  PII) via `Samen.AuditEvent.insert/2`, so the `no_plaintext_pii` `AudEvent` tier's
-  invariant holds unchanged.
-
-  ## Event types
-
-  Identity uses the `"policy_denial"` and `"system"` bounded categories the
-  `aud_event` schema already declares, plus operator-authored `aud_detail` tokens.
-  """
+  @moduledoc false
+  # Identity's `audit` surface (doc scope table `audit`) — a thin set of writers over
+  # the **existing** T2.2 `aud_event` tier. Identity does NOT define its own audit
+  # table (ADR-004 §5, scope-authoring guide §6): a scope contributes *writers* to the
+  # append-only, partitioned, REVOKE+trigger-guarded `aud_event` tier, never a new
+  # schema.
+  #
+  # Each writer inserts a token-only row (bounded IDs + operator tokens, never subject
+  # PII) via `Samen.AuditEvent.insert/2`, so the `no_plaintext_pii` `AudEvent` tier's
+  # invariant holds unchanged.
+  #
+  # ## Event types
+  #
+  # Identity uses the `"policy_denial"` and `"system"` bounded categories the
+  # `aud_event` schema already declares, plus operator-authored `aud_detail` tokens.
 
   @doc """
   Record an Identity membership/role change. `actor_id` and `subject_id` are opaque

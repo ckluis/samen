@@ -148,6 +148,7 @@ they may be mailed. It commits, calls the provider, and stores the answer togeth
 | No provider, one without headers, no page to unsubscribe, no `contact:` | `:blocked` with the reason, tried again every five minutes | `:blocked` |
 | The contact is on the list, is gone or has no address | `:suppressed` with the reason | ends |
 | The contact replied, or a person paused or stopped the enrollment | `:skipped` | stays as it is |
+| An admin archived the sequence | is not written, or `:skipped` | is paused with the reason `:manual` until a person resumes it |
 
 **A person decides.** `:go_on` leaves the email and goes to the next step; `:send_again` writes a new row, so that each row is still one email. Both need
 the member role, like every write of an enrollment. When the last ten emails of an organisation failed at the provider, the next ones wait a quarter

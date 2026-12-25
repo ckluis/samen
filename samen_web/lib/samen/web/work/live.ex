@@ -1,9 +1,8 @@
 defmodule Samen.Web.Work.Live do
-  @moduledoc """
-  Shared Work LiveView helpers: mount assignment + the host-agnostic Work sidebar
-  (workspace branding from `mount.labels`). Same ADR-009 pattern as
-  `Samen.Web.Support.Live`.
-  """
+  @moduledoc false
+  # Shared Work LiveView helpers: mount assignment + the host-agnostic Work sidebar
+  # (workspace branding from `mount.labels`). Same ADR-009 pattern as
+  # `Samen.Web.Support.Live`.
   use Phoenix.Component
 
   import Samen.UI

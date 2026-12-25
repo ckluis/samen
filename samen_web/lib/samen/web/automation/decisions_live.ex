@@ -1,10 +1,9 @@
 defmodule Samen.Web.Automation.DecisionsLive do
-  @moduledoc """
-  "My decisions" - `/automation/decisions` (ADR-061 §6): the runs that wait for a decision the signed-in person can take, the
-  longest waiting first. Each links to the page of its run, which shows the record and has the buttons, so nobody decides
-  without seeing what about. What is listed follows the role the person holds now (`Samen.Web.TenantActor`); whether they may
-  decide is judged again at the click.
-  """
+  @moduledoc false
+  # "My decisions" - `/automation/decisions` (ADR-061 §6): the runs that wait for a decision the signed-in person can take, the
+  # longest waiting first. Each links to the page of its run, which shows the record and has the buttons, so nobody decides
+  # without seeing what about. What is listed follows the role the person holds now (`Samen.Web.TenantActor`); whether they may
+  # decide is judged again at the click.
   use Phoenix.LiveView
 
   import Samen.UI
