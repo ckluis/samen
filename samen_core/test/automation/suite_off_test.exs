@@ -161,14 +161,16 @@ defmodule Samen.Automation.SuiteOffTest do
 
     test "does not count against the workflow: nothing is stopped for too many runs", ctx do
       workflow = on_event!(ctx, [probe("a", "end")])
+      target!(ctx)
+      AutomationDrain.all()
+      assert run!(workflow)
+      on_exit(fn -> Application.delete_env(:samen_core, :automation_rate_limit) end)
       Application.put_env(:samen_core, :automation_rate_limit, 0)
       off!([:automation])
-      target!(ctx)
       Breaker.check!(workflow)
       assert %{disabled_by_operator_at: nil} = Repo.get!(Workflow, workflow.id)
       on!()
-      target!(ctx)
-      AutomationDrain.all()
+      Breaker.check!(workflow)
       assert %{disabled_by_operator_at: %DateTime{}} = Repo.get!(Workflow, workflow.id)
     end
   end

@@ -3,7 +3,7 @@
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/automation/suite_off_test.exs
-# MUST_FAIL: is not sent while Outreach is off
+# MUST_FAIL: is not sent while Outreach, which sends it, is off; released, it is sent once
 diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
 index 0094d2c42..c810febc7 100644
 --- a/samen_core/lib/samen/automation/engine.ex
