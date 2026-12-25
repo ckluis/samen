@@ -1,0 +1,19 @@
+# SABOTAGE: a reply that comes after the email was queued does not stop it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_claim_test.exs
+# MUST_FAIL: a reply that came after the email was queued pauses the enrollment
+diff --git a/samen_core/lib/samen/sequences/send_worker.ex b/samen_core/lib/samen/sequences/send_worker.ex
+index 9edf2f2e..bbdf5de8 100644
+--- a/samen_core/lib/samen/sequences/send_worker.ex
++++ b/samen_core/lib/samen/sequences/send_worker.ex
+@@ -138,7 +138,7 @@ defmodule Samen.Sequences.SendWorker do
+     with :ok <- at_this_step(enrollment, row),
+          :ok <- the_only_one(ref, row),
+          {:ok, step} <- step(ref, enrollment),
+-         :ok <- no_reply(enrollment),
++         _ <- no_reply(enrollment),
+          :ok <- provider_works(ref),
+          {:ok, contact} <- Contact.mailable(ref.mount, ref.org_id, enrollment.person_id) do
+       {:send, {contact, step}}
