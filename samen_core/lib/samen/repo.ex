@@ -36,7 +36,7 @@ defmodule Samen.Repo do
   @part_keys @app_wide ++
                ~w(impersonation_repo audit_chain_repo operator_suspension_repo query_budget_ledger_repo aud_event_repo webhook_repo
                   marketing_repo support_sla_breach_repo break_glass_anchor_repo tnt_record_repo samen_ai_support_reply_draft_repo
-                  samen_ai_prompt_repo samen_ai_model_call_repo samen_ai_agent_run_repo samen_ai_agent_turn_repo
+                  samen_ai_prompt_repo samen_ai_model_call_repo samen_ai_eval_dataset_repo samen_ai_agent_run_repo samen_ai_agent_turn_repo
                   samen_ai_agent_kill_repo samen_ai_agent_fold_source_repo samen_replay_repo)a
 
   @doc "The repo a framework resource compiles against (see the module documentation). Stops the build when the app names none."

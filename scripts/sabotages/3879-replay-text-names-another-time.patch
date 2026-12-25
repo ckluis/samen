@@ -1,0 +1,19 @@
+# SABOTAGE: The catalog names another time for which a visit is kept.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/replay/replay_catalog_behaviour_test.exs
+# MUST_FAIL: the time a visit is kept is 14 days, and at most 90
+diff --git a/samen_core/lib/samen/replay/session.ex b/samen_core/lib/samen/replay/session.ex
+index 62f4464c..49c6ad90 100644
+--- a/samen_core/lib/samen/replay/session.ex
++++ b/samen_core/lib/samen/replay/session.ex
+@@ -25,7 +25,7 @@ defmodule Samen.Replay.Session do
+ 
+   resource do
+     description(
+-      "A recorded visit of one page, for replay, kept for 14 days unless the app sets another time up to 90. The framework writes it, in an organization that has recording switched on, and only if the person did something. Reads need the member role in the actor's own organization."
++      "A recorded visit of one page, for replay, kept for 30 days unless the app sets another time up to 90. The framework writes it, in an organization that has recording switched on, and only if the person did something. Reads need the member role in the actor's own organization."
+     )
+   end
+ 

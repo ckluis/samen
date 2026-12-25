@@ -1,0 +1,21 @@
+# SABOTAGE: The clinic reads the number of a chip masked.
+#
+# Flips the named test(s).
+# APP: pawchart
+# TEST_FILES: test/clinic_catalog_behaviour_test.exs
+# MUST_FAIL: the number of the chip is clear to the clinic and masked to support, the name of the animal is stored in clear
+diff --git a/pawchart/lib/pawchart/clinic.ex b/pawchart/lib/pawchart/clinic.ex
+index 64540d19..7410a98b 100644
+--- a/pawchart/lib/pawchart/clinic.ex
++++ b/pawchart/lib/pawchart/clinic.ex
+@@ -189,10 +189,6 @@ defmodule PawChart.Clinic.Pet do
+     change({Samen.Policy.SameOrgFk, relationships: [:owner]})
+   end
+ 
+-  # The inherited two-key-class PII-resolution rule on all reads.
+-  preparations do
+-    prepare(Samen.Api.PiiResolution)
+-  end
+ 
+   actions do
+     defaults([:read, :destroy, create: :*, update: :*])

@@ -39,10 +39,9 @@ fi
 echo "    PASSED (schema.dict.json matches regenerated output)"
 
 # 1c. catalog_meaning (ADR-043 §8a): every catalogued table and field is described, with description quality and
-#     synonym rules enforced. The undescribed debt is the exact, shrink-only list `catalog_meaning.baseline`
-#     (written once by `mix samen.gen.app`, holding only what the mounted scopes inherit; `--shrink` lowers it,
-#     nothing raises it). It reads compile-time metadata only — NO database.
-echo "--- step 1c/19: mix samen.verify.catalog_meaning (catalog meaning + shrink-only baseline)"
+#     synonym rules enforced. The check is strict: there is no list of exceptions (an app that adopted it with undescribed
+#     tables has one, `catalog_meaning.baseline`, which only shrinks). It reads compile-time metadata only — NO database.
+echo "--- step 1c/19: mix samen.verify.catalog_meaning (catalog meaning, strict)"
 mix samen.verify.catalog_meaning
 echo "    PASSED"
 

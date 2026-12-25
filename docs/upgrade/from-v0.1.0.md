@@ -77,7 +77,10 @@ steps, in order:
 - **D60** Marketing emails: a link to unsubscribe, verified senders, one way to send — The agent mounts the route, writes the config and changes the calls and tests; the person has the senders verified with the mail provider and says which organization uses which, lets the queue run empty before the new release starts, and opens a link on the running deployment.
 - **D61** Emails of a sequence: sent at most once, to a contact, with a link to unsubscribe — The agent writes the migration, names the contacts, mounts the route and changes the calls and tests; the person applies the migration to the production database before the new release starts, and afterwards decides about the enrollments that wait.
 - **D62** Sequences become workflows — The agent writes the migration, adds the queue and changes the calls and tests; the person applies the migration to the production database before the new release starts, and converts the sequences when no server runs the earlier release any more.
+- **D63** Datasets for evals of AI features — The agent writes the migration, and the evals the person wants; the person applies the migration to the production database with the deploy, and starts and pays for every live run.
 - **D80** What an organisation pays you stands in your own book — The agent wires the checkout, changes the app's access checks and adds the release function; the person stops the app, reads the dry run on the production database and runs it with `--apply`.
+- **D81** Billing in the framework, once — The agent changes the config, the code and the raw SQL that names the operator's billing tables, and writes the migration; the person decides whether the app does this step, and applies the migration in step D82.
+- **D82** The day Billing becomes one — The person runs the read-only dry run against the production database, settles what it lists, stops the app, takes a backup, applies the migration and starts the new release.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -1331,7 +1334,8 @@ Why: the gate compares the committed dictionary with the compiled resources. If 
    again.
 3. Describe your own resources and fields (`description:` on each attribute, `resource do description ... end`,
    `pii_attribute ... description:`); the reference app's `lib/<app>/vertical.ex` and `aggregate.ex` show the shape. Then run
-   `mix samen.verify.catalog_meaning --shrink` and `mix samen.catalog.dump --output schema.dict.json`, and commit.
+   `mix samen.verify.catalog_meaning --shrink` and `mix samen.catalog.dump --output schema.dict.json`, and commit. `--shrink` removes
+   the baseline when no entry is left; the check is strict from then on.
 4. Scripts that call `mix samen.gen.resource` must pass `--description "..."`.
 
 Why: generated apps now run the verifier. If skipped: nothing fails until you add the step; once added without a baseline it runs
@@ -2092,7 +2096,7 @@ If you do not move the field, nothing breaks: it reads as before, and an export 
 
 **When this applies.** Your app has an agent (`rg -n 'use Samen.AI.Agent' lib`). An app without one needs only sub-step 5.
 
-An agent runs on `Samen.AI.Domain`, seven tables and seven repo settings. `mix samen.verify.agent_install` names what an app is missing,
+An agent runs on `Samen.AI.Domain`, eight tables and eight repo settings. `mix samen.verify.agent_install` names what an app is missing,
 and a run without them answers an error: `:not_installed` when the repo is not running or the kill table does not exist.
 
 1. Run `MIX_ENV=test mix samen.verify.agent_install`. If it reports no violation, go to sub-step 5.
@@ -2105,6 +2109,7 @@ and a run without them answers an error: `:not_installed` when the repo is not r
        config :samen_core, :samen_ai_agent_kill_repo, <App>.Repo
        config :samen_core, :samen_ai_agent_fold_source_repo, <App>.Repo
        config :samen_core, :samen_ai_model_call_repo, <App>.Repo
+       config :samen_core, :samen_ai_eval_dataset_repo, <App>.Repo
 
    An agent with a write tool also needs `"ai_agent_write" => {:tenant, Samen.AI.Agent.WriteProposal}` in the `kinds:` map of
    `config :samen_core, Samen.Approvals.Registry`, and the approver setting of step D12.
@@ -2118,7 +2123,7 @@ and a run without them answers an error: `:not_installed` when the repo is not r
        end
 
    If your migrations already create some of them, as separate files or with step C10, keep those and do not add this one: it creates all
-   seven tables and fails on one that exists. Add a migration for each table or column the verifier names; the types are in
+   eight tables and fails on one that exists. Add a migration for each table or column the verifier names; the types are in
    `Samen.AI.Migration`.
 4. Run `mix deps.compile samen_core --force` (it reads the repo settings when it compiles), `mix ecto.migrate` and
    `mix samen.catalog.dump --output schema.dict.json`, and commit the dictionary. Do the same with `MIX_ENV=test` for the test build.
@@ -2511,7 +2516,7 @@ Why: a new app gets fixes of these parts with a release. If skipped: nothing cha
    | 3 | stop the release before | A9 | down |
    | 4 | backup of the database | C | down |
    | 5 | the final copy of the key directory into its durable place, with owner and modes | A9 | down |
-   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53 | down |
+   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53, D82 | down |
    | 7 | `kms_bind`: the dry run, then the line it prints | B24 | down |
    | 8 | the `UPDATE` of a field that moved to another vault; the subscriptions that move to your own book | D26, D80 | down |
    | 9 | start the new release; `/readyz` answers 200 | | up again |
@@ -2520,7 +2525,7 @@ Why: a new app gets fixes of these parts with a release. If skipped: nothing cha
 
    What decides its length is lines 4 to 6: they grow with the database and the number of keys. Everything else is a few seconds.
 4. **What needs the site down, and what does not.** The final copy of the key directory (A9), the migrations of group C that rename or remove a column the
-   release before reads (C2, C3), moving to the managed key store or back (D42, D43), and moving subscriptions to your own book (D80). Nothing else does: the migrations of D32, D33, D34, D46, D52 and D53
+   release before reads (C2, C3), moving to the managed key store or back (D42, D43), moving subscriptions to your own book (D80), and making Billing one (D82). Nothing else does: the migrations of D32, D33, D34, D46, D52 and D53
    run beside the release before, and nobody is signed out. An app that has done group C already takes D30 to D70 in this order, with no
    moment without an answer: backup, migrate, count what is overdue (D51), start the new release, stop the one before, convert the workflows (D54).
    Two releases of one app on one host need two ports and two node names (`RELEASE_NODE` in the release's `env.sh`); on a platform that replaces
@@ -3389,22 +3394,56 @@ release: it does not know the workflow, and the sequence would send them its own
 Why: what a sequence can do is what every workflow can do, on one page and with one history. If skipped: without the migration the new release cannot read its sequences or their
 emails; without the queue a run with an email never starts; without the conversion the sequences go on as before. (CHANGELOG: "Added: a workflow sends emails and waits for a reply, and sequences become workflows")
 
+### D63. Datasets for evals of AI features
+
+**Operator part.** The agent writes the migration, and the evals the person wants; the person applies the migration to the production database with the deploy, and starts and pays for every live run.
+
+**When this applies.** Your app mounts `Samen.AI.Domain`: `rg -n 'Samen.AI.Domain' config`. An app without it has nothing to do; `mix samen.ai.eval` with a dataset in a file needs no table.
+
+1. `Samen.AI.Domain` has an eighth table, `ai_eval_dataset`. Unless you added `Samen.AI.Migration` in this upgrade, which creates it, add:
+
+       defmodule <App>.Repo.Migrations.SamenAiEvalDataset do
+         use Samen.Migration
+
+         def up, do: Samen.AI.EvalDataset.Migration.up(__MODULE__)
+         def down, do: Samen.AI.EvalDataset.Migration.down()
+       end
+
+2. If your `config/config.exs` names a repo for each part instead of `config :samen_core, :repo` (step D27), add
+   `config :samen_core, :samen_ai_eval_dataset_repo, <App>.Repo`.
+3. Run `mix deps.compile samen_core --force`, `mix ecto.migrate` and `mix samen.catalog.dump --output schema.dict.json`, and commit the dictionary.
+4. Optional: write a dataset for an AI feature and add `mix samen.ai.eval <file>` to your CI. "Is the feature still good enough" in `docs/guides/ai-quickstart.md` shows how.
+
+   The person starts this part. The answers CI reads come from a live run, which costs money and needs the provider's key. First look at what it may cost, and then start it:
+
+       mix samen.ai.eval priv/ai_evals/<name>.json --live
+       mix samen.ai.eval priv/ai_evals/<name>.json --live --max-cost 0.50 --record
+
+The migration changes no other table, and the release before runs on with the table there.
+
+**Check.** `mix samen.verify.agent_install` reports nothing, in an app with an agent.
+
+Why: a changed prompt or model can make answers worse without a test failing. If skipped: reading or writing a stored dataset fails with an error of the database, and
+`mix samen.verify.agent_install` names the table; everything else runs on. (CHANGELOG: "Added: evals of an app's AI features")
+
 ### D70. The framework describes more of its tables
 
 **When this applies.** Your app has a `schema.dict.json` and mounts Primitives, Tags, Views, Locations, Calendar, Analytics, Billing, Support,
-Marketing, SalesOps, CMS, Docs, Work or Automation, or has a versioned resource. Those tables, their fields and relationships now carry descriptions, synonyms and units. No column, migration or behaviour changes; only committed files do.
+Marketing, SalesOps, CMS, Docs, Work, Automation, Chat or Mailbox, records replays, or has a versioned resource. Those tables and the rows of a custom object, their fields and relationships now carry descriptions, synonyms and units. No column, migration or behaviour changes; only committed files do.
 
 1. Write the dictionary again: `mix samen.catalog.dump --output schema.dict.json`. Until then the gate answers `schema.dict.json is stale`.
 2. If you have a `catalog_meaning.baseline`, run `mix samen.verify.catalog_meaning --shrink`. It takes out the entries that are described
-   now; until then the gate names each of them.
-3. Run `mix samen.verify.catalog_meaning`. A table of your own keeps its names: a framework synonym that is one of them is left out of the
+   now; until then the gate names each of them. When no entry is left it removes the file: commit that too. From then on every table and field
+   needs a description, and the file does not come back. A file that is there with `# ceiling: 0` goes the same way. Entries that are left are tables of
+   your own, or those of Outreach: keep the file until they are described.
+3. Run `mix samen.verify.catalog_meaning`. An app that mounts Mailbox or Outreach without a baseline is told of each undescribed table; only those of Outreach are left. A table of your own keeps its names: a framework synonym that is one of them is left out of the
    dictionary by itself. A synonym you wrote has one owner in an app, so the gate names it when it is the name of another table, or when
    a field of yours uses a word the framework has for a table (`supplier` for a vendor). Change your own word.
 4. If you commit `openapi.v1.json` and it shows one of these tables, run `mix samen.verify.openapi` with its `--update`. An app with the API that has no such file
    makes it once, because the `ci.sh` of a new app compares it:
    `mix samen.verify.openapi --router <App>Web.Api.Router --version v1 --update`. Commit the files.
 
-Find it: `rg -n 'Samen.Scopes.(Primitives|Tags|Views|Locations|Calendar|Analytics|Billing|Support|Marketing|SalesOps|Cms|Docs|Work|Automation)|versioned:' lib`
+Find it: `rg -n 'Samen.Scopes.(Primitives|Tags|Views|Locations|Calendar|Analytics|Billing|Support|Marketing|SalesOps|Cms|Docs|Work|Automation|Chat|Mailbox)|Samen.Replay|versioned:' lib`
 
 **Check.** `mix samen.verify.catalog_meaning` ends with `OK`, and the dictionary check of `ci.sh` passes.
 
@@ -3429,7 +3468,7 @@ app that never sold a plan does point 2 only.
    It answers for a subscription an organisation has in its own book. Where your app asks whether an organisation may use a feature it
    bought **from you**, ask `Samen.Billing.Platform.entitled?(platform, org_id, :feature)`. A usage limit it bought from you is
    `Samen.Billing.Quota.within_limit?(org_id, metric, quantity, platform: platform, usage_event: <App>.Billing.UsageEvent)`; capture that usage
-   without a `subscription_id`. Code that reads `custom["tenant_org_id"]` of the operator's customers calls `Samen.Billing.Platform.tenant_of/1`.
+   without a `subscription_id`. What was captured with the subscription of the organisation's own book goes along for the running period when it moves (point 4). Code that reads `custom["tenant_org_id"]` of the operator's customers calls `Samen.Billing.Platform.tenant_of/1`.
 3. On an app with `lib/<app>/release.ex`, add a function for the command:
 
    ```elixir
@@ -3456,13 +3495,120 @@ app that never sold a plan does point 2 only.
 
 An organisation may use afterwards what it could before, with the same end or a later one. A subscription the provider calls unpaid gives no access
 in your book. A feature that is not in your plan ends with the provider's next event, unless you add it to the plan. The organisation's own
-row stays, inactive and without the provider's reference, because usage and invoices refer to it. Each move has an audit event, `billing_platform_row`.
+row stays, inactive and without the provider's reference, because earlier usage and invoices refer to it; the usage events of the running period count for the subscription in your book. Each move has an audit event, `billing_platform_row`.
 
 Find it: `rg -n 'AshCheckoutMirror|Scopes.Billing.Entitlement|entitled|tenant_org_id' lib config test`
 
 **Check.** The dry run says `no subscription to move`, and the operator console shows each paying organisation with its plan.
 
 If skipped: the operator console does not count what is in the organisations' books, and the organisation sees your bill among its own sales.
+
+### D81. Billing in the framework, once
+
+**Operator part.** The agent changes the config, the code and the raw SQL that names the operator's billing tables, and writes the migration; the person decides whether the app does this step, and applies the migration in step D82.
+
+**When this applies.** Your app mounts Billing (`rg -n 'use Samen.Scopes.Billing' lib`) and you want the framework's own Billing in place of your mounts.
+Your mounts go on working, so you can do this at any time, or not at all. An app with an operator has Billing twice, for its organisations and for its own company. Here it becomes one
+set of tables: the rows of your company are those of the operator organisation. It needs step D34 first, and the app stopped for step D82. When step D80 applies to your app, finish it in a release before this one.
+
+The examples are for `MyApp.Billing` and `MyApp.Operator`. An app with one mount leaves out `merged_from:` and `merged_prefixes:`.
+
+1. In `config/config.exs`, put `Samen.Scopes.Billing` in the place of `MyApp.Billing` in `ash_domains` and in `config :samen_core, :host_domains`. `MyApp.Operator` stays
+   in both while it holds Support.
+2. Say which tables it uses. Take each abbrev from the `abbrevs:` of your two mounts:
+
+       config :samen_core, Samen.Scopes.Billing,
+         adopted_from: MyApp.Billing,
+         prefixes: [
+           customer: "aba", subscription: "abb", plan: "abc", price: "abd", invoice: "abe",
+           payment: "abf", usage: "abg", entitlement: "abh", subscription_event: "abi", usage_event: "abj"
+         ],
+         merged_from: MyApp.Operator,
+         merged_prefixes: [
+           customer: "aca", subscription: "acb", plan: "acc", price: "acd", invoice: "ace",
+           payment: "acf", usage: "acg", entitlement: "ach", subscription_event: "aci", usage_event: "acj"
+         ]
+
+   `config :my_app, operator_org_id:` has to name the operator organisation in the build that migrates: it says whose rows the second set holds.
+3. Delete `lib/my_app/billing.ex`, and remove `use Samen.Scopes.Billing` from `MyApp.Operator`. Your own code names the framework's modules:
+   `Samen.Scopes.Billing.Customer` for `MyApp.Billing.Customer` and for `MyApp.Operator.Customer`. The places are the wiring of checkout and mirror, a page of your own, seeds and tests.
+   Leave the router, `namespace:` of the platform map of step D80, stored rows and old migrations as they are: a namespace they name means the framework's modules.
+4. Which organisation a customer of yours stands for is a column of its own, `account_org_id`. The migration moves `custom["tenant_org_id"]` into it and takes the definition of that
+   custom field away. Read it with `Samen.Billing.Platform.tenant_of/1`. A seed that creates such a customer uses
+   `Samen.Billing.Platform.stand_for(Samen.Scopes.Billing.Customer, org_id, attrs) |> Ash.create!()`.
+5. SQL of your own that reads one of the operator's tables reads the organisations' table now and says whose rows it wants. In a generated app that is `:revenue_rollup` of
+   `config :samen_core, :rollups`: the rebuild gets `WHERE <subscription_event>_org_id = '<operator_org_id>'`. The other direction needs a look too: SQL that reads all rows of an
+   organisations' table finds yours there as well.
+6. If you added an index, a trigger or a column to one of these tables, declare it as in point 6 of step D33. A column on an operator's table needs one of the same name and type on the
+   other.
+7. Add a migration with the newest timestamp of the directory:
+
+       defmodule MyApp.Repo.Migrations.BillingSuite do
+         use Ecto.Migration
+
+         def up, do: Samen.Schema.up(__MODULE__, version: 4, otp_app: :my_app, repo: MyApp.Repo)
+         def down, do: Samen.Schema.down(__MODULE__, version: 3, otp_app: :my_app, repo: MyApp.Repo)
+       end
+
+8. `mix samen.schema.status`, `mix ecto.migrate`, `mix ecto.rollback`, `mix ecto.migrate`, `mix samen.catalog.dump`, then your tests and your gate. When the first lists columns without the
+   NOT NULL or the default that the framework's table has, bring them to it in a migration of your own before this one, as
+   `pawchart/priv/repo/migrations/20261228100000_billing_columns_as_the_resource_says.exs` does. It stops at a NULL and fills none.
+   A generated app needs a small one in any case, for both sets. The time of a subscription change is kept to the microsecond, and an app made with v0.1.0 has no unique index on
+   the provider's reference of a subscription yet:
+
+       defmodule MyApp.Repo.Migrations.BillingAsTheFrameworkHasIt do
+         use Ecto.Migration
+
+         # subscription and subscription_event of each of your two maps
+         @sets [{"abb", "abi"}, {"acb", "aci"}]
+
+         def up do
+           for {subscription, event} <- @sets do
+             execute("ALTER TABLE #{event}_subscription_event ALTER COLUMN #{event}_occurred_at TYPE timestamp")
+             create_if_not_exists unique_index("#{subscription}_subscription", ["#{subscription}_provider_subscription_ref"], name: "#{subscription}_subscription_provider_ref_index")
+           end
+         end
+
+         # the framework's Billing and your former mounts both read the tables like this
+         def down, do: :ok
+       end
+
+   Give such a migration to production in a release before the one with this step: it changes nothing for the code that runs, and the dry run of step D82 compares the tables as they are.
+   When it stops because a reference is there twice, two rows stand for one subscription at the provider: keep the one your provider shows, and run it again.
+
+Find it: `rg -n 'Scopes.Billing|(Billing|Operator)\.(Customer|Subscription|Plan|Price|Invoice|Payment|Usage|Entitlement|SubscriptionEvent|UsageEvent)|tenant_org_id|_subscription_event' lib config test`
+
+**Check.** `mix samen.schema.status` prints `installed at version 4` and a line that starts with `names of Samen.Scopes.Billing`. The operator console shows your accounts with their plans, and
+an organisation's billing page shows its own customers only.
+
+Why: a fix of Billing then reaches the app with the release, and a report or a rule about billing is written once. If skipped: nothing changes.
+(CHANGELOG: "Added: Billing as a domain of the framework, and once in an app")
+
+### D82. The day Billing becomes one
+
+**Operator part.** The person runs the read-only dry run against the production database, settles what it lists, stops the app, takes a backup, applies the migration and starts the new release.
+
+**When this applies.** You did step D81. The migration of its point 8, when your app has one, is in production already.
+
+1. While the site is up, run from the new release against the production database: `mix samen.schema.status`. It changes nothing, says for each table how many rows move and what of your
+   own goes with it, and exits with an error when the migration would refuse:
+   - *a row of another organisation in the operator's set*: it belongs to the organisations' set, or to nobody. Decide for each, with a backup.
+   - *a row of the operator organisation in the organisations' set*: somebody entered it on that organisation's own billing page. Remove it, or give it to the organisation it is of.
+   - *a value both sets have where the table allows one*, such as a provider's reference: a subscription that stands in both books. Step D80 settles it, from a release that does not have step D81 yet.
+2. Stop the app, every server of it. The release before reads the tables that go, so it must not run during the migration or after it.
+3. Take a backup of the database.
+4. `bin/<app> eval '<App>.Release.migrate'` from the new release. It is one transaction: it moves everything, or stops with the reason and has changed nothing. One million rows of the operator
+   beside half a million customers of organisations took 24 seconds on a development machine; an ordinary operator's book takes less than a second.
+5. Start the new release.
+
+**The way back.** Stop the new release, run `mix ecto.rollback` from it, and start the release before. The operator's tables are there again, with every row of the operator organisation,
+those written since included. This took 18 seconds for the million rows.
+
+Find it: `rg -n 'merged_from' config`
+
+**Check.** The operator console shows the same number of paying accounts and the same revenue as before the day.
+
+If skipped: a release with step D81 in it does not start on a database without the migration, and says so.
 
 ### D85. Your app keeps its abbrevs in a file of its own
 
@@ -3911,7 +4057,9 @@ D61 (the emails of a sequence) comes from the build, not from the upgrade test: 
 
 D62 (sequences become workflows) comes from the build as well: `samen_core/test/automation/emails_test.exs`, `samen_core/test/crm/sequence_migration_test.exs` and `samen_web/test/samen/web/sequence_workflow_test.exs`. The way back was tried with the code of the release before, on one database: it sent nothing and moved no run, and after a pause and a new start every run finished with each email once. Two releases on one database were tried by killing their processes at random while enrollments and runs were sending; after more than 50 kills in 150 seconds no contact had got an email twice, every enrollment had ended or was paused for a person, and every run had ended or was asking a person about an email whose fate nobody knows. The older of the two was a build with the claim of D61; the worker of the release before that claim can repeat an email by itself when it is killed.
 
-D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries became shorter by 402, 536 and 490. The rehearsal compiles both apps with it.
+D63 (datasets for evals) comes from the build: `samen_core/test/ai/eval_test.exs`, `samen_core/test/ai/eval_task_test.exs` and `samen_core/test/ai/eval_dataset_test.exs`, and its migration ran on driftwood. No live run through a real provider was made.
+
+D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries are empty now, so step 2 removed the three files. The rehearsal compiles both apps with it.
 
 D80 (what an organisation pays you) comes from the build, not from the upgrade test: `samen_web/test/samen/billing/platform_rows_test.exs` stores
 subscriptions the way `AshCheckoutMirror` does and moves them.

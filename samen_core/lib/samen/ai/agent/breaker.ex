@@ -496,6 +496,15 @@ defmodule Samen.AI.Agent.Breaker do
   # REFUSES (the runs-per-hour valve is a spend limit: a read that failed must not read as "under the limit").
   # It trips nothing and is reported by name.
   defp rate_exceeded?(org_id) do
+    case runs_left(org_id) do
+      {:ok, left} -> left <= 0
+      {:error, :unavailable} -> :unavailable
+    end
+  end
+
+  @doc "How many runs this organisation can still start in the hour before the breaker stops the agent that asks for one more."
+  @spec runs_left(String.t()) :: {:ok, integer()} | {:error, :unavailable}
+  def runs_left(org_id) do
     since = DateTime.add(DateTime.utc_now(), -@rate_window_seconds, :second)
 
     count =
@@ -504,11 +513,11 @@ defmodule Samen.AI.Agent.Breaker do
       |> Ash.Query.filter(inserted_at >= ^since)
       |> Ash.count!(authorize?: false)
 
-    count >= rate_limit_per_org_hour()
+    {:ok, rate_limit_per_org_hour() - count}
   rescue
     e ->
       Samen.Observability.Failure.report(:breaker_rate_count, org_id, e)
-      :unavailable
+      {:error, :unavailable}
   end
 
   # The audit SUBJECT of a per-{org, definition} kill is that definition, not the host

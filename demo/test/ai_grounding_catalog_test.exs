@@ -325,7 +325,7 @@ defmodule Demo.AiGroundingCatalogTest do
 
     # The access, limit and life-of-a-row sentences run in `Demo.BillingCatalogBehaviourTest`; the witnesses below pin
     # the suites that prove the rest.
-    alias Demo.BillingScope.{SubscriptionEvent, Usage, UsageEvent}
+    alias Samen.Scopes.Billing.{SubscriptionEvent, Usage, UsageEvent}
     assert text.(UsageEvent, "idempotency_key") =~ "unique within the organization, which is how a repeated capture is recognised"
     assert text.(SubscriptionEvent, "from_plan_id") =~ "empty for a new subscription"
     assert text.(Usage, "reported_quantity") =~ "the next report sends the difference"

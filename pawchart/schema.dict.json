@@ -1,7 +1,7 @@
 {
   "tables": [
     {
-      "description": null,
+      "description": "The human owner of animals treated by the clinic: who is billed and written to. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "own_custom",
@@ -53,7 +53,7 @@
         },
         {
           "column_name": "own_marketing_opt_in",
-          "description": null,
+          "description": "Whether the person agreed to marketing messages, off by default. It is a note: nothing in the app checks it before sending.",
           "label": "Marketing opt in",
           "logical_name": "marketing_opt_in",
           "pii": false,
@@ -90,11 +90,11 @@
       "table_name": "own_patient"
     },
     {
-      "description": null,
+      "description": "Animals seen by all clinics, one row for each species. It stays empty until a job of the app counts them. Read by the operator's token-blind aggregate actor only.",
       "fields": [
         {
           "column_name": "pag_clinic_count",
-          "description": null,
+          "description": "Number of clinics that see the species; it decides whether pet_count is shown.",
           "label": "Clinic count",
           "logical_name": "clinic_count",
           "pii": false,
@@ -118,7 +118,7 @@
         },
         {
           "column_name": "pag_org_id",
-          "description": null,
+          "description": "Always empty: the row counts over all organizations, so it belongs to none.",
           "label": "Org id",
           "logical_name": "org_id",
           "pii": false,
@@ -126,7 +126,7 @@
         },
         {
           "column_name": "pag_pet_count",
-          "description": null,
+          "description": "Number of animals of the species. It is withheld when the count of organizations behind it is below the privacy floor.",
           "label": "Pet count",
           "logical_name": "pet_count",
           "pii": false,
@@ -134,7 +134,7 @@
         },
         {
           "column_name": "pag_refreshed_at",
-          "description": null,
+          "description": "When the row was last counted.",
           "label": "Refreshed at",
           "logical_name": "refreshed_at",
           "pii": false,
@@ -142,7 +142,7 @@
         },
         {
           "column_name": "pag_species",
-          "description": null,
+          "description": "Kind of animal the row is about, such as canine.",
           "label": "Species",
           "logical_name": "species",
           "pii": false,
@@ -165,6 +165,14 @@
     {
       "description": "Somebody an organization bills, mirrored from the customer the payment provider holds, with a vault-routed name and email address. Writes need the member role; reads are limited to the actor's own organization.",
       "fields": [
+        {
+          "column_name": "pbc_account_org_id",
+          "description": "The organization an operator's customer stands for; empty on a customer of an organization of its own. Only the billing engines set it.",
+          "label": "Account org id",
+          "logical_name": "account_org_id",
+          "pii": false,
+          "type": "UUID"
+        },
         {
           "column_name": "pbc_currency",
           "description": "Currency code of the customer, such as USD, which is the default. It is stored as text; every price and invoice carries its own currency.",
@@ -253,7 +261,7 @@
       ],
       "label": "Customer",
       "relationships": [],
-      "resource": "PawChart.Billing.Customer",
+      "resource": "Samen.Scopes.Billing.Customer",
       "synonyms": [
         "billing customer",
         "payer"
@@ -383,7 +391,7 @@
       "relationships": [
         {
           "description": "The plan the permission comes from; it may be empty.",
-          "destination": "PawChart.Billing.Plan",
+          "destination": "Samen.Scopes.Billing.Plan",
           "destination_attribute": "id",
           "destination_table": "pbl_plan",
           "name": "plan",
@@ -393,7 +401,7 @@
         },
         {
           "description": "The subscription that has the permission; a write is refused unless it is in the same organization.",
-          "destination": "PawChart.Billing.Subscription",
+          "destination": "Samen.Scopes.Billing.Subscription",
           "destination_attribute": "id",
           "destination_table": "pbs_subscription",
           "name": "subscription",
@@ -402,7 +410,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "PawChart.Billing.Entitlement",
+      "resource": "Samen.Scopes.Billing.Entitlement",
       "table_name": "pbe_entitlement"
     },
     {
@@ -599,7 +607,7 @@
       "relationships": [
         {
           "description": "The customer who is billed; a write is refused unless the customer is in the same organization.",
-          "destination": "PawChart.Billing.Customer",
+          "destination": "Samen.Scopes.Billing.Customer",
           "destination_attribute": "id",
           "destination_table": "pbc_customer",
           "name": "customer",
@@ -609,7 +617,7 @@
         },
         {
           "description": "The subscription the invoice bills, empty for an invoice without one; a write is refused unless it is in the same organization.",
-          "destination": "PawChart.Billing.Subscription",
+          "destination": "Samen.Scopes.Billing.Subscription",
           "destination_attribute": "id",
           "destination_table": "pbs_subscription",
           "name": "subscription",
@@ -618,7 +626,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "PawChart.Billing.Invoice",
+      "resource": "Samen.Scopes.Billing.Invoice",
       "synonyms": [
         "bill"
       ],
@@ -741,7 +749,7 @@
       ],
       "label": "Plan",
       "relationships": [],
-      "resource": "PawChart.Billing.Plan",
+      "resource": "Samen.Scopes.Billing.Plan",
       "synonyms": [
         "pricing tier"
       ],
@@ -875,7 +883,7 @@
       "relationships": [
         {
           "description": "The customer who holds the subscription; a write is refused unless the customer is in the same organization.",
-          "destination": "PawChart.Billing.Customer",
+          "destination": "Samen.Scopes.Billing.Customer",
           "destination_attribute": "id",
           "destination_table": "pbc_customer",
           "name": "customer",
@@ -885,7 +893,7 @@
         },
         {
           "description": "The plan subscribed to; a write is refused unless the plan is in the same organization.",
-          "destination": "PawChart.Billing.Plan",
+          "destination": "Samen.Scopes.Billing.Plan",
           "destination_attribute": "id",
           "destination_table": "pbl_plan",
           "name": "plan",
@@ -894,7 +902,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "PawChart.Billing.Subscription",
+      "resource": "Samen.Scopes.Billing.Subscription",
       "table_name": "pbs_subscription"
     },
     {
@@ -1001,7 +1009,7 @@
       "relationships": [
         {
           "description": "The subscription that used it; a write is refused unless it is in the same organization.",
-          "destination": "PawChart.Billing.Subscription",
+          "destination": "Samen.Scopes.Billing.Subscription",
           "destination_attribute": "id",
           "destination_table": "pbs_subscription",
           "name": "subscription",
@@ -1010,7 +1018,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "PawChart.Billing.Usage",
+      "resource": "Samen.Scopes.Billing.Usage",
       "synonyms": [
         "usage total",
         "metered usage"
@@ -1183,7 +1191,7 @@
       ],
       "label": "Subscription event",
       "relationships": [],
-      "resource": "PawChart.Billing.SubscriptionEvent",
+      "resource": "Samen.Scopes.Billing.SubscriptionEvent",
       "synonyms": [
         "subscription movement",
         "revenue movement"
@@ -1276,7 +1284,7 @@
       ],
       "label": "Usage event",
       "relationships": [],
-      "resource": "PawChart.Billing.UsageEvent",
+      "resource": "Samen.Scopes.Billing.UsageEvent",
       "synonyms": [
         "metered event"
       ],
@@ -1426,7 +1434,7 @@
       "relationships": [
         {
           "description": "The customer who pays; a write is refused unless the customer is in the same organization.",
-          "destination": "PawChart.Billing.Customer",
+          "destination": "Samen.Scopes.Billing.Customer",
           "destination_attribute": "id",
           "destination_table": "pbc_customer",
           "name": "customer",
@@ -1436,7 +1444,7 @@
         },
         {
           "description": "The invoice that is paid, empty for a payment without one; a write is refused unless it is in the same organization.",
-          "destination": "PawChart.Billing.Invoice",
+          "destination": "Samen.Scopes.Billing.Invoice",
           "destination_attribute": "id",
           "destination_table": "pbi_invoice",
           "name": "invoice",
@@ -1445,7 +1453,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "PawChart.Billing.Payment",
+      "resource": "Samen.Scopes.Billing.Payment",
       "table_name": "pby_payment"
     },
     {
@@ -1807,11 +1815,11 @@
       "table_name": "pdn_note"
     },
     {
-      "description": null,
+      "description": "An animal the clinic treats, with what is noted about it. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pet_breed",
-          "description": null,
+          "description": "Breed within the species; free text, it may be empty.",
           "label": "Breed",
           "logical_name": "breed",
           "pii": false,
@@ -1835,7 +1843,7 @@
         },
         {
           "column_name": "pet_name",
-          "description": null,
+          "description": "What the animal is called, stored in clear.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -1851,7 +1859,7 @@
         },
         {
           "column_name": "pet_owner_id",
-          "description": null,
+          "description": "The person the animal belongs to, empty for none; a write is refused unless they are in the same organization.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -1859,7 +1867,7 @@
         },
         {
           "column_name": "pet_species",
-          "description": null,
+          "description": "Kind of animal, such as canine; free text.",
           "label": "Species",
           "logical_name": "species",
           "pii": false,
@@ -1873,7 +1881,7 @@
             "unknown"
           ],
           "column_name": "pet_temperament",
-          "description": null,
+          "description": "How the animal behaves when handled: docile, anxious, aggressive, or unknown, the default.",
           "label": "Temperament",
           "logical_name": "temperament",
           "pii": false,
@@ -1889,15 +1897,16 @@
         },
         {
           "column_name": "pet_weight_kg",
-          "description": null,
+          "description": "How heavy the animal is, as last written down.",
           "label": "Weight kg",
           "logical_name": "weight_kg",
           "pii": false,
-          "type": "Decimal"
+          "type": "Decimal",
+          "units": "kilograms"
         },
         {
           "column_name": "pii_pet_microchip",
-          "description": null,
+          "description": "Number of the chip under the animal's skin, which can lead to its owner; vault-routed, read in clear on the owning organization's tenant plane, masked on other planes unless a reveal grant covers it.",
           "label": "Microchip",
           "logical_name": "microchip",
           "pii": true,
@@ -1907,7 +1916,7 @@
       "label": "Pet",
       "relationships": [
         {
-          "description": null,
+          "description": "The person the animal belongs to, empty for none; a write is refused unless they are in the same organization.",
           "destination": "PawChart.Clinic.Patient",
           "destination_attribute": "id",
           "destination_table": "own_patient",
@@ -1987,1408 +1996,6 @@
         "place"
       ],
       "table_name": "pll_location"
-    },
-    {
-      "description": "Somebody an organization bills, mirrored from the customer the payment provider holds, with a vault-routed name and email address. Writes need the member role; reads are limited to the actor's own organization.",
-      "fields": [
-        {
-          "column_name": "pii_pmc_billing_email",
-          "description": "Address invoices are meant for; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
-          "label": "Billing email",
-          "logical_name": "billing_email",
-          "pii": true,
-          "type": "Samen.Type.VaultField"
-        },
-        {
-          "column_name": "pii_pmc_billing_name",
-          "description": "Name the customer is billed under; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
-          "label": "Billing name",
-          "logical_name": "billing_name",
-          "pii": true,
-          "type": "Samen.Type.VaultField"
-        },
-        {
-          "column_name": "pmc_currency",
-          "description": "Currency code of the customer, such as USD, which is the default. It is stored as text; every price and invoice carries its own currency.",
-          "label": "Currency",
-          "logical_name": "currency",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "pmc_custom",
-          "description": "Organization-defined extra fields for this record, validated against the organization's custom field definitions on every create or update that sets it.",
-          "label": "Custom",
-          "logical_name": "custom",
-          "pii": false,
-          "type": "Map"
-        },
-        {
-          "column_name": "pmc_id",
-          "description": "Unique identifier of the record, generated when it is created.",
-          "label": "Id",
-          "logical_name": "id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmc_inserted_at",
-          "description": "When the record was created.",
-          "label": "Inserted at",
-          "logical_name": "inserted_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "pmc_org_id",
-          "description": "Identifier of the organization (tenant) that owns the record.",
-          "label": "Org id",
-          "logical_name": "org_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmc_provider_customer_ref",
-          "description": "The payment provider's id for this customer, an opaque reference; empty while the provider does not know the customer.",
-          "label": "Provider customer ref",
-          "logical_name": "provider_customer_ref",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "allowed_values": [
-            "active",
-            "inactive",
-            "deleted"
-          ],
-          "column_name": "pmc_status",
-          "description": "Where the relationship with the customer stands; active by default.",
-          "label": "Status",
-          "logical_name": "status",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "pmc_updated_at",
-          "description": "When the record was last changed.",
-          "label": "Updated at",
-          "logical_name": "updated_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        }
-      ],
-      "label": "Customer",
-      "relationships": [],
-      "resource": "PawChart.Operator.Customer",
-      "synonyms": [
-        "billing customer",
-        "payer"
-      ],
-      "table_name": "pmc_customer"
-    },
-    {
-      "description": "Permission for a subscription to use one feature, optionally until a date and with a limit on one metric. Written by the billing engines, and by an admin on the billing pages; reads are limited to the actor's own organization.",
-      "fields": [
-        {
-          "column_name": "pme_custom",
-          "description": "Organization-defined extra fields for this record, validated against the organization's custom field definitions on every create or update that sets it.",
-          "label": "Custom",
-          "logical_name": "custom",
-          "pii": false,
-          "type": "Map"
-        },
-        {
-          "column_name": "pme_expires_at",
-          "description": "When the permission ends; empty means that it has no end.",
-          "label": "Expires at",
-          "logical_name": "expires_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "allowed_values": [
-            "basic",
-            "advanced_reporting",
-            "api_access",
-            "custom_domains",
-            "sso",
-            "audit_log",
-            "priority_support",
-            "unlimited_seats",
-            "custom_metric"
-          ],
-          "column_name": "pme_feature",
-          "description": "The feature that may be used, one of a fixed list of keys.",
-          "label": "Feature",
-          "logical_name": "feature",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "pme_granted",
-          "description": "Whether the permission stands, true by default. A row that is not granted gives no access.",
-          "label": "Granted",
-          "logical_name": "granted",
-          "pii": false,
-          "type": "Boolean"
-        },
-        {
-          "column_name": "pme_id",
-          "description": "Unique identifier of the record, generated when it is created.",
-          "label": "Id",
-          "logical_name": "id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pme_inserted_at",
-          "description": "When the record was created.",
-          "label": "Inserted at",
-          "logical_name": "inserted_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "pme_limit",
-          "description": "Most of the metric the subscription may use in one billing period. With a metric, empty means unlimited; Samen.Billing.Quota answers from it and never stops a capture.",
-          "label": "Limit",
-          "logical_name": "limit",
-          "pii": false,
-          "type": "Integer"
-        },
-        {
-          "allowed_values": [
-            "api_calls",
-            "seats",
-            "storage_gb",
-            "events",
-            "messages",
-            "custom_metric"
-          ],
-          "column_name": "pme_metric",
-          "description": "The metric the limit is for; empty for a permission without a limit.",
-          "label": "Metric",
-          "logical_name": "metric",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "pme_org_id",
-          "description": "Identifier of the organization (tenant) that owns the record.",
-          "label": "Org id",
-          "logical_name": "org_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pme_plan_id",
-          "description": "The plan the permission comes from; it may be empty.",
-          "label": "Plan id",
-          "logical_name": "plan_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pme_subscription_id",
-          "description": "The subscription that has the permission; a write is refused unless it is in the same organization.",
-          "label": "Subscription id",
-          "logical_name": "subscription_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pme_updated_at",
-          "description": "When the record was last changed.",
-          "label": "Updated at",
-          "logical_name": "updated_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        }
-      ],
-      "label": "Entitlement",
-      "relationships": [
-        {
-          "description": "The plan the permission comes from; it may be empty.",
-          "destination": "PawChart.Operator.Plan",
-          "destination_attribute": "id",
-          "destination_table": "pmp_plan",
-          "name": "plan",
-          "source_attribute": "plan_id",
-          "through": null,
-          "type": "belongs_to"
-        },
-        {
-          "description": "The subscription that has the permission; a write is refused unless it is in the same organization.",
-          "destination": "PawChart.Operator.Subscription",
-          "destination_attribute": "id",
-          "destination_table": "pms_subscription",
-          "name": "subscription",
-          "source_attribute": "subscription_id",
-          "through": null,
-          "type": "belongs_to"
-        }
-      ],
-      "resource": "PawChart.Operator.Entitlement",
-      "table_name": "pme_entitlement"
-    },
-    {
-      "description": "An invoice to a customer, mirrored from the payment provider with its amounts, tax and links. A change to open, paid, void or uncollectible raises a notification. Written by the billing engines, and by an admin on the billing pages; reads are limited to the actor's own organization.",
-      "fields": [
-        {
-          "column_name": "pmi_amount_due_cents",
-          "description": "Amount to be paid for the invoice, 0 by default.",
-          "label": "Amount due cents",
-          "logical_name": "amount_due_cents",
-          "pii": false,
-          "type": "Integer",
-          "units": "minor units of the currency"
-        },
-        {
-          "column_name": "pmi_amount_paid_cents",
-          "description": "Amount paid on the invoice so far, 0 by default.",
-          "label": "Amount paid cents",
-          "logical_name": "amount_paid_cents",
-          "pii": false,
-          "type": "Integer",
-          "units": "minor units of the currency"
-        },
-        {
-          "column_name": "pmi_currency",
-          "description": "Currency code of the amounts on the invoice, such as USD, which is the default.",
-          "label": "Currency",
-          "logical_name": "currency",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "pmi_custom",
-          "description": "Organization-defined extra fields for this record, validated against the organization's custom field definitions on every create or update that sets it.",
-          "label": "Custom",
-          "logical_name": "custom",
-          "pii": false,
-          "type": "Map"
-        },
-        {
-          "column_name": "pmi_customer_id",
-          "description": "The customer who is billed; a write is refused unless the customer is in the same organization.",
-          "label": "Customer id",
-          "logical_name": "customer_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmi_due_date",
-          "description": "When payment is due. An open invoice past this time is overdue.",
-          "label": "Due date",
-          "logical_name": "due_date",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "pmi_hosted_invoice_url",
-          "description": "Link to the payment provider's own page for the invoice; empty until the provider gives one.",
-          "label": "Hosted invoice url",
-          "logical_name": "hosted_invoice_url",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "pmi_hosted_receipt_url",
-          "description": "Link to the payment provider's receipt; empty until the provider gives one.",
-          "label": "Hosted receipt url",
-          "logical_name": "hosted_receipt_url",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "pmi_id",
-          "description": "Unique identifier of the record, generated when it is created.",
-          "label": "Id",
-          "logical_name": "id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmi_inserted_at",
-          "description": "When the record was created.",
-          "label": "Inserted at",
-          "logical_name": "inserted_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "pmi_last_event_id",
-          "description": "Id of the provider event that was applied last, kept so that the same event delivered again is recognised.",
-          "label": "Last event id",
-          "logical_name": "last_event_id",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "pmi_line_items",
-          "description": "Lines of the invoice, each a map with description, amount_cents and quantity; empty when the provider sent none.",
-          "label": "Line items",
-          "logical_name": "line_items",
-          "pii": false,
-          "type": "{:array, Ash.Type.Map}"
-        },
-        {
-          "column_name": "pmi_org_id",
-          "description": "Identifier of the organization (tenant) that owns the record.",
-          "label": "Org id",
-          "logical_name": "org_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmi_paid_at",
-          "description": "When the invoice was paid; empty until then.",
-          "label": "Paid at",
-          "logical_name": "paid_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "pmi_period_end",
-          "description": "End of the period the invoice covers, as the payment provider reports it.",
-          "label": "Period end",
-          "logical_name": "period_end",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "pmi_period_start",
-          "description": "Start of the period the invoice covers, as the payment provider reports it.",
-          "label": "Period start",
-          "logical_name": "period_start",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "pmi_provider_invoice_ref",
-          "description": "The payment provider's id for the invoice, an opaque reference. The invoice mirror finds the row to update by it.",
-          "label": "Provider invoice ref",
-          "logical_name": "provider_invoice_ref",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "allowed_values": [
-            "draft",
-            "open",
-            "paid",
-            "void",
-            "uncollectible"
-          ],
-          "column_name": "pmi_status",
-          "description": "State of the invoice, draft by default. The invoice list shows an open invoice past its due date as overdue.",
-          "label": "Status",
-          "logical_name": "status",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "pmi_subscription_id",
-          "description": "The subscription the invoice bills, empty for an invoice without one; a write is refused unless it is in the same organization.",
-          "label": "Subscription id",
-          "logical_name": "subscription_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmi_tax_amount_cents",
-          "description": "Tax the payment provider computed. Empty means that it computed none, which is not the same as zero; Samen never computes it.",
-          "label": "Tax amount cents",
-          "logical_name": "tax_amount_cents",
-          "pii": false,
-          "type": "Integer",
-          "units": "minor units of the currency"
-        },
-        {
-          "column_name": "pmi_tax_lines",
-          "description": "Breakdown of the tax, each line a map with amount_cents, display_name, percentage and jurisdiction; empty when the provider gave none.",
-          "label": "Tax lines",
-          "logical_name": "tax_lines",
-          "pii": false,
-          "type": "{:array, Ash.Type.Map}"
-        },
-        {
-          "column_name": "pmi_updated_at",
-          "description": "When the record was last changed.",
-          "label": "Updated at",
-          "logical_name": "updated_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        }
-      ],
-      "label": "Invoice",
-      "relationships": [
-        {
-          "description": "The customer who is billed; a write is refused unless the customer is in the same organization.",
-          "destination": "PawChart.Operator.Customer",
-          "destination_attribute": "id",
-          "destination_table": "pmc_customer",
-          "name": "customer",
-          "source_attribute": "customer_id",
-          "through": null,
-          "type": "belongs_to"
-        },
-        {
-          "description": "The subscription the invoice bills, empty for an invoice without one; a write is refused unless it is in the same organization.",
-          "destination": "PawChart.Operator.Subscription",
-          "destination_attribute": "id",
-          "destination_table": "pms_subscription",
-          "name": "subscription",
-          "source_attribute": "subscription_id",
-          "through": null,
-          "type": "belongs_to"
-        }
-      ],
-      "resource": "PawChart.Operator.Invoice",
-      "synonyms": [
-        "bill"
-      ],
-      "table_name": "pmi_invoice"
-    },
-    {
-      "description": "A plan an organization sells, with the features it includes; its prices are rows of their own. Archivable. Writes need the admin role; reads are limited to the actor's own organization.",
-      "fields": [
-        {
-          "column_name": "pmp_archived_at",
-          "description": "When the record was archived (hidden from normal reads); empty while it is active.",
-          "label": "Archived at",
-          "logical_name": "archived_at",
-          "pii": false,
-          "type": "UtcDatetimeUsec"
-        },
-        {
-          "column_name": "pmp_custom",
-          "description": "Organization-defined extra fields for this record, validated against the organization's custom field definitions on every create or update that sets it.",
-          "label": "Custom",
-          "logical_name": "custom",
-          "pii": false,
-          "type": "Map"
-        },
-        {
-          "column_name": "pmp_description",
-          "description": "Text the plan page shows below the name of the plan.",
-          "label": "Description",
-          "logical_name": "description",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "pmp_enabled",
-          "description": "Whether the plan is on offer, true by default. The plan page lists enabled plans only.",
-          "label": "Enabled",
-          "logical_name": "enabled",
-          "pii": false,
-          "type": "Boolean"
-        },
-        {
-          "column_name": "pmp_features",
-          "description": "Map from feature key to true for each feature the plan includes. A completed checkout turns each of them into an entitlement of the new subscription.",
-          "label": "Features",
-          "logical_name": "features",
-          "pii": false,
-          "type": "Map"
-        },
-        {
-          "column_name": "pmp_id",
-          "description": "Unique identifier of the record, generated when it is created.",
-          "label": "Id",
-          "logical_name": "id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmp_inserted_at",
-          "description": "When the record was created.",
-          "label": "Inserted at",
-          "logical_name": "inserted_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "allowed_values": [
-            "monthly",
-            "annual",
-            "weekly",
-            "daily",
-            "one_time"
-          ],
-          "column_name": "pmp_interval",
-          "description": "How often the plan is billed, monthly by default. Each price carries an interval of its own.",
-          "label": "Interval",
-          "logical_name": "interval",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "pmp_label",
-          "description": "Name of the plan as customers read it; the plan page shows the key when it is empty.",
-          "label": "Label",
-          "logical_name": "label",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "pmp_name",
-          "description": "Key of the plan, such as team, by which the code that writes an app's plan list finds the row again; required.",
-          "label": "Name",
-          "logical_name": "name",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "pmp_org_id",
-          "description": "Identifier of the organization (tenant) that owns the record.",
-          "label": "Org id",
-          "logical_name": "org_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmp_provider_plan_ref",
-          "description": "The payment provider's id for the plan or product, an opaque reference; it may be empty.",
-          "label": "Provider plan ref",
-          "logical_name": "provider_plan_ref",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "pmp_updated_at",
-          "description": "When the record was last changed.",
-          "label": "Updated at",
-          "logical_name": "updated_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        }
-      ],
-      "label": "Plan",
-      "relationships": [],
-      "resource": "PawChart.Operator.Plan",
-      "synonyms": [
-        "pricing tier"
-      ],
-      "table_name": "pmp_plan"
-    },
-    {
-      "description": "What a plan costs per interval, as one amount with its currency. Archivable. Writes need the admin role; reads are limited to the actor's own organization.",
-      "fields": [
-        {
-          "column_name": "pmr_active",
-          "description": "Whether the price is in use, true by default. When the plan list of an app changes an amount, the earlier price stays as an inactive row.",
-          "label": "Active",
-          "logical_name": "active",
-          "pii": false,
-          "type": "Boolean"
-        },
-        {
-          "column_name": "pmr_archived_at",
-          "description": "When the record was archived (hidden from normal reads); empty while it is active.",
-          "label": "Archived at",
-          "logical_name": "archived_at",
-          "pii": false,
-          "type": "UtcDatetimeUsec"
-        },
-        {
-          "column_name": "pmr_custom",
-          "description": "Organization-defined extra fields for this record, validated against the organization's custom field definitions on every create or update that sets it.",
-          "label": "Custom",
-          "logical_name": "custom",
-          "pii": false,
-          "type": "Map"
-        },
-        {
-          "column_name": "pmr_id",
-          "description": "Unique identifier of the record, generated when it is created.",
-          "label": "Id",
-          "logical_name": "id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmr_inserted_at",
-          "description": "When the record was created.",
-          "label": "Inserted at",
-          "logical_name": "inserted_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "allowed_values": [
-            "monthly",
-            "annual",
-            "weekly",
-            "daily",
-            "one_time"
-          ],
-          "column_name": "pmr_interval",
-          "description": "How often the amount is charged, monthly by default. The ledger of subscription movements counts monthly prices only.",
-          "label": "Interval",
-          "logical_name": "interval",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "pmr_org_id",
-          "description": "Identifier of the organization (tenant) that owns the record.",
-          "label": "Org id",
-          "logical_name": "org_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmr_plan_id",
-          "description": "The plan this is a price of; a write is refused unless the plan is in the same organization.",
-          "label": "Plan id",
-          "logical_name": "plan_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmr_provider_price_ref",
-          "description": "The payment provider's id for the price, an opaque reference. The plan page can start a plan only when its price has one.",
-          "label": "Provider price ref",
-          "logical_name": "provider_price_ref",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "pmr_unit_amount",
-          "description": "Amount charged per interval, with its own currency; required.",
-          "label": "Unit amount",
-          "logical_name": "unit_amount",
-          "pii": false,
-          "type": "Samen.Type.Money",
-          "units": "money: amount with per-value ISO 4217 currency"
-        },
-        {
-          "column_name": "pmr_updated_at",
-          "description": "When the record was last changed.",
-          "label": "Updated at",
-          "logical_name": "updated_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        }
-      ],
-      "label": "Price",
-      "relationships": [
-        {
-          "description": "The plan this is a price of; a write is refused unless the plan is in the same organization.",
-          "destination": "PawChart.Operator.Plan",
-          "destination_attribute": "id",
-          "destination_table": "pmp_plan",
-          "name": "plan",
-          "source_attribute": "plan_id",
-          "through": null,
-          "type": "belongs_to"
-        }
-      ],
-      "resource": "PawChart.Operator.Price",
-      "table_name": "pmr_price"
-    },
-    {
-      "description": "A customer's subscription to one plan, with its state and billing period. Every create and update is also recorded as a subscription movement. Written by the billing engines, and by an admin on the billing pages; reads are limited to the actor's own organization.",
-      "fields": [
-        {
-          "column_name": "pms_cancel_at",
-          "description": "When the subscription is set to end; empty when no end is set.",
-          "label": "Cancel at",
-          "logical_name": "cancel_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "pms_cancelled_at",
-          "description": "When the subscription was cancelled. It can lie before the day the subscription ends.",
-          "label": "Cancelled at",
-          "logical_name": "cancelled_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "pms_current_period_end",
-          "description": "End of the billing period that is running, as the payment provider reports it. A usage quota gives no answer once it has passed.",
-          "label": "Current period end",
-          "logical_name": "current_period_end",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "pms_current_period_start",
-          "description": "Start of the billing period that is running, as the payment provider reports it.",
-          "label": "Current period start",
-          "logical_name": "current_period_start",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "pms_custom",
-          "description": "Organization-defined extra fields for this record, validated against the organization's custom field definitions on every create or update that sets it.",
-          "label": "Custom",
-          "logical_name": "custom",
-          "pii": false,
-          "type": "Map"
-        },
-        {
-          "column_name": "pms_customer_id",
-          "description": "The customer who holds the subscription; a write is refused unless the customer is in the same organization.",
-          "label": "Customer id",
-          "logical_name": "customer_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pms_id",
-          "description": "Unique identifier of the record, generated when it is created.",
-          "label": "Id",
-          "logical_name": "id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pms_inserted_at",
-          "description": "When the record was created.",
-          "label": "Inserted at",
-          "logical_name": "inserted_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "pms_org_id",
-          "description": "Identifier of the organization (tenant) that owns the record.",
-          "label": "Org id",
-          "logical_name": "org_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pms_plan_id",
-          "description": "The plan subscribed to; a write is refused unless the plan is in the same organization.",
-          "label": "Plan id",
-          "logical_name": "plan_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pms_provider_subscription_ref",
-          "description": "The payment provider's id for the subscription, an opaque reference. No two rows hold the same one, by a database index.",
-          "label": "Provider subscription ref",
-          "logical_name": "provider_subscription_ref",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "allowed_values": [
-            "active",
-            "inactive",
-            "trialing",
-            "past_due",
-            "cancelled",
-            "unpaid"
-          ],
-          "column_name": "pms_status",
-          "description": "State of the subscription, active by default. Active, trialing and past_due count towards recurring revenue; the other states count as none.",
-          "label": "Status",
-          "logical_name": "status",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "pms_trial_end",
-          "description": "When the trial ends or ended; empty when there is none.",
-          "label": "Trial end",
-          "logical_name": "trial_end",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "pms_updated_at",
-          "description": "When the record was last changed.",
-          "label": "Updated at",
-          "logical_name": "updated_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        }
-      ],
-      "label": "Subscription",
-      "relationships": [
-        {
-          "description": "The customer who holds the subscription; a write is refused unless the customer is in the same organization.",
-          "destination": "PawChart.Operator.Customer",
-          "destination_attribute": "id",
-          "destination_table": "pmc_customer",
-          "name": "customer",
-          "source_attribute": "customer_id",
-          "through": null,
-          "type": "belongs_to"
-        },
-        {
-          "description": "The plan subscribed to; a write is refused unless the plan is in the same organization.",
-          "destination": "PawChart.Operator.Plan",
-          "destination_attribute": "id",
-          "destination_table": "pmp_plan",
-          "name": "plan",
-          "source_attribute": "plan_id",
-          "through": null,
-          "type": "belongs_to"
-        }
-      ],
-      "resource": "PawChart.Operator.Subscription",
-      "table_name": "pms_subscription"
-    },
-    {
-      "description": "Total of one metric a subscription used in one billing period, computed again from the usage events by Samen.Billing.UsageTally. Nobody writes a total directly. Reads are limited to the actor's own organization.",
-      "fields": [
-        {
-          "column_name": "pmu_id",
-          "description": "Unique identifier of the record, generated when it is created.",
-          "label": "Id",
-          "logical_name": "id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmu_inserted_at",
-          "description": "When the record was created.",
-          "label": "Inserted at",
-          "logical_name": "inserted_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "allowed_values": [
-            "api_calls",
-            "seats",
-            "storage_gb",
-            "events",
-            "messages",
-            "custom_metric"
-          ],
-          "column_name": "pmu_metric",
-          "description": "What is counted; one row holds one metric.",
-          "label": "Metric",
-          "logical_name": "metric",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "pmu_org_id",
-          "description": "Identifier of the organization (tenant) that owns the record.",
-          "label": "Org id",
-          "logical_name": "org_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmu_period_end",
-          "description": "End of the period; an event at this very moment belongs to the next one.",
-          "label": "Period end",
-          "logical_name": "period_end",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "pmu_period_start",
-          "description": "Start of the period; an event at this very moment belongs to it.",
-          "label": "Period start",
-          "logical_name": "period_start",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "pmu_quantity",
-          "description": "Sum of the usage events of the period. A rebuild replaces it by the sum computed again and never adds to it.",
-          "label": "Quantity",
-          "logical_name": "quantity",
-          "pii": false,
-          "type": "Integer"
-        },
-        {
-          "column_name": "pmu_reported_at",
-          "description": "When usage was last reported to the payment provider; empty until then.",
-          "label": "Reported at",
-          "logical_name": "reported_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "pmu_reported_quantity",
-          "description": "Part of the quantity the payment provider has been sent. It only moves forward, never past the quantity, and the next report sends the difference.",
-          "label": "Reported quantity",
-          "logical_name": "reported_quantity",
-          "pii": false,
-          "type": "Integer"
-        },
-        {
-          "column_name": "pmu_subscription_id",
-          "description": "The subscription that used it; a write is refused unless it is in the same organization.",
-          "label": "Subscription id",
-          "logical_name": "subscription_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmu_updated_at",
-          "description": "When the record was last changed.",
-          "label": "Updated at",
-          "logical_name": "updated_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        }
-      ],
-      "label": "Usage",
-      "relationships": [
-        {
-          "description": "The subscription that used it; a write is refused unless it is in the same organization.",
-          "destination": "PawChart.Operator.Subscription",
-          "destination_attribute": "id",
-          "destination_table": "pms_subscription",
-          "name": "subscription",
-          "source_attribute": "subscription_id",
-          "through": null,
-          "type": "belongs_to"
-        }
-      ],
-      "resource": "PawChart.Operator.Usage",
-      "synonyms": [
-        "usage total",
-        "metered usage"
-      ],
-      "table_name": "pmu_usage"
-    },
-    {
-      "description": "One movement of a subscription and what it did to monthly recurring revenue, appended when a subscription is created or updated. No actor writes, changes or deletes a row.",
-      "fields": [
-        {
-          "column_name": "pmv_customer_id",
-          "description": "Id of the customer who holds the subscription, without a foreign key.",
-          "label": "Customer id",
-          "logical_name": "customer_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmv_from_plan_id",
-          "description": "Id of the plan before the movement; empty for a new subscription.",
-          "label": "From plan id",
-          "logical_name": "from_plan_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "allowed_values": [
-            "active",
-            "inactive",
-            "trialing",
-            "past_due",
-            "cancelled",
-            "unpaid"
-          ],
-          "column_name": "pmv_from_status",
-          "description": "State of the subscription before the movement; empty for a new one.",
-          "label": "From status",
-          "logical_name": "from_status",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "pmv_id",
-          "description": "Unique identifier of the record, generated when it is created.",
-          "label": "Id",
-          "logical_name": "id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmv_inserted_at",
-          "description": "When the record was created.",
-          "label": "Inserted at",
-          "logical_name": "inserted_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "allowed_values": [
-            "new",
-            "expansion",
-            "contraction",
-            "churn",
-            "reactivation",
-            "noop"
-          ],
-          "column_name": "pmv_kind",
-          "description": "What the movement did to revenue: started it, raised it, lowered it, ended it, brought it back, or nothing (noop).",
-          "label": "Kind",
-          "logical_name": "kind",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "pmv_mrr_after_cents",
-          "description": "Monthly recurring revenue of the subscription after the movement: the monthly price of its plan, or 0 when it does not count.",
-          "label": "Mrr after cents",
-          "logical_name": "mrr_after_cents",
-          "pii": false,
-          "type": "Integer",
-          "units": "minor units of the currency"
-        },
-        {
-          "column_name": "pmv_mrr_before_cents",
-          "description": "Monthly recurring revenue of the subscription before the movement: the monthly price of its plan, or 0 when it did not count.",
-          "label": "Mrr before cents",
-          "logical_name": "mrr_before_cents",
-          "pii": false,
-          "type": "Integer",
-          "units": "minor units of the currency"
-        },
-        {
-          "column_name": "pmv_mrr_delta_cents",
-          "description": "Change of monthly recurring revenue, negative when it fell; 0 for a noop.",
-          "label": "Mrr delta cents",
-          "logical_name": "mrr_delta_cents",
-          "pii": false,
-          "type": "Integer",
-          "units": "minor units of the currency"
-        },
-        {
-          "column_name": "pmv_occurred_at",
-          "description": "When the movement happened, to the microsecond, so that movements within one second keep their order.",
-          "label": "Occurred at",
-          "logical_name": "occurred_at",
-          "pii": false,
-          "type": "UtcDatetimeUsec"
-        },
-        {
-          "column_name": "pmv_org_id",
-          "description": "Identifier of the organization (tenant) that owns the record.",
-          "label": "Org id",
-          "logical_name": "org_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmv_plan_id",
-          "description": "Id of the plan after the movement, without a foreign key.",
-          "label": "Plan id",
-          "logical_name": "plan_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "allowed_values": [
-            "status_change",
-            "price_change",
-            "backfill_snapshot"
-          ],
-          "column_name": "pmv_reason",
-          "description": "Why the row exists: price_change when the subscription counted before and after, status_change otherwise, backfill_snapshot for a row written afterwards.",
-          "label": "Reason",
-          "logical_name": "reason",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "pmv_subscription_id",
-          "description": "Id of the subscription that moved, without a foreign key, so the row outlives the subscription.",
-          "label": "Subscription id",
-          "logical_name": "subscription_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "allowed_values": [
-            "active",
-            "inactive",
-            "trialing",
-            "past_due",
-            "cancelled",
-            "unpaid"
-          ],
-          "column_name": "pmv_to_status",
-          "description": "State of the subscription after the movement.",
-          "label": "To status",
-          "logical_name": "to_status",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "pmv_updated_at",
-          "description": "When the record was last changed.",
-          "label": "Updated at",
-          "logical_name": "updated_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        }
-      ],
-      "label": "Subscription event",
-      "relationships": [],
-      "resource": "PawChart.Operator.SubscriptionEvent",
-      "synonyms": [
-        "subscription movement",
-        "revenue movement"
-      ],
-      "table_name": "pmv_subscription_event"
-    },
-    {
-      "description": "One use of a metered feature, written only by Samen.Billing.Meter and never changed or deleted. The same event captured twice is one row. Reads are limited to the actor's own organization.",
-      "fields": [
-        {
-          "column_name": "pmx_id",
-          "description": "Unique identifier of the record, generated when it is created.",
-          "label": "Id",
-          "logical_name": "id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmx_idempotency_key",
-          "description": "Key computed from the metric and the caller's own name for the event. It is unique within the organization, which is how a repeated capture is recognised.",
-          "label": "Idempotency key",
-          "logical_name": "idempotency_key",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmx_inserted_at",
-          "description": "When the record was created.",
-          "label": "Inserted at",
-          "logical_name": "inserted_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "allowed_values": [
-            "api_calls",
-            "seats",
-            "storage_gb",
-            "events",
-            "messages",
-            "custom_metric"
-          ],
-          "column_name": "pmx_metric",
-          "description": "What was used; the usage totals count the same metrics.",
-          "label": "Metric",
-          "logical_name": "metric",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "pmx_occurred_at",
-          "description": "When the use happened, to the microsecond; it decides which period the event counts for.",
-          "label": "Occurred at",
-          "logical_name": "occurred_at",
-          "pii": false,
-          "type": "UtcDatetimeUsec"
-        },
-        {
-          "column_name": "pmx_org_id",
-          "description": "Identifier of the organization (tenant) that owns the record.",
-          "label": "Org id",
-          "logical_name": "org_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmx_quantity",
-          "description": "How much was used, 1 or more. There are no negative events.",
-          "label": "Quantity",
-          "logical_name": "quantity",
-          "pii": false,
-          "type": "Integer"
-        },
-        {
-          "column_name": "pmx_subscription_id",
-          "description": "Id of the subscription that used it, without a foreign key; empty when the capture named none, and such an event is in no usage total.",
-          "label": "Subscription id",
-          "logical_name": "subscription_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmx_updated_at",
-          "description": "When the record was last changed.",
-          "label": "Updated at",
-          "logical_name": "updated_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        }
-      ],
-      "label": "Usage event",
-      "relationships": [],
-      "resource": "PawChart.Operator.UsageEvent",
-      "synonyms": [
-        "metered event"
-      ],
-      "table_name": "pmx_usage_event"
-    },
-    {
-      "description": "A payment by a customer, with its outcome, for an invoice or on its own. Samen's own mirrors write invoices and no payments, so rows come from the app or an adapter. No actor writes these rows; reads are limited to the actor's own organization.",
-      "fields": [
-        {
-          "column_name": "pmy_amount_cents",
-          "description": "Amount of the payment; required.",
-          "label": "Amount cents",
-          "logical_name": "amount_cents",
-          "pii": false,
-          "type": "Integer",
-          "units": "minor units of the currency"
-        },
-        {
-          "column_name": "pmy_currency",
-          "description": "Currency code of the amount, such as USD, which is the default.",
-          "label": "Currency",
-          "logical_name": "currency",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "pmy_custom",
-          "description": "Organization-defined extra fields for this record, validated against the organization's custom field definitions on every create or update that sets it.",
-          "label": "Custom",
-          "logical_name": "custom",
-          "pii": false,
-          "type": "Map"
-        },
-        {
-          "column_name": "pmy_customer_id",
-          "description": "The customer who pays; a write is refused unless the customer is in the same organization.",
-          "label": "Customer id",
-          "logical_name": "customer_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmy_failure_code",
-          "description": "Code the payment provider gave for a payment that failed; empty otherwise.",
-          "label": "Failure code",
-          "logical_name": "failure_code",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "pmy_id",
-          "description": "Unique identifier of the record, generated when it is created.",
-          "label": "Id",
-          "logical_name": "id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmy_inserted_at",
-          "description": "When the record was created.",
-          "label": "Inserted at",
-          "logical_name": "inserted_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "pmy_invoice_id",
-          "description": "The invoice that is paid, empty for a payment without one; a write is refused unless it is in the same organization.",
-          "label": "Invoice id",
-          "logical_name": "invoice_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmy_last4",
-          "description": "Last four digits of the card or account, for display. The full number has no place in the catalog: the gate refuses a column for it.",
-          "label": "Last4",
-          "logical_name": "last4",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "pmy_org_id",
-          "description": "Identifier of the organization (tenant) that owns the record.",
-          "label": "Org id",
-          "logical_name": "org_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "pmy_paid_at",
-          "description": "When the payment went through; empty until then.",
-          "label": "Paid at",
-          "logical_name": "paid_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "allowed_values": [
-            "card",
-            "bank_transfer",
-            "sepa",
-            "ach",
-            "other"
-          ],
-          "column_name": "pmy_payment_method_type",
-          "description": "Kind of payment method used, card by default.",
-          "label": "Payment method type",
-          "logical_name": "payment_method_type",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "pmy_provider_payment_ref",
-          "description": "The payment provider's id for the payment, an opaque reference; it may be empty.",
-          "label": "Provider payment ref",
-          "logical_name": "provider_payment_ref",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "allowed_values": [
-            "pending",
-            "succeeded",
-            "failed",
-            "cancelled",
-            "requires_action",
-            "processing"
-          ],
-          "column_name": "pmy_status",
-          "description": "Outcome of the payment, pending by default.",
-          "label": "Status",
-          "logical_name": "status",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "pmy_updated_at",
-          "description": "When the record was last changed.",
-          "label": "Updated at",
-          "logical_name": "updated_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        }
-      ],
-      "label": "Payment",
-      "relationships": [
-        {
-          "description": "The customer who pays; a write is refused unless the customer is in the same organization.",
-          "destination": "PawChart.Operator.Customer",
-          "destination_attribute": "id",
-          "destination_table": "pmc_customer",
-          "name": "customer",
-          "source_attribute": "customer_id",
-          "through": null,
-          "type": "belongs_to"
-        },
-        {
-          "description": "The invoice that is paid, empty for a payment without one; a write is refused unless it is in the same organization.",
-          "destination": "PawChart.Operator.Invoice",
-          "destination_attribute": "id",
-          "destination_table": "pmi_invoice",
-          "name": "invoice",
-          "source_attribute": "invoice_id",
-          "through": null,
-          "type": "belongs_to"
-        }
-      ],
-      "resource": "PawChart.Operator.Payment",
-      "table_name": "pmy_payment"
     },
     {
       "description": "The authentication principal: one row per sign-in identity, not tied to any organization. Holds the email blind index, password hash and scheme, verification time and two-factor state. Its policies refuse every actor; framework code reaches it with authorization off.",
@@ -4543,7 +3150,7 @@
       "relationships": [
         {
           "description": "The plan this is a price of; a write is refused unless the plan is in the same organization.",
-          "destination": "PawChart.Billing.Plan",
+          "destination": "Samen.Scopes.Billing.Plan",
           "destination_attribute": "id",
           "destination_table": "pbl_plan",
           "name": "plan",
@@ -4552,7 +3159,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "PawChart.Billing.Price",
+      "resource": "Samen.Scopes.Billing.Price",
       "table_name": "ppc_price"
     },
     {
@@ -6338,15 +4945,16 @@
       "table_name": "pwt_task"
     },
     {
-      "description": null,
+      "description": "One step of a recorded visit: a page drawn, something the person did, or the end. The framework writes it and nobody changes it. Reads need the member role in the actor's own organization.",
       "fields": [
         {
           "column_name": "rpf_at_ms",
-          "description": null,
+          "description": "Time from the start of the visit to this step.",
           "label": "At ms",
           "logical_name": "at_ms",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "milliseconds"
         },
         {
           "column_name": "rpf_id",
@@ -6376,7 +4984,7 @@
             "truncated"
           ],
           "column_name": "rpf_kind",
-          "description": null,
+          "description": "What the step is: the page opening, a change of its address, an event of the page or of a part of it, a redraw, a message from the system, the end, or the point where a limit stopped the recording.",
           "label": "Kind",
           "logical_name": "kind",
           "pii": false,
@@ -6392,7 +5000,7 @@
         },
         {
           "column_name": "rpf_payload",
-          "description": null,
+          "description": "What the step holds, as checked data without readable text: records appear as references, which the player resolves with the rights of whoever watches.",
           "label": "Payload",
           "logical_name": "payload",
           "pii": false,
@@ -6400,7 +5008,7 @@
         },
         {
           "column_name": "rpf_seq",
-          "description": null,
+          "description": "Position of the step in its visit, counted from 1; a number may be missing where a step was left out.",
           "label": "Seq",
           "logical_name": "seq",
           "pii": false,
@@ -6408,7 +5016,7 @@
         },
         {
           "column_name": "rpf_session_id",
-          "description": null,
+          "description": "The recorded visit this step belongs to.",
           "label": "Session id",
           "logical_name": "session_id",
           "pii": false,
@@ -6429,11 +5037,11 @@
       "table_name": "replay_frame"
     },
     {
-      "description": null,
+      "description": "A recorded visit of one page, for replay, kept for 14 days unless the app sets another time up to 90. The framework writes it, in an organization that has recording switched on, and only if the person did something. Reads need the member role in the actor's own organization.",
       "fields": [
         {
           "column_name": "rps_actor_ref",
-          "description": null,
+          "description": "Pseudonym of who was recorded, made with the key of that person. It is no id, and nothing links it to them once the key is destroyed.",
           "label": "Actor ref",
           "logical_name": "actor_ref",
           "pii": false,
@@ -6441,7 +5049,7 @@
         },
         {
           "column_name": "rps_byte_count",
-          "description": null,
+          "description": "Size of the steps as counted while recording, which the size limit of a visit is held against.",
           "label": "Byte count",
           "logical_name": "byte_count",
           "pii": false,
@@ -6449,7 +5057,7 @@
         },
         {
           "column_name": "rps_ended_at",
-          "description": null,
+          "description": "When the recording was stored, shortly after the page was left.",
           "label": "Ended at",
           "logical_name": "ended_at",
           "pii": false,
@@ -6463,7 +5071,7 @@
             "crash"
           ],
           "column_name": "rps_exit_reason",
-          "description": null,
+          "description": "How the page ended: normal and shutdown when it was left or closed, killed when the system stopped it, crash for an error.",
           "label": "Exit reason",
           "logical_name": "exit_reason",
           "pii": false,
@@ -6471,7 +5079,7 @@
         },
         {
           "column_name": "rps_frame_count",
-          "description": null,
+          "description": "Number of steps stored for this visit, the last one included.",
           "label": "Frame count",
           "logical_name": "frame_count",
           "pii": false,
@@ -6495,7 +5103,7 @@
         },
         {
           "column_name": "rps_interaction_count",
-          "description": null,
+          "description": "Number of things the person did, such as clicks and submits. A visit without any is not stored.",
           "label": "Interaction count",
           "logical_name": "interaction_count",
           "pii": false,
@@ -6511,7 +5119,7 @@
         },
         {
           "column_name": "rps_rejected_count",
-          "description": null,
+          "description": "Number of steps left out because they did not pass the check that keeps readable text out of a recording.",
           "label": "Rejected count",
           "logical_name": "rejected_count",
           "pii": false,
@@ -6519,7 +5127,7 @@
         },
         {
           "column_name": "rps_started_at",
-          "description": null,
+          "description": "When the recording began, which is when the page connected.",
           "label": "Started at",
           "logical_name": "started_at",
           "pii": false,
@@ -6527,7 +5135,7 @@
         },
         {
           "column_name": "rps_truncated",
-          "description": null,
+          "description": "Whether recording stopped early because the visit reached the limit of steps or of size.",
           "label": "Truncated",
           "logical_name": "truncated",
           "pii": false,
@@ -6543,7 +5151,7 @@
         },
         {
           "column_name": "rps_view",
-          "description": null,
+          "description": "Module name of the page that was recorded, such as MyAppWeb.ContactsLive.",
           "label": "View",
           "logical_name": "view",
           "pii": false,
@@ -6551,7 +5159,7 @@
         },
         {
           "column_name": "rps_view_md5",
-          "description": null,
+          "description": "Fingerprint of the page's code when it was recorded; the player compares it with today's to say that the page has changed since.",
           "label": "View md5",
           "logical_name": "view_md5",
           "pii": false,

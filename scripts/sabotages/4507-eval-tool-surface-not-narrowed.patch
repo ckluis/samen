@@ -1,0 +1,19 @@
+# SABOTAGE: an agent in an eval can use a tool that is not on the surface for evals
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/eval_test.exs
+# MUST_FAIL: with a tool that is not for evals is refused by the name of the tool, and none runs in the lane
+diff --git a/samen_core/lib/samen/ai/tool_surface.ex b/samen_core/lib/samen/ai/tool_surface.ex
+index 30ddd5a5..906debf2 100644
+--- a/samen_core/lib/samen/ai/tool_surface.ex
++++ b/samen_core/lib/samen/ai/tool_surface.ex
+@@ -182,7 +182,7 @@ defmodule Samen.AI.ToolSurface do
+ 
+   # In an eval (`Samen.AI.Eval.Lane`) an agent's tool must be on `:ci_eval` too, beside the surface the agent runs on.
+   defp in_eval(owner, surface, name) do
+-    if surface not in [:ci_eval, :mcp] and Samen.AI.Eval.Lane.open?() and not on_surface?(:ci_eval, name),
++    if surface not in [:ci_eval, :mcp, :tenant] and Samen.AI.Eval.Lane.open?() and not on_surface?(:ci_eval, name),
+       do: {:error, {:tool_off_surface, name, :ci_eval}},
+       else: {:ok, owner}
+   end

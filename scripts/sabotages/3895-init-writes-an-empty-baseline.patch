@@ -1,0 +1,19 @@
+# SABOTAGE: A baseline without an entry is written.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/catalog_meaning_test.exs
+# MUST_FAIL: no file is written by --init when everything is described
+diff --git a/samen_core/lib/mix/tasks/samen.verify.catalog_meaning.ex b/samen_core/lib/mix/tasks/samen.verify.catalog_meaning.ex
+index 373bda3f..bc7358e6 100644
+--- a/samen_core/lib/mix/tasks/samen.verify.catalog_meaning.ex
++++ b/samen_core/lib/mix/tasks/samen.verify.catalog_meaning.ex
+@@ -105,7 +105,7 @@ defmodule Mix.Tasks.Samen.Verify.CatalogMeaning do
+     end
+ 
+     case CatalogMeaning.undescribed(tables) do
+-      [] ->
++      nil ->
+         Mix.shell().info("#{@task_name}: everything is described, so no #{path} is written; the check is strict")
+ 
+       entries ->

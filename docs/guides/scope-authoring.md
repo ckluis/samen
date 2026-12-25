@@ -263,7 +263,7 @@ end
   may not equal another table's label, humanized resource name, table name or synonym; a FIELD synonym may not equal another
   table's label or synonym. Within one resource a synonym is unique (case-insensitive across the table's and every field's)
   and never another field's logical name or label. Each is 1-40 characters. `mix samen.verify.catalog_meaning` enforces this.
-  **Twin mounts are one concept:** a scope a host mounts twice (Billing and Support in driftwood and pawchart) gives each
+  **Twin mounts are one concept:** a scope a host mounts twice (Support in driftwood and pawchart) gives each
   table a twin with the SAME label, and a blueprint synonym lands on both mounts. A table's synonym therefore never
   collides with a table that has the same label as itself (the twin), nor with that twin's identical synonym; it still
   collides with any table whose label differs. So one synonym in a twin-mounted blueprint is fine, while "file" on an
@@ -279,10 +279,9 @@ end
 - One or two plain sentences, trimmed, at least 3 words, at most 300 characters, no TODO/TBD/FIXME, and not a
   restatement of the name (after dropping words like "the", "of", "record", "field", "value" it must hold a word the
   logical name and label do not; a single letter, such as the "s" of "name's", counts as nothing). No personal data and no example values that look like real people.
-- Enforced, not advice: `mix samen.verify.catalog_meaning` runs in every reference host's `ci.sh` (step 1c; generated apps get it later) and fails an undescribed
-  table or field, or a description, synonym or units that breaks these rules. New resources are described from day one: the
-  committed `catalog_meaning.baseline` lists only today's debt, can only shrink (`--shrink`), and never takes a new line. A host with no debt keeps the file at `# ceiling: 0`; it is
-  never deleted.
+- Enforced, not advice: `mix samen.verify.catalog_meaning` runs in every reference host's `ci.sh` and in a generated app's (step 1c) and fails an undescribed
+  table or field, or a description, synonym or units that breaks these rules. New resources are described from day one. An
+  app that adopted the check late has a `catalog_meaning.baseline` with what it had not described then; it can only shrink, and `--shrink` removes it with the last entry.
   A quality violation can never be baselined.
 - A literal `vt_` anywhere in these texts fails compile (the AI chokepoint would refuse every grounded completion).
 - After changing any text, regenerate the host dicts with `mix samen.catalog.dump --output schema.dict.json`.

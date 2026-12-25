@@ -20,26 +20,45 @@ defmodule Samen.Replay.Frame do
     read_role(:member)
   end
 
+  resource do
+    description(
+      "One step of a recorded visit: a page drawn, something the person did, or the end. The framework writes it and nobody changes it. Reads need the member role in the actor's own organization."
+    )
+  end
+
+  meaning do
+    field(:at_ms, units: "milliseconds")
+  end
+
   postgres do
     table("replay_frame")
     repo(Samen.Repo.compiled!(:samen_replay_repo))
   end
 
   attributes do
-    attribute(:session_id, :uuid, public?: true, allow_nil?: false)
-    attribute(:seq, :integer, public?: true, allow_nil?: false)
+    attribute(:session_id, :uuid, public?: true, allow_nil?: false,
+      description: "The recorded visit this step belongs to."
+    )
+    attribute(:seq, :integer, public?: true, allow_nil?: false,
+      description: "Position of the step in its visit, counted from 1; a number may be missing where a step was left out."
+    )
 
     attribute(:kind, :atom,
       public?: true,
       allow_nil?: false,
       constraints: [
         one_of: [:mount, :params, :event, :component_event, :render, :info, :exit, :truncated]
-      ]
+      ],
+      description: "What the step is: the page opening, a change of its address, an event of the page or of a part of it, a redraw, a message from the system, the end, or the point where a limit stopped the recording."
     )
 
     # Milliseconds since the session opened.
-    attribute(:at_ms, :integer, public?: true, allow_nil?: false)
-    attribute(:payload, :map, public?: true, allow_nil?: false, default: %{})
+    attribute(:at_ms, :integer, public?: true, allow_nil?: false,
+      description: "Time from the start of the visit to this step."
+    )
+    attribute(:payload, :map, public?: true, allow_nil?: false, default: %{},
+      description: "What the step holds, as checked data without readable text: records appear as references, which the player resolves with the rights of whoever watches."
+    )
   end
 
   # The player reads a stored row through these, never through the typed `kind` / `payload`

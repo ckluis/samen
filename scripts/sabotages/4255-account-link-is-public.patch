@@ -1,0 +1,18 @@
+# SABOTAGE: An organisation can say whom its customer stands for
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/billing_move_test.exs
+# MUST_FAIL: RED: an organisation cannot say whom a customer stands for, on a new one or its own; CONTROL: the billing engines can
+diff --git a/samen_core/lib/samen/scopes/billing/blueprint.ex b/samen_core/lib/samen/scopes/billing/blueprint.ex
+index 804e5e71..f86bfb6b 100644
+--- a/samen_core/lib/samen/scopes/billing/blueprint.ex
++++ b/samen_core/lib/samen/scopes/billing/blueprint.ex
+@@ -157,6 +157,7 @@ defmodule Samen.Scopes.Billing.Blueprint do
+           if unquote(suite?) do
+             # Not public: no action takes it from a caller. `Samen.Billing.Platform` writes and reads it.
+             attribute(:account_org_id, :uuid,
++              public?: true,
+               description: "The organization an operator's customer stands for; empty on a customer of an organization of its own. Only the billing engines set it."
+             )
+           end

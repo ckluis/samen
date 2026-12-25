@@ -28,10 +28,15 @@ All notable changes to Samen are recorded here. The format follows
 - A table of the app with a prefix of the framework gets another abbrev: `--leave-out` leaves its row out, and step D85 has the migration.
 - **Upgrade:** step D85 of the upgrade guide, done as step A4. The database changes only for such a table.
 
-### Changed: the allocator gives an app no name of the framework
+### Added: Billing as a domain of the framework, and once in an app
 
-- `mix samen.abbrev.reserve` and the generators refuse an app three kinds of abbrev: a prefix of the framework's own tables (`aud`, `tnt` and 32 others, now listed under `kernel` in `samen_core/priv/samen/reserved_abbrevs.json`), the default of a framework suite, and every abbrev that starts with `q`, which are kept for tables of later releases (ADR-062).
-- An abbrev an app has in its registry stays its own. An app that carries its rows into a new tree states with `--carried-over` that its tables exist.
+- `Samen.Scopes.Billing` is a suite (ADR-058): an app lists it in the place of its own mount and keeps its tables, their names and their rows. Version 4 of the framework's schema takes them over.
+- An app that had Billing a second time for its operator has it once afterwards. The operator's rows move into the organisations' tables as rows of the operator organisation, with the app
+  stopped; `down` gives the operator its own tables again, with what was written since. The router and the platform map go on naming the former namespaces.
+- In the framework's Billing, a customer of the operator says in the column `account_org_id` which organisation it stands for. The column is set by the billing engines and by
+  `Samen.Billing.Platform.stand_for/3`, never by an organisation. A mount of the app's own keeps the custom field `tenant_org_id`.
+- driftwood and pawchart have Billing once, demo uses the framework's on the tables it had.
+- **Upgrade:** a choice; mounts of an app's own go on working. Steps D81 and D82 of the upgrade guide.
 
 ### Changed: what an organisation pays the app's own company is one row, the operator's
 
@@ -39,23 +44,54 @@ All notable changes to Samen are recorded here. The format follows
   app's own company that are stored among the organisation's own billing rows, or in both places, and move them to the operator's book. Without
   `--apply` it lists them and changes nothing; `--apply` needs the number it listed.
 - The organisation may use afterwards what it could before, with the same end or a later one. Its own row stays for the usage and the invoices that refer to
-  it, inactive and without the provider's reference. What it sells its own customers is not touched. One audit event for each: `billing_platform_row`.
+  it, inactive and without the provider's reference. The usage events of the running period count for the operator's row. What it sells its own customers is not touched. One audit event for each: `billing_platform_row`.
 - `Samen.Billing.Quota.within_limit?/4` takes `platform:` for a limit an organisation bought from the app's own company. The usage it counts stays the
   organisation's.
-- `Samen.Billing.Platform.tenant_of/1` is the one reader of which organisation an operator's customer stands for, and `standing_for/1` the one writer.
+- `Samen.Billing.Platform.tenant_of/1` is the one reader of which organisation an operator's customer stands for, and `stand_for/3` the one writer.
 - **Upgrade:** `Samen.Scopes.Billing.Entitlement` is `Samen.Billing.Entitlements`, with the same functions. Step D80 of the upgrade guide.
 
 ### Added: the two table sets of a suite become one
 
 - `Samen.Schema.SuiteMerge` moves the rows of a second table set of a suite, the operator's, into the first, in one transaction with the app stopped. The names
-  map of a suite takes `merged_from:` and `merged_prefixes:` for it. No suite of this release uses it yet.
+  map of a suite takes `merged_from:` and `merged_prefixes:` for it.
 - Each copied row keeps its id, so its protected values stay readable and one erasure still removes them, and is compared with its original. Columns, custom
   fields and foreign keys of the app's own come along.
 - It is refused, with the list and with nothing changed, when a row could not be told apart afterwards: a row of another organisation in the operator's set, a row of
   the operator organisation in the other, an id or a unique value both have. The dry run of `mix samen.schema.status` says so before.
 - `down` makes the second set again, with its indexes, triggers and privileges, and with every row the operator organisation has by then.
 
+### Added: evals of an app's AI features
+
+- `mix samen.ai.eval priv/ai_evals/triage.json` sends the cases of a dataset through an AI feature of the app, scores the answers and ends with status 1 under the bar of the dataset (ADR-063). A feature is one of the six verbs, an agent, or a module the app lists.
+- The answers come from a file that an earlier live run recorded, so CI needs no key and sends nothing. An answer is found by a digest of what was sent and the model: after a changed prompt or model there is none until it is recorded again. A case without a score makes the run incomplete, which is never a pass.
+- `--live` prints what the run may cost and sends nothing; with `--max-cost` it asks the provider of the app and stops before a call that could pass the amount. `--record` stores the answers.
+- `--model` and `--prompt NAME@VERSION` run the same cases with another model or prompt. The result names dataset, prompt and model with their versions, and `mix samen.ai.eval.compare` says which cases got worse or better and what it cost.
+- `Samen.AI.EvalDataset` keeps datasets in the organization, as versions that are never edited. A dataset that looks like it holds personal data is refused, in a file as in the table.
+- In an eval the masks hold as in production, a reveal grant does not count, and an agent can use only tools that are on the surface `:ci_eval` too.
+- Upgrading an app: step D63 of `docs/upgrade/from-v0.1.0.md`.
+
+### Added: a contact is found by name in the form that enrolls them
+
+- `/crm/sequences` has a search by name or email address above "Enroll contact", and the contact is chosen from what it finds: at most 20, of the organization, without archived ones. The search runs when the person asks. Names are encrypted, so it opens a bounded number of contacts a time and offers to look further.
+- `Samen.Web.CRM.Reads.find_contacts_result/4` is that search. An operator gets masked names and finds nobody by them.
+
+### Changed: the allocator gives an app no name of the framework
+
+- `mix samen.abbrev.reserve` and the generators refuse an app three kinds of abbrev: a prefix of the framework's own tables (`aud`, `tnt` and 32 others, now listed under `kernel` in `samen_core/priv/samen/reserved_abbrevs.json`), the default of a framework suite, and every abbrev that starts with `q`, which are kept for tables of later releases (ADR-062).
+- An abbrev an app has in its registry stays its own. An app that carries its rows into a new tree states with `--carried-over` that its tables exist: step A4 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: a sign-in for a user an organisation already has
+
+- `mix <app>.account.connect <email> --org <slug-or-id>`, and `<App>.Release.account_connect([...])` on a packaged release, connect a sign-in to an
+  existing user: the person signs in with the role, the history and the API keys that user has. Without `--apply` the command changes
+  nothing and names the user it found.
+- It goes on only when exactly one user of the organisation has the address in the profile, or `--user` names one. A user with a sign-in, one with
+  no active membership and an erased one are refused, and so is an account nobody confirmed. An address with no account gets one with a generated
+  password, or the one on standard input; a confirmed account keeps its password.
+- No line the command prints holds the address. The audit row is `identity.auth.account_connected by=server_command` with the id of the user.
+- An existing app takes the task and the release function with step B27 of the upgrade guide, which uses the command.
+- `Samen.Schema.V03` takes the unique index of the API keys under either of its two names, so an app generated from 2026-11 on moves Identity (step
+  D34) with no rename.
 
 ### Added: a workflow sends emails and waits for a reply, and sequences become workflows
 
@@ -91,6 +127,17 @@ All notable changes to Samen are recorded here. The format follows
 
 - `Samen.Scopes.Marketing.SendWorker` takes the row before it calls the provider (`Samen.Delivery.Claim`), reads the lists and the consent again at that moment, and sends an email at most once. A refused or failed email has its reason on the row and is not tried again; one without a configured provider is blocked and goes when there is one.
 - `Samen.Web.Marketing.Reads.enqueue_send/3` writes the row and its job in one transaction, and answers `{:error, :not_queued}` without either when the job cannot be written.
+
+### Changed: the catalog describes every table of the reference apps, and the check is strict
+
+- Chat, the recorded visits, the mailbox scope, the rows of custom objects and the own tables of demo, driftwood and pawchart have descriptions
+  now. They say, for example, whose real names support sees in a conversation, which dates stop a dispatch, how a settlement is worked out, and when a
+  number of the operator's dashboards is withheld.
+- demo, driftwood and pawchart have no `catalog_meaning.baseline` any more: `mix samen.verify.catalog_meaning` fails on every table or field
+  without a description. A new app starts the same way, and `mix samen.gen.app` stops when something in it is not described.
+- `mix samen.verify.catalog_meaning --shrink` removes the file when no entry is left, and `--init` writes none when there is nothing to list. The ratchet test
+  refuses a file that comes back.
+- Upgrade: step D70 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Added: a rehearsal of the upgrade
 

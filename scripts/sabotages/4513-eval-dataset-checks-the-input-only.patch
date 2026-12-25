@@ -1,0 +1,19 @@
+# SABOTAGE: a dataset keeps personal data in its params and expectations
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/eval_test.exs
+# MUST_FAIL: is refused when it holds what looks like personal data or a vault token, anywhere; an invented name is not
+diff --git a/samen_core/lib/samen/ai/eval/dataset.ex b/samen_core/lib/samen/ai/eval/dataset.ex
+index f4cee5d7..0b03bec9 100644
+--- a/samen_core/lib/samen/ai/eval/dataset.ex
++++ b/samen_core/lib/samen/ai/eval/dataset.ex
+@@ -132,7 +132,7 @@ defmodule Samen.AI.Eval.Dataset do
+ 
+   defp no_personal_data(cases) do
+     Enum.find_value(cases, :ok, fn one ->
+-      with {:unsafe, kind} <- unsafe(one), do: {:error, "case #{one["id"]}: holds #{kind_text(kind)}, which a dataset may not keep"}, else: (:ok -> nil)
++      with {:unsafe, kind} <- unsafe(Map.take(one, ["input"])), do: {:error, "case #{one["id"]}: holds #{kind_text(kind)}, which a dataset may not keep"}, else: (:ok -> nil)
+     end)
+   end
+ 

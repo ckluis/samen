@@ -1,7 +1,7 @@
 defmodule Samen.CatalogMeaning do
   @moduledoc """
   The rules behind `mix samen.verify.catalog_meaning` (ADR-043 §8a): every catalogued table and field has a
-  description of real quality, and the debt that exists today is an exact, shrink-only baseline.
+  description of real quality; what an adopting app has not described yet is an exact, shrink-only baseline.
 
   Pure core. `introspect/1` reads each resource through the domains' own resources (NOT `Samen.AI.Catalog.dict/1`,
   which drops a failing table by design: a verifier must fail closed on it) into plain data; `check/3` applies the
@@ -26,8 +26,8 @@ defmodule Samen.CatalogMeaning do
       still caught.)
     * **R6 baseline exactness**: the set of undescribed entries must EQUAL the baseline's, and its ceiling must equal
       its entry count. A new undescribed entry is always a violation; a described entry still listed is a violation
-      until `--shrink` removes it. With no baseline file the check is strict (a brand-new app before adoption); the end state of
-      an adopted host is its file kept at `# ceiling: 0`, never deleted (`Baseline.ratchet/3`).
+      until `--shrink` removes it. With no baseline file the check is strict: that is how a
+      new app starts and where an adopting one ends (`Baseline.ratchet/3`).
 
   Only "undescribed" is debt. A quality violation is never baselinable, whatever the file lists.
   """

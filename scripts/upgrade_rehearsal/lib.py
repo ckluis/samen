@@ -378,6 +378,21 @@ class Release:
             time.sleep(0.2)
         raise Fail("%s did not answer in %s s\n%s" % (self.bin, wait, self.said()))
 
+    def refuses(self, wait=60):
+        """The start ends by itself with an error. The check of the key store runs after the tree has started, so an answer before it says nothing."""
+        try:
+            self.start(wait)
+            code = self.p.wait(wait)
+        except subprocess.TimeoutExpired:
+            self.stop()
+            raise Fail("%s started and went on running\n%s" % (self.bin, self.said()))
+        except Fail as e:
+            if "did not start" not in str(e):
+                raise
+            code = self.p.returncode
+        self.p = None
+        return code != 0
+
     def said(self):
         with open(self.log, encoding="utf-8", errors="replace") as f:
             return f.read()[-5000:]

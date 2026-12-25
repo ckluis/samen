@@ -1,6 +1,15 @@
 {
   "abbrevs": {
     "atk": "Samen.Scopes.Identity.AuthToken",
+    "bcu": "Samen.Scopes.Billing.Customer",
+    "ben": "Samen.Scopes.Billing.Entitlement",
+    "bin": "Samen.Scopes.Billing.Invoice",
+    "bpl": "Samen.Scopes.Billing.Plan",
+    "bpr": "Samen.Scopes.Billing.Price",
+    "bpy": "Samen.Scopes.Billing.Payment",
+    "bsb": "Samen.Scopes.Billing.Subscription",
+    "bus": "Samen.Scopes.Billing.Usage",
+    "bux": "Samen.Scopes.Billing.UsageEvent",
     "crd": "Samen.Scopes.Identity.Credential",
     "daa": "Samen.Scopes.Approvals.Approval",
     "dil": "Samen.Scopes.Identity.LoginFailure",
@@ -9,6 +18,7 @@
     "iro": "Samen.Scopes.Identity.Role",
     "key": "Samen.Scopes.Identity.ApiKey",
     "mbs": "Samen.Scopes.Identity.Membership",
+    "mov": "Samen.Scopes.Billing.SubscriptionEvent",
     "npr": "Samen.Scopes.Primitives.NotificationPreference",
     "pff": "Samen.Scopes.Primitives.FeatureFlag",
     "pfl": "Samen.Scopes.Primitives.File",
@@ -21,6 +31,7 @@
   },
   "kernel": {
     "ach": "Samen.AuditChain.Entry",
+    "aed": "Samen.AI.EvalDataset",
     "afs": "Samen.AI.Agent.FoldSource",
     "aie": "Samen.AI.Embeddings",
     "aip": "Samen.AI.Prompt",

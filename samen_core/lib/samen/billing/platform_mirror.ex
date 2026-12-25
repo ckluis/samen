@@ -123,8 +123,9 @@ defmodule Samen.Billing.PlatformMirror do
   end
 
   defp create_customer(platform, operator, tenant, ref, snapshot) do
-    attrs = Map.merge(Platform.standing_for(tenant), %{org_id: operator, status: :active, provider_customer_ref: ref})
-    create(platform, Customer, if(currency = currency(snapshot), do: Map.put(attrs, :currency, currency), else: attrs))
+    attrs = %{org_id: operator, status: :active, provider_customer_ref: ref}
+    attrs = if currency = currency(snapshot), do: Map.put(attrs, :currency, currency), else: attrs
+    platform |> Platform.resource(Customer) |> Platform.stand_for(tenant, attrs) |> Ash.create()
   end
 
   defp currency(%{currency: code}) when is_binary(code), do: String.upcase(code)

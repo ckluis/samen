@@ -1,0 +1,1292 @@
+{
+  "tables": {
+    "billing": {
+      "{customer}_customer": {
+        "columns": {
+          "pii_{customer}_billing_email": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "pii_{customer}_billing_name": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{customer}_currency": {
+            "default": "'USD'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{customer}_custom": {
+            "default": "'{}'::jsonb",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "jsonb"
+          },
+          "{customer}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{customer}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{customer}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{customer}_provider_customer_ref": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{customer}_status": {
+            "default": "'active'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{customer}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{customer}_customer_pkey": {
+            "definition": "PRIMARY KEY ({customer}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{customer}_customer_org_id_idx": "CREATE INDEX {customer}_customer_org_id_idx ON {customer}_customer USING btree ({customer}_org_id, {customer}_id)",
+          "{customer}_customer_pkey": "CREATE UNIQUE INDEX {customer}_customer_pkey ON {customer}_customer USING btree ({customer}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{entitlement}_entitlement": {
+        "columns": {
+          "{entitlement}_custom": {
+            "default": "'{}'::jsonb",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "jsonb"
+          },
+          "{entitlement}_expires_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{entitlement}_feature": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{entitlement}_granted": {
+            "default": "true",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "boolean"
+          },
+          "{entitlement}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{entitlement}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{entitlement}_limit": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "integer"
+          },
+          "{entitlement}_metric": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{entitlement}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{entitlement}_plan_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{entitlement}_subscription_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{entitlement}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{entitlement}_entitlement_limit_non_negative": {
+            "definition": "CHECK ((({entitlement}_limit IS NULL) OR ({entitlement}_limit >= 0)))",
+            "type": "c"
+          },
+          "{entitlement}_entitlement_pkey": {
+            "definition": "PRIMARY KEY ({entitlement}_id)",
+            "type": "p"
+          },
+          "{entitlement}_entitlement_{entitlement}_plan_id_fkey": {
+            "definition": "FOREIGN KEY ({entitlement}_plan_id) REFERENCES {plan}_plan({plan}_id)",
+            "type": "f"
+          },
+          "{entitlement}_entitlement_{entitlement}_subscription_id_fkey": {
+            "definition": "FOREIGN KEY ({entitlement}_subscription_id) REFERENCES {subscription}_subscription({subscription}_id)",
+            "type": "f"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{entitlement}_entitlement_org_id_idx": "CREATE INDEX {entitlement}_entitlement_org_id_idx ON {entitlement}_entitlement USING btree ({entitlement}_org_id, {entitlement}_id)",
+          "{entitlement}_entitlement_pkey": "CREATE UNIQUE INDEX {entitlement}_entitlement_pkey ON {entitlement}_entitlement USING btree ({entitlement}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{invoice}_invoice": {
+        "columns": {
+          "{invoice}_amount_due_cents": {
+            "default": "0",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "integer"
+          },
+          "{invoice}_amount_paid_cents": {
+            "default": "0",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "integer"
+          },
+          "{invoice}_currency": {
+            "default": "'USD'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{invoice}_custom": {
+            "default": "'{}'::jsonb",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "jsonb"
+          },
+          "{invoice}_customer_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{invoice}_due_date": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{invoice}_hosted_invoice_url": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{invoice}_hosted_receipt_url": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{invoice}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{invoice}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{invoice}_last_event_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{invoice}_line_items": {
+            "default": "ARRAY[]::jsonb[]",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "ARRAY"
+          },
+          "{invoice}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{invoice}_paid_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{invoice}_period_end": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{invoice}_period_start": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{invoice}_provider_invoice_ref": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{invoice}_status": {
+            "default": "'draft'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{invoice}_subscription_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{invoice}_tax_amount_cents": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "integer"
+          },
+          "{invoice}_tax_lines": {
+            "default": "ARRAY[]::jsonb[]",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "ARRAY"
+          },
+          "{invoice}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{invoice}_invoice_pkey": {
+            "definition": "PRIMARY KEY ({invoice}_id)",
+            "type": "p"
+          },
+          "{invoice}_invoice_{invoice}_customer_id_fkey": {
+            "definition": "FOREIGN KEY ({invoice}_customer_id) REFERENCES {customer}_customer({customer}_id)",
+            "type": "f"
+          },
+          "{invoice}_invoice_{invoice}_subscription_id_fkey": {
+            "definition": "FOREIGN KEY ({invoice}_subscription_id) REFERENCES {subscription}_subscription({subscription}_id)",
+            "type": "f"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{invoice}_invoice_org_due_date_id_idx": "CREATE INDEX {invoice}_invoice_org_due_date_id_idx ON {invoice}_invoice USING btree ({invoice}_org_id, {invoice}_due_date, {invoice}_id)",
+          "{invoice}_invoice_pkey": "CREATE UNIQUE INDEX {invoice}_invoice_pkey ON {invoice}_invoice USING btree ({invoice}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{payment}_payment": {
+        "columns": {
+          "{payment}_amount_cents": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "integer"
+          },
+          "{payment}_currency": {
+            "default": "'USD'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{payment}_custom": {
+            "default": "'{}'::jsonb",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "jsonb"
+          },
+          "{payment}_customer_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{payment}_failure_code": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{payment}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{payment}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{payment}_invoice_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{payment}_last4": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{payment}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{payment}_paid_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{payment}_payment_method_type": {
+            "default": "'card'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{payment}_provider_payment_ref": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{payment}_status": {
+            "default": "'pending'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{payment}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{payment}_payment_pkey": {
+            "definition": "PRIMARY KEY ({payment}_id)",
+            "type": "p"
+          },
+          "{payment}_payment_{payment}_customer_id_fkey": {
+            "definition": "FOREIGN KEY ({payment}_customer_id) REFERENCES {customer}_customer({customer}_id)",
+            "type": "f"
+          },
+          "{payment}_payment_{payment}_invoice_id_fkey": {
+            "definition": "FOREIGN KEY ({payment}_invoice_id) REFERENCES {invoice}_invoice({invoice}_id)",
+            "type": "f"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{payment}_payment_org_id_idx": "CREATE INDEX {payment}_payment_org_id_idx ON {payment}_payment USING btree ({payment}_org_id, {payment}_id)",
+          "{payment}_payment_pkey": "CREATE UNIQUE INDEX {payment}_payment_pkey ON {payment}_payment USING btree ({payment}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{plan}_plan": {
+        "columns": {
+          "{plan}_archived_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{plan}_custom": {
+            "default": "'{}'::jsonb",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "jsonb"
+          },
+          "{plan}_description": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{plan}_enabled": {
+            "default": "true",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "boolean"
+          },
+          "{plan}_features": {
+            "default": "'{}'::jsonb",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "jsonb"
+          },
+          "{plan}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{plan}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{plan}_interval": {
+            "default": "'monthly'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{plan}_label": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{plan}_name": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{plan}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{plan}_provider_plan_ref": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{plan}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{plan}_plan_pkey": {
+            "definition": "PRIMARY KEY ({plan}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{plan}_plan_org_name_id_idx": "CREATE INDEX {plan}_plan_org_name_id_idx ON {plan}_plan USING btree ({plan}_org_id, {plan}_name, {plan}_id)",
+          "{plan}_plan_pkey": "CREATE UNIQUE INDEX {plan}_plan_pkey ON {plan}_plan USING btree ({plan}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{price}_price": {
+        "columns": {
+          "{price}_active": {
+            "default": "true",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "boolean"
+          },
+          "{price}_archived_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{price}_custom": {
+            "default": "'{}'::jsonb",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "jsonb"
+          },
+          "{price}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{price}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{price}_interval": {
+            "default": "'monthly'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{price}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{price}_plan_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{price}_provider_price_ref": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{price}_unit_amount": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "USER-DEFINED"
+          },
+          "{price}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{price}_price_pkey": {
+            "definition": "PRIMARY KEY ({price}_id)",
+            "type": "p"
+          },
+          "{price}_price_{price}_plan_id_fkey": {
+            "definition": "FOREIGN KEY ({price}_plan_id) REFERENCES {plan}_plan({plan}_id)",
+            "type": "f"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{price}_price_org_id_idx": "CREATE INDEX {price}_price_org_id_idx ON {price}_price USING btree ({price}_org_id, {price}_id)",
+          "{price}_price_pkey": "CREATE UNIQUE INDEX {price}_price_pkey ON {price}_price USING btree ({price}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{subscription_event}_subscription_event": {
+        "columns": {
+          "{subscription_event}_customer_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{subscription_event}_from_plan_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{subscription_event}_from_status": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{subscription_event}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{subscription_event}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{subscription_event}_kind": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{subscription_event}_mrr_after_cents": {
+            "default": "0",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "integer"
+          },
+          "{subscription_event}_mrr_before_cents": {
+            "default": "0",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "integer"
+          },
+          "{subscription_event}_mrr_delta_cents": {
+            "default": "0",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "integer"
+          },
+          "{subscription_event}_occurred_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{subscription_event}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{subscription_event}_plan_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{subscription_event}_reason": {
+            "default": "'status_change'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{subscription_event}_subscription_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{subscription_event}_to_status": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{subscription_event}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{subscription_event}_subscription_event_pkey": {
+            "definition": "PRIMARY KEY ({subscription_event}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{subscription_event}_subscription_event_org_id_idx": "CREATE INDEX {subscription_event}_subscription_event_org_id_idx ON {subscription_event}_subscription_event USING btree ({subscription_event}_org_id, {subscription_event}_id)",
+          "{subscription_event}_subscription_event_pkey": "CREATE UNIQUE INDEX {subscription_event}_subscription_event_pkey ON {subscription_event}_subscription_event USING btree ({subscription_event}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{subscription}_subscription": {
+        "columns": {
+          "{subscription}_cancel_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{subscription}_cancelled_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{subscription}_current_period_end": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{subscription}_current_period_start": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{subscription}_custom": {
+            "default": "'{}'::jsonb",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "jsonb"
+          },
+          "{subscription}_customer_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{subscription}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{subscription}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{subscription}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{subscription}_plan_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{subscription}_provider_subscription_ref": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{subscription}_status": {
+            "default": "'active'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{subscription}_trial_end": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{subscription}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{subscription}_subscription_pkey": {
+            "definition": "PRIMARY KEY ({subscription}_id)",
+            "type": "p"
+          },
+          "{subscription}_subscription_{subscription}_customer_id_fkey": {
+            "definition": "FOREIGN KEY ({subscription}_customer_id) REFERENCES {customer}_customer({customer}_id)",
+            "type": "f"
+          },
+          "{subscription}_subscription_{subscription}_plan_id_fkey": {
+            "definition": "FOREIGN KEY ({subscription}_plan_id) REFERENCES {plan}_plan({plan}_id)",
+            "type": "f"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{subscription}_subscription_org_status_id_idx": "CREATE INDEX {subscription}_subscription_org_status_id_idx ON {subscription}_subscription USING btree ({subscription}_org_id, {subscription}_status, {subscription}_id)",
+          "{subscription}_subscription_pkey": "CREATE UNIQUE INDEX {subscription}_subscription_pkey ON {subscription}_subscription USING btree ({subscription}_id)",
+          "{subscription}_subscription_provider_ref_index": "CREATE UNIQUE INDEX {subscription}_subscription_provider_ref_index ON {subscription}_subscription USING btree ({subscription}_provider_subscription_ref)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{usage_event}_usage_event": {
+        "columns": {
+          "{usage_event}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{usage_event}_idempotency_key": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{usage_event}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{usage_event}_metric": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{usage_event}_occurred_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{usage_event}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{usage_event}_quantity": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "integer"
+          },
+          "{usage_event}_subscription_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{usage_event}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{usage_event}_usage_event_pkey": {
+            "definition": "PRIMARY KEY ({usage_event}_id)",
+            "type": "p"
+          },
+          "{usage_event}_usage_event_quantity_positive": {
+            "definition": "CHECK (({usage_event}_quantity > 0))",
+            "type": "c"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{usage_event}_usage_event_org_id_idx": "CREATE INDEX {usage_event}_usage_event_org_id_idx ON {usage_event}_usage_event USING btree ({usage_event}_org_id, {usage_event}_id)",
+          "{usage_event}_usage_event_pkey": "CREATE UNIQUE INDEX {usage_event}_usage_event_pkey ON {usage_event}_usage_event USING btree ({usage_event}_id)",
+          "{usage_event}_usage_event_unique_idempotency_key_index": "CREATE UNIQUE INDEX {usage_event}_usage_event_unique_idempotency_key_index ON {usage_event}_usage_event USING btree ({usage_event}_org_id, {usage_event}_idempotency_key)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{usage}_usage": {
+        "columns": {
+          "{usage}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{usage}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{usage}_metric": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{usage}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{usage}_period_end": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{usage}_period_start": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{usage}_quantity": {
+            "default": "0",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "integer"
+          },
+          "{usage}_reported_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{usage}_reported_quantity": {
+            "default": "0",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "integer"
+          },
+          "{usage}_subscription_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{usage}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{usage}_usage_pkey": {
+            "definition": "PRIMARY KEY ({usage}_id)",
+            "type": "p"
+          },
+          "{usage}_usage_reported_quantity_bounded": {
+            "definition": "CHECK ((({usage}_reported_quantity >= 0) AND ({usage}_reported_quantity <= {usage}_quantity)))",
+            "type": "c"
+          },
+          "{usage}_usage_{usage}_subscription_id_fkey": {
+            "definition": "FOREIGN KEY ({usage}_subscription_id) REFERENCES {subscription}_subscription({subscription}_id)",
+            "type": "f"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{usage}_usage_org_id_idx": "CREATE INDEX {usage}_usage_org_id_idx ON {usage}_usage USING btree ({usage}_org_id, {usage}_id)",
+          "{usage}_usage_pkey": "CREATE UNIQUE INDEX {usage}_usage_pkey ON {usage}_usage USING btree ({usage}_id)",
+          "{usage}_usage_unique_tally_index": "CREATE UNIQUE INDEX {usage}_usage_unique_tally_index ON {usage}_usage USING btree ({usage}_org_id, {usage}_subscription_id, {usage}_metric, {usage}_period_start)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      }
+    }
+  }
+}

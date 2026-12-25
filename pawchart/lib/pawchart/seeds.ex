@@ -243,7 +243,7 @@ defmodule PawChart.Seeds do
     now = DateTime.utc_now() |> DateTime.truncate(:second)
 
     plan =
-      PawChart.Billing.Plan
+      Samen.Scopes.Billing.Plan
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -259,7 +259,7 @@ defmodule PawChart.Seeds do
       |> Ash.create!()
 
     _price =
-      PawChart.Billing.Price
+      Samen.Scopes.Billing.Price
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -276,7 +276,7 @@ defmodule PawChart.Seeds do
       |> Ash.create!()
 
     customer =
-      PawChart.Billing.Customer
+      Samen.Scopes.Billing.Customer
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -291,7 +291,7 @@ defmodule PawChart.Seeds do
       |> Ash.create!()
 
     sub =
-      PawChart.Billing.Subscription
+      Samen.Scopes.Billing.Subscription
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -309,7 +309,7 @@ defmodule PawChart.Seeds do
 
     # Paid invoice
     invoice =
-      PawChart.Billing.Invoice
+      Samen.Scopes.Billing.Invoice
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -333,7 +333,7 @@ defmodule PawChart.Seeds do
       )
       |> Ash.create!()
 
-    PawChart.Billing.Payment
+    Samen.Scopes.Billing.Payment
     |> Ash.Changeset.for_create(
       :create,
       %{

@@ -5,7 +5,7 @@
 #
 #   mix compile --force --warnings-as-errors
 #   schema.dict.json drift check
-#   samen.verify.catalog_meaning (ADR-043 §8a: described catalog + shrink-only baseline)
+#   samen.verify.catalog_meaning (ADR-043 §8a: described catalog, strict)
 #   samen.verify.catalog_parity / prefixes / pii_reads / pii_classify / no_plaintext_pii
 #   samen.verify.migrations / sink_schema / metric_labels / vault_declared_parity
 #   samen.verify.tnt_catalog / tnt_boundary / api_contract --version v1
@@ -55,10 +55,9 @@ fi
 echo "    PASSED (schema.dict.json matches regenerated output)"
 
 # 1c. catalog_meaning (ADR-043 §8a): every catalogued table and field is described, with description quality and
-#     synonym rules enforced. The undescribed debt is the exact, shrink-only list `catalog_meaning.baseline`
-#     (`--shrink` lowers it, nothing raises it; a samen_core test compares it with the merge base). It reads
-#     compile-time metadata only — NO database — so it needs no DB bootstrap.
-echo "--- step 1c/20: mix samen.verify.catalog_meaning (catalog meaning + shrink-only baseline)"
+#     synonym rules enforced. The check is strict: there is no list of exceptions (an app that adopted it with undescribed
+#     tables has one, `catalog_meaning.baseline`, which only shrinks). It reads compile-time metadata only — NO database.
+echo "--- step 1c/20: mix samen.verify.catalog_meaning (catalog meaning, strict)"
 mix samen.verify.catalog_meaning
 echo "    PASSED"
 
@@ -174,7 +173,7 @@ echo "    PASSED"
 #      repo call (Ecto knows nothing of Ash policies). Each needs a written reason, `# authz-scope: <why>` above it or
 #      `# authz-scope-file: <why>` once in a file made of them; the ceilings are the exact counts.
 echo "--- step 14c/20: mix samen.verify.read_scope (writes and raw repo calls)"
-mix samen.verify.read_scope --max-sanctioned-writes 56 --max-sanctioned-raw 15
+mix samen.verify.read_scope --max-sanctioned-writes 55 --max-sanctioned-raw 15
 echo "    PASSED"
 
 # 14d. Every Ash resource of this app is registered, declared with `use Samen.Resource`, narrowed to its tenant by policy,

@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/billing/platform_rows_test.exs
 # MUST_FAIL: the operator's row is the only one, and the organisation may use what it could before, no more and no less
 diff --git a/samen_core/lib/samen/billing/platform_rows.ex b/samen_core/lib/samen/billing/platform_rows.ex
-index 72fee7aa..96eb5683 100644
+index e043d90c..89d4fb6f 100644
 --- a/samen_core/lib/samen/billing/platform_rows.ex
 +++ b/samen_core/lib/samen/billing/platform_rows.ex
-@@ -164,7 +164,7 @@ defmodule Samen.Billing.PlatformRows do
-              {:ok, ours} <- in_the_book(platform, operator, tenant, theirs, row),
-              :ok <- carry(platform, ours, standing(tenant, theirs)),
-              :ok <- let_go(tenant, theirs),
--             {:ok, _} <- audit(platform.repo, row, ours) do
-+             {:ok, _} <- if(ours, do: {:ok, nil}, else: audit(platform.repo, row, ours)) do
+@@ -168,7 +168,7 @@ defmodule Samen.Billing.PlatformRows do
+              {:ok, ours} <- in_the_book(platform, operator, tenant, theirs, row, had),
+              :ok <- carry(platform, ours, had),
+              used = usage_of_the_period(platform.repo, tenant, theirs, ours),
+-             {:ok, _} <- audit(platform.repo, row, ours, used) do
++             {:ok, _} <- if(ours, do: {:ok, nil}, else: audit(platform.repo, row, ours, used)) do
            :ok
          else
            {:error, reason} -> platform.repo.rollback(reason)
