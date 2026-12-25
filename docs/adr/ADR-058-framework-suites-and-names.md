@@ -174,7 +174,23 @@ The blueprint says which of its resources have an API, and the app asks for it w
 suite keeps the scope family of the former domain (`samen_api_family/0`), so the scopes stored in API keys keep their meaning; a new
 app has the framework's name.
 
-### 7.3 A generated app
+### 7.3 A suite the app had twice
+
+Billing and Support exist twice in an app that has an operator: once for the organisations and once for the app's own company. The second
+set of tables goes into the first (`Samen.Schema.SuiteMerge`); the rows of the app's own company are those of its operator organisation.
+
+- **One table for each record**, because two sets need two of every declaration, index and step, and because the organisation on the row
+  already tells them apart.
+- **In one transaction, with the app stopped.** Views under the former names would let the release before go on, at the price of a second
+  step that takes them away and a period in which both must work. The step is minutes long at most, and the upgrade that brings it
+  needs the app stopped for other reasons.
+- **The rows keep their ids**, so the cells in the vault belong to them as before, and what the operator's records referred to stays right.
+- **Refused when a row could not be told apart afterwards**: a row of another organisation in the operator's set, a row of the operator
+  organisation in the other set, or a value both sets have where the table allows one. Whose row it is, is the operator's knowledge.
+- **The database's record keeps the DDL of the tables that went**, so `down` makes them again as they were and gives them every row the
+  operator organisation has by then, those written since included.
+
+### 7.4 A generated app
 
 `mix samen.gen.app` lists the three suites in the config (a headless app: Approvals alone) and writes one delegate migration at the
 newest version. It writes no names map: a new app has the reserved abbrevs. Its domain `MyApp.Operator` holds Billing and Support, and its router
