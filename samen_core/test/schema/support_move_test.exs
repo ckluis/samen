@@ -148,6 +148,12 @@ defmodule Samen.Schema.SupportMoveTest do
 
   defp tables, do: Enum.sort(for table <- Introspect.table_names(repo()), table =~ ~r/\A(vs[a-g]|psc|pq[a-z])_/, do: table)
   defp everything, do: Map.new(tables(), &{&1, q("SELECT to_jsonb(t) FROM #{&1} t ORDER BY to_jsonb(t)::text")})
+
+  # the indexes on the digest of a survey link, each with whether it is unique
+  defp digest_indexes(table) do
+    q("SELECT i.relname::text, x.indisunique FROM pg_index x JOIN pg_class i ON i.oid = x.indexrelid WHERE x.indrelid = $1::text::regclass AND pg_get_indexdef(i.oid) LIKE '%token_digest)' ORDER BY 1", [table])
+  end
+
   defp person(org, role \\ :owner), do: %Samen.Scope{actor: %{id: Ecto.UUID.generate(), org_id: org, role: role, verified?: true, kind: :tenant, plane: :tenant}}
   defp seen(resource, org, role \\ :owner), do: resource |> Ash.read!(scope: person(org, role)) |> Enum.map(& &1.id) |> Enum.sort()
 
@@ -314,6 +320,39 @@ defmodule Samen.Schema.SupportMoveTest do
       move()
       assert filed.ticket.id in seen(Suite.Ticket, @operator)
       assert {:error, _} = Suite.Ticket |> Ash.Changeset.for_create(:create, %{org_id: @operator, subject: "Again", external_id: "chat:1"}, authorize?: false) |> Ash.create()
+    end
+
+    test "RED: a table of survey links with only the plain index on the digest; CONTROL: with the unique one it moves" do
+      links = "psc_csat_survey_token"
+      q("DROP INDEX #{links}_digest_idx")
+      q("CREATE INDEX #{links}_digest_idx ON #{links} (psc_token_digest)")
+      before = {everything(), digest_indexes(links)}
+
+      error = assert_raise AdoptionError, fn -> move() end
+      assert error.message =~ "#{links}_digest_idx"
+      assert {everything(), digest_indexes(links)} == before
+
+      # what the migration of `mix samen.gen.csat_token_digest_unique` does
+      q("CREATE UNIQUE INDEX #{links}_token_digest_uidx ON #{links} (psc_token_digest)")
+      q("DROP INDEX #{links}_digest_idx")
+      move()
+      assert digest_indexes(links) == [["#{links}_token_digest_uidx", true]]
+    end
+
+    test "RED: a table of survey links with the plain index beside the unique one; CONTROL: without the plain one it moves" do
+      links = "psc_csat_survey_token"
+      q("DROP INDEX #{links}_digest_idx")
+      q("CREATE INDEX #{links}_digest_idx ON #{links} (psc_token_digest)")
+      q("CREATE UNIQUE INDEX #{links}_token_digest_uidx ON #{links} (psc_token_digest)")
+      before = {everything(), digest_indexes(links)}
+
+      error = assert_raise AdoptionError, fn -> move() end
+      assert error.message =~ "#{links}_digest_idx"
+      assert {everything(), digest_indexes(links)} == before
+
+      q("DROP INDEX #{links}_digest_idx")
+      move()
+      assert digest_indexes(links) == [["#{links}_token_digest_uidx", true]]
     end
 
     test "RED: a ticket of the operator among the organisations' own; CONTROL: without it both desks move", %{own: own} do
