@@ -148,6 +148,7 @@ defmodule Samen.Schema.V05 do
   # {role, columns, the end of the index name, options}, as in V02. The unique one of the ticket keeps a chat that goes to the desk from
   # making two tickets; the step builds it where an app has it on one set of tables only, after it looked for two rows that share it.
   # An app that lacks the one of the survey link is refused: `mix samen.gen.csat_token_digest_unique` writes its migration.
+  # So is one that has the plain index of before, alone or beside the unique one: that migration takes it away.
   @indexes [
     support: [
       {:sla, ~w(org_id id), "org_id_idx", late: true},
