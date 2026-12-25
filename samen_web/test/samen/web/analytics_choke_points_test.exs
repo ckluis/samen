@@ -113,7 +113,7 @@ defmodule Samen.Web.AnalyticsChokePointsTest do
   defp create_person(org_id, display_name) do
     [first, last] = String.split(display_name, " ", parts: 2)
 
-    Samen.WebTest.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Changeset.for_create(
       :create,
       %{
@@ -193,7 +193,7 @@ defmodule Samen.Web.AnalyticsChokePointsTest do
   end
 
   defp person_count(org_id) do
-    Samen.WebTest.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Query.ensure_selected([:org_id])
     |> Ash.read!(authorize?: false)
     |> Enum.count(&(&1.org_id == org_id))

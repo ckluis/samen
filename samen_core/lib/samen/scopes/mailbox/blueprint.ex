@@ -36,6 +36,9 @@ defmodule Samen.Scopes.Mailbox.Blueprint do
   (ADR-001), not soft delete.
   """
 
+  @doc false
+  def links, do: [mail_message: [:connection]]
+
   # ---------------------------------------------------------------------------
   # Connection — 🔒 PII: address (vault :pii_email). Per-user, org-scoped.
   # ---------------------------------------------------------------------------

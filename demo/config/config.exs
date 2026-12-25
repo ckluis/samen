@@ -16,7 +16,7 @@ config :ex_money, auto_start_exchange_rate_service: false
 # It uses samen_core as a path dep and exercises EVERY T1 feature.
 config :demo,
   ecto_repos: [Demo.Repo],
-  ash_domains: [Demo.Crm, Samen.Scopes.Identity, Demo.CrmScope, Demo.BillingScope, Demo.MarketingScope, Demo.CmsScope, Demo.SupportScope, Samen.Scopes.Work, Samen.Scopes.Calendar, Samen.Scopes.Docs, Samen.Scopes.Tags, Samen.Scopes.Locations, Demo.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Samen.Scopes.Analytics, Demo.Aggregate]
+  ash_domains: [Demo.Crm, Samen.Scopes.Identity, Samen.Scopes.Crm, Demo.BillingScope, Samen.Scopes.Marketing, Demo.CmsScope, Demo.SupportScope, Samen.Scopes.Work, Samen.Scopes.Calendar, Samen.Scopes.Docs, Samen.Scopes.Tags, Samen.Scopes.Locations, Samen.Scopes.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Samen.Scopes.Analytics, Demo.Aggregate]
 
 # samen_core verifiers (C1/C2/C3/C4/C5) discover domains from
 # :samen_core :host_domains. Register the demo's domains here so the
@@ -25,8 +25,8 @@ config :demo,
 # Marketing scope (T3.4), the CMS scope (T3.5), the Support scope
 # (T3.6), the Primitives scope (T3.7 — resources catalogued in HOST's
 # catalog, scanned by host's UNCHANGED verifiers, per ADR-004), and the
-# SalesOps scope (F6+F7, T48 — Vendor + Lead, converting into Demo.CrmScope).
-config :samen_core, :host_domains, [Demo.Crm, Samen.Scopes.Identity, Demo.CrmScope, Demo.BillingScope, Demo.MarketingScope, Demo.CmsScope, Demo.SupportScope, Samen.Scopes.Work, Samen.Scopes.Calendar, Samen.Scopes.Docs, Samen.Scopes.Tags, Samen.Scopes.Locations, Demo.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Samen.Scopes.Analytics, Demo.Aggregate]
+# SalesOps scope (F6+F7, T48 — Vendor + Lead, converting into Samen.Scopes.Crm).
+config :samen_core, :host_domains, [Demo.Crm, Samen.Scopes.Identity, Samen.Scopes.Crm, Demo.BillingScope, Samen.Scopes.Marketing, Demo.CmsScope, Demo.SupportScope, Samen.Scopes.Work, Samen.Scopes.Calendar, Samen.Scopes.Docs, Samen.Scopes.Tags, Samen.Scopes.Locations, Samen.Scopes.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Samen.Scopes.Analytics, Demo.Aggregate]
 
 # ADR-058: the tables of Identity, Primitives and Approvals came from this app's own mounts, and keep their names. This map says which of the
 # framework's resources has which abbrev; a router or a stored name that says `Demo.PrimitivesScope` still means the suite.
@@ -50,6 +50,20 @@ config :samen_core, Samen.Scopes.Docs, adopted_from: Demo.DocsScope, prefixes: [
 config :samen_core, Samen.Scopes.Tags, adopted_from: Demo.Tags, prefixes: [tag: "dtt", tagging: "tdt"]
 config :samen_core, Samen.Scopes.Locations, adopted_from: Demo.LocationsScope, prefixes: [location: "dll"]
 config :samen_core, Samen.Scopes.Analytics, adopted_from: Demo.Analytics, prefixes: [product_event: "pae"]
+
+# The scopes of sales: contacts and deals, vendors and leads, campaigns.
+config :samen_core, Samen.Scopes.Crm,
+  adopted_from: Demo.CrmScope,
+  prefixes: [company: "cmp", person: "per", pipeline: "pip", opportunity: "opp", attachment: "att"]
+
+config :samen_core, Samen.Scopes.SalesOps, adopted_from: Demo.SalesOps, prefixes: [vendor: "dsv", lead: "dsl"]
+
+config :samen_core, Samen.Scopes.Marketing,
+  adopted_from: Demo.MarketingScope,
+  prefixes: [
+    campaign: "mca", segment: "msg", subscriber: "msu", template: "mtp",
+    send: "msn", email_event: "mee", suppression: "msp", consent_event: "mce"
+  ]
 
 config :samen_core, Samen.Scopes.Approvals, adopted_from: Demo.Approvals, prefixes: [approval: "daa"]
 

@@ -2,7 +2,8 @@
 
 - **Status:** **Accepted (2026-12-23); the names, the operator's fields, the suites Approvals, Primitives and Identity, and the generator BUILT.** The names map, the
   ownership rule, the former names and the recorded map are built. Approvals and Primitives are suites, moved by schema step V02
-  (section 7), Identity by V03. Work, Calendar, Docs, Tags, Locations, Analytics and Views are suites too, moved by V06 (section 7.5).
+  (section 7), Identity by V03. Work, Calendar, Docs, Tags, Locations, Analytics and Views are suites too, moved by V06 (section 7.5); Crm, SalesOps, Marketing, Outreach and Mailbox
+  by V07 (section 7.6).
   demo, driftwood, pawchart and the test host of samen_web use them on the tables they had.
   A generated app has no module and no migration of its own for Approvals, Primitives and Identity (section 7.4).
 - **Date:** 2026-12-23
@@ -13,7 +14,7 @@
   `samen_core/priv/samen/reserved_abbrevs.json`, `Samen.AbbrevRegistry.authorize/2`, the names functions of
   `Samen.Schema.Version`, the `:names` and `:operator_fields` refusals of `Samen.Schema.Status.check/2`, `Samen.OperatorFields` and
   `config :samen_core, :operator_fields`, `mix samen.gen.operator_fields`, `Samen.Scopes.Approvals`, `Samen.Scopes.Primitives`,
-  `Samen.Scopes.Identity`, `Samen.Scopes.{Work,Calendar,Docs,Tags,Locations,Analytics,Views}`, `Samen.Schema.V02`, `Samen.Schema.V03`, `Samen.Schema.V06`, `Samen.Schema.SuiteMove`, `config :samen_core, :schema_extras` and `:schema_index_row_limit`.
+  `Samen.Scopes.Identity`, `Samen.Scopes.{Work,Calendar,Docs,Tags,Locations,Analytics,Views}`, `Samen.Scopes.{Crm,SalesOps,Marketing,Outreach,Mailbox}`, `Samen.Schema.V02`, `Samen.Schema.V03`, `Samen.Schema.V06`, `Samen.Schema.V07`, `Samen.Schema.SuiteMove`, `config :samen_core, :schema_extras` and `:schema_index_row_limit`.
 - **Builds on:** ADR-001 (self-qualifying storage), ADR-055 (one versioned schema).
 
 ---
@@ -225,6 +226,21 @@ and it must know the app's listeners, so the app compiles it and the libraries d
 
 V06 adds lookup indexes only, like V03. The unique indexes of a tag's name, of a tag on a record and of a saved view's name are refused when missing:
 which of two equal rows stays is the operator's knowledge.
+
+### 7.6 Suites that refer to each other, and names that leave the app
+
+A lead refers to the contact it became, and an enrollment to the contact it writes to. The suite says so (`linked:` of `Samen.Suite`), and its
+blueprint names the role in the other suite (`{:crm, :person}`). The reference is a foreign key, so the check at the start and the schema step
+refuse an app that lists SalesOps or Outreach without Crm. The step takes the suites in one order (Crm, SalesOps, Marketing, Outreach, Mailbox) and
+goes back in the reverse; the tables of one suite are dropped in one statement, because they refer to each other. The compiler does not see the
+other suite: the name is expanded and nothing of it is read, so a change in Crm does not compile Outreach again.
+
+Some names leave the app: a job in the queue names the Marketing domain it sends for, an unsubscribe link is signed over that name, and the
+scheduler of the sequences names its worker modules. As long as a suite is adopted, all of these keep the former name (`Samen.Suite.Names.stored/1`), and
+the reader takes either (`mounted/2`). So the release before finishes what the new one queued, and a link stays valid for years. A new app has no
+former name, and writes the framework's.
+
+V07 adds lookup indexes on the organisation of a table, and nothing else.
 
 ## 8. Consequences
 

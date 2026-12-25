@@ -45,7 +45,7 @@ defmodule Driftwood.Seeds do
     actor = %{org_id: org_id, role: :admin}
 
     Enum.each(@load_stages, fn stage ->
-      Driftwood.Crm.Pipeline
+      Samen.Scopes.Crm.Pipeline
       |> Ash.Changeset.for_create(:create, Map.put(stage, :org_id, org_id),
         actor: actor,
         authorize?: false
@@ -365,7 +365,7 @@ defmodule Driftwood.Seeds do
   defp fleet_seeded?(org_id) do
     actor = %{org_id: org_id, role: :member, plane: :tenant, kind: :tenant}
 
-    Driftwood.Crm.Company
+    Samen.Scopes.Crm.Company
     |> Ash.Query.for_read(:read, %{}, actor: actor, authorize?: false)
     |> Ash.Query.filter(org_id == ^org_id)
     |> Ash.exists?(actor: actor, authorize?: false)
@@ -404,7 +404,7 @@ defmodule Driftwood.Seeds do
   defp seed_companies(org_id, spec) do
     for %{name: name, role: role} <- companies_for(spec), into: %{} do
       company =
-        Driftwood.Crm.Company
+        Samen.Scopes.Crm.Company
         |> Ash.Changeset.for_create(
           :create,
           %{org_id: org_id, name: name, custom: %{"company_role" => role}},
@@ -450,7 +450,7 @@ defmodule Driftwood.Seeds do
       # vault-aware create helper. Same real :create action + Samen.Vault.Change
       # chokepoint as before; the factory is the extracted SampleData/Seeds idiom.
       Samen.Factory.create!(
-        Driftwood.Crm.Person,
+        Samen.Scopes.Crm.Person,
         Map.merge(
           %{
             org_id: org_id,
@@ -547,7 +547,7 @@ defmodule Driftwood.Seeds do
       load_no = "#{spec.prefix}-#{base + n}"
       name = "#{load_no} #{spec.origin} -> #{spec.dest} #{spec.equipment}"
 
-      Driftwood.Crm.Opportunity
+      Samen.Scopes.Crm.Opportunity
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -571,7 +571,7 @@ defmodule Driftwood.Seeds do
   defp pipeline_stage_ids(org_id) do
     actor = %{org_id: org_id, role: :admin}
 
-    Driftwood.Crm.Pipeline
+    Samen.Scopes.Crm.Pipeline
     |> Ash.Query.for_read(:read, %{}, actor: actor, authorize?: false)
     |> Ash.Query.filter(org_id == ^org_id)
     |> Ash.read!(actor: actor, authorize?: false)
@@ -981,7 +981,7 @@ defmodule Driftwood.Seeds do
   defp marketing_seeded?(org_id) do
     actor = %{org_id: org_id, role: :admin, plane: :tenant, kind: :tenant}
 
-    Driftwood.Marketing.Campaign
+    Samen.Scopes.Marketing.Campaign
     |> Ash.Query.for_read(:read, %{}, actor: actor, authorize?: false)
     |> Ash.Query.filter(org_id == ^org_id)
     |> Ash.exists?(actor: actor, authorize?: false)
@@ -992,7 +992,7 @@ defmodule Driftwood.Seeds do
     now = DateTime.utc_now() |> DateTime.truncate(:second)
 
     _template =
-      Driftwood.Marketing.Template
+      Samen.Scopes.Marketing.Template
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -1024,7 +1024,7 @@ defmodule Driftwood.Seeds do
     subscribers =
       Enum.with_index(subscriber_emails)
       |> Enum.map(fn {email, idx} ->
-        Driftwood.Marketing.Subscriber
+        Samen.Scopes.Marketing.Subscriber
         |> Ash.Changeset.for_create(
           :create,
           %{
@@ -1047,7 +1047,7 @@ defmodule Driftwood.Seeds do
     suppressed = Map.fetch!(subscribers, active_count - 1)
 
     _suppression =
-      Driftwood.Marketing.Suppression
+      Samen.Scopes.Marketing.Suppression
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -1064,7 +1064,7 @@ defmodule Driftwood.Seeds do
       |> Ash.create!()
 
     _segment =
-      Driftwood.Marketing.Segment
+      Samen.Scopes.Marketing.Segment
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -1080,7 +1080,7 @@ defmodule Driftwood.Seeds do
       |> Ash.create!()
 
     _campaign =
-      Driftwood.Marketing.Campaign
+      Samen.Scopes.Marketing.Campaign
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -1366,7 +1366,7 @@ defmodule Driftwood.Seeds do
           name: @workflow_name,
           status: :active,
           trigger_kind: :manual,
-          resource_key: inspect(Driftwood.Crm.Company),
+          resource_key: inspect(Samen.Scopes.Crm.Company),
           steps: workflow_steps()
         },
         scope: Samen.Scope.new(%{id: owner_id, org_id: org_id, role: role})
@@ -1419,7 +1419,7 @@ defmodule Driftwood.Seeds do
   end
 
   defp first_person(org_id) do
-    Driftwood.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Query.filter(org_id == ^org_id)
     |> Ash.Query.sort(inserted_at: :asc)
     |> Ash.Query.limit(1)

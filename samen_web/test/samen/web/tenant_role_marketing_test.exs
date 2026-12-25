@@ -25,19 +25,19 @@ defmodule Samen.Web.TenantRoleMarketingTest do
   # -- seeds (system context) ---------------------------------------------------------------------------------
 
   defp campaign!(org_id, name) do
-    Samen.WebTest.Marketing.Campaign
+    Samen.Scopes.Marketing.Campaign
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, name: name, description: "wave"}, authorize?: false)
     |> Ash.create!()
   end
 
   defp segment!(org_id, name) do
-    Samen.WebTest.Marketing.Segment
+    Samen.Scopes.Marketing.Segment
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, name: name, description: "all", filter_criteria: %{"status" => "active"}, subscriber_count: 1}, authorize?: false)
     |> Ash.create!()
   end
 
   defp template!(org_id) do
-    Samen.WebTest.Marketing.Template
+    Samen.Scopes.Marketing.Template
     |> Ash.Changeset.for_create(
       :create,
       %{org_id: org_id, name: "welcome", subject_line: "Welcome aboard", body_html: "<p>Welcome</p>", from_name: "Northwind", from_address: "hello@northwind.example", enabled: true},
@@ -47,7 +47,7 @@ defmodule Samen.Web.TenantRoleMarketingTest do
   end
 
   defp subscriber!(org_id, email) do
-    Samen.WebTest.Marketing.Subscriber
+    Samen.Scopes.Marketing.Subscriber
     |> Ash.Changeset.for_create(
       :create,
       %{org_id: org_id, email: email, status: :active, consent_at: DateTime.utc_now() |> DateTime.truncate(:second), source: "crm"},
@@ -60,8 +60,8 @@ defmodule Samen.Web.TenantRoleMarketingTest do
     resource |> Ash.Query.ensure_selected([:org_id | select]) |> Ash.read!(authorize?: false) |> Enum.filter(&(&1.org_id == org_id))
   end
 
-  defp campaigns(org_id), do: rows(Samen.WebTest.Marketing.Campaign, org_id, [:name, :status])
-  defp segments(org_id), do: rows(Samen.WebTest.Marketing.Segment, org_id, [:name])
+  defp campaigns(org_id), do: rows(Samen.Scopes.Marketing.Campaign, org_id, [:name, :status])
+  defp segments(org_id), do: rows(Samen.Scopes.Marketing.Segment, org_id, [:name])
   defp statuses(org_id), do: org_id |> campaigns() |> Enum.map(& &1.status) |> Enum.uniq()
 
   defp pages(org_id) do

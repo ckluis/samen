@@ -31,7 +31,7 @@ defmodule Samen.Web.ReadsTimelineTest do
   alias Samen.Web.Reads.UnboundedTimelineRangeError
 
   @task Samen.Scopes.Work.Task
-  @person Samen.WebTest.Crm.Person
+  @person Samen.Scopes.Crm.Person
 
   # A UTC DateTime window. START = :due_at, END = :completed_at (both settable). range_end excl.
   @ws ~U[2026-03-01 00:00:00Z]

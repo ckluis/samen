@@ -5,14 +5,14 @@
 # TEST_FILES: test/gen_app_test.exs
 # MUST_FAIL: one migration calls the framework at the version that has these tables
 diff --git a/samen_core/priv/templates/m_samen_kernel.eex b/samen_core/priv/templates/m_samen_kernel.eex
-index 16c30b81..e43c2378 100644
+index 5c4cb779..e43c2378 100644
 --- a/samen_core/priv/templates/m_samen_kernel.eex
 +++ b/samen_core/priv/templates/m_samen_kernel.eex
 @@ -11,7 +11,7 @@ defmodule <%= module %>.Repo.Migrations.SamenKernel do
    """
    use Ecto.Migration
  
--  def up, do: Samen.Schema.up(__MODULE__, version: 4, otp_app: :<%= otp_app %>, repo: <%= module %>.Repo)
+-  def up, do: Samen.Schema.up(__MODULE__, version: 5, otp_app: :<%= otp_app %>, repo: <%= module %>.Repo)
 +  def up, do: Samen.Schema.up(__MODULE__, version: 1, otp_app: :<%= otp_app %>, repo: <%= module %>.Repo)
  
    def down,

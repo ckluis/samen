@@ -1,6 +1,6 @@
 defmodule Demo.MarketingConsentLedgerTest do
   @moduledoc """
-  F3 Unit 1: the append-only marketing-consent ledger (`Demo.MarketingScope.ConsentEvent`),
+  F3 Unit 1: the append-only marketing-consent ledger (`Samen.Scopes.Marketing.ConsentEvent`),
   modeled line-for-line on the `mov` subscription-movement ledger.
 
   Trio:
@@ -17,7 +17,7 @@ defmodule Demo.MarketingConsentLedgerTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.MarketingScope.{ConsentEvent, Subscriber}
+  alias Samen.Scopes.Marketing.{ConsentEvent, Subscriber}
   alias Samen.Scopes.Identity.Org
   alias Samen.Marketing.Consent
   alias Samen.Erasure

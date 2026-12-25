@@ -160,7 +160,7 @@ defmodule Samen.Web.SequenceWorkflowTest do
     test "writes an email and a wait for the reply; the lists offer them for contacts only", ctx do
       socket = ctx |> editor(nil) |> type(["name"], "Welcome") |> type(["trigger_kind"], "manual")
       refute html(EditorLive, socket) =~ "Send an email"
-      socket = socket |> type(["resource_key"], "Samen.WebTest.Crm.Company")
+      socket = socket |> type(["resource_key"], "Samen.Scopes.Crm.Company")
       refute html(EditorLive, socket) =~ "Send an email"
       socket = socket |> type(["resource_key"], resource_key())
       assert html(EditorLive, socket) =~ "Send an email"
@@ -188,7 +188,7 @@ defmodule Samen.Web.SequenceWorkflowTest do
     end
 
     test "says that emails need contacts, and that a wait for a reply needs an app that reads them", ctx do
-      page = ctx |> editor(workflow!(ctx)) |> type(["resource_key"], "Samen.WebTest.Crm.Company") |> save()
+      page = ctx |> editor(workflow!(ctx)) |> type(["resource_key"], "Samen.Scopes.Crm.Company") |> save()
       assert html(EditorLive, page) =~ "Only a workflow about contacts sends emails"
 
       Application.delete_env(:samen_core, Samen.Sequences.ReplyCheck)

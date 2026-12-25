@@ -90,7 +90,7 @@ defmodule Samen.Suite.NamesTest do
     end
 
     test "the fixture is compiled with the app's names, on the app's table" do
-      assert SuiteFixture.__samen_suite__() == %{adopted_from: EmbeddingsDomain, prefixes: %{article: "emb"}, defaults: [article: "sfa"]}
+      assert SuiteFixture.__samen_suite__() == %{adopted_from: EmbeddingsDomain, prefixes: %{article: "emb"}, defaults: [article: "sfa"], linked: []}
       assert Samen.Catalog.table_name(SuiteFixture.Article) == Samen.Catalog.table_name(EmbeddingsDomain.Article)
       assert Enum.map(Samen.Catalog.fields(SuiteFixture.Article), & &1.column_name) == Enum.map(Samen.Catalog.fields(EmbeddingsDomain.Article), & &1.column_name)
     end

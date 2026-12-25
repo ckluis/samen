@@ -1163,9 +1163,9 @@ defmodule Samen.Web.ReadsHonestFailureP2Test do
     alias Samen.WebTest.AgentFixture
 
     defp ai_mount do
-      Samen.Web.Mount.new(:ai, Samen.WebTest.Crm, Samen.WebTest.Repo,
+      Samen.Web.Mount.new(:ai, Samen.Scopes.Crm, Samen.WebTest.Repo,
         plane: Samen.Web.Plane.tenant(),
-        labels: %{ai_crm_resource: Samen.WebTest.Crm.Person}
+        labels: %{ai_crm_resource: Samen.Scopes.Crm.Person}
       )
     end
 

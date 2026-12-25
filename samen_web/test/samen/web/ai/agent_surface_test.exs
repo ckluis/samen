@@ -55,7 +55,7 @@ defmodule Samen.Web.AI.AgentSurfaceTest do
   end
 
   defp tenant_mount,
-    do: Mount.new(:ai, Samen.WebTest.Crm, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant())
+    do: Mount.new(:ai, Samen.Scopes.Crm, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant())
 
   defp socket(mount) do
     %Phoenix.LiveView.Socket{}

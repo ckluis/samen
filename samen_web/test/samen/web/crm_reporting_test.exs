@@ -43,8 +43,8 @@ defmodule Samen.Web.CRMReportingTest do
   alias Samen.Web.CRM.DashboardLive
   alias Samen.Web.CRM.Reads
 
-  @opportunity Samen.WebTest.Crm.Opportunity
-  @person Samen.WebTest.Crm.Person
+  @opportunity Samen.Scopes.Crm.Opportunity
+  @person Samen.Scopes.Crm.Person
   @task Samen.Scopes.Work.Task
 
   # Fix round 1, LOW-1 — the INV-2 positive control. A REAL `use Samen.Aggregate.Resource`
@@ -123,7 +123,7 @@ defmodule Samen.Web.CRMReportingTest do
   # one row of the organization per kind, for the activities to be about
   defp subject_id(org_id, key) do
     with nil <- Process.get({org_id, key}) do
-      {resource, attrs} = Map.fetch!(%{"crm.person" => {@person, %{}}, "crm.company" => {Samen.WebTest.Crm.Company, %{name: "Acme"}}, "crm.opportunity" => {@opportunity, %{name: "Deal"}}, "work.task" => {@task, %{title: "other work"}}}, key)
+      {resource, attrs} = Map.fetch!(%{"crm.person" => {@person, %{}}, "crm.company" => {Samen.Scopes.Crm.Company, %{name: "Acme"}}, "crm.opportunity" => {@opportunity, %{name: "Deal"}}, "work.task" => {@task, %{title: "other work"}}}, key)
       row = resource |> Ash.Changeset.for_create(:create, Map.put(attrs, :org_id, org_id), authorize?: false) |> Ash.create!()
       Process.put({org_id, key}, row.id)
       row.id

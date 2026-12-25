@@ -19,7 +19,7 @@ defmodule Samen.Web.SavedViewsTest do
   alias Samen.Web.ListState
   alias Samen.Web.SavedViews
   alias Samen.Web.SavedViews.{Params, Whitelist}
-  alias Samen.WebTest.Crm.Person
+  alias Samen.Scopes.Crm.Person
   alias Samen.Scopes.Views.SavedView
 
   @surface "crm.person"

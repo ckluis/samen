@@ -19,7 +19,7 @@ config :ex_money, auto_start_exchange_rate_service: false
 config :driftwood,
   ecto_repos: [Driftwood.Repo],
   ash_domains: [
-    Driftwood.Crm,
+    Samen.Scopes.Crm,
     Driftwood.Billing,
     Driftwood.Support,
     Samen.Scopes.Work,
@@ -27,8 +27,8 @@ config :driftwood,
     Samen.Scopes.Docs,
     Samen.Scopes.Tags,
     Samen.Scopes.Locations,
-    Driftwood.SalesOps,
-    Driftwood.Marketing,
+    Samen.Scopes.SalesOps,
+    Samen.Scopes.Marketing,
     Driftwood.Freight,
     Driftwood.Aggregate,
     Driftwood.Operator,
@@ -52,7 +52,7 @@ config :driftwood,
 # the gate scans the mounted CRM scope + the vertical Freight resources + the
 # token-blind aggregate plane (T5.3 clause (b)).
 config :samen_core, :host_domains, [
-  Driftwood.Crm,
+  Samen.Scopes.Crm,
   Driftwood.Billing,
   Driftwood.Support,
   Samen.Scopes.Work,
@@ -60,8 +60,8 @@ config :samen_core, :host_domains, [
   Samen.Scopes.Docs,
   Samen.Scopes.Tags,
   Samen.Scopes.Locations,
-  Driftwood.SalesOps,
-  Driftwood.Marketing,
+  Samen.Scopes.SalesOps,
+  Samen.Scopes.Marketing,
   Driftwood.Freight,
   Driftwood.Aggregate,
   Driftwood.Operator,
@@ -91,6 +91,20 @@ config :samen_core, Samen.Scopes.Tags, adopted_from: Driftwood.Tags, prefixes: [
 config :samen_core, Samen.Scopes.Locations, adopted_from: Driftwood.Locations, prefixes: [location: "fll"]
 config :samen_core, Samen.Scopes.Analytics, adopted_from: Driftwood.Analytics, prefixes: [product_event: "fae"]
 
+# The scopes of sales: contacts and deals, vendors and leads, campaigns.
+config :samen_core, Samen.Scopes.Crm,
+  adopted_from: Driftwood.Crm,
+  prefixes: [company: "fcm", person: "fpr", pipeline: "fpp", opportunity: "fop", attachment: "fat"]
+
+config :samen_core, Samen.Scopes.SalesOps, adopted_from: Driftwood.SalesOps, prefixes: [vendor: "dvs", lead: "dls"]
+
+config :samen_core, Samen.Scopes.Marketing,
+  adopted_from: Driftwood.Marketing,
+  prefixes: [
+    campaign: "fmc", segment: "fmg", subscriber: "fms", template: "fmt",
+    send: "fmn", email_event: "fme", suppression: "fmp", consent_event: "fmv"
+  ]
+
 # Identity too: its tables came from the mount in `Driftwood.Operator`, which keeps Billing and Support. The router, the auth gate and the
 # operator's authority go on naming `Driftwood.Operator`; for a resource of Identity it means the framework's.
 config :samen_core, Samen.Scopes.Identity,
@@ -106,7 +120,7 @@ config :samen_core, Samen.Scopes.Approvals, adopted_from: Driftwood.Approvals, p
 config :samen_core, :schema_extras, %{"ffl_file" => ["ffl_file_search_gin_idx", "ffl_file_search_vector_trg"]}
 
 # Where `samen_unsubscribe_routes` is mounted: the emails of a campaign link to it.
-config :samen_core, Samen.Marketing.Unsubscribe, paths: %{Driftwood.Marketing => "/unsubscribe"}
+config :samen_core, Samen.Marketing.Unsubscribe, paths: %{Samen.Scopes.Marketing => "/unsubscribe"}
 
 # The routes anybody may open, each with its reason (`mix samen.verify.routes`; every other route needs a gate).
 config :samen_core, :public_routes, %{
@@ -464,7 +478,7 @@ config :samen_core, Samen.Automation,
   transition_module: Driftwood.Automation.Transition,
   repo: Driftwood.Repo,
   # The example workflow waits for a change of the company it is about.
-  event_resources: [Driftwood.Crm.Company]
+  event_resources: [Samen.Scopes.Crm.Company]
 
 config :samen_core, Samen.Automation.Remind,
   reminder_module: Driftwood.Automation.Reminder,

@@ -65,7 +65,7 @@ defmodule Samen.Web.ReadinessTest do
       Repo.query!("ALTER TABLE samen_schema_version RENAME TO samen_schema_version_hidden")
 
       assert {:error, checks} = Readiness.check(repo: Repo, oban: oban)
-      assert {:error, {:not_installed, %{have: 0, need: 4}}} = checks[:schema]
+      assert {:error, {:not_installed, %{have: 0, need: 5}}} = checks[:schema]
       assert checks[:repo] == :ok and checks[:kms] == :ok and checks[:oban] == :ok
 
       assert {503, body} = Readiness.report(repo: Repo, oban: oban)

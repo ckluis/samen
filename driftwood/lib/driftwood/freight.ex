@@ -163,7 +163,7 @@ defmodule Driftwood.Freight.Driver do
   end
 
   relationships do
-    belongs_to :carrier, Driftwood.Crm.Company do
+    belongs_to :carrier, Samen.Scopes.Crm.Company do
       description("The company the driver drives for, empty for none; a write is refused unless it is in the same organization.")
       public?(true)
       attribute_type(:uuid)
@@ -295,14 +295,14 @@ defmodule Driftwood.Freight.Settlement do
   end
 
   relationships do
-    belongs_to :load, Driftwood.Crm.Opportunity do
+    belongs_to :load, Samen.Scopes.Crm.Opportunity do
       description("The load that is paid for, empty for none; a write is refused unless it is in the same organization.")
       public?(true)
       attribute_type(:uuid)
       allow_nil?(true)
     end
 
-    belongs_to :carrier, Driftwood.Crm.Company do
+    belongs_to :carrier, Samen.Scopes.Crm.Company do
       description("The company that is paid, empty for none; a write is refused unless it is in the same organization.")
       public?(true)
       attribute_type(:uuid)
@@ -393,7 +393,7 @@ defmodule Driftwood.Freight.DispatchEvent do
       allow_nil?(false)
     end
 
-    belongs_to :load, Driftwood.Crm.Opportunity do
+    belongs_to :load, Samen.Scopes.Crm.Opportunity do
       description("The load the driver takes; a write is refused unless it is in the same organization.")
       public?(true)
       attribute_type(:uuid)

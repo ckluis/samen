@@ -145,7 +145,7 @@ defmodule Samen.Web.CRMAccountHealthTest do
   end
 
   defp seed_company(org_id, name \\ "Acme Freight Co", attrs \\ %{}) do
-    Samen.WebTest.Crm.Company
+    Samen.Scopes.Crm.Company
     |> Ash.Changeset.for_create(:create, Map.merge(%{org_id: org_id, name: name}, attrs), authorize?: false)
     |> Ash.create!()
   end
@@ -155,7 +155,7 @@ defmodule Samen.Web.CRMAccountHealthTest do
   # Register + set the `billing_customer_id` anchor directly (bypassing the LiveView
   # event — used where a test wants the link ALREADY set before mount/render).
   defp anchor_company!(org_id, company, customer_id) do
-    company_resource = Samen.WebTest.Crm.Company
+    company_resource = Samen.Scopes.Crm.Company
     :ok = Samen.CRM.AccountLink.ensure_registered!(org_id, company_resource, Samen.WebTest.Repo)
 
     company
@@ -833,7 +833,7 @@ defmodule Samen.Web.CRMAccountHealthTest do
     org_id = Ash.UUID.generate()
     company = seed_company(org_id, "Registered Anchor Co")
 
-    :ok = Samen.CRM.AccountLink.ensure_registered!(org_id, Samen.WebTest.Crm.Company, Samen.WebTest.Repo)
+    :ok = Samen.CRM.AccountLink.ensure_registered!(org_id, Samen.Scopes.Crm.Company, Samen.WebTest.Repo)
 
     assert %Samen.CustomFields.FieldRow{} =
              field = Samen.CustomFields.get_field(org_id, "swc_company", "billing_customer_id", Samen.WebTest.Repo)
@@ -870,7 +870,7 @@ defmodule Samen.Web.CRMAccountHealthTest do
   # ==========================================================================
 
   test "T160 MASKING: snapshot_for_company/3 never returns a vault field, and Company.domain (the match key) is NOT vault-routed" do
-    refute Samen.Pii.Info.vault_routed?(Samen.WebTest.Crm.Company, :domain)
+    refute Samen.Pii.Info.vault_routed?(Samen.Scopes.Crm.Company, :domain)
     assert Samen.Pii.Info.vault_routed?(Samen.WebTest.Billing.Customer, :billing_email)
 
     mount = build_mount(:crm)

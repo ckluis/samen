@@ -9,7 +9,7 @@ defmodule Samen.Web.OperatorFieldsComponentTest do
 
   alias Samen.Pii.Plaintext
   alias Samen.Web.OperatorFields
-  alias Samen.WebTest.Crm.Company
+  alias Samen.Scopes.Crm.Company
   alias Samen.WebTest.Records.Loose
 
   @address %{"line1" => "7 Quay Street", "city" => "Rotterdam", "country" => "NL", "line2" => nil}
@@ -58,7 +58,7 @@ defmodule Samen.Web.OperatorFieldsComponentTest do
     assert html =~ ~r/class="field-x_insured"[^>]*>No</
     assert html =~ ~r/Head office<\/dt>\s*<dd[^>]*>—</
     # a resource without operator fields has no section
-    assert render_component(&OperatorFields.more_fields/1, resource: Samen.WebTest.Crm.Person, record: %{}) |> String.trim() == ""
+    assert render_component(&OperatorFields.more_fields/1, resource: Samen.Scopes.Crm.Person, record: %{}) |> String.trim() == ""
   end
 
   test "the section masks a value of the operator plane" do
@@ -76,7 +76,7 @@ defmodule Samen.Web.OperatorFieldsComponentTest do
     assert input(html, "x_insured") =~ "<select"
     assert input(html, "x_head_office") =~ ~s(name="form[x_head_office][line1]")
     refute html =~ "x_credit_limit"
-    assert inputs(Samen.WebTest.Crm.Person) |> String.trim() == ""
+    assert inputs(Samen.Scopes.Crm.Person) |> String.trim() == ""
     assert inputs(Loose) =~ "Sales region (required)"
   end
 

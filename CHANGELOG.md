@@ -11,6 +11,19 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: Crm, SalesOps, Marketing, Outreach and Mailbox as domains of the framework
+
+- An app may list `Samen.Scopes.Crm`, `.SalesOps`, `.Marketing`, `.Outreach` and `.Mailbox` instead of mounting them under its own names. Its tables, their names
+  and their rows stay (`adopted_from:` and `prefixes:`, ADR-058), and the release before runs on them. The next version of the framework's schema takes them over and
+  builds the lookup indexes they lack. Mounting the scopes with `use` works as before.
+- A suite whose rows refer to another suite says so (`linked:` of `Samen.Suite`): SalesOps and Outreach refer to contacts of Crm. An app that lists the first
+  without the second does not start, and the migration refuses; both name the suite to add.
+- A job in the queue and an unsubscribe link carry the name the app's own mount had for as long as the suite is adopted, so either release reads what the other wrote.
+- The page of a contact and the page of a campaign show the operator's own fields (`Samen.OperatorFields`), masked per plane, and the forms for a contact, a
+  campaign and a segment have inputs for those the organisation fills in.
+- The health of a customer on a CRM page finds the app's Billing and Support by the same rule as every other scope (`Samen.Suite.Names.sibling/3`).
+- **Upgrade:** nothing to do for an app that keeps its mounts. Step D91 of `docs/upgrade/from-v0.1.0.md` moves them.
+
 ### Added: Work, Calendar, Docs, Tags, Locations, Analytics and Views as domains of the framework
 
 - An app may list `Samen.Scopes.Work`, `.Calendar`, `.Docs`, `.Tags`, `.Locations`, `.Analytics` and `.Views` instead of mounting them under its own names. Its

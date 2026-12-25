@@ -2,7 +2,7 @@ defmodule Driftwood.Billing do
   @moduledoc """
   Driftwood's Billing domain — mounted from the samen_core Billing scope blueprint
   (ADR-004; product thesis "inherit the 80%"), exactly as `demo/` mounts it and
-  exactly as `Driftwood.Crm` mounts the CRM scope. One `use Samen.Scopes.Billing`
+  as `Driftwood.Operator` mounts it a second time. One `use Samen.Scopes.Billing`
   expands into eight host-owned resources in `Driftwood.Billing.*`:
 
     * `Driftwood.Billing.Customer`     — 🔒 the billing customer (billing_name/billing_email

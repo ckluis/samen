@@ -30,6 +30,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
   alias Samen.Marketing.Campaigns
   alias Samen.Web.CurrentOrg
   alias Samen.Web.Mount
+  alias Samen.Web.OperatorFields
   alias Samen.Web.TenantActor
   require TenantActor
   import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
@@ -298,6 +299,12 @@ defmodule Samen.Web.Marketing.CampaignLive do
                 </div>
                 <div :if={@campaign.description} style="font-size:12px;color:var(--muted);margin-top:4px">{@campaign.description}</div>
                 <div style="font-size:11px;color:var(--muted);margin-top:6px">· suppression and consent are read for each email when it is about to go · {marketing_plane_note(@samen_mount)}</div>
+              </div>
+            </div>
+
+            <div :if={OperatorFields.fields(Mount.resource(@samen_mount, Campaign)) != []} class="wrap" style="margin-bottom:0;padding-top:8px">
+              <div class="card" style="padding:0 20px 18px">
+                <OperatorFields.more_fields resource={Mount.resource(@samen_mount, Campaign)} record={@campaign} />
               </div>
             </div>
 

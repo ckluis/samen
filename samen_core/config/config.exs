@@ -37,7 +37,7 @@ config :samen_core, SamenCore.Support.SuiteFixture,
   adopted_from: SamenCore.Support.EmbeddingsDomain,
   prefixes: [article: "emb"]
 
-# The same for an app that had Approvals, Primitives, Identity, Work and Tags from its own mounts (test/support/moved_suites_fixture.ex). The names are
+# The same for an app that had Approvals, Primitives, Identity, Work, Tags and the sales scopes from its own mounts (test/support/moved_suites_fixture.ex). The names are
 # those the registry holds for Driftwood; the tables are built from the migrations in test/fixtures/old_app_migrations, old_app_identity
 # and old_app_records.
 config :samen_core, SamenCore.Support.MovedSuites.Approvals, adopted_from: Driftwood.Approvals, prefixes: [approval: "fap"]
@@ -56,6 +56,27 @@ config :samen_core, SamenCore.Support.MovedSuites.Identity,
 
 config :samen_core, SamenCore.Support.MovedSuites.Work, adopted_from: Driftwood.Work, prefixes: [project: "dwp", task: "dwt"]
 config :samen_core, SamenCore.Support.MovedSuites.Tags, adopted_from: Driftwood.Tags, prefixes: [tag: "ftt", tagging: "tft"]
+
+# The tables of these come from the migrations in test/fixtures/old_app_sales. Driftwood has no mailbox and sends no sequences, so the last
+# two stand for the app that is the test host of samen_web.
+config :samen_core, SamenCore.Support.MovedSuites.Crm,
+  adopted_from: Driftwood.Crm,
+  prefixes: [company: "fcm", person: "fpr", pipeline: "fpp", opportunity: "fop", attachment: "fat"]
+
+config :samen_core, SamenCore.Support.MovedSuites.SalesOps, adopted_from: Driftwood.SalesOps, prefixes: [vendor: "dvs", lead: "dls"]
+
+config :samen_core, SamenCore.Support.MovedSuites.Marketing,
+  adopted_from: Driftwood.Marketing,
+  prefixes: [
+    campaign: "fmc", segment: "fmg", subscriber: "fms", template: "fmt",
+    send: "fmn", email_event: "fme", suppression: "fmp", consent_event: "fmv"
+  ]
+
+config :samen_core, SamenCore.Support.MovedSuites.Outreach,
+  adopted_from: Samen.WebTest.Outreach,
+  prefixes: [sequence: "wso", enrollment: "woe", step_send: "ows"]
+
+config :samen_core, SamenCore.Support.MovedSuites.Mailbox, adopted_from: Samen.WebTest.Mailbox, prefixes: [connection: "mwc", mail_message: "wmm"]
 
 # Two sets of one suite: the operator's (dp_) move into the organisations' own (fb_).
 config :samen_core, SamenCore.Support.MovedSuites.Book,

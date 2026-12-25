@@ -139,7 +139,7 @@ defmodule Driftwood.OperatorSeeds do
   end
 
   defp leads_seeded? do
-    Driftwood.Crm.Company
+    Samen.Scopes.Crm.Company
     |> Ash.Query.filter(org_id == ^@operator_org_id and name == ^@leads_company)
     |> Ash.exists?(authorize?: false)
   end
@@ -344,7 +344,7 @@ defmodule Driftwood.OperatorSeeds do
   end
 
   # ADR-013 §8.3 — the operator's OWN CRM Leads/prospects (brokerages NOT yet customers). Seeded
-  # as `Driftwood.Crm.Person` rows under the OPERATOR org id (tenant plane, clear — the SaaS owns
+  # as `Samen.Scopes.Crm.Person` rows under the OPERATOR org id (tenant plane, clear — the SaaS owns
   # these prospect contacts), with an early-funnel `lifecycle_stage`, so the operator Leads lens
   # (`/marketing/leads?org=<operator_org_id>`, the framework LeadsLive) is populated. Idempotent
   # via the `@leads_company` existence guard (`seed_missing_accounts/0`) and atomic with the fresh path.
@@ -362,7 +362,7 @@ defmodule Driftwood.OperatorSeeds do
 
     # A prospects company grouping row (non-PII) so the leads attach to a Company.
     company =
-      Driftwood.Crm.Company
+      Samen.Scopes.Crm.Company
       |> Ash.Changeset.for_create(
         :create,
         %{org_id: @operator_org_id, name: @leads_company, custom: %{"company_role" => "prospect"}},
@@ -374,7 +374,7 @@ defmodule Driftwood.OperatorSeeds do
       # WS-D D11.1: vault-routed person PII (full_name + emails) via Samen.Factory;
       # the non-PII `custom` bag + scalars stay in the merged attrs map.
       Samen.Factory.create!(
-        Driftwood.Crm.Person,
+        Samen.Scopes.Crm.Person,
         Map.merge(
           %{
             org_id: @operator_org_id,

@@ -54,10 +54,10 @@ defmodule Samen.Web.CRMContactDetailCrudTest do
     socket
   end
 
-  defp raw_person(id), do: Ash.get!(Samen.WebTest.Crm.Person, id, authorize?: false)
+  defp raw_person(id), do: Ash.get!(Samen.Scopes.Crm.Person, id, authorize?: false)
 
   defp archived_person(id) do
-    Samen.WebTest.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Query.for_read(:archived)
     |> Ash.read!(authorize?: false)
     |> Enum.find(&(&1.id == id))
@@ -217,7 +217,7 @@ defmodule Samen.Web.CRMContactDetailCrudTest do
   test "TENANT: delete carries the interlock, soft-archives the contact, and navigates back to the list",
        %{org_id: org_id} do
     person =
-      Samen.WebTest.Crm.Person
+      Samen.Scopes.Crm.Person
       |> Ash.Changeset.for_create(
         :create,
         %{org_id: org_id, display_name: "Deletable Person"},
@@ -250,7 +250,7 @@ defmodule Samen.Web.CRMContactDetailCrudTest do
     # person) to prove the point on its own terms: CRM declares no cascade (§5.4),
     # so the destroy is no longer a real DELETE for Postgres to refuse — it
     # soft-archives and the page navigates away, exactly like the bare case.
-    Samen.WebTest.Crm.Attachment
+    Samen.Scopes.Crm.Attachment
     |> Ash.Changeset.for_create(
       :create,
       %{org_id: org_id, file_name: "signed-nda.pdf", person_id: contact_id},
@@ -270,7 +270,7 @@ defmodule Samen.Web.CRMContactDetailCrudTest do
 
     # The linked Attachment row is untouched (no cascade) — still live and still
     # pointing at the now-archived contact.
-    assert Samen.WebTest.Crm.Attachment
+    assert Samen.Scopes.Crm.Attachment
            |> Ash.Query.filter(person_id == ^contact_id)
            |> Ash.read!(authorize?: false)
            |> Enum.any?()

@@ -1216,7 +1216,7 @@ defmodule Samen.Web.ReadsHonestFailureP3Test do
 
   describe "CSV import report" do
     alias Samen.Web.Csv
-    alias Samen.WebTest.Crm.{Opportunity, Person}
+    alias Samen.Scopes.Crm.{Opportunity, Person}
 
     # The real leak: `Ash.Error.Changes.InvalidAttribute.message/1` appends "Value: <inspect(value)>". A
     # cast failure (an INTEGER column given text) produces exactly that error; the old
@@ -1297,7 +1297,7 @@ defmodule Samen.Web.ReadsHonestFailureP3Test do
       scope_b = Samen.Web.Plane.scope(Samen.Web.Plane.tenant(), org_b)
 
       foreign =
-        Samen.WebTest.Crm.Company
+        Samen.Scopes.Crm.Company
         |> Ash.Changeset.for_create(:create, %{name: "Foreign Co", org_id: org_b})
         |> Ash.create!(scope: scope_b)
 

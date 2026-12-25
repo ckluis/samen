@@ -40,13 +40,13 @@ defmodule Samen.Web.CRMContactsCrudTest do
   end
 
   defp person_count(org_id) do
-    Samen.WebTest.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Query.ensure_selected([:org_id])
     |> Ash.read!(authorize?: false)
     |> Enum.count(&(&1.org_id == org_id))
   end
 
-  defp raw_person(id), do: Ash.get!(Samen.WebTest.Crm.Person, id, authorize?: false)
+  defp raw_person(id), do: Ash.get!(Samen.Scopes.Crm.Person, id, authorize?: false)
 
   # ---------------------------------------------------------------------------
   # Create — green path (AC-G1-1/2 + MC-2)
@@ -221,7 +221,7 @@ defmodule Samen.Web.CRMContactsCrudTest do
   end
 
   defp archived_person(id) do
-    Samen.WebTest.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Query.for_read(:archived)
     |> Ash.read!(authorize?: false)
     |> Enum.find(&(&1.id == id))
@@ -232,7 +232,7 @@ defmodule Samen.Web.CRMContactsCrudTest do
       org_id = Ash.UUID.generate()
 
       {:ok, person} =
-        Samen.WebTest.Crm.Person
+        Samen.Scopes.Crm.Person
         |> Ash.Changeset.for_create(
           :create,
           %{org_id: org_id, full_name: %{first: "Trash", last: "Bound"}, display_name: "Trash Bound"},
@@ -256,7 +256,7 @@ defmodule Samen.Web.CRMContactsCrudTest do
       # Restore — Person is only RoleAtLeast :member-gated (no elevation needed,
       # unlike Plan), so the plain list scope suffices (write_scope defaults identity).
       socket = list_event(socket, "restore", %{"id" => person.id})
-      refute Ash.get!(Samen.WebTest.Crm.Person, person.id, authorize?: false).archived_at
+      refute Ash.get!(Samen.Scopes.Crm.Person, person.id, authorize?: false).archived_at
 
       # Gone from the trash view (graduated back to live) …
       refute html(socket) =~ ~s(phx-value-id="#{person.id}")

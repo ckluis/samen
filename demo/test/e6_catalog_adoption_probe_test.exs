@@ -11,10 +11,10 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
 
   This probe walks `Samen.Catalog.resource_modules/1` over the EIGHT domains ADR-040
   §5.9's table actually classifies and demo mounts: `Samen.Scopes.Analytics`,
-  `Demo.BillingScope`, `Demo.CmsScope`, `Demo.CrmScope`, `Samen.Scopes.Identity`,
-  `Demo.MarketingScope`, `Samen.Scopes.Primitives`, `Demo.SupportScope`. Demo mounts
+  `Demo.BillingScope`, `Demo.CmsScope`, `Samen.Scopes.Crm`, `Samen.Scopes.Identity`,
+  `Samen.Scopes.Marketing`, `Samen.Scopes.Primitives`, `Demo.SupportScope`. Demo mounts
   several OTHER scopes too (`Demo.Crm` legacy, `Samen.Scopes.Work`, `Samen.Scopes.Calendar`,
-  `Samen.Scopes.Docs`, `Samen.Scopes.Tags`, `Samen.Scopes.Locations`, `Demo.SalesOps`,
+  `Samen.Scopes.Docs`, `Samen.Scopes.Tags`, `Samen.Scopes.Locations`, `Samen.Scopes.SalesOps`,
   `Demo.Aggregate`) — those are deliberately NOT scanned here: §5.9's table does not
   classify them (they are separate, later-landed BATON scopes outside the E6 sweep's
   charter), so holding THIS probe to "every resource in `:samen_core, :host_domains`"
@@ -83,11 +83,11 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
     {Demo.CmsScope, Demo.CmsScope.Page.Version, {:excluded, :ledger}},
     {Demo.CmsScope, Demo.CmsScope.Post.Version, {:excluded, :ledger}},
     {Demo.CmsScope, Demo.CmsScope.Block.Version, {:excluded, :ledger}},
-    {Demo.CrmScope, Demo.CrmScope.Company, :archivable},
-    {Demo.CrmScope, Demo.CrmScope.Person, :archivable},
-    {Demo.CrmScope, Demo.CrmScope.Pipeline, :archivable},
-    {Demo.CrmScope, Demo.CrmScope.Opportunity, :archivable},
-    {Demo.CrmScope, Demo.CrmScope.Attachment, :archivable},
+    {Samen.Scopes.Crm, Samen.Scopes.Crm.Company, :archivable},
+    {Samen.Scopes.Crm, Samen.Scopes.Crm.Person, :archivable},
+    {Samen.Scopes.Crm, Samen.Scopes.Crm.Pipeline, :archivable},
+    {Samen.Scopes.Crm, Samen.Scopes.Crm.Opportunity, :archivable},
+    {Samen.Scopes.Crm, Samen.Scopes.Crm.Attachment, :archivable},
     {Samen.Scopes.Identity, Samen.Scopes.Identity.Org, {:excluded, :auth}},
     {Samen.Scopes.Identity, Samen.Scopes.Identity.User, {:excluded, :auth}},
     {Samen.Scopes.Identity, Samen.Scopes.Identity.Membership, {:excluded, :auth}},
@@ -104,14 +104,14 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
     # on a successful login), never soft-deleted — same `:auth` exclusion class
     # as Credential/AuthToken/Session/UserIdentity above.
     {Samen.Scopes.Identity, Samen.Scopes.Identity.LoginFailure, {:excluded, :auth}},
-    {Demo.MarketingScope, Demo.MarketingScope.Campaign, :archivable},
-    {Demo.MarketingScope, Demo.MarketingScope.Segment, :archivable},
-    {Demo.MarketingScope, Demo.MarketingScope.Template, :archivable},
-    {Demo.MarketingScope, Demo.MarketingScope.Subscriber, :archivable},
-    {Demo.MarketingScope, Demo.MarketingScope.Send, {:excluded, :ledger}},
-    {Demo.MarketingScope, Demo.MarketingScope.EmailEvent, {:excluded, :ledger}},
-    {Demo.MarketingScope, Demo.MarketingScope.Suppression, {:excluded, :never}},
-    {Demo.MarketingScope, Demo.MarketingScope.ConsentEvent, {:excluded, :ledger}},
+    {Samen.Scopes.Marketing, Samen.Scopes.Marketing.Campaign, :archivable},
+    {Samen.Scopes.Marketing, Samen.Scopes.Marketing.Segment, :archivable},
+    {Samen.Scopes.Marketing, Samen.Scopes.Marketing.Template, :archivable},
+    {Samen.Scopes.Marketing, Samen.Scopes.Marketing.Subscriber, :archivable},
+    {Samen.Scopes.Marketing, Samen.Scopes.Marketing.Send, {:excluded, :ledger}},
+    {Samen.Scopes.Marketing, Samen.Scopes.Marketing.EmailEvent, {:excluded, :ledger}},
+    {Samen.Scopes.Marketing, Samen.Scopes.Marketing.Suppression, {:excluded, :never}},
+    {Samen.Scopes.Marketing, Samen.Scopes.Marketing.ConsentEvent, {:excluded, :ledger}},
     {Samen.Scopes.Primitives, Samen.Scopes.Primitives.File, :archivable},
     {Samen.Scopes.Primitives, Samen.Scopes.Primitives.Webhook, :archivable},
     {Samen.Scopes.Primitives, Samen.Scopes.Primitives.FeatureFlag, :archivable},
@@ -138,9 +138,9 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
     Samen.Scopes.Analytics,
     Demo.BillingScope,
     Demo.CmsScope,
-    Demo.CrmScope,
+    Samen.Scopes.Crm,
     Samen.Scopes.Identity,
-    Demo.MarketingScope,
+    Samen.Scopes.Marketing,
     Samen.Scopes.Primitives,
     Demo.SupportScope
   ]

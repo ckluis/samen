@@ -58,7 +58,7 @@ defmodule Driftwood.Adversarial.AttackMatrixTest do
   end
 
   defp load(org) do
-    Driftwood.Crm.Opportunity
+    Samen.Scopes.Crm.Opportunity
     |> Ash.Changeset.for_create(:create, %{org_id: org, name: "adv load"}, authorize?: false)
     |> Ash.create!()
   end

@@ -1,7 +1,7 @@
 defmodule Samen.Web.ReplayPlayerTest do
   @moduledoc """
   ADR-052 §2.3 (P3) — the replay PLAYER end to end: a REAL session recorded by the P2 recorder
-  over the REAL `Samen.Web.CRM.ContactsLive` and the vault-routed `Samen.WebTest.Crm.Person`
+  over the REAL `Samen.Web.CRM.ContactsLive` and the vault-routed `Samen.Scopes.Crm.Person`
   (`full_name`, `emails`, `phones` vaulted; seeded with distinctive plaintext sentinels), played
   back through `Samen.Web.Replay.PlayerLive` on each plane.
 
@@ -337,7 +337,7 @@ defmodule Samen.Web.ReplayPlayerTest do
       one = measure.(ctx.replay_id)
 
       for i <- 1..50 do
-        Samen.WebTest.Crm.Person
+        Samen.Scopes.Crm.Person
         |> Ash.Changeset.for_create(
           :create,
           %{

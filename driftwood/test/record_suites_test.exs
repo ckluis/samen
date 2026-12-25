@@ -28,7 +28,7 @@ defmodule Driftwood.RecordSuitesTest do
   end
 
   test "the app starts on the version that has the suites, and each uses the table it had" do
-    assert {:ok, %{have: 4, need: 4}} = Status.check(Repo)
+    assert {:ok, %{have: 5, need: 5}} = Status.check(Repo)
 
     tables = %{
       Work.Project => "dwp_project", Work.Task => "dwt_task", Calendar.Event => "fce_event", Docs.Doc => "fdd_doc", Docs.Note => "fdn_note",
@@ -52,7 +52,7 @@ defmodule Driftwood.RecordSuitesTest do
     mount = Mount.new(:work, Driftwood.Work, Repo)
     assert Mount.resource(mount, Task) == Work.Task
     assert Catalog.resource_for(mount, "work.task") == {:ok, Work.Task}
-    assert Catalog.resource_for(Mount.new(:crm, Driftwood.Crm, Repo), "docs.doc") == {:ok, Docs.Doc}
+    assert Catalog.resource_for(Mount.new(:crm, Samen.Scopes.Crm, Repo), "docs.doc") == {:ok, Docs.Doc}
     assert Samen.ObjectKey.key_for(Tags.Tag) == "tags.tag"
 
     # the tag of a freight record: the app's own resource, found from the framework's Tags

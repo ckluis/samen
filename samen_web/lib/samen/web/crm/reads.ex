@@ -286,16 +286,10 @@ defmodule Samen.Web.CRM.Reads do
   """
   def get_contact_result(mount, scope, id) do
     single_result(:crm_get_contact, scope, id, fn uuid ->
-      Mount.resource(mount, Person)
-      |> Ash.Query.ensure_selected([
-        :full_name,
-        :emails,
-        :phones,
-        :display_name,
-        :job_title,
-        :company_id,
-        :custom
-      ])
+      resource = Mount.resource(mount, Person)
+
+      resource
+      |> Ash.Query.ensure_selected([:full_name, :emails, :phones, :display_name, :job_title, :company_id, :custom] ++ Enum.map(OperatorFields.fields(resource), & &1.name))
       |> Ash.Query.filter(id == ^uuid)
       |> Ash.Query.limit(1)
       |> Ash.read!(scope: scope)

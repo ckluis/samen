@@ -1,7 +1,7 @@
 defmodule PawChart.Operator do
   @moduledoc """
   PawChart's OPERATOR namespace (ADR-010 §8.1) — a SECOND mount of the Billing +
-  Support blueprints, alongside the vet vertical's own tenant mounts (`PawChart.Crm` /
+  Support blueprints, alongside the vet vertical's own tenant mounts (`Samen.Scopes.Crm` /
   `PawChart.Billing` / `PawChart.Support`). Its rows describe the SaaS company's OWN book of
   business as a vendor: its tenant-org ACCOUNTS (`Identity.Org` — the clinics), those accounts'
   tenant-ADMINS (`Identity.User` — PII the SaaS OWNS, CLEAR to the operator), each clinic's

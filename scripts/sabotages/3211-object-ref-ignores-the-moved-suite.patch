@@ -5,11 +5,11 @@
 # TEST_FILES: test/samen/web/moved_suite_mount_test.exs
 # MUST_FAIL: an object ref written before the move resolves, and the key of the resource stays what it was
 diff --git a/samen_web/lib/samen/web/object_ref/catalog.ex b/samen_web/lib/samen/web/object_ref/catalog.ex
-index 1a509acd..26af9528 100644
+index 68f5f892..ee4186b9 100644
 --- a/samen_web/lib/samen/web/object_ref/catalog.ex
 +++ b/samen_web/lib/samen/web/object_ref/catalog.ex
 @@ -79,7 +79,7 @@ defmodule Samen.Web.ObjectRef.Catalog do
-   # The app's own resource of that name, or the suite's it became: `Samen.WebTest.Crm` stands under `Samen.WebTest`.
+   # The app's own resource of that name, or the suite's it became: `Samen.Scopes.Crm` stands under `Samen.WebTest`.
    defp own(roots, scope, resource) do
      Enum.find_value(roots, :error, fn root ->
 -      module = Names.current(Module.concat(root ++ [scope, resource]))

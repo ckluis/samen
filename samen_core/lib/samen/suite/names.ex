@@ -33,13 +33,16 @@ defmodule Samen.Suite.Names do
   The map is compiled into the resources, written in the config, and recorded in the database by the schema step that moves
   the suite (`sch_names`, `Samen.Schema.Version`). `check/2` compares the three for every suite the app lists in
   `:host_domains`; `Samen.Schema.Status.check/2` runs it, so an app whose names disagree does not start. Neither does one that lists the
-  suite and still mounts the scope under its former name.
+  suite and still mounts the scope under its former name, or one that lists a suite without the suite its rows refer to.
 
   ## Former names
 
   Rows and old migrations keep the name of the module that wrote them. `current/1` and `resolve/1` answer the module that
   name means now, and `names_of/1` answers every name a reader has to match. All of them leave a name alone that belongs to
   no adopted suite. Append-only history is not rewritten.
+
+  What the app writes for later carries the former name as long as the suite is adopted (`stored/1`): a job in the queue, the link in an
+  email. The release before reads it then, and a link sent years ago stays the link it was.
   """
 
   alias Samen.Schema.Version
@@ -47,6 +50,7 @@ defmodule Samen.Suite.Names do
   @type entry :: %{
           required(:adopted_from) => module() | nil,
           required(:prefixes) => %{atom() => String.t()},
+          optional(:linked) => [module()],
           optional(:merged_from) => module(),
           optional(:merged_prefixes) => %{atom() => String.t()}
         }
@@ -219,6 +223,47 @@ defmodule Samen.Suite.Names do
   defp resource_now(module, suite, entry) do
     Enum.find_value(entry.prefixes, fn {role, _} -> if Enum.any?(former(entry), &(resource_module(&1, role) == module)), do: resource_module(suite, role) end)
   end
+
+  @doc """
+  The name `module`, a suite or a resource of one, goes by in what the app writes for later: the app's own module it was adopted from, or
+  itself. It reads the config, so the blueprint of a suite may ask while the suite compiles.
+  """
+  @spec stored(module()) :: module()
+  def stored(module) when is_atom(module) do
+    with nil <- adopted_from(module) do
+      case Module.split(module) do
+        [_, _ | _] = parts ->
+          {suite, [last]} = Enum.split(parts, -1)
+          if from = adopted_from(Module.concat(suite)), do: Module.concat(from, last), else: module
+
+        _ ->
+          module
+      end
+    end
+  end
+
+  defp adopted_from(suite) do
+    config = Application.get_env(:samen_core, suite, [])
+    if Keyword.keyword?(config), do: config[:adopted_from]
+  end
+
+  @doc """
+  The domain that `name`, a module or the text of a job's argument, means for a scope whose domains export `function`
+  (`:__marketing__`): the listed suite it moved into, or the named one. `:error` for every other name, and no atom is created.
+  """
+  @spec mounted(term(), atom()) :: {:ok, module()} | :error
+  def mounted(name, function) when is_binary(name) do
+    mounted(String.to_existing_atom(name), function)
+  rescue
+    ArgumentError -> :error
+  end
+
+  def mounted(domain, function) when is_atom(domain) do
+    domains = if domain, do: domain |> domains() |> Enum.reverse(), else: []
+    Enum.find_value(domains, :error, &if(Code.ensure_loaded?(&1) and function_exported?(&1, function, 0), do: {:ok, &1}))
+  end
+
+  def mounted(_other, _function), do: :error
 
   @doc "The app's own modules the tables of a suite came from: none for a new app, two for a suite the app had twice."
   @spec former(entry()) :: [module()]
@@ -419,7 +464,24 @@ defmodule Samen.Suite.Names do
         "#{inspect(suite)}: #{role} is compiled with #{inspect(used)} and its domain with #{inspect(prefix)}. Compile samen_core again."
       end
 
-    resources ++ twice(suite, compiled) ++ config_problems(suite, compiled, build) ++ recorded_problems(suite, build, recorded)
+    resources ++ unlisted(suite) ++ twice(suite, compiled) ++ config_problems(suite, compiled, build) ++ recorded_problems(suite, build, recorded)
+  end
+
+  defp unlisted(suite) do
+    for linked <- missing(suite) do
+      "#{inspect(suite)}: its rows refer to rows of #{inspect(linked)}, which the app does not list. Add #{inspect(linked)} to `:host_domains` too."
+    end
+  end
+
+  @doc "The suites that `suite` refers to and this app does not list (`linked:` of `Samen.Suite`)."
+  @spec missing(module()) :: [module()]
+  def missing(suite), do: Map.get(suite.__samen_suite__(), :linked, []) -- suites()
+
+  @doc "The abbrevs by role in the statements about `suite`'s tables: its own, and those of the suites it refers to."
+  @spec prefixes(module()) :: %{atom() => String.t()}
+  def prefixes(suite) do
+    entry = suite.__samen_suite__()
+    entry |> Map.get(:linked, []) |> Enum.reduce(%{}, &Map.merge(&2, &1.__samen_suite__().prefixes)) |> Map.merge(entry.prefixes)
   end
 
   # A former module the app still lists: two resources of one table, and each scope of the app would find the one it names.

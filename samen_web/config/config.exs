@@ -48,10 +48,13 @@ config :samen_web, :catalog_parity_allow_list, [
   {"swp_person", "swp_engagement_note"}
 ]
 
-# ADR-058 §6: fields of the operator's own, on the company of the CRM, on the organisation itself, on a task and a project of Work, and on the record screen's two
-# fixtures. Their columns are in priv/repo/migrations/20261223120000_operator_fields.exs and 20261231110000_operator_fields_2.exs.
+# The framework lists the column of the app's own and leaves it alone.
+config :samen_core, :schema_extras, %{"swp_person" => ["swp_engagement_note"]}
+
+# ADR-058 §6: fields of the operator's own, on a company and a contact of the CRM, on a campaign and a segment, on the organisation itself, on a task and a project of Work, and on the record screen's two
+# fixtures. Their columns are in priv/repo/migrations/20261223120000_operator_fields.exs, 20261231110000_operator_fields_2.exs and 20261231130000_operator_fields_3.exs.
 config :samen_core, :operator_fields, %{
-  "Samen.WebTest.Crm.Company" => [
+  "Samen.Scopes.Crm.Company" => [
     credit_limit: [type: :money, label: "Credit limit", not_personal: "a commercial term"],
     tax_id: [type: :text, label: "Tax number", vault: :pii_tax_id, written_by: :tenant],
     segment: [type: :choice, values: [:key_account, :small], not_personal: "how the company is ranked", written_by: :tenant],
@@ -70,6 +73,20 @@ config :samen_core, :operator_fields, %{
   ],
   "Samen.Scopes.Work.Project" => [
     client_code: [type: :text, label: "Client code", not_personal: "a code of the administration", written_by: :tenant]
+  ],
+  "Samen.Scopes.Crm.Person" => [
+    call_name: [type: :text, label: "Call name", vault: :pii_call_name, written_by: :tenant],
+    channel: [type: :choice, values: [:by_phone, :by_mail], label: "Best reached", not_personal: "a way to reach the person", written_by: :tenant],
+    allowance: [type: :money, label: "Allowance", not_personal: "a commercial term"]
+  ],
+  "Samen.Scopes.Marketing.Campaign" => [
+    budget: [type: :money, label: "Budget", not_personal: "a commercial term"],
+    cost_center: [type: :text, label: "Cost center", not_personal: "a code of the administration", written_by: :tenant],
+    author: [type: :text, label: "Author", vault: :pii_author, written_by: :tenant]
+  ],
+  "Samen.Scopes.Marketing.Segment" => [
+    team: [type: :text, label: "Team", not_personal: "a name of a department", written_by: :tenant],
+    ceiling: [type: :money, label: "Ceiling", not_personal: "a commercial term"]
   ],
   "Samen.WebTest.Records.Item" => [
     limit: [type: :money, label: "Credit limit", not_personal: "a commercial term"],

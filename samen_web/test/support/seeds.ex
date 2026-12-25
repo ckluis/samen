@@ -286,7 +286,7 @@ defmodule Samen.WebTest.Seeds do
       )
 
     company =
-      Samen.WebTest.Crm.Company
+      Samen.Scopes.Crm.Company
       |> Ash.Changeset.for_create(
         :create,
         # No `custom` map — a Tier-1 custom field would need a tnt_field registration; the
@@ -297,7 +297,7 @@ defmodule Samen.WebTest.Seeds do
       |> Ash.create!()
 
     person =
-      Samen.WebTest.Crm.Person
+      Samen.Scopes.Crm.Person
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -315,7 +315,7 @@ defmodule Samen.WebTest.Seeds do
       |> Ash.create!()
 
     stage =
-      Samen.WebTest.Crm.Pipeline
+      Samen.Scopes.Crm.Pipeline
       |> Ash.Changeset.for_create(
         :create,
         %{org_id: org_id, name: "quoted", label: "Quoted", stage_order: 0, stage_type: "open"},
@@ -325,7 +325,7 @@ defmodule Samen.WebTest.Seeds do
       |> Ash.create!()
 
     opportunity =
-      Samen.WebTest.Crm.Opportunity
+      Samen.Scopes.Crm.Opportunity
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -539,7 +539,7 @@ defmodule Samen.WebTest.Seeds do
     member = %{org_id: org_id, role: :member, plane: :tenant, kind: :tenant}
 
     campaign =
-      Samen.WebTest.Marketing.Campaign
+      Samen.Scopes.Marketing.Campaign
       |> Ash.Changeset.for_create(
         :create,
         %{org_id: org_id, name: @campaign_name, description: "Spring outreach to active subscribers"},
@@ -549,7 +549,7 @@ defmodule Samen.WebTest.Seeds do
       |> Ash.create!()
 
     template =
-      Samen.WebTest.Marketing.Template
+      Samen.Scopes.Marketing.Template
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -567,7 +567,7 @@ defmodule Samen.WebTest.Seeds do
       |> Ash.create!()
 
     segment =
-      Samen.WebTest.Marketing.Segment
+      Samen.Scopes.Marketing.Segment
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -583,7 +583,7 @@ defmodule Samen.WebTest.Seeds do
       |> Ash.create!()
 
     active_subscriber =
-      Samen.WebTest.Marketing.Subscriber
+      Samen.Scopes.Marketing.Subscriber
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -598,7 +598,7 @@ defmodule Samen.WebTest.Seeds do
       |> Ash.create!()
 
     suppressed_subscriber =
-      Samen.WebTest.Marketing.Subscriber
+      Samen.Scopes.Marketing.Subscriber
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -614,7 +614,7 @@ defmodule Samen.WebTest.Seeds do
     # The SUPPRESSION row that makes the red path provable — the suppressed subscriber must
     # never receive a send (Reads.enqueue_send refuses it).
     suppression =
-      Samen.WebTest.Marketing.Suppression
+      Samen.Scopes.Marketing.Suppression
       |> Ash.Changeset.for_create(
         :create,
         %{

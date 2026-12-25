@@ -53,12 +53,12 @@ config :samen_web, Samen.Web.SampleData, env: :test
 # own compile would raise a spurious "not a Spark DSL module" verifier warning.
 config :samen_web,
   ash_domains: [
-    Samen.WebTest.Crm,
+    Samen.Scopes.Crm,
     Samen.WebTest.Billing,
     Samen.WebTest.Support,
     Samen.Scopes.Work,
     Samen.Scopes.Calendar,
-    Samen.WebTest.Marketing,
+    Samen.Scopes.Marketing,
     Samen.WebTest.Operator,
     Samen.Scopes.Identity,
     Samen.Scopes.Primitives,
@@ -67,7 +67,7 @@ config :samen_web,
     Samen.WebTest.Automation,
     # Every other domain the test host mounts, so `mix samen.verify.indexes` (which reads
     # this list) inspects their tables too instead of silently skipping them.
-    Samen.WebTest.Mailbox,
+    Samen.Scopes.Mailbox,
     Samen.WebTest.Chat,
     Samen.Scopes.Views,
     Samen.Scopes.Analytics,
@@ -75,7 +75,7 @@ config :samen_web,
     Samen.Scopes.Tags,
     Samen.Scopes.Docs,
     Samen.WebTest.Records,
-    Samen.WebTest.Outreach,
+    Samen.Scopes.Outreach,
     Samen.WebTest.Cms,
     # The framework-owned domains whose tables the host migrates (AI agent loop + replay).
     Samen.AI.Domain,
@@ -94,7 +94,11 @@ config :samen_core, :host_domains, [
   Samen.Scopes.Docs,
   Samen.Scopes.Tags,
   Samen.Scopes.Analytics,
-  Samen.Scopes.Views
+  Samen.Scopes.Views,
+  Samen.Scopes.Crm,
+  Samen.Scopes.Marketing,
+  Samen.Scopes.Outreach,
+  Samen.Scopes.Mailbox
 ]
 
 config :samen_core, Samen.Scopes.Identity,
@@ -115,6 +119,24 @@ config :samen_core, Samen.Scopes.Docs, adopted_from: Samen.WebTest.Docs, prefixe
 config :samen_core, Samen.Scopes.Tags, adopted_from: Samen.WebTest.Tags, prefixes: [tag: "wtt", tagging: "twt"]
 config :samen_core, Samen.Scopes.Analytics, adopted_from: Samen.WebTest.Analytics, prefixes: [product_event: "wan"]
 config :samen_core, Samen.Scopes.Views, adopted_from: Samen.WebTest.Views, prefixes: [saved_view: "wvs"]
+
+# The scopes of sales: contacts and deals, vendors and leads, campaigns, sequences and mailboxes.
+config :samen_core, Samen.Scopes.Crm,
+  adopted_from: Samen.WebTest.Crm,
+  prefixes: [company: "swc", person: "swp", pipeline: "swi", opportunity: "swo", attachment: "swt"]
+
+config :samen_core, Samen.Scopes.Marketing,
+  adopted_from: Samen.WebTest.Marketing,
+  prefixes: [
+    campaign: "wmc", segment: "wmg", subscriber: "wms", template: "wmt",
+    send: "wmn", email_event: "wme", suppression: "wmp", consent_event: "wmv"
+  ]
+
+config :samen_core, Samen.Scopes.Outreach,
+  adopted_from: Samen.WebTest.Outreach,
+  prefixes: [sequence: "wso", enrollment: "woe", step_send: "ows"]
+
+config :samen_core, Samen.Scopes.Mailbox, adopted_from: Samen.WebTest.Mailbox, prefixes: [connection: "mwc", mail_message: "wmm"]
 
 config :samen_core, Samen.Scopes.Approvals, adopted_from: Samen.WebTest.Approvals, prefixes: [approval: "wav"]
 

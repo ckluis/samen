@@ -42,9 +42,9 @@ defmodule Driftwood.DemoSeedsTest do
     assert Seeds.demo_all(org_id) == org_id
 
     # CRM
-    assert count(Driftwood.Crm.Company, org_id) == 8
-    assert count(Driftwood.Crm.Person, org_id) == 12
-    assert count(Driftwood.Crm.Opportunity, org_id) == 6
+    assert count(Samen.Scopes.Crm.Company, org_id) == 8
+    assert count(Samen.Scopes.Crm.Person, org_id) == 12
+    assert count(Samen.Scopes.Crm.Opportunity, org_id) == 6
 
     # Billing
     assert count(Driftwood.Billing.Customer, org_id) == 6
@@ -82,11 +82,11 @@ defmodule Driftwood.DemoSeedsTest do
 
   test "demo_all is idempotent — a re-run does not double-seed", %{org_id: org_id} do
     Seeds.demo_all(org_id)
-    before = count(Driftwood.Crm.Company, org_id)
+    before = count(Samen.Scopes.Crm.Company, org_id)
 
     # Re-run: the agent marker short-circuits, so counts stay put.
     assert Seeds.demo_all(org_id) == org_id
-    assert count(Driftwood.Crm.Company, org_id) == before
+    assert count(Samen.Scopes.Crm.Company, org_id) == before
     assert count(Driftwood.Support.Agent, org_id) == 3
   end
 

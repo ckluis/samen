@@ -51,10 +51,10 @@ defmodule Samen.Web.CRMCompanyDetailCrudTest do
     socket
   end
 
-  defp raw_company(id), do: Ash.get!(Samen.WebTest.Crm.Company, id, authorize?: false)
+  defp raw_company(id), do: Ash.get!(Samen.Scopes.Crm.Company, id, authorize?: false)
 
   defp archived_company(id) do
-    Samen.WebTest.Crm.Company
+    Samen.Scopes.Crm.Company
     |> Ash.Query.for_read(:archived)
     |> Ash.read!(authorize?: false)
     |> Enum.find(&(&1.id == id))
@@ -69,7 +69,7 @@ defmodule Samen.Web.CRMCompanyDetailCrudTest do
   end
 
   defp fresh_company(org_id, name) do
-    Samen.WebTest.Crm.Company
+    Samen.Scopes.Crm.Company
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, name: name}, authorize?: false)
     |> Ash.create!()
   end
@@ -224,12 +224,12 @@ defmodule Samen.Web.CRMCompanyDetailCrudTest do
 
     # The linked Person/Opportunity rows are untouched (no cascade) — still live
     # and still pointing at the now-archived company.
-    assert Samen.WebTest.Crm.Person
+    assert Samen.Scopes.Crm.Person
            |> Ash.Query.filter(company_id == ^company_id)
            |> Ash.read!(authorize?: false)
            |> Enum.any?()
 
-    assert Samen.WebTest.Crm.Opportunity
+    assert Samen.Scopes.Crm.Opportunity
            |> Ash.Query.filter(company_id == ^company_id)
            |> Ash.read!(authorize?: false)
            |> Enum.any?()

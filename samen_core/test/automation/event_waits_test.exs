@@ -9,7 +9,7 @@ defmodule Samen.Automation.EventWaitsTest do
 
   alias Samen.Automation.{EventSources, EventWorker, Runs, Steps}
   alias Samen.Jobs.Triggers
-  alias SamenCore.Support.{AgentMembershipFixture, AutomationCorpus, AutomationDrain, AutomationFixture}
+  alias SamenCore.Support.{AgentMembershipFixture, AutomationCorpus, AutomationDrain, AutomationFixture, MovedSuites}
   alias SamenCore.Support.AutomationCorpus.Trace
   alias SamenCore.Support.AutomationFixture.{Run, Subject, Target, Transition, Workflow}
   alias SamenCore.Support.SuiteFixture.Article
@@ -359,6 +359,9 @@ defmodule Samen.Automation.EventWaitsTest do
       refute EventSources.sends?(Article, "destroyed")
       assert EventSources.listed?(Subject, [Target, Subject])
       refute EventSources.listed?(Subject, [Target])
+      # a list that names the app's own module of before means the suite's
+      assert EventSources.listed?(MovedSuites.Crm.Company, [Driftwood.Crm.Company])
+      refute EventSources.listed?(MovedSuites.Crm.Person, [Driftwood.Crm.Company])
       assert_raise ArgumentError, ~r/event_resources/, fn -> EventSources.listed?(Subject, Enum.random([Subject])) end
       assert_raise ArgumentError, ~r/event_resources/, fn -> EventSources.listed?(Subject, ["Subject"]) end
     end

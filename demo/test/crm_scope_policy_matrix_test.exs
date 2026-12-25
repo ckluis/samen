@@ -17,7 +17,7 @@ defmodule Demo.CrmScopePolicyMatrixTest do
 
   # Activity removed (ADR-041 §5, ruling M5) — migrated into the canonical Work-scope
   # Task (`Samen.Scopes.Work.Task`); the cross-org red paths below move to the Task anchor.
-  alias Demo.CrmScope.{Company, Person, Pipeline, Opportunity, Attachment}
+  alias Samen.Scopes.Crm.{Company, Person, Pipeline, Opportunity, Attachment}
   alias Samen.Scopes.Work.Task
   alias Samen.Scopes.Identity.{Org, User}
 

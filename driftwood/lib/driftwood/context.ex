@@ -33,9 +33,9 @@ defmodule Driftwood.Context do
     domain(Driftwood.Freight)
 
     # --- ubiquitous-language renames (name-only aliases) ---
-    alias_resource(Driftwood.Crm.Company, as: Driftwood.Carrier)
-    alias_resource(Driftwood.Crm.Company, as: Driftwood.Shipper)
-    alias_resource(Driftwood.Crm.Opportunity, as: Driftwood.Load)
+    alias_resource(Samen.Scopes.Crm.Company, as: Driftwood.Carrier)
+    alias_resource(Samen.Scopes.Crm.Company, as: Driftwood.Shipper)
+    alias_resource(Samen.Scopes.Crm.Opportunity, as: Driftwood.Load)
     # ADR-041 (M5): Activity migrated into the canonical Work-scope Task and removed —
     # CheckCall now re-identifies Samen.Scopes.Work.Task (the migration destination).
     alias_resource(Samen.Scopes.Work.Task, as: Driftwood.CheckCall)

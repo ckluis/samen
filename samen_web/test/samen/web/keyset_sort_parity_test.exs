@@ -16,11 +16,11 @@ defmodule Samen.Web.KeysetSortParityTest do
   use ExUnit.Case, async: true
 
   @namespaces [
-    Samen.WebTest.Crm,
+    Samen.Scopes.Crm,
     Samen.WebTest.Billing,
     Samen.WebTest.Support,
     Samen.Scopes.Work,
-    Samen.WebTest.Marketing,
+    Samen.Scopes.Marketing,
     Samen.WebTest.Operator,
     Samen.Scopes.Identity,
     Samen.Scopes.Primitives,

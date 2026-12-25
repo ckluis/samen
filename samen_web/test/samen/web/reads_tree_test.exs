@@ -33,7 +33,7 @@ defmodule Samen.Web.ReadsTreeTest do
   alias Samen.Web.Tree
 
   @task Samen.Scopes.Work.Task
-  @person Samen.WebTest.Crm.Person
+  @person Samen.Scopes.Crm.Person
 
   defp seed_task(org_id, title, opts \\ []) do
     attrs =

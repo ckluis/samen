@@ -141,7 +141,7 @@ defmodule Driftwood.DogfoodScenario do
 
   defp seed_pipeline(org_id, actor) do
     Enum.each(Driftwood.Seeds.load_stages(), fn stage ->
-      Driftwood.Crm.Pipeline
+      Samen.Scopes.Crm.Pipeline
       |> Ash.Changeset.for_create(:create, Map.put(stage, :org_id, org_id),
         actor: actor, authorize?: false)
       |> Ash.create!()
@@ -151,7 +151,7 @@ defmodule Driftwood.DogfoodScenario do
   end
 
   defp create_company(org_id, name, custom) do
-    Driftwood.Crm.Company
+    Samen.Scopes.Crm.Company
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, name: name, custom: custom},
       authorize?: false)
     |> Ash.create!()
@@ -176,7 +176,7 @@ defmodule Driftwood.DogfoodScenario do
   # ADR-036 §4.5(5): value_cents/currency dropped by the H1 Money migration —
   # construct the Money value directly.
   defp create_load(org_id, name, value_cents, lane, status) do
-    Driftwood.Crm.Opportunity
+    Samen.Scopes.Crm.Opportunity
     |> Ash.Changeset.for_create(:create, %{
         org_id: org_id,
         name: name,

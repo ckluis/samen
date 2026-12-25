@@ -29,10 +29,25 @@ defmodule Samen.Suite do
 
   A definition that needs other resources of the suite gets their modules after those five: the blueprint's `links/0` says which,
   `[membership: [:user, :org]]`. `signals/0` names the roles whose definition takes, after its links, the module of the resource's
-  archival signals; the suite defines it as `<suite>.<Resource>.Archival` (`Samen.Archival.Signals`). A blueprint with an API says in `json_api_roles/0` which definitions take, last, whether the app
-  publishes them. The app asks for it, and needs `ash_json_api` in its build:
+  archival signals; the suite defines it as `<suite>.<Resource>.Archival` (`Samen.Archival.Signals`). A blueprint with an API says in
+  `json_api_roles/0` which definitions take, last, whether the app publishes them. The app asks for it, and needs `ash_json_api` in its
+  build:
 
       config :samen_core, Samen.Scopes.Example, json_api: true
+
+  ## `linked:`
+
+  A resource may refer to one of another suite: a converted lead to its contact. The suite says which suite that is, and the blueprint's
+  `links/0` names the role in it, `[lead: [{:crm, :person}]]`:
+
+      use Samen.Suite, blueprint: Samen.Scopes.SalesOps.Blueprint, resources: [vendor: "qah", lead: "qai"], linked: [crm: Samen.Scopes.Crm]
+
+  An app that lists the first has to list the second too: `Samen.Suite.Names.check/2` and the schema step refuse it otherwise.
+
+  ## `mount/0` of a blueprint
+
+  A job or a link carries the name of a domain and finds the resources by it (`Samen.Marketing.Mount`, `Samen.Sequences.Mount`). A
+  blueprint of such a scope says which function answers and what is in it, `{:__outreach__, [sequence: :sequence, contact: {:crm, :person}]}`.
 
   ## API key scopes
 
@@ -44,15 +59,18 @@ defmodule Samen.Suite do
     defaults = Keyword.fetch!(opts, :resources)
     entry = Samen.Suite.Names.compile!(__CALLER__, __CALLER__.module, defaults)
     blueprint = Macro.expand(opts[:blueprint], __CALLER__)
+    # names only: the suite does not depend on the other one at compile time
+    linked = for {name, suite} <- opts[:linked] || [], do: {name, Macro.expand(suite, %{__CALLER__ | function: {:__samen_suite__, 0}})}
     json_api? = json_api!(__CALLER__, blueprint)
 
     quote do
-      unquote(define(blueprint, __CALLER__.module, Keyword.keys(defaults), entry.prefixes, json_api?))
+      unquote(define(blueprint, __CALLER__.module, Keyword.keys(defaults), entry.prefixes, linked, json_api?))
+      unquote(mount(blueprint, __CALLER__.module, linked))
       unquote(family(entry.adopted_from))
       unquote(if json_api?, do: no_domain_routes())
 
       @doc false
-      def __samen_suite__, do: unquote(Macro.escape(Map.put(entry, :defaults, defaults)))
+      def __samen_suite__, do: unquote(Macro.escape(Map.merge(entry, %{defaults: defaults, linked: Keyword.values(linked)})))
     end
   end
 
@@ -90,9 +108,27 @@ defmodule Samen.Suite do
     end
   end
 
-  defp define(nil, _suite, _roles, _prefixes, _json_api?), do: nil
+  # what a job or a link that carries only the domain's name finds the resources by
+  defp mount(blueprint, suite, linked) do
+    with {function, resources} <- of(blueprint, :mount) do
+      pairs = for {key, link} <- resources, do: {key, module(suite, linked, link)}
 
-  defp define(blueprint, suite, roles, prefixes, json_api?) do
+      quote do
+        @doc false
+        def unquote(function)(), do: Map.new([{:repo, Samen.Repo.compiled!(:repo)} | unquote(pairs)])
+      end
+    else
+      [] -> nil
+    end
+  end
+
+  # a role of the suite, or `{name, role}` of a suite in `linked:`
+  defp module(_suite, linked, {name, role}), do: linked |> Keyword.fetch!(name) |> Samen.Suite.Names.resource_module(role)
+  defp module(suite, _linked, role), do: Samen.Suite.Names.resource_module(suite, role)
+
+  defp define(nil, _suite, _roles, _prefixes, _linked, _json_api?), do: nil
+
+  defp define(blueprint, suite, roles, prefixes, linked, json_api?) do
     links = of(blueprint, :links)
     signalling = of(blueprint, :signals)
     published = of(blueprint, :json_api_roles)
@@ -111,7 +147,7 @@ defmodule Samen.Suite do
             unquote(suite),
             Samen.Repo.compiled!(:repo),
             unquote(prefixes[role]),
-            unquote_splicing(for linked <- Keyword.get(links, role, []), do: modules[linked]),
+            unquote_splicing(for link <- Keyword.get(links, role, []), do: module(suite, linked, link)),
             unquote_splicing(List.wrap(signals)),
             unquote_splicing(if role in published, do: [json_api?], else: [])
           )

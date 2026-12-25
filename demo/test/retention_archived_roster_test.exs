@@ -23,7 +23,7 @@ defmodule Demo.RetentionArchivedRosterTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.CrmScope.Company
+  alias Samen.Scopes.Crm.Company
   alias Samen.Retention
   alias Samen.Retention.Spec
 
@@ -75,15 +75,15 @@ defmodule Demo.RetentionArchivedRosterTest do
             Demo.CmsScope.Media,
             Demo.CmsScope.Navigation,
             Demo.CmsScope.SeoMeta,
-            Demo.CrmScope.Company,
-            Demo.CrmScope.Person,
-            Demo.CrmScope.Pipeline,
-            Demo.CrmScope.Opportunity,
-            Demo.CrmScope.Attachment,
-            Demo.MarketingScope.Campaign,
-            Demo.MarketingScope.Segment,
-            Demo.MarketingScope.Template,
-            Demo.MarketingScope.Subscriber,
+            Samen.Scopes.Crm.Company,
+            Samen.Scopes.Crm.Person,
+            Samen.Scopes.Crm.Pipeline,
+            Samen.Scopes.Crm.Opportunity,
+            Samen.Scopes.Crm.Attachment,
+            Samen.Scopes.Marketing.Campaign,
+            Samen.Scopes.Marketing.Segment,
+            Samen.Scopes.Marketing.Template,
+            Samen.Scopes.Marketing.Subscriber,
             Samen.Scopes.Primitives.File,
             Samen.Scopes.Primitives.Webhook,
             Samen.Scopes.Primitives.FeatureFlag,
@@ -98,7 +98,7 @@ defmodule Demo.RetentionArchivedRosterTest do
       # Exclusion-class sanity (ADR-040 §5.9): a known EXCLUDED resource never gets a
       # spec from this walk — proves the filter is `archivable?/1`, not "everything".
       refute MapSet.member?(spec_resources, Demo.BillingScope.Customer)
-      refute MapSet.member?(spec_resources, Demo.MarketingScope.EmailEvent)
+      refute MapSet.member?(spec_resources, Samen.Scopes.Marketing.EmailEvent)
     end
   end
 

@@ -1,7 +1,7 @@
 defmodule Driftwood.Operator do
   @moduledoc """
   Driftwood's OPERATOR namespace (ADR-010 §8.1) — a SECOND mount of the Billing +
-  Support blueprints, alongside the vertical's own tenant mounts (`Driftwood.Crm` /
+  Support blueprints, alongside the vertical's own tenant mounts (`Samen.Scopes.Crm` /
   `Driftwood.Billing` / `Driftwood.Support`). Its rows describe the SaaS company's OWN book of
   business as a vendor: its tenant-org ACCOUNTS (`Identity.Org`), those accounts' tenant-ADMINS
   (`Identity.User` — PII the SaaS OWNS, CLEAR to the operator), each tenant's subscription-to-

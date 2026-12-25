@@ -77,7 +77,7 @@ defmodule Samen.WebTest.DataCase do
     # surface can derive a `:cms`-kind mount and read/author `Post` (the KB article).
     labels =
       case scope_kind do
-        :marketing -> %{crm_namespace: Samen.WebTest.Crm}
+        :marketing -> %{crm_namespace: Samen.Scopes.Crm}
         :support -> %{kb_namespace: Samen.WebTest.Cms}
         _ -> nil
       end
@@ -207,18 +207,18 @@ defmodule Samen.WebTest.DataCase do
     |> Phoenix.Component.assign(:samen_operator_role, role)
   end
 
-  defp namespace(:crm), do: Samen.WebTest.Crm
+  defp namespace(:crm), do: Samen.Scopes.Crm
   defp namespace(:billing), do: Samen.WebTest.Billing
   defp namespace(:support), do: Samen.WebTest.Support
   # a mount that names the domain the scope had before the framework took it over serves the suite
   defp namespace(:work), do: Samen.WebTest.Work
-  defp namespace(:marketing), do: Samen.WebTest.Marketing
+  defp namespace(:marketing), do: Samen.Scopes.Marketing
   defp namespace(:notifications), do: Samen.WebTest.Primitives
   defp namespace(:flags), do: Samen.WebTest.Primitives
   defp namespace(:files), do: Samen.WebTest.Primitives
   defp namespace(:search), do: Samen.WebTest.Primitives
   defp namespace(:chat), do: Samen.WebTest.Chat
-  defp namespace(:csv), do: Samen.WebTest.Crm
+  defp namespace(:csv), do: Samen.Scopes.Crm
   # WS-E E5 settings — the Identity mount (User/ApiKey/Membership) is the operator host.
   defp namespace(:settings), do: Samen.WebTest.Operator
   # ADR-035 — the pre-actor auth surfaces ride the SAME Identity mount as settings
@@ -229,8 +229,8 @@ defmodule Samen.WebTest.DataCase do
   # (test/support/automation.ex) — `Workflow` is the resource this surface touches.
   defp namespace(:automation), do: Samen.WebTest.Automation
   # T155 (ADR-043 §5.3) — the tenant AI UI kit rides the CRM test host, so the CRM-AI
-  # surface can ground on `Samen.WebTest.Crm.Person` (its vault fields drive the masking proof).
-  defp namespace(:ai), do: Samen.WebTest.Crm
+  # surface can ground on `Samen.Scopes.Crm.Person` (its vault fields drive the masking proof).
+  defp namespace(:ai), do: Samen.Scopes.Crm
   # T78 (spec §I5) — the public portal mount kind: points DIRECTLY at the CMS
   # namespace (no Support needed — the portal browses/deflects on `Post` alone).
   defp namespace(:kb), do: Samen.WebTest.Cms

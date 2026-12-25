@@ -49,7 +49,7 @@ defmodule Driftwood.DataMapTest do
          %{map: map} do
       assert Enum.any?(
                map.edges,
-               &(&1.from == "Driftwood.Freight.Driver" and &1.to == "Driftwood.Crm.Company" and
+               &(&1.from == "Driftwood.Freight.Driver" and &1.to == "Samen.Scopes.Crm.Company" and
                    &1.via == "carrier_id")
              )
 
@@ -62,20 +62,20 @@ defmodule Driftwood.DataMapTest do
       refute Enum.any?(map.edges, &(&1.from == "Samen.Scopes.Docs.Doc" and &1.via == "subject_id"))
 
       # ANTI-VACUITY: not every table is an anchor.
-      refute map.tables["Driftwood.Crm.Person"].anchor
+      refute map.tables["Samen.Scopes.Crm.Person"].anchor
     end
 
     test "LAYERS: aggregate from its policy, framework from Samen.*, the rest app", %{map: map} do
       assert map.tables["Driftwood.Aggregate.MrrByTier"].layer == :aggregate
       assert map.tables["Samen.Replay.Frame"].layer == :framework
-      assert map.tables["Driftwood.Crm.Person"].layer == :app
+      assert map.tables["Samen.Scopes.Crm.Person"].layer == :app
 
       assert Samen.DataMap.domain(map, "aggregate").layer == :aggregate
       assert Samen.DataMap.domain(map, "crm").links_in |> Map.new() |> Map.get("freight") >= 1
     end
 
     test "PII flags come from the vault declaration", %{map: map} do
-      person = map.tables["Driftwood.Crm.Person"]
+      person = map.tables["Samen.Scopes.Crm.Person"]
       pii = for f <- person.fields, f.pii, do: f.name
       assert "full_name" in pii and "emails" in pii
       refute "company_id" in pii

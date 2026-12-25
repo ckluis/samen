@@ -40,7 +40,7 @@ defmodule Samen.Web.CurrentOrgTest do
   def dir_raises, do: raise(RuntimeError, "directory down: secret-row-value")
 
   defp crm_mount(labels) do
-    Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo,
+    Mount.new(:crm, Samen.Scopes.Crm, Samen.WebTest.Repo,
       plane: Samen.Web.Plane.tenant(),
       labels: Map.put(labels || %{}, :otp_app, SecurityHost.otp_app())
     )
@@ -218,7 +218,7 @@ defmodule Samen.Web.CurrentOrgTest do
 
   test "plane_badge/1: an OPERATOR-scope mount renders an OPERATOR badge (its own workspace name)" do
     op_mount =
-      Mount.new(:operator, Samen.WebTest.Crm, Samen.WebTest.Repo,
+      Mount.new(:operator, Samen.Scopes.Crm, Samen.WebTest.Repo,
         plane: Samen.Web.Plane.tenant(),
         labels: %{operator_workspace: "Driftwood Ops", otp_app: SecurityHost.otp_app()}
       )
@@ -254,7 +254,7 @@ defmodule Samen.Web.CurrentOrgTest do
   test "plane_badge/1: the acting-as crossing marker never fires on the operator plane itself" do
     operator_plane = Samen.Web.Plane.operator("op-1", "11111111-0000-4000-8000-000000000001")
     operator_mount =
-      Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, plane: operator_plane, labels: %{otp_app: SecurityHost.otp_app()})
+      Mount.new(:crm, Samen.Scopes.Crm, Samen.WebTest.Repo, plane: operator_plane, labels: %{otp_app: SecurityHost.otp_app()})
     html = render_badge(%{mount: operator_mount, org_id: "any", acting_as: true})
 
     refute html =~ "acting-as-bar"
@@ -428,7 +428,7 @@ defmodule Samen.Web.CurrentOrgTest do
     seed = OpSeeds.seed_all(tenants: 1)
 
     mount =
-      Mount.new(:aggregate, Samen.WebTest.Crm, Samen.WebTest.Repo,
+      Mount.new(:aggregate, Samen.Scopes.Crm, Samen.WebTest.Repo,
         plane: Samen.Web.Plane.tenant(),
         labels: %{operator_org_id: seed.operator_org_id, otp_app: SecurityHost.otp_app()}
       )
@@ -440,7 +440,7 @@ defmodule Samen.Web.CurrentOrgTest do
     seed = OpSeeds.seed_all(tenants: 1)
 
     mount =
-      Mount.new(:operator, Samen.WebTest.Crm, Samen.WebTest.Repo,
+      Mount.new(:operator, Samen.Scopes.Crm, Samen.WebTest.Repo,
         plane: Samen.Web.Plane.tenant(),
         labels: %{operator_org_id: seed.operator_org_id, otp_app: SecurityHost.otp_app()}
       )

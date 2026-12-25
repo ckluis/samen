@@ -262,7 +262,7 @@ defmodule Driftwood.GateA6AgentSliceTest do
 
       # The router mount is ONE macro call over the host's own namespace + repo.
       router = File.read!("lib/driftwood_web/router.ex")
-      assert router =~ "samen_ai_routes(:ai, Driftwood.Crm,"
+      assert router =~ "samen_ai_routes(:ai, Samen.Scopes.Crm,"
       assert length(Regex.scan(~r/samen_ai_routes\(/, router)) == 1
     end
   end

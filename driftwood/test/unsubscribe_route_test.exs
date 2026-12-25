@@ -15,7 +15,7 @@ defmodule Driftwood.UnsubscribeRouteTest do
 
   test "opening it asks, and a mail program's POST without a session is taken" do
     claims = %{org_id: Ash.UUID.generate(), kind: :subscriber, person_id: Ash.UUID.generate(), send_id: Ash.UUID.generate()}
-    assert {:ok, "https://app.example.test" <> path} = Unsubscribe.link(Driftwood.Marketing, claims)
+    assert {:ok, "https://app.example.test" <> path} = Unsubscribe.link(Samen.Scopes.Marketing, claims)
 
     page = DriftwoodWeb.Endpoint.call(conn(:get, path), [])
     assert page.status == 200 and page.resp_body =~ "Do you want to stop getting these emails?"

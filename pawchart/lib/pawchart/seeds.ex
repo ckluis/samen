@@ -94,7 +94,7 @@ defmodule PawChart.Seeds do
   defp seeded?(org_id) do
     actor = %{org_id: org_id, role: :admin, plane: :tenant, kind: :tenant}
 
-    PawChart.Crm.Company
+    Samen.Scopes.Crm.Company
     |> Ash.Query.for_read(:read, %{}, actor: actor, authorize?: false)
     |> Ash.Query.filter(org_id == ^org_id)
     |> Ash.exists?(actor: actor, authorize?: false)
@@ -113,7 +113,7 @@ defmodule PawChart.Seeds do
   defp seed_crm_companies(org_id) do
     for %{name: name, industry: industry} <- @companies, into: %{} do
       company =
-        PawChart.Crm.Company
+        Samen.Scopes.Crm.Company
         |> Ash.Changeset.for_create(
           :create,
           %{org_id: org_id, name: name, industry: industry},
@@ -128,7 +128,7 @@ defmodule PawChart.Seeds do
   defp seed_pipeline_stages(org_id) do
     for stage <- @pipeline_stages, into: %{} do
       s =
-        PawChart.Crm.Pipeline
+        Samen.Scopes.Crm.Pipeline
         |> Ash.Changeset.for_create(
           :create,
           Map.put(stage, :org_id, org_id),
@@ -149,7 +149,7 @@ defmodule PawChart.Seeds do
       # vault-routed create are the SampleData idiom `Samen.Factory` extracts — adopt
       # it so seeded PII takes the same vault path, no hand-rolled composite.
       Samen.Factory.create!(
-        PawChart.Crm.Person,
+        Samen.Scopes.Crm.Person,
         Map.merge(
           %{
             org_id: org_id,
@@ -218,7 +218,7 @@ defmodule PawChart.Seeds do
     company = companies |> Map.values() |> List.first()
     stage = Map.get(stages, "demo")
 
-    PawChart.Crm.Opportunity
+    Samen.Scopes.Crm.Opportunity
     |> Ash.Changeset.for_create(
       :create,
       %{
@@ -521,7 +521,7 @@ defmodule PawChart.Seeds do
     now = DateTime.utc_now() |> DateTime.truncate(:second)
 
     _template =
-      PawChart.Marketing.Template
+      Samen.Scopes.Marketing.Template
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -549,7 +549,7 @@ defmodule PawChart.Seeds do
       Enum.with_index(subscriber_emails)
       |> Enum.map(fn {email, idx} ->
         sub =
-          PawChart.Marketing.Subscriber
+          Samen.Scopes.Marketing.Subscriber
           |> Ash.Changeset.for_create(
             :create,
             %{
@@ -573,7 +573,7 @@ defmodule PawChart.Seeds do
     suppressed = Map.fetch!(subscribers, active_count - 1)
 
     _suppression =
-      PawChart.Marketing.Suppression
+      Samen.Scopes.Marketing.Suppression
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -590,7 +590,7 @@ defmodule PawChart.Seeds do
       |> Ash.create!()
 
     _segment =
-      PawChart.Marketing.Segment
+      Samen.Scopes.Marketing.Segment
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -606,7 +606,7 @@ defmodule PawChart.Seeds do
       |> Ash.create!()
 
     _campaign =
-      PawChart.Marketing.Campaign
+      Samen.Scopes.Marketing.Campaign
       |> Ash.Changeset.for_create(
         :create,
         %{

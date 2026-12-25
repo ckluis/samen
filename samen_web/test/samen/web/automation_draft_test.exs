@@ -10,7 +10,7 @@ defmodule Samen.Web.AutomationDraftTest do
   alias Samen.Web.Automation.{ActionForm, Draft, Problems}
   alias Samen.WebTest.Automation.Workflow
 
-  @person "Samen.WebTest.Crm.Person"
+  @person "Samen.Scopes.Crm.Person"
 
   defp out(key, to, more \\ %{}), do: Map.merge(%{"key" => key, "label" => nil, "to" => to}, more)
   defp step(key, kind, config, outcomes, title \\ nil), do: %{"key" => key, "kind" => kind, "title" => title, "config" => config, "outcomes" => outcomes}

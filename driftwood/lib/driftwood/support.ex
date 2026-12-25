@@ -2,7 +2,7 @@ defmodule Driftwood.Support do
   @moduledoc """
   Driftwood's Support domain — mounted from the samen_core Support scope blueprint
   (ADR-004; product thesis "inherit the 80%"), exactly as `demo/` mounts it and
-  exactly as `Driftwood.Crm` mounts the CRM scope. One `use Samen.Scopes.Support`
+  as `Driftwood.Operator` mounts it a second time. One `use Samen.Scopes.Support`
   expands into seven host-owned resources in `Driftwood.Support.*`:
 
     * `Driftwood.Support.Ticket`       — the top-level support ticket (SLA deadline,

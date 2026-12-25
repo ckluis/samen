@@ -36,7 +36,7 @@ defmodule Samen.Web.CRMSequencesTest do
   # -- seeding helpers (authorize?: false — system context) --------------------
 
   defp create_sequence(org_id, name, steps \\ @steps) do
-    Samen.WebTest.Outreach.Sequence
+    Samen.Scopes.Outreach.Sequence
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, name: name, status: :active, steps: steps},
       authorize?: false
     )
@@ -44,7 +44,7 @@ defmodule Samen.Web.CRMSequencesTest do
   end
 
   defp enroll!(org_id, sequence, person_id) do
-    Samen.WebTest.Outreach.Enrollment
+    Samen.Scopes.Outreach.Enrollment
     |> Ash.Changeset.for_create(
       :enroll,
       %{org_id: org_id, sequence_id: sequence.id, person_id: person_id},
@@ -54,7 +54,7 @@ defmodule Samen.Web.CRMSequencesTest do
   end
 
   defp queue_send!(org_id, enrollment, step_index) do
-    Samen.WebTest.Outreach.StepSend
+    Samen.Scopes.Outreach.StepSend
     |> Ash.Changeset.for_create(
       :queue,
       %{org_id: org_id, enrollment_id: enrollment.id, step_index: step_index},
@@ -306,7 +306,7 @@ defmodule Samen.Web.CRMSequencesTest do
   end
 
   defp create_contact(org_id) do
-    Samen.WebTest.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, display_name: "Enrollable Person"}, authorize?: false)
     |> Ash.create!()
   end
@@ -343,7 +343,7 @@ defmodule Samen.Web.CRMSequencesTest do
 
   defp named!(org_id, first, last, attrs \\ %{}) do
     attrs = Map.merge(%{org_id: org_id, full_name: %{first: first, last: last}, emails: [%{label: "work", address: "#{String.downcase(first)}@example.test"}]}, attrs)
-    Samen.WebTest.Crm.Person |> Ash.Changeset.for_create(:create, attrs, authorize?: false) |> Ash.create!()
+    Samen.Scopes.Crm.Person |> Ash.Changeset.for_create(:create, attrs, authorize?: false) |> Ash.create!()
   end
 
   defp click(socket, event, params), do: with({:noreply, socket} <- SequencesLive.handle_event(event, params, socket), do: socket)

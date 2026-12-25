@@ -51,8 +51,8 @@ defmodule Samen.Web.CRMMailboxSettingsTest do
       repo: Samen.WebTest.Repo,
       provider: FakeProvider,
       provider_config: %{configured: true},
-      connection_resource: Samen.WebTest.Mailbox.Connection,
-      message_resource: Samen.WebTest.Mailbox.MailMessage
+      connection_resource: Samen.Scopes.Mailbox.Connection,
+      message_resource: Samen.Scopes.Mailbox.MailMessage
     }
 
     {:ok, connection} =

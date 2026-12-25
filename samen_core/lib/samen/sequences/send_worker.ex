@@ -75,7 +75,7 @@ defmodule Samen.Sequences.SendWorker do
   defp mount(_job_of_an_earlier_release) do
     case Application.get_env(:samen_core, __MODULE__, [])[:step_send_resource] do
       nil -> {:error, :unknown_mount}
-      resource -> {:ok, Mount.of(resource)}
+      resource -> {:ok, resource |> Samen.Suite.Names.current() |> Mount.of()}
     end
   end
 

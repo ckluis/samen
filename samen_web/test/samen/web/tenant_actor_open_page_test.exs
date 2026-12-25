@@ -151,9 +151,9 @@ defmodule Samen.Web.TenantActorOpenPageTest do
 
   defp tasks(org_id), do: read_all(Samen.Scopes.Work.Task, org_id, [:title, :status])
   defp projects(org_id), do: read_all(Samen.Scopes.Work.Project, org_id, [:name])
-  defp companies(org_id), do: read_all(Samen.WebTest.Crm.Company, org_id, [:name])
-  defp people(org_id), do: read_all(Samen.WebTest.Crm.Person, org_id, [:display_name])
-  defp enrollments(org_id), do: read_all(Samen.WebTest.Outreach.Enrollment, org_id, [:status])
+  defp companies(org_id), do: read_all(Samen.Scopes.Crm.Company, org_id, [:name])
+  defp people(org_id), do: read_all(Samen.Scopes.Crm.Person, org_id, [:display_name])
+  defp enrollments(org_id), do: read_all(Samen.Scopes.Outreach.Enrollment, org_id, [:status])
 
   defp names(rows, field), do: Enum.map(rows, &Map.fetch!(&1, field))
   defp archived_names(resource, org_id, field), do: archived_rows(resource, org_id, [field]) |> names(field)
@@ -168,20 +168,20 @@ defmodule Samen.Web.TenantActorOpenPageTest do
 
     task = create!(Samen.Scopes.Work.Task, %{org_id: org, kind: :task, title: "Target Task"})
     project = create!(Samen.Scopes.Work.Project, %{org_id: org, name: "Target Project"})
-    edit_co = create!(Samen.WebTest.Crm.Company, %{org_id: org, name: "Edit Co"})
-    drop_co = create!(Samen.WebTest.Crm.Company, %{org_id: org, name: "Drop Co"})
-    contact = create!(Samen.WebTest.Crm.Person, %{org_id: org, display_name: "Archived Person"})
+    edit_co = create!(Samen.Scopes.Crm.Company, %{org_id: org, name: "Edit Co"})
+    drop_co = create!(Samen.Scopes.Crm.Company, %{org_id: org, name: "Drop Co"})
+    contact = create!(Samen.Scopes.Crm.Person, %{org_id: org, display_name: "Archived Person"})
     archive!(contact, org)
 
     sequence =
-      create!(Samen.WebTest.Outreach.Sequence, %{
+      create!(Samen.Scopes.Outreach.Sequence, %{
         org_id: org,
         name: "Drip",
         status: :active,
         steps: [%{"delay_hours" => 0, "subject" => "Hello", "body" => "First"}]
       })
 
-    lead = create!(Samen.WebTest.Crm.Person, %{org_id: org, display_name: "Enrollable"})
+    lead = create!(Samen.Scopes.Crm.Person, %{org_id: org, display_name: "Enrollable"})
 
     tasks_v = open(login, Samen.Web.Work.TasksLive, "/work", org)
     projects_v = open(login, Samen.Web.Work.ProjectsLive, "/work/projects", org)
@@ -220,7 +220,7 @@ defmodule Samen.Web.TenantActorOpenPageTest do
         assert "Ghost Project" in names(projects(org), :name)
         assert "Target Project" in archived_names(Samen.Scopes.Work.Project, org, :name)
         assert "Ghost Renamed" in names(companies(org), :name)
-        assert "Drop Co" in archived_names(Samen.WebTest.Crm.Company, org, :name)
+        assert "Drop Co" in archived_names(Samen.Scopes.Crm.Company, org, :name)
         assert length(enrollments(org)) == 1
         assert "Archived Person" in names(people(org), :display_name)
         assert "Csv Ghost" in names(people(org), :display_name)
@@ -232,11 +232,11 @@ defmodule Samen.Web.TenantActorOpenPageTest do
         refute "Target Project" in archived_names(Samen.Scopes.Work.Project, org, :name)
         assert "Edit Co" in names(companies(org), :name)
         refute "Ghost Renamed" in names(companies(org), :name)
-        refute "Drop Co" in archived_names(Samen.WebTest.Crm.Company, org, :name)
+        refute "Drop Co" in archived_names(Samen.Scopes.Crm.Company, org, :name)
         # `log_activity` writes a task: only the seeded one exists
         assert names(tasks(org), :title) == ["Target Task"]
         assert enrollments(org) == []
-        assert "Archived Person" in archived_names(Samen.WebTest.Crm.Person, org, :display_name)
+        assert "Archived Person" in archived_names(Samen.Scopes.Crm.Person, org, :display_name)
         refute "Archived Person" in names(people(org), :display_name)
         refute "Csv Ghost" in names(people(org), :display_name)
     end
@@ -292,7 +292,7 @@ defmodule Samen.Web.TenantActorOpenPageTest do
 
   test "an open page's list context follows the person: a demoted member's list restore is refused", ctx do
     org = ctx.org_id
-    person = create!(Samen.WebTest.Crm.Person, %{org_id: org, display_name: "Archived Contact"})
+    person = create!(Samen.Scopes.Crm.Person, %{org_id: org, display_name: "Archived Contact"})
     archive!(person, org)
 
     # the contacts list is a ListLive that surfaces archived rows (the Work lists never do, so a `restore` there reaches nothing)
@@ -302,7 +302,7 @@ defmodule Samen.Web.TenantActorOpenPageTest do
 
     SpineAccounts.set_role!(ctx.member, org, :viewer)
     v = send_event(v, "restore", %{"id" => person.id})
-    assert "Archived Contact" in archived_names(Samen.WebTest.Crm.Person, org, :display_name)
+    assert "Archived Contact" in archived_names(Samen.Scopes.Crm.Person, org, :display_name)
     assert elem(v, 1).assigns.samen_list_ctx.scope.actor.role == :viewer
 
     # control: the same page, promoted back, restores through the very same list event
@@ -320,25 +320,25 @@ defmodule Samen.Web.TenantActorOpenPageTest do
     task = create!(Samen.Scopes.Work.Task, %{org_id: org, kind: :task, title: "Zephyr Task Title"})
     create!(Samen.Scopes.Work.Task, %{org_id: org, kind: :task, title: "Zephyr Child Subtask", parent_id: task.id})
     create!(Samen.Scopes.Work.Project, %{org_id: org, name: "Zephyr Project Name"})
-    company = create!(Samen.WebTest.Crm.Company, %{org_id: org, name: "Zephyr Company Name"})
-    person = create!(Samen.WebTest.Crm.Person, %{org_id: org, display_name: "Zephyr Person Name", company_id: company.id})
+    company = create!(Samen.Scopes.Crm.Company, %{org_id: org, name: "Zephyr Company Name"})
+    person = create!(Samen.Scopes.Crm.Person, %{org_id: org, display_name: "Zephyr Person Name", company_id: company.id})
     {:ok, _} =
       Samen.CustomFields.define_field(
         %{org_id: org, table_name: "swp_person", field_name: "lifecycle_stage", type: :string},
         Samen.WebTest.Repo
       )
 
-    create!(Samen.WebTest.Crm.Person, %{org_id: org, display_name: "Zephyr Lead Name", custom: %{"lifecycle_stage" => "lead"}})
-    stage = create!(Samen.WebTest.Crm.Pipeline, %{org_id: org, name: "Zephyr Stage"})
+    create!(Samen.Scopes.Crm.Person, %{org_id: org, display_name: "Zephyr Lead Name", custom: %{"lifecycle_stage" => "lead"}})
+    stage = create!(Samen.Scopes.Crm.Pipeline, %{org_id: org, name: "Zephyr Stage"})
 
-    create!(Samen.WebTest.Crm.Opportunity, %{
+    create!(Samen.Scopes.Crm.Opportunity, %{
       org_id: org,
       name: "Zephyr Deal Name",
       pipeline_id: stage.id,
       close_date: Date.utc_today()
     })
 
-    create!(Samen.WebTest.Outreach.Sequence, %{
+    create!(Samen.Scopes.Outreach.Sequence, %{
       org_id: org,
       name: "Zephyr Sequence Name",
       status: :active,
@@ -528,7 +528,7 @@ defmodule Samen.Web.TenantActorOpenPageTest do
   test "retry_actor on a view that recorded no URI (no router, or the org resolved late) re-resolves in place and loads again", ctx do
     org = ctx.org_id
     create!(Samen.Scopes.Work.Task, %{org_id: org, kind: :task, title: "Retry Task Title"})
-    company = create!(Samen.WebTest.Crm.Company, %{org_id: org, name: "Retry Company Name"})
+    company = create!(Samen.Scopes.Crm.Company, %{org_id: org, name: "Retry Company Name"})
 
     pages = [
       {Samen.Web.Work.TasksLive, "/work", %{}, "Retry Task Title"},

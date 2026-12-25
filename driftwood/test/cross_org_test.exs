@@ -15,13 +15,13 @@ defmodule Driftwood.CrossOrgTest do
   defp scope(org), do: %{org_id: org, role: :member}
 
   defp carrier(org, name) do
-    Driftwood.Crm.Company
+    Samen.Scopes.Crm.Company
     |> Ash.Changeset.for_create(:create, %{org_id: org, name: name}, actor: scope(org))
     |> Ash.create!()
   end
 
   defp loadrow(org, name) do
-    Driftwood.Crm.Opportunity
+    Samen.Scopes.Crm.Opportunity
     |> Ash.Changeset.for_create(:create, %{org_id: org, name: name}, actor: scope(org))
     |> Ash.create!()
   end
@@ -31,7 +31,7 @@ defmodule Driftwood.CrossOrgTest do
 
     # Org A actor lists carriers — sees ZERO of org B's rows.
     a_view =
-      Driftwood.Crm.Company
+      Samen.Scopes.Crm.Company
       |> Ash.Query.for_read(:read, %{}, actor: scope(@org_a))
       |> Ash.read!(authorize?: true)
 
@@ -43,7 +43,7 @@ defmodule Driftwood.CrossOrgTest do
     _b_load = loadrow(@org_b, "Org-B secret load")
 
     a_view =
-      Driftwood.Crm.Opportunity
+      Samen.Scopes.Crm.Opportunity
       |> Ash.Query.for_read(:read, %{}, actor: scope(@org_a))
       |> Ash.Query.ensure_selected([:org_id])
       |> Ash.read!(authorize?: true)

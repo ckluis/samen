@@ -12,8 +12,8 @@ defmodule Samen.Web.ObjectRef.Catalog do
   ## Why the mount is required to resolve a key
 
   The key is host-AGNOSTIC by design — resolving it needs the mount's HOST ROOT (the namespace
-  minus its scope segment). `Samen.WebTest.Crm` → root `Samen.WebTest`; a key `crm.person` then
-  reconstructs `Samen.WebTest.Crm.Person`. The mount's `namespace` carries the concrete host, so
+  minus its scope segment). `Samen.Scopes.Crm` → root `Samen.WebTest`; a key `crm.person` then
+  reconstructs `Samen.Scopes.Crm.Person`. The mount's `namespace` carries the concrete host, so
   the key never has to. This mirrors `Samen.Web.Mount.resource/2` (ADR-004's
   `Module.concat(namespace, Name)` convention) generalized across scopes.
 
@@ -76,7 +76,7 @@ defmodule Samen.Web.ObjectRef.Catalog do
     end
   end
 
-  # The app's own resource of that name, or the suite's it became: `Samen.WebTest.Crm` stands under `Samen.WebTest`.
+  # The app's own resource of that name, or the suite's it became: `Samen.Scopes.Crm` stands under `Samen.WebTest`.
   defp own(roots, scope, resource) do
     Enum.find_value(roots, :error, fn root ->
       module = Names.current(Module.concat(root ++ [scope, resource]))

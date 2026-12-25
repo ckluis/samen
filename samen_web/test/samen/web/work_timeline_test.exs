@@ -22,7 +22,7 @@ defmodule Samen.Web.WorkTimelineTest do
   alias Samen.Web.Work.TimelineLive
 
   @task Samen.Scopes.Work.Task
-  @person Samen.WebTest.Crm.Person
+  @person Samen.Scopes.Crm.Person
 
   defp seed_task(org_id, title, status \\ :pending, due_at \\ nil) do
     @task

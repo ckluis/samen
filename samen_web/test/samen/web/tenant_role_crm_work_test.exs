@@ -106,20 +106,20 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
   # -- seeds (system context: authorize?: false) -------------------------------------------------------------
 
   defp company!(org_id, name) do
-    Samen.WebTest.Crm.Company
+    Samen.Scopes.Crm.Company
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, name: name}, authorize?: false)
     |> Ash.create!()
   end
 
   defp person!(org_id, name) do
-    Samen.WebTest.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, display_name: name}, authorize?: false)
     |> Ash.create!()
   end
 
   defp open_opp!(org_id, name) do
     stage =
-      Samen.WebTest.Crm.Pipeline
+      Samen.Scopes.Crm.Pipeline
       |> Ash.Changeset.for_create(
         :create,
         %{org_id: org_id, name: "role-open", label: "Role Open", stage_order: 0, stage_type: "open"},
@@ -127,7 +127,7 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
       )
       |> Ash.create!()
 
-    Samen.WebTest.Crm.Opportunity
+    Samen.Scopes.Crm.Opportunity
     |> Ash.Changeset.for_create(
       :create,
       %{
@@ -156,7 +156,7 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
   end
 
   defp sequence!(org_id, name) do
-    Samen.WebTest.Outreach.Sequence
+    Samen.Scopes.Outreach.Sequence
     |> Ash.Changeset.for_create(
       :create,
       %{org_id: org_id, name: name, status: :active, steps: [%{"delay_hours" => 0, "subject" => "Hello", "body" => "First"}]},
@@ -166,7 +166,7 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
   end
 
   defp enrollment!(org_id, sequence, person) do
-    Samen.WebTest.Outreach.Enrollment
+    Samen.Scopes.Outreach.Enrollment
     |> Ash.Changeset.for_create(:enroll, %{org_id: org_id, sequence_id: sequence.id, person_id: person.id}, authorize?: false)
     |> Ash.create!()
   end
@@ -180,8 +180,8 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
       repo: Samen.WebTest.Repo,
       provider: FakeProvider,
       provider_config: %{configured: true},
-      connection_resource: Samen.WebTest.Mailbox.Connection,
-      message_resource: Samen.WebTest.Mailbox.MailMessage
+      connection_resource: Samen.Scopes.Mailbox.Connection,
+      message_resource: Samen.Scopes.Mailbox.MailMessage
     }
 
     {:ok, connection} = Mailbox.connect(%{user_id: Ash.UUID.generate(), address: "rep@ourco.test"}, cfg)
@@ -198,11 +198,11 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
   end
 
   defp company_named(org_id, name),
-    do: Enum.find(all(Samen.WebTest.Crm.Company, org_id, [:name, :archived_at, :custom]), &(&1.name == name))
+    do: Enum.find(all(Samen.Scopes.Crm.Company, org_id, [:name, :archived_at, :custom]), &(&1.name == name))
 
   defp archived_company(org_id, name) do
     archived =
-      Samen.WebTest.Crm.Company
+      Samen.Scopes.Crm.Company
       |> Samen.Archival.archived_query()
       |> Ash.Query.ensure_selected([:org_id, :name, :archived_at])
       |> Ash.read!(authorize?: false)
@@ -212,7 +212,7 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
 
   defp tasks(org_id), do: all(Samen.Scopes.Work.Task, org_id, [:title, :status, :archived_at])
   defp projects(org_id), do: all(Samen.Scopes.Work.Project, org_id, [:name, :archived_at])
-  defp enrollments(org_id), do: all(Samen.WebTest.Outreach.Enrollment, org_id, [:status, :person_id])
+  defp enrollments(org_id), do: all(Samen.Scopes.Outreach.Enrollment, org_id, [:status, :person_id])
 
   defp archived?(resource, org_id, field, value) do
     archived =
@@ -391,7 +391,7 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
   describe "CompanyLive: a refused request does nothing, an unknown company does not crash" do
     test "a VIEWER's refused billing-link request registers no custom field (authorize first, then register); a member's does", ctx do
       company = company!(ctx.org_id, "Link Co")
-      table = Samen.Catalog.table_name(Samen.WebTest.Crm.Company)
+      table = Samen.Catalog.table_name(Samen.Scopes.Crm.Company)
       registered? = fn -> Enum.any?(Samen.CustomFields.list_fields(ctx.org_id, table, Samen.WebTest.Repo)) end
       refute registered?.()
 

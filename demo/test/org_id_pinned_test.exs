@@ -3,7 +3,7 @@ defmodule Demo.OrgIdPinnedTest do
   A. `org_id` is immutable after create and an actor's create is bound to the actor's org, on
   every resource (`Samen.Policy.OrgIdPinned`). RED tests do the forbidden write through the real
   action + policy (an actor, `authorize?: true`) on three representative resources: CRM
-  (`Demo.CrmScope.Company`), billing (`Demo.BillingScope.Customer`) and the host-written
+  (`Samen.Scopes.Crm.Company`), billing (`Demo.BillingScope.Customer`) and the host-written
   `Demo.Crm.Contact` (whose write policy is `always()`). Each is paired with a POSITIVE CONTROL.
   """
   use Demo.DataCase, async: false
@@ -12,7 +12,7 @@ defmodule Demo.OrgIdPinnedTest do
 
   alias Demo.BillingScope.Customer
   alias Demo.Crm.Contact
-  alias Demo.CrmScope.Company
+  alias Samen.Scopes.Crm.Company
   alias Samen.Scopes.Identity.Org
 
   defp mk_org(name) do
@@ -132,7 +132,7 @@ defmodule Demo.OrgIdPinnedTest do
   end
 
   describe "same-org FK on an update whose record has org_id NOT loaded" do
-    alias Demo.CrmScope.Person
+    alias Samen.Scopes.Crm.Person
 
     test "RED: re-pointing a person at another org's company is refused (a NotLoaded org_id is read from the row, not skipped)" do
       a = mk_org("pin-fka")
