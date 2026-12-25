@@ -11,8 +11,17 @@ abbrev arn Samen.AI.Agent.Run
 abbrev atk Samen.Scopes.Identity.AuthToken
 abbrev atn Samen.AI.Agent.Turn
 abbrev aud Samen.AuditEvent
+abbrev bcu Samen.Scopes.Billing.Customer
+abbrev ben Samen.Scopes.Billing.Entitlement
+abbrev bin Samen.Scopes.Billing.Invoice
+abbrev bpl Samen.Scopes.Billing.Plan
+abbrev bpr Samen.Scopes.Billing.Price
+abbrev bpy Samen.Scopes.Billing.Payment
 abbrev brc Samen.BreakGlass.AnchorRow
 abbrev brl Samen.BreakGlass.RevealLedgerRow
+abbrev bsb Samen.Scopes.Billing.Subscription
+abbrev bus Samen.Scopes.Billing.Usage
+abbrev bux Samen.Scopes.Billing.UsageEvent
 abbrev crd Samen.Scopes.Identity.Credential
 abbrev daa Samen.Scopes.Approvals.Approval
 abbrev dil Samen.Scopes.Identity.LoginFailure
@@ -26,6 +35,7 @@ abbrev iro Samen.Scopes.Identity.Role
 abbrev key Samen.Scopes.Identity.ApiKey
 abbrev kms Samen.Kms.StoreSchema
 abbrev mbs Samen.Scopes.Identity.Membership
+abbrev mov Samen.Scopes.Billing.SubscriptionEvent
 abbrev mrr Samen.Revenue.RollupMigration
 abbrev npi Samen.NonPii.Entry
 abbrev npr Samen.Scopes.Primitives.NotificationPreference
@@ -324,6 +334,90 @@ column aud_event.aud_event_type
 column aud_event.aud_id
 column aud_event.aud_occurred_at
 column aud_event.aud_subject_id
+column bcu_customer.bcu_account_org_id
+column bcu_customer.bcu_currency
+column bcu_customer.bcu_custom
+column bcu_customer.bcu_id
+column bcu_customer.bcu_inserted_at
+column bcu_customer.bcu_org_id
+column bcu_customer.bcu_provider_customer_ref
+column bcu_customer.bcu_status
+column bcu_customer.bcu_updated_at
+column bcu_customer.pii_bcu_billing_email
+column bcu_customer.pii_bcu_billing_name
+column ben_entitlement.ben_custom
+column ben_entitlement.ben_expires_at
+column ben_entitlement.ben_feature
+column ben_entitlement.ben_granted
+column ben_entitlement.ben_id
+column ben_entitlement.ben_inserted_at
+column ben_entitlement.ben_limit
+column ben_entitlement.ben_metric
+column ben_entitlement.ben_org_id
+column ben_entitlement.ben_plan_id
+column ben_entitlement.ben_subscription_id
+column ben_entitlement.ben_updated_at
+column bin_invoice.bin_amount_due_cents
+column bin_invoice.bin_amount_paid_cents
+column bin_invoice.bin_currency
+column bin_invoice.bin_custom
+column bin_invoice.bin_customer_id
+column bin_invoice.bin_due_date
+column bin_invoice.bin_hosted_invoice_url
+column bin_invoice.bin_hosted_receipt_url
+column bin_invoice.bin_id
+column bin_invoice.bin_inserted_at
+column bin_invoice.bin_last_event_id
+column bin_invoice.bin_line_items
+column bin_invoice.bin_org_id
+column bin_invoice.bin_paid_at
+column bin_invoice.bin_period_end
+column bin_invoice.bin_period_start
+column bin_invoice.bin_provider_invoice_ref
+column bin_invoice.bin_status
+column bin_invoice.bin_subscription_id
+column bin_invoice.bin_tax_amount_cents
+column bin_invoice.bin_tax_lines
+column bin_invoice.bin_updated_at
+column bpl_plan.bpl_archived_at
+column bpl_plan.bpl_custom
+column bpl_plan.bpl_description
+column bpl_plan.bpl_enabled
+column bpl_plan.bpl_features
+column bpl_plan.bpl_id
+column bpl_plan.bpl_inserted_at
+column bpl_plan.bpl_interval
+column bpl_plan.bpl_label
+column bpl_plan.bpl_name
+column bpl_plan.bpl_org_id
+column bpl_plan.bpl_provider_plan_ref
+column bpl_plan.bpl_updated_at
+column bpr_price.bpr_active
+column bpr_price.bpr_archived_at
+column bpr_price.bpr_custom
+column bpr_price.bpr_id
+column bpr_price.bpr_inserted_at
+column bpr_price.bpr_interval
+column bpr_price.bpr_org_id
+column bpr_price.bpr_plan_id
+column bpr_price.bpr_provider_price_ref
+column bpr_price.bpr_unit_amount
+column bpr_price.bpr_updated_at
+column bpy_payment.bpy_amount_cents
+column bpy_payment.bpy_currency
+column bpy_payment.bpy_custom
+column bpy_payment.bpy_customer_id
+column bpy_payment.bpy_failure_code
+column bpy_payment.bpy_id
+column bpy_payment.bpy_inserted_at
+column bpy_payment.bpy_invoice_id
+column bpy_payment.bpy_last4
+column bpy_payment.bpy_org_id
+column bpy_payment.bpy_paid_at
+column bpy_payment.bpy_payment_method_type
+column bpy_payment.bpy_provider_payment_ref
+column bpy_payment.bpy_status
+column bpy_payment.bpy_updated_at
 column brc_break_glass_anchor.brc_actor_id
 column brc_break_glass_anchor.brc_anchored_at
 column brc_break_glass_anchor.brc_correlation_id
@@ -337,6 +431,40 @@ column brl_reveal_ledger.brl_id
 column brl_reveal_ledger.brl_operator_id
 column brl_reveal_ledger.brl_revealed_at
 column brl_reveal_ledger.brl_subject_id
+column bsb_subscription.bsb_cancel_at
+column bsb_subscription.bsb_cancelled_at
+column bsb_subscription.bsb_current_period_end
+column bsb_subscription.bsb_current_period_start
+column bsb_subscription.bsb_custom
+column bsb_subscription.bsb_customer_id
+column bsb_subscription.bsb_id
+column bsb_subscription.bsb_inserted_at
+column bsb_subscription.bsb_org_id
+column bsb_subscription.bsb_plan_id
+column bsb_subscription.bsb_provider_subscription_ref
+column bsb_subscription.bsb_status
+column bsb_subscription.bsb_trial_end
+column bsb_subscription.bsb_updated_at
+column bus_usage.bus_id
+column bus_usage.bus_inserted_at
+column bus_usage.bus_metric
+column bus_usage.bus_org_id
+column bus_usage.bus_period_end
+column bus_usage.bus_period_start
+column bus_usage.bus_quantity
+column bus_usage.bus_reported_at
+column bus_usage.bus_reported_quantity
+column bus_usage.bus_subscription_id
+column bus_usage.bus_updated_at
+column bux_usage_event.bux_id
+column bux_usage_event.bux_idempotency_key
+column bux_usage_event.bux_inserted_at
+column bux_usage_event.bux_metric
+column bux_usage_event.bux_occurred_at
+column bux_usage_event.bux_org_id
+column bux_usage_event.bux_quantity
+column bux_usage_event.bux_subscription_id
+column bux_usage_event.bux_updated_at
 column crd_credential.crd_email_bidx
 column crd_credential.crd_hash_scheme
 column crd_credential.crd_id
@@ -459,6 +587,22 @@ column mbs_membership.mbs_role
 column mbs_membership.mbs_status
 column mbs_membership.mbs_updated_at
 column mbs_membership.mbs_user_id
+column mov_subscription_event.mov_customer_id
+column mov_subscription_event.mov_from_plan_id
+column mov_subscription_event.mov_from_status
+column mov_subscription_event.mov_id
+column mov_subscription_event.mov_inserted_at
+column mov_subscription_event.mov_kind
+column mov_subscription_event.mov_mrr_after_cents
+column mov_subscription_event.mov_mrr_before_cents
+column mov_subscription_event.mov_mrr_delta_cents
+column mov_subscription_event.mov_occurred_at
+column mov_subscription_event.mov_org_id
+column mov_subscription_event.mov_plan_id
+column mov_subscription_event.mov_reason
+column mov_subscription_event.mov_subscription_id
+column mov_subscription_event.mov_to_status
+column mov_subscription_event.mov_updated_at
 column npi_non_pii.npi_cleared_by
 column npi_non_pii.npi_column_name
 column npi_non_pii.npi_id
@@ -2040,9 +2184,10 @@ function Samen.Billing.PaymentMethod.create_portal_session/2
 function Samen.Billing.Platform.customer_ref/2
 function Samen.Billing.Platform.entitled?/3
 function Samen.Billing.Platform.for_sale?/1
+function Samen.Billing.Platform.link_field/1
 function Samen.Billing.Platform.operator_org_id/1
 function Samen.Billing.Platform.plans/1
-function Samen.Billing.Platform.standing_for/1
+function Samen.Billing.Platform.stand_for/3
 function Samen.Billing.Platform.subscription/2
 function Samen.Billing.Platform.sync_command/2
 function Samen.Billing.Platform.sync_command/3
@@ -3592,6 +3737,11 @@ function Samen.Rollup.spec/1
 function Samen.Rollup.spec/2
 function Samen.Rollup.specs/0
 function Samen.Rollup.specs/1
+function Samen.Schema.AccountLink.difference/1
+function Samen.Schema.AccountLink.down/2
+function Samen.Schema.AccountLink.linked?/2
+function Samen.Schema.AccountLink.table/1
+function Samen.Schema.AccountLink.up/2
 function Samen.Schema.Adopt.apply_plan/4
 function Samen.Schema.Adopt.ensure/3
 function Samen.Schema.Adopt.ensure/4
@@ -3663,6 +3813,10 @@ function Samen.Schema.V03.create_sql/1
 function Samen.Schema.V03.indexes/1
 function Samen.Schema.V03.shape/1
 function Samen.Schema.V03.suites/0
+function Samen.Schema.V04.create_sql/1
+function Samen.Schema.V04.indexes/1
+function Samen.Schema.V04.shape/1
+function Samen.Schema.V04.suites/0
 function Samen.Schema.Version.create_sql/0
 function Samen.Schema.Version.forget_groups_sql/2
 function Samen.Schema.Version.forget_merge_sql/2
@@ -3726,6 +3880,28 @@ function Samen.ScopeMaskCase.assert_scope_masked!/3
 function Samen.ScopeMaskCase.assert_scope_resolved!/2
 function Samen.Scopes.Approvals.Approval.input/1
 function Samen.Scopes.Approvals.Approval.input/2
+function Samen.Scopes.Billing.Blueprint.links/0
+function Samen.Scopes.Billing.Blueprint.suite_roles/0
+function Samen.Scopes.Billing.Customer.input/1
+function Samen.Scopes.Billing.Customer.input/2
+function Samen.Scopes.Billing.Entitlement.input/1
+function Samen.Scopes.Billing.Entitlement.input/2
+function Samen.Scopes.Billing.Invoice.input/1
+function Samen.Scopes.Billing.Invoice.input/2
+function Samen.Scopes.Billing.Payment.input/1
+function Samen.Scopes.Billing.Payment.input/2
+function Samen.Scopes.Billing.Plan.input/1
+function Samen.Scopes.Billing.Plan.input/2
+function Samen.Scopes.Billing.Price.input/1
+function Samen.Scopes.Billing.Price.input/2
+function Samen.Scopes.Billing.Subscription.input/1
+function Samen.Scopes.Billing.Subscription.input/2
+function Samen.Scopes.Billing.SubscriptionEvent.input/1
+function Samen.Scopes.Billing.SubscriptionEvent.input/2
+function Samen.Scopes.Billing.Usage.input/1
+function Samen.Scopes.Billing.Usage.input/2
+function Samen.Scopes.Billing.UsageEvent.input/1
+function Samen.Scopes.Billing.UsageEvent.input/2
 function Samen.Scopes.Calendar.Recurrence.cast_rule/1
 function Samen.Scopes.Calendar.Recurrence.expand/4
 function Samen.Scopes.Calendar.Recurrence.expand/5
@@ -4890,6 +5066,7 @@ module Samen.Revenue.RollupMigration
 module Samen.Rollup
 module Samen.Rollup.Spec
 module Samen.Schema
+module Samen.Schema.AccountLink
 module Samen.Schema.Adopt
 module Samen.Schema.AdoptionError
 module Samen.Schema.Component
@@ -4909,6 +5086,7 @@ module Samen.Schema.TableCoverage
 module Samen.Schema.V01
 module Samen.Schema.V02
 module Samen.Schema.V03
+module Samen.Schema.V04
 module Samen.Schema.Version
 module Samen.Scope
 module Samen.Scope.ApiKey
@@ -4926,6 +5104,16 @@ module Samen.Scopes.Automation
 module Samen.Scopes.Automation.Blueprint
 module Samen.Scopes.Billing
 module Samen.Scopes.Billing.Blueprint
+module Samen.Scopes.Billing.Customer
+module Samen.Scopes.Billing.Entitlement
+module Samen.Scopes.Billing.Invoice
+module Samen.Scopes.Billing.Payment
+module Samen.Scopes.Billing.Plan
+module Samen.Scopes.Billing.Price
+module Samen.Scopes.Billing.Subscription
+module Samen.Scopes.Billing.SubscriptionEvent
+module Samen.Scopes.Billing.Usage
+module Samen.Scopes.Billing.UsageEvent
 module Samen.Scopes.Calendar
 module Samen.Scopes.Calendar.Blueprint
 module Samen.Scopes.Calendar.EndsAfterStarts
@@ -5108,6 +5296,7 @@ module Samen.WideEvent.Sinks.File
 module Samen.WideEvent.Sinks.InMemory
 module Samen.WideEvent.Sinks.Otlp
 suite Samen.Scopes.Approvals
+suite Samen.Scopes.Billing
 suite Samen.Scopes.Identity
 suite Samen.Scopes.Primitives
 table ai_agent_fold_source
@@ -5126,8 +5315,17 @@ table aud_event
 table aud_event_default
 table aud_event_move_default
 table aud_event_move_month
+table bcu_customer
+table ben_entitlement
+table bin_invoice
+table bpl_plan
+table bpr_price
+table bpy_payment
 table brc_break_glass_anchor
 table brl_reveal_ledger
+table bsb_subscription
+table bus_usage
+table bux_usage_event
 table crd_credential
 table daa_approval
 table dil_login_failure
@@ -5146,6 +5344,7 @@ table kms_store_binding
 table kms_store_state
 table kms_subject_key
 table mbs_membership
+table mov_subscription_event
 table mrr_revenue_rollup
 table npi_non_pii
 table npr_notification_preference

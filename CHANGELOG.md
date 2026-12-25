@@ -25,11 +25,6 @@ All notable changes to Samen are recorded here. The format follows
 - `mix samen.abbrev.reserve` takes `--app-dir`, needs no `--host` for an app's own file, and writes nothing below `deps/`.
 - **Upgrade:** step D85 of the upgrade guide, done as step A4. The database does not change.
 
-### Changed: the allocator gives an app no name of the framework
-
-- `mix samen.abbrev.reserve` and the generators refuse an app three kinds of abbrev: a prefix of the framework's own tables (`aud`, `tnt` and 32 others, now listed under `kernel` in `samen_core/priv/samen/reserved_abbrevs.json`), the default of a framework suite, and every abbrev that starts with `q`, which are kept for tables of later releases (ADR-062).
-- An abbrev an app has in its registry stays its own. An app that carries its rows into a new tree states with `--carried-over` that its tables exist.
-
 ### Added: Billing as a domain of the framework, and once in an app
 
 - `Samen.Scopes.Billing` is a suite (ADR-058): an app lists it in the place of its own mount and keeps its tables, their names and their rows. Version 4 of the framework's schema takes them over.
