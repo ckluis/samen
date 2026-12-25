@@ -45,7 +45,7 @@ defmodule <%= module %>.MixProject do
       {:samen_web, <%= samen_web_dep %>},
       # The production mail adapter: `config/runtime.exs` selects `SamenPostmark.Provider` from POSTMARK_SERVER_TOKEN
       # and MAIL_FROM, so sign-up, "account exists", password-reset and invitation mail reaches the address registered.
-      {:samen_postmark, <%= samen_postmark_dep %>},<%= payments_mix_dep %>
+      {:samen_postmark, <%= samen_adapter_dep %>samen_postmark"},<%= payments_mix_dep %>
       # `mix format`'s `import_deps` needs a DIRECT dep, in the range samen_core/samen_web declare
       # (see `mix_exs/0`). `mix.lock` holds the version: commit it.
       {:ash, "~> 3.42 and >= 3.42.1"},

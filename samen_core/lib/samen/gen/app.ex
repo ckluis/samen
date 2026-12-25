@@ -558,7 +558,7 @@ defmodule Samen.Gen.App do
   defp web_bindings(%__MODULE__{} = s) do
     %{
       "samen_web_dep" => dep(s, "samen_web"),
-      "samen_postmark_dep" => dep(s, "samen_postmark"),
+      "samen_adapter_dep" => adapter_dep(s),
       "http_port" => to_string(s.port),
       # ≥64 bytes by construction (pad to 72), deterministic per app.
       "secret_key_base" =>
@@ -582,7 +582,7 @@ defmodule Samen.Gen.App do
   # The `--billing` seams, each "" without it. A part is rendered here with the names it uses, because `render/2` never
   # scans a substituted value again.
   defp payment_bindings(%__MODULE__{} = s) do
-    names = %{"module" => s.module, "otp_app" => to_string(s.otp_app), "samen_stripe_dep" => dep(s, "samen_stripe"), "http_port" => to_string(s.port)}
+    names = %{"module" => s.module, "otp_app" => to_string(s.otp_app), "samen_adapter_dep" => adapter_dep(s), "http_port" => to_string(s.port)}
     parts = for {name, text} <- Samen.Gen.Templates.payment_parts(s.billing), into: %{}, do: {"payments_" <> name, if(s.tag && name in ["dockerfile_mix", "dockerfile_src"], do: "", else: render(text, names))}
 
     Map.merge(parts, %{
@@ -731,10 +731,14 @@ defmodule Samen.Gen.App do
   # get the app's one. Git fetches the whole repository for each package, so the paths between them hold.
   defp dep(%__MODULE__{tag: nil} = s, "samen_core"), do: ~s(path: "#{samen_core_rel_path(s)}")
   defp dep(%__MODULE__{tag: nil} = s, "samen_web"), do: ~s(path: "#{samen_web_rel_path(s)}")
-  defp dep(%__MODULE__{tag: nil} = s, package), do: ~s(path: "#{samen_web_rel_path(s)}/../#{package}")
   defp dep(%__MODULE__{} = s, "samen_core"), do: git_dep(s, "samen_core") <> ", override: true"
   defp dep(%__MODULE__{} = s, package), do: git_dep(s, package)
-  defp git_dep(s, package), do: ~s(git: "#{s.repo}", tag: "#{s.tag}", subdir: "#{package}")
+
+  # Up to the name of the package: the kernel names no vendor, the template that takes an adapter does (ADR-038 §8.3).
+  defp adapter_dep(%__MODULE__{tag: nil} = s), do: ~s(path: "#{samen_web_rel_path(s)}/../)
+  defp adapter_dep(%__MODULE__{} = s), do: ~s(git: "#{s.repo}", tag: "#{s.tag}", subdir: ")
+
+  defp git_dep(s, package), do: adapter_dep(s) <> package <> ~s(")
 
   @doc """
   The relative path from the generated app dir to the samen_core SOURCE root, used for the

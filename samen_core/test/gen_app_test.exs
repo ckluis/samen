@@ -394,7 +394,7 @@ defmodule Samen.Gen.AppTest do
       at = ~s(git: "https://github.com/ckluis/samen.git", tag: "v1.2.3", subdir: )
       assert b["samen_core_dep"] == at <> ~s("samen_core", override: true)
       assert b["samen_web_dep"] == at <> ~s("samen_web")
-      assert b["samen_postmark_dep"] == at <> ~s("samen_postmark")
+      assert b["samen_adapter_dep"] == at <> ~s(")
       assert b["payments_mix_dep"] =~ "{:samen_stripe, " <> at <> ~s("samen_stripe"},)
       assert {b["payments_dockerfile_mix"], b["payments_dockerfile_src"]} == {"", ""}
       assert b["samen_core_path"] == "deps/samen_core/samen_core"
@@ -402,7 +402,7 @@ defmodule Samen.Gen.AppTest do
 
       # CONTROL: without a tag the same bindings are paths
       p = Gen.bindings(spec(target: Gen.default_target(), billing: "stripe", deploy: true))
-      assert p["samen_core_dep"] == ~s(path: "../samen_core") and p["samen_postmark_dep"] == ~s(path: "../samen_web/../samen_postmark")
+      assert p["samen_core_dep"] == ~s(path: "../samen_core") and p["samen_adapter_dep"] == ~s(path: "../samen_web/../)
       assert p["payments_mix_dep"] =~ ~s({:samen_stripe, path: "../samen_web/../samen_stripe"},) and p["payments_dockerfile_src"] =~ "COPY samen_stripe"
     end
 
