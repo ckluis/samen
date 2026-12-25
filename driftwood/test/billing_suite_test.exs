@@ -6,7 +6,7 @@ defmodule Driftwood.BillingSuiteTest do
   """
   use Driftwood.DataCase, async: false
 
-  alias Samen.Billing.Platform
+  alias Samen.Billing.{Platform, PlatformRows}
   alias Samen.Scopes.Billing
   alias Samen.Web.{AccountHealth, Mount, Plane}
   alias Samen.Web.Billing.Reads
@@ -77,5 +77,38 @@ defmodule Driftwood.BillingSuiteTest do
   test "the health of a CRM page reads the organisation's own billing", %{org: org} do
     crm = Mount.new(:crm, Driftwood.Crm, Repo, plane: Plane.tenant())
     assert %{billing_available?: true, active_subs: 0} = AccountHealth.snapshot(crm, Mount.scope(crm, org))
+  end
+
+  test "a subscription an organisation bought from the app's own company moves to the operator's book in the same table", %{org: org, own: own} do
+    platform = %{namespace: Driftwood.Operator, repo: Repo, otp_app: :driftwood}
+    {:ok, _} = Platform.sync_plans(platform, [%{key: "suite-team", label: "Team", amount: 4900, features: [:api_access], price_ref: "price_suite_team"}])
+
+    wiring = %{
+      subscription: Billing.Subscription,
+      entitlement: Billing.Entitlement,
+      plan: Billing.Plan,
+      customer: Billing.Customer,
+      subscription_ref_attr: :provider_subscription_ref,
+      customer_ref_attr: :provider_customer_ref
+    }
+
+    make = fn resource, attrs -> resource |> Ash.Changeset.for_create(:create, Map.put(attrs, :org_id, org), authorize?: false) |> Ash.create!() end
+    plan = make.(Billing.Plan, %{name: "bought", label: "Bought", interval: :monthly, features: %{"api_access" => true}})
+    make.(Billing.Price, %{plan_id: plan.id, unit_amount: Samen.Type.Money.from_cents(4900), interval: :monthly, active: true, provider_price_ref: "price_suite_team"})
+    snapshot = %{provider_subscription_id: "sub_suite", provider_customer_id: "cus_suite", status: :active, current_period_start: ~U[2026-01-01 00:00:00Z], current_period_end: ~U[2099-01-01 00:00:00Z]}
+    {:ok, %{subscription: bought}} = Samen.Billing.AshCheckoutMirror.activate(wiring, %{org_id: org, plan_id: plan.id, snapshot: snapshot})
+    refute Platform.entitled?(platform, org, :api_access)
+
+    assert {:ok, rows} = PlatformRows.list(platform, Driftwood.Billing)
+    assert [%{kind: :tenant_only, problem: nil} = row] = Enum.filter(rows, &(&1.org_id == org))
+    assert row.id == bought.id
+    assert PlatformRows.move(platform, Driftwood.Billing, row) == :ok
+
+    assert Platform.entitled?(platform, org, :api_access)
+    assert {:ok, %{subscription: ours, plan: %{name: "suite-team"}, customer_ref: "cus_suite"}} = Platform.subscription(platform, org)
+    assert %{provider_subscription_ref: "sub_suite", status: :active} = ours
+    assert %{status: :inactive, provider_subscription_ref: nil} = Ash.get!(Billing.Subscription, bought.id, authorize?: false)
+    assert own.id in customers(mount(Driftwood.Billing), org)
+    assert {:ok, []} = PlatformRows.list(platform, Driftwood.Billing)
   end
 end

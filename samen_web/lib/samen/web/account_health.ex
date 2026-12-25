@@ -810,19 +810,9 @@ defmodule Samen.Web.AccountHealth do
       if resource?(Names.resource(candidate, probe_name)) do
         %{mount | scope_kind: scope_kind, namespace: candidate, domain: candidate}
       end
-    end) || suite_mount(mount, scope_kind, hd(segments), probe_name)
+    end)
   rescue
     _ -> nil
-  end
-
-  # an app that lists the framework's own suite has no module of that name under its root
-  defp suite_mount(mount, scope_kind, segment, probe_name) do
-    with {:ok, resource} <- Names.resolve_key(segment, probe_name |> Module.split() |> List.last()) do
-      suite = resource |> Module.split() |> Enum.drop(-1) |> Module.concat()
-      %{mount | scope_kind: scope_kind, namespace: suite, domain: suite}
-    else
-      _ -> nil
-    end
   end
 
   defp resource?(mod) do
