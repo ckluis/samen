@@ -18,9 +18,8 @@ defmodule Mix.Tasks.Samen.Abbrev.Extract do
       the app has under another name.
     * `--app-dir`: the app's root. Defaults to the current directory. With it the command also runs in `samen_core`, before the app
       compiles.
-
-  * `--leave-out`: an abbrev whose row is not taken over, because its table gets another one (step D85). It takes only a prefix of
-    the framework's own tables. Give it again for a second one.
+    * `--leave-out`: an abbrev whose row is not taken over, because its table gets another one (step D85). It takes only a prefix of
+      the framework's own tables. Give it again for a second one.
 
   It refuses, and writes nothing, when an owner has no row; when a row has a prefix of the framework's own tables (the message names
   both owners); when the file is there already and says something else; and, run in the app, when a compiled resource of the app has no

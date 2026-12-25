@@ -867,6 +867,7 @@ dsl Samen.Pii pii vault label:
 dsl Samen.Pii pii vault name:
 flag samen.abbrev.extract --app-dir
 flag samen.abbrev.extract --from
+flag samen.abbrev.extract --leave-out
 flag samen.abbrev.extract --owner
 flag samen.abbrev.reserve --abbrev
 flag samen.abbrev.reserve --allow-cross-host-reuse
@@ -876,6 +877,7 @@ flag samen.abbrev.reserve --host
 flag samen.abbrev.reserve --owner
 flag samen.abbrev.reserve --propose
 flag samen.abbrev.reserve --registry
+flag samen.ai.smoke --prompt
 flag samen.audit.freeform_projection --domain
 flag samen.automation.check --repo
 flag samen.automation.check --workflow-module
@@ -899,9 +901,13 @@ flag samen.gen.agent --name
 flag samen.gen.agent --scope
 flag samen.gen.agent --tools
 flag samen.gen.api_key_digest_unique --domain
+flag samen.gen.api_key_digest_unique --key
 flag samen.gen.api_key_digest_unique --out
+flag samen.gen.api_key_digest_unique --timestamp
 flag samen.gen.api_key_scopes --domain
+flag samen.gen.api_key_scopes --key
 flag samen.gen.api_key_scopes --out
+flag samen.gen.api_key_scopes --timestamp
 flag samen.gen.app --abbrev
 flag samen.gen.app --api
 flag samen.gen.app --billing
@@ -920,14 +926,17 @@ flag samen.gen.app --prefix
 flag samen.gen.app --target
 flag samen.gen.app --web
 flag samen.gen.csat_token_digest_unique --domain
+flag samen.gen.csat_token_digest_unique --key
 flag samen.gen.csat_token_digest_unique --out
+flag samen.gen.csat_token_digest_unique --timestamp
 flag samen.gen.field --app-dir
 flag samen.gen.field --description
 flag samen.gen.field --no-live
-flag samen.gen.field --output
 flag samen.gen.indexes --domain
 flag samen.gen.indexes --out
+flag samen.gen.indexes --timestamp
 flag samen.gen.operator_fields --out
+flag samen.gen.operator_fields --timestamp
 flag samen.gen.resource --abbrev
 flag samen.gen.resource --app-dir
 flag samen.gen.resource --archivable
@@ -939,7 +948,9 @@ flag samen.gen.resource --no-reserve-abbrevs
 flag samen.gen.resource --resource
 flag samen.gen.resource --scope
 flag samen.gen.resource --web
+flag samen.gen.reveal_requests --approvals-prefix
 flag samen.gen.reveal_requests --out
+flag samen.gen.reveal_requests --timestamp
 flag samen.gen.scope --app-dir
 flag samen.gen.scope --scope
 flag samen.gen.scope --workflows
@@ -949,6 +960,7 @@ flag samen.jobs.overdue --id
 flag samen.jobs.overdue --limit
 flag samen.jobs.overdue --release
 flag samen.jobs.overdue --resource
+flag samen.kms.create_master_key --dir
 flag samen.kms.export --count
 flag samen.kms.export --set
 flag samen.kms.export --to
@@ -971,13 +983,17 @@ flag samen.sequences.convert --apply
 flag samen.sequences.convert --domain
 flag samen.sequences.convert --repo
 flag samen.verify.aggregate_privacy --domain
+flag samen.verify.api_contract --domains
+flag samen.verify.api_contract --snapshot
+flag samen.verify.api_contract --update
+flag samen.verify.api_contract --version
 flag samen.verify.catalog_meaning --baseline
 flag samen.verify.catalog_meaning --domain
 flag samen.verify.catalog_meaning --init
 flag samen.verify.catalog_meaning --shrink
 flag samen.verify.catalog_parity --repo
-flag samen.verify.erasure_completeness --headless
 flag samen.verify.fleet_wire --host
+flag samen.verify.fleet_wire --router
 flag samen.verify.indexes --domain
 flag samen.verify.kms_store --repo
 flag samen.verify.metric_labels --module
@@ -995,7 +1011,11 @@ flag samen.verify.no_plaintext_pii --replica
 flag samen.verify.no_plaintext_pii --repo
 flag samen.verify.no_plaintext_pii --subject
 flag samen.verify.no_plaintext_pii --tiers
+flag samen.verify.openapi --file
 flag samen.verify.openapi --prefix
+flag samen.verify.openapi --router
+flag samen.verify.openapi --update
+flag samen.verify.openapi --version
 flag samen.verify.pii_classify --baseline
 flag samen.verify.pii_classify --domain
 flag samen.verify.pii_reads --source-dirs
