@@ -49,6 +49,7 @@ defmodule Samen.Schema.AccountLink do
     end
 
     q(ctx, "CREATE INDEX #{table}_account_org_id_idx ON #{table} (#{prefix}_org_id, #{column(suite)}) WHERE #{column(suite)} IS NOT NULL")
+    Samen.Migration.__catalog_sync__(ctx.caller, Names.resource_module(suite, :customer), only: [:account_org_id])
     :ok
   end
 
@@ -76,6 +77,7 @@ defmodule Samen.Schema.AccountLink do
     )
 
     q(ctx, "ALTER TABLE #{table} DROP COLUMN #{column(suite)}")
+    Samen.Migration.__catalog_sync_down__(Names.resource_module(suite, :customer), only: [:account_org_id])
     :ok
   end
 

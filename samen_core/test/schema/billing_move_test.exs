@@ -277,6 +277,15 @@ defmodule Samen.Schema.BillingMoveTest do
       assert [%{account_org_id: nil}] = read!(Suite.Customer, @org)
     end
 
+    test "is catalogued like every other column, and after the way back it is not" do
+      catalogued = fn -> q("SELECT fld_logical_name, fld_type FROM fld_field WHERE fld_table_name = 'pbc_customer' AND fld_column_name = 'pbc_account_org_id'") end
+      assert catalogued.() == []
+      move()
+      assert [["account_org_id", _]] = catalogued.()
+      back()
+      assert catalogued.() == []
+    end
+
     test "a value that names no organisation stays in the custom field, with its definition" do
       stray = make!(PawChart.Operator.Customer, %{org_id: @operator})
       q("UPDATE pmc_customer SET pmc_custom = $2 WHERE pmc_id = $1::text::uuid", [stray.id, %{"tenant_org_id" => "none"}])
