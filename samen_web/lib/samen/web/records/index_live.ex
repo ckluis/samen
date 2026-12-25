@@ -1,27 +1,26 @@
 defmodule Samen.Web.Records.IndexLive do
-  @moduledoc """
-  The record screen of ONE governed, organisation-scoped resource (ADR-056 D1), mounted on the tenant plane by `samen_records_routes/3` at `/records`.
-
-  A table of the resource's records (every public and PII attribute and the operator's own fields, newest first, a keyset page of 25), a create form with
-  the same fields, and archive / restore when the resource is archivable. Built on `Samen.Web.ListLive`,
-  `Samen.Web.Records.page/3` (`Samen.Web.Reads.page!/3` + `Samen.Api.PiiResolution`) and the `Samen.UI` kit.
-
-  ## No client JavaScript is required
-
-  The create form is a real `method="post"` form to `Samen.Web.Records.RecordsController` carrying the CSRF token; with
-  JavaScript the same form is handled by the `create` event. Both run `Samen.Web.Records.create/4`.
-
-  ## The one record a link names
-
-  `?focus=<id>` ("Open" in the table, and the Security page's link from a reveal, `Samen.Web.Settings.RevealTrail.links/4`) shows that record above the
-  table, archived or not, through `Samen.Web.Records.one/3`: the acting organisation's records only, on the same plane as the table.
-
-  ## Who acts
-
-  The signed-in person's resolved membership role (`Samen.Web.TenantActor`); the organisation is the one the gate pinned,
-  never a form value. A person below `:member` sees the table without the form and the row controls. The read behind the page
-  (`Samen.Web.Records.page/3`) resolves the vault field masked on the operator plane; this view is mounted on the tenant plane only.
-  """
+  @moduledoc false
+  # The record screen of ONE governed, organisation-scoped resource (ADR-056 D1), mounted on the tenant plane by `samen_records_routes/3` at `/records`.
+  #
+  # A table of the resource's records (every public and PII attribute and the operator's own fields, newest first, a keyset page of 25), a create form with
+  # the same fields, and archive / restore when the resource is archivable. Built on `Samen.Web.ListLive`,
+  # `Samen.Web.Records.page/3` (`Samen.Web.Reads.page!/3` + `Samen.Api.PiiResolution`) and the `Samen.UI` kit.
+  #
+  # ## No client JavaScript is required
+  #
+  # The create form is a real `method="post"` form to `Samen.Web.Records.RecordsController` carrying the CSRF token; with
+  # JavaScript the same form is handled by the `create` event. Both run `Samen.Web.Records.create/4`.
+  #
+  # ## The one record a link names
+  #
+  # `?focus=<id>` ("Open" in the table, and the Security page's link from a reveal, `Samen.Web.Settings.RevealTrail.links/4`) shows that record above the
+  # table, archived or not, through `Samen.Web.Records.one/3`: the acting organisation's records only, on the same plane as the table.
+  #
+  # ## Who acts
+  #
+  # The signed-in person's resolved membership role (`Samen.Web.TenantActor`); the organisation is the one the gate pinned,
+  # never a form value. A person below `:member` sees the table without the form and the row controls. The read behind the page
+  # (`Samen.Web.Records.page/3`) resolves the vault field masked on the operator plane; this view is mounted on the tenant plane only.
   use Phoenix.LiveView
 
   import Samen.UI

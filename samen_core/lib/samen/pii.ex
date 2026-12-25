@@ -1,15 +1,14 @@
 defmodule Samen.Pii.Vault do
-  @moduledoc """
-  A `vault :name` declaration inside a `pii do … end` block.
-
-  Declaring a vault names a valid routing target. A `pii_attribute` may only route
-  to a vault that has been declared — an undeclared vault is a compile error
-  (`Samen.Pii.Verifiers.VaultDeclared`). This makes vault routing *closed*: you
-  cannot fat-finger `vault: :pii_naem` and silently get a field that routes
-  nowhere. The vault runtime (the actual `pii_*` table + ciphertext + tokens) is
-  T1.4; here the declaration is what downstream verifiers and the T1.4/T1.5
-  runtime key on.
-  """
+  @moduledoc false
+  # A `vault :name` declaration inside a `pii do … end` block.
+  #
+  # Declaring a vault names a valid routing target. A `pii_attribute` may only route
+  # to a vault that has been declared — an undeclared vault is a compile error
+  # (`Samen.Pii.Verifiers.VaultDeclared`). This makes vault routing *closed*: you
+  # cannot fat-finger `vault: :pii_naem` and silently get a field that routes
+  # nowhere. The vault runtime (the actual `pii_*` table + ciphertext + tokens) is
+  # T1.4; here the declaration is what downstream verifiers and the T1.4/T1.5
+  # runtime key on.
   defstruct [:name, :label, __spark_metadata__: nil]
 
   @type t :: %__MODULE__{name: atom(), label: String.t() | nil, __spark_metadata__: term()}
@@ -58,26 +57,25 @@ defmodule Samen.Pii.Attribute do
 end
 
 defmodule Samen.Pii.RevealAction do
-  @moduledoc """
-  A `reveal :action_name` declaration inside a `pii do … end` block (T1.5 clause
-  (c)).
-
-  Marks an Ash action as a **reveal action**: an action that may return vault
-  plaintext for a *granted* actor, and denies otherwise. This is a **first-class,
-  introspectable** marker — the C3 `pii_reads` verifier (T1.8b) and the
-  `Samen.Reveal` runtime key on this DECLARATION via `Samen.Pii.Info`, NOT on the
-  action name matching a `reveal` lexical prefix.
-
-  Gate-0 fix task #6 requires real introspection, not name matching: the S0.7
-  spike suppressed sinks inside any function whose name *started with* `reveal`,
-  a false-negative evasion surface (`def reveal_report/1` laundered a leak). Here
-  the reveal boundary is a declared marker resolved from DSL state, so
-  `reveal_action?/2` answers truthfully regardless of what the action is named.
-
-  The named action must exist on the resource — declaring `reveal :nope` for a
-  non-existent action is a compile error (`Samen.Pii.Verifiers.RevealActionExists`
-  + the `Samen.Transformers.RevealActions` fail-closed check).
-  """
+  @moduledoc false
+  # A `reveal :action_name` declaration inside a `pii do … end` block (T1.5 clause
+  # (c)).
+  #
+  # Marks an Ash action as a **reveal action**: an action that may return vault
+  # plaintext for a *granted* actor, and denies otherwise. This is a **first-class,
+  # introspectable** marker — the C3 `pii_reads` verifier (T1.8b) and the
+  # `Samen.Reveal` runtime key on this DECLARATION via `Samen.Pii.Info`, NOT on the
+  # action name matching a `reveal` lexical prefix.
+  #
+  # Gate-0 fix task #6 requires real introspection, not name matching: the S0.7
+  # spike suppressed sinks inside any function whose name *started with* `reveal`,
+  # a false-negative evasion surface (`def reveal_report/1` laundered a leak). Here
+  # the reveal boundary is a declared marker resolved from DSL state, so
+  # `reveal_action?/2` answers truthfully regardless of what the action is named.
+  #
+  # The named action must exist on the resource — declaring `reveal :nope` for a
+  # non-existent action is a compile error (`Samen.Pii.Verifiers.RevealActionExists`
+  # + the `Samen.Transformers.RevealActions` fail-closed check).
   defstruct [:name, __spark_metadata__: nil]
 
   @type t :: %__MODULE__{name: atom(), __spark_metadata__: term()}

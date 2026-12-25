@@ -1,36 +1,35 @@
 defmodule Samen.Observability.ParamFilter do
-  @moduledoc """
-  The framework keep-list, made safe against NESTED values (ADR-052 §2.1.2 item 2).
-
-  Phoenix's `{:keep, keys}` filter (`Phoenix.Logger.filter_values/2`) keeps the WHOLE value under
-  a kept key: `id[x]=alice@example.com` arrives as `%{"id" => %{"x" => "alice@example.com"}}` and
-  is logged in the clear, and so is every field of a form posted under a kept root (`org[...]`).
-  Phoenix offers no hook into that function, so this module sits in front of it:
-
-    * `filter_values/2` — Phoenix's keep semantics with one change: a kept key keeps its value
-      only when that value is a SCALAR (string, number, boolean, atom, nil). A map or list under
-      a kept key is filtered like any other subtree (each nested key kept only if it is itself
-      kept and scalar), and a struct is `[FILTERED]` whole. A deny-list filter is passed through
-      untouched (the `:logger` tier already fails a host that configures one).
-    * `install/0` — re-attaches every `:telemetry` handler owned by `Phoenix.Logger` and
-      `Phoenix.LiveView.Logger` (the two modules that print params) under its SAME id, wrapped:
-      the wrapper replaces `metadata.params` / `metadata.conn.params` (and the LiveView mount's
-      `metadata.session`, which LiveView prints unfiltered) with `filter_values/1`'s output, then
-      calls Phoenix's own handler. Phoenix's keep filter then runs over values that
-      are already scalar-or-`[FILTERED]`, so the composition is exactly this module's filter.
-
-  Wired by `Samen.Observability.child_specs/2`, ON by default (`param_filter: false` opts out).
-  Idempotent: a handler already wrapped is left alone. If the sanitizer itself fails, the params
-  are replaced by `"[FILTERED]"` whole — never passed through raw.
-
-  **Fails loud (ADR-052 §2.4.1, P3 gate note 6).** `install/0` finds Phoenix's handlers by the
-  module that owns the handler function. If Phoenix moves them (renames the module, attaches
-  under another event prefix), a silent install would wrap NOTHING and the nested-value leak
-  would be back with no signal. So after wrapping, every EXPECTED owner must have a wrapped
-  handler — `Phoenix.Logger` when `:phoenix` is started with its logger on (`config :phoenix,
-  :logger`), `Phoenix.LiveView.Logger` when `:phoenix_live_view` is started — or install
-  raises `Samen.Observability.ParamFilter.HandlersNotFound`, naming the owner, at boot.
-  """
+  @moduledoc false
+  # The framework keep-list, made safe against NESTED values (ADR-052 §2.1.2 item 2).
+  #
+  # Phoenix's `{:keep, keys}` filter (`Phoenix.Logger.filter_values/2`) keeps the WHOLE value under
+  # a kept key: `id[x]=alice@example.com` arrives as `%{"id" => %{"x" => "alice@example.com"}}` and
+  # is logged in the clear, and so is every field of a form posted under a kept root (`org[...]`).
+  # Phoenix offers no hook into that function, so this module sits in front of it:
+  #
+  #   * `filter_values/2` — Phoenix's keep semantics with one change: a kept key keeps its value
+  #     only when that value is a SCALAR (string, number, boolean, atom, nil). A map or list under
+  #     a kept key is filtered like any other subtree (each nested key kept only if it is itself
+  #     kept and scalar), and a struct is `[FILTERED]` whole. A deny-list filter is passed through
+  #     untouched (the `:logger` tier already fails a host that configures one).
+  #   * `install/0` — re-attaches every `:telemetry` handler owned by `Phoenix.Logger` and
+  #     `Phoenix.LiveView.Logger` (the two modules that print params) under its SAME id, wrapped:
+  #     the wrapper replaces `metadata.params` / `metadata.conn.params` (and the LiveView mount's
+  #     `metadata.session`, which LiveView prints unfiltered) with `filter_values/1`'s output, then
+  #     calls Phoenix's own handler. Phoenix's keep filter then runs over values that
+  #     are already scalar-or-`[FILTERED]`, so the composition is exactly this module's filter.
+  #
+  # Wired by `Samen.Observability.child_specs/2`, ON by default (`param_filter: false` opts out).
+  # Idempotent: a handler already wrapped is left alone. If the sanitizer itself fails, the params
+  # are replaced by `"[FILTERED]"` whole — never passed through raw.
+  #
+  # **Fails loud (ADR-052 §2.4.1, P3 gate note 6).** `install/0` finds Phoenix's handlers by the
+  # module that owns the handler function. If Phoenix moves them (renames the module, attaches
+  # under another event prefix), a silent install would wrap NOTHING and the nested-value leak
+  # would be back with no signal. So after wrapping, every EXPECTED owner must have a wrapped
+  # handler — `Phoenix.Logger` when `:phoenix` is started with its logger on (`config :phoenix,
+  # :logger`), `Phoenix.LiveView.Logger` when `:phoenix_live_view` is started — or install
+  # raises `Samen.Observability.ParamFilter.HandlersNotFound`, naming the owner, at boot.
 
   defmodule HandlersNotFound do
     @moduledoc """

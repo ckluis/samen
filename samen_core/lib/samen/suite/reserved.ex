@@ -1,19 +1,18 @@
 defmodule Samen.Suite.Reserved do
-  @moduledoc """
-  The names of the framework: `priv/samen/reserved_abbrevs.json`, a generated file with two lists (ADR-058, ADR-062).
-
-    * `abbrevs` (`load/0`): the abbrevs the suites' resources use in a new app. A framework resource may use its reserved abbrev
-      although the registry names another owner for it, because an app has either the framework's resource or its own, never both
-      under one abbrev.
-    * `kernel` (`kernel/0`): the prefixes of the tables every app gets from the framework, and of the AI, replay and key store
-      tables, each with the module that owns it. No module of an app may have one.
-
-  `Samen.Abbrev.Framework` decides with them what the allocator refuses. The file is written from the declarations, never by hand:
-
-      mix run --no-start -e "Samen.Suite.Reserved.write!()"
-
-  Tests compare it with the declarations, and the kernel's list with the tables of a database that has them all.
-  """
+  @moduledoc false
+  # The names of the framework: `priv/samen/reserved_abbrevs.json`, a generated file with two lists (ADR-058, ADR-062).
+  #
+  #   * `abbrevs` (`load/0`): the abbrevs the suites' resources use in a new app. A framework resource may use its reserved abbrev
+  #     although the registry names another owner for it, because an app has either the framework's resource or its own, never both
+  #     under one abbrev.
+  #   * `kernel` (`kernel/0`): the prefixes of the tables every app gets from the framework, and of the AI, replay and key store
+  #     tables, each with the module that owns it. No module of an app may have one.
+  #
+  # `Samen.Abbrev.Framework` decides with them what the allocator refuses. The file is written from the declarations, never by hand:
+  #
+  #     mix run --no-start -e "Samen.Suite.Reserved.write!()"
+  #
+  # Tests compare it with the declarations, and the kernel's list with the tables of a database that has them all.
 
   @relative Path.join(["priv", "samen", "reserved_abbrevs.json"])
   @source Path.expand("../../../" <> @relative, __DIR__)

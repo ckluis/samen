@@ -1,16 +1,15 @@
 defmodule Samen.Dsar.Records do
-  @moduledoc """
-  The records behind a subject export (`Samen.Dsar.export_subject/2`), and the list of what the export does not hold.
-
-  A vault subject is ONE record: `pii_vault.subject_id` is the primary key of the record that owns the field. The vault
-  itself names neither the record nor its organisation, so `locate/4` looks the record up in the registered domains
-  (`Samen.HostDomains`) by that key. The lookup is a bare query, not an Ash read: an archived record is found too, and
-  nothing is revealed.
-
-  The lookup answers three things: which organisation owns the record, whether the record is archived, and which vault
-  tokens the record holds now (every write of a vaulted field stores a new vault row, so the rows a record no longer
-  points at are earlier values).
-  """
+  @moduledoc false
+  # The records behind a subject export (`Samen.Dsar.export_subject/2`), and the list of what the export does not hold.
+  #
+  # A vault subject is ONE record: `pii_vault.subject_id` is the primary key of the record that owns the field. The vault
+  # itself names neither the record nor its organisation, so `locate/4` looks the record up in the registered domains
+  # (`Samen.HostDomains`) by that key. The lookup is a bare query, not an Ash read: an archived record is found too, and
+  # nothing is revealed.
+  #
+  # The lookup answers three things: which organisation owns the record, whether the record is archived, and which vault
+  # tokens the record holds now (every write of a vaulted field stores a new vault row, so the rows a record no longer
+  # points at are earlier values).
 
   import Ecto.Query, only: [from: 2]
 

@@ -1,13 +1,12 @@
 defmodule Samen.Kms.KeyFolder do
-  @moduledoc """
-  One key directory of the file store (`Samen.Kms.FileBacked`), named by its path, as the import into the managed key store reads
-  it (`Samen.Kms.Import`) and the way back writes it (`Samen.Kms.Export`). Neither goes through the configured adapter, which is the
-  managed store at that time.
-
-  `open/1` reads the whole directory and answers only when every file of a subject is what it should be: a name that is no subject
-  id, a link, or a tombstone that does not decode is `{:error, {:damaged, names}}`. It writes nothing. A subject with a tombstone is
-  erased, also when its key file is still there.
-  """
+  @moduledoc false
+  # One key directory of the file store (`Samen.Kms.FileBacked`), named by its path, as the import into the managed key store reads
+  # it (`Samen.Kms.Import`) and the way back writes it (`Samen.Kms.Export`). Neither goes through the configured adapter, which is the
+  # managed store at that time.
+  #
+  # `open/1` reads the whole directory and answers only when every file of a subject is what it should be: a name that is no subject
+  # id, a link, or a tombstone that does not decode is `{:error, {:damaged, names}}`. It writes nothing. A subject with a tombstone is
+  # erased, also when its key file is still there.
 
   alias Samen.Kms
   alias Samen.Kms.{Crypto, FileBacked, KeyDir}

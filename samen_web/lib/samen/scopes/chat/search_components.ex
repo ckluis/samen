@@ -1,21 +1,20 @@
 defmodule Samen.Scopes.Chat.SearchComponents do
-  @moduledoc """
-  Server-rendered (NO-JS floor) HEEx components for chat full-history search results and
-  the in-thread attachment list (T61 / C7).
-
-  ## Masking + XSS safety BY CONSTRUCTION
-
-  Every dynamic value is emitted through a HEEx `{...}` interpolation, which runs it
-  through `Phoenix.HTML.Safe`: attacker-authored chat markup in a snippet is ESCAPED
-  (`<script>` renders inert as text), and a `%Samen.Masked{}` value (e.g. a masked
-  filename) renders `••••`. These components NEVER `raw/1` a snippet, never reveal a vault
-  token, and have no "show plaintext" branch — masking is decided upstream by
-  `Samen.Api.PiiResolution` (a `Samen.Scopes.Chat.Search.Hit` only ever carries a snippet
-  the actor was authorized to read; a no-grant actor gets no hit at all).
-
-  Progressive enhancement only: the list + the download links are plain server-rendered
-  HTML that works with JS disabled.
-  """
+  @moduledoc false
+  # Server-rendered (NO-JS floor) HEEx components for chat full-history search results and
+  # the in-thread attachment list (T61 / C7).
+  #
+  # ## Masking + XSS safety BY CONSTRUCTION
+  #
+  # Every dynamic value is emitted through a HEEx `{...}` interpolation, which runs it
+  # through `Phoenix.HTML.Safe`: attacker-authored chat markup in a snippet is ESCAPED
+  # (`<script>` renders inert as text), and a `%Samen.Masked{}` value (e.g. a masked
+  # filename) renders `••••`. These components NEVER `raw/1` a snippet, never reveal a vault
+  # token, and have no "show plaintext" branch — masking is decided upstream by
+  # `Samen.Api.PiiResolution` (a `Samen.Scopes.Chat.Search.Hit` only ever carries a snippet
+  # the actor was authorized to read; a no-grant actor gets no hit at all).
+  #
+  # Progressive enhancement only: the list + the download links are plain server-rendered
+  # HTML that works with JS disabled.
   use Phoenix.Component
 
   alias Samen.Scopes.Chat.Search.Hit

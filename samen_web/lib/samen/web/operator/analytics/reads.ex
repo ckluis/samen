@@ -1,50 +1,49 @@
 defmodule Samen.Web.Operator.AnalyticsReads do
-  @moduledoc """
-  Operator product-analytics read layer (WS-B / B8, design §4.5; ADR-021) — the G12
-  SEED read, and nothing more: the signup→first-run→first-record activation funnel
-  plus the 4-week retention curve, CROSS-TENANT, computed over the
-  `paf_product_event_rollup` RAW table (B8's `paf` rollup over the `pae` ledger —
-  never a live `pae` scan, never an arbitrary event exploration; no paths, no
-  DAU/MAU, no ClickHouse — stated out-of-scope, design §7).
-
-  ## Cross-tenant ⇒ the aggregate floors run HERE (AC-G12-6)
-
-  Unlike the operator's own-book revenue read (tenant-book data, no floor — the B2
-  gate analysis), every number on this surface summarizes actors ACROSS tenant orgs,
-  so each released cell passes through the SAME enforced k-anonymity floor the
-  aggregate plane uses — `Samen.Aggregate.Privacy.apply/3` (T4.5, k-anon min-cohort,
-  config default 5) with an explicit `%CohortSpec{}` per read:
-
-    * **funnel** — a stage's cohort is the set of orgs that reached it
-      (`org_count`, one rollup row per org × stage); the releasable value is the
-      cross-tenant distinct-actor sum. A stage reached by fewer than `k` orgs has
-      its actor count REPLACED by `%Samen.Aggregate.Suppressed{}` — the framework
-      renders `⊘` and never un-suppresses.
-    * **retention** — a cohort is the week's signup class; its size is the
-      offset-0 distinct-actor count; the releasable value is the weekly retained
-      curve. A cohort smaller than `k` has its ENTIRE curve suppressed
-      ("k-anon min 5 on cohort", design §4.5).
-
-  `opts` may override `:k` / `:l` exactly as `Samen.Aggregate.read_all/2` documents
-  (tests use the override to prove the floor is load-bearing — the sabotage flip;
-  production reads config).
-
-  ## Bounded reads over the rollup, identical table name in every host DB
-
-  Both reads are explicit-`LIMIT` SQL over the `paf` raw table (the `mrr` precedent:
-  cron-refreshed by `RollupRefreshWorker` on the B2 `:source :domain` machinery, no
-  Ash resource fronts it, `paf` is a column prefix, not a registry abbrev). Bounds:
-  3 stages and 5 offsets exist by construction; the LIMITs are hard caps on top.
-
-  ## Masking / PII posture
-
-  Token-blind by construction: every value this module touches is a bounded enum
-  label, a week bucket, or a count — `paf` carries NO PII column (AC-G12-3 proved
-  the `pae` source token-blind), so there is nothing to mask and no `Samen.Vault`
-  call, ever. This is a report module over the Postgres-primary rollup (not the CDC
-  mirror); the analytics marker records that posture for the `never_read_current`
-  lint.
-  """
+  @moduledoc false
+  # Operator product-analytics read layer (WS-B / B8, design §4.5; ADR-021) — the G12
+  # SEED read, and nothing more: the signup→first-run→first-record activation funnel
+  # plus the 4-week retention curve, CROSS-TENANT, computed over the
+  # `paf_product_event_rollup` RAW table (B8's `paf` rollup over the `pae` ledger —
+  # never a live `pae` scan, never an arbitrary event exploration; no paths, no
+  # DAU/MAU, no ClickHouse — stated out-of-scope, design §7).
+  #
+  # ## Cross-tenant ⇒ the aggregate floors run HERE (AC-G12-6)
+  #
+  # Unlike the operator's own-book revenue read (tenant-book data, no floor — the B2
+  # gate analysis), every number on this surface summarizes actors ACROSS tenant orgs,
+  # so each released cell passes through the SAME enforced k-anonymity floor the
+  # aggregate plane uses — `Samen.Aggregate.Privacy.apply/3` (T4.5, k-anon min-cohort,
+  # config default 5) with an explicit `%CohortSpec{}` per read:
+  #
+  #   * **funnel** — a stage's cohort is the set of orgs that reached it
+  #     (`org_count`, one rollup row per org × stage); the releasable value is the
+  #     cross-tenant distinct-actor sum. A stage reached by fewer than `k` orgs has
+  #     its actor count REPLACED by `%Samen.Aggregate.Suppressed{}` — the framework
+  #     renders `⊘` and never un-suppresses.
+  #   * **retention** — a cohort is the week's signup class; its size is the
+  #     offset-0 distinct-actor count; the releasable value is the weekly retained
+  #     curve. A cohort smaller than `k` has its ENTIRE curve suppressed
+  #     ("k-anon min 5 on cohort", design §4.5).
+  #
+  # `opts` may override `:k` / `:l` exactly as `Samen.Aggregate.read_all/2` documents
+  # (tests use the override to prove the floor is load-bearing — the sabotage flip;
+  # production reads config).
+  #
+  # ## Bounded reads over the rollup, identical table name in every host DB
+  #
+  # Both reads are explicit-`LIMIT` SQL over the `paf` raw table (the `mrr` precedent:
+  # cron-refreshed by `RollupRefreshWorker` on the B2 `:source :domain` machinery, no
+  # Ash resource fronts it, `paf` is a column prefix, not a registry abbrev). Bounds:
+  # 3 stages and 5 offsets exist by construction; the LIMITs are hard caps on top.
+  #
+  # ## Masking / PII posture
+  #
+  # Token-blind by construction: every value this module touches is a bounded enum
+  # label, a week bucket, or a count — `paf` carries NO PII column (AC-G12-3 proved
+  # the `pae` source token-blind), so there is nothing to mask and no `Samen.Vault`
+  # call, ever. This is a report module over the Postgres-primary rollup (not the CDC
+  # mirror); the analytics marker records that posture for the `never_read_current`
+  # lint.
 
   use Samen.Cdc.Analytics
 

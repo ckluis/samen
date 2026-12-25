@@ -1,28 +1,27 @@
 defmodule Samen.Schema.TableCoverage do
-  @moduledoc """
-  Every table a framework module reads is owned by someone (ADR-055). It scans a source tree for the tables the
-  framework defines or reads, every Ecto `schema "..."` and every AshPostgres `table("...")` (a scope blueprint's
-  `table("\#{abbrev}_thing")` is found as the pattern `{scope, "thing"}`), and every table NAMED BY A MODULE ATTRIBUTE
-  that raw SQL interpolates (`@table "x"`, `@rollup_table "y"`, used as `FROM \#{@table}`), and every table named
-  as a literal in SQL text (`FROM`, `JOIN`, `INTO` or `UPDATE` followed by a `abc_thing` name) or as an Ecto string
-  source (`from(r in "abc_thing")`), and says which are in NO list below. Those forms are exactly what it reads. A
-  table nobody lists is the defect this exists to stop: a generated app that never gets a table its framework code reads
-  (suspension, audit chain, ledgers: nine of them, until the kernel delegate existed).
-
-  A table is covered when it is
-
-    1. **created by the `samen` schema component** (`Samen.Schema.tables/0`, the one version line), or by the component of the
-       managed key store (`Samen.Kms.StoreSchema`, which an app installs when it chooses that store); or
-    2. a **substrate** table: still laid by the app's own substrate migrations (`priv/templates/m_*.eex`); it joins the
-       component in a later step, and today the generator is what puts it in a generated app; or
-    3. a **suite** table: a scope blueprint's tables, which join the component in a later step (the list is by scope
-       directory); or
-    4. **optional**, with the behaviour when it is absent written next to it; or
-    5. **runtime**: a table the framework creates and drops itself inside one operation (no migration lays it).
-
-  `scan/1` ignores `@moduledoc`/`@doc` heredocs (an example in a doc is not a table). `uncovered/2` and `stale/2` take the
-  lists as an argument so a test can prove the check refutable with a fixture tree; `lists/0` is the real one.
-  """
+  @moduledoc false
+  # Every table a framework module reads is owned by someone (ADR-055). It scans a source tree for the tables the
+  # framework defines or reads, every Ecto `schema "..."` and every AshPostgres `table("...")` (a scope blueprint's
+  # `table("#{abbrev}_thing")` is found as the pattern `{scope, "thing"}`), and every table NAMED BY A MODULE ATTRIBUTE
+  # that raw SQL interpolates (`@table "x"`, `@rollup_table "y"`, used as `FROM #{@table}`), and every table named
+  # as a literal in SQL text (`FROM`, `JOIN`, `INTO` or `UPDATE` followed by a `abc_thing` name) or as an Ecto string
+  # source (`from(r in "abc_thing")`), and says which are in NO list below. Those forms are exactly what it reads. A
+  # table nobody lists is the defect this exists to stop: a generated app that never gets a table its framework code reads
+  # (suspension, audit chain, ledgers: nine of them, until the kernel delegate existed).
+  #
+  # A table is covered when it is
+  #
+  #   1. **created by the `samen` schema component** (`Samen.Schema.tables/0`, the one version line), or by the component of the
+  #      managed key store (`Samen.Kms.StoreSchema`, which an app installs when it chooses that store); or
+  #   2. a **substrate** table: still laid by the app's own substrate migrations (`priv/templates/m_*.eex`); it joins the
+  #      component in a later step, and today the generator is what puts it in a generated app; or
+  #   3. a **suite** table: a scope blueprint's tables, which join the component in a later step (the list is by scope
+  #      directory); or
+  #   4. **optional**, with the behaviour when it is absent written next to it; or
+  #   5. **runtime**: a table the framework creates and drops itself inside one operation (no migration lays it).
+  #
+  # `scan/1` ignores `@moduledoc`/`@doc` heredocs (an example in a doc is not a table). `uncovered/2` and `stale/2` take the
+  # lists as an argument so a test can prove the check refutable with a fixture tree; `lists/0` is the real one.
 
   @type found :: %{literal: %{String.t() => String.t()}, patterns: %{{String.t(), String.t()} => String.t()}}
 

@@ -1,8 +1,7 @@
 defmodule Samen.Catalog.MeaningField do
-  @moduledoc """
-  One `field :name, label: …, synonyms: […], units: …` entry of a resource's `meaning do … end` section
-  (`Samen.Catalog`). The attribute's description is NOT here: it stays on the Ash attribute.
-  """
+  @moduledoc false
+  # One `field :name, label: …, synonyms: […], units: …` entry of a resource's `meaning do … end` section
+  # (`Samen.Catalog`). The attribute's description is NOT here: it stays on the Ash attribute.
   defstruct [:name, :label, :units, synonyms: [], __spark_metadata__: nil]
 
   @type t :: %__MODULE__{

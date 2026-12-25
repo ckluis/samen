@@ -1,27 +1,26 @@
 defmodule Samen.Scopes.Cms.PublicPostFilter do
-  @moduledoc """
-  The `Post.:read_public` preparation (T78, spec §I5) — bakes the tenant-portal's
-  read scope into the query itself: `org_id == the caller's :org_id argument AND
-  status == :published AND visibility == :public`. A SEPARATE TOP-LEVEL module
-  (NOT inlined as `expr(...)` inside `Samen.Scopes.Cms.Blueprint.define_post/5`'s
-  `quote do` body, and NOT nested inside `Blueprint`'s own `do...end` — Elixir's
-  lexical `defmodule` nesting would then prefix its real name with
-  `Samen.Scopes.Cms.Blueprint.`, silently breaking the `prepare(...)` reference
-  below) — an inline `expr` inside the blueprint's quote is hygiene-captured to
-  the Blueprint module's own compile context (`undefined variable "org_id"`),
-  the exact bug class the Identity blueprint's `OrgIsSelf` moduledoc warns about
-  ("an inline `expr(id == …)` here would be hygiene-captured inside the
-  blueprint's quote"). This module compiles once, normally, outside any macro
-  expansion, so `Ash.Query.filter/2`'s own `expr`-equivalent macro sees real
-  field references — no hygiene issue.
-
-  Every `:read_public` caller is UNAUTHENTICATED (no actor at all — the portal
-  has no session), so this filter is the ENTIRE authorization surface for the
-  action (paired with a `bypass` policy, not a `policy`, on the resource — see
-  `Post`'s `policies do` block in `Samen.Scopes.Cms.Blueprint.define_post/5`).
-  It cannot be relaxed by a caller's own query: `Ash.Query.filter/2` composes
-  with AND, it never replaces a prior filter.
-  """
+  @moduledoc false
+  # The `Post.:read_public` preparation (T78, spec §I5) — bakes the tenant-portal's
+  # read scope into the query itself: `org_id == the caller's :org_id argument AND
+  # status == :published AND visibility == :public`. A SEPARATE TOP-LEVEL module
+  # (NOT inlined as `expr(...)` inside `Samen.Scopes.Cms.Blueprint.define_post/5`'s
+  # `quote do` body, and NOT nested inside `Blueprint`'s own `do...end` — Elixir's
+  # lexical `defmodule` nesting would then prefix its real name with
+  # `Samen.Scopes.Cms.Blueprint.`, silently breaking the `prepare(...)` reference
+  # below) — an inline `expr` inside the blueprint's quote is hygiene-captured to
+  # the Blueprint module's own compile context (`undefined variable "org_id"`),
+  # the exact bug class the Identity blueprint's `OrgIsSelf` moduledoc warns about
+  # ("an inline `expr(id == …)` here would be hygiene-captured inside the
+  # blueprint's quote"). This module compiles once, normally, outside any macro
+  # expansion, so `Ash.Query.filter/2`'s own `expr`-equivalent macro sees real
+  # field references — no hygiene issue.
+  #
+  # Every `:read_public` caller is UNAUTHENTICATED (no actor at all — the portal
+  # has no session), so this filter is the ENTIRE authorization surface for the
+  # action (paired with a `bypass` policy, not a `policy`, on the resource — see
+  # `Post`'s `policies do` block in `Samen.Scopes.Cms.Blueprint.define_post/5`).
+  # It cannot be relaxed by a caller's own query: `Ash.Query.filter/2` composes
+  # with AND, it never replaces a prior filter.
   use Ash.Resource.Preparation
 
   require Ash.Query

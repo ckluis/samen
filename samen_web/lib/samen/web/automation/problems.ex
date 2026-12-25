@@ -1,11 +1,10 @@
 defmodule Samen.Web.Automation.Problems do
-  @moduledoc """
-  Why a workflow cannot be saved, in plain words and at the step it belongs to.
-
-  The rules are the kernel's (`Samen.Automation.Steps.Validate`, `Samen.Automation.SavedCheck`,
-  `Samen.Automation.NonPiiPredicates`), asked before a save so that every problem is there at once. The save judges again,
-  and its answer is the one that counts. No sentence repeats a value that was typed.
-  """
+  @moduledoc false
+  # Why a workflow cannot be saved, in plain words and at the step it belongs to.
+  #
+  # The rules are the kernel's (`Samen.Automation.Steps.Validate`, `Samen.Automation.SavedCheck`,
+  # `Samen.Automation.NonPiiPredicates`), asked before a save so that every problem is there at once. The save judges again,
+  # and its answer is the one that counts. No sentence repeats a value that was typed.
 
   alias Samen.Automation.{Condition, NonPiiPredicates, SavedCheck}
   alias Samen.Automation.Steps.Validate

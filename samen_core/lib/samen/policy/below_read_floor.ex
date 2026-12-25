@@ -1,14 +1,13 @@
 defmodule Samen.Policy.BelowReadFloor do
-  @moduledoc """
-  True for a read or a generic action by an actor below the role it needs: the condition of the forbid-only policy
-  `Samen.Transformers.SuiteReadRights` puts first on every resource of the framework.
-
-  `role:` is the lowest role for the resource, `:viewer` unless it says otherwise. `reveals:` names the actions that answer for a
-  protected field: they need at least the member role, and the grant they ask for on top of it. `open:` names the actions the
-  resource leaves open on purpose (`samen do open_reads(...) end`). An actor without a role is below every role. A write is not
-  this check's question (`Samen.Policy.BelowWriteFloor`), a job that AshOban runs is the framework's own work, and code that reads
-  with `authorize?: false` meets no policy at all.
-  """
+  @moduledoc false
+  # True for a read or a generic action by an actor below the role it needs: the condition of the forbid-only policy
+  # `Samen.Transformers.SuiteReadRights` puts first on every resource of the framework.
+  #
+  # `role:` is the lowest role for the resource, `:viewer` unless it says otherwise. `reveals:` names the actions that answer for a
+  # protected field: they need at least the member role, and the grant they ask for on top of it. `open:` names the actions the
+  # resource leaves open on purpose (`samen do open_reads(...) end`). An actor without a role is below every role. A write is not
+  # this check's question (`Samen.Policy.BelowWriteFloor`), a job that AshOban runs is the framework's own work, and code that reads
+  # with `authorize?: false` meets no policy at all.
   use Ash.Policy.SimpleCheck
 
   alias Samen.Scope.Role

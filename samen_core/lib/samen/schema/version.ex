@@ -1,22 +1,21 @@
 defmodule Samen.Schema.Version do
-  @moduledoc """
-  The `samen_schema_version` table (abbrev `sch`, ADR-055): one row per framework schema component saying which
-  frozen step is applied. Kernel step V01 creates it, and every stamp is written in the SAME transaction as the DDL it
-  records (`Samen.Schema.Component.up/3`), so a database never says "version n" about a schema that is not at n.
-
-  `sch_groups` is the per-group record (`%{"audit_chain" => "created" | "adopted"}`): which table groups the component
-  CREATED and which it ADOPTED from the host's own migrations. Rollback drops only what it created (ADR-055 §5). One row
-  per component stays the shape; the record is a column of that row, so it commits and rolls back with the stamp.
-
-  `sch_names` is the names map of the framework's suites (`Samen.Suite.Names`, ADR-058). The step that first records one adds
-  the column, so a table without it has recorded nothing; `create_sql/0` stays as kernel step V01 released it. The column is not
-  in the Ecto schema below for the same reason. Another component in this table has its own row and leaves the column alone.
-
-  `sch_merges` is what is needed to make a second table set of a suite again after its rows moved into the first
-  (`Samen.Schema.SuiteMerge`). It comes and goes like `sch_names`.
-
-  Plain Ecto DDL and a plain `Ecto.Schema`, not an Ash resource: it must exist before any catalog row can.
-  """
+  @moduledoc false
+  # The `samen_schema_version` table (abbrev `sch`, ADR-055): one row per framework schema component saying which
+  # frozen step is applied. Kernel step V01 creates it, and every stamp is written in the SAME transaction as the DDL it
+  # records (`Samen.Schema.Component.up/3`), so a database never says "version n" about a schema that is not at n.
+  #
+  # `sch_groups` is the per-group record (`%{"audit_chain" => "created" | "adopted"}`): which table groups the component
+  # CREATED and which it ADOPTED from the host's own migrations. Rollback drops only what it created (ADR-055 §5). One row
+  # per component stays the shape; the record is a column of that row, so it commits and rolls back with the stamp.
+  #
+  # `sch_names` is the names map of the framework's suites (`Samen.Suite.Names`, ADR-058). The step that first records one adds
+  # the column, so a table without it has recorded nothing; `create_sql/0` stays as kernel step V01 released it. The column is not
+  # in the Ecto schema below for the same reason. Another component in this table has its own row and leaves the column alone.
+  #
+  # `sch_merges` is what is needed to make a second table set of a suite again after its rows moved into the first
+  # (`Samen.Schema.SuiteMerge`). It comes and goes like `sch_names`.
+  #
+  # Plain Ecto DDL and a plain `Ecto.Schema`, not an Ash resource: it must exist before any catalog row can.
   use Ecto.Schema
 
   @table "samen_schema_version"

@@ -1,17 +1,16 @@
 defmodule Samen.Web.Settings.MembersLive do
-  @moduledoc """
-  The framework MEMBERS settings surface: `Samen.UI`-composed, mounted by `samen_settings_routes` at
-  `/settings/members`.
-
-  An owner or an admin sees everyone in the organisation with their role, changes a role and removes a person; a member
-  or a viewer sees that the page is an admin's. The page itself writes nothing: every change is a plain
-  `<form method="post">` to `Samen.Web.Settings.MembersController`, the same with and without JavaScript. A removal is
-  confirmed on the page first (`?confirm=<membership id>`, a link).
-
-  The controls shown follow the rule the server applies again on every POST (`Samen.Scope.Role.may_manage?/2`): only a
-  person below one's own role, only a role below one's own. On the operator plane the page is read-only and names and
-  addresses are masked.
-  """
+  @moduledoc false
+  # The framework MEMBERS settings surface: `Samen.UI`-composed, mounted by `samen_settings_routes` at
+  # `/settings/members`.
+  #
+  # An owner or an admin sees everyone in the organisation with their role, changes a role and removes a person; a member
+  # or a viewer sees that the page is an admin's. The page itself writes nothing: every change is a plain
+  # `<form method="post">` to `Samen.Web.Settings.MembersController`, the same with and without JavaScript. A removal is
+  # confirmed on the page first (`?confirm=<membership id>`, a link).
+  #
+  # The controls shown follow the rule the server applies again on every POST (`Samen.Scope.Role.may_manage?/2`): only a
+  # person below one's own role, only a role below one's own. On the operator plane the page is read-only and names and
+  # addresses are masked.
   use Phoenix.LiveView
 
   import Samen.UI

@@ -1,14 +1,13 @@
 defmodule Samen.BreakGlass.RevealLedgerRow do
-  @moduledoc """
-  One row per (operator, subject) reveal within a window — the durable ledger the
-  **breadth budget** counts (T4.4 clause (d)). Abbrev-prefixed (`brl_*`).
-
-  A row is written on EVERY successful reveal path (routine reveal, break-glass) so
-  the budget is a cross-path count — a break-glass reveal spends the same budget as a
-  routine one; an operator cannot evade the budget by routing through the emergency
-  path. `brl_break_glass` records which path spent it (for the audit trail), but the
-  DISTINCT-subject count that trips the budget is path-agnostic.
-  """
+  @moduledoc false
+  # One row per (operator, subject) reveal within a window — the durable ledger the
+  # **breadth budget** counts (T4.4 clause (d)). Abbrev-prefixed (`brl_*`).
+  #
+  # A row is written on EVERY successful reveal path (routine reveal, break-glass) so
+  # the budget is a cross-path count — a break-glass reveal spends the same budget as a
+  # routine one; an operator cannot evade the budget by routing through the emergency
+  # path. `brl_break_glass` records which path spent it (for the audit trail), but the
+  # DISTINCT-subject count that trips the budget is path-agnostic.
   use Ecto.Schema
 
   @type t :: %__MODULE__{}

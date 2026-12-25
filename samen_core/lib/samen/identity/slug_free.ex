@@ -1,21 +1,20 @@
 defmodule Samen.Identity.SlugFree do
-  @moduledoc """
-  `Identity.Org` validation (`:create`, `:update` and `:open_account`): a slug being SET must not already be taken, either as
-  another org's `slug` (compared trimmed and case-insensitively) or as another org's `id`. An update that leaves the org's own slug as it is is not checked, and an update never collides with the org's own row.
-
-  An account's slug is how a host names the tenant it stands for (driftwood's `Directory.orgs/0` keys the
-  workspace switcher by slug), so a second row carrying an existing tenant's slug or id would render a forged name
-  under that tenant. A blank slug is left alone.
-
-  On `:update` two more rules hold, because the slug of a filed organisation can name the tenant the account stands for
-  (`Samen.Identity.AccountRef`): an organisation filed under another one keeps the slug it was opened with (any change,
-  an empty one included, is refused), and an organisation filed under none does not take a UUID other than its own id. Both are decided
-  on the stored row, and a read of it that fails refuses the write.
-
-  The uniqueness probe is a bare existence check over the whole org table (it must SEE rows of every org to refuse
-  a collision, so it cannot run under the actor's org filter) and returns only a boolean refusal. A probe that
-  FAILS refuses the write (fail closed): an unverifiable slug is not a free one.
-  """
+  @moduledoc false
+  # `Identity.Org` validation (`:create`, `:update` and `:open_account`): a slug being SET must not already be taken, either as
+  # another org's `slug` (compared trimmed and case-insensitively) or as another org's `id`. An update that leaves the org's own slug as it is is not checked, and an update never collides with the org's own row.
+  #
+  # An account's slug is how a host names the tenant it stands for (driftwood's `Directory.orgs/0` keys the
+  # workspace switcher by slug), so a second row carrying an existing tenant's slug or id would render a forged name
+  # under that tenant. A blank slug is left alone.
+  #
+  # On `:update` two more rules hold, because the slug of a filed organisation can name the tenant the account stands for
+  # (`Samen.Identity.AccountRef`): an organisation filed under another one keeps the slug it was opened with (any change,
+  # an empty one included, is refused), and an organisation filed under none does not take a UUID other than its own id. Both are decided
+  # on the stored row, and a read of it that fails refuses the write.
+  #
+  # The uniqueness probe is a bare existence check over the whole org table (it must SEE rows of every org to refuse
+  # a collision, so it cannot run under the actor's org filter) and returns only a boolean refusal. A probe that
+  # FAILS refuses the write (fail closed): an unverifiable slug is not a free one.
   use Ash.Resource.Change
 
   require Ash.Query

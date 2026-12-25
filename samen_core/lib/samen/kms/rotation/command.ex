@@ -1,8 +1,7 @@
 defmodule Samen.Kms.Rotation.Command do
-  @moduledoc """
-  The words of `mix samen.kms.rotation` (`Samen.Kms.Rotation`): what each sub-command prints, and its exit code. 0 when it did
-  what it was asked; 1 when it changed nothing or left something to do, with what stands in the way and the line to run next.
-  """
+  @moduledoc false
+  # The words of `mix samen.kms.rotation` (`Samen.Kms.Rotation`): what each sub-command prints, and its exit code. 0 when it did
+  # what it was asked; 1 when it changed nothing or left something to do, with what stands in the way and the line to run next.
 
   alias Samen.Kms
   alias Samen.Kms.{Reconcile, Rotation, Wrapper}

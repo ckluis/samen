@@ -1,25 +1,24 @@
 defmodule Samen.Scopes.Work.CycleGuard do
-  @moduledoc """
-  Refuses a `parent_id` write on the self-referential `Task` tree (ADR-041 §3.4) that
-  would make a task its own (transitive) ancestor, and bounds the walk depth so a
-  pathological/corrupted chain cannot hang a write.
-
-  Mirrors `Samen.Policy.SameOrgFk`'s bare-repo-query idiom (never `Ash.read`) — this is
-  a structural-integrity guard over opaque ids, not a data-leak surface, so bypassing
-  `OrgScope` here is safe (and load-bearing: a hidden foreign row must not silently
-  vanish from the ancestor walk).
-
-  ## Usage
-
-      changes do
-        change(Samen.Scopes.Work.CycleGuard)
-      end
-
-  Runs only when `parent_id` is being changed. `nil` (detaching from a parent) is
-  always a no-op. A legal N-level tree is accepted; a cycle (including the
-  self-parent degenerate case) is refused with a positive control retained by the
-  caller's test (a legal re-parent still succeeds).
-  """
+  @moduledoc false
+  # Refuses a `parent_id` write on the self-referential `Task` tree (ADR-041 §3.4) that
+  # would make a task its own (transitive) ancestor, and bounds the walk depth so a
+  # pathological/corrupted chain cannot hang a write.
+  #
+  # Mirrors `Samen.Policy.SameOrgFk`'s bare-repo-query idiom (never `Ash.read`) — this is
+  # a structural-integrity guard over opaque ids, not a data-leak surface, so bypassing
+  # `OrgScope` here is safe (and load-bearing: a hidden foreign row must not silently
+  # vanish from the ancestor walk).
+  #
+  # ## Usage
+  #
+  #     changes do
+  #       change(Samen.Scopes.Work.CycleGuard)
+  #     end
+  #
+  # Runs only when `parent_id` is being changed. `nil` (detaching from a parent) is
+  # always a no-op. A legal N-level tree is accepted; a cycle (including the
+  # self-parent degenerate case) is refused with a positive control retained by the
+  # caller's test (a legal re-parent still succeeds).
   use Ash.Resource.Change
 
   @max_depth 100
