@@ -1,0 +1,19 @@
+# SABOTAGE: an app can reserve the default of a framework suite
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_framework_test.exs
+# MUST_FAIL: the default of a suite, or an abbrev kept for a later release, unless the app has the table already
+diff --git a/samen_core/lib/samen/abbrev/framework.ex b/samen_core/lib/samen/abbrev/framework.ex
+index e95e870d..e4b4359f 100644
+--- a/samen_core/lib/samen/abbrev/framework.ex
++++ b/samen_core/lib/samen/abbrev/framework.ex
+@@ -52,7 +52,7 @@ defmodule Samen.Abbrev.Framework do
+       opts[:carried_over] ->
+         nil
+ 
+-      suite ->
++      suite == owner ->
+         "abbrev #{inspect(abbrev)} is reserved for the framework's resource #{suite}, not #{owner}. " <> hint()
+ 
+       kept?(abbrev) and not module?(owner) ->

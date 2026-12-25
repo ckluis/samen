@@ -138,11 +138,16 @@ has its own registry. Reserve every row of your app in it with the allocator, ne
 
     jq -r '.hosts["<app>"] | to_entries[] | "\(.key) \(.value)"' <old samen tree>/samen_core/priv/abbrev_registry.json |
       while read abbrev owner; do
-        (cd <new samen tree>/samen_core && mix samen.abbrev.reserve --host <app> --abbrev "$abbrev" --owner "$owner")
+        (cd <new samen tree>/samen_core && mix samen.abbrev.reserve --host <app> --abbrev "$abbrev" --owner "$owner" --carried-over)
       done
 
 The allocator is idempotent: a row already present is a no-op, so this is safe when the new tree is your old checkout updated in
 place. Commit the registry change with your app.
+
+`--carried-over` says that your database has these tables already. Without it the allocator refuses an abbrev that starts with `q`, which
+are kept for tables of later releases, and the default of a framework suite. A prefix of the framework's own tables (the `kernel` list in
+`samen_core/priv/samen/reserved_abbrevs.json`) is refused in any case; the message names the framework's module. Leave the flag out when
+you reserve an abbrev for a new table.
 
 Find it: `rg -n 'abbrev' lib | head`
 

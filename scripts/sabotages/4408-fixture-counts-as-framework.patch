@@ -1,0 +1,19 @@
+# SABOTAGE: a test fixture gets the names kept for the framework
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_framework_test.exs
+# MUST_FAIL: a test fixture or a module that only looks like one of the framework is an app's
+diff --git a/samen_core/lib/samen/abbrev/framework.ex b/samen_core/lib/samen/abbrev/framework.ex
+index e95e870d..78917a2a 100644
+--- a/samen_core/lib/samen/abbrev/framework.ex
++++ b/samen_core/lib/samen/abbrev/framework.ex
+@@ -30,7 +30,7 @@ defmodule Samen.Abbrev.Framework do
+ 
+   @doc "Whether `owner` (a module name) is a module of the framework. Its test fixtures (`Samen.WebTest.*`, `Samen.*Test.*`) are not."
+   @spec module?(String.t()) :: boolean()
+-  def module?("Samen." <> rest), do: not Enum.any?(String.split(rest, "."), &String.ends_with?(&1, "Test"))
++  def module?("Samen." <> _rest), do: true
+   def module?(_owner), do: false
+ 
+   @doc """

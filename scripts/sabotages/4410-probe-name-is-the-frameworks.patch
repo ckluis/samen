@@ -1,0 +1,19 @@
+# SABOTAGE: a probe derives an app whose abbrevs are the framework's
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_framework_test.exs
+# MUST_FAIL: the probes' names avoid them too
+diff --git a/samen_core/lib/samen/gen/probe_abbrev.ex b/samen_core/lib/samen/gen/probe_abbrev.ex
+index 2085ef5e..7eef7283 100644
+--- a/samen_core/lib/samen/gen/probe_abbrev.ex
++++ b/samen_core/lib/samen/gen/probe_abbrev.ex
+@@ -187,7 +187,7 @@ defmodule Samen.Gen.ProbeAbbrev do
+       when is_binary(base) and is_map(registry) and is_integer(seed) do
+     extra_resource? = Keyword.get(opts, :extra_resource?, false)
+ 
+-    registry_keys = MapSet.new(Map.keys(registry) ++ Samen.Abbrev.Framework.closed())
++    registry_keys = MapSet.new(Map.keys(registry))
+ 
+     # 1. A prefix whose derived family (billing + aggregate + primitives + operator) is
+     #    registry-clear AND internally distinct. Searched over the WHOLE 2-letter space
