@@ -1,0 +1,19 @@
+# SABOTAGE: A send with no subject or no text body goes to the provider instead of being refused.
+#
+# Flips the named test(s).
+# APP: samen_resend
+# TEST_FILES: test/transport_test.exs
+# MUST_FAIL: a send without a subject or a text body is {:error, :no_content}: no recipient is resolved and no request is built
+diff --git a/samen_resend/lib/samen_resend/provider.ex b/samen_resend/lib/samen_resend/provider.ex
+index 6a5f547f..1d843586 100644
+--- a/samen_resend/lib/samen_resend/provider.ex
++++ b/samen_resend/lib/samen_resend/provider.ex
+@@ -130,7 +130,7 @@ defmodule SamenResend.Provider do
+       not is_function(Map.get(config, :resolve_recipient), 1) ->
+         {:error, :not_implemented}
+ 
+-      not (present?(config, :subject) and present?(config, :text_body)) ->
++      false and not (present?(config, :subject) and present?(config, :text_body)) ->
+         {:error, :no_content}
+ 
+       true ->

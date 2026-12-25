@@ -15,6 +15,8 @@ defmodule SamenSes.ProviderTest do
     %Message{send_id: "s1", org_id: "o1", to_subscriber_id: "sub1", template_id: nil}
   end
 
+  @content %{subject: "Subject", text_body: "Text"}
+
   defp base_config do
     %{access_key_id: "AKIA_X", secret_access_key: "secret", region: "us-east-1", from: "sender@example.test"}
   end
@@ -93,18 +95,19 @@ defmodule SamenSes.ProviderTest do
     end
 
     test "resolve_recipient error is surfaced as-is" do
-      config = Map.put(base_config(), :resolve_recipient, fn _ -> {:error, :vault_locked} end)
+      config = base_config() |> Map.merge(@content) |> Map.put(:resolve_recipient, fn _ -> {:error, :vault_locked} end)
       assert {:error, :vault_locked} = Provider.deliver(msg(), config)
     end
 
     test "an invalid resolve_recipient result is surfaced honestly, never {:ok, _}" do
-      config = Map.put(base_config(), :resolve_recipient, fn _ -> :bogus end)
+      config = base_config() |> Map.merge(@content) |> Map.put(:resolve_recipient, fn _ -> :bogus end)
       assert {:error, {:invalid_resolve_recipient_result, :bogus}} = Provider.deliver(msg(), config)
     end
 
     test "configured + resolve_recipient + transport genuinely dispatches (anti-tautology)" do
       config =
         base_config()
+        |> Map.merge(@content)
         |> Map.put(:resolve_recipient, fn _m -> {:ok, "to@example.test"} end)
         |> Map.put(:transport, fn request ->
           assert request.to_email == "to@example.test"
@@ -117,6 +120,7 @@ defmodule SamenSes.ProviderTest do
     test "an SES-side error response is surfaced, never {:ok, _}" do
       config =
         base_config()
+        |> Map.merge(@content)
         |> Map.put(:resolve_recipient, fn _m -> {:ok, "to@example.test"} end)
         |> Map.put(:transport, fn _req ->
           {:ok, %{status: 400, body: %{"message" => "Email address is not verified", "__type" => "MessageRejected"}}}
@@ -129,6 +133,7 @@ defmodule SamenSes.ProviderTest do
     test "a transport-level failure (network) is surfaced, never {:ok, _}" do
       config =
         base_config()
+        |> Map.merge(@content)
         |> Map.put(:resolve_recipient, fn _m -> {:ok, "to@example.test"} end)
         |> Map.put(:transport, fn _req -> {:error, :timeout} end)
 
@@ -139,6 +144,7 @@ defmodule SamenSes.ProviderTest do
       config =
         base_config()
         |> Map.put(:session_token, "sts-token-1")
+        |> Map.merge(@content)
         |> Map.put(:resolve_recipient, fn _m -> {:ok, "to@example.test"} end)
         |> Map.put(:transport, fn request ->
           assert request.session_token == "sts-token-1"
