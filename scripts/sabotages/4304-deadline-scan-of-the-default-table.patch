@@ -1,0 +1,19 @@
+# SABOTAGE: The scan of the deadlines does not ask the suite for its table
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/support_move_test.exs
+# MUST_FAIL: one run looks at the tickets of every organisation and of the operator, and needs no config
+diff --git a/samen_core/lib/samen/scopes/support/sla_breach_worker.ex b/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
+index c6091958..32f217b2 100644
+--- a/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
++++ b/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
+@@ -123,7 +123,7 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
+     named = args["ticket_abbrev"] || Application.get_env(:samen_core, :support_sla_ticket_abbrev)
+ 
+     case suite() do
+-      %{prefixes: %{ticket: abbrev}} = entry -> if named in [nil, entry[:merged_prefixes][:ticket]], do: abbrev, else: named
++      %{prefixes: %{ticket: abbrev}} = entry -> if named in [nil, entry[:merged_prefixes][:ticket]], do: abbrev && @default_abbrev, else: named
+       nil -> named || @default_abbrev
+     end
+   end
