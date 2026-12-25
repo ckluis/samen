@@ -6,14 +6,14 @@
 # TEST_FILES: test/meta/ci_driver_guard_test.exs
 # MUST_FAIL: LEDGER a mutation refused at build time is killed only when it is listed
 diff --git a/scripts/sabotage.sh b/scripts/sabotage.sh
-index a20c823c..849b7b6e 100755
+index 232b6094..09f93245 100755
 --- a/scripts/sabotage.sh
 +++ b/scripts/sabotage.sh
-@@ -514,6 +514,7 @@ for patch in "${selected[@]}"; do
-   APPLIED_PATCH=""
- 
+@@ -554,6 +554,7 @@ patch_failed() {
+ judge_patch() {
+   local required must
    required="$(ledger_substring "$name")"
 +  required="${required:-error}"
-   killed_by_refusal=0
    if [[ -n "$required" ]]; then
      # LISTED in BUILD_REFUSED.tsv. "Build refused" = the suite failed without ever running a test: no test-failure
+     # header and no ExUnit `Finished in` line (a compile error, or a transformer's DslError).

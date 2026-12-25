@@ -1,0 +1,19 @@
+# SABOTAGE: the workflow pages the generator adds to an app do not ask who is signed in
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_workflows_test.exs
+# MUST_FAIL: the pages are behind the app's sign-in gate
+diff --git a/samen_core/lib/samen/gen/workflows.ex b/samen_core/lib/samen/gen/workflows.ex
+index b13d7015..1f8e4a6c 100644
+--- a/samen_core/lib/samen/gen/workflows.ex
++++ b/samen_core/lib/samen/gen/workflows.ex
+@@ -212,7 +212,7 @@ defmodule Samen.Gen.Workflows do
+     """
+ 
+         # Workflows (ADR-061): the list, the editor, the runs and the decisions, under `/automation`.
+-        samen_automation_routes(:automation, <%= module %>.Automation, repo: <%= module %>.Repo, labels: @current_org_labels)
++        samen_automation_routes(:automation, <%= module %>.Automation, repo: <%= module %>.Repo)
+     """
+   end
+ 

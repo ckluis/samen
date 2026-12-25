@@ -1,0 +1,19 @@
+# SABOTAGE: a converted workflow still runs its list of actions, so its escalation opens beside the run
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/escalation_steps_test.exs
+# MUST_FAIL: opens an escalation as before until it is converted; then its runs wait, and the release before still reads its list
+diff --git a/samen_core/lib/samen/automation/steps.ex b/samen_core/lib/samen/automation/steps.ex
+index f9bd80f5..45535eed 100644
+--- a/samen_core/lib/samen/automation/steps.ex
++++ b/samen_core/lib/samen/automation/steps.ex
+@@ -95,7 +95,7 @@ defmodule Samen.Automation.Steps do
+         cond do
+           Definition.flat(%{actions: mirror(steps)})["actions"] == actions -> {:ok, steps}
+           is_list(actions) and @mirror_of_steps in actions -> {:error, :two_versions}
+-          Unfold.of_list?(steps, actions) -> {:ok, steps}
++          Unfold.of_list?(actions, steps) -> {:ok, steps}
+           true -> flat_steps(workflow)
+         end
+ 

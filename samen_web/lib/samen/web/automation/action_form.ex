@@ -31,6 +31,7 @@ defmodule Samen.Web.Automation.ActionForm do
   @fields %{
     "notify" => [
       {"recipient", "Recipient", :text, "owner", @recipient_hint},
+      {"channel", "How it is sent", {:choice, ["in_app", "email"]}, "in_app", nil},
       {"event_type", "Event type", :text, "workflow.fired", nil},
       {"template_key", "Template key", :text, "workflow_notify", nil}
     ],

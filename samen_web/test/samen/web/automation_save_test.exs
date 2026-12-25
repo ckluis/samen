@@ -33,7 +33,7 @@ defmodule Samen.Web.AutomationSaveTest do
 
   defp titled(draft, title), do: put_in(draft, ["steps", Access.at(0), "title"], title)
 
-  test "every action kind of the registry is saved from its form, and saved again unchanged writes nothing", ctx do
+  test "every action kind an author can choose is saved from its form, and saved again unchanged writes nothing", ctx do
     id = Ash.UUID.generate()
 
     filled = %{
@@ -43,14 +43,13 @@ defmodule Samen.Web.AutomationSaveTest do
       "add_tag" => %{"tag" => "late"},
       "assign_owner" => %{"user_id" => id},
       "enqueue_reminder" => %{"offset_minutes" => "60", "note" => "call"},
-      "escalate" => %{"deadline_minutes" => "30"},
       "mutate_record" => %{"mode" => "update", "attrs" => "status=open\nnote=a=b"},
       "search_records" => %{"query" => "acme", "limit" => "3"},
       "fetch_record" => %{"resource" => @person, "id" => id},
       "assign_record_owner" => %{"resource" => @person, "id" => id, "user_id" => id}
     }
 
-    assert Enum.sort(Map.keys(filled)) == Enum.sort(Samen.Automation.Action.kinds())
+    assert Enum.sort(Map.keys(filled)) == Enum.sort(Samen.Automation.Action.offered_kinds())
     {draft, opened} = Draft.open(nil)
 
     for {kind, typed} <- filled do
@@ -71,6 +70,38 @@ defmodule Samen.Web.AutomationSaveTest do
       {again, opened} = Draft.open(stored(id))
       assert Draft.attrs(again, opened) == %{}
     end
+  end
+
+  test "the form of a notice shows how it is sent, and changes that alone" do
+    alias Samen.Web.Automation.ActionForm
+    by_email = %{"kind" => "notify", "recipient" => "org", "event_type" => "escalation_step", "channel" => "email"}
+    assert %{"channel" => "email"} = shown = ActionForm.shown(by_email)
+    assert ActionForm.kept(by_email) == []
+    assert ActionForm.merge(by_email, shown) == by_email
+    assert ActionForm.merge(by_email, %{shown | "channel" => "in_app"}) == %{by_email | "channel" => "in_app"}
+    # One stored without the setting is shown as what it does, and is not rewritten.
+    plain = Map.delete(by_email, "channel")
+    assert %{"channel" => "in_app"} = shown = ActionForm.shown(plain)
+    assert ActionForm.merge(plain, shown) == plain
+  end
+
+  test "a stored escalation opens as a wait and a notice, and is saved as them; one typed into a step is refused where it stands", ctx do
+    assert Reads.action_kinds() == Samen.Automation.Action.kinds() -- ["escalate"]
+    list = [%{"kind" => "add_tag", "tag" => "late"}, %{"kind" => "escalate", "deadline_minutes" => 90}]
+    {:ok, %{steps: held}} = Samen.Automation.Steps.from_flat(%{actions: list})
+    workflow = Workflow |> Ash.Changeset.for_create(:create, %{org_id: ctx.org_id, owner_id: ctx.scope.actor.id, name: "late", trigger_kind: :manual, resource_key: @person, actions: list}, authorize?: false) |> Ash.create!()
+    # As the release before the wait and the notice stored it.
+    Samen.WebTest.Repo.query!("UPDATE wwa_workflow SET wwa_steps = $1 WHERE wwa_id = $2", [held, Ecto.UUID.dump!(workflow.id)])
+
+    {draft, opened} = Draft.open(stored(workflow.id))
+    assert Enum.map(draft["steps"], & &1["kind"]) == ["actions", "wait", "actions"]
+    assert Problems.of(draft, opened, ctx.org_id) == []
+    {:ok, %{id: id}} = save(ctx, workflow.id, titled(draft, "Mark it"), opened)
+    assert [%{"title" => "Mark it"}, %{"kind" => "wait", "config" => %{"minutes" => 90}}, %{"title" => "Escalation"}] = stored(id).steps
+
+    {blank, new} = Draft.open(nil)
+    typed = %{"name" => "x", "trigger_kind" => "manual", "resource_key" => @person, "steps" => %{"0" => %{"key" => "s1", "kind" => "actions", "actions" => %{"0" => %{"kind" => "escalate", "deadline_minutes" => "30"}}}}}
+    assert [%{step: "s1", message: "An escalation is a wait and a notice." <> _}] = Problems.of(Draft.from_params(done(Draft.add_row(blank, "s1", "actions")), typed), new, ctx.org_id)
   end
 
   test "a list of actions opens as a step, and saved with one more step is a workflow of two", ctx do

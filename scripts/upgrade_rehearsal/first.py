@@ -31,6 +31,8 @@ NOT_HERE = {
     "D46": "the app does not mount Marketing", "D47": "no code of the app's own writes the framework's records, and it has no contacts",
     "D48": "no code of the app's own names another record", "D49": "the app makes no AI calls",
     "D50": "in the second leg", "D51": "in the second leg", "D52": "in the second leg", "D53": "in the second leg", "D54": "in the second leg", "D55": "in the second leg",
+    "D57": "the app wants no workflows; the generator probe adds them to a new app",
+    "D58": "no workflow of either app escalates; samen_core/test/automation/escalation_steps_test.exs converts one",
 }
 
 

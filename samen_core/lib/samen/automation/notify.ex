@@ -4,15 +4,19 @@ defmodule Samen.Automation.Notify do
   the engine can be exercised create→dispatch→run→effect. It routes through
   `Samen.Notifications.Engine.emit/1`, so it inherits the whole masking posture for
   free (INV-1): the engine is preference-gated, vault-routes the rendered body, and
-  the request this action builds carries ONLY framework copy + an object ref — never
-  a subject attribute value, never a `vt_*` token (ADR-039 §10.3, the SlaBreach
-  notification precedent).
+  the request this action builds carries the author's names of the workflow and the step
+  + an object ref — never a subject attribute value, never a `vt_*` token (ADR-039 §10.3,
+  the SlaBreach notification precedent).
+
+  The text says which workflow it is and at which step, and holds no id. The run is named in the
+  metadata, and the inbox links to its page.
 
   ## Config (bounded)
 
       %{"recipient" => "owner" | "org" | "<user_id>",
         "event_type" => "workflow.fired",           # bounded label
-        "template_key" => "workflow_notify"}         # framework copy key
+        "template_key" => "workflow_notify",         # framework copy key
+        "channel" => "in_app" | "email"}             # in_app when it is left out
 
   No config field ever carries a subject value: `template_key` selects framework copy,
   never interpolated PII. (Subject interpolation into notification bodies is a T40
@@ -24,6 +28,8 @@ defmodule Samen.Automation.Notify do
   alias Samen.Automation.Actions.Support
   alias Samen.Automation.Context
 
+  @channels %{"in_app" => :in_app, "email" => :email}
+
   @impl true
   def kind, do: :notify
 
@@ -32,6 +38,7 @@ defmodule Samen.Automation.Notify do
     recipient = config["recipient"] || config[:recipient] || "owner"
     event_type = config["event_type"] || config[:event_type] || "workflow.fired"
     template_key = config["template_key"] || config[:template_key] || "workflow_notify"
+    channel = config["channel"] || config[:channel] || "in_app"
 
     cond do
       not is_binary(recipient) or recipient == "" ->
@@ -40,12 +47,16 @@ defmodule Samen.Automation.Notify do
       not is_binary(event_type) or event_type == "" ->
         {:error, :invalid_event_type}
 
+      not is_map_key(@channels, channel) ->
+        {:error, :invalid_config}
+
       true ->
         {:ok,
          %{
            "recipient" => recipient,
            "event_type" => event_type,
-           "template_key" => to_string(template_key)
+           "template_key" => to_string(template_key),
+           "channel" => channel
          }}
     end
   end
@@ -59,11 +70,11 @@ defmodule Samen.Automation.Notify do
         org_id: ctx.org_id,
         recipient_id: recipient_id,
         event_type: config["event_type"] || config[:event_type] || "workflow.fired",
-        channel: :in_app,
-        # Framework copy ONLY — the object ref travels, subject data never does.
-        rendered_body: framework_copy(config, ctx),
+        channel: Map.fetch!(@channels, config["channel"] || config[:channel] || "in_app"),
+        # The object ref travels, subject data never does.
+        rendered_body: text(ctx),
         subject_ref: ctx.subject_ref,
-        metadata: %{"workflow_id" => ctx.workflow_id}
+        metadata: if(ctx.run_id, do: %{"workflow_id" => ctx.workflow_id, "run_id" => ctx.run_id}, else: %{"workflow_id" => ctx.workflow_id})
       }
 
       case Samen.Notifications.Engine.emit(request, notify_opts()) do
@@ -74,10 +85,17 @@ defmodule Samen.Automation.Notify do
     end
   end
 
-  # Framework copy: names the workflow + subject ref, never a subject attribute value.
-  defp framework_copy(_config, %Context{} = ctx) do
-    "Automation #{ctx.workflow_id} fired for #{ctx.subject_ref}."
+  # The author's names for the workflow and the step. No id, and nothing of the record.
+  defp text(%Context{workflow_name: name, step_title: title}) do
+    case {named?(name), named?(title)} do
+      {true, true} -> ~s(The workflow "#{name}" reached the step "#{title}".)
+      {true, false} -> ~s(The workflow "#{name}" has a message for you.)
+      {false, true} -> ~s(A workflow reached the step "#{title}".)
+      {false, false} -> "A workflow has a message for you."
+    end
   end
+
+  defp named?(text), do: is_binary(text) and String.trim(text) != ""
 
   defp notify_opts do
     :samen_core

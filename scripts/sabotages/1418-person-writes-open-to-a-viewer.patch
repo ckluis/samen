@@ -1,14 +1,27 @@
-# SABOTAGE: CRM Person writes admit a viewer (the member-or-above gate is lowered to viewer)
+# SABOTAGE: CRM Person writes admit a viewer (the member-or-above gate is lowered to viewer, here and in the floor every resource of the framework has)
 #
 # Flips the named test(s).
 # APP: demo
 # TEST_FILES: test/crm_scope_policy_matrix_test.exs
 # MUST_FAIL: a VIEWER cannot create, update or destroy a person
+diff --git a/samen_core/lib/samen/policy/below_write_floor.ex b/samen_core/lib/samen/policy/below_write_floor.ex
+index e349b60a..21a2b1bf 100644
+--- a/samen_core/lib/samen/policy/below_write_floor.ex
++++ b/samen_core/lib/samen/policy/below_write_floor.ex
+@@ -21,7 +21,7 @@ defmodule Samen.Policy.BelowWriteFloor do
+   def match?(actor, %{action: %{type: type, name: name}} = context, opts) when type in @writes do
+     {:ok,
+      name in Keyword.get(opts, :closed, []) or
+-       (name not in Keyword.get(opts, :open, []) and not Role.at_least?(role(actor), :member) and
++       (name not in Keyword.get(opts, :open, []) and not Role.at_least?(role(actor), :viewer) and
+        AshOban.Checks.AshObanInteraction.match?(actor, context, []) != true)}
+   end
+ 
 diff --git a/samen_core/lib/samen/scopes/crm/blueprint.ex b/samen_core/lib/samen/scopes/crm/blueprint.ex
-index 18128158..eef8fb9e 100644
+index eccbe360..10a92575 100644
 --- a/samen_core/lib/samen/scopes/crm/blueprint.ex
 +++ b/samen_core/lib/samen/scopes/crm/blueprint.ex
-@@ -252,7 +252,7 @@ defmodule Samen.Scopes.Crm.Blueprint do
+@@ -313,7 +313,7 @@ defmodule Samen.Scopes.Crm.Blueprint do
            # is a generic action with its own policy below and is not an `action_type` this clause names.
            policy action_type([:create, :update, :destroy]) do
              forbid_unless(Samen.Policy.OrgScope)

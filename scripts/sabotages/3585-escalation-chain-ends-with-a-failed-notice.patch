@@ -1,0 +1,18 @@
+# SABOTAGE: the people of an escalation after one who has left are never told
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/escalation_steps_test.exs
+# MUST_FAIL: of a chain tells the next person when one has left the organisation
+diff --git a/samen_core/lib/samen/automation/steps/unfold.ex b/samen_core/lib/samen/automation/steps/unfold.ex
+index d3b0cd81..27209d75 100644
+--- a/samen_core/lib/samen/automation/steps/unfold.ex
++++ b/samen_core/lib/samen/automation/steps/unfold.ex
+@@ -136,6 +136,6 @@ defmodule Samen.Automation.Steps.Unfold do
+ 
+   defp ways(%{"kind" => "wait"}, to, _next, _failed), do: [{"done", to}]
+   # The next person hears also when this one could not be told.
+-  defp ways(%{"station" => true}, to, next, _failed) when next != nil, do: [{"ok", to}, {"failed", to}]
++  defp ways(%{"station" => true}, to, next, _failed) when next != nil, do: [{"ok", to}, {"failed", "end_failed"}]
+   defp ways(_actions, to, _next, failed), do: [{"ok", to}, {"failed", failed}]
+ end

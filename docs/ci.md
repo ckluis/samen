@@ -423,7 +423,10 @@ its own databases (`SAMEN_TEST_DB_SUFFIX`, each app's `config/test.exs` appends 
 inherited suffix + `_scratch_lane_<k>`, never `_lane<k>`, which a builder checkout exports for itself). Default N = `min(cores/2, RAM GB/3, free Postgres connections/22, 8)`,
 never more than selection/12; `SAMEN_LANES=N` overrides (`1` = plain harness). It refuses a dirty tree
 unless `--working-tree` syncs your edits into every lane (the driver passes it). It FAILS unless every
-lane exits 0 with `PROCESSED n of n`, and the SELECTED and PROCESSED sums equal the selection. In the
+lane exits 0 with `PROCESSED n of n`, and the SELECTED and PROCESSED sums equal the selection.
+A patch that does not do what it claims fails the run and does not end it: `sabotage.sh` replays the patches after it and ends with
+`SABOTAGE HARNESS: FAILED PATCHES (k of m): …`, which the lanes sum up and the driver's digest prints first. Only a patch that does not apply
+or a tree that is not restored byte-exact ends the run at once (`SABGOON` in `scripts/ci_test.sh`). In the
 driver: locally `sabotage_changed` and `sabotage_corpus` use lanes; with `GITHUB_ACTIONS` set, or
 `SAMEN_LANES=1`, they use the plain harness (each Actions slice is already a runner).
 
@@ -483,7 +486,8 @@ partition (union, no duplicate, deterministic), the real tree's slice estimates 
 Never weaken it: (1) baseline green before scoring; (2) a kill is a NAMED test failure — a non-zero exit
 without an `N) test` header is `BUILD-REFUSED`, never a kill, and owning suites deliberately run without
 `--warnings-as-errors`; (3) byte-exact SHA-256 restore; (4) an unexempt survivor fails the run; (5) full
-report, then fail. A survivor is closed one of two honest ways: write the test that kills it, or, only if
+report, then fail; (6) every planned mutant has a verdict: a signal, a missing work directory or a test process ended by a
+signal fails the run (`MUTSTOP` in `scripts/ci_test.sh`). A survivor is closed one of two honest ways: write the test that kills it, or, only if
 the mutation provably cannot change behaviour, add its printed key to `scripts/mutation/ledger.tsv` as
 `EQUIVALENT` + a specific proof, or `ACCEPTED_GAP` + a mandatory `ref=`. Ledger rows hash the source line
 they excuse (editing it expires the exemption; an exemption whose mutant is now killed fails as obsolete, on a full, `--shard`, `--file` or `--changed` run alike).

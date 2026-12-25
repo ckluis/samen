@@ -98,6 +98,7 @@ defmodule Samen.Web.Automation.Problems do
   def message(:unknown_target), do: "Say where the workflow goes after this step."
   def message(:unreachable), do: "No other step leads here, so it would never run. Lead one to it, or remove it."
   def message(:loop_without_wait), do: "This step leads back to itself without a wait or a decision between, so the workflow would never end."
+  def message(:escalation_in_steps), do: "An escalation is a wait and a notice. Remove it here, and add a step that waits and one that notifies."
   def message(:field_not_a_date), do: "Choose a field that holds a date or a time."
   def message(:resource_sends_no_events), do: "This app does not send events for these records, so the wait would never end that way."
   def message(:approvals_not_configured), do: "This app is not set up for decisions by two persons."

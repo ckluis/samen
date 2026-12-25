@@ -252,6 +252,9 @@ defmodule Driftwood.Seeds do
       # event sources already fired organically during the billing seed. One is marked
       # read so the inbox shows a read/unread mix. Idempotent (own marker).
       seed_notifications(seeded_org, spec)
+
+      # Workflows (ADR-061) — one example per tenant, with its own marker.
+      seed_workflow(seeded_org)
     end)
   end
 
@@ -1336,6 +1339,79 @@ defmodule Driftwood.Seeds do
     |> Ash.update!(authorize?: false)
 
     :ok
+  end
+
+  @workflow_name "Credit check for a customer"
+
+  # ---- Workflows (ADR-061): the example ----
+  # An admin starts it on a company, an admin decides, and the run then waits for the change of that company which records the credit
+  # limit. It belongs to an owner or admin of the organisation; a tenant nobody has signed up for gets one.
+  # Idempotent (marker = the workflow's name).
+  defp seed_workflow(org_id) do
+    seeded? =
+      Driftwood.Automation.Workflow
+      |> Ash.Query.filter(org_id == ^org_id and name == ^@workflow_name)
+      |> Ash.exists?(authorize?: false)
+
+    unless seeded? do
+      {owner_id, role} = workflow_owner(org_id)
+
+      # Written as that person, so the rules of a save judge the example like any other workflow.
+      Driftwood.Automation.Workflow
+      |> Ash.Changeset.for_create(
+        :create,
+        %{
+          org_id: org_id,
+          owner_id: owner_id,
+          name: @workflow_name,
+          status: :active,
+          trigger_kind: :manual,
+          resource_key: inspect(Driftwood.Crm.Company),
+          steps: workflow_steps()
+        },
+        scope: Samen.Scope.new(%{id: owner_id, org_id: org_id, role: role})
+      )
+      |> Ash.create!()
+    end
+
+    :ok
+  end
+
+  defp workflow_steps do
+    to = fn key, label, to -> %{"key" => key, "label" => label, "to" => to} end
+    notify = fn key, title, next -> step(key, "actions", title, %{"actions" => [%{"kind" => "notify"}]}, [to.("ok", nil, next), to.("failed", nil, "end_failed")]) end
+
+    [
+      step("ask", "person", "May this customer pay by invoice?", %{"role" => "admin", "timeout_minutes" => 2880}, [
+        to.("yes", "Yes, set a credit limit", "tell"),
+        to.("no", "No, prepaid only", "end"),
+        to.("timeout", nil, "end_failed")
+      ]),
+      notify.("tell", "Ask for the credit limit", "limit"),
+      step("limit", "wait", "Until the customer's page is changed", %{"mode" => "event", "event" => "updated", "timeout_minutes" => 4320}, [
+        to.("done", nil, "ready"),
+        to.("timeout", nil, "end_failed")
+      ]),
+      notify.("ready", "Say that the customer can book loads", "end")
+    ]
+  end
+
+  defp step(key, kind, title, config, outcomes), do: %{"key" => key, "kind" => kind, "title" => title, "config" => config, "outcomes" => outcomes}
+
+  defp workflow_owner(org_id) do
+    Samen.Scopes.Identity.Membership
+    |> Ash.Query.filter(org_id == ^org_id and role in [:owner, :admin] and status == "active")
+    |> Ash.Query.sort(:inserted_at)
+    |> Ash.Query.limit(1)
+    |> Ash.read!(authorize?: false)
+    |> case do
+      [%{user_id: user_id, role: role}] ->
+        {user_id, role}
+
+      [] ->
+        person = Samen.Factory.person("Dana", "Whitfield", email: "dana.whitfield@example.com")
+        {Driftwood.OperatorSeeds.seed_member(org_id, "dana", person, :admin).id, :admin}
+    end
   end
 
   defp tenant_slug(spec) do

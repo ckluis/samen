@@ -136,6 +136,10 @@
 #   MUTLOCK  scripts/mutate.sh refuses to start while another mutate.sh runs in the same checkout (two hand-started `--shard`
 #          runs share the mutated files and one test database): exit 3 before anything is touched, naming the holder; a free
 #          lock, a lock held by ANOTHER checkout and a read-only --list are not refused; a dead holder leaves nothing to clear.
+#   SABGOON  scripts/sabotage.sh goes on after a patch that does not flip and names every failed patch at its end, in the lanes'
+#          summary and in the driver's digest; a tree that is not restored ends the run at once.
+#   MUTSTOP  scripts/mutate.sh passes only when every planned mutant has a verdict: SIGINT/SIGTERM, a work directory or an app that
+#          is gone, a test process ended by a signal and a shortened list each fail the run; the target is restored every time.
 #
 #   ESCAPE   the self-test can never write to the repository it is testing (it once did: a failed `cd "$R"` let the fixture's
 #          `git add -A && git commit && git update-ref refs/remotes/origin/main` run in the REAL repo). An unusable temp root
@@ -1365,6 +1369,27 @@ case_SABNEWTREE() {
   has "$T/sabnew3" '^PASS: N14 app: \.\.\. the tree \(status, diff, index\) is exactly as it was' "SABNEWTREE: a refusal puts the whole tree back"
   has "$T/sabnew3" '^PASS: N14 interrupt: \.\.\. SIGTERM puts the edit back, byte-exact' "SABNEWTREE: an interrupt puts the sabotage edit back byte-exact"
   hasnt "$T/sabnew3" '^FAIL: ' "SABNEWTREE: no assertion failed"
+}
+
+# SABGOON: sabotage.sh goes on after a patch that does not flip (the tree is as it was), and its failure names every such patch: in
+# the run, in the lanes' summary and in the digest of the driver. All of them stay red.
+case_SABGOON() {
+  bash "$ROOT/scripts/sabotage_tooling_test.sh" go-on > "$T/goon" 2>&1
+  eq "$?" 0 "SABGOON: scripts/sabotage_tooling_test.sh go-on passes"
+  has "$T/goon" '^PASS: G1: \.\.\. naming all three failed patches in one line' "SABGOON: every failed patch is named at the end"
+  has "$T/goon" '^PASS: G3: \.\.\. at once' "SABGOON: a tree that is not restored ends the run at once"
+  hasnt "$T/goon" '^FAIL: ' "SABGOON: no assertion failed"
+  # the driver: 45 failed patches, more than a digest has lines for
+  mkrepo sabgoon
+  { echo "$APPS"
+    printf '[step sab]\ncmd = bash %s\nmodes = pr\ninputs = core/\nest_s = 1\n' "$T/sabgoon.sh"; } > "$SAMEN_CI_MANIFEST"
+  { echo 'n=""; for i in $(seq 1 45); do echo "SABOTAGE HARNESS: FAILED — $i-p.patch: suite PASSED under sabotage"; n="$n $i-p.patch"; done'
+    echo 'echo "SABOTAGE HARNESS: PROCESSED 45 of 45 SELECTED"; echo "SABOTAGE HARNESS: FAILED PATCHES (45 of 45):$n"; exit 1'; } > "$T/sabgoon.sh"
+  drive "$T/goon.ci" pr -j 1
+  has "$T/goon.ci" '^FAIL sab' "SABGOON: the driver's step is red"
+  has "$T/goon.ci" '^  SABOTAGE HARNESS: FAILED PATCHES \(45 of 45\): 1-p\.patch .* 45-p\.patch$' "SABGOON: ... and its digest names all 45"
+  hasnt "$T/goon.ci" '^CI\(pr\): PASS' "SABGOON: ... the run does not pass"
+  has "$SAMEN_CI_HOME/last.json" '45-p\.patch"' "SABGOON: ... and the recorded digest names the last one too"
 }
 
 # LEDGER: a patch whose mutation is refused at build time by a named rule is KILLED by that refusal only when it is
@@ -3287,6 +3312,101 @@ time.sleep(120)' "$1/_ci/mutate.lock" "$1/held" &
   fi
 }
 
+# MUTSTOP: scripts/mutate.sh says ALL PASSED only when every planned mutant has a verdict it earned. The fixture is a throwaway
+# checkout with a copy of mutate.sh, a stub lint, a stub `elixir` (the engine: three sites, `apply` replaces one word) and a stub
+# test runner, so nothing is compiled and the real repo is never involved. `mutant N` below is the N-th run of the runner after
+# the baseline. A signal is sent through python, because a background job of a script ignores SIGINT.
+case_MUTSTOP() {
+  local M="$T/mutstop" W="$T/mutstop_tmp" pristine
+  fixture() {
+    rm -rf "$M" "$W" "$M.gone"; mkdir -p "$W" "$M/scripts/mutation" "$M/scripts/sabotages" "$M/bin" "$M/appa/lib" "$M/appa/test" \
+      || { echo "ci_test: MUTSTOP: cannot build the fixture" >&2; exit 1; }
+    cp "$ROOT/scripts/mutate.sh" "$M/scripts/mutate.sh"
+    printf '#!/usr/bin/env bash\nexit 0\n' > "$M/scripts/mutation_lint.sh"; chmod +x "$M/scripts/mutation_lint.sh"
+    : > "$M/scripts/mutation/mutate.exs"; : > "$M/scripts/mutation/ledger.tsv"; : > "$M/appa/mix.exs"; : > "$M/appa/test/a_test.exs"
+    printf 'one\ntwo\nthree\n\n' > "$M/appa/lib/a.ex"
+    printf 'appa/lib/a.ex\tappa\ttest/a_test.exs\n' > "$M/scripts/mutation/targets.tsv"
+    cat > "$M/bin/elixir" <<'STUB'
+#!/usr/bin/env bash
+case "$2" in
+  list) printf 'appa/lib/a.ex\t1\t1\tEQ\tone\tuno\taaa\nappa/lib/a.ex\t2\t1\tEQ\ttwo\tdue\tbbb\nappa/lib/a.ex\t3\t1\tEQ\tthree\ttre\tccc\n' ;;
+  apply) sed "s/^$6\$/$7/" "$3" > "$3.new" && mv "$3.new" "$3" ;;
+esac
+STUB
+    chmod +x "$M/bin/elixir"
+    pristine="$(shasum -a 256 < "$M/appa/lib/a.ex")"
+  }
+  # gate <out> <what mutant 2 does> [signal] — a mutant is killed by a named test unless the second argument says otherwise
+  gate() {
+    fixture
+    cat > "$M/runner" <<STUB
+[ "\$MUT_PHASE" = baseline ] && exit 0
+echo x >> "$M/ran"; n=\$(grep -c x "$M/ran")
+if [ "\$n" = 2 ]; then
+$2
+fi
+echo "  1) test the guard is pinned (Fixture.Test)"; exit 1
+STUB
+    python3 -I - "$M" "$1" "${3:-}" "$W" "$BASH" <<'PY'
+import os, signal, subprocess, sys, time
+m, out, sig, tmp, bash = sys.argv[1:6]
+env = {k: v for k, v in os.environ.items() if k not in ("SAMEN_CI_HOME", "SAMEN_MUTATE_LOCK_PID", "MUTATE_LOCK_FILE")}
+env.update(PATH=m + "/bin:" + env["PATH"], TMPDIR=tmp, SAMEN_MUTATION_RUNNER="bash %s/runner" % m)
+with open(out, "w") as f:
+    p = subprocess.Popen([bash, "scripts/mutate.sh"], cwd=m, env=env, stdout=f, stderr=f, stdin=subprocess.DEVNULL,
+                         preexec_fn=lambda: signal.signal(signal.SIGINT, signal.default_int_handler))
+    if sig:
+        for _ in range(300):
+            if os.path.exists(m + "/waiting"): break
+            time.sleep(0.1)
+        p.send_signal(getattr(signal, sig))
+    try: rc = p.wait(timeout=30)
+    except subprocess.TimeoutExpired: p.kill(); rc = "still running after 30 s"
+    f.write("rc=%s\n" % rc)
+PY
+  }
+  restored() { eq "$(shasum -a 256 < "$M/appa/lib/a.ex")" "$pristine" "MUTSTOP: $1: the target has its own bytes again"; }
+
+  gate "$T/ms.ok" ":"
+  has "$T/ms.ok" 'MUTATION GATE: ALL PASSED \(3 of 3 scored' "MUTSTOP: positive control — every mutant killed: the gate passes"
+  has "$T/ms.ok" '^rc=0$' "MUTSTOP: ... with exit 0"
+  gate "$T/ms.refused" 'echo "** (CompileError) lib/a.ex:2: undefined"; exit 1'
+  has "$T/ms.refused" 'MUTATION GATE: ALL PASSED \(2 of 2 scored' "MUTSTOP: positive control — a mutant the compiler refuses is accounted for, and the gate passes"
+  has "$T/ms.refused" 'build-refused +: 1 ' "MUTSTOP: ... and is reported as refused, not as killed"
+
+  local s code
+  for s in SIGTERM SIGINT; do
+    [[ $s == SIGTERM ]] && code=143 || code=130
+    gate "$T/ms.$s" "sleep 60 & echo \$! > '$M/sleeper'; : > '$M/waiting'; wait" "$s"
+    has "$T/ms.$s" "MUTATION GATE: FAILED — stopped by $s: 1 of 3 mutants had a verdict" "MUTSTOP: $s ends the run as failed, and says how far it came"
+    has "$T/ms.$s" "^rc=$code\$" "MUTSTOP: $s ends the run with exit $code"
+    hasnt "$T/ms.$s" 'ALL PASSED|BUILD-REFUSED' "MUTSTOP: a run stopped by $s never passes, and scores nothing it did not finish"
+    eq "$(grep -c x "$M/ran")" 2 "MUTSTOP: no mutant runs after $s"
+    if kill -0 "$(cat "$M/sleeper")" 2>/dev/null; then bad "MUTSTOP: $s left the test process of the mutant running"; kill "$(cat "$M/sleeper")"; else ok; fi
+    restored "$s"
+  done
+
+  gate "$T/ms.work" "rm -rf '$W'/samen_mutation.*; exit 1"
+  has "$T/ms.work" 'MUTATION GATE: FAILED — the work directory .* is gone' "MUTSTOP: a work directory that is gone fails the run"
+  has "$T/ms.work" '^rc=1$' "MUTSTOP: ... with exit 1"
+  hasnt "$T/ms.work" 'ALL PASSED|BUILD-REFUSED' "MUTSTOP: ... and no mutant is scored without it"
+  restored "a work directory that is gone"
+
+  gate "$T/ms.app" "mv '$M/appa' '$M.gone'; mkdir -p '$M/appa/lib'; cp '$M.gone/lib/a.ex' '$M/appa/lib/a.ex'; exit 1"
+  has "$T/ms.app" 'MUTATION GATE: FAILED — the app appa is gone' "MUTSTOP: an app that is gone fails the run, its mutants are not counted as refused by the compiler"
+  hasnt "$T/ms.app" 'ALL PASSED|BUILD-REFUSED' "MUTSTOP: ... and no mutant is scored without it"
+
+  gate "$T/ms.killed" 'kill -KILL $$'
+  has "$T/ms.killed" 'NO VERDICT .*signal 9' "MUTSTOP: a test process ended by a signal, with no failed test, is no verdict"
+  has "$T/ms.killed" 'MUTATION GATE: FAILED — 1 mutant\(s\) got no verdict' "MUTSTOP: ... and fails the run"
+  hasnt "$T/ms.killed" 'ALL PASSED|BUILD-REFUSED' "MUTSTOP: ... and is not counted as refused by the compiler"
+  has "$T/ms.killed" 'killed +: 2$' "MUTSTOP: ... after the other mutants were scored"
+
+  gate "$T/ms.short" ": > \$(echo '$W'/samen_mutation.*/mutants); echo '  1) test the guard is pinned (Fixture.Test)'; exit 1"
+  has "$T/ms.short" 'MUTATION GATE: FAILED — 2 of 3 planned mutants have a verdict that passes' "MUTSTOP: a run that scored fewer mutants than it planned fails"
+  hasnt "$T/ms.short" 'ALL PASSED' "MUTSTOP: ... and never passes"
+}
+
 # LAUNCHREC: a step is released only AFTER the driver has persisted that it runs. The step lives in its own session, so a
 # SIGKILLed driver leaves it running; the next invocation (a fresh `pr` or `resume`) can only refuse to overlap with it from
 # state.json's "running" map, which needs the step's pid — known only after the launch. The driver therefore holds the step
@@ -4300,7 +4420,7 @@ PY
   has "$T/cs.out" '^NOT ON MAIN sabotage_changed' "CACHESHARE: a cache name that no run on main saves is refused"
 }
 
-ALL=(C1 C1INT C1ORPH C2 C2DEF C2MISC C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C7B C7DB C8 SABNEW SABNEWREFUSE SABNEWKEPT SABNEWTREE LEDGER DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK RECHUNKMOD RECHUNKEMPTY COSTW TIMEOUT SELTMO MUTRATE SABRATE SPAWN MUTOVH GENDEPS GENDEPSKEY GENDEPSSTORE GENDEPSCORRUPT GENDEPSCORRUPT2 GENDEPSRACE ESCAPE MUTLINT MUTAPPS MUTLOCK LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL GROUPKILLRERUN KILLWAIT KILLWAITLOUD SEAMGUARD JAUTO WLCOST FLAGPARTS SUITESPLIT SLICETGT TIERREGION TIERSEL TIERTEST TIERDEFER MAINGATE MERGEDRANGE CACHESHARE)
+ALL=(C1 C1INT C1ORPH C2 C2DEF C2MISC C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C7B C7DB C8 SABNEW SABNEWREFUSE SABNEWKEPT SABNEWTREE LEDGER SABGOON DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK RECHUNKMOD RECHUNKEMPTY COSTW TIMEOUT SELTMO MUTRATE SABRATE SPAWN MUTOVH GENDEPS GENDEPSKEY GENDEPSSTORE GENDEPSCORRUPT GENDEPSCORRUPT2 GENDEPSRACE ESCAPE MUTLINT MUTAPPS MUTLOCK MUTSTOP LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL GROUPKILLRERUN KILLWAIT KILLWAITLOUD SEAMGUARD JAUTO WLCOST FLAGPARTS SUITESPLIT SLICETGT TIERREGION TIERSEL TIERTEST TIERDEFER MAINGATE MERGEDRANGE CACHESHARE)
 CASES=("$@")
 [[ ${#CASES[@]} -gt 0 ]] || CASES=("${ALL[@]}")
 for c in "${CASES[@]}"; do

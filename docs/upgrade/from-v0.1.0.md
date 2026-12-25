@@ -72,6 +72,8 @@ steps, in order:
 - **D53** Workflow runs get a history — The agent reserves the abbrev, edits the domain and the config, and writes and tests the migration in development; the person applies it to the production database before the new release starts.
 - **D54** Workflows run as steps, on a queue of their own — The agent edits the queue configuration and the tests; the person converts the stored workflows after the deploy and, for a way back, runs `--back` first.
 - **D55** Workflows that start or wait on a change of a record — The person chooses which resources send events; the agent writes the list into the config, compiles the app again and changes the calls of step 4.
+- **D57** Workflows in an app that has none — The agent runs the generator and tests the migration in development; the person decides whether the app gets workflows and applies the migration to the production database before the new release starts.
+- **D58** An escalation in a workflow is a wait and a notice — The agent reviews code that builds workflows; the person reads the list the dry run prints, converts, and tells the authors what changes.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -3162,10 +3164,67 @@ Find it: `rg -n 'EventCapture|event_resources|trigger_manual' lib config test`
 **Check.** Save a workflow for a resource of the list with a `wait` step of the mode `event`, start it on a record and change the record: the
 run's history has a move with the cause `event`.
 
+### D57. Workflows in an app that has none
+
+**Operator part.** The agent runs the generator and tests the migration in development; the person decides whether the app gets workflows and applies the migration to the production database before the new release starts.
+
+**When this applies.** Your app has the web layer and does not mount Automation, and you want workflows. Without this step nothing
+changes. An app that mounts Automation has them: its steps are D50 to D55.
+
+1. Commit your work, then run `mix samen.gen.scope --workflows` in the app. It writes the domain `<App>.Automation`, its config, one
+   migration, one line in the router and `test/workflows_test.exs`. It reserves five prefixes with the allocator.
+2. When the command names something it does not find, it has written nothing. An app of v0.1.0 needs the labels `@current_org_labels` in its
+   router and Identity in one of its domains; the message says which is missing.
+3. Read the config it wrote. `event_resources` holds `<App>.Vertical.Record` when the app has that resource. What a resource costs there, and how to
+   choose, is in D55.
+4. Run `mix ecto.migrate`, then `mix samen.catalog.dump --output schema.dict.json`, and commit the dictionary with the rest.
+5. An `application.ex` that does not call `Samen.Jobs.install_defaults/1` needs the queues of D54 and the scans of the new resources by hand.
+
+To take them out again before anybody made a workflow, roll the migration back and remove what step 1 wrote. The rollback deletes the
+workflows and the history of their runs.
+
+Find it: `rg -n 'Samen.Scopes.Automation|samen_automation_routes' lib`
+
+**Check.** `mix test test/workflows_test.exs` passes: a workflow runs to its decision, and the decision takes it to its end. An admin who
+is signed in finds "Automation" in the navigation.
+
+### D58. An escalation in a workflow is a wait and a notice
+
+**Operator part.** The agent reviews code that builds workflows; the person reads the list the dry run prints, converts, and tells the authors what changes.
+
+**When this applies.** Your app mounts Automation and a workflow has an `escalate` action. Do D54 first. There is no migration. Escalations of support
+deadlines, dunning and chat are not touched.
+
+1. The person, on the running deployment:
+
+       mix samen.automation.convert            # changes nothing
+
+   A line that begins with `escalation` names a workflow with one, by id, and says what happens to it. Most become the other actions, a wait and a
+   notice. Until step 2 they work as before.
+2. The person, after telling the authors: `mix samen.automation.convert --apply`. It is the command of step D54; run it again if you ran it before. On a
+   release without Mix, call `Samen.Automation.Convert.dry_run()` and `Samen.Automation.Convert.convert()`.
+
+   What changes for the authors: while a run waits for a record, another start for the same record is skipped, with the other actions of
+   the workflow. Before, it ran those actions again and moved the deadline. A workflow that must act at every change is split in two: one that acts, and one that waits
+   and tells. A run without a record, such as one of a schedule, waits and tells for each start.
+3. A workflow whose line says that its escalation stays goes on to other steps beside it. An admin opens it in the editor and replaces the action by a step that
+   waits and one that notifies.
+4. Cases that are open are finished by the scan of the escalations, so leave it running. A record with an open case can be told of twice, once by the case and
+   once by a new run.
+5. Code of yours that saves a list of `actions` with `escalate` needs no change. Code that saves `steps` gets a refusal for it; write a `wait` step and a `notify`
+   action. A test that looks for the text "Automation … fired for …" of a notification reads the workflow's name and the step's title now.
+
+A way back to the release before is that of D54: it still finds the escalation in the list of actions. Runs that wait at that moment are parked and tell nobody
+until this release is back.
+
+Find it: `rg -n '"escalate"|:escalate|fired for' lib test priv`
+
+**Check.** `mix samen.automation.convert` prints no line that begins with `escalation`, and the page of a run that waits shows its time.
+
 ### D70. The framework describes more of its tables
 
 **When this applies.** Your app has a `schema.dict.json` and mounts Primitives, Tags, Views, Locations, Calendar, Analytics, Billing, Support,
-Marketing, SalesOps, CMS, Docs or Work, or has a versioned resource. Those tables, their fields and relationships now carry descriptions, synonyms and units. No column, migration or behaviour changes; only committed files do.
+Marketing, SalesOps, CMS, Docs, Work or Automation, or has a versioned resource. Those tables, their fields and relationships now carry descriptions, synonyms and units. No column, migration or behaviour changes; only committed files do.
 
 1. Write the dictionary again: `mix samen.catalog.dump --output schema.dict.json`. Until then the gate answers `schema.dict.json is stale`.
 2. If you have a `catalog_meaning.baseline`, run `mix samen.verify.catalog_meaning --shrink`. It takes out the entries that are described
@@ -3177,7 +3236,7 @@ Marketing, SalesOps, CMS, Docs or Work, or has a versioned resource. Those table
    makes it once, because the `ci.sh` of a new app compares it:
    `mix samen.verify.openapi --router <App>Web.Api.Router --version v1 --update`. Commit the files.
 
-Find it: `rg -n 'Samen.Scopes.(Primitives|Tags|Views|Locations|Calendar|Analytics|Billing|Support|Marketing|SalesOps|Cms|Docs|Work)|versioned:' lib`
+Find it: `rg -n 'Samen.Scopes.(Primitives|Tags|Views|Locations|Calendar|Analytics|Billing|Support|Marketing|SalesOps|Cms|Docs|Work|Automation)|versioned:' lib`
 
 **Check.** `mix samen.verify.catalog_meaning` ends with `OK`, and the dictionary check of `ci.sh` passes.
 
@@ -3511,7 +3570,9 @@ D54 (workflows run as steps) comes from the build, not from the upgrade test: `s
 
 D55 (events) comes from the build, not from the upgrade test: `samen_core/test/automation/event_waits_test.exs`, `samen_core/test/suite/former_names_test.exs` for a wait stored under a former name, and the builder tests in `samen_web`. The cost in step 1 was measured once, on a development machine, with 10,000 waiting runs and 100 workflows in one organisation.
 
-D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries became shorter by 402, 490 and 490. The rehearsal compiles both apps with it.
+D58 (escalations) comes from the build, not from the upgrade test: `samen_core/test/automation/escalation_steps_test.exs` stores a workflow as the release before did, converts it, runs it and reads it with that release's own reader.
+
+D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries became shorter by 402, 536 and 490. The rehearsal compiles both apps with it.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

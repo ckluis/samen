@@ -272,13 +272,12 @@ defmodule Samen.Web.Automation.Reads do
   def eligible_attributes(_), do: []
 
   @doc """
-  The bounded set of known action `kind` strings — delegates to
-  `Samen.Automation.Action.kinds/0` (T39's `notify` + T40's remaining seven, read
-  LIVE from the registry; the builder never hardcodes a kind list, per the handoff's
-  non-goal "does not add to the registry itself").
+  The action `kind` strings an author can choose — delegates to
+  `Samen.Automation.Action.offered_kinds/0`, read LIVE from the registry; the editor never
+  hardcodes a kind list.
   """
   @spec action_kinds() :: [String.t()]
-  def action_kinds, do: Action.kinds()
+  def action_kinds, do: Action.offered_kinds()
 
   @doc """
   What the lists of the editor offer that does not depend on the kind of record: the action kinds, the resources that send events, whether

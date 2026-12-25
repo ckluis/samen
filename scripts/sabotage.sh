@@ -83,9 +83,13 @@
 #   SABOTAGE HARNESS: ALL PASSED (212 sabotages flipped their named tests; byte-exact restores)
 #
 # ── PROCESSED-vs-SELECTED ACCOUNTING (the harness must not over-report itself) ─
-# This harness is FAIL-FAST: the first patch that will not apply, will not flip or
-# leaves residue ends the run. Until this accounting existed, the summary named ONLY
-# the patch that died — so an abort three patches into a 34-patch selection printed
+# A patch that does not do what it claims (its suite passes, its named test does not flip,
+# its build is refused without an entry) FAILS the run and does not end it: the tree is
+# as it was, the patches after it are replayed too, and the end of the run names every one:
+#   SABOTAGE HARNESS: FAILED PATCHES (<k> of <m>): <patch> <patch> …
+# A patch that will not apply, or that leaves residue, ends the run at once: nothing may
+# run on a tree that is not as it was. Without the accounting below, such an abort three
+# patches into a 34-patch selection printed
 # output INDISTINGUISHABLE from full coverage of that selection. Two real runs were
 # read that way: a `--touching` run that SELECTED 34 and EXERCISED 3 (aborted at
 # `243-…`), and a full run that SELECTED 324 and EXERCISED 34 (aborted at `121-…`).
@@ -97,9 +101,9 @@
 #
 # Therefore EVERY exit path — success and abort — prints
 #   SABOTAGE HARNESS: PROCESSED <n> of <m> SELECTED
-# and an abort additionally NAMES the patches that were never exercised. `n == m` is
-# the only shape that certifies the selection; `n < m` is an abort and says so in
-# words. A reader (or a script grepping that line) can no longer mistake an early
+# and an abort additionally NAMES the patches that were never exercised. A failed patch is
+# processed, not passed: `n == m` WITH the ALL PASSED line is the only shape that
+# certifies the selection; `n < m` is an abort and says so in words. A reader (or a script grepping that line) can no longer mistake an early
 # abort for coverage.
 #
 # Wiring: a permanent OPT-IN root ci.sh step, gated by SAMEN_SABOTAGE=1 (the
@@ -111,9 +115,9 @@
 # Later gates: add the new sabotage as a .patch here (headers + git diff),
 # re-run this harness, and spend gate judgment ONLY on new vacuity hunting.
 #
-# Needs: local Postgres (the targeted suites are DB-backed). Exits non-zero on
-# the first sabotage that fails to flip, fails to name its tests, or leaves
-# residue — and on an unknown flag or an empty selection.
+# Needs: local Postgres (the targeted suites are DB-backed). Exits non-zero when any
+# sabotage fails to flip, fails to name its tests, or leaves residue — and on an
+# unknown flag or an empty selection.
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -128,6 +132,7 @@ APPLIED_PATCH=""
 SEL_COUNT=-1
 PROCESSED=0
 KILLED_BY_REFUSAL=0
+FAILED_PATCHES=()
 SELECTED_NAMES=""
 
 cleanup() {
@@ -139,6 +144,7 @@ cleanup() {
   rm -rf "$WORK"
 }
 trap cleanup EXIT
+trap 'exit 130' INT   # a failed patch does not end the run; an interrupted one does
 
 # coverage_report <ABORT|OK> — say, on EVERY exit path, how much of the SELECTED
 # set this run actually EXERCISED. An abort names what it never reached: silence
@@ -149,12 +155,15 @@ coverage_report() {
   local missed=$((SEL_COUNT - PROCESSED))
   echo "SABOTAGE HARNESS: PROCESSED $PROCESSED of $SEL_COUNT SELECTED"
   [[ "$mode" == "ABORT" ]] || return 0
+  if [[ ${#FAILED_PATCHES[@]} -gt 0 ]]; then
+    echo "SABOTAGE HARNESS: FAILED PATCHES (${#FAILED_PATCHES[@]} of $SEL_COUNT): ${FAILED_PATCHES[*]}"
+  fi
   if [[ $missed -le 0 ]]; then
-    echo "  (every selected patch had been exercised before this failure)"
+    echo "  (every selected patch was exercised; $((PROCESSED - ${#FAILED_PATCHES[@]})) of them passed)"
     return 0
   fi
   echo "  !! NOT COVERAGE: $missed of the $SEL_COUNT selected patches were NEVER EXERCISED."
-  echo "     This run certifies ONLY the $PROCESSED patch(es) that passed above the failure."
+  echo "     This run certifies ONLY the $((PROCESSED - ${#FAILED_PATCHES[@]})) patch(es) that passed above the failure."
   echo "     The failing patch's NUMBER is not progress: the run order is the glob's"
   echo "     LEXICOGRAPHIC order ('240-' sorts before '44-'), not numeric."
   echo "  NOT EXERCISED (the first is the patch that FAILED; the rest never ran):"
@@ -550,6 +559,69 @@ named_cases() { # app, test files
   echo "$2$lines"
 }
 
+# ── the judgement of one replayed patch ──────────────────────────────────────
+# patch_failed <reason> — the patch does not do what it claims. The tree is as it was (checked before the judgement), so the run
+# goes on: one failure must not hide the others. It can no longer pass (see the end of the file).
+patch_failed() {
+  echo "SABOTAGE HARNESS: FAILED — $1"
+  FAILED_PATCHES+=("$name")
+}
+
+# judge_patch — reads $name, $status, $out and $WORK/must_fail of the replay loop
+judge_patch() {
+  local required must
+  required="$(ledger_substring "$name")"
+  if [[ -n "$required" ]]; then
+    # LISTED in BUILD_REFUSED.tsv. "Build refused" = the suite failed without ever running a test: no test-failure
+    # header and no ExUnit `Finished in` line (a compile error, or a transformer's DslError).
+    if [[ $status -eq 0 ]] || grep -qE '^[[:space:]]*[0-9]+\) (test|property) |^Finished in ' "$out"; then
+      tail -20 "$out"
+      patch_failed "$name: STALE BUILD_REFUSED.tsv entry — the build SUCCEEDED under the sabotage (the rule no longer refuses this mutation); the tests are not the proof for a listed patch. Fix the rule, or re-anchor the patch and drop the entry"
+      return
+    fi
+    # the compiler may colour its output: match on the plain text
+    sed $'s/\x1b\\[[0-9;]*m//g' "$out" > "$WORK/refusal_plain"
+    if grep -qF -- "$required" "$WORK/refusal_plain"; then
+      echo "    KILLED (build refused: $required)"
+      KILLED_BY_REFUSAL=$((KILLED_BY_REFUSAL + 1))
+    else
+      tail -30 "$out"
+      patch_failed "$name: WRONG REFUSAL — the build was refused but the output does not contain the required substring from BUILD_REFUSED.tsv: $required"
+    fi
+    return
+  fi
+
+  if [[ $status -eq 0 ]]; then
+    tail -20 "$out"
+    patch_failed "$name: suite PASSED under sabotage — the guarantee did not flip (vacuous gate)"
+    return
+  fi
+
+  # 4. The NAMED tests are among the failures (not just any breakage).
+  #
+  # `property` as well as `test`: ExUnit prints a failing StreamData property as
+  # `  1) property <name> (<Module>)`, not `  1) test ...`, so a MUST_FAIL naming a
+  # property matched NOTHING and the patch was rejected as "named test did not flip"
+  # while the property had in fact flipped (sabotage 369, the first to name one).
+  # Purely additive: this only ever captures MORE failure headers, so every existing
+  # patch's `grep -qF` match is unaffected.
+  grep -E '^[[:space:]]*[0-9]+\) (test|property) ' "$out" > "$WORK/failed_tests" || {
+    tail -30 "$out"
+    patch_failed "$name: suite failed but no test-failure headers found (compile error?)"
+    return
+  }
+
+  while IFS= read -r must; do
+    if grep -qF "$must" "$WORK/failed_tests"; then
+      echo "    flip confirmed: $must"
+    else
+      cat "$WORK/failed_tests"
+      patch_failed "$name: named test did not flip: $must"
+      return
+    fi
+  done < "$WORK/must_fail"
+}
+
 # ── replay the selected patches ──────────────────────────────────────────────
 idx=0
 
@@ -583,77 +655,29 @@ for patch in "${selected[@]}"; do
   (cd "$REPO_ROOT/$app" && mix test $(named_cases "$app" "$test_files")) > "$out" 2>&1
   status=$?
 
-  # 5a. Revert before judging, so a failed assertion never strands a dirty tree.
+  # 5a. Revert before judging, so a failed assertion never strands a dirty tree. A tree that cannot be restored ends the run.
   (cd "$REPO_ROOT" && git apply -R "$patch") || fail "$name: revert failed — TREE MAY BE DIRTY"
   APPLIED_PATCH=""
 
-  required="$(ledger_substring "$name")"
-  killed_by_refusal=0
-  if [[ -n "$required" ]]; then
-    # LISTED in BUILD_REFUSED.tsv. "Build refused" = the suite failed without ever running a test: no test-failure
-    # header and no ExUnit `Finished in` line (a compile error, or a transformer's DslError).
-    if [[ $status -eq 0 ]] || grep -qE '^[[:space:]]*[0-9]+\) (test|property) |^Finished in ' "$out"; then
-      tail -20 "$out"
-      fail "$name: STALE BUILD_REFUSED.tsv entry — the build SUCCEEDED under the sabotage (the rule no longer refuses this mutation); the tests are not the proof for a listed patch. Fix the rule, or re-anchor the patch and drop the entry"
-    fi
-    # the compiler may colour its output: match on the plain text
-    sed $'s/\x1b\\[[0-9;]*m//g' "$out" > "$WORK/refusal_plain"
-    if grep -qF -- "$required" "$WORK/refusal_plain"; then
-      echo "    KILLED (build refused: $required)"
-      killed_by_refusal=1
-      KILLED_BY_REFUSAL=$((KILLED_BY_REFUSAL + 1))
-    else
-      tail -30 "$out"
-      fail "$name: WRONG REFUSAL — the build was refused but the output does not contain the required substring from BUILD_REFUSED.tsv: $required"
-    fi
-  fi
-
-  if [[ $killed_by_refusal -eq 0 ]]; then
-    if [[ $status -eq 0 ]]; then
-      tail -20 "$out"
-      fail "$name: suite PASSED under sabotage — the guarantee did not flip (vacuous gate)"
-    fi
-
-    # 4. The NAMED tests are among the failures (not just any breakage).
-    #
-    # `property` as well as `test`: ExUnit prints a failing StreamData property as
-    # `  1) property <name> (<Module>)`, not `  1) test ...`, so a MUST_FAIL naming a
-    # property matched NOTHING and the patch was rejected as "named test did not flip"
-    # while the property had in fact flipped (sabotage 369, the first to name one).
-    # Purely additive: this only ever captures MORE failure headers, so every existing
-    # patch's `grep -qF` match is unaffected.
-    grep -E '^[[:space:]]*[0-9]+\) (test|property) ' "$out" > "$WORK/failed_tests" || {
-      tail -30 "$out"
-      fail "$name: suite failed but no test-failure headers found (compile error?)"
-    }
-
-    while IFS= read -r must; do
-      if grep -qF "$must" "$WORK/failed_tests"; then
-        echo "    flip confirmed: $must"
-      else
-        cat "$WORK/failed_tests"
-        fail "$name: named test did not flip: $must"
-      fi
-    done < "$WORK/must_fail"
-
-  fi
-
-  # 5b. Byte-exact restore — zero residue.
+  # 5b. Byte-exact restore — zero residue. Before judging too: a patch that fails below does not end the run, and the
+  # next one may only start on a tree that is as it was.
   sha_files "$WORK/touched" "$WORK/sha_after"
   diff -q "$WORK/sha_before" "$WORK/sha_after" > /dev/null ||
     fail "$name: SHA mismatch after revert — residue left behind"
   echo "    restore: byte-exact (sha-256 verified)"
-  echo "    elapsed: $((SECONDS - patch_t0))s"
 
-  # ONLY here — after the flip was confirmed AND the restore verified — does a patch
-  # count as EXERCISED. Anything that exits earlier leaves it in the not-exercised tail.
+  judge_patch
+
+  # A patch counts as PROCESSED when it was replayed, restored and judged, whatever the judgement: the failed ones are counted
+  # beside it (FAILED_PATCHES). Anything that exits earlier leaves it in the not-exercised tail.
+  echo "    elapsed: $((SECONDS - patch_t0))s"
   PROCESSED=$((PROCESSED + 1))
 done
 
 [[ $PROCESSED -gt 0 ]] || fail "no patches replayed"
-# Defensive invariant: ALL PASSED may never print over a short run. fail() exits, so
-# this cannot trip today — it exists so that a future `continue` in the loop above
-# cannot quietly turn a partial replay into a green summary.
+# Every selected patch was replayed; now the ones that failed fail the run.
+[[ ${#FAILED_PATCHES[@]} -eq 0 ]] || fail "${#FAILED_PATCHES[@]} of $PROCESSED patches do not do what they claim (each is named above with its reason)"
+# Defensive invariant: ALL PASSED may never print over a short run.
 [[ $PROCESSED -eq $sel_count ]] ||
   fail "accounting mismatch: exercised $PROCESSED of $sel_count selected patches without an earlier failure"
 
