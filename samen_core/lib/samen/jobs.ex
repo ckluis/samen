@@ -21,6 +21,7 @@ defmodule Samen.Jobs do
       reveal             |         5          | reveal-grant auto-revoke (T1.6 D6)
       automation         |         3          | E1 workflow dispatch/run (ADR-039 §4.1)
       automation_steps   |         3          | the steps of workflow runs (ADR-061 §5)
+      automation_emails  |         3          | the runs that send emails (ADR-061 §9)
       automation_timers  |         2          | E4/E5/outreach timer fan-out (ADR-039 §6.3/§7.3)
       campaigns          |         2          | marketing campaigns, one job per batch (ADR-014 §7)
 
@@ -162,6 +163,8 @@ defmodule Samen.Jobs do
       # ADR-061 §5: the steps of the runs (`Samen.Automation.StepWorker`). Its own queue, so the release before this one,
       # which does not know it, never takes a job whose steps it would not understand.
       automation_steps: 3,
+      # ADR-061 §9: the steps and the emails of the runs that send emails, for the same reason.
+      automation_emails: 3,
       automation_timers: 2,
       # ADR-014 §7: a campaign's job runs for minutes at the configured rate, so it does not share a queue with the webhooks.
       campaigns: 2

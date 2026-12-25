@@ -56,6 +56,9 @@ defmodule Samen.Automation.Definition do
   and onto every Run row, and a rotated secret must take effect on the next attempt.
   `Samen.Automation.Engine` keeps reading it from the live row into the fire-time `Context`.
 
+  Steps the release before does not know are pinned under another name than `steps` (`Samen.Automation.Steps.pinned/1`): after a way back
+  that release finds no step to run or to end, so the run stays as it is.
+
   A `webhook` action is pinned with the host (`url_host`) and the SHA-256 (`url_digest`) of its address. The run sends to the
   address with that digest while the workflow still has it (`webhook_addresses/1`); when it does not, the action fails,
   `:webhook_address_gone`, and nothing is sent. A definition an earlier release pinned is followed as it is.
@@ -121,7 +124,7 @@ defmodule Samen.Automation.Definition do
         {:error, _reason} -> nil
       end
 
-    wf |> flat() |> Map.delete("actions") |> Map.merge(%{"v" => 2, "steps" => named(steps), "event" => normalize(field(wf, :event, nil))})
+    wf |> flat() |> Map.delete("actions") |> Map.merge(%{"v" => 2, "event" => normalize(field(wf, :event, nil))}) |> Map.merge(steps |> named() |> Steps.pinned())
   end
 
   defp named(steps) when is_list(steps), do: Enum.map(steps, &named/1)

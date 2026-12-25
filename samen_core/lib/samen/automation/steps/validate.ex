@@ -8,12 +8,14 @@ defmodule Samen.Automation.Steps.Validate do
     * a step without a valid key of its own, of an unknown kind, or with a configuration its kind does not have;
     * outcomes other than the ones the kind has, and an outcome that leads to a step that does not exist;
     * a step no path reaches, and a loop on which nothing waits: such a run would never end;
-    * more than 25 steps, 10 actions in a step or 6 choices, and a wait of more than 365 days;
+    * more than 75 steps, 10 actions in a step or 6 choices, and a wait of more than 365 days;
     * an action its own `c:Samen.Automation.Action.validate/2` refuses (`Samen.Automation.SavedCheck`);
     * an `escalate` action: in steps an escalation is a wait and a notice (`Samen.Automation.Steps.Unfold`);
     * a condition, a wait or an interpolation on a field that is not condition-eligible
       (`Samen.Automation.NonPiiPredicates`), wherever in the steps it stands, and a wait for a field that holds no date;
     * a wait for an event the resource does not send (`Samen.Automation.EventSources`);
+    * an email, or a wait for a reply, in a workflow that is not about the contacts of an Outreach mount, and a wait for a reply in an app
+      that reads none (`Samen.Automation.Emails`);
     * a choice for two persons in an app without approvals (`Samen.Approvals`).
 
   A save also refuses a step for a named person who is not an active member of the workflow's organisation
@@ -27,18 +29,20 @@ defmodule Samen.Automation.Steps.Validate do
   use Ash.Resource.Validation
 
   alias Samen.Identity.ActiveMember
-  alias Samen.Automation.{Condition, NonPiiPredicates, SavedCheck, Steps}
+  alias Samen.Automation.{Condition, Emails, NonPiiPredicates, SavedCheck, Steps}
 
-  @max_steps 25
+  @max_steps 75
   @max_actions 10
   @max_choices 6
+  @max_subject 200
+  @max_text 20_000
   @max_minutes 365 * 24 * 60
 
   @key ~r/\A[a-z][a-z0-9_]{0,39}\z/
 
-  @fixed_outcomes %{"actions" => ["failed", "ok"], "condition" => ["false", "true"]}
+  @fixed_outcomes %{"actions" => ["failed", "ok"], "condition" => ["false", "true"], "email" => ["refused", "replied", "sent", "unknown"]}
   # The record is there when a run begins, so its creation is no event to wait for.
-  @events ["updated", "destroyed"]
+  @events ["updated", "destroyed", "replied"]
   @roles ["member", "admin", "owner"]
 
   @type problem :: %{step: pos_integer() | nil, reason: atom()}
@@ -170,7 +174,19 @@ defmodule Samen.Automation.Steps.Validate do
     end
   end
 
+  defp config_problem("email", %{"subject" => subject, "text" => text} = config) when map_size(config) == 2 do
+    cond do
+      not written?(subject) or subject =~ ~r/[\r\n]/ -> :invalid_subject
+      not written?(text) -> :invalid_text
+      String.length(subject) > @max_subject -> :subject_too_long
+      String.length(text) > @max_text -> :text_too_long
+      true -> nil
+    end
+  end
+
   defp config_problem(_kind, _config), do: :invalid_config
+
+  defp written?(text), do: is_binary(text) and String.valid?(text) and String.trim(text) != ""
 
   defp one_person?(%{"role" => role} = who) when map_size(who) == 1, do: role in @roles
   defp one_person?(%{"user_id" => id} = who) when map_size(who) == 1, do: is_binary(id) and match?({:ok, _}, Ecto.UUID.cast(id))
@@ -262,12 +278,16 @@ defmodule Samen.Automation.Steps.Validate do
         Steps.Unfold.escalates?(step) -> :escalation_in_steps
         NonPiiPredicates.check_steps([step], resource_key) != :ok -> :field_not_eligible
         step["config"]["mode"] == "until" and not date?(step["config"]["attribute"], resource_key) -> :field_not_a_date
+        needs_mount?(step) and Emails.mount_of(resource_key) == nil -> :not_a_contact
+        step["config"]["event"] == "replied" -> if(not Emails.replies?(), do: :replies_not_read)
         step["config"]["mode"] == "event" and not sends?(resource_key, step["config"]["event"]) -> :resource_sends_no_events
         Enum.any?(step["outcomes"], & &1["second_person"]) and not Samen.Approvals.configured?() -> :approvals_not_configured
         true -> nil
       end
     end)
   end
+
+  defp needs_mount?(%{"kind" => kind, "config" => config}), do: kind == "email" or config["event"] == "replied"
 
   defp sends?(resource_key, event) do
     case Samen.Suite.Names.resolve(resource_key) do
