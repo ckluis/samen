@@ -107,8 +107,11 @@ defmodule Samen.Web.Settings.Privacy do
   end
 
   defp name_of(mount, scope, id) do
-    with %{name: name} <- People.find(id, scope.actor.org_id, scope.actor, repo: mount.repo, domains: [mount.domain]), do: name
+    with %{name: name} <- People.find(id, scope.actor.org_id, scope.actor, repo: mount.repo, domains: [people_domain(mount)]), do: name
   end
+
+  # the domain the people of the app are in, which is the framework's when the app uses its Identity
+  defp people_domain(mount), do: Ash.Resource.Info.domain(Mount.resource(mount, User))
 
   defp seq(cursor) do
     case Integer.parse(cursor || "") do

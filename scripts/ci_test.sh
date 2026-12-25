@@ -2710,7 +2710,7 @@ case_MUTRATE() {
   [[ "$RC" -eq 1 ]] || sed 's/^/      | /' "$T/mr9b" | tail -25
   has "$T/mr9b" 'rates: samen_core/lib/samen/vault_renamed.ex is not a row of the targets file' "MUTRATE: ... naming the row"
   # the committed table itself is lint-clean and its slow row is the measured one
-  has "$ROOT/scripts/mutation/rates.tsv" '^samen_core/lib/samen/vault.ex	76	PR #246' "MUTRATE: the committed table carries the vault.ex measurement"
+  has "$ROOT/scripts/mutation/rates.tsv" '^samen_core/lib/samen/vault.ex	96	nightly run 83, ' "MUTRATE: the committed table carries the vault.ex measurement"
   has "$ROOT/scripts/mutate.sh" 'seconds per mutant: ' "MUTRATE: mutate.sh prints the per-target timing line"
 }
 

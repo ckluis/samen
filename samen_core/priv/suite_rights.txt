@@ -13,7 +13,8 @@
 
 == Agent
   any: archived read reveal_agent
-  member: archive create destroy destroy_permanently restore update
+  member: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == ApiKey
@@ -23,12 +24,12 @@
 
 == Approval
   any: read
-  admin: approve reject
-  nobody: cancel open
+  nobody: approve cancel open reject
 
 == Attachment
   any: archived read
-  member: archive create destroy destroy_permanently restore update
+  member: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == AuthToken
@@ -36,8 +37,8 @@
 
 == Block
   any: archived read
-  admin: archive create destroy destroy_permanently restore update
-  nobody: cascade_page_archived cascade_page_restored
+  admin: archive create destroy restore update
+  nobody: cascade_page_archived cascade_page_restored destroy_permanently
   archived_at by: the framework
 
 == Block.Version
@@ -46,7 +47,8 @@
 
 == Campaign
   any: archived read
-  admin: archive cancel continue create destroy destroy_permanently pause restore start_sending update
+  admin: archive cancel continue create destroy pause restore start_sending update
+  nobody: destroy_permanently
   archived_at by: the framework
   status by: start_sending pause continue cancel
   sent_at by: the framework
@@ -64,8 +66,8 @@
 
 == ChatMessage
   any: archived read reveal_message
-  member: archive create destroy destroy_permanently restore update
-  nobody: cascade_thread_archived cascade_thread_restored
+  member: archive create destroy restore update
+  nobody: cascade_thread_archived cascade_thread_restored destroy_permanently
   archived_at by: the framework
 
 == ChatParticipant
@@ -76,12 +78,14 @@
 
 == ChatThread
   any: archived read
-  member: archive create destroy destroy_permanently restore update
+  member: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == Company
   any: archived read
-  member: archive create destroy destroy_permanently restore update
+  member: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == Connection
@@ -90,12 +94,12 @@
 
 == ConsentEvent
   any: read
-  admin: append
+  nobody: append
 
 == Conversation
   any: archived read
-  member: archive create destroy destroy_permanently restore update
-  nobody: cascade_ticket_archived cascade_ticket_restored
+  member: archive create destroy restore update
+  nobody: cascade_ticket_archived cascade_ticket_restored destroy_permanently
   archived_at by: the framework
 
 == Credential
@@ -114,7 +118,8 @@
 
 == Doc
   any: archived read
-  member: archive create destroy destroy_permanently restore update
+  member: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == EmailEvent
@@ -129,7 +134,7 @@
 
 == Entitlement
   any: read
-  admin: create destroy update
+  nobody: create destroy update
 
 == Escalation
   any: read
@@ -137,18 +142,20 @@
 
 == Event
   any: archived read
-  member: archive create destroy destroy_permanently restore update
+  member: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == FeatureFlag
   any: archived read
-  admin: archive create destroy destroy_permanently restore update
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == File
   any: archived read
-  member: archive create destroy destroy_permanently restore update
-  nobody: promote
+  member: archive create destroy restore update
+  nobody: destroy_permanently promote
   archived_at by: the framework
 
 == Invitation
@@ -158,11 +165,12 @@
 
 == Invoice
   any: read
-  admin: create destroy update
+  nobody: create destroy update
 
 == Lead
   any: archived read
-  member: archive convert create destroy destroy_permanently restore update
+  member: archive convert create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
   converted_at by: convert
   converted_person_id by: convert
@@ -170,7 +178,8 @@
 
 == Location
   any: archived read
-  member: archive create destroy destroy_permanently restore update
+  member: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == LoginFailure
@@ -178,7 +187,8 @@
 
 == Macro
   any: archived read
-  admin: archive create destroy destroy_permanently restore update
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == MailMessage
@@ -187,7 +197,8 @@
 
 == Media
   any: archived read
-  admin: archive create destroy destroy_permanently restore update
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == Membership
@@ -196,17 +207,20 @@
 
 == Message
   any: archived read reveal_message
-  member: archive create destroy destroy_permanently restore update
+  member: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == Navigation
   any: archived read
-  admin: archive create destroy destroy_permanently restore update
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == Note
   any: archived read
-  member: archive create destroy destroy_permanently restore update
+  member: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == Notification
@@ -219,7 +233,8 @@
 
 == Opportunity
   any: archived read
-  member: archive create destroy destroy_permanently restore update
+  member: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == Org
@@ -230,8 +245,9 @@
 
 == Page
   any: archived read
-  member: archive create destroy destroy_permanently restore update
+  member: archive create destroy restore update
   admin: mark_archived publish unpublish
+  nobody: destroy_permanently
   archived_at by: the framework
   status by: publish unpublish mark_archived
   published_at by: publish unpublish
@@ -242,27 +258,31 @@
 
 == Payment
   any: read
-  admin: create destroy update
+  nobody: create destroy update
 
 == Person
   any: archived read reveal_person
-  member: archive create destroy destroy_permanently restore update
+  member: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == Pipeline
   any: archived read
-  admin: archive create destroy destroy_permanently restore update
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == Plan
   any: archived read
-  admin: archive create destroy destroy_permanently restore update
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == Post
   any: archived read read_public
-  member: archive create destroy destroy_permanently restore update
+  member: archive create destroy restore update
   admin: mark_archived publish unpublish
+  nobody: destroy_permanently
   archived_at by: the framework
   status by: publish unpublish mark_archived
   published_at by: publish unpublish
@@ -273,7 +293,8 @@
 
 == Price
   any: archived read
-  admin: archive create destroy destroy_permanently restore update
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == ProductEvent
@@ -282,7 +303,8 @@
 
 == Project
   any: archived read
-  member: archive create destroy destroy_permanently restore update
+  member: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == Reminder
@@ -341,8 +363,7 @@
 
 == Samen.Scopes.Approvals.Approval
   any: read
-  admin: approve reject
-  nobody: cancel open
+  nobody: approve cancel open reject
 
 == Samen.Scopes.Identity.ApiKey
   any: read
@@ -390,13 +411,14 @@
 
 == Samen.Scopes.Primitives.FeatureFlag
   any: archived read
-  admin: archive create destroy destroy_permanently restore update
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == Samen.Scopes.Primitives.File
   any: archived read
-  member: archive create destroy destroy_permanently restore update
-  nobody: promote
+  member: archive create destroy restore update
+  nobody: destroy_permanently promote
   archived_at by: the framework
 
 == Samen.Scopes.Primitives.Notification
@@ -413,7 +435,8 @@
 
 == Samen.Scopes.Primitives.Webhook
   any: archived read reveal_webhook
-  admin: archive create destroy destroy_permanently restore update
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == SavedView
@@ -426,7 +449,8 @@
 
 == Segment
   any: archived read
-  admin: archive create destroy destroy_permanently restore update
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == Send
@@ -446,7 +470,8 @@
 
 == SeoMeta
   any: archived read
-  admin: archive create destroy destroy_permanently restore update
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == Sequence
@@ -458,7 +483,8 @@
 
 == Sla
   any: archived read
-  admin: archive create destroy destroy_permanently restore update
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == StepSend
@@ -468,16 +494,17 @@
 
 == Subscriber
   any: archived read reveal_subscriber
-  member: archive create destroy destroy_permanently restore update
+  member: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == Subscription
   any: read
-  admin: create destroy update
+  nobody: create destroy update
 
 == SubscriptionEvent
   any: read
-  admin: append
+  nobody: append
 
 == Suppression
   any: read
@@ -485,7 +512,8 @@
 
 == Tag
   any: archived read
-  member: archive create destroy destroy_permanently restore update
+  member: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == Tagging
@@ -494,18 +522,20 @@
 
 == Task
   any: archived read
-  member: archive create destroy destroy_permanently restore update
-  nobody: cascade_parent_archived cascade_parent_restored
+  member: archive create destroy restore update
+  nobody: cascade_parent_archived cascade_parent_restored destroy_permanently
   archived_at by: the framework
 
 == Template
   any: archived read
-  admin: archive create destroy destroy_permanently restore update
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == Ticket
   any: archived read
-  member: archive create destroy destroy_permanently restore update
+  member: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
   breached by: the framework
 
@@ -531,12 +561,14 @@
 
 == Vendor
   any: archived read
-  member: archive create destroy destroy_permanently restore update
+  member: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == Webhook
   any: archived read reveal_webhook
-  admin: archive create destroy destroy_permanently restore update
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
   archived_at by: the framework
 
 == Workflow

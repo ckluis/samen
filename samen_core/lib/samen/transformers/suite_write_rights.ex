@@ -1,7 +1,7 @@
 defmodule Samen.Transformers.SuiteWriteRights do
   @moduledoc """
   Who may write a resource the framework declares (`use Samen.Resource, framework: true`), by construction. An app's own
-  resource is untouched.
+  resource keeps its own policies; of what is below only the rule for `archived_at` holds for it too.
 
   **The role.** A create, update or destroy needs at least the member role. One policy, placed ahead of those the resource declares:
 
@@ -9,7 +9,8 @@ defmodule Samen.Transformers.SuiteWriteRights do
         forbid_if always()
       end
 
-  It never authorizes: the resource's own policies still decide, and a stricter one stays in force. No `bypass` of the resource
+  `destroy_permanently` of an archivable resource is closed to every role: a row leaves for good through the retention and erasure
+  engines (`Samen.Retention`, `Samen.Files`), which write it down. The policy never authorizes: the resource's own policies still decide, and a stricter one stays in force. No `bypass` of the resource
   skips it. A resource that opens an action to every role on purpose says so with the reason:
 
       samen do
@@ -23,7 +24,8 @@ defmodule Samen.Transformers.SuiteWriteRights do
       end
 
   No other action accepts the field, whoever calls it, so the forms, the API documents and the agent tools do not offer it either. `[]`
-  means the framework alone sets it. `archived_at` of an archivable resource is owned by the archive and restore actions.
+  means the framework alone sets it. `archived_at` of an archivable resource, an app's own included, is no input of any action: the
+  archive and restore actions set it.
 
   `Samen.Policy.Rights` reads the result back: the lowest role each action needs.
   """
@@ -46,7 +48,7 @@ defmodule Samen.Transformers.SuiteWriteRights do
       check!(dsl_state)
       {:ok, dsl_state |> own_fields() |> require_role()}
     else
-      {:ok, dsl_state}
+      {:ok, own_fields(dsl_state)}
     end
   end
 
@@ -56,13 +58,15 @@ defmodule Samen.Transformers.SuiteWriteRights do
 
     {:ok, policy} =
       Transformer.build_entity(Ash.Policy.Authorizer, [:policies], :policy,
-        condition: {Samen.Policy.BelowWriteFloor, open: Keyword.keys(Info.open_writes(dsl_state))},
-        description: "a write needs at least the member role",
+        condition: {Samen.Policy.BelowWriteFloor, open: Keyword.keys(Info.open_writes(dsl_state)), closed: closed(dsl_state)},
+        description: "a write needs at least the member role, and a row is destroyed for good by the framework only",
         policies: [forbid]
       )
 
     Transformer.add_entity(dsl_state, [:policies], policy)
   end
+
+  defp closed(dsl_state), do: if(Info.archivable?(dsl_state), do: [:destroy_permanently], else: [])
 
   defp own_fields(dsl_state) do
     owned = Info.owned_fields(dsl_state)

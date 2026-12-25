@@ -1,0 +1,28 @@
+# SABOTAGE: a member starts a workflow from the page of a record
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_start_on_test.exs
+# MUST_FAIL: a member and a viewer see no form, and a forged event starts nothing
+diff --git a/samen_web/lib/samen/web/automation/start_on.ex b/samen_web/lib/samen/web/automation/start_on.ex
+index a772a96a..cac1c247 100644
+--- a/samen_web/lib/samen/web/automation/start_on.ex
++++ b/samen_web/lib/samen/web/automation/start_on.ex
+@@ -37,7 +37,7 @@ defmodule Samen.Web.Automation.StartOn do
+   def none(socket), do: assign(socket, start_on: nil)
+ 
+   defp offered(socket, resource, id) do
+-    with true <- is_binary(id) and not is_nil(resource) and TenantActor.admin?(socket), workflow when not is_nil(workflow) <- Automation.workflow_module() do
++    with true <- is_binary(id) and not is_nil(resource), workflow when not is_nil(workflow) <- Automation.workflow_module() do
+       names = Names.names_of(resource)
+       scope = socket.assigns.acting_scope
+ 
+@@ -59,7 +59,7 @@ defmodule Samen.Web.Automation.StartOn do
+   def answer("start_workflow", params, %{assigns: %{start_on: %{resource: resource, id: id} = start_on}} = socket) do
+     said =
+       cond do
+-        not TenantActor.admin?(socket) -> {:error, "Only an admin can start a workflow. Nothing was started."}
++        is_nil(resource) -> {:error, "Only an admin can start a workflow. Nothing was started."}
+         workflow = Enum.find(offered(socket, resource, id), &(&1.id == params["workflow"])) -> start(socket, workflow, id)
+         true -> {:error, "Choose a workflow that is active. Nothing was started."}
+       end

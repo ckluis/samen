@@ -1,0 +1,19 @@
+# SABOTAGE: the list of people in the editor names the members to an operator in the clear
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_editor_live_test.exs
+# MUST_FAIL: names the members clear for the organisation and masked for an operator
+diff --git a/samen_web/lib/samen/web/automation/reads.ex b/samen_web/lib/samen/web/automation/reads.ex
+index 14a253fc..e18c8031 100644
+--- a/samen_web/lib/samen/web/automation/reads.ex
++++ b/samen_web/lib/samen/web/automation/reads.ex
+@@ -288,7 +288,7 @@ defmodule Samen.Web.Automation.Reads do
+   @spec pickers(Mount.t(), Samen.Scope.t()) :: map()
+   def pickers(mount, scope) do
+     {people, hint} =
+-      case Members.page_result(CurrentOrg.identity_mount(mount), scope) do
++      case Members.page_result(CurrentOrg.identity_mount(mount), %{scope | actor: Map.put(scope.actor, :plane, :tenant)}) do
+         {:ok, %{rows: rows, next: next}} -> {people(rows), if(next, do: "The list has the first #{length(rows)} members.")}
+         {:error, _reason} -> {[], "The members could not be loaded right now. A role can be chosen."}
+       end

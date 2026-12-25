@@ -5,7 +5,7 @@
 # TEST_FILES: test/templates_parity_test.exs
 # MUST_FAIL: every generated variant that sets the mailbox flag mounts the mailbox routes, and the reverse
 diff --git a/samen_core/priv/templates/router_ex.eex b/samen_core/priv/templates/router_ex.eex
-index 45f800a..9548731 100644
+index ac5d7633..cab96024 100644
 --- a/samen_core/priv/templates/router_ex.eex
 +++ b/samen_core/priv/templates/router_ex.eex
 @@ -129,7 +129,6 @@ defmodule <%= module %>Web.Router do
@@ -15,4 +15,4 @@ index 45f800a..9548731 100644
 -    samen_dev_mailbox_routes()
  
      # Notifications (WS-A A4/A5) — the framework inbox (+ /notifications/settings),
-     #    mounted over the Primitives mount in ONE line. Realtime rides
+     #    mounted in ONE line. Realtime rides

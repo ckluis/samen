@@ -58,6 +58,23 @@ defmodule Samen.Automation.AdvanceTest do
   end
 
   describe "a move" do
+    test "is asked for with a number, an outcome and a known cause", %{org: org} do
+      run = run!(org)
+
+      for {seq, outcome, cause} <- [{"0", "start", :engine}, {0, :start, :engine}, {0, "start", :nobody}],
+          do: assert_raise(FunctionClauseError, fn -> Advance.take(run, seq, outcome, cause, next_job: fn _ -> nil end) end)
+
+      assert {:ok, %{step_seq: 1}} = Advance.take(run, 0, "start", :engine, next_job: fn _ -> nil end)
+    end
+
+    test "reads the organisation and the definition when the caller's copy of the run does not have them", %{org: org} do
+      %{id: id} = run!(org)
+      run = Run |> filter(id == ^id) |> select([:state, :step_seq, :current_step, :workflow_id, :outcome, :started_at]) |> Ash.read_one!(authorize?: false)
+      assert %Ash.NotLoaded{} = run.org_id
+      assert %Ash.NotLoaded{} = run.definition
+      assert {:ok, %{org_id: ^org, current_step: "tell"}} = Advance.take(run, 0, "start", :engine, next_job: fn _ -> nil end)
+    end
+
     test "takes a run from step to step, and each one is in the history, the audit log and the queue", %{org: org} do
       run = run!(org)
       person = Ash.UUID.generate()

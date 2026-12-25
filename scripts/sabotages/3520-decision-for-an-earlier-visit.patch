@@ -5,15 +5,15 @@
 # TEST_FILES: test/automation/decide_test.exs
 # MUST_FAIL: is for the visit the person saw
 diff --git a/samen_core/lib/samen/automation/decide.ex b/samen_core/lib/samen/automation/decide.ex
-index df78416d..29feb686 100644
+index 3c68cdd6..7a42444d 100644
 --- a/samen_core/lib/samen/automation/decide.ex
 +++ b/samen_core/lib/samen/automation/decide.ex
-@@ -125,7 +125,7 @@ defmodule Samen.Automation.Decide do
+@@ -166,7 +166,7 @@ defmodule Samen.Automation.Decide do
+ 
    # The step the run waits at, when a person can still decide there.
    defp open_step(run, seq) do
-     with {:ok, run} <- whole(run),
--         :ok <- if(run.state == :waiting and run.step_seq == seq, do: :ok, else: {:error, :already_decided}),
-+         :ok <- if(run.state == :waiting and run.step_seq >= seq, do: :ok, else: {:error, :already_decided}),
+-    with :ok <- if(run.state == :waiting and run.step_seq == seq, do: :ok, else: {:error, :already_decided}),
++    with :ok <- if(run.state == :waiting and run.step_seq >= seq, do: :ok, else: {:error, :already_decided}),
           {:ok, steps} <- steps(run),
           %{"kind" => "person"} = step <- Enum.find(steps, &(&1["key"] == run.current_step)),
           :ok <- if(run.held_at, do: {:error, :held}, else: Engine.may_go_on(run)) do

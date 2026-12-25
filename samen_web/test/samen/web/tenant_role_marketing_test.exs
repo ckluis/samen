@@ -77,6 +77,16 @@ defmodule Samen.Web.TenantRoleMarketingTest do
     ]
   end
 
+  test "the campaign page offers the templates that are in use", ctx do
+    campaign = campaign!(ctx.org_id, "Spring")
+    template = template!(ctx.org_id)
+    offered = fn -> H.live_socket(H.log_in(ctx.admin), CampaignLive, "/marketing/campaigns/:id", ctx.org_id, %{"id" => campaign.id}).assigns.templates |> Enum.map(& &1.id) end
+
+    assert offered.() == [template.id]
+    template |> Ash.Changeset.for_update(:update, %{enabled: false}, authorize?: false) |> Ash.update!()
+    assert offered.() == []
+  end
+
   # -- every page acts as the RESOLVED role --------------------------------------------------------------------
 
   test "every Marketing page acts with the RESOLVED role, not :member", ctx do

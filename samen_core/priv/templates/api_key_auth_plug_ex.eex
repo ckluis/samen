@@ -5,8 +5,7 @@ defmodule <%= module %>Web.Api.KeyAuthPlug do
 
   ## The two key classes (doc §external-surface)
 
-  An api_key row (`<%= module %>.Operator.ApiKey` — the operator Identity mount's
-  credential, ADR-010) is bound to exactly one of two planes; the SAME Ash policy
+  An api_key row (`Samen.Scopes.Identity.ApiKey` , ADR-010) is bound to exactly one of two planes; the SAME Ash policy
   stack + the SAME `Samen.Api.PiiResolution` egress rule gate both:
 
     * `:tenant`   — org-bound. Acts as the tenant over its OWN org's data. Reads its
@@ -86,7 +85,7 @@ defmodule <%= module %>Web.Api.KeyAuthPlug do
     # is rejected, and so is an EXPIRED one (F3.4 deny-on-read: expires_at <= now is
     # never resolved, so no actor is built; a row with no expires_at is a legacy,
     # non-expiring key).
-    Samen.Scope.ApiKey.active_query(<%= module %>.Operator.ApiKey, digest, now)
+    Samen.Scope.ApiKey.active_query(Samen.Scopes.Identity.ApiKey, digest, now)
     # `org_id` is not selected by default: the actor's org is checked against the key's own org (`effective_role/2`).
     |> Ash.Query.ensure_selected([:id, :org_id, :plane, :scopes, :minter_role, :membership_id, :expires_at])
     # authz-scope: API-key AUTH-STEP lookup keyed on the SHA-256 digest of a server-minted random token — no
@@ -109,7 +108,7 @@ defmodule <%= module %>Web.Api.KeyAuthPlug do
     # not %Ash.NotLoaded{}. The key's own `plane`/`scopes`/`minter_role` come off the
     # key row.
     membership_query =
-      <%= module %>.Operator.Membership
+      Samen.Scopes.Identity.Membership
       |> Ash.Query.select([:id, :org_id, :user_id, :role, :status])
 
     case Ash.load(key_row, [membership: membership_query], authorize?: false) do
@@ -120,20 +119,17 @@ defmodule <%= module %>Web.Api.KeyAuthPlug do
         # membership refuses the key (`Samen.Scope.ApiKey.effective_role/2`).
         with {:ok, _stored} <- Samen.Scope.ApiKey.acting_role(key_row),
              {:ok, role} <- Samen.Scope.ApiKey.effective_role(key_row, mbr) do
-          org_id = fetch(mbr, [:org_id, :<%= o_mem %>_org_id])
-          user_id = fetch(mbr, [:user_id, :<%= o_mem %>_user_id])
-
           key = %{
             id: to_string(key_row.id),
-            org_id: org_id,
+            org_id: mbr.org_id,
             plane: key_row.plane,
             scopes: key_row.scopes || %{},
             minter_role: key_row.minter_role
           }
 
           actor = %{
-            id: user_id,
-            org_id: org_id,
+            id: mbr.user_id,
+            org_id: mbr.org_id,
             role: role,
             plane: key_row.plane,
             api_key: key
@@ -149,11 +145,5 @@ defmodule <%= module %>Web.Api.KeyAuthPlug do
       _ ->
         :error
     end
-  end
-
-  defp fetch(source, keys) do
-    Enum.find_value(keys, fn k ->
-      if is_map(source) and Map.has_key?(source, k), do: Map.get(source, k)
-    end)
   end
 end

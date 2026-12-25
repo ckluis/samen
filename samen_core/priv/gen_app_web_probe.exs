@@ -27,7 +27,7 @@
 #        * `POST /mcp`               → key-less 401; with the tenant key, the API's read routes
 #          as tools and the seeded row (priv/probe_support/mcp_http.exs)
 #   3. RED PATH (AC-G4-10) — a `--headless` emission writes the ORIGINAL data-only file
-#      set: no `*_web/` tree, no api tree, no primitives/operator mounts, no
+#      set: no `*_web/` tree, no api tree, no operator mount, no
 #      phoenix/samen_web/ash_json_api dep.
 #
 # The paired priv/gen_app_gate_probe.exs stays the HEADLESS sabotage probe (the gate flips
@@ -42,19 +42,13 @@ alias Samen.Gen.App, as: Gen
 
 # --- unique, collision-proof app identity (fresh abbrevs each run) ---------------------
 # First prefix letter "h": the h* abbrev space is unowned in the committed registry, and
-# the derived operator/primitives families (ho*/hp*/hq*/hn*) stay inside it.
+# the derived operator families (hp*/hq*) stay inside it.
 suffix = System.unique_integer([:positive]) |> Integer.to_string() |> String.slice(-2, 2)
 letters = for <<c <- suffix>>, do: rem(c - ?0, 26) + ?a
 [l1, l2] = letters
-# `f` is the ONE letter in the digit-derived a..j range whose billing-plan abbrev
-# (`h` <> `f` <> `l` = "hfl") collides with the derived primitives file family
-# (`h` <> "fl") — the generator correctly FAILS CLOSED on it (validate_against!/2
-# internal-collision check, proven in gen_app_test). Remap it to `k` (outside every
-# derived family: billing `h?[csl…]`, agg `h?a`, primitives `hn?`, operator `ho?/hp?/hq?`).
-l1 = if l1 == ?f, do: ?k, else: l1
 prefix = <<?h, l1>>
 # Abbrev "hz<l2>": the `z` second letter keeps it clear of EVERY derived family — billing
-# `h<l1>?` (l1 ∈ a-j), aggregate `h<l1>a`, primitives `hn?`, operator `ho?/hp?/hq?`.
+# `h<l1>?` (l1 ∈ a-j), aggregate `h<l1>a`, operator `hp?/hq?`.
 resource_abbrev = <<?h, ?z, l2>>
 module = "Genweb" <> String.upcase(<<l1, l2>>)
 
@@ -220,7 +214,7 @@ try do
     |> Ash.create(authorize?: false)
 
   {:ok, api_user} =
-    #{module}.Operator.User
+    Samen.Scopes.Identity.User
     |> Ash.Changeset.for_create(:create, %{
       handle: "boot-keymaster",
       org_id: api_org,
@@ -230,14 +224,14 @@ try do
     |> Ash.create(authorize?: false)
 
   {:ok, api_mbr} =
-    #{module}.Operator.Membership
+    Samen.Scopes.Identity.Membership
     |> Ash.Changeset.for_create(:create, %{role: :admin, org_id: api_org, user_id: api_user.id})
     |> Ash.create(authorize?: false)
 
   raw_api_key = "sk_" <> Base.encode16(:crypto.strong_rand_bytes(16), case: :lower)
 
   {:ok, _key} =
-    #{module}.Operator.ApiKey
+    Samen.Scopes.Identity.ApiKey
     |> Ash.Changeset.for_create(:create, %{
       plane: :tenant,
       scopes: %{"vertical" => ["read"]},
@@ -350,8 +344,7 @@ try do
 
   web_leaks =
     Enum.filter(emitted, fn p ->
-      String.contains?(p, "_web/") or String.contains?(p, "primitives.ex") or
-        String.contains?(p, "operator.ex") or String.contains?(p, "mount_primitives") or
+      String.contains?(p, "_web/") or String.contains?(p, "operator.ex") or
         String.contains?(p, "mount_operator")
     end)
 
@@ -359,7 +352,7 @@ try do
 
   cond do
     # The data-only set; `test/gen_app_test.exs` pins it name by name (@headless_paths).
-    length(emitted) != 35 ->
+    length(emitted) != 33 ->
       halt.(1, "FAIL: headless emission wrote #{length(emitted)} files (expected the " <>
                  "data-only 35): #{inspect(emitted)}")
 

@@ -1,0 +1,19 @@
+# SABOTAGE: A record whose owner has left can no longer be edited.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_value_checks_test.exs
+# MUST_FAIL: a record whose owner has left can still be edited
+diff --git a/samen_core/lib/samen/policy/owner_in_org.ex b/samen_core/lib/samen/policy/owner_in_org.ex
+index cacd35dd..433c8b7f 100644
+--- a/samen_core/lib/samen/policy/owner_in_org.ex
++++ b/samen_core/lib/samen/policy/owner_in_org.ex
+@@ -23,7 +23,7 @@ defmodule Samen.Policy.OwnerInOrg do
+     Ash.Changeset.before_action(changeset, fn changeset ->
+       owner_id = Ash.Changeset.get_attribute(changeset, :owner_id)
+ 
+-      if is_nil(owner_id) or not Ash.Changeset.changing_attribute?(changeset, :owner_id) do
++      if is_nil(owner_id) do
+         changeset
+       else
+         check(changeset, to_string(owner_id), StoredRow.value(changeset, :org_id), actor)

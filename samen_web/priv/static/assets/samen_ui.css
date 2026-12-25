@@ -1251,3 +1251,51 @@ form.\70 hx-submit-loading { cursor: progress; }
 @media (max-width: 1180px) {
   .dmap-svg { width: var(--dmap-w); max-width: none !important; }
 }
+
+/* The facts of a workflow run (Samen.Web.Automation.RunLive). */
+.run-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 18px; margin: 0; }
+.run-facts dt { font-size: 12px; color: var(--muted); }
+.run-facts dd { margin: 0; overflow-wrap: anywhere; }
+
+/* The workflow editor (Samen.Web.Automation.EditorLive): one column of step cards. */
+.wf-editor { max-width: 860px; }
+.wf-editor > *, .wf-editor form > * { margin: 0 0 14px; }
+.wf-step, .wf-note, .wf-problems-all, .wf-theirs { padding: 14px 16px; overflow-wrap: anywhere; }
+.wf-refused, .wf-problems-all, .wf-theirs { border-color: var(--bad, #b91c1c); }
+.wf-answer:focus { outline: none; }
+.wf-answer .wf-editor { margin-bottom: 0; padding-bottom: 0; }
+.wf-step { scroll-margin-top: 60px; }
+.wf-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.wf-head h3, .wf-problems-all h3, .wf-theirs h3, .wf-steps-h { margin: 0; }
+.wf-steps-h { font-size: 15px; }
+.wf-problems-all ul { margin: 6px 0 0; padding-left: 18px; }
+.wf-problems-all p, .wf-theirs p { margin: 6px 0 0; }
+.wf-theirs .wf-tools { margin: 10px 0; }
+.wf-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.wf-from, .wf-hint { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
+.wf-field .wf-hint { margin: 0; }
+.wf-here { margin: 0 0 10px; font-size: 12px; font-weight: 600; }
+.wf-said { padding: 10px 14px; font-size: 13px; }
+.wf-said.form-error, .wf-problems { color: var(--bad, #b91c1c); }
+.wf-problems { margin: 0 0 10px; padding-left: 18px; font-size: 13px; }
+.wf-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px 14px; margin-bottom: 12px; }
+.wf-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.wf-field label, .wf-row legend, .wf-next legend { font-size: 12px; font-weight: 600; }
+.wf-field input, .wf-field select, .wf-field textarea {
+  width: 100%; box-sizing: border-box; padding: 8px 10px; font: inherit; font-size: 14px;
+  color: inherit; background: var(--card, #fff); border: 1px solid var(--line, #E7E9EE); border-radius: 8px;
+}
+.wf-field [aria-invalid="true"] { border-color: var(--bad, #b91c1c); }
+.wf-row {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 10px 14px; align-items: start;
+  margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line, #E7E9EE); border-radius: 8px; min-width: 0;
+}
+.wf-row > .btn { justify-self: start; align-self: end; }
+.wf-row > .wf-hint, .wf-check { grid-column: 1 / -1; margin: 0; }
+.wf-check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.wf-length { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+.wf-next { margin: 14px 0 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--line, #E7E9EE); min-width: 0; }
+.wf-way { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-bottom: 8px; }
+.wf-way .wf-field { flex: 1 1 220px; }
+.wf-save { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.wf-save .wf-hint { margin: 0; }

@@ -5,10 +5,10 @@
 # TEST_FILES: test/suite_write_rights_test.exs
 # MUST_FAIL: RED: a bypass of the resource does not skip it; CONTROL: the same bypass lets a member through
 diff --git a/samen_core/lib/samen/transformers/suite_write_rights.ex b/samen_core/lib/samen/transformers/suite_write_rights.ex
-index 141120de..5b1c3ed6 100644
+index 70bddf8c..fb817532 100644
 --- a/samen_core/lib/samen/transformers/suite_write_rights.ex
 +++ b/samen_core/lib/samen/transformers/suite_write_rights.ex
-@@ -61,7 +61,8 @@ defmodule Samen.Transformers.SuiteWriteRights do
+@@ -63,7 +63,8 @@ defmodule Samen.Transformers.SuiteWriteRights do
          policies: [forbid]
        )
  
@@ -17,4 +17,4 @@ index 141120de..5b1c3ed6 100644
 +    dsl_state
    end
  
-   defp own_fields(dsl_state) do
+   defp closed(dsl_state), do: if(Info.archivable?(dsl_state), do: [:destroy_permanently], else: [])

@@ -8,7 +8,7 @@
 # The run, end to end, in ONE automated pass:
 #
 #   1. GENERATE a fresh `--web --api --seeds --observability` app (the flagship shape — it
-#      carries the `Operator.{Org,User,Membership}` Identity substrate the four G26 files
+#      uses the framework's `Samen.Scopes.Identity.{Org,User,Membership}`, which the four G26 files
 #      target as the org anchor / RBAC subjects) into a project-local scratch dir, with
 #      FRESH registry-safe abbrevs; compile + dump baselines (Gen.compile_and_dump!/1).
 #   2. `mix samen.gen.scope --scope Crm` — emits the empty authored domain + registers it
@@ -68,7 +68,7 @@ alias Samen.Gen.App, as: Gen
 # --- unique, COLLISION-CHECKED identities (fresh each run, collision-proof by construction)
 # Delegated to `Samen.Gen.ProbeAbbrev.app_identity/5`: it searches the prefix + abbrev space
 # (the seed is NOT fresh per run; per-checkout distinctness comes from `probe_base/2`) for an identity whose ENTIRE derived
-# reserved set — billing + aggregate + the authored resource + the web Primitives/Operator
+# reserved set — billing + aggregate + the authored resource + the web Operator
 # families — is clear of the committed registry (`Samen.AbbrevRegistry.load/0`, the flattened
 # global collision oracle) AND internally distinct, PLUS a second `resource_abbrev` (the
 # `gen.resource` abbrev) clear of the registry, that family AND the app abbrev — advancing

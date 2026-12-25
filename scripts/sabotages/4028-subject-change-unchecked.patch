@@ -1,0 +1,19 @@
+# SABOTAGE: An update that points a record at another object is not checked.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_value_checks_test.exs
+# MUST_FAIL: an update that points elsewhere is checked; one that leaves the object alone is not
+diff --git a/samen_core/lib/samen/policy/subject_in_org.ex b/samen_core/lib/samen/policy/subject_in_org.ex
+index 9b8a9fd0..acf7da17 100644
+--- a/samen_core/lib/samen/policy/subject_in_org.ex
++++ b/samen_core/lib/samen/policy/subject_in_org.ex
+@@ -47,7 +47,7 @@ defmodule Samen.Policy.SubjectInOrg do
+     id_attr = Keyword.get(opts, :id, :subject_id)
+     optional? = Keyword.get(opts, :optional, false)
+ 
+-    if optional? and not Enum.any?([key_attr, id_attr, :org_id], &Ash.Changeset.changing_attribute?(changeset, &1)),
++    if optional? and changeset.action_type == :update,
+       do: changeset,
+       else: check(changeset, optional?, {key_attr, StoredRow.value(changeset, key_attr)}, {id_attr, StoredRow.value(changeset, id_attr)})
+   end

@@ -5,14 +5,14 @@
 # TEST_FILES: test/gen_app_test.exs
 # MUST_FAIL: the key map names the key, so the MCP rate limit and telemetry count it by its id
 diff --git a/samen_core/priv/templates/api_key_auth_plug_ex.eex b/samen_core/priv/templates/api_key_auth_plug_ex.eex
-index b8e13c7b..39397ca2 100644
+index c5989e9a..737c2d76 100644
 --- a/samen_core/priv/templates/api_key_auth_plug_ex.eex
 +++ b/samen_core/priv/templates/api_key_auth_plug_ex.eex
-@@ -124,7 +124,6 @@ defmodule <%= module %>Web.Api.KeyAuthPlug do
-           user_id = fetch(mbr, [:user_id, :<%= o_mem %>_user_id])
- 
+@@ -120,7 +120,6 @@ defmodule <%= module %>Web.Api.KeyAuthPlug do
+         with {:ok, _stored} <- Samen.Scope.ApiKey.acting_role(key_row),
+              {:ok, role} <- Samen.Scope.ApiKey.effective_role(key_row, mbr) do
            key = %{
 -            id: to_string(key_row.id),
-             org_id: org_id,
+             org_id: mbr.org_id,
              plane: key_row.plane,
              scopes: key_row.scopes || %{},

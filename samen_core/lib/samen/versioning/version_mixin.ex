@@ -76,10 +76,15 @@ defmodule Samen.Versioning.VersionMixin do
       # belongs_to targets the (org-scoped) source resource, so the same-org guard is
       # mandatory like any org-scoped belongs_to. It is a formality here — ash_paper_trail
       # sets `version_source_id` from the just-persisted source record (always same-org, by
-      # construction) — but declared so the F3.5 verifier holds by rule, not by exception.
+      # construction) — but declared so the F3.5 verifier holds by rule, not by exception. The
+      # version of a delete is written when the source row is gone, so only that one may miss it.
       changes do
-        change({Samen.Policy.SameOrgFk, relationships: [:version_source]})
+        change({Samen.Policy.SameOrgFk, relationships: [:version_source], absent_ok: {Samen.Versioning.VersionMixin, :of_a_delete?}})
       end
     end
   end
+
+  @doc "Whether the version about to be written records a delete (or an archive)."
+  @spec of_a_delete?(Ash.Changeset.t()) :: boolean()
+  def of_a_delete?(changeset), do: Ash.Changeset.get_attribute(changeset, :version_action_type) == :destroy
 end

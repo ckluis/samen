@@ -41,6 +41,9 @@ defmodule Samen.Policy.SameOrgFk do
   a no-op). If `relationships` is omitted, EVERY `belongs_to` relationship on the
   resource is validated (the safe default for the scope-authoring template).
 
+  `absent_ok: {module, function}` names a function of the changeset that says whether the target may be gone: the last version
+  of a record is written when its row is removed already. A target that is there is checked the same.
+
   ## org_id source
 
   The changeset's `org_id` is read via `Ash.Changeset.get_attribute/2` (set by the
@@ -58,14 +61,14 @@ defmodule Samen.Policy.SameOrgFk do
       # Decide FIRST whether any foreign key is written: an update that writes none has nothing to
       # compare, so it must not pay for (or depend on) a read of the stored org_id.
       if Enum.any?(rels, &writing_fk?(changeset, &1)) do
-        check_written(changeset, rels)
+        check_written(changeset, rels, opts)
       else
         changeset
       end
     end)
   end
 
-  defp check_written(changeset, rels) do
+  defp check_written(changeset, rels, opts) do
     case org_id_for(changeset) do
       nil ->
         # No org on the row → OrgScope fails this closed already; nothing to compare.
@@ -82,7 +85,7 @@ defmodule Samen.Policy.SameOrgFk do
         )
 
       org_id ->
-        Enum.reduce(rels, changeset, &validate_relationship(&2, &1, org_id))
+        Enum.reduce(rels, changeset, &validate_relationship(&2, &1, org_id, opts))
     end
   end
 
@@ -172,7 +175,7 @@ defmodule Samen.Policy.SameOrgFk do
     |> Enum.map(& &1.name)
   end
 
-  defp validate_relationship(changeset, rel_name, org_id) do
+  defp validate_relationship(changeset, rel_name, org_id, opts) do
     resource = changeset.resource
 
     with %{type: :belongs_to} = rel <- Ash.Resource.Info.relationship(resource, rel_name),
@@ -205,13 +208,7 @@ defmodule Samen.Policy.SameOrgFk do
           )
 
         :not_found ->
-          Ash.Changeset.add_error(
-            changeset,
-            field: rel.source_attribute,
-            message:
-              "cross-org FK: #{rel_name} (#{rel.source_attribute}) references a row that is not " <>
-                "visible / does not exist for this org (same-org FK required)"
-          )
+          if absent_ok?(changeset, opts), do: changeset, else: refuse_missing(changeset, rel_name, rel)
 
         {:error, reason} ->
           # Fail closed: if we cannot verify the target's org, refuse the write.
@@ -226,6 +223,23 @@ defmodule Samen.Policy.SameOrgFk do
       # (nil optional FK) → nothing to check.
       _ -> changeset
     end
+  end
+
+  defp absent_ok?(changeset, opts) do
+    case Keyword.get(opts, :absent_ok) do
+      nil -> false
+      {module, function} -> apply(module, function, [changeset])
+    end
+  end
+
+  defp refuse_missing(changeset, rel_name, rel) do
+    Ash.Changeset.add_error(
+      changeset,
+      field: rel.source_attribute,
+      message:
+        "cross-org FK: #{rel_name} (#{rel.source_attribute}) references a row that is not " <>
+          "visible / does not exist for this org (same-org FK required)"
+    )
   end
 
   # Whether this action is actually WRITING the FK attribute. On a create the FK is

@@ -16,6 +16,22 @@ defmodule Samen.Policy.StoredRow do
     Enum.find_value(actions, data, &read(resource, &1, data.id, fields))
   end
 
+  @doc """
+  What `field` is after the write: the value the write gives, else the one the caller loaded, else the stored one. `org_id` and
+  `inserted_at` are not loaded by default, so a rule that needs one asks here.
+  """
+  @spec value(Ash.Changeset.t(), atom()) :: term()
+  def value(changeset, field) do
+    case Ash.Changeset.get_attribute(changeset, field) do
+      %Ash.NotLoaded{} -> changeset |> lock([field]) |> Map.get(field) |> loaded()
+      value -> value
+    end
+  end
+
+  # the caller's record answers for a row that is gone
+  defp loaded(%Ash.NotLoaded{}), do: nil
+  defp loaded(value), do: value
+
   defp read(resource, action, id, fields) do
     resource
     |> Ash.Query.for_read(action)

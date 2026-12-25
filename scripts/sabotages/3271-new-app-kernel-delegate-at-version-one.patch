@@ -1,0 +1,19 @@
+# SABOTAGE: The migration of a new app stops at the first version of the framework schema
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: one migration calls the framework at the version that has these tables
+diff --git a/samen_core/priv/templates/m_samen_kernel.eex b/samen_core/priv/templates/m_samen_kernel.eex
+index d6a8993c..e43c2378 100644
+--- a/samen_core/priv/templates/m_samen_kernel.eex
++++ b/samen_core/priv/templates/m_samen_kernel.eex
+@@ -11,7 +11,7 @@ defmodule <%= module %>.Repo.Migrations.SamenKernel do
+   """
+   use Ecto.Migration
+ 
+-  def up, do: Samen.Schema.up(__MODULE__, version: 3, otp_app: :<%= otp_app %>, repo: <%= module %>.Repo)
++  def up, do: Samen.Schema.up(__MODULE__, version: 1, otp_app: :<%= otp_app %>, repo: <%= module %>.Repo)
+ 
+   def down,
+     do: Samen.Schema.down(__MODULE__, version: 0, otp_app: :<%= otp_app %>, repo: <%= module %>.Repo)

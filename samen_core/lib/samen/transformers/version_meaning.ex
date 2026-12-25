@@ -12,7 +12,7 @@ defmodule Samen.Transformers.VersionMeaning do
 
   @marks [:version_source_id, :version_action_type, :changes]
 
-  @table "The history of one record: one row for each create, update and archive, written in the same transaction as the change. " <>
+  @table "The history of one record: one row for each create, update, archive and delete, written in the same transaction as the change. " <>
            "Reads are limited to the actor's own organization."
 
   @fields %{

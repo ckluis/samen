@@ -161,7 +161,7 @@ defmodule Samen.Web.Auth.MailRecipientTest do
     test "with one of two rows edited, the registered address still resolves, whichever row was edited" do
       for edit <- [:first, :last] do
         account = two_org_account()
-        users = users_of(account.credential.id)
+        users = users_in_order(account.credential.id)
         target = if edit == :first, do: List.first(users), else: List.last(users)
         set_profile_email!(target, "elsewhere-#{System.unique_integer([:positive])}@example.test")
 

@@ -1,10 +1,23 @@
 # SABOTAGE: KbLive no longer requires a member to author or edit an article, so a viewer's article is saved 
-#   (the article resource only checks the org)
+#   (the floor of the framework is lowered with it)
 #
 # Flips the named test(s).
 # APP: samen_web
 # TEST_FILES: test/samen/web/tenant_role_support_test.exs
 # MUST_FAIL: a VIEWER cannot create or edit an article; a member can; only an admin publishes
+diff --git a/samen_core/lib/samen/policy/below_write_floor.ex b/samen_core/lib/samen/policy/below_write_floor.ex
+index e349b60a..21a2b1bf 100644
+--- a/samen_core/lib/samen/policy/below_write_floor.ex
++++ b/samen_core/lib/samen/policy/below_write_floor.ex
+@@ -21,7 +21,7 @@ defmodule Samen.Policy.BelowWriteFloor do
+   def match?(actor, %{action: %{type: type, name: name}} = context, opts) when type in @writes do
+     {:ok,
+      name in Keyword.get(opts, :closed, []) or
+-       (name not in Keyword.get(opts, :open, []) and not Role.at_least?(role(actor), :member) and
++       (name not in Keyword.get(opts, :open, []) and not Role.at_least?(role(actor), :viewer) and
+        AshOban.Checks.AshObanInteraction.match?(actor, context, []) != true)}
+   end
+ 
 diff --git a/samen_web/lib/samen/web/support/kb_live.ex b/samen_web/lib/samen/web/support/kb_live.ex
 index 5e101860..0e32ac66 100644
 --- a/samen_web/lib/samen/web/support/kb_live.ex

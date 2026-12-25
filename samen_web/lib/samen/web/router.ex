@@ -1205,12 +1205,13 @@ defmodule Samen.Web.Router do
 
   @doc """
   Mount the tenant-plane AUTOMATION (workflow) BUILDER (ADR-039 §12 done-criterion 4
-  UI half; T118) — `/automation`, list + author/edit workflows over a host's
-  materialized Automation scope (`use Samen.Scopes.Automation`, T39) — in ONE line.
+  UI half; T118) over a host's materialized Automation scope (`use Samen.Scopes.Automation`, T39) — in ONE line:
+  `/automation`, the list of workflows, and the editor of one, `/automation/new` and `/automation/edit/:id`. With them come the pages
+  of the runs (ADR-061 §6): `/automation/runs`, `/automation/runs/:id` and `/automation/decisions`, the decisions that wait for the person.
 
   `namespace` is the host's mounted AUTOMATION namespace (the domain that `use`d
-  `Samen.Scopes.Automation` — it materializes `Workflow` (+ `Reminder`/`Escalation`/
-  `Run`, unused by this surface), e.g. `Driftwood.Automation`).
+  `Samen.Scopes.Automation` — it materializes `Workflow`, `Run`, `Transition`,
+  `Reminder` and `Escalation`, e.g. `Driftwood.Automation`).
 
       import Samen.Web.Router
 
@@ -2380,13 +2381,15 @@ defmodule Samen.Web.Router do
     ]
   end
 
-  # T118 (ADR-039 §12) — the tenant-plane automation builder route table: ONE
-  # LiveView, list + author/edit + pause/resume + manual run, all in one page
-  # (the `Samen.Web.Flags.SettingsLive` shape — a list with an edit-modal, not a
-  # separate list/detail pair).
+  # ADR-061 §6 — the workflows: the list, the one editor, the runs and the decisions that wait.
   def __routes__(:automation, path) do
     [
-      {"#{path}", Samen.Web.Automation.BuilderLive}
+      {"#{path}", Samen.Web.Automation.BuilderLive},
+      {"#{path}/new", Samen.Web.Automation.EditorLive},
+      {"#{path}/edit/:id", Samen.Web.Automation.EditorLive},
+      {"#{path}/runs", Samen.Web.Automation.RunsLive},
+      {"#{path}/runs/:id", Samen.Web.Automation.RunLive},
+      {"#{path}/decisions", Samen.Web.Automation.DecisionsLive}
     ]
   end
 

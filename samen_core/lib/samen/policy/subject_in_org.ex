@@ -28,10 +28,13 @@ defmodule Samen.Policy.SubjectInOrg do
   resolves the ref under the viewer's scope first (so a row the viewer cannot read is not taggable there); a
   direct write, the automation `add_tag` action or a host's own code is checked for existence in the org only.
 
-  Options: `key:` (default `:subject_key`), `id:` (default `:subject_id`).
+  Options: `key:` (default `:subject_key`), `id:` (default `:subject_id`), and `optional: true` for a record that may stand alone
+  (`Docs.Doc`, `Docs.Note`, `Work.Task`): both fields empty is a record about nothing, one of the two alone is refused, and a write
+  that leaves them as they are is not checked, so a record whose subject was archived since can still be edited.
   """
   use Ash.Resource.Change
 
+  alias Samen.Policy.StoredRow
   alias Samen.Suite.Names
 
   @impl true
@@ -42,25 +45,28 @@ defmodule Samen.Policy.SubjectInOrg do
   defp check(changeset, opts) do
     key_attr = Keyword.get(opts, :key, :subject_key)
     id_attr = Keyword.get(opts, :id, :subject_id)
-    key = Ash.Changeset.get_attribute(changeset, key_attr)
-    id = Ash.Changeset.get_attribute(changeset, id_attr)
-    org_id = Ash.Changeset.get_attribute(changeset, :org_id)
+    optional? = Keyword.get(opts, :optional, false)
 
-    cond do
-      is_nil(key) or is_nil(id) ->
-        # allow_nil?: false on both reports this; nothing to look up.
-        changeset
+    if optional? and not Enum.any?([key_attr, id_attr, :org_id], &Ash.Changeset.changing_attribute?(changeset, &1)),
+      do: changeset,
+      else: check(changeset, optional?, {key_attr, StoredRow.value(changeset, key_attr)}, {id_attr, StoredRow.value(changeset, id_attr)})
+  end
 
-      not is_binary(org_id) ->
-        refuse(changeset, id_attr, "the subject's organisation cannot be checked: the write has no org_id")
+  # allow_nil?: false on both reports a missing one; an optional pair is set together
+  defp check(changeset, true, {key_attr, nil}, {id_attr, id}) when not is_nil(id), do: refuse(changeset, key_attr, "is set together with #{id_attr}")
+  defp check(changeset, true, {key_attr, key}, {id_attr, nil}) when not is_nil(key), do: refuse(changeset, id_attr, "is set together with #{key_attr}")
+  defp check(changeset, _optional?, {_key_attr, key}, {_id_attr, id}) when is_nil(key) or is_nil(id), do: changeset
+  defp check(changeset, _optional?, {key_attr, key}, {id_attr, id}), do: look_up(changeset, key_attr, key, id_attr, id, StoredRow.value(changeset, :org_id))
 
-      true ->
-        case subject_in_org(changeset.resource, key, id, org_id) do
-          :ok -> changeset
-          {:error, :unknown_subject_key} -> refuse(changeset, key_attr, "unknown subject type")
-          {:error, :not_found} -> refuse(changeset, id_attr, "no such subject in this organisation")
-          {:error, :unreadable} -> refuse(changeset, id_attr, "the subject could not be checked")
-        end
+  defp look_up(changeset, _key_attr, _key, id_attr, _id, org_id) when not is_binary(org_id),
+    do: refuse(changeset, id_attr, "the subject's organisation cannot be checked: the write has no org_id")
+
+  defp look_up(changeset, key_attr, key, id_attr, id, org_id) do
+    case subject_in_org(changeset.resource, key, id, org_id) do
+      :ok -> changeset
+      {:error, :unknown_subject_key} -> refuse(changeset, key_attr, "unknown subject type")
+      {:error, :not_found} -> refuse(changeset, id_attr, "no such subject in this organisation")
+      {:error, :unreadable} -> refuse(changeset, id_attr, "the subject could not be checked")
     end
   end
 

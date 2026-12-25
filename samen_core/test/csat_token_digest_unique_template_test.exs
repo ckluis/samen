@@ -30,8 +30,8 @@ defmodule Samen.CsatTokenDigestUniqueTemplateTest do
     refute src =~ ~r/create\(index\(:\w+_csat_survey_token, \[:\w+_token_digest\]/
   end
 
-  test "POSITIVE CONTROL: the same migration's api-key digest index is unique too (the matcher is not vacuous)" do
-    assert mount_migration() =~ ~r/create\(unique_index\(:\w+_api_key, \[:\w+_token_digest\]\)\)/
+  test "POSITIVE CONTROL: the same migration's index on a provider's subscription is unique too (the matcher is not vacuous)" do
+    assert mount_migration() =~ ~r/create\(unique_index\(:\w+_subscription, \[:\w+_provider_subscription_ref\]/
   end
 
   test "the generator's skip rule recognises the template's own unique index, so a freshly generated app needs no retrofit" do
