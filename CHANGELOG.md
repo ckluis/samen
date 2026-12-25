@@ -29,7 +29,7 @@ All notable changes to Samen are recorded here. The format follows
 - The `escalate` action of a workflow becomes steps (ADR-061 D37): the other actions at once, a wait until the deadline, and a notice to each person of its chain. The run shows until when it waits, and an admin can cancel it. Saving a list of actions stores these steps, and `mix samen.automation.convert --apply` gives them to stored workflows; its dry run lists each workflow with an escalation and says what changes. The list of actions stays as it is for the release before.
 - While a run waits for a record, another start of the workflow for the same record is skipped. It no longer moves the deadline.
 - The editor does not offer the kind, opens a stored escalation as its steps, and a save of steps refuses it.
-- The notification of a `notify` action names the workflow and the step and links to the run. It holds no id. `notify` takes `channel: "email"` for people who asked for email.
+- The notification of a `notify` action names the workflow and the step and links to the run. It holds no id. `notify` takes `channel: "email"` for people who asked for email, and the editor has a field for it.
 - The notification preferences list "A workflow has a message for you" and "An escalation reached you".
 - Escalations of support deadlines, dunning and chat are unchanged. An existing app: step D58 of `docs/upgrade/from-v0.1.0.md`.
 
