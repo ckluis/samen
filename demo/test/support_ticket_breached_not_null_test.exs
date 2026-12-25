@@ -8,7 +8,7 @@ defmodule Demo.SupportTicketBreachedNotNullTest do
   use Demo.DataCase, async: false
 
   alias Samen.Scopes.Identity.Org
-  alias Demo.SupportScope.Ticket
+  alias Samen.Scopes.Support.Ticket
 
   defp mk_org do
     {:ok, org} = Org |> Ash.Changeset.for_create(:create, %{name: "breached-nn"}) |> Ash.create(authorize?: false)

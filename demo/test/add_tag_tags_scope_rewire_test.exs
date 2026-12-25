@@ -2,7 +2,7 @@ defmodule Demo.AddTagTagsScopeRewireTest do
   @moduledoc """
   T122 — the `add_tag` automation action (`Samen.Automation.Actions.AddTag`)
   rewired onto the generic F4 Tag/Tagging mechanism (`Samen.Scopes.Tags`),
-  exercised end-to-end against DEMO's REAL `Demo.SupportScope.Ticket` +
+  exercised end-to-end against DEMO's REAL `Samen.Scopes.Support.Ticket` +
   `Demo.Tags.Tagging` (Postgres-backed), via the `:tags_scope_resources`
   config seam wired in `demo/config/config.exs`.
 
@@ -27,7 +27,7 @@ defmodule Demo.AddTagTagsScopeRewireTest do
   require Ash.Query
 
   alias Samen.Scopes.Identity.{Org, User}
-  alias Demo.SupportScope.Ticket
+  alias Samen.Scopes.Support.Ticket
   alias Demo.Tags.Tagging
   alias Samen.Automation.Actions.AddTag
   alias Samen.Automation.Context
@@ -95,7 +95,7 @@ defmodule Demo.AddTagTagsScopeRewireTest do
 
   # -- POSITIVE: add_tag against a Ticket now creates a real, queryable Tagging -
 
-  describe "add_tag against Demo.SupportScope.Ticket (T122 rewire)" do
+  describe "add_tag against Samen.Scopes.Support.Ticket (T122 rewire)" do
     test "creates a real Tagging (round-trip write+read) — NOT :no_tag_surface (pre-T122 behavior)" do
       org = mk_org("Acme")
       actor = mk_actor(org.id)
