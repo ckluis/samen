@@ -30,7 +30,7 @@ samen_core/lib/samen/kms/recorded_lost.ex	41	nightly run 83, 2026-12-24, on Acti
 samen_core/lib/samen/identity/mail_recipient.ex	43	nightly run 83, 2026-12-24, on Actions: 424 s for 10 mail_recipient.ex mutants = 42.4 s each in the slowest slice of 5 or more (42.4 s each over all 10)
 samen_core/lib/samen/kms/after_restore.ex	55	nightly run 83, 2026-12-24, on Actions: 935 s for 17 after_restore.ex mutants = 55.0 s each in the slowest slice of 5 or more (38.7 s each over all 47)
 samen_core/lib/samen/kms/erasure_list.ex	28	PR #263 mutation_changed slices 3 and 4 on Actions, 2026-12-23: 386 s for 14 erasure_list.ex mutants = 27.6 s each
-samen_core/lib/samen/suite/names.ex	56	PR #292 mutation_changed[1/4], [2/4] and [3/4]: 365 s, 587 s and 662 s for 12, 12 and 5 mutants on Actions = 55.7 s each
+samen_core/lib/samen/suite/names.ex	138	PR #293 mutation_changed[4/4]: 825 s for 6 names.ex mutants on Actions = 137.5 s each, the dearest slice (its suites start a database each); the other three took 39 to 53 s
 samen_core/lib/samen/schema/suite_move.ex	141	PR #292 mutation_changed[4/4]: 422 s for 3 suite_move.ex mutants on Actions = 140.7 s each
 samen_core/lib/samen/schema/v03.ex	64	PR #285 mutation_changed[3/3]: at most 320 s for the 5 v03.ex mutants scored before the slice was cancelled at its limit (874 s less the 552 s of the two targets before it) = 64 s each
 samen_core/lib/samen/delivery/chokepoint.ex	26	nightly run 83, 2026-12-24, on Actions: 156 s for 6 chokepoint.ex mutants = 26.0 s each in the slowest slice of 5 or more (26.0 s each over all 6)
