@@ -257,7 +257,7 @@ defmodule Samen.Gen.AppTest do
     test "one migration calls the framework at the version that has these tables" do
       for web? <- [true, false] do
         files = Map.new(suite_files(spec(web: web?)))
-        assert files["priv/repo/migrations/20260705120000_samen_kernel.exs"] =~ "Samen.Schema.up(__MODULE__, version: 3,"
+        assert files["priv/repo/migrations/20260705120000_samen_kernel.exs"] =~ "Samen.Schema.up(__MODULE__, version: 4,"
       end
     end
 
