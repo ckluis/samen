@@ -155,6 +155,11 @@ Add `--deploy` if your app was generated with it. Keep the reference app. Later 
 `priv/dev_keystore`. `--no-compile` is needed: without it the generator compiles the new app, and the compile fails because
 its abbrevs are not reserved.
 
+The reference app has no module of its own for people, billing, support, notifications and files: its files name the framework's
+`Samen.Scopes.Identity`, `Samen.Scopes.Billing`, `Samen.Scopes.Support` and `Samen.Scopes.Primitives` (step D35). When you copy a file or a line
+from it, write the module your app has in that place, such as `<App>.Operator` for `Samen.Scopes.Identity`. Once your app lists the framework's
+domain (steps D33, D34 and D82), both names mean the same.
+
 Why: the CHANGELOG says a template fix reaches an older app only if you re-generate and diff or apply it by hand. If skipped:
 you find every template change by reading the CHANGELOG alone. (CHANGELOG: "Host action required (existing hosts and generated
 apps)"; observed in the upgrade test for the flags.)
@@ -503,11 +508,11 @@ resource that has a string constraint. (Observed in the upgrade test.)
 
 ### B3. Add the new resources' abbrevs to your mounts
 
-Each scope mount lists its resources' abbrevs in its `abbrevs:` map. The scopes gained resources after v0.1.0. Compare
-`lib/<app>/billing.ex` and `lib/<app>/operator.ex` (and any other mount) with the reference app and add the missing entries. For
+Each scope mount lists its resources' abbrevs in its `abbrevs:` map. The scopes gained resources after v0.1.0. Add the
+missing entries to `lib/<app>/billing.ex` and `lib/<app>/operator.ex` (and any other mount). For
 a generated app these are: Billing `usage_event`; Operator identity `credential`, `auth_token`, `session`, `user_identity`,
-`login_failure`; Operator billing `usage_event`; Operator support `csat_survey_token`. The Operator identity entries are not in
-the reference app, because a new app takes Identity from the framework (step D35): the names in this sentence are the list. Choose
+`login_failure`; Operator billing `usage_event`; Operator support `csat_survey_token`. They are not in
+the reference app, because a new app takes these parts from the framework (step D35): the names in this sentence are the list. Choose
 three letters that no other resource of your app has, in the style of the ones beside them, and reserve each, in the new tree's
 `samen_core`, with `mix samen.abbrev.reserve --app-dir <your app> --abbrev <abc> --owner <App>.Operator.Credential` and so on
 (`--propose` in place of `--abbrev` lets the command choose). Reserving them all now saves one compile for each.
@@ -1105,8 +1110,8 @@ If skipped: a call to `:open_account` that carries no operator id is refused wit
    samen_settings_routes(:settings, <App>.Operator, repo: <App>.Repo, labels: @current_org_labels, spine_totp: true, spine_sessions: true)
    ```
 
-   Lines you copy from the router of the reference app name `<App>.Operator` for notifications and flags too. In an app that keeps its own
-   Primitives module, those two stay `<App>.Primitives`.
+   Lines you copy from the router of the reference app name `Samen.Scopes.Primitives` for notifications and flags. In an app that keeps its
+   own Primitives module, those two stay `<App>.Primitives`.
 3. Pass `labels: @current_org_labels` to the tenant mounts you have (step D3), and put the operator console behind the gate (step B20).
 
 4. `lib/<app>/release.ex` needs `account_connect/1`, and the checkout `lib/mix/tasks/<app>.account.connect.ex`: copy both from a freshly
@@ -2471,22 +2476,24 @@ Why: a fix of sign-in, of sessions or of memberships then reaches the app with t
 skipped: nothing changes for Identity; an app that lists `Samen.Scopes.Primitives` needs the migration.
 (CHANGELOG: "Added: Identity as a domain of the framework")
 
-### D35. New apps have no Identity, Primitives or Approvals module
+### D35. New apps have no module of their own for the framework's domains
 
 **When this applies.** Nothing has to change in an app that exists: it keeps the modules and the migrations it has, and steps D33 and
-D34 move them when you want to. Read this when you compare your app with a newly generated one, or generate code into it.
+D34, and D81 and D82, move them when you want to. Read this when you compare your app with a newly generated one, or generate code into it.
 
-- `mix samen.gen.app` lists `Samen.Scopes.Identity`, `Samen.Scopes.Primitives` and `Samen.Scopes.Approvals` in `config/config.exs`, and
-  its `samen_kernel` migration says `version: 3`. There is no `primitives.ex`, no `approvals.ex` and no Identity in `operator.ex`, and
-  no migration of the app for their tables. A headless app lists Approvals only.
-- The router of a new app names `MyApp.Operator` for the settings, sign-in, notifications, files, search and flags. In a domain your app
-  lists, a name that the domain has no resource for means the framework's resource, when the app lists that suite and has no
-  `adopted_from:` for it. Your own resource always comes first. Lines you copy into an app that keeps its own Primitives module name
-  `MyApp.Primitives` for notifications, files, search and flags.
+- `mix samen.gen.app` lists `Samen.Scopes.Identity`, `Samen.Scopes.Primitives`, `Samen.Scopes.Approvals`, `Samen.Scopes.Billing` and
+  `Samen.Scopes.Support` in `config/config.exs`, and its `samen_kernel` migration says `version: 5`. There is no `billing.ex` and no
+  `operator.ex`, and no migration of the app for their tables. A headless app lists Approvals and Billing only.
+- The router of a new app names the framework's domains: `Samen.Scopes.Identity` for the settings, sign-in and the operator workspace,
+  `Samen.Scopes.Primitives` for notifications, files, search and flags. Your router goes on naming `MyApp.Operator` and
+  `MyApp.Primitives`. In a domain your app lists, a name that the domain has no resource for means the framework's resource, when the app
+  lists that suite and has no `adopted_from:` for it. Your own resource always comes first.
+- The pages with which an organisation bills its own customers are not in the router of a new app. The tables are there, and
+  `samen_module_routes(:billing, Samen.Scopes.Billing, repo: MyApp.Repo, labels: @current_org_labels)` mounts the pages.
 - `mix samen.gen.resource`, `mix samen.gen.field` and `mix samen.gen.agent` look at your app: the tests and the config they write name
   `Samen.Scopes.Identity` when your config lists it, and `MyApp.Operator` when that module mounts Identity.
 
-Do not copy the config, the `samen_kernel` migration or the `operator.ex` of a new app over yours: without the map of steps D33 and D34,
+Do not copy the config or the `samen_kernel` migration of a new app over yours: without the map of steps D33, D34 and D82,
 the framework's modules would look for tables with the abbrevs of a new app.
 
 **Check.** `mix samen.schema.status` answers as it did before the upgrade.

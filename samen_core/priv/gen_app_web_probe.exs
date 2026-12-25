@@ -344,17 +344,16 @@ try do
 
   web_leaks =
     Enum.filter(emitted, fn p ->
-      String.contains?(p, "_web/") or String.contains?(p, "operator.ex") or
-        String.contains?(p, "mount_operator")
+      String.contains?(p, "_web/") or String.contains?(p, "lib/mix/tasks/")
     end)
 
   headless_mix = File.read!(Path.join(headless_dir, "mix.exs"))
 
   cond do
     # The data-only set; `test/gen_app_test.exs` pins it name by name (@headless_paths).
-    length(emitted) != 33 ->
+    length(emitted) != 32 ->
       halt.(1, "FAIL: headless emission wrote #{length(emitted)} files (expected the " <>
-                 "data-only 35): #{inspect(emitted)}")
+                 "data-only 32): #{inspect(emitted)}")
 
     web_leaks != [] ->
       halt.(1, "FAIL: headless emission leaked web files: #{inspect(web_leaks)}")

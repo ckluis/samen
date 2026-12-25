@@ -219,10 +219,9 @@ defmodule Samen.Scopes.Support.Blueprint do
           # `custom_indexes` is the FRAMEWORK-LEVEL declaration of this index (single
           # source of truth). NB: this foundry emits schema as hand-written/templated DDL
           # via `Samen.Migration` (NOT `ash_postgres.generate_migrations`), so the index
-          # is REALISED for every adopter by the framework-controlled operator-mount
-          # template (`priv/templates/m_mount_operator_scopes.eex` — every generated app)
-          # plus each existing host's migration (demo/driftwood/pawchart). The name here,
-          # the template, `unique_index_names`, and each migration are kept identical.
+          # is REALISED by step 5 of the framework's schema (`Samen.Schema.V05`), and in an app with
+          # a mount of its own by that app's migration. The name here, the step,
+          # `unique_index_names`, and each migration are kept identical.
           custom_indexes do
             index([:org_id, :external_id],
               unique: true,
