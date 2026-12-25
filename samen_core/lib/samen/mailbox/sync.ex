@@ -25,6 +25,8 @@ defmodule Samen.Mailbox.Sync do
   and "never connected" are different answers and the surfaces render them
   differently.
 
+  While the Mailbox suite is off (`Samen.Suites`) every operation answers `{:error, :suite_off}`, before the provider is called.
+
   ## PII
 
   `subject` and `body` are persisted vault-routed (`:pii_body`); the counterparty
@@ -311,7 +313,11 @@ defmodule Samen.Mailbox.Sync do
   end
 
   defp ensure_configured(%Config{} = config) do
-    if Config.configured?(config), do: :ok, else: {:error, :not_configured}
+    cond do
+      not Samen.Suites.on?(:mailbox) -> {:error, :suite_off}
+      Config.configured?(config) -> :ok
+      true -> {:error, :not_configured}
+    end
   end
 
   defp bounded(nil, _max), do: nil

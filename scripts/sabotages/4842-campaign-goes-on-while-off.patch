@@ -1,0 +1,19 @@
+# SABOTAGE: a campaign goes on while Marketing is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/marketing/campaign_run_test.exs
+# MUST_FAIL: while Marketing is off its job ends and mails nobody
+diff --git a/samen_core/lib/samen/marketing/campaign_worker.ex b/samen_core/lib/samen/marketing/campaign_worker.ex
+index 76fca160c..cbba5d878 100644
+--- a/samen_core/lib/samen/marketing/campaign_worker.ex
++++ b/samen_core/lib/samen/marketing/campaign_worker.ex
+@@ -22,7 +22,7 @@ defmodule Samen.Marketing.CampaignWorker do
+ 
+   @impl Oban.Worker
+   def perform(%Oban.Job{args: %{"mount" => name, "org_id" => org_id, "campaign_id" => id, "run" => run} = args} = job) do
+-    with {:on, true} <- {:on, Suites.on?(:marketing)}, {:ok, mount} <- Mount.fetch(name) do
++    with {:on, true} <- {:on, Suites.on?(:identity)}, {:ok, mount} <- Mount.fetch(name) do
+       ref = %{mount: mount, org_id: org_id, campaign_id: id, run: run, streak: args["streak"] || 0, last?: job.attempt >= job.max_attempts}
+ 
+       case CampaignRun.step(ref) do

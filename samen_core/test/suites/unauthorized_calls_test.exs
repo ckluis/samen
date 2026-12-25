@@ -53,14 +53,18 @@ defmodule Samen.Suites.UnauthorizedCallsTest do
           {%{by: "Samen.Nothing"}, "there is no module Samen.Nothing"},
           {%{when_off: "asks"}, "does not ask Samen.Suites"},
           {%{when_off: "open", by: ""}, "does not say why"},
-          {%{when_off: "wire", by: "Samen.Billing.ManualEntry"}, "asks Samen.Suites now"}
+          {%{when_off: "wire", by: "Samen.Billing.ManualEntry", part: "S5.3"}, "asks Samen.Suites now"},
+          {%{when_off: "wire"}, "does not name the part"},
+          {%{when_off: "wire", part: "later"}, "does not name the part"},
+          {%{part: "S5.3"}, "so no part is to come"}
         ] do
       assert [problem] = said.(Map.merge(closed, wrong))
       assert problem =~ words
     end
   end
 
-  test "the suites with a call that nothing stops yet are named: they are not complete" do
-    assert UnauthorizedCalls.incomplete() == ~w(analytics any automation billing chat crm mailbox marketing outreach support)
+  test "the suites with a call that nothing stops yet are named, and every such call is of Automation" do
+    assert Enum.all?(UnauthorizedCalls.listed(), &(&1.when_off != "wire" or &1.file =~ "/automation"))
+    assert UnauthorizedCalls.incomplete() == ~w(any automation mailbox outreach)
   end
 end

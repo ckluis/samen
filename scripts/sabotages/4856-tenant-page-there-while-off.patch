@@ -1,0 +1,19 @@
+# SABOTAGE: a page of a suite that is off is there
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/suite_gate_test.exs
+# MUST_FAIL: RED: the pages of a suite that is off answer 404, signed in and signed out
+diff --git a/samen_web/lib/samen/web/tenant_authz.ex b/samen_web/lib/samen/web/tenant_authz.ex
+index 9e47c5e9e..6c95f6a0f 100644
+--- a/samen_web/lib/samen/web/tenant_authz.ex
++++ b/samen_web/lib/samen/web/tenant_authz.ex
+@@ -80,7 +80,7 @@ defmodule Samen.Web.TenantAuthz do
+   def on_mount(:require_tenant, params, session, socket) when is_map(session) do
+     mount = Mount.from_session(session["samen_mount"] || %{})
+     # a page of a suite that is off is not there, whoever asks
+-    SuiteGate.page!(socket.view, mount)
++    SuiteGate.page!(nil, mount)
+     params = if is_map(params), do: params, else: %{}
+ 
+     cond do

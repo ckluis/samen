@@ -13,6 +13,7 @@ defmodule Samen.Marketing.SendWorkerTest do
   alias Samen.Scopes.Marketing.SendWorker
   alias SamenCore.Support.AnsweringMailProvider, as: Provider
   alias SamenCore.Support.MarketingEmailFixture, as: Fixture
+  alias SamenCore.Support.SuiteSwitch
   alias SamenCore.Support.SuppressionFixture.{Send, Subscriber, Suppression}
   alias SamenCore.TestRepo, as: Repo
 
@@ -148,6 +149,44 @@ defmodule Samen.Marketing.SendWorkerTest do
     Repo.update_all(from(s in Subscriber, where: s.id == ^ctx.person.id), set: [status: :active])
     set(ctx, status: :queued)
     assert run(ctx) == :ok
+  end
+
+  test "while Marketing is off an email fails with the reason, no provider is called, and nothing sends it later", ctx do
+    SuiteSwitch.off!([:marketing])
+    assert run(ctx) == {:cancel, :suite_off}
+    assert {outcome(ctx), Provider.sent()} == {{:failed, :suite_off}, []}
+    # one that waited for a provider
+    set(ctx, status: :blocked)
+    assert run(ctx) == {:cancel, :suite_off}
+    assert {outcome(ctx), Provider.sent()} == {{:failed, :suite_off}, []}
+
+    SuiteSwitch.on!()
+    assert run(ctx) == :ok
+    assert Provider.sent() == []
+
+    # CONTROL: a person queues it again
+    set(ctx, status: :queued)
+    assert run(ctx) == :ok
+    assert length(Provider.sent()) == 1
+  end
+
+  test "while Marketing is off its link still unsubscribes and a bounce is still found, so nobody is mailed again when it is on", ctx do
+    assert run(ctx) == :ok
+    assert [{_, %{headers: [{"List-Unsubscribe", "<" <> link}, _]}}] = Provider.sent()
+    token = link |> String.trim_trailing(">") |> String.replace_prefix(Fixture.base() <> "/", "")
+
+    SuiteSwitch.off!([:marketing])
+    %{provider_message_id: receipt} = row(ctx)
+    assert {:ok, %{subscriber_id: found}} = Samen.Delivery.MarketingReceiptLookup.build(Send).(receipt)
+    assert found == ctx.person.id
+    assert {:ok, person} = Unsubscribe.verify(SamenCore.Support.SuppressionFixture, token)
+    assert Unsubscribe.confirm(SamenCore.Support.SuppressionFixture, person) == :ok
+
+    SuiteSwitch.on!()
+    assert_raise Ash.Error.Invalid, ~r/suppressed/, fn -> email!(ctx.org, ctx.person, ctx.template.id) end
+    set(ctx, status: :queued)
+    assert {:cancel, _reason} = run(ctx)
+    assert length(Provider.sent()) == 1
   end
 
   test "an email that cannot be made as it should be fails with the reason", ctx do

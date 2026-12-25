@@ -1,0 +1,19 @@
+# SABOTAGE: the mailbox provider is called while Mailbox is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/mailbox_provider_test.exs
+# MUST_FAIL: while Mailbox is off a provider that is configured is not called
+diff --git a/samen_core/lib/samen/mailbox/sync.ex b/samen_core/lib/samen/mailbox/sync.ex
+index 2863bc4d2..28f71a465 100644
+--- a/samen_core/lib/samen/mailbox/sync.ex
++++ b/samen_core/lib/samen/mailbox/sync.ex
+@@ -314,7 +314,7 @@ defmodule Samen.Mailbox.Sync do
+ 
+   defp ensure_configured(%Config{} = config) do
+     cond do
+-      not Samen.Suites.on?(:mailbox) -> {:error, :suite_off}
++      not Samen.Suites.on?(:identity) -> {:error, :suite_off}
+       Config.configured?(config) -> :ok
+       true -> {:error, :not_configured}
+     end

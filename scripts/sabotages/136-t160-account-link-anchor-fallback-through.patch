@@ -11,12 +11,13 @@
 # TEST_FILES: test/samen/web/crm_account_health_test.exs
 # MUST_FAIL: T160 ANCHOR-AUTHORITATIVE, but BROKEN (wrong org / deleted) -> honest absence, NEVER a silent re-guess via domain
 diff --git a/samen_core/lib/samen/crm/account_link.ex b/samen_core/lib/samen/crm/account_link.ex
+index cfc425bfe..f2cead324 100644
 --- a/samen_core/lib/samen/crm/account_link.ex
 +++ b/samen_core/lib/samen/crm/account_link.ex
-@@ -110,8 +110,14 @@
-   @spec resolve(struct(), Config.t()) :: {:ok, struct(), :anchor | :domain} | {:error, :not_linked}
-   def resolve(company, %Config{} = config) do
-     case anchor_id(company) do
+@@ -112,8 +112,14 @@ defmodule Samen.CRM.AccountLink do
+     case Samen.Suites.on_for?(:billing, %{org_id: config.org_id}, config.repo) and anchor_id(company) do
+       # Billing is off (`Samen.Suites`): its customers are not read
+       false -> {:error, :not_linked}
 -      nil -> domain_match(company, config)
 -      id -> anchor_match(id, config)
 +      nil ->

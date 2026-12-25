@@ -4264,6 +4264,7 @@ module Samen.Api.OpenApi
 module Samen.Api.PageRefused
 module Samen.Api.PiiResolution
 module Samen.Api.QueryErrors
+module Samen.Api.SuiteGate
 module Samen.Api.UnsupportedFilter
 module Samen.ApiContract
 module Samen.ApiContract.IntrospectionError

@@ -18,8 +18,11 @@ defmodule Samen.Suites do
   Billing and Support hold the operator organisation's own book and desk as well. The operator organisation
   (`config :my_app, :operator_org_id`) goes on with them while they are off for everybody else (`operator_side?/1`).
 
-  **Not complete yet.** Pages, menus, the API's paths and the AI tools of a suite that is off still show, and answer with a refusal. Some of the
-  framework's own calls do not ask yet (`samen_core/priv/suites/unauthorized_calls.tsv`, the lines with `wire`).
+  The framework's pages of the suite answer 404 and no menu names them (`Samen.Web.SuiteGate`, which a page of the app can use too). The API
+  answers 404 for its paths when the app's endpoint has `Samen.Api.SuiteGate`. Search, files and the scopes of a new API key leave it out, and
+  the framework's workers send nothing for it.
+
+  **Not complete yet.** The AI tools and Automation's own jobs do not ask (`samen_core/priv/suites/unauthorized_calls.tsv`, the lines with `wire`).
 
   ## Refused at the start
 
@@ -254,6 +257,14 @@ defmodule Samen.Suites do
     for domain <- HostDomains.registry(), domain_id(domain) == nil, resource <- Ash.Domain.Info.resources(domain),
         relationship <- Ash.Resource.Info.relationships(resource), id = id_of(relationship.destination), id in ids,
         do: {resource, relationship.name, id}
+  end
+
+  @doc false
+  # The names a stored row can carry for the resources that are not in use for the organisation (`Samen.Suite.Names`).
+  def off_names(org_id, repo) do
+    for domain <- HostDomains.registry(), not on_for?(domain, %{org_id: org_id}, repo), resource <- Ash.Domain.Info.resources(domain),
+        name <- Samen.Suite.Names.names_of(resource),
+        do: name
   end
 
   @doc false

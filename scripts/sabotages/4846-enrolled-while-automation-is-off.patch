@@ -1,0 +1,19 @@
+# SABOTAGE: a contact is enrolled while Automation, which sends the emails, is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_door_test.exs
+# MUST_FAIL: while Automation is off nobody is enrolled
+diff --git a/samen_core/lib/samen/sequences/door.ex b/samen_core/lib/samen/sequences/door.ex
+index 2566993de..6edafbc9c 100644
+--- a/samen_core/lib/samen/sequences/door.ex
++++ b/samen_core/lib/samen/sequences/door.ex
+@@ -62,7 +62,7 @@ defmodule Samen.Sequences.Door do
+   end
+ 
+   # the run is made by Automation, so nobody is enrolled while that suite is off (`Samen.Suites`)
+-  defp running(workflow_id, org_id), do: if(Samen.Suites.on?(:automation), do: active(workflow_id, org_id), else: {:error, :stopped})
++  defp running(workflow_id, org_id), do: if(Samen.Suites.on?(:identity), do: active(workflow_id, org_id), else: {:error, :stopped})
+ 
+   defp active(workflow_id, org_id) do
+     # authz-scope: the workflow an admin opened to the members, in the organization of the row the person may read

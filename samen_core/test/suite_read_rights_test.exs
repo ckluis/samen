@@ -182,6 +182,9 @@ defmodule Samen.SuiteReadRightsTest do
       sends = fn actor -> Samen.Scopes.Marketing.Sends.create(Send, %Samen.Scope{actor: actor}, attrs) end
       for refused <- [actor(org, :viewer), actor(org, nil), actor(Ash.UUID.generate(), :owner), nil], do: assert({:error, %Ash.Error.Forbidden{}} = sends.(refused))
       assert {:ok, %{status: :queued} = send} = sends.(actor(org, :member))
+      SamenCore.Support.SuiteSwitch.off!([:marketing])
+      assert {:error, %Ash.Error.Forbidden{}} = sends.(actor(org, :member))
+      SamenCore.Support.SuiteSwitch.on!()
       assert {:error, %Ash.Error.Forbidden{}} = send |> Ash.Changeset.for_update(:update, %{}, actor: owner) |> Ash.update()
       assert {:error, %Ash.Error.Forbidden{}} = Ash.destroy(send, actor: owner)
     end

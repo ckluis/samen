@@ -59,6 +59,7 @@ defmodule Samen.Suites.PlanTest do
     assert billing.operator_goes_on
     assert length(billing.resources) == 10
     assert Enum.any?(Plan.lines(billing), &(&1 == "refused to everybody else: 10 resources"))
+    assert "its pages answer 404 and leave the menus" in Plan.lines(billing)
     refute Enum.any?(Plan.lines(billing), &(&1 =~ "API types"))
     assert "API types refused: invoice, plan" in Plan.lines(%{billing | api_types: ["invoice", "plan"]})
     assert Enum.any?(Plan.lines(billing), &(&1 =~ "operator organisation goes on"))

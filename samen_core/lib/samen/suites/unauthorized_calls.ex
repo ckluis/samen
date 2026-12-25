@@ -3,7 +3,7 @@ defmodule Samen.Suites.UnauthorizedCalls do
   # The calls of the framework that pass `authorize?: false`. The policy of a suite that is off (`Samen.Policy.SuiteOff`) does not see
   # them, so `priv/suites/unauthorized_calls.tsv` says of each what it does then. One line for each function, tab-separated:
   #
-  #     file   function/arity   calls   suite   when off   by
+  #     file   function/arity   calls   suite   when off   by   part
   #
   # `suite` is an id of `Samen.Suites`, several with a comma, `any` for a call that takes whatever resource it is given, or `none`. The rows of
   # `none` are of no suite that can be off; a file that has only such calls is one line with `*`. `when off` is
@@ -11,13 +11,15 @@ defmodule Samen.Suites.UnauthorizedCalls do
   #   * `closed`: it is only reached through an action that the policy refuses, or a scan that finds no row; `by` names the module;
   #   * `asks`: the module in `by` asks `Samen.Suites` before;
   #   * `open`: it goes on, and `by` says why;
-  #   * `wire`: nothing stops it yet, and the module in `by` is where the question belongs. A suite with such a line is not complete.
+  #   * `wire`: nothing stops it yet, and the module in `by` is where the question belongs. A suite with such a line is not complete. Only
+  #     these lines have the last field, the part of ADR-059 §9 that adds the question.
   #
   # `problems/1` compares the list with the source, both ways.
 
   @answers ~w(closed asks open wire)
+  @parts ~w(S5.3)
 
-  @type row :: %{file: String.t(), function: String.t(), calls: pos_integer(), suites: [String.t()], when_off: String.t() | nil, by: String.t() | nil}
+  @type row :: %{file: String.t(), function: String.t(), calls: pos_integer(), suites: [String.t()], when_off: String.t() | nil, by: String.t() | nil, part: String.t() | nil}
 
   @doc "The list, as rows."
   @spec listed() :: [row()]
@@ -27,12 +29,14 @@ defmodule Samen.Suites.UnauthorizedCalls do
         do: line |> String.split("\t") |> row()
   end
 
-  defp row([file, function, calls, "none"]), do: %{file: file, function: function, calls: String.to_integer(calls), suites: [], when_off: nil, by: nil}
+  defp row([file, function, calls, "none"]), do: %{file: file, function: function, calls: String.to_integer(calls), suites: [], when_off: nil, by: nil, part: nil}
 
-  defp row([file, function, calls, suites, when_off, by]),
-    do: %{file: file, function: function, calls: String.to_integer(calls), suites: String.split(suites, ","), when_off: when_off, by: by}
+  defp row([_file, _function, _calls, _suites, _when_off, _by] = line), do: row(line ++ [nil])
 
-  defp row(other), do: raise(ArgumentError, "a line of unauthorized_calls.tsv has four fields for `none` and six for a suite, got: #{inspect(other)}")
+  defp row([file, function, calls, suites, when_off, by, part]),
+    do: %{file: file, function: function, calls: String.to_integer(calls), suites: String.split(suites, ","), when_off: when_off, by: by, part: part}
+
+  defp row(other), do: raise(ArgumentError, "a line of unauthorized_calls.tsv has four fields for `none` and six for a suite, or seven with a part, got: #{inspect(other)}")
 
   @doc "The suites that still have a call nothing stops."
   @spec incomplete() :: [String.t()]
@@ -66,13 +70,15 @@ defmodule Samen.Suites.UnauthorizedCalls do
 
   defp answer(%{suites: []}, _asking), do: []
 
-  defp answer(%{suites: suites, when_off: when_off, by: by} = row, asking) do
+  defp answer(%{suites: suites, when_off: when_off, by: by, part: part} = row, asking) do
     ids = ["any" | Enum.map(Samen.Suites.ids(), &to_string/1)]
     here = name({row.file, row.function})
 
     cond do
       suites -- ids != [] -> ["#{here}: no suite #{Enum.join(suites -- ids, ", ")} can be off"]
       when_off not in @answers -> ["#{here}: `#{when_off}` is none of #{Enum.join(@answers, ", ")}"]
+      when_off == "wire" and to_string(part) not in @parts -> ["#{here}: nothing stops it, and the list does not name the part that will (one of #{Enum.join(@parts, ", ")})"]
+      when_off != "wire" and part != nil -> ["#{here}: `#{when_off}` is an answer, so no part is to come"]
       when_off == "open" -> if String.length(by) > 15, do: [], else: ["#{here}: it goes on, and the list does not say why"]
       true -> by |> String.split(",") |> Enum.flat_map(&named(here, when_off, &1, asking))
     end

@@ -65,6 +65,9 @@ defmodule Samen.Web.AI.Components do
     ]
   end
 
+  # without the pages of a suite that is off
+  defp shown, do: Enum.reject(surfaces(), fn {kind, _label, _path} -> kind in [:crm, :support] and not Samen.Suites.on?(kind) end)
+
   @doc "The AI-kit sidebar nav (the five surfaces) — the sidebar inner block for every AI page."
   attr :active, :atom, required: true
   attr :base, :string, default: "/ai"
@@ -73,7 +76,7 @@ defmodule Samen.Web.AI.Components do
     ~H"""
     <.nav_group label="AI">
       <.nav_item
-        :for={{kind, label, sub} <- Samen.Web.AI.Components.surfaces()}
+        :for={{kind, label, sub} <- shown()}
         href={@base <> sub}
         label={label}
         active={@active == kind}
@@ -90,7 +93,7 @@ defmodule Samen.Web.AI.Components do
     ~H"""
     <div class="tabs" id="ai-kit-tabs">
       <a
-        :for={{kind, label, sub} <- Samen.Web.AI.Components.surfaces()}
+        :for={{kind, label, sub} <- shown()}
         href={@base <> sub}
         class={@active == kind && "on"}
         id={"ai-tab-#{kind}"}
