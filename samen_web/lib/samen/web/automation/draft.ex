@@ -23,7 +23,7 @@ defmodule Samen.Web.Automation.Draft do
 
   @trigger ["name", "trigger_kind", "resource_key", "event", "schedule_cron"]
   @attributes %{"name" => :name, "trigger_kind" => :trigger_kind, "resource_key" => :resource_key, "event" => :event, "schedule_cron" => :schedule_cron, "conditions" => :conditions, "steps" => :steps}
-  @step ["key", "ref", "kind", "title", "mode", "amount", "unit", "attribute", "event", "who"]
+  @step ["key", "ref", "kind", "title", "mode", "amount", "unit", "attribute", "event", "who", "subject", "text"]
   @condition ["ref", "attribute", "op", "values"]
   @choice ["key", "label", "to", "second_person"]
   @units [{"days", 1440}, {"hours", 60}, {"minutes", 1}]
@@ -85,12 +85,16 @@ defmodule Samen.Web.Automation.Draft do
     |> Map.merge(%{"ref" => key, "kind" => kind, "title" => step["title"] || "", "to" => Map.new(outcomes, &{&1["key"], &1["to"]})})
     |> Map.merge(amount(limit))
     |> Map.merge(%{"mode" => config["mode"] || "for", "attribute" => config["attribute"] || "", "event" => config["event"] || "updated", "who" => who(config)})
+    |> Map.merge(%{"subject" => ActionForm.typed(config["subject"]) || "", "text" => shown_text(config["text"])})
     |> Map.merge(%{
       "actions" => for({action, at} <- Enum.with_index(List.wrap(config["actions"])), do: action |> ActionForm.shown() |> Map.put("ref", "#{key}/#{at}")),
       "conditions" => conditions(config["conditions"], key),
       "choices" => if(kind == "person", do: for(%{"key" => choice} = outcome <- outcomes, choice != "timeout", do: choice(outcome)), else: [])
     })
   end
+
+  # A browser posts a text with the line ends of this form.
+  defp shown_text(text), do: (ActionForm.typed(text) || "") |> String.replace("\r\n", "\n")
 
   defp who(%{"user_id" => id}), do: "user:#{id}"
   defp who(%{"role" => role}), do: "role:#{role}"
@@ -125,6 +129,8 @@ defmodule Samen.Web.Automation.Draft do
       "attribute" => "",
       "event" => "updated",
       "who" => "role:admin",
+      "subject" => "",
+      "text" => "",
       "to" => %{"ok" => to, "failed" => "end_failed"},
       "actions" => [],
       "conditions" => [],
@@ -227,6 +233,7 @@ defmodule Samen.Web.Automation.Draft do
       "condition" -> card |> put_to(%{"true" => onward, "false" => "end"}) |> with_rows("conditions", [blank_condition()])
       "wait" -> put_to(card, %{"done" => onward, "timeout" => "end"})
       "person" -> card |> put_to(%{"timeout" => "end"}) |> Map.merge(%{"choices" => [blank_choice("yes", "Yes", onward), blank_choice("no", "No", "end")], "amount" => ""})
+      "email" -> put_to(card, %{"sent" => onward, "replied" => "end", "refused" => "end_failed", "unknown" => "end_failed"})
       _unknown -> card
     end
   end
@@ -248,6 +255,7 @@ defmodule Samen.Web.Automation.Draft do
   defp fixed(%{"kind" => "condition"}), do: ["true", "false"]
   defp fixed(%{"kind" => "wait", "mode" => "event"}), do: ["done", "timeout"]
   defp fixed(%{"kind" => "wait"}), do: ["done"]
+  defp fixed(%{"kind" => "email"}), do: ["sent", "replied", "refused", "unknown"]
   defp fixed(_actions), do: ["ok", "failed"]
 
   # Where a run goes on after the step when all goes well.
@@ -429,6 +437,12 @@ defmodule Samen.Web.Automation.Draft do
       end
 
     if String.trim(card["amount"]) == "", do: who, else: Map.put(who, "timeout_minutes", minutes(card, before))
+  end
+
+  # A text that was not changed is exactly what is stored.
+  defp config(%{"kind" => "email"} = card, before, _opened) do
+    subject = if card["subject"] == before["subject"], do: card["subject"], else: String.trim(card["subject"])
+    %{"subject" => subject, "text" => if(card["text"] == shown_text(before["text"]), do: before["text"] || "", else: card["text"])}
   end
 
   defp config(_unknown_kind, before, _opened), do: before

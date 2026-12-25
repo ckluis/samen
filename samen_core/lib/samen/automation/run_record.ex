@@ -174,7 +174,7 @@ defmodule Samen.Automation.RunRecord do
   def fetch(run_id, org_id) do
     Automation.run_module()
     |> filter(id == ^run_id and org_id == ^org_id)
-    |> Ash.Query.ensure_selected([:org_id, :definition, :outcome])
+    |> Ash.Query.ensure_selected([:org_id, :definition, :outcome, :inserted_at])
     # authz-scope: the engine's own read of the run it executes, in the organisation of its job
     |> Ash.read_one(authorize?: false)
     |> case do

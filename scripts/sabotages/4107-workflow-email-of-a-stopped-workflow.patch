@@ -1,0 +1,19 @@
+# SABOTAGE: the email of a paused workflow goes
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/emails_test.exs
+# MUST_FAIL: holds the email, and sends it once when it is started again
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index bd2f9344..a2b7f62d 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -227,7 +227,7 @@ defmodule Samen.Automation.Engine do
+   @doc "Whether the email of a run may go now: its workflow is neither paused nor stopped, and its owner is an active member."
+   @spec may_send(struct()) :: :ok | {:error, :held | :unavailable}
+   def may_send(run_row) do
+-    with {:ok, wf} <- load_workflow(Automation.workflow_module(), run_row.workflow_id, run_row.org_id), :ok <- kill_switch(wf), {:ok, _owner} <- owner_actor(wf) do
++    with {:ok, wf} <- load_workflow(Automation.workflow_module(), run_row.workflow_id, run_row.org_id), _ <- kill_switch(wf), {:ok, _owner} <- owner_actor(wf) do
+       :ok
+     else
+       {:skip, _stopped_or_gone} -> {:error, :held}

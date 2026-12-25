@@ -261,7 +261,12 @@ defmodule Samen.Mailbox.Sync do
       counterparty_address: Match.normalize(counterparty)
     })
     |> Ash.create(authorize?: false)
+    |> tap(&tell_the_runs(&1, message, config, subject_key, subject_id))
   end
+
+  # A workflow run may wait for this contact's reply. It is a hint: the run asks again by itself.
+  defp tell_the_runs({:ok, _stored}, %{direction: :inbound}, config, "crm.person", person_id), do: Samen.Automation.Emails.reply_came(config.org_id, person_id)
+  defp tell_the_runs(_not_stored, _message, _config, _subject_key, _subject_id), do: :ok
 
   # The provider's own immutable id is the dedupe key (org-pinned). A message with
   # no external id cannot be deduped — it is recorded (never silently dropped).

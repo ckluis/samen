@@ -39,7 +39,7 @@ defmodule Samen.Automation.DispatchWorker do
   import Ash.Query
 
   alias Samen.Automation
-  alias Samen.Automation.{Definition, RunRecord, StepWorker}
+  alias Samen.Automation.{Definition, RunRecord, Steps, StepWorker}
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: args}) do
@@ -136,12 +136,14 @@ defmodule Samen.Automation.DispatchWorker do
           # owner and the subject stay live-read at perform (ADR-039 §8.4/§4.5).
           |> Definition.put_pin(wf)
 
-        case Oban.insert(StepWorker.new(run_args)) do
+        case Oban.insert(StepWorker.new(run_args, queue: queue(run_args))) do
           {:ok, _job} -> :ok
           {:error, reason} -> enqueue_failed(args, reason)
         end
     end
   end
+
+  defp queue(run_args), do: run_args |> Map.fetch!(Definition.pin_key()) |> Definition.with_steps() |> Map.get("steps") |> Steps.queue()
 
   @doc false
   # `Oban.insert/1` answered `{:error, changeset}`: the changeset's `changes.args` is the whole job envelope, including the

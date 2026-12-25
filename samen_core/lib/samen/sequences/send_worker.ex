@@ -180,13 +180,22 @@ defmodule Samen.Sequences.SendWorker do
     end
   end
 
-  defp provider_works(ref) do
+  @doc """
+  `{:stop, :provider_failing}` when the last ten emails of the organization all failed at the provider and the last one a short while ago;
+  try again after `pause_seconds/0`. `ref` has the `repo` and the `rows` of `Samen.Delivery.Claim`.
+  """
+  @spec provider_works(map()) :: :ok | {:stop, :provider_failing}
+  def provider_works(ref) do
     last = ref.repo.all(from(s in ref.rows, where: not is_nil(s.taken_at) and s.status in ^[:delivered, :failed], order_by: [desc: s.taken_at], limit: @streak))
 
     if length(last) == @streak and Enum.all?(last, &(&1.reason == :provider_error)) and DateTime.diff(DateTime.utc_now(), hd(last).taken_at) < @pause_seconds,
       do: {:stop, :provider_failing},
       else: :ok
   end
+
+  @doc "How long the next emails wait while the provider fails."
+  @spec pause_seconds() :: pos_integer()
+  def pause_seconds, do: @pause_seconds
 
   # Nothing was taken. The scan comes back to an enrollment that is open.
   defp stopped(ref, reason) do
@@ -208,14 +217,14 @@ defmodule Samen.Sequences.SendWorker do
     end)
   end
 
-  defp hand_over(ref, contact, content) do
-    case Contact.address(ref.mount, contact) do
-      {:ok, address} ->
-        claims = %{org_id: ref.org_id, kind: :contact, person_id: contact.id, send_id: ref.id}
-        settle(ref, Email.hand_over_to(ref.mount.domain, claims, address, content, provider_opts()))
+  defp hand_over(ref, contact, content), do: settle(ref, answer(ref, contact, content))
 
-      no_address ->
-        settle(ref, no_address)
+  @doc "Give a taken email to the provider. What it answered, `:no_address`, or `:unreadable` when the vault does not tell the address now."
+  @spec answer(map(), struct(), map()) :: {:ok, map()} | {:error, term()} | :no_address | :unreadable
+  def answer(ref, contact, content) do
+    with {:ok, address} <- Contact.address(ref.mount, contact) do
+      claims = %{org_id: ref.org_id, kind: :contact, person_id: contact.id, send_id: ref.id}
+      Email.hand_over_to(ref.mount.domain, claims, address, content, provider_opts())
     end
   end
 
@@ -249,9 +258,12 @@ defmodule Samen.Sequences.SendWorker do
 
   defp late(_ref, _enrollment, _no_news), do: :ok
 
-  defp written(ref, :no_address), do: Claim.refuse(ref, ref.id, :no_address)
-  defp written(ref, :unreadable), do: Claim.back(ref, ref.id, :unreadable)
-  defp written(ref, answer), do: Claim.settle(ref, ref.id, answer)
+  @doc "Write what `answer/3` answered on the email's row: the results of `Samen.Delivery.Claim.settle/3`, and `{:back, :unreadable}`."
+  @spec written(map(), term()) :: :delivered | {:refused, atom()} | {:back, term()} | {:failed, atom()}
+  def written(ref, answer)
+  def written(ref, :no_address), do: Claim.refuse(ref, ref.id, :no_address)
+  def written(ref, :unreadable), do: Claim.back(ref, ref.id, :unreadable)
+  def written(ref, answer), do: Claim.settle(ref, ref.id, answer)
 
   defp blocked(ref, reason), do: finish(ref, &block(ref, &1, reason))
 
@@ -281,8 +293,9 @@ defmodule Samen.Sequences.SendWorker do
     :ok
   end
 
-  # A step's text is written by a person of the tenant: the HTML part is that text, escaped.
-  defp text(step) do
+  @doc "The content of an email from the `subject` and the `body` a person of the tenant wrote: the HTML part is that text, escaped."
+  @spec text(map()) :: %{subject: String.t(), text_body: String.t(), html_body: String.t()}
+  def text(step) do
     body = Map.get(step, "body", "")
     %{subject: Map.get(step, "subject", ""), text_body: body, html_body: Samen.Delivery.Rendering.html_from_text(body)}
   end

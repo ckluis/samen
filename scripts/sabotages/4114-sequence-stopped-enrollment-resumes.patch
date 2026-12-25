@@ -1,0 +1,19 @@
+# SABOTAGE: an enrollment that was stopped can be started again
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_claim_test.exs
+# MUST_FAIL: is final: only a paused enrollment goes on
+diff --git a/samen_core/lib/samen/scopes/outreach/blueprint.ex b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+index e1365106..034e3224 100644
+--- a/samen_core/lib/samen/scopes/outreach/blueprint.ex
++++ b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+@@ -312,7 +312,7 @@ defmodule Samen.Scopes.Outreach.Blueprint do
+           update :resume do
+             accept([])
+             require_atomic?(false)
+-            change(filter(expr(^ref(:status) == :paused)))
++            change(filter(expr(^ref(:status) in [:paused, :stopped])))
+             change(set_attribute(:status, :active))
+             change(set_attribute(:paused_reason, nil))
+ 

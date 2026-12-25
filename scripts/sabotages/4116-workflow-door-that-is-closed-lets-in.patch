@@ -1,0 +1,19 @@
+# SABOTAGE: a member enrolls a contact in a workflow an admin has closed
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_door_test.exs
+# MUST_FAIL: only an admin opens and closes the door, and a workflow that is stopped is behind a closed one
+diff --git a/samen_core/lib/samen/sequences/door.ex b/samen_core/lib/samen/sequences/door.ex
+index 7fa9d574..c52fc777 100644
+--- a/samen_core/lib/samen/sequences/door.ex
++++ b/samen_core/lib/samen/sequences/door.ex
+@@ -48,7 +48,7 @@ defmodule Samen.Sequences.Door do
+     mount = Mount.of(sequence.__struct__)
+ 
+     with :ok <- if(sequence.workflow_id, do: :ok, else: {:error, :no_workflow}),
+-         :ok <- if(sequence.status == :active, do: :ok, else: {:error, :closed}),
++         _ <- if(sequence.status == :active, do: :ok, else: {:error, :closed}),
+          {:ok, workflow} <- running(sequence.workflow_id, org_id),
+          {:ok, false} <- Emails.enrolled?(mount, org_id, workflow.id, person_id),
+          {:ok, false} <- open_run?(workflow, person_id),

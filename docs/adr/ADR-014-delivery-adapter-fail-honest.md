@@ -161,5 +161,8 @@ ledger; they may be mailed until they are on the delivery layer's suppression li
 Unsubscribing writes that list and ends the contact's open enrollments in one transaction. It counts for this contact: the same address on another record
 is another entry, and the page says so.
 
+An email of a workflow (ADR-061 §9) is sent by the same claim: its row names the run and the number of the move instead of an enrollment, and the run takes the place of the
+enrollment in the table above. A stopped enrollment is final; `:resume` takes a paused one only.
+
 Tests: `samen_core/test/crm/sequence_claim_test.exs`, `samen_core/test/crm/sequence_send_test.exs`, `samen_core/test/crm/sequence_migration_test.exs`,
 `samen_web/test/samen/web/crm_sequences_test.exs`.

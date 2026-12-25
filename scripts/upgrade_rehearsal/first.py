@@ -36,6 +36,7 @@ NOT_HERE = {
     "D58": "no workflow of either app escalates; samen_core/test/automation/escalation_steps_test.exs converts one",
     "D60": "the app does not mount Marketing",
     "D61": "the app does not mount Outreach",
+    "D62": "the app does not mount Outreach; samen_core/test/crm/sequence_migration_test.exs runs its migration both ways",
 }
 
 

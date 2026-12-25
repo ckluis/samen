@@ -53,7 +53,7 @@ defmodule Samen.Web.Automation.Reads do
 
   require Ash.Query
 
-  alias Samen.Automation.{Action, EventSources, NonPiiPredicates, Steps}
+  alias Samen.Automation.{Action, Emails, EventSources, NonPiiPredicates, Steps}
   alias Samen.Web.Automation.RunReads
   alias Samen.Web.{CurrentOrg, Mount}
   alias Samen.Web.Reads.Guard
@@ -303,7 +303,13 @@ defmodule Samen.Web.Automation.Reads do
   @doc "`pickers/2` with the fields a workflow about `resource_key` may use, and those of them that hold a date."
   @spec pick_fields(map(), String.t() | nil) :: map()
   def pick_fields(%{resource_key: key} = pick, key), do: pick
-  def pick_fields(pick, key), do: Map.merge(pick, %{resource_key: key, fields: eligible_attributes(key), dates: date_attributes(key)})
+  def pick_fields(pick, key), do: Map.merge(pick, %{resource_key: key, fields: eligible_attributes(key), dates: date_attributes(key)}) |> Map.merge(emails(key))
+
+  # Whether the records are contacts a workflow can write to, and whether it can wait for their reply.
+  defp emails(key) do
+    contacts? = Emails.mount_of(key) != nil
+    %{emails?: contacts?, replies?: contacts? and Emails.replies?()}
+  end
 
   # The resources of the app whose records can start a workflow, by the names a workflow stores.
   defp event_resources do

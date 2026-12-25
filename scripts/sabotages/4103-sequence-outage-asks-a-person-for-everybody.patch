@@ -5,11 +5,11 @@
 # TEST_FILES: test/crm/sequence_claim_test.exs
 # MUST_FAIL: after ten failures in a row at the provider the organization's next emails wait
 diff --git a/samen_core/lib/samen/sequences/send_worker.ex b/samen_core/lib/samen/sequences/send_worker.ex
-index 9edf2f2e..d8012b03 100644
+index 7be2b8b9..7e841617 100644
 --- a/samen_core/lib/samen/sequences/send_worker.ex
 +++ b/samen_core/lib/samen/sequences/send_worker.ex
-@@ -183,7 +183,7 @@ defmodule Samen.Sequences.SendWorker do
-   defp provider_works(ref) do
+@@ -188,7 +188,7 @@ defmodule Samen.Sequences.SendWorker do
+   def provider_works(ref) do
      last = ref.repo.all(from(s in ref.rows, where: not is_nil(s.taken_at) and s.status in ^[:delivered, :failed], order_by: [desc: s.taken_at], limit: @streak))
  
 -    if length(last) == @streak and Enum.all?(last, &(&1.reason == :provider_error)) and DateTime.diff(DateTime.utc_now(), hd(last).taken_at) < @pause_seconds,

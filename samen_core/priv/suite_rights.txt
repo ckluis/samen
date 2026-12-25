@@ -504,7 +504,9 @@
 
 == Sequence
   viewer: read
+  member: enroll_person
   admin: create destroy update
+  nobody: hand_over
 
 == Session
   nobody: create destroy read revoke touch update
@@ -518,7 +520,7 @@
 == StepSend
   viewer: read
   admin: destroy
-  nobody: queue requeue
+  nobody: queue queue_of_run requeue
 
 == Subscriber
   viewer: archived read

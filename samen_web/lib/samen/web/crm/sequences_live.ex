@@ -32,6 +32,12 @@ defmodule Samen.Web.CRM.SequencesLive do
   fail-honest posture as the Mailbox settings "not configured" state — rather than implying
   a queued step is on its way out the door.
 
+  ## A sequence that is a workflow
+
+  A sequence that names a workflow (`Samen.Sequences.Convert`, `Samen.Sequences.Door`) sends nothing itself: "Enroll" starts a run of the
+  workflow, and the row shows the workflow's name and steps, whether members may enroll, and leads to its runs. Enrollments from before go on
+  here until they end.
+
   ## An email whose fate is not known
 
   When a provider's error may hide an accepted email, or the server stopped while it sent one, the framework does not send it again
@@ -52,6 +58,7 @@ defmodule Samen.Web.CRM.SequencesLive do
   import Samen.Web.CRM.Live, only: [assign_mount: 2, crm_sidebar: 1]
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
+  alias Samen.Web.Automation.Live
   alias Samen.Web.CRM.SequencesReads, as: Reads
   alias Samen.Web.CurrentOrg
   alias Samen.Web.Reads.Guard
@@ -83,6 +90,7 @@ defmodule Samen.Web.CRM.SequencesLive do
       scope_mounted: false,
       sends_configured: false,
       sequences: [],
+      workflows: %{},
       enrollments: [],
       step_sends: %{},
       read_errors: []
@@ -119,6 +127,7 @@ defmodule Samen.Web.CRM.SequencesLive do
       scope_mounted: false,
       sends_configured: false,
       sequences: [],
+      workflows: %{},
       enrollments: [],
       step_sends: %{},
       read_errors: []
@@ -132,6 +141,7 @@ defmodule Samen.Web.CRM.SequencesLive do
     # error state — never as "No sequences yet." / "No enrollments yet." (WP6).
     {sequences, e1} = section(Reads.sequences_result(mount, scope), [], :sequences)
     {enrollments, e2} = section(Reads.enrollments_result(mount, scope), [], :enrollments)
+    {workflows, e4} = section(Reads.workflows_result(scope, sequences), %{}, :workflows)
     {step_sends, e3} = section(Reads.step_sends_by_enrollment_result(mount, scope), %{}, :step_sends)
 
     socket
@@ -144,9 +154,10 @@ defmodule Samen.Web.CRM.SequencesLive do
       # The fail-honest predicate — read from the delivery seam, never assumed.
       sends_configured: Reads.sends_configured?(org_id),
       sequences: sequences,
+      workflows: workflows,
       enrollments: enrollments,
       step_sends: step_sends,
-      read_errors: e1 ++ e2 ++ e3
+      read_errors: e1 ++ e2 ++ e3 ++ e4
     )
   end
 
@@ -210,6 +221,21 @@ defmodule Samen.Web.CRM.SequencesLive do
   end
 
   defp enroll(socket, mount, scope, org_id, sequence_id, person_id) do
+    case Enum.find(socket.assigns.sequences, &(&1.id == sequence_id)) do
+      %{workflow_id: id} = sequence when id != nil -> enroll_person(socket, scope, sequence, person_id)
+      _runs_here -> enroll_here(socket, mount, scope, org_id, sequence_id, person_id)
+    end
+  end
+
+  defp enroll_person(socket, scope, sequence, person_id) do
+    case Reads.enroll_person(scope, sequence, person_id) do
+      :ok -> assign(socket, enroll_notice: {:ok, "Contact enrolled. The workflow is starting; its runs show each email."})
+      {:error, nil} -> assign(socket, enroll_notice: {:error, "The contact could not be enrolled. Nothing was started."})
+      {:error, message} -> assign(socket, enroll_notice: {:error, "Not enrolled: " <> message <> "."})
+    end
+  end
+
+  defp enroll_here(socket, mount, scope, org_id, sequence_id, person_id) do
     case Reads.enroll(mount, scope, sequence_id, person_id) do
       {:ok, _enrollment} ->
         socket
@@ -304,7 +330,7 @@ defmodule Samen.Web.CRM.SequencesLive do
                     <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600">
                       Sequence
                       <select name="sequence_id" id="enroll-sequence" required style="min-width:200px">
-                        <option :for={s <- @sequences} value={s.id}>{s.name}</option>
+                        <option :for={s <- enrollable(@sequences)} value={s.id}>{name(s, @workflows)}</option>
                       </select>
                     </label>
                     <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600">
@@ -348,9 +374,20 @@ defmodule Samen.Web.CRM.SequencesLive do
                       <th style="width:25%">Steps</th>
                     </:head>
                     <tr :for={s <- @sequences} class="sequence-row" id={"sequence-#{s.id}"}>
-                      <td style="font-weight:500;color:var(--ink)">{s.name}</td>
-                      <td><.pill variant={sequence_status_variant(s.status)}>{s.status}</.pill></td>
-                      <td style="font-size:12px;color:var(--muted)">{step_count(s.steps)}</td>
+                      <td style="font-weight:500;color:var(--ink)">
+                        {name(s, @workflows)}<a
+                          :if={s.workflow_id && Live.mounted_path(@samen_mount)}
+                          href={Live.runs_path(@samen_mount, @org_id, s.workflow_id)}
+                          class="sequence-workflow"
+                          style="margin-left:8px;font-size:12px;font-weight:400"
+                          aria-label={"Runs of #{name(s, @workflows)}"}
+                        >runs</a>
+                      </td>
+                      <td>
+                        <.pill variant={sequence_status_variant(s.status)}>{s.status}</.pill>
+                        <span :if={s.workflow_id} class="sequence-door" style="font-size:12px;color:var(--muted)">{door(s, @workflows, @read_errors)}</span>
+                      </td>
+                      <td style="font-size:12px;color:var(--muted)">{if s.workflow_id, do: workflow_steps(@workflows[s.workflow_id]), else: step_count(s.steps)}</td>
                     </tr>
                   </.data_table>
                 <% end %>
@@ -378,7 +415,7 @@ defmodule Samen.Web.CRM.SequencesLive do
                     </:head>
                     <tr :for={e <- @enrollments} class="enrollment-row" id={"enrollment-#{e.id}"}>
                       <td class="enrollment-contact" style="font-size:12px;color:var(--muted)">{person_chip(e.person_id)}</td>
-                      <td style="font-size:12px;color:var(--muted)">{sequence_name(@sequences, e.sequence_id)}</td>
+                      <td style="font-size:12px;color:var(--muted)">{sequence_name(@sequences, @workflows, e.sequence_id)}</td>
                       <td style="font-size:12px;color:var(--muted)">{e.current_step}</td>
                       <td>
                         <.pill variant={enrollment_status_variant(e.status)}>{enrollment_status_label(e)}</.pill>
@@ -515,10 +552,34 @@ defmodule Samen.Web.CRM.SequencesLive do
   defp person_chip(person_id) when is_binary(person_id), do: "Contact " <> String.slice(person_id, 0, 8)
   defp person_chip(other), do: to_string(other)
 
-  defp sequence_name(sequences, sequence_id) do
+  # A workflow that an admin closed takes nobody.
+  defp enrollable(sequences), do: Enum.reject(sequences, &(&1.workflow_id != nil and &1.status != :active))
+
+  defp name(sequence, workflows), do: with(%{name: name} <- workflows[sequence.workflow_id], do: name, else: (_ -> sequence.name))
+
+  defp door(%{status: status}, _workflows, _errors) when status != :active, do: "only admins start it"
+
+  defp door(%{workflow_id: id}, workflows, errors) do
+    case workflows[id] do
+      %{status: :active, disabled_by_operator_at: nil} -> "a workflow; members enroll contacts"
+      nil -> if :workflows in errors, do: "a workflow that could not be read right now", else: "its workflow is not there"
+      _stopped -> "its workflow is stopped"
+    end
+  end
+
+  defp workflow_steps(nil), do: "—"
+
+  defp workflow_steps(workflow) do
+    case Samen.Automation.Steps.of_workflow(workflow) do
+      {:ok, steps} -> "#{length(steps)} step(s), #{Enum.count(steps, &(&1["kind"] == "email"))} email(s)"
+      {:error, _reason} -> "—"
+    end
+  end
+
+  defp sequence_name(sequences, workflows, sequence_id) do
     case Enum.find(sequences, &(&1.id == sequence_id)) do
       nil -> "—"
-      seq -> seq.name
+      seq -> name(seq, workflows)
     end
   end
 

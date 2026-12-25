@@ -1,0 +1,19 @@
+# SABOTAGE: "Enroll" on a sequence that is a workflow starts no run
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/sequence_workflow_test.exs
+# MUST_FAIL: enrolls a contact in the workflow, says when they are in it already, and leads to its runs
+diff --git a/samen_web/lib/samen/web/crm/sequences_live.ex b/samen_web/lib/samen/web/crm/sequences_live.ex
+index 29e6fd18..442a67ae 100644
+--- a/samen_web/lib/samen/web/crm/sequences_live.ex
++++ b/samen_web/lib/samen/web/crm/sequences_live.ex
+@@ -222,7 +222,7 @@ defmodule Samen.Web.CRM.SequencesLive do
+ 
+   defp enroll(socket, mount, scope, org_id, sequence_id, person_id) do
+     case Enum.find(socket.assigns.sequences, &(&1.id == sequence_id)) do
+-      %{workflow_id: id} = sequence when id != nil -> enroll_person(socket, scope, sequence, person_id)
++      %{workflow_id: id} = sequence when id == :none -> enroll_person(socket, scope, sequence, person_id)
+       _runs_here -> enroll_here(socket, mount, scope, org_id, sequence_id, person_id)
+     end
+   end
