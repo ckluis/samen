@@ -13,6 +13,16 @@ defmodule SamenCore.Support.SuiteFixture do
     resource(SamenCore.Support.SuiteFixture.Article)
   end
 
+  @doc "The suite it stands in for, when a test says so (`stand_for!/1`)."
+  def __samen_suite_id__, do: Application.get_env(:samen_core, __MODULE__)
+
+  @doc "Lists the suite, as the one with this id of `Samen.Suites`."
+  def stand_for!(id) do
+    run!()
+    Application.put_env(:samen_core, __MODULE__, id)
+    ExUnit.Callbacks.on_exit({__MODULE__, :stand}, fn -> Application.delete_env(:samen_core, __MODULE__) end)
+  end
+
   @doc "List the suite in this app's domains until the test ends."
   def run! do
     before = Application.fetch_env!(:samen_core, :host_domains)

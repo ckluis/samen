@@ -524,6 +524,8 @@ defmodule DriftwoodWeb.Router do
         title: "Driftwood Ops",
         crumb_root: "Driftwood Ops",
         chat_path: "/operator/desk-chat",
+        # the chat's own domain has no organisations
+        org_directory: {Driftwood.Directory, :orgs, []},
         operator_authority: {Driftwood.Auth, :operator_role, [:driftwood]},
         pubsub: Driftwood.PubSub,
         object_cards: %{"freight.driver" => DriftwoodWeb.Chat.DriverCard}

@@ -11,7 +11,8 @@ defmodule DemoWeb.Api.Endpoint do
        of an error response; a response that is not an error is untouched.
     1. `DemoWeb.Api.KeyAuthPlug` — resolve the `Authorization: Bearer <key>` into a
        `%Samen.Scope{}` actor (the two key classes), or set no actor (fail closed).
-    2. `DemoWeb.Api.Router`      — the generated AshJsonApi router over the SAME Ash
+    2. `Samen.Api.SuiteGate`: a path of a suite that is off answers 404 like a path that does not exist.
+    3. `DemoWeb.Api.Router`      — the generated AshJsonApi router over the SAME Ash
        resources. It runs the resources' own policy stack (org-scope + RBAC) and the
        `Samen.Api.PiiResolution` read preparation (the two-plane PII rule).
 

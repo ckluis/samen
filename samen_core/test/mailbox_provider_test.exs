@@ -211,6 +211,17 @@ defmodule Samen.MailboxProviderTest do
       assert FakeProvider.sent() == []
     end
 
+    test "while Mailbox is off a provider that is configured is not called" do
+      SamenCore.Support.SuiteSwitch.off!([:mailbox])
+      cfg = config(%{configured: true})
+      connection = %{id: Ash.UUID.generate(), external_account_id: "ref", cursor: nil}
+      assert {:error, :suite_off} = Mailbox.connect(%{user_id: Ash.UUID.generate()}, cfg)
+      assert {:error, :suite_off} = Mailbox.sync(connection, cfg)
+      assert {:error, :suite_off} = Mailbox.send(%{to: "a@ex.test"}, connection, cfg)
+      assert {:error, :suite_off} = Mailbox.disconnect(connection, cfg)
+      assert FakeProvider.calls() == []
+    end
+
     test "a CONFIGURED provider that lacks the capability surfaces :not_implemented verbatim" do
       FakeProvider.set_capabilities([])
       cfg = config(%{configured: true})

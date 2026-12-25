@@ -511,7 +511,8 @@ defmodule Samen.UI.Nav do
   end
 
   defp signed_in_account(mount, org_id, principal) do
-    actor = if is_binary(org_id), do: Samen.Web.CurrentOrg.resolve_actor(mount, principal, org_id)
+    # a mount whose namespace has no people (the operator's desk chat) and that names none (`:identity_namespace`) knows no name
+    actor = if is_binary(org_id) and people?(mount), do: Samen.Web.CurrentOrg.resolve_actor(mount, principal, org_id)
 
     {name, org} =
       if actor do
@@ -524,6 +525,8 @@ defmodule Samen.UI.Nav do
 
     %{signed_in?: true, name: name || "Signed in", role: actor && actor.role, org: org, initials: initials(name)}
   end
+
+  defp people?(mount), do: Ash.Resource.Info.resource?(Mount.resource(Samen.Web.CurrentOrg.identity_mount(mount), User))
 
   # The person's own name, as the settings read layer resolves it on the plane of the acting scope.
   defp person_name(idmount, scope, user_id) do
