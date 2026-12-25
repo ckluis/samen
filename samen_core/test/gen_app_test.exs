@@ -27,7 +27,9 @@ defmodule Samen.Gen.AppTest do
       key_store: opts[:key_store],
       modules: Keyword.get(opts, :modules),
       billing: Keyword.get(opts, :billing),
-      port: Keyword.get(opts, :port, 4050)
+      port: Keyword.get(opts, :port, 4050),
+      tag: opts[:tag],
+      repo: opts[:repo]
     )
   end
 
@@ -383,6 +385,52 @@ defmodule Samen.Gen.AppTest do
         rows = Samen.AbbrevRegistry.load(config[:samen_core][:abbrev_registry])
         assert map_size(rows) == if(flags == ["--no-reserve-abbrevs"], do: 0, else: 2)
       end
+    end
+  end
+
+  describe "Samen by its git tag (ADR-062 section 5)" do
+    test "every package has the tag and its directory, and samen_core stands for the one the others name" do
+      b = Gen.bindings(spec(tag: "v1.2.3", billing: "stripe", deploy: true))
+      at = ~s(git: "https://github.com/ckluis/samen.git", tag: "v1.2.3", subdir: )
+      assert b["samen_core_dep"] == at <> ~s("samen_core", override: true)
+      assert b["samen_web_dep"] == at <> ~s("samen_web")
+      assert b["samen_postmark_dep"] == at <> ~s("samen_postmark")
+      assert b["payments_mix_dep"] =~ "{:samen_stripe, " <> at <> ~s("samen_stripe"},)
+      assert {b["payments_dockerfile_mix"], b["payments_dockerfile_src"]} == {"", ""}
+      assert b["samen_core_path"] == "deps/samen_core/samen_core"
+      assert Gen.bindings(spec(web: false, tag: "v1.2.3", repo: "git@example.test:mirror/samen.git"))["samen_core_dep"] =~ ~s(git: "git@example.test:mirror/samen.git", tag: "v1.2.3")
+
+      # CONTROL: without a tag the same bindings are paths
+      p = Gen.bindings(spec(target: Gen.default_target(), billing: "stripe", deploy: true))
+      assert p["samen_core_dep"] == ~s(path: "../samen_core") and p["samen_postmark_dep"] == ~s(path: "../samen_web/../samen_postmark")
+      assert p["payments_mix_dep"] =~ ~s({:samen_stripe, path: "../samen_web/../samen_stripe"},) and p["payments_dockerfile_src"] =~ "COPY samen_stripe"
+    end
+
+    test "only the release the generator is of can be named, and none before 1.0" do
+      assert Gen.check_tag(spec(tag: "v1.2.3"), "1.2.3") == :ok
+      assert Gen.check_tag(spec(tag: "v1.0.0-rc.1"), "1.0.0-rc.1") == :ok
+      assert Gen.check_tag(spec(), "0.1.0") == :ok
+
+      for tag <- ["1.2.3", "v1.2.4", "main", ""] do
+        assert {:error, reason} = Gen.check_tag(spec(tag: tag), "1.2.3")
+        assert reason =~ "--tag must be v1.2.3"
+      end
+
+      assert {:error, reason} = Gen.check_tag(spec(tag: "v0.1.0"), "0.1.0")
+      assert reason =~ "no release to depend on before 1.0"
+      assert {:error, reason} = Gen.check_tag(spec(repo: "https://example.test/samen.git"), "1.2.3")
+      assert reason =~ "pass both"
+      for repo <- [~s(x", path: "y), "a b", "-upload"], do: assert({:error, "--repo is the address" <> _} = Gen.check_tag(spec(tag: "v1.2.3", repo: repo), "1.2.3"))
+    end
+
+    test "the command asks it before it writes" do
+      dir = Path.join(System.tmp_dir!(), "samen_gen_tag_#{System.unique_integer([:positive])}")
+      File.mkdir_p!(dir)
+      on_exit(fn -> File.rm_rf!(dir) end)
+      args = ~w(--module Widgetco --prefix wg --abbrev wid --no-compile --target #{dir})
+      assert_raise ArgumentError, ~r/--tag/, fn -> Mix.Tasks.Samen.Gen.App.run(args ++ ["--tag", "v0.0.1"]) end
+      assert_raise ArgumentError, ~r/--repo/, fn -> Mix.Tasks.Samen.Gen.App.run(args ++ ["--repo", "https://example.test/samen.git"]) end
+      assert File.ls!(dir) == []
     end
   end
 

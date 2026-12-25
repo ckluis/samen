@@ -36,7 +36,8 @@ gen_probe_scratch_stem() {
     *gen_post_probe*) echo _gen_post_scratch ;;
     *gen_app_deploy_probe*) echo _gen_deploy_scratch ;;
     *gen_app_key_store_probe*) echo "_gen_key_store${GEN_KEY_STORE_PART:+_$GEN_KEY_STORE_PART}_scratch" ;;
-    *) echo "" ;; # gen_agent_probe: scratch lives under samen_core/lib + test and cleans itself
+    # gen_agent_probe: scratch lives under samen_core/lib + test and cleans itself; gen_app_tag_probe: in the private TMPDIR
+    *) echo "" ;;
   esac
 }
 

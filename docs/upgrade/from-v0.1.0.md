@@ -82,6 +82,7 @@ steps, in order:
 - **D81** Billing and Support in the framework, once — The agent changes the config, the code and the raw SQL that names the operator's tables, and writes the migration; the person decides whether the app does this step, and applies the migration in step D82.
 - **D82** The day Billing and Support become one — The person runs the read-only dry run against the production database, settles what it lists, stops the app, takes a backup, applies the migration and starts the new release.
 - **D83** What the scopes of API keys open — The person runs this read-only command against the production database after step D82, and decides which clients get a new key.
+- **D87** The image is built from the app alone — The person builds the image, on a machine with git access to the repository of Samen, deploys it and signs in; the way back is the image before.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -115,8 +116,8 @@ old one. (Observed in the upgrade test.)
 ### A2. Check the toolchain and dependency pins
 
 Elixir `>= 1.20.4` and OTP `29.1.1`. In `mix.exs` set `elixir: ">= 1.20.4"` and Bandit `{:bandit, "~> 1.14 and >= 1.14.1"}`. The current
-pins are Ash `3.42.1`, AshPostgres `2.15.2` and AshOban `0.10.2` (exact; Ash is `3.42.1` since step A6); samen's own `mix.exs` files declare them, so a
-path dependency brings them.
+pins are Ash `3.42.1`, AshPostgres `2.15.2` and AshOban `0.10.2`: the versions this release is tested with, which are in the lock files of samen. Its `mix.exs` files declare ranges from
+there on, so you can take a security fix of Ash without a new release of samen. A newer version than the tested one is for your own tests to judge.
 
 A `--deploy` app's `Dockerfile` names the toolchain too: take the `BUILDER_IMAGE` and `RUNNER_IMAGE` lines, pinned by digest, and the
 stages that use them from a freshly generated app's `Dockerfile`.
@@ -167,11 +168,12 @@ apps)"; observed in the upgrade test for the flags.)
 
 ### A6. Raise the dependency pins that carry security fixes, then audit
 
-Set Ash to `{:ash, "== 3.42.1"}` in your `mix.exs`. If you list these packages directly, raise their floors, keeping your existing range
+Set Ash to `{:ash, "~> 3.42 and >= 3.42.1"}` and AshPostgres to `{:ash_postgres, "~> 2.15 and >= 2.15.2"}` in your `mix.exs`, and
+`stream_data`, if you name it, to `{:stream_data, "~> 1.3"}`. If you list these packages directly, raise their floors, keeping your existing range
 and adding the floor (a generated app of this tree has them): `{:phoenix, "~> 1.7 and >= 1.8.18"}`,
 `{:phoenix_live_view, "~> 1.0 and >= 1.2.17"}`, `{:phoenix_html, "~> 4.1 and >= 4.4.0"}`, `{:bandit, "~> 1.14 and >= 1.14.1"}`,
 `{:hpax, "~> 1.0 and >= 1.1.1"}`, `{:mint, "~> 1.0 and >= 1.12.0"}`, `{:plug, "~> 1.18 and >= 1.21.0"}` `{:assent, "~> 0.3 and >= 0.3.2"}` and, if you use it, `{:ash_phoenix, "~> 2.3 and >= 2.3.27"}`. `samen_core` carries the
-floors for `ash_sql`, `db_connection`, `plug_crypto`, `ecto`, `decimal` (`>= 3.2.1`), `ymlr` and `yaml_elixir`, and pins `postgrex` to `== 0.23.1`, so your lock moves with it. Then move the lock. A
+floors for `ash_sql`, `db_connection`, `plug_crypto`, `ecto`, `decimal` (`>= 3.2.1`), `ymlr`, `yaml_elixir` and `postgrex` (`~> 0.23.1`), so your lock moves with it. Then move the lock. A
 headless app (no web layer) locks fewer packages than a web or API app, so the command differs:
 
     # headless app
@@ -3807,6 +3809,68 @@ Only when the command refused. The example is `MyApp.Reports.VisitCount` with th
 The release before cannot read the renamed table. The migration runs with the others while the site is down, and a way back to that
 release starts with `down` of this one.
 
+### D86. Samen by its git tag
+
+**When this applies.** From the first release with a tag, `v1.0.0-rc.1`, on. It is for an app that holds a copy of Samen or names a checkout beside it, and it is
+your choice: an app may stay on the path. Do it after D85, with the app green on the tree of that release.
+
+An app takes Samen by the tag of a release. `mix.lock` records the commit, and the next upgrade is another tag and its guide.
+
+1. Find what your app added to its copy of Samen or changed there. In a checkout of Samen with its whole history:
+
+       scripts/vendor_report <the directory of your app that holds samen_core>
+
+   It compares every file with the texts Samen ever had, names the release your copy is closest to, and writes nothing.
+2. Settle the list. **Until it is empty the app stays on the path**, with D85 done.
+
+   - *Added:* move the file into the app, under a namespace of the app's own (`<App>.…`, never `Samen.…`): a later release may define a module of that name.
+   - *Changed:* take them one by one. A newer Samen does it already: drop yours. It belongs into Samen: propose it there, and wait for the release that has it. Only your app needs it: use the
+     option, callback or config key that is there for it, or ask for one.
+   - *Removed:* the tag brings the file back. Make sure the app does without your change.
+   - `samen_core/priv/abbrev_registry.json` is listed as changed when your names were in it. Step D85 took them out; nothing else to do.
+
+3. In `mix.exs`, name the tag for each package of Samen the app has, and nothing by `path:`:
+
+   ```elixir
+   {:samen_core, git: "https://github.com/ckluis/samen.git", tag: "v1.0.0-rc.1", subdir: "samen_core", override: true},
+   {:samen_web, git: "https://github.com/ckluis/samen.git", tag: "v1.0.0-rc.1", subdir: "samen_web"},
+   {:samen_postmark, git: "https://github.com/ckluis/samen.git", tag: "v1.0.0-rc.1", subdir: "samen_postmark"},
+   ```
+
+   All of them have the same tag. `override: true` stands on `samen_core` only: the other packages name it by path, and it says that they all use this one.
+4. Run `mix deps.get`, commit `mix.lock`, and delete the copy. What in the app names a path of the copy, such as a script or a link in a document, now finds Samen in
+   `deps/samen_core/`, which holds the whole repository: `rg -n '<directory of the copy>' . --glob '!deps'`.
+
+An app with a `Dockerfile` does step D87 with it.
+
+**Check.** `rg -n 'path:' mix.exs` finds no package of Samen, `rg -n '"samen_' mix.lock` shows one commit, and your gate is green.
+
+Find it: `rg -n 'samen_\w+, path:' mix.exs`
+
+If skipped: nothing changes. You go on updating the copy or the checkout by hand.
+
+### D87. The image is built from the app alone
+
+**Operator step.** The person builds the image, on a machine with git access to the repository of Samen, deploys it and signs in; the way back is the image before.
+
+**When this applies.** You did step D86, and the app has a `Dockerfile`.
+
+The image was built from the directory that held the app and Samen. Now it is built from the app, and the build fetches Samen by its tag.
+
+1. The files come with D86. Generate an app with the generator of the release (`mix samen.gen.app … --deploy --tag v1.0.0-rc.1 --no-compile`), and take its `Dockerfile` and `.dockerignore`. Keep the
+   lines you changed in yours.
+2. Build where git reaches the repository of Samen: `docker build .` in the directory of the app, or `fly deploy` there, without `--dockerfile` and without a directory above it.
+3. Deploy as you always do. The migrations, the environment and the database are the same.
+4. Sign in, and open a page that shows a protected value.
+
+The way back is to deploy the image before. Nothing is restored.
+
+**Check.** The image builds on a machine that has no checkout of Samen, and `bin/<app> eval 'Application.load(:samen_core); IO.puts(Application.spec(:samen_core, :vsn))'` in it prints the version of the tag.
+
+Find it: `rg -n 'COPY samen_' Dockerfile`
+
+If skipped: the build stops at `COPY samen_core`, because there is no such directory any more. The release that runs goes on.
+
 ## E. Test changes
 
 ### E1. Fixtures need active memberships
@@ -4166,6 +4230,9 @@ D81 to D83 (Billing and Support once): driftwood and pawchart did D81 and D82, a
 build: `samen_core/test/schema/`.
 
 D85 (the app's own registry) is what demo, driftwood and pawchart did, and the rehearsal does it for both of its apps.
+
+D86 (Samen by its git tag) and D87 (the image) come from the build: `samen_core/priv/gen_app_tag_probe.exs` generates an app outside the repository, compiles it from a tag of a repository of its own, and runs the
+lines of its `Dockerfile` without Docker. `samen_core/test/meta/release_scripts_test.exs` tries `scripts/vendor_report`. No copy of an app of someone's own was moved to a tag.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

@@ -97,8 +97,14 @@ defmodule Samen.Gen.App do
     # already authors; `chat` is documented-not-mounted (needs a Chat scope + Presence).
     modules: [],
     # The payment provider an organisation pays the app through (`--billing`), or nil: no plans, no payment adapter.
-    billing: nil
+    billing: nil,
+    # ADR-062 section 5: the release tag of Samen the app depends on, and the repository it is in; nil = by path.
+    tag: nil,
+    repo: nil
   ]
+
+  @repo "https://github.com/ckluis/samen.git"
+  @version Mix.Project.config()[:version]
 
   # The key stores `--key-store` recognizes.
   @key_stores %{"file" => :file, "database" => :database}
@@ -204,7 +210,9 @@ defmodule Samen.Gen.App do
       key_store: key_store,
       modules: modules,
       billing: billing,
-      port: port
+      port: port,
+      tag: Keyword.get(opts, :tag),
+      repo: Keyword.get(opts, :repo) || @repo
     }
   end
 
@@ -270,6 +278,8 @@ defmodule Samen.Gen.App do
   """
   def validate_against!(%__MODULE__{} = s, registry, source \\ "the registry")
       when is_map(registry) and is_binary(source) do
+    with {:error, reason} <- check_tag(s), do: raise(ArgumentError, reason)
+
     # WS-D D3: the JSON:API surface is FORWARDED from the host web router
     # (`forward "/api/v1", …Web.Api.Endpoint`) — there is no API without the web layer.
     if s.api? and not s.web? do
@@ -384,6 +394,26 @@ defmodule Samen.Gen.App do
 
     "abbrev #{inspect(abbrev)} is already reserved to #{other} #{held_by} of #{source} " <>
       "(the registry file that was read). Abbrevs are permanent and never recycled. " <> cause
+  end
+
+  @doc """
+  Whether the app can take Samen by `--tag`: only the release this generator is of, because the templates are written for it. There is
+  none before 1.0.
+  """
+  @spec check_tag(%__MODULE__{}, String.t()) :: :ok | {:error, String.t()}
+  def check_tag(s, version \\ @version)
+
+  def check_tag(%__MODULE__{tag: nil, repo: repo}, _version) do
+    if repo in [nil, @repo], do: :ok, else: {:error, "--repo says where --tag is: pass both, or neither for an app that names Samen by path"}
+  end
+
+  def check_tag(%__MODULE__{tag: tag, repo: repo}, version) do
+    cond do
+      Version.parse!(version).major == 0 -> {:error, "--tag: Samen has no release to depend on before 1.0 (this is #{version}). Leave it out: the app names Samen by path"}
+      tag != "v" <> version -> {:error, "--tag must be v#{version}, the release this generator is of (got #{inspect(tag)}). Check out the release you want and run its generator"}
+      repo =~ ~r/["\\\s]|\A-/ -> {:error, "--repo is the address of a git repository, got #{inspect(repo)}"}
+      true -> :ok
+    end
   end
 
   @doc "The app's own abbrev registry (ADR-062), which its `config/config.exs` names."
@@ -506,6 +536,7 @@ defmodule Samen.Gen.App do
       # not the app's module when that has capitals inside (`GenflagEA` is `genflag_ea`, so `GenflagEa`)
       "task_module" => Macro.camelize(to_string(s.otp_app)),
       "samen_core_path" => samen_core_rel_path(s),
+      "samen_core_dep" => dep(s, "samen_core"),
       # in the base set: the headless `ci.sh` has the seam too, and renders it as ""
       "routes_step" => routes_step_binding(s),
       "prefix" => s.prefix,
@@ -526,7 +557,8 @@ defmodule Samen.Gen.App do
   # config/test.exs only; a production build reads SECRET_KEY_BASE in config/runtime.exs.
   defp web_bindings(%__MODULE__{} = s) do
     %{
-      "samen_web_path" => samen_web_rel_path(s),
+      "samen_web_dep" => dep(s, "samen_web"),
+      "samen_postmark_dep" => dep(s, "samen_postmark"),
       "http_port" => to_string(s.port),
       # ≥64 bytes by construction (pad to 72), deterministic per app.
       "secret_key_base" =>
@@ -550,8 +582,8 @@ defmodule Samen.Gen.App do
   # The `--billing` seams, each "" without it. A part is rendered here with the names it uses, because `render/2` never
   # scans a substituted value again.
   defp payment_bindings(%__MODULE__{} = s) do
-    names = %{"module" => s.module, "otp_app" => to_string(s.otp_app), "samen_web_path" => samen_web_rel_path(s), "http_port" => to_string(s.port)}
-    parts = for {name, text} <- Samen.Gen.Templates.payment_parts(s.billing), into: %{}, do: {"payments_" <> name, render(text, names)}
+    names = %{"module" => s.module, "otp_app" => to_string(s.otp_app), "samen_stripe_dep" => dep(s, "samen_stripe"), "http_port" => to_string(s.port)}
+    parts = for {name, text} <- Samen.Gen.Templates.payment_parts(s.billing), into: %{}, do: {"payments_" <> name, if(s.tag && name in ["dockerfile_mix", "dockerfile_src"], do: "", else: render(text, names))}
 
     Map.merge(parts, %{
       "payments_setup" => if(s.billing, do: ~s("#{s.otp_app}.plans.sync", ), else: ""),
@@ -695,12 +727,23 @@ defmodule Samen.Gen.App do
   defp nav_item_line(:settings),
     do: ~s(                <.nav_item label="Settings" href={"/settings?org=\#{@org_q}"} />)
 
+  # What follows the name of a package of Samen in `deps`. Each package names samen_core by path; `override: true` says that all of them
+  # get the app's one. Git fetches the whole repository for each package, so the paths between them hold.
+  defp dep(%__MODULE__{tag: nil} = s, "samen_core"), do: ~s(path: "#{samen_core_rel_path(s)}")
+  defp dep(%__MODULE__{tag: nil} = s, "samen_web"), do: ~s(path: "#{samen_web_rel_path(s)}")
+  defp dep(%__MODULE__{tag: nil} = s, package), do: ~s(path: "#{samen_web_rel_path(s)}/../#{package}")
+  defp dep(%__MODULE__{} = s, "samen_core"), do: git_dep(s, "samen_core") <> ", override: true"
+  defp dep(%__MODULE__{} = s, package), do: git_dep(s, package)
+  defp git_dep(s, package), do: ~s(git: "#{s.repo}", tag: "#{s.tag}", subdir: "#{package}")
+
   @doc """
   The relative path from the generated app dir to the samen_core SOURCE root, used for the
   `{:samen_core, path: ...}` dep. Computed so a generated app resolves samen_core no matter
   where it is placed (a direct sibling → `../samen_core`; a nested scratch dir → the correct
-  deeper relative path).
+  deeper relative path). An app that takes Samen by its tag has the source below its own `deps/`.
   """
+  def samen_core_rel_path(%__MODULE__{tag: tag}) when tag != nil, do: "deps/samen_core/samen_core"
+
   def samen_core_rel_path(%__MODULE__{app_dir: app_dir}) do
     samen_core_root = Path.join(default_target(), "samen_core") |> Path.expand()
     rel_path(Path.expand(app_dir), samen_core_root)
@@ -753,7 +796,7 @@ defmodule Samen.Gen.App do
   # ------------------------------------------------------------------ file set
   # {relative_path_template, contents_template}
   defp files(%__MODULE__{web?: web?, api?: api?, deploy?: deploy?} = s) do
-    base = Samen.Gen.Templates.files(web?, api?, deploy?, s.key_store)
+    base = Samen.Gen.Templates.files(web?, api?, deploy?, s.key_store, if(s.tag, do: :tag, else: :path))
 
     # WS-E: the `Samen.UI` menu landing rides ONLY when a mountable surface was selected —
     # so a default (no-`--modules`) app emits the exact same file set as today. Appended (not

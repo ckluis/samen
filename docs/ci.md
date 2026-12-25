@@ -328,6 +328,16 @@ needs a container runtime and fails without one, so a local `scripts/ci pr` need
 and the drill catches every defect planted in a model of Docker (`scripts/kms_container_drill_test.py`). Generated passwords and
 the endpoint secret are redacted from its output, and the keys live only in volumes the drill makes and removes.
 
+## 5f. An app outside this tree, and a release
+
+`gen_tag_probe` (`samen_core/priv/gen_app_tag_probe.exs`) puts the packages into a git repository of its own, tags them there as `v1.0.0-rc.1`, and generates an
+app on that tag (`mix samen.gen.app --tag`, ADR-062 section 5) in a directory outside this tree. The app compiles, `mix.lock` has the commit of the tag, and without the row
+of its resource in its own registry it does not compile. Then the probe does what the `COPY` and `RUN` lines of the app's `Dockerfile` say, in an empty directory,
+and asks the release for its version. **What it does not prove:** a build in a container, and a repository that asks for credentials.
+
+`scripts/release_check X.Y.Z` says whether a commit is ready to be tagged. It is no step: a person runs it before the tag, on `main`, after a green
+`scripts/ci full` or nightly run of that commit. `samen_core/test/meta/release_scripts_test.exs` tries every reason it has.
+
 ## 5e. The drill of the managed key store
 
 `samen_core/priv/gen_app_key_store_probe.exs` generates an app with `--deploy --key-store database` (ADR-057). `GEN_KEY_STORE_PART` picks
@@ -676,7 +686,7 @@ when no fixed release exists, the finding is reported, not suppressed.
   | `samen_web_01`, `samen_web_02` | the `samen_web` gate, half of its test files each |
   | `gen_flagship_app`, `gen_flagship_prod`, `gen_flagship_sabotage` | one part of the flagship probe each |
   | `gen_release` | the flagship probe's `release` part, `gen_deploy_probe`, `gen_key_store_drill` |
-  | `gen_probes` | `gen_post_probe`, `gen_agent_probe`, `gen_key_store_app` |
+  | `gen_probes` | `gen_post_probe`, `gen_tag_probe`, `gen_agent_probe`, `gen_key_store_app` |
   | `dialyzer_core_adapters` | dialyzer of `samen_core` and three adapters |
   | `dialyzer_web` | dialyzer of `samen_web` and the other three adapters: each adapter compiles `samen_core` anew, 4 to 6 minutes |
   | `verticals` | `demo`, `pawchart`, their verifiers, dialyzer of the three verticals |

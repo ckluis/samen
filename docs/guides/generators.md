@@ -41,6 +41,8 @@ mix samen.gen.app --module Widgetco --prefix wg --abbrev wid
 | `--modules` | no | comma-separated framework END-USER surfaces to ALSO mount + surface as a menu (WS-E): `files`, `search`, `csv`, `settings`, `billing` (mountable at ≈0 LOC), `chat` (documented-with-prerequisite). See [Mountable surfaces](#mountable-surfaces--the---modules-menu). OFF by default — omitting it leaves the output byte-for-byte unchanged. Requires the web layer. |
 | `--billing` | no | the payment provider organisations pay the app through: `stripe`. Emits the plans (`lib/<app>/plans.ex`), `mix <app>.plans.sync`, the page `/plan`, `POST /webhooks/:provider` and `test/plans_test.exs`. See [Plans and payments](#plans-and-payments--the---billing-option). OFF by default. Requires the web layer. |
 | `--headless` | no | the escape hatch: all product layers off (`--no-web --no-api`), reproducing the original 26-file data-only output exactly. Conflicts with an explicit `--web`/`--api`/`--deploy`/`--modules`/`--billing`. |
+| `--tag` | no | the release of Samen the app depends on, such as `v1.0.0`, instead of a path ([ADR-062](../adr/ADR-062-names-and-versions.md) section 5). It is the release whose generator you run; there is none before 1.0. The app can live anywhere, and with `--deploy` its image is built from the app alone. |
+| `--repo` | no | with `--tag`: the address of the git repository, for a fork or a mirror. Default: `https://github.com/ckluis/samen.git`. |
 | `--port` | no | dev HTTP port wired into the endpoint config (default `4050`) |
 | `--no-reserve-abbrevs` | no | write the app's registry without a row — produces an app that fails compile fail-closed (the red-path fixture) |
 | `--no-compile` | no | emit files only; skip every post-step: the compile, the schema-dict dump, `mix samen.verify.catalog_meaning` and the API contract snapshot. The `ci.sh` of the app runs the same check. |
@@ -153,7 +155,7 @@ edited so far that a line has no place to go. It says which.
 ## What it produces
 
 A sibling Mix project depending on `samen_core` via a **computed relative path** (`../samen_core`
-for a direct sibling; deeper `../../samen_core` if nested). By default (`--web --api`, both ON
+for a direct sibling; deeper `../../samen_core` if nested), or on a release of Samen by its git tag with `--tag`. By default (`--web --api`, both ON
 unless overridden — X7 correction: this is the **default** shape, not the headless one) it
 contains:
 
@@ -193,9 +195,9 @@ the data-only output (AC-G4-10): `mix.exs`, `config/{config,dev,test}.exs`,
 `Samen.Gen.App`'s moduledoc (`samen_core/lib/samen/gen/app.ex`) and `mix help samen.gen.app` for
 the byte-exact file list and flag semantics of each layer.
 
-> This path-dep-in-monorepo model is a stated design decision, not an accident — see
-> [ADR-033](../adr/ADR-033-in-monorepo-distribution-constraint.md) for why Hex publishing and
-> vendoring are deferred, and the trigger that would change it.
+> The path is for an app inside this repository, or beside a checkout of it. An app of its own takes a release by its git tag:
+> [ADR-062](../adr/ADR-062-names-and-versions.md) section 5, which supersedes
+> [ADR-033](../adr/ADR-033-in-monorepo-distribution-constraint.md). Samen is not on Hex.
 
 ### Billing and Support, one authored resource, one aggregate
 

@@ -88,6 +88,10 @@ defmodule Mix.Tasks.Samen.Gen.App do
     * `--headless` — the escape hatch: all product layers off; emits the
       data-only app (AC-G4-10). Conflicts with an explicit
       `--web`/`--api`/`--deploy`.
+    * `--tag vX.Y.Z` (default: none, the app names Samen by path) — depend on the release tag of Samen (ADR-062). It must be the release
+      this generator is of. The app can then live anywhere, `mix.lock` records the commit, and with `--deploy` the image is built from
+      the app alone. Samen has no release before 1.0.
+    * `--repo <address>` (with `--tag`) — the git repository the tag is in, for a fork or a mirror.
     * `--port` (optional, default 4050) — the dev HTTP port wired into the endpoint config.
     * `--no-reserve-abbrevs` — write the app's `priv/abbrev_registry.json` without a row.
       Produces an app whose resource abbrev is
@@ -149,7 +153,9 @@ defmodule Mix.Tasks.Samen.Gen.App do
     key_store: :string,
     modules: :string,
     billing: :string,
-    port: :integer
+    port: :integer,
+    tag: :string,
+    repo: :string
   ]
 
   @impl Mix.Task
@@ -211,7 +217,9 @@ defmodule Mix.Tasks.Samen.Gen.App do
         key_store: Keyword.get(opts, :key_store),
         modules: Keyword.get(opts, :modules),
         billing: Keyword.get(opts, :billing),
-        port: Keyword.get(opts, :port, 4050)
+        port: Keyword.get(opts, :port, 4050),
+        tag: Keyword.get(opts, :tag),
+        repo: Keyword.get(opts, :repo)
       )
 
     Gen.validate!(spec)

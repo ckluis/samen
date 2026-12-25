@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# scripts/vendor_report <copy> — what an app added to, changed in or took out of its own copy of Samen (upgrade step D86). Read-only.
+exec python3 -I "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/vendor_report.py" "$@"

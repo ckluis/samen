@@ -11,6 +11,17 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: an app takes a release of Samen by its git tag
+
+- An app can name a release by its git tag (ADR-062 section 5). It then lives anywhere, `mix.lock` records the commit, and its image is built from the app alone.
+  `mix samen.gen.app --tag vX.Y.Z` writes such an app, `--repo` names a fork or a mirror. There is no release with a tag from 1.0 on yet; without `--tag` an app names Samen by path, as before.
+- All packages of a release have one version number.
+- The packages take Ash, AshPostgres, Spark, Ecto SQL, Postgrex, Oban and StreamData in a range from the tested version on, not in one exact version, so an app can
+  take a security fix without a release of Samen. The lock files keep the tested versions. New apps have the same ranges.
+- `scripts/vendor_report <copy>` lists what an app added to, changed in or took out of its own copy of Samen.
+- `scripts/release_check X.Y.Z` says whether a commit is ready to be tagged as a release. It makes no tag.
+- **Upgrade:** steps D86 (Samen by its git tag, when you want it) and D87 (the image). The database does not change.
+
 ### Added: what a version of Samen promises
 
 - `docs/compatibility.md` says what keeps working within 1.x and what does not. Nothing is promised before 1.0 is released.

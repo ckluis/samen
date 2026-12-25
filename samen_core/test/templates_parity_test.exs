@@ -30,6 +30,7 @@ defmodule Samen.Gen.TemplatesParityTest do
   @golden_root Path.join([__DIR__, "fixtures", "templates_golden"])
   # beside it, because these sets are not whole apps (`golden_files/1`) and other tests read every set of the first one as one
   @golden_database_root Path.join([__DIR__, "fixtures", "templates_golden_database"])
+  @golden_tag_root Path.join([__DIR__, "fixtures", "templates_golden_tag"])
 
   # The mountable `--modules` surfaces (mirrors `Samen.Gen.App`'s private @mountable_modules)
   # — used only to decide whether the `home_live.ex` menu landing rides, exactly as
@@ -48,16 +49,17 @@ defmodule Samen.Gen.TemplatesParityTest do
       {"web_api_modules",
        Keyword.merge(base, web: true, api: true, modules: "files,search,csv,settings,billing,chat", billing: "stripe")},
       {"headless_database", Keyword.merge(base, web: false, api: false, key_store: "database")},
-      {"web_api_deploy_database", Keyword.merge(base, web: true, api: true, deploy: true, key_store: "database")}
+      {"web_api_deploy_database", Keyword.merge(base, web: true, api: true, deploy: true, key_store: "database")},
+      {"web_api_deploy_tag", Keyword.merge(base, web: true, api: true, deploy: true, tag: "v1.0.0", repo: "https://example.test/samen.git")}
     ]
   end
 
   # Mirror of `Samen.Gen.App.files/1` (private): the base Templates set for the spec's
   # (web?, api?, deploy?), plus the `home_live.ex` landing IFF the web layer is on and at
   # least one mountable surface was selected, plus the files of the payment provider.
-  defp file_set(%App{web?: web?, api?: api?, deploy?: deploy?, modules: mods, billing: billing, key_store: key_store}) do
+  defp file_set(%App{web?: web?, api?: api?, deploy?: deploy?, modules: mods, billing: billing, key_store: key_store, tag: tag}) do
     home = if web? and Enum.any?(mods, &(&1 in @mountable)), do: [{"lib/<%= otp_app %>_web/home_live.ex", Templates.home_live_ex()}], else: []
-    Templates.files(web?, api?, deploy?, key_store) ++ home ++ Templates.payment_files(billing)
+    Templates.files(web?, api?, deploy?, key_store, if(tag, do: :tag, else: :path)) ++ home ++ Templates.payment_files(billing)
   end
 
   # %{set_label => %{rendered_path => rendered_content}} for the CURRENT code.
@@ -75,11 +77,11 @@ defmodule Samen.Gen.TemplatesParityTest do
     end
   end
 
-  # What the goldens hold: an app on the managed key store is compared with the same app on the file store, so its golden set is the
-  # files that differ from that one, and a change that reaches both has one golden to change.
+  # What the goldens hold: an app on the managed key store is compared with the same app on the file store, and an app that takes Samen by
+  # its tag with the same app by path, so its golden set is the files that differ from that one, and a change that reaches both has one golden to change.
   defp golden_files(actual) do
     for {set, files} <- actual, into: %{} do
-      case String.replace_suffix(set, "_database", "") do
+      case String.replace(set, ~r/_(database|tag)$/, "") do
         ^set -> {set, files}
         same -> {set, Map.reject(files, fn {rel, content} -> actual[same][rel] == content end)}
       end
@@ -89,13 +91,20 @@ defmodule Samen.Gen.TemplatesParityTest do
   # Golden files carry a `.golden` suffix so ExUnit does NOT try to compile the emitted
   # `*_test.exs` fixtures (they `use Acme.DataCase`, which only exists in a generated app).
   defp golden_path(set, rel) do
-    root = if String.ends_with?(set, "_database"), do: @golden_database_root, else: @golden_root
+    root =
+      cond do
+        String.ends_with?(set, "_database") -> @golden_database_root
+        String.ends_with?(set, "_tag") -> @golden_tag_root
+        true -> @golden_root
+      end
+
     Path.join([root, set, rel]) <> ".golden"
   end
 
   defp write_golden(actual) do
     File.rm_rf!(@golden_root)
     File.rm_rf!(@golden_database_root)
+    File.rm_rf!(@golden_tag_root)
 
     for {set, files} <- actual, {rel, content} <- files do
       dest = golden_path(set, rel)
@@ -218,6 +227,27 @@ defmodule Samen.Gen.TemplatesParityTest do
     # positive control: a Dockerfile without the adapter's COPY is caught
     without = String.replace(dockerfile, ~r/^COPY samen_postmark samen_postmark\n/m, "")
     assert uncopied_path_deps(mix_exs, without) == ["samen_postmark"]
+  end
+
+  test "an app that takes Samen by its tag names no path, and its image is built from the app alone" do
+    actual = render_all()
+    {path, tag} = {actual["web_api_deploy"], actual["web_api_deploy_tag"]}
+
+    # nothing else depends on where Samen is
+    assert Enum.sort(for({rel, text} <- tag, path[rel] != text, do: rel)) == [".dockerignore", "AGENTS.md", "Dockerfile", "docs/runbooks/deploy.md", "mix.exs"]
+    assert Map.keys(path) -- Map.keys(tag) == []
+
+    # CONTROL: the same question of the app by path finds the packages
+    assert path_dep_dirs(path["mix.exs"]) != [] and Enum.any?(copied_dirs(path["Dockerfile"]), &(&1 == "samen_core"))
+    refute tag["mix.exs"] =~ "path:"
+    refute Enum.any?(copied_dirs(tag["Dockerfile"]), &String.starts_with?(&1, "samen_"))
+    assert "." in copied_dirs(tag["Dockerfile"]) and tag[".dockerignore"] =~ "/deps/\n"
+
+    # samen_core reads the registry when it compiles, so the file is there before the dependencies are compiled
+    [before, _] = String.split(tag["Dockerfile"], "RUN mix deps.compile")
+    assert before =~ "COPY priv/abbrev_registry.json priv/"
+
+    for {rel, text} <- Map.merge(path, tag, fn _, a, b -> a <> b end), do: refute(text =~ "@@samen-", rel)
   end
 
   # The mailbox flag and the mailbox routes go together in EVERY generated variant: a variant whose config sets
