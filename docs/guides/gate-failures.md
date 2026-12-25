@@ -552,18 +552,18 @@ FAIL: samen.verify.catalog_meaning found N violation(s):
   • baseline ceiling is 5 but it lists 4 entries — they must be equal
 ```
 
-**Meaning:** every catalogued table and field needs a description of real quality, and the only tolerated gap is the exact list in
-`<app>/catalog_meaning.baseline`. **New undescribed:** a table or field is not in the baseline and has no description: describe
+**Meaning:** every catalogued table and field needs a description of real quality. An app that adopted the check with undescribed tables lists
+them in `<app>/catalog_meaning.baseline`; an app without that file has no exceptions. **New undescribed:** a table or field has no description: describe
 it (resource `description`, attribute `description`, a relationship's `description` for its FK; see scope-authoring §5a).
 Never add a line to the baseline. **Now described:** an entry you described is still listed: run
-`mix samen.verify.catalog_meaning --shrink` and commit the smaller file. **Quality** (fewer than 3 words, over 300 characters,
+`mix samen.verify.catalog_meaning --shrink` and commit the smaller file; with the last entry it removes the file. **Quality** (fewer than 3 words, over 300 characters,
 TODO/TBD/FIXME, `vt_`, a restatement of the name, an untrimmed text; a synonym that is empty, over 40 characters, repeated in the
 resource, another field's name or label, or another table's label, name or synonym; units over 40 characters or authored on a type
 that fixes its own) is never baselinable: rewrite the text. A framework synonym never clashes with a table of your own: it gives way. **No resources / unreadable resource:** the verifier fails closed,
 so fix the domains config or the resource it names; `--init` and `--shrink` refuse to run in that state. A renamed table makes its old
 entries stale and its new ones new: describe the new table rather than moving the entries. The samen_core ratchet test
 (`catalog_meaning_ratchet_test.exs`) additionally fails a baseline that gained an entry or raised its ceiling against the merge base, a baseline file that is
-missing at a merge base which already has the verifier (never delete the file: a host with no debt keeps it at `# ceiling: 0`),
+missing at a merge base which already has the verifier (a removed file does not come back),
 a `catalog_meaning.baseline` under an app the test does not list, and a host `ci.sh` that no longer runs the exact line
 `mix samen.verify.catalog_meaning` after the dict drift step.
 Run it by hand from a host: `mix samen.verify.catalog_meaning [--init | --shrink]`; it needs no database.

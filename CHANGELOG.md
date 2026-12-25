@@ -40,6 +40,17 @@ All notable changes to Samen are recorded here. The format follows
 
 ### Added: a sign-in for a user an organisation already has
 
+- `mix <app>.account.connect <email> --org <slug-or-id>`, and `<App>.Release.account_connect([...])` on a packaged release, connect a sign-in to an
+  existing user: the person signs in with the role, the history and the API keys that user has. Without `--apply` the command changes
+  nothing and names the user it found.
+- It goes on only when exactly one user of the organisation has the address in the profile, or `--user` names one. A user with a sign-in, one with
+  no active membership and an erased one are refused, and so is an account nobody confirmed. An address with no account gets one with a generated
+  password, or the one on standard input; a confirmed account keeps its password.
+- No line the command prints holds the address. The audit row is `identity.auth.account_connected by=server_command` with the id of the user.
+- An existing app takes the task and the release function with step B27 of the upgrade guide, which uses the command.
+- `Samen.Schema.V03` takes the unique index of the API keys under either of its two names, so an app generated from 2026-11 on moves Identity (step
+  D34) with no rename.
+
 ### Added: a workflow sends emails and waits for a reply, and sequences become workflows
 
 - A step of the kind `email` sends one email to the contact the workflow is about, with a link to unsubscribe (ADR-061 §9). It has four ways out: it was sent, the contact had replied, the contact may not get it, and it is not known whether it arrived. An email of the last kind is never sent again by itself.
@@ -74,6 +85,17 @@ All notable changes to Samen are recorded here. The format follows
 
 - `Samen.Scopes.Marketing.SendWorker` takes the row before it calls the provider (`Samen.Delivery.Claim`), reads the lists and the consent again at that moment, and sends an email at most once. A refused or failed email has its reason on the row and is not tried again; one without a configured provider is blocked and goes when there is one.
 - `Samen.Web.Marketing.Reads.enqueue_send/3` writes the row and its job in one transaction, and answers `{:error, :not_queued}` without either when the job cannot be written.
+
+### Changed: the catalog describes every table of the reference apps, and the check is strict
+
+- Chat, the recorded visits, the mailbox scope, the rows of custom objects and the own tables of demo, driftwood and pawchart have descriptions
+  now. They say, for example, whose real names support sees in a conversation, which dates stop a dispatch, how a settlement is worked out, and when a
+  number of the operator's dashboards is withheld.
+- demo, driftwood and pawchart have no `catalog_meaning.baseline` any more: `mix samen.verify.catalog_meaning` fails on every table or field
+  without a description. A new app starts the same way, and `mix samen.gen.app` stops when something in it is not described.
+- `mix samen.verify.catalog_meaning --shrink` removes the file when no entry is left, and `--init` writes none when there is nothing to list. The ratchet test
+  refuses a file that comes back.
+- Upgrade: step D70 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Added: a rehearsal of the upgrade
 

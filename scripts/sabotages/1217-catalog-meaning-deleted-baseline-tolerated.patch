@@ -6,17 +6,17 @@
 # TEST_FILES: test/catalog_meaning_ratchet_test.exs
 # MUST_FAIL: RED: a baseline missing at a merge base that already has the feature is refused
 diff --git a/samen_core/lib/samen/catalog_meaning/baseline.ex b/samen_core/lib/samen/catalog_meaning/baseline.ex
-index d108a30b..cf0490f3 100644
+index d75909af..8bee0347 100644
 --- a/samen_core/lib/samen/catalog_meaning/baseline.ex
 +++ b/samen_core/lib/samen/catalog_meaning/baseline.ex
-@@ -134,12 +134,7 @@ defmodule Samen.CatalogMeaning.Baseline do
+@@ -135,12 +135,7 @@ defmodule Samen.CatalogMeaning.Baseline do
    def ratchet(current_src, {:ok, base_src}, _feature_at_base?), do: growth(current_src, base_src)
    def ratchet(_current_src, :missing, false), do: []
  
 -  def ratchet(_current_src, :missing, true) do
 -    [
 -      "the baseline is absent at the merge base although the verifier already exists there: it was deleted and " <>
--        "re-initialised. Keep the file (the end state is `# ceiling: 0` with no entries) and never delete it"
+-        "re-initialised. Describe the tables and fields instead; without the file the check is strict"
 -    ]
 -  end
 +  def ratchet(_current_src, :missing, true), do: []

@@ -48,6 +48,7 @@
           "attributes": {
             "properties": {
               "cdl_expiry": {
+                "description": "Last day the commercial driver's licence is valid, as a date in the form 2026-12-31. A dispatch is refused after that day, or when it is empty or not a date.",
                 "title": "Cdl expiry",
                 "type": [
                   "string",
@@ -55,7 +56,7 @@
                 ]
               },
               "cdl_number": {
-                "description": "Protected personal data: masked. A response leaves it out unless the key may read it.",
+                "description": "Number of the commercial driver's licence; vault-routed, read in clear on the owning organization's tenant plane, masked on other planes unless a reveal grant covers it. A dispatch checks that one is on file, without reading it. Protected personal data: masked. A response leaves it out unless the key may read it.",
                 "title": "Cdl number",
                 "type": [
                   "string",
@@ -65,6 +66,7 @@
                 "x-samen-pii": true
               },
               "cdl_state": {
+                "description": "State that issued the commercial driver's licence, as text.",
                 "title": "Cdl state",
                 "type": [
                   "string",
@@ -72,6 +74,7 @@
                 ]
               },
               "eld_provider": {
+                "description": "Maker of the electronic logging device in the truck: samsara, motive, geotab or other.",
                 "enum": [
                   "samsara",
                   "motive",
@@ -96,6 +99,7 @@
                 "x-samen-pii": true
               },
               "medical_card_expiry": {
+                "description": "Last day the driver's medical card is valid. A dispatch is refused after that day or when it is empty.",
                 "format": "date",
                 "title": "Medical card expiry",
                 "type": [
@@ -104,6 +108,7 @@
                 ]
               },
               "status": {
+                "description": "Whether the driver can take a load, available by default. A dispatch is refused for out_of_service and terminated; on_load is set by people and stops nothing.",
                 "enum": [
                   "available",
                   "on_load",
@@ -384,6 +389,7 @@
   ],
   "tags": [
     {
+      "description": "Somebody who drives loads for a carrier, with their licence and medical card. Reads and writes are limited to the actor's own organization.",
       "name": "driver",
       "x-samen-label": "Driver"
     }

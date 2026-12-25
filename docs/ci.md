@@ -233,22 +233,20 @@ present one is low quality (trimmed, at least 3 words, at most 300 characters, n
 name), and on bad synonyms (1-40 characters, unique within a resource, never another field's name or label, and, across the app's
 tables, never another table's label, name or synonym; a framework synonym gives way to a table of the app's own) or bad units. It reads compile-time metadata only and needs NO database, so it
 sits before every DB-backed verifier. It fails closed: zero resources, or a resource whose meaning it cannot read, is a violation.
-The debt that exists today is each app's committed `<app>/catalog_meaning.baseline`: a sorted list of its undescribed `table_name` and
-`table_name.logical_name` entries under a `# ceiling: N` header equal to the count. The undescribed set must EQUAL the list: a new
-undescribed entry is always a violation (new tables and fields are described from day one), and a described entry still listed is a
-violation until `mix samen.verify.catalog_meaning --shrink` removes it. `--init` writes the file once (it refuses an existing one);
-with no file the verifier is strict (a brand-new app before adoption). A host that has paid all its debt KEEPS its file at
-`# ceiling: 0` with no entries; it never deletes it. A quality violation is never baselinable.
-The list can only shrink: `samen_core/test/catalog_meaning_ratchet_test.exs` compares each host baseline with the merge base
-(`Samen.CatalogMeaning.Baseline.ratchet/3`; a missing merge base fails under `CI`, as for the swallow ceilings). A baseline absent
-at the merge base is tolerated only while the merge base predates the verifier itself (the adoption PR); once
-`samen_core/lib/samen/catalog_meaning/baseline.ex` exists there, a missing host file is a failure (deleted and re-initialised).
+The check is strict in `demo`, `driftwood` and `pawchart` and in a new app: any undescribed table or field fails it. An app that adopts the
+verifier with undescribed tables of its own writes `<app>/catalog_meaning.baseline` once with `--init`: a sorted list of the undescribed
+`table_name` and `table_name.logical_name` entries under a `# ceiling: N` header equal to the count. The undescribed set must EQUAL the
+list, so a new undescribed entry is a violation there too, and so is a described entry that is still listed, until
+`mix samen.verify.catalog_meaning --shrink` takes it out. With the last entry `--shrink` removes the file, and the check is strict from then on.
+A file does not come back: `samen_core/test/catalog_meaning_ratchet_test.exs` compares each host with the merge base
+(`Samen.CatalogMeaning.Baseline.ratchet/3`; a missing merge base fails under `CI`, as for the swallow ceilings) and refuses a baseline that
+the merge base does not have, or one that gained an entry or a higher ceiling.
 The generated `ash_paper_trail` Version tables (`cbl_block_versions`, `cpg_page_versions`, `cpt_post_versions`) have no author, so
-`Samen.Transformers.VersionMeaning` describes them, and a versioned resource adds no entry to a list.
+`Samen.Transformers.VersionMeaning` describes them.
 The test also fails a `catalog_meaning.baseline` under an app that is not in its host list, and pins the exact `ci.sh` line
-`mix samen.verify.catalog_meaning` (whole, uncommented, no `|| true`, no `--baseline`) after the dict drift step in each host. The baseline is inside
-each host step's `inputs = app:<host>` and the ratchet test inside `samen_core`'s `reads = **`, so a cached PASS cannot survive a
-baseline edit. `samen_web` has no domains of its own and no step.
+`mix samen.verify.catalog_meaning` (whole, uncommented, no `|| true`, no `--baseline`) after the dict drift step in each host. A baseline would be inside
+each host step's `inputs = app:<host>`, and the ratchet test is inside `samen_core`'s `reads = **`, so a cached PASS cannot survive one.
+`samen_web` has no domains of its own and no step.
 
 Dialyzer (`scripts/dialyzer_gate.sh [app…]`, the eleven `dialyzer_*` steps, one at a time, 2-3 GB each):
 any warning not in that project's `.dialyzer_ignore.exs` fails, and so does an UNUSED ignore entry. Every

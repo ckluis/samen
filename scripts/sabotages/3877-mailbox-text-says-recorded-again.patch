@@ -1,0 +1,19 @@
+# SABOTAGE: The catalog says that a known message is recorded again.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/mailbox_catalog_behaviour_test.exs
+# MUST_FAIL: an id that is recorded is not recorded again, and mail of nobody known has no record
+diff --git a/samen_core/lib/samen/scopes/mailbox/blueprint.ex b/samen_core/lib/samen/scopes/mailbox/blueprint.ex
+index 3b9134f4..886d7f77 100644
+--- a/samen_core/lib/samen/scopes/mailbox/blueprint.ex
++++ b/samen_core/lib/samen/scopes/mailbox/blueprint.ex
+@@ -224,7 +224,7 @@ defmodule Samen.Scopes.Mailbox.Blueprint do
+           # The provider's own immutable message id — the idempotency/dedupe key.
+           # Bounded identifier, not PII.
+           attribute(:external_id, :string, public?: true,
+-            description: "The mail provider's own id of the message. An id that is already recorded in the organization is not recorded again."
++            description: "The mail provider's own id of the message. An id that is already recorded in the organization is recorded again."
+           )
+ 
+           # SHA-256 of the provider thread id / RFC-5322 reference — non-reversible,

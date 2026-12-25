@@ -60,6 +60,12 @@ defmodule Samen.CustomObjects.Record do
 
   require Samen.Repo
 
+  resource do
+    description(
+      "A record of a kind that the organization defined itself. Its fields are checked against that definition on every write. Reads and writes are limited to the actor's own organization."
+    )
+  end
+
   postgres do
     table("tnt_record")
     repo(Samen.Repo.compiled!(:tnt_record_repo))
@@ -69,13 +75,19 @@ defmodule Samen.CustomObjects.Record do
     # The object this record belongs to — the tenant object key (e.g.
     # "vaccine_lot"). Its fields (and thus the attributes bag validation) are the
     # tnt_field rows on the object's synthetic table name.
-    attribute(:object_key, :string, public?: true, allow_nil?: false)
+    attribute(:object_key, :string, public?: true, allow_nil?: false,
+      description: "Key of the kind of record, as the organization defined it, such as vaccine_lot."
+    )
 
     # The validated jsonb bag of custom-object attributes.
-    attribute(:attributes, :map, public?: true, default: %{})
+    attribute(:attributes, :map, public?: true, default: %{},
+      description: "Values of the fields defined for the kind. A field that is not defined, a value of the wrong type or one that looks like personal data is refused."
+    )
 
     # Opaque OUT-references to system rows (validated opaque IDs; NOT FKs).
-    attribute(:refs, :map, public?: true, default: %{})
+    attribute(:refs, :map, public?: true, default: %{},
+      description: "Ids of other records this one points to, by name. Only ids and short codes are accepted, and nothing checks that the record exists."
+    )
   end
 
   actions do

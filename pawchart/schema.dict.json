@@ -1,7 +1,7 @@
 {
   "tables": [
     {
-      "description": null,
+      "description": "The human owner of animals treated by the clinic: who is billed and written to. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "own_custom",
@@ -53,7 +53,7 @@
         },
         {
           "column_name": "own_marketing_opt_in",
-          "description": null,
+          "description": "Whether the person agreed to marketing messages, off by default. It is a note: nothing in the app checks it before sending.",
           "label": "Marketing opt in",
           "logical_name": "marketing_opt_in",
           "pii": false,
@@ -90,11 +90,11 @@
       "table_name": "own_patient"
     },
     {
-      "description": null,
+      "description": "Animals seen by all clinics, one row for each species. It stays empty until a job of the app counts them. Read by the operator's token-blind aggregate actor only.",
       "fields": [
         {
           "column_name": "pag_clinic_count",
-          "description": null,
+          "description": "Number of clinics that see the species; it decides whether pet_count is shown.",
           "label": "Clinic count",
           "logical_name": "clinic_count",
           "pii": false,
@@ -118,7 +118,7 @@
         },
         {
           "column_name": "pag_org_id",
-          "description": null,
+          "description": "Always empty: the row counts over all organizations, so it belongs to none.",
           "label": "Org id",
           "logical_name": "org_id",
           "pii": false,
@@ -126,7 +126,7 @@
         },
         {
           "column_name": "pag_pet_count",
-          "description": null,
+          "description": "Number of animals of the species. It is withheld when the count of organizations behind it is below the privacy floor.",
           "label": "Pet count",
           "logical_name": "pet_count",
           "pii": false,
@@ -134,7 +134,7 @@
         },
         {
           "column_name": "pag_refreshed_at",
-          "description": null,
+          "description": "When the row was last counted.",
           "label": "Refreshed at",
           "logical_name": "refreshed_at",
           "pii": false,
@@ -142,7 +142,7 @@
         },
         {
           "column_name": "pag_species",
-          "description": null,
+          "description": "Kind of animal the row is about, such as canine.",
           "label": "Species",
           "logical_name": "species",
           "pii": false,
@@ -1807,11 +1807,11 @@
       "table_name": "pdn_note"
     },
     {
-      "description": null,
+      "description": "An animal the clinic treats, with what is noted about it. Reads and writes are limited to the actor's own organization.",
       "fields": [
         {
           "column_name": "pet_breed",
-          "description": null,
+          "description": "Breed within the species; free text, it may be empty.",
           "label": "Breed",
           "logical_name": "breed",
           "pii": false,
@@ -1835,7 +1835,7 @@
         },
         {
           "column_name": "pet_name",
-          "description": null,
+          "description": "What the animal is called, stored in clear.",
           "label": "Name",
           "logical_name": "name",
           "pii": false,
@@ -1851,7 +1851,7 @@
         },
         {
           "column_name": "pet_owner_id",
-          "description": null,
+          "description": "The person the animal belongs to, empty for none; a write is refused unless they are in the same organization.",
           "label": "Owner id",
           "logical_name": "owner_id",
           "pii": false,
@@ -1859,7 +1859,7 @@
         },
         {
           "column_name": "pet_species",
-          "description": null,
+          "description": "Kind of animal, such as canine; free text.",
           "label": "Species",
           "logical_name": "species",
           "pii": false,
@@ -1873,7 +1873,7 @@
             "unknown"
           ],
           "column_name": "pet_temperament",
-          "description": null,
+          "description": "How the animal behaves when handled: docile, anxious, aggressive, or unknown, the default.",
           "label": "Temperament",
           "logical_name": "temperament",
           "pii": false,
@@ -1889,15 +1889,16 @@
         },
         {
           "column_name": "pet_weight_kg",
-          "description": null,
+          "description": "How heavy the animal is, as last written down.",
           "label": "Weight kg",
           "logical_name": "weight_kg",
           "pii": false,
-          "type": "Decimal"
+          "type": "Decimal",
+          "units": "kilograms"
         },
         {
           "column_name": "pii_pet_microchip",
-          "description": null,
+          "description": "Number of the chip under the animal's skin, which can lead to its owner; vault-routed, read in clear on the owning organization's tenant plane, masked on other planes unless a reveal grant covers it.",
           "label": "Microchip",
           "logical_name": "microchip",
           "pii": true,
@@ -1907,7 +1908,7 @@
       "label": "Pet",
       "relationships": [
         {
-          "description": null,
+          "description": "The person the animal belongs to, empty for none; a write is refused unless they are in the same organization.",
           "destination": "PawChart.Clinic.Patient",
           "destination_attribute": "id",
           "destination_table": "own_patient",
@@ -6338,15 +6339,16 @@
       "table_name": "pwt_task"
     },
     {
-      "description": null,
+      "description": "One step of a recorded visit: a page drawn, something the person did, or the end. The framework writes it and nobody changes it. Reads need the member role in the actor's own organization.",
       "fields": [
         {
           "column_name": "rpf_at_ms",
-          "description": null,
+          "description": "Time from the start of the visit to this step.",
           "label": "At ms",
           "logical_name": "at_ms",
           "pii": false,
-          "type": "Integer"
+          "type": "Integer",
+          "units": "milliseconds"
         },
         {
           "column_name": "rpf_id",
@@ -6376,7 +6378,7 @@
             "truncated"
           ],
           "column_name": "rpf_kind",
-          "description": null,
+          "description": "What the step is: the page opening, a change of its address, an event of the page or of a part of it, a redraw, a message from the system, the end, or the point where a limit stopped the recording.",
           "label": "Kind",
           "logical_name": "kind",
           "pii": false,
@@ -6392,7 +6394,7 @@
         },
         {
           "column_name": "rpf_payload",
-          "description": null,
+          "description": "What the step holds, as checked data without readable text: records appear as references, which the player resolves with the rights of whoever watches.",
           "label": "Payload",
           "logical_name": "payload",
           "pii": false,
@@ -6400,7 +6402,7 @@
         },
         {
           "column_name": "rpf_seq",
-          "description": null,
+          "description": "Position of the step in its visit, counted from 1; a number may be missing where a step was left out.",
           "label": "Seq",
           "logical_name": "seq",
           "pii": false,
@@ -6408,7 +6410,7 @@
         },
         {
           "column_name": "rpf_session_id",
-          "description": null,
+          "description": "The recorded visit this step belongs to.",
           "label": "Session id",
           "logical_name": "session_id",
           "pii": false,
@@ -6429,11 +6431,11 @@
       "table_name": "replay_frame"
     },
     {
-      "description": null,
+      "description": "A recorded visit of one page, for replay, kept for 14 days unless the app sets another time up to 90. The framework writes it, in an organization that has recording switched on, and only if the person did something. Reads need the member role in the actor's own organization.",
       "fields": [
         {
           "column_name": "rps_actor_ref",
-          "description": null,
+          "description": "Pseudonym of who was recorded, made with the key of that person. It is no id, and nothing links it to them once the key is destroyed.",
           "label": "Actor ref",
           "logical_name": "actor_ref",
           "pii": false,
@@ -6441,7 +6443,7 @@
         },
         {
           "column_name": "rps_byte_count",
-          "description": null,
+          "description": "Size of the steps as counted while recording, which the size limit of a visit is held against.",
           "label": "Byte count",
           "logical_name": "byte_count",
           "pii": false,
@@ -6449,7 +6451,7 @@
         },
         {
           "column_name": "rps_ended_at",
-          "description": null,
+          "description": "When the recording was stored, shortly after the page was left.",
           "label": "Ended at",
           "logical_name": "ended_at",
           "pii": false,
@@ -6463,7 +6465,7 @@
             "crash"
           ],
           "column_name": "rps_exit_reason",
-          "description": null,
+          "description": "How the page ended: normal and shutdown when it was left or closed, killed when the system stopped it, crash for an error.",
           "label": "Exit reason",
           "logical_name": "exit_reason",
           "pii": false,
@@ -6471,7 +6473,7 @@
         },
         {
           "column_name": "rps_frame_count",
-          "description": null,
+          "description": "Number of steps stored for this visit, the last one included.",
           "label": "Frame count",
           "logical_name": "frame_count",
           "pii": false,
@@ -6495,7 +6497,7 @@
         },
         {
           "column_name": "rps_interaction_count",
-          "description": null,
+          "description": "Number of things the person did, such as clicks and submits. A visit without any is not stored.",
           "label": "Interaction count",
           "logical_name": "interaction_count",
           "pii": false,
@@ -6511,7 +6513,7 @@
         },
         {
           "column_name": "rps_rejected_count",
-          "description": null,
+          "description": "Number of steps left out because they did not pass the check that keeps readable text out of a recording.",
           "label": "Rejected count",
           "logical_name": "rejected_count",
           "pii": false,
@@ -6519,7 +6521,7 @@
         },
         {
           "column_name": "rps_started_at",
-          "description": null,
+          "description": "When the recording began, which is when the page connected.",
           "label": "Started at",
           "logical_name": "started_at",
           "pii": false,
@@ -6527,7 +6529,7 @@
         },
         {
           "column_name": "rps_truncated",
-          "description": null,
+          "description": "Whether recording stopped early because the visit reached the limit of steps or of size.",
           "label": "Truncated",
           "logical_name": "truncated",
           "pii": false,
@@ -6543,7 +6545,7 @@
         },
         {
           "column_name": "rps_view",
-          "description": null,
+          "description": "Module name of the page that was recorded, such as MyAppWeb.ContactsLive.",
           "label": "View",
           "logical_name": "view",
           "pii": false,
@@ -6551,7 +6553,7 @@
         },
         {
           "column_name": "rps_view_md5",
-          "description": null,
+          "description": "Fingerprint of the page's code when it was recorded; the player compares it with today's to say that the page has changed since.",
           "label": "View md5",
           "logical_name": "view_md5",
           "pii": false,

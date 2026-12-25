@@ -1,0 +1,19 @@
+# SABOTAGE: A licence no longer counts on its last day.
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/freight_catalog_behaviour_test.exs
+# MUST_FAIL: the last day of a licence and of a medical card counts; the day after refuses a dispatch
+diff --git a/driftwood/lib/driftwood/policy/fmcsa_dispatch_gate.ex b/driftwood/lib/driftwood/policy/fmcsa_dispatch_gate.ex
+index 14b09447..a8200713 100644
+--- a/driftwood/lib/driftwood/policy/fmcsa_dispatch_gate.ex
++++ b/driftwood/lib/driftwood/policy/fmcsa_dispatch_gate.ex
+@@ -105,7 +105,7 @@ defmodule Driftwood.Policy.FmcsaDispatchGate do
+     do: ["dispatch refused: {:cdl_missing_expiry}" | errors]
+ 
+   defp check_cdl_expiry(errors, %Date{} = expiry, today) do
+-    if Date.compare(expiry, today) == :lt do
++    if Date.compare(expiry, today) != :gt do
+       ["dispatch refused: {:cdl_expired, #{Date.to_iso8601(expiry)}}" | errors]
+     else
+       errors

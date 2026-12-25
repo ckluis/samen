@@ -1,0 +1,19 @@
+# SABOTAGE: The catalog says that the factoring fee is rounded up.
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/freight_catalog_behaviour_test.exs
+# MUST_FAIL: surcharges count toward the gross amount, the fee is taken of it and rounded down, advances and claims come off
+diff --git a/driftwood/lib/driftwood/freight.ex b/driftwood/lib/driftwood/freight.ex
+index f9403c5b..819a637e 100644
+--- a/driftwood/lib/driftwood/freight.ex
++++ b/driftwood/lib/driftwood/freight.ex
+@@ -280,7 +280,7 @@ defmodule Driftwood.Freight.Settlement do
+       description: "Taken off what is paid because of a claim for loss or damage."
+     )
+     attribute(:factoring_rate_bps, :integer, public?: true, default: 0,
+-      description: "Share of the gross amount kept as the factoring fee, where 100 is one percent; the fee is rounded down to a cent."
++      description: "Share of the gross amount kept as the factoring fee, where 100 is one percent; the fee is rounded up to a cent."
+     )
+     attribute(:currency, :string, public?: true, default: "USD",
+       description: "Currency code of the amounts, USD by default. It is a label: nothing is converted."

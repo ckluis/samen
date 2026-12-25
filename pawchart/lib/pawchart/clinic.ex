@@ -61,6 +61,12 @@ defmodule PawChart.Clinic.Patient do
     abbrev: "own",
     base: Samen.Fragments.CorePerson
 
+  resource do
+    description(
+      "The human owner of animals treated by the clinic: who is billed and written to. Reads and writes are limited to the actor's own organization."
+    )
+  end
+
   postgres do
     table("own_patient")
     repo(PawChart.Repo)
@@ -69,7 +75,9 @@ defmodule PawChart.Clinic.Patient do
   attributes do
     # A non-PII marketing-consent flag (the clinic messages the owner) — Tier-0-ish
     # bounded boolean, authored domain field.
-    attribute(:marketing_opt_in, :boolean, public?: true, default: false)
+    attribute(:marketing_opt_in, :boolean, public?: true, default: false,
+      description: "Whether the person agreed to marketing messages, off by default. It is a note: nothing in the app checks it before sending."
+    )
   end
 
   # The inherited two-key-class PII-resolution rule on all reads (same
@@ -121,33 +129,55 @@ defmodule PawChart.Clinic.Pet do
     authorizers: [Ash.Policy.Authorizer],
     abbrev: "pet"
 
+  resource do
+    description(
+      "An animal the clinic treats, with what is noted about it. Reads and writes are limited to the actor's own organization."
+    )
+  end
+
+  meaning do
+    field(:weight_kg, units: "kilograms")
+  end
+
   postgres do
     table("pet_pet")
     repo(PawChart.Repo)
   end
 
   attributes do
-    attribute(:name, :string, public?: true)
-    attribute(:species, :string, public?: true)
-    attribute(:breed, :string, public?: true)
-    attribute(:weight_kg, :decimal, public?: true)
+    attribute(:name, :string, public?: true,
+      description: "What the animal is called, stored in clear."
+    )
+    attribute(:species, :string, public?: true,
+      description: "Kind of animal, such as canine; free text."
+    )
+    attribute(:breed, :string, public?: true,
+      description: "Breed within the species; free text, it may be empty."
+    )
+    attribute(:weight_kg, :decimal, public?: true,
+      description: "How heavy the animal is, as last written down."
+    )
 
     attribute(:temperament, :atom,
       public?: true,
       default: :unknown,
-      constraints: [one_of: [:docile, :anxious, :aggressive, :unknown]]
+      constraints: [one_of: [:docile, :anxious, :aggressive, :unknown]],
+      description: "How the animal behaves when handled: docile, anxious, aggressive, or unknown, the default."
     )
   end
 
   pii do
     vault(:pii_microchip)
     # Scalar pii_ field → column pii_pet_microchip (abbrev-prefixed scalar rule).
-    pii_attribute(:microchip, :string, vault: :pii_microchip)
+    pii_attribute(:microchip, :string, vault: :pii_microchip,
+      description: "Number of the chip under the animal's skin, which can lead to its owner; vault-routed, read in clear on the owning organization's tenant plane, masked on other planes unless a reveal grant covers it."
+    )
     reveal(:reveal_pet)
   end
 
   relationships do
     belongs_to :owner, PawChart.Clinic.Patient do
+      description("The person the animal belongs to, empty for none; a write is refused unless they are in the same organization.")
       public?(true)
       attribute_type(:uuid)
       allow_nil?(true)

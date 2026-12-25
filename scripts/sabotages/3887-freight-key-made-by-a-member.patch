@@ -1,0 +1,19 @@
+# SABOTAGE: A member makes a key of the API.
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/freight_catalog_behaviour_test.exs
+# MUST_FAIL: a key: a digest only, revoked for good, and with no end of its own
+diff --git a/driftwood/lib/driftwood/freight.ex b/driftwood/lib/driftwood/freight.ex
+index f9403c5b..74588779 100644
+--- a/driftwood/lib/driftwood/freight.ex
++++ b/driftwood/lib/driftwood/freight.ex
+@@ -595,7 +595,7 @@ defmodule Driftwood.Freight.ApiKey do
+     # Only admins+ may mint or revoke keys; org-scoped.
+     policy action_type([:create, :update, :destroy]) do
+       forbid_unless(Samen.Policy.OrgScope)
+-      forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
++      forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
+       authorize_if(always())
+     end
+ 

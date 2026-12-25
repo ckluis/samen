@@ -67,6 +67,12 @@ defmodule Samen.Scopes.Mailbox.Blueprint do
           read_role(:member)
         end
 
+        resource do
+          description(
+            "The mailbox of one user, connected so that its mail appears with the people it was exchanged with. Samen.Mailbox.Sync writes it and no person does. Reads need the member role in the actor's own organization."
+          )
+        end
+
         postgres do
           table("#{unquote(abbrev)}_connection")
           repo(unquote(repo))
@@ -74,41 +80,57 @@ defmodule Samen.Scopes.Mailbox.Blueprint do
 
         attributes do
           # The owning user (per-user mailbox connect). Opaque uuid, not PII.
-          attribute(:user_id, :uuid, public?: true, allow_nil?: false)
+          attribute(:user_id, :uuid, public?: true, allow_nil?: false,
+            description: "Id of the user whose mailbox it is, as the app gives it when connecting."
+          )
 
           # Which adapter minted this connection (an underscored module label, e.g.
           # "fake_provider" / "imap"). Bounded label, host-authored, never user input.
-          attribute(:provider, :string, public?: true, allow_nil?: false)
+          attribute(:provider, :string, public?: true, allow_nil?: false,
+            description: "Name of the adapter that made the connection, such as my_imap."
+          )
 
           # The provider's opaque handle for the connected mailbox.
-          attribute(:external_account_id, :string, public?: true)
+          attribute(:external_account_id, :string, public?: true,
+            description: "The mail provider's own id of the mailbox; Samen passes it back as it is."
+          )
 
           # The provider's opaque sync position (IMAP UIDNEXT, Gmail historyId,
           # Graph deltaLink). Bounded, opaque, never interpreted here.
-          attribute(:cursor, :string, public?: true)
+          attribute(:cursor, :string, public?: true,
+            description: "How far the mailbox was read, in the provider's own notation. The next sync goes on from there."
+          )
 
           attribute(:status, :atom,
             public?: true,
             allow_nil?: false,
             default: :disconnected,
-            constraints: [one_of: [:connected, :disconnected, :error]]
+            constraints: [one_of: [:connected, :disconnected, :error]],
+            description: "Whether the mailbox is connected: connected after the provider accepted it, disconnected after it was released, which keeps its messages. The sync does not set error; an app may."
           )
 
-          attribute(:connected_at, :utc_datetime, public?: true)
-          attribute(:last_synced_at, :utc_datetime, public?: true)
+          attribute(:connected_at, :utc_datetime, public?: true,
+            description: "When the provider accepted the connection."
+          )
+          attribute(:last_synced_at, :utc_datetime, public?: true,
+            description: "When a sync last finished reading a page of messages; empty before the first."
+          )
 
           # Bounded diagnostic for the :error state (adapter-authored reason atom as
           # a label). Never a vendor payload, never PII.
           attribute(:last_error, :atom,
             public?: true,
-            constraints: [one_of: [:not_configured, :not_implemented, :auth_failed, :unreachable]]
+            constraints: [one_of: [:not_configured, :not_implemented, :auth_failed, :unreachable]],
+            description: "Why the connection does not work, empty unless an app records it; the sync returns an error to its caller instead of writing it here."
           )
         end
 
         pii do
           vault(:pii_email)
           # Scalar PII: the mailbox owner's address. Column: pii_<abbrev>_address.
-          pii_attribute(:address, :string, vault: :pii_email)
+          pii_attribute(:address, :string, vault: :pii_email,
+            description: "The user's own email address; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
           reveal(:reveal_connection)
         end
 
@@ -179,6 +201,12 @@ defmodule Samen.Scopes.Mailbox.Blueprint do
           read_role(:member)
         end
 
+        resource do
+          description(
+            "One email received in a connected mailbox or sent from it, shown with the person or company it was exchanged with. Samen.Mailbox.Sync writes it and no person does. Reads need the member role in the actor's own organization."
+          )
+        end
+
         postgres do
           table("#{unquote(abbrev)}_mail_message")
           repo(unquote(repo))
@@ -189,47 +217,69 @@ defmodule Samen.Scopes.Mailbox.Blueprint do
             public?: true,
             allow_nil?: false,
             default: :inbound,
-            constraints: [one_of: [:inbound, :outbound]]
+            constraints: [one_of: [:inbound, :outbound]],
+            description: "Whether the email arrived in the mailbox, inbound, or was sent from it, outbound."
           )
 
           # The provider's own immutable message id — the idempotency/dedupe key.
           # Bounded identifier, not PII.
-          attribute(:external_id, :string, public?: true)
+          attribute(:external_id, :string, public?: true,
+            description: "The mail provider's own id of the message. An id that is already recorded in the organization is not recorded again."
+          )
 
           # SHA-256 of the provider thread id / RFC-5322 reference — non-reversible,
           # so a Message-ID embedding an address cannot land in a plain column.
-          attribute(:thread_key, :string, public?: true)
+          attribute(:thread_key, :string, public?: true,
+            description: "Fingerprint of the thread the provider put the message in, or of the message itself without one; the provider's own id cannot be read from it."
+          )
 
           # The provider's timestamp: when the message was sent or received, on THEIR clock.
-          attribute(:occurred_at, :utc_datetime, public?: true)
+          attribute(:occurred_at, :utc_datetime, public?: true,
+            description: "When the email was sent or received by the provider's clock; the time of recording if the provider gives none."
+          )
 
           # When this row was written, on OUR clock, to the microsecond. Reply detection
           # (`Samen.Sequences.MailboxReplyCheck`) compares this with the enrollment's
           # cutoff, server clock against server clock: a reply synced late, or stamped by
           # a provider clock ahead of ours, still lands on the right side of a resume.
-          create_timestamp(:ingested_at, type: :utc_datetime_usec, public?: true)
+          create_timestamp(:ingested_at, type: :utc_datetime_usec, public?: true,
+            description: "When Samen recorded the email, by its own clock. Whether somebody answered an outreach sequence is decided with this time."
+          )
 
           # The generic CRM-agnostic object-ref anchor (ADR-041 §6.1 shape).
-          attribute(:subject_key, :string, public?: true)
-          attribute(:subject_id, :uuid, public?: true)
+          attribute(:subject_key, :string, public?: true,
+            description: "Kind of record the email is shown with: crm.person or, when no person has the address, crm.company. Empty when neither was found."
+          )
+          attribute(:subject_id, :uuid, public?: true,
+            description: "Id of the record the email is shown with, of the kind named by subject_key; empty when none was found."
+          )
 
           # Secondary anchor: a person-anchored message also shows on the company
           # timeline. Plain uuid, no FK (the Mailbox scope mounts independently).
-          attribute(:company_id, :uuid, public?: true)
+          attribute(:company_id, :uuid, public?: true,
+            description: "Id of the company the email is shown with as well, found through the person or the domain of the address; empty for none."
+          )
         end
 
         pii do
           vault(:pii_body)
           vault(:pii_email)
           # Scalar PII, pii_ column prefix: pii_<abbrev>_subject / _body / _counterparty_address.
-          pii_attribute(:subject, :string, vault: :pii_body)
-          pii_attribute(:body, :string, vault: :pii_body)
-          pii_attribute(:counterparty_address, :string, vault: :pii_email)
+          pii_attribute(:subject, :string, vault: :pii_body,
+            description: "Subject line of the email; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
+          pii_attribute(:body, :string, vault: :pii_body,
+            description: "Text of the email; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
+          pii_attribute(:counterparty_address, :string, vault: :pii_email,
+            description: "Address of the other side: the sender of a received email, the first recipient of a sent one; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it."
+          )
           reveal(:reveal_mail_message)
         end
 
         relationships do
           belongs_to :connection, unquote(connection_mod) do
+            description("The connected mailbox the email came through.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(true)
