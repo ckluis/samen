@@ -22,7 +22,7 @@ defmodule Samen.UI.Routes do
   home list, no sign-out form.
   """
 
-  @type surface :: %{key: atom(), label: String.t(), path: String.t(), nav?: boolean()}
+  @type surface :: %{key: atom(), label: String.t(), page: module(), path: String.t(), nav?: boolean()}
   @type record_screen :: %{path: String.t(), mount: map()}
   @type t :: %{surfaces: [surface()], logout: String.t() | nil, records: [record_screen()]}
 
@@ -78,6 +78,17 @@ defmodule Samen.UI.Routes do
 
   def path(_, _), do: nil
 
+  @doc "The surfaces of `table` whose page is there now: those of a suite that is off are left out (`Samen.Web.SuiteGate`)."
+  @spec shown(t() | nil) :: [surface()]
+  def shown(%{surfaces: surfaces, records: records}) do
+    Enum.filter(surfaces, fn
+      %{key: :records, path: path} -> Enum.all?(records, &(&1.path != path or Samen.Suites.on?(Samen.Web.Mount.label(Samen.Web.Mount.from_session(&1.mount), :records_resource, nil))))
+      %{page: page} -> Samen.Web.SuiteGate.on?(page)
+    end)
+  end
+
+  def shown(_), do: []
+
   @doc "The record screens in `table`: each route's path and its mount in session form (`Samen.Web.Mount.from_session/1`)."
   @spec record_screens(t() | nil) :: [record_screen()]
   def record_screens(%{records: records}), do: records
@@ -94,7 +105,7 @@ defmodule Samen.UI.Routes do
 
     surfaces =
       for {key, label, module, nav?} <- @surfaces, {^module, path} <- [List.keyfind(gets, module, 0)] do
-        %{key: key, label: label, path: path, nav?: nav?}
+        %{key: key, label: label, page: module, path: path, nav?: nav?}
       end
 
     logout =

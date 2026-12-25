@@ -640,14 +640,14 @@ defmodule Samen.Web.CurrentOrg do
 
   defp directory_mfa(%Mount{} = mount), do: Mount.label(mount, :org_directory, nil)
 
-  # An operator/aggregate mount can read its own accounts (each an org row) directly. A TENANT module mount
-  # (billing, crm, ...) has no accounts to read: its namespace does not materialize the Identity `Org`, so unless
+  # An operator/aggregate mount can read its own accounts (each an org row) directly. A MODULE mount (billing, crm, ..., on
+  # either plane: the desk chat of the operator is one) has no accounts to read: its namespace does not materialize the Identity `Org`, so unless
   # the host wires `:org_directory` it has no directory, an empty answer decided from the module (a structural
   # fact), not a failed read. An operator or aggregate mount whose namespace lacks `Org` is misconfigured: its
   # read fails and is reported (`{:error, :unavailable}`).
   defp operator_directory(%Mount{} = mount) do
     operator_org_id =
-      if badge_plane(mount) == :tenant and not Ash.Resource.Info.resource?(Mount.resource(mount, Org)),
+      if mount.scope_kind not in [:operator, :aggregate] and not Ash.Resource.Info.resource?(Mount.resource(mount, Org)),
         do: nil,
         else: Mount.label(mount, :operator_org_id, nil) || Samen.Web.Operator.org_id(mount)
 

@@ -595,7 +595,8 @@ defmodule Samen.Web.Router do
       # dead-render halt + org-authority pin every other tenant `live_session` carries.
       live_session session_name,
         layout: {Samen.Web.Layouts, :app},
-        on_mount: Keyword.get(opts, :on_mount, []) ++ [{Samen.Web.TenantAuthz, :require_tenant}],
+        # the suite first, so that a page that is off is 404 before a hook of the host redirects to a sign-in
+        on_mount: [{Samen.Web.SuiteGate, :chat} | Keyword.get(opts, :on_mount, [])] ++ [{Samen.Web.TenantAuthz, :require_tenant}],
         session: %{"samen_mount" => Samen.Web.Mount.to_session(mount)} do
         for {sub_path, module} <- Samen.Web.Router.__routes__(:chat, path) do
           live(sub_path, module)
