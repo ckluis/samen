@@ -237,6 +237,18 @@ defmodule Samen.Web.NotificationsSourcesTest do
     assert [_one] = sla_escalations(ticket.id)
   end
 
+  test "sla_breach while Automation is off (Samen.Suites): the ticket is marked, and nobody is told, then or later" do
+    on_exit(fn -> Application.delete_env(:samen_core, Samen.Suites) end)
+    Application.put_env(:samen_core, Samen.Suites, off: [:automation])
+    org_id = Ash.UUID.generate()
+    ticket = seed_breachable_ticket!(org_id)
+    run_breach_worker!()
+    assert breached?(ticket.id)
+    Application.delete_env(:samen_core, Samen.Suites)
+    run_breach_worker!()
+    assert sla_escalations(ticket.id) == []
+  end
+
   test "GREEN sla_breach: the healthy path opens exactly one escalation and never a duplicate on later ticks" do
     org_id = Ash.UUID.generate()
     ticket = seed_breachable_ticket!(org_id)
