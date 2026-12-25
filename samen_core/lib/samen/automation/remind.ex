@@ -17,11 +17,11 @@ defmodule Samen.Automation.Remind do
   @doc """
   Schedule a reminder. `attrs`: `%{org_id: id, recipient_id: id, subject_ref:
   String.t(), remind_at: DateTime.t(), note: String.t() | nil, source: :user |
-  :automation | :system}`.
+  :automation | :system}`. `{:error, :suite_off}` while Automation is off (`Samen.Suites`).
   """
   @spec schedule(map(), keyword()) :: {:ok, struct()} | {:error, term()}
   def schedule(attrs, opts \\ []) do
-    with {:ok, {res, _repo}} <- wiring(opts) do
+    with :ok <- if(Samen.Suites.on?(:automation), do: :ok, else: {:error, :suite_off}), {:ok, {res, _repo}} <- wiring(opts) do
       create_attrs =
         %{
           org_id: fetch(attrs, :org_id),

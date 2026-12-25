@@ -33,11 +33,11 @@ defmodule Samen.Automation.Escalate do
 
   `attrs`: `%{org_id: id, subject_ref: String.t(), kind: String.t(), dedupe_key:
   String.t(), deadline_at: DateTime.t(), chain: [step] | nil}` — `chain: nil` ⇒
-  the default single-step org chain.
+  the default single-step org chain. `{:error, :suite_off}` while Automation is off (`Samen.Suites`): nobody is told.
   """
   @spec open(map(), keyword()) :: {:ok, struct()} | {:error, term()}
   def open(attrs, opts \\ []) do
-    with {:ok, {res, _repo}} <- wiring(opts) do
+    with :ok <- if(Samen.Suites.on?(:automation), do: :ok, else: {:error, :suite_off}), {:ok, {res, _repo}} <- wiring(opts) do
       org_id = fetch(attrs, :org_id)
       kind = fetch(attrs, :kind)
       dedupe_key = fetch(attrs, :dedupe_key)

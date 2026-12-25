@@ -54,6 +54,34 @@ defmodule Driftwood.SuitesOffTest do
     end
   end
 
+  defmodule Payments do
+    @moduledoc "A payment provider that answers one paid subscription and its invoice."
+    @behaviour Samen.Billing.Provider
+
+    @period %{current_period_start: ~U[2026-07-01 00:00:00Z], current_period_end: ~U[2026-08-01 00:00:00Z]}
+
+    @impl true
+    def configured?(_config), do: true
+    @impl true
+    def fetch_object(:subscription, id, %{customer: customer}), do: {:ok, Map.merge(@period, %{provider_subscription_id: id, provider_customer_id: customer, status: :active})}
+    def fetch_object(:invoice, id, _config), do: {:ok, %{provider_invoice_id: id, status: :paid, amount_due_cents: 4900, amount_paid_cents: 4900, currency: "usd"}}
+    def fetch_object(_kind, _id, _config), do: {:error, :not_found}
+    @impl true
+    def create_checkout_session(_a, _c), do: {:error, :not_implemented}
+    @impl true
+    def create_portal_session(_a, _c), do: {:error, :not_implemented}
+    @impl true
+    def cancel_subscription(_i, _o, _c), do: {:error, :not_implemented}
+    @impl true
+    def change_subscription(_i, _ch, _c), do: {:error, :not_implemented}
+    @impl true
+    def report_usage(_b, _c), do: {:error, :not_implemented}
+    @impl true
+    def verify_and_parse_event(_r, _h, _c), do: {:error, :not_implemented}
+    @impl true
+    def redact_payload(payload), do: payload
+  end
+
   @operator Application.compile_env!(:driftwood, :operator_org_id)
   @person "0f000000-0000-4000-8000-0000000000b1"
 
@@ -247,6 +275,51 @@ defmodule Driftwood.SuitesOffTest do
     off!([:billing])
     assert entry.(org) == {:error, :forbidden}
     assert entry.(@operator) == {:error, :not_found}
+  end
+
+  # The provider's events as the ingress stored them, through the dispatch the app names, onto the suite's own rows.
+  defp paid!(org) do
+    n = System.unique_integer([:positive])
+    {customer, subscription, invoice} = {"cus_#{n}", "sub_#{n}", "in_#{n}"}
+    refs = %{subscription_ref_attr: :provider_subscription_ref, customer_ref_attr: :provider_customer_ref, subscription: Billing.Subscription, customer: Billing.Customer}
+
+    wired = [
+      billing_provider: {Payments, %{customer: customer}},
+      billing_checkout_mirror: {Samen.Billing.AshCheckoutMirror, Map.merge(refs, %{plan: Billing.Plan, entitlement: Billing.Entitlement})},
+      billing_invoice_mirror: {Samen.Billing.AshInvoiceMirror, Map.merge(refs, %{invoice: Billing.Invoice, invoice_ref_attr: :provider_invoice_ref})}
+    ]
+
+    before = for {key, _value} <- wired, do: {key, Application.fetch_env(:samen_core, key)}
+    for {key, value} <- wired, do: Application.put_env(:samen_core, key, value)
+    on_exit(fn -> for {key, was} <- before, do: with({:ok, value} <- was, do: Application.put_env(:samen_core, key, value), else: (:error -> Application.delete_env(:samen_core, key))) end)
+
+    plan = Billing.Plan |> Ash.Changeset.for_create(:create, %{org_id: org, name: "gold", label: "Gold", interval: :monthly, enabled: true, features: %{"api_access" => true}}, authorize?: false) |> Ash.create!(authorize?: false)
+
+    for {kind, payload} <- [
+          {"checkout_completed", %{"id" => "cs_#{n}", "customer" => customer, "subscription" => subscription, "metadata" => %{"org_id" => org, "plan_id" => plan.id}}},
+          {"invoice_paid", %{"id" => invoice, "customer" => customer, "subscription" => subscription}}
+        ] do
+      event = %Samen.Webhook.Event{provider: "fake", event_id: "evt_#{kind}_#{n}", kind: kind, domain: "billing", occurred_at: ~U[2026-07-10 00:00:00Z], payload: payload}
+      assert Samen.Billing.WebhookDispatch.dispatch(event, []) == :ok
+    end
+
+    rows = fn resource -> resource |> Ash.Query.filter_input(%{"org_id" => org}) |> Ash.read!(authorize?: false) end
+    assert [%{provider_subscription_ref: ^subscription, status: :active}] = rows.(Billing.Subscription)
+    assert [%{feature: :api_access, granted: true}] = rows.(Billing.Entitlement)
+    assert [%{provider_invoice_ref: ^invoice, status: :paid, amount_paid_cents: 4900}] = rows.(Billing.Invoice)
+  end
+
+  test "a payment the provider reports while Billing is off is recorded like any other, and is there when it is on again" do
+    org = Ash.UUID.generate()
+    read = fn -> Ash.read(Billing.Invoice, actor: actor(org)) end
+    off!([:billing])
+    paid!(org)
+    assert {:error, %Ash.Error.Forbidden{}} = read.()
+    on!()
+    assert {:ok, [%{status: :paid}]} = read.()
+
+    # CONTROL: the same events while it is on
+    paid!(Ash.UUID.generate())
   end
 
   test "a person's record is exported while Billing is off, and the bundle names the suite; CONTROL: on, it names none" do

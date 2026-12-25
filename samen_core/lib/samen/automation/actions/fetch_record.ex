@@ -68,6 +68,9 @@ defmodule Samen.Automation.Actions.FetchRecord do
   def kind, do: :fetch_record
 
   @impl true
+  def suite, do: :kernel
+
+  @impl true
   def tool_schema, do: @tool_schema
 
   @impl true

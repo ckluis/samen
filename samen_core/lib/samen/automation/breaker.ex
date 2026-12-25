@@ -45,8 +45,9 @@ defmodule Samen.Automation.Breaker do
   """
   @spec check!(struct(), keyword()) :: :ok
   def check!(wf, opts \\ []) do
-    case Automation.run_module(opts) do
-      nil ->
+    # While Automation is off (`Samen.Suites`) nothing runs, and no workflow is stopped for it.
+    case Samen.Suites.on?(:automation) && Automation.run_module(opts) do
+      nothing when nothing in [nil, false] ->
         :ok
 
       run_mod ->
