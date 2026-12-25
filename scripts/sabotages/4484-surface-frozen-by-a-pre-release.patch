@@ -1,0 +1,19 @@
+# SABOTAGE: a pre-release freezes the list
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/surface_test.exs
+# MUST_FAIL: only a release of 1.0.0 or higher freezes a list
+diff --git a/samen_core/lib/samen/surface.ex b/samen_core/lib/samen/surface.ex
+index bd11cd9b..1e86cc48 100644
+--- a/samen_core/lib/samen/surface.ex
++++ b/samen_core/lib/samen/surface.ex
+@@ -103,7 +103,7 @@ defmodule Samen.Surface do
+   @spec freeze(file(), MapSet.t(entry()), String.t()) :: {:ok, file()} | {:error, String.t()}
+   def freeze(file, now, version) do
+     case Version.parse!(version) do
+-      %{major: major, pre: []} when major >= 1 -> with {:ok, file} <- update(file, now, version), do: {:ok, %{file | frozen: version}}
++      %{major: major} when major >= 1 -> with {:ok, file} <- update(file, now, version), do: {:ok, %{file | frozen: version}}
+       _ -> {:error, "version #{version} freezes no list: that takes 1.0.0 or a higher version that is no pre-release"}
+     end
+   end

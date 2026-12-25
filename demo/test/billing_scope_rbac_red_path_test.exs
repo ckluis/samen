@@ -1,4 +1,4 @@
-defmodule Demo.BillingScopeRbacRedPathTest do
+defmodule Samen.Scopes.BillingRbacRedPathTest do
   @moduledoc """
   RBAC red paths for the Billing scope (T3.3; scope-authoring guide §9).
 
@@ -14,7 +14,7 @@ defmodule Demo.BillingScopeRbacRedPathTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.BillingScope.{Customer, Subscription, Plan, Price, Invoice, Payment, Usage, Entitlement}
+  alias Samen.Scopes.Billing.{Customer, Subscription, Plan, Price, Invoice, Payment, Usage, Entitlement}
   alias Samen.Scopes.Identity.{Org, User}
 
   # --- helpers ---------------------------------------------------------------
@@ -275,7 +275,7 @@ defmodule Demo.BillingScopeRbacRedPathTest do
              Samen.Billing.Meter.record(
                org.id,
                %{metric: :api_calls, quantity: 100, source_ref: "rbac:1", subscription_id: sub.id},
-               resource: Demo.BillingScope.UsageEvent
+               resource: Samen.Scopes.Billing.UsageEvent
              )
 
     assert {:error, _} =

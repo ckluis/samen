@@ -1,0 +1,19 @@
+# SABOTAGE: an app reserves an abbrev kept for later releases in the name of a framework's module.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_own_file_test.exs
+# MUST_FAIL: another name for a framework's resource is not one of those the framework keeps
+diff --git a/samen_core/lib/samen/abbrev/framework.ex b/samen_core/lib/samen/abbrev/framework.ex
+index b7905aea..0539fe9e 100644
+--- a/samen_core/lib/samen/abbrev/framework.ex
++++ b/samen_core/lib/samen/abbrev/framework.ex
+@@ -56,7 +56,7 @@ defmodule Samen.Abbrev.Framework do
+       suite ->
+         "abbrev #{inspect(abbrev)} is reserved for the framework's resource #{suite}, not #{owner}. " <> hint()
+ 
+-      kept?(abbrev) and (not module?(owner) or opts[:own_file] == true) ->
++      kept?(abbrev) and not module?(owner) ->
+         "abbrev #{inspect(abbrev)} starts with q, and those are kept for tables a later release of the framework adds; " <>
+           "#{owner} cannot reserve one. " <> hint()
+ 

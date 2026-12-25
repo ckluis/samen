@@ -325,7 +325,7 @@ defmodule Demo.AiGroundingCatalogTest do
 
     # The access, limit and life-of-a-row sentences run in `Demo.BillingCatalogBehaviourTest`; the witnesses below pin
     # the suites that prove the rest.
-    alias Demo.BillingScope.{SubscriptionEvent, Usage, UsageEvent}
+    alias Samen.Scopes.Billing.{SubscriptionEvent, Usage, UsageEvent}
     assert text.(UsageEvent, "idempotency_key") =~ "unique within the organization, which is how a repeated capture is recognised"
     assert text.(SubscriptionEvent, "from_plan_id") =~ "empty for a new subscription"
     assert text.(Usage, "reported_quantity") =~ "the next report sends the difference"
@@ -341,29 +341,29 @@ defmodule Demo.AiGroundingCatalogTest do
 
     # What can run on demo's own resources runs in `Demo.SupportCatalogBehaviourTest`, `Demo.MarketingCatalogBehaviourTest` and
     # `Demo.ContentCatalogBehaviourTest`; the witnesses below pin the suites that prove the pages, the workers and the mail.
-    alias Demo.{CmsScope, MarketingScope, SupportScope}
-    alias Samen.Scopes.Docs
+    alias Demo.{CmsScope, MarketingScope}
+    alias Samen.Scopes.{Docs, Support}
     core = "samen_core/test/"
     web = "samen_web/test/samen/web/"
 
     # --- support: the breach worker, mail in, chat, the macro palette and the survey
-    assert text.(SupportScope.Ticket, "breached") =~ "with the automation scope it opens an escalation in the same step"
+    assert text.(Support.Ticket, "breached") =~ "with the automation scope it opens an escalation in the same step"
     assert_witness!(web <> "notifications_sources_test.exs", "GREEN sla_breach: the healthy path opens exactly one escalation and never a duplicate on later ticks")
-    assert text.(SupportScope.Ticket, "external_id") =~ "or of the chat it came from"
+    assert text.(Support.Ticket, "external_id") =~ "or of the chat it came from"
     assert_witness!("demo/test/support_chat_escalation_test.exs", "CONCURRENT double-escalation of the SAME chat yields EXACTLY ONE ticket and ONE email")
-    assert text.(SupportScope.Message, "attachments") =~ "so they start quarantined"
+    assert text.(Support.Message, "attachments") =~ "so they start quarantined"
     assert_witness!("demo/test/support_inbound_ingest_test.exs", "an inbound attachment lands via Files.upload as :quarantined, key on the message")
-    assert text.(SupportScope.Message, "sender_id") =~ "it is the contact made from its address"
+    assert text.(Support.Message, "sender_id") =~ "it is the contact made from its address"
     assert_witness!("demo/test/support_inbound_ingest_test.exs", "a fresh inbound creates a ticket + conversation + vaulted contact + message")
-    assert text.(SupportScope.Conversation, "status") =~ "A reply by mail is added to the open conversation of its ticket"
+    assert text.(Support.Conversation, "status") =~ "A reply by mail is added to the open conversation of its ticket"
     assert_witness!("demo/test/support_inbound_ingest_test.exs", "a reply carrying the ticket plus-address threads onto the SAME ticket (no new ticket)")
-    assert text.(SupportScope.Macro, "enabled") =~ "Whether the macro is offered in the reply box"
+    assert text.(Support.Macro, "enabled") =~ "Whether the macro is offered in the reply box"
     assert_witness!(web <> "support_macro_composer_test.exs", "an enabled macro appears in the palette; a disabled one does not")
-    assert text.(SupportScope.Macro, "body_template") =~ "{{agent_name}} is replaced by the name of an agent"
+    assert text.(Support.Macro, "body_template") =~ "{{agent_name}} is replaced by the name of an agent"
     assert_witness!(web <> "support_macro_composer_test.exs", "TENANT plane: expand_macro/2 substitutes the agent's CLEAR full name")
-    assert text.(SupportScope.CsatSurveyToken, "sent_at") =~ "empty when nothing was sent"
+    assert text.(Support.CsatSurveyToken, "sent_at") =~ "empty when nothing was sent"
     assert_witness!(web <> "support_csat_test.exs", "no delivery adapter configured -> honestly BLOCKED, never a fake sent")
-    assert text.(SupportScope.CsatSurveyToken, "token_digest") =~ "No two rows hold the same one, by a database index"
+    assert text.(Support.CsatSurveyToken, "token_digest") =~ "No two rows hold the same one, by a database index"
     assert_witness!(web <> "csat_token_digest_unique_test.exs", "scw_csat_survey_token: a duplicate digest is refused by the database, a distinct one is not")
 
     # --- marketing: whom a segment reaches, what stops a send, what the worker writes, and the consent rows

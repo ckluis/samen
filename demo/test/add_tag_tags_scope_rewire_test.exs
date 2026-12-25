@@ -2,7 +2,7 @@ defmodule Demo.AddTagTagsScopeRewireTest do
   @moduledoc """
   T122 — the `add_tag` automation action (`Samen.Automation.Actions.AddTag`)
   rewired onto the generic F4 Tag/Tagging mechanism (`Samen.Scopes.Tags`),
-  exercised end-to-end against DEMO's REAL `Demo.SupportScope.Ticket` +
+  exercised end-to-end against DEMO's REAL `Samen.Scopes.Support.Ticket` +
   `Samen.Scopes.Tags.Tagging` (Postgres-backed), via the `:tags_scope_resources`
   config seam wired in `demo/config/config.exs`.
 
@@ -27,7 +27,7 @@ defmodule Demo.AddTagTagsScopeRewireTest do
   require Ash.Query
 
   alias Samen.Scopes.Identity.{Org, User}
-  alias Demo.SupportScope.Ticket
+  alias Samen.Scopes.Support.Ticket
   alias Samen.Scopes.Tags.Tagging
   alias Samen.Automation.Actions.AddTag
   alias Samen.Automation.Context
@@ -95,7 +95,7 @@ defmodule Demo.AddTagTagsScopeRewireTest do
 
   # -- POSITIVE: add_tag against a Ticket now creates a real, queryable Tagging -
 
-  describe "add_tag against Demo.SupportScope.Ticket (T122 rewire)" do
+  describe "add_tag against Samen.Scopes.Support.Ticket (T122 rewire)" do
     test "creates a real Tagging (round-trip write+read) — NOT :no_tag_surface (pre-T122 behavior)" do
       org = mk_org("Acme")
       actor = mk_actor(org.id)
@@ -131,6 +131,20 @@ defmodule Demo.AddTagTagsScopeRewireTest do
 
       assert {:ok, %{kind: :add_tag}} = AddTag.run(config, run_ctx)
       assert [%{tag: %{name: "urgent"}}] = taggings_for(ticket.id, actor)
+    end
+
+    test "a ticket that has the tag under its other key (Samen.ObjectKey.same/1) is not tagged twice; CONTROL: another tag is added" do
+      org = mk_org("Acme")
+      actor = mk_actor(org.id)
+      ticket = mk_ticket(org.id)
+      tag = Ash.create!(Samen.Scopes.Tags.Tag, %{name: "urgent", org_id: org.id}, authorize?: false)
+      Ash.create!(Tagging, %{tag_id: tag.id, subject_key: "support.ticket", subject_id: ticket.id, org_id: org.id}, authorize?: false)
+
+      for {name, filed} <- [{"urgent", 0}, {"vip", 1}] do
+        {config, run_ctx} = ctx(org.id, actor, ticket, name)
+        assert {:ok, %{tag: ^name}} = AddTag.run(config, run_ctx)
+        assert length(taggings_for(ticket.id, actor)) == filed
+      end
     end
 
     test "INV-1: the created Tagging carries no vault-routed field of the ticket — structurally " <>

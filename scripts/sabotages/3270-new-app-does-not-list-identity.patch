@@ -5,14 +5,14 @@
 # TEST_FILES: test/gen_app_test.exs
 # MUST_FAIL: web mix.exs/config/application gain the web deps + plane (AC-G4-1)
 diff --git a/samen_core/priv/templates/config_exs_web.eex b/samen_core/priv/templates/config_exs_web.eex
-index 77b6e941..7629eee7 100644
+index 47c9250a..c2c24bb7 100644
 --- a/samen_core/priv/templates/config_exs_web.eex
 +++ b/samen_core/priv/templates/config_exs_web.eex
-@@ -28,7 +28,6 @@ config :samen_core, :host_domains, [
+@@ -28,7 +28,6 @@ config :<%= otp_app %>,
+ config :samen_core, :host_domains, [
    <%= module %>.Vertical,
    <%= module %>.Aggregate,
-   <%= module %>.Operator,
 -  Samen.Scopes.Identity,
    Samen.Scopes.Primitives,
    Samen.Scopes.Approvals,
-   Samen.Replay.Domain
+   Samen.Scopes.Billing,

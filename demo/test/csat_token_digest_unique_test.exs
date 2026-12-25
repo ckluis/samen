@@ -6,7 +6,7 @@ defmodule Demo.CsatTokenDigestUniqueTest do
   """
   use Demo.DataCase, async: false
 
-  @dsc %{prefix: "dsc", table: "dsc_csat_survey_token", ticket: Demo.SupportScope.Ticket}
+  @dsc %{prefix: "dsc", table: "dsc_csat_survey_token", ticket: Samen.Scopes.Support.Ticket}
 
   # `mode: :savepoint` rolls the refused statement back to a savepoint, so the sandbox transaction stays usable.
   defp insert(%{table: table, prefix: p}, ticket_id, digest) do

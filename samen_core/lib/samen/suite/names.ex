@@ -85,11 +85,12 @@ defmodule Samen.Suite.Names do
       merged? and from == nil ->
         raise ArgumentError, "#{inspect(suite)}: `merged_from:` needs `adopted_from:`, the app's own module whose tables stay"
 
-      from == nil and prefixes == [] ->
-        %{adopted_from: nil, prefixes: Map.new(defaults)}
+      from == nil ->
+        well_formed!(suite, defaults, Keyword.merge(defaults, prefixes))
+        %{adopted_from: nil, prefixes: Map.merge(Map.new(defaults), Map.new(prefixes))}
 
-      from == nil or not is_atom(from) ->
-        raise ArgumentError, "#{inspect(suite)}: `prefixes:` needs `adopted_from:`, the app's own module these tables came from"
+      not is_atom(from) ->
+        raise ArgumentError, "#{inspect(suite)}: `adopted_from:` is the app's own module these tables came from, got: #{inspect(from)}"
 
       missing != [] ->
         raise ArgumentError, """
@@ -99,12 +100,16 @@ defmodule Samen.Suite.Names do
         #{proposal(suite, from, Keyword.keys(defaults))}
         """
 
-      Enum.any?(prefixes, fn {_role, prefix} -> not Samen.AbbrevRegistry.valid_shape?(prefix) end) or
-          length(Enum.uniq_by(prefixes, &elem(&1, 1))) != length(defaults) ->
-        raise ArgumentError, "#{inspect(suite)}: each prefix is 3 lowercase letters and is used once, got: #{inspect(prefixes)}"
-
       true ->
+        well_formed!(suite, defaults, prefixes)
         merge_entry!(%{adopted_from: from, prefixes: Map.new(prefixes)}, suite, defaults, config, merged?)
+    end
+  end
+
+  defp well_formed!(suite, defaults, prefixes) do
+    if Enum.any?(prefixes, fn {_role, prefix} -> not Samen.AbbrevRegistry.valid_shape?(prefix) end) or
+         length(Enum.uniq_by(prefixes, &elem(&1, 1))) != length(defaults) do
+      raise ArgumentError, "#{inspect(suite)}: each prefix is 3 lowercase letters and is used once, got: #{inspect(prefixes)}"
     end
   end
 
@@ -112,6 +117,7 @@ defmodule Samen.Suite.Names do
 
   # the second set is named like the first, and shares no abbrev and no module with it
   defp merge_entry!(entry, suite, defaults, config, true) do
+    if config[:merged_from] == nil, do: raise(ArgumentError, "#{inspect(suite)}: `merged_prefixes:` needs `merged_from:`, the module of the second set")
     %{adopted_from: from, prefixes: prefixes} = entry!(suite, defaults, adopted_from: config[:merged_from], prefixes: config[:merged_prefixes] || [])
     shared = for {_role, prefix} <- prefixes, prefix in Map.values(entry.prefixes), do: prefix
 
@@ -127,7 +133,9 @@ defmodule Samen.Suite.Names do
   @doc "The config block that adopts `suite` from `from`, with the abbrevs the registry holds for the app's own modules."
   @spec proposal(module(), module(), [atom()]) :: String.t()
   def proposal(suite, from, roles) do
-    by_owner = Map.new(Samen.AbbrevRegistry.load(), fn {abbrev, owner} -> {owner, abbrev} end)
+    # a release has no registry file of the app; there is no refusal of a build to word there
+    rows = if File.exists?(Samen.AbbrevRegistry.path()), do: Samen.AbbrevRegistry.load(), else: %{}
+    by_owner = Map.new(rows, fn {abbrev, owner} -> {owner, abbrev} end)
 
     lines =
       Enum.map_join(roles, ",\n", fn role ->
@@ -172,6 +180,29 @@ defmodule Samen.Suite.Names do
       end
     else
       _ -> if reserved[abbrev] == inspect(module), do: :ok, else: :not_a_suite
+    end
+  end
+
+  @doc """
+  Why the resource `module` of a suite may not use its reserved `abbrev` in an app whose `registry` gives that abbrev to another
+  module, or `nil`: the app lists the suite and did not adopt it, so both tables would be there under one abbrev. A table is never
+  renamed, so the framework's resource, which has no table yet, gets another name in the suite's config.
+  """
+  @spec clash(map(), String.t(), module()) :: String.t() | nil
+  def clash(registry, abbrev, module) do
+    with owner when is_binary(owner) <- registry[abbrev],
+         true <- owner != inspect(module),
+         {suite, last} <- split(module),
+         true <- suite in Samen.HostDomains.registry(),
+         config = Application.get_env(:samen_core, suite, []),
+         true <- Keyword.keyword?(config) and config[:adopted_from] == nil do
+      role = last |> Macro.underscore()
+
+      "abbrev #{inspect(abbrev)} is reserved for #{inspect(module)}, and #{owner} of this app has it. The app keeps it. Give the " <>
+        "framework's resource another one before its table exists: `mix samen.abbrev.reserve --owner #{inspect(module)} --propose`, " <>
+        "then in config/config.exs: config :samen_core, #{inspect(suite)}, prefixes: [#{role}: \"<the abbrev>\"]"
+    else
+      _ -> nil
     end
   end
 
@@ -233,8 +264,8 @@ defmodule Samen.Suite.Names do
   `<namespace>.<name>`, or the suite's resource when the app moved that scope into a suite it lists. No other place builds such a
   module name.
 
-  A new app has no former namespace. There a domain of the app stands for the app: a name it has no resource for is the resource of
-  the listed suite that has one, so `MyApp.Operator`, which holds Billing and Support, answers `Samen.Scopes.Identity.Session`. A
+  A new app has no former namespace. There a domain it lists stands for the app: a name the domain has no resource for is the resource
+  of the listed suite that has one, so a workspace mounted on `Samen.Scopes.Identity` finds `Samen.Scopes.Billing.Plan`. A
   resource of the domain itself always comes first, and a namespace that is no listed domain answers for itself only.
   """
   @spec resource(module(), module()) :: module()
@@ -439,11 +470,26 @@ defmodule Samen.Suite.Names do
   defp config_problems(suite, compiled, build) do
     configured = encode(entry!(suite, compiled.defaults, Application.get_env(:samen_core, suite, [])))
 
-    for difference <- differences(build, configured, "the build has", "the config says") do
-      "#{inspect(suite)}: #{difference}. Compile samen_core again with this config (`mix deps.compile samen_core --force`)."
-    end
+    changed =
+      for difference <- differences(build, configured, "the build has", "the config says") do
+        "#{inspect(suite)}: #{difference}. Compile samen_core again with this config (`mix deps.compile samen_core --force`)."
+      end
+
+    changed ++ clashes(suite, compiled)
   rescue
     e in ArgumentError -> [Exception.message(e)]
+  end
+
+  # The suite may be listed after samen_core was compiled. The registry of the app is in its source tree, not in a release.
+  defp clashes(suite, compiled) do
+    path = Samen.AbbrevRegistry.app_path()
+
+    if path != nil and File.exists?(path) do
+      registry = Samen.AbbrevRegistry.load(path)
+      for {role, prefix} <- Enum.sort(compiled.prefixes), reason = clash(registry, prefix, resource_module(suite, role)), do: reason
+    else
+      []
+    end
   end
 
   defp recorded_problems(suite, _build, nil) do

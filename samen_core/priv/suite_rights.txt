@@ -391,6 +391,50 @@
   viewer: read
   nobody: approve cancel open reject
 
+== Samen.Scopes.Billing.Customer
+  viewer: read
+  member: create destroy reveal_customer update
+
+== Samen.Scopes.Billing.Entitlement
+  viewer: read
+  nobody: create destroy update
+
+== Samen.Scopes.Billing.Invoice
+  viewer: read
+  nobody: create destroy update
+
+== Samen.Scopes.Billing.Payment
+  viewer: read
+  nobody: create destroy update
+
+== Samen.Scopes.Billing.Plan
+  viewer: archived read
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Billing.Price
+  viewer: archived read
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Billing.Subscription
+  viewer: read
+  nobody: create destroy update
+
+== Samen.Scopes.Billing.SubscriptionEvent
+  viewer: read
+  nobody: append
+
+== Samen.Scopes.Billing.Usage
+  viewer: read
+  nobody: mark_reported rebuild_tally
+
+== Samen.Scopes.Billing.UsageEvent
+  viewer: read
+  nobody: record
+
 == Samen.Scopes.Calendar.Event
   viewer: archived read
   member: archive create destroy restore update
@@ -494,6 +538,50 @@
   admin: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
+
+== Samen.Scopes.Support.Agent
+  viewer: archived read
+  member: archive create destroy restore reveal_agent update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Support.Conversation
+  viewer: archived read
+  member: archive create destroy restore update
+  nobody: cascade_ticket_archived cascade_ticket_restored destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Support.Csat
+  viewer: read
+  member: create destroy update
+
+== Samen.Scopes.Support.CsatSurveyToken
+  nobody: consume create destroy mark_sent read update
+
+== Samen.Scopes.Support.Macro
+  viewer: archived read
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Support.Message
+  viewer: archived read
+  member: archive create destroy restore reveal_message update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Support.Sla
+  viewer: archived read
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Support.Ticket
+  viewer: archived read
+  member: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+  breached by: the framework
 
 == Samen.Scopes.Tags.Tag
   viewer: archived read

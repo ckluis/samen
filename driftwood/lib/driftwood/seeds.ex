@@ -356,7 +356,7 @@ defmodule Driftwood.Seeds do
   defp seeded?(org_id) do
     actor = %{org_id: org_id, role: :admin, plane: :tenant, kind: :tenant}
 
-    Driftwood.Support.Agent
+    Samen.Scopes.Support.Agent
     |> Ash.Query.for_read(:read, %{}, actor: actor, authorize?: false)
     |> Ash.Query.filter(org_id == ^org_id and handle == "claims-desk")
     |> Ash.exists?(actor: actor, authorize?: false)
@@ -616,7 +616,7 @@ defmodule Driftwood.Seeds do
     plans =
       for %{name: name, label: label, price_cents: cents} <- @plans, into: %{} do
         plan =
-          Driftwood.Billing.Plan
+          Samen.Scopes.Billing.Plan
           |> Ash.Changeset.for_create(
             :create,
             %{org_id: org_id, name: name, label: label, interval: :monthly, enabled: true},
@@ -625,7 +625,7 @@ defmodule Driftwood.Seeds do
           )
           |> Ash.create!()
 
-        Driftwood.Billing.Price
+        Samen.Scopes.Billing.Price
         |> Ash.Changeset.for_create(
           :create,
           %{
@@ -647,7 +647,7 @@ defmodule Driftwood.Seeds do
 
     customers =
       for {_company_name, billing_name, billing_email, status} <- customers_for(spec) do
-        Driftwood.Billing.Customer
+        Samen.Scopes.Billing.Customer
         |> Ash.Changeset.for_create(
           :create,
           %{
@@ -676,7 +676,7 @@ defmodule Driftwood.Seeds do
       plan = Map.fetch!(plans, Enum.at(plan_cycle, rem(idx, 3)))
 
       sub =
-        Driftwood.Billing.Subscription
+        Samen.Scopes.Billing.Subscription
         |> Ash.Changeset.for_create(
           :create,
           %{
@@ -721,7 +721,7 @@ defmodule Driftwood.Seeds do
       end
 
     invoice =
-      Driftwood.Billing.Invoice
+      Samen.Scopes.Billing.Invoice
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -745,7 +745,7 @@ defmodule Driftwood.Seeds do
 
     # A couple of payments (on the paid invoices).
     if status == :paid do
-      Driftwood.Billing.Payment
+      Samen.Scopes.Billing.Payment
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -807,7 +807,7 @@ defmodule Driftwood.Seeds do
 
     # An SLA policy (Tier-0 config).
     sla =
-      Driftwood.Support.Sla
+      Samen.Scopes.Support.Sla
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -825,7 +825,7 @@ defmodule Driftwood.Seeds do
       |> Ash.create!()
 
     # A canned-response macro (Tier-0 config).
-    Driftwood.Support.Macro
+    Samen.Scopes.Support.Macro
     |> Ash.Changeset.for_create(
       :create,
       %{
@@ -847,7 +847,7 @@ defmodule Driftwood.Seeds do
     agents =
       for {handle, first, last, email, role} <- agents_for(org_id, spec) do
         Samen.Factory.create!(
-          Driftwood.Support.Agent,
+          Samen.Scopes.Support.Agent,
           Map.merge(
             %{
               org_id: org_id,
@@ -874,7 +874,7 @@ defmodule Driftwood.Seeds do
         if status in [:resolved, :closed], do: DateTime.add(now, -1 * 86_400, :second), else: nil
 
       ticket =
-        Driftwood.Support.Ticket
+        Samen.Scopes.Support.Ticket
         |> Ash.Changeset.for_create(
           :create,
           %{
@@ -894,7 +894,7 @@ defmodule Driftwood.Seeds do
       # A conversation + a couple of messages on the first few tickets.
       if idx < 4 do
         conversation =
-          Driftwood.Support.Conversation
+          Samen.Scopes.Support.Conversation
           |> Ash.Changeset.for_create(
             :create,
             %{org_id: org_id, ticket_id: ticket.id, channel: :email, status: :open, subject: subject},
@@ -904,7 +904,7 @@ defmodule Driftwood.Seeds do
           |> Ash.create!()
 
         # Inbound customer message (body is vault-routed PII).
-        Driftwood.Support.Message
+        Samen.Scopes.Support.Message
         |> Ash.Changeset.for_create(
           :create,
           %{
@@ -920,7 +920,7 @@ defmodule Driftwood.Seeds do
         |> Ash.create!()
 
         # Agent reply (body is vault-routed PII; sender is an agent).
-        Driftwood.Support.Message
+        Samen.Scopes.Support.Message
         |> Ash.Changeset.for_create(
           :create,
           %{
@@ -940,7 +940,7 @@ defmodule Driftwood.Seeds do
 
       # A CSAT on the two resolved tickets.
       if status == :resolved do
-        Driftwood.Support.Csat
+        Samen.Scopes.Support.Csat
         |> Ash.Changeset.for_create(
           :create,
           %{

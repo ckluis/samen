@@ -11,7 +11,7 @@ defmodule Acme.Repo.Migrations.SamenKernel do
   """
   use Ecto.Migration
 
-  def up, do: Samen.Schema.up(__MODULE__, version: 4, otp_app: :acme, repo: Acme.Repo)
+  def up, do: Samen.Schema.up(__MODULE__, version: 6, otp_app: :acme, repo: Acme.Repo)
 
   def down,
     do: Samen.Schema.down(__MODULE__, version: 0, otp_app: :acme, repo: Acme.Repo)

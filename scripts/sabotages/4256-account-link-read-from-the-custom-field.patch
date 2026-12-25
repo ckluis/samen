@@ -1,0 +1,18 @@
+# SABOTAGE: The stored link of the framework customer is read from its custom field
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/billing_account_link_test.exs
+# MUST_FAIL: what is written is what is read; a customer without the link stands for nobody
+diff --git a/samen_core/lib/samen/billing/platform.ex b/samen_core/lib/samen/billing/platform.ex
+index 20f1a086..1a1c286c 100644
+--- a/samen_core/lib/samen/billing/platform.ex
++++ b/samen_core/lib/samen/billing/platform.ex
+@@ -46,7 +46,6 @@ defmodule Samen.Billing.Platform do
+ 
+   @doc "The organisation an operator's customer stands for, or `nil`. The only place that reads the link."
+   @spec tenant_of(map() | nil) :: String.t() | nil
+-  def tenant_of(%{account_org_id: id}), do: id
+   def tenant_of(%{custom: %{} = custom}), do: custom[tenant_field()]
+   def tenant_of(_customer), do: nil
+ 

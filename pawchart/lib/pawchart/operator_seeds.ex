@@ -20,8 +20,7 @@ defmodule PawChart.OperatorSeeds do
   """
   require Ash.Query
 
-  alias PawChart.Operator, as: Op
-  alias Samen.Scopes.Identity
+  alias Samen.Scopes.{Identity, Support}
 
   @operator_org_id "0f000000-0000-4000-8000-0000000000c1"
 
@@ -98,7 +97,7 @@ defmodule PawChart.OperatorSeeds do
     {first, last, email} = @agent
 
     Samen.Factory.create!(
-      Op.Agent,
+      Support.Agent,
       Map.merge(
         %{org_id: @operator_org_id, handle: "swhitfield", status: :active, role: :agent, email: email},
         Samen.Factory.person(first, last)
@@ -109,9 +108,8 @@ defmodule PawChart.OperatorSeeds do
 
   defp define_custom_fields do
     for {table, field} <- [
-          {"pqk_ticket", "requester_org_id"},
-          {"pqk_ticket", "requester_user_id"},
-          {"pmc_customer", Samen.Billing.Platform.tenant_field()}
+          {"vsa_ticket", "requester_org_id"},
+          {"vsa_ticket", "requester_user_id"}
         ] do
       {:ok, _} =
         Samen.CustomFields.define_field(
@@ -162,7 +160,7 @@ defmodule PawChart.OperatorSeeds do
 
   defp seed_billing(tid, name, email, mrr, health) do
     plan =
-      Op.Plan
+      Samen.Scopes.Billing.Plan
       |> Ash.Changeset.for_create(
         :create,
         %{org_id: @operator_org_id, name: "growth", label: "Growth", interval: :monthly, enabled: true},
@@ -171,7 +169,7 @@ defmodule PawChart.OperatorSeeds do
       )
       |> Ash.create!()
 
-    Op.Price
+    Samen.Scopes.Billing.Price
     |> Ash.Changeset.for_create(
       :create,
       %{org_id: @operator_org_id, plan_id: plan.id, unit_amount: Samen.Type.Money.from_cents(mrr, :USD), interval: :monthly, active: true},
@@ -181,25 +179,20 @@ defmodule PawChart.OperatorSeeds do
     |> Ash.create!()
 
     customer =
-      Op.Customer
-      |> Ash.Changeset.for_create(
-        :create,
-        %{
-          org_id: @operator_org_id,
-          billing_name: name,
-          billing_email: email,
-          status: :active,
-          currency: "USD",
-          custom: Samen.Billing.Platform.standing_for(tid).custom
-        },
-        authorize?: false
-      )
+      Samen.Scopes.Billing.Customer
+      |> Samen.Billing.Platform.stand_for(tid, %{
+        org_id: @operator_org_id,
+        billing_name: name,
+        billing_email: email,
+        status: :active,
+        currency: "USD"
+      })
       |> Ash.create!()
 
     sub_status = if health == :at_risk, do: :past_due, else: :active
 
     subscription =
-      Op.Subscription
+      Samen.Scopes.Billing.Subscription
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -214,7 +207,7 @@ defmodule PawChart.OperatorSeeds do
       )
       |> Ash.create!()
 
-    Op.Invoice
+    Samen.Scopes.Billing.Invoice
     |> Ash.Changeset.for_create(
       :create,
       %{
@@ -232,7 +225,7 @@ defmodule PawChart.OperatorSeeds do
     |> Ash.create!()
 
     if health == :at_risk do
-      Op.Invoice
+      Samen.Scopes.Billing.Invoice
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -253,7 +246,7 @@ defmodule PawChart.OperatorSeeds do
 
   defp seed_ticket(tid, admin, agent) do
     sla =
-      Op.Sla
+      Support.Sla
       |> Ash.Changeset.for_create(
         :create,
         %{org_id: @operator_org_id, name: "platform", label: "Platform", priority: :normal, enabled: true},
@@ -263,7 +256,7 @@ defmodule PawChart.OperatorSeeds do
       |> Ash.create!()
 
     ticket =
-      Op.Ticket
+      Support.Ticket
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -280,7 +273,7 @@ defmodule PawChart.OperatorSeeds do
       |> Ash.create!()
 
     conversation =
-      Op.Conversation
+      Support.Conversation
       |> Ash.Changeset.for_create(
         :create,
         %{org_id: @operator_org_id, ticket_id: ticket.id, channel: :email, status: :open, subject: "Re: vaccination report"},
@@ -289,7 +282,7 @@ defmodule PawChart.OperatorSeeds do
       )
       |> Ash.create!()
 
-    Op.Message
+    Support.Message
     |> Ash.Changeset.for_create(
       :create,
       %{

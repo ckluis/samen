@@ -6,17 +6,17 @@
 # TEST_FILES: test/samen/web/crm_refs_index_plan_test.exs
 # MUST_FAIL: the person timeline reads both arms through an index (BitmapOr), and returns both rows
 diff --git a/samen_web/priv/repo/migrations/20261231100000_record_suites.exs b/samen_web/priv/repo/migrations/20261231100000_record_suites.exs
-index a94d3ad7..4172690f 100644
+index 35fdaeb60..597fe826f 100644
 --- a/samen_web/priv/repo/migrations/20261231100000_record_suites.exs
 +++ b/samen_web/priv/repo/migrations/20261231100000_record_suites.exs
 @@ -5,6 +5,9 @@ defmodule Samen.WebTest.Repo.Migrations.RecordSuites do
    """
    use Ecto.Migration
  
--  def up, do: Samen.Schema.up(__MODULE__, version: 4, otp_app: :samen_web, repo: Samen.WebTest.Repo)
+-  def up, do: Samen.Schema.up(__MODULE__, version: 6, otp_app: :samen_web, repo: Samen.WebTest.Repo)
 +  def up do
-+    Samen.Schema.up(__MODULE__, version: 4, otp_app: :samen_web, repo: Samen.WebTest.Repo)
++    Samen.Schema.up(__MODULE__, version: 6, otp_app: :samen_web, repo: Samen.WebTest.Repo)
 +    execute("DROP INDEX wwt_task_wwt_custom_crm_refs_person_id_idx")
 +  end
-   def down, do: Samen.Schema.down(__MODULE__, version: 3, otp_app: :samen_web, repo: Samen.WebTest.Repo)
+   def down, do: Samen.Schema.down(__MODULE__, version: 5, otp_app: :samen_web, repo: Samen.WebTest.Repo)
  end

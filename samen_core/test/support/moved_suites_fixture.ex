@@ -111,3 +111,24 @@ defmodule SamenCore.Support.MovedSuites.Book do
   use Ash.Domain, validate_config_inclusion?: false
   use Samen.Suite, blueprint: SamenCore.Support.MovedSuites.Book.Blueprint, resources: [customer: "fbc", plan: "fbp", subscription: "fbs"]
 end
+
+defmodule SamenCore.Support.MovedSuites.Billing do
+  @moduledoc "Stands in for `Samen.Scopes.Billing` in a deployed app that had it for its organisations and for its operator."
+  use Ash.Domain, validate_config_inclusion?: false
+
+  use Samen.Suite,
+    blueprint: Samen.Scopes.Billing.Blueprint,
+    resources: [
+      customer: "bcu", plan: "bpl", price: "bpr", subscription: "bsb", invoice: "bin",
+      payment: "bpy", usage: "bus", entitlement: "ben", subscription_event: "mov", usage_event: "bux"
+    ]
+end
+
+defmodule SamenCore.Support.MovedSuites.Support do
+  @moduledoc "Stands in for `Samen.Scopes.Support` in a deployed app that had it for its organisations and for its operator."
+  use Ash.Domain, validate_config_inclusion?: false
+
+  use Samen.Suite,
+    blueprint: Samen.Scopes.Support.Blueprint,
+    resources: [sla: "ssl", ticket: "stk", conversation: "scv", agent: "sag", message: "smg", macro: "smc", csat: "scs", csat_survey_token: "dsc"]
+end

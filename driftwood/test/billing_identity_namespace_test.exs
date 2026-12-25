@@ -76,11 +76,11 @@ defmodule Driftwood.BillingIdentityNamespaceTest do
 
   defp seed_billing_settings(org_id) do
     plan =
-      Driftwood.Billing.Plan
+      Samen.Scopes.Billing.Plan
       |> Ash.Changeset.for_create(:create, %{org_id: org_id, name: "freight_pro", label: "Freight Pro", interval: :monthly, enabled: true}, authorize?: false)
       |> Ash.create!()
 
-    Driftwood.Billing.Price
+    Samen.Scopes.Billing.Price
     |> Ash.Changeset.for_create(
       :create,
       %{
@@ -95,7 +95,7 @@ defmodule Driftwood.BillingIdentityNamespaceTest do
     )
     |> Ash.create!()
 
-    Driftwood.Billing.Customer
+    Samen.Scopes.Billing.Customer
     |> Ash.Changeset.for_create(
       :create,
       %{

@@ -1,36 +1,38 @@
 import Config
 
-# <%= module %> — a Samen vertical scaffolded by `mix samen.gen.app`. Mounts the
-# samen_core Billing scope AS-IS, authors the vertical resource, defines a token-blind
-# aggregate projection, and (WS-D D2 / ADR-022) runs the framework's domains and the ADR-010
-# operator namespace behind the samen_web framework UI.
+# <%= module %> — a Samen vertical scaffolded by `mix samen.gen.app`. Authors the
+# vertical resource, defines a token-blind aggregate projection, and (WS-D D2 / ADR-022) runs the
+# framework's domains behind the samen_web framework UI.
 config :<%= otp_app %>,
   ecto_repos: [<%= module %>.Repo],
   ash_domains: [
-    <%= module %>.Billing,
     <%= module %>.Vertical,
     <%= module %>.Aggregate,
-    <%= module %>.Operator,
     Samen.Scopes.Identity,
     Samen.Scopes.Primitives,
     Samen.Scopes.Approvals,
+    Samen.Scopes.Billing,
+    Samen.Scopes.Support,
     # ADR-052 P2 — the framework replay capture storage (Samen.Replay.Session / Frame).
     Samen.Replay.Domain
   ]
 
 # The samen_core verifiers discover domains from :samen_core :host_domains (NOT :ash_domains: that is
 # Ash's own key for samen_core and makes host builds print "is not a Spark DSL module"). Register
-# this app's domains so the gate scans the mounted Billing scope + the vertical
-# resource + the token-blind aggregate + the operator plane + the framework's own domains
-# (ADR-058: people and sign-in, shared parts, approvals; an upgrade of the framework upgrades them).
+# this app's domains so the gate scans the vertical resource + the
+# token-blind aggregate + the framework's own domains (ADR-058: people and sign-in, shared parts, approvals,
+# billing, support; an upgrade of the framework upgrades them). Billing and Support hold what this company
+# sells and answers for in the rows of the operator organisation, and what an organisation sells to its own
+# customers in that organisation's rows; the pages for the latter are one line in the router,
+# `samen_module_routes(:billing, Samen.Scopes.Billing, repo: <%= module %>.Repo, labels: @current_org_labels)`.
 config :samen_core, :host_domains, [
-  <%= module %>.Billing,
   <%= module %>.Vertical,
   <%= module %>.Aggregate,
-  <%= module %>.Operator,
   Samen.Scopes.Identity,
   Samen.Scopes.Primitives,
   Samen.Scopes.Approvals,
+  Samen.Scopes.Billing,
+  Samen.Scopes.Support,
   Samen.Replay.Domain
 ]
 
@@ -121,7 +123,7 @@ config :<%= otp_app %>, auth_required?: config_env() == :prod
 # `:operator_org_id` above names; everyone else gets none (fail CLOSED), so a tenant's owner never reaches the console.
 # `mix <%= otp_app %>.operator.create <email>` makes the first operator. Unarmed (development, test) it is the named
 # dev grant.
-config :<%= otp_app %>, :operator_authority, {Samen.Web.Operator.Authz, :operator_org_member_role, [:<%= otp_app %>, <%= module %>.Operator]}
+config :<%= otp_app %>, :operator_authority, {Samen.Web.Operator.Authz, :operator_org_member_role, [:<%= otp_app %>, Samen.Scopes.Identity]}
 
 # Whose rights count when nobody's request is at hand: the owner of a workflow, the person who decides in one, the person who
 # approves what an agent proposes. Without this line each of them is refused.

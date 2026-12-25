@@ -26,11 +26,13 @@ defmodule Samen.Suite.Reserved do
   @suites [
     Samen.Scopes.Analytics,
     Samen.Scopes.Approvals,
+    Samen.Scopes.Billing,
     Samen.Scopes.Calendar,
     Samen.Scopes.Docs,
     Samen.Scopes.Identity,
     Samen.Scopes.Locations,
     Samen.Scopes.Primitives,
+    Samen.Scopes.Support,
     Samen.Scopes.Tags,
     Samen.Scopes.Views,
     Samen.Scopes.Work

@@ -37,10 +37,10 @@ Use the driver; never hand-segment `ci.sh`, never background a run and poll it (
   new` — `git add` your fix FIRST, make ONLY the sabotage edit unstaged, then run it. `MUST_FAIL` is a literal test
   name, never interpolated. A patch that stopped applying: `scripts/sabotage reanchor <n>`; never delete it.
   Replay: `scripts/sabotage.sh` (filters) / `scripts/sabotage-lanes.sh` (N lanes). Unfiltered runs need `scripts/ci full`.
-- Counts are generated (`scripts/counts --write`, never by hand; 50 or more is rounded down, `--list` is exact): <!--count:sabotages-->3,400+<!--/count--> sabotages
+- Counts are generated (`scripts/counts --write`, never by hand; 50 or more is rounded down, `--list` is exact): <!--count:sabotages-->3,500+<!--/count--> sabotages
   (driver red paths `scripts/ci_test.sh` <!--count:driver_sabotages-->496–3604<!--/count-->), watch-list <!--count:watchlist_modules-->80+<!--/count-->
-  modules / <!--count:watchlist_mutants-->1,800+<!--/count--> mutants, corpus <!--count:corpus_targets-->800+<!--/count--> targets /
-  <!--count:corpus_mutants-->14,000+<!--/count--> mutants.
+  modules / <!--count:watchlist_mutants-->1,800+<!--/count--> mutants, corpus <!--count:corpus_targets-->810+<!--/count--> targets /
+  <!--count:corpus_mutants-->15,000+<!--/count--> mutants.
 - Toolchain floor `.tool-versions` (Elixir 1.20.4 / OTP 29.1.1); the `toolchain` step fails on older — raise the pin
   when upgrading. Prerequisite: Postgres WITH `pgvector` (`brew install pgvector`; ADR-043 §7.1/M3) — else the
   samen_core suite fails at setup with "pgvector not installed". `node` must be on `PATH` (`confirm_interlock_test.exs`).
@@ -98,6 +98,7 @@ tests: `samen_web/test/samen/web/file_preview_masking_test.exs` (first consumer)
 ## Abbrev registry — HANDS-OFF
 NEVER add/edit rows in any `priv/abbrev_registry.json` by hand. Allocation goes through the
 sanctioned allocator only (`mix samen.abbrev.reserve`, driven by `mix samen.gen.*`; ADR-023).
+Each app names its own file (`config :samen_core, :abbrev_registry`; ADR-062); `mix samen.abbrev.extract` writes it once from the shared one.
 Any probe/script touching the registry must restore it SHA-256 byte-exact on every exit path
 — INCLUDING an OS-level interrupt (SIGINT/SIGTERM), not just normal/error returns (T107).
 Enforced by `run_gen_probe` (`scripts/gen_probe_guard.sh`) around each `samen_core/priv/gen_*_probe.exs` of the four

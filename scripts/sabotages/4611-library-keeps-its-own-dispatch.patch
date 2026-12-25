@@ -5,12 +5,12 @@
 # TEST_FILES: test/record_suites_test.exs
 # MUST_FAIL: archiving a task takes its subtasks along: the app holds the one dispatch of the suite's signals
 diff --git a/samen_core/mix.exs b/samen_core/mix.exs
-index 8dc169c7..40395fda 100644
+index 735d14c35..8e5ba9303 100644
 --- a/samen_core/mix.exs
 +++ b/samen_core/mix.exs
-@@ -22,7 +22,7 @@ defmodule SamenCore.MixProject do
-       # Issue #96 D3: an app consolidates the listeners of Ash.Signals once per build (`Mix.Tasks.Compile.AshSignals`). A library leaves
-       # that to the app: a dispatch module of its own would lack the app's listeners, and a release refuses one module in two apps.
+@@ -23,7 +23,7 @@ defmodule SamenCore.MixProject do
+       # framework's own suites with them. A package of the framework does not: its result would lack the app's listeners, and one
+       # module would be in two applications of a release.
        compilers: [:ash_signals] ++ Mix.compilers(),
 -      ash: [consolidate_signals: false],
 +      ash: [consolidate_signals: true],
