@@ -130,6 +130,16 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
 
   defp suite, do: Enum.find_value(Samen.Suite.Names.suites(), fn suite -> with %{prefixes: %{ticket: _}} = entry <- suite.__samen_suite__(), do: entry, else: (_ -> nil) end)
 
+  # Whose tickets count: everybody's, and while Support is off (`Samen.Suites`) the operator organisation's alone. The deadline of
+  # another organisation's ticket stays as it is and is found when Support is on again.
+  defp whose(repo, org_col) do
+    cond do
+      Samen.Suites.on?(:support) -> {"", []}
+      operator = Samen.Suites.operator_org_id(repo) -> {"AND #{org_col} = $2::uuid", [Ecto.UUID.dump!(operator)]}
+      true -> {"AND false", []}
+    end
+  end
+
   # Query the ticket table and mark breached rows.
   defp scan_and_mark_breached(repo, abbrev) do
     table = "#{abbrev}_ticket"
@@ -138,6 +148,7 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
     breached_col = "#{abbrev}_breached"
     org_col = "#{abbrev}_org_id"
     now = DateTime.utc_now()
+    {whose, params} = whose(repo, org_col)
 
     # Find tickets past their SLA deadline, not yet flagged. breach_col is
     # selected BOTH as text (the log-message form) and natively (untyped —
@@ -153,9 +164,10 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
       AND #{abbrev}_archived_at IS NULL
       AND (#{abbrev}_status NOT IN ('resolved', 'closed')
            OR COALESCE(#{abbrev}_resolved_at, #{abbrev}_closed_at) > #{breach_col})
+      #{whose}
     """
 
-    case repo.query(query_sql, [now]) do
+    case repo.query(query_sql, [now | params]) do
       {:ok, %{rows: rows}} ->
         Logger.debug("[SlaBreachWorker] found #{length(rows)} breached tickets in #{table}")
 

@@ -562,6 +562,26 @@ defmodule Samen.Marketing.CampaignRunTest do
       assert stored(campaign).status == :sent
     end
 
+    test "a run whose job was cancelled between two steps goes on where it stood, and nobody gets a second email", ctx do
+      people!(ctx.org, 5)
+      campaign = started!(ctx)
+      for _step <- 1..4, do: Oban.drain_queue(queue: :campaigns, with_limit: 1)
+      assert %{sent: 2, queued: 3} = numbers(campaign)
+
+      # what a worker answers whose suite is switched off
+      assert [%{id: id}] = jobs(campaign)
+      Repo.update_all(from(j in Oban.Job, where: j.id == ^id), set: [state: "cancelled"])
+      run_jobs()
+      assert %{sent: 2, queued: 3} = numbers(campaign)
+      assert %{stuck: :no_job, continuable: true} = Campaigns.progress(campaign)
+
+      {:ok, _} = Campaigns.continue(campaign, scope: ctx.admin)
+      run_jobs()
+      assert %{sent: 5, queued: 0} = numbers(campaign)
+      assert stored(campaign).status == :sent
+      assert Provider.sent() |> Enum.map(&elem(&1, 0)) |> Enum.sort() == for(i <- 1..5, do: "p#{i}@example.test")
+    end
+
     test "the job of an earlier run stops when the campaign was continued", ctx do
       people!(ctx.org, 2)
       campaign = started!(ctx)

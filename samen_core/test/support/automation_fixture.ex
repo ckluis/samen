@@ -212,4 +212,7 @@ defmodule SamenCore.Support.AutomationFixture do
     otp_app: :samen_core,
     repo: SamenCore.TestRepo,
     namespace: SamenCore.Support.AutomationFixture
+
+  @doc "Stands in for the suite, so that a test can switch it off (`Samen.Suites`)."
+  def __samen_suite_id__, do: :automation
 end

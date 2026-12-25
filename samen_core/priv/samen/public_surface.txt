@@ -1074,6 +1074,7 @@ config samen_core Samen.Sequences.MailboxReplyCheck
 config samen_core Samen.Sequences.ReplyCheck
 config samen_core Samen.Sequences.SendWorker
 config samen_core Samen.SingleNode
+config samen_core Samen.Suites
 config samen_core Samen.Webhook
 config samen_web :dev_mailbox
 dsl Samen.Catalog meaning
@@ -1253,6 +1254,8 @@ flag samen.schema.status --repo
 flag samen.sequences.convert --apply
 flag samen.sequences.convert --domain
 flag samen.sequences.convert --repo
+flag samen.suites --plan
+flag samen.suites --repo
 flag samen.verify.aggregate_privacy --domain
 flag samen.verify.api_contract --domains
 flag samen.verify.api_contract --snapshot
@@ -3859,6 +3862,21 @@ function Samen.Suite.Names.resource/2
 function Samen.Suite.Names.resource_module/2
 function Samen.Suite.Names.states/2
 function Samen.Suite.Names.suites/0
+function Samen.Suites.Plan.lines/1
+function Samen.Suites.Plan.off/2
+function Samen.Suites.always_on/0
+function Samen.Suites.boot_check!/0
+function Samen.Suites.id_of/1
+function Samen.Suites.ids/0
+function Samen.Suites.linked/0
+function Samen.Suites.linked/1
+function Samen.Suites.needs/1
+function Samen.Suites.off/0
+function Samen.Suites.on?/1
+function Samen.Suites.on_domains/0
+function Samen.Suites.on_for?/3
+function Samen.Suites.operator_side?/1
+function Samen.Suites.status/0
 function Samen.Support.Chat.Config.new/1
 function Samen.Support.Chat.Escalation.escalate/2
 function Samen.Support.Chat.Escalation.evaluate/1
@@ -4112,6 +4130,7 @@ module Mix.Tasks.Samen.Kms.Rotation
 module Mix.Tasks.Samen.Names.ClearCopies
 module Mix.Tasks.Samen.Schema.Status
 module Mix.Tasks.Samen.Sequences.Convert
+module Mix.Tasks.Samen.Suites
 module Mix.Tasks.Samen.Verify.Adapters
 module Mix.Tasks.Samen.Verify.AgentCoverage
 module Mix.Tasks.Samen.Verify.AgentInstall
@@ -4803,6 +4822,9 @@ module Samen.SingleNode
 module Samen.SingleNode.Lease
 module Samen.Suite
 module Samen.Suite.Names
+module Samen.Suites
+module Samen.Suites.Plan
+module Samen.Suites.Refused
 module Samen.Support.Chat.Config
 module Samen.Support.Chat.Escalation
 module Samen.Support.Chat.Presence
@@ -4984,6 +5006,7 @@ task samen.kms.rotation
 task samen.names.clear_copies
 task samen.schema.status
 task samen.sequences.convert
+task samen.suites
 task samen.verify.adapters
 task samen.verify.agent_coverage
 task samen.verify.agent_install
