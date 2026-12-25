@@ -40,6 +40,8 @@ NOT_HERE = {
     "D62": "the app does not mount Outreach; samen_core/test/crm/sequence_migration_test.exs runs its migration both ways",
     "D63": "the app does not mount the AI domain",
     "D85": "done as A4",
+    "D86": "there is no release with a tag to take; samen_core/priv/gen_app_tag_probe.exs compiles an app from one",
+    "D87": "comes with D86; the same probe builds from the lines of the Dockerfile",
 }
 
 

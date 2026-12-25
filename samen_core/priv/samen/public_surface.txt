@@ -1194,6 +1194,8 @@ flag samen.gen.app --no-reserve-abbrevs
 flag samen.gen.app --no-web
 flag samen.gen.app --port
 flag samen.gen.app --prefix
+flag samen.gen.app --repo
+flag samen.gen.app --tag
 flag samen.gen.app --target
 flag samen.gen.app --web
 flag samen.gen.csat_token_digest_unique --domain
@@ -2652,14 +2654,16 @@ function Samen.Gen.Agent.write!/1
 function Samen.Gen.AgentInstall.apply!/1
 function Samen.Gen.AgentInstall.plan!/1
 function Samen.Gen.App.build_spec/1
+function Samen.Gen.App.check_tag/1
+function Samen.Gen.App.check_tag/2
 function Samen.Gen.App.compile_and_dump!/1
 function Samen.Gen.App.compile_and_dump!/2
 function Samen.Gen.App.default_target/0
 function Samen.Gen.App.dump_steps/1
 function Samen.Gen.App.known_modules/0
 function Samen.Gen.App.mountable_modules/0
+function Samen.Gen.App.registry_path/1
 function Samen.Gen.App.reserve_abbrevs!/1
-function Samen.Gen.App.reserve_abbrevs!/2
 function Samen.Gen.App.reserved_pairs/1
 function Samen.Gen.App.samen_core_rel_path/1
 function Samen.Gen.App.samen_web_rel_path/1
@@ -2757,6 +2761,7 @@ function Samen.Gen.Templates.files/1
 function Samen.Gen.Templates.files/2
 function Samen.Gen.Templates.files/3
 function Samen.Gen.Templates.files/4
+function Samen.Gen.Templates.files/5
 function Samen.Gen.Templates.mounted_domains/0
 function Samen.Gen.Templates.payment_files/1
 function Samen.Gen.Templates.payment_parts/1
