@@ -1,12 +1,13 @@
 """The second leg: an app of 2026-12-23, the day before the framework's suites and the steps of a workflow. It has people with
 passwords, sessions, an API key, and flat workflows that ran. It goes through D30 to D70 with nobody signed out and the site never
-down, back to the old code, and forward again."""
+down, back to the old code, and forward again. Then Billing and Support become one (D80 to D83), a day of its own with the site down."""
 import json
 import os
 import re
 import shutil
 import time
 
+import books
 from lib import (HERE, NO_LANE, PASSWORD, SCHEMA_STATUS, SECRET, App, Release, Visitor, Web, archive, chain_intact, check, lost, own_registry, reserve, sh)
 
 REV = "69778cf9cf97886beede39c26874a3ca2234fdce"
@@ -15,7 +16,7 @@ CONFIG, ROUTER = "config/config.exs", "lib/loadbook_web/router.ex"
 AUTOMATION = {"lwf": "Workflow", "lbm": "Reminder", "les": "Escalation", "lbn": "Run"}
 OURS = {"dwf": "lwf", "drm": "lbm", "des": "les", "dru": "lbn"}
 # the steps of the guide this leg does
-DONE = "D28 D30 D33 D34 D40 D50 D51 D52 D53 D54 D55 D70 D85".split()
+DONE = "D28 D30 D33 D34 D40 D50 D51 D52 D53 D54 D55 D70 D80 D81 D82 D83 D85".split()
 
 SUITES = """
 config :samen_core, :repo, Loadbook.Repo
@@ -53,6 +54,7 @@ class Leg:
         self.day()
         self.use()
         self.back_and_forward()
+        self.one_set()
 
     def build_old(self):
         archive(REV, self.w + "/old2")
@@ -84,7 +86,9 @@ class Leg:
         self.old.eval("Loadbook.Release.migrate")
         self.old.command("account_create", '["%s", "--org", "Carrier C", "--password-stdin"]' % PERSON, inp=PASSWORD + "\n")
         self.old.start()
-        self.ids = json.loads(re.search(r"JSON (.*)", self.old.rpc('Code.eval_file("%s/flow_fill.exs"); :ok' % HERE)).group(1))
+        said = self.old.rpc('Code.eval_file("%s/flow_fill.exs"); :ok' % HERE)
+        self.ids = json.loads(re.search(r"JSON (.*)", said).group(1))
+        self.books = books.filled(self.c, "second", said, "a0000000-0000-4000-8000-000000000001")
         w = Web(self.old.base).login(PERSON)
         w.open("/records")
         self.cookies = w.cookies
@@ -119,8 +123,13 @@ class Leg:
                                       ("20261224100200", "automation_run_states", "add_run_states(__MODULE__, %sRun, %sTransition)", "remove_run_states(%sRun, %sTransition)"),
                                       ("20261224100300", "automation_decision_note", "add_decision_note(__MODULE__, %sTransition)", "remove_decision_note(%sTransition)")):
             a.migration(stamp, name, m + up.replace("%s", n), m + down.replace("%s", n), use="Samen.Migration")
+        self.edits = books.Edits(a, None)
+        self.edits.D80()
         self.phase("second: release of the upgraded app", a.release)
         self.new = Release(a.path + "/_build/prod/rel/loadbook", APP, self.env, self.w + "/second-new-tmp")
+        self.edits.D81()
+        root = self.phase("second: release with Billing and Support once (D81)", lambda: a.release(self.w + "/second-one-set"))
+        self.next = Release(root, APP, self.env, self.w + "/second-one-set-tmp")
 
     # ── the day: nothing stops ──
     def visitor(self):
@@ -132,7 +141,7 @@ class Leg:
         self.phase("second: the migrations, the old app running", lambda: self.new.eval("Loadbook.Release.migrate"))
         check("the schema is where this release needs it", "RESULT: the migration would succeed" in self.new.with_repo(SCHEMA_STATUS))
         seen = self.phase("second: what is overdue (D51)", lambda: self.new.with_repo("IO.inspect(Samen.Jobs.Overdue.report() |> Enum.map(&{&1.trigger, &1.due, &1.held}))"))
-        check("what fell due days ago is held", "{:reminder_due, 2, 1}" in seen and "{:schedule_scan, 0, 1}" in seen, seen)
+        check("what fell due days ago is held", "{:reminder_due, 3, 1}" in seen and "{:schedule_scan, 0, 1}" in seen, seen)
         self.in_use(self.old, "the old app on the migrated database")
         self.phase("second: the new app starts beside the old one", self.new.start)
         self.phase("second: the old app stops", self.old.stop)
@@ -164,9 +173,9 @@ class Leg:
     def use(self):
         self.in_use(self.new, "the new app")
         seen = self.new.rpc("IO.inspect(Samen.Automation.Convert.dry_run())")
-        check("the dry run counts the workflows that convert and names the one that is too long (D52)", "converts: 4" in seen and "too_many_actions" in seen, seen)
+        check("the dry run counts the workflows that convert and names the one that is too long (D52)", "converts: 5" in seen and "too_many_actions" in seen, seen)
         seen = self.new.rpc("IO.inspect(Samen.Automation.Convert.convert())")
-        check("the flat workflows are converted (D54)", "converted: 4" in seen and "failed: []" in seen, seen)
+        check("the flat workflows are converted (D54)", "converted: 5" in seen and "failed: []" in seen, seen)
         check("a converted workflow runs", self.fire(self.new, "manual") == "succeeded")
         check("the one that was not converted runs as it did", self.fire(self.new, "long") == "succeeded")
         check("the stored actions are ones a save would take (D50)", "refused: []" in self.new.rpc("IO.inspect(Samen.Automation.SavedCheck.run())"))
@@ -206,9 +215,14 @@ class Leg:
         check("somebody was answered the whole time, back and forward", v.leave(), "%d of %d calls missed" % (v.missed, v.calls))
         self.in_use(self.new, "the new app again")
         self.chain(self.new)
-        self.new.stop()
+
+    # ── Billing and Support once: a day with the site down ──
+    def one_set(self):
+        self.new.command("operator_create", '["root@example.test", "--password-stdin"]', inp=PASSWORD + "\n")
+        books.Day("second", self.c, "second", self.phase, self.edits.sets, self.new, self.next, (self.ids["org"], PERSON), self.books).run(self.w + "/second-one-set.dump")
+        self.in_use(self.next, "the release with one set")
 
     def stop(self):
-        for name in ("old", "new"):
+        for name in ("old", "new", "next"):
             if hasattr(self, name):
                 getattr(self, name).stop()

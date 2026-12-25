@@ -1,0 +1,19 @@
+# SABOTAGE: A revoked API key is listed as one to look at
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/scope_api_key_reach_test.exs
+# MUST_FAIL: a revoked key and an expired one are not listed; CONTROL: one that expires later is
+diff --git a/samen_core/lib/samen/scope/api_key_reach.ex b/samen_core/lib/samen/scope/api_key_reach.ex
+index a1c31d98a..e4b5b99f2 100644
+--- a/samen_core/lib/samen/scope/api_key_reach.ex
++++ b/samen_core/lib/samen/scope/api_key_reach.ex
+@@ -46,7 +46,7 @@ defmodule Samen.Scope.ApiKeyReach do
+ 
+   defp live(keys, now) do
+     keys
+-    |> Ash.Query.filter(is_nil(revoked_at) and (is_nil(expires_at) or expires_at > ^now))
++    |> Ash.Query.filter(is_nil(expires_at) or expires_at > ^now)
+     |> Ash.Query.select([:id, :org_id, :plane, :scopes])
+     |> Ash.read!(authorize?: false)
+   end

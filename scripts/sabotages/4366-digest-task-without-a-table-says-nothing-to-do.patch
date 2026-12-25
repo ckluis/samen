@@ -1,0 +1,19 @@
+# SABOTAGE: The digest task says there is nothing to do where it found no table at all
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/csat_token_digest_unique_gen_test.exs
+# MUST_FAIL: an app that lists the framework's domain has nothing to do, and no file is written; CONTROL: a table of the app's own is
+diff --git a/samen_core/lib/mix/tasks/samen.gen.api_key_digest_unique.ex b/samen_core/lib/mix/tasks/samen.gen.api_key_digest_unique.ex
+index 6f2383f61..b987bea9e 100644
+--- a/samen_core/lib/mix/tasks/samen.gen.api_key_digest_unique.ex
++++ b/samen_core/lib/mix/tasks/samen.gen.api_key_digest_unique.ex
+@@ -100,7 +100,7 @@ defmodule Mix.Tasks.Samen.Gen.ApiKeyDigestUnique do
+         do: Mix.shell().info("#{k.task}: #{t}.#{c} is a table of the framework, whose schema has the unique index; skipped")
+ 
+     case discover(own, kind) do
+-      [] when framework == [] ->
++      [] when framework == nil ->
+         Mix.raise("mix #{k.task}: no #{k.noun} table found; pass --key table:column")
+ 
+       [] ->
