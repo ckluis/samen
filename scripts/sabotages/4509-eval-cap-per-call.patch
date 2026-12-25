@@ -1,0 +1,19 @@
+# SABOTAGE: the cost cap of an eval holds for each call and not for the run
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/eval_test.exs
+# MUST_FAIL: stops before the call that could pass the cap, and is then incomplete
+diff --git a/samen_core/lib/samen/ai/eval/lane.ex b/samen_core/lib/samen/ai/eval/lane.ex
+index 3130a04f..013e5b06 100644
+--- a/samen_core/lib/samen/ai/eval/lane.ex
++++ b/samen_core/lib/samen/ai/eval/lane.ex
+@@ -111,7 +111,7 @@ defmodule Samen.AI.Eval.Lane do
+   defp reserve(_lane, _entry, _most), do: {:ok, 0}
+ 
+   # After one call that did not fit, no smaller one is sent either: the run cannot be complete any more.
+-  defp set_aside(%{capped: capped, spent: spent} = log, cost, cap) when capped or spent + cost > cap, do: {{:error, :eval_cost_cap}, %{log | capped: true}}
++  defp set_aside(%{capped: capped} = log, cost, cap) when capped or cost > cap, do: {{:error, :eval_cost_cap}, %{log | capped: true}}
+   defp set_aside(log, cost, _cap), do: {{:ok, cost}, %{log | spent: log.spent + cost}}
+ 
+   defp note(lane, entry, most, reserved) do

@@ -1,0 +1,19 @@
+# SABOTAGE: the search by name finds contacts of another organisation
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/crm_sequences_test.exs
+# MUST_FAIL: a contact is found by name or address, among those of this org, and enrolled
+diff --git a/samen_web/lib/samen/web/crm/reads.ex b/samen_web/lib/samen/web/crm/reads.ex
+index ede53ff3..d7aeb096 100644
+--- a/samen_web/lib/samen/web/crm/reads.ex
++++ b/samen_web/lib/samen/web/crm/reads.ex
+@@ -260,7 +260,7 @@ defmodule Samen.Web.CRM.Reads do
+       |> Ash.Query.ensure_selected([:full_name, :emails, :display_name])
+       |> Ash.Query.sort(display_name: :asc, id: :asc)
+       |> Ash.Query.limit(@contacts_found + 1)
+-      |> Ash.read!(scope: scope)
++      |> Ash.read!(authorize?: false)
+       |> resolve_pii(mount, Person, scope)
+ 
+     %{contacts: Enum.take(found, @contacts_found), more?: length(found) > @contacts_found, next: next}

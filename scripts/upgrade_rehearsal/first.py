@@ -37,6 +37,7 @@ NOT_HERE = {
     "D60": "the app does not mount Marketing",
     "D61": "the app does not mount Outreach",
     "D62": "the app does not mount Outreach; samen_core/test/crm/sequence_migration_test.exs runs its migration both ways",
+    "D63": "the app does not mount the AI domain",
     "D80": "neither app sold a plan to an organisation; samen_web/test/samen/billing/platform_rows_test.exs moves such rows",
 }
 

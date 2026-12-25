@@ -38,6 +38,21 @@ All notable changes to Samen are recorded here. The format follows
   the operator organisation in the other, an id or a unique value both have. The dry run of `mix samen.schema.status` says so before.
 - `down` makes the second set again, with its indexes, triggers and privileges, and with every row the operator organisation has by then.
 
+### Added: evals of an app's AI features
+
+- `mix samen.ai.eval priv/ai_evals/triage.json` sends the cases of a dataset through an AI feature of the app, scores the answers and ends with status 1 under the bar of the dataset (ADR-063). A feature is one of the six verbs, an agent, or a module the app lists.
+- The answers come from a file that an earlier live run recorded, so CI needs no key and sends nothing. An answer is found by a digest of what was sent and the model: after a changed prompt or model there is none until it is recorded again. A case without a score makes the run incomplete, which is never a pass.
+- `--live` prints what the run may cost and sends nothing; with `--max-cost` it asks the provider of the app and stops before a call that could pass the amount. `--record` stores the answers.
+- `--model` and `--prompt NAME@VERSION` run the same cases with another model or prompt. The result names dataset, prompt and model with their versions, and `mix samen.ai.eval.compare` says which cases got worse or better and what it cost.
+- `Samen.AI.EvalDataset` keeps datasets in the organization, as versions that are never edited. A dataset that looks like it holds personal data is refused, in a file as in the table.
+- In an eval the masks hold as in production, a reveal grant does not count, and an agent can use only tools that are on the surface `:ci_eval` too.
+- Upgrading an app: step D63 of `docs/upgrade/from-v0.1.0.md`.
+
+### Added: a contact is found by name in the form that enrolls them
+
+- `/crm/sequences` has a search by name or email address above "Enroll contact", and the contact is chosen from what it finds: at most 20, of the organization, without archived ones. The search runs when the person asks. Names are encrypted, so it opens a bounded number of contacts a time and offers to look further.
+- `Samen.Web.CRM.Reads.find_contacts_result/4` is that search. An operator gets masked names and finds nobody by them.
+
 ### Added: a sign-in for a user an organisation already has
 
 - `mix <app>.account.connect <email> --org <slug-or-id>`, and `<App>.Release.account_connect([...])` on a packaged release, connect a sign-in to an

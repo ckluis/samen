@@ -1,0 +1,19 @@
+# SABOTAGE: a recorded answer stands for a changed prompt or input
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/eval_test.exs
+# MUST_FAIL: answer the same questions without a call, and no other question
+diff --git a/samen_core/lib/samen/ai/eval/lane.ex b/samen_core/lib/samen/ai/eval/lane.ex
+index 3130a04f..b27a4ada 100644
+--- a/samen_core/lib/samen/ai/eval/lane.ex
++++ b/samen_core/lib/samen/ai/eval/lane.ex
+@@ -144,7 +144,7 @@ defmodule Samen.AI.Eval.Lane do
+   # The digest a recorded answer is found by: all that is sent, and the model asked. The catalogue text under `grounding` is left out: it
+   # changes with every table, and whether it changed since the recording is reported beside the result.
+   def key(payload, model) do
+-    Dataset.digest([payload.segments, payload.system, payload.turns, payload.tools, model])
++    Dataset.digest([length(payload.segments), payload.system, payload.turns, payload.tools, model])
+   end
+ 
+   defp asked_model(payload, config), do: with(%{model: model} when is_binary(model) <- payload.meta, do: model, else: (_ -> Map.get(config, :model)))
