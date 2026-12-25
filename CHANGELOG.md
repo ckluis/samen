@@ -11,6 +11,11 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: what a version of Samen promises
+
+- `docs/compatibility.md` says what keeps working within 1.x and what does not. Nothing is promised before 1.0 is released.
+- Each package has a list of the names the promise covers, `priv/samen/public_surface.txt`: modules, functions, route macros, callbacks, Mix tasks and options, config keys, the resource DSL, tables, columns, suites and abbrevs. It is open until 1.0 freezes it; then the package's tests refuse a release that drops one (ADR-062).
+
 ### Changed: the allocator gives an app no name of the framework
 
 - `mix samen.abbrev.reserve` and the generators refuse an app three kinds of abbrev: a prefix of the framework's own tables (`aud`, `tnt` and 32 others, now listed under `kernel` in `samen_core/priv/samen/reserved_abbrevs.json`), the default of a framework suite, and every abbrev that starts with `q`, which are kept for tables of later releases (ADR-062).

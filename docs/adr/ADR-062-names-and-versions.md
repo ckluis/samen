@@ -1,13 +1,15 @@
 # ADR-062 — Names and versions: each app keeps its own names, and Samen is a dependency with a version
 
-- **Status:** **Accepted (2026-12-25); BUILT in part.** Sections 2 and 3 are built. Sections 4 to 6 are decided and not built. All of it can
+- **Status:** **Accepted (2026-12-25); BUILT in part.** Sections 2 and 3 are built, and the list of section 6. Sections 4 and
+  5 are decided and not built. All of it can
   change until version 1.0 is released.
 - **Date:** 2026-12-25
 - **Amends:** ADR-023 (what the allocator refuses), ADR-058 §3 (`reserved_abbrevs.json` lists the kernel's names too). When section 4 is
   built it supersedes ADR-006 §4 and closes ADR-025; when section 5 is built it supersedes ADR-033.
 - **Governs:** `Samen.Abbrev.Framework`, `Samen.Suite.Reserved.kernel/0`, the `kernel` list of
   `samen_core/priv/samen/reserved_abbrevs.json`, the `:carried_over` option of `Samen.AbbrevRegistry.validate_host/5` and
-  `mix samen.abbrev.reserve`.
+  `mix samen.abbrev.reserve`; `Samen.Surface`, `mix samen.surface`, `priv/samen/public_surface.txt` of each package and
+  `docs/compatibility.md`.
 - **Builds on:** ADR-001 (self-qualifying storage), ADR-054 (one instance and one database per app), ADR-055.
 
 ---
@@ -53,7 +55,7 @@ workflow tags or publishes. Hex can be added later.
 **D7. Dependencies are ranges**, so an app can take a security fix of Ash without a release of Samen. The lock files of this repository
 are the tested set, and the upgrade guide names it.
 
-## 6. What 1.x promises (decided)
+## 6. What 1.x promises
 
 **D8.** Within 1.x these do not break: documented modules and functions, route macros, the resource DSL, config keys, Mix tasks and their
 flags, table and column names, names of suites and abbrevs, and the shape of the JSON API. What is deprecated warns for at least one
@@ -61,6 +63,12 @@ minor release and goes at 2.0 at the earliest.
 
 **D9. The release before runs on the newer schema within 1.x**, so a deployed app can go back one release without touching its database.
 A schema step that cannot allow this waits for 2.0.
+
+**D10. A list per package holds the names of D8** (`priv/samen/public_surface.txt`), written from the compiled code and the source. It is
+open until 1.0: a difference is reported and refuses nothing. The release of 1.0 freezes it, and from then on the test suite of the
+package refuses an entry that is gone, and a new callback without a default in a listed behaviour, until the major version is higher. A
+module leaves the promise by `@moduledoc false`, which is free only while the list is open. The options of a macro and inside a config
+entry are promised and not in the list. The shape of the JSON API has its own check in each app (`mix samen.verify.api_contract`).
 
 ## 7. Rejected
 

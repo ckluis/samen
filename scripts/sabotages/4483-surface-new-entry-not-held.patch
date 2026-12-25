@@ -1,0 +1,19 @@
+# SABOTAGE: a new entry stays out of a frozen list, so its removal is never seen
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/surface_test.exs
+# MUST_FAIL: a frozen list takes a new entry, and has to hold it
+diff --git a/samen_core/lib/samen/surface.ex b/samen_core/lib/samen/surface.ex
+index bd11cd9b..a51f0aff 100644
+--- a/samen_core/lib/samen/surface.ex
++++ b/samen_core/lib/samen/surface.ex
+@@ -85,7 +85,7 @@ defmodule Samen.Surface do
+   def check(file, now, version) do
+     case difference(file, now, version) do
+       %{breaking: [_ | _] = breaking} -> {:error, refusal(file, breaking)}
+-      %{gone: gone, new: new} when file.frozen != nil and (gone != [] or new != []) -> {:error, "the list is not up to date: run `mix samen.surface --write`.\n" <> lines(gone, "-") <> lines(new, "+")}
++      %{gone: gone, new: new} when file.frozen != nil and gone != [] -> {:error, "the list is not up to date: run `mix samen.surface --write`.\n" <> lines(gone, "-") <> lines(new, "+")}
+       difference -> {:ok, difference}
+     end
+   end
