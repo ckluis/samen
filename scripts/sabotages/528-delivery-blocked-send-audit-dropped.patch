@@ -8,14 +8,20 @@
 # TEST_FILES: test/delivery_provider_test.exs
 # MUST_FAIL: RP-D1 (audit): a blocked send writes its marketing.send.blocked aud_event, token-only
 diff --git a/samen_core/lib/samen/scopes/marketing/send_worker.ex b/samen_core/lib/samen/scopes/marketing/send_worker.ex
-index 6bb13fb..9ebdc0a 100644
+index 1321dc8e..2a3addab 100644
 --- a/samen_core/lib/samen/scopes/marketing/send_worker.ex
 +++ b/samen_core/lib/samen/scopes/marketing/send_worker.ex
-@@ -160,7 +160,6 @@ defmodule Samen.Scopes.Marketing.SendWorker do
+@@ -191,13 +191,6 @@ defmodule Samen.Scopes.Marketing.SendWorker do
+     {count, _} = ref.repo.update_all(from(s in ref.rows, where: s.id == ^ref.id and s.status == ^:queued), set: [status: :blocked, updated_at: now])
  
-   defp mark_blocked(message, repo) do
-     update_status(message, :blocked, %{}, repo)
--    emit_blocked_audit(message, repo)
-     notify_operator_blocked(message, repo)
-   end
+     if count == 1 do
+-      Samen.AuditEvent.insert(ref.repo, %{
+-        event_type: "system",
+-        subject_id: ref.id,
+-        correlation_id: ref.org_id,
+-        detail: "marketing.send.blocked reason=adapter_unconfigured"
+-      })
+-
+       notify(ref, "marketing.send.blocked", "A marketing email is waiting: no mail provider is configured.")
+     end
  
