@@ -328,6 +328,9 @@ one-test-per-action has 8 rows:
 | 7 | `webhook` | `url`, `include: [eligible attrs]` — full egress contract in §5.3 | signed HTTPS POST (§5.3) | no-op (receiver dedupes on `delivery_id`) |
 | 8 | `enqueue_reminder` | `recipient` selector, `offset_minutes` or `at_attribute` (eligible timestamp attr), optional `note` template (framework copy only from automation — user-freeform notes are the E4 UI's business, not E2's) | `Samen.Automation.Remind.schedule/2` | cancel the created reminder (`meta.reminder_id`) |
 
+Since ADR-061 D37 action 6 is stored as a wait and a `notify`; the action runs for lists that are not converted and runs pinned to one. `notify`
+also takes `channel` (`"in_app"`, or `"email"` for who asked for it), and its text names the workflow and the step (ADR-061 D38).
+
 Actions 6 and 8 build **directly** on the T41 primitives (T40's blocked_by edge exists
 precisely so no stub phase can occur); their public signatures are fixed in §6.1/§7.2 —
 T41 c4 binds those signatures verbatim.

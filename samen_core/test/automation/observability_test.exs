@@ -1160,6 +1160,9 @@ defmodule Samen.Automation.ObservabilityTest do
         "chain" => []
       }
 
+      # Pinned as a list of actions: what a run does that began with one, also when its escalation has become steps since.
+      args = SamenCore.Support.AutomationReleaseBefore.put_pin(args, wf)
+
       log =
         ExUnit.CaptureLog.capture_log(fn ->
           assert :ok = Samen.Automation.RunWorker.perform(run_job(args))

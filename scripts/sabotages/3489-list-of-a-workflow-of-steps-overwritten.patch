@@ -5,7 +5,7 @@
 # TEST_FILES: test/automation/engine_steps_test.exs
 # MUST_FAIL: of several steps stores the action the release before does not know, and refuses a change of the list
 diff --git a/samen_core/lib/samen/automation/steps/save.ex b/samen_core/lib/samen/automation/steps/save.ex
-index 006e04f..8e5a225 100644
+index d0df111e..7e4d404f 100644
 --- a/samen_core/lib/samen/automation/steps/save.ex
 +++ b/samen_core/lib/samen/automation/steps/save.ex
 @@ -54,13 +54,13 @@ defmodule Samen.Automation.Steps.Save do
@@ -23,4 +23,4 @@ index 006e04f..8e5a225 100644
 +  def still_stands?(workflow), do: Steps.mirror_of_steps() in List.wrap(workflow.actions)
  
    @doc false
-   # The step form of a list of actions, with the key and the title of the one step it stood for; `nil` when it has none.
+   # The step form of a list of actions, with the key and the title of the one step it stood for; `nil` when it has none. An
