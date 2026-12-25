@@ -25,6 +25,13 @@ All notable changes to Samen are recorded here. The format follows
 - `mix samen.abbrev.reserve` takes `--app-dir`, needs no `--host` for an app's own file, and writes nothing below `deps/`.
 - **Upgrade:** step D85 of the upgrade guide, done as step A4. The database does not change.
 
+### Changed: a new app has no Billing, Support or operator module of its own
+
+- `mix samen.gen.app` lists `Samen.Scopes.Billing` and `Samen.Scopes.Support` beside the framework's other domains, and the router names the framework's domains. `lib/<app>/billing.ex`, `lib/<app>/operator.ex` and their migrations are gone; an app reserves two abbrevs, its aggregate's and its resource's.
+- What the app's own company sells and answers for is in the rows of the operator organisation. The pages with which an organisation bills its own customers are off, and `--modules billing` or one line in the router turns them on.
+- The health panel of a CRM page finds the framework's Billing and Support in an app that has no module of its own for them.
+- An app generated earlier does not change.
+
 ### Added: Support as a domain of the framework, and once in an app
 
 - `Samen.Scopes.Support` is a suite (ADR-058): an app lists it in the place of its own mount and keeps its tables, their names and their rows. Version 5 of the framework's schema takes them over.
@@ -32,6 +39,7 @@ All notable changes to Samen are recorded here. The format follows
   gives the operator its own tables again, with what was written since. The router goes on naming the former namespaces.
 - `Samen.Scopes.Support.SlaBreachWorker` finds the ticket table of the suite without config, and one run looks at the tickets of every organisation and of the operator.
 - `Samen.ObjectKey.same/1` gives every key under which rows about a record may be filed. Tags are found and taken off by all of them, so those of the operator's tickets stay with their ticket.
+- The app consolidates the listeners of the archive signals, those of the framework's tickets with its own; samen_core and samen_web build none.
 - driftwood and pawchart have Support once, demo uses the framework's on the tables it had.
 - **Upgrade:** a choice; mounts of an app's own go on working. Steps D81 and D82 of the upgrade guide, together with Billing or after it.
 

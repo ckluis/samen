@@ -213,12 +213,19 @@ Support is the second (`Samen.Schema.V05`), and needed less, because each of its
 
 ### 7.4 A generated app
 
-`mix samen.gen.app` lists the three suites in the config (a headless app: Approvals alone) and writes one delegate migration at the
-newest version. It writes no names map: a new app has the reserved abbrevs. Its domain `MyApp.Operator` holds Billing and Support, and its router
-names that domain everywhere. A new app has no former namespace, so a second rule holds there (`Samen.Suite.Names.resource/2`): in a
-domain the app lists, a name it has no resource for is the resource of the listed suite that has one and that is not adopted. The
-domain's own resource comes first, and a namespace that is no listed domain answers for itself. The rule finds a resource by its name; it does not
-widen what a page or a CSV route on the domain serves (`Samen.Suite.Names.domains/1`).
+`mix samen.gen.app` lists the five suites in the config (a headless app: Approvals and Billing) and writes one delegate migration at the
+newest version. It writes no names map: a new app has the reserved abbrevs. It has no module, no abbrev and no migration of its own for
+any of them, and its router names the suites: `Samen.Scopes.Identity` for sign-in, settings and the operator workspace, `Samen.Scopes.Primitives`
+for notifications, files and flags, `Samen.Scopes.Billing` for what an organisation pays.
+
+- **The operator's records are the rows of the operator organisation**, in the same tables as those of the organisations, as after §7.3. A
+  new app never has the second set.
+- **The billing pages of an organisation are off.** The tables are there, because the operator workspace needs them; a line in the router
+  mounts the pages for an app whose organisations bill customers of their own.
+- **One namespace serves a workspace that spans suites** (`Samen.Suite.Names.resource/2`): in a domain the app lists, a name it has no resource
+  for is the resource of the listed suite that has one and that is not adopted. The domain's own resource comes first, and a namespace that is
+  no listed domain answers for itself. The rule finds a resource by its name; it does not widen what a page or a CSV route on the domain
+  serves (`Samen.Suite.Names.domains/1`). It also keeps an app generated earlier working, whose router names `MyApp.Operator`.
 
 `mix samen.gen.resource`, `mix samen.gen.field` and `mix samen.gen.agent` name the Identity the app has
 (`Samen.Gen.AppSource.identity/2`): the framework's when the config lists it, else the app's own mount.
@@ -228,4 +235,4 @@ widen what a page or a CSV route on the domain serves (`Samen.Suite.Names.domain
 - A suite is inert until the app lists its domain, so an app can take a release and move later, one suite at a time.
 - The old and the new module read the same tables, so the earlier release runs on the moved database.
 - A change of the map needs a new build of `samen_core`. `config/runtime.exs` is too late.
-- A new app is shorter by what the three suites were in it, and an upgrade of the framework reaches those parts without an edit in the app.
+- A new app is shorter by what the suites were in it, and an upgrade of the framework reaches those parts without an edit in the app.
