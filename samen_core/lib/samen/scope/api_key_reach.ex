@@ -45,6 +45,7 @@ defmodule Samen.Scope.ApiKeyReach do
   end
 
   defp live(keys, now) do
+    # authz-scope: the operator's list over ALL orgs, printed by `mix samen.api_keys.reach`; ids, plane and scopes only, no digest and no name of a key
     keys
     |> Ash.Query.filter(is_nil(revoked_at) and (is_nil(expires_at) or expires_at > ^now))
     |> Ash.Query.select([:id, :org_id, :plane, :scopes])
