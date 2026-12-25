@@ -171,6 +171,7 @@ defmodule Samen.Web.AccountHealth do
   require Logger
 
   alias Samen.CRM.AccountLink
+  alias Samen.Suite.Names
   alias Samen.Web.Mount
 
   defstruct score: nil, band: :unknown, factors: []
@@ -795,7 +796,8 @@ defmodule Samen.Web.AccountHealth do
   # segment to reach the host root, then try each candidate scope-segment name (hosts
   # vary: "Billing"/"Support" on driftwood/pawchart/samen_web-test, "BillingScope"/
   # "SupportScope" on demo). `probe_name` is a resource this scope MUST define
-  # (`Customer` / `Ticket`) — used ONLY to confirm the candidate is a live, compiled
+  # (`Customer` / `Ticket`; `Samen.Suite.Names.resource/2` says which module it is, so an
+  # app whose tables a suite took over goes on answering) — used ONLY to confirm the candidate is a live, compiled
   # Ash resource; never queried for this check. `nil` when no host root exists at all
   # (the CRM mount's namespace has no dot) or neither candidate compiles — the honest
   # "this scope is not mounted for this host" case.
@@ -805,12 +807,22 @@ defmodule Samen.Web.AccountHealth do
     Enum.find_value(segments, fn seg ->
       candidate = Module.concat(root ++ [seg])
 
-      if resource?(Module.concat(candidate, probe_name)) do
+      if resource?(Names.resource(candidate, probe_name)) do
         %{mount | scope_kind: scope_kind, namespace: candidate, domain: candidate}
       end
-    end)
+    end) || suite_mount(mount, scope_kind, hd(segments), probe_name)
   rescue
     _ -> nil
+  end
+
+  # an app that lists the framework's own suite has no module of that name under its root
+  defp suite_mount(mount, scope_kind, segment, probe_name) do
+    with {:ok, resource} <- Names.resolve_key(segment, probe_name |> Module.split() |> List.last()) do
+      suite = resource |> Module.split() |> Enum.drop(-1) |> Module.concat()
+      %{mount | scope_kind: scope_kind, namespace: suite, domain: suite}
+    else
+      _ -> nil
+    end
   end
 
   defp resource?(mod) do
