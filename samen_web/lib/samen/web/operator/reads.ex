@@ -827,7 +827,7 @@ defmodule Samen.Web.Operator.Reads do
       |> Ash.Query.filter(fragment("? LIKE 'acct:%' AND lower(btrim(substr(?, 6))) = ANY(?)", handle, handle, ^refs))
       |> Samen.Web.Reads.all!(scope: scope)
 
-    member_ids = member_ids(mount, scope, Enum.map(contacts, & &1.id))
+    member_ids = mount |> member_ids(scope, Enum.map(contacts, & &1.id)) |> MapSet.new()
 
     contacts
     |> Enum.filter(&MapSet.member?(member_ids, &1.id))
@@ -844,14 +844,14 @@ defmodule Samen.Web.Operator.Reads do
   defp account_key(_), do: nil
 
   # Which of these people are members. A person removed from the operator's organisation is no contact of an account any more.
-  defp member_ids(_mount, _scope, []), do: MapSet.new()
+  defp member_ids(_mount, _scope, []), do: []
 
   defp member_ids(mount, scope, user_ids) do
     mount
     |> Mount.resource(Membership)
     |> Ash.Query.filter(user_id in ^user_ids and (is_nil(status) or status != "removed"))
     |> Grouped.rows!([:user_id], [], scope: scope, limit: :all)
-    |> MapSet.new(& &1.user_id)
+    |> Enum.map(& &1.user_id)
   end
 
   defp user_query(mount), do: mount |> Mount.resource(User) |> Ash.Query.ensure_selected([:handle, :status, :full_name, :emails])
