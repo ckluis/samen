@@ -11,16 +11,16 @@
 # TEST_FILES: test/provider_test.exs
 # MUST_FAIL: cached input is its own bucket — fresh = uncached + cache write, cached = cache read (issue #74)
 diff --git a/samen_anthropic/lib/samen_anthropic/provider.ex b/samen_anthropic/lib/samen_anthropic/provider.ex
-index 726483a..8f1da05 100644
+index 173b1951d..aecb9e367 100644
 --- a/samen_anthropic/lib/samen_anthropic/provider.ex
 +++ b/samen_anthropic/lib/samen_anthropic/provider.ex
-@@ -183,7 +183,8 @@ defmodule SamenAnthropic.Provider do
+@@ -375,7 +375,8 @@ defmodule SamenAnthropic.Provider do
    defp normalize_usage(usage) when is_map(usage) do
-     %{
+     counts = %{
        input_tokens: count(usage, "input_tokens") + count(usage, "cache_creation_input_tokens"),
 -      cached_input_tokens: count(usage, "cache_read_input_tokens"),
 +      # SABOTAGE (#11/#74): input served from the cache is dropped — it bills nothing.
 +      cached_input_tokens: 0 * count(usage, "cache_read_input_tokens"),
        output_tokens: count(usage, "output_tokens")
      }
-   end
+ 

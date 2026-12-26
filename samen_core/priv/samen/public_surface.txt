@@ -325,6 +325,7 @@ column ai_eval_dataset.aed_org_id
 column ai_eval_dataset.aed_updated_at
 column ai_eval_dataset.aed_version
 column ai_model_call.sam_agent
+column ai_model_call.sam_cache_write_input_tokens
 column ai_model_call.sam_cached_input_tokens
 column ai_model_call.sam_error_kind
 column ai_model_call.sam_id
@@ -752,6 +753,11 @@ column dlv_email_event.dlv_provider_event_id
 column dlv_email_event.dlv_provider_message_id
 column dlv_email_event.dlv_send_id
 column dlv_email_event.dlv_subscriber_id
+column dlv_stopped_address.dlv_fingerprint
+column dlv_stopped_address.dlv_id
+column dlv_stopped_address.dlv_inserted_at
+column dlv_stopped_address.dlv_org_id
+column dlv_stopped_address.dlv_person_id
 column dlv_suppression.dlv_id
 column dlv_suppression.dlv_inserted_at
 column dlv_suppression.dlv_org_id
@@ -1681,6 +1687,7 @@ dsl Samen.Catalog meaning field label:
 dsl Samen.Catalog meaning field name:
 dsl Samen.Catalog meaning field synonyms:
 dsl Samen.Catalog meaning field units:
+dsl Samen.Catalog meaning field unused:
 dsl Samen.Catalog meaning label:
 dsl Samen.Catalog meaning synonyms:
 dsl Samen.Context.Dsl context
@@ -2161,6 +2168,7 @@ function Samen.AI.Chokepoint.embed/3
 function Samen.AI.Chokepoint.embed/4
 function Samen.AI.Chokepoint.seal/2
 function Samen.AI.Chokepoint.seal/3
+function Samen.AI.Cost.ceiling/5
 function Samen.AI.Cost.format/2
 function Samen.AI.Cost.price/5
 function Samen.AI.Cost.rollup/1
@@ -2865,6 +2873,7 @@ function Samen.Catalog.Meaning.relationship_descriptions/1
 function Samen.Catalog.Meaning.string_leaves/1
 function Samen.Catalog.Meaning.table/1
 function Samen.Catalog.Meaning.table/2
+function Samen.Catalog.Meaning.unused/1
 function Samen.Catalog.Synonyms.app_names/1
 function Samen.Catalog.Synonyms.host_names/0
 function Samen.Catalog.Synonyms.host_names/1
@@ -2986,7 +2995,9 @@ function Samen.Delivery.Chokepoint.suppressed?/2
 function Samen.Delivery.Chokepoint.suppression/2
 function Samen.Delivery.Deliverability.handle_event/2
 function Samen.Delivery.DeliverabilityMigration.down/0
+function Samen.Delivery.DeliverabilityMigration.down_stopped_address/0
 function Samen.Delivery.DeliverabilityMigration.up/0
+function Samen.Delivery.DeliverabilityMigration.up_stopped_address/0
 function Samen.Delivery.EmailEvent.get_by_event/3
 function Samen.Delivery.EmailEvent.kinds/0
 function Samen.Delivery.EmailEvent.list_for_org/2
@@ -3036,6 +3047,10 @@ function Samen.Delivery.Rendering.render/5
 function Samen.Delivery.Rendering.render_for_send/3
 function Samen.Delivery.Rendering.render_for_send/4
 function Samen.Delivery.Senders.sender/3
+function Samen.Delivery.StoppedAddress.backfill/0
+function Samen.Delivery.StoppedAddress.opted_in/3
+function Samen.Delivery.StoppedAddress.stopped?/3
+function Samen.Delivery.StoppedAddress.unfinished/2
 function Samen.Delivery.Suppression.get/3
 function Samen.Delivery.Suppression.lift/3
 function Samen.Delivery.Suppression.list_for_org/2
@@ -3052,6 +3067,7 @@ function Samen.Delivery.Throttle.throttled?/1
 function Samen.Deploy.db_ssl_opts/1
 function Samen.Deploy.db_ssl_opts/2
 function Samen.DerivedLinkable.discover/1
+function Samen.DerivedLinkable.framework_tables/0
 function Samen.DerivedLinkable.registered?/1
 function Samen.DerivedLinkable.registered_names/0
 function Samen.DerivedLinkable.registry/0
@@ -5011,6 +5027,7 @@ module Samen.Delivery.RenderedEmail
 module Samen.Delivery.Rendering
 module Samen.Delivery.Senders
 module Samen.Delivery.Smtp
+module Samen.Delivery.StoppedAddress
 module Samen.Delivery.Suppression
 module Samen.Delivery.SuppressionCheck
 module Samen.Delivery.Throttle
@@ -5542,6 +5559,7 @@ table cth_thread
 table daa_approval
 table dil_login_failure
 table dlv_email_event
+table dlv_stopped_address
 table dlv_suppression
 table dsc_csat_survey_token
 table era_erasure_report
