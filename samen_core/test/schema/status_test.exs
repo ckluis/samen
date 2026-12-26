@@ -17,10 +17,18 @@ defmodule Samen.Schema.StatusTest do
   alias Samen.SchemaScratch, as: Scratch
 
   @v1 20_300_701_000_000
+  @newest 20_300_702_000_000
+  @need Samen.Schema.current_version()
 
   defmodule Delegate do
     use Ecto.Migration
     def up, do: Samen.Schema.up(__MODULE__, version: 1, otp_app: :samen_core, repo: Samen.SchemaScratch.Repo)
+    def down, do: :ok
+  end
+
+  defmodule Newest do
+    use Ecto.Migration
+    def up, do: Samen.Schema.up(__MODULE__, otp_app: :samen_core, repo: Samen.SchemaScratch.Repo)
     def down, do: :ok
   end
 
@@ -52,15 +60,15 @@ defmodule Samen.Schema.StatusTest do
   end
 
   defp repo, do: Scratch.Repo
-  defp migrate, do: Scratch.migrate(repo(), [{@v1, Delegate}])
+  defp migrate, do: Scratch.migrate(repo(), [{@newest, Newest}])
 
   test "a database that never had the delegate is not installed, and the message names the fix" do
-    assert {:error, {:not_installed, %{component: "samen", have: 0, need: 1}} = reason} = Status.check(repo())
+    assert {:error, {:not_installed, %{component: "samen", have: 0, need: @need}} = reason} = Status.check(repo())
 
     message = Status.describe(reason)
     assert message =~ "samen"
     assert message =~ "have 0"
-    assert message =~ "need 1"
+    assert message =~ "need #{@need}"
     assert message =~ "mix samen.schema.status"
     assert message =~ "mix ecto.migrate"
     assert message =~ "docs/upgrade/from-v0.1.0.md"
@@ -69,11 +77,11 @@ defmodule Samen.Schema.StatusTest do
 
   test "after the delegate ran the database is ok at the needed version" do
     migrate()
-    assert {:ok, %{component: "samen", have: 1, need: 1}} = Status.check(repo())
+    assert {:ok, %{component: "samen", have: @need, need: @need}} = Status.check(repo())
   end
 
   test "a database stamped lower than the release needs is behind, with both versions in the message" do
-    migrate()
+    Scratch.migrate(repo(), [{@v1, Delegate}])
     assert {:error, {:behind, %{have: 1, need: 2}} = reason} = Status.check(repo(), component: TwoSteps)
     assert Status.describe(reason) =~ "have 1"
     assert Status.describe(reason) =~ "need 2"
@@ -90,7 +98,7 @@ defmodule Samen.Schema.StatusTest do
       error = assert_raise Samen.Schema.NotReady, fn -> Status.boot_check!(repo()) end
       assert error.message =~ "samen"
       assert error.message =~ "have 0"
-      assert error.message =~ "need 1"
+      assert error.message =~ "need #{@need}"
       assert error.message =~ "mix ecto.migrate"
       assert error.message =~ "C11"
     end

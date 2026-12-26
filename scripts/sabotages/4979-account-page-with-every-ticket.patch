@@ -1,0 +1,19 @@
+# SABOTAGE: the page of an account lists the tickets of every account
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_book_test.exs
+# MUST_FAIL: the page of an account reads that account
+diff --git a/samen_web/lib/samen/web/operator/reads.ex b/samen_web/lib/samen/web/operator/reads.ex
+index 77caf9012..f9bcf270f 100644
+--- a/samen_web/lib/samen/web/operator/reads.ex
++++ b/samen_web/lib/samen/web/operator/reads.ex
+@@ -756,7 +756,7 @@ defmodule Samen.Web.Operator.Reads do
+       mount
+       |> Mount.resource(Ticket)
+       |> Ash.Query.ensure_selected([:subject, :status, :priority, :sla_breach_at, :breached, :custom])
+-      |> asked_by([ref])
++      |> then(&if(ref == nil, do: asked_by(&1, [ref]), else: &1))
+       |> Samen.Web.Reads.newest_window(@lookup_limit, scope: scope)
+ 
+     {desk_rows(mount, scope, tickets), more?}

@@ -5,15 +5,15 @@
 # TEST_FILES: test/upgrade_rehearsal_test.exs
 # MUST_FAIL: the site is down in the lines the guide says
 diff --git a/docs/upgrade/from-v0.1.0.md b/docs/upgrade/from-v0.1.0.md
-index f1c4b33b4..8919bf59e 100644
+index 8f1fc146b..b07a17266 100644
 --- a/docs/upgrade/from-v0.1.0.md
 +++ b/docs/upgrade/from-v0.1.0.md
-@@ -2528,7 +2528,7 @@ Why: a new app gets fixes of these parts with a release. If skipped: nothing cha
+@@ -2704,7 +2704,7 @@ Why: a new app gets fixes of these parts with a release. If skipped: nothing cha
     | 3 | stop the release before | A9 | down |
     | 4 | backup of the database | C | down |
     | 5 | the final copy of the key directory into its durable place, with owner and modes | A9 | down |
--   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53, D90, D91, D92 | down |
-+   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53, D90, D91, D92 | up |
+-   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53, D90, D91, D92, D98, D99 | down |
++   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53, D90, D91, D92, D98, D99 | up |
     | 7 | `kms_bind`: the dry run, then the line it prints | B24 | down |
     | 8 | the `UPDATE` of a field that moved to another vault; the subscriptions that move to your own book | D26, D80 | down |
     | 9 | start the new release; `/readyz` answers 200 | | up again |

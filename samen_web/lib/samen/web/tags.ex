@@ -155,39 +155,6 @@ defmodule Samen.Web.Tags do
     end
   end
 
-  @doc """
-  Batched tag-NAME lookup for EVERY subject of the SAME resource kind (no
-  pre-known id list needed) — for a bounded LIST view join, mirroring the
-  `agent_by_ticket`-style "read everything up to the lookup limit, bucket by
-  key" batching already used elsewhere in this framework (`Samen.Web.
-  Operator.Reads.agent_by_ticket/2`). Same fail-safe posture as
-  `names_by_subject/4`.
-  """
-  @spec names_by_subject_key(Samen.Web.Mount.t(), Samen.Scope.t(), String.t(), pos_integer()) ::
-          %{optional(String.t()) => [String.t()]}
-  def names_by_subject_key(mount, scope, subject_key, limit),
-    do: names_by_subject_key_result(mount, scope, subject_key, limit) |> Guard.value(%{})
-
-  @doc "Tagged sibling of `names_by_subject_key/4` (WP6); same contract as `names_by_subject_result/4`."
-  @spec names_by_subject_key_result(Samen.Web.Mount.t(), Samen.Scope.t(), String.t(), pos_integer()) ::
-          Guard.result(%{optional(String.t()) => [String.t()]})
-  def names_by_subject_key_result(mount, scope, subject_key, limit) do
-    case Catalog.resource_for(mount, "tags.tagging") do
-      {:ok, tagging_mod} ->
-        Guard.run(:tags_names_by_subject_key, scope, fn ->
-          tagging_mod
-          |> Ash.Query.filter(subject_key in ^Samen.ObjectKey.same(subject_key))
-          |> Ash.Query.limit(limit)
-          |> Ash.Query.load(:tag)
-          |> Ash.read!(scope: scope)
-          |> group_names()
-        end)
-
-      {:error, _} ->
-        {:ok, %{}}
-    end
-  end
-
   @doc "Tag names for ONE subject — `names_by_subject/4` for a single id."
   @spec names_for(Samen.Web.Mount.t(), Samen.Scope.t(), String.t(), String.t()) :: [String.t()]
   def names_for(mount, scope, subject_key, subject_id) do

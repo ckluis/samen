@@ -6,8 +6,8 @@ defmodule Samen.Web.Billing.DunningLive do
   each with its dunning state: past-due invoice count, amount overdue, oldest days overdue,
   and subscription status.
 
-  Read-ONLY. This is a lens over `Samen.Web.Billing.Dunning.rows/3` — a pure fold over the
-  BOUNDED `Reads.invoices/2` + `Reads.subscriptions/2` (A3 read-bounding). It exposes no
+  Read-ONLY. This is a lens over `Samen.Web.Billing.Dunning.overview_result/3`: the 200 accounts
+  that are behind the longest, and header numbers over all of them. It exposes no
   write affordance: dunning is a state you observe, not one you author here.
 
   ## MASKING (🔒 vault PII)
@@ -23,7 +23,7 @@ defmodule Samen.Web.Billing.DunningLive do
   the masking-watch-list surface's fourth-scope proof; see `dunning_masking_test.exs`.
 
   The header metrics (accounts in dunning, total overdue, oldest days) are non-PII bounded
-  counts / cent amounts, folded from the same rows.
+  counts / cent amounts over every account in dunning, also the ones past the list.
   """
   use Phoenix.LiveView
 
@@ -95,11 +95,11 @@ defmodule Samen.Web.Billing.DunningLive do
     # ONE clock reading threaded to both the rows and the header (they cannot desync).
     now = DateTime.utc_now()
 
-    {rows, load_error} =
-      case Dunning.rows_result(mount, scope, now) do
-        {:ok, rows} -> {rows, nil}
-        {:error, :unavailable} -> {[], Samen.Web.Reads.Guard.message()}
-        {:error, _denied} -> {[], nil}
+    {rows, metrics, load_error} =
+      case Dunning.overview_result(mount, scope, now) do
+        {:ok, %{rows: rows, metrics: metrics}} -> {rows, metrics, nil}
+        {:error, :unavailable} -> {[], empty_metrics(), Samen.Web.Reads.Guard.message()}
+        {:error, _denied} -> {[], empty_metrics(), nil}
       end
 
     socket
@@ -107,7 +107,7 @@ defmodule Samen.Web.Billing.DunningLive do
     |> assign(
       no_org: false,
       org_id: org_id,
-      metrics: Dunning.metrics_from_rows(rows),
+      metrics: metrics,
       rows: rows,
       load_error: load_error
     )
@@ -178,7 +178,7 @@ defmodule Samen.Web.Billing.DunningLive do
             <div id="dunning">
               <div class="gtitle">
                 <h3>Accounts behind on payment</h3>
-                <span class="n">{length(@rows)}</span>
+                <span class="n">{@metrics.accounts}</span>
                 <span class="lane">· billing_name via PiiResolution · {plane_note(@samen_mount)}</span>
               </div>
 
@@ -191,6 +191,10 @@ defmodule Samen.Web.Billing.DunningLive do
                 title="Nobody is behind on payment."
                 body="Accounts with past-due invoices or a past-due / unpaid subscription appear here."
               />
+
+              <p :if={@metrics.accounts > length(@rows)} class="list-cut" style="font-size:12px;color:var(--muted)">
+                The {length(@rows)} accounts that are behind the longest, of {@metrics.accounts}.
+              </p>
 
               <.data_table :if={@rows != []}>
                 <:head>

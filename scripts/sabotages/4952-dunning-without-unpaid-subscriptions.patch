@@ -1,0 +1,19 @@
+# SABOTAGE: a customer with an unpaid subscription and no invoice past due is not in Dunning
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_past_the_list_test.exs
+# MUST_FAIL: a customer with an unpaid subscription and no invoice past due is behind too
+diff --git a/samen_web/lib/samen/web/billing/dunning.ex b/samen_web/lib/samen/web/billing/dunning.ex
+index ada020aa0..b387906c4 100644
+--- a/samen_web/lib/samen/web/billing/dunning.ex
++++ b/samen_web/lib/samen/web/billing/dunning.ex
+@@ -104,7 +104,7 @@ defmodule Samen.Web.Billing.Dunning do
+       |> Ash.Query.filter(customer_id not in ^known)
+       |> Grouped.rows!([:customer_id], [count: :count], scope: scope, sort: [customer_id: :asc], limit: @shown - length(behind))
+ 
+-    behind ++ Enum.map(more, &%{customer_id: &1.customer_id, count: 0, cents: 0, oldest: nil})
++    if more == [], do: behind, else: behind
+   end
+ 
+   defp named(behind, mount, scope, now) do

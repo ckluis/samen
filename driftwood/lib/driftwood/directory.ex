@@ -19,15 +19,14 @@ defmodule Driftwood.Directory do
   @operator_org_id "0f000000-0000-4000-8000-0000000000aa"
 
   @doc """
-  The tenant directory: `[{tenant_org_id, name}, …]` over the operator org's account Orgs.
+  The tenant directory: `[{tenant_org_id, name}, …]` over the operator org's account Orgs, all of them or the ones `opts` asks for.
   Consumed by `Samen.Web.CurrentOrg.list_orgs/1` (the switcher + first-listable default + name).
   """
-  @spec orgs() :: [{String.t(), String.t()}]
-  def orgs do
+  @spec orgs(keyword()) :: [{String.t(), String.t()}]
+  def orgs(opts \\ []) do
     Samen.Scopes.Identity.Org
     |> Ash.Query.filter(org_id == ^@operator_org_id and id != ^@operator_org_id)
-    |> Ash.Query.ensure_selected([:name, :slug, :org_id])
-    |> Ash.Query.sort(name: :asc)
+    |> Samen.Identity.AccountRef.asked(opts)
     |> Ash.read!(authorize?: false)
     |> Samen.Identity.AccountRef.directory()
   end

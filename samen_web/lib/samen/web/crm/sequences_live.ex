@@ -104,6 +104,7 @@ defmodule Samen.Web.CRM.SequencesLive do
       sequences: [],
       workflows: %{},
       enrollments: [],
+      enrolled_in: %{},
       step_sends: %{},
       read_errors: []
     )
@@ -142,6 +143,7 @@ defmodule Samen.Web.CRM.SequencesLive do
       sequences: [],
       workflows: %{},
       enrollments: [],
+      enrolled_in: %{},
       step_sends: %{},
       read_errors: []
     )
@@ -154,8 +156,10 @@ defmodule Samen.Web.CRM.SequencesLive do
     # error state — never as "No sequences yet." / "No enrollments yet." (WP6).
     {sequences, e1} = section(Reads.sequences_result(mount, scope), [], :sequences)
     {enrollments, e2} = section(Reads.enrollments_result(mount, scope), [], :enrollments)
-    {workflows, e4} = section(Reads.workflows_result(scope, sequences), %{}, :workflows)
-    {step_sends, e3} = section(Reads.step_sends_by_enrollment_result(mount, scope), %{}, :step_sends)
+    # what the enrollments point at, by their ids: their sequence may be older than the ones listed
+    {enrolled_in, e5} = section(Reads.sequences_by_id_result(mount, scope, Enum.map(enrollments, & &1.sequence_id)), %{}, :sequences)
+    {workflows, e4} = section(Reads.workflows_result(scope, sequences ++ Map.values(enrolled_in)), %{}, :workflows)
+    {step_sends, e3} = section(Reads.step_sends_by_enrollment_result(mount, scope, Enum.map(enrollments, & &1.id)), %{}, :step_sends)
 
     socket
     |> ensure_return_to()
@@ -169,8 +173,9 @@ defmodule Samen.Web.CRM.SequencesLive do
       sequences: sequences,
       workflows: workflows,
       enrollments: enrollments,
+      enrolled_in: enrolled_in,
       step_sends: step_sends,
-      read_errors: e1 ++ e2 ++ e3 ++ e4
+      read_errors: Enum.uniq(e1 ++ e2 ++ e3 ++ e4 ++ e5)
     )
   end
 
@@ -471,10 +476,10 @@ defmodule Samen.Web.CRM.SequencesLive do
                     </:head>
                     <tr :for={e <- @enrollments} class="enrollment-row" id={"enrollment-#{e.id}"}>
                       <td class="enrollment-contact" style="font-size:12px;color:var(--muted)">{person_chip(e.person_id)}</td>
-                      <td style="font-size:12px;color:var(--muted)">{sequence_name(@sequences, @workflows, e.sequence_id)}</td>
+                      <td style="font-size:12px;color:var(--muted)">{sequence_name(@enrolled_in, @workflows, e.sequence_id)}</td>
                       <td style="font-size:12px;color:var(--muted)">{e.current_step}</td>
                       <td>
-                        <.pill variant={enrollment_status_variant(e.status)}>{enrollment_status_label(e, Enum.find(@sequences, &(&1.id == e.sequence_id)))}</.pill>
+                        <.pill variant={enrollment_status_variant(e.status)}>{enrollment_status_label(e, @enrolled_in[e.sequence_id])}</.pill>
                         <div :if={undecided?(e) and @can_write} class="enrollment-decision" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
                           <.button phx-click="answer" phx-value-id={e.id} phx-value-answer="go_on">Go on without it</.button>
                           <.button
@@ -658,7 +663,7 @@ defmodule Samen.Web.CRM.SequencesLive do
   end
 
   defp sequence_name(sequences, workflows, sequence_id) do
-    case Enum.find(sequences, &(&1.id == sequence_id)) do
+    case sequences[sequence_id] do
       nil -> "—"
       seq -> name(seq, workflows)
     end

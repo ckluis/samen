@@ -5,15 +5,15 @@
 # TEST_FILES: test/ai/cost_test.exs
 # MUST_FAIL: a call without a token count, and a simulated call
 diff --git a/samen_core/lib/samen/ai/cost.ex b/samen_core/lib/samen/ai/cost.ex
-index 6ec5241a..27586015 100644
+index bb38ed74f..289425d2f 100644
 --- a/samen_core/lib/samen/ai/cost.ex
 +++ b/samen_core/lib/samen/ai/cost.ex
-@@ -220,7 +220,7 @@ defmodule Samen.AI.Cost do
-     tokens = {group.input_tokens, group.cached_input_tokens, group.output_tokens}
+@@ -256,7 +256,7 @@ defmodule Samen.AI.Cost do
  
-     case price(table, group.provider, group.model, group.day, tokens) do
--      {:ok, cost} when counted > 0 -> Map.merge(group, %{cost: cost, simulated: 0, priced: counted, unpriced: 0})
-+      {:ok, cost} when counted >= 0 -> Map.merge(group, %{cost: cost, simulated: 0, priced: counted, unpriced: 0})
-       {:ok, _nothing_counted} -> Map.merge(group, %{cost: nil, simulated: 0, priced: 0, unpriced: 0})
-       :unpriced -> Map.merge(group, %{cost: nil, simulated: 0, priced: 0, unpriced: counted})
+     cond do
+       entry == nil -> Map.merge(group, %{cost: nil, simulated: 0, priced: 0, unpriced: counted})
+-      counted == 0 -> Map.merge(group, %{cost: nil, simulated: 0, priced: 0, unpriced: 0})
++      counted == 0 -> Map.merge(group, %{cost: 0, simulated: 0, priced: 0, unpriced: 0})
+       true -> Map.merge(group, %{cost: amount(entry, tokens(group)), simulated: 0, priced: counted, unpriced: 0})
      end
+   end

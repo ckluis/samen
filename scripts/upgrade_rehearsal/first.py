@@ -45,6 +45,8 @@ NOT_HERE = {
     "D86": "there is no release with a tag to take; samen_core/priv/gen_app_tag_probe.exs compiles an app from one",
     "D87": "comes with D86; the same probe builds from the lines of the Dockerfile",
     "D96": "a person's choice; the app switches nothing off",
+    "D94": "no code of the app's own passes one of the fields",
+    "D98": "in the migration of D99; the app writes to nobody and has no AI domain",
 }
 
 
@@ -360,12 +362,13 @@ config :samen_core, Samen.Scopes.Identity,
         """Documents, which the app never had. One migration does D90 to D93, as the guide allows."""
         suites.listed(self.a, "Samen.Scopes.Chat", "Samen.Scopes.Docs")
         call = "Samen.Schema.%s(__MODULE__, version: %d, otp_app: :ledgerly, repo: Ledgerly.Repo)"
-        self.a.migration("20261231120000", "more_suites", call % ("up", 8), call % ("down", 5))
+        # the app is at version 10 since D99
+        self.a.migration("20261231120000", "more_suites", call % ("up", 10), call % ("down", 10))
         said = self.mix("samen.schema.status")
         check("the dry run names each suite that moves, and what its tables are called", all("names of Samen.Scopes.%s: adopted from Ledgerly.%s" % (s, s) in said for s in ("Tags", "Crm", "Cms", "Chat")) and "RESULT: the migration would succeed" in said, said)
         for command in ("ecto.migrate", "ecto.rollback", "ecto.migrate"):
             self.mix(command)
-        check("the schema is at version 8", "installed at version 8" in self.mix("samen.schema.status"))
+        check("the schema is at version 10", "installed at version 10" in self.mix("samen.schema.status"))
         self.mix("samen.catalog.dump", "--output", "schema.dict.json")
 
     def D95(self):
@@ -377,6 +380,15 @@ config :samen_core, Samen.Scopes.Identity,
     def D97(self):
         """The app has no page, job or tool of its own about a suite; the check says so."""
         check("whatever the app serves of a suite asks for it", "OK" in self.mix("samen.verify.suite_gates"))
+
+    def D99(self):
+        """The dry run prints the statement of every index that is missing; the way back takes them out."""
+        self.books.D99()
+        indexes = lambda: self.mix("samen.schema.status").count("CREATE INDEX CONCURRENTLY")   # noqa: E731
+        check("the dry run names the indexes to build", indexes() == 5, indexes())
+        for command, left in (("ecto.migrate", 0), ("ecto.rollback", 5), ("ecto.migrate", 0)):
+            self.mix(command)
+            check("the indexes after " + command, indexes() == left, indexes())
 
     def D40(self):
         self.tasks("kms.after_restore", "kms.erasure_list")
@@ -423,7 +435,7 @@ config :samen_core, Samen.Scopes.Identity,
 ORDER = ("A2 A4 A6 A7 A8 A9 B1 B2 B3 B4 B7 B8 B9 B12 B27 B13 B16 B18 B19 B20 B21 B22 B23 B24 B25 C2 C4 C5 C6 C7 C9 C11 "
          "D1 D3 D5 D7 D8 D12 D18 D22 D23 D24 D26 D28 D30 D33 D34 D40 D64 D70 D80").split()
 # a release of its own, after the one with the steps above; D83 is read on the day, and D95 and D97 need none of the others
-ONE_SET = ["D81", "D82", "D83", "D95", "D97"]
+ONE_SET = ["D81", "D82", "D83", "D95", "D97", "D99"]
 # one more release of its own: the site stays up
 SUITES = ["D90", "D91", "D92", "D93"]
 LATER = ["D42", "D43"]

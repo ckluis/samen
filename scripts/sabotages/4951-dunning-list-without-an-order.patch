@@ -1,0 +1,19 @@
+# SABOTAGE: Dunning shows any 200 customers, not the ones that are behind the longest
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_past_the_list_test.exs
+# MUST_FAIL: the header counts every customer behind on payment, the list shows the longest behind and says so
+diff --git a/samen_web/lib/samen/web/billing/dunning.ex b/samen_web/lib/samen/web/billing/dunning.ex
+index ada020aa0..30f83a718 100644
+--- a/samen_web/lib/samen/web/billing/dunning.ex
++++ b/samen_web/lib/samen/web/billing/dunning.ex
+@@ -88,7 +88,7 @@ defmodule Samen.Web.Billing.Dunning do
+   defp longest_behind(mount, scope, now) do
+     mount
+     |> past_due(now)
+-    |> Grouped.rows!([:customer_id], @measures, scope: scope, sort: [oldest: :asc, cents: :desc, customer_id: :asc], limit: @shown)
++    |> Grouped.rows!([:customer_id], @measures, scope: scope, sort: [oldest: :desc, cents: :desc, customer_id: :asc], limit: @shown)
+   end
+ 
+   # A customer whose subscription is past due with no past-due invoice comes after the others. They are looked for only when

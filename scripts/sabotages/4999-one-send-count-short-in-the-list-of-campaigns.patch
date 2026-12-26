@@ -1,0 +1,19 @@
+# SABOTAGE: the list of campaigns counts the sends of its first campaign only
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/grouped_reads_cost_test.exs
+# MUST_FAIL: the list of campaigns counts the sends of all it shows in one statement
+diff --git a/samen_web/lib/samen/web/marketing/reads.ex b/samen_web/lib/samen/web/marketing/reads.ex
+index e7d8eeb51..59c41c55a 100644
+--- a/samen_web/lib/samen/web/marketing/reads.ex
++++ b/samen_web/lib/samen/web/marketing/reads.ex
+@@ -95,7 +95,7 @@ defmodule Samen.Web.Marketing.Reads do
+         |> Ash.Query.ensure_selected([:name, :description, :status, :scheduled_at, :sent_at, :custom])
+         |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:name, :description])
+ 
+-      ids = Enum.map(page.items, & &1.id)
++      ids = page.items |> Enum.take(1) |> Enum.map(& &1.id)
+       sends = mount |> Mount.resource(Send) |> Ash.Query.filter(campaign_id in ^ids) |> Grouped.rows!([:campaign_id], [sends: :count], scope: scope, limit: :all) |> Map.new(&{&1.campaign_id, &1.sends})
+       %{page | items: Enum.map(page.items, &Map.put(&1, :send_count, Map.get(sends, &1.id, 0)))}
+     end)

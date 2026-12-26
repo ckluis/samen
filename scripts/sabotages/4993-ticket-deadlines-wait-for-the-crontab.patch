@@ -1,0 +1,19 @@
+# SABOTAGE: a run that did a full batch of ticket deadlines says it was the last
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/ticket_deadlines_test.exs
+# MUST_FAIL: one run takes the tickets that are due the longest, and queues the next at once
+diff --git a/samen_core/lib/samen/scopes/support/sla_breach_worker.ex b/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
+index 357a39e14..601f4477c 100644
+--- a/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
++++ b/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
+@@ -189,7 +189,7 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
+           mark_breached(repo, table, id_col, breached_col, id_bin, org_id_bin, breach_at_str, breach_at_native)
+         end)
+ 
+-        {:ok, if(length(rows) == batch, do: rows |> List.last() |> hd())}
++        {:ok, if(length(rows) > batch, do: rows |> List.last() |> hd())}
+ 
+       {:error, reason} ->
+         Logger.error("[SlaBreachWorker] query failed on #{table}: #{inspect(reason)}")

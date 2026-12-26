@@ -1,0 +1,19 @@
+# SABOTAGE: the index of the leads has a condition that the page does not ask with
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/indexes_for_much_data_test.exs
+# MUST_FAIL: the leads are read in the order of their page, without the contacts beside them
+diff --git a/samen_web/lib/samen/web/crm/reads.ex b/samen_web/lib/samen/web/crm/reads.ex
+index 477b57e1f..b643509ca 100644
+--- a/samen_web/lib/samen/web/crm/reads.ex
++++ b/samen_web/lib/samen/web/crm/reads.ex
+@@ -624,7 +624,7 @@ defmodule Samen.Web.CRM.Reads do
+           :company_id,
+           :custom
+         ])
+-        |> Ash.Query.filter(expr(get_path(custom, ["lifecycle_stage"]) in ^stages))
++        |> Ash.Query.filter(expr(fragment("?->>'lifecycle_stage'", custom) in ^stages))
+         |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:display_name, :job_title])
+ 
+       %{page | items: resolve_pii(page.items, mount, Person, scope)}

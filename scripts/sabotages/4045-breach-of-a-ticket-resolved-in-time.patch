@@ -5,15 +5,15 @@
 # TEST_FILES: test/support_catalog_behaviour_test.exs
 # MUST_FAIL: Ticket: the breach worker flags a ticket that was not resolved in time, and writes the audit event, in an app without escalations
 diff --git a/samen_core/lib/samen/scopes/support/sla_breach_worker.ex b/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
-index a46e90199..dc3d8b585 100644
+index 357a39e14..e2e56b027 100644
 --- a/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
 +++ b/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
-@@ -162,8 +162,6 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
+@@ -173,8 +173,6 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
        AND #{breach_col} <= $1
        AND #{breached_col} = false
        AND #{abbrev}_archived_at IS NULL
 -      AND (#{abbrev}_status NOT IN ('resolved', 'closed')
 -           OR COALESCE(#{abbrev}_resolved_at, #{abbrev}_closed_at) > #{breach_col})
        #{whose}
-     """
- 
+       #{later}
+     ORDER BY #{table}.#{breach_col}, #{table}.#{id_col}

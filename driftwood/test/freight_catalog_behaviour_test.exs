@@ -154,6 +154,19 @@ defmodule Driftwood.FreightCatalogBehaviourTest do
     assert %{rows: [["unknown"]]} = Driftwood.Repo.query!("SELECT dag_lane FROM dag_load_volume_by_lane")
   end
 
+  test "a lane, a plan tier and a brokerage that add up to more than 21.4 million dollars are counted in full" do
+    org = mk_org()
+    for n <- 1..3, do: {:ok, _} = create(Samen.Scopes.Crm.Opportunity, org, %{name: "Load #{n}", value: Samen.Type.Money.from_cents(2_000_000_000, :USD)})
+    {:ok, company} = create(Samen.Scopes.Crm.Company, org, %{name: "Carrier"})
+    Driftwood.Repo.query!("UPDATE fcm_company SET fcm_custom = $2 WHERE fcm_id = $1", [Ecto.UUID.dump!(company.id), %{"plan_tier" => "large", "mrr_cents" => "3000000000"}])
+
+    {:ok, _} = Driftwood.Aggregate.Rebuild.run()
+    assert %{rows: [[6_000_000_000]]} = Driftwood.Repo.query!("SELECT dag_gross_cents FROM dag_load_volume_by_lane")
+    assert %{rows: [[3_000_000_000]]} = Driftwood.Repo.query!("SELECT dtq_mrr_cents FROM dtq_mrr_by_tier WHERE dtq_tier = 'large'")
+    {:ok, _} = Driftwood.BrokerRollup.run(org)
+    assert %{rows: [[6_000_000_000]]} = Driftwood.Repo.query!("SELECT dbs_gross_cents FROM dbs_broker_summary WHERE dbs_status <> '__settlements__'")
+  end
+
   test "the cross-tenant counts are scheduled with the framework's own jobs" do
     opts = [repo: Driftwood.Repo, plugins: [Oban.Plugins.Pruner]] |> Driftwood.Jobs.AggregateWorker.schedule() |> Samen.Jobs.install_defaults()
     assert [{_, cron}] = Enum.filter(opts[:plugins], &match?({Oban.Plugins.Cron, _}, &1))

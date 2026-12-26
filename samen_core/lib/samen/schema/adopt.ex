@@ -19,11 +19,12 @@ defmodule Samen.Schema.Adopt do
   @typedoc """
   A known historical shape of a group: `fingerprint` takes the differences from the snapshot and says whether they are
   EXACTLY this variant's (nothing more, nothing less), `converge` returns the SQL that brings the group to the snapshot.
+  A step that has compared by itself, and only reports the variant, gives no `fingerprint`.
   """
   @type variant :: %{
-          name: String.t(),
-          fingerprint: ([Diff.difference()] -> boolean()),
-          converge: (Ctx.t() -> [String.t()])
+          required(:name) => String.t(),
+          optional(:fingerprint) => ([Diff.difference()] -> boolean()),
+          required(:converge) => (Ctx.t() -> [String.t()])
         }
 
   @type plan ::

@@ -139,6 +139,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
       templates: [],
       segments: [],
       audience: [],
+      audience_size: 0,
       progress: nil,
       event_counts: %{},
       notice: Map.get(socket.assigns, :notice)
@@ -179,6 +180,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
       templates: [],
       segments: [],
       audience: [],
+      audience_size: 0,
       progress: nil,
       event_counts: %{},
       notice: nil
@@ -206,10 +208,10 @@ defmodule Samen.Web.Marketing.CampaignLive do
     templates_result = Reads.templates_result(mount, scope)
     segments = Guard.value(segments_result, [])
 
-    audience_result =
+    {audience_result, size_result} =
       case segments do
-        [first | _] -> Reads.segment_audience_result(mount, scope, first)
-        [] -> {:ok, []}
+        [first | _] -> {Reads.segment_audience_result(mount, scope, first), Reads.segment_size_result(mount, scope, first)}
+        [] -> {{:ok, []}, {:ok, 0}}
       end
 
     socket
@@ -223,6 +225,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
       templates: Guard.value(templates_result, []),
       segments: segments,
       audience: Guard.value(audience_result, []),
+      audience_size: Guard.value(size_result, 0),
       progress: nil,
       event_counts: %{},
       notice: Map.get(socket.assigns, :notice)
@@ -230,7 +233,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
     |> assign(
       section_errors:
         for(
-          {key, result} <- [templates: templates_result, segments: segments_result, audience: audience_result],
+          {key, result} <- [templates: templates_result, segments: segments_result, audience: if(Guard.unavailable?(size_result), do: size_result, else: audience_result)],
           Guard.unavailable?(result),
           do: key
         )
@@ -372,7 +375,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
             </div>
 
             <div class="wrap" id="audience-pane" style="margin-bottom:0;padding-top:8px">
-              <div class="gtitle"><h3>Recipients (first segment)</h3><span class="n">{length(@audience)}</span>
+              <div class="gtitle"><h3>Recipients (first segment)</h3><span class="n">{@audience_size}</span>
                 <span class="lane">· email via PiiResolution · {marketing_plane_note(@samen_mount)}</span>
               </div>
               <%= if :audience in @section_errors or :segments in @section_errors do %>
@@ -386,6 +389,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
                   body="Add subscribers to the campaign's segment and they appear here as recipients."
                 />
               <% else %>
+                <p :if={@audience_size > length(@audience)} class="list-cut" style="font-size:12px;color:var(--muted)">The {length(@audience)} newest of {@audience_size} are listed.</p>
                 <.data_table>
                   <:head>
                     <th style="width:50%">Email</th>

@@ -95,6 +95,11 @@ config :samen_core, Samen.Scopes.Support, adopted_from: %s.Operator, prefixes: %
         call = "Samen.Schema.%s(__MODULE__, version: %d, otp_app: :" + self.a.name + ", repo: " + m + ".Repo)"
         self.a.migration(STAMPS["suites"], "billing_and_support_suites", call % ("up", 5), call % ("down", 3))
 
+    def D99(self):
+        """The indexes of the suites the app lists since D81; it does not start without them."""
+        call = "Samen.Schema.%s(__MODULE__, version: %d, otp_app: :" + self.a.name + ", repo: " + self.a.module + ".Repo)"
+        self.a.migration("20261230110000", "indexes_for_much_data", call % ("up", 10), call % ("down", 9))
+
 
 class Day:
     """The day. `one` is the release with step D80, which runs when it starts, and `two` the one with step D81."""
@@ -203,8 +208,9 @@ class Day:
         check("the operator's ten billing tables are gone", not left, left)
         for t in ("%s_%s" % (p, role) for role, p in self.sets[0].items()):
             check(t + ": the rows of both sets, and no other", after[t] == want[t], (want[t], after[t]))
-        # the catalog has a row for each table and each column, and ten tables went
-        check("the catalog lost the ten tables, and no other", after["tam_table"] == want.pop("tam_table") - 10 and after["fld_field"] < want.pop("fld_field"), after["tam_table"])
+        # the catalog has a row for each table and each column: ten tables went, and the migration of D99 makes the list of stopped addresses (D98)
+        check("the list of stopped addresses is there, and it is empty", "dlv_stopped_address" not in before and after.get("dlv_stopped_address") == 0, after.get("dlv_stopped_address"))
+        check("the catalog lost the ten tables and gained that one", after["tam_table"] == want.pop("tam_table") - 10 + 1 and after["fld_field"] < want.pop("fld_field"), after["tam_table"])
         check("no other table lost a row", not lost(want, after), lost(want, after))
 
     def keys(self):
@@ -241,7 +247,7 @@ class Day:
     def back(self, seen, before):
         self.two.rpc('Ash.Seed.seed!(Samen.Scopes.Billing.Plan, %%{org_id: "%s", name: "written after the merge"}); :ok' % OP)
         self.down("back: the new release stops", self.two.stop)
-        self.down("back: the way back of the migration", lambda: self.two.eval("Ecto.Migrator.with_repo(%s.Repo, &Ecto.Migrator.run(&1, :down, step: 1))" % self.two.module))
+        self.down("back: the way back of the migration", lambda: self.two.eval("Ecto.Migrator.with_repo(%s.Repo, &Ecto.Migrator.run(&1, :down, step: 2))" % self.two.module))
         self.down("back: the release before starts", self.one.start)
         self.same(seen, self.one)
         after = self.c.counts(self.db)

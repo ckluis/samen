@@ -1,0 +1,71 @@
+{
+  "tables": {
+    "dlv_stopped_address": {
+      "columns": {
+        "dlv_fingerprint": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": null,
+          "type": "text"
+        },
+        "dlv_id": {
+          "default": "gen_random_uuid()",
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        },
+        "dlv_inserted_at": {
+          "default": "now()",
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp with time zone"
+        },
+        "dlv_org_id": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        },
+        "dlv_person_id": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        }
+      },
+      "constraints": {
+        "dlv_stopped_address_pkey": {
+          "definition": "PRIMARY KEY (dlv_id)",
+          "type": "p"
+        }
+      },
+      "grants": [
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
+      ],
+      "indexes": {
+        "dlv_stopped_address_missing_index": "CREATE UNIQUE INDEX dlv_stopped_address_missing_index ON dlv_stopped_address USING btree (dlv_org_id, dlv_person_id) WHERE (dlv_fingerprint IS NULL)",
+        "dlv_stopped_address_org_fingerprint_person_index": "CREATE UNIQUE INDEX dlv_stopped_address_org_fingerprint_person_index ON dlv_stopped_address USING btree (dlv_org_id, dlv_fingerprint, dlv_person_id)",
+        "dlv_stopped_address_person_index": "CREATE INDEX dlv_stopped_address_person_index ON dlv_stopped_address USING btree (dlv_person_id)",
+        "dlv_stopped_address_pkey": "CREATE UNIQUE INDEX dlv_stopped_address_pkey ON dlv_stopped_address USING btree (dlv_id)"
+      },
+      "persistence": "permanent",
+      "rls": {
+        "enabled": false,
+        "forced": false,
+        "policies": {}
+      },
+      "triggers": {}
+    }
+  }
+}

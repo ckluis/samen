@@ -61,6 +61,14 @@ defmodule Samen.Webhook.EventDlqSortTest do
     assert first.id == r3.id
   end
 
+  test "a limited list has the newest of every state, and the count of the dead covers those it leaves out" do
+    dead = for n <- 1..4, do: insert("dead", "l-#{n}")
+    live = for n <- 1..4, do: insert("received", "m-#{n}")
+    assert TestRepo |> Event.list_for_operator(limit: 2) |> Enum.map(& &1.id) == dead |> Enum.reverse() |> Enum.take(2) |> Enum.map(& &1.id)
+    assert TestRepo |> Event.list_for_operator(limit: 6) |> Enum.map(& &1.id) == Enum.map(Enum.reverse(dead) ++ (live |> Enum.reverse() |> Enum.take(2)), & &1.id)
+    assert Event.count_dead(TestRepo) == 4
+  end
+
   test "MULTIPLE dead rows: all dead rows precede all non-dead, tiebroken by recency" do
     dead_old = insert("dead", "d-old")
     _live = insert("received", "live")

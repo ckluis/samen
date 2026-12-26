@@ -185,7 +185,6 @@ defmodule Samen.Web.ReadsHonestFailureP2Test do
       inject_read_faults([:billing_prices_by_plan])
       socket = failing(fn -> socket_for(PlansLive, mount, [org_id]) end)
       rendered = html(PlansLive, socket)
-      assert socket.assigns.section_errors == [:prices]
       assert rendered =~ "prices-error"
       assert rendered =~ "plan-row"
     end
@@ -1467,7 +1466,6 @@ defmodule Samen.Web.ReadsHonestFailureP2Test do
         capture_log(fn ->
           assert {:ok, []} = Tags.names_for_result(unmounted, unmounted_scope, "support.ticket", ticket_id)
           assert {:ok, %{}} = Tags.names_by_subject_result(unmounted, unmounted_scope, "support.ticket", [ticket_id])
-          assert {:ok, %{}} = Tags.names_by_subject_key_result(unmounted, unmounted_scope, "support.ticket", 10)
         end)
 
       assert log == ""

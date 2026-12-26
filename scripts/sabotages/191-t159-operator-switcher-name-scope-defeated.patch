@@ -12,14 +12,15 @@
 # TEST_FILES: test/samen/web/operator_switcher_scope_mask_test.exs
 # MUST_FAIL: RED: a :none-scope operator sees NEITHER name NOR the tenant_org_id handle
 diff --git a/samen_web/lib/samen/web/current_org.ex b/samen_web/lib/samen/web/current_org.ex
+index 5a25cffac..7aa19bf2e 100644
 --- a/samen_web/lib/samen/web/current_org.ex
 +++ b/samen_web/lib/samen/web/current_org.ex
-@@ -517,7 +517,7 @@
-           switcher_operator_id(mount)
-         )
-
+@@ -871,7 +871,7 @@ defmodule Samen.Web.CurrentOrg do
+       # the ones in scope are asked for by id, so that the first so many are counted among them
+       asked = if match?({:accounts, _}, scope), do: [ids: scope |> elem(1) |> MapSet.to_list()] ++ first, else: first
+       orgs = mount |> directory(asked) |> Guard.value([])
 -      Enum.filter(orgs, fn {org_id, _name} -> Samen.Fleet.Resolution.in_scope?(scope, org_id) end)
 +      Enum.filter(orgs, fn {org_id, _name} -> Samen.Fleet.Resolution.in_scope?(scope, org_id) or is_binary(org_id) end)
      else
-       orgs
+       mount |> directory(first) |> Guard.value([])
      end

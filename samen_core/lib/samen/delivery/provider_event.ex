@@ -7,10 +7,13 @@ defmodule Samen.Delivery.ProviderEvent do
   removed by `redact_payload/1` before an envelope carrying this struct's
   `payload` is ever persisted (§5.4). `kind` is the bounded, samen-owned enum —
   unknown vendor events map to `:unhandled` (stored replay-safe, not dispatched).
+
+  `bounce` says of a `:bounce` whether the address does not exist (`:hard`) or did not take the email this time (`:soft`), when the
+  provider says it. Only a hard one stops the address (`Samen.Delivery.StoppedAddress`).
   """
 
   @enforce_keys [:provider, :event_id, :kind, :occurred_at, :payload]
-  defstruct [:provider, :event_id, :kind, :provider_message_id, :occurred_at, :payload]
+  defstruct [:provider, :event_id, :kind, :provider_message_id, :occurred_at, :payload, :bounce]
 
   @type kind :: :delivered | :bounce | :complaint | :open | :click | :unhandled
 
@@ -20,6 +23,7 @@ defmodule Samen.Delivery.ProviderEvent do
           kind: kind(),
           provider_message_id: String.t() | nil,
           occurred_at: DateTime.t(),
-          payload: map()
+          payload: map(),
+          bounce: :hard | :soft | nil
         }
 end

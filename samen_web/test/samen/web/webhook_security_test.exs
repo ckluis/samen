@@ -113,6 +113,19 @@ defmodule Samen.Web.WebhookSecurityTest do
     end
   end
 
+  # A mail provider whose redaction drops all it is sent.
+  defmodule MailProvider do
+    @moduledoc false
+    def configured?(_config), do: true
+
+    def verify_and_parse_event(raw, _headers, _config) do
+      %{"id" => id} = Jason.decode!(raw)
+      {kind, message, bounce} = %{"hard" => {:bounce, "m-1", :hard}, "soft" => {:bounce, "m-2", :soft}, "open" => {:open, nil, nil}}[id]
+      event = %Samen.Delivery.ProviderEvent{provider: :test, event_id: id, kind: kind, provider_message_id: message, bounce: bounce, occurred_at: DateTime.utc_now(), payload: %{"type" => id}}
+      {:ok, event}
+    end
+  end
+
   # A dispatch that always crashes — drives an envelope to the DLQ.
   defmodule CrashingDispatch do
     @moduledoc false
@@ -269,6 +282,22 @@ defmodule Samen.Web.WebhookSecurityTest do
       assert [%{payload: payload}] = Repo.all(Event)
       assert payload == %{"id" => "cs_abc", "amount_total" => 4900}
     end
+  end
+
+  # ===========================================================================
+  # What a mail event says besides its kind
+  # ===========================================================================
+
+  test "a mail event keeps the provider's id of the email and whether a bounce is permanent, beside the redacted payload" do
+    Application.put_env(:samen_web, Samen.Web.Webhook, repo: Repo, providers: %{"mail" => {MailProvider, %{}}}, max_body_bytes: 4096)
+
+    for id <- ~w(hard soft open), do: assert(post_webhook("mail", Jason.encode!(%{id: id, to: @pii_email}), []).status == 200)
+
+    assert Map.new(Repo.all(Event), &{&1.event_id, {&1.domain, &1.payload}}) == %{
+             "hard" => {"delivery", %{"type" => "hard", "provider_message_id" => "m-1", "bounce" => "hard"}},
+             "soft" => {"delivery", %{"type" => "soft", "provider_message_id" => "m-2", "bounce" => "soft"}},
+             "open" => {"delivery", %{"type" => "open"}}
+           }
   end
 
   # ===========================================================================

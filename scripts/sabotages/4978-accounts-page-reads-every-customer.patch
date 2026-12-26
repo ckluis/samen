@@ -1,0 +1,19 @@
+# SABOTAGE: a page of the accounts reads the customers of every account
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_book_test.exs
+# MUST_FAIL: a page of the accounts reads no more in a book of 63 than in one of 3
+diff --git a/samen_web/lib/samen/web/operator/reads.ex b/samen_web/lib/samen/web/operator/reads.ex
+index 77caf9012..a169c1205 100644
+--- a/samen_web/lib/samen/web/operator/reads.ex
++++ b/samen_web/lib/samen/web/operator/reads.ex
+@@ -873,7 +873,7 @@ defmodule Samen.Web.Operator.Reads do
+ 
+     customer
+     |> Ash.Query.ensure_selected([:billing_name, :billing_email, :status, :currency, :inserted_at, Platform.link_field(customer)])
+-    |> Platform.of_tenants(refs)
++    |> then(&if(refs == [], do: Platform.of_tenants(&1, refs), else: &1))
+     |> Samen.Web.Reads.all!(scope: scope)
+     |> oldest_first()
+     |> resolve_pii(mount, Customer, scope)

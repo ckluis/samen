@@ -1,0 +1,19 @@
+# SABOTAGE: the number of recipients is the length of the list
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_past_the_list_test.exs
+# MUST_FAIL: the recipients of a campaign are all counted, and the list says that it is cut
+diff --git a/samen_web/lib/samen/web/marketing/campaign_live.ex b/samen_web/lib/samen/web/marketing/campaign_live.ex
+index 864913f9d..5dc1a7d6a 100644
+--- a/samen_web/lib/samen/web/marketing/campaign_live.ex
++++ b/samen_web/lib/samen/web/marketing/campaign_live.ex
+@@ -225,7 +225,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
+       templates: Guard.value(templates_result, []),
+       segments: segments,
+       audience: Guard.value(audience_result, []),
+-      audience_size: Guard.value(size_result, 0),
++      audience_size: min(Guard.value(size_result, 0), 200),
+       progress: nil,
+       event_counts: %{},
+       notice: Map.get(socket.assigns, :notice)

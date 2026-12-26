@@ -75,7 +75,7 @@ defmodule Samen.Web.OperatorBillingRenderTest do
   # org, NO subject. Mirrors the reconciliation rule (§4b.1) — the blind view is the exact view
   # with small cohorts suppressed; here nothing is below the floor, so it equals the exact total.
   defp aggregate_mrr(mount, scope) do
-    Reads.platform_billing(mount, scope).subscriptions
+    Reads.billing_subscriptions_page(mount, scope, %Samen.Web.ListState{}).items
     |> Enum.filter(&(&1.status == :active))
     |> Enum.reduce(0, fn s, acc -> acc + s.__mrr_cents__ end)
   end

@@ -50,6 +50,7 @@ defmodule Samen.Web.CRM.SequencesReads do
 
   alias Samen.Suite.Names
   alias Samen.Web.Mount
+  alias Samen.Web.Reads
   alias Samen.Web.Reads.Guard
 
   require Ash.Query
@@ -111,6 +112,16 @@ defmodule Samen.Web.CRM.SequencesReads do
     end)
   end
 
+  @doc "The sequences with these ids, by id, also the ones that `sequences_result/2` does not list. Same contract."
+  def sequences_by_id_result(mount, scope, ids) do
+    Guard.run(:crm_sequences, scope, fn ->
+      case sequence_resource(mount) do
+        nil -> %{}
+        resource -> resource |> Ash.Query.ensure_selected([:name, :status, :steps, :workflow_id]) |> Reads.by_ids!(ids, scope: scope)
+      end
+    end)
+  end
+
   @doc """
   The workflows that `sequences` became, or that an admin opened to the members, by id. A workflow this person cannot read is not there. The
   rows say what the page shows of a sequence with a workflow: its name, whether it is active, and its steps.
@@ -126,11 +137,8 @@ defmodule Samen.Web.CRM.SequencesReads do
       workflow ->
         Guard.run(:crm_sequence_workflows, scope, fn ->
           workflow
-          |> Ash.Query.filter(id in ^ids)
           |> Ash.Query.ensure_selected([:name, :status, :steps, :actions, :resource_key, :disabled_by_operator_at])
-          |> Ash.Query.limit(@limit)
-          |> Ash.read!(scope: scope)
-          |> Map.new(&{&1.id, &1})
+          |> Reads.by_ids!(ids, scope: scope)
         end)
     end
   end
@@ -170,30 +178,28 @@ defmodule Samen.Web.CRM.SequencesReads do
   end
 
   @doc """
-  A `%{enrollment_id => [step_send]}` map for this org's step sends (org-scoped, bounded).
+  A `%{enrollment_id => [step_send]}` map with every step send of these enrollments (org-scoped), first step first.
   `%{}` when the scope is not mounted. Each `StepSend` carries the HONEST outcome status
   (`:queued | :handed_to_provider | :delivered | :blocked | :suppressed | :failed | :skipped`) the surface
   renders verbatim — never re-derived into a fabricated "sent".
   """
-  def step_sends_by_enrollment(mount, scope), do: step_sends_by_enrollment_result(mount, scope) |> Guard.value(%{})
+  def step_sends_by_enrollment(mount, scope, enrollment_ids), do: step_sends_by_enrollment_result(mount, scope, enrollment_ids) |> Guard.value(%{})
 
   @doc """
-  Tagged sibling of `step_sends_by_enrollment/2` (WP6): `{:ok, value}`, or `{:error, :unavailable}` when the read FAILED (an outage is not an empty result), or `{:error, :forbidden}` for a denial.
+  Tagged sibling of `step_sends_by_enrollment/3` (WP6): `{:ok, value}`, or `{:error, :unavailable}` when the read FAILED (an outage is not an empty result), or `{:error, :forbidden}` for a denial.
   """
-  def step_sends_by_enrollment_result(mount, scope) do
+  def step_sends_by_enrollment_result(mount, scope, enrollment_ids) do
     Guard.run(:crm_step_sends, scope, fn ->
       case step_send_resource(mount) do
         nil ->
           %{}
 
         resource ->
-          # an email of a workflow has no enrollment; the page of its run shows it
           resource
-          |> Ash.Query.filter(not is_nil(enrollment_id))
+          |> Ash.Query.filter(enrollment_id in ^enrollment_ids)
           |> Ash.Query.ensure_selected([:step_index, :status, :reason, :sent_at, :enrollment_id, :queued_at])
-          |> Ash.Query.sort(step_index: :asc)
-          |> Ash.Query.limit(@limit)
-          |> Ash.read!(scope: scope)
+          |> Reads.all!(scope: scope)
+          |> Enum.sort_by(& &1.step_index)
           |> Enum.group_by(& &1.enrollment_id)
       end
     end)

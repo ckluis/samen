@@ -1,0 +1,19 @@
+# SABOTAGE: the next run of the ticket deadlines does not go on after the one before
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/ticket_deadlines_test.exs
+# MUST_FAIL: tickets that cannot be marked do not keep the later ones waiting, and the crontab begins with them again
+diff --git a/samen_core/lib/samen/scopes/support/sla_breach_worker.ex b/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
+index 357a39e14..c32bbdfce 100644
+--- a/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
++++ b/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
+@@ -200,6 +200,8 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
+   # the tickets after the one the run before ended with; one that is gone since ends the scan, and the crontab begins again
+   defp later(nil, _table, _breach_col, _id_col, params), do: {"", params}
+ 
++  defp later(last, _table, _breach_col, _id_col, params) when is_binary(last), do: {"", params}
++
+   defp later(last, table, breach_col, id_col, params) do
+     n = length(params) + 2
+     {"AND (#{breach_col}, #{id_col}) > (SELECT #{breach_col}, #{id_col} FROM #{table} WHERE #{id_col} = $#{n}::uuid)", params ++ [Ecto.UUID.dump!(last)]}

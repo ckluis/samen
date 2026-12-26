@@ -21,8 +21,9 @@ defmodule Samen.KmsDatabaseBackedCommitTest do
 
   setup do
     start_supervised!({FakeWrapper, ["k1"]})
-    before = for key <- [:vault_repo, :kms_wrapper], do: {key, Application.fetch_env(:samen_core, key)}
+    before = for key <- [:vault_repo, :marketing_repo, :kms_wrapper], do: {key, Application.fetch_env(:samen_core, key)}
     Application.put_env(:samen_core, :vault_repo, repo())
+    Application.put_env(:samen_core, :marketing_repo, repo())
     Application.put_env(:samen_core, :kms_wrapper, FakeWrapper)
 
     on_exit(fn ->

@@ -292,6 +292,11 @@ defmodule Samen.Web.Operator.AgentHealthLive do
         </ul>
       </div>
 
+      <p :if={@cost.total.cache_write_unknown > 0} id="ai-cost-cache-unknown" style="color:var(--muted);font-size:13px;margin:0 0 8px">
+        {calls(@cost.total.cache_write_unknown)} did not record how many tokens were written to the prompt cache. All their input is priced at the input rate, so the
+        provider may have billed a different amount for it.
+      </p>
+
       <.data_table :if={@cost.total.calls > 0}>
         <:head>
           <th>Agent</th>

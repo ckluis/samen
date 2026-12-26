@@ -96,6 +96,24 @@ defmodule PawChart.ClinicSurfaceTest do
     assert a_pet.id in a_pet_ids
   end
 
+  test "the pets of an owner are all there, also when the roster of the clinic is full of newer ones" do
+    owner = create_owner!(@org_a, "Olga")
+    own = create_pet!(@org_a, "Rex-Olga", owner.id)
+    create_pet!(@org_a, "Crowd")
+
+    PawChart.Repo.query!("""
+    INSERT INTO pet_pet
+    SELECT (jsonb_populate_record(t, jsonb_build_object('pet_id', gen_random_uuid(), 'pet_inserted_at', t.pet_inserted_at + interval '1 day'))).*
+    FROM pet_pet t, generate_series(1, 200) WHERE pet_name = 'Crowd'
+    """)
+
+    scope = clinic_scope(@org_a)
+    refute own.id in Enum.map(Reads.pet_roster(scope), & &1.id)
+    assert [%{name: "Rex-Olga"}] = Reads.pets_for_owner(scope, owner.id)
+    assert Reads.pets_for_owner(clinic_scope(@org_b), owner.id) == []
+    assert Reads.pets_for_owner(scope, "no-such-id") == []
+  end
+
   test "CROSS-ORG: get_owner refuses a foreign-org patient id (:error) but returns the org's own ({:ok})" do
     a_owner = create_owner!(@org_a, "Ada")
     b_owner = create_owner!(@org_b, "Bianca")

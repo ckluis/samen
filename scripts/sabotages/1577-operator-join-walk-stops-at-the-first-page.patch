@@ -7,10 +7,19 @@
 # MUST_FAIL: platform billing lists and sums every subscription past the first page
 # MUST_FAIL: the desk lists every ticket past the first page
 diff --git a/samen_web/lib/samen/web/operator/reads.ex b/samen_web/lib/samen/web/operator/reads.ex
-index 9280ff12..734b15b3 100644
+index 77caf9012..4037eea34 100644
 --- a/samen_web/lib/samen/web/operator/reads.ex
 +++ b/samen_web/lib/samen/web/operator/reads.ex
-@@ -996,7 +996,7 @@ defmodule Samen.Web.Operator.Reads do
+@@ -256,7 +256,7 @@ defmodule Samen.Web.Operator.Reads do
+       %{
+         mrr_cents: Billing.mrr_cents(mount, scope, active),
+         active_subs: Ash.count!(active, scope: scope),
+-        subscriptions: mount |> Mount.resource(Subscription) |> Ash.count!(scope: scope),
++        subscriptions: mount |> Mount.resource(Subscription) |> Ash.Query.limit(walk_page()) |> Ash.count!(scope: scope),
+         invoices: mount |> Mount.resource(Invoice) |> Ash.count!(scope: scope),
+         past_due: past_due.count,
+         past_due_cents: past_due.cents
+@@ -1016,7 +1016,7 @@ defmodule Samen.Web.Operator.Reads do
  
          case page do
            [] -> nil

@@ -11,6 +11,72 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: an address that unsubscribed gets no more emails, whichever record holds it
+
+- Somebody who unsubscribes stops the address in that organization: no campaign, sequence or workflow writes to it, also when a second subscriber or a contact has it. So do a complaint and a bounce
+  the mail provider calls permanent; any other bounce stops the one record. The list (`dlv_stopped_address`, `Samen.Delivery.StoppedAddress`) holds a keyed fingerprint and never the address.
+- When the address cannot be read at that moment, the person is unsubscribed all the same. The operator's page Deliverability counts who is not finished, a job tries again, and its failures show
+  among those of the other jobs.
+- An address is written to again after `Samen.Delivery.StoppedAddress.opted_in/3`, which an app calls after a new, confirmed permission, after an operator lifts the suppression of the person, and after the person
+  is erased. An import, an edit or a new record does not lift it.
+- An app with Marketing or Outreach needs version 9 of the `samen` schema and runs `Samen.Delivery.StoppedAddress.backfill/0` once (upgrade step D98).
+- `Samen.Delivery.ProviderEvent` has `bounce`, `:hard` or `:soft`, which the adapters for Postmark, Resend and Amazon SES set. A stored event of a mail provider keeps the provider's id of the email for
+  every adapter, so an event is matched to its email whatever the adapter's redaction removes.
+
+### Added: tokens written to the prompt cache are priced at their own rate
+
+- A recorded model call says how many of its input tokens were written to the provider's prompt cache (`cache_write_input_tokens`), when the provider reports it; the adapter for Anthropic does. A price
+  entry may have a rate for them (`cache_write:`), and an entry without one prices them as input. The most an eval may cost takes the dearer of the two rates.
+- A call from before the column stays empty and is priced as input. The operator's page of what the AI calls cost says how many such calls it has when the price has the rate.
+- An app with `Samen.AI.Domain` needs version 9 of the `samen` schema (upgrade step D98).
+
+### Added: indexes for an app with much data
+
+- Thirteen indexes that the pages, the scans and the jobs of the framework read by, on the tables of Crm, Billing, Support, Marketing, Analytics and Automation: the contacts
+  and deals of a company, a stage of the pipeline, the leads, what is past due, the conversations of a ticket and their newest messages, what happened to an email, when an
+  organisation was last active, and the runs that may be lost. They are version 10 of the framework's schema (`Samen.Schema.V10`).
+- The migration builds them on tables of up to a million rows (`config :samen_core, :schema_index_row_limit`). For a larger table it changes nothing and prints the
+  `CREATE INDEX CONCURRENTLY` to run first, while the app runs; `mix samen.schema.status` prints the same for every index that is missing.
+- **Upgrade:** step D99 of `docs/upgrade/from-v0.1.0.md`. An app that lists one of these suites does not start before its migration ran. The step says what each index costs.
+
+### Changed: the operator's pages read a page and count in the database
+
+- The numbers above the accounts come from one SQL statement that groups the book by what the health score depends on. They are those of the accounts one by one, and as
+  exact and as fresh as before.
+- A page of the accounts reads the customers, subscriptions, invoices, tickets and contacts of the accounts on it. The page of an account reads that account, shows its newest
+  200 tickets, invoices and movements, and says when there are older ones. The desk reads the people and the answers of its own tickets.
+- Platform billing shows its subscriptions and its invoices as two lists with pages, the newest first, 50 at a time. Its header covers the whole book.
+- **Upgrade:** for code of your own that calls these reads. `Samen.Web.Operator.Reads.platform_billing/2` returns numbers; the lists are `billing_subscriptions_page/3` and
+  `billing_invoices_page/3`. `account_detail/4` has `more:`.
+
+### Changed: a page and a job do the same work when an organisation is large
+
+- Boards, calendars, charts and the list of campaigns count all their groups in one SQL statement, and an empty column or day costs no read. `Samen.Web.Reads.Grouped`
+  adds up money of one currency as a `%Money{}` with `{:money, field}`.
+- The workspace switcher lists the first 50 workspaces by name, and says where to find another when there are more. A page reads the names it shows: the function an app names
+  as `org_directory:` is called with one more argument, a list of options (`limit:` or `ids:`), when it takes one. `Samen.Identity.AccountRef.asked/2` puts them into a query.
+- The scan of the ticket deadlines (`Samen.Scopes.Support.SlaBreachWorker`) takes the 500 tickets that are due the longest and queues the next 500 at once
+  (`config :samen_core, :support_sla_batch`).
+- The operator's list of webhook envelopes reads the newest of each state by the index, and its header counts all that are dead (`Samen.Webhook.Event.count_dead/1`).
+- Driftwood keeps the totals in cents of its summaries as `BIGINT`.
+- `scripts/scale_report.sh` fills a scratch database with one large organisation, 200 small ones and 2,000 accounts, opens every page and runs every scan and job once, and
+  prints for each the time, the statements and the rows read.
+- **Upgrade:** point 4 of step D99, for a function named as `org_directory:`.
+
+### Fixed: a page answers about all rows, not about the first ones it read
+
+- Dunning, the health of a customer, the plans, the campaigns, the sequences and the operator's revenue count and add up in SQL, over every row the reader may see
+  (`Samen.Web.Reads.Grouped`: one `GROUP BY` statement with the policies of the reader). Dunning lists the 200 customers who are longest behind and says when there
+  are more; its header covers all.
+- The names beside a row, such as the customer of an invoice, the plan of a subscription, the agent of a message or the owner of a deal, are read for the rows on the
+  page (`Samen.Web.Reads.by_ids!/3`).
+- A search or a filter on the load board of Driftwood and on the pets of an owner in PawChart is part of the query.
+- "Answered by" on the list of tickets is the first agent who answered.
+- A form that offers customers, subscriptions, companies or granted entitlements says when there are more than it lists.
+- **Upgrade:** for code of your own that calls the reads of the pages. `Samen.Web.Billing.Reads.prices_by_plan/3`, `Samen.Web.Support.Reads.agents_by_id/3` and
+  `Samen.Web.CRM.SequencesReads.step_sends_by_enrollment/3` take the ids they are asked about. `Samen.Web.Tags.names_by_subject/4` replaces
+  `names_by_subject_key/4`, and `Samen.Web.Billing.Dunning.metrics_from_rows` is gone.
+
 ### Changed: what a form did is said by the form
 
 - After a plain form post, the pages of records, reveal approvals, members, privacy and the password say what happened when the address carries the code together
@@ -23,7 +89,7 @@ All notable changes to Samen are recorded here. The format follows
 - A mailbox that the provider cannot reach has the status `error` and the reason in `last_error`, and the Mailbox page says it. The next sync that reaches it sets
   `connected` again. The caller of `Samen.Mailbox.sync/2` gets the error as before.
 - `online_at` of a chat participant, `custom` of an email of a sequence and `idempotency_key` of a campaign email are filled by nothing. They are no longer public
-  fields: no action takes them, no page or form shows them, and the catalogue a model reads leaves them out. The columns stay.
+  fields: no action takes them, no page or form shows them, and the catalogue a model reads leaves them out. The columns stay. Upgrade step D94 is for an app that passes one.
 - `field(:name, unused: true)` in the `meaning` section says the same of a field of an app. It is refused for a public field.
 
 ### Changed: what a service level and a segment show is measured

@@ -31,6 +31,7 @@ defmodule Samen.Web.CRM.Reads do
   alias Samen.Web.Mount
   alias Samen.Web.ObjectRef
   alias Samen.Web.OperatorFields
+  alias Samen.Web.Reads
   alias Samen.Web.Reads.Guard
 
   # A3 read-bounding (WS-A design §1.1 "read! elimination"): every non-page read on the
@@ -160,8 +161,32 @@ defmodule Samen.Web.CRM.Reads do
         ])
         |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:display_name, :job_title])
 
-      %{page | items: resolve_pii(page.items, mount, Person, scope)}
+      # A read of its own: the contacts are on the page also when their companies cannot be read.
+      names = company_names(mount, scope, Enum.map(page.items, & &1.company_id))
+      items = page.items |> resolve_pii(mount, Person, scope) |> Enum.map(&Ash.Resource.put_metadata(&1, :company_name, names[&1.company_id]))
+      %{page | items: items}
     end)
+  end
+
+  @doc "The name of the company of a contact of `contacts_page/3`, or `nil`."
+  def company_name(contact), do: Ash.Resource.get_metadata(contact, :company_name)
+
+  # company_id → name for these ids; `%{}` when the read failed (reported by the guard).
+  defp company_names(mount, scope, ids) do
+    Guard.run(:crm_company_names, scope, fn ->
+      Mount.resource(mount, Company) |> Ash.Query.select([:id, :name]) |> Reads.by_ids!(ids, scope: scope) |> Map.new(fn {id, c} -> {id, c.name} end)
+    end)
+    |> Guard.value(%{})
+  end
+
+  @doc """
+  The companies a form offers: the #{@detail_limit} first by name, and whether there are more (`{:ok, {companies, more?}}`),
+  so that the form can say that its list is not all of them.
+  """
+  def company_choices_result(mount, scope) do
+    with {:ok, companies} <- companies_result(mount, scope) do
+      Guard.run(:crm_companies, scope, fn -> {companies, length(companies) == @detail_limit and Ash.count!(Mount.resource(mount, Company), scope: scope) > @detail_limit} end)
+    end
   end
 
   @doc """
@@ -489,9 +514,7 @@ defmodule Samen.Web.CRM.Reads do
       stage_by_id =
         Mount.resource(mount, Pipeline)
         |> Ash.Query.ensure_selected([:name, :label, :stage_order])
-        |> Ash.Query.limit(@detail_limit)
-        |> Ash.read!(scope: scope)
-        |> Map.new(fn s -> {s.id, s} end)
+        |> Reads.by_ids!(Enum.map(opps, & &1.pipeline_id), scope: scope)
 
       Enum.map(opps, fn opp -> Map.put(opp, :__stage__, Map.get(stage_by_id, opp.pipeline_id)) end)
     end)

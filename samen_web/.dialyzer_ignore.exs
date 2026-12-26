@@ -15,7 +15,6 @@
   {"lib/samen/web/auth/oidc_controller.ex", :pattern_match_cov},
   {"lib/samen/web/crm/dashboard_live.ex", :pattern_match_cov},
   {"lib/samen/web/current_org.ex", :pattern_match_cov},
-  {"lib/samen/web/reads.ex", :pattern_match_cov},
   {"lib/samen/web/webhook/ingress.ex", :pattern_match_cov},
 
   # ── Ash aggregates: `Ash.sum!/3` / `Ash.avg!/3` / `Ash.count!/2` are spec'd as returning a
@@ -27,7 +26,6 @@
   {"lib/samen/web/billing/reads.ex", :guard_fail},
   {"lib/samen/web/crm/reads.ex", :guard_fail},
   {"lib/samen/web/crm/reads.ex", :pattern_match},
-  {"lib/samen/web/reads.ex", :pattern_match},
   {"lib/samen/web/support/reads.ex", :pattern_match},
   {"lib/samen/web/support/reads.ex", :call},
 

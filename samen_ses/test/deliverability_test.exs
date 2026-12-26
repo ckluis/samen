@@ -137,6 +137,18 @@ defmodule SamenSes.DeliverabilityTest do
     end
   end
 
+  test "a permanent bounce is hard, a transient one soft, and an undetermined one neither", %{priv_key: priv_key, pem: pem} do
+    for {type, bounce} <- [{"Permanent", :hard}, {"Transient", :soft}, {"Undetermined", nil}] do
+      inner = bounce_inner() |> Jason.decode!() |> put_in(["bounce", "bounceType"], type) |> Jason.encode!()
+      signed = sign(envelope("sns-bounce-type", inner), priv_key)
+      assert {:ok, %ProviderEvent{kind: :bounce, bounce: ^bounce}} = Provider.verify_and_parse_event(Jason.encode!(signed), [], config(pem))
+    end
+
+    # CONTROL: a complaint is no bounce
+    signed = sign(envelope("sns-complaint-type", complaint_inner()), priv_key)
+    assert {:ok, %ProviderEvent{kind: :complaint, bounce: nil}} = Provider.verify_and_parse_event(Jason.encode!(signed), [], config(pem))
+  end
+
   describe "complaint fixture -> :complaint ProviderEvent (handoff done-criterion 1+2)" do
     test "kind, provider_message_id, and redaction are all correct", %{priv_key: priv_key, pem: pem} do
       signed = sign(envelope("sns-complaint-1", complaint_inner()), priv_key)

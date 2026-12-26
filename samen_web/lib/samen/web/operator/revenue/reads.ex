@@ -24,10 +24,9 @@ defmodule Samen.Web.Operator.RevenueReads do
   The per-period sums come from the `mrr_revenue_rollup` RAW table (ADR-018 — the
   `rol_daily_event_count` precedent: cron-refreshed by `RollupRefreshWorker`, no Ash
   resource fronts it, `mrr` is its column prefix, not a registry abbrev), read with an
-  explicit `LIMIT` and an `mrr_org_id` filter. The only `mov` LEDGER read is the
-  cohort-retention timeline (the kernel's documented raw-timeline input), OrgScope'd
-  through Ash and explicitly `limit`-bounded — swept by the `reads.ex` AST lint
-  (`Samen.Web.Reads.Lint.assert_all_bounded!/0`).
+  explicit `LIMIT` and an `mrr_org_id` filter. The only `mov` LEDGER read is the input of
+  the cohort grid: the WHOLE ledger of the operator's organisation, OrgScope'd through Ash
+  and folded to one row per customer and month by the database (`Samen.Web.Reads.Grouped`).
 
   ## Masking / PII posture
 
@@ -40,19 +39,17 @@ defmodule Samen.Web.Operator.RevenueReads do
 
   use Samen.Cdc.Analytics
 
+  require Ash.Query
+
   alias Samen.Revenue.Metrics
   alias Samen.Web.Mount
-  alias Samen.Web.Reads.{Adoption, Guard}
+  alias Samen.Web.Reads.{Adoption, Grouped, Guard}
 
   # The raw rollup table (ADR-018; identical name in every host DB — the rol precedent).
   @rollup_table "mrr_revenue_rollup"
 
   # Bounded by construction: 60 months × 6 kinds — the rollup read hard cap.
   @rollup_row_limit 360
-
-  # The mov-timeline cap for the cohort grid (the kit's hard page cap, as
-  # `Samen.Web.Operator.Reads` uses for its book-of-business fan-outs).
-  @lookup_limit 200
 
   @doc """
   Assemble the whole revenue surface for the operator org:
@@ -187,18 +184,15 @@ defmodule Samen.Web.Operator.RevenueReads do
     end)
   end
 
-  # -- mov timeline (cohort grid input — OrgScope'd, bounded Ash read) ------------
+  # -- movements per customer and month (cohort grid input) ----------------------
 
-  # The raw movement timeline the kernel's cohort_retention/1 documents as its input.
-  # Customer-keyed bounded ids + enums + cents + timestamps — no PII (AC-G7-3).
+  # `cohort_retention/1` asks of a customer: the month of the first `:new` row, and the sum of the changes up to the end of
+  # each month. One row per customer and month, with the sum of its changes, answers both the same as the raw ledger does.
+  # Customer-keyed bounded ids + enums + cents + dates — no PII (AC-G7-3).
   defp movement_timeline(mount, scope) do
     Mount.resource(mount, SubscriptionEvent)
-    |> Ash.Query.ensure_selected([:customer_id, :kind, :mrr_delta_cents, :occurred_at])
-    # T121: `id` belt makes this a STRICT TOTAL ORDER (not merely deterministic-in-
-    # practice) — mov rows sharing an `occurred_at` instant resolve to ONE defined
-    # order regardless of timestamp precision, mirroring the ledger read's tiebreak.
-    |> Ash.Query.sort(occurred_at: :asc, id: :asc)
-    |> Ash.Query.limit(@lookup_limit)
-    |> Ash.read!(scope: scope)
+    |> Ash.Query.filter(not is_nil(customer_id))
+    |> Grouped.rows!([:customer_id, :kind, {:month, {:month, :occurred_at}}], [mrr_delta_cents: {:sum, :mrr_delta_cents}], scope: scope, limit: :all)
+    |> Enum.map(&Map.put(&1, :occurred_at, &1.month))
   end
 end

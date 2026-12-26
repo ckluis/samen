@@ -138,6 +138,7 @@ samen_core/lib/samen/schema/v03.ex	samen_core	test/schema/suites_v03_test.exs te
 samen_core/lib/samen/schema/v06.ex	samen_core	test/schema/suites_v06_test.exs test/schema/record_suites_move_test.exs
 samen_core/lib/samen/schema/v07.ex	samen_core	test/schema/suites_v07_test.exs test/schema/sales_suites_move_test.exs
 samen_core/lib/samen/schema/v08.ex	samen_core	test/schema/suites_v08_test.exs test/schema/workflow_suites_move_test.exs
+samen_core/lib/samen/schema/v10.ex	samen_core	test/schema/suites_v10_test.exs
 samen_core/lib/samen/operator_fields.ex	samen_core	test/operator_fields/declaration_test.exs test/operator_fields/fields_test.exs test/operator_fields/schema_test.exs test/operator_fields/writers_test.exs
 samen_core/lib/samen/transformers/operator_fields.ex	samen_core	test/operator_fields/declaration_test.exs test/operator_fields/fields_test.exs test/operator_fields/schema_test.exs test/operator_fields/writers_test.exs
 samen_core/lib/samen/transformers/operator_fields_accept.ex	samen_core	test/operator_fields/declaration_test.exs test/operator_fields/fields_test.exs test/operator_fields/schema_test.exs test/operator_fields/writers_test.exs
@@ -152,6 +153,10 @@ samen_core/lib/samen/marketing/campaign_run.ex	samen_core	test/marketing/campaig
 samen_core/lib/samen/marketing/campaign_change.ex	samen_core	test/marketing/campaign_run_test.exs test/marketing/campaign_two_workers_test.exs
 samen_core/lib/samen/marketing/campaigns.ex	samen_core	test/marketing/campaign_run_test.exs test/marketing/campaign_two_workers_test.exs
 samen_core/lib/samen/delivery/claim.ex	samen_core	test/delivery/claim_test.exs
+samen_core/lib/samen/delivery/stopped_address.ex	samen_core	test/delivery/stopped_address_test.exs
+samen_core/lib/samen/delivery/stopped_address/people.ex	samen_core	test/delivery/stopped_address_test.exs
+samen_core/lib/samen/delivery/stopped_address/backfill.ex	samen_core	test/delivery/stopped_address_test.exs
+samen_core/lib/samen/schema/v09.ex	samen_core	test/schema/kernel_v09_test.exs
 samen_core/lib/samen/delivery/senders.ex	samen_core	test/delivery/senders_test.exs
 samen_core/lib/samen/marketing/email.ex	samen_core	test/marketing/email_test.exs test/marketing/campaign_run_test.exs
 samen_core/lib/samen/marketing/unsubscribe.ex	samen_core	test/marketing/unsubscribe_test.exs

@@ -325,6 +325,7 @@ column ai_eval_dataset.aed_org_id
 column ai_eval_dataset.aed_updated_at
 column ai_eval_dataset.aed_version
 column ai_model_call.sam_agent
+column ai_model_call.sam_cache_write_input_tokens
 column ai_model_call.sam_cached_input_tokens
 column ai_model_call.sam_error_kind
 column ai_model_call.sam_id
@@ -752,6 +753,11 @@ column dlv_email_event.dlv_provider_event_id
 column dlv_email_event.dlv_provider_message_id
 column dlv_email_event.dlv_send_id
 column dlv_email_event.dlv_subscriber_id
+column dlv_stopped_address.dlv_fingerprint
+column dlv_stopped_address.dlv_id
+column dlv_stopped_address.dlv_inserted_at
+column dlv_stopped_address.dlv_org_id
+column dlv_stopped_address.dlv_person_id
 column dlv_suppression.dlv_id
 column dlv_suppression.dlv_inserted_at
 column dlv_suppression.dlv_org_id
@@ -1619,6 +1625,7 @@ config samen_core :samen_replay_repo
 config samen_core :schema_extras
 config samen_core :schema_index_row_limit
 config samen_core :secret_vaults
+config samen_core :support_sla_batch
 config samen_core :support_sla_ticket_abbrev
 config samen_core :tags_scope_resources
 config samen_core :tenant_policy_checks
@@ -2162,6 +2169,7 @@ function Samen.AI.Chokepoint.embed/3
 function Samen.AI.Chokepoint.embed/4
 function Samen.AI.Chokepoint.seal/2
 function Samen.AI.Chokepoint.seal/3
+function Samen.AI.Cost.ceiling/5
 function Samen.AI.Cost.format/2
 function Samen.AI.Cost.price/5
 function Samen.AI.Cost.rollup/1
@@ -2806,6 +2814,7 @@ function Samen.Billing.Platform.customer_ref/2
 function Samen.Billing.Platform.entitled?/3
 function Samen.Billing.Platform.for_sale?/1
 function Samen.Billing.Platform.link_field/1
+function Samen.Billing.Platform.of_tenants/2
 function Samen.Billing.Platform.operator_org_id/1
 function Samen.Billing.Platform.plans/1
 function Samen.Billing.Platform.stand_for/3
@@ -2815,6 +2824,7 @@ function Samen.Billing.Platform.sync_command/3
 function Samen.Billing.Platform.sync_plans/2
 function Samen.Billing.Platform.tenant_field/0
 function Samen.Billing.Platform.tenant_of/1
+function Samen.Billing.Platform.tenant_text/1
 function Samen.Billing.PlatformRows.command/3
 function Samen.Billing.PlatformRows.command/4
 function Samen.Billing.PlatformRows.list/2
@@ -2988,7 +2998,9 @@ function Samen.Delivery.Chokepoint.suppressed?/2
 function Samen.Delivery.Chokepoint.suppression/2
 function Samen.Delivery.Deliverability.handle_event/2
 function Samen.Delivery.DeliverabilityMigration.down/0
+function Samen.Delivery.DeliverabilityMigration.down_stopped_address/0
 function Samen.Delivery.DeliverabilityMigration.up/0
+function Samen.Delivery.DeliverabilityMigration.up_stopped_address/0
 function Samen.Delivery.EmailEvent.get_by_event/3
 function Samen.Delivery.EmailEvent.kinds/0
 function Samen.Delivery.EmailEvent.list_for_org/2
@@ -3038,6 +3050,10 @@ function Samen.Delivery.Rendering.render/5
 function Samen.Delivery.Rendering.render_for_send/3
 function Samen.Delivery.Rendering.render_for_send/4
 function Samen.Delivery.Senders.sender/3
+function Samen.Delivery.StoppedAddress.backfill/0
+function Samen.Delivery.StoppedAddress.opted_in/3
+function Samen.Delivery.StoppedAddress.stopped?/3
+function Samen.Delivery.StoppedAddress.unfinished/2
 function Samen.Delivery.Suppression.get/3
 function Samen.Delivery.Suppression.lift/3
 function Samen.Delivery.Suppression.list_for_org/2
@@ -3054,6 +3070,7 @@ function Samen.Delivery.Throttle.throttled?/1
 function Samen.Deploy.db_ssl_opts/1
 function Samen.Deploy.db_ssl_opts/2
 function Samen.DerivedLinkable.discover/1
+function Samen.DerivedLinkable.framework_tables/0
 function Samen.DerivedLinkable.registered?/1
 function Samen.DerivedLinkable.registered_names/0
 function Samen.DerivedLinkable.registry/0
@@ -3397,6 +3414,7 @@ function Samen.Identity.AccountCreate.generate_password/0
 function Samen.Identity.AccountCreate.join/4
 function Samen.Identity.AccountCreate.join/5
 function Samen.Identity.AccountCreate.server_created?/2
+function Samen.Identity.AccountRef.asked/2
 function Samen.Identity.AccountRef.directory/1
 function Samen.Identity.AccountRef.key/1
 function Samen.Identity.AccountRef.of/1
@@ -4566,6 +4584,7 @@ function Samen.Verifiers.NoPanColumns.violations/2
 function Samen.Webhook.Dispatch.module/0
 function Samen.Webhook.Dispatch.run/1
 function Samen.Webhook.Dispatch.run/2
+function Samen.Webhook.Event.count_dead/1
 function Samen.Webhook.Event.domains/0
 function Samen.Webhook.Event.get/2
 function Samen.Webhook.Event.get_by_event/3
@@ -5013,6 +5032,7 @@ module Samen.Delivery.RenderedEmail
 module Samen.Delivery.Rendering
 module Samen.Delivery.Senders
 module Samen.Delivery.Smtp
+module Samen.Delivery.StoppedAddress
 module Samen.Delivery.Suppression
 module Samen.Delivery.SuppressionCheck
 module Samen.Delivery.Throttle
@@ -5544,6 +5564,7 @@ table cth_thread
 table daa_approval
 table dil_login_failure
 table dlv_email_event
+table dlv_stopped_address
 table dlv_suppression
 table dsc_csat_survey_token
 table era_erasure_report

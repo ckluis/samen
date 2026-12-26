@@ -5,10 +5,10 @@
 # TEST_FILES: test/upgrade_rehearsal_test.exs
 # MUST_FAIL: the steps are done in the order of the guide
 diff --git a/scripts/upgrade_rehearsal/first.py b/scripts/upgrade_rehearsal/first.py
-index 70f922f..d2a342f 100644
+index 536f90609..d44029831 100644
 --- a/scripts/upgrade_rehearsal/first.py
 +++ b/scripts/upgrade_rehearsal/first.py
-@@ -394,7 +394,7 @@ config :samen_core, Samen.Scopes.Identity,
+@@ -430,7 +430,7 @@ config :samen_core, Samen.Scopes.Identity,
  
  
  # D30, D33 and D34 come after the generators of C: those read the app's own modules
@@ -16,4 +16,4 @@ index 70f922f..d2a342f 100644
 +ORDER = ("A2 A4 A6 A7 A8 A9 B1 B2 B3 B4 B7 B8 B9 B12 B27 B13 B16 B18 B19 B21 B20 B22 B23 B24 B25 C2 C4 C5 C6 C7 C9 C11 "
           "D1 D3 D5 D7 D8 D12 D18 D22 D23 D24 D26 D28 D30 D33 D34 D40 D64 D70 D80").split()
  # a release of its own, after the one with the steps above; D83 is read on the day, and D95 and D97 need none of the others
- ONE_SET = ["D81", "D82", "D83", "D95", "D97"]
+ ONE_SET = ["D81", "D82", "D83", "D95", "D97", "D99"]

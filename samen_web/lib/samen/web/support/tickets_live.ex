@@ -63,7 +63,7 @@ defmodule Samen.Web.Support.TicketsLive do
     socket
     |> Samen.Web.ListLive.refuse()
     |> ensure_return_to()
-    |> assign(no_org: CurrentOrg.no_org?(socket.assigns[:samen_mount], nil), org_id: nil, agents_by_id: %{}, metrics: nil, metric_errors: [])
+    |> assign(no_org: CurrentOrg.no_org?(socket.assigns[:samen_mount], nil), org_id: nil, metrics: nil, metric_errors: [])
     |> assign(acting_scope: nil, actor_state: :ok, can_write: false)
     |> assign(page: %Samen.Web.Page{}, list_state: %Samen.Web.ListState{}, list_error: nil)
     |> assign(show_new: false, new_form: nil)
@@ -93,7 +93,7 @@ defmodule Samen.Web.Support.TicketsLive do
     socket
     |> Samen.Web.ListLive.refuse()
     |> ensure_return_to()
-    |> assign(no_org: false, org_id: org_id, agents_by_id: %{}, metrics: nil, metric_errors: [])
+    |> assign(no_org: false, org_id: org_id, metrics: nil, metric_errors: [])
     |> assign(page: %Samen.Web.Page{}, list_state: %Samen.Web.ListState{}, list_error: nil)
     |> assign(show_new: false, new_form: nil)
     |> assign_new(:delete_error, fn -> nil end)
@@ -102,15 +102,8 @@ defmodule Samen.Web.Support.TicketsLive do
   defp load_for(socket, org_id, scope) do
     mount = socket.assigns.samen_mount
 
-    # A FAILED read is never shown as an empty value (WP6): the assignee column says
+    # A FAILED read is never shown as an empty value (WP6): the agent column says
     # "unavailable", each metric tile its own error; the list itself rides ListLive's error state.
-    agents_by_id =
-      case Reads.agents_by_id_result(mount, scope) do
-        {:ok, agents} -> agents
-        {:error, :unavailable} -> :unavailable
-        {:error, _denied} -> %{}
-      end
-
     {metrics, metric_errors} = Reads.metrics_status(mount, scope)
 
     socket
@@ -118,7 +111,6 @@ defmodule Samen.Web.Support.TicketsLive do
     |> assign(
       no_org: false,
       org_id: org_id,
-      agents_by_id: agents_by_id,
       metrics: metrics,
       metric_errors: metric_errors
     )
@@ -295,7 +287,7 @@ defmodule Samen.Web.Support.TicketsLive do
                   <.sort_header field={:status} label="Status" sort={@list_state.sort} width="12%" />
                   <.sort_header field={:priority} label="Priority" sort={@list_state.sort} width="12%" />
                   <th scope="col" style="width:20%">SLA</th>
-                  <th scope="col" style="width:16%">Assignee</th>
+                  <th scope="col" style="width:16%">Answered by</th>
                   <th :if={@can_write} scope="col" style="width:10%"><span class="sr-only">Actions</span></th>
                 </:head>
                 <:row :let={ticket}>
@@ -314,7 +306,11 @@ defmodule Samen.Web.Support.TicketsLive do
                     {sla_cell(ticket)}
                   </td>
                   <td class="tk-assignee" style="font-size:12px;color:var(--muted)">
-                    {render_assignee(ticket, @agents_by_id)}
+                    <%= case Reads.answered_by(ticket) do %>
+                      <% :unavailable -> %>unavailable
+                      <% nil -> %>—
+                      <% agent -> %><span class="tk-agent-handle" style="font-weight:500">{agent.handle}</span>
+                    <% end %>
                   </td>
                   <td :if={@can_write} class="tk-actions">
                     <.delete_confirm phx-click="delete" phx-value-id={ticket.id} />
@@ -405,29 +401,6 @@ defmodule Samen.Web.Support.TicketsLive do
   end
 
   defp sla_cell(_), do: "—"
-
-  defp render_assignee(_ticket, :unavailable), do: "unavailable"
-  defp render_assignee(_ticket, agents_map) when map_size(agents_map) == 0, do: "—"
-
-  defp render_assignee(_ticket, agents_map) do
-    case first_agent(agents_map) do
-      nil ->
-        "—"
-
-      agent ->
-        Phoenix.HTML.raw(~s(<span class="tk-agent-handle" style="font-weight:500">#{agent.handle}</span>))
-    end
-  end
-
-  defp first_agent(agents_map) do
-    agents_map
-    |> Map.values()
-    |> Enum.find(fn a -> a.status == :active end)
-    |> then(fn
-      nil -> Map.values(agents_map) |> List.first()
-      a -> a
-    end)
-  end
 
   defp csat_display(nil), do: "—"
   defp csat_display(avg) when is_float(avg), do: Float.to_string(avg)

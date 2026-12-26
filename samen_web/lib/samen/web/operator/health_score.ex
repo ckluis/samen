@@ -98,6 +98,24 @@ defmodule Samen.Web.Operator.HealthScore do
   @factor_watch 0.6
   @factor_at_risk 0.35
 
+  # Where an input stops changing the score: a seventh past-due invoice, a 91st day overdue, an eleventh open ticket, a sixth
+  # breaching one and a sixth seat change nothing. `limits/0` gives them to whoever groups accounts by their score.
+  @invoice_limit 6
+  @overdue_day_limit 90
+  @open_limit 10
+  @breaching_limit 5
+  @seat_limit 5
+  @activity_limits [7, 30, 90]
+
+  @doc """
+  The value past which each input no longer changes the score or the band, and the days that part the activity bands. Two accounts whose inputs are
+  equal after `min(input, limit)`, and whose activity is in the same band, have the same score.
+  """
+  @spec limits() :: %{past_due: pos_integer(), days_overdue: pos_integer(), open: pos_integer(), breaching: pos_integer(), seats: pos_integer(), activity: [pos_integer()]}
+  def limits do
+    %{past_due: @invoice_limit, days_overdue: @overdue_day_limit, open: @open_limit, breaching: @breaching_limit, seats: @seat_limit, activity: @activity_limits}
+  end
+
   @doc """
   Score one assembled account row → `%HealthBreakdown{}`. Pure and deterministic:
   the row carries every input (`__subscription__`, `__past_due__`, `__open_tickets__`,
@@ -224,8 +242,8 @@ defmodule Samen.Web.Operator.HealthScore do
   # Dunning value: starts AT the cap and only goes down — 0.35 over 90 days of age,
   # 0.03 per extra past-due invoice (5 max), floored above zero (cancelled is worse).
   defp dunning_value(pd) do
-    days_penalty = min(pd.max_days_overdue, 90) / 90 * 0.35
-    count_penalty = min(max(pd.count - 1, 0), 5) * 0.03
+    days_penalty = min(pd.max_days_overdue, @overdue_day_limit) / @overdue_day_limit * 0.35
+    count_penalty = (pd.count |> min(@invoice_limit) |> max(1) |> Kernel.-(1)) * 0.03
 
     (@dunning_cap - days_penalty - count_penalty)
     |> max(0.02)
@@ -233,7 +251,7 @@ defmodule Samen.Web.Operator.HealthScore do
   end
 
   # Product-activity recency (G12 pae). Absent signal → :unknown, weights
-  # renormalize (AC-G17-7) — the score never invents a number.
+  # renormalize (AC-G17-7) — the score never invents a number. The bands are `@activity_limits`.
   defp activity_factor(row) do
     days = Map.get(row, :__activity_days__)
 
@@ -264,7 +282,7 @@ defmodule Samen.Web.Operator.HealthScore do
   defp support_factor(row) do
     open = non_neg(Map.get(row, :__open_tickets__))
     breaching = non_neg(Map.get(row, :__breaching_tickets__))
-    value = clamp01(1.0 - 0.1 * open - 0.2 * breaching)
+    value = clamp01(1.0 - 0.1 * min(open, @open_limit) - 0.2 * min(breaching, @breaching_limit))
 
     explanation =
       case {open, breaching} do
@@ -285,7 +303,7 @@ defmodule Samen.Web.Operator.HealthScore do
       if seats == 0 do
         {0.0, "no active seats — nobody is in the product; flag-adoption breadth pending (G6)"}
       else
-        {clamp01(0.6 + (seats - 1) * 0.1),
+        {clamp01(0.6 + (min(seats, @seat_limit) - 1) * 0.1),
          "#{seats} active seat(s) on the account; flag-adoption breadth pending (G6)"}
       end
 

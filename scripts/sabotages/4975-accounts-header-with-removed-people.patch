@@ -1,0 +1,19 @@
+# SABOTAGE: the header of the accounts counts people who were removed as contacts
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_book_test.exs
+# MUST_FAIL: is what the accounts add up to, one by one, whatever they have and lack
+diff --git a/samen_web/lib/samen/web/operator/account_stats.ex b/samen_web/lib/samen/web/operator/account_stats.ex
+index fcb6f2d68..d230076ad 100644
+--- a/samen_web/lib/samen/web/operator/account_stats.ex
++++ b/samen_web/lib/samen/web/operator/account_stats.ex
+@@ -194,7 +194,7 @@ defmodule Samen.Web.Operator.AccountStats do
+   # the people whose handle names an account and who are members
+   defp contacts(mount, scope) do
+     users = mount |> Mount.resource(User) |> Ash.Query.filter(fragment("? LIKE 'acct:%'", handle)) |> authorized([:id, :handle], scope)
+-    members = mount |> Mount.resource(Membership) |> Ash.Query.filter(is_nil(status) or status != "removed") |> authorized([:user_id], scope)
++    members = mount |> Mount.resource(Membership) |> Ash.Query.filter(is_nil(status) or status != "none") |> authorized([:user_id], scope)
+ 
+     refs =
+       from(u in subquery(users),

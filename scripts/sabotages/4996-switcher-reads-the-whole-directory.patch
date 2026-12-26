@@ -1,0 +1,19 @@
+# SABOTAGE: a page asks an app that can answer for a few workspaces for all of them
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/workspace_directory_test.exs
+# MUST_FAIL: a page reads the first 50 workspaces and the name it shows
+diff --git a/samen_web/lib/samen/web/current_org.ex b/samen_web/lib/samen/web/current_org.ex
+index 5a25cffac..4de91239e 100644
+--- a/samen_web/lib/samen/web/current_org.ex
++++ b/samen_web/lib/samen/web/current_org.ex
+@@ -637,7 +637,7 @@ defmodule Samen.Web.CurrentOrg do
+         # The org switcher is navigation chrome: a failing host directory hides it, but the failure is
+         # reported by name and exception module and is distinguishable from an empty directory.
+         Guard.run(:current_org_directory, nil, fn ->
+-          asks? = opts != [] and Code.ensure_loaded?(mod) and function_exported?(mod, fun, length(args) + 1)
++          asks? = false and function_exported?(mod, fun, length(args) + 1)
+           mod |> apply(fun, if(asks?, do: args ++ [opts], else: args)) |> normalize_directory() |> asked(opts)
+         end)
+ 

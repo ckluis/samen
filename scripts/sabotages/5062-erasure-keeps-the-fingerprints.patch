@@ -1,0 +1,19 @@
+# SABOTAGE: Erasing a person keeps the fingerprints of their addresses
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/stopped_address_test.exs
+# MUST_FAIL: after that person was erased
+diff --git a/samen_core/lib/samen/auth/blind_index_erasure.ex b/samen_core/lib/samen/auth/blind_index_erasure.ex
+index b4a5a72e0..137895fb2 100644
+--- a/samen_core/lib/samen/auth/blind_index_erasure.ex
++++ b/samen_core/lib/samen/auth/blind_index_erasure.ex
+@@ -172,7 +172,7 @@ defmodule Samen.Auth.BlindIndexErasure do
+ 
+           {:ok,
+            %{
+-             specs: Enum.uniq_by(configured ++ derived_specs(resources) ++ Samen.DerivedLinkable.framework_tables(), &spec_key/1),
++             specs: Enum.uniq_by(configured ++ derived_specs(resources), &spec_key/1),
+              login_failures: login_failure_tables(resources)
+            }}
+         end

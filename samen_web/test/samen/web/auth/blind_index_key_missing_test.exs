@@ -371,6 +371,24 @@ defmodule Samen.Web.Auth.BlindIndexKeyMissingTest do
     end
   end
 
+  describe "the framework's own list of stopped addresses, under the same key" do
+    @stopped "INSERT INTO dlv_stopped_address (dlv_org_id, dlv_person_id, dlv_fingerprint) VALUES (gen_random_uuid(), gen_random_uuid(), $1)"
+
+    test "a fingerprint in it is a lost key; a row without one, and a database without the table, are not", %{dir: dir} do
+      Repo.query!(@stopped, [nil])
+      assert :ok = BlindIndex.ensure_bidx_key(dev(), resources: [Credential])
+      File.rm!(bidx_dek(dir))
+
+      Repo.query!(@stopped, ["F"])
+      capture_log(fn -> assert {:error, :key_missing} = BlindIndex.ensure_bidx_key(dev(), resources: [Credential]) end)
+      refute File.exists?(bidx_dek(dir))
+
+      Repo.query!("DROP TABLE dlv_stopped_address")
+      assert :ok = BlindIndex.ensure_bidx_key(dev(), resources: [Credential])
+      assert File.exists?(bidx_dek(dir))
+    end
+  end
+
   describe "a database that cannot answer" do
     test "a missing table is :unavailable, reported, and no key is created", %{dir: dir} do
       log =

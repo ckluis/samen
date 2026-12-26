@@ -233,26 +233,30 @@ defmodule Samen.Webhook.Event do
   most-recent first, bounded. Token-blind by construction — every column returned
   is a bounded id/enum/timestamp/count or the already-redacted payload.
 
-  T114/R5 fix: the case fragment maps `dead -> 0`, everything else `-> 1`; ORDER
-  must be `asc` on that column so `0` (dead) sorts before `1` (else) — the
-  previous `desc` inverted this (desc sorts `1` before `0`, putting dead rows
-  LAST, contradicting this very docstring). The tiebreak (`desc: e.inserted_at`,
-  most-recent first) is a SEPARATE `order_by` term, unaffected by the fix.
+  Each state is read by its own index scan, at most `:limit` rows of it, so a store with millions of processed envelopes answers as fast as an
+  empty one.
   """
   @spec list_for_operator(module(), keyword()) :: [t()]
   def list_for_operator(repo, opts \\ []) when is_atom(repo) do
     limit = Keyword.get(opts, :limit, 100)
 
+    newest = from(e in __MODULE__, where: e.status == parent_as(:state).name, order_by: [desc: e.inserted_at], limit: ^limit)
+
     repo.all(
-      from(e in __MODULE__,
-        order_by: [
-          asc: fragment("case when ? = 'dead' then 0 else 1 end", e.status),
-          desc: e.inserted_at
-        ],
-        limit: ^limit
+      from(s in fragment("SELECT unnest(?::text[]) AS name", ^@statuses),
+        as: :state,
+        inner_lateral_join: e in subquery(newest),
+        on: true,
+        order_by: [asc: fragment("case when ? = 'dead' then 0 else 1 end", e.status), desc: e.inserted_at],
+        limit: ^limit,
+        select: e
       )
     )
   end
+
+  @doc "How many envelopes are dead."
+  @spec count_dead(module()) :: non_neg_integer()
+  def count_dead(repo) when is_atom(repo), do: repo.one(from(e in __MODULE__, where: e.status == "dead", select: count()))
 
   @doc "Query (not executed) for prunable `:processed` rows older than `older_than`."
   @spec prunable_processed(module(), DateTime.t()) :: [t()]

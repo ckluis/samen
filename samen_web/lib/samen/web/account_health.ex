@@ -642,30 +642,9 @@ defmodule Samen.Web.AccountHealth do
   # `Billing.Reads.compute_mrr/2`, scoped to this customer's subscriptions instead of
   # the whole book — zero duplicated FORMULA, just a narrower input set).
   defp customer_mrr_cents(billing_mount, scope, customer_id) do
-    subs =
-      Mount.resource(billing_mount, Subscription)
-      |> Ash.Query.filter(customer_id == ^customer_id and status in [:active, :trialing])
-      |> Ash.Query.ensure_selected([:plan_id])
-      |> Ash.Query.limit(200)
-      |> Ash.read!(scope: scope)
-
-    plan_ids = subs |> Enum.map(& &1.plan_id) |> Enum.uniq()
-
-    if plan_ids == [] do
-      0
-    else
-      prices =
-        Mount.resource(billing_mount, Price)
-        |> Ash.Query.filter(interval == :monthly and active == true and plan_id in ^plan_ids)
-        |> Ash.Query.ensure_selected([:plan_id, :unit_amount])
-        |> Ash.Query.limit(200)
-        |> Ash.read!(scope: scope)
-
-      Enum.reduce(prices, 0, fn price, acc ->
-        count = Enum.count(subs, &(&1.plan_id == price.plan_id))
-        acc + count * Samen.Type.Money.cents(price.unit_amount)
-      end)
-    end
+    Mount.resource(billing_mount, Subscription)
+    |> Ash.Query.filter(customer_id == ^customer_id and status in [:active, :trialing])
+    |> then(&Samen.Web.Billing.Reads.mrr_cents(billing_mount, scope, &1))
   end
 
   # T160 P4 — book-wide DB aggregates for the overdue-invoice summary (count/sum are

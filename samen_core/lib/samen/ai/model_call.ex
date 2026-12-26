@@ -6,7 +6,7 @@ defmodule Samen.AI.ModelCall do
   ## What a row holds
 
   The org (or `nil` for a system call), the call kind, the agent definition name, the dispatched
-  provider module's name, a pattern-checked model id, three token counts, the latency, and the
+  provider module's name, a pattern-checked model id, the token counts, the latency, and the
   closed-set outcome, error kind and `simulated` flag. Its id IS the call id the telemetry event
   and the OpenTelemetry span carry.
 
@@ -102,6 +102,11 @@ defmodule Samen.AI.ModelCall do
       default: 0,
       description: "Input tokens served from the provider prompt cache, zero when none were reported."
     )
+    # Empty is not 0: a row from before the column, or a provider that does not say it.
+    attribute(:cache_write_input_tokens, :integer,
+      public?: true,
+      description: "How many of the input tokens were written to the provider prompt cache; empty when that is not known."
+    )
     attribute(:output_tokens, :integer,
       public?: true,
       allow_nil?: false,
@@ -146,6 +151,7 @@ defmodule Samen.AI.ModelCall do
         :model,
         :input_tokens,
         :cached_input_tokens,
+        :cache_write_input_tokens,
         :output_tokens,
         :latency_ms,
         :outcome,

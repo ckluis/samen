@@ -23,10 +23,9 @@ defmodule Samen.Delivery.WebhookDispatch do
   Same shape as `Samen.Billing.WebhookDispatch`: the ingress persists the
   REDACTED payload + normalized `kind`/`occurred_at`/`event_id`
   (`Samen.Webhook.Event`, T19 §5.3) — NOT `provider_message_id` as a first-class
-  column, so it is recovered from the redacted payload's `MessageID` field
-  (the reference adapter's key; the generic `"provider_message_id"`/
-  `"MessageID"` fallback keeps this vendor-generic per INV-4 — real adapters
-  may differ, a future adapter's dispatch can extend the fallback key list).
+  column, so it is recovered from the stored payload: `"MessageID"` where the
+  adapter's redaction leaves it, else `"provider_message_id"`, which the ingress
+  writes for every adapter. `"bounce"` beside it says whether a bounce is permanent.
 
   ## Result mapping (the DLQ contract, §5.2 step 5)
 
@@ -61,9 +60,15 @@ defmodule Samen.Delivery.WebhookDispatch do
       kind: kind_atom(event.kind),
       provider_message_id: payload["MessageID"] || payload["provider_message_id"],
       occurred_at: event.occurred_at,
-      payload: payload
+      payload: payload,
+      bounce: bounce(payload)
     }
   end
+
+  # The ingress stores it beside what the adapter's redaction leaves.
+  defp bounce(%{"bounce" => "hard"}), do: :hard
+  defp bounce(%{"bounce" => "soft"}), do: :soft
+  defp bounce(_payload), do: nil
 
   # Map the stored kind string to the bounded ProviderEvent kind atom; anything
   # unknown (or unparseable) is `:unhandled` (Deliverability no-ops it).
