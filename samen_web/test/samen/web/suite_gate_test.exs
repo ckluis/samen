@@ -183,7 +183,8 @@ defmodule Samen.Web.SuiteGateTest do
 
     pages =
       for %{verb: :get, path: path, metadata: %{phoenix_live_view: {view, _, _, _}}} <- Phoenix.Router.routes(@router),
-          do: {String.replace(path, ~r/:\w+/, ids[view] || Ash.UUID.generate()) <> "?org=#{org}", view}
+          tab <- if(view in [Samen.Web.CRM.CompanyLive, Samen.Web.CRM.ContactLive], do: ["", "&tab=activity", "&tab=deals"], else: [""]),
+          do: {String.replace(path, ~r/:\w+/, ids[view] || Ash.UUID.generate()) <> "?org=#{org}" <> tab, view}
 
     # what a page answers, the errors it shows, and the reads of it that failed
     visit = fn path ->
@@ -198,14 +199,14 @@ defmodule Samen.Web.SuiteGateTest do
 
     before = Map.new(pages, fn {path, _view} -> {path, visit.(path)} end)
     # the contact has a part that is of Work, and it goes with Work
-    [contact] = for {path, Samen.Web.CRM.ContactLive} <- pages, do: path
+    [contact] = for {path, Samen.Web.CRM.ContactLive} <- pages, String.ends_with?(path, "tab=activity"), do: path
     assert get(conn, contact).resp_body =~ "log-activity-form"
     off!([:work])
     refute get(conn, contact).resp_body =~ "log-activity-form"
     on!()
 
     # CONTROL: the pages of the records show them
-    for {view, words} <- [{Samen.Web.CRM.CompanyLive, "Quillon Works"}, {Samen.Web.Work.TaskLive, "Call Ada"}], {path, ^view} <- pages, do: assert(get(conn, path).resp_body =~ words)
+    for {view, words} <- [{Samen.Web.CRM.CompanyLive, "Quillon Works"}, {Samen.Web.CRM.ContactLive, "Ada Quillon"}, {Samen.Web.Work.TaskLive, "Call Ada"}], {path, ^view} <- pages, do: assert(get(conn, path).resp_body =~ words)
 
     wrong =
       for %{present: true, always_on: false, id: id, needed_by: needed_by} <- Suites.status(), off!([id | needed_by]) == :ok, {path, view} <- pages, SuiteGate.on?(view), now = visit.(path), now != before[path] do
