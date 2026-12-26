@@ -38,6 +38,17 @@ All notable changes to Samen are recorded here. The format follows
 - `mix samen.gen.operator_fields` gives the migration of a later declaration a name of its own (`operator_fields_2`), as Ecto wants it.
 - **Upgrade:** nothing to do for an app that keeps its mounts. Step D90 of `docs/upgrade/from-v0.1.0.md` moves them.
 
+### Added: an app takes a release of Samen by its git tag
+
+- An app can name a release by its git tag (ADR-062 section 5). It then lives anywhere, `mix.lock` records the commit, and its image is built from the app alone.
+  `mix samen.gen.app --tag vX.Y.Z` writes such an app, `--repo` names a fork or a mirror. There is no release with a tag from 1.0 on yet; without `--tag` an app names Samen by path, as before.
+- All packages of a release have one version number.
+- The packages take Ash, AshPostgres, Spark, Ecto SQL, Postgrex, Oban and StreamData in a range from the tested version on, not in one exact version, so an app can
+  take a security fix without a release of Samen. The lock files keep the tested versions. New apps have the same ranges.
+- `scripts/vendor_report <copy>` lists what an app added to, changed in or took out of its own copy of Samen.
+- `scripts/release_check X.Y.Z` says whether a commit is ready to be tagged as a release. It makes no tag.
+- **Upgrade:** steps D86 (Samen by its git tag, when you want it) and D87 (the image). The database does not change.
+
 ### Added: a suite can be switched off
 
 - `config :samen_core, Samen.Suites, off: [:billing, :chat]` switches suites of the framework off for the whole app (ADR-059). Without the line nothing changes. The app reads it at
@@ -48,7 +59,7 @@ All notable changes to Samen are recorded here. The format follows
 - `mix samen.suites` lists the suites; `--plan off <id>` says what would stop and changes nothing.
 - The pages of such a suite answer 404, signed in or not, and menus, the home page, the AI and operator menus, the search, CSV files, the calendar feed and the links in chats leave it out. A page of an app follows
   with `on_mount {Samen.Web.SuiteGate, :crm}` or `plug Samen.Web.SuiteGate, :crm`.
-- The API answers 404 for its paths and its published description leaves them out, with one plug in the app's endpoint (`Samen.Api.SuiteGate`). A new API key cannot name its scopes; an old one keeps them.
+- The API answers 404 for its paths and its published description leaves them out, with one plug in the app's endpoint (`Samen.Api.SuiteGate`), which a new app has. A new API key cannot name its scopes; an old one keeps them.
 - No work goes out for it: a campaign that is being sent stops and a person continues it later; a single marketing email ends as failed with the reason `suite_off`; an email of a sequence waits for the next scan;
   mailboxes are not read; a message or a chat that comes in makes no ticket; the AI helpers of CRM and Support call no provider, and approving a drafted reply sends nothing. Unsubscribe links, bounces, usage and what an
   organisation pays the app's company go on.
@@ -78,6 +89,8 @@ All notable changes to Samen are recorded here. The format follows
 - A suite's `prefixes:` works without `adopted_from:`: it gives a resource of the framework another abbrev where the app has the default one for a table of its own.
 - `mix samen.abbrev.reserve` takes `--app-dir`, needs no `--host` for an app's own file, and writes nothing below `deps/`.
 - A table of the app with a prefix of the framework gets another abbrev: `--leave-out` leaves its row out, and step D85 has the migration.
+- `mix samen.gen.app` writes the file of the new app and its config line, and nothing outside the new app. `--no-reserve-abbrevs` writes the file without a row.
+- No environment variable moves a registry. The generator probes of this repository write only into the app they generate.
 - **Upgrade:** step D85 of the upgrade guide, done as step A4. The database changes only for such a table.
 
 ### Changed: a new app has no Billing, Support or operator module of its own

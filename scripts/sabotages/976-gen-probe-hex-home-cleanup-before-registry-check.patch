@@ -6,10 +6,10 @@
 # TEST_FILES: test/meta/ci_driver_guard_test.exs
 # MUST_FAIL: GENHEXRO a failed HEX_HOME cleanup under set -e can never skip
 diff --git a/scripts/gen_probe_guard.sh b/scripts/gen_probe_guard.sh
-index 8e381591..5e2ee749 100755
+index 3ea77d448..3d00d9784 100755
 --- a/scripts/gen_probe_guard.sh
 +++ b/scripts/gen_probe_guard.sh
-@@ -89,6 +89,11 @@ gen_probe_restore() {
+@@ -67,6 +67,11 @@ gen_probe_restore() {
    fi
    GEN_PROBE_RESTORED=1
  
@@ -18,6 +18,6 @@ index 8e381591..5e2ee749 100755
 +    GEN_PROBE_HEX_HOME=""
 +  fi
 +
+   # nothing to restore, only to prove; a probe that wrote the committed file anyway is repaired here and fails below
    local post_sha
-   if [[ -n "$GEN_PROBE_PRIVATE" ]]; then
-     # private mode: the committed file must be exactly what it was; nothing to restore, only to prove — and
+   post_sha="$(shasum -a 256 "$GEN_PROBE_REGISTRY" | awk '{print $1}')"

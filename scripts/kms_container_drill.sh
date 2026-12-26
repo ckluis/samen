@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # scripts/kms_container_drill.sh — the key store commands of the upgrade guide and the deploy runbook, run on Linux.
 #
-# Generates a `--deploy` app into a private build context (samen_core/priv/gen_kms_drill_app.exs, with a private copy of the
-# abbrev registry), builds its Dockerfile and runs the documented commands in containers (scripts/kms_container_drill.py says
+# Generates a `--deploy` app into a private build context (samen_core/priv/gen_kms_drill_app.exs), builds its Dockerfile and runs the documented commands in containers (scripts/kms_container_drill.py says
 # what is checked). Needs a container runtime and fails without one. Leaves no container, volume, image or file behind.
 #
 # SAMEN_KMS_DRILL_CACHE=<dir> keeps the image's dependency stage between runs (the Actions job caches that directory).

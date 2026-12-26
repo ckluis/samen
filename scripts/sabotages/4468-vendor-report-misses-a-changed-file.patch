@@ -1,0 +1,19 @@
+# SABOTAGE: A file of Samen that the app changed is not in the vendor report
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/release_scripts_test.exs
+# MUST_FAIL: VENDOR an added, a changed and a removed file are each listed; a file from another version of Samen is not the app's
+diff --git a/scripts/vendor_report.py b/scripts/vendor_report.py
+index 1d0107efe..b292279a9 100644
+--- a/scripts/vendor_report.py
++++ b/scripts/vendor_report.py
+@@ -143,7 +143,7 @@ def report(copy_dir, base):
+     build = ignored(unknown)
+     added = sorted(p for p in unknown if p not in build)
+     copy = {p: b for p, b in copy.items() if p not in build}
+-    changed = sorted(p for p, b in copy.items() if p in texts and b not in texts[p])
++    changed = sorted(p for p, b in copy.items() if p in texts and b in ())
+     other = sorted(p for p, b in copy.items() if p in texts and b in texts[p] and then.get(p) != b)
+     removed = sorted(p for p in then if p not in copy)
+     print("%s is closest to %s of Samen (%s)." % (copy_dir, rev[:12], git("log", "-1", "--format=%cs, %s", rev).strip()))
