@@ -11,6 +11,13 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: what a form did is said by the form
+
+- After a plain form post, the pages of records, reveal approvals, members, privacy and the password say what happened when the address carries the code together
+  with a signature of the controller, which holds for a minute, that page and that organisation. A code alone says nothing. A test of an app that opens such a page
+  with `?status=` follows the redirect instead.
+- pawchart counts its table of animals by species every ten minutes (`PawChart.Jobs.AggregateWorker`), by a fixed list of species.
+
 ### Changed: a field nothing fills is not offered
 
 - A mailbox that the provider cannot reach has the status `error` and the reason in `last_error`, and the Mailbox page says it. The next sync that reaches it sets

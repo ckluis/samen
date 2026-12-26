@@ -22,7 +22,7 @@ defmodule Samen.Web.Settings.PasswordController do
       conn |> put_status(403) |> text(PasswordLive.message("operator_plane"))
     else
       case Reauth.principal(conn, mount) do
-        {:ok, principal} -> redirect(conn, to: "#{PasswordLive.path(mount)}?status=#{change(conn, mount, principal, params["password"])}")
+        {:ok, principal} -> redirect(conn, to: "#{PasswordLive.path(mount)}?#{URI.encode_query(Samen.Web.Outcome.query(conn, :password, nil, change(conn, mount, principal, params["password"])))}")
         :error -> redirect(conn, to: Mount.label(mount, :login_path, "/login"))
       end
     end

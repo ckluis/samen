@@ -18,8 +18,8 @@ defmodule Samen.Web.Support.KbLive do
   ## Reads/writes
 
   `articles/2` (agent view: internal + public, any status) is org-scoped —
-  a member (or above) may author/edit a draft (the page checks the acting role: the article
-  resource itself only checks the org); `:publish` is admin-gated by the kernel and its
+  a member (or above) may author/edit a draft (the article resource refuses anybody below, and the
+  page asks first, so it can say it in words); `:publish` is admin-gated by the kernel and its
   button is offered to an admin only (`:can_admin`). No PII on this scope (CMS
   has no 🔒 mark) — nothing here touches `Samen.Api.PiiResolution`.
   """
@@ -139,7 +139,7 @@ defmodule Samen.Web.Support.KbLive do
 
   def handle_event("retry_load", _params, socket), do: {:noreply, load(socket, socket.assigns.org_id)}
 
-  # Authoring (new, edit, save) is member-or-above: the article resource itself only checks the org, so the page does.
+  # Authoring (new, edit, save) is member-or-above. The article resource refuses anybody below; the page asks first, to say it in words.
   # `publish` keeps its own, stricter, kernel gate.
   def handle_event(event, _params, %{assigns: %{can_write: false}} = socket)
       when event in ~w(new_article validate_new save_new edit_article validate_edit save_edit) do

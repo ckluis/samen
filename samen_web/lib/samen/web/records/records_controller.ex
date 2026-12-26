@@ -9,7 +9,7 @@ defmodule Samen.Web.Records.RecordsController do
   #   * no signed-in person on an armed host, or no organisation: redirect to the login path;
   #   * no active membership: 403; a lookup that failed: 503 (nothing saved);
   #   * a person below `:member`, or the operator plane: 403;
-  #   * saved: redirect to the screen with `status=saved`; refused values: `status=invalid` (a fixed code the page words; no flash, so the host pipeline needs no `fetch_flash`).
+  #   * saved: redirect to the screen with `status=saved`; refused values: `status=invalid` (a fixed code the page words, signed: `Samen.Web.Outcome`).
   use Phoenix.Controller, formats: [:html]
 
   import Plug.Conn
@@ -42,10 +42,10 @@ defmodule Samen.Web.Records.RecordsController do
     if TenantActor.writable?(mount, scope) do
       case Records.create(mount, org_id, scope, Map.get(params, "record", %{})) do
         {:ok, _record} ->
-          redirect(conn, to: back(path, org_id, params, "saved"))
+          redirect(conn, to: back(conn, path, org_id, params, "saved"))
 
         {:error, {:invalid, _messages}} ->
-          redirect(conn, to: back(path, org_id, params, "invalid"))
+          redirect(conn, to: back(conn, path, org_id, params, "invalid"))
 
         {:error, :forbidden} ->
           conn |> put_status(403) |> text("no access")
@@ -63,8 +63,8 @@ defmodule Samen.Web.Records.RecordsController do
 
   # The screen again, keeping an explicit `?org=` selection (the gate re-validates it).
   # The outcome rides as a fixed code (`status`), never a message: the page words it.
-  defp back(path, org_id, params, status) do
-    query = if is_binary(params["org"]), do: "org=#{URI.encode_www_form(org_id)}&status=#{status}", else: "status=#{status}"
-    "#{path}?#{query}"
+  defp back(conn, path, org_id, params, status) do
+    org = if is_binary(params["org"]), do: [org: org_id], else: []
+    "#{path}?#{URI.encode_query(org ++ Samen.Web.Outcome.query(conn, :records, org_id, status))}"
   end
 end
