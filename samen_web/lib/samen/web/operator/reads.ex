@@ -29,31 +29,34 @@ defmodule Samen.Web.Operator.Reads do
 
   The hot lists (Accounts, Desk) read through the paginated `accounts_page/3` /
   `desk_page/3` (Accounts on the T127 cross-tenant `Samen.Web.Reads.page_operator!/3`, Desk on
-  the org-scoped `Samen.Web.Reads.page!/3` — both BOUNDED BY CONSTRUCTION); every
-  join/lookup read carries an explicit `limit(#{200})`. The write side exposes ONLY
+  the org-scoped `Samen.Web.Reads.page!/3` — both BOUNDED BY CONSTRUCTION). What a row is joined to is read for the
+  rows at hand: a page of 25 accounts reads the customers, contacts and tickets of those 25. A number over the
+  whole book (the headers) is one grouped statement (`Samen.Web.Operator.AccountStats`, `Samen.Web.Reads.Grouped`). The write side exposes ONLY
   domain-defined actions: the Org anchor create (account provisioning — always-authorized
   by the identity blueprint's bootstrap policy) and the desk `Ticket` create/destroy
   (member-gated). No account-org destroy is offered — see the write-side section note.
 
-  Setting: `config :samen_web, :operator_walk_page, n` (positive integer, default 200) is the page size of the join walks; invalid values are ignored.
+  Setting: `config :samen_web, :operator_walk_page, n` (positive integer, default 200) is the page size of the reads that list the whole
+  book (`accounts/3`, `account_names/2`, `desk/2`); invalid values are ignored.
   """
 
+  require Ash.Expr
   require Ash.Query
 
   alias Samen.Billing.Platform
   alias Samen.Identity.AccountRef
+  alias Samen.Web.Billing.Reads, as: Billing
   alias Samen.Web.Mount
-  alias Samen.Web.Operator.HealthScore
-  alias Samen.Web.Reads.Guard
+  alias Samen.Web.Operator.{AccountStats, HealthScore}
+  alias Samen.Web.Reads.{Grouped, Guard}
+  alias Samen.Web.Support.Reads, as: Support
 
-  # A3 read-bounding (WS-A design §1.1 "read! elimination"): every join/lookup read on
-  # the operator surfaces carries an explicit limit — the kit's hard page cap. These are
-  # book-of-business fan-outs (admins per account, agents, price rows), not hot lists;
-  # the hot lists themselves read through the paginated `accounts_page/3` / `desk_page/3`.
+  # A3 read-bounding (WS-A design §1.1 "read! elimination"): the most rows of one kind that a drill-down page shows. A
+  # page that leaves some out says so.
   @lookup_limit 200
 
-  # The page size of `read_all!/2`'s keyset walk. It bounds each READ, never the set read: every join below is
-  # walked to its end, so a book with more than one page of tenants is summed, scored and listed in full.
+  # The page size of `read_all!/2`'s keyset walk. It bounds each READ, never the set read: the walk goes to its end, so a book with
+  # more than one page of tenants is listed in full.
   @walk_page 200
 
   # Config seam (`:operator_walk_page`): a test that proves the walk goes past its first page shrinks the page instead of
@@ -61,7 +64,7 @@ defmodule Samen.Web.Operator.Reads do
   defp walk_page, do: walk_page_size(Application.get_env(:samen_web, :operator_walk_page))
 
   @doc false
-  # Setting `config :samen_web, :operator_walk_page, n` (a positive integer) sets the page size of the operator joins' keyset
+  # Setting `config :samen_web, :operator_walk_page, n` (a positive integer) sets the page size of the operator's keyset
   # walk, default 200; anything else (nil, 0, negative, not an integer) is ignored and the default stays.
   def walk_page_size(n) when is_integer(n) and n > 0, do: n
   def walk_page_size(_), do: @walk_page
@@ -82,6 +85,8 @@ defmodule Samen.Web.Operator.Reads do
   `operator_org_id` is the operator org whose book this is; account rows are the OTHER Org
   rows of the operator's book (`org_id == operator_org_id`, `id != operator_org_id`) and the
   organisations filed under no organisation (the ones people made by signing up).
+
+  It reads the whole book. A page shows `accounts_page/3`, and its header `account_metrics_result/3`.
   """
   def accounts(mount, scope, operator_org_id),
     do: mount |> accounts_result(scope, operator_org_id) |> Guard.value([])
@@ -105,9 +110,12 @@ defmodule Samen.Web.Operator.Reads do
   """
   def accounts_result(mount, scope, operator_org_id) do
     Guard.run(:operator_accounts, scope, fn ->
-      orgs = account_orgs(mount, operator_org_id, include_unfiled: true)
-      joins = account_joins(mount, scope, operator_org_id, orgs)
-      Enum.map(orgs, &account_row(&1, joins))
+      now = DateTime.utc_now()
+
+      mount
+      |> account_orgs(operator_org_id, include_unfiled: true)
+      |> Enum.chunk_every(@walk_page)
+      |> Enum.flat_map(&account_rows(mount, scope, &1, now))
     end)
   end
 
@@ -150,25 +158,36 @@ defmodule Samen.Web.Operator.Reads do
               filter_fields: [:name]
             )
 
-          joins = account_joins(mount, scope, operator_org_id, page.items)
-          %{page | items: Enum.map(page.items, &account_row(&1, joins))}
+          %{page | items: account_rows(mount, scope, page.items, DateTime.utc_now())}
         end)
     end
   end
 
-  # The join maps for the accounts `orgs` (admins / subscription / customer / open desk tickets) —
-  # each underlying read is OrgScope'd. `now` is the ONE
+  defp account_rows(_mount, _scope, [], _now), do: []
+
+  defp account_rows(mount, scope, orgs, now) do
+    joins = account_joins(mount, scope, orgs, now)
+    Enum.map(orgs, &account_row(&1, joins))
+  end
+
+  # The join maps for the accounts `orgs`, at most `@walk_page` of them: contacts, customer, subscription, open desk tickets.
+  # Each underlying read asks for these accounts and is OrgScope'd. `now` is the ONE
   # clock reading for the whole assembly (B9 carry B4-P2-1): every past-due
   # determination downstream of these joins derives from it, so the evidence flag and
   # the score can never straddle a due-date crossing between two `utc_now` calls.
-  defp account_joins(mount, scope, operator_org_id, orgs, now \\ DateTime.utc_now()) do
+  defp account_joins(mount, scope, orgs, now) do
+    refs = orgs |> Enum.map(&AccountRef.of/1) |> Enum.uniq()
+    customers = customers_of(mount, scope, refs)
+    # the newest customer of an account is the one its row shows
+    customers_by_account = Map.new(customers, &{AccountRef.key(Platform.tenant_of(&1)), &1})
+
     %{
-      admins_by_account: admins_by_account(mount, scope),
-      subs_by_customer: subscriptions_by_customer(mount, scope),
-      customers_by_account: customers_by_account(mount, scope, operator_org_id),
-      tickets_by_account: ticket_counts_by_account(mount, scope),
-      past_due_by_account: past_due_by_account(mount, scope, now),
-      activity_by_account: activity_by_account(Enum.map(orgs, &AccountRef.of/1), now)
+      admins_by_account: admins_by_account(mount, scope, refs),
+      subs_by_customer: subscriptions_by_customer(mount, scope, customers_by_account),
+      customers_by_account: customers_by_account,
+      tickets_by_account: ticket_counts_by_account(mount, scope, refs),
+      past_due_by_account: past_due_by_account(mount, scope, customers, now),
+      activity_by_account: activity_by_account(refs, now)
     }
   end
 
@@ -214,15 +233,15 @@ defmodule Samen.Web.Operator.Reads do
   end
 
   @doc """
-  Platform billing (ADR-010 §4b): per-tenant subscriptions-to-the-SaaS (customer PII CLEAR),
-  the invoices the SaaS issues tenants, dunning (past-due), and total platform MRR — computed
-  by the SAME monthly-price sum the ADR-009 `Billing.Reads` MRR logic uses, scoped to the
-  operator org. Returns `%{subscriptions:, invoices:, dunning:, mrr_cents:, past_due_cents:}`.
+  The numbers of platform billing (ADR-010 §4b), scoped to the operator org: `%{mrr_cents:, active_subs:, subscriptions:, invoices:,
+  past_due_cents:, past_due:}`, where the last and the two middle ones are counts. The platform's MRR is computed by the function
+  the tenant's own billing page uses (`Samen.Web.Billing.Reads.mrr_cents/3`). Each is a count or a sum in SQL; the lists beside them are
+  `billing_subscriptions_page/3` and `billing_invoices_page/3`.
   """
   def platform_billing(mount, scope) do
     mount
     |> platform_billing_result(scope)
-    |> Guard.value(%{subscriptions: [], invoices: [], dunning: [], mrr_cents: 0, past_due_cents: 0, active_subs: 0})
+    |> Guard.value(%{subscriptions: 0, invoices: 0, past_due: 0, mrr_cents: 0, past_due_cents: 0, active_subs: 0})
   end
 
   @doc """
@@ -231,34 +250,45 @@ defmodule Samen.Web.Operator.Reads do
   """
   def platform_billing_result(mount, scope) do
     Guard.run(:operator_platform_billing, scope, fn ->
-      subs = subscriptions(mount, scope)
-      invoices = invoices(mount, scope)
-      mrr_cents = Enum.reduce(subs, 0, fn s, acc -> if s.status == :active, do: acc + s.__mrr_cents__, else: acc end)
-
-      now = DateTime.utc_now()
-
-      dunning =
-        invoices
-        |> Enum.filter(fn inv -> past_due?(inv, now) end)
-
-      past_due_cents = Enum.reduce(dunning, 0, fn inv, acc -> acc + (inv.amount_due_cents || 0) end)
+      active = mount |> Mount.resource(Subscription) |> Ash.Query.filter(status == :active)
+      [past_due] = mount |> past_due_invoices(DateTime.utc_now()) |> Grouped.rows!([], [count: :count, cents: {:sum, :amount_due_cents}], scope: scope)
 
       %{
-        subscriptions: subs,
-        invoices: invoices,
-        dunning: dunning,
-        mrr_cents: mrr_cents,
-        past_due_cents: past_due_cents,
-        active_subs: Enum.count(subs, &(&1.status == :active))
+        mrr_cents: Billing.mrr_cents(mount, scope, active),
+        active_subs: Ash.count!(active, scope: scope),
+        subscriptions: mount |> Mount.resource(Subscription) |> Ash.count!(scope: scope),
+        invoices: mount |> Mount.resource(Invoice) |> Ash.count!(scope: scope),
+        past_due: past_due.count,
+        past_due_cents: past_due.cents
       }
     end)
+  end
+
+  @doc """
+  One keyset page of the tenants' subscriptions to the SaaS, each with its customer (PII CLEAR: the SaaS's own) and plan. Only an
+  active one has an amount.
+  """
+  def billing_subscriptions_page(mount, scope, state) do
+    page = Billing.subscriptions_page(mount, scope, state)
+
+    Guard.page(:operator_billing_subscriptions_page, scope, state, fn ->
+      monthly = Billing.monthly_cents_by_plan(mount, scope, Enum.map(page.items, & &1.plan_id))
+      %{page | items: Enum.map(page.items, &Map.put(&1, :__mrr_cents__, if(&1.status == :active, do: Map.get(monthly, &1.plan_id, 0), else: 0)))}
+    end)
+  end
+
+  @doc "One keyset page of the invoices the SaaS issues tenants, each with its customer and whether it is past due (`:__past_due__`)."
+  def billing_invoices_page(mount, scope, state) do
+    now = DateTime.utc_now()
+    page = Billing.invoices_page(mount, scope, state)
+    %{page | items: Enum.map(page.items, &Map.put(&1, :__past_due__, past_due?(&1, now)))}
   end
 
   @doc """
   The SaaS help desk (ADR-010 §4c): the operator `Support.Ticket` rows tenants filed WITH the
   SaaS, each joined to its requester (a tenant-admin `Identity.User`, PII CLEAR) and its
   handling agent (a SaaS `Support.Agent`, PII CLEAR — both are the SaaS's own). SLA/priority
-  ride the Ticket columns. Returns a list of ticket maps.
+  ride the Ticket columns. Returns a list of ticket maps: the whole desk. A page shows `desk_page/3`.
   """
   def desk(mount, scope), do: mount |> desk_result(scope) |> Guard.value([])
 
@@ -267,12 +297,11 @@ defmodule Samen.Web.Operator.Reads do
     Guard.run(:operator_desk, scope, fn ->
       tickets =
         Mount.resource(mount, Ticket)
-        |> Ash.Query.ensure_selected([:subject, :status, :priority, :sla_breach_at, :breached, :custom])
+        |> Ash.Query.ensure_selected([:subject, :status, :priority, :sla_breach_at, :breached, :custom, :inserted_at])
         |> read_all!(scope: scope)
         |> oldest_first()
 
-      joins = desk_joins(mount, scope, tickets)
-      Enum.map(tickets, &desk_row(&1, joins))
+      tickets |> Enum.chunk_every(@walk_page) |> Enum.flat_map(&desk_rows(mount, scope, &1))
     end)
   end
 
@@ -292,16 +321,25 @@ defmodule Samen.Web.Operator.Reads do
         |> Ash.Query.ensure_selected([:subject, :status, :priority, :sla_breach_at, :breached, :custom])
         |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:subject])
 
-      joins = desk_joins(mount, scope, page.items)
-      %{page | items: Enum.map(page.items, &desk_row(&1, joins))}
+      %{page | items: desk_rows(mount, scope, page.items)}
     end)
   end
 
+  defp desk_rows(_mount, _scope, []), do: []
+
+  defp desk_rows(mount, scope, tickets) do
+    joins = desk_joins(mount, scope, tickets)
+    Enum.map(tickets, &desk_row(&1, joins))
+  end
+
+  # What the rows of these tickets show: who asked, the agent who answered first, the tags.
   defp desk_joins(mount, scope, tickets) do
+    agent_by_ticket = Support.first_agent_by_ticket(mount, scope, Enum.map(tickets, & &1.id))
+
     %{
-      users_by_id: users_by_id(mount, scope),
-      agents_by_id: agents_by_id(mount, scope),
-      agent_by_ticket: agent_by_ticket(mount, scope),
+      users_by_id: users_by_id(mount, scope, Enum.map(tickets, &AccountRef.uuid((&1.custom || %{})["requester_user_id"]))),
+      agents_by_id: Support.agents_by_id(mount, scope, Map.values(agent_by_ticket)),
+      agent_by_ticket: agent_by_ticket,
       tags_by_ticket: tags_by_ticket(mount, scope, tickets)
     }
   end
@@ -315,7 +353,7 @@ defmodule Samen.Web.Operator.Reads do
   end
 
   defp desk_row(ticket, joins) do
-    requester_user_id = get_in(ticket.custom || %{}, ["requester_user_id"])
+    requester_user_id = AccountRef.uuid((ticket.custom || %{})["requester_user_id"])
     requester_org_id = get_in(ticket.custom || %{}, ["requester_org_id"])
 
     %{
@@ -460,8 +498,9 @@ defmodule Samen.Web.Operator.Reads do
         nil
 
       ticket ->
-        ticket
-        |> desk_row(desk_joins(mount, scope, [ticket]))
+        [row] = desk_rows(mount, scope, [ticket])
+
+        row
         |> Map.put(:__conversations__, conversation_threads(mount, scope, ticket_id))
     end
   end
@@ -488,53 +527,51 @@ defmodule Samen.Web.Operator.Reads do
 
   # The ticket's conversation threads, each with its messages' bodies resolved per plane.
   defp conversation_threads(mount, scope, ticket_id) do
-    agents = agents_by_id(mount, scope)
+    threads =
+      Mount.resource(mount, Conversation)
+      |> Ash.Query.ensure_selected([:channel, :status, :subject, :ticket_id])
+      |> Ash.Query.filter(ticket_id == ^ticket_id)
+      |> Ash.Query.sort(inserted_at: :asc)
+      |> Ash.Query.limit(@lookup_limit)
+      |> Ash.read!(scope: scope)
+      |> Enum.map(&{&1, messages_for_conversation(mount, scope, &1.id)})
 
-    Mount.resource(mount, Conversation)
-    |> Ash.Query.ensure_selected([:channel, :status, :subject, :ticket_id])
-    |> Ash.Query.filter(ticket_id == ^ticket_id)
-    |> Ash.Query.sort(inserted_at: :asc)
-    |> Ash.Query.limit(@lookup_limit)
-    |> Ash.read!(scope: scope)
-    |> Enum.map(fn conv ->
-      {msgs, truncated?} = messages_for_conversation(mount, scope, conv.id, agents)
+    agents = Support.agents_by_id(mount, scope, for({_conv, {messages, _}} <- threads, message <- messages, do: message.agent_id))
 
+    for {conv, {messages, truncated?}} <- threads do
       %{
         id: conv.id,
         channel: conv.channel,
         status: conv.status,
         subject: conv.subject,
-        messages: msgs,
+        messages: Enum.map(messages, &thread_message(&1, agents)),
         earlier_hidden: truncated?
       }
-    end)
+    end
+  end
+
+  defp thread_message(message, agents) do
+    %{
+      id: message.id,
+      sender_type: message.sender_type,
+      message_type: message.message_type,
+      body: message.body,
+      created_via: message.created_via,
+      __agent__: message.agent_id && Map.get(agents, message.agent_id)
+    }
   end
 
   # Messages on ONE conversation, oldest first, `body` resolved through PiiResolution on the
   # scope's plane — CLEAR on the operator's own tenant plane, `%Masked{}` (→ ••••) on an
   # operator-plane mount. NEVER unwraps.
-  defp messages_for_conversation(mount, scope, conversation_id, agents) do
+  defp messages_for_conversation(mount, scope, conversation_id) do
     {rows, truncated?} =
       Mount.resource(mount, Message)
       |> Ash.Query.ensure_selected([:sender_type, :message_type, :agent_id, :conversation_id, :body, :created_via])
       |> Ash.Query.filter(conversation_id == ^conversation_id)
       |> Samen.Web.Reads.newest_window(@lookup_limit, scope: scope)
 
-    msgs =
-      rows
-      |> resolve_pii(mount, Message, scope)
-      |> Enum.map(fn m ->
-        %{
-          id: m.id,
-          sender_type: m.sender_type,
-          message_type: m.message_type,
-          body: m.body,
-          created_via: m.created_via,
-          __agent__: m.agent_id && Map.get(agents, m.agent_id)
-        }
-      end)
-
-    {msgs, truncated?}
+    {resolve_pii(rows, mount, Message, scope), truncated?}
   end
 
   # Find the ticket's first conversation, or create one (a fresh ticket has none). Governed
@@ -594,17 +631,25 @@ defmodule Samen.Web.Operator.Reads do
   @doc """
   `account_metrics/3` that can say it failed: `{:ok, metrics}` or `{:error, :unavailable}`. The
   Accounts header renders "couldn't load" tiles for the error, never `0 accounts · $0 MRR`.
+
+  The numbers are those of `accounts/3`, account by account, and no account is read for them: one SQL statement groups the book by
+  what the health score depends on (`Samen.Web.Operator.AccountStats`), and each group is scored once.
   """
   def account_metrics_result(mount, scope, operator_org_id) do
-    with {:ok, accounts} <- accounts_result(mount, scope, operator_org_id) do
-      {:ok,
-       %{
-         accounts: length(accounts),
-         active: Enum.count(accounts, &(&1.__health__.band == :healthy)),
-         at_risk: Enum.count(accounts, &(&1.__health__.band in [:at_risk, :critical])),
-         mrr_cents: Enum.reduce(accounts, 0, fn a, acc -> acc + a.__mrr_cents__ end)
-       }}
-    end
+    Guard.run(:operator_accounts, scope, fn ->
+      groups =
+        mount
+        |> account_query(operator_org_id, include_unfiled: true)
+        |> AccountStats.groups!(mount, scope, DateTime.utc_now())
+        |> Enum.map(&{&1.accounts, &1.mrr_cents, HealthScore.score(&1).band})
+
+      %{
+        accounts: groups |> Enum.map(&elem(&1, 0)) |> Enum.sum(),
+        active: Enum.sum(for {accounts, _, :healthy} <- groups, do: accounts),
+        at_risk: Enum.sum(for {accounts, _, band} when band in [:at_risk, :critical] <- groups, do: accounts),
+        mrr_cents: groups |> Enum.map(&elem(&1, 1)) |> Enum.sum()
+      }
+    end)
   end
 
   @doc """
@@ -615,8 +660,8 @@ defmodule Samen.Web.Operator.Reads do
   Every read is the EXISTING governed path: the account `Org` row is the same trusted
   non-PII grouping read as `account_orgs/3` (the console's account filter +
   `limit(1)`); the `mov` timeline is an OrgScope'd, explicitly-bounded Ash read of
-  token-blind columns; tickets/invoices reuse the bounded `desk/2` / `invoices/2`
-  joins (requester PII resolves through `PiiResolution` per plane — CLEAR on the
+  token-blind columns; tickets/invoices are those of this account, asked for in SQL, the newest
+  #{@lookup_limit} of each (requester PII resolves through `PiiResolution` per plane — CLEAR on the
   operator's own tenant plane, `••••` on any odd operator-plane mount, AC-G17-5).
 
   ONE clock reading (B9 carry B4-P2-1): `now` is captured once here and threaded to
@@ -625,8 +670,8 @@ defmodule Samen.Web.Operator.Reads do
   "now" mid-assembly can never desync the flag from the score. The LiveView renders
   `__past_due__` verbatim and NEVER reads a clock.
 
-  Returns `%{account:, movements:, tickets:, invoices:}` or `nil` (unknown account /
-  read error) — the LiveView renders "not found", never a crash.
+  Returns `%{account:, movements:, tickets:, invoices:, more: %{movements:, tickets:, invoices:}}` (`more`: whether older
+  ones were left out) or `nil` (unknown account / read error) — the LiveView renders "not found", never a crash.
   """
   def account_detail(mount, scope, operator_org_id, account_org_id, opts \\ []),
     do: mount |> account_detail_result(scope, operator_org_id, account_org_id, opts) |> Guard.value(nil)
@@ -659,17 +704,18 @@ defmodule Samen.Web.Operator.Reads do
         # clock-injection opt — same pattern as `Samen.Retention`/`Samen.BreakGlass.Budget`)
         # so the not-yet-due boundary is deterministic instead of a wall-clock margin.
         now = Keyword.get(opts, :now, DateTime.utc_now())
-        row = account_row(org, account_joins(mount, scope, operator_org_id, [org], now))
+        [row] = account_rows(mount, scope, [org], now)
         customer_id = row.__customer__ && row.__customer__.id
+        {movements, more_movements?} = movements_for_customer(mount, scope, customer_id)
+        {tickets, more_tickets?} = tickets_of_account(mount, scope, row.tenant_org_id)
+        {invoices, more_invoices?} = invoices_of_customer(mount, scope, customer_id)
 
         %{
           account: row,
-          movements: movements_for_customer(mount, scope, customer_id),
-          tickets: desk(mount, scope) |> Enum.filter(&(AccountRef.key(&1.__requester_org_id__) == row.tenant_org_id)),
-          invoices:
-            invoices(mount, scope)
-            |> Enum.filter(&(&1.customer_id == customer_id))
-            |> Enum.map(&Map.put(&1, :__past_due__, past_due?(&1, now)))
+          movements: movements,
+          tickets: tickets,
+          invoices: Enum.map(invoices, &Map.put(&1, :__past_due__, past_due?(&1, now))),
+          more: %{movements: more_movements?, tickets: more_tickets?, invoices: more_invoices?}
         }
     end
   end
@@ -687,18 +733,43 @@ defmodule Samen.Web.Operator.Reads do
 
   # The account's `mov` timeline (B1 ledger — token-blind ids/enums/cents/timestamps,
   # AC-G7-3): OrgScope'd, newest first, explicitly bounded.
-  defp movements_for_customer(_mount, _scope, nil), do: []
+  defp movements_for_customer(_mount, _scope, nil), do: {[], false}
 
   defp movements_for_customer(mount, scope, customer_id) do
-    Mount.resource(mount, SubscriptionEvent)
-    |> Ash.Query.ensure_selected([:kind, :mrr_delta_cents, :mrr_before_cents, :mrr_after_cents, :occurred_at, :customer_id])
+    rows =
+      Mount.resource(mount, SubscriptionEvent)
+      |> Ash.Query.ensure_selected([:kind, :mrr_delta_cents, :mrr_before_cents, :mrr_after_cents, :occurred_at, :customer_id])
+      |> Ash.Query.filter(customer_id == ^customer_id)
+      # T121: `id` belt makes this a STRICT TOTAL ORDER (not merely deterministic-in-
+      # practice) — two mov rows sharing an `occurred_at` instant resolve to ONE defined
+      # order regardless of timestamp precision, mirroring the ledger read's tiebreak.
+      |> Ash.Query.sort(occurred_at: :desc, id: :desc)
+      |> Ash.Query.limit(@lookup_limit + 1)
+      |> Ash.read!(scope: scope)
+
+    {Enum.take(rows, @lookup_limit), length(rows) > @lookup_limit}
+  end
+
+  # The tickets this account filed, oldest first, the newest `@lookup_limit` of them.
+  defp tickets_of_account(mount, scope, ref) do
+    {tickets, more?} =
+      mount
+      |> Mount.resource(Ticket)
+      |> Ash.Query.ensure_selected([:subject, :status, :priority, :sla_breach_at, :breached, :custom])
+      |> asked_by([ref])
+      |> Samen.Web.Reads.newest_window(@lookup_limit, scope: scope)
+
+    {desk_rows(mount, scope, tickets), more?}
+  end
+
+  defp invoices_of_customer(_mount, _scope, nil), do: {[], false}
+
+  defp invoices_of_customer(mount, scope, customer_id) do
+    mount
+    |> Mount.resource(Invoice)
+    |> Ash.Query.ensure_selected([:status, :amount_due_cents, :amount_paid_cents, :currency, :due_date, :paid_at, :customer_id])
     |> Ash.Query.filter(customer_id == ^customer_id)
-    # T121: `id` belt makes this a STRICT TOTAL ORDER (not merely deterministic-in-
-    # practice) — two mov rows sharing an `occurred_at` instant resolve to ONE defined
-    # order regardless of timestamp precision, mirroring the ledger read's tiebreak.
-    |> Ash.Query.sort(occurred_at: :desc, id: :desc)
-    |> Ash.Query.limit(@lookup_limit)
-    |> Ash.read!(scope: scope)
+    |> Samen.Web.Reads.newest_window(@lookup_limit, scope: scope)
   end
 
   # -- private: Identity --------------------------------------------------------
@@ -733,31 +804,35 @@ defmodule Samen.Web.Operator.Reads do
   end
 
   # A tenant that signed up and that the operator's book also has a filed row for is ONE account: the filed row stands for
-  # it, so the unfiled one is left out of the list, the drill-down and the metrics (its revenue is counted once).
+  # it, so the unfiled one is left out of the list, the drill-down and the metrics (its revenue is counted once). The comparison in
+  # the database is `AccountRef.of/1` for a slug that names a tenant.
   defp without_mirrored(query, mount, operator_org_id) do
-    mirrored =
-      for org <- account_orgs(mount, operator_org_id, include_unfiled: false), ref = AccountRef.of(org), ref != org.id, do: ref
+    filed_for_it =
+      Ash.Expr.expr(org_id == ^operator_org_id and id != ^operator_org_id and fragment("lower(btrim(?)) = ?::text", slug, parent(id)))
 
-    Ash.Query.filter(query, not (is_nil(org_id) and id in ^mirrored))
+    # `exists(Org, …)`, with a module that the mount names
+    has_a_filed_row = %Ash.Query.Exists{related?: false, resource: Mount.resource(mount, Org), path: [], at_path: [], expr: filed_for_it}
+    Ash.Query.filter(query, not (is_nil(org_id) and ^has_a_filed_row))
   end
 
-  # All tenant contacts (an `acct:` handle and a Membership of any role), PII-resolved on the tenant plane (CLEAR),
+  # The contacts of the accounts `refs` (an `acct:` handle and a Membership of any role), PII-resolved on the tenant plane (CLEAR),
   # grouped by their account's tenant_org_id. The account linkage rides the User's non-PII
   # `handle` (seeded to `"acct:<tenant_org_id>"`) — every contact in the operator namespace
   # carries `org_id == operator_org_id`, so the per-ACCOUNT grouping cannot come from `org_id`;
   # the handle is the account back-reference (non-PII, an existing column, no tnt_field).
-  defp admins_by_account(mount, scope) do
-    member_ids = mount |> memberships(scope) |> MapSet.new(& &1.user_id)
+  defp admins_by_account(mount, scope, refs) do
+    contacts =
+      mount
+      |> user_query()
+      |> Ash.Query.filter(fragment("? LIKE 'acct:%' AND lower(btrim(substr(?, 6))) = ANY(?)", handle, handle, ^refs))
+      |> Samen.Web.Reads.all!(scope: scope)
 
-    users_by_id(mount, scope)
-    |> Map.values()
+    member_ids = member_ids(mount, scope, Enum.map(contacts, & &1.id))
+
+    contacts
     |> Enum.filter(&MapSet.member?(member_ids, &1.id))
-    |> Enum.reduce(%{}, fn user, acc ->
-      case account_key(user.handle) do
-        nil -> acc
-        tid -> Map.update(acc, tid, [user], &[user | &1])
-      end
-    end)
+    |> resolve_pii(mount, User, scope)
+    |> Enum.group_by(&account_key(&1.handle))
   end
 
   @doc "Whether a user's `handle` marks a customer's contact (`\"acct:<tenant_org_id>\"`), not a person of the operator's own team."
@@ -768,167 +843,122 @@ defmodule Samen.Web.Operator.Reads do
   defp account_key("acct:" <> tid), do: AccountRef.key(tid)
   defp account_key(_), do: nil
 
-  # A person removed from the operator's organisation is no contact of an account any more.
-  defp memberships(mount, scope) do
-    Mount.resource(mount, Membership)
-    |> Ash.Query.filter(is_nil(status) or status != "removed")
-    |> Ash.Query.ensure_selected([:role, :status, :user_id, :org_id])
-    |> read_all!(scope: scope)
+  # Which of these people are members. A person removed from the operator's organisation is no contact of an account any more.
+  defp member_ids(_mount, _scope, []), do: MapSet.new()
+
+  defp member_ids(mount, scope, user_ids) do
+    mount
+    |> Mount.resource(Membership)
+    |> Ash.Query.filter(user_id in ^user_ids and (is_nil(status) or status != "removed"))
+    |> Grouped.rows!([:user_id], [], scope: scope, limit: :all)
+    |> MapSet.new(& &1.user_id)
   end
 
-  defp users_by_id(mount, scope) do
-    Mount.resource(mount, User)
-    |> Ash.Query.ensure_selected([:handle, :status, :full_name, :emails])
-    |> read_all!(scope: scope)
+  defp user_query(mount), do: mount |> Mount.resource(User) |> Ash.Query.ensure_selected([:handle, :status, :full_name, :emails])
+
+  defp users_by_id(mount, scope, ids) do
+    mount
+    |> user_query()
+    |> Samen.Web.Reads.by_ids!(ids, scope: scope)
+    |> Map.values()
     |> resolve_pii(mount, User, scope)
     |> Map.new(&{&1.id, &1})
   end
 
   # -- private: Billing ---------------------------------------------------------
 
-  # Subscriptions with their monthly-price MRR + status. Customer PII resolved (tenant plane).
-  defp subscriptions(mount, scope) do
-    prices_by_plan = monthly_prices_by_plan(mount, scope)
-    plans_by_id = plans_by_id(mount, scope)
-    customers = customers(mount, scope)
-    customers_by_id = Map.new(customers, &{&1.id, &1})
-
-    Mount.resource(mount, Subscription)
-    |> Ash.Query.ensure_selected([:status, :customer_id, :plan_id, :current_period_end])
-    |> read_all!(scope: scope)
-    |> oldest_first()
-    |> Enum.map(fn sub ->
-      mrr = if sub.status == :active, do: Map.get(prices_by_plan, sub.plan_id, 0), else: 0
-
-      %{
-        id: sub.id,
-        status: sub.status,
-        customer_id: sub.customer_id,
-        plan_id: sub.plan_id,
-        current_period_end: sub.current_period_end,
-        __customer__: Map.get(customers_by_id, sub.customer_id),
-        __plan__: Map.get(plans_by_id, sub.plan_id),
-        __mrr_cents__: mrr
-      }
-    end)
-  end
-
-  defp subscriptions_by_customer(mount, scope) do
-    subscriptions(mount, scope) |> Map.new(&{&1.customer_id, &1})
-  end
-
-  # Map each account's tenant_org_id -> its Billing.Customer (`Samen.Billing.Platform.tenant_of/1`).
-  defp customers_by_account(mount, scope, _operator_org_id) do
-    customers(mount, scope)
-    |> Enum.reduce(%{}, fn cust, acc ->
-      case Platform.tenant_of(cust) do
-        nil -> acc
-        tid -> Map.put(acc, AccountRef.key(tid), cust)
-      end
-    end)
-  end
-
-  defp customers(mount, scope) do
+  # The customers that stand for the tenants `refs` (`Samen.Billing.Platform.of_tenants/2`), oldest first, PII resolved.
+  defp customers_of(mount, scope, refs) do
     customer = Mount.resource(mount, Customer)
 
     customer
-    |> Ash.Query.ensure_selected([:billing_name, :billing_email, :status, :currency, Platform.link_field(customer)])
-    |> read_all!(scope: scope)
+    |> Ash.Query.ensure_selected([:billing_name, :billing_email, :status, :currency, :inserted_at, Platform.link_field(customer)])
+    |> Platform.of_tenants(refs)
+    |> Samen.Web.Reads.all!(scope: scope)
     |> oldest_first()
     |> resolve_pii(mount, Customer, scope)
   end
 
-  defp invoices(mount, scope) do
-    customers_by_id = customers(mount, scope) |> Map.new(&{&1.id, &1})
+  # customer id → its newest subscription, with the plan and the monthly amount (only an active one has one)
+  defp subscriptions_by_customer(mount, scope, customers_by_account) do
+    customer_by_id = Map.new(customers_by_account, fn {_ref, customer} -> {customer.id, customer} end)
 
-    Mount.resource(mount, Invoice)
-    |> Ash.Query.ensure_selected([:status, :amount_due_cents, :amount_paid_cents, :currency, :due_date, :paid_at, :customer_id])
-    |> read_all!(scope: scope)
-    |> oldest_first()
-    |> Enum.map(fn inv ->
-      inv
-      |> Map.take([:id, :status, :amount_due_cents, :amount_paid_cents, :currency, :due_date, :paid_at, :customer_id])
-      |> Map.put(:__customer__, Map.get(customers_by_id, inv.customer_id))
+    subscriptions =
+      mount
+      |> Mount.resource(Subscription)
+      |> Ash.Query.ensure_selected([:status, :customer_id, :plan_id, :current_period_end, :inserted_at])
+      |> Ash.Query.filter(customer_id in ^Map.keys(customer_by_id))
+      |> Samen.Web.Reads.all!(scope: scope)
+      |> oldest_first()
+      |> Map.new(&{&1.customer_id, &1})
+
+    plan_ids = subscriptions |> Map.values() |> Enum.map(& &1.plan_id)
+    plans = mount |> Mount.resource(Plan) |> Ash.Query.ensure_selected([:name, :label, :interval]) |> Samen.Web.Reads.by_ids!(plan_ids, scope: scope)
+    monthly = Billing.monthly_cents_by_plan(mount, scope, plan_ids)
+
+    Map.new(subscriptions, fn {customer_id, sub} ->
+      {customer_id,
+       %{
+         id: sub.id,
+         status: sub.status,
+         customer_id: customer_id,
+         plan_id: sub.plan_id,
+         current_period_end: sub.current_period_end,
+         __customer__: Map.get(customer_by_id, customer_id),
+         __plan__: Map.get(plans, sub.plan_id),
+         __mrr_cents__: if(sub.status == :active, do: Map.get(monthly, sub.plan_id, 0), else: 0)
+       }}
     end)
-  end
-
-  defp plans_by_id(mount, scope) do
-    Mount.resource(mount, Plan)
-    |> Ash.Query.ensure_selected([:name, :label, :interval])
-    |> read_all!(scope: scope)
-    |> Map.new(&{&1.id, &1})
-  end
-
-  # ADR-036 §4.5(3): unit_amount_cents was dropped by the H1 Money migration;
-  # unit_amount is now the money_with_currency composite — extract minor units.
-  defp monthly_prices_by_plan(mount, scope) do
-    Mount.resource(mount, Price)
-    |> Ash.Query.ensure_selected([:plan_id, :unit_amount, :interval, :active])
-    |> Ash.Query.filter(interval == :monthly and active == true)
-    |> read_all!(scope: scope)
-    |> Map.new(&{&1.plan_id, Samen.Type.Money.cents(&1.unit_amount)})
   end
 
   # -- private: Support ---------------------------------------------------------
 
+  # The tickets that the tenants `refs` filed: the reference is a custom field of the ticket.
+  defp asked_by(query, refs),
+    do: Ash.Query.filter(query, fragment("lower(btrim(?)) = ANY(?)", get_path(custom, ["requester_org_id"]), ^refs))
+
   # Per-account desk load: open (status open/pending) + SLA-breaching ticket counts —
-  # the support factor's bounded inputs (ADR-019). One pass over the bounded read.
-  defp ticket_counts_by_account(mount, scope) do
-    Mount.resource(mount, Ticket)
-    |> Ash.Query.ensure_selected([:status, :breached, :custom])
-    |> read_all!(scope: scope)
-    |> Enum.reduce(%{}, fn t, acc ->
-      case get_in(t.custom || %{}, ["requester_org_id"]) do
-        nil ->
-          acc
-
-        tid ->
-          tid = AccountRef.key(tid)
-
-          acc
-          |> bump_count(tid, :open, t.status in [:open, :pending])
-          |> bump_count(tid, :breaching, t.breached == true)
-      end
+  # the support factor's bounded inputs (ADR-019).
+  defp ticket_counts_by_account(mount, scope, refs) do
+    mount
+    |> Mount.resource(Ticket)
+    |> Ash.Query.filter(status in [:open, :pending] or breached == true)
+    |> asked_by(refs)
+    |> Grouped.rows!([{:ref, {:text_in, :custom, "requester_org_id"}}, :status, :breached], [count: :count], scope: scope, limit: :all)
+    |> Enum.reduce(%{}, fn row, acc ->
+      open = if row.status in [:open, :pending], do: row.count, else: 0
+      breaching = if row.breached, do: row.count, else: 0
+      Map.update(acc, AccountRef.key(row.ref), %{open: open, breaching: breaching}, &%{open: &1.open + open, breaching: &1.breaching + breaching})
     end)
-  end
-
-  defp bump_count(acc, _tid, _key, false), do: acc
-
-  defp bump_count(acc, tid, key, true) do
-    Map.update(acc, tid, %{open: 0, breaching: 0} |> Map.put(key, 1), &Map.update!(&1, key, fn n -> n + 1 end))
   end
 
   # Per-account DUNNING evidence (the billing factor's inputs — the incoherence fix,
   # AC-G17-2): count / amount / oldest-days-overdue of past-due invoices, grouped by
-  # the invoice customer's tenant_org_id back-reference. Reuses the bounded
-  # `invoices/2` read; day counts are computed HERE so the score stays clock-free.
-  # `now` arrives from the caller (ONE reading per assembly — B9 carry B4-P2-1).
-  defp past_due_by_account(mount, scope, now) do
-    invoices(mount, scope)
-    |> Enum.filter(&past_due?(&1, now))
-    |> Enum.reduce(%{}, fn inv, acc ->
-      case Platform.tenant_of(inv.__customer__) do
-        nil ->
-          acc
+  # the invoice customer's tenant_org_id back-reference; an account's older customers count too. Day counts are computed HERE so
+  # the score stays clock-free. `now` arrives from the caller (ONE reading per assembly — B9 carry B4-P2-1).
+  defp past_due_by_account(mount, scope, customers, now) do
+    ref_by_customer = Map.new(customers, &{&1.id, AccountRef.key(Platform.tenant_of(&1))})
 
-        tid ->
-          days = div(max(DateTime.diff(now, inv.due_date), 0), 86_400)
+    mount
+    |> past_due_invoices(now)
+    |> Ash.Query.filter(customer_id in ^Map.keys(ref_by_customer))
+    |> Grouped.rows!([:customer_id], [count: :count, amount_cents: {:sum, :amount_due_cents}, oldest: {:min, :due_date}], scope: scope, limit: :all)
+    |> Enum.reduce(%{}, fn row, acc ->
+      past_due = %{count: row.count, amount_cents: row.amount_cents, max_days_overdue: activity_days(row.oldest, now)}
 
-          Map.update(
-            acc,
-            AccountRef.key(tid),
-            %{count: 1, amount_cents: inv.amount_due_cents || 0, max_days_overdue: days},
-            fn pd ->
-              %{
-                count: pd.count + 1,
-                amount_cents: pd.amount_cents + (inv.amount_due_cents || 0),
-                max_days_overdue: max(pd.max_days_overdue, days)
-              }
-            end
-          )
-      end
+      Map.update(acc, ref_by_customer[row.customer_id], past_due, fn known ->
+        %{
+          count: known.count + past_due.count,
+          amount_cents: known.amount_cents + past_due.amount_cents,
+          max_days_overdue: max(known.max_days_overdue, past_due.max_days_overdue)
+        }
+      end)
     end)
   end
+
+  # `past_due?/2` as a query
+  defp past_due_invoices(mount, now),
+    do: mount |> Mount.resource(Invoice) |> Ash.Query.filter(status in [:open, :draft] and due_date < ^now)
 
   # -- private: Analytics (pae recency → the health :activity factor, G17b) ------
 
@@ -948,81 +978,21 @@ defmodule Samen.Web.Operator.Reads do
   # `pae` across scopes. Unconfigured (samen_web's own default) → the read is inert
   # (`%{}`), exactly the pre-G17b nil behaviour.
   #
-  # BOUNDED BY CONSTRUCTION: asked for the accounts at hand, one row per org (`DISTINCT ON
-  # (org_id)` via Ash `distinct/2` + `distinct_sort/2`, latest `occurred_at` first). Reads ONLY `[:org_id, :occurred_at]` — a token-blind timestamp, NO
+  # BOUNDED BY CONSTRUCTION: asked for the accounts at hand, and the newest event of each is one lookup in the index (org, occurred_at):
+  # `Samen.Web.Operator.AccountStats.last_events!/2` reads ONLY the org and the time, NO
   # PII (`pae` carries no subject identity column by construction; `pae_actor_ref` is
-  # never touched). `authorize?: false` reads the operator's OWN book cross-account (the
-  # same trusted non-PII grouping posture as `account_orgs/3` and the cross-tenant
-  # `AnalyticsReads` rollup); the day count is computed HERE so the score stays
+  # never touched). The day count is computed HERE so the score stays
   # clock-free (one `now` per assembly — B9 carry B4-P2-1). A read FAILURE is not "no
   # events yet": it raises into the caller's `Guard.run`, so the account list says it could not load
   # rather than scoring every account's activity factor as `:unknown`.
-  defp activity_by_account(refs, now) do
-    case Samen.Suites.on?(:analytics) && Samen.Analytics.product_event_resource() do
-      none when none in [nil, false] -> %{}
-      resource -> refs |> Enum.map(&AccountRef.uuid/1) |> Enum.reject(&is_nil/1) |> Enum.chunk_every(@walk_page) |> Enum.reduce(%{}, &latest_activity_days(resource, &1, now, &2))
-    end
-  end
+  defp activity_by_account(refs, now),
+    do: refs |> Enum.map(&AccountRef.uuid/1) |> Enum.reject(&is_nil/1) |> AccountStats.last_events!() |> Map.new(fn {ref, at} -> {ref, activity_days(at, now)} end)
 
-  defp latest_activity_days(resource, refs, now, known) do
-    resource
-    |> Ash.Query.filter(org_id in ^refs)
-    # `select/2`, not `ensure_selected/2` (verifier R-wording): ensure_selected ADDS to the
-    # default select, so the "only these columns" claim held by resource shape, not by the
-    # query; the RESTRICTING select/2 (the digest.ex `unread_recipients` form) makes it
-    # structural — nothing beyond these two columns transfers.
-    |> Ash.Query.select([:org_id, :occurred_at])
-    |> Ash.Query.distinct([:org_id])
-    |> Ash.Query.distinct_sort(occurred_at: :desc)
-    |> Ash.Query.limit(length(refs))
-    # authz-scope: operator-plane cross-tenant activity rollup — org-less BY DESIGN (one row
-    # per org via distinct, for the accounts named, RESTRICTED by select/2 to token-blind
-    # [:org_id, :occurred_at] only, NO PII); the S15 escapee, now justified at the read site
-    |> Ash.read!(authorize?: false)
-    |> Enum.reduce(known, fn ev, acc ->
-      case ev.occurred_at do
-        %DateTime{} = at -> Map.put(acc, ev.org_id, activity_days(at, now))
-        _ -> acc
-      end
-    end)
-  end
-
-  # Whole days between an event timestamp and `now` — non-negative (a future-stamped
+  # Whole days between a time (of an event, of a due date) and `now` — non-negative (a future-stamped
   # row clamps to 0, never a negative age), the exact shape the score's activity bands
   # expect.
   defp activity_days(occurred_at, now) do
     div(max(DateTime.diff(now, occurred_at), 0), 86_400)
-  end
-
-  defp agents_by_id(mount, scope) do
-    Mount.resource(mount, Agent)
-    |> Ash.Query.ensure_selected([:handle, :status, :role, :full_name, :email])
-    |> read_all!(scope: scope)
-    |> resolve_pii(mount, Agent, scope)
-    |> Map.new(&{&1.id, &1})
-  end
-
-  # ticket_id -> agent_id, via the first agent-authored message on the ticket's conversation.
-  defp agent_by_ticket(mount, scope) do
-    convs_by_ticket =
-      Mount.resource(mount, Conversation)
-      |> Ash.Query.ensure_selected([:ticket_id])
-      |> read_all!(scope: scope)
-      |> Map.new(&{&1.id, &1.ticket_id})
-
-    Mount.resource(mount, Message)
-    |> Ash.Query.ensure_selected([:conversation_id, :agent_id, :sender_type])
-    |> read_all!(scope: scope)
-    |> oldest_first()
-    |> Enum.reduce(%{}, fn msg, acc ->
-      ticket_id = Map.get(convs_by_ticket, msg.conversation_id)
-
-      if ticket_id && msg.agent_id && not Map.has_key?(acc, ticket_id) do
-        Map.put(acc, ticket_id, msg.agent_id)
-      else
-        acc
-      end
-    end)
   end
 
   # -- private: shared ----------------------------------------------------------

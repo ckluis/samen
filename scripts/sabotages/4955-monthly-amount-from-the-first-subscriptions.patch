@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/reads_past_the_list_test.exs
 # MUST_FAIL: every active subscription of a customer counts in the monthly amount
 diff --git a/samen_web/lib/samen/web/billing/reads.ex b/samen_web/lib/samen/web/billing/reads.ex
-index 25e910969..cfbdcc214 100644
+index ae586eb95..d6302a586 100644
 --- a/samen_web/lib/samen/web/billing/reads.ex
 +++ b/samen_web/lib/samen/web/billing/reads.ex
-@@ -813,7 +813,7 @@ defmodule Samen.Web.Billing.Reads do
- 
-     subscriptions
-     |> Grouped.rows!([:plan_id], [subs: :count], scope: scope, limit: :all)
--    |> Enum.reduce(0, fn row, acc -> acc + row.subs * Map.get(monthly, row.plan_id, 0) end)
-+    |> Enum.reduce(0, fn row, acc -> acc + min(row.subs, 200) * Map.get(monthly, row.plan_id, 0) end)
+@@ -807,7 +807,7 @@ defmodule Samen.Web.Billing.Reads do
+   def mrr_cents(mount, scope, subscriptions) do
+     by_plan = Grouped.rows!(subscriptions, [:plan_id], [subs: :count], scope: scope, limit: :all)
+     monthly = monthly_cents_by_plan(mount, scope, Enum.map(by_plan, & &1.plan_id))
+-    Enum.reduce(by_plan, 0, fn row, acc -> acc + row.subs * Map.get(monthly, row.plan_id, 0) end)
++    Enum.reduce(by_plan, 0, fn row, acc -> acc + min(row.subs, 200) * Map.get(monthly, row.plan_id, 0) end)
    end
  
-   defp outstanding_cents(mount, scope) do
+   @doc "plan id → the sum of its active monthly prices in cents, for these plans; a plan without one is not in the map. Raises, as `mrr_cents/3`."

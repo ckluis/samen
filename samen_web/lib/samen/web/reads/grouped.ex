@@ -34,7 +34,7 @@ defmodule Samen.Web.Reads.Grouped do
 
   @max_groups 500
 
-  @type key :: atom() | {atom(), {:month, atom()}}
+  @type key :: atom() | {atom(), {:month, atom()} | {:text_in, atom(), String.t()}}
   @type measure :: :count | {:sum | :min | :max, atom()}
 
   @doc "The most groups one `rows!/4` returns."
@@ -42,7 +42,8 @@ defmodule Samen.Web.Reads.Grouped do
 
   @doc """
   One map per group: the `keys`, and one value per named measure. `keys: []` gives exactly one map, the totals. A key is
-  a field, or `{name, {:month, field}}`: the first day of the month (UTC) that the time in `field` falls in.
+  a field, `{name, {:month, field}}`: the first day of the month (UTC) that the time in `field` falls in, or `{name, {:text_in, field,
+  key}}`: the text a map field has under `key`.
 
   A sum of nothing is `0`; a sum of money is in minor units (cents). `:sort` is a list of `{key or measure name, :asc |
   :desc}`; an empty value sorts last. Options: `:scope` (required), `:sort`, `:limit`.
@@ -93,8 +94,9 @@ defmodule Samen.Web.Reads.Grouped do
     repo.one!(from(r in subquery(distinct), select: count()))
   end
 
-  # The rows the reader may see, as an Ecto query that selects only what is grouped.
-  defp authorized(query, fields, opts) do
+  @doc false
+  # The rows the reader may see, as an Ecto query that selects only `fields`, and the repo it runs on.
+  def authorized(query, fields, opts) do
     scope = Keyword.fetch!(opts, :scope)
 
     %{query: rows} =
@@ -107,10 +109,14 @@ defmodule Samen.Web.Reads.Grouped do
   end
 
   defp source({_name, {:month, field}}), do: field
+  defp source({_name, {:text_in, field, _key}}), do: field
   defp source({_name, field}), do: field
 
   defp key(name, {:month, field}) when name != field,
     do: dynamic([r], selected_as(type(fragment("date_trunc('month', ?::timestamp)::date", field(r, ^field)), :date), ^name))
+
+  defp key(name, {:text_in, field, key}) when name != field,
+    do: dynamic([r], selected_as(fragment("?->>?", field(r, ^field), type(^key, :string)), ^name))
 
   defp key(name, field) when is_atom(field), do: dynamic([r], selected_as(field(r, ^field), ^name))
 
@@ -144,8 +150,10 @@ defmodule Samen.Web.Reads.Grouped do
     end
   end
 
-  defp cents(nil), do: 0
-  defp cents(%Decimal{} = amount), do: amount |> Decimal.mult(100) |> Decimal.round(0) |> Decimal.to_integer()
+  @doc false
+  # a sum of money amounts in minor units
+  def cents(nil), do: 0
+  def cents(%Decimal{} = amount), do: amount |> Decimal.mult(100) |> Decimal.round(0) |> Decimal.to_integer()
 
   defp refuse_key!(resource, field) do
     if Samen.Pii.Info.vault_routed?(resource, field),

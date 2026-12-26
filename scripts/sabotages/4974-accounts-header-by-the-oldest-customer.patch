@@ -1,0 +1,19 @@
+# SABOTAGE: the header of the accounts takes the oldest customer that stands for a tenant
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_book_test.exs
+# MUST_FAIL: is what the accounts add up to, one by one, whatever they have and lack
+diff --git a/samen_web/lib/samen/web/operator/account_stats.ex b/samen_web/lib/samen/web/operator/account_stats.ex
+index fcb6f2d68..2fdfdc3f3 100644
+--- a/samen_web/lib/samen/web/operator/account_stats.ex
++++ b/samen_web/lib/samen/web/operator/account_stats.ex
+@@ -41,7 +41,7 @@ defmodule Samen.Web.Operator.AccountStats do
+     limits = HealthScore.limits()
+     {repo, accounts} = unscoped(account_query, [:id, :org_id, :slug])
+     customers = customers(mount, scope)
+-    newest_customer = from(c in subquery(customers), distinct: c.ref, order_by: [asc: c.ref, desc: c.inserted_at, desc: c.id])
++    newest_customer = from(c in subquery(customers), distinct: c.ref, order_by: [asc: c.ref, asc: c.inserted_at, desc: c.id])
+ 
+     inputs =
+       from(a in subquery(refs(accounts)),

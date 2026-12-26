@@ -264,6 +264,7 @@ defmodule Samen.Web.Operator.AccountDetailLive do
                   <span class="lane">· the mov ledger (B1) · token-blind ids / enums / cents</span>
                 </div>
                 <.timeline entries={movement_entries(@detail.movements)} empty="No subscription movements on the ledger yet." />
+                <.newest_only :if={@detail.more.movements} shown={length(@detail.movements)} what="movements" />
               </div>
 
               <div id="account-tickets" style="margin-top:18px">
@@ -295,6 +296,7 @@ defmodule Samen.Web.Operator.AccountDetailLive do
                     <td class="t-requester">{t.__requester__ && render_name(t.__requester__.full_name)}</td>
                   </tr>
                 </.data_table>
+                <.newest_only :if={@detail.more.tickets} shown={length(@detail.tickets)} what="tickets" />
               </div>
 
               <div id="account-invoices" style="margin-top:18px">
@@ -329,6 +331,7 @@ defmodule Samen.Web.Operator.AccountDetailLive do
                     </td>
                   </tr>
                 </.data_table>
+                <.newest_only :if={@detail.more.invoices} shown={length(@detail.invoices)} what="invoices" />
               </div>
             </div>
         <% end %>
@@ -338,6 +341,12 @@ defmodule Samen.Web.Operator.AccountDetailLive do
   end
 
   # -- helpers (bounded enums / cents / dates only — no PII enters these) ---------
+
+  defp newest_only(assigns) do
+    ~H"""
+    <p class="more-note" style="color:var(--muted);font-size:12px;margin-top:8px">The newest {@shown} {@what} are shown; there are older ones.</p>
+    """
+  end
 
   defp movement_entries(movements) do
     Enum.map(movements, fn m ->

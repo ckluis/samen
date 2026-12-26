@@ -1,0 +1,19 @@
+# SABOTAGE: the page of an account does not say that older tickets are left out
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_book_test.exs
+# MUST_FAIL: an account with more than 200 tickets shows the newest and says that there are older ones
+diff --git a/samen_web/lib/samen/web/operator/reads.ex b/samen_web/lib/samen/web/operator/reads.ex
+index 77caf9012..e0293aa24 100644
+--- a/samen_web/lib/samen/web/operator/reads.ex
++++ b/samen_web/lib/samen/web/operator/reads.ex
+@@ -715,7 +715,7 @@ defmodule Samen.Web.Operator.Reads do
+           movements: movements,
+           tickets: tickets,
+           invoices: Enum.map(invoices, &Map.put(&1, :__past_due__, past_due?(&1, now))),
+-          more: %{movements: more_movements?, tickets: more_tickets?, invoices: more_invoices?}
++          more: %{movements: more_movements?, tickets: more_tickets? and false, invoices: more_invoices?}
+         }
+     end
+   end

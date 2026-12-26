@@ -38,9 +38,33 @@ defmodule Samen.WebTest.Crowd do
 
   @doc "What `fun` answers, and the text of every statement it ran: `{result, statements}`."
   def statements(fun) do
+    {result, ran} = watch(fun)
+    {result, Enum.map(ran, &elem(&1, 0))}
+  end
+
+  @doc "What `fun` answers, and how many rows its statements returned: `{result, rows}`."
+  def rows(fun) do
+    {result, ran} = watch(fun)
+    {result, ran |> Enum.map(&elem(&1, 1)) |> Enum.sum()}
+  end
+
+  @doc """
+  The indexes Postgres reads by when it runs the statements of `fun` again, over tables whose statistics are up to date. It reads no table from end
+  to end while an index will do, so a small table answers like a large one.
+  """
+  def indexes(fun) do
+    {_result, ran} = watch(fun, & &1)
+    Repo.query!("ANALYZE")
+    Repo.query!("SET LOCAL enable_seqscan = off")
+    plans = for %{query: "SELECT" <> _ = query, params: params} <- ran, do: Repo.query!("EXPLAIN " <> query, params, log: false).rows
+    Repo.query!("SET LOCAL enable_seqscan = on")
+    ~r/Index (?:Only )?Scan (?:Backward )?using (\w+)|Bitmap Index Scan on (\w+)/ |> Regex.scan(plans |> List.flatten() |> Enum.join("\n")) |> Enum.map(&List.last/1) |> Enum.uniq()
+  end
+
+  defp watch(fun, seen \\ &{&1.query, num_rows(&1.result)}) do
     me = self()
     id = {__MODULE__, make_ref()}
-    :telemetry.attach(id, [:samen, :web_test, :repo, :query], fn _event, _times, %{query: query}, _config -> send(me, {id, query}) end, nil)
+    :telemetry.attach(id, [:samen, :web_test, :repo, :query], &__MODULE__.ran/4, {me, id, seen})
 
     try do
       result = fun.()
@@ -50,9 +74,15 @@ defmodule Samen.WebTest.Crowd do
     end
   end
 
+  @doc false
+  def ran(_event, _times, meta, {pid, id, seen}), do: send(pid, {id, seen.(meta)})
+
+  defp num_rows({:ok, %{num_rows: n}}) when is_integer(n), do: n
+  defp num_rows(_), do: 0
+
   defp collect(id, acc) do
     receive do
-      {^id, query} -> collect(id, [query | acc])
+      {^id, ran} -> collect(id, [ran | acc])
     after
       0 -> Enum.reverse(acc)
     end

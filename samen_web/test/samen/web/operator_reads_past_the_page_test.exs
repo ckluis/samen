@@ -5,7 +5,7 @@ defmodule Samen.Web.OperatorReadsPastThePageTest do
   """
   use Samen.WebTest.DataCase, async: false
 
-  alias Samen.Web.Operator
+  alias Samen.Web.{ListState, Operator}
   alias Samen.Web.Operator.Reads
   alias Samen.WebTest.Operator.Seeds, as: OpSeeds
 
@@ -74,14 +74,27 @@ defmodule Samen.Web.OperatorReadsPastThePageTest do
     assert length(Reads.account_names(ctx.mount, ctx.seed.operator_org_id)) == @tenants
   end
 
+  test "the full list of accounts has every account past the first page", ctx do
+    assert length(Reads.accounts(ctx.mount, ctx.scope, ctx.seed.operator_org_id)) == @tenants
+  end
+
   test "platform billing lists and sums every subscription past the first page", ctx do
     billing = Reads.platform_billing(ctx.mount, ctx.scope)
-    assert length(billing.subscriptions) == @tenants
-    assert billing.active_subs == Enum.count(billing.subscriptions, &(&1.status == :active))
+    assert billing.subscriptions == @tenants
+
+    rows = pages(ctx, %ListState{sort: {:inserted_at, :desc}, page_size: @page})
+    assert length(rows) == @tenants and rows == Enum.uniq_by(rows, & &1.id)
+    assert billing.active_subs == Enum.count(rows, &(&1.status == :active))
 
     # Positive control: the sum is exactly the sum of the rows (no row dropped from the total).
-    assert billing.mrr_cents ==
-             billing.subscriptions |> Enum.filter(&(&1.status == :active)) |> Enum.map(& &1.__mrr_cents__) |> Enum.sum()
+    assert billing.mrr_cents == rows |> Enum.map(& &1.__mrr_cents__) |> Enum.sum()
+    assert billing.mrr_cents > 0
+  end
+
+  defp pages(ctx, state) do
+    page = Reads.billing_subscriptions_page(ctx.mount, ctx.scope, state)
+    assert length(page.items) <= @page
+    page.items ++ if(page.has_more, do: pages(ctx, %{state | cursor: page.next_cursor}), else: [])
   end
 
   test "the desk lists every ticket past the first page", ctx do

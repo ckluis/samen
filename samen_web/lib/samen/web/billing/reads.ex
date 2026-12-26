@@ -805,16 +805,28 @@ defmodule Samen.Web.Billing.Reads do
 
   @doc "The monthly recurring amount of the subscriptions that `subscriptions` finds, in cents. Raises; for use inside a guarded read."
   def mrr_cents(mount, scope, subscriptions) do
-    monthly =
-      Mount.resource(mount, Price)
-      |> Ash.Query.filter(interval == :monthly and active == true)
-      |> Grouped.rows!([:plan_id], [cents: {:sum, :unit_amount}], scope: scope, limit: :all)
-      |> Map.new(&{&1.plan_id, &1.cents})
-
-    subscriptions
-    |> Grouped.rows!([:plan_id], [subs: :count], scope: scope, limit: :all)
-    |> Enum.reduce(0, fn row, acc -> acc + row.subs * Map.get(monthly, row.plan_id, 0) end)
+    by_plan = Grouped.rows!(subscriptions, [:plan_id], [subs: :count], scope: scope, limit: :all)
+    monthly = monthly_cents_by_plan(mount, scope, Enum.map(by_plan, & &1.plan_id))
+    Enum.reduce(by_plan, 0, fn row, acc -> acc + row.subs * Map.get(monthly, row.plan_id, 0) end)
   end
+
+  @doc "plan id → the sum of its active monthly prices in cents, for these plans; a plan without one is not in the map. Raises, as `mrr_cents/3`."
+  def monthly_cents_by_plan(mount, scope, plan_ids) do
+    case plan_ids |> Enum.reject(&is_nil/1) |> Enum.uniq() do
+      [] ->
+        %{}
+
+      plan_ids ->
+        mount
+        |> monthly_prices()
+        |> Ash.Query.filter(plan_id in ^plan_ids)
+        |> Grouped.rows!([:plan_id], [cents: {:sum, :unit_amount}], scope: scope, limit: :all)
+        |> Map.new(&{&1.plan_id, &1.cents})
+    end
+  end
+
+  @doc false
+  def monthly_prices(mount), do: mount |> Mount.resource(Price) |> Ash.Query.filter(interval == :monthly and active == true)
 
   defp outstanding_cents(mount, scope) do
     Mount.resource(mount, Invoice)

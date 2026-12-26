@@ -1,0 +1,19 @@
+# SABOTAGE: the pager of the invoices turns the subscriptions
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_book_test.exs
+# MUST_FAIL: each list turns its own pages
+diff --git a/samen_web/lib/samen/web/operator/platform_billing_live.ex b/samen_web/lib/samen/web/operator/platform_billing_live.ex
+index 7aea02d13..70b5832f4 100644
+--- a/samen_web/lib/samen/web/operator/platform_billing_live.ex
++++ b/samen_web/lib/samen/web/operator/platform_billing_live.ex
+@@ -27,7 +27,7 @@ defmodule Samen.Web.Operator.PlatformBillingLive do
+   alias Samen.Web.Reads.Guard
+ 
+   @page_size 50
+-  @lists %{"subscriptions" => :subscriptions, "invoices" => :invoices}
++  @lists %{"subscriptions" => :subscriptions, "invoices" => :subscriptions}
+ 
+   @impl true
+   def mount(_params, session, socket) do

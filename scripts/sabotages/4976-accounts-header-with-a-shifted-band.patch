@@ -1,0 +1,19 @@
+# SABOTAGE: the last day of an activity band counts as the first of the next in the header
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_book_test.exs
+# MUST_FAIL: puts an account whose last event is a whole number of days old in the band of that day
+diff --git a/samen_web/lib/samen/web/operator/account_stats.ex b/samen_web/lib/samen/web/operator/account_stats.ex
+index fcb6f2d68..ab99a3952 100644
+--- a/samen_web/lib/samen/web/operator/account_stats.ex
++++ b/samen_web/lib/samen/web/operator/account_stats.ex
+@@ -70,7 +70,7 @@ defmodule Samen.Web.Operator.AccountStats do
+           seats: fragment("least(coalesce(?, 0), ?)::int", u.count, ^limits.seats),
+           # the band a day count is in, as the last day of the band; past the last band, as its last day and one
+           activity:
+-            fragment("(SELECT coalesce(min(d), max(m) + 1) FROM (SELECT CASE WHEN m >= ? THEN m END AS d, m FROM unnest(?::int[]) m) b WHERE ? IS NOT NULL)", days(now, e.at), ^limits.activity, e.at)
++            fragment("(SELECT coalesce(min(d), max(m) + 1) FROM (SELECT CASE WHEN m > ? THEN m END AS d, m FROM unnest(?::int[]) m) b WHERE ? IS NOT NULL)", days(now, e.at), ^limits.activity, e.at)
+         }
+       )
+ 

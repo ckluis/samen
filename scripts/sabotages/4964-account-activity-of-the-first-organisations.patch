@@ -1,18 +1,19 @@
-# SABOTAGE: the last activity is read for the first 200 organisations of all
+# SABOTAGE: the last activity is read for the first 100 organisations of all
 #
 # Flips the named test(s).
 # APP: samen_web
 # TEST_FILES: test/samen/web/reads_past_the_list_test.exs
 # MUST_FAIL: an account has its last activity, however many other organisations are active
-diff --git a/samen_web/lib/samen/web/operator/reads.ex b/samen_web/lib/samen/web/operator/reads.ex
-index 70bab63fb..563b9c69b 100644
---- a/samen_web/lib/samen/web/operator/reads.ex
-+++ b/samen_web/lib/samen/web/operator/reads.ex
-@@ -966,7 +966,6 @@ defmodule Samen.Web.Operator.Reads do
+diff --git a/samen_web/lib/samen/web/operator/account_stats.ex b/samen_web/lib/samen/web/operator/account_stats.ex
+index fcb6f2d68..b31a6849e 100644
+--- a/samen_web/lib/samen/web/operator/account_stats.ex
++++ b/samen_web/lib/samen/web/operator/account_stats.ex
+@@ -118,7 +118,7 @@ defmodule Samen.Web.Operator.AccountStats do
+         %{}
  
-   defp latest_activity_days(resource, refs, now, known) do
-     resource
--    |> Ash.Query.filter(org_id in ^refs)
-     # `select/2`, not `ensure_selected/2` (verifier R-wording): ensure_selected ADDS to the
-     # default select, so the "only these columns" claim held by resource shape, not by the
-     # query; the RESTRICTING select/2 (the digest.ex `unread_recipients` form) makes it
+       {repo, events} ->
+-        from(o in fragment("SELECT unnest(?::uuid[]) AS id", type(^refs, {:array, Ecto.UUID})), as: :org)
++        from(o in subquery(from(e in subquery(events), distinct: e.org_id, order_by: e.org_id, limit: 100, select: %{id: e.org_id})), as: :org, where: ^(refs != []))
+         |> newest_event(events)
+         |> select([o, e], {type(o.id, Ecto.UUID), e.occurred_at})
+         |> repo.all()

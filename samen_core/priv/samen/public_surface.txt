@@ -2805,6 +2805,7 @@ function Samen.Billing.Platform.customer_ref/2
 function Samen.Billing.Platform.entitled?/3
 function Samen.Billing.Platform.for_sale?/1
 function Samen.Billing.Platform.link_field/1
+function Samen.Billing.Platform.of_tenants/2
 function Samen.Billing.Platform.operator_org_id/1
 function Samen.Billing.Platform.plans/1
 function Samen.Billing.Platform.stand_for/3
@@ -2814,6 +2815,7 @@ function Samen.Billing.Platform.sync_command/3
 function Samen.Billing.Platform.sync_plans/2
 function Samen.Billing.Platform.tenant_field/0
 function Samen.Billing.Platform.tenant_of/1
+function Samen.Billing.Platform.tenant_text/1
 function Samen.Billing.PlatformRows.command/3
 function Samen.Billing.PlatformRows.command/4
 function Samen.Billing.PlatformRows.list/2
