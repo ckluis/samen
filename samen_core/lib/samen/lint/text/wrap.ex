@@ -94,8 +94,8 @@ defmodule Samen.Lint.Text.Wrap do
             do: [change(first, position_of(template, from + byte_size(words)), words, why_not(tokens, i, words, quoted?), at)],
             else: []
 
-        {_tag, _name, attrs, %{} = _meta} when is_list(attrs) ->
-          Enum.flat_map(attrs, &attribute(&1, template, lines, counts?, quoted?, at))
+        {type, _name, attrs, %{} = _meta} when is_list(attrs) ->
+          Enum.flat_map(attrs, &attribute(type, &1, template, lines, counts?, quoted?, at))
 
         _ ->
           []
@@ -110,12 +110,12 @@ defmodule Samen.Lint.Text.Wrap do
     end
   end
 
-  defp attribute({name, {:string, value, %{delimiter: delimiter}}, %{line: line, column: column}}, template, lines, counts?, quoted?, at) when is_binary(name) do
+  defp attribute(type, {name, {:string, value, %{delimiter: delimiter}}, %{line: line, column: column}}, template, lines, counts?, quoted?, at) when is_binary(name) do
     from = offset(lines, {line, column})
     written = name <> "=" <> <<delimiter>> <> value <> <<delimiter>>
 
     cond do
-      not (Template.shown?(name, value) and counts?.(line, value)) ->
+      not (Template.shown?(type, name, value) and counts?.(line, value)) ->
         []
 
       binary_part(template, from, min(byte_size(written), byte_size(template) - from)) != written ->
@@ -127,7 +127,7 @@ defmodule Samen.Lint.Text.Wrap do
     end
   end
 
-  defp attribute(_, _, _, _, _, _), do: []
+  defp attribute(_, _, _, _, _, _, _), do: []
 
   defp literal(words), do: @entities |> Enum.reduce(Text.squish(words), fn {entity, sign}, text -> if entity == "&amp;", do: text, else: String.replace(text, entity, sign) end) |> String.replace("&amp;", "&") |> inspect(printable_limit: :infinity)
 
@@ -148,6 +148,7 @@ defmodule Samen.Lint.Text.Wrap do
 
   defp unreadable(words, quoted?) do
     cond do
+      words =~ "<!" -> "it has a declaration"
       Regex.scan(~r/&#?\w+;/, words) |> List.flatten() |> Enum.any?(&(not is_map_key(@entities, &1))) -> "it has an entity"
       quoted? -> "the template stands between quotes"
       true -> nil

@@ -11,6 +11,18 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: the languages an app offers, and a check on text that no language can change
+
+- `config :samen_core, Samen.Languages, default: "en", offered: ["en"]` names the languages of an app. `Samen.Languages.resolve/1` picks the first one the app offers from what is known of a
+  person, or from the languages of a browser. A mistake in the configuration stops the boot. With one language offered nothing changes on the screen.
+- A text of the framework is written with Gettext: `use Gettext, backend: Samen.Web.Gettext` in a page, `Samen.Gettext` in samen_core. An app says it in its own words, in English or another language, from
+  files of its own (`words:`), and keeps the framework as it is (`Samen.Languages.Backend`).
+- The pseudo-language `en_XA` shows each text of Gettext in brackets, for development and tests. samen_core refuses to start with it in production.
+- `mix samen.verify.text` fails when a page or a mail gets a new text outside Gettext. The texts there are now are counted per file in `priv/text_baseline.tsv`, and the counts only go down. An app that begins with the check
+  runs it with `--write-baseline` once.
+- `mix samen.text.wrap` puts the plain texts of templates into Gettext and names what needs a person: sentences with a value or a tag in them.
+- samen_core and samen_web require Gettext 1.1 (`~> 1.1`). An app that names Gettext in its own `mix.exs` allows that version.
+
 ### Added: an address that unsubscribed gets no more emails, whichever record holds it
 
 - Somebody who unsubscribes stops the address in that organization: no campaign, sequence or workflow writes to it, also when a second subscriber or a contact has it. So do a complaint and a bounce

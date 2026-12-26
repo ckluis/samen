@@ -6,7 +6,7 @@ defmodule Samen.Lint.Text do
   ## What it reads
 
     * **Templates** (`~H` and `.heex` files, read by `Samen.Lint.Text.Template`): text between tags; attributes a person sees or hears, such as
-      `title`, `label`, `placeholder` and `aria-label`; strings in an expression that look like words. What stands in `<code>`, `<pre>`,
+      `title`, `label`, `placeholder` and `aria-label`, and any attribute of a component that looks like words; strings in an expression that do. What stands in `<code>`, `<pre>`,
       `<style>`, `<script>`, or under `translate="no"`, passes.
     * **Code beside the templates**: the texts of `put_flash/3`; of `subject:`, `text_body:` and `html_body:`; of `message:`; of `label:`,
       `title:` and the other keys a page shows; the page title; a default of a component's attribute; and what a function or a variable words whose name says so, such as `status_label/1`,

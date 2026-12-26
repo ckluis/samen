@@ -565,6 +565,25 @@ names its suite in `suite/0`, with an id that `mix samen.suites` lists.
 
 ---
 
+## `mix samen.verify.text`
+
+**Error** (`samen_core/lib/samen/lint/text/baseline.ex`):
+
+```text
+lib/my_app_web/orders_live.ex: 1 text(s) outside Gettext, 0 allowed. Write {gettext("…")}, or give the line a reason (# text: <why>):
+      lib/my_app_web/orders_live.ex:41 text "No orders yet."
+```
+
+**Meaning:** a page or a mail has a text that cannot be said in another language. `priv/text_baseline.tsv` holds how many of those each file may still have, and a file that is not listed has none.
+**Fix:** write `{gettext("No orders yet.")}` in the template, `gettext("…")` in code, after `use Gettext, backend: MyApp.Gettext`. A sentence with a value is one text: `gettext("Renews on %{date}.", date: date)`.
+`mix samen.text.wrap --backend MyApp.Gettext <file>` does the plain ones. A text that is the same in every language gets the reason on its line or the one above: `# text: the name of a standard`, in a template
+`<%!-- text: the name of a standard --%>`.
+
+**"… runs when the module compiles":** `gettext/1` stands in a module attribute or a default, where no language is known. Write `gettext_noop("Trial")` there and `Gettext.gettext(MyApp.Gettext, plan.label)` on the page.
+**"… Lower it":** the file has fewer texts than the baseline says. Run `mix samen.verify.text --write-baseline`. The same command gives an app that begins with the check its first baseline; it never raises the total.
+
+---
+
 ## Step 1c — `mix samen.verify.catalog_meaning`
 
 **Error** (`samen_core/lib/mix/tasks/samen.verify.catalog_meaning.ex`, rules `samen_core/lib/samen/catalog_meaning.ex`):

@@ -91,6 +91,11 @@ defmodule Samen.Web.TextWrapTest do
     assert {~s|<p>{gettext("Write &lt; here")}</p>\n|, []} = wrap("<p>Write &amp;lt; here</p>\n")
   end
 
+  test "a declaration is no text" do
+    assert wrap("<!DOCTYPE html>\n<title>Contacts</title>\n") == {"<!DOCTYPE html>\n<title>{gettext(\"Contacts\")}</title>\n", []}
+    assert wrap("<!DOCTYPE html> Some words\n") == {"<!DOCTYPE html> Some words\n", [{1, "<!DOCTYPE html> Some words"}]}
+  end
+
   test "what the check passes, stays: code, a name with a reason, a value in Gettext" do
     template = """
     <code>mix run this</code>

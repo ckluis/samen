@@ -26,13 +26,14 @@ defmodule Samen.Web.TextTemplateTest do
       assert heex("""
              <input placeholder="email" aria-label="Search" data-role="Search field" />
              <.button title="Archive this contact" phx-disable-with="Saving…">x</.button>
-             <.empty hint="Add the first one" kind="Add the first one" />
+             <.empty nothing="No contacts yet." row_class="Two words" id="Two words" />
+             <div data-note="Two words"></div>
              """) == [
                {:attribute, 1, "Search"},
                {:attribute, 1, "email"},
                {:attribute, 2, "Archive this contact"},
                {:attribute, 2, "Saving…"},
-               {:attribute, 3, "Add the first one"}
+               {:attribute, 3, "No contacts yet."}
              ]
     end
 
@@ -75,6 +76,7 @@ defmodule Samen.Web.TextTemplateTest do
     test "a text of Gettext, a value, a sign, an entity, a comment, a path and an address" do
       assert heex("""
              <p title={gettext("Archive this contact")}>{gettext("Contacts")} {@name} · &nbsp;&middot; 42 x</p>
+             <!DOCTYPE html>
              <!-- Written for a developer -->
              <%!-- Written for a developer --%>
              <a href="/a page/b" title="/contacts/new" class={if @on, do: "is active"} id="Some id here">&rarr;</a>

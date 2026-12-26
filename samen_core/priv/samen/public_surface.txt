@@ -1668,6 +1668,7 @@ config samen_core Samen.FeatureFlags.Cache
 config samen_core Samen.Files
 config samen_core Samen.Fleet.SubjectKey
 config samen_core Samen.Identity.ActiveMember
+config samen_core Samen.Languages
 config samen_core Samen.Marketing.Campaigns
 config samen_core Samen.Marketing.Unsubscribe
 config samen_core Samen.Notifications.EmailDispatchWorker
@@ -1863,6 +1864,7 @@ flag samen.sequences.convert --domain
 flag samen.sequences.convert --repo
 flag samen.suites --plan
 flag samen.suites --repo
+flag samen.text.wrap --backend
 flag samen.upgrade --app
 flag samen.upgrade --apply
 flag samen.upgrade --from
@@ -1912,6 +1914,8 @@ flag samen.verify.read_scope --source-dirs
 flag samen.verify.resources --role-floors
 flag samen.verify.same_org_fk --domain
 flag samen.verify.signals_no_pii --domain
+flag samen.verify.text --list
+flag samen.verify.text --write-baseline
 flag samen.verify.tnt_boundary --domain
 flag samen.verify.tnt_boundary --repo
 flag samen.verify.tnt_catalog --repo
@@ -3721,6 +3725,17 @@ function Samen.Kms.store_id/2
 function Samen.Kms.store_status/0
 function Samen.Kms.store_status/1
 function Samen.Kms.valid_subject?/1
+function Samen.Languages.choice?/0
+function Samen.Languages.current/0
+function Samen.Languages.default/0
+function Samen.Languages.names/0
+function Samen.Languages.offered/0
+function Samen.Languages.offered?/1
+function Samen.Languages.pseudo/0
+function Samen.Languages.put/1
+function Samen.Languages.resolve/1
+function Samen.Languages.tag/1
+function Samen.Languages.words/0
 function Samen.Lint.KernelSwallow.check/0
 function Samen.Lint.KernelSwallow.check/1
 function Samen.Lint.KernelSwallow.check/2
@@ -3750,6 +3765,19 @@ function Samen.Lint.Swallow.scan/4
 function Samen.Lint.Swallow.scan_source/1
 function Samen.Lint.Swallow.scan_source/2
 function Samen.Lint.Swallow.scan_source/3
+function Samen.Lint.Text.Baseline.check/2
+function Samen.Lint.Text.Baseline.file_name/0
+function Samen.Lint.Text.Baseline.read/1
+function Samen.Lint.Text.Baseline.write/2
+function Samen.Lint.Text.Template.findings/2
+function Samen.Lint.Text.Template.tokens/2
+function Samen.Lint.Text.Wrap.wrap/3
+function Samen.Lint.Text.files/1
+function Samen.Lint.Text.scan/1
+function Samen.Lint.Text.scan/2
+function Samen.Lint.Text.scan_source/1
+function Samen.Lint.Text.scan_source/2
+function Samen.Lint.Text.scan_source/3
 function Samen.Mailbox.Config.configured?/1
 function Samen.Mailbox.Config.new/1
 function Samen.Mailbox.FakeProvider.calls/0
@@ -4733,6 +4761,7 @@ module Mix.Tasks.Samen.Names.ClearCopies
 module Mix.Tasks.Samen.Schema.Status
 module Mix.Tasks.Samen.Sequences.Convert
 module Mix.Tasks.Samen.Suites
+module Mix.Tasks.Samen.Text.Wrap
 module Mix.Tasks.Samen.Upgrade
 module Mix.Tasks.Samen.Verify.Adapters
 module Mix.Tasks.Samen.Verify.AgentCoverage
@@ -4767,6 +4796,7 @@ module Mix.Tasks.Samen.Verify.SameOrgFk
 module Mix.Tasks.Samen.Verify.SignalsNoPii
 module Mix.Tasks.Samen.Verify.SinkSchema
 module Mix.Tasks.Samen.Verify.SuiteGates
+module Mix.Tasks.Samen.Verify.Text
 module Mix.Tasks.Samen.Verify.TntBoundary
 module Mix.Tasks.Samen.Verify.TntCatalog
 module Mix.Tasks.Samen.Verify.ToolActorIdentity
@@ -5100,6 +5130,7 @@ module Samen.Gen.PostTemplates
 module Samen.Gen.ProbeAbbrev
 module Samen.Gen.Templates
 module Samen.Gen.Workflows
+module Samen.Gettext
 module Samen.HostDomains
 module Samen.Identity.AccountBoot
 module Samen.Identity.AccountCommand
@@ -5153,8 +5184,14 @@ module Samen.Kms.Wrapper
 module Samen.Kms.Wrapper.Local
 module Samen.Kms.Wrapper.Together
 module Samen.Kms.WrapperCase
+module Samen.Languages
+module Samen.Languages.Backend
 module Samen.Lint.KernelSwallow
 module Samen.Lint.Swallow
+module Samen.Lint.Text
+module Samen.Lint.Text.Baseline
+module Samen.Lint.Text.Template
+module Samen.Lint.Text.Wrap
 module Samen.Mailbox
 module Samen.Mailbox.Account
 module Samen.Mailbox.Config
@@ -5671,6 +5708,7 @@ task samen.names.clear_copies
 task samen.schema.status
 task samen.sequences.convert
 task samen.suites
+task samen.text.wrap
 task samen.upgrade
 task samen.verify.adapters
 task samen.verify.agent_coverage
@@ -5705,6 +5743,7 @@ task samen.verify.same_org_fk
 task samen.verify.signals_no_pii
 task samen.verify.sink_schema
 task samen.verify.suite_gates
+task samen.verify.text
 task samen.verify.tnt_boundary
 task samen.verify.tnt_catalog
 task samen.verify.tool_actor_identity

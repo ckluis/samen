@@ -6,8 +6,8 @@ lib/driftwood/operator_seeds.ex	3
 lib/driftwood/policy/fmcsa_dispatch_gate.ex	1
 lib/driftwood/reads.ex	6
 lib/driftwood/seeds.ex	16
-lib/driftwood_web/broker_live.ex	190
+lib/driftwood_web/broker_live.ex	191
 lib/driftwood_web/chat/driver_card.ex	1
 lib/driftwood_web/operator_impersonation_live.ex	69
 lib/driftwood_web/router.ex	2
-total	296
+total	297

@@ -2,8 +2,8 @@
 # after a text went through Gettext, run `mix samen.verify.text --write-baseline`.
 lib/pawchart/operator_seeds.ex	4
 lib/pawchart/seeds.ex	7
-lib/pawchart_web/clinic_live.ex	73
+lib/pawchart_web/clinic_live.ex	74
 lib/pawchart_web/layouts.ex	1
 lib/pawchart_web/operator_impersonation_live.ex	18
 lib/pawchart_web/router.ex	10
-total	113
+total	114
