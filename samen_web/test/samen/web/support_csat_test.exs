@@ -215,6 +215,40 @@ defmodule Samen.Web.SupportCsatTest do
 
       assert Reads.csats(mount, Mount.scope(mount, org_id)) == []
     end
+
+    test "TIME-TRAVEL: an answer from a page that was open when the link expired is refused" do
+      configure_capture_adapter()
+      %{org_id: org_id, support: %{ticket: ticket}} = Seeds.seed_all()
+      mount = build_mount(:support)
+
+      {:ok, _resolved} = resolve_ticket(mount, org_id, ticket.id)
+      assert_receive {:captured, config}
+      token = extract_token(config.text_body)
+
+      socket = csat_respond_mount_socket(mount, token)
+      refute socket.assigns.state == :invalid
+
+      # Time-travel the minted token 31 days into the past (past its 30-day TTL)
+      # WITHOUT sleeping — a direct, governed update on the persisted row (never
+      # hand-editing consumed_at; only expires_at, simulating elapsed time).
+      [token_row] =
+        Samen.WebTest.Support.CsatSurveyToken
+        |> Ash.Query.filter(is_nil(consumed_at))
+        |> Ash.read!(authorize?: false)
+
+      token_row
+      |> Ash.Changeset.for_update(:update, %{}, authorize?: false)
+      |> Ash.Changeset.force_change_attribute(
+        :expires_at,
+        DateTime.utc_now() |> DateTime.add(-31 * 24 * 60 * 60, :second)
+      )
+      |> Ash.update!(authorize?: false)
+
+      socket = event(CsatRespondLive, socket, "submit_survey", %{"score" => "4", "comments" => nil})
+      assert socket.assigns.state == :invalid
+
+      assert Reads.csats(mount, Mount.scope(mount, org_id)) == []
+    end
   end
 
   # ---------------------------------------------------------------------------

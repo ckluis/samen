@@ -20,6 +20,11 @@ defmodule Samen.Suite.SiblingsTest do
     attributes(do: uuid_primary_key(:id))
   end
 
+  # beside the resources, and no resource
+  defmodule Shop.Work.Labels do
+    def all, do: []
+  end
+
   @work ["Work", "WorkScope"]
 
   describe "the namespaces a scope stands in" do
@@ -38,6 +43,8 @@ defmodule Samen.Suite.SiblingsTest do
       assert Names.sibling(Shop.Crm, @work, "Task") == Shop.Work.Task
       assert Names.sibling(Shop.Crm, ["Other", "Work"], "Task") == Shop.Work.Task
       assert Names.sibling(Shop.Crm, @work, "Nothing") == nil
+      # a module of that name that is no resource is nobody's neighbour
+      assert Names.sibling(Shop.Crm, @work, "Labels") == nil
       assert Names.sibling(Shop.Crm, ["Mailbox"], "Connection") == nil
     end
 
