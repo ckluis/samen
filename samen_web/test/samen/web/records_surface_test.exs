@@ -292,8 +292,8 @@ defmodule Samen.Web.RecordsSurfaceTest do
 
   test "a mount naming a resource outside its domain serves nothing; one inside it serves the resource" do
     # a resource that meets every other rule, mounted over a domain it does not belong to
-    outside = Samen.Web.Mount.new(:records, Samen.WebTest.Docs, Repo, labels: %{records_resource: Item})
-    unnamed = Samen.Web.Mount.new(:records, Samen.WebTest.Docs, Repo)
+    outside = Samen.Web.Mount.new(:records, Samen.Scopes.Docs, Repo, labels: %{records_resource: Item})
+    unnamed = Samen.Web.Mount.new(:records, Samen.Scopes.Docs, Repo)
 
     assert {:error, :unknown_resource} = Samen.Web.Records.resource(outside)
     assert {:error, :unknown_resource} = Samen.Web.Records.resource(unnamed)
@@ -466,7 +466,7 @@ defmodule Samen.Web.RecordsSurfaceTest do
   test "an organisation-scoped resource without the inserted_at keyset sort serves nothing; the fixture serves", %{owner: owner, org_id: org_id} do
     refused_mount_page(owner, org_id, "/unsorted-records")
     assert owner |> log_in() |> skip_csrf() |> post("/unsorted-records?org=#{org_id}", %{"record" => %{"body" => "x"}}) |> response(404)
-    assert {:error, :unknown_resource} = Samen.Web.Records.resource(Samen.Web.Mount.new(:records, Samen.WebTest.Docs, Repo, labels: %{records_resource: Samen.WebTest.Docs.Note}))
+    assert {:error, :unknown_resource} = Samen.Web.Records.resource(Samen.Web.Mount.new(:records, Samen.Scopes.Docs, Repo, labels: %{records_resource: Samen.Scopes.Docs.Note}))
     assert {:ok, Item} = Samen.Web.Records.resource(mount())
   end
 

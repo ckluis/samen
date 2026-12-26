@@ -69,6 +69,33 @@ defmodule Samen.Scopes.Marketing.Blueprint do
   `MaterializePii` transformer emits. The public API/catalog only ever sees the logical name.
   """
 
+  # a call at run time: the app's repo is no module yet while the framework's own suite compiles
+  @doc false
+  def query(repo, statement, params), do: repo.query(statement, params)
+
+  @doc false
+  def links do
+    [
+      campaign: [:template, :segment],
+      subscriber: [:consent_event],
+      send: [:subscriber, :campaign, :template, :suppression],
+      email_event: [:send, :subscriber],
+      suppression: [:subscriber]
+    ]
+  end
+
+  @doc false
+  def mount do
+    {:__marketing__,
+     campaign: :campaign,
+     segment: :segment,
+     subscriber: :subscriber,
+     template: :template,
+     send: :send,
+     suppression: :suppression,
+     consent_event: :consent_event}
+  end
+
   # ---------------------------------------------------------------------------
   # Campaign — a marketing campaign. Org-scoped. No PII.
   # ---------------------------------------------------------------------------
@@ -725,7 +752,8 @@ defmodule Samen.Scopes.Marketing.Blueprint do
           sub_org_col = to_string(Ash.Resource.Info.attribute(subscriber_mod, :org_id).source)
 
           subscriber_org_id =
-            case repo.query(
+            case Samen.Scopes.Marketing.Blueprint.query(
+                   repo,
                    "SELECT #{sub_org_col} FROM #{sub_table} WHERE #{sub_id_col} = $1 LIMIT 1",
                    [Ecto.UUID.dump!(subscriber_id)]
                  ) do
@@ -865,7 +893,8 @@ defmodule Samen.Scopes.Marketing.Blueprint do
               sub_col = "#{abbrev}_subscriber_id"
               act_col = "#{abbrev}_active"
 
-              case repo.query(
+              case Samen.Scopes.Marketing.Blueprint.query(
+                     repo,
                      "SELECT 1 FROM #{table} WHERE #{org_col} = $1 AND #{sub_col} = $2 AND #{act_col} = true LIMIT 1",
                      [Ecto.UUID.dump!(org_id), Ecto.UUID.dump!(subscriber_id)]
                    ) do

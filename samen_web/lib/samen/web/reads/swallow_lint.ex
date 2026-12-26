@@ -37,10 +37,6 @@ defmodule Samen.Web.Reads.SwallowLint do
       {2, "9d627d222527f000", "the exit/throw clauses funnel into failed/3, which Guard.report/3s — the lint cannot see through the call"},
     {"samen_web/lib/samen/web/reads/guard.ex", :write} =>
       {2, "37921ac584d0f4d2", "the exit/throw clauses (and the rescue) funnel into write_failed/3 -> log_failure/4, which Logger.errors and emits the write-error event — the lint cannot see through the call"},
-    {"samen_web/lib/samen/web/crm/reads.ex", :work_resource?} =>
-      {1, "d489e970143c43be", "optional-scope probe: an unmounted Work scope IS 'absent' — the honest answer"},
-    {"samen_web/lib/samen/web/crm/sequences_reads.ex", :live_resource?} =>
-      {1, "12b884b89de27f78", "optional-scope probe: an unmounted Outreach scope IS 'absent' — the honest answer"},
     {"samen_web/lib/samen/web/crm/sequences_reads.ex", :sends_configured?} =>
       {1, "12f3dfc3c812bf93", "fail-honest predicate: 'no sender configured' is the safe, truthful default"},
     {"samen_web/lib/samen/web/marketing/leads_live.ex", :crm_mount} =>
@@ -71,10 +67,6 @@ defmodule Samen.Web.Reads.SwallowLint do
       {1, "7cefe26a427e8e10", "a host card override that raises falls back to the default card (which resolves through the same PiiResolution output) — presentation only, never data"},
     {"samen_web/lib/samen/web/object_ref.ex", :selectable_attrs} =>
       {1, "adabf9b5bf3dbd0e", "pure resource introspection (no read): no attributes means the default card shows only what it was handed"},
-    {"samen_web/lib/samen/web/account_health.ex", :sibling_mount} =>
-      {1, "3af330a120eb17d1", "optional-scope probe: an unmounted sibling Billing/Support scope IS 'not mounted' — the framework-level honest absence (documented 'billing_available? false')"},
-    {"samen_web/lib/samen/web/account_health.ex", :resource?} =>
-      {1, "7192ebb4e6398815", "optional-scope probe: a module that is not a compiled Ash resource is 'not mounted'"},
     {"samen_web/lib/samen/web/onboarding/wizard_live.ex", :verified?} =>
       {1, "b81a8aea53fb37c1", "fail-CLOSED capability probe (ADR-035 §5 A2): an unresolvable principal is unverified on an armed host, never an elevated default"},
     {"samen_web/lib/samen/web/first_run.ex", :any_rows?} =>

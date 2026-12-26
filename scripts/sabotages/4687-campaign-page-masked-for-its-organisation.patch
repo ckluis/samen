@@ -1,0 +1,18 @@
+# SABOTAGE: the page of a campaign masks a protected value for the organisation it belongs to
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_sales_test.exs
+# MUST_FAIL: green: the organisation reads every field of a campaign, the vaulted one in clear
+diff --git a/samen_web/lib/samen/web/marketing/reads.ex b/samen_web/lib/samen/web/marketing/reads.ex
+index 63b277c0c..687ef25b2 100644
+--- a/samen_web/lib/samen/web/marketing/reads.ex
++++ b/samen_web/lib/samen/web/marketing/reads.ex
+@@ -142,7 +142,6 @@ defmodule Samen.Web.Marketing.Reads do
+       |> Ash.Query.filter(id == ^uuid)
+       |> Ash.Query.limit(1)
+       |> Ash.read!(scope: scope)
+-      |> resolve_pii(mount, Campaign, scope)
+     end)
+   end
+ 

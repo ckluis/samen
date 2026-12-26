@@ -1,0 +1,19 @@
+# SABOTAGE: the tables of a new app take one tag on one record twice
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v06_test.exs
+# MUST_FAIL: the database keeps one live tag of a name in an organisation, and one attachment of a tag to a record
+diff --git a/samen_core/lib/samen/schema/v06.ex b/samen_core/lib/samen/schema/v06.ex
+index 8fd631ee..f7621667 100644
+--- a/samen_core/lib/samen/schema/v06.ex
++++ b/samen_core/lib/samen/schema/v06.ex
+@@ -220,7 +220,7 @@ defmodule Samen.Schema.V06 do
+       {:tag, ~w(org_id id), "org_id_idx", late: true},
+       {:tagging, ~w(org_id), "{tagging}_org_id_index", []},
+       {:tagging, ~w(subject_key subject_id), "{tagging}_subject_key_{tagging}_subject_id_index", []},
+-      {:tagging, ~w(tag_id subject_key subject_id), "tag_subject_index", unique: true},
++      {:tagging, ~w(tag_id subject_key subject_id), "tag_subject_index", []},
+       {:tagging, ~w(org_id id), "org_id_idx", late: true}
+     ],
+     locations: [

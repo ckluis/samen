@@ -31,7 +31,7 @@ defmodule Samen.Schema.Status do
   alias Samen.Suite.Names
 
   @guide "docs/upgrade/from-v0.1.0.md step C11"
-  @suites_guide "docs/upgrade/from-v0.1.0.md step D33, step D34 and step D82"
+  @suites_guide "docs/upgrade/from-v0.1.0.md step D33, step D34, step D82, step D90 and step D91"
 
   @type refusal ::
           {:not_installed | :behind, %{component: String.t(), have: non_neg_integer(), need: pos_integer()}}

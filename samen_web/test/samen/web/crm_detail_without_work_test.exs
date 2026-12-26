@@ -22,8 +22,9 @@ defmodule Samen.Web.CRMDetailWithoutWorkTest do
     |> live.load(org_id, id)
   end
 
-  # The same page, re-evaluated against a mount whose host root mounts no Work scope.
+  # The same page, re-evaluated in an app that has no Work scope: none beside its CRM, and not the framework's suite.
   defp without_work(live, socket) do
+    without_suites!([Samen.Scopes.Work])
     mount = socket.assigns.samen_mount
     no_work = Phoenix.Component.assign(socket, :samen_mount, %{mount | namespace: Samen.NoWorkHost.Crm})
     live.actor_changed(no_work)

@@ -16,18 +16,22 @@ defmodule Samen.Automation.EventSources do
   """
 
   alias Samen.Automation.EventCapture
+  alias Samen.Suite.Names
 
   @doc "Whether the app lists the resource that is compiling in `env`."
   @spec compile!(Macro.Env.t()) :: boolean()
   def compile!(%Macro.Env{} = env), do: listed?(env.module, Application.compile_env(env, :samen_core, [Samen.Automation, :event_resources], []))
 
-  @doc "Whether `resource` is in the configured list; raises when that is no list of modules."
+  @doc """
+  Whether `resource` is in the configured list, by its own name or by the one it had in the app before the framework took it (ADR-058); raises when
+  that is no list of modules.
+  """
   @spec listed?(module(), term()) :: boolean()
   def listed?(resource, list) do
     unless is_list(list) and Enum.all?(list, &is_atom/1),
       do: raise(ArgumentError, "config :samen_core, Samen.Automation, event_resources: takes a list of resource modules, got: #{inspect(list)}")
 
-    resource in list
+    resource in list or Names.stored(resource) in list
   end
 
   @type_of %{"created" => :create, "updated" => :update, "destroyed" => :destroy}

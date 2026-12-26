@@ -162,6 +162,11 @@ defmodule Samen.OperatorFields.SchemaTest do
       written = File.read!(third)
       assert written =~ "scc_x_tier"
       refute written =~ "scc_x_credit_limit"
+
+      # each file has a name of its own: Ecto refuses to run two migrations of one name
+      File.write!(third, String.replace(written, "scc_x_tier", "scc_x_tierless"))
+      Task.generate(TestRepo, [Company], dir, "20261224000003")
+      assert dir |> File.ls!() |> Enum.sort() == ["20261224000000_operator_fields.exs", "20261224000002_operator_fields_2.exs", "20261224000003_operator_fields_3.exs"]
     end
 
     test "run back it removes the columns and their catalogue rows, and run again it brings them", %{dir: dir} do

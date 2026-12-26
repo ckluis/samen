@@ -1,0 +1,19 @@
+# SABOTAGE: events are written to a ledger the app does not list
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/siblings_test.exs
+# MUST_FAIL: is the suite's where the app lists it, and the one the app names comes first
+diff --git a/samen_core/lib/samen/analytics.ex b/samen_core/lib/samen/analytics.ex
+index 702ad6e1..39c6e14c 100644
+--- a/samen_core/lib/samen/analytics.ex
++++ b/samen_core/lib/samen/analytics.ex
+@@ -335,7 +335,7 @@ defmodule Samen.Analytics do
+ 
+     cond do
+       configured -> Samen.Suite.Names.current(configured)
+-      Samen.Scopes.Analytics in Samen.Suite.Names.suites() -> Samen.Scopes.Analytics.ProductEvent
++      Code.ensure_loaded?(Samen.Scopes.Analytics) -> Samen.Scopes.Analytics.ProductEvent
+       true -> nil
+     end
+   end

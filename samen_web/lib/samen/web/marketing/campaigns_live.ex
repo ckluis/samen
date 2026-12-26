@@ -36,6 +36,7 @@ defmodule Samen.Web.Marketing.CampaignsLive do
   alias Samen.Web.CurrentOrg
   alias Samen.Web.Reads.Guard
   alias Samen.Web.Mount
+  alias Samen.Web.OperatorFields
   alias Samen.Web.TenantActor
   require TenantActor
   import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
@@ -183,11 +184,13 @@ defmodule Samen.Web.Marketing.CampaignsLive do
   # scope is the acting person's own (`TenantActor.write_scope/3`).
   defp new_campaign_form(mount, org_id, acting) do
     Mount.resource(mount, Campaign)
-    |> AshPhoenix.Form.for_create(:create, scope: TenantActor.write_scope(mount, org_id, acting))
+    |> AshPhoenix.Form.for_create(:create, scope: TenantActor.write_scope(mount, org_id, acting), context: Samen.OperatorFields.person_context())
     |> to_form()
   end
 
-  defp with_org(params, socket), do: Map.put(params, "org_id", socket.assigns.org_id)
+  defp with_org(params, socket) do
+    socket.assigns.samen_mount |> Mount.resource(Campaign) |> OperatorFields.params(params) |> Map.put("org_id", socket.assigns.org_id)
+  end
 
   defp ensure_return_to(socket) do
     if Map.has_key?(socket.assigns, :return_to), do: socket, else: assign(socket, return_to: nil)
@@ -284,6 +287,7 @@ defmodule Samen.Web.Marketing.CampaignsLive do
             <.simple_form :let={f} for={@new_form} id="new-campaign-form" phx-change="validate_new" phx-submit="save_new">
               <.form_field field={f[:name]} label="Name" />
               <.form_field field={f[:description]} label="Description" type="textarea" />
+              <OperatorFields.inputs resource={Mount.resource(@samen_mount, Campaign)} form={f} />
               <:actions>
                 <.button variant="primary" type="submit">Save campaign</.button>
                 <.button type="button" phx-click="cancel_new">Cancel</.button>

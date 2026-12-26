@@ -23,7 +23,7 @@ defmodule Driftwood.GateE3CsvE2ETest do
   alias Samen.Web.Csv.Report
   alias Samen.Web.Plane
 
-  alias Driftwood.Crm.Person
+  alias Samen.Scopes.Crm.Person
 
   @secret_first "GateDriverFirst"
   @secret_last "Gate-CDL-Secret"

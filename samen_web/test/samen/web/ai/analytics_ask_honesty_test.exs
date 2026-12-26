@@ -28,8 +28,8 @@ defmodule Samen.Web.AI.AnalyticsAskHonestyTest do
         :operator -> Samen.Web.Plane.operator("op-1", org_id, "test-session")
       end
 
-    labels = Map.merge(%{ai_aggregate_resource: Samen.WebTest.Crm.Company}, extra_labels)
-    Mount.new(:ai, Samen.WebTest.Crm, Samen.WebTest.Repo, plane: plane_struct, labels: labels)
+    labels = Map.merge(%{ai_aggregate_resource: Samen.Scopes.Crm.Company}, extra_labels)
+    Mount.new(:ai, Samen.Scopes.Crm, Samen.WebTest.Repo, plane: plane_struct, labels: labels)
   end
 
   # ---------------------------------------------------------------------------

@@ -18,7 +18,7 @@ defmodule Samen.Web.ReadsCursorBoundTest do
   alias Samen.Web.ListState
   alias Samen.Web.Mount
   alias Samen.Web.Reads
-  alias Samen.WebTest.Crm.Person
+  alias Samen.Scopes.Crm.Person
   alias Samen.WebTest.Repo
 
   @rows 97

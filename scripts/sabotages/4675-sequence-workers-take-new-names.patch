@@ -1,0 +1,19 @@
+# SABOTAGE: the jobs of a sequence queued before the move name a worker that is gone
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/sales_suites_move_test.exs
+# MUST_FAIL: the jobs of a sequence keep the names of the app's own mount: the scan, the worker and the argument
+diff --git a/samen_core/lib/samen/scopes/outreach/blueprint.ex b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+index 574d96ba4..a998efc90 100644
+--- a/samen_core/lib/samen/scopes/outreach/blueprint.ex
++++ b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+@@ -176,7 +176,7 @@ defmodule Samen.Scopes.Outreach.Blueprint do
+   defmacro define_enrollment(module, otp_app, domain, repo, abbrev, sequence_mod, step_send_mod) do
+     resolved = Macro.expand(module, __CALLER__)
+     # a queued job holds the name of its worker, so an adopted suite keeps the names of the app's own mount
+-    stored = Samen.Suite.Names.stored(resolved)
++    stored = resolved
+     scheduler_mod = Module.concat(stored, SequenceStepDueScheduler)
+     worker_mod = Module.concat(stored, SequenceStepDueWorker)
+ 

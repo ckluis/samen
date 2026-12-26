@@ -445,7 +445,7 @@ defmodule Samen.Web.ReadsHonestFailureP2Test do
 
   describe "Work" do
     alias Samen.Web.Work.{ProjectsLive, TaskLive, TaskTreeLive, TasksLive, TimelineLive}
-    alias Samen.WebTest.Work.{Project, Task}
+    alias Samen.Scopes.Work.{Project, Task}
 
     defp seed_work do
       org_id = Ash.UUID.generate()
@@ -1163,9 +1163,9 @@ defmodule Samen.Web.ReadsHonestFailureP2Test do
     alias Samen.WebTest.AgentFixture
 
     defp ai_mount do
-      Samen.Web.Mount.new(:ai, Samen.WebTest.Crm, Samen.WebTest.Repo,
+      Samen.Web.Mount.new(:ai, Samen.Scopes.Crm, Samen.WebTest.Repo,
         plane: Samen.Web.Plane.tenant(),
-        labels: %{ai_crm_resource: Samen.WebTest.Crm.Person}
+        labels: %{ai_crm_resource: Samen.Scopes.Crm.Person}
       )
     end
 
@@ -1458,6 +1458,7 @@ defmodule Samen.Web.ReadsHonestFailureP2Test do
       # The Tags scope genuinely UNMOUNTED (a host root with no Tags scope: `tags.tagging` is not in its
       # catalog): the honest empty, logged nothing — and the fault injected above does not touch it,
       # because no read is attempted at all.
+      without_suites!([Samen.Scopes.Tags])
       unmounted = Samen.Web.Mount.new(:support, Samen.WebTestNoTags.Support, Samen.WebTest.Repo)
       assert {:error, _} = Samen.Web.ObjectRef.Catalog.resource_for(unmounted, "tags.tagging")
       unmounted_scope = Samen.Web.Mount.scope(unmounted, org_id)
@@ -1472,6 +1473,7 @@ defmodule Samen.Web.ReadsHonestFailureP2Test do
       assert log == ""
 
       clear_read_faults()
+      Application.put_env(:samen_core, :host_domains, Application.fetch_env!(:samen_core, :host_domains) ++ [Samen.Scopes.Tags])
       healthy = socket_for(TicketLive, mount, [org_id, ticket_id], active_tab: "details")
       refute :tags in healthy.assigns.section_errors
       refute html(TicketLive, healthy) =~ "tags-unavailable"

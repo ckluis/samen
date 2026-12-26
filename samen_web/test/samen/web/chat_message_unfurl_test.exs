@@ -82,7 +82,7 @@ defmodule Samen.Web.ChatMessageUnfurlTest do
     other_org = Ash.UUID.generate()
 
     foreign =
-      Samen.WebTest.Crm.Person
+      Samen.Scopes.Crm.Person
       |> Ash.Changeset.for_create(
         :create,
         %{

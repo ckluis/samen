@@ -39,6 +39,8 @@ NOT_HERE = {
     "D61": "the app does not mount Outreach",
     "D62": "the app does not mount Outreach; samen_core/test/crm/sequence_migration_test.exs runs its migration both ways",
     "D63": "the app does not mount the AI domain",
+    "D90": "optional; samen_core/test/schema/record_suites_move_test.exs moves the tables of an app of that time",
+    "D91": "optional; samen_core/test/schema/sales_suites_move_test.exs moves the tables of an app of that time",
     "D65": "the app does not mount Outreach",
     "D85": "done as A4",
     "D96": "a person's choice; the app switches nothing off",

@@ -36,7 +36,7 @@ defmodule Samen.Web.CRMSequencesTest do
   # -- seeding helpers (authorize?: false — system context) --------------------
 
   defp create_sequence(org_id, name, steps \\ @steps) do
-    Samen.WebTest.Outreach.Sequence
+    Samen.Scopes.Outreach.Sequence
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, name: name, status: :active, steps: steps},
       authorize?: false
     )
@@ -44,7 +44,7 @@ defmodule Samen.Web.CRMSequencesTest do
   end
 
   defp enroll!(org_id, sequence, person_id) do
-    Samen.WebTest.Outreach.Enrollment
+    Samen.Scopes.Outreach.Enrollment
     |> Ash.Changeset.for_create(
       :enroll,
       %{org_id: org_id, sequence_id: sequence.id, person_id: person_id},
@@ -54,7 +54,7 @@ defmodule Samen.Web.CRMSequencesTest do
   end
 
   defp queue_send!(org_id, enrollment, step_index) do
-    Samen.WebTest.Outreach.StepSend
+    Samen.Scopes.Outreach.StepSend
     |> Ash.Changeset.for_create(
       :queue,
       %{org_id: org_id, enrollment_id: enrollment.id, step_index: step_index},
@@ -306,7 +306,7 @@ defmodule Samen.Web.CRMSequencesTest do
   end
 
   defp create_contact(org_id) do
-    Samen.WebTest.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, display_name: "Enrollable Person"}, authorize?: false)
     |> Ash.create!()
   end
@@ -380,7 +380,7 @@ defmodule Samen.Web.CRMSequencesTest do
 
   test "sending again in an archived sequence is refused with a sentence; going on without the email is not", %{org_id: org_id} do
     enrollment = undecided!(org_id)
-    Samen.WebTest.Outreach.Sequence |> Ash.get!(Repo.reload!(enrollment).sequence_id, authorize?: false) |> mark_sequence!(:archived)
+    Samen.Scopes.Outreach.Sequence |> Ash.get!(Repo.reload!(enrollment).sequence_id, authorize?: false) |> mark_sequence!(:archived)
     assert decide(org_id, enrollment, "send_again").assigns.answer_notice == {:error, "This sequence is archived, so it sends no emails. Set it to active first."}
     assert %{status: :paused, current_step: 0} = Repo.reload!(enrollment)
     assert {:ok, _} = decide(org_id, enrollment, "go_on").assigns.answer_notice
@@ -401,7 +401,7 @@ defmodule Samen.Web.CRMSequencesTest do
 
   defp named!(org_id, first, last, attrs \\ %{}) do
     attrs = Map.merge(%{org_id: org_id, full_name: %{first: first, last: last}, emails: [%{label: "work", address: "#{String.downcase(first)}@example.test"}]}, attrs)
-    Samen.WebTest.Crm.Person |> Ash.Changeset.for_create(:create, attrs, authorize?: false) |> Ash.create!()
+    Samen.Scopes.Crm.Person |> Ash.Changeset.for_create(:create, attrs, authorize?: false) |> Ash.create!()
   end
 
   defp click(socket, event, params), do: with({:noreply, socket} <- SequencesLive.handle_event(event, params, socket), do: socket)
@@ -486,6 +486,7 @@ defmodule Samen.Web.CRMSequencesTest do
   # ==========================================================================
 
   test "a mount whose host has NOT mounted the Outreach scope reads honest-empty", %{org_id: org_id} do
+    without_suites!([Samen.Scopes.Outreach])
     bare = Mount.new(:crm, NoSuchHost.Crm, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant())
 
     refute SequencesReads.scope_mounted?(bare)

@@ -26,7 +26,7 @@ defmodule PawChart.CockpitInheritanceTest do
   """
   use PawChart.DataCase, async: false
 
-  alias PawChart.Analytics.ProductEvent
+  alias Samen.Scopes.Analytics.ProductEvent
   alias Samen.{Analytics, FeatureFlags, Rollup}
 
   require Ash.Query

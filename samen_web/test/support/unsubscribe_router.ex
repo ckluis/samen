@@ -5,7 +5,7 @@ defmodule Samen.WebTest.UnsubscribeRouter do
   import Samen.Web.Router
 
   scope "/" do
-    samen_unsubscribe_routes(Samen.WebTest.Marketing)
+    samen_unsubscribe_routes(Samen.Scopes.Marketing)
     samen_unsubscribe_routes(Samen.WebTest.Fleet, path: "/no-marketing", labels: %{title: "<Acme>"})
   end
 end

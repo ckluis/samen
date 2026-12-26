@@ -11,6 +11,10 @@ defmodule Samen.Scopes.SalesOps.Blueprint do
   Every column is `<abbrev>_<name>`, matching every other Samen scope.
   """
 
+  # a converted lead refers to the contact and the deal made from it
+  @doc false
+  def links, do: [lead: [{:crm, :person}, {:crm, :opportunity}, {:crm, :company}]]
+
   # ---------------------------------------------------------------------------
   # Vendor — a company you buy from (F6). Org-scoped. Archivable.
   # Carries one embedded vendor contact (vaulted).

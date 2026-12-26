@@ -83,6 +83,8 @@ steps, in order:
 - **D81** Billing and Support in the framework, once — The agent changes the config, the code and the raw SQL that names the operator's tables, and writes the migration; the person decides whether the app does this step, and applies the migration in step D82.
 - **D82** The day Billing and Support become one — The person runs the read-only dry run against the production database, settles what it lists, stops the app, takes a backup, applies the migration and starts the new release.
 - **D83** What the scopes of API keys open — The person runs this read-only command against the production database after step D82, and decides which clients get a new key.
+- **D90** Tasks, events, documents, tags, locations, analytics and saved views in the framework — The agent changes the config and the code and writes the migration; the person runs the read-only dry run against the production database, settles what it lists, and applies the migration before the new release starts.
+- **D91** Contacts and deals, vendors and leads, campaigns, sequences and mailboxes in the framework — The agent changes the config and the code and writes the migration; the person runs the read-only dry run against the production database, settles what it lists, and applies the migration before the new release starts.
 - **D96** Switch a suite off, and on again — The person decides which suites the app does not use, reads the plan against the production database, changes the config line, restarts the app, and releases what was held once a suite is on again.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
@@ -2485,7 +2487,7 @@ skipped: nothing changes for Identity; an app that lists `Samen.Scopes.Primitive
 D34, and D81 and D82, move them when you want to. Read this when you compare your app with a newly generated one, or generate code into it.
 
 - `mix samen.gen.app` lists `Samen.Scopes.Identity`, `Samen.Scopes.Primitives`, `Samen.Scopes.Approvals`, `Samen.Scopes.Billing` and
-  `Samen.Scopes.Support` in `config/config.exs`, and its `samen_kernel` migration says `version: 5`. There is no `billing.ex` and no
+  `Samen.Scopes.Support` in `config/config.exs`, and its `samen_kernel` migration names the newest version. There is no `billing.ex` and no
   `operator.ex`, and no migration of the app for their tables. A headless app lists Approvals and Billing only.
 - The router of a new app names the framework's domains: `Samen.Scopes.Identity` for the settings, sign-in and the operator workspace,
   `Samen.Scopes.Primitives` for notifications, files, search and flags. Your router goes on naming `MyApp.Operator` and
@@ -2526,7 +2528,7 @@ Why: a new app gets fixes of these parts with a release. If skipped: nothing cha
    | 3 | stop the release before | A9 | down |
    | 4 | backup of the database | C | down |
    | 5 | the final copy of the key directory into its durable place, with owner and modes | A9 | down |
-   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53 | down |
+   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53, D90, D91 | down |
    | 7 | `kms_bind`: the dry run, then the line it prints | B24 | down |
    | 8 | the `UPDATE` of a field that moved to another vault; the subscriptions that move to your own book | D26, D80 | down |
    | 9 | start the new release; `/readyz` answers 200 | | up again |
@@ -2536,7 +2538,7 @@ Why: a new app gets fixes of these parts with a release. If skipped: nothing cha
    What decides its length is lines 4 to 6: they grow with the database and the number of keys. Everything else is a few seconds.
    An app that also makes Billing and Support one has a second day for it, step D82, with a release of its own.
 4. **What needs the site down, and what does not.** The final copy of the key directory (A9), the migrations of group C that rename or remove a column the
-   release before reads (C2, C3), moving to the managed key store or back (D42, D43), moving subscriptions to your own book (D80), and making Billing and Support one (D82). Nothing else does: the migrations of D32, D33, D34, D46, D52 and D53
+   release before reads (C2, C3), moving to the managed key store or back (D42, D43), moving subscriptions to your own book (D80), and making Billing and Support one (D82). Nothing else does: the migrations of D32, D33, D34, D46, D52, D53, D90 and D91
    run beside the release before, and nobody is signed out. An app that has done group C already takes D30 to D70 in this order, with no
    moment without an answer: backup, migrate, count what is overdue (D51), start the new release, stop the one before, convert the workflows (D54).
    Two releases of one app on one host need two ports and two node names (`RELEASE_NODE` in the release's `env.sh`); on a platform that replaces
@@ -3647,6 +3649,8 @@ The examples are for `MyApp.Billing`, `MyApp.Support` and `MyApp.Operator`. An a
        end
 
    Version 4 is Billing and version 5 is Support. An app that does Billing first gives `version: 4`, and has a second migration for Support, from 5 back to 4.
+   With step D90 in the same migration, `up` says `version: 6`, and with step D91 `version: 7`. An app that did one of these two before says its version in `up` and `version: 3` in
+   `down`; its way back is then to roll back all of these migrations and to start the release from before the first of them.
 8. `mix samen.schema.status`, `mix ecto.migrate`, `mix ecto.rollback`, `mix ecto.migrate`, `mix samen.catalog.dump`, then your tests and your gate. When the first lists columns without the
    NOT NULL or the default that the framework's table has, bring them to it in a migration of your own before this one, as
    `pawchart/priv/repo/migrations/20261228100000_billing_columns_as_the_resource_says.exs` does for Billing and `20261229100000_support_columns_as_the_resource_says.exs` for Support. They stop at a NULL and fill none.
@@ -3675,7 +3679,7 @@ The examples are for `MyApp.Billing`, `MyApp.Support` and `MyApp.Operator`. An a
 
 Find it: `rg -n 'Scopes.(Billing|Support)|(Billing|Support|Operator)\.(Customer|Subscription|Plan|Price|Invoice|Payment|Usage|Entitlement|SubscriptionEvent|UsageEvent|Ticket|Conversation|Message|Agent|Sla|Macro|Csat|CsatSurveyToken)|tenant_org_id|_subscription_event|support_sla' lib config test`
 
-**Check.** `mix samen.schema.status` prints `installed at version 5` and a line that starts with `names of` for each of the two. The operator console shows your accounts with their plans and your desk
+**Check.** `mix samen.schema.status` prints `installed at version 5`, or a later one after steps D90 and D91, and a line that starts with `names of` for each of the two. The operator console shows your accounts with their plans and your desk
 with its tickets, and an organisation's pages show its own customers and tickets only.
 
 Why: a fix of Billing or Support then reaches the app with the release, and a report or a rule about them is written once. If skipped: nothing changes.
@@ -3838,6 +3842,138 @@ Only when the command refused. The example is `MyApp.Reports.VisitCount` with th
 
 The release before cannot read the renamed table. The migration runs with the others while the site is down, and a way back to that
 release starts with `down` of this one.
+
+### D90. Tasks, events, documents, tags, locations, analytics and saved views in the framework
+
+**Operator part.** The agent changes the config and the code and writes the migration; the person runs the read-only dry run against the production database, settles what it lists, and applies the migration before the new release starts.
+
+**When this applies.** An app that wants to use the framework's Work, Calendar, Docs, Tags, Locations, Analytics or Views instead of its
+own mount, at any time, one of them or all together. An app that keeps its mounts has nothing to do.
+
+The tables, their names and their rows stay. A tag stays on its record, a task keeps its project and its subtasks, and a text that refers to a
+task (`work.task`) still finds it. The example is for an app whose own domains are `MyApp.Work` and `MyApp.Tags`.
+
+1. In `config/config.exs`, put the framework's domain in the place of yours, in `ash_domains` and in `config :samen_core, :host_domains`:
+   `Samen.Scopes.Work` for `MyApp.Work`. Then say which tables it uses. Take each abbrev from the `abbrevs:` of your `use`; a mount
+   without `abbrevs:` has the ones in the last column.
+
+       config :samen_core, Samen.Scopes.Work, adopted_from: MyApp.Work, prefixes: [project: "abp", task: "abt"]
+       config :samen_core, Samen.Scopes.Tags, adopted_from: MyApp.Tags, prefixes: [tag: "abg", tagging: "abh"]
+
+   | domain | names to give | without `abbrevs:` |
+   |---|---|---|
+   | `Samen.Scopes.Work` | `project`, `task` | `wpj`, `wtk` |
+   | `Samen.Scopes.Calendar` | `event` | always given |
+   | `Samen.Scopes.Docs` | `doc`, `note` | always given |
+   | `Samen.Scopes.Tags` | `tag`, `tagging` | always given |
+   | `Samen.Scopes.Locations` | `location` | always given |
+   | `Samen.Scopes.Analytics` | `product_event` | `pae` |
+   | `Samen.Scopes.Views` | `saved_view` | always given |
+
+   One you leave out stops the build, and the error prints the block. The map belongs in `config/config.exs`, never in `config/runtime.exs`.
+2. Remove your own module with its `use Samen.Scopes.Work`, and use the framework's modules in your own code: `Samen.Scopes.Work.Task` for
+   `MyApp.Work.Task`. An app that lists the suite and still has its own module does not start, and names the module. Leave the router, stored
+   rows and old migrations as they are: a namespace they name means the framework's modules. The lines `Samen.Analytics, product_event_resource:`
+   and `:tags_scope_resources` may stay as they are too.
+3. If you added an index, a trigger or a column to one of these tables yourself, declare it as in point 6 of step D33.
+4. Add a migration with the newest timestamp of the directory:
+
+       defmodule MyApp.Repo.Migrations.RecordSuites do
+         use Ecto.Migration
+
+         def up, do: Samen.Schema.up(__MODULE__, version: 6, otp_app: :my_app, repo: MyApp.Repo)
+         def down, do: Samen.Schema.down(__MODULE__, version: 5, otp_app: :my_app, repo: MyApp.Repo)
+       end
+
+   `down` says the version your last such migration has: 3 when Billing and Support are still your own mounts. If you move another of the
+   suites later, add one more migration like this one, with `version: 6` in both. If you want steps D81 and D82, do them first.
+5. `mix ecto.migrate`, `mix samen.catalog.dump`, then your tests and your gate.
+6. **On the deployment, the person** runs, from the new release and against the production database, `mix samen.schema.status`. It changes
+   nothing, exits with an error when the migration would refuse, and lists what step D33 describes in point 8. The migration builds missing lookup
+   indexes, on the organisation of each table and on what a task says about a person or a company. It builds no unique index: when the one that keeps a
+   tag's name, a tag on a record or a saved view's name unique is missing, it refuses, and your own migration adds it first.
+7. Then the person migrates, and starts the new release after it. The release before runs on the moved tables, so nothing has to stop. To go
+   back, start the release before, then `mix ecto.rollback` from the new one. Tables, rows and the built indexes stay.
+
+The page of a task shows the fields you add to it (step D32), and the forms for a new task and a new project ask for those your customers fill in.
+
+Find it: `rg -n 'Scopes\.(Work|Calendar|Docs|Tags|Locations|Analytics|Views)' lib config test`
+
+**Check.** `mix samen.schema.status` prints `installed at version 6`, and one line that starts with `names of` for each suite you moved. Open a
+task made before the move, with its subtasks and its tags.
+
+Why: a fix or a new field of these resources then reaches the app with the release, with no module of its own to compare. If
+skipped: nothing changes.
+(CHANGELOG: "Added: Work, Calendar, Docs, Tags, Locations, Analytics and Views as domains of the framework")
+
+### D91. Contacts and deals, vendors and leads, campaigns, sequences and mailboxes in the framework
+
+**Operator part.** The agent changes the config and the code and writes the migration; the person runs the read-only dry run against the production database, settles what it lists, and applies the migration before the new release starts.
+
+**When this applies.** An app that wants to use the framework's Crm, SalesOps, Marketing, Outreach or Mailbox instead of its own mount, at
+any time, one of them or all together. SalesOps and Outreach refer to contacts: move Crm with them, or before. An app that keeps its mounts has
+nothing to do.
+
+The tables, their names and their rows stay, protected fields among them. A campaign that is being sent goes on, an unsubscribe link in an email
+sent before keeps working, and so does a workflow about contacts. The example is for an app whose own domains are `MyApp.Crm` and `MyApp.Marketing`.
+
+1. In `config/config.exs`, put the framework's domain in the place of yours, in `ash_domains` and in `config :samen_core, :host_domains`:
+   `Samen.Scopes.Crm` for `MyApp.Crm`. Then say which tables it uses. Take each abbrev from the `abbrevs:` of your `use`; a mount
+   without `abbrevs:` has the ones in the last column, in the order of the second.
+
+       config :samen_core, Samen.Scopes.Crm,
+         adopted_from: MyApp.Crm,
+         prefixes: [company: "aba", person: "abb", pipeline: "abc", opportunity: "abd", attachment: "abe"]
+
+   | domain | names to give | without `abbrevs:` |
+   |---|---|---|
+   | `Samen.Scopes.Crm` | `company`, `person`, `pipeline`, `opportunity`, `attachment` | `cmp`, `per`, `pip`, `opp`, `att` |
+   | `Samen.Scopes.SalesOps` | `vendor`, `lead` | always given |
+   | `Samen.Scopes.Marketing` | `campaign`, `segment`, `subscriber`, `template`, `send`, `email_event`, `suppression`, `consent_event` | `mca`, `msg`, `msu`, `mtp`, `msn`, `mee`, `msp`, `mce` |
+   | `Samen.Scopes.Outreach` | `sequence`, `enrollment`, `step_send` | always given |
+   | `Samen.Scopes.Mailbox` | `connection`, `mail_message` | always given |
+
+   One you leave out stops the build, and the error prints the block. A mount with `json_api: true` gets `json_api: true` in its map too, and the
+   API's router lists `Samen.Scopes.Crm`. The map belongs in `config/config.exs`, never in `config/runtime.exs`.
+2. Remove your own modules with their `use Samen.Scopes.Crm`, and use the framework's modules in your own code: `Samen.Scopes.Crm.Person` for
+   `MyApp.Crm.Person`. An app that lists the suite and still has its own module does not start, and names the module. Leave the router, stored
+   rows and old migrations as they are: a namespace they name means the framework's modules. The `paths:` of `Samen.Marketing.Unsubscribe`
+   and the `event_resources` of your workflows may stay as they are too.
+3. An app that uses the fields of step D32 on one of these resources changes the key in `config :samen_core, :operator_fields` to the framework's
+   module, `"Samen.Scopes.Crm.Company"`. The columns stay.
+4. If you added an index, a trigger or a column to one of these tables yourself, declare it as in point 6 of step D33.
+5. Add a migration with the newest timestamp of the directory:
+
+       defmodule MyApp.Repo.Migrations.SalesSuites do
+         use Ecto.Migration
+
+         def up, do: Samen.Schema.up(__MODULE__, version: 7, otp_app: :my_app, repo: MyApp.Repo)
+         def down, do: Samen.Schema.down(__MODULE__, version: 6, otp_app: :my_app, repo: MyApp.Repo)
+       end
+
+   `down` says the version your last such migration has. If you move another of the suites later, add one more migration like this one, with
+   `version: 7` in both. If you want steps D81 and D82, do them first. Its tables
+   must be as the migrations of this guide leave them: an app with campaigns has done step D46 before, one with sequences steps D61 and D62.
+6. `mix ecto.migrate`, `mix samen.catalog.dump`, then your tests and your gate.
+7. **On the deployment, the person** runs, from the new release and against the production database, `mix samen.schema.status`. It changes
+   nothing, exits with an error when the migration would refuse, and lists what step D33 describes in point 8. The migration builds missing lookup
+   indexes on the organisation of each table. It builds no unique index: when one that keeps a send, an email address or a mailbox message
+   from being stored twice is missing, it refuses, and your own migration adds it first.
+8. Then the person migrates, and starts the new release after it. The release before runs on the moved tables, so nothing has to stop, and
+   each of the two sends what the other has queued. To go back, start the release before, then `mix ecto.rollback` from the new one. Tables, rows
+   and the built indexes stay.
+
+The pages of a contact and of a campaign show the fields you add to them (step D32), and the forms for a contact, a campaign and a segment
+ask for those your customers fill in.
+
+Find it: `rg -n 'Scopes\.(Crm|SalesOps|Marketing|Outreach|Mailbox)' lib config test`
+
+**Check.** `mix samen.schema.status` prints `installed at version 7`, and one line that starts with `names of` for each suite you moved. Open a
+contact and a campaign made before the move, and an unsubscribe link of an old email.
+
+Why: a fix or a new field of these resources then reaches the app with the release, with no module of its own to compare. If
+skipped: nothing changes.
+(CHANGELOG: "Added: Crm, SalesOps, Marketing, Outreach and Mailbox as domains of the framework")
 
 ### D95. The API answers 404 for a suite you switch off
 
@@ -4253,6 +4389,11 @@ D81 to D83 (Billing and Support once): driftwood and pawchart did D81 and D82, a
 build: `samen_core/test/schema/`.
 
 D85 (the app's own registry) is what demo, driftwood and pawchart did, and the rehearsal does it for both of its apps.
+D90 (the records every app keeps) comes from the build, not from the upgrade test: the `samen_core` tests `test/schema/record_suites_move_test.exs` and `test/schema/suites_v06_test.exs`, which run the step on a database built from the migrations of an app of that time, and the three reference apps, which moved. Its `Find it:` command was not run against an upgraded app.
+
+D91 (the scopes of sales) comes from the build, not from the upgrade test: the `samen_core` tests `test/schema/sales_suites_move_test.exs` and
+`test/schema/suites_v07_test.exs`, which run the step on the tables of an app of that time, and the step on driftwood, pawchart, demo and the test
+host of samen_web.
 
 D95 (the API and a suite that is off): demo, driftwood and pawchart have the plug, `demo/test/suites_off_test.exs` asks an API for a suite that is off, and the
 rehearsal adds the plug to its first app and reads the plan for Billing.

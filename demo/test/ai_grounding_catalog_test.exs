@@ -341,8 +341,8 @@ defmodule Demo.AiGroundingCatalogTest do
 
     # What can run on demo's own resources runs in `Demo.SupportCatalogBehaviourTest`, `Demo.MarketingCatalogBehaviourTest` and
     # `Demo.ContentCatalogBehaviourTest`; the witnesses below pin the suites that prove the pages, the workers and the mail.
-    alias Demo.{CmsScope, DocsScope, MarketingScope}
-    alias Samen.Scopes.Support
+    alias Demo.CmsScope
+    alias Samen.Scopes.{Docs, Marketing, Support}
     core = "samen_core/test/"
     web = "samen_web/test/samen/web/"
 
@@ -367,20 +367,20 @@ defmodule Demo.AiGroundingCatalogTest do
     assert_witness!(web <> "csat_token_digest_unique_test.exs", "scw_csat_survey_token: a duplicate digest is refused by the database, a distinct one is not")
 
     # --- marketing: whom a segment reaches, what stops a send, what the worker writes, and the consent rows
-    assert text.(MarketingScope.Segment, "filter_criteria") =~ "the audience is every subscriber in that state"
+    assert text.(Marketing.Segment, "filter_criteria") =~ "the audience is every subscriber in that state"
     assert_witness!(core <> "marketing/campaign_run_test.exs", "sends the template to every subscriber of the segment once, over several jobs, and ends as sent")
-    assert text.(MarketingScope.Subscriber, "status") =~ "A campaign is sent to active subscribers only"
+    assert text.(Marketing.Subscriber, "status") =~ "A campaign is sent to active subscribers only"
     assert_witness!(web <> "marketing_render_test.exs", "send_to_subscribers surfaces per-recipient refusal for a mixed batch (active queued, suppressed refused)")
-    assert text.(MarketingScope.Send, "status") =~ "delivered only when the mail provider accepted it, and blocked when no provider is set up"
+    assert text.(Marketing.Send, "status") =~ "delivered only when the mail provider accepted it, and blocked when no provider is set up"
     assert_witness!(core <> "delivery_provider_test.exs", "RP-D2: adapter {:error, reason} → the row is :failed, provably NOT delivered")
     assert_witness!(core <> "delivery_provider_test.exs", "RP-D1: nil adapter in a non-:test env is BLOCKED, never delivered")
-    assert table.(MarketingScope.ConsentEvent)["description"] =~ "stay after an erasure"
+    assert table.(Marketing.ConsentEvent)["description"] =~ "stay after an erasure"
     assert_witness!("demo/test/marketing_consent_ledger_test.exs", "a withdrawn verdict + subject_hash survive a subject crypto-shred")
 
     # --- content: the public help pages, and an attachment to an object of the own organization
     assert text.(CmsScope.Post, "visibility") =~ "only when it is public and published"
     assert_witness!(web <> "support/kb_reads_test.exs", "an internal article and a draft public article are both excluded")
-    assert text.(DocsScope.Doc, "subject_id") =~ "a write is refused unless the object exists in the same organization and is not archived"
+    assert text.(Docs.Doc, "subject_id") =~ "a write is refused unless the object exists in the same organization and is not archived"
     assert_witness_prefix!(web <> "docs_masking_test.exs", "RED: a CROSS-ORG subject ref is INERT")
   end
 

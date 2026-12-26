@@ -390,7 +390,7 @@ defmodule Samen.Web.NotificationsSourcesTest do
     %{org_id: org_id, marketing: m} = Seeds.seed_all()
 
     send =
-      Samen.WebTest.Marketing.Send
+      Samen.Scopes.Marketing.Send
       |> Ash.Changeset.for_create(:create_checked, %{org_id: org_id, subscriber_id: m.active_subscriber.id, template_id: m.template.id}, authorize?: false)
       |> Ash.create!()
 
@@ -401,7 +401,7 @@ defmodule Samen.Web.NotificationsSourcesTest do
   defp failing_provider do
     Application.put_env(:samen_core, Samen.Scopes.Marketing.SendWorker, adapter: FailingAdapter, adapter_config: %{from: "hello@northwind.example"})
     Application.put_env(:samen_core, Samen.Delivery.AuthMailer, base_url: "https://app.example.test")
-    Application.put_env(:samen_core, Samen.Marketing.Unsubscribe, paths: %{Samen.WebTest.Marketing => "/unsubscribe"})
+    Application.put_env(:samen_core, Samen.Marketing.Unsubscribe, paths: %{Samen.Scopes.Marketing => "/unsubscribe"})
   end
 
   test "GREEN marketing.send.blocked: an unconfigured adapter in a non-test env notifies, once" do

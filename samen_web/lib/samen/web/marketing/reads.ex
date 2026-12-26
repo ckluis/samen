@@ -47,6 +47,7 @@ defmodule Samen.Web.Marketing.Reads do
 
   alias Samen.Scopes.Marketing.SendWorker
   alias Samen.Web.Mount
+  alias Samen.Web.OperatorFields
   alias Samen.Web.Reads.Guard
 
   # A3 read-bounding (WS-A design §1.1 "read! elimination"): every non-page read on the
@@ -116,7 +117,10 @@ defmodule Samen.Web.Marketing.Reads do
     |> Ash.count!(scope: scope)
   end
 
-  @doc "Read a single campaign by id. Non-PII. `{:ok, campaign}` or `:error`."
+  @doc """
+  Read a single campaign by id. `{:ok, campaign}` or `:error`. Its only PII is a vaulted field of the operator's own
+  (`Samen.OperatorFields`), resolved on the acting plane.
+  """
   def get_campaign(mount, scope, id) do
     case get_campaign_result(mount, scope, id) do
       {:ok, campaign} -> {:ok, campaign}
@@ -131,11 +135,14 @@ defmodule Samen.Web.Marketing.Reads do
   """
   def get_campaign_result(mount, scope, id) do
     single_result(:marketing_get_campaign, scope, id, fn uuid ->
-      Mount.resource(mount, Campaign)
-      |> Ash.Query.ensure_selected([:name, :description, :status, :scheduled_at, :sent_at, :custom])
+      resource = Mount.resource(mount, Campaign)
+
+      resource
+      |> Ash.Query.ensure_selected([:name, :description, :status, :scheduled_at, :sent_at, :custom] ++ Enum.map(OperatorFields.fields(resource), & &1.name))
       |> Ash.Query.filter(id == ^uuid)
       |> Ash.Query.limit(1)
       |> Ash.read!(scope: scope)
+      |> resolve_pii(mount, Campaign, scope)
     end)
   end
 

@@ -41,7 +41,7 @@ defmodule Samen.Web.OperatorPlaneMountTest do
   end
 
   defp person!(org_id, display_name) do
-    Samen.WebTest.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Changeset.for_create(
       :create,
       %{org_id: org_id, display_name: display_name, job_title: display_name, full_name: %Samen.Type.FullName{first: @first, last: @last}},
@@ -53,7 +53,7 @@ defmodule Samen.Web.OperatorPlaneMountTest do
   defp as(user_id), do: build_conn() |> Plug.Test.init_test_session(%{Auth.session_user_key() => user_id})
 
   defp desk_mount do
-    Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo,
+    Mount.new(:crm, Samen.Scopes.Crm, Samen.WebTest.Repo,
       plane: Plane.operator("desk", nil),
       labels: %{otp_app: SecurityHost.otp_app(), operator_authority: {Samen.WebTest.OperatorMountRouter, :operator_role, []}}
     )

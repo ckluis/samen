@@ -95,7 +95,7 @@ defmodule Samen.Web.FilesCsvRouterTest do
   defp person!(org_id, display_name) do
     scope = Samen.Web.Plane.scope(Samen.Web.Plane.tenant(), org_id)
 
-    Samen.WebTest.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, display_name: display_name}, scope: scope)
     |> Ash.create!()
   end

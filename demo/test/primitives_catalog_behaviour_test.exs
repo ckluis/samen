@@ -12,11 +12,11 @@ defmodule Demo.PrimitivesCatalogBehaviourTest do
 
   require Ash.Query
 
-  alias Demo.Analytics.ProductEvent
-  alias Demo.CalendarScope.Event
-  alias Demo.LocationsScope.Location
+  alias Samen.Scopes.Analytics.ProductEvent
+  alias Samen.Scopes.Calendar.Event
+  alias Samen.Scopes.Locations.Location
   alias Samen.Scopes.Primitives.{FeatureFlag, File, Notification, NotificationPreference, SearchIndex, Webhook}
-  alias Demo.Tags.{Tag, Tagging}
+  alias Samen.Scopes.Tags.{Tag, Tagging}
   alias Samen.AI.Catalog
 
   # An approving reveal-grant checker: the operator-with-grant positive control.

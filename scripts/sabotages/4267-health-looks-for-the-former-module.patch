@@ -5,15 +5,15 @@
 # TEST_FILES: test/billing_suite_test.exs
 # MUST_FAIL: the health of a CRM page reads the organisation's own billing
 diff --git a/samen_web/lib/samen/web/account_health.ex b/samen_web/lib/samen/web/account_health.ex
-index 260bb201..7ae26621 100644
+index 866f4ee1e..f3b3525a6 100644
 --- a/samen_web/lib/samen/web/account_health.ex
 +++ b/samen_web/lib/samen/web/account_health.ex
-@@ -806,7 +806,7 @@ defmodule Samen.Web.AccountHealth do
-     # an app that has no module of its own for these, or none any more, lists the framework's domain
-     suites = for suite <- Names.suites(), List.last(Module.split(suite)) in segments, do: suite
+@@ -795,7 +795,7 @@ defmodule Samen.Web.AccountHealth do
+   # whether it is a mount of the app or a suite of the framework. `probe_name` is a resource the scope must define; it is only looked up,
+   # never read. `nil` means that this app has no such scope.
+   defp sibling_mount(%Mount{namespace: namespace} = mount, scope_kind, segments, probe_name) do
+-    case Names.sibling(namespace, segments, List.last(Module.split(probe_name))) do
++    case Enum.find(Enum.map(segments, &Module.concat(Enum.drop(Module.split(namespace), -1) ++ [&1, probe_name])), &Code.ensure_loaded?/1) do
+       nil ->
+         nil
  
--    Enum.find_value(Enum.map(segments, &Module.concat(root ++ [&1])) ++ suites, fn candidate ->
-+    Enum.find_value(Enum.map(segments, &Module.concat(root ++ [&1])) ++ Enum.take(suites, 0), fn candidate ->
-       if resource?(Module.concat(candidate, probe_name)) do
-         %{mount | scope_kind: scope_kind, namespace: candidate, domain: candidate}
-       end

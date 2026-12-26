@@ -156,8 +156,8 @@ defmodule Samen.AbbrevOwnFileTest do
   describe "the allocator, in the app's file" do
     test "it proposes by the app's rows alone, and never a name of the framework", %{dir: dir} do
       own!(dir, "acme", %{"aso" => "Acme.Sales.Other"})
-      assert Registry.load(@shared)["cmp"] == "Demo.CrmScope.Company"
-      assert {:ok, "cmp"} = Allocator.propose("acme", "Crm.My.Place")
+      assert Registry.load(@shared)["cnt"] == "Demo.Crm.Contact"
+      assert {:ok, "cnt"} = Allocator.propose("acme", "Cargo.North.Truck")
       assert {:ok, taken} = Allocator.propose("acme", "Acme.Sales.Order")
       assert taken != "aso"
 
@@ -170,7 +170,7 @@ defmodule Samen.AbbrevOwnFileTest do
       path = own!(dir, "acme", %{})
       before = File.read!(path)
 
-      for {abbrev, reason} <- [{"aud", "Samen.AuditEvent"}, {"ido", "Samen.Scopes.Identity.Org"}, {"qab", "starts with q"}] do
+      for {abbrev, reason} <- [{"aud", "Samen.AuditEvent"}, {"ido", "Samen.Scopes.Identity.Org"}, {"qzz", "starts with q"}] do
         assert_raise ArgumentError, ~r/#{reason}/, fn -> Allocator.reserve!("acme", abbrev, "Acme.Sales.Order") end
       end
 

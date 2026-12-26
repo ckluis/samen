@@ -13,7 +13,7 @@ defmodule Samen.WebTest.Operator.Seeds do
       SaaS (requester = the tenant-admin, carried in the ticket `custom` bag).
 
   Plus — for the identity-line test — one DOWNSTREAM tenant END-customer `Person` in the
-  EXISTING `Samen.WebTest.Crm` namespace (a distinctive MASKED sentinel), so the test can assert
+  EXISTING `Samen.Scopes.Crm` namespace (a distinctive MASKED sentinel), so the test can assert
   clear (operator plane) vs masked (impersonation plane) on two different populations.
 
   ## The two PII sentinels (the identity line)
@@ -44,7 +44,7 @@ defmodule Samen.WebTest.Operator.Seeds do
   @doc """
   Seed the whole operator book of business. Returns a map with `:operator_org_id`, the seeded
   `:accounts` (each with its `:tenant_org_id`, `:admin`, `:subscription`, `:tickets`), and the
-  downstream `:tenant_end_customer` (a `Samen.WebTest.Crm` Person, masked to the operator).
+  downstream `:tenant_end_customer` (a `Samen.Scopes.Crm` Person, masked to the operator).
   """
   def seed_all(opts \\ []) do
     tenant_count = Keyword.get(opts, :tenants, 2)

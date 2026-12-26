@@ -35,7 +35,7 @@ defmodule Driftwood.FreightCatalogBehaviourTest do
   end
 
   defp dispatch(org, driver) do
-    {:ok, load} = create(Driftwood.Crm.Opportunity, org, %{name: "Chicago to Dallas"})
+    {:ok, load} = create(Samen.Scopes.Crm.Opportunity, org, %{name: "Chicago to Dallas"})
     DispatchEvent |> Ash.Changeset.for_create(:dispatch, %{driver_id: driver.id, load_id: load.id}, actor: actor(org)) |> Ash.create()
   end
 
@@ -144,7 +144,7 @@ defmodule Driftwood.FreightCatalogBehaviourTest do
 
     # a load without a lane
     org = mk_org()
-    {:ok, _} = create(Driftwood.Crm.Opportunity, org, %{name: "Load"})
+    {:ok, _} = create(Samen.Scopes.Crm.Opportunity, org, %{name: "Load"})
     {:ok, _} = Driftwood.Aggregate.Rebuild.run()
     assert %{rows: [["unknown"]]} = Driftwood.Repo.query!("SELECT dag_lane FROM dag_load_volume_by_lane")
 

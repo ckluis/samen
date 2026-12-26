@@ -11,12 +11,40 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: Crm, SalesOps, Marketing, Outreach and Mailbox as domains of the framework
+
+- An app may list `Samen.Scopes.Crm`, `.SalesOps`, `.Marketing`, `.Outreach` and `.Mailbox` instead of mounting them under its own names. Its tables, their names
+  and their rows stay (`adopted_from:` and `prefixes:`, ADR-058), and the release before runs on them. The next version of the framework's schema takes them over and
+  builds the lookup indexes they lack. Mounting the scopes with `use` works as before.
+- A suite whose rows refer to another suite says so (`linked:` of `Samen.Suite`): SalesOps and Outreach refer to contacts of Crm. An app that lists the first
+  without the second does not start, and the migration refuses; both name the suite to add.
+- A job in the queue and an unsubscribe link carry the name the app's own mount had for as long as the suite is adopted, so either release reads what the other wrote.
+- The page of a contact and the page of a campaign show the operator's own fields (`Samen.OperatorFields`), masked per plane, and the forms for a contact, a
+  campaign and a segment have inputs for those the organisation fills in.
+- The health of a customer on a CRM page finds the app's Billing and Support by the same rule as every other scope (`Samen.Suite.Names.sibling/3`).
+- **Upgrade:** nothing to do for an app that keeps its mounts. Step D91 of `docs/upgrade/from-v0.1.0.md` moves them.
+
+### Added: Work, Calendar, Docs, Tags, Locations, Analytics and Views as domains of the framework
+
+- An app may list `Samen.Scopes.Work`, `.Calendar`, `.Docs`, `.Tags`, `.Locations`, `.Analytics` and `.Views` instead of mounting them under its own names. Its
+  tables, their names and their rows stay (`adopted_from:` and `prefixes:`, ADR-058), and the release before runs on them. The next version of the framework's schema
+  takes them over and builds the lookup indexes they lack. Mounting the scopes with `use` works as before.
+- One scope finds another in one way (`Samen.Suite.Names.sibling/3`): the tasks on a CRM page, the record a tag goes on, the membership of a record's
+  owner. It is the app's own module, the suite the app moved it into, or the suite a new app lists.
+- An app that lists a suite and still mounts the scope under its former name does not start; the message names the module.
+- `Samen.Analytics` writes to the listed suite's ledger when the config names no `product_event_resource`.
+- The page of a task shows the operator's own fields (`Samen.OperatorFields`), masked per plane, and the forms for a new task and a new project have
+  inputs for those the organisation fills in.
+- `mix samen.gen.operator_fields` gives the migration of a later declaration a name of its own (`operator_fields_2`), as Ecto wants it.
+- **Upgrade:** nothing to do for an app that keeps its mounts. Step D90 of `docs/upgrade/from-v0.1.0.md` moves them.
+
 ### Added: a suite can be switched off
 
 - `config :samen_core, Samen.Suites, off: [:billing, :chat]` switches suites of the framework off for the whole app (ADR-059). Without the line nothing changes. The app reads it at
   its start, and does not start with an unknown id, a suite that another one needs, or one it still mounts in a module of its own.
 - Every authorized call to a resource of such a suite is refused, its scans are not scheduled, and a job of a scan that was waiting ends without doing anything. Tables, rows, export,
   erasure and retention stay as they are, and an export names the suite. The operator organisation goes on with its own Billing and Support.
+- A page that shows something of another suite, such as the tasks of a contact, has no such section while that suite is off (`Samen.Suite.Names.sibling/3`).
 - `mix samen.suites` lists the suites; `--plan off <id>` says what would stop and changes nothing.
 - The pages of such a suite answer 404, signed in or not, and menus, the home page, the AI and operator menus, the search, CSV files, the calendar feed and the links in chats leave it out. A page of an app follows
   with `on_mount {Samen.Web.SuiteGate, :crm}` or `plug Samen.Web.SuiteGate, :crm`.

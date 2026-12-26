@@ -22,7 +22,7 @@ defmodule Driftwood.CockpitInheritanceTest do
   """
   use Driftwood.DataCase, async: false
 
-  alias Driftwood.Analytics.ProductEvent
+  alias Samen.Scopes.Analytics.ProductEvent
   alias Samen.{Analytics, FeatureFlags, Rollup}
 
   require Ash.Query

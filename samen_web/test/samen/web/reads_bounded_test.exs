@@ -63,7 +63,7 @@ defmodule Samen.Web.ReadsBoundedTest do
     scope = Mount.scope(mount, org_id)
 
     for i <- 1..@dataset do
-      Samen.WebTest.Crm.Person
+      Samen.Scopes.Crm.Person
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -88,7 +88,7 @@ defmodule Samen.Web.ReadsBoundedTest do
 
     # Non-vacuity control: the dataset genuinely exceeds the probe size, so an UNbounded
     # read here WOULD over-return — the bound is real, not vacuous.
-    all = Ash.read!(Samen.WebTest.Crm.Person, scope: scope)
+    all = Ash.read!(Samen.Scopes.Crm.Person, scope: scope)
     assert length(all) == @dataset
     assert @dataset > @probe_size
 

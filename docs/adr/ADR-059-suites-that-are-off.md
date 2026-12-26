@@ -38,6 +38,9 @@ the schedules are built once.
 
 A wrong value never reads as "on": every question to `Samen.Suites` raises.
 
+What a suite needs is written in `Samen.Suites` and in the suite itself (`linked:`, ADR-058). A test compares the two, with the links of the blueprint and with the references of the
+resources.
+
 **D5. A resource of the app that leads into a suite that is off does not stop the start.** The key in the row stays valid and loading it is refused. The start logs a warning with the names.
 
 ## 4. The policy
@@ -49,6 +52,9 @@ nothing. Only the policy for the scopes of an API key stands before it. So a doo
 organisation. An operator who looks into a tenant is refused as the tenant is. An app that sets no `:operator_org_id` is told at the start that its operator is refused too.
 
 **D8. The cost is under two percent of a read.** Measured in reductions on a list of plans: 0.4 percent for fifty rows and 0.9 for one, 0.6 and 1.2 while another suite is off.
+
+**D8a. For its neighbours a suite that is off is not there.** A page that shows something of another suite asks `Samen.Suite.Names.sibling/3`. It answers `nil`, and the page has no such
+section, as in an app that never had the suite. This holds for the operator organisation too: the pages of Billing and Support stay, the summary of them on a CRM page goes.
 
 ## 5. Calls the policy does not see
 

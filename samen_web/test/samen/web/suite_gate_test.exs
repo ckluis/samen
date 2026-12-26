@@ -209,7 +209,7 @@ defmodule Samen.Web.SuiteGateTest do
   end
 
   test "RED: the calendar feed is 404 while Calendar is off, whoever asks; CONTROL: on, it answers for itself" do
-    mount = Mount.new(:ics, Samen.WebTest.Calendar, Samen.WebTest.Repo)
+    mount = Mount.new(:ics, Samen.Scopes.Calendar, Samen.WebTest.Repo)
     feed = fn -> build_conn() |> Plug.Test.init_test_session(%{}) |> Plug.Conn.assign(:samen_mount, mount) |> Samen.Web.Ics.ExportController.export(%{}) end
     assert %{status: status} = feed.()
     assert is_integer(status)

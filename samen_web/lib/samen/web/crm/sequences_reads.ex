@@ -48,6 +48,7 @@ defmodule Samen.Web.CRM.SequencesReads do
   Mailbox settings surface uses for its "not configured" state.
   """
 
+  alias Samen.Suite.Names
   alias Samen.Web.Mount
   alias Samen.Web.Reads.Guard
 
@@ -72,23 +73,9 @@ defmodule Samen.Web.CRM.SequencesReads do
   @spec step_send_resource(Mount.t()) :: module() | nil
   def step_send_resource(mount), do: outreach_resource(mount, "StepSend")
 
-  defp outreach_resource(%Mount{namespace: ns}, name) do
-    root = ns |> Module.split() |> Enum.drop(-1)
-
-    Enum.find_value(["Outreach", "OutreachScope"], fn seg ->
-      mod = Module.concat(root ++ [seg, name])
-      if live_resource?(mod), do: mod
-    end)
-  end
+  defp outreach_resource(%Mount{namespace: ns}, name), do: Names.sibling(ns, ["Outreach", "OutreachScope"], name)
 
   defp outreach_resource(_mount, _name), do: nil
-
-  defp live_resource?(mod) do
-    Code.ensure_loaded?(mod) and function_exported?(mod, :spark_is, 0) and
-      Ash.Resource.Info.resource?(mod)
-  rescue
-    _ -> false
-  end
 
   @doc "Whether this host has mounted the Outreach scope at all (drives the honest empty state)."
   @spec scope_mounted?(Mount.t()) :: boolean()

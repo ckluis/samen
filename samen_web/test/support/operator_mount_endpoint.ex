@@ -23,10 +23,10 @@ defmodule Samen.WebTest.OperatorMountRouter do
   scope "/" do
     pipe_through(:browser)
 
-    samen_module_routes(:crm, Samen.WebTest.Crm, repo: Samen.WebTest.Repo, plane: :operator, path: "/desk/crm", labels: @wired)
-    samen_module_routes(:crm, Samen.WebTest.Crm, repo: Samen.WebTest.Repo, plane: :operator, path: "/unwired/crm", labels: @labels)
-    samen_csv_routes(:csv, Samen.WebTest.Crm, repo: Samen.WebTest.Repo, plane: :operator, path: "/desk/csv", labels: @wired)
-    samen_ai_routes(:ai, Samen.WebTest.Crm, repo: Samen.WebTest.Repo, plane: :operator, path: "/desk/ai", labels: @wired)
+    samen_module_routes(:crm, Samen.Scopes.Crm, repo: Samen.WebTest.Repo, plane: :operator, path: "/desk/crm", labels: @wired)
+    samen_module_routes(:crm, Samen.Scopes.Crm, repo: Samen.WebTest.Repo, plane: :operator, path: "/unwired/crm", labels: @labels)
+    samen_csv_routes(:csv, Samen.Scopes.Crm, repo: Samen.WebTest.Repo, plane: :operator, path: "/desk/csv", labels: @wired)
+    samen_ai_routes(:ai, Samen.Scopes.Crm, repo: Samen.WebTest.Repo, plane: :operator, path: "/desk/ai", labels: @wired)
     samen_chat_routes(:chat, Samen.WebTest.Chat, repo: Samen.WebTest.Repo, plane: :operator, path: "/desk/chat", labels: @wired)
 
     samen_notifications_routes(:notifications, Samen.WebTest.Primitives,
