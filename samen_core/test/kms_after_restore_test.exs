@@ -64,9 +64,10 @@ defmodule Samen.KmsAfterRestoreTest do
     dir = Path.join(@base_dir, "keys#{n}")
     File.mkdir_p!(dir)
 
-    saved = Map.new([:kms_key_dir, :kms_adapter, :blind_index_erasure_specs, :file_erasure_specs], &{&1, Application.get_env(:samen_core, &1)})
+    saved = Map.new([:kms_key_dir, :kms_adapter, :marketing_repo, :blind_index_erasure_specs, :file_erasure_specs], &{&1, Application.get_env(:samen_core, &1)})
     Application.put_env(:samen_core, :kms_key_dir, dir)
     Application.put_env(:samen_core, :kms_adapter, FileBacked)
+    Application.put_env(:samen_core, :marketing_repo, LiveRepo)
     # the scratch databases have one table with a blind index, `crd_test`
     Application.put_env(:samen_core, :blind_index_erasure_specs, [%{table_name: "crd_test", bidx_column: "email_bidx", subject_column: "id"}])
     FileBacked.simulate_outage(false)
