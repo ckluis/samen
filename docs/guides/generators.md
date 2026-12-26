@@ -240,17 +240,17 @@ so they render dead HTML and inherit per-plane masking by construction — no pe
 
 ### Why `chat` is not auto-mounted (the honest gap)
 
-`samen_chat_routes/3` mounts over a host's **materialized `Samen.Scopes.Chat` resources**,
+`samen_chat_routes/3` mounts over the framework's **`Samen.Scopes.Chat`**, which the app has to list,
 and its realtime path REQUIRES a running `{Samen.Web.Chat.Presence, pubsub_server: …}` in the
-supervision tree. The generated app authors neither (it has the framework's
-domains, not a Chat scope, and its `application.ex` starts PubSub but no Presence server).
+supervision tree. The generated app has neither (it does not list the Chat
+suite, and its `application.ex` starts PubSub but no Presence server).
 Auto-mounting chat would therefore be a half-mount that fails to boot — so `--modules chat`
 does **not** emit a `samen_chat_routes` call. Instead it writes a **prerequisite comment**
-into the router naming exactly what to author first (a `Samen.Scopes.Chat` mount + the
+into the router naming exactly what to author first (the suite in the two lists with its migration, step D93 of the upgrade guide, + the
 Presence child) and the one line to add afterward:
 
 ```elixir
-samen_chat_routes(:chat, <App>.Chat, repo: <App>.Repo,
+samen_chat_routes(:chat, Samen.Scopes.Chat, repo: <App>.Repo,
   labels: %{pubsub: <App>.PubSub, identity_namespace: Samen.Scopes.Identity})
 ```
 
@@ -258,7 +258,7 @@ samen_chat_routes(:chat, <App>.Chat, repo: <App>.Repo,
 the chat, inbox and preferences mounts look the login session up under the wrong namespace and report
 "unavailable" on every request, so the label is required, not decorative.
 
-(Driftwood is the reference: it mounts chat because it materializes `Driftwood.Chat` and adds
+(Driftwood is the reference: it mounts chat because it lists `Samen.Scopes.Chat` and adds
 `Samen.Web.Chat.Presence` to its supervision tree — see `driftwood/lib/driftwood_web/router.ex`.)
 
 ### Usage

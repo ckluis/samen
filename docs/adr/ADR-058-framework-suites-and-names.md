@@ -3,7 +3,7 @@
 - **Status:** **Accepted (2026-12-23); the names, the operator's fields, the suites Approvals, Primitives and Identity, and the generator BUILT.** The names map, the
   ownership rule, the former names and the recorded map are built. Approvals and Primitives are suites, moved by schema step V02
   (section 7), Identity by V03. Work, Calendar, Docs, Tags, Locations, Analytics and Views are suites too, moved by V06 (section 7.5); Crm, SalesOps, Marketing, Outreach and Mailbox
-  by V07 (section 7.6).
+  by V07 (section 7.6); Automation, Chat and Cms by V08 (section 7.7). With Billing (V04) and Support (V05) every scope is a suite.
   demo, driftwood, pawchart and the test host of samen_web use them on the tables they had.
   A generated app has no module and no migration of its own for Approvals, Primitives and Identity (section 7.4).
 - **Date:** 2026-12-23
@@ -14,7 +14,7 @@
   `samen_core/priv/samen/reserved_abbrevs.json`, `Samen.AbbrevRegistry.authorize/2`, the names functions of
   `Samen.Schema.Version`, the `:names` and `:operator_fields` refusals of `Samen.Schema.Status.check/2`, `Samen.OperatorFields` and
   `config :samen_core, :operator_fields`, `mix samen.gen.operator_fields`, `Samen.Scopes.Approvals`, `Samen.Scopes.Primitives`,
-  `Samen.Scopes.Identity`, `Samen.Scopes.{Work,Calendar,Docs,Tags,Locations,Analytics,Views}`, `Samen.Scopes.{Crm,SalesOps,Marketing,Outreach,Mailbox}`, `Samen.Schema.V02`, `Samen.Schema.V03`, `Samen.Schema.V06`, `Samen.Schema.V07`, `Samen.Schema.SuiteMove`, `config :samen_core, :schema_extras` and `:schema_index_row_limit`.
+  `Samen.Scopes.Identity`, `Samen.Scopes.{Work,Calendar,Docs,Tags,Locations,Analytics,Views}`, `Samen.Scopes.{Crm,SalesOps,Marketing,Outreach,Mailbox}`, `Samen.Scopes.{Automation,Chat,Cms}`, `Samen.Schema.V02`, `Samen.Schema.V03`, `Samen.Schema.V06`, `Samen.Schema.V07`, `Samen.Schema.V08`, `Samen.Schema.SuiteMove`, `config :samen_core, :schema_extras` and `:schema_index_row_limit`.
 - **Builds on:** ADR-001 (self-qualifying storage), ADR-055 (one versioned schema).
 
 ---
@@ -131,7 +131,9 @@ the resource (`Samen.OperatorFields`):
 - **Shown on pages, `api: true` for the API.** The record screens, CSV, the CRM's company page and the page of a task show every field to whoever reads the
   record, masked per plane. The API serves one only with `api: true`, which adds it to the resource's `show_fields`; the
   payload, the help, the contract, MCP and webhooks all read that one list. Without it the attribute is not public, so no filter
-  or sort of the API reaches it. The other bespoke pages (support, billing) take the same section with their suites.
+  or sort of the API reaches it. The pages of a contact, a campaign, a workflow, a run, a conversation and an article of the knowledge base have the same section.
+- **Not in the vault where an upsert writes.** The vault keeps a value under the record's id, which an upsert does not know before it wrote. The run of a
+  workflow is written that way, so a vaulted field on it is a compile error; a clear one is taken.
 - **Not on sign-in data.** A resource with a password, the digest of a token, or the counter of failed attempts takes none. The rule
   looks at the attributes, so it holds under any module name; it includes the invitation and the survey link, which hold a digest.
 - **The column comes first.** `mix samen.gen.operator_fields` writes the migration with literal names. Migrate, then deploy: the
@@ -269,6 +271,21 @@ the reader takes either (`mounted/2`). So the release before finishes what the n
 former name, and writes the framework's.
 
 V07 adds lookup indexes on the organisation of a table, and nothing else.
+
+### 7.7 A history that is a table, and an engine that finds its resources
+
+The history of a page is a resource that the versioning makes (`Page.Version`), with a table and an abbrev of its own. It belongs to the suite
+under the role `page_version`, and the versioning asks the suite's map for the abbrev before it asks the registry
+(`Samen.Suite.Names.abbrev_of/1`). Its table is named after its source, so the step is told that name.
+
+The history of the runs of a workflow refuses a change by a trigger. The trigger and its function are part of the step: a table without them is
+refused, and a way back that drops the empty table drops the function too.
+
+The engine of the workflows was told each of its resources in the config. It finds those of a listed suite by itself (`Samen.Automation.resource/2`);
+a line that names the app's former module means the suite, and an app with a mount of its own goes on writing the lines. The scans of an adopted suite keep
+the worker names of the app's own module, for the reason of section 7.6: a job either release queued runs in the other.
+
+V08 adds lookup indexes, and nothing else.
 
 ## 8. Consequences
 

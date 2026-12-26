@@ -85,6 +85,7 @@ steps, in order:
 - **D83** What the scopes of API keys open — The person runs this read-only command against the production database after step D82, and decides which clients get a new key.
 - **D90** Tasks, events, documents, tags, locations, analytics and saved views in the framework — The agent changes the config and the code and writes the migration; the person runs the read-only dry run against the production database, settles what it lists, and applies the migration before the new release starts.
 - **D91** Contacts and deals, vendors and leads, campaigns, sequences and mailboxes in the framework — The agent changes the config and the code and writes the migration; the person runs the read-only dry run against the production database, settles what it lists, and applies the migration before the new release starts.
+- **D92** Workflows, conversations and content in the framework — The agent changes the config and the code and writes the migration; the person runs the read-only dry run against the production database, settles what it lists, and applies the migration before the new release starts.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -2527,7 +2528,7 @@ Why: a new app gets fixes of these parts with a release. If skipped: nothing cha
    | 3 | stop the release before | A9 | down |
    | 4 | backup of the database | C | down |
    | 5 | the final copy of the key directory into its durable place, with owner and modes | A9 | down |
-   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53, D90, D91 | down |
+   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53, D90, D91, D92 | down |
    | 7 | `kms_bind`: the dry run, then the line it prints | B24 | down |
    | 8 | the `UPDATE` of a field that moved to another vault; the subscriptions that move to your own book | D26, D80 | down |
    | 9 | start the new release; `/readyz` answers 200 | | up again |
@@ -2537,7 +2538,7 @@ Why: a new app gets fixes of these parts with a release. If skipped: nothing cha
    What decides its length is lines 4 to 6: they grow with the database and the number of keys. Everything else is a few seconds.
    An app that also makes Billing and Support one has a second day for it, step D82, with a release of its own.
 4. **What needs the site down, and what does not.** The final copy of the key directory (A9), the migrations of group C that rename or remove a column the
-   release before reads (C2, C3), moving to the managed key store or back (D42, D43), moving subscriptions to your own book (D80), and making Billing and Support one (D82). Nothing else does: the migrations of D32, D33, D34, D46, D52, D53, D90 and D91
+   release before reads (C2, C3), moving to the managed key store or back (D42, D43), moving subscriptions to your own book (D80), and making Billing and Support one (D82). Nothing else does: the migrations of D32, D33, D34, D46, D52, D53, D90, D91 and D92
    run beside the release before, and nobody is signed out. An app that has done group C already takes D30 to D70 in this order, with no
    moment without an answer: backup, migrate, count what is overdue (D51), start the new release, stop the one before, convert the workflows (D54).
    Two releases of one app on one host need two ports and two node names (`RELEASE_NODE` in the release's `env.sh`); on a platform that replaces
@@ -3648,7 +3649,7 @@ The examples are for `MyApp.Billing`, `MyApp.Support` and `MyApp.Operator`. An a
        end
 
    Version 4 is Billing and version 5 is Support. An app that does Billing first gives `version: 4`, and has a second migration for Support, from 5 back to 4.
-   With step D90 in the same migration, `up` says `version: 6`, and with step D91 `version: 7`. An app that did one of these two before says its version in `up` and `version: 3` in
+   With step D90 in the same migration, `up` says `version: 6`, with step D91 `version: 7`, and with step D92 `version: 8`. An app that did one of these three before says its version in `up` and `version: 3` in
    `down`; its way back is then to roll back all of these migrations and to start the release from before the first of them.
 8. `mix samen.schema.status`, `mix ecto.migrate`, `mix ecto.rollback`, `mix ecto.migrate`, `mix samen.catalog.dump`, then your tests and your gate. When the first lists columns without the
    NOT NULL or the default that the framework's table has, bring them to it in a migration of your own before this one, as
@@ -3678,7 +3679,7 @@ The examples are for `MyApp.Billing`, `MyApp.Support` and `MyApp.Operator`. An a
 
 Find it: `rg -n 'Scopes.(Billing|Support)|(Billing|Support|Operator)\.(Customer|Subscription|Plan|Price|Invoice|Payment|Usage|Entitlement|SubscriptionEvent|UsageEvent|Ticket|Conversation|Message|Agent|Sla|Macro|Csat|CsatSurveyToken)|tenant_org_id|_subscription_event|support_sla' lib config test`
 
-**Check.** `mix samen.schema.status` prints `installed at version 5`, or a later one after steps D90 and D91, and a line that starts with `names of` for each of the two. The operator console shows your accounts with their plans and your desk
+**Check.** `mix samen.schema.status` prints `installed at version 5`, or a later one after steps D90 to D92, and a line that starts with `names of` for each of the two. The operator console shows your accounts with their plans and your desk
 with its tickets, and an organisation's pages show its own customers and tickets only.
 
 Why: a fix of Billing or Support then reaches the app with the release, and a report or a rule about them is written once. If skipped: nothing changes.
@@ -3973,6 +3974,99 @@ contact and a campaign made before the move, and an unsubscribe link of an old e
 Why: a fix or a new field of these resources then reaches the app with the release, with no module of its own to compare. If
 skipped: nothing changes.
 (CHANGELOG: "Added: Crm, SalesOps, Marketing, Outreach and Mailbox as domains of the framework")
+
+### D92. Workflows, conversations and content in the framework
+
+**Operator part.** The agent changes the config and the code and writes the migration; the person runs the read-only dry run against the production database, settles what it lists, and applies the migration before the new release starts.
+
+**When this applies.** An app that wants to use the framework's Automation, Chat or Cms instead of its own mount, at any time, one of
+them or all together. An app that keeps its mounts has nothing to do.
+
+The tables, their names and their rows stay, protected fields among them. A run that waits goes on, a schedule keeps its next time, a reminder comes
+once, and a page keeps its history. The example is for an app whose own domains are `MyApp.Automation` and `MyApp.Cms`.
+
+1. In `config/config.exs`, put the framework's domain in the place of yours, in `ash_domains` and in `config :samen_core, :host_domains`:
+   `Samen.Scopes.Automation` for `MyApp.Automation`. Then say which tables it uses. Take each abbrev from the `abbrevs:` of your `use`; a mount
+   without `abbrevs:` has the ones in the last column, in the order of the second.
+
+       config :samen_core, Samen.Scopes.Automation,
+         adopted_from: MyApp.Automation,
+         prefixes: [workflow: "aba", reminder: "abb", escalation: "abc", run: "abd", transition: "abe"]
+
+   | domain | names to give | without `abbrevs:` |
+   |---|---|---|
+   | `Samen.Scopes.Automation` | `workflow`, `reminder`, `escalation`, `run`, `transition` | `awf`, `arm`, `aes`, `sar`, `atr` |
+   | `Samen.Scopes.Chat` | `chat_thread`, `chat_participant`, `chat_message`, `chat_disclosure_setting` | `cth`, `chp`, `cmg`, `cds` |
+   | `Samen.Scopes.Cms` | `page`, `post`, `block`, `media`, `navigation`, `seo_meta` | `cpg`, `cpt`, `cbl`, `cmd`, `cnv`, `csm` |
+   | the same | `page_version`, `post_version`, `block_version` | always from the registry |
+
+   The names of Chat are longer here than in your `use`: `thread` there is `chat_thread` here. The three histories of Cms have no place in a `use`. Their
+   abbrevs are in the registry of your app, `priv/abbrev_registry.json`, beside `MyApp.Cms.Page.Version`, `MyApp.Cms.Post.Version` and
+   `MyApp.Cms.Block.Version`. A name you leave out stops the build, and the error prints the block. The map belongs in `config/config.exs`,
+   never in `config/runtime.exs`.
+2. Remove your own modules with their `use Samen.Scopes.Automation`, and use the framework's modules in your own code:
+   `Samen.Scopes.Automation.Workflow` for `MyApp.Automation.Workflow`. An app that lists the suite and still has its own module does not start,
+   and names the module. Leave the router, stored rows and old migrations as they are: a namespace they name means the framework's modules. The lines
+   `workflow_module:`, `run_module:`, `transition_module:`, `reminder_module:` and `escalation_module:` may stay, or go: the engine finds the
+   resources of a listed suite by itself. A crontab of your own keeps the names of the scans it has.
+3. An app that uses the fields of step D32 on one of these resources changes the key in `config :samen_core, :operator_fields` to the framework's
+   module, `"Samen.Scopes.Automation.Workflow"`. The columns stay. A run takes no field in the vault: the engine writes it with an upsert.
+4. If you added an index, a trigger or a column to one of these tables yourself, declare it as in point 6 of step D33.
+5. Add a migration with the newest timestamp of the directory:
+
+       defmodule MyApp.Repo.Migrations.WorkflowSuites do
+         use Ecto.Migration
+
+         def up, do: Samen.Schema.up(__MODULE__, version: 8, otp_app: :my_app, repo: MyApp.Repo)
+         def down, do: Samen.Schema.down(__MODULE__, version: 7, otp_app: :my_app, repo: MyApp.Repo)
+       end
+
+   `down` says the version your last such migration has. If you move another of the suites later, add one more migration like this one, with
+   `version: 8` in both. If you want steps D81 and D82, do them first. Its tables must be as the migrations of this guide leave them: an app
+   with workflows has done steps D52 and D53 before.
+6. `mix ecto.migrate`, `mix samen.catalog.dump`, then your tests and your gate.
+7. **On the deployment, the person** runs, from the new release and against the production database, `mix samen.schema.status`. It changes
+   nothing, exits with an error when the migration would refuse, and lists what step D33 describes in point 8. The migration builds missing lookup
+   indexes. It builds no unique index: when one that keeps an event from starting a workflow twice is missing, it refuses, and your
+   own migration adds it first. It refuses too when the history of the runs lacks the trigger that keeps a move from being changed.
+8. Then the person migrates, and starts the new release after it. The release before runs on the moved tables, so nothing has to stop, and
+   each of the two does the scans and the steps the other has queued. To go back, start the release before, then `mix ecto.rollback` from the new
+   one. Tables, rows and the built indexes stay.
+
+The editor of a workflow, the page of a run, the page of a conversation and an article of the knowledge base show the fields you add to them
+(step D32), and the editor and the forms for a conversation and an article ask for those your customers fill in.
+
+Find it: `rg -n 'Scopes\.(Automation|Chat|Cms)' lib config test`
+
+**Check.** `mix samen.schema.status` prints `installed at version 8`, and one line that starts with `names of` for each suite you moved. Open a
+workflow with its runs and a conversation made before the move, and let one scheduled workflow come due.
+
+Why: a fix or a new field of these resources then reaches the app with the release, with no module of its own to compare. If
+skipped: nothing changes.
+(CHANGELOG: "Added: Automation, Chat and Cms as domains of the framework")
+
+### D93. A suite in an app that has none of it
+
+**When this applies.** An app that wants one of the framework's suites it has never mounted, such as Chat, Cms or Tags. For Automation use step D57,
+whose command writes all of this. An app that has its own mount uses the step that moves it: D33, D34, D81, D82, D90, D91 or D92.
+
+1. In `config/config.exs`, add the framework's domain to `ash_domains` and to `config :samen_core, :host_domains`. It needs no `adopted_from:`,
+   no `prefixes:`, no module and no line in the abbrev registry: the tables get the framework's own names. SalesOps and Outreach need
+   `Samen.Scopes.Crm` in both lists too.
+2. Add a migration with the newest timestamp of the directory, as in point 5 of step D92, with `version: 8` in `up`. In `down` write the version your
+   last such migration has: 8 when that one says 8 already. It creates the tables of the suites that are new in the lists.
+3. Add the pages to the router, where the suite has some: `samen_chat_routes(:chat, Samen.Scopes.Chat, ...)`. The documentation of each macro in
+   `Samen.Web.Router` says what else it wants; Chat wants `Samen.Web.Chat.Presence` in the supervision tree.
+4. `mix ecto.migrate`, `mix samen.catalog.dump`, then your tests and your gate. The migration goes to production like every other, before the new release starts.
+
+To take the suite out again, roll the migration back and remove the lines. The rollback drops the tables while they are empty and refuses once they hold a row.
+
+Find it: `rg -n 'Samen\.Scopes\.' config lib`
+
+**Check.** `mix samen.schema.status` prints `installed at version 8` and one line that starts with `names of` for the suite.
+
+Why: such a suite has no module of its own to keep up with a release. If skipped: nothing changes.
+(CHANGELOG: "Added: Automation, Chat and Cms as domains of the framework")
 
 ### D95. The API answers 404 for a suite you switch off
 
