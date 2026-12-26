@@ -20,8 +20,9 @@ defmodule Samen.Web.Support.KbLive do
   `articles/2` (agent view: internal + public, any status) is org-scoped —
   a member (or above) may author/edit a draft (the page checks the acting role: the article
   resource itself only checks the org); `:publish` is admin-gated by the kernel and its
-  button is offered to an admin only (`:can_admin`). No PII on this scope (CMS
-  has no 🔒 mark) — nothing here touches `Samen.Api.PiiResolution`.
+  button is offered to an admin only (`:can_admin`). An article has no protected field of
+  the framework's. One the operator of the app added (`Samen.Web.OperatorFields`) is resolved for the
+  form of an article, which a member of the organisation opens; the list shows none of them.
   """
   use Phoenix.LiveView
 
@@ -30,6 +31,8 @@ defmodule Samen.Web.Support.KbLive do
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.Mount
+  alias Samen.Web.OperatorFields
   alias Samen.Web.Reads.Guard
   alias Samen.Web.Support.KbReads
   alias Samen.Web.TenantActor
@@ -176,12 +179,12 @@ defmodule Samen.Web.Support.KbLive do
   def handle_event("cancel_edit", _params, socket), do: {:noreply, assign(socket, edit_id: nil, edit_form: nil)}
 
   def handle_event("validate_edit", %{"form" => params}, socket) do
-    form = AshPhoenix.Form.validate(socket.assigns.edit_form, params)
+    form = AshPhoenix.Form.validate(socket.assigns.edit_form, operator_params(params, socket))
     {:noreply, assign(socket, edit_form: form)}
   end
 
   def handle_event("save_edit", %{"form" => params}, socket) do
-    case Guard.submit_form(:support_edit_article, socket.assigns[:org_id], socket.assigns.edit_form, params) do
+    case Guard.submit_form(:support_edit_article, socket.assigns[:org_id], socket.assigns.edit_form, operator_params(params, socket)) do
       {:ok, _article} -> {:noreply, socket |> assign(edit_id: nil, edit_form: nil) |> load(socket.assigns.org_id)}
       {:error, kind} when is_atom(kind) ->
         {:noreply, put_flash(socket, :error, Guard.write_copy(kind, "save that article"))}
@@ -206,7 +209,8 @@ defmodule Samen.Web.Support.KbLive do
     end
   end
 
-  defp with_org(params, socket), do: Map.put(params, "org_id", socket.assigns.org_id)
+  defp with_org(params, socket), do: params |> operator_params(socket) |> Map.put("org_id", socket.assigns.org_id)
+  defp operator_params(params, socket), do: socket.assigns.kb_mount |> Mount.resource(Post) |> OperatorFields.params(params)
 
   defp ensure_return_to(socket) do
     if Map.has_key?(socket.assigns, :return_to), do: socket, else: assign(socket, return_to: nil)
@@ -303,11 +307,12 @@ defmodule Samen.Web.Support.KbLive do
             </div>
 
             <.modal :if={@show_new and @new_form != nil and @can_write} id="new-article-modal" title="New article" on_cancel="cancel_new">
-              <.article_form form={@new_form} on_change="validate_new" on_submit="save_new" on_cancel="cancel_new" submit_label="Save article" />
+              <.article_form resource={Mount.resource(@kb_mount, Post)} form={@new_form} on_change="validate_new" on_submit="save_new" on_cancel="cancel_new" submit_label="Save article" />
             </.modal>
 
             <.modal :if={@edit_id != nil and @edit_form != nil and @can_write} id="edit-article-modal" title="Edit article" on_cancel="cancel_edit">
-              <.article_form form={@edit_form} on_change="validate_edit" on_submit="save_edit" on_cancel="cancel_edit" submit_label="Save changes" />
+              <.article_form resource={Mount.resource(@kb_mount, Post)} form={@edit_form} on_change="validate_edit" on_submit="save_edit" on_cancel="cancel_edit" submit_label="Save changes" />
+              <OperatorFields.more_fields resource={Mount.resource(@kb_mount, Post)} record={@edit_form.data} />
             </.modal>
           <% end %>
         <% end %>
@@ -316,6 +321,7 @@ defmodule Samen.Web.Support.KbLive do
     """
   end
 
+  attr :resource, :atom, required: true
   attr :form, :any, required: true
   attr :on_change, :string, required: true
   attr :on_submit, :string, required: true
@@ -333,6 +339,7 @@ defmodule Samen.Web.Support.KbLive do
         type="select"
         options={[{"Internal (agents only)", "internal"}, {"Public (portal deflection)", "public"}]}
       />
+      <OperatorFields.inputs resource={@resource} form={f} />
       <:actions>
         <.button variant="primary" type="submit">{@submit_label}</.button>
         <.button type="button" phx-click={@on_cancel}>Cancel</.button>

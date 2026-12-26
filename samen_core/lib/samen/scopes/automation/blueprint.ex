@@ -227,7 +227,10 @@ defmodule Samen.Scopes.Automation.Blueprint do
           # the ordinary edit form, collapsing the two-switch design into one. Tenant
           # pause (`status: :paused`) stays reachable here — that switch IS
           # tenant-owned (§8.4 "Tenant pause — owner-controlled in the builder").
+          # Primary, so that it accepts the operator's own fields (`Samen.OperatorFields`).
           update :update do
+            primary?(true)
+
             accept([
               :name,
               :status,

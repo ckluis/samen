@@ -54,6 +54,7 @@ defmodule Samen.Web.Support.KbReads do
 
   alias Samen.AI.Embeddings
   alias Samen.Web.Mount
+  alias Samen.Web.OperatorFields
   alias Samen.Web.Reads.Guard
 
   @suggest_limit 5
@@ -93,7 +94,10 @@ defmodule Samen.Web.Support.KbReads do
   def articles_result(kb_mount, scope), do: Guard.run(:support_kb_articles, scope, fn -> articles(kb_mount, scope) end)
 
   def get_article(kb_mount, scope, id) do
-    Mount.resource(kb_mount, Post)
+    resource = Mount.resource(kb_mount, Post)
+
+    resource
+    |> Ash.Query.ensure_selected(Enum.map(OperatorFields.fields(resource), & &1.name))
     |> Ash.Query.filter(id == ^id)
     |> Ash.Query.limit(1)
     |> Ash.read_one!(scope: scope)
@@ -116,14 +120,21 @@ defmodule Samen.Web.Support.KbReads do
 
   def new_article_form(kb_mount, scope) do
     Mount.resource(kb_mount, Post)
-    |> AshPhoenix.Form.for_create(:create, scope: scope)
+    |> AshPhoenix.Form.for_create(:create, scope: scope, context: Samen.OperatorFields.person_context())
     |> Phoenix.Component.to_form()
   end
 
-  def edit_article_form(_kb_mount, scope, article) do
-    article
-    |> AshPhoenix.Form.for_update(:update, scope: scope)
+  @doc "The form of `article`, whose protected fields are the operator's own and are resolved here for the plane of `scope`."
+  def edit_article_form(kb_mount, scope, article) do
+    [article]
+    |> resolved(kb_mount, scope)
+    |> hd()
+    |> AshPhoenix.Form.for_update(:update, scope: scope, context: Samen.OperatorFields.person_context())
     |> Phoenix.Component.to_form()
+  end
+
+  defp resolved([%{__struct__: resource}] = articles, kb_mount, scope) do
+    if OperatorFields.fields(resource) == [], do: articles, else: Samen.Api.PiiResolution.resolve(articles, resource, scope.actor, repo: kb_mount.repo)
   end
 
   @doc """

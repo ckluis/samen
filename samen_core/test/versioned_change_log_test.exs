@@ -120,6 +120,22 @@ defmodule Samen.VersionedChangeLogTest do
     assert Enum.all?(rows, &(&1.org_id == org))
   end
 
+  test "an update of a record whose vault fields were resolved for a page writes a version that holds the tokens", %{org: org, scope: scope} do
+    for {resource, table} <- [{Contact, "svc_contact_versions"}, {Snapshot, "svs_snapshot_versions"}] do
+      record = Samen.Factory.create!(resource, person_attrs(org, "v1", "Ada", "Lovelace", "ada@x.invalid"), scope)
+      [shown] = Samen.Api.PiiResolution.resolve([record], resource, scope.actor, repo: @repo)
+      assert inspect(shown.full_name) =~ "Lovelace"
+
+      updated = shown |> Ash.Changeset.for_update(:update, %{label: "v2"}, scope: scope) |> Ash.update!()
+      assert %Samen.Masked{} = updated.full_name
+
+      [first, last] = version_changes(table, org)
+      assert last.changes["label"] == "v2"
+      refute inspect(last.changes) =~ "Lovelace"
+      if resource == Snapshot, do: assert(Samen.Vault.token?(last.changes["full_name"]) and last.changes["full_name"] == first.changes["full_name"])
+    end
+  end
+
   test "a destroy writes a last version that holds the record as it was, its vault field as the token",
        %{org: org, scope: scope} do
     for {resource, table} <- [{Contact, "svc_contact_versions"}, {Snapshot, "svs_snapshot_versions"}] do
