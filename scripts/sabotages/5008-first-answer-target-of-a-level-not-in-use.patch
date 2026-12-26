@@ -5,7 +5,7 @@
 # TEST_FILES: test/samen/web/support_first_answer_test.exs
 # MUST_FAIL: a level that is not in use gives no target
 diff --git a/samen_web/lib/samen/web/support/reads.ex b/samen_web/lib/samen/web/support/reads.ex
-index de825a059..f2ea4d713 100644
+index 5c362e74f..9db4066f7 100644
 --- a/samen_web/lib/samen/web/support/reads.ex
 +++ b/samen_web/lib/samen/web/support/reads.ex
 @@ -173,7 +173,7 @@ defmodule Samen.Web.Support.Reads do
@@ -14,6 +14,6 @@ index de825a059..f2ea4d713 100644
      case Mount.resource(mount, Sla) |> Ash.Query.filter(id == ^sla_id) |> Ash.Query.limit(1) |> Ash.read!(scope: scope) do
 -      [%{enabled: true, first_response_minutes: minutes}] -> minutes
 +      [%{first_response_minutes: minutes}] -> minutes
-       _ -> nil
+       [_not_in_use] -> nil
+       [] -> nil
      end
-   end
