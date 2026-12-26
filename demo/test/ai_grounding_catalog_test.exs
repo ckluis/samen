@@ -341,7 +341,6 @@ defmodule Demo.AiGroundingCatalogTest do
 
     # What can run on demo's own resources runs in `Demo.SupportCatalogBehaviourTest`, `Demo.MarketingCatalogBehaviourTest` and
     # `Demo.ContentCatalogBehaviourTest`; the witnesses below pin the suites that prove the pages, the workers and the mail.
-    alias Samen.Scopes.Cms
     alias Samen.Scopes.{Docs, Marketing, Support}
     core = "samen_core/test/"
     web = "samen_web/test/samen/web/"
