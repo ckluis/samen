@@ -40,6 +40,20 @@ defmodule Samen.Suite.NamesTest do
       assert Names.entry!(Samen.Scopes.Identity, @defaults, prefixes: [org: "aio"]) == %{adopted_from: nil, prefixes: %{org: "aio", api_key: "key"}}
     end
 
+    test "the history of a resource has an abbrev of its own: the one the map gives it, else the reserved one" do
+      page = MovedSuites.Cms.Page
+      assert Names.abbrev_of(Module.concat(page, Version)) == "cpv"
+      assert Names.abbrev_of(page) == "cpg"
+      assert Names.resource_module(MovedSuites.Cms, :page_version) == Module.concat(page, Version)
+      assert Names.abbrev_of(Samen.Scopes.Cms.Page.Version) == "qao"
+
+      configure(Samen.Scopes.Cms, prefixes: [page_version: "zzv"])
+      assert Names.abbrev_of(Samen.Scopes.Cms.Page.Version) == "zzv"
+      assert Names.abbrev_of(Samen.Scopes.Cms.Post.Version) == "qap"
+      # CONTROL: an app's own module takes its abbrev from the registry alone
+      assert Names.abbrev_of(Demo.CmsScope.Page.Version) == nil
+    end
+
     test "a map that leaves a resource out is refused, and the error prints the block from the registry" do
       error =
         assert_raise ArgumentError, fn ->

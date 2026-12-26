@@ -262,6 +262,48 @@ defmodule Samen.Web.OperatorFieldsWorkflowTest do
     end
   end
 
+  test "a save of the editor and a new conversation say that a person writes, so a required field has to be there", ctx do
+    editing = ctx.admin |> log_in() |> open_socket(EditorLive, "/automation/edit/:id", ctx.org_id, %{"id" => ctx.workflow.id})
+    form = editing |> html(EditorLive) |> form() |> put_in(["w", "name"], "Renamed")
+    chat = ctx.member |> log_in() |> live_socket(ThreadsLive, "/chat", ctx.org_id)
+
+    assert [%{samen_person_write: true}] = contexts(Workflow, :for_update, fn -> event(EditorLive, "save", form, editing) end)
+    assert [%{samen_person_write: true}] = contexts(ChatThread, :for_create, fn -> event(ThreadsLive, "new_conversation", %{"subject" => "Crates"}, chat) end)
+    assert stored(ctx.workflow).name == "Renamed"
+    assert [_] = named(ChatThread, :subject, "Crates")
+    # CONTROL: a conversation the framework begins itself is nobody's form
+    mount = build_mount(:chat, target_org_id: ctx.org_id)
+    assert [context] = contexts(ChatThread, :for_create, fn -> Samen.Web.Chat.create_thread(mount, Samen.Web.Mount.scope(mount, ctx.org_id), %{org_id: ctx.org_id, subject: "Own"}) end)
+    refute Map.has_key?(context, :samen_person_write)
+  end
+
+  # the `context:` each write of `resource` was built with while `fun` ran
+  defp contexts(resource, build, fun) do
+    pattern = {Ash.Changeset, build, 4}
+    :erlang.trace_pattern(pattern, true, [])
+
+    task =
+      Task.async(fn ->
+        receive do: (:go -> fun.())
+      end)
+
+    :erlang.trace(task.pid, true, [:call])
+    send(task.pid, :go)
+    Task.await(task, 30_000)
+    :erlang.trace_pattern(pattern, false, [])
+    for {_action, given, opts} <- calls(resource, build), is_map(given), do: Map.new(opts[:context] || %{})
+  end
+
+  defp calls(resource, build) do
+    receive do
+      {:trace, _pid, :call, {Ash.Changeset, ^build, [record, action, given, opts]}} ->
+        rest = calls(resource, build)
+        if record == resource or is_struct(record, resource), do: [{action, given, opts} | rest], else: rest
+    after
+      200 -> []
+    end
+  end
+
   describe "a form that is no form of a resource" do
     alias Samen.Scopes.Crm.Company
     @address %{"line1" => "Kade 1", "line2" => "", "city" => "Delft", "country" => "NL", "postal_code" => "", "region" => ""}
