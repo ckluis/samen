@@ -36,7 +36,6 @@ defmodule Samen.Automation.EmailsTest do
   end
 
   defp now(%{workflow: workflow}), do: run!(workflow)
-  defp now(ctx, run), do: Enum.find(runs(ctx.workflow), &(&1.id == run.id))
   defp suppress!(ctx), do: {:ok, _} = Suppression.suppress(Repo, %{org_id: ctx.org, subscriber_id: ctx.contact.id, reason: "manual"})
   defp taken_ago!(run, seconds), do: Repo.update_all(from(s in StepSend, where: s.run_id == ^run.id and s.status == ^:handed_to_provider), set: [taken_at: DateTime.utc_now() |> DateTime.add(-seconds) |> DateTime.truncate(:second)])
 

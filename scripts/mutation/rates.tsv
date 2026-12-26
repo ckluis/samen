@@ -8,6 +8,8 @@
 #
 # Columns (tab-separated):  relpath <TAB> seconds per mutant <TAB> measurement source (20+ chars; where the number comes from)
 #
+# The row `+app` is no target: seconds a slice pays once for every app in it, whose build and first test run land on its first mutant.
+#
 # EVIDENCE, NOT FOLKLORE. Every `mutate.sh` run prints `seconds per mutant: <path> <rate> (<n> mutants, <s>s)` per target when
 # the target is done and again in its report - a cancelled or slow job's log carries it. Update a row from that line; never
 # raise a rate to make a job pass without one. `scripts/mutation_lint.sh` refuses a row whose path is not a tier-1 target in
@@ -31,7 +33,7 @@ samen_core/lib/samen/identity/mail_recipient.ex	43	nightly run 83, 2026-12-24, o
 samen_core/lib/samen/kms/after_restore.ex	77	nightly run 93, 2026-12-26, on Actions: 2,692 s for 47 after_restore.ex mutants = 57.3 s each, 76.1 s in the slowest slice
 samen_core/lib/samen/kms/erasure_list.ex	77	nightly run 93, 2026-12-26, on Actions: 1,153 s for 15 erasure_list.ex mutants = 76.9 s each, 76.9 s in the slowest slice
 samen_core/lib/samen/suite/names.ex	177	PR #297 mutation_changed[1/4] on Actions, 2026-12-26: 1,943 s for 11 names.ex mutants = 176.6 s each, the dearest slice of 5 or more (118.5 in slice 2). Before: PR #293 mutation_changed[4/4]: 825 s for 6 names.ex mutants on Actions = 137.5 s each, the dearest slice (its suites start a database each); the other three took 39 to 53 s
-samen_core/lib/samen/schema/suite_move.ex	141	PR #292 mutation_changed[4/4]: 422 s for 3 suite_move.ex mutants on Actions = 140.7 s each
+samen_core/lib/samen/schema/suite_move.ex	309	PR #300 mutation_changed[2/5] on Actions: 928 s for 3 suite_move.ex mutants = 309.3 s each
 samen_core/lib/samen/schema/v03.ex	64	PR #285 mutation_changed[3/3]: at most 320 s for the 5 v03.ex mutants scored before the slice was cancelled at its limit (874 s less the 552 s of the two targets before it) = 64 s each
 samen_core/lib/samen/delivery/chokepoint.ex	65	nightly run 93, 2026-12-26, on Actions: 513 s for 8 chokepoint.ex mutants = 64.1 s each, 64.1 s in the slowest slice
 samen_core/lib/samen/kms/binding.ex	41	nightly run 83, 2026-12-24, on Actions: 647 s for 16 binding.ex mutants = 40.4 s each in the slowest slice of 5 or more (35.6 s each over all 23)
@@ -46,10 +48,10 @@ samen_web/lib/samen/web/settings/reveal_decision.ex	37	nightly run 83, 2026-12-2
 samen_core/lib/samen/schema/v06.ex	51	PR #297 mutation_changed[4/4] on Actions, 2026-12-26: 252 s for 5 v06.ex mutants = 50.4 s each (39.2 s each over 11 in slice 3)
 samen_core/lib/samen/schema/v07.ex	50	PR #297 mutation_changed[4/4] on Actions, 2026-12-26: 1,286 s for 26 v07.ex mutants = 49.5 s each
 samen_core/lib/samen/schema/v08.ex	54	PR #297 mutation_changed[4/4] on Actions, 2026-12-26: at most 1,757 s for the 33 v08.ex mutants scored before the slice was cancelled at its 55 min limit (3,295 s less the 1,538 s of v06.ex and v07.ex) = 53.2 s each
-samen_core/lib/samen/schema/v09.ex	43	PR #299 mutation_changed[4/4]: 718 s for 17 v09.ex mutants on Actions = 42.2 s each
+samen_core/lib/samen/schema/v09.ex	50	PR #300 mutation_changed[3/5] on Actions: 395 s for 8 v09.ex mutants = 49.4 s each
 samen_core/lib/samen/schema/v10.ex	84	PR #299 mutation_changed[3/4]: 84 s for 1 v10.ex mutant on Actions
-samen_core/lib/samen/delivery/stopped_address.ex	35	PR #299 mutation_changed[3/4]: 630 s for 18 stopped_address.ex mutants on Actions = 35.0 s each
-samen_core/lib/samen/delivery/stopped_address/people.ex	39	PR #299 mutation_changed[3/4]: 267 s for 7 people.ex mutants on Actions = 38.1 s each
+samen_core/lib/samen/delivery/stopped_address.ex	46	PR #300 mutation_changed[3/5] on Actions: 780 s for 17 stopped_address.ex mutants = 45.9 s each
+samen_core/lib/samen/delivery/stopped_address/people.ex	51	PR #300 mutation_changed[3/5] on Actions: 305 s for 6 people.ex mutants = 50.8 s each
 samen_core/lib/samen/marketing/email.ex	66	PR #299 mutation_changed[4/4]: 131 s for 2 email.ex mutants on Actions = 65.5 s each
 samen_core/lib/samen/marketing/unsubscribe.ex	90	PR #299 mutation_changed[4/4] on Actions, cancelled at its limit: 6 unsubscribe.ex mutants and the baseline in the last 520 s or so of 1,474 s = at most 90 s each
 samen_web/lib/samen/web/return_path.ex	33	nightly run 93, 2026-12-26, on Actions: 66 s for 2 return_path.ex mutants = 33.0 s each, 33.0 s in the slowest slice
@@ -68,3 +70,11 @@ samen_core/lib/samen/pii/write_guard.ex	51	nightly run 93, 2026-12-26, on Action
 samen_core/lib/samen/files/chokepoint_guard.ex	55	nightly run 93, 2026-12-26, on Actions: 325 s for 6 chokepoint_guard.ex mutants = 54.2 s each, 54.2 s in the slowest slice
 samen_core/lib/samen/policy/org_scope.ex	42	nightly run 93, 2026-12-26, on Actions: 210 s for 5 org_scope.ex mutants = 42.0 s each, 42.0 s in the slowest slice
 samen_core/lib/samen/api/pii_resolution.ex	46	nightly run 93, 2026-12-26, on Actions: 957 s for 21 pii_resolution.ex mutants = 45.6 s each, 45.6 s in the slowest slice
++app	140	nightly run 93, 2026-12-26, on Actions: 202 s for 1 recorded_lost.ex mutant that came first in its slice, 60.0 s each for the other 11 in the slice before
+samen_core/lib/samen/schema/suite_merge.ex	103	PR #300 mutation_changed[5/5] on Actions, cancelled at its limit of 55 min: 308 s for 3 suite_merge.ex mutants = 102.7 s each
+samen_core/lib/samen/resource_governance.ex	38	PR #300 mutation_changed[5/5] on Actions, cancelled at its limit of 55 min: 76 s for 2 resource_governance.ex mutants = 38.0 s each
+samen_web/lib/samen/web/tenant_actor.ex	370	PR #300 mutation_changed[5/5] on Actions, cancelled at its limit of 55 min: 1,251 s for 3 tenant_actor.ex mutants, the first of their app; without the +app row's 140 s = 370.3 s each
+samen_core/lib/samen/files/erasure.ex	48	PR #300 mutation_changed[5/5] on Actions, cancelled at its limit of 55 min: 426 s for 9 files/erasure.ex mutants = 47.3 s each
+samen_core/lib/samen/sequences/contact.ex	65	PR #300 mutation_changed[5/5] on Actions, cancelled at its limit of 55 min: 258 s for 4 sequences/contact.ex mutants = 64.5 s each
+samen_core/lib/samen/scopes/support/sla_breach_worker.ex	39	PR #300 mutation_changed[5/5] on Actions, cancelled at its limit of 55 min: 179 s for 1 sla_breach_worker.ex mutant, the first of its app; without the +app row's 140 s = 39 s
+samen_core/lib/samen/delivery/stopped_address/backfill.ex	52	PR #300 mutation_changed[3/5] on Actions: 258 s for 5 backfill.ex mutants = 51.6 s each

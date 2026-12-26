@@ -1905,7 +1905,8 @@ def selection_timeout(history_min, items):
 
 def load_rates(path):
     """Committed per-item rates: {item path: seconds per item}. A malformed row, a non-positive rate, a duplicate or a row
-    with no measurement source is an error: a rate nobody can trace is folklore."""
+    with no measurement source is an error: a rate nobody can trace is folklore. The row `+app` is no item: it is what a slice pays
+    once for each app it has (scripts/mutation/slice.awk)."""
     full = os.path.join(REPO, path)
     if not os.path.isfile(full):
         raise UsageError("shard_rates: %s does not exist" % path)
@@ -1959,6 +1960,8 @@ def selection_counts(man, mode, base):
                                  "but the lister selected %d — refusing to size the job from a partial listing\n%s"
                                  % (s.id, s.shard_rate_item, sum(c for _p, c in per), n, text[-1500:]))
             est = sum(c * rates.get(p, s.shard_each) for p, c in per)
+            if n and s.shard_slice_cost and "+app" in rates:  # each app of the selection is built once: only the runner knows them
+                est = slice_plan(s, 1, ctx.env(mode, s))[0]
         counts[s.id] = (n, est)
         if s.shard_slice_cost:
             # per-slice estimates from the runner's own partition: the fixed nightly slices, or the smallest k whose WORST slice is

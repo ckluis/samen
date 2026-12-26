@@ -6,15 +6,15 @@
 # TEST_FILES: test/meta/ci_driver_guard_test.exs
 # MUST_FAIL: MUTRATE a mutation job is sized from per-target measured rates
 diff --git a/scripts/ci_driver.py b/scripts/ci_driver.py
-index bc7a2dd..7107aac 100755
+index 48359495e..ceb0bd41b 100644
 --- a/scripts/ci_driver.py
 +++ b/scripts/ci_driver.py
-@@ -1909,7 +1909,7 @@ def selection_counts(man, mode, base):
+@@ -1959,7 +1959,7 @@ def selection_counts(man, mode, base):
                  raise UsageError("actions plan --selection: %s: the per-path counts matched by shard_rate_item /%s/ add up to %d, "
                                   "but the lister selected %d — refusing to size the job from a partial listing\n%s"
                                   % (s.id, s.shard_rate_item, sum(c for _p, c in per), n, text[-1500:]))
 -            est = sum(c * rates.get(p, s.shard_each) for p, c in per)
 +            est = sum(c * s.shard_each for p, c in per)
+             if n and s.shard_slice_cost and "+app" in rates:  # each app of the selection is built once: only the runner knows them
+                 est = slice_plan(s, 1, ctx.env(mode, s))[0]
          counts[s.id] = (n, est)
-         if s.shard_slice_cost:
-             # per-slice estimates from the runner's own partition: the fixed nightly slices, or the smallest k whose WORST slice is

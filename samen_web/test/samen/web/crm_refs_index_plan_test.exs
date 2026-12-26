@@ -25,6 +25,10 @@ defmodule Samen.Web.CrmRefsIndexPlanTest do
   @company_idx "wwt_task_wwt_custom_crm_refs_company_id_idx"
   @anchor_idx "wwt_task_wwt_subject_key_wwt_subject_id_index"
 
+  # Only the set-up gets more than the usual 15 seconds a statement: 40,000 rows into every index of the table take that long on a busy machine.
+  @moduletag timeout: 180_000
+  @setup_timeout 100_000
+
   setup do
     org = Ash.UUID.generate()
     other = Ash.UUID.generate()
@@ -37,7 +41,8 @@ defmodule Samen.Web.CrmRefsIndexPlanTest do
       SELECT o, md5(i::text), now(), now()
         FROM unnest($1::uuid[]) AS o, generate_series(1, $2) AS i
       """,
-      [[Ecto.UUID.dump!(org), Ecto.UUID.dump!(other)], @rows_per_org]
+      [[Ecto.UUID.dump!(org), Ecto.UUID.dump!(other)], @rows_per_org],
+      timeout: @setup_timeout
     )
 
     # A migrated multi-anchor task (the preservation bag), a primary-anchor task, in the target org.
@@ -57,7 +62,7 @@ defmodule Samen.Web.CrmRefsIndexPlanTest do
       [Ecto.UUID.dump!(org), Ecto.UUID.dump!(person)]
     )
 
-    Repo.query!("ANALYZE wwt_task")
+    Repo.query!("ANALYZE wwt_task", [], timeout: @setup_timeout)
 
     mount = build_mount(:crm)
     {:ok, mount: mount, scope: Mount.scope(mount, org), person: person, company: company}
