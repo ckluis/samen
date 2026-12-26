@@ -3842,7 +3842,7 @@ release starts with `down` of this one.
 
 ### D86. Samen by its git tag
 
-**When this applies.** From the first release with a tag, `v1.0.0-rc.1`, on. It is for an app that holds a copy of Samen or names a checkout beside it, and it is
+**When this applies.** From the first release with a tag, `v0.9.0-rc.1`, on. It is for an app that holds a copy of Samen or names a checkout beside it, and it is
 your choice: an app may stay on the path. Do it after D85, with the app green on the tree of that release.
 
 An app takes Samen by the tag of a release. `mix.lock` records the commit, and the next upgrade is another tag and its guide.
@@ -3863,9 +3863,9 @@ An app takes Samen by the tag of a release. `mix.lock` records the commit, and t
 3. In `mix.exs`, name the tag for each package of Samen the app has, and nothing by `path:`:
 
    ```elixir
-   {:samen_core, git: "https://github.com/ckluis/samen.git", tag: "v1.0.0-rc.1", subdir: "samen_core", override: true},
-   {:samen_web, git: "https://github.com/ckluis/samen.git", tag: "v1.0.0-rc.1", subdir: "samen_web"},
-   {:samen_postmark, git: "https://github.com/ckluis/samen.git", tag: "v1.0.0-rc.1", subdir: "samen_postmark"},
+   {:samen_core, git: "https://github.com/ckluis/samen.git", tag: "v0.9.0-rc.1", subdir: "samen_core", override: true},
+   {:samen_web, git: "https://github.com/ckluis/samen.git", tag: "v0.9.0-rc.1", subdir: "samen_web"},
+   {:samen_postmark, git: "https://github.com/ckluis/samen.git", tag: "v0.9.0-rc.1", subdir: "samen_postmark"},
    ```
 
    All of them have the same tag. `override: true` stands on `samen_core` only: the other packages name it by path, and it says that they all use this one.
@@ -3888,7 +3888,7 @@ If skipped: nothing changes. You go on updating the copy or the checkout by hand
 
 The image was built from the directory that held the app and Samen. Now it is built from the app, and the build fetches Samen by its tag.
 
-1. The files come with D86. Generate an app with the generator of the release (`mix samen.gen.app … --deploy --tag v1.0.0-rc.1 --no-compile`), and take its `Dockerfile` and `.dockerignore`. Keep the
+1. The files come with D86. Generate an app with the generator of the release (`mix samen.gen.app … --deploy --tag v0.9.0-rc.1 --no-compile`), and take its `Dockerfile` and `.dockerignore`. Keep the
    lines you changed in yours.
 2. Build where git reaches the repository of Samen: `docker build .` in the directory of the app, or `fly deploy` there, without `--dockerfile` and without a directory above it.
 3. Deploy as you always do. The migrations, the environment and the database are the same.

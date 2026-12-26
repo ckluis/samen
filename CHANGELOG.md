@@ -14,7 +14,7 @@ All notable changes to Samen are recorded here. The format follows
 ### Added: an app takes a release of Samen by its git tag
 
 - An app can name a release by its git tag (ADR-062 section 5). It then lives anywhere, `mix.lock` records the commit, and its image is built from the app alone.
-  `mix samen.gen.app --tag vX.Y.Z` writes such an app, `--repo` names a fork or a mirror. There is no release with a tag from 1.0 on yet; without `--tag` an app names Samen by path, as before.
+  `mix samen.gen.app --tag vX.Y.Z` writes such an app, `--repo` names a fork or a mirror. The first such release is `v0.9.0-rc.1`; without `--tag` an app names Samen by path, as before.
 - All packages of a release have one version number.
 - The packages take Ash, AshPostgres, Spark, Ecto SQL, Postgrex, Oban and StreamData in a range from the tested version on, not in one exact version, so an app can
   take a security fix without a release of Samen. The lock files keep the tested versions. New apps have the same ranges.
