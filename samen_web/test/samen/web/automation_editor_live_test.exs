@@ -7,7 +7,7 @@ defmodule Samen.Web.AutomationEditorLiveTest.StandIn do
   end
 
   def __samen_suite_id__, do: :outreach
-  def __outreach__, do: %{contact: Samen.WebTest.Crm.Person, step_send: Samen.Web.AutomationEditorLiveTest.StandIn.Row, repo: Samen.WebTest.Repo}
+  def __outreach__, do: %{contact: Samen.Scopes.Crm.Person, step_send: Samen.Web.AutomationEditorLiveTest.StandIn.Row, repo: Samen.WebTest.Repo}
 end
 
 defmodule Samen.Web.AutomationEditorLiveTest.StandIn.Row do

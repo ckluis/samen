@@ -142,13 +142,8 @@ defmodule Samen.Lint.SuiteGates do
 
   defp worker?(module), do: Code.ensure_loaded?(module) and function_exported?(module, :__opts__, 0) and function_exported?(module, :perform, 1) and not of_a_scan?(module)
 
-  # AshOban builds two workers for each scan, inside the resource. They are the resource's, and its suite is known.
-  defp of_a_scan?(module) do
-    resource = module |> Module.split() |> Enum.drop(-1) |> Module.concat()
-
-    Spark.Dsl.is?(resource, Ash.Resource) and AshOban in Spark.extensions(resource) and
-      Enum.any?(AshOban.Info.oban_triggers(resource), &(module in [&1.worker_module_name, &1.scheduler_module_name, &1.worker, &1.scheduler]))
-  end
+  # AshOban builds two workers for each scan of a resource, under a name the resource may choose. They are the resource's, and its suite is known.
+  defp of_a_scan?(module), do: module.module_info(:compile)[:source] |> to_string() |> String.contains?("/ash_oban/lib/")
 
   @doc "The actions of the framework that do not say whose they are."
   @spec actions(%{String.t() => module()}) :: {non_neg_integer(), [String.t()]}

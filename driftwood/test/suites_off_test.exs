@@ -1,14 +1,14 @@
 defmodule Driftwood.SuitesOffTest do
   @moduledoc """
-  Billing and Support switched off for the whole app (`config :samen_core, Samen.Suites`, ADR-059 §4), on the real router and the real rows: the operator's
-  console is the same page for page, an organisation is refused its own rows, and the rows stay.
+  The suites of this app switched off for the whole app (`config :samen_core, Samen.Suites`, ADR-059 §4), on the real router and the real rows: the operator's
+  console is the same page for page without Billing and Support, an organisation is refused its own rows, and the rows stay.
   """
   use Driftwood.DataCase, async: false
 
   import Phoenix.ConnTest
 
   alias Driftwood.Repo
-  alias Samen.Scopes.{Billing, Support}
+  alias Samen.Scopes.{Billing, Crm, Marketing, SalesOps, Support, Work}
 
   @endpoint DriftwoodWeb.Endpoint
 
@@ -320,6 +320,83 @@ defmodule Driftwood.SuitesOffTest do
 
     # CONTROL: the same events while it is on
     paid!(Ash.UUID.generate())
+  end
+
+  # What the framework does to other rows after an action (`samen_core/priv/suites/unauthorized_calls.tsv`, the lines `closed`) meets no policy: it
+  # does not happen because the action itself is refused, on every resource of the suite.
+  test "RED: every action of every suite of this app is refused to an owner while the suite is off; CONTROL: on, the owner has some of each" do
+    owner = actor(Ash.UUID.generate())
+    allowed = fn id -> for domain <- Samen.HostDomains.registry(), Samen.Suites.id_of(domain) == id, resource <- Ash.Domain.Info.resources(domain), action <- Ash.Resource.Info.actions(resource), Ash.can?({resource, action.name}, owner, run_queries?: false, maybe_is: true), do: {resource, action.name} end
+    here = for %{present: true, always_on: false, id: id} <- Samen.Suites.status(), do: id
+    assert here == ~w(billing support work calendar docs tags locations analytics crm sales_ops marketing)a
+
+    for id <- here do
+      on!()
+      assert allowed.(id) != [], "an owner may do nothing with #{id}"
+      off!([id | if(id == :crm, do: [:sales_ops], else: [])])
+      assert allowed.(id) == []
+    end
+  end
+
+  defp made!(resource, attrs), do: resource |> Ash.Changeset.for_create(:create, attrs, authorize?: false) |> Ash.create!(authorize?: false)
+  defp change(row, action, input, org), do: row |> Ash.Changeset.for_update(action, input, actor: actor(org)) |> Ash.update()
+  defp rows(resource, org), do: resource |> Ash.Query.filter_input(%{"org_id" => org}) |> Ash.count!(authorize?: false)
+
+  test "RED: a task is not archived with its subtasks, and not restored, while Work is off; CONTROL: on, both" do
+    org = Ash.UUID.generate()
+    task = made!(Work.Task, %{org_id: org, title: "Load"})
+    made!(Work.Task, %{org_id: org, title: "Straps", parent_id: task.id})
+    archive = fn -> task |> Ash.Changeset.for_destroy(:destroy, %{}, actor: actor(org)) |> Ash.destroy(return_destroyed?: true) end
+
+    off!([:work])
+    assert {:error, %Ash.Error.Forbidden{}} = archive.()
+    assert rows(Work.Task, org) == 2
+    on!()
+    assert {:ok, archived} = archive.()
+    assert rows(Work.Task, org) == 0
+    off!([:work])
+    assert {:error, %Ash.Error.Forbidden{}} = change(archived, :restore, %{}, org)
+    assert rows(Work.Task, org) == 0
+    on!()
+    assert {:ok, _task} = change(archived, :restore, %{}, org)
+    assert rows(Work.Task, org) == 2
+  end
+
+  test "RED: a lead makes no contact and no opportunity while Sales Ops is off, or CRM with it; CONTROL: on, it makes both" do
+    org = Ash.UUID.generate()
+    lead = made!(SalesOps.Lead, %{org_id: org, full_name: %{first: "Ada", last: "Byron"}, emails: [%{address: "ada@example.test", label: "work"}]})
+
+    for ids <- [[:sales_ops], [:sales_ops, :crm]] do
+      off!(ids)
+      assert {:error, %Ash.Error.Forbidden{}} = change(lead, :convert, %{}, org)
+      assert {rows(Crm.Person, org), rows(Crm.Opportunity, org)} == {0, 0}
+      assert Ash.reload!(lead, authorize?: false).status == :new
+    end
+
+    on!()
+    assert {:ok, %{status: :converted}} = change(lead, :convert, %{}, org)
+    assert {rows(Crm.Person, org), rows(Crm.Opportunity, org)} == {1, 1}
+  end
+
+  test "RED: no campaign starts and no consent is written down while Marketing is off; CONTROL: on, both" do
+    org = Ash.UUID.generate()
+    subscriber = made!(Marketing.Subscriber, %{org_id: org, email: "ada@example.test", status: :active, source: "signup"})
+    template = made!(Marketing.Template, %{org_id: org, name: "News", subject_line: "News", body_text: "Hello"})
+    segment = made!(Marketing.Segment, %{org_id: org, name: "All"})
+    campaign = made!(Marketing.Campaign, %{org_id: org, name: "News"})
+    consent = fn -> change(subscriber, :update, %{consent_at: DateTime.utc_now()}, org) end
+    start = fn -> change(campaign, :start_sending, %{template_id: template.id, segment_id: segment.id}, org) end
+
+    off!([:marketing])
+    assert {:error, %Ash.Error.Forbidden{}} = consent.()
+    assert {:error, %Ash.Error.Forbidden{}} = start.()
+    assert rows(Marketing.ConsentEvent, org) == 0
+    assert %{status: :draft} = Ash.reload!(campaign, authorize?: false)
+    on!()
+    assert {:ok, _subscriber} = consent.()
+    assert rows(Marketing.ConsentEvent, org) == 1
+    # judged by the campaign itself now, and by no policy
+    refute match?({:error, %Ash.Error.Forbidden{}}, start.())
   end
 
   test "a person's record is exported while Billing is off, and the bundle names the suite; CONTROL: on, it names none" do

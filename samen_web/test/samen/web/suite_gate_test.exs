@@ -208,6 +208,22 @@ defmodule Samen.Web.SuiteGateTest do
     for id <- [:crn, :identity], do: assert_raise(ArgumentError, ~r/no suite #{inspect(id)} that can be off/, fn -> SuiteGate.init(id) end)
   end
 
+  # What the framework does to other rows after an action (`samen_core/priv/suites/unauthorized_calls.tsv`, the lines `closed`) does not happen,
+  # because the action itself is refused. `driftwood/test/suites_off_test.exs` has the suites this app lacks, with rows.
+  test "RED: every action of every suite of this app is refused to an owner while the suite is off; CONTROL: on, the owner has some of each" do
+    owner = %{id: Ash.UUID.generate(), org_id: Ash.UUID.generate(), role: :owner, kind: :tenant, plane: :tenant}
+    allowed = fn id -> for domain <- Samen.HostDomains.registry(), Suites.id_of(domain) == id, resource <- Ash.Domain.Info.resources(domain), action <- Ash.Resource.Info.actions(resource), Ash.can?({resource, action.name}, owner, run_queries?: false, maybe_is: true), do: {resource, action.name} end
+    here = for %{present: true, always_on: false, id: id} <- Suites.status(), do: id
+    for id <- ~w(outreach mailbox crm marketing work)a, do: assert(id in here)
+
+    for id <- here do
+      on!()
+      assert allowed.(id) != [], "an owner may do nothing with #{id}"
+      off!([id | if(id == :crm, do: [:outreach], else: [])])
+      assert allowed.(id) == []
+    end
+  end
+
   test "RED: the calendar feed is 404 while Calendar is off, whoever asks; CONTROL: on, it answers for itself" do
     mount = Mount.new(:ics, Samen.Scopes.Calendar, Samen.WebTest.Repo)
     feed = fn -> build_conn() |> Plug.Test.init_test_session(%{}) |> Plug.Conn.assign(:samen_mount, mount) |> Samen.Web.Ics.ExportController.export(%{}) end
