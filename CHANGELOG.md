@@ -6,12 +6,6 @@ All notable changes to Samen are recorded here. The format follows
 
 ## [Unreleased]
 
-### Changed: Ash 3.43.0
-
-Every lock file moves `ash` to 3.43.0, `ash_postgres` to 2.16.1, `ash_sql` to 0.9.3, `ash_json_api` to 1.9.0 and `spark` to 2.7.12, and Samen asks for `ash ~> 3.43` and `ash_postgres ~> 2.16 and >= 2.16.1`. Ash encrypts the page
-cursors of the API with the secret in `:keyset_signing_secret`; a cursor made before the update is still accepted. An app updates its own requirements to the same ranges and runs `mix deps.update ash ash_postgres ash_sql ash_json_api spark`.
-A test of an app that compares two reads of a record with `==` compares the fields instead: a read puts the cursor in the record's metadata, and an encrypted one differs each time.
-
 ## [0.9.0] — 2026-12-26
 
 The first release an app can take by its git tag. It still has what 1.0 takes out, the older engines, and the commands that convert what an app has stored. An app of `v0.1.0` therefore takes 0.9.0 first and runs on it before it takes 1.0.0. Nothing is promised yet; [docs/compatibility.md](docs/compatibility.md) says what 1.x will promise.
@@ -37,14 +31,18 @@ The first release an app can take by its git tag. It still has what 1.0 takes ou
 - Give the API keys scopes, and make those again that have none (step F3).
 - An app that already runs a later tree than `v0.1.0` does the steps it has not done yet, D98 and D99 among them: without the migrations of the newest schema version an app that uses the framework's suites does not start.
 
-**Versions.** Schema version 10. Tested with Ash 3.42.1, AshPostgres 2.15.2, Spark 2.7.6, Ecto 3.15.0 and Oban 2.23.0, on Elixir 1.20.4 and OTP 29.1.1, with Postgres and pgvector.
+**Versions.** Schema version 10. Tested with Ash 3.43.0, AshPostgres 2.16.1, Spark 2.7.12, Ecto 3.15.0 and Oban 2.23.0, on Elixir 1.20.4 and OTP 29.1.1, with Postgres and pgvector.
 
 The entries that follow say it in detail, the newest first. Those from "Security: identity authorization" down to "Generators, docs and agent experience" are grouped by theme.
 
-### Fixed: page cursors of Ash 3.43
+### Changed: Ash 3.43.0
 
-Ash 3.43 encrypts the page cursors of the JSON:API, and a cursor can name its record in place of its sort values. The check that a cursor holds only values stored in clear (`Samen.Api.CursorGuard`) and
-`Samen.MaskingCase.refute_token_in_cursors!/1` read these forms too, beside those of Ash 3.42.1. The lists of an app that takes Ash 3.43 are served as before. An app does nothing.
+Every lock file has `ash` 3.43.0, `ash_postgres` 2.16.1, `ash_sql` 0.9.3, `ash_json_api` 1.9.0 and `spark` 2.7.12. Samen asks for `ash ~> 3.43`, `ash_postgres ~> 2.16 and >= 2.16.1` and, in an app with an API,
+`ash_json_api ~> 1.9`: the versions below have published advisories. An app sets its own requirements to the same ranges and moves its lock (step A6 of the guide).
+
+Ash 3.43 encrypts the page cursors of the JSON:API with the secret in `:keyset_signing_secret`; a cursor made before the update is still accepted. The check that a cursor holds only values stored in clear
+(`Samen.Api.CursorGuard`) and `Samen.MaskingCase.refute_token_in_cursors!/1` read the encrypted form too, and a cursor that names its record. A test of an app that compares two reads of a record with `==` compares
+the fields instead: a read puts the cursor in the record's metadata, and an encrypted one differs each time.
 
 ### Fixed: a sequence that an admin closed takes nobody from a page that is still open
 

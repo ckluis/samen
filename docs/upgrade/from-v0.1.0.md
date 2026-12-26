@@ -131,7 +131,7 @@ old one. (Observed in the upgrade test.)
 <!-- applies: every -->
 
 Elixir `>= 1.20.4` and OTP `29.1.1`. In `mix.exs` set `elixir: ">= 1.20.4"` and Bandit `{:bandit, "~> 1.14 and >= 1.14.1"}`. The current
-pins are Ash `3.42.1`, AshPostgres `2.15.2` and AshOban `0.10.2`: the versions this release is tested with, which are in the lock files of samen. Its `mix.exs` files declare ranges from
+pins are Ash `3.43.0`, AshPostgres `2.16.1` and AshOban `0.10.2`: the versions this release is tested with, which are in the lock files of samen. Its `mix.exs` files declare ranges from
 there on, so you can take a security fix of Ash without a new release of samen. A newer version than the tested one is for your own tests to judge.
 
 A `--deploy` app's `Dockerfile` names the toolchain too: take the `BUILDER_IMAGE` and `RUNNER_IMAGE` lines, pinned by digest, and the
@@ -192,7 +192,8 @@ apps)"; observed in the upgrade test for the flags.)
 
 <!-- applies: every -->
 
-Set Ash to `{:ash, "~> 3.42 and >= 3.42.1"}` and AshPostgres to `{:ash_postgres, "~> 2.15 and >= 2.15.2"}` in your `mix.exs`, and
+Set Ash to `{:ash, "~> 3.43"}` and AshPostgres to `{:ash_postgres, "~> 2.16 and >= 2.16.1"}` in your `mix.exs`, AshJsonApi, if you name it, to
+`{:ash_json_api, "~> 1.9"}`, and
 `stream_data`, if you name it, to `{:stream_data, "~> 1.3"}`. If you list these packages directly, raise their floors, keeping your existing range
 and adding the floor (a generated app of this tree has them): `{:phoenix, "~> 1.7 and >= 1.8.18"}`,
 `{:phoenix_live_view, "~> 1.0 and >= 1.2.17"}`, `{:phoenix_html, "~> 4.1 and >= 4.4.0"}`, `{:bandit, "~> 1.14 and >= 1.14.1"}`,
@@ -202,25 +203,25 @@ headless app (no web layer) locks fewer packages than a web or API app, so the c
 
     # headless app
     mix deps.get
-    mix deps.update ash ash_sql yaml_elixir db_connection plug phoenix_html decimal postgrex
+    mix deps.update ash ash_postgres ash_sql spark yaml_elixir db_connection plug phoenix_html decimal postgrex
     mix hex.audit
 
     # app with the web layer (with or without the API)
     mix deps.get
-    mix deps.update ash ash_sql yaml_elixir db_connection plug phoenix_html phoenix phoenix_live_view assent bandit decimal hpax mint postgrex ash_phoenix
+    mix deps.update ash ash_postgres ash_sql ash_json_api spark yaml_elixir db_connection plug phoenix_html phoenix phoenix_live_view assent bandit decimal hpax mint postgrex ash_phoenix
     mix hex.audit
 
 `mix hex.audit` must print `No retired or security advisory packages found`. `mix deps.update` refuses a package your app does not
 lock ("Unknown dependency"), so leave out any name it reports. Run `mix hex.audit` with Hex 2.6.0 or later (`mix local.hex --force`):
 from 2.6.0 it fails when a registry entry cannot be fetched, so a passing audit always rests on fresh registry data. The releases Samen
-itself locks: `ash` 3.42.1, `ash_sql` 0.9.2, `yaml_elixir` 2.13.1, `db_connection` 2.10.3, `plug` 1.21.0, `postgrex` 0.23.1, `ash_phoenix` 2.3.27, `phoenix` 1.8.19, `phoenix_html` 4.4.0,
+itself locks: `ash` 3.43.0, `ash_postgres` 2.16.1, `ash_sql` 0.9.3, `ash_json_api` 1.9.0, `spark` 2.7.12, `yaml_elixir` 2.13.1, `db_connection` 2.10.3, `plug` 1.21.0, `postgrex` 0.23.1, `ash_phoenix` 2.3.27, `phoenix` 1.8.19, `phoenix_html` 4.4.0,
 `phoenix_live_view` 1.2.17, `assent` 0.3.2, `bandit` 1.16.0, `decimal` 3.2.1, `hpax` 1.1.1, `mint` 1.12.0. Keep `mix hex.audit` in your own gate: its result changes when a new
 advisory is published, not only when your lock changes.
 
 Find it: `grep -nE ':ash\b|:phoenix\b|:phoenix_live_view|:phoenix_html|:bandit|:plug\b|:assent' mix.exs`
 
-Why: Ash below 3.42.1 (EEF-CVE-2026-137151, EEF-CVE-2026-141257, EEF-CVE-2026-124283, EEF-CVE-2026-120299, EEF-CVE-2026-126333, EEF-CVE-2026-135701, EEF-CVE-2026-137159,
-EEF-CVE-2026-137446, EEF-CVE-2026-140867, EEF-CVE-2026-141127, EEF-CVE-2026-118894), `ash_sql` 0.8.3 to 0.8.5 (retired) and below 0.9.1 (EEF-CVE-2026-128360), `yaml_elixir` below 2.13.0
+Why: Ash below 3.43.0 (EEF-CVE-2026-133554, EEF-CVE-2026-140865, EEF-CVE-2026-147603, EEF-CVE-2026-147785, EEF-CVE-2026-154312, EEF-CVE-2026-155842) and below 3.42.1 (EEF-CVE-2026-137151, EEF-CVE-2026-141257, EEF-CVE-2026-124283, EEF-CVE-2026-120299, EEF-CVE-2026-126333, EEF-CVE-2026-135701, EEF-CVE-2026-137159,
+EEF-CVE-2026-137446, EEF-CVE-2026-140867, EEF-CVE-2026-141127, EEF-CVE-2026-118894), `ash_json_api` below 1.9.0 (EEF-CVE-2026-154051), `ash_sql` 0.8.3 to 0.8.5 (retired) and below 0.9.1 (EEF-CVE-2026-128360), `yaml_elixir` below 2.13.0
 (EEF-CVE-2026-140436), `db_connection` below 2.10.3
 (EEF-CVE-2026-133555), `plug` below 1.21.0 (EEF-CVE-2026-120287, EEF-CVE-2026-155471), `phoenix` below 1.8.18 (EEF-CVE-2026-129344,
 EEF-CVE-2026-128361, EEF-CVE-2026-121807), `phoenix_html` below 4.4.0 (EEF-CVE-2026-117645), `phoenix_live_view` below 1.2.17 (EEF-CVE-2026-147458, EEF-CVE-2026-126334, EEF-CVE-2026-144442),
@@ -228,6 +229,9 @@ EEF-CVE-2026-128361, EEF-CVE-2026-121807), `phoenix_html` below 4.4.0 (EEF-CVE-2
 `hpax` below 1.1.1 (EEF-CVE-2026-144493, EEF-CVE-2026-139970, EEF-CVE-2026-129527), `postgrex` below 0.23.1 (CVE-2026-151446; 0.23.0 is retired for security), `ash_phoenix` below 2.3.27 (EEF-CVE-2026-149224) and `mint` below 1.12.0 (EEF-CVE-2026-144982,
 EEF-CVE-2026-144881, EEF-CVE-2026-143856, EEF-CVE-2026-142018, EEF-CVE-2026-140329, EEF-CVE-2026-134902) have published advisories.
 If skipped: `mix hex.audit` in your app reports them, and nothing else does.
+
+Ash 3.43 encrypts the page cursors of the API with the secret in `:keyset_signing_secret` (A7). A test of your app that compares two reads of a record with
+`==` compares the fields instead: a read puts the cursor in the record's metadata, and an encrypted one differs each time.
 
 Tested: the commands above were run in apps generated with `--headless`, with `--web --no-api`, with `--web --api` and with
 `--deploy` (the shapes differ in their dependencies, not in how the commands behave: `--web`, `--api` and `--web --api` generate the same

@@ -70,7 +70,7 @@ defmodule Driftwood.MixProject do
       {:jason, "~> 1.4"},
       {:stream_data, "~> 1.3"},
       {:simple_sat, "~> 0.1"},
-      {:ash_json_api, "~> 1.7"}
+      {:ash_json_api, "~> 1.9"}
     ]
   end
 

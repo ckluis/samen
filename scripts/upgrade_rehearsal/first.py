@@ -75,12 +75,12 @@ class Steps:
         self.copy("Dockerfile")
 
     def A6(self):
-        for old, new in (('{:phoenix, "~> 1.7"}', '{:ash, "~> 3.42 and >= 3.42.1"},\n      {:phoenix, "~> 1.7 and >= 1.8.18"}'), ('{:phoenix_live_view, "~> 1.0"}', '{:phoenix_live_view, "~> 1.0 and >= 1.2.17"}'),
+        for old, new in (('{:phoenix, "~> 1.7"}', '{:ash, "~> 3.43"},\n      {:phoenix, "~> 1.7 and >= 1.8.18"}'), ('{:phoenix_live_view, "~> 1.0"}', '{:phoenix_live_view, "~> 1.0 and >= 1.2.17"}'),
                          ('{:phoenix_html, "~> 4.1"}', '{:phoenix_html, "~> 4.1 and >= 4.4.0"}')):
             self.a.sub("mix.exs", old, new)
         self.mix("deps.get")
         locked = self.a.read("mix.lock")   # the guide: leave out a name the app does not lock
-        self.mix("deps.update", *[d for d in "ash ash_sql yaml_elixir db_connection plug phoenix_html phoenix phoenix_live_view assent bandit decimal hpax mint postgrex ash_phoenix".split() if '"%s": {' % d in locked])
+        self.mix("deps.update", *[d for d in "ash ash_postgres ash_sql ash_json_api spark yaml_elixir db_connection plug phoenix_html phoenix phoenix_live_view assent bandit decimal hpax mint postgrex ash_phoenix".split() if '"%s": {' % d in locked])
 
     def A7(self):
         self.both('config :ash, keyset_signing_secret: "ledgerly_local_dogfood_keyset_signing_secret_at_least_32_bytes"\n')

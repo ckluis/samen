@@ -67,7 +67,7 @@ defmodule PawChart.MixProject do
       # inherited-80% product UI is framework-level, not per-vertical.
       {:samen_web, path: "../samen_web"},
       # The host's versioned JSON:API (`/api/v1`), described by `/api/help` (OD-6: AshJsonApi only).
-      {:ash_json_api, "~> 1.7"},
+      {:ash_json_api, "~> 1.9"},
       {:phoenix, "~> 1.8.9 and >= 1.8.18"},
       {:phoenix_live_view, "~> 1.2.9 and >= 1.2.17"},
       {:phoenix_html, "~> 4.1 and >= 4.4.0"},
