@@ -242,6 +242,10 @@ echo "--- step 14g/18: mix samen.verify.suite_gates (whatever belongs to a suite
 mix samen.verify.suite_gates
 echo "    PASSED"
 
+echo "--- step 14h/18: mix samen.verify.text (no new text for people outside Gettext)"
+mix samen.verify.text
+echo "    PASSED"
+
 # 15. C7 no_pii_columns: the token-blind aggregate plane (T4.2) must have NO pii_
 #     columns at all. Whole-app backstop to the compile-time NoPiiColumns verifier +
 #     transformer: (a) re-runs the C7 rules on every `use Samen.Aggregate.Resource`

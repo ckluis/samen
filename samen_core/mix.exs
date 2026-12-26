@@ -50,6 +50,8 @@ defmodule SamenCore.MixProject do
         # a throwaway DB — not ExUnit files — so not treated as tests.
         &String.starts_with?(&1, "test/fixtures/")
       ],
+      # A text that only moved to another line leaves the .pot files as they are, so `mix gettext.extract --check-up-to-date` passes.
+      gettext: [write_reference_line_numbers: false],
       deps: deps(),
       aliases: aliases(),
       description: "Samen foundry kernel: self-qualifying storage, machine catalog, PII vault.",
@@ -127,6 +129,9 @@ defmodule SamenCore.MixProject do
       {:decimal, "~> 3.0 and >= 3.2.1"},
       {:ymlr, "~> 5.0 and >= 5.1.6"},
       {:yaml_elixir, "~> 2.12 and >= 2.13.0"},
+      # The texts of pages and mail (`Samen.Text`, `Samen.Languages`). Every host already locks Gettext through ex_money (Localize); from
+      # here on it is a requirement of its own. samen_web declares the same range.
+      {:gettext, "~> 1.1"},
       # OTel tracing (T2.6): opentelemetry_api is the compile-time API surface;
       # opentelemetry is the SDK (span processor, exporter, BEAM propagation).
       # opentelemetry_ecto attaches to Ecto telemetry events — REQUIRED config:
