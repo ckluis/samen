@@ -106,6 +106,15 @@ defmodule Samen.AI.CatalogRuntimeTest do
     end
   end
 
+  test "a field nothing fills is left out of the runtime catalogue, stays in the dump, and is no input" do
+    for {resource, field} <- [{Samen.Scopes.Marketing.Segment, "subscriber_count"}, {Samen.Scopes.Marketing.Send, "idempotency_key"}, {Samen.Scopes.Outreach.StepSend, "custom"}] do
+      names = fn %{"tables" => [table]} -> Enum.map(table["fields"], & &1["logical_name"]) end
+      assert names.(Catalog.dict([resource])) -- names.(Catalog.schema(resources: [resource])) == [field]
+      for action <- Ash.Resource.Info.actions(resource), do: refute(String.to_existing_atom(field) in Map.get(action, :accept, []))
+      assert Ash.Resource.Info.attribute(resource, String.to_existing_atom(field)).description =~ "Not used and"
+    end
+  end
+
   # --------------------------------------------------------------------------------------
   # Plane-aware serving: pii metadata present, NO sample values ever (§8, INV-1 probe)
 

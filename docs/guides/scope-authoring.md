@@ -263,7 +263,8 @@ end
 ```
 
 - Descriptions use Ash's `description`; `pii_attribute … description:` describes a vault field (its meaning, never a value).
-- `meaning do` holds only `label`, `synonyms` and `units` (free text, at most 40 characters).
+- `meaning do` holds only `label`, `synonyms`, `units` (free text, at most 40 characters) and `unused`. `field(:old_count, unused: true)` is for a column that stays and
+  that nothing fills: the catalogue a model reads leaves it out. The attribute is `public?: false`, and its description says why.
 - Do not describe `id`, `org_id`, timestamps, `archived_at` or the `custom` bag when the framework injects them: it does.
   A resource that declares its own `org_id` (or any of these) must describe it itself; otherwise it stays `null`.
 - A synonym must not be a word another table in the app uses as its name, label or synonym (blueprint text reaches

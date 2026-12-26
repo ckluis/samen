@@ -1377,7 +1377,7 @@
         },
         {
           "column_name": "dcp_online_at",
-          "description": "Time the participant was last online, empty unless an app writes it. The page shows who is there from the live connection instead.",
+          "description": "Not used and always empty: who is there is known from the live connection, which the page shows, and is not stored.",
           "label": "Online at",
           "logical_name": "online_at",
           "pii": false,
@@ -7598,7 +7598,7 @@
         },
         {
           "column_name": "fmn_idempotency_key",
-          "description": "Key the app may give the email; Samen leaves it empty and tells emails apart by the id of the row.",
+          "description": "Not used and always empty: the id of the row is what tells emails apart, also at the mail provider.",
           "label": "Idempotency key",
           "logical_name": "idempotency_key",
           "pii": false,
@@ -9221,7 +9221,7 @@
         },
         {
           "column_name": "fsk_sla_breach_at",
-          "description": "Time by which the ticket has to be resolved. A write that links a service level fills it when it is empty: the start of the ticket plus the resolve_minutes of the level. Such a deadline follows a change of the level; one that somebody set, or that was missed, stays. Empty means that no deadline is watched.",
+          "description": "Time by which the ticket has to be resolved. The link to a service level fills it: the start of the ticket plus the resolve_minutes of the level. It follows a change of the level, unless somebody set it or it was missed. Empty means that no deadline is watched.",
           "label": "Sla breach at",
           "logical_name": "sla_breach_at",
           "pii": false,

@@ -85,7 +85,7 @@ defmodule Demo.SupportCatalogBehaviourTest do
   test "Ticket: resolved_at and closed_at follow the status, the deadline follows the service level, and the outside id is unique in the organization" do
     assert described(Ticket, "resolved_at") =~ "Filled when the status becomes resolved and it is still empty"
     assert described(Ticket, "closed_at") =~ "filled when the status becomes closed, unless the write says when, and emptied when the ticket is open again"
-    assert described(Ticket, "sla_breach_at") =~ "the start of the ticket plus the resolve_minutes of the level. Such a deadline follows a change of the level; one that somebody set, or that was missed, stays. Empty means that no deadline is watched"
+    assert described(Ticket, "sla_breach_at") =~ "the start of the ticket plus the resolve_minutes of the level. It follows a change of the level, unless somebody set it or it was missed. Empty means that no deadline is watched"
     assert described(Ticket, "external_id") =~ "No two tickets of one organization hold the same one"
     assert described(Ticket, "status") =~ "open by default"
     assert described(Ticket, "priority") =~ "normal by default"

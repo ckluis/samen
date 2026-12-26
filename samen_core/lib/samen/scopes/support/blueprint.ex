@@ -255,7 +255,7 @@ defmodule Samen.Scopes.Support.Blueprint do
           # SlaBreachWorker cron scans for tickets where sla_breach_at <= now()
           # and breached = false.
           attribute(:sla_breach_at, :utc_datetime, public?: true,
-            description: "Time by which the ticket has to be resolved. A write that links a service level fills it when it is empty: the start of the ticket plus the resolve_minutes of the level. Such a deadline follows a change of the level; one that somebody set, or that was missed, stays. Empty means that no deadline is watched."
+            description: "Time by which the ticket has to be resolved. The link to a service level fills it: the start of the ticket plus the resolve_minutes of the level. It follows a change of the level, unless somebody set it or it was missed. Empty means that no deadline is watched."
           )
           attribute(:breached, :boolean, public?: true, default: false, allow_nil?: false,
             description: "Whether the deadline has passed, false by default. Samen.Scopes.Support.SlaBreachWorker sets it, in an app that schedules it, for a ticket that was not resolved in time; with the automation scope it opens an escalation in the same step."

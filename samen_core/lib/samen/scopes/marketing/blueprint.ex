@@ -294,6 +294,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
 
         meaning do
           synonyms(["audience"])
+          field(:subscriber_count, unused: true)
         end
 
         postgres do
@@ -615,6 +616,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
 
         meaning do
           synonyms(["campaign message"])
+          field(:idempotency_key, unused: true)
         end
 
         postgres do
@@ -637,8 +639,8 @@ defmodule Samen.Scopes.Marketing.Blueprint do
           attribute(:sent_at, :utc_datetime, public?: true,
             description: "When the mail provider accepted the email; empty until then."
           )
-          attribute(:idempotency_key, :string, public?: true,
-            description: "Key the app may give the email; Samen leaves it empty and tells emails apart by the id of the row."
+          attribute(:idempotency_key, :string, public?: false,
+            description: "Not used and always empty: the id of the row is what tells emails apart, also at the mail provider."
           )
           attribute(:custom, :map, public?: true)
 

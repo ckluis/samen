@@ -40,7 +40,6 @@ defmodule Samen.Web.Chat.Reads do
     :identity_shared,
     :role,
     :full_name,
-    :online_at,
     :thread_id
   ]
 
