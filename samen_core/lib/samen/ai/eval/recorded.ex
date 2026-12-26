@@ -37,7 +37,9 @@ defmodule Samen.AI.Eval.Recorded do
   @impl true
   def native_tools?, do: match?({_module, %{native_tools: true}}, Lane.provider())
 
+  # A fourth number is how many of the input tokens were written to the cache.
   defp usage(%{"tokens" => [input, cached, output]}), do: %{input_tokens: input, cached_input_tokens: cached, output_tokens: output}
+  defp usage(%{"tokens" => [input, cached, output, written]}), do: %{input_tokens: input, cached_input_tokens: cached, output_tokens: output, cache_write_input_tokens: written}
   defp meta(found, config), do: %{eval_provider: config.provider, eval_day: Date.from_iso8601!(found["day"]), eval_schema: found["schema"]}
 
   @doc "The content of a file, or a sentence."
@@ -53,7 +55,8 @@ defmodule Samen.AI.Eval.Recorded do
     end
   end
 
-  defp answer?(%{"tokens" => [i, c, o], "day" => day} = answer) when is_integer(i) and is_integer(c) and is_integer(o) and is_binary(day) do
+  defp answer?(%{"tokens" => [i, c, o | written], "day" => day} = answer)
+       when is_integer(i) and is_integer(c) and is_integer(o) and is_binary(day) and (written == [] or (is_integer(hd(written)) and tl(written) == [])) do
     match?({:ok, _}, Date.from_iso8601(day)) and (is_binary(answer["error"]) or (is_binary(answer["text"]) and is_list(answer["tool_calls"])))
   end
 

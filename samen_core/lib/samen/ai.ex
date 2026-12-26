@@ -158,6 +158,7 @@ defmodule Samen.AI do
           | {:error, term()}
           | {:error, term(),
              %{
+               optional(:cache_write_input_tokens) => non_neg_integer(),
                input_tokens: non_neg_integer(),
                cached_input_tokens: non_neg_integer(),
                output_tokens: non_neg_integer()

@@ -23,6 +23,13 @@ All notable changes to Samen are recorded here. The format follows
 - `Samen.Delivery.ProviderEvent` has `bounce`, `:hard` or `:soft`, which the adapters for Postmark, Resend and Amazon SES set. A stored event of a mail provider keeps the provider's id of the email for
   every adapter, so an event is matched to its email whatever the adapter's redaction removes.
 
+### Added: tokens written to the prompt cache are priced at their own rate
+
+- A recorded model call says how many of its input tokens were written to the provider's prompt cache (`cache_write_input_tokens`), when the provider reports it; the adapter for Anthropic does. A price
+  entry may have a rate for them (`cache_write:`), and an entry without one prices them as input. The most an eval may cost takes the dearer of the two rates.
+- A call from before the column stays empty and is priced as input. The operator's page of what the AI calls cost says how many such calls it has when the price has the rate.
+- An app with `Samen.AI.Domain` needs version 9 of the `samen` schema (upgrade step D98).
+
 ### Changed: what a form did is said by the form
 
 - After a plain form post, the pages of records, reveal approvals, members, privacy and the password say what happened when the address carries the code together

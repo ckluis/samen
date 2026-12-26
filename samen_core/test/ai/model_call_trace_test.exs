@@ -200,6 +200,18 @@ defmodule Samen.AI.ModelCallTraceTest do
       assert {m2.input_tokens, m2.output_tokens} == {7, 2}
     end
 
+    test "how much of the input was written to the cache is on the event and the span when the provider says it, and on neither when it does not" do
+      for {written, seen} <- [{4, 4}, {0, 0}, {11, 11}, {12, nil}, {-1, nil}, {"4", nil}, {nil, nil}] do
+        usage = Map.put(usage(11, 3, 5), :cache_write_input_tokens, written)
+        assert {:ok, _} = Chokepoint.complete(Raw, %{return: {:ok, %Completion{text: "t", model: "m-1", usage: usage}}}, :complete, ["p"], trace: %{org_id: @org})
+        assert [{:trace, _, m, _meta}] = events(:stop)
+        [s] = spans()
+        assert {written, m[:cache_write_input_tokens], attrs(s)["samen.ai.cache_write_input_tokens"]} == {written, seen, seen}
+        assert Map.has_key?(m, :cache_write_input_tokens) == (seen != nil)
+        assert m.input_tokens == 11
+      end
+    end
+
     test "RED: an unbounded provider error carries only a closed error kind" do
       assert {:error, {:provider_error, Raw}} =
                Chokepoint.complete(Raw, %{return: {:error, %{echo: @canary}}}, :complete, ["p"], trace: %{org_id: @org})

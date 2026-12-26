@@ -92,7 +92,7 @@ steps, in order:
 - **D91** Contacts and deals, vendors and leads, campaigns, sequences and mailboxes in the framework — The agent changes the config and the code and writes the migration; the person runs the read-only dry run against the production database, settles what it lists, and applies the migration before the new release starts.
 - **D92** Workflows, conversations and content in the framework — The agent changes the config and the code and writes the migration; the person runs the read-only dry run against the production database, settles what it lists, and applies the migration before the new release starts.
 - **D96** Switch a suite off, and on again — The person decides which suites the app does not use, reads the plan against the production database, changes the config line, restarts the app, and releases what was held once a suite is on again.
-- **D98** An address that unsubscribed is written to by no record of the organization — The agent writes the migration; the person applies it before the new release starts and then runs the backfill once in the running app.
+- **D98** Version 9 of the schema: addresses that are written to no more, and tokens written to the prompt cache — The agent writes the migration; the person applies it before the new release starts and, in an app with Marketing or Outreach, runs the backfill once in the running app.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -3129,8 +3129,8 @@ says that the calls are not recorded.
 4. The map form (`prices: %{"<model id>" => %{input_per_mtok: ...}}`) still works, for every provider and day. The app does not start with a
    rate that has more than six decimals, with an entry of another shape, or with two entries for the same provider, model and day.
 
-The page covers the last 30 days, or the retention window if that is shorter. Embedding calls report no tokens, so they are counted without a cost. Tokens written to the provider's prompt cache are recorded as
-fresh input and priced as such; where the provider charges more for them, its bill is higher than the page.
+The page covers the last 30 days, or the retention window if that is shorter. Embedding calls report no tokens, so they are counted without a cost. Tokens written to the provider's prompt cache are part of the
+input and priced as such, unless the entry has a rate for them: `cache_write: 3_750_000` (step D98).
 
 **Check.** Open `/operator/agents/:org_id` for an organisation with AI calls: a cost per agent and per day, and no model under "No price
 configured". The person compares a day with the provider's bill.
@@ -4444,13 +4444,14 @@ If skipped: nothing changes. (CHANGELOG: "Added: a suite can be switched off")
 
 If skipped: your code goes on with a suite that is off. Its authorized calls are refused, and a page of yours shows that refusal and not 404. (CHANGELOG: "Added: a suite can be switched off")
 
-### D98. An address that unsubscribed is written to by no record of the organization
+### D98. Version 9 of the schema: addresses that are written to no more, and tokens written to the prompt cache
 
-**Operator part.** The agent writes the migration; the person applies it before the new release starts and then runs the backfill once in the running app.
+**Operator part.** The agent writes the migration; the person applies it before the new release starts and, in an app with Marketing or Outreach, runs the backfill once in the running app.
 
-<!-- applies: `Samen\.Scopes\.(Marketing|Outreach)\b` in lib config -->
+<!-- applies: `Samen\.Scopes\.(Marketing|Outreach)\b|Samen\.AI\.Domain\b` in lib config -->
 
-**When this applies.** An app with Marketing or Outreach, in a mount of its own or the framework's. Such an app does not start before the migration ran, and says so.
+**When this applies.** An app with Marketing or Outreach, in a mount of its own or the framework's, or with `Samen.AI.Domain` in its lists of domains. Such an app does not start before the migration
+ran, and says so. An app with the AI domain alone does points 1, 2 and 6.
 
 Somebody who unsubscribes means the address. The same address can stand on another record: a second subscriber, or a contact who is a subscriber too. From this release on,
 an address that unsubscribed, that complained, or that the mail provider calls permanently wrong gets no email of a campaign, a sequence or a workflow in that
@@ -4480,16 +4481,20 @@ organization, whichever record holds it. The table keeps no address: a row holds
    It stops the addresses of everybody who unsubscribed or complained before, and answers how many persons it read. Running it again changes nothing. `unfinished` counts those whose address could not be
    read; a job tries them again, and the operator's page Deliverability shows how many are left of each organization.
 
+6. The table of model calls gets a column for how many of the input tokens were written to the provider's prompt cache. If your provider has a price of its own for them, add
+   `cache_write:` to the entry of step D49, in the same unit as the others. A call from before the column stays empty and is priced as input, as it was; the page says how many such calls it has.
+
 When a person is erased, their fingerprints go too. If another record of the organization holds the same address, that record may be written to again. Say so in your privacy notice if it matters to you.
 
-The way back drops an empty list and keeps one that has entries.
+The way back drops an empty list and keeps one that has entries. It drops the column with its counts.
 
 Find it: `rg -n 'Scopes\.(Marketing|Outreach)|Delivery\.ProviderEvent' lib config`
 
 **Check.** `mix samen.schema.status` prints `installed at version 9`. Open the link to unsubscribe of an email you sent to a subscriber, and send to a second record with the same address: the email ends as `suppressed`.
 
-Why: an address that was unsubscribed under one record is otherwise written to under the other. If skipped: an app with one of the two scopes does not start.
-(CHANGELOG: "Added: an address that unsubscribed gets no more emails, whichever record holds it")
+Why: an address that was unsubscribed under one record is otherwise written to under the other, and a token written to the cache has a price of its own. If skipped: an app with one of the
+scopes or the AI domain does not start.
+(CHANGELOG: "Added: an address that unsubscribed gets no more emails, whichever record holds it"; "Added: tokens written to the prompt cache are priced at their own rate")
 
 ## E. Test changes
 
@@ -4896,7 +4901,7 @@ upgraded app was run through the move of its workflows.
 D95 (the API and a suite that is off): demo, driftwood and pawchart have the plug, `demo/test/suites_off_test.exs` asks an API for a suite that is off, and the
 rehearsal adds the plug to its first app and reads the plan for Billing.
 
-D98 (stopped addresses) comes from the build, not from the upgrade test: `samen_core/test/delivery/stopped_address_test.exs` and `samen_core/test/schema/kernel_v09_test.exs`. The rehearsal takes the
+D98 (stopped addresses, tokens written to the cache) comes from the build, not from the upgrade test: `samen_core/test/delivery/stopped_address_test.exs` and `samen_core/test/schema/kernel_v09_test.exs`. The rehearsal takes the
 version into the migration that does D90 to D93, on an app that writes to nobody.
 
 D96 (a suite off and on) comes from the build, not from the upgrade test: the tests of each suite switch it off and on again, and no upgraded app was. D97 (your own pages, jobs and tools): the rehearsal runs the check of point 1 on its first app;

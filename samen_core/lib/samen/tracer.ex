@@ -72,7 +72,7 @@ defmodule Samen.Tracer do
     samen.ai.call_id samen.ai.kind samen.org_id samen.ai.agent
     gen_ai.system gen_ai.request.model gen_ai.response.model
     gen_ai.usage.input_tokens gen_ai.usage.output_tokens samen.ai.cached_input_tokens
-    samen.ai.outcome samen.ai.error_kind samen.ai.simulated
+    samen.ai.cache_write_input_tokens samen.ai.outcome samen.ai.error_kind samen.ai.simulated
     samen.ai.segments samen.ai.turns samen.ai.tools
   )
 

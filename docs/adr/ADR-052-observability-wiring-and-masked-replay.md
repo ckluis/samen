@@ -814,7 +814,7 @@ call it dispatches (`Samen.Tracer.with_model_call_span/3`), beside the `[:samen,
 telemetry span (ADR-043 §3.2c). Like the reveal span it carries an allow-list, and a key outside it
 is stripped, never raised on: `samen.ai.call_id`, `samen.ai.kind`, `samen.org_id`, `samen.ai.agent`,
 `gen_ai.system`, `gen_ai.request.model`, `gen_ai.response.model`, `gen_ai.usage.input_tokens`,
-`gen_ai.usage.output_tokens`, `samen.ai.cached_input_tokens`, `samen.ai.outcome`,
+`gen_ai.usage.output_tokens`, `samen.ai.cached_input_tokens`, `samen.ai.cache_write_input_tokens`, `samen.ai.outcome`,
 `samen.ai.error_kind`, `samen.ai.simulated`, `samen.ai.segments`, `samen.ai.turns`, `samen.ai.tools`.
 Without an SDK exporter the span is a no-op.
 

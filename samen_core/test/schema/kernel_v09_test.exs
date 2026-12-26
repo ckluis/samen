@@ -1,7 +1,8 @@
 defmodule Samen.Schema.KernelV09Test do
   @moduledoc """
-  Step V09 of the `samen` schema (ADR-055), against a scratch database: the list of stopped addresses. An app with a scope that
-  writes to people needs it; what it builds equals the committed snapshot; the way back drops what it made, and keeps a list with entries.
+  Step V09 of the `samen` schema (ADR-055), against a scratch database: the list of stopped addresses, and the
+  column for tokens written to the prompt cache in a table of model calls that was made without it. An app with a scope that writes to people, or with
+  the AI domain, needs it; what it builds equals the committed snapshot; the way back drops what it made, and keeps a list with entries.
   """
   use ExUnit.Case, async: false
 
@@ -25,6 +26,12 @@ defmodule Samen.Schema.KernelV09Test do
       def up, do: Samen.Schema.up(__MODULE__, version: 9, otp_app: :samen_core, repo: Samen.SchemaScratch.Repo)
       def down, do: Samen.Schema.down(__MODULE__, version: 8, otp_app: :samen_core, repo: Samen.SchemaScratch.Repo)
     end
+  end
+
+  defmodule CallsWithTheColumn do
+    use Samen.Migration
+    def up, do: Samen.AI.ModelCall.Migration.up(__MODULE__)
+    def down, do: Samen.AI.ModelCall.Migration.down()
   end
 
   alias __MODULE__.{Step, StepAgain}
@@ -55,6 +62,9 @@ defmodule Samen.Schema.KernelV09Test do
     Application.put_env(:samen_core, :host_domains, [])
     assert Samen.Schema.current_version() == 1
     assert {:ok, %{have: 8, need: 1}} = Status.check(repo())
+
+    Application.put_env(:samen_core, :host_domains, [Samen.AI.Domain])
+    assert Samen.Schema.current_version() == @version
 
     Application.put_env(:samen_core, :host_domains, [SamenCore.Support.SuppressionFixture])
     assert Samen.Schema.current_version() == @version
@@ -107,6 +117,69 @@ defmodule Samen.Schema.KernelV09Test do
     to_step()
     assert groups()["stopped_addresses"] == "adopted"
     assert q("SELECT dlv_fingerprint FROM dlv_stopped_address") == [["F"]]
+  end
+
+  describe "the column for tokens written to the prompt cache" do
+    @calls 20_300_901_500_000
+
+    # the table as it was made before the column
+    defmodule Calls do
+      use Samen.Migration
+
+      def up do
+        Samen.AI.ModelCall.Migration.up(__MODULE__)
+        execute("ALTER TABLE ai_model_call DROP COLUMN sam_cache_write_input_tokens")
+        execute("DELETE FROM fld_field WHERE fld_column_name = 'sam_cache_write_input_tokens'")
+      end
+
+      def down, do: :ok
+    end
+
+    defp calls!, do: Scratch.migrate(repo(), [{@calls, Calls}])
+    defp column, do: q("SELECT data_type, is_nullable, column_default FROM information_schema.columns WHERE column_name = 'sam_cache_write_input_tokens'")
+    defp catalogued, do: q("SELECT fld_table_name, fld_logical_name, fld_type FROM fld_field WHERE fld_column_name = 'sam_cache_write_input_tokens'")
+
+    test "is added to a table made without it, stays empty in its rows, and goes on the way back" do
+      calls!()
+      before = Scratch.everything()
+
+      q("INSERT INTO ai_model_call (sam_id, sam_kind, sam_latency_ms, sam_outcome, sam_simulated, sam_inserted_at, sam_updated_at) VALUES (gen_random_uuid(), 'complete', 1, 'ok', false, now(), now())")
+
+      report = Status.dry_run(repo(), app_role: Scratch.role())
+      assert %{line: line, details: [detail]} = Enum.find(report.groups, &(&1.group == :cache_write_tokens))
+      assert line =~ "ai_model_call" and line =~ "nothing is lost"
+      assert detail =~ "sam_cache_write_input_tokens"
+      assert %{action: :create} = Enum.find(report.groups, &(&1.group == :stopped_addresses))
+      refute report.refuses?
+
+      to_step()
+      assert column() == [["bigint", "YES", nil]]
+      assert catalogued() == [["ai_model_call", "cache_write_input_tokens", "Integer"]]
+      assert q("SELECT sam_cache_write_input_tokens FROM ai_model_call") == [[nil]]
+      assert groups()["cache_write_tokens"] == "created"
+      assert Status.dry_run(repo(), app_role: Scratch.role()).groups == []
+
+      back()
+      assert {column(), catalogued()} == {[], []}
+      refute Map.has_key?(groups(), "cache_write_tokens")
+      q("DELETE FROM ai_model_call")
+      assert Scratch.everything() == before
+    end
+
+    test "is left alone where the table has it, and not looked for where there is no table" do
+      to_step()
+      refute Map.has_key?(groups(), "cache_write_tokens")
+      assert column() == []
+      back()
+
+      Scratch.migrate(repo(), [{@calls, CallsWithTheColumn}])
+      assert [["bigint", "YES", nil]] = column()
+      assert [%{group: :stopped_addresses}] = Status.dry_run(repo(), app_role: Scratch.role()).groups
+      to_step()
+      refute Map.has_key?(groups(), "cache_write_tokens")
+      back()
+      assert [["bigint", "YES", nil]] = column()
+    end
   end
 
   test "a table that is there already is taken over when it is the same, stays on the way back, and is refused when it differs" do
