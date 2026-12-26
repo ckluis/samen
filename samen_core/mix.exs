@@ -85,9 +85,9 @@ defmodule SamenCore.MixProject do
     [
       # Issue #73: dialyzer runs in the default ./ci.sh (dev/test only, never shipped).
       {:dialyxir, "== 1.4.8", only: [:dev, :test], runtime: false},
-      {:ash, "~> 3.42 and >= 3.42.1"},
-      {:ash_postgres, "~> 2.15 and >= 2.15.2"},
-      {:spark, "~> 2.7 and >= 2.7.6"},
+      {:ash, "~> 3.43"},
+      {:ash_postgres, "~> 2.16 and >= 2.16.1"},
+      {:spark, "~> 2.7 and >= 2.7.12"},
       {:ecto_sql, "~> 3.15"},
       {:postgrex, "~> 0.23.1"},
       {:jason, "~> 1.4"},
