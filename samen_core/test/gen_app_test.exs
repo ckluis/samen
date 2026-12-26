@@ -406,9 +406,10 @@ defmodule Samen.Gen.AppTest do
       assert p["payments_mix_dep"] =~ ~s({:samen_stripe, path: "../samen_web/../samen_stripe"},) and p["payments_dockerfile_src"] =~ "COPY samen_stripe"
     end
 
-    test "only the release the generator is of can be named, and none before 1.0" do
+    test "only the release the generator is of can be named, and none before 0.9" do
       assert Gen.check_tag(spec(tag: "v1.2.3"), "1.2.3") == :ok
       assert Gen.check_tag(spec(tag: "v1.0.0-rc.1"), "1.0.0-rc.1") == :ok
+      for version <- ["0.9.0-rc.1", "0.9.0", "0.9.1"], do: assert(Gen.check_tag(spec(tag: "v" <> version), version) == :ok)
       assert Gen.check_tag(spec(), "0.1.0") == :ok
 
       for tag <- ["1.2.3", "v1.2.4", "main", ""] do
@@ -416,8 +417,11 @@ defmodule Samen.Gen.AppTest do
         assert reason =~ "--tag must be v1.2.3"
       end
 
-      assert {:error, reason} = Gen.check_tag(spec(tag: "v0.1.0"), "0.1.0")
-      assert reason =~ "no release to depend on before 1.0"
+      for version <- ["0.1.0", "0.8.9", "0.9.0-beta.1"] do
+        assert {:error, reason} = Gen.check_tag(spec(tag: "v" <> version), version)
+        assert reason =~ "no release to depend on before v0.9.0-rc.1"
+      end
+
       assert {:error, reason} = Gen.check_tag(spec(repo: "https://example.test/samen.git"), "1.2.3")
       assert reason =~ "pass both"
       for repo <- [~s(x", path: "y), "a b", "-upload"], do: assert({:error, "--repo is the address" <> _} = Gen.check_tag(spec(tag: "v1.2.3", repo: repo), "1.2.3"))

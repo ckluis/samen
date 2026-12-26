@@ -1477,6 +1477,8 @@ STUB
   cat > "$G" <<'GUIDE'
 # Upgrading from v1
 
+<!-- upgrade: 1.0.0 to 2.0.0 -->
+
 ## Steps a person does on the running deployment
 
 - **A2** Copy the keys — Copy the key directory before you start the new release.
@@ -1486,11 +1488,15 @@ STUB
 
 ### A1. Plain step
 
+<!-- applies: every -->
+
 Change the code.
 
 ### A2. Copy the keys
 
 **Operator step.** Copy the key directory before you start the new release.
+
+<!-- applies: every -->
 
 The directory holds master.key.
 
@@ -1498,11 +1504,15 @@ The directory holds master.key.
 
 **Operator part.** The person sets the secret on the deployment.
 
+<!-- applies: `SECRET_KEY_BASE` in config -->
+
 The app reads SECRET_KEY_BASE.
 
 ### A4. A step that names a term and is not an operator step
 
 **Not an operator step.** The production value is set in A3.
+
+<!-- applies: every -->
 
 The setting SAMEN_KMS_KEY_DIR is read in A2.
 GUIDE
@@ -1544,8 +1554,12 @@ open(sys.argv[4], "w").write(s.replace(sys.argv[2], sys.argv[3]))' "$P" "$1" "$2
   gmut 'Change the code.' 'Change the code and say Before You Deploy.' u8b; eq "$?" 1 "DOCS upgrade: the term match ignores case"
   gmut '**Not an operator step.** The production value is set in A3.' '**Not an operator step.**' u9; eq "$?" 1 "DOCS upgrade: an opt-out with no reason fails"
   gmut $'**Operator part.** The person sets the secret on the deployment.\n' $'Some text first.\n\n**Operator part.** The person sets the secret on the deployment.\n' u10; eq "$?" 1 "DOCS upgrade: a marker that is not the first line under its heading fails"
+  gmut $'<!-- applies: `SECRET_KEY_BASE` in config -->\n' '' u13; eq "$?" 1 "DOCS upgrade: a step that does not say for which app it is fails"
+  has "$T/u13" 'A3 does not say once for which app it is' "DOCS upgrade: ... naming the step"
+  gmut '<!-- upgrade: 1.0.0 to 2.0.0 -->' '' u14; eq "$?" 1 "DOCS upgrade: a guide that does not say between which releases it lies fails"
+  has "$T/u14" 'does not say once between which releases it lies' "DOCS upgrade: ... saying so"
   # no marked step at all: a check that finds nothing to check cannot go red
-  printf '# Guide\n\n## Steps a person does on the running deployment\n\n## A. Start\n\n### A1. Plain\n\nChange the code.\n' > "$U/docs/upgrade/from-v1.md"; $UC > "$T/u12" 2>&1; eq "$?" 1 "DOCS upgrade: a guide with no marked step is vacuous and fails"
+  printf '# Guide\n\n<!-- upgrade: 1.0.0 to 2.0.0 -->\n\n## Steps a person does on the running deployment\n\n## A. Start\n\n### A1. Plain\n\n<!-- applies: every -->\n\nChange the code.\n' > "$U/docs/upgrade/from-v1.md"; $UC > "$T/u12" 2>&1; eq "$?" 1 "DOCS upgrade: a guide with no marked step is vacuous and fails"
   has "$T/u12" 'no step is marked as an operator step' "DOCS upgrade: ... saying why"
   cp "$G" "$U/docs/upgrade/from-v1.md"
   # the prompt

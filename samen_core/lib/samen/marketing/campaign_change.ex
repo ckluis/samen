@@ -1,12 +1,11 @@
 defmodule Samen.Marketing.CampaignChange do
-  @moduledoc """
-  The four moves a person makes with a campaign (`Samen.Marketing.Campaigns`): `move:` is `:start_sending`, `:pause`, `:continue`
-  or `:cancel`.
-
-  The row is locked and its stored state decides, so two people who press at the same time make one move. A start and a
-  continue raise `run` and enqueue the job in the same transaction; the job of an earlier run stops when it finds the number
-  changed. Each move is an audit event with the id of the person.
-  """
+  @moduledoc false
+  # The four moves a person makes with a campaign (`Samen.Marketing.Campaigns`): `move:` is `:start_sending`, `:pause`, `:continue`
+  # or `:cancel`.
+  #
+  # The row is locked and its stored state decides, so two people who press at the same time make one move. A start and a
+  # continue raise `run` and enqueue the job in the same transaction; the job of an earlier run stops when it finds the number
+  # changed. Each move is an audit event with the id of the person.
   use Ash.Resource.Change
 
   require Ash.Query

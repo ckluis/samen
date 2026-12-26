@@ -1,9 +1,8 @@
 defmodule Samen.Sequences.Mount do
-  @moduledoc """
-  The host's Outreach scope as a name a job or a link can carry, as `Samen.Marketing.Mount` is for Marketing: the module that says
-  `use Samen.Scopes.Outreach` gives its resources, its repo and the resource of the contacts it writes to (`contact:`, `nil` when the host
-  has not named one). A name that is no such domain is an error, so an argument never makes a job read through another module.
-  """
+  @moduledoc false
+  # The host's Outreach scope as a name a job or a link can carry, as `Samen.Marketing.Mount` is for Marketing: the module that says
+  # `use Samen.Scopes.Outreach` gives its resources, its repo and the resource of the contacts it writes to (`contact:`, `nil` when the host
+  # has not named one). A name that is no such domain is an error, so an argument never makes a job read through another module.
 
   alias Samen.Suite.Names
 

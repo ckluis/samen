@@ -1,13 +1,12 @@
 defmodule Samen.Schema.AccountLink do
-  @moduledoc """
-  The column of Billing's customer that says which organisation an operator's customer stands for (`account_org_id`, ADR-058). Step 4 of
-  the framework schema gives it to the customer table of the suite (`Samen.Schema.V04`); `Samen.Billing.Platform` reads and writes it.
-
-  A customer of an app's own mount carries that organisation in a custom field, `Samen.Billing.Platform.tenant_field/0`. `up/2` moves it:
-  the rows of the operator organisation get the column, the custom value goes, and so does the definition of the custom field. A value
-  that is no organisation id stays in the custom field, with its definition. `down/2` puts the values and the definitions back and drops
-  the column.
-  """
+  @moduledoc false
+  # The column of Billing's customer that says which organisation an operator's customer stands for (`account_org_id`, ADR-058). Step 4 of
+  # the framework schema gives it to the customer table of the suite (`Samen.Schema.V04`); `Samen.Billing.Platform` reads and writes it.
+  #
+  # A customer of an app's own mount carries that organisation in a custom field, `Samen.Billing.Platform.tenant_field/0`. `up/2` moves it:
+  # the rows of the operator organisation get the column, the custom value goes, and so does the definition of the custom field. A value
+  # that is no organisation id stays in the custom field, with its definition. `down/2` puts the values and the definitions back and drops
+  # the column.
 
   alias Samen.Billing.Platform
   alias Samen.Schema.{Ctx, Introspect, SuiteMerge}

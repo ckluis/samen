@@ -1,0 +1,19 @@
+# SABOTAGE: An app older than 0.9.0 goes to 1.0.0 at once
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_test.exs
+# MUST_FAIL: an app older than 0.9.0 takes 0.9.0 before 1.0.0
+diff --git a/samen_core/lib/samen/upgrade.ex b/samen_core/lib/samen/upgrade.ex
+index 980c16ee0..2a109cf9e 100644
+--- a/samen_core/lib/samen/upgrade.ex
++++ b/samen_core/lib/samen/upgrade.ex
+@@ -10,7 +10,7 @@ defmodule Samen.Upgrade do
+ 
+   # The releases an app must not jump over. 0.9.0 has the old engines beside the new ones and the commands that convert what is stored;
+   # 1.0.0 has neither.
+-  @stops [Version.parse!("0.9.0")]
++  @stops []
+ 
+   # {component, the name a migration for it gets}
+   @components [{Samen.Schema, "samen_schema"}, {Samen.Kms.StoreSchema, "samen_kms_store"}]

@@ -104,6 +104,8 @@ defmodule Samen.Gen.App do
     repo: nil
   ]
 
+  # `v0.1.0` has a tag too, but an app on it needs rows in the framework's own registry
+  @first_tagged "0.9.0-rc.1"
   @repo "https://github.com/ckluis/samen.git"
   @version Mix.Project.config()[:version]
 
@@ -398,8 +400,8 @@ defmodule Samen.Gen.App do
   end
 
   @doc """
-  Whether the app can take Samen by `--tag`: only the release this generator is of, because the templates are written for it. There is
-  none before 1.0.
+  Whether the app can take Samen by `--tag`: only the release this generator is of, because the templates are written for it. The first
+  one is v0.9.0-rc.1.
   """
   @spec check_tag(%__MODULE__{}, String.t()) :: :ok | {:error, String.t()}
   def check_tag(s, version \\ @version)
@@ -410,7 +412,7 @@ defmodule Samen.Gen.App do
 
   def check_tag(%__MODULE__{tag: tag, repo: repo}, version) do
     cond do
-      Version.parse!(version).major == 0 -> {:error, "--tag: Samen has no release to depend on before 1.0 (this is #{version}). Leave it out: the app names Samen by path"}
+      Version.compare(version, @first_tagged) == :lt -> {:error, "--tag: Samen has no release to depend on before v#{@first_tagged} (this is #{version}). Leave it out: the app names Samen by path"}
       tag != "v" <> version -> {:error, "--tag must be v#{version}, the release this generator is of (got #{inspect(tag)}). Check out the release you want and run its generator"}
       repo =~ ~r/["\\\s]|\A-/ -> {:error, "--repo is the address of a git repository, got #{inspect(repo)}"}
       true -> :ok

@@ -15,6 +15,12 @@ has a code or config part for you and an operator part for a person. Do the code
 operator step or operator part: list it for me with the guide's instructions, in the order it must happen relative to deploying (A9
 puts the key directory copy before the deploy; B19, B20 and B22 are commands the person runs from the app's checkout once the key store is in place, B20 making the first operator and B22 adding a person to an organisation on a deployment that sends no mail; on a packaged release of a `--deploy` app B23 gives the same commands as `bin/<app> eval` calls, after the key directory is created, and B21's key store commands are `bin/<app> eval` calls there too; B23 step 1 applies only to an app whose `config/runtime.exs` still selects `Samen.Kms.AwsKmsDynamo`: an app that selects another adapter keeps it; B24 binds the database to its key store: the migration is run with the others; on a deployment that already holds vaulted data the person runs, once, in this order, `mix <app>.kms.report`, then (only if keys are lost for good) the `kms.accept_lost_keys --count <n> --set <digest>` line the report prints (a store that holds no key of this database refuses it unless the person adds `--store-holds-no-key` for a total loss), then `mix <app>.kms.bind` and the line it prints; never run any of them to make a refusal pass, and never point `SAMEN_KMS_KEY_DIR` at another directory to clear a mismatch).
 
+Which steps. Run `mix samen.upgrade --from v0.1.0 --app <path to the app>` in `samen_core` of the new tree: it lists the steps for this app, those
+that are my choice, those of which a person does a part, and those that are not for this app with the reason. It reads files only. Do the steps
+it lists; for one it says is not for this app, read "When this applies" in the guide before you leave it out. Once the app compiles on the
+new tree, run `mix samen.upgrade --from v0.1.0` in the app: it names the migration of the framework's tables that is missing. You may write that one
+with `--apply`; running it on production is mine. Leave the line `<!-- applies: … -->` of the guide's steps as it is.
+
 Order of work. Follow the guide's groups in order: A before you start, B config and what stops the app compiling, C generators and
 migrations, D code, E tests, F data checks, G verify. Before step A1, run the app's tests and its gate and record the result. Do
 one step at a time. After each group, compile and run the app's tests, and fix what you broke before going on. Use the `rg`

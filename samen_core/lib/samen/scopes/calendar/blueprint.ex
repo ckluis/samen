@@ -1,49 +1,48 @@
 defmodule Samen.Scopes.Calendar.Blueprint do
-  @moduledoc """
-  Resource-definition macro for the **Calendar** scope (F2; spec §F2/§F8).
-
-  One resource: **`Event`** — an Event/Meeting (`kind` distinguishes the two,
-  mirroring `Samen.Scopes.Work.Task.kind`'s `:meeting` value — a Calendar
-  `Event` with `kind: :meeting` IS the "Meeting" the spec names, not a second
-  resource) with start/end, a 🔒 vaulted attendee list, a location string, and
-  an optional recurrence rule (`Samen.Scopes.Calendar.Recurrence`).
-
-  ## PII map (INV-1)
-
-  | Attribute | Classification | Vault? |
-  |---|---|---|
-  | `attendees` | PII (composite `Samen.Type.Emails`) | **yes** — `vault :pii_attendees` |
-  | `kind`, `title`, `description`, `location`, `timezone` | freeform/bounded, non-PII | no |
-  | `starts_at`, `ends_at`, `recurrence`, `custom`, `owner_id`, ids/timestamps | non-PII | no |
-
-  `location`/`description` are freeform authored content (Work `Task.title`/
-  `.body` parity) — default-deny-CDC-excluded, not vaulted; a vertical whose
-  location genuinely identifies a natural person's home address should route
-  through `Samen.Type.Address` + `vault :pii_address` at ITS OWN mount (H4),
-  same posture as the H3 URL "personal-profile" caveat — out of this
-  substrate scope, which ships a plain string location (spec F2 names
-  "location" as a bare field, not the H4 composite).
-
-  ## Recurrence (F2 "recurrence rule")
-
-  `recurrence` is a plain `:map` (`Samen.Scopes.Calendar.Recurrence.rule()`
-  shape once cast) — not persisted as a computed occurrence list. Expansion
-  (`Recurrence.expand/4,5`) is a PURE, BOUNDED, deterministic function of
-  `(starts_at, recurrence, window)` — see that module's moduledoc for the
-  DST-safety design (deliberately NOT the digest fixed-offset shape).
-
-  ## Soft-delete (ADR-040 §5.9)
-
-  `archivable: true` — a Calendar `Event` is a user-managed noun (class-(L)/
-  (M)/(A) exclusions don't apply). No cascade children (single-resource scope).
-
-  ## Storage-name discipline
-
-  Every column is `<abbrev>_<name>`; the vaulted composite `attendees`
-  materializes with NO `pii_` prefix (composite convention, ADR-036 D4/H4 —
-  same as `full_name`/`emails` elsewhere), so its physical column is
-  `<abbrev>_attendees`.
-  """
+  @moduledoc false
+  # Resource-definition macro for the **Calendar** scope (F2; spec §F2/§F8).
+  #
+  # One resource: **`Event`** — an Event/Meeting (`kind` distinguishes the two,
+  # mirroring `Samen.Scopes.Work.Task.kind`'s `:meeting` value — a Calendar
+  # `Event` with `kind: :meeting` IS the "Meeting" the spec names, not a second
+  # resource) with start/end, a 🔒 vaulted attendee list, a location string, and
+  # an optional recurrence rule (`Samen.Scopes.Calendar.Recurrence`).
+  #
+  # ## PII map (INV-1)
+  #
+  # | Attribute | Classification | Vault? |
+  # |---|---|---|
+  # | `attendees` | PII (composite `Samen.Type.Emails`) | **yes** — `vault :pii_attendees` |
+  # | `kind`, `title`, `description`, `location`, `timezone` | freeform/bounded, non-PII | no |
+  # | `starts_at`, `ends_at`, `recurrence`, `custom`, `owner_id`, ids/timestamps | non-PII | no |
+  #
+  # `location`/`description` are freeform authored content (Work `Task.title`/
+  # `.body` parity) — default-deny-CDC-excluded, not vaulted; a vertical whose
+  # location genuinely identifies a natural person's home address should route
+  # through `Samen.Type.Address` + `vault :pii_address` at ITS OWN mount (H4),
+  # same posture as the H3 URL "personal-profile" caveat — out of this
+  # substrate scope, which ships a plain string location (spec F2 names
+  # "location" as a bare field, not the H4 composite).
+  #
+  # ## Recurrence (F2 "recurrence rule")
+  #
+  # `recurrence` is a plain `:map` (`Samen.Scopes.Calendar.Recurrence.rule()`
+  # shape once cast) — not persisted as a computed occurrence list. Expansion
+  # (`Recurrence.expand/4,5`) is a PURE, BOUNDED, deterministic function of
+  # `(starts_at, recurrence, window)` — see that module's moduledoc for the
+  # DST-safety design (deliberately NOT the digest fixed-offset shape).
+  #
+  # ## Soft-delete (ADR-040 §5.9)
+  #
+  # `archivable: true` — a Calendar `Event` is a user-managed noun (class-(L)/
+  # (M)/(A) exclusions don't apply). No cascade children (single-resource scope).
+  #
+  # ## Storage-name discipline
+  #
+  # Every column is `<abbrev>_<name>`; the vaulted composite `attendees`
+  # materializes with NO `pii_` prefix (composite convention, ADR-036 D4/H4 —
+  # same as `full_name`/`emails` elsewhere), so its physical column is
+  # `<abbrev>_attendees`.
 
   defmacro define_event(module, otp_app, domain, repo, abbrev) do
     quote do
