@@ -81,4 +81,17 @@ defmodule Samen.Web.IndexesForMuchDataTest do
     assert %{^org => %DateTime{}} = Samen.Web.Operator.AccountStats.last_events!([org])
     assert Enum.any?(Crowd.indexes(fn -> Samen.Web.Operator.AccountStats.last_events!([org]) end), &(&1 =~ ~r/product_event_org_occurred_at_idx$/))
   end
+
+  test "the newest webhook envelopes of each state are found by the state and the time" do
+    repo = Samen.WebTest.Repo
+
+    repo.query!("""
+    INSERT INTO whk_event (whk_id, whk_provider, whk_event_id, whk_kind, whk_domain, whk_occurred_at, whk_status, whk_inserted_at)
+    SELECT gen_random_uuid(), 'crowd', 'evt_' || g, 'paid', 'billing', now(), CASE WHEN g = 1 THEN 'dead' ELSE 'processed' END, now() - g * interval '1 minute' FROM generate_series(1, 3000) g
+    """)
+
+    list = fn -> Samen.Webhook.Event.list_for_operator(repo, limit: 10) end
+    assert Enum.map(list.(), & &1.event_id) == for(g <- 1..10, do: "evt_#{g}")
+    assert Crowd.indexes(list) == ["whk_event_status_inserted_at_index"]
+  end
 end
