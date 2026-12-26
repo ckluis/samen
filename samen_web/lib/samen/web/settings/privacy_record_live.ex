@@ -1,14 +1,13 @@
 defmodule Samen.Web.Settings.PrivacyRecordLive do
-  @moduledoc """
-  One record: `<settings>/privacy/:id`, mounted by `samen_settings_routes`.
-
-  It shows who the record is about, what an export of it holds, withholds and leaves out, and what an erasure removes and
-  keeps. The two forms are plain POSTs (`Samen.Web.Settings.PrivacyController`), the same with and without JavaScript: the
-  export answers with the file, the erasure needs the words of `Samen.Web.Settings.Privacy.words/1` typed. Looking at the
-  page decrypts the name and the address only, and is not an export.
-
-  On the operator plane the name and the address are masked and there are no forms.
-  """
+  @moduledoc false
+  # One record: `<settings>/privacy/:id`, mounted by `samen_settings_routes`.
+  #
+  # It shows who the record is about, what an export of it holds, withholds and leaves out, and what an erasure removes and
+  # keeps. The two forms are plain POSTs (`Samen.Web.Settings.PrivacyController`), the same with and without JavaScript: the
+  # export answers with the file, the erasure needs the words of `Samen.Web.Settings.Privacy.words/1` typed. Looking at the
+  # page decrypts the name and the address only, and is not an export.
+  #
+  # On the operator plane the name and the address are masked and there are no forms.
   use Phoenix.LiveView, log: false
 
   import Samen.UI

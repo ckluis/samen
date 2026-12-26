@@ -1,17 +1,16 @@
 defmodule Samen.Kms.StoreSchema.V02 do
-  @moduledoc """
-  Step 2 of the `samen_kms_store` component (ADR-057 §7): what a rotation of the master key records. FROZEN once released.
-
-    * `kms_key_version.kms_superseded_at`: when the last key left this version for a newer one. A backup taken earlier may hold
-      a key wrapped under it;
-    * `kms_key_copy`: one row per version and keeper (1 or 2, the two people who each keep a copy of the master key), with the time
-      the keeper showed the copy and the time the keeper said it was destroyed. No name of a person is in it.
-
-  What the database itself refuses, whoever writes:
-
-    * a wrapped key under a retired version;
-    * a change of a version's name, check value or creation time, any change to a retired version, and the `DELETE` of a version.
-  """
+  @moduledoc false
+  # Step 2 of the `samen_kms_store` component (ADR-057 §7): what a rotation of the master key records. FROZEN once released.
+  #
+  #   * `kms_key_version.kms_superseded_at`: when the last key left this version for a newer one. A backup taken earlier may hold
+  #     a key wrapped under it;
+  #   * `kms_key_copy`: one row per version and keeper (1 or 2, the two people who each keep a copy of the master key), with the time
+  #     the keeper showed the copy and the time the keeper said it was destroyed. No name of a person is in it.
+  #
+  # What the database itself refuses, whoever writes:
+  #
+  #   * a wrapped key under a retired version;
+  #   * a change of a version's name, check value or creation time, any change to a retired version, and the `DELETE` of a version.
   @behaviour Samen.Schema.Step
 
   alias Samen.Schema.{Adopt, Ctx, Rollback, Version}

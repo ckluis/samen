@@ -88,14 +88,13 @@ vault-routing red path) → the per-app anti-tautology probe.
 ```text
 harbor/
   mix.exs                        # deps: samen_core + samen_web/phoenix/bandit + ash_json_api
-  config/{config,dev,test}.exs   # endpoint, pubsub, :ash_domains, db_statement: :disabled
+  config/{config,dev,test}.exs   # endpoint, pubsub, db_statement: :disabled, and the list of domains: people, sign-in,
+                                 #   billing, support, notifications, files and flags are the framework's
   lib/harbor/
     application.ex               # Repo + Oban + PubSub + endpoint supervision
-    repo.ex  billing.ex          # Billing scope mounted AS-IS (9 resources, zero code)
+    repo.ex
     vertical.ex                  # YOUR resource: pii do … end vault field + json_api allowlist
     aggregate.ex                 # token-blind cross-tenant projection
-    operator.ex                  # the ADR-010 operator plane: your customers' subscriptions and tickets
-                                 #   (people, sign-in, notifications, files and flags are the framework's)
     seeds.ex                     # vault-aware dev seeds via Samen.Factory
   lib/harbor_web/                # 5 thin files: endpoint, router (framework macro
                                  #   mounts ONLY — zero authored LiveViews), layouts,

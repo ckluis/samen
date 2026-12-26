@@ -1,27 +1,26 @@
 defmodule Samen.Automation.Actions.MutateRecord do
-  @moduledoc """
-  ADR-039 §5.2 #3 — `mutate_record`: the MERGED create/update action (spec §E2's
-  "create/update a record" is one item; `mode` picks the branch — this is the
-  merge ADR-039 makes to keep the action library at exactly 8 kinds). Both
-  branches execute as the run OWNER (`ctx.actor`) through a GOVERNED Ash action
-  — no system-actor bypass (ADR-039 §4.5; T40 c3): a policy that refuses the
-  owner's write surfaces as `{:error, :unauthorized}`.
-
-  ## `mode: "create"`
-
-  Targets `config["resource_key"]` (may name a DIFFERENT resource than the
-  trigger's own — e.g. a ticket-created rule that creates a follow-up task).
-  `attrs` are literal values or `{{subject.<attr>}}` interpolations
-  (eligible-only by construction, `Samen.Automation.Actions.Support.interpolate/2`).
-  `undo/3` destroys the created record — a MEANINGFUL reversal (ADR-037 §5.7).
-
-  ## `mode: "update"`
-
-  Targets the SUBJECT (`ctx.resource_key`/`ctx.record_id`). `undo/3` is a
-  DOCUMENTED no-op: reversing an update requires snapshotting the PRIOR
-  attribute values, which may be PII — INV-1 outranks undo fidelity (ADR-039
-  §5.2 #3 / §13 "rejected alternatives: snapshot-based undo for update actions").
-  """
+  @moduledoc false
+  # ADR-039 §5.2 #3 — `mutate_record`: the MERGED create/update action (spec §E2's
+  # "create/update a record" is one item; `mode` picks the branch — this is the
+  # merge ADR-039 makes to keep the action library at exactly 8 kinds). Both
+  # branches execute as the run OWNER (`ctx.actor`) through a GOVERNED Ash action
+  # — no system-actor bypass (ADR-039 §4.5; T40 c3): a policy that refuses the
+  # owner's write surfaces as `{:error, :unauthorized}`.
+  #
+  # ## `mode: "create"`
+  #
+  # Targets `config["resource_key"]` (may name a DIFFERENT resource than the
+  # trigger's own — e.g. a ticket-created rule that creates a follow-up task).
+  # `attrs` are literal values or `{{subject.<attr>}}` interpolations
+  # (eligible-only by construction, `Samen.Automation.Actions.Support.interpolate/2`).
+  # `undo/3` destroys the created record — a MEANINGFUL reversal (ADR-037 §5.7).
+  #
+  # ## `mode: "update"`
+  #
+  # Targets the SUBJECT (`ctx.resource_key`/`ctx.record_id`). `undo/3` is a
+  # DOCUMENTED no-op: reversing an update requires snapshotting the PRIOR
+  # attribute values, which may be PII — INV-1 outranks undo fidelity (ADR-039
+  # §5.2 #3 / §13 "rejected alternatives: snapshot-based undo for update actions").
 
   @behaviour Samen.Automation.Action
 
@@ -136,15 +135,14 @@ defmodule Samen.Automation.Actions.MutateRecord do
 end
 
 defmodule Samen.Automation.Actions.AssignOwner do
-  @moduledoc """
-  ADR-039 §5.2 #4 — `assign_owner`: a governed update setting a bounded id
-  attribute (default `owner_id`) on the SUBJECT record. `user_id` is either a
-  literal id or the sentinel `"workflow_owner"` (resolves to the run's own
-  owner-actor id — the same "owner" selector convention `notify`/`send_email`
-  use). Like `mutate_record`'s update mode, `undo/3` is a documented no-op
-  (INV-1 over undo fidelity — reversing needs the prior value, which the engine
-  never captures).
-  """
+  @moduledoc false
+  # ADR-039 §5.2 #4 — `assign_owner`: a governed update setting a bounded id
+  # attribute (default `owner_id`) on the SUBJECT record. `user_id` is either a
+  # literal id or the sentinel `"workflow_owner"` (resolves to the run's own
+  # owner-actor id — the same "owner" selector convention `notify`/`send_email`
+  # use). Like `mutate_record`'s update mode, `undo/3` is a documented no-op
+  # (INV-1 over undo fidelity — reversing needs the prior value, which the engine
+  # never captures).
 
   @behaviour Samen.Automation.Action
 
@@ -389,7 +387,7 @@ defmodule Samen.Automation.Actions.AddTag do
 
   defp find_tagging_row(tagging_resource, tag_id, subject_key, subject_id, %Context{actor: actor}) do
     tagging_resource
-    |> Ash.Query.filter(tag_id == ^tag_id and subject_key == ^subject_key and subject_id == ^subject_id)
+    |> Ash.Query.filter(tag_id == ^tag_id and subject_key in ^Samen.ObjectKey.same(subject_key) and subject_id == ^subject_id)
     |> Ash.read(actor: actor)
     |> first_row()
   end

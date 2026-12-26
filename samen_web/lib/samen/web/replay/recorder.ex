@@ -1,45 +1,44 @@
 defmodule Samen.Web.Replay.Recorder do
-  @moduledoc """
-  The `Samen.Replay` recorder (ADR-052 §2.2, P2): lifecycle hooks on a CONNECTED tenant
-  LiveView that write sanitized frames into the capture buffer.
-
-  ## Adoption: 0 authored lines
-
-  Every framework tenant `live_session` — and every host tenant session that reuses the gate
-  (`driftwood`'s `:driftwood_broker`, `pawchart`'s `:pawchart_clinic`) — already carries
-  `on_mount {Samen.Web.TenantAuthz, :require_tenant}`. `TenantAuthz` calls `attach/2` on its
-  two TENANT legs (armed and disarmed) and never on its operator leg, so the operator plane
-  cannot record. `on_mount(:record, …)` is the same hook for a host that wants it explicitly.
-
-  ## What it captures
-
-    * **mount** (once capture is decided ON): the sanitized assigns, the view module and its
-      MD5, the `live_action`;
-    * **handle_params**: the matched ROUTE TEMPLATE (`/crm/contacts/:id`, a developer literal —
-      never the concrete path) and the params as SHAPE (`keep_url_params` keeps bounded values);
-    * **after_render**: only the assigns in `__changed__`, sanitized;
-    * **handle_info**: the message tag, only when it is a label-shaped atom;
-    * **events**: recorded by `Samen.Replay.Capture` from LiveView's own `:start` telemetry.
-
-  ## Off unless opted in, decided once
-
-  The org is not known at `on_mount` on a disarmed host (it arrives as `:org_id` during
-  `handle_params`), so the hooks start `:pending` and decide at the first callback that sees a
-  UUID `:org_id` (or `:samen_tenant_org_id`): `Samen.Replay.decide/1` — the org's
-  `samen.replay` flag AND the sample. `:off` (or no org after #{3} callbacks) DETACHES every
-  hook, so an unrecorded LiveView pays nothing afterwards.
-
-  The decision is per ORG: when a recorded LiveView switches org (`?org=` on a disarmed host,
-  the org switcher on an armed one), recording STOPS at once — nothing of the new org reaches
-  the old org's session, whatever the new org's flag says (ADR-052 §2.2.1 gate fix). The frames
-  already captured for the opted-in org still persist.
-
-  ## Never crashes, never blocks
-
-  Every hook body runs inside `rescue`/`catch`: a failure turns capture `:off` for that
-  LiveView and returns the socket untouched. Frames are written to ETS from this process;
-  persistence happens in the monitor's task after the LiveView exits.
-  """
+  @moduledoc false
+  # The `Samen.Replay` recorder (ADR-052 §2.2, P2): lifecycle hooks on a CONNECTED tenant
+  # LiveView that write sanitized frames into the capture buffer.
+  #
+  # ## Adoption: 0 authored lines
+  #
+  # Every framework tenant `live_session` — and every host tenant session that reuses the gate
+  # (`driftwood`'s `:driftwood_broker`, `pawchart`'s `:pawchart_clinic`) — already carries
+  # `on_mount {Samen.Web.TenantAuthz, :require_tenant}`. `TenantAuthz` calls `attach/2` on its
+  # two TENANT legs (armed and disarmed) and never on its operator leg, so the operator plane
+  # cannot record. `on_mount(:record, …)` is the same hook for a host that wants it explicitly.
+  #
+  # ## What it captures
+  #
+  #   * **mount** (once capture is decided ON): the sanitized assigns, the view module and its
+  #     MD5, the `live_action`;
+  #   * **handle_params**: the matched ROUTE TEMPLATE (`/crm/contacts/:id`, a developer literal —
+  #     never the concrete path) and the params as SHAPE (`keep_url_params` keeps bounded values);
+  #   * **after_render**: only the assigns in `__changed__`, sanitized;
+  #   * **handle_info**: the message tag, only when it is a label-shaped atom;
+  #   * **events**: recorded by `Samen.Replay.Capture` from LiveView's own `:start` telemetry.
+  #
+  # ## Off unless opted in, decided once
+  #
+  # The org is not known at `on_mount` on a disarmed host (it arrives as `:org_id` during
+  # `handle_params`), so the hooks start `:pending` and decide at the first callback that sees a
+  # UUID `:org_id` (or `:samen_tenant_org_id`): `Samen.Replay.decide/1` — the org's
+  # `samen.replay` flag AND the sample. `:off` (or no org after #{3} callbacks) DETACHES every
+  # hook, so an unrecorded LiveView pays nothing afterwards.
+  #
+  # The decision is per ORG: when a recorded LiveView switches org (`?org=` on a disarmed host,
+  # the org switcher on an armed one), recording STOPS at once — nothing of the new org reaches
+  # the old org's session, whatever the new org's flag says (ADR-052 §2.2.1 gate fix). The frames
+  # already captured for the opted-in org still persist.
+  #
+  # ## Never crashes, never blocks
+  #
+  # Every hook body runs inside `rescue`/`catch`: a failure turns capture `:off` for that
+  # LiveView and returns the socket untouched. Frames are written to ETS from this process;
+  # persistence happens in the monitor's task after the LiveView exits.
 
   import Phoenix.LiveView, only: [connected?: 1, attach_hook: 4, detach_hook: 3, put_private: 3]
 

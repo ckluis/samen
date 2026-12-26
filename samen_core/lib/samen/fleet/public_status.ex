@@ -66,10 +66,9 @@ defmodule Samen.Fleet.PublicStatus do
   alias Samen.Fleet.Registry
 
   defmodule Entry do
-    @moduledoc """
-    One published component: a bounded slug and a bounded public status. A closed
-    two-field struct — see the parent module on why it is closed.
-    """
+    @moduledoc false
+    # One published component: a bounded slug and a bounded public status. A closed
+    # two-field struct — see the parent module on why it is closed.
     @enforce_keys [:slug, :status]
     defstruct [:slug, :status]
 

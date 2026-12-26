@@ -1,18 +1,17 @@
 defmodule Samen.Schema.Diff do
-  @moduledoc """
-  Compares two `Samen.Schema.Introspect` snapshots (`%{table => shape}`) and lists every difference (ADR-055).
-  `compare(expected, actual)` returns `[]` when they match. Each difference is
-  `%{table:, kind:, name:, expected:, actual:}` where `kind` is one of `:table`, `:column`, `:index`, `:constraint`,
-  `:trigger`, `:persistence`, `:rls`, `:grants`, `:rule` (a rewrite rule on a kernel table, found by adoption),
-  `:invalid_index`, `:duplicates` and `:too_large` (why an index cannot be used or built, found by `Samen.Schema.SuiteMove`), and a missing side is `:absent`. Tables are compared only when they are keys of `expected`:
-  a table the snapshot does not know is not this module's business.
-
-  `Samen.Schema.SuiteMerge` adds what keeps two table sets from becoming one: `:operator_org`, `:foreign_rows`, `:operator_rows`,
-  `:shared_values`, `:column_type`, `:reader` and `:copy`.
-
-  A nullable column of the operator (`<abbrev>_x_…`, `pii_<abbrev>_x_…`: `Samen.OperatorFields`) that the snapshot does not list is
-  not a difference: an insert that does not know it works.
-  """
+  @moduledoc false
+  # Compares two `Samen.Schema.Introspect` snapshots (`%{table => shape}`) and lists every difference (ADR-055).
+  # `compare(expected, actual)` returns `[]` when they match. Each difference is
+  # `%{table:, kind:, name:, expected:, actual:}` where `kind` is one of `:table`, `:column`, `:index`, `:constraint`,
+  # `:trigger`, `:persistence`, `:rls`, `:grants`, `:rule` (a rewrite rule on a kernel table, found by adoption),
+  # `:invalid_index`, `:duplicates` and `:too_large` (why an index cannot be used or built, found by `Samen.Schema.SuiteMove`), and a missing side is `:absent`. Tables are compared only when they are keys of `expected`:
+  # a table the snapshot does not know is not this module's business.
+  #
+  # `Samen.Schema.SuiteMerge` adds what keeps two table sets from becoming one: `:operator_org`, `:foreign_rows`, `:operator_rows`,
+  # `:shared_values`, `:column_type`, `:reader` and `:copy`.
+  #
+  # A nullable column of the operator (`<abbrev>_x_…`, `pii_<abbrev>_x_…`: `Samen.OperatorFields`) that the snapshot does not list is
+  # not a difference: an insert that does not know it works.
 
   @type difference :: %{table: String.t(), kind: atom(), name: String.t() | nil, expected: term(), actual: term()}
 

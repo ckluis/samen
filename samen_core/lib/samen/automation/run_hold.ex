@@ -1,15 +1,14 @@
 defmodule Samen.Automation.RunHold do
-  @moduledoc """
-  The body of `Automation.Run`'s `:hold`, `:release`, `:postpone` and `:event_seen` actions (ADR-061 §6): a run between two
-  steps stops where it is, goes on from there, waits for a later time, or has seen the event it waits for. No step is passed,
-  so none of them is a move.
-
-  Each applies only while the stored run is in the state and at the move the caller saw, and no job has begun its step. A
-  release also needs the hold the caller saw. A run whose time came while it was held falls due at its release.
-
-  A run that has seen its event is due and waits for no record any more. That is stored, so an event that comes while the
-  workflow is stopped still ends the wait when it is started again.
-  """
+  @moduledoc false
+  # The body of `Automation.Run`'s `:hold`, `:release`, `:postpone` and `:event_seen` actions (ADR-061 §6): a run between two
+  # steps stops where it is, goes on from there, waits for a later time, or has seen the event it waits for. No step is passed,
+  # so none of them is a move.
+  #
+  # Each applies only while the stored run is in the state and at the move the caller saw, and no job has begun its step. A
+  # release also needs the hold the caller saw. A run whose time came while it was held falls due at its release.
+  #
+  # A run that has seen its event is due and waits for no record any more. That is stored, so an event that comes while the
+  # workflow is stopped still ends the wait when it is started again.
   use Ash.Resource.Change
 
   require Ash.Expr

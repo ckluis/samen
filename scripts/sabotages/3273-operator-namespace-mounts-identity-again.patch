@@ -1,18 +1,18 @@
-# SABOTAGE: The operator namespace of a new app mounts Identity itself
+# SABOTAGE: A new app mounts Identity itself
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/gen_app_test.exs
-# MUST_FAIL: a new app has no identity, primitives or approvals module, abbrev or table of its own, in any variant
-diff --git a/samen_core/priv/templates/operator_ex.eex b/samen_core/priv/templates/operator_ex.eex
-index 673f20ec..d618445f 100644
---- a/samen_core/priv/templates/operator_ex.eex
-+++ b/samen_core/priv/templates/operator_ex.eex
-@@ -7,6 +7,7 @@ defmodule <%= module %>.Operator do
-   The operator workspace is mounted in the router by ONE `samen_operator_routes` line; the well-known operator org id lives in
-   config (`:operator_org_id`).
+# MUST_FAIL: a new app has no module, abbrev or table of its own for any of them, in any variant
+diff --git a/samen_core/priv/templates/aggregate_ex.eex b/samen_core/priv/templates/aggregate_ex.eex
+index b83e5dc2..32884d7f 100644
+--- a/samen_core/priv/templates/aggregate_ex.eex
++++ b/samen_core/priv/templates/aggregate_ex.eex
+@@ -5,6 +5,7 @@ defmodule <%= module %>.Aggregate do
+   admissible actor is the singleton `Samen.Aggregate.Actor`. Inherited machinery — this
+   app writes no aggregate infrastructure, only the projection.
    """
 +  # use Samen.Scopes.Identity
    use Ash.Domain, validate_config_inclusion?: false
  
-   use Samen.Scopes.Billing,
+   resources do

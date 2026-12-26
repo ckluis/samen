@@ -3,7 +3,7 @@
 # Flips the named test(s).
 # APP: driftwood
 # TEST_FILES: test/identity_suite_test.exs
-# MUST_FAIL: a mount that names the operator domain serves the framework's Identity and Billing and the app's own Support
+# MUST_FAIL: a mount that names the operator domain serves the framework's Identity, Billing and Support
 diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
 index 279ace53..d9a1f897 100644
 --- a/samen_core/lib/samen/suite/names.ex

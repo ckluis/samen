@@ -98,10 +98,10 @@ Two apps are the substrate; three are proof; one command spins up new ones.
   do not re-implement them.
 - **Verticals as proof, not product.**
   - `driftwood` — a freight vertical; the deepest reference, with the crypto-shred game-day.
-  - `pawchart` — a veterinary vertical demonstrating the mount leverage: its four Ash
-    scope-mount files (`billing.ex`/`crm.ex`/`support.ex`/`marketing.ex`) sum to ~188
-    authored lines mounting framework surfaces AS-IS on top of the shared substrate — but
-    pawchart as a whole is a real, hand-built product (~3,900 authored lines across
+  - `pawchart` — a veterinary vertical demonstrating the mount leverage: people, billing, support
+    and the shared parts are the framework's domains, listed in its config, and its two Ash
+    scope-mount files (`crm.ex`/`marketing.ex`) sum to ~110 authored lines — but
+    pawchart as a whole is a real, hand-built product (~4,150 authored lines across
     `pawchart/lib`, including its own clinic experience and router; luminary X5 corrected an
     overclaim here that quoted the mount-file total as if it were pawchart's total size).
   - `demo` — the API-only dogfood host; the canonical Identity policy-matrix and red-path
@@ -256,7 +256,7 @@ command in this README and that tutorial is verified against the CI probes' exec
 | `samen_web/` | The framework web layer: tenant + operator plane mount macros, the UI kit, masked rendering, and the mountable product surfaces (CRM/Billing/Support/Marketing/Files/CSV/Search/Settings/chat) |
 | `demo/` | The API-only dogfood host — canonical Identity policy-matrix / red-path references |
 | `driftwood/` | Reference vertical: freight — the deepest gate, including the crypto-shred game-day |
-| `pawchart/` | Reference vertical: veterinary — thin scope mounts (~188 lines) plus a real, hand-authored clinic UI on top |
+| `pawchart/` | Reference vertical: veterinary — the framework's domains, thin scope mounts (~110 lines) plus a real, hand-authored clinic UI on top |
 | `spikes/` | The mechanism spikes (s00–s07) that de-risked the kernel; still run by root `ci.sh` |
 | `docs/` | ADRs (`docs/adr/`), guides (`docs/guides/`), the gate reports (`docs/gate-*.md`), the roadmap (`docs/saas-gap-roadmap.md`), and an archived long-form design variant (`docs/archive/samen-foundry.html`) |
 | `scripts/` | `sabotage.sh` + every committed sabotage patch (<!--count:sabotages-->3,500+<!--/count--> today, growing every phase), and the ADR-049 mutation gate (`mutate.sh`, `mutation_lint.sh`, `mutation_selection_test.sh`, `mutation/`) |

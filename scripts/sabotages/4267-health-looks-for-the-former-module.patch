@@ -5,15 +5,15 @@
 # TEST_FILES: test/billing_suite_test.exs
 # MUST_FAIL: the health of a CRM page reads the organisation's own billing
 diff --git a/samen_web/lib/samen/web/account_health.ex b/samen_web/lib/samen/web/account_health.ex
-index 8119c3cc..085eb99d 100644
+index 260bb201..7ae26621 100644
 --- a/samen_web/lib/samen/web/account_health.ex
 +++ b/samen_web/lib/samen/web/account_health.ex
-@@ -807,7 +807,7 @@ defmodule Samen.Web.AccountHealth do
-     Enum.find_value(segments, fn seg ->
-       candidate = Module.concat(root ++ [seg])
+@@ -806,7 +806,7 @@ defmodule Samen.Web.AccountHealth do
+     # an app that has no module of its own for these, or none any more, lists the framework's domain
+     suites = for suite <- Names.suites(), List.last(Module.split(suite)) in segments, do: suite
  
--      if resource?(Names.resource(candidate, probe_name)) do
-+      if Names.resource(candidate, probe_name) && resource?(Module.concat(candidate, probe_name)) do
+-    Enum.find_value(Enum.map(segments, &Module.concat(root ++ [&1])) ++ suites, fn candidate ->
++    Enum.find_value(Enum.map(segments, &Module.concat(root ++ [&1])) ++ Enum.take(suites, 0), fn candidate ->
+       if resource?(Module.concat(candidate, probe_name)) do
          %{mount | scope_kind: scope_kind, namespace: candidate, domain: candidate}
        end
-     end)

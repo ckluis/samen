@@ -1,18 +1,17 @@
 defmodule Samen.Web.Tenant.AnalyticsLive do
-  @moduledoc """
-  P17 (ADR-045 §3) — the framework TENANT own-org analytics surface: a floored, org-scoped
-  activation view a tenant sees over its OWN org, inherited by any vertical at ≈0 LOC by
-  mounting this LiveView under a tenant `live_session` (the `{Samen.Web.TenantAuthz,
-  :require_tenant}` on_mount + `Samen.Web.CurrentOrg` org resolution — the same seam the
-  flags/billing/crm tenant surfaces mount through).
-
-  It reads ONLY through `Samen.Web.Tenant.AnalyticsReads`, so every property proven there
-  holds here: org-scoped from the AUTHENTICATED scope (never `?org=`), the shipped
-  k-anonymity floor REUSED (a below-floor stage renders `⊘`, never a raw count), role-gated
-  (a masked `:member` gets insight-without-PII; an org-less caller gets the empty state).
-  Token-blind by construction — every rendered value is a bounded stage label or a count /
-  `⊘`; no vault field, no `Samen.Vault`/`PiiResolution` call, no `%Masked{}` branch.
-  """
+  @moduledoc false
+  # P17 (ADR-045 §3) — the framework TENANT own-org analytics surface: a floored, org-scoped
+  # activation view a tenant sees over its OWN org, inherited by any vertical at ≈0 LOC by
+  # mounting this LiveView under a tenant `live_session` (the `{Samen.Web.TenantAuthz,
+  # :require_tenant}` on_mount + `Samen.Web.CurrentOrg` org resolution — the same seam the
+  # flags/billing/crm tenant surfaces mount through).
+  #
+  # It reads ONLY through `Samen.Web.Tenant.AnalyticsReads`, so every property proven there
+  # holds here: org-scoped from the AUTHENTICATED scope (never `?org=`), the shipped
+  # k-anonymity floor REUSED (a below-floor stage renders `⊘`, never a raw count), role-gated
+  # (a masked `:member` gets insight-without-PII; an org-less caller gets the empty state).
+  # Token-blind by construction — every rendered value is a bounded stage label or a count /
+  # `⊘`; no vault field, no `Samen.Vault`/`PiiResolution` call, no `%Masked{}` branch.
   use Phoenix.LiveView
 
   import Samen.UI, only: [error_state: 1]

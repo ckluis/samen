@@ -1,70 +1,69 @@
 defmodule Samen.NoPlaintextPii.Tiers.ObanJobs do
-  @moduledoc """
-  **CI + post-shred oracle tier: `oban_jobs` token-only-args convention** (F2.1;
-  Gate-2 carry-forward; plan T3.13).
-
-  `oban_jobs` lives in the same Postgres as the rest of the app (the same WAL /
-  PITR surface). If a host enqueues a job whose `args` carry plaintext PII, that
-  value rests in a DB tier the oracle would otherwise not scan — surviving a
-  crypto-shred of the subject's vault key (the key destroys vault ciphertext, not
-  `oban_jobs.args`).
-
-  ## The convention: token-only-args
-
-  Samen's job-enqueue convention (established by T2.1 and the T3.13 `Webhook`
-  delivery worker): **every value in `oban_jobs.args` must be an opaque ID / vault
-  token / bounded enum / number**. No plaintext PII value (name, email, SSN, phone,
-  date-of-birth) may appear in `args`, `errors`, or `meta`.
-
-  This is the same J2 shape guard (`Samen.PiiValueShape`) applied to job rows, not
-  wide events.
-
-  ## CI mode: static shape lint over `Samen.Jobs`-registered workers
-
-  In CI mode this tier inspects the **configured job queue taxonomy**
-  (`Samen.Jobs.default_queue_config/0`) and emits a finding for each queue in the
-  taxonomy that is NOT registered in the oracle's known-safe worker list. Today ALL
-  known Samen workers follow the convention (provable: every `Samen.*Worker` class
-  carries only opaque IDs). The tier registers the known-safe workers and fails on
-  any UNREGISTERED queue that the linter cannot vouch for.
-
-  CI mode also scans `oban_jobs` rows in the **live DB** for PII-shaped arg values.
-  This is a SAMPLING scan (not exhaustive for huge tables): it reads recent rows
-  from each registered queue and checks arg values via `Samen.PiiValueShape`.
-  A PII-shaped value (email, SSN, phone, space-separated name) in any arg value is
-  a violation.
-
-  ## Post-shred mode: per-subject scan
-
-  With `context.subject_id` set (the `--subject <uuid> --tiers all` run), this tier:
-
-    1. Scans `oban_jobs.args` for any value containing the subject_id string.
-    2. Scans `oban_jobs.errors` for any message referencing the subject_id.
-    3. Scans `oban_jobs.meta` for any value containing the subject_id.
-
-  A subject_id appearing in any of these fields means a job row retains a reference
-  to the subject — which may or may not be PII depending on context, but constitutes
-  a subject-reachable DB tier the oracle must account for. The tier reports it as a
-  violation so the operator can inspect and confirm the reference is an opaque ID
-  (not a leaked name/email/etc.) and document it as a known seam.
-
-  ## Documented seam (honest)
-
-  The CI mode scan is a VALUE-SHAPE heuristic, not a taint proof. A host that stores
-  a real name as a `user_handle` field in job args — a value that doesn't match the
-  PII shape heuristics — would not be caught. The authoritative defence is the
-  token-only-args CONVENTION enforced here: callers of `Samen.Jobs.enqueue_in_tx/3`
-  and `Oban.insert/1` in a Samen codebase MUST pass only opaque IDs/tokens/enums.
-  The CI scan is a belt that catches the obvious mistakes; code review and the
-  convention doc are the primary controls.
-
-  ## Fail-closed discipline
-
-  - No repo configured → `:violation` (not a silent skip).
-  - `oban_jobs` table absent → `:pass` with a note (not yet deployed; valid for
-    an app that hasn't wired Oban yet).
-  - `oban_jobs` table present but scan fails → `:violation`.
-  """
+  @moduledoc false
+  # **CI + post-shred oracle tier: `oban_jobs` token-only-args convention** (F2.1;
+  # Gate-2 carry-forward; plan T3.13).
+  #
+  # `oban_jobs` lives in the same Postgres as the rest of the app (the same WAL /
+  # PITR surface). If a host enqueues a job whose `args` carry plaintext PII, that
+  # value rests in a DB tier the oracle would otherwise not scan — surviving a
+  # crypto-shred of the subject's vault key (the key destroys vault ciphertext, not
+  # `oban_jobs.args`).
+  #
+  # ## The convention: token-only-args
+  #
+  # Samen's job-enqueue convention (established by T2.1 and the T3.13 `Webhook`
+  # delivery worker): **every value in `oban_jobs.args` must be an opaque ID / vault
+  # token / bounded enum / number**. No plaintext PII value (name, email, SSN, phone,
+  # date-of-birth) may appear in `args`, `errors`, or `meta`.
+  #
+  # This is the same J2 shape guard (`Samen.PiiValueShape`) applied to job rows, not
+  # wide events.
+  #
+  # ## CI mode: static shape lint over `Samen.Jobs`-registered workers
+  #
+  # In CI mode this tier inspects the **configured job queue taxonomy**
+  # (`Samen.Jobs.default_queue_config/0`) and emits a finding for each queue in the
+  # taxonomy that is NOT registered in the oracle's known-safe worker list. Today ALL
+  # known Samen workers follow the convention (provable: every `Samen.*Worker` class
+  # carries only opaque IDs). The tier registers the known-safe workers and fails on
+  # any UNREGISTERED queue that the linter cannot vouch for.
+  #
+  # CI mode also scans `oban_jobs` rows in the **live DB** for PII-shaped arg values.
+  # This is a SAMPLING scan (not exhaustive for huge tables): it reads recent rows
+  # from each registered queue and checks arg values via `Samen.PiiValueShape`.
+  # A PII-shaped value (email, SSN, phone, space-separated name) in any arg value is
+  # a violation.
+  #
+  # ## Post-shred mode: per-subject scan
+  #
+  # With `context.subject_id` set (the `--subject <uuid> --tiers all` run), this tier:
+  #
+  #   1. Scans `oban_jobs.args` for any value containing the subject_id string.
+  #   2. Scans `oban_jobs.errors` for any message referencing the subject_id.
+  #   3. Scans `oban_jobs.meta` for any value containing the subject_id.
+  #
+  # A subject_id appearing in any of these fields means a job row retains a reference
+  # to the subject — which may or may not be PII depending on context, but constitutes
+  # a subject-reachable DB tier the oracle must account for. The tier reports it as a
+  # violation so the operator can inspect and confirm the reference is an opaque ID
+  # (not a leaked name/email/etc.) and document it as a known seam.
+  #
+  # ## Documented seam (honest)
+  #
+  # The CI mode scan is a VALUE-SHAPE heuristic, not a taint proof. A host that stores
+  # a real name as a `user_handle` field in job args — a value that doesn't match the
+  # PII shape heuristics — would not be caught. The authoritative defence is the
+  # token-only-args CONVENTION enforced here: callers of `Samen.Jobs.enqueue_in_tx/3`
+  # and `Oban.insert/1` in a Samen codebase MUST pass only opaque IDs/tokens/enums.
+  # The CI scan is a belt that catches the obvious mistakes; code review and the
+  # convention doc are the primary controls.
+  #
+  # ## Fail-closed discipline
+  #
+  # - No repo configured → `:violation` (not a silent skip).
+  # - `oban_jobs` table absent → `:pass` with a note (not yet deployed; valid for
+  #   an app that hasn't wired Oban yet).
+  # - `oban_jobs` table present but scan fails → `:violation`.
 
   @behaviour Samen.NoPlaintextPii.Tier
 

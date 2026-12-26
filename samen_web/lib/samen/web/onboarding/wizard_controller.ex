@@ -1,44 +1,43 @@
 defmodule Samen.Web.Onboarding.WizardController do
-  @moduledoc """
-  T110 — the no-JS HTTP POST fallbacks for `Samen.Web.Onboarding.WizardLive`
-  (ADR-035 §5 A8). Since ADR-042 the LiveView client ships (`Samen.Web.Layouts`),
-  so with JS the wizard's `phx-submit`/`phx-click` controls enhance in place and
-  the socket connects; but onboarding is Class A (ADR-042 §5), so its
-  controller-POST fallback is a BINDING no-JS floor. Each wizard WRITE gets a real
-  `<form method="post">` that a no-JS browser submits natively to an action here;
-  each step transition then `redirect/2`s back to `GET /onboarding?...&step=<next>`,
-  so the wizard is walkable with no JavaScript. (Skip needs no controller action —
-  it is a plain GET `<.link patch>` to the next step: navigation, no write.)
-
-  Mounted by `Samen.Web.Router.samen_onboarding_routes/2`; `private:` carries the
-  host's `%Samen.Web.Mount{}` (the `:settings`-kind Identity mount the wizard
-  reads/writes over) plus the mount path, so this controller never hardcodes a
-  host module — the `SessionController` per-host parameterization precedent.
-
-  ## Actor scope — SESSION-derived (B-SEC / S11)
-
-  These actions reconstruct the SAME own-org actor scope `WizardLive` builds, but the
-  org and user are resolved through the framework's own session resolvers
-  (`Samen.Web.CurrentOrg.resolve/3` + `Samen.Web.Settings.Reads.current_user_id/3`), NOT
-  from the POST body.
-
-  Before this fix `actor_scope/2` was built ENTIRELY from `params["org_id"]`/
-  `params["user_id"]` with `verified?: true` hardcoded, and no action ever called
-  `fetch_session/1`. `Org`'s `OrgIsSelf` policy compares `actor.org_id == org.id` — with
-  both sides sourced from the same attacker-supplied value it is trivially satisfied, so a
-  cookieless `curl -X POST /onboarding/name_org -d 'org_id=<victim>&user_id=<anything>&…'`
-  renamed / re-planned / completed ANY org, and `invite` minted into any org at that org's
-  admin rank. Now: the session is fetched first, the org must resolve through the ONE
-  fail-closed resolver (an unauthenticated caller on an armed host resolves `nil` and every
-  action refuses), the user id is the session principal, and `verified?` is the REAL
-  `Credential.verified_at` with a fail-CLOSED no-principal branch. The body params are kept
-  ONLY as redirect-path breadcrumbs, never as identity.
-
-  No credential rides any of these forms (org name / plan key / invite
-  email+role), so the escalation's query-string concern does not apply here —
-  this is the F2 "wizard dead no-JS" half of T110, not the F1 credential-leak
-  half.
-  """
+  @moduledoc false
+  # T110 — the no-JS HTTP POST fallbacks for `Samen.Web.Onboarding.WizardLive`
+  # (ADR-035 §5 A8). Since ADR-042 the LiveView client ships (`Samen.Web.Layouts`),
+  # so with JS the wizard's `phx-submit`/`phx-click` controls enhance in place and
+  # the socket connects; but onboarding is Class A (ADR-042 §5), so its
+  # controller-POST fallback is a BINDING no-JS floor. Each wizard WRITE gets a real
+  # `<form method="post">` that a no-JS browser submits natively to an action here;
+  # each step transition then `redirect/2`s back to `GET /onboarding?...&step=<next>`,
+  # so the wizard is walkable with no JavaScript. (Skip needs no controller action —
+  # it is a plain GET `<.link patch>` to the next step: navigation, no write.)
+  #
+  # Mounted by `Samen.Web.Router.samen_onboarding_routes/2`; `private:` carries the
+  # host's `%Samen.Web.Mount{}` (the `:settings`-kind Identity mount the wizard
+  # reads/writes over) plus the mount path, so this controller never hardcodes a
+  # host module — the `SessionController` per-host parameterization precedent.
+  #
+  # ## Actor scope — SESSION-derived (B-SEC / S11)
+  #
+  # These actions reconstruct the SAME own-org actor scope `WizardLive` builds, but the
+  # org and user are resolved through the framework's own session resolvers
+  # (`Samen.Web.CurrentOrg.resolve/3` + `Samen.Web.Settings.Reads.current_user_id/3`), NOT
+  # from the POST body.
+  #
+  # Before this fix `actor_scope/2` was built ENTIRELY from `params["org_id"]`/
+  # `params["user_id"]` with `verified?: true` hardcoded, and no action ever called
+  # `fetch_session/1`. `Org`'s `OrgIsSelf` policy compares `actor.org_id == org.id` — with
+  # both sides sourced from the same attacker-supplied value it is trivially satisfied, so a
+  # cookieless `curl -X POST /onboarding/name_org -d 'org_id=<victim>&user_id=<anything>&…'`
+  # renamed / re-planned / completed ANY org, and `invite` minted into any org at that org's
+  # admin rank. Now: the session is fetched first, the org must resolve through the ONE
+  # fail-closed resolver (an unauthenticated caller on an armed host resolves `nil` and every
+  # action refuses), the user id is the session principal, and `verified?` is the REAL
+  # `Credential.verified_at` with a fail-CLOSED no-principal branch. The body params are kept
+  # ONLY as redirect-path breadcrumbs, never as identity.
+  #
+  # No credential rides any of these forms (org name / plan key / invite
+  # email+role), so the escalation's query-string concern does not apply here —
+  # this is the F2 "wizard dead no-JS" half of T110, not the F1 credential-leak
+  # half.
   use Phoenix.Controller, formats: [:html]
 
   alias Samen.Web.Mount

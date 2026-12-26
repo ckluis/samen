@@ -3797,7 +3797,7 @@
       "relationships": [
         {
           "description": "The agent the survey is about, empty when it names none.",
-          "destination": "Demo.SupportScope.Agent",
+          "destination": "Samen.Scopes.Support.Agent",
           "destination_attribute": "id",
           "destination_table": "sag_agent",
           "name": "agent",
@@ -3807,7 +3807,7 @@
         },
         {
           "description": "The ticket the survey is about; a link is refused unless it is in the same organization.",
-          "destination": "Demo.SupportScope.Ticket",
+          "destination": "Samen.Scopes.Support.Ticket",
           "destination_attribute": "id",
           "destination_table": "stk_ticket",
           "name": "ticket",
@@ -3816,7 +3816,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.SupportScope.CsatSurveyToken",
+      "resource": "Samen.Scopes.Support.CsatSurveyToken",
       "synonyms": [
         "survey link"
       ],
@@ -7335,7 +7335,7 @@
       ],
       "label": "Agent",
       "relationships": [],
-      "resource": "Demo.SupportScope.Agent",
+      "resource": "Samen.Scopes.Support.Agent",
       "synonyms": [
         "support agent"
       ],
@@ -7434,7 +7434,7 @@
       "relationships": [
         {
           "description": "The agent who was rated, empty when the survey named none; a write is refused unless it is in the same organization.",
-          "destination": "Demo.SupportScope.Agent",
+          "destination": "Samen.Scopes.Support.Agent",
           "destination_attribute": "id",
           "destination_table": "sag_agent",
           "name": "agent",
@@ -7444,7 +7444,7 @@
         },
         {
           "description": "The ticket that was rated; a write is refused unless it is in the same organization.",
-          "destination": "Demo.SupportScope.Ticket",
+          "destination": "Samen.Scopes.Support.Ticket",
           "destination_attribute": "id",
           "destination_table": "stk_ticket",
           "name": "ticket",
@@ -7453,7 +7453,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.SupportScope.Csat",
+      "resource": "Samen.Scopes.Support.Csat",
       "synonyms": [
         "satisfaction rating",
         "survey answer"
@@ -7550,7 +7550,7 @@
       "relationships": [
         {
           "description": "The messages of the conversation; they are archived with the ticket.",
-          "destination": "Demo.SupportScope.Message",
+          "destination": "Samen.Scopes.Support.Message",
           "destination_attribute": "conversation_id",
           "destination_table": "smg_message",
           "name": "messages",
@@ -7560,7 +7560,7 @@
         },
         {
           "description": "The ticket the conversation belongs to; a write is refused unless it is in the same organization.",
-          "destination": "Demo.SupportScope.Ticket",
+          "destination": "Samen.Scopes.Support.Ticket",
           "destination_attribute": "id",
           "destination_table": "stk_ticket",
           "name": "ticket",
@@ -7569,7 +7569,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.SupportScope.Conversation",
+      "resource": "Samen.Scopes.Support.Conversation",
       "synonyms": [
         "ticket thread"
       ],
@@ -7769,7 +7769,7 @@
       ],
       "label": "Macro",
       "relationships": [],
-      "resource": "Demo.SupportScope.Macro",
+      "resource": "Samen.Scopes.Support.Macro",
       "synonyms": [
         "canned reply",
         "saved reply"
@@ -7906,7 +7906,7 @@
       "relationships": [
         {
           "description": "The agent who wrote it, empty for a customer's message; a write is refused unless it is in the same organization.",
-          "destination": "Demo.SupportScope.Agent",
+          "destination": "Samen.Scopes.Support.Agent",
           "destination_attribute": "id",
           "destination_table": "sag_agent",
           "name": "agent",
@@ -7916,7 +7916,7 @@
         },
         {
           "description": "The conversation the message is in; a write is refused unless it is in the same organization.",
-          "destination": "Demo.SupportScope.Conversation",
+          "destination": "Samen.Scopes.Support.Conversation",
           "destination_attribute": "id",
           "destination_table": "scv_conversation",
           "name": "conversation",
@@ -7925,7 +7925,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.SupportScope.Message",
+      "resource": "Samen.Scopes.Support.Message",
       "synonyms": [
         "ticket reply"
       ],
@@ -8033,7 +8033,7 @@
       ],
       "label": "Sla",
       "relationships": [],
-      "resource": "Demo.SupportScope.Sla",
+      "resource": "Samen.Scopes.Support.Sla",
       "synonyms": [
         "service level",
         "service level agreement"
@@ -8181,7 +8181,7 @@
       "relationships": [
         {
           "description": "The conversations of the ticket; they are archived and restored with it.",
-          "destination": "Demo.SupportScope.Conversation",
+          "destination": "Samen.Scopes.Support.Conversation",
           "destination_attribute": "ticket_id",
           "destination_table": "scv_conversation",
           "name": "conversations",
@@ -8191,7 +8191,7 @@
         },
         {
           "description": "The service level that applies, empty for none; a write is refused unless it is in the same organization.",
-          "destination": "Demo.SupportScope.Sla",
+          "destination": "Samen.Scopes.Support.Sla",
           "destination_attribute": "id",
           "destination_table": "ssl_sla",
           "name": "sla",
@@ -8200,7 +8200,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.SupportScope.Ticket",
+      "resource": "Samen.Scopes.Support.Ticket",
       "synonyms": [
         "support case",
         "support request"

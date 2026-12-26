@@ -1,9 +1,8 @@
 defmodule Samen.Web.Settings.Live do
-  @moduledoc """
-  Shared chrome for the framework SETTINGS LiveViews (WS-E E5; ADR-029) — the sidebar
-  nav across the three settings sub-surfaces (Profile · API keys · Security) and the
-  small plane helpers each surface reads. Mirrors `Samen.Web.Files.Live`.
-  """
+  @moduledoc false
+  # Shared chrome for the framework SETTINGS LiveViews (WS-E E5; ADR-029) — the sidebar
+  # nav across the three settings sub-surfaces (Profile · API keys · Security) and the
+  # small plane helpers each surface reads. Mirrors `Samen.Web.Files.Live`.
   use Phoenix.Component
 
   import Samen.UI, only: [sidebar: 1, account_footer: 1]

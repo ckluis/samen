@@ -1,33 +1,32 @@
 defmodule Samen.AuditChain.Canonical do
-  @moduledoc """
-  Deterministic canonical serialization + hashing for the audit hash chain
-  (T4.3; ADR-002 §2.3).
-
-  The chain hash MUST be reproducible: `verify_chain/1` recomputes every entry's
-  hash from its stored fields and compares against the stored hash. That is only
-  possible if the payload serialization is byte-for-byte deterministic. So this
-  module hand-rolls a canonical JSON encoder (sorted keys, no incidental
-  whitespace, explicit null encoding) rather than depending on `Jason`'s key
-  ordering, which is map-insertion-order-dependent and NOT a stable contract.
-
-  ## What is hashed (token-only)
-
-  Every field in the canonical payload is a token / bounded id / enum / timestamp
-  / hex digest — NEVER plaintext PII (ADR-002 §2.3). The `subject_id` is the
-  subject's opaque UUID (the same token `aud_event` carries), `detail` is
-  operator-authored metadata (the T2.2 allow-listed field), and
-  `ciphertext_sha256` is the hex SHA-256 of the entry's per-subject
-  key-destroyable ciphertext (§2.4) — the chain commits to the *digest of the
-  ciphertext*, so destroying the subject key leaves the hash unchanged and the
-  chain still verifies post-shred.
-
-  ## Hash
-
-      hash_n = SHA256( prior_hash_n <> canonical_json(payload_n) )
-
-  `prior_hash` and `hash` are lowercase-hex SHA-256 strings. `genesis/0` is the
-  fixed `prior_hash` of the first entry (seq 0) in every org chain.
-  """
+  @moduledoc false
+  # Deterministic canonical serialization + hashing for the audit hash chain
+  # (T4.3; ADR-002 §2.3).
+  #
+  # The chain hash MUST be reproducible: `verify_chain/1` recomputes every entry's
+  # hash from its stored fields and compares against the stored hash. That is only
+  # possible if the payload serialization is byte-for-byte deterministic. So this
+  # module hand-rolls a canonical JSON encoder (sorted keys, no incidental
+  # whitespace, explicit null encoding) rather than depending on `Jason`'s key
+  # ordering, which is map-insertion-order-dependent and NOT a stable contract.
+  #
+  # ## What is hashed (token-only)
+  #
+  # Every field in the canonical payload is a token / bounded id / enum / timestamp
+  # / hex digest — NEVER plaintext PII (ADR-002 §2.3). The `subject_id` is the
+  # subject's opaque UUID (the same token `aud_event` carries), `detail` is
+  # operator-authored metadata (the T2.2 allow-listed field), and
+  # `ciphertext_sha256` is the hex SHA-256 of the entry's per-subject
+  # key-destroyable ciphertext (§2.4) — the chain commits to the *digest of the
+  # ciphertext*, so destroying the subject key leaves the hash unchanged and the
+  # chain still verifies post-shred.
+  #
+  # ## Hash
+  #
+  #     hash_n = SHA256( prior_hash_n <> canonical_json(payload_n) )
+  #
+  # `prior_hash` and `hash` are lowercase-hex SHA-256 strings. `genesis/0` is the
+  # fixed `prior_hash` of the first entry (seq 0) in every org chain.
 
   @genesis_preimage "samen/audit-chain/genesis/v1"
 

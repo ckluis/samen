@@ -1,47 +1,46 @@
 defmodule Samen.Replay.Resolver do
-  @moduledoc """
-  The replay **view-time resolver** (ADR-052 §2.3 rule 1) — the one place a stored replay
-  reference becomes a value, and it does so on the **viewer's** plane, never the recording
-  actor's.
-
-  A recording holds no PII value: each vault-routed attribute was stored as a
-  `%Samen.Replay.Ref{resource, pk, attribute}` (§2.2 rule 1). To show a frame, the player hands
-  the frame's decoded assigns (`Samen.Replay.Decoder`) and the VIEWER's `%Samen.Scope{}` to
-  `resolve/3`, which:
-
-    1. collects every `Ref` in the tree and reads each referenced record through `Ash.read/2`
-       **under the viewer's scope** (`Samen.Policy.OrgScope` and the resource's own policies
-       apply — a record the viewer may not read is indistinguishable from a deleted one);
-    2. passes the records through `Samen.Api.PiiResolution.resolve/4` with the viewer's actor —
-       the SAME rule every live surface uses: tenant own-org → CLEAR; operator under
-       impersonation → `%Samen.Masked{}` unless a live reveal grant covers the subject, then
-       plaintext through the single vault chokepoint. On the operator plane each record's
-       resolution runs inside a reveal span (`Samen.Tracer.with_reveal_span/3`, P1), so a
-       granted replay reveal is as visible in the trace as any other;
-    3. substitutes each `Ref` with its CURRENT value (late binding):
-
-       | Outcome | Rendered as |
-       |---|---|
-       | plaintext (tenant, or operator with a live grant) | the value |
-       | masked (operator without a grant) | `Placeholder :masked` → `••••` (the `vt_*` token never reaches a template) |
-       | the subject is crypto-shredded | `Placeholder :shredded` |
-       | the record is gone (deleted, or outside the viewer's org) | `Placeholder :gone` |
-       | the resource/attribute is no longer vault-routed or no longer exists | `Placeholder :code_changed` |
-
-  It never writes what it resolves: no cache table, no log line carrying a value, no ETS, no process
-  dictionary (a failed read is reported by operation name and exception module only). Every call reads again, so a grant that expires — or an impersonation session
-  that closes — between two calls takes effect on the next call (deny-on-read). The result is
-  returned to the caller, which renders it and drops it.
-
-  The rest of the decoded vocabulary becomes render terms too: `Record` → the resource struct
-  with its captured fields (an Ash resource or a sanitizer walk-list struct ONLY — any other
-  module a stored row names is `:code_changed`); a `{:safe, _}` tuple → `:redacted` (a row
-  never becomes raw markup); `Redacted` → a `:redacted` placeholder (a label-only bare `Masked`
-  → `:masked`); `Kept` and `Id` → their strings; `Count` → `:count`; `More` cut from lists;
-  `Dropped` → `nil`, or a struct module's DEFAULT struct (code, not data).
-
-  Tier-1 mutation target (`scripts/mutation/targets.tsv`).
-  """
+  @moduledoc false
+  # The replay **view-time resolver** (ADR-052 §2.3 rule 1) — the one place a stored replay
+  # reference becomes a value, and it does so on the **viewer's** plane, never the recording
+  # actor's.
+  #
+  # A recording holds no PII value: each vault-routed attribute was stored as a
+  # `%Samen.Replay.Ref{resource, pk, attribute}` (§2.2 rule 1). To show a frame, the player hands
+  # the frame's decoded assigns (`Samen.Replay.Decoder`) and the VIEWER's `%Samen.Scope{}` to
+  # `resolve/3`, which:
+  #
+  #   1. collects every `Ref` in the tree and reads each referenced record through `Ash.read/2`
+  #      **under the viewer's scope** (`Samen.Policy.OrgScope` and the resource's own policies
+  #      apply — a record the viewer may not read is indistinguishable from a deleted one);
+  #   2. passes the records through `Samen.Api.PiiResolution.resolve/4` with the viewer's actor —
+  #      the SAME rule every live surface uses: tenant own-org → CLEAR; operator under
+  #      impersonation → `%Samen.Masked{}` unless a live reveal grant covers the subject, then
+  #      plaintext through the single vault chokepoint. On the operator plane each record's
+  #      resolution runs inside a reveal span (`Samen.Tracer.with_reveal_span/3`, P1), so a
+  #      granted replay reveal is as visible in the trace as any other;
+  #   3. substitutes each `Ref` with its CURRENT value (late binding):
+  #
+  #      | Outcome | Rendered as |
+  #      |---|---|
+  #      | plaintext (tenant, or operator with a live grant) | the value |
+  #      | masked (operator without a grant) | `Placeholder :masked` → `••••` (the `vt_*` token never reaches a template) |
+  #      | the subject is crypto-shredded | `Placeholder :shredded` |
+  #      | the record is gone (deleted, or outside the viewer's org) | `Placeholder :gone` |
+  #      | the resource/attribute is no longer vault-routed or no longer exists | `Placeholder :code_changed` |
+  #
+  # It never writes what it resolves: no cache table, no log line carrying a value, no ETS, no process
+  # dictionary (a failed read is reported by operation name and exception module only). Every call reads again, so a grant that expires — or an impersonation session
+  # that closes — between two calls takes effect on the next call (deny-on-read). The result is
+  # returned to the caller, which renders it and drops it.
+  #
+  # The rest of the decoded vocabulary becomes render terms too: `Record` → the resource struct
+  # with its captured fields (an Ash resource or a sanitizer walk-list struct ONLY — any other
+  # module a stored row names is `:code_changed`); a `{:safe, _}` tuple → `:redacted` (a row
+  # never becomes raw markup); `Redacted` → a `:redacted` placeholder (a label-only bare `Masked`
+  # → `:masked`); `Kept` and `Id` → their strings; `Count` → `:count`; `More` cut from lists;
+  # `Dropped` → `nil`, or a struct module's DEFAULT struct (code, not data).
+  #
+  # Tier-1 mutation target (`scripts/mutation/targets.tsv`).
 
   require Ash.Query
   require Samen.Tracer

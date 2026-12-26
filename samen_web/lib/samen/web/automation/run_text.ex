@@ -1,8 +1,7 @@
 defmodule Samen.Web.Automation.RunText do
-  @moduledoc """
-  The words the run pages use for states, steps, outcomes and refusals. Titles and labels are the author's own; where there are
-  none, the words come from the closed lists of the engine. An address of a webhook is worded by its host alone.
-  """
+  @moduledoc false
+  # The words the run pages use for states, steps, outcomes and refusals. Titles and labels are the author's own; where there are
+  # none, the words come from the closed lists of the engine. An address of a webhook is worded by its host alone.
 
   alias Samen.Catalog.Meaning
 

@@ -1,23 +1,22 @@
 defmodule Samen.Web.Auth.ResetRequestLive do
-  @moduledoc """
-  A3 — Password reset request (ADR-035 §5 A3). Mounted at `GET /reset` by
-  `Samen.Web.Router.samen_auth_routes/1`. **Pre-actor public** (ADR-035 §6):
-  no org data rendered.
-
-  Submitting the form calls `Samen.Identity.Reset.request/2`, which mints a
-  `:password_reset` token (1h) and dispatches it via the Delivery chokepoint.
-  The response is the SAME generic "check your inbox" copy whether or not the
-  account exists (ADR-035 §5 A3 — no account-existence oracle, mirroring A1).
-
-  ## No-JS HTTP fallback (T110)
-
-  The form carries a REAL `action="/reset"` + `method="post"` so a no-JS
-  browser POSTs to `Samen.Web.Auth.AccountController.request_reset/2` (the
-  authoritative rate-limit + `Reset.request/2` site). On the JS path,
-  `phx-submit` arms `phx-trigger-action` to fire that SAME POST. The controller
-  always redirects to `?requested=1` (the uniform, no-oracle outcome), read in
-  `handle_params/3` — the email is never echoed into the URL.
-  """
+  @moduledoc false
+  # A3 — Password reset request (ADR-035 §5 A3). Mounted at `GET /reset` by
+  # `Samen.Web.Router.samen_auth_routes/1`. **Pre-actor public** (ADR-035 §6):
+  # no org data rendered.
+  #
+  # Submitting the form calls `Samen.Identity.Reset.request/2`, which mints a
+  # `:password_reset` token (1h) and dispatches it via the Delivery chokepoint.
+  # The response is the SAME generic "check your inbox" copy whether or not the
+  # account exists (ADR-035 §5 A3 — no account-existence oracle, mirroring A1).
+  #
+  # ## No-JS HTTP fallback (T110)
+  #
+  # The form carries a REAL `action="/reset"` + `method="post"` so a no-JS
+  # browser POSTs to `Samen.Web.Auth.AccountController.request_reset/2` (the
+  # authoritative rate-limit + `Reset.request/2` site). On the JS path,
+  # `phx-submit` arms `phx-trigger-action` to fire that SAME POST. The controller
+  # always redirects to `?requested=1` (the uniform, no-oracle outcome), read in
+  # `handle_params/3` — the email is never echoed into the URL.
   use Phoenix.LiveView
 
   import Samen.UI

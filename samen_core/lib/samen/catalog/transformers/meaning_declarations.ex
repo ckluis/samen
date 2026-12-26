@@ -1,29 +1,28 @@
 defmodule Samen.Catalog.Transformers.MeaningDeclarations do
-  @moduledoc """
-  Compile-time check for catalog meaning (ADR-043 §8a). Refuses, with a `Spark.Error.DslError`:
-
-    * a `meaning do field :x … end` that names something that is not an attribute of the resource, or names the same
-      attribute twice;
-    * the literal `vt_` in ANY string the catalog entry can carry from the resource's meaning. The AI chokepoint
-      refuses any metadata string containing `vt_` (a vault-token sentinel), so one such string would refuse every
-      auto-grounded completion and the MCP tool list. "Any string" is by construction, not by a list of sources: the
-      check scans `Samen.Catalog.Meaning.string_leaves/1`, the leaves of what the reader (`table/1`, `fields/1`,
-      `relationship_descriptions/1`) itself returns, with `Samen.AI.VtSentinel`, the predicate the chokepoint uses.
-      A new facet added to the reader is covered without touching this module. That covers the table label,
-      description and synonyms; each field's description, label, synonyms, units and `allowed_values` (`one_of` atoms
-      and `Ash.Type.Enum` values); each relationship description; and the logical attribute and relationship names;
-    * authored `units` on a field whose type fixes its own (`samen_catalog_units/1`), and authored `units` longer than
-      40 characters.
-
-  ## Ordering
-
-  A TRANSFORMER, not a `Spark.Dsl.Verifier`: a verifier's error only surfaces as a warning from the parallel
-  checker (it does not abort `Code.compile_string`), whereas a transformer's `{:error, DslError}` hard-fails the
-  build. It must see the FINAL attribute set and every description, so it is declared to run after each transformer
-  that adds or describes an attribute (`@after_transformers`). Spark sorts unconstrained transformers in hash order,
-  so without these declarations `meaning field :company_id` / `:org_id` / `:archived_at` would be accepted or refused
-  by luck.
-  """
+  @moduledoc false
+  # Compile-time check for catalog meaning (ADR-043 §8a). Refuses, with a `Spark.Error.DslError`:
+  #
+  #   * a `meaning do field :x … end` that names something that is not an attribute of the resource, or names the same
+  #     attribute twice;
+  #   * the literal `vt_` in ANY string the catalog entry can carry from the resource's meaning. The AI chokepoint
+  #     refuses any metadata string containing `vt_` (a vault-token sentinel), so one such string would refuse every
+  #     auto-grounded completion and the MCP tool list. "Any string" is by construction, not by a list of sources: the
+  #     check scans `Samen.Catalog.Meaning.string_leaves/1`, the leaves of what the reader (`table/1`, `fields/1`,
+  #     `relationship_descriptions/1`) itself returns, with `Samen.AI.VtSentinel`, the predicate the chokepoint uses.
+  #     A new facet added to the reader is covered without touching this module. That covers the table label,
+  #     description and synonyms; each field's description, label, synonyms, units and `allowed_values` (`one_of` atoms
+  #     and `Ash.Type.Enum` values); each relationship description; and the logical attribute and relationship names;
+  #   * authored `units` on a field whose type fixes its own (`samen_catalog_units/1`), and authored `units` longer than
+  #     40 characters.
+  #
+  # ## Ordering
+  #
+  # A TRANSFORMER, not a `Spark.Dsl.Verifier`: a verifier's error only surfaces as a warning from the parallel
+  # checker (it does not abort `Code.compile_string`), whereas a transformer's `{:error, DslError}` hard-fails the
+  # build. It must see the FINAL attribute set and every description, so it is declared to run after each transformer
+  # that adds or describes an attribute (`@after_transformers`). Spark sorts unconstrained transformers in hash order,
+  # so without these declarations `meaning field :company_id` / `:org_id` / `:archived_at` would be accepted or refused
+  # by luck.
   use Spark.Dsl.Transformer
 
   alias Samen.AI.VtSentinel

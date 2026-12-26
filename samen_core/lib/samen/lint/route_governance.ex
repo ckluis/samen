@@ -1,34 +1,33 @@
 defmodule Samen.Lint.RouteGovernance do
-  @moduledoc """
-  Which routes of an app are open to somebody who is not signed in (`mix samen.verify.routes`).
-
-  The route macros of `Samen.Web.Router` carry their own gate. A route written by hand does not, and works the same whether or
-  not it checks who is asking. A route passes when one of these holds:
-
-    1. it goes to a controller, plug or page of the framework (a page also needs the framework's mount in its `live_session`);
-    2. its page runs a gate before it renders: `Samen.Web.TenantAuthz`, `Samen.Web.Operator.Authz` or
-       `Samen.Web.Auth` in `on_mount`, of its `live_session` or of the page itself;
-    3. its page takes the organisation from the signed session: its `mount/3` calls `Samen.Web.CurrentOrg.resolve/3`, as the
-       pages of `mix samen.gen.resource --live` do;
-    4. it goes through a pipeline that holds the plug `Samen.Web.AuthGate`.
-
-  An app's own gate, a plug or an `on_mount` module, counts when the app names it:
-  `config :samen_core, :route_gates, [MyAppWeb.RequirePartner]`.
-
-  Not seen: what a gate or a controller does inside, a plug in the endpoint before the router, and the routes behind a
-  `forward` to a router of another kind (the JSON:API router): the forward itself is one route here.
-
-  ## Exceptions
-
-  A route that is public on purpose, or guarded in a way this check cannot see, is written down with its reason:
-
-      config :samen_core, :public_routes, %{
-        "GET /healthz" => "the load balancer asks it; it answers ok and nothing else",
-        "* /api/v1" => "the API checks the key itself, in its endpoint"
-      }
-
-  The gate prints each one. A blank reason, a route the app does not have, or one that passes without the entry, fails.
-  """
+  @moduledoc false
+  # Which routes of an app are open to somebody who is not signed in (`mix samen.verify.routes`).
+  #
+  # The route macros of `Samen.Web.Router` carry their own gate. A route written by hand does not, and works the same whether or
+  # not it checks who is asking. A route passes when one of these holds:
+  #
+  #   1. it goes to a controller, plug or page of the framework (a page also needs the framework's mount in its `live_session`);
+  #   2. its page runs a gate before it renders: `Samen.Web.TenantAuthz`, `Samen.Web.Operator.Authz` or
+  #      `Samen.Web.Auth` in `on_mount`, of its `live_session` or of the page itself;
+  #   3. its page takes the organisation from the signed session: its `mount/3` calls `Samen.Web.CurrentOrg.resolve/3`, as the
+  #      pages of `mix samen.gen.resource --live` do;
+  #   4. it goes through a pipeline that holds the plug `Samen.Web.AuthGate`.
+  #
+  # An app's own gate, a plug or an `on_mount` module, counts when the app names it:
+  # `config :samen_core, :route_gates, [MyAppWeb.RequirePartner]`.
+  #
+  # Not seen: what a gate or a controller does inside, a plug in the endpoint before the router, and the routes behind a
+  # `forward` to a router of another kind (the JSON:API router): the forward itself is one route here.
+  #
+  # ## Exceptions
+  #
+  # A route that is public on purpose, or guarded in a way this check cannot see, is written down with its reason:
+  #
+  #     config :samen_core, :public_routes, %{
+  #       "GET /healthz" => "the load balancer asks it; it answers ok and nothing else",
+  #       "* /api/v1" => "the API checks the key itself, in its endpoint"
+  #     }
+  #
+  # The gate prints each one. A blank reason, a route the app does not have, or one that passes without the entry, fails.
 
   alias Samen.Lint.ModuleSource
 

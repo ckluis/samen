@@ -1,17 +1,16 @@
 defmodule Samen.Web.DevMailboxController do
-  @moduledoc """
-  The development mailbox: `GET /dev/mailbox` lists the messages `Samen.Delivery.LocalSink` captured, newest
-  first, and `GET /dev/mailbox/:id` shows one with its subject, its text body and its action link as a real link.
-  A plain controller and plain HTML (no LiveView, no layout, no session), so it answers the same to a browser and
-  to a script.
-
-  Mounted by `Samen.Web.Router.samen_dev_mailbox_routes/0`, which expands to no routes unless
-  `config :samen_web, dev_mailbox: true` is set when the router is compiled. A production build refuses to start
-  with that flag set (`Samen.Delivery.ProdGuard`).
-
-  The page shows what the sink kept: subject, text body, action link, capture time and the opaque ids the sink
-  logs. The sink's envelope carries no recipient address, so none is shown.
-  """
+  @moduledoc false
+  # The development mailbox: `GET /dev/mailbox` lists the messages `Samen.Delivery.LocalSink` captured, newest
+  # first, and `GET /dev/mailbox/:id` shows one with its subject, its text body and its action link as a real link.
+  # A plain controller and plain HTML (no LiveView, no layout, no session), so it answers the same to a browser and
+  # to a script.
+  #
+  # Mounted by `Samen.Web.Router.samen_dev_mailbox_routes/0`, which expands to no routes unless
+  # `config :samen_web, dev_mailbox: true` is set when the router is compiled. A production build refuses to start
+  # with that flag set (`Samen.Delivery.ProdGuard`).
+  #
+  # The page shows what the sink kept: subject, text body, action link, capture time and the opaque ids the sink
+  # logs. The sink's envelope carries no recipient address, so none is shown.
   use Phoenix.Controller, formats: [:html]
 
   import Plug.Conn

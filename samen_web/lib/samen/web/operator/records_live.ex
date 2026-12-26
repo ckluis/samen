@@ -1,35 +1,34 @@
 defmodule Samen.Web.Operator.RecordsLive do
-  @moduledoc """
-  The operator's masked, read-only view of ONE organisation's records at `/operator/records/:org_id` (ADR-056 D4), mounted
-  by `samen_operator_routes(..., records: [domain: …, resource: …])` over the resource the tenant's own record screen
-  (`Samen.Web.Records.IndexLive`) shows.
-
-  ## Every read asks the session
-
-  `gated_page/3` is the only read. It calls `Samen.Web.Operator.Impersonation.gate/3` itself, at every call: the first
-  render, each patch, each list event, each recheck. Its actor is the gate's own (the session's organisation, the operator
-  plane, the session's marker); the page has no other source of an actor. Without an active session for the organisation
-  there is no row, and the page offers the form that opens one with a reason.
-
-  ## What is shown
-
-  The columns of `Samen.Web.Records.columns/1`. A protected field is `••••`, unless a live grant approved by a different
-  person covers the record; then it is clear, and a banner names the record, the approver and the end of the window. The
-  filter searches only columns the operator reads in clear.
-
-  ## What stops being shown
-
-  An open page asks again by itself (`recheck_in/4`): when the session or a window on the page ends, and every ten seconds
-  while a value is shown in clear, which covers a revoked grant, a closed session and a suspended operator. A read that is
-  refused or fails leaves no row on the page.
-
-  ## Nothing is written
-
-  No record can be changed from here: an event the view does not know, and every write event of the tenant's screen or of
-  `Samen.Web.ListLive`, is refused. Two events write, each to the organisation's own ledger: `open_session` (the audited
-  session) and `request_reveal` (a request that grants nothing, `Samen.Web.Operator.RecordReveal`). Both are real
-  `method="post"` forms too (`Samen.Web.Operator.RecordsController`), for a browser without JavaScript.
-  """
+  @moduledoc false
+  # The operator's masked, read-only view of ONE organisation's records at `/operator/records/:org_id` (ADR-056 D4), mounted
+  # by `samen_operator_routes(..., records: [domain: …, resource: …])` over the resource the tenant's own record screen
+  # (`Samen.Web.Records.IndexLive`) shows.
+  #
+  # ## Every read asks the session
+  #
+  # `gated_page/3` is the only read. It calls `Samen.Web.Operator.Impersonation.gate/3` itself, at every call: the first
+  # render, each patch, each list event, each recheck. Its actor is the gate's own (the session's organisation, the operator
+  # plane, the session's marker); the page has no other source of an actor. Without an active session for the organisation
+  # there is no row, and the page offers the form that opens one with a reason.
+  #
+  # ## What is shown
+  #
+  # The columns of `Samen.Web.Records.columns/1`. A protected field is `••••`, unless a live grant approved by a different
+  # person covers the record; then it is clear, and a banner names the record, the approver and the end of the window. The
+  # filter searches only columns the operator reads in clear.
+  #
+  # ## What stops being shown
+  #
+  # An open page asks again by itself (`recheck_in/4`): when the session or a window on the page ends, and every ten seconds
+  # while a value is shown in clear, which covers a revoked grant, a closed session and a suspended operator. A read that is
+  # refused or fails leaves no row on the page.
+  #
+  # ## Nothing is written
+  #
+  # No record can be changed from here: an event the view does not know, and every write event of the tenant's screen or of
+  # `Samen.Web.ListLive`, is refused. Two events write, each to the organisation's own ledger: `open_session` (the audited
+  # session) and `request_reveal` (a request that grants nothing, `Samen.Web.Operator.RecordReveal`). Both are real
+  # `method="post"` forms too (`Samen.Web.Operator.RecordsController`), for a browser without JavaScript.
   use Phoenix.LiveView
 
   import Samen.UI

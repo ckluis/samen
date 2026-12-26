@@ -1325,119 +1325,6 @@
       "table_name": "dcm_message"
     },
     {
-      "description": "The link to a satisfaction survey sent for one ticket: a secret that works once and for 30 days, kept as a digest. No person can read or write these rows; Samen.Scopes.Support.CsatSurvey does.",
-      "fields": [
-        {
-          "column_name": "dco_agent_id",
-          "description": "The agent the survey is about, empty when it names none.",
-          "label": "Agent id",
-          "logical_name": "agent_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "dco_consumed_at",
-          "description": "When the survey was answered; empty until then. A link that has been answered is refused.",
-          "label": "Consumed at",
-          "logical_name": "consumed_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "dco_expires_at",
-          "description": "When the link stops working, 30 days after it was made.",
-          "label": "Expires at",
-          "logical_name": "expires_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "dco_id",
-          "description": "Unique identifier of the record, generated when it is created.",
-          "label": "Id",
-          "logical_name": "id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "dco_inserted_at",
-          "description": "When the record was created.",
-          "label": "Inserted at",
-          "logical_name": "inserted_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "dco_org_id",
-          "description": "Identifier of the organization (tenant) that owns the record.",
-          "label": "Org id",
-          "logical_name": "org_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "dco_sent_at",
-          "description": "When the mail provider accepted the message; empty when nothing was sent.",
-          "label": "Sent at",
-          "logical_name": "sent_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "dco_ticket_id",
-          "description": "The ticket the survey is about; a link is refused unless it is in the same organization.",
-          "label": "Ticket id",
-          "logical_name": "ticket_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "dco_token_digest",
-          "description": "SHA-256 digest of the secret in the link; the secret itself is not stored. No two rows hold the same one, by a database index.",
-          "label": "Token digest",
-          "logical_name": "token_digest",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "dco_updated_at",
-          "description": "When the record was last changed.",
-          "label": "Updated at",
-          "logical_name": "updated_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        }
-      ],
-      "label": "Csat survey token",
-      "relationships": [
-        {
-          "description": "The agent the survey is about, empty when it names none.",
-          "destination": "Driftwood.Operator.Agent",
-          "destination_attribute": "id",
-          "destination_table": "dqg_agent",
-          "name": "agent",
-          "source_attribute": "agent_id",
-          "through": null,
-          "type": "belongs_to"
-        },
-        {
-          "description": "The ticket the survey is about; a link is refused unless it is in the same organization.",
-          "destination": "Driftwood.Operator.Ticket",
-          "destination_attribute": "id",
-          "destination_table": "dqk_ticket",
-          "name": "ticket",
-          "source_attribute": "ticket_id",
-          "through": null,
-          "type": "belongs_to"
-        }
-      ],
-      "resource": "Driftwood.Operator.CsatSurveyToken",
-      "synonyms": [
-        "survey link"
-      ],
-      "table_name": "dco_csat_survey_token"
-    },
-    {
       "description": "One person, agent or member of support staff in a conversation. Reads and writes need the member role in the actor's own organization, and it is archived and restored only with its conversation.",
       "fields": [
         {
@@ -1670,7 +1557,7 @@
       "relationships": [
         {
           "description": "The agent the survey is about, empty when it names none.",
-          "destination": "Driftwood.Support.Agent",
+          "destination": "Samen.Scopes.Support.Agent",
           "destination_attribute": "id",
           "destination_table": "fsa_agent",
           "name": "agent",
@@ -1680,7 +1567,7 @@
         },
         {
           "description": "The ticket the survey is about; a link is refused unless it is in the same organization.",
-          "destination": "Driftwood.Support.Ticket",
+          "destination": "Samen.Scopes.Support.Ticket",
           "destination_attribute": "id",
           "destination_table": "fsk_ticket",
           "name": "ticket",
@@ -1689,7 +1576,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Support.CsatSurveyToken",
+      "resource": "Samen.Scopes.Support.CsatSurveyToken",
       "synonyms": [
         "survey link"
       ],
@@ -3171,898 +3058,6 @@
       "relationships": [],
       "resource": "Samen.Scopes.Identity.User",
       "table_name": "dou_user"
-    },
-    {
-      "description": "One thread of messages on a ticket, over one channel. It can be archived on its own or with its ticket. Writes need the member role; reads are limited to the actor's own organization.",
-      "fields": [
-        {
-          "column_name": "dqc_archived_at",
-          "description": "When the record was archived (hidden from normal reads); empty while it is active.",
-          "label": "Archived at",
-          "logical_name": "archived_at",
-          "pii": false,
-          "type": "UtcDatetimeUsec"
-        },
-        {
-          "allowed_values": [
-            "email",
-            "chat",
-            "api",
-            "internal"
-          ],
-          "column_name": "dqc_channel",
-          "description": "How the conversation is held, email by default.",
-          "label": "Channel",
-          "logical_name": "channel",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "dqc_id",
-          "description": "Unique identifier of the record, generated when it is created.",
-          "label": "Id",
-          "logical_name": "id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "dqc_inserted_at",
-          "description": "When the record was created.",
-          "label": "Inserted at",
-          "logical_name": "inserted_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "dqc_org_id",
-          "description": "Identifier of the organization (tenant) that owns the record.",
-          "label": "Org id",
-          "logical_name": "org_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "allowed_values": [
-            "open",
-            "closed"
-          ],
-          "column_name": "dqc_status",
-          "description": "Whether the conversation is open, which is the default. A reply by mail is added to the open conversation of its ticket.",
-          "label": "Status",
-          "logical_name": "status",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "dqc_subject",
-          "description": "Subject line of the conversation; for one that came by mail it is the subject of the ticket. Plain text, not vault-routed.",
-          "label": "Subject",
-          "logical_name": "subject",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "dqc_ticket_id",
-          "description": "The ticket the conversation belongs to; a write is refused unless it is in the same organization.",
-          "label": "Ticket id",
-          "logical_name": "ticket_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "dqc_updated_at",
-          "description": "When the record was last changed.",
-          "label": "Updated at",
-          "logical_name": "updated_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        }
-      ],
-      "label": "Conversation",
-      "relationships": [
-        {
-          "description": "The messages of the conversation; they are archived with the ticket.",
-          "destination": "Driftwood.Operator.Message",
-          "destination_attribute": "conversation_id",
-          "destination_table": "dqm_message",
-          "name": "messages",
-          "source_attribute": "id",
-          "through": null,
-          "type": "has_many"
-        },
-        {
-          "description": "The ticket the conversation belongs to; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Operator.Ticket",
-          "destination_attribute": "id",
-          "destination_table": "dqk_ticket",
-          "name": "ticket",
-          "source_attribute": "ticket_id",
-          "through": null,
-          "type": "belongs_to"
-        }
-      ],
-      "resource": "Driftwood.Operator.Conversation",
-      "synonyms": [
-        "ticket thread"
-      ],
-      "table_name": "dqc_conversation"
-    },
-    {
-      "description": "Somebody who answers tickets, with a vault-routed name and email address. A row grants nothing: access follows the user's role in the organization. Archivable. Writes need the member role; reads are limited to the actor's own organization.",
-      "fields": [
-        {
-          "column_name": "dqg_archived_at",
-          "description": "When the record was archived (hidden from normal reads); empty while it is active.",
-          "label": "Archived at",
-          "logical_name": "archived_at",
-          "pii": false,
-          "type": "UtcDatetimeUsec"
-        },
-        {
-          "column_name": "dqg_custom",
-          "description": "Organization-defined extra fields for this record, validated against the organization's custom field definitions on every create or update that sets it.",
-          "label": "Custom",
-          "logical_name": "custom",
-          "pii": false,
-          "type": "Map"
-        },
-        {
-          "column_name": "dqg_external_id",
-          "description": "Id of the agent in another helpdesk, an opaque reference; it may be empty.",
-          "label": "External id",
-          "logical_name": "external_id",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "dqg_full_name",
-          "description": "First and last name of the agent; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
-          "label": "Full name",
-          "logical_name": "full_name",
-          "pii": true,
-          "type": "Samen.Type.VaultField"
-        },
-        {
-          "column_name": "dqg_handle",
-          "description": "Short name the agent is shown by, readable where the full name is masked.",
-          "label": "Handle",
-          "logical_name": "handle",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "dqg_id",
-          "description": "Unique identifier of the record, generated when it is created.",
-          "label": "Id",
-          "logical_name": "id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "dqg_inserted_at",
-          "description": "When the record was created.",
-          "label": "Inserted at",
-          "logical_name": "inserted_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "dqg_org_id",
-          "description": "Identifier of the organization (tenant) that owns the record.",
-          "label": "Org id",
-          "logical_name": "org_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "allowed_values": [
-            "agent",
-            "supervisor",
-            "admin"
-          ],
-          "column_name": "dqg_role",
-          "description": "What the agent does in the support team, agent by default. It is a label: no access rule reads it.",
-          "label": "Role",
-          "logical_name": "role",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "allowed_values": [
-            "active",
-            "inactive",
-            "suspended"
-          ],
-          "column_name": "dqg_status",
-          "description": "Whether the agent is at work, active by default.",
-          "label": "Status",
-          "logical_name": "status",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "dqg_timezone",
-          "description": "Name of the time zone the agent works in; for display.",
-          "label": "Timezone",
-          "logical_name": "timezone",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "dqg_updated_at",
-          "description": "When the record was last changed.",
-          "label": "Updated at",
-          "logical_name": "updated_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "pii_dqg_email",
-          "description": "Email address of the agent; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
-          "label": "Email",
-          "logical_name": "email",
-          "pii": true,
-          "type": "Samen.Type.VaultField"
-        }
-      ],
-      "label": "Agent",
-      "relationships": [],
-      "resource": "Driftwood.Operator.Agent",
-      "synonyms": [
-        "support agent"
-      ],
-      "table_name": "dqg_agent"
-    },
-    {
-      "description": "A request for support, with its state, priority and deadline; what was said is in its conversations. Archiving it archives its conversations and messages too. Writes need the member role; reads are limited to the actor's own organization.",
-      "fields": [
-        {
-          "column_name": "dqk_archived_at",
-          "description": "When the record was archived (hidden from normal reads); empty while it is active.",
-          "label": "Archived at",
-          "logical_name": "archived_at",
-          "pii": false,
-          "type": "UtcDatetimeUsec"
-        },
-        {
-          "column_name": "dqk_breached",
-          "description": "Whether the deadline has passed, false by default. Samen.Scopes.Support.SlaBreachWorker sets it, in an app that schedules it, for a ticket that was not resolved in time; with the automation scope it opens an escalation in the same step.",
-          "label": "Breached",
-          "logical_name": "breached",
-          "pii": false,
-          "type": "Boolean"
-        },
-        {
-          "column_name": "dqk_closed_at",
-          "description": "When the ticket was closed: filled when the status becomes closed, unless the write says when, and emptied when the ticket is open again.",
-          "label": "Closed at",
-          "logical_name": "closed_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "dqk_custom",
-          "description": "Organization-defined extra fields for this record, validated against the organization's custom field definitions on every create or update that sets it.",
-          "label": "Custom",
-          "logical_name": "custom",
-          "pii": false,
-          "type": "Map"
-        },
-        {
-          "column_name": "dqk_external_id",
-          "description": "Id of the ticket in another system, or of the chat it came from. No two tickets of one organization hold the same one, by a database index.",
-          "label": "External id",
-          "logical_name": "external_id",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "dqk_id",
-          "description": "Unique identifier of the record, generated when it is created.",
-          "label": "Id",
-          "logical_name": "id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "dqk_inserted_at",
-          "description": "When the record was created.",
-          "label": "Inserted at",
-          "logical_name": "inserted_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "dqk_org_id",
-          "description": "Identifier of the organization (tenant) that owns the record.",
-          "label": "Org id",
-          "logical_name": "org_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "allowed_values": [
-            "low",
-            "normal",
-            "high",
-            "urgent"
-          ],
-          "column_name": "dqk_priority",
-          "description": "How urgent the ticket is, normal by default. A service level names the priority it is meant for.",
-          "label": "Priority",
-          "logical_name": "priority",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "dqk_resolved_at",
-          "description": "When the ticket was resolved. Filled when the status becomes resolved and it is still empty.",
-          "label": "Resolved at",
-          "logical_name": "resolved_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "dqk_sla_breach_at",
-          "description": "Time by which the ticket has to be resolved. A write that links a service level fills it when it is empty: the start of the ticket plus the resolve_minutes of the level. Empty means that no deadline is watched.",
-          "label": "Sla breach at",
-          "logical_name": "sla_breach_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "dqk_sla_id",
-          "description": "The service level that applies, empty for none; a write is refused unless it is in the same organization.",
-          "label": "Sla id",
-          "logical_name": "sla_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "allowed_values": [
-            "open",
-            "pending",
-            "on_hold",
-            "resolved",
-            "closed"
-          ],
-          "column_name": "dqk_status",
-          "description": "Where the ticket stands, open by default. A change to resolved fills resolved_at and sends the customer satisfaction survey when mail is set up.",
-          "label": "Status",
-          "logical_name": "status",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "dqk_subject",
-          "description": "One line saying what the ticket is about; required. Plain text, not vault-routed.",
-          "label": "Subject",
-          "logical_name": "subject",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "dqk_updated_at",
-          "description": "When the record was last changed.",
-          "label": "Updated at",
-          "logical_name": "updated_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        }
-      ],
-      "label": "Ticket",
-      "relationships": [
-        {
-          "description": "The conversations of the ticket; they are archived and restored with it.",
-          "destination": "Driftwood.Operator.Conversation",
-          "destination_attribute": "ticket_id",
-          "destination_table": "dqc_conversation",
-          "name": "conversations",
-          "source_attribute": "id",
-          "through": null,
-          "type": "has_many"
-        },
-        {
-          "description": "The service level that applies, empty for none; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Operator.Sla",
-          "destination_attribute": "id",
-          "destination_table": "dql_sla",
-          "name": "sla",
-          "source_attribute": "sla_id",
-          "through": null,
-          "type": "belongs_to"
-        }
-      ],
-      "resource": "Driftwood.Operator.Ticket",
-      "synonyms": [
-        "support case",
-        "support request"
-      ],
-      "table_name": "dqk_ticket"
-    },
-    {
-      "description": "A service level of an organization: the targets for a first response and for resolving a ticket. A ticket is linked to it; its deadline is set on the ticket. Archivable. Writes need the admin role; reads are limited to the actor's own organization.",
-      "fields": [
-        {
-          "column_name": "dql_archived_at",
-          "description": "When the record was archived (hidden from normal reads); empty while it is active.",
-          "label": "Archived at",
-          "logical_name": "archived_at",
-          "pii": false,
-          "type": "UtcDatetimeUsec"
-        },
-        {
-          "column_name": "dql_enabled",
-          "description": "Whether the service level is in use, true by default.",
-          "label": "Enabled",
-          "logical_name": "enabled",
-          "pii": false,
-          "type": "Boolean"
-        },
-        {
-          "column_name": "dql_first_response_minutes",
-          "description": "Target time until the first answer, 60 by default and at least 1. It is a stated target; Samen does not measure it.",
-          "label": "First response minutes",
-          "logical_name": "first_response_minutes",
-          "pii": false,
-          "type": "Integer",
-          "units": "minutes"
-        },
-        {
-          "column_name": "dql_id",
-          "description": "Unique identifier of the record, generated when it is created.",
-          "label": "Id",
-          "logical_name": "id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "dql_inserted_at",
-          "description": "When the record was created.",
-          "label": "Inserted at",
-          "logical_name": "inserted_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "dql_label",
-          "description": "Name of the service level as people read it; it may be empty.",
-          "label": "Label",
-          "logical_name": "label",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "dql_name",
-          "description": "Key of the service level, such as standard; required.",
-          "label": "Name",
-          "logical_name": "name",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "dql_org_id",
-          "description": "Identifier of the organization (tenant) that owns the record.",
-          "label": "Org id",
-          "logical_name": "org_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "allowed_values": [
-            "low",
-            "normal",
-            "high",
-            "urgent"
-          ],
-          "column_name": "dql_priority",
-          "description": "Priority of the tickets it is meant for, normal by default. Samen links no ticket by it.",
-          "label": "Priority",
-          "logical_name": "priority",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "dql_resolve_minutes",
-          "description": "Target time until the ticket is resolved, 480 by default and at least 1. A ticket that is linked to the level without a deadline gets one from it.",
-          "label": "Resolve minutes",
-          "logical_name": "resolve_minutes",
-          "pii": false,
-          "type": "Integer",
-          "units": "minutes"
-        },
-        {
-          "column_name": "dql_updated_at",
-          "description": "When the record was last changed.",
-          "label": "Updated at",
-          "logical_name": "updated_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        }
-      ],
-      "label": "Sla",
-      "relationships": [],
-      "resource": "Driftwood.Operator.Sla",
-      "synonyms": [
-        "service level",
-        "service level agreement"
-      ],
-      "table_name": "dql_sla"
-    },
-    {
-      "description": "One message in a conversation of a ticket, from the customer, an agent or the system, with a vault-routed text. It can be archived on its own or with its ticket. Writes need the member role; reads are limited to the actor's own organization.",
-      "fields": [
-        {
-          "column_name": "dqm_agent_id",
-          "description": "The agent who wrote it, empty for a customer's message; a write is refused unless it is in the same organization.",
-          "label": "Agent id",
-          "logical_name": "agent_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "dqm_archived_at",
-          "description": "When the record was archived (hidden from normal reads); empty while it is active.",
-          "label": "Archived at",
-          "logical_name": "archived_at",
-          "pii": false,
-          "type": "UtcDatetimeUsec"
-        },
-        {
-          "column_name": "dqm_attachments",
-          "description": "Storage keys of the files attached; a message that came by mail has them stored through Samen.Files.upload, so they start quarantined.",
-          "label": "Attachments",
-          "logical_name": "attachments",
-          "pii": false,
-          "type": "{:array, Ash.Type.String}"
-        },
-        {
-          "column_name": "dqm_conversation_id",
-          "description": "The conversation the message is in; a write is refused unless it is in the same organization.",
-          "label": "Conversation id",
-          "logical_name": "conversation_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "allowed_values": [
-            "web",
-            "api",
-            "email",
-            "chat",
-            "macro"
-          ],
-          "column_name": "dqm_created_via",
-          "description": "How the message was written, web by default.",
-          "label": "Created via",
-          "logical_name": "created_via",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "dqm_id",
-          "description": "Unique identifier of the record, generated when it is created.",
-          "label": "Id",
-          "logical_name": "id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "dqm_inserted_at",
-          "description": "When the record was created.",
-          "label": "Inserted at",
-          "logical_name": "inserted_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "allowed_values": [
-            "reply",
-            "note",
-            "escalation",
-            "resolution"
-          ],
-          "column_name": "dqm_message_type",
-          "description": "What the message is, reply by default; a note is meant for the agents.",
-          "label": "Message type",
-          "logical_name": "message_type",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "dqm_org_id",
-          "description": "Identifier of the organization (tenant) that owns the record.",
-          "label": "Org id",
-          "logical_name": "org_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "dqm_sender_id",
-          "description": "Id of the sender, without a foreign key; for a message that came by mail it is the contact made from its address.",
-          "label": "Sender id",
-          "logical_name": "sender_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "allowed_values": [
-            "customer",
-            "agent",
-            "system"
-          ],
-          "column_name": "dqm_sender_type",
-          "description": "Which side wrote the message, customer by default.",
-          "label": "Sender type",
-          "logical_name": "sender_type",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "dqm_updated_at",
-          "description": "When the record was last changed.",
-          "label": "Updated at",
-          "logical_name": "updated_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "pii_dqm_body",
-          "description": "Text of the message; vault-routed, so a plain read returns a masked vault reference and code resolving it through Samen.Api.PiiResolution gets clear text on the planes that rule allows. AI egress masks it.",
-          "label": "Body",
-          "logical_name": "body",
-          "pii": true,
-          "type": "Samen.Type.VaultField"
-        }
-      ],
-      "label": "Message",
-      "relationships": [
-        {
-          "description": "The agent who wrote it, empty for a customer's message; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Operator.Agent",
-          "destination_attribute": "id",
-          "destination_table": "dqg_agent",
-          "name": "agent",
-          "source_attribute": "agent_id",
-          "through": null,
-          "type": "belongs_to"
-        },
-        {
-          "description": "The conversation the message is in; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Operator.Conversation",
-          "destination_attribute": "id",
-          "destination_table": "dqc_conversation",
-          "name": "conversation",
-          "source_attribute": "conversation_id",
-          "through": null,
-          "type": "belongs_to"
-        }
-      ],
-      "resource": "Driftwood.Operator.Message",
-      "synonyms": [
-        "ticket reply"
-      ],
-      "table_name": "dqm_message"
-    },
-    {
-      "description": "A prepared answer agents insert into a reply. Archivable. Writes need the admin role; reads are limited to the actor's own organization.",
-      "fields": [
-        {
-          "column_name": "dqn_archived_at",
-          "description": "When the record was archived (hidden from normal reads); empty while it is active.",
-          "label": "Archived at",
-          "logical_name": "archived_at",
-          "pii": false,
-          "type": "UtcDatetimeUsec"
-        },
-        {
-          "column_name": "dqn_body_template",
-          "description": "Text put into the reply, where {{agent_name}} is replaced by the name of an agent. The agent can edit it before sending.",
-          "label": "Body template",
-          "logical_name": "body_template",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "dqn_category",
-          "description": "Heading the macro is grouped under; it may be empty.",
-          "label": "Category",
-          "logical_name": "category",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "dqn_description",
-          "description": "Note for agents on when to use it; it is not sent.",
-          "label": "Description",
-          "logical_name": "description",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "dqn_enabled",
-          "description": "Whether the macro is offered in the reply box, true by default.",
-          "label": "Enabled",
-          "logical_name": "enabled",
-          "pii": false,
-          "type": "Boolean"
-        },
-        {
-          "column_name": "dqn_id",
-          "description": "Unique identifier of the record, generated when it is created.",
-          "label": "Id",
-          "logical_name": "id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "dqn_inserted_at",
-          "description": "When the record was created.",
-          "label": "Inserted at",
-          "logical_name": "inserted_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "dqn_name",
-          "description": "Name agents pick the macro by; the list is sorted by it. Required.",
-          "label": "Name",
-          "logical_name": "name",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "dqn_org_id",
-          "description": "Identifier of the organization (tenant) that owns the record.",
-          "label": "Org id",
-          "logical_name": "org_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "dqn_tags",
-          "description": "Words to group macros by, empty by default. They are plain texts, not rows of the tags table.",
-          "label": "Tags",
-          "logical_name": "tags",
-          "pii": false,
-          "type": "{:array, Ash.Type.String}"
-        },
-        {
-          "column_name": "dqn_updated_at",
-          "description": "When the record was last changed.",
-          "label": "Updated at",
-          "logical_name": "updated_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        }
-      ],
-      "label": "Macro",
-      "relationships": [],
-      "resource": "Driftwood.Operator.Macro",
-      "synonyms": [
-        "canned reply",
-        "saved reply"
-      ],
-      "table_name": "dqn_macro"
-    },
-    {
-      "description": "A customer's answer to the satisfaction survey about one ticket: a score and an optional comment. Writes need the member role; reads are limited to the actor's own organization.",
-      "fields": [
-        {
-          "column_name": "dqs_agent_id",
-          "description": "The agent who was rated, empty when the survey named none; a write is refused unless it is in the same organization.",
-          "label": "Agent id",
-          "logical_name": "agent_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "allowed_values": [
-            "email",
-            "chat",
-            "api"
-          ],
-          "column_name": "dqs_channel",
-          "description": "How the answer came in, email by default.",
-          "label": "Channel",
-          "logical_name": "channel",
-          "pii": false,
-          "type": "Atom"
-        },
-        {
-          "column_name": "dqs_comments",
-          "description": "What the customer wrote with the score. Plain text, not vault-routed; it may be empty.",
-          "label": "Comments",
-          "logical_name": "comments",
-          "pii": false,
-          "type": "String"
-        },
-        {
-          "column_name": "dqs_id",
-          "description": "Unique identifier of the record, generated when it is created.",
-          "label": "Id",
-          "logical_name": "id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "dqs_inserted_at",
-          "description": "When the record was created.",
-          "label": "Inserted at",
-          "logical_name": "inserted_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "dqs_org_id",
-          "description": "Identifier of the organization (tenant) that owns the record.",
-          "label": "Org id",
-          "logical_name": "org_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "dqs_responded_at",
-          "description": "When the customer answered.",
-          "label": "Responded at",
-          "logical_name": "responded_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        },
-        {
-          "column_name": "dqs_score",
-          "description": "The rating given, a whole number from 1 to 5; required. The support page shows the average.",
-          "label": "Score",
-          "logical_name": "score",
-          "pii": false,
-          "type": "Integer"
-        },
-        {
-          "column_name": "dqs_ticket_id",
-          "description": "The ticket that was rated; a write is refused unless it is in the same organization.",
-          "label": "Ticket id",
-          "logical_name": "ticket_id",
-          "pii": false,
-          "type": "UUID"
-        },
-        {
-          "column_name": "dqs_updated_at",
-          "description": "When the record was last changed.",
-          "label": "Updated at",
-          "logical_name": "updated_at",
-          "pii": false,
-          "type": "UtcDatetime"
-        }
-      ],
-      "label": "Csat",
-      "relationships": [
-        {
-          "description": "The agent who was rated, empty when the survey named none; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Operator.Agent",
-          "destination_attribute": "id",
-          "destination_table": "dqg_agent",
-          "name": "agent",
-          "source_attribute": "agent_id",
-          "through": null,
-          "type": "belongs_to"
-        },
-        {
-          "description": "The ticket that was rated; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Operator.Ticket",
-          "destination_attribute": "id",
-          "destination_table": "dqk_ticket",
-          "name": "ticket",
-          "source_attribute": "ticket_id",
-          "through": null,
-          "type": "belongs_to"
-        }
-      ],
-      "resource": "Driftwood.Operator.Csat",
-      "synonyms": [
-        "satisfaction rating",
-        "survey answer"
-      ],
-      "table_name": "dqs_csat"
     },
     {
       "description": "A reminder for one person about one record at a set time. When it is due the person gets a notification.",
@@ -9921,7 +8916,7 @@
       ],
       "label": "Agent",
       "relationships": [],
-      "resource": "Driftwood.Support.Agent",
+      "resource": "Samen.Scopes.Support.Agent",
       "synonyms": [
         "support agent"
       ],
@@ -10017,7 +9012,7 @@
       "relationships": [
         {
           "description": "The messages of the conversation; they are archived with the ticket.",
-          "destination": "Driftwood.Support.Message",
+          "destination": "Samen.Scopes.Support.Message",
           "destination_attribute": "conversation_id",
           "destination_table": "fsm_message",
           "name": "messages",
@@ -10027,7 +9022,7 @@
         },
         {
           "description": "The ticket the conversation belongs to; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Support.Ticket",
+          "destination": "Samen.Scopes.Support.Ticket",
           "destination_attribute": "id",
           "destination_table": "fsk_ticket",
           "name": "ticket",
@@ -10036,7 +9031,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Support.Conversation",
+      "resource": "Samen.Scopes.Support.Conversation",
       "synonyms": [
         "ticket thread"
       ],
@@ -10275,7 +9270,7 @@
       "relationships": [
         {
           "description": "The conversations of the ticket; they are archived and restored with it.",
-          "destination": "Driftwood.Support.Conversation",
+          "destination": "Samen.Scopes.Support.Conversation",
           "destination_attribute": "ticket_id",
           "destination_table": "fsc_conversation",
           "name": "conversations",
@@ -10285,7 +9280,7 @@
         },
         {
           "description": "The service level that applies, empty for none; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Support.Sla",
+          "destination": "Samen.Scopes.Support.Sla",
           "destination_attribute": "id",
           "destination_table": "fsl_sla",
           "name": "sla",
@@ -10294,7 +9289,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Support.Ticket",
+      "resource": "Samen.Scopes.Support.Ticket",
       "synonyms": [
         "support case",
         "support request"
@@ -10403,7 +9398,7 @@
       ],
       "label": "Sla",
       "relationships": [],
-      "resource": "Driftwood.Support.Sla",
+      "resource": "Samen.Scopes.Support.Sla",
       "synonyms": [
         "service level",
         "service level agreement"
@@ -10540,7 +9535,7 @@
       "relationships": [
         {
           "description": "The agent who wrote it, empty for a customer's message; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Support.Agent",
+          "destination": "Samen.Scopes.Support.Agent",
           "destination_attribute": "id",
           "destination_table": "fsa_agent",
           "name": "agent",
@@ -10550,7 +9545,7 @@
         },
         {
           "description": "The conversation the message is in; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Support.Conversation",
+          "destination": "Samen.Scopes.Support.Conversation",
           "destination_attribute": "id",
           "destination_table": "fsc_conversation",
           "name": "conversation",
@@ -10559,7 +9554,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Support.Message",
+      "resource": "Samen.Scopes.Support.Message",
       "synonyms": [
         "ticket reply"
       ],
@@ -10659,7 +9654,7 @@
       ],
       "label": "Macro",
       "relationships": [],
-      "resource": "Driftwood.Support.Macro",
+      "resource": "Samen.Scopes.Support.Macro",
       "synonyms": [
         "canned reply",
         "saved reply"
@@ -10759,7 +9754,7 @@
       "relationships": [
         {
           "description": "The agent who was rated, empty when the survey named none; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Support.Agent",
+          "destination": "Samen.Scopes.Support.Agent",
           "destination_attribute": "id",
           "destination_table": "fsa_agent",
           "name": "agent",
@@ -10769,7 +9764,7 @@
         },
         {
           "description": "The ticket that was rated; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Support.Ticket",
+          "destination": "Samen.Scopes.Support.Ticket",
           "destination_attribute": "id",
           "destination_table": "fsk_ticket",
           "name": "ticket",
@@ -10778,7 +9773,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Support.Csat",
+      "resource": "Samen.Scopes.Support.Csat",
       "synonyms": [
         "satisfaction rating",
         "survey answer"

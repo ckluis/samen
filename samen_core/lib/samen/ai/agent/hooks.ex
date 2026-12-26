@@ -1,49 +1,48 @@
 defmodule Samen.AI.Agent.Hooks do
-  @moduledoc """
-  `Samen.AI.Agent.Hooks` — resolution and dispatch for the `Samen.AI.Agent.Hook` chain
-  (T181; ADR-047 §10a row 25). The behaviour declares the contract; this module is the
-  only thing that enforces it, and the loop calls nothing else.
-
-  Two responsibilities, both narrow:
-
-    * **`resolve/1`** — build the ordered chain for a run: the host-configured hooks
-      (`config :samen_core, Samen.AI.Agent, hooks: [...]`) FIRST, then any per-run
-      `:hooks` opt. Host policy therefore always gets first say, and a caller-supplied
-      hook can never pre-empt it. The host-config source is also the only one the durable
-      `Samen.AI.Agent.TurnWorker` can see, so a run resumed by the worker keeps its host
-      policy across a batch boundary.
-
-    * **`dispatch/3`** — run the chain at one point and return ONE decision.
-      **First-decision-wins:** `Enum.reduce_while/3` stops at the first hook returning
-      anything other than `:ok`, so the hooks behind it are never invoked and cannot
-      widen, overturn, or soften what was already decided.
-
-  ## Fail closed, structurally
-
-  Every way a hook can misbehave collapses to the same place — the strongest refusal the
-  point accepts, tagged `:hook_error` (a block where blocking is honoured, a halt otherwise). Never `:ok`, because `:ok` means "run the tool call unhooked", which is
-  exactly the silent degrade this seam exists to prevent:
-
-    * the hook **raises**, **throws**, or **exits** (an unloaded/typo'd module, or one that
-      simply does not export `call/2`, included — `UndefinedFunctionError` is rescued like
-      any other, which is why the FIRST point such a chain reaches stops the run);
-    * the hook returns a decision the point cannot honour (`accepts/1` is a closed set:
-      an `:edit` at `:after_tool_execution`, a `:block` at `:session_start`);
-    * the hook returns an `{:edit, call}` that changes the tool **identity**, or whose
-      `:args` is not a plain map;
-    * the hook returns anything not in the contract at all.
-
-  A misconfigured chain is therefore loud (nothing executes) rather than quiet (everything
-  executes without its policy).
-
-  ## Bounded reasons
-
-  Block/halt reasons cross into the bounded, token-only turn log, so they are normalized
-  here before the loop ever sees them: atoms and binaries only, 64 bytes, `vt_`-free.
-  Anything else — a struct, a tuple, a record, a vault token — degrades to `"unbounded"`,
-  never an `inspect/1` (the EG6 posture, and the same default-deny shape as
-  `Samen.AI.Agent.bounded_meta/1`).
-  """
+  @moduledoc false
+  # `Samen.AI.Agent.Hooks` — resolution and dispatch for the `Samen.AI.Agent.Hook` chain
+  # (T181; ADR-047 §10a row 25). The behaviour declares the contract; this module is the
+  # only thing that enforces it, and the loop calls nothing else.
+  #
+  # Two responsibilities, both narrow:
+  #
+  #   * **`resolve/1`** — build the ordered chain for a run: the host-configured hooks
+  #     (`config :samen_core, Samen.AI.Agent, hooks: [...]`) FIRST, then any per-run
+  #     `:hooks` opt. Host policy therefore always gets first say, and a caller-supplied
+  #     hook can never pre-empt it. The host-config source is also the only one the durable
+  #     `Samen.AI.Agent.TurnWorker` can see, so a run resumed by the worker keeps its host
+  #     policy across a batch boundary.
+  #
+  #   * **`dispatch/3`** — run the chain at one point and return ONE decision.
+  #     **First-decision-wins:** `Enum.reduce_while/3` stops at the first hook returning
+  #     anything other than `:ok`, so the hooks behind it are never invoked and cannot
+  #     widen, overturn, or soften what was already decided.
+  #
+  # ## Fail closed, structurally
+  #
+  # Every way a hook can misbehave collapses to the same place — the strongest refusal the
+  # point accepts, tagged `:hook_error` (a block where blocking is honoured, a halt otherwise). Never `:ok`, because `:ok` means "run the tool call unhooked", which is
+  # exactly the silent degrade this seam exists to prevent:
+  #
+  #   * the hook **raises**, **throws**, or **exits** (an unloaded/typo'd module, or one that
+  #     simply does not export `call/2`, included — `UndefinedFunctionError` is rescued like
+  #     any other, which is why the FIRST point such a chain reaches stops the run);
+  #   * the hook returns a decision the point cannot honour (`accepts/1` is a closed set:
+  #     an `:edit` at `:after_tool_execution`, a `:block` at `:session_start`);
+  #   * the hook returns an `{:edit, call}` that changes the tool **identity**, or whose
+  #     `:args` is not a plain map;
+  #   * the hook returns anything not in the contract at all.
+  #
+  # A misconfigured chain is therefore loud (nothing executes) rather than quiet (everything
+  # executes without its policy).
+  #
+  # ## Bounded reasons
+  #
+  # Block/halt reasons cross into the bounded, token-only turn log, so they are normalized
+  # here before the loop ever sees them: atoms and binaries only, 64 bytes, `vt_`-free.
+  # Anything else — a struct, a tuple, a record, a vault token — degrades to `"unbounded"`,
+  # never an `inspect/1` (the EG6 posture, and the same default-deny shape as
+  # `Samen.AI.Agent.bounded_meta/1`).
 
   alias Samen.AI.Agent.Hook
 

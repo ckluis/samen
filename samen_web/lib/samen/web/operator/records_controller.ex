@@ -1,20 +1,19 @@
 defmodule Samen.Web.Operator.RecordsController do
-  @moduledoc """
-  The plain-POST forms of the operator's record screen (`Samen.Web.Operator.RecordsLive`, ADR-056 D4), for a browser without
-  JavaScript, mounted by `Samen.Web.Router.samen_operator_routes/2` where the console names its record type (`records:`):
-
-    * `POST <operator>/impersonation/:org_id` with `reason`: open an audited impersonation session
-      (`Samen.Web.Operator.Impersonation.open_for_records/5`);
-    * `POST <operator>/records/:org_id/reveal` with `record_id` and `reason`: ask for one record's protected fields
-      (`Samen.Web.Operator.RecordReveal.request/4`).
-
-  Each runs the SAME function as the page's event. The operator and the role come from the AUTHENTICATED session
-  (`Samen.Web.Operator.Authz.resolve_role/2`, fail closed, in every environment), never from the request; somebody who is no
-  operator is sent to the sign-in path. CSRF is enforced by the host's `:browser` pipeline.
-
-  Every other outcome is a redirect to the record screen of that account with a flash. The target is built here, not taken
-  from the request, and the answer never carries a value, a record or the reason.
-  """
+  @moduledoc false
+  # The plain-POST forms of the operator's record screen (`Samen.Web.Operator.RecordsLive`, ADR-056 D4), for a browser without
+  # JavaScript, mounted by `Samen.Web.Router.samen_operator_routes/2` where the console names its record type (`records:`):
+  #
+  #   * `POST <operator>/impersonation/:org_id` with `reason`: open an audited impersonation session
+  #     (`Samen.Web.Operator.Impersonation.open_for_records/5`);
+  #   * `POST <operator>/records/:org_id/reveal` with `record_id` and `reason`: ask for one record's protected fields
+  #     (`Samen.Web.Operator.RecordReveal.request/4`).
+  #
+  # Each runs the SAME function as the page's event. The operator and the role come from the AUTHENTICATED session
+  # (`Samen.Web.Operator.Authz.resolve_role/2`, fail closed, in every environment), never from the request; somebody who is no
+  # operator is sent to the sign-in path. CSRF is enforced by the host's `:browser` pipeline.
+  #
+  # Every other outcome is a redirect to the record screen of that account with a flash. The target is built here, not taken
+  # from the request, and the answer never carries a value, a record or the reason.
   use Phoenix.Controller, formats: [:html]
 
   import Plug.Conn

@@ -142,7 +142,7 @@ defmodule <%= module %>.Release do
   # and returns `{:error, :server_running}`: only a one-off `eval` runs it.
   defp server_command(args, command) do
     load_app()
-    mods = Samen.Identity.AccountCommand.mods(<%= module %>.Operator, <%= module %>.Repo)
+    mods = Samen.Identity.AccountCommand.mods(Samen.Scopes.Identity, <%= module %>.Repo)
 
     Samen.Identity.AccountBoot.run_command!(@app, <%= module %>.Repo, fn ->
       command.(args, mods, Samen.Identity.AccountCommand.stdio())

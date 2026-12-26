@@ -1,55 +1,54 @@
 defmodule Samen.Web.Automation.Reads do
-  @moduledoc """
-  The framework AUTOMATION (workflow) read/write layer for the tenant-plane builder
-  (ADR-039 §12 done-criterion 4; T118). Rides T39's engine substrate verbatim — this
-  module adds NO policy, NO evaluator, NO classification of its own.
-
-  ## A3 read-bounding
-
-  The list reads through `workflows_page/3`, built on `Samen.Web.Reads.page!/3`
-  (BOUNDED BY CONSTRUCTION); every lookup read carries an explicit `limit(1)`.
-
-  ## Write side — the SAME governed actions T39 shipped, no elevation needed
-
-  `Automation.Workflow`'s create/update/destroy policy is `OrgScope` + `RoleAtLeast :admin`, and every write runs with the
-  acting person's own scope. It goes through the `:create`/`:update` actions, so the kernel's checks judge every save,
-  whether it comes from the builder's form or from a posted payload that never touched the picker:
-  `Samen.Automation.NonPiiPredicates` (INV-1: condition keys and action interpolations are condition-eligible),
-  `Samen.Automation.SavedCheck` (each action's own `validate/2`) and `Samen.Automation.OwnerRule`.
-
-  ## The owner
-
-  A run acts as the workflow's owner, and a workflow without one does nothing. So a workflow that has no owner gets the
-  person who creates it, edits it or makes it active. An owner it has is never replaced here, and a pause names nobody.
-
-  ## Pause/resume — the TENANT switch, not the operator kill-switch
-
-  `toggle_pause/3` writes `status: :paused | :active` through the ordinary `:update`
-  action (ADR-039 §8.4: "Tenant pause — owner-controlled in the builder"). It never
-  touches `disabled_by_operator_at`/`disabled_reason` — those are the OPERATOR-only
-  columns T42's `Samen.Web.Operator.AutomationHealthLive` kill-switch writes (a
-  cross-org emergency stop, bypass-authorized, out of this task's scope per the
-  handoff's non-goals). Two independent switches, same as ADR-039 §8.4 documents;
-  this module owns exactly one of them.
-
-  ## Manual "Run now" — the SAME dispatch pipeline, tagged `trigger_kind: :manual`
-
-  `run_now/3` calls `Samen.Automation.trigger_manual/2` with EXPLICIT opts derived
-  from the mount (`workflow_module: Mount.resource(mount, Workflow)`, `repo:
-  mount.repo`) — opts win over host config (`Samen.Automation`'s own contract), so
-  this works on any host regardless of whether it has ALSO wired the global
-  `config :samen_core, Samen.Automation, ...` fallback. It enqueues the SAME
-  `Samen.Automation.DispatchWorker` job an event/schedule trigger would.
-
-  ## Eligibility — the ONE oracle, never a second list
-
-  `eligible_attributes/1` delegates to `Samen.Automation.NonPiiPredicates.eligible_names/1`
-  — the SAME classifier the write-time validation runs. A vault (`:token`) or
-  `:plaintext_pii` attribute of the target resource is structurally never returned
-  here, so the condition-key `<select>` never renders it as an option (INV-1's UI
-  half — the write-time refusal is the enforcement; this is the "don't even offer it"
-  posture the handoff names).
-  """
+  @moduledoc false
+  # The framework AUTOMATION (workflow) read/write layer for the tenant-plane builder
+  # (ADR-039 §12 done-criterion 4; T118). Rides T39's engine substrate verbatim — this
+  # module adds NO policy, NO evaluator, NO classification of its own.
+  #
+  # ## A3 read-bounding
+  #
+  # The list reads through `workflows_page/3`, built on `Samen.Web.Reads.page!/3`
+  # (BOUNDED BY CONSTRUCTION); every lookup read carries an explicit `limit(1)`.
+  #
+  # ## Write side — the SAME governed actions T39 shipped, no elevation needed
+  #
+  # `Automation.Workflow`'s create/update/destroy policy is `OrgScope` + `RoleAtLeast :admin`, and every write runs with the
+  # acting person's own scope. It goes through the `:create`/`:update` actions, so the kernel's checks judge every save,
+  # whether it comes from the builder's form or from a posted payload that never touched the picker:
+  # `Samen.Automation.NonPiiPredicates` (INV-1: condition keys and action interpolations are condition-eligible),
+  # `Samen.Automation.SavedCheck` (each action's own `validate/2`) and `Samen.Automation.OwnerRule`.
+  #
+  # ## The owner
+  #
+  # A run acts as the workflow's owner, and a workflow without one does nothing. So a workflow that has no owner gets the
+  # person who creates it, edits it or makes it active. An owner it has is never replaced here, and a pause names nobody.
+  #
+  # ## Pause/resume — the TENANT switch, not the operator kill-switch
+  #
+  # `toggle_pause/3` writes `status: :paused | :active` through the ordinary `:update`
+  # action (ADR-039 §8.4: "Tenant pause — owner-controlled in the builder"). It never
+  # touches `disabled_by_operator_at`/`disabled_reason` — those are the OPERATOR-only
+  # columns T42's `Samen.Web.Operator.AutomationHealthLive` kill-switch writes (a
+  # cross-org emergency stop, bypass-authorized, out of this task's scope per the
+  # handoff's non-goals). Two independent switches, same as ADR-039 §8.4 documents;
+  # this module owns exactly one of them.
+  #
+  # ## Manual "Run now" — the SAME dispatch pipeline, tagged `trigger_kind: :manual`
+  #
+  # `run_now/3` calls `Samen.Automation.trigger_manual/2` with EXPLICIT opts derived
+  # from the mount (`workflow_module: Mount.resource(mount, Workflow)`, `repo:
+  # mount.repo`) — opts win over host config (`Samen.Automation`'s own contract), so
+  # this works on any host regardless of whether it has ALSO wired the global
+  # `config :samen_core, Samen.Automation, ...` fallback. It enqueues the SAME
+  # `Samen.Automation.DispatchWorker` job an event/schedule trigger would.
+  #
+  # ## Eligibility — the ONE oracle, never a second list
+  #
+  # `eligible_attributes/1` delegates to `Samen.Automation.NonPiiPredicates.eligible_names/1`
+  # — the SAME classifier the write-time validation runs. A vault (`:token`) or
+  # `:plaintext_pii` attribute of the target resource is structurally never returned
+  # here, so the condition-key `<select>` never renders it as an option (INV-1's UI
+  # half — the write-time refusal is the enforcement; this is the "don't even offer it"
+  # posture the handoff names).
 
   require Ash.Query
 

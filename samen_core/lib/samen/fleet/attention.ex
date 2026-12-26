@@ -1,16 +1,15 @@
 defmodule Samen.Fleet.Attention do
-  @moduledoc """
-  A minimal, ETS-backed in-process log for cockpit-side `attention` signals raised
-  OUTSIDE a report payload — today, exactly `:heartbeat_rejected` (ADR-044 §4.4a):
-  a burst of signature-invalid heartbeat traffic against one `kid` raises an entry
-  here, so the cockpit can render *"being flooded"* rather than a silent *"stale"*
-  (T84 wires this into the rendered attention list; this module is the registry-
-  layer signal it reads).
-
-  Deliberately NOT `flt_report`-shaped or persisted: this is an OPERATIONAL signal
-  about the wire, not part of any app's reported business state, and does not need
-  to survive a cockpit restart to be useful (a fresh flood raises a fresh entry).
-  """
+  @moduledoc false
+  # A minimal, ETS-backed in-process log for cockpit-side `attention` signals raised
+  # OUTSIDE a report payload — today, exactly `:heartbeat_rejected` (ADR-044 §4.4a):
+  # a burst of signature-invalid heartbeat traffic against one `kid` raises an entry
+  # here, so the cockpit can render *"being flooded"* rather than a silent *"stale"*
+  # (T84 wires this into the rendered attention list; this module is the registry-
+  # layer signal it reads).
+  #
+  # Deliberately NOT `flt_report`-shaped or persisted: this is an OPERATIONAL signal
+  # about the wire, not part of any app's reported business state, and does not need
+  # to survive a cockpit restart to be useful (a fresh flood raises a fresh entry).
 
   @table __MODULE__
 

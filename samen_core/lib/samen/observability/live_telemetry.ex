@@ -1,62 +1,61 @@
 defmodule Samen.Observability.LiveTelemetry do
-  @moduledoc """
-  The LiveView + request **wide events** (ADR-052 §2.1, P1 item 1).
-
-  One `:telemetry` attachment, wired by `Samen.Observability.child_specs/2` and ON by default
-  (`request_events: false` opts out), turns each Phoenix callback into exactly ONE
-  `Samen.WideEvent`:
-
-  | Telemetry event | Wide event |
-  |---|---|
-  | `[:phoenix, :live_view, :mount, :stop \\| :exception]` | `action: :live_view, callback: :mount` |
-  | `[:phoenix, :live_view, :handle_params, :stop \\| :exception]` | `action: :live_view, callback: :handle_params` |
-  | `[:phoenix, :live_view, :handle_event, :stop \\| :exception]` | `action: :live_view, callback: :handle_event, event: …` |
-  | `[:phoenix, :live_component, :handle_event, :stop \\| :exception]` | `action: :live_component, callback: :component_event, event: …` |
-  | `[:phoenix, :endpoint, :stop]` | `action: :http_request, callback: :request, method:, status:` |
-
-  `:telemetry.span/3` emits `:stop` OR `:exception` for a callback, never both, so a callback
-  yields one event.
-
-  ## What each event carries — bounded values only
-
-    * `view` — the LiveView (or LiveComponent) **module** name: a code identifier.
-    * `event` — `Samen.Observability.LiveEvents.resolve/2`: the view's OWN static
-      `handle_event` literal, else `:other`. The client string is a lookup key, never an atom.
-    * `outcome` — `:ok` / `:exception`. The exception's reason is NEVER recorded (a raised
-      error can carry the very value being processed).
-    * `tenant_id` — the socket/conn `:org_id` assign, kept only if it is a UUID.
-    * `actor_id` — `Samen.WideEvent.for_subject/2` of the `:samen_tenant_principal` assign:
-      the per-subject HMAC pseudonym (unlinkable on shred), never the raw id or an email.
-      Computed at most once per process (a LiveView process memoizes it), omitted when the
-      subject has no live key.
-    * `request_id` — the Logger metadata id, ONLY when this server generated it (see below);
-      `trace_id` / `span_id` (the current OTel span, if any), `duration_ms`, and for a request
-      `method` + `status`.
-
-  ## `request_id` — server-generated ids only (ADR-052 §2.1.2 item 1)
-
-  `Plug.RequestId` adopts any client `x-request-id` of 20–200 bytes, so the Logger metadata id
-  can be a string the client chose. It lands in the event verbatim only when it provably came
-  from `Plug.RequestId.generate/0` in THIS process: exactly 20 url-safe base64 characters that
-  decode to its `<<nanos::64, phash2({node(), self()}, 2^24)::24, unique::32>>` layout with the
-  process hash matching `self()`, and — for a request, where the conn is in the metadata — equal
-  to no request-header value. That id is also the response header, so the event stays
-  correlatable with it. Any other id is replaced by `sub_` + a keyed hash (HMAC-SHA256 under a
-  random per-node key, 16 url-safe characters): bounded and server-shaped, still the same for
-  every event carrying the same client id on this node, and never the client's bytes.
-
-  Params, session, URI, path, query string and assigns other than the two above are never
-  read into the event.
-
-  ## A handler that can never crash its caller
-
-  `:telemetry` DETACHES a handler that raises — one malformed metadata map would silently
-  turn the plane dark again. `handle_event/4` therefore rescues and catches everything and
-  returns `:ok`; a value that fails its bounded type is dropped from the event, and an event
-  that still fails validation is dropped whole. Observability is best-effort; the request is
-  not. Best-effort is not silent: a dropped event, a missing pseudonym and missing trace ids
-  are each reported by name (`live_telemetry_event` / `_pseudonym` / `_trace`), value-free.
-  """
+  @moduledoc false
+  # The LiveView + request **wide events** (ADR-052 §2.1, P1 item 1).
+  #
+  # One `:telemetry` attachment, wired by `Samen.Observability.child_specs/2` and ON by default
+  # (`request_events: false` opts out), turns each Phoenix callback into exactly ONE
+  # `Samen.WideEvent`:
+  #
+  # | Telemetry event | Wide event |
+  # |---|---|
+  # | `[:phoenix, :live_view, :mount, :stop \| :exception]` | `action: :live_view, callback: :mount` |
+  # | `[:phoenix, :live_view, :handle_params, :stop \| :exception]` | `action: :live_view, callback: :handle_params` |
+  # | `[:phoenix, :live_view, :handle_event, :stop \| :exception]` | `action: :live_view, callback: :handle_event, event: …` |
+  # | `[:phoenix, :live_component, :handle_event, :stop \| :exception]` | `action: :live_component, callback: :component_event, event: …` |
+  # | `[:phoenix, :endpoint, :stop]` | `action: :http_request, callback: :request, method:, status:` |
+  #
+  # `:telemetry.span/3` emits `:stop` OR `:exception` for a callback, never both, so a callback
+  # yields one event.
+  #
+  # ## What each event carries — bounded values only
+  #
+  #   * `view` — the LiveView (or LiveComponent) **module** name: a code identifier.
+  #   * `event` — `Samen.Observability.LiveEvents.resolve/2`: the view's OWN static
+  #     `handle_event` literal, else `:other`. The client string is a lookup key, never an atom.
+  #   * `outcome` — `:ok` / `:exception`. The exception's reason is NEVER recorded (a raised
+  #     error can carry the very value being processed).
+  #   * `tenant_id` — the socket/conn `:org_id` assign, kept only if it is a UUID.
+  #   * `actor_id` — `Samen.WideEvent.for_subject/2` of the `:samen_tenant_principal` assign:
+  #     the per-subject HMAC pseudonym (unlinkable on shred), never the raw id or an email.
+  #     Computed at most once per process (a LiveView process memoizes it), omitted when the
+  #     subject has no live key.
+  #   * `request_id` — the Logger metadata id, ONLY when this server generated it (see below);
+  #     `trace_id` / `span_id` (the current OTel span, if any), `duration_ms`, and for a request
+  #     `method` + `status`.
+  #
+  # ## `request_id` — server-generated ids only (ADR-052 §2.1.2 item 1)
+  #
+  # `Plug.RequestId` adopts any client `x-request-id` of 20–200 bytes, so the Logger metadata id
+  # can be a string the client chose. It lands in the event verbatim only when it provably came
+  # from `Plug.RequestId.generate/0` in THIS process: exactly 20 url-safe base64 characters that
+  # decode to its `<<nanos::64, phash2({node(), self()}, 2^24)::24, unique::32>>` layout with the
+  # process hash matching `self()`, and — for a request, where the conn is in the metadata — equal
+  # to no request-header value. That id is also the response header, so the event stays
+  # correlatable with it. Any other id is replaced by `sub_` + a keyed hash (HMAC-SHA256 under a
+  # random per-node key, 16 url-safe characters): bounded and server-shaped, still the same for
+  # every event carrying the same client id on this node, and never the client's bytes.
+  #
+  # Params, session, URI, path, query string and assigns other than the two above are never
+  # read into the event.
+  #
+  # ## A handler that can never crash its caller
+  #
+  # `:telemetry` DETACHES a handler that raises — one malformed metadata map would silently
+  # turn the plane dark again. `handle_event/4` therefore rescues and catches everything and
+  # returns `:ok`; a value that fails its bounded type is dropped from the event, and an event
+  # that still fails validation is dropped whole. Observability is best-effort; the request is
+  # not. Best-effort is not silent: a dropped event, a missing pseudonym and missing trace ids
+  # are each reported by name (`live_telemetry_event` / `_pseudonym` / `_trace`), value-free.
 
   alias Samen.Observability.LiveEvents
   alias Samen.WideEvent

@@ -1,45 +1,44 @@
 defmodule Samen.Automation.Engine do
-  @moduledoc """
-  The one engine that executes workflow runs (ADR-039 §3.3, §4.4-§4.6; ADR-061 §5). `Samen.Automation.StepWorker` calls it
-  for every run this release starts, `Samen.Automation.RunWorker` for the jobs an earlier release left in the queue.
-
-  `start/2` takes the dispatch of an event:
-
-    1. **Kill-switch** (§8.4) - a run of a paused or stopped workflow ends `:skipped`.
-    2. **Steps** - a definition the engine cannot follow ends the run `:skipped`, `:invalid_definition`. It never runs as a
-       workflow that does nothing.
-    3. **Owner** (§4.5) - the run acts as the workflow's owner, with the role that person has now.
-    4. **Record** - read again, in the workflow's organisation, projected to the condition-eligible attributes (INV-1).
-    5. **Conditions** (§4.4) - unmet or unreadable conditions end the run `:skipped`.
-    6. **The first move** (`Samen.Automation.Advance`) - one job wins it, and that job runs the first step (§4.6).
-
-  A step then runs its actions (`Samen.Automation.Compile`) or judges its conditions, and its outcome is the next move. When
-  that leads to another step, the move puts the job for it in the queue, in the same transaction. `continue/2` takes that
-  job. It reads the switches, the owner and the record again: a run does not go on with rights somebody lost.
-
-  ## The definition is pinned, the guards are live (ADR-039 §8.5)
-
-  What a run executes was fixed when its event was dispatched (`Samen.Automation.Definition`); an edit since then does not
-  change it. Whether it may run is read from the workflow as it is now.
-
-  ## A step runs once
-
-  A step that began has a lease (`lease_until`). A job that is delivered again finds it and repeats nothing: which actions
-  happened is not known, so the run ends `:failed`, `:internal_error`. A failed READ before the actions is another matter:
-  the job is retried, and its last attempt ends the run.
-
-  ## A run that waits, and a run that is held
-
-  At a `wait` step the run is a row with a time (`wake_at`) and no job. The `:step_due` scan calls `wake/1` each minute for
-  the runs whose time has come. A wait for a date of the record reads the record when the step is entered and again when it
-  comes due, so a date that was moved to later is waited for.
-
-  A run that is between two steps, or due, while its workflow is paused or stopped or its owner has left is held: it stays
-  where it is (`held_at`) until the workflow is started again (`Samen.Automation.ReleaseHeld`). A run that has not begun is
-  skipped, `:killed`, as before.
-
-  A host without a run log has no row to move. There one job walks the steps, on Oban's uniqueness alone.
-  """
+  @moduledoc false
+  # The one engine that executes workflow runs (ADR-039 §3.3, §4.4-§4.6; ADR-061 §5). `Samen.Automation.StepWorker` calls it
+  # for every run this release starts, `Samen.Automation.RunWorker` for the jobs an earlier release left in the queue.
+  #
+  # `start/2` takes the dispatch of an event:
+  #
+  #   1. **Kill-switch** (§8.4) - a run of a paused or stopped workflow ends `:skipped`.
+  #   2. **Steps** - a definition the engine cannot follow ends the run `:skipped`, `:invalid_definition`. It never runs as a
+  #      workflow that does nothing.
+  #   3. **Owner** (§4.5) - the run acts as the workflow's owner, with the role that person has now.
+  #   4. **Record** - read again, in the workflow's organisation, projected to the condition-eligible attributes (INV-1).
+  #   5. **Conditions** (§4.4) - unmet or unreadable conditions end the run `:skipped`.
+  #   6. **The first move** (`Samen.Automation.Advance`) - one job wins it, and that job runs the first step (§4.6).
+  #
+  # A step then runs its actions (`Samen.Automation.Compile`) or judges its conditions, and its outcome is the next move. When
+  # that leads to another step, the move puts the job for it in the queue, in the same transaction. `continue/2` takes that
+  # job. It reads the switches, the owner and the record again: a run does not go on with rights somebody lost.
+  #
+  # ## The definition is pinned, the guards are live (ADR-039 §8.5)
+  #
+  # What a run executes was fixed when its event was dispatched (`Samen.Automation.Definition`); an edit since then does not
+  # change it. Whether it may run is read from the workflow as it is now.
+  #
+  # ## A step runs once
+  #
+  # A step that began has a lease (`lease_until`). A job that is delivered again finds it and repeats nothing: which actions
+  # happened is not known, so the run ends `:failed`, `:internal_error`. A failed READ before the actions is another matter:
+  # the job is retried, and its last attempt ends the run.
+  #
+  # ## A run that waits, and a run that is held
+  #
+  # At a `wait` step the run is a row with a time (`wake_at`) and no job. The `:step_due` scan calls `wake/1` each minute for
+  # the runs whose time has come. A wait for a date of the record reads the record when the step is entered and again when it
+  # comes due, so a date that was moved to later is waited for.
+  #
+  # A run that is between two steps, or due, while its workflow is paused or stopped or its owner has left is held: it stays
+  # where it is (`held_at`) until the workflow is started again (`Samen.Automation.ReleaseHeld`). A run that has not begun is
+  # skipped, `:killed`, as before.
+  #
+  # A host without a run log has no row to move. There one job walks the steps, on Oban's uniqueness alone.
 
   require Logger
   import Ash.Query

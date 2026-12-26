@@ -1,12 +1,11 @@
 defmodule Samen.Automation.EventWorker do
-  @moduledoc """
-  The job that ends a wait because its event came (ADR-061 §6). `Samen.Automation.EventCapture` puts it in the queue in the
-  transaction of the write, one for each run that waits for that record. It holds ids, the event, and the depth and chain of
-  the write; no value of the record.
-
-  An event may come while the run is still at the step before the wait. The job then looks again until that step has ended,
-  and ends the wait that follows it. A run that has moved on in another way is left alone.
-  """
+  @moduledoc false
+  # The job that ends a wait because its event came (ADR-061 §6). `Samen.Automation.EventCapture` puts it in the queue in the
+  # transaction of the write, one for each run that waits for that record. It holds ids, the event, and the depth and chain of
+  # the write; no value of the record.
+  #
+  # An event may come while the run is still at the step before the wait. The job then looks again until that step has ended,
+  # and ends the wait that follows it. A run that has moved on in another way is left alone.
   use Oban.Worker, queue: :automation_steps, max_attempts: 3
 
   alias Samen.Automation.{Emails, Engine, RunRecord}

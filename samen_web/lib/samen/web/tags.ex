@@ -104,12 +104,19 @@ defmodule Samen.Web.Tags do
     _ = mount
 
     tagging_resource
-    |> Ash.Query.filter(tag_id == ^tag_id and subject_key == ^key and subject_id == ^id)
+    |> Ash.Query.filter(tag_id == ^tag_id and subject_key in ^Samen.ObjectKey.same(key) and subject_id == ^id)
     |> Ash.read(scope: scope)
     |> case do
-      {:ok, [row | _]} -> row |> Ash.Changeset.for_destroy(:destroy, %{}, scope: scope) |> Ash.destroy()
-      {:ok, []} -> :ok
+      {:ok, rows} -> Enum.reduce_while(rows, :ok, &destroy_tagging(&1, &2, scope))
       {:error, reason} -> {:error, reason}
+    end
+  end
+
+  # more than one row when the subject was tagged under each of its keys (`Samen.ObjectKey.same/1`)
+  defp destroy_tagging(row, :ok, scope) do
+    case row |> Ash.Changeset.for_destroy(:destroy, %{}, scope: scope) |> Ash.destroy() do
+      :ok -> {:cont, :ok}
+      {:error, reason} -> {:halt, {:error, reason}}
     end
   end
 
@@ -137,7 +144,7 @@ defmodule Samen.Web.Tags do
       {:ok, tagging_mod} ->
         Guard.run(:tags_names_by_subject, scope, fn ->
           tagging_mod
-          |> Ash.Query.filter(subject_key == ^subject_key and subject_id in ^subject_ids)
+          |> Ash.Query.filter(subject_key in ^Samen.ObjectKey.same(subject_key) and subject_id in ^subject_ids)
           |> Ash.Query.load(:tag)
           |> Ash.read!(scope: scope)
           |> group_names()
@@ -169,7 +176,7 @@ defmodule Samen.Web.Tags do
       {:ok, tagging_mod} ->
         Guard.run(:tags_names_by_subject_key, scope, fn ->
           tagging_mod
-          |> Ash.Query.filter(subject_key == ^subject_key)
+          |> Ash.Query.filter(subject_key in ^Samen.ObjectKey.same(subject_key))
           |> Ash.Query.limit(limit)
           |> Ash.Query.load(:tag)
           |> Ash.read!(scope: scope)

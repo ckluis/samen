@@ -1,12 +1,11 @@
 defmodule Samen.Web.Automation.RunsLive do
-  @moduledoc """
-  The runs of the organisation's workflows - `/automation/runs` (ADR-061 §6), newest first, one bounded page at a time; with
-  `?workflow=<id>` those of one workflow. Every active member reads it. A run whose workflow the person cannot read is not listed
-  (`Samen.Web.Automation.RunReads`).
-
-  For one workflow an admin can cancel all its open runs and let its held runs go on. Both ask `Samen.Automation.Runs` with the
-  person's own scope, which judges them again; a page on the operator plane changes nothing.
-  """
+  @moduledoc false
+  # The runs of the organisation's workflows - `/automation/runs` (ADR-061 §6), newest first, one bounded page at a time; with
+  # `?workflow=<id>` those of one workflow. Every active member reads it. A run whose workflow the person cannot read is not listed
+  # (`Samen.Web.Automation.RunReads`).
+  #
+  # For one workflow an admin can cancel all its open runs and let its held runs go on. Both ask `Samen.Automation.Runs` with the
+  # person's own scope, which judges them again; a page on the operator plane changes nothing.
   use Phoenix.LiveView
 
   import Samen.UI

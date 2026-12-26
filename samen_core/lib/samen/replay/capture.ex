@@ -1,22 +1,21 @@
 defmodule Samen.Replay.Capture do
-  @moduledoc """
-  The capture entry points the recorder and LiveView's own telemetry use (ADR-052 §2.2).
-
-    * `open/1` — called by the recorder (`Samen.Web.Replay.Recorder`) from the LiveView process
-      once the org is known and capture is decided ON: opens the buffer session, records the
-      session actor ONLY as the P1 HMAC pseudonym (`Samen.WideEvent.for_subject/2`), the view
-      module and its MD5 (for P3's code-drift marker), and asks the monitor to watch.
-    * `record/3` — append a frame (the recorder's mount / params / render / info frames).
-    * `handle_event/4` — a `:telemetry` handler on
-      `[:phoenix, :live_view | :live_component, :handle_event, :start]`. `:start` fires before
-      any `on_mount` hook can halt the event, so a halted event is still recorded. It runs in
-      the LiveView process: an unrecorded LiveView pays one ETS lookup. The event name is the
-      bounded label (`Samen.Replay.event_label/3`), the params their SHAPE
-      (`Samen.Replay.Sanitizer.params/2`), with values only for declared keep-list keys.
-
-  Every function here returns normally whatever it is handed: `:telemetry` detaches a handler
-  that raises, and a recorder must never crash the LiveView it observes.
-  """
+  @moduledoc false
+  # The capture entry points the recorder and LiveView's own telemetry use (ADR-052 §2.2).
+  #
+  #   * `open/1` — called by the recorder (`Samen.Web.Replay.Recorder`) from the LiveView process
+  #     once the org is known and capture is decided ON: opens the buffer session, records the
+  #     session actor ONLY as the P1 HMAC pseudonym (`Samen.WideEvent.for_subject/2`), the view
+  #     module and its MD5 (for P3's code-drift marker), and asks the monitor to watch.
+  #   * `record/3` — append a frame (the recorder's mount / params / render / info frames).
+  #   * `handle_event/4` — a `:telemetry` handler on
+  #     `[:phoenix, :live_view | :live_component, :handle_event, :start]`. `:start` fires before
+  #     any `on_mount` hook can halt the event, so a halted event is still recorded. It runs in
+  #     the LiveView process: an unrecorded LiveView pays one ETS lookup. The event name is the
+  #     bounded label (`Samen.Replay.event_label/3`), the params their SHAPE
+  #     (`Samen.Replay.Sanitizer.params/2`), with values only for declared keep-list keys.
+  #
+  # Every function here returns normally whatever it is handed: `:telemetry` detaches a handler
+  # that raises, and a recorder must never crash the LiveView it observes.
 
   alias Samen.Replay.{Buffer, Monitor, Sanitizer}
 

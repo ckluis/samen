@@ -1,0 +1,19 @@
+# SABOTAGE: the extract leaves out a row the app's table still needs.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_own_file_test.exs
+# MUST_FAIL: the row of a table that gets another abbrev is left out, and no other can be
+diff --git a/samen_core/lib/samen/abbrev/extract.ex b/samen_core/lib/samen/abbrev/extract.ex
+index 585da623..7abc460d 100644
+--- a/samen_core/lib/samen/abbrev/extract.ex
++++ b/samen_core/lib/samen/abbrev/extract.ex
+@@ -19,7 +19,7 @@ defmodule Samen.Abbrev.Extract do
+ 
+     for owner <- owners, not Enum.any?(all, &(elem(&1, 2) == owner)), do: raise(ArgumentError, "#{from} has no row of #{owner}")
+ 
+-    for abbrev <- leave_out, not Enum.any?(all, fn {row, module, _} -> row == abbrev and kernel(row, module) != nil end) do
++    for abbrev <- leave_out, not Enum.any?(all, fn {row, module, _} -> row == abbrev and module != nil end) do
+       raise ArgumentError, "--leave-out #{abbrev}: that is no row of the app with a prefix of the framework's own tables"
+     end
+ 

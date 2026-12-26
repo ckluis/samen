@@ -1,24 +1,23 @@
 defmodule Samen.Kms.RecordedLost do
-  @moduledoc """
-  The number of subjects whose keys an operator recorded lost, for the places that show it without scanning the vault on
-  their own path: `/readyz` (a body line) and the start-up log.
-
-  The count is read by a refresh that runs in a child of `Samen.Kms.TaskSupervisor` (one at a time), with a statement
-  timeout and a deadline, never in the process of a probe or of the boot. A probe only reads the cached value
-  (`read/1`):
-
-    * `{:ok, n}`: the last refresh answered `n`;
-    * `:failed`: the last refresh failed or missed its deadline: the value is unknown, and the probe says so;
-    * `:not_read`: no refresh has finished yet (a node that has just started): nothing to show, and the probe asks for one.
-
-  A value older than 60 seconds is served and refreshed again in the background. The value is held in an `:atomics` array
-  that is put in `:persistent_term` once per repo and mutated in place afterwards (a `:persistent_term.put` per refresh would
-  force a global garbage collection every minute). A slow or failing read never blocks and
-  never fails a probe or the boot.
-
-  `opts[:reader]` (or `config :samen_core, :recorded_lost_reader`, a module with `recorded_lost_count/2`) and
-  `opts[:deadline_ms]` (or `config :samen_core, :recorded_lost_deadline_ms`, default 500 ms) are the test seams of the read.
-  """
+  @moduledoc false
+  # The number of subjects whose keys an operator recorded lost, for the places that show it without scanning the vault on
+  # their own path: `/readyz` (a body line) and the start-up log.
+  #
+  # The count is read by a refresh that runs in a child of `Samen.Kms.TaskSupervisor` (one at a time), with a statement
+  # timeout and a deadline, never in the process of a probe or of the boot. A probe only reads the cached value
+  # (`read/1`):
+  #
+  #   * `{:ok, n}`: the last refresh answered `n`;
+  #   * `:failed`: the last refresh failed or missed its deadline: the value is unknown, and the probe says so;
+  #   * `:not_read`: no refresh has finished yet (a node that has just started): nothing to show, and the probe asks for one.
+  #
+  # A value older than 60 seconds is served and refreshed again in the background. The value is held in an `:atomics` array
+  # that is put in `:persistent_term` once per repo and mutated in place afterwards (a `:persistent_term.put` per refresh would
+  # force a global garbage collection every minute). A slow or failing read never blocks and
+  # never fails a probe or the boot.
+  #
+  # `opts[:reader]` (or `config :samen_core, :recorded_lost_reader`, a module with `recorded_lost_count/2`) and
+  # `opts[:deadline_ms]` (or `config :samen_core, :recorded_lost_deadline_ms`, default 500 ms) are the test seams of the read.
 
   require Logger
 

@@ -316,7 +316,8 @@ config :samen_core, Samen.Scopes.Identity,
         self.a.migration("20261224100000", "samen_suites", call % ("up", 3), call % ("down", 1))
 
     def D81(self):
-        """The two mounts of Billing go: the framework's Billing has the tables of the first, and the rows of the second in them."""
+        """The mounts go: the framework's Billing has the tables of the first, and the rows of the second in them. Support was the operator's
+        alone, and its tables stay as they are; the module that held it is empty then, and goes too."""
         billing, operator = "lib/ledgerly/billing.ex", "lib/ledgerly/operator.ex"
         s = self.a.read(operator)
         i = s.index("  use Samen.Scopes.Billing,")
@@ -329,9 +330,14 @@ config :samen_core, Samen.Scopes.Identity,
     end""", ":ok", attrs="\n  @sets [%s]\n" % ", ".join('{"%s", "%s"}' % (m["subscription"], m["subscription_event"]) for m in maps))
         self.mix("ecto.migrate")
         self.a.remove(billing)
-        self.a.write(operator, s[:i] + s[j:])
-        lines = ["[%s]" % ", ".join('%s: "%s"' % kv for kv in m.items()) for m in maps]
-        c = re.sub(r"(?m)^( +)Ledgerly\.Billing,\n", r"\1Samen.Scopes.Billing,\n", self.a.read(CONFIG), count=2)
+        desk = dict(re.findall(r'(\w+): "(l\w\w)"', s[j:]))
+        check("the operator's module has nothing but Support left, eight resources", s[j:].count("  use ") == 1 and len(desk) == 8, desk)
+        self.a.remove(operator)
+        lines = ["[%s]" % ", ".join('%s: "%s"' % kv for kv in m.items()) for m in maps + [desk]]
+        c = self.a.read(CONFIG)
+        for old, new in (("Billing", "Billing"), ("Operator", "Support")):
+            c, n = re.subn(r"(?m)^( +)Ledgerly\.%s(,?)$" % old, r"\1Samen.Scopes.%s\2" % new, c)
+            check("%s stands in the two lists of domains" % new, n == 2, n)
         # the operator's revenue is made from its rows of the one table
         old, new = maps[1]["subscription_event"], maps[0]["subscription_event"]
         c = re.sub(r"(\n +)GROUP BY %s_org_id" % old, r"\1WHERE %s_org_id = '%s'\1GROUP BY %s_org_id" % (old, OP, old), c).replace(old + "_", new + "_")
@@ -341,9 +347,11 @@ config :samen_core, Samen.Scopes.Billing,
   prefixes: %s,
   merged_from: Ledgerly.Operator,
   merged_prefixes: %s
+
+config :samen_core, Samen.Scopes.Support, adopted_from: Ledgerly.Operator, prefixes: %s
 """ % tuple(lines))
         call = "Samen.Schema.%s(__MODULE__, version: %d, otp_app: :ledgerly, repo: Ledgerly.Repo)"
-        self.a.migration("20261228100000", "billing_suite", call % ("up", 4), call % ("down", 3))
+        self.a.migration("20261228100000", "billing_and_support_suites", call % ("up", 5), call % ("down", 3))
 
     def D82(self):
         """The dry run on the copy, the migration there and the way back; in production it is one of the migrations of the day."""

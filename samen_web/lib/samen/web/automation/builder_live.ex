@@ -1,16 +1,15 @@
 defmodule Samen.Web.Automation.BuilderLive do
-  @moduledoc """
-  The workflows of an organisation - `/automation` (ADR-039 §12, ADR-061 §6), mounted by `Samen.Web.Router.samen_automation_routes/2` over the
-  host's `Workflow`, on the tenant plane only. Every active member reads the list. An admin makes and edits a workflow on the page
-  of `Samen.Web.Automation.EditorLive`, and here pauses, activates, runs or starts again one of them.
-
-    * **Pause and resume** write the tenant's `status` through the ordinary `:update` (`Reads.toggle_pause/3`). A workflow the operator
-      stopped is not started again here.
-    * **Run now** starts the workflow by hand through `Samen.Automation.trigger_manual/2`, the same way an event or a schedule does.
-
-  Each handler asks for the role itself, and the kernel judges every write again. The list is server-rendered HTML; the buttons need
-  the socket (ADR-042 Class B).
-  """
+  @moduledoc false
+  # The workflows of an organisation - `/automation` (ADR-039 §12, ADR-061 §6), mounted by `Samen.Web.Router.samen_automation_routes/2` over the
+  # host's `Workflow`, on the tenant plane only. Every active member reads the list. An admin makes and edits a workflow on the page
+  # of `Samen.Web.Automation.EditorLive`, and here pauses, activates, runs or starts again one of them.
+  #
+  #   * **Pause and resume** write the tenant's `status` through the ordinary `:update` (`Reads.toggle_pause/3`). A workflow the operator
+  #     stopped is not started again here.
+  #   * **Run now** starts the workflow by hand through `Samen.Automation.trigger_manual/2`, the same way an event or a schedule does.
+  #
+  # Each handler asks for the role itself, and the kernel judges every write again. The list is server-rendered HTML; the buttons need
+  # the socket (ADR-042 Class B).
   use Phoenix.LiveView
 
   import Samen.UI

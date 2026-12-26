@@ -5,12 +5,12 @@
 # TEST_FILES: test/templates_parity_test.exs
 # MUST_FAIL: every generated router sends sign-in to /home, gives the wizard
 diff --git a/samen_core/priv/templates/router_ex_api.eex b/samen_core/priv/templates/router_ex_api.eex
-index 7268f9a0..2d66c38b 100644
+index f5973bb9..82df78d3 100644
 --- a/samen_core/priv/templates/router_ex_api.eex
 +++ b/samen_core/priv/templates/router_ex_api.eex
-@@ -129,7 +129,7 @@ defmodule <%= module %>Web.Router do
+@@ -130,7 +130,7 @@ defmodule <%= module %>Web.Router do
      samen_auth_routes(
-       namespace: <%= module %>.Operator,
+       namespace: Samen.Scopes.Identity,
        repo: <%= module %>.Repo,
 -      labels: %{tenant_landing: "/home"}
 +      labels: %{}

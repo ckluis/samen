@@ -1,19 +1,18 @@
 defmodule Samen.Dsar.People do
-  @moduledoc """
-  Finding the record a subject export or an erasure is about, in one organisation.
-
-  A vault subject is one record, so what is listed is records, by kind. `kinds/1` derives them from the registered domains:
-  a resource of an organisation is about a person when it holds a name (vault `:pii_name`, or `Samen.Type.FullName`), or an
-  address (vault `:pii_email`) and no message body (vault `:pii_body`). Any other record with protected fields has no page
-  here and is reached by its id (`find/4`).
-
-  Names and addresses are encrypted, so nothing can be looked up by them: `search/5` opens records one after the other, a
-  bounded number a call (`scan_size/0`), and says where it stopped.
-
-  Every resource with protected fields has an `org_id` (`Samen.Transformers.CoreAttributes` adds it). The reads are bare
-  queries bound to `org_id`, not Ash reads: an archived record is found too, as in the export. The caller has established that the reader may see the organisation's people. The values are resolved for the reader's plane by
-  `Samen.Api.PiiResolution`.
-  """
+  @moduledoc false
+  # Finding the record a subject export or an erasure is about, in one organisation.
+  #
+  # A vault subject is one record, so what is listed is records, by kind. `kinds/1` derives them from the registered domains:
+  # a resource of an organisation is about a person when it holds a name (vault `:pii_name`, or `Samen.Type.FullName`), or an
+  # address (vault `:pii_email`) and no message body (vault `:pii_body`). Any other record with protected fields has no page
+  # here and is reached by its id (`find/4`).
+  #
+  # Names and addresses are encrypted, so nothing can be looked up by them: `search/5` opens records one after the other, a
+  # bounded number a call (`scan_size/0`), and says where it stopped.
+  #
+  # Every resource with protected fields has an `org_id` (`Samen.Transformers.CoreAttributes` adds it). The reads are bare
+  # queries bound to `org_id`, not Ash reads: an archived record is found too, as in the export. The caller has established that the reader may see the organisation's people. The values are resolved for the reader's plane by
+  # `Samen.Api.PiiResolution`.
 
   import Ecto.Query, only: [from: 2]
 

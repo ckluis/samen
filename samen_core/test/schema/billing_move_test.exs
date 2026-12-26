@@ -1,7 +1,7 @@
 defmodule Samen.Schema.BillingMoveTest do
   @moduledoc """
   An app that had Billing twice, for its organisations and for its operator, moves both into the framework's suite (`Samen.Schema.V04`,
-  ADR-058). The suite under test is `SamenCore.Support.MovedSuites.Billing`: `PawChart.Billing` stays, `PawChart.Operator` moves in. The
+  ADR-058). The suite under test is `SamenCore.Support.MovedSuites.Billing`: `PawChart.Billing` stays, `PawChart.Operator` moves in (`test/support/old_app_mounts.ex`). The
   rows are written by the modules the app has before the move, and read by the framework's afterwards.
 
   Three things must hold: an organisation never sees what the operator holds about it, the operator sees an organisation's customer
@@ -76,33 +76,6 @@ defmodule Samen.Schema.BillingMoveTest do
     use Samen.Migration
     def up, do: create_tnt_field_table()
     def down, do: drop(table(:tnt_field))
-  end
-
-  # the two mounts a deployed app has, on the abbrevs the registry gives them
-  defmodule Elixir.PawChart.Billing do
-    use Ash.Domain, validate_config_inclusion?: false
-
-    use Samen.Scopes.Billing,
-      otp_app: :samen_core,
-      repo: SamenCore.TestRepo,
-      namespace: PawChart.Billing,
-      abbrevs: %{
-        customer: "pbc", subscription: "pbs", plan: "pbl", price: "ppc", invoice: "pbi",
-        payment: "pby", usage: "pbu", entitlement: "pbe", subscription_event: "pbv", usage_event: "pbx"
-      }
-  end
-
-  defmodule Elixir.PawChart.Operator do
-    use Ash.Domain, validate_config_inclusion?: false
-
-    use Samen.Scopes.Billing,
-      otp_app: :samen_core,
-      repo: SamenCore.TestRepo,
-      namespace: PawChart.Operator,
-      abbrevs: %{
-        customer: "pmc", subscription: "pms", plan: "pmp", price: "pmr", invoice: "pmi",
-        payment: "pmy", usage: "pmu", entitlement: "pme", subscription_event: "pmv", usage_event: "pmx"
-      }
   end
 
   setup_all do

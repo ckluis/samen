@@ -1,44 +1,43 @@
 defmodule Samen.Fleet.SubjectKey do
-  @moduledoc """
-  `fleet_subject_key(app_id)` — the per-product HMAC key `Samen.Fleet.Handle` uses to
-  compute `fleet_handle = HMAC(fleet_subject_key(app_id), org_id)` (ADR-044 §5.3,
-  amended §16.2 — carried-LOW 2, T82-owned custody statement).
-
-  ## Custody (binding, ADR §16.2)
-
-  Per-product, product-held, KMS-wrapped via the SAME `Samen.Kms` wrap hierarchy
-  every other subject key uses (ADR-001) — **never** a plaintext column, **never**
-  logged, and **never sent to the cockpit** (the cockpit must remain structurally
-  unable to relate a wire handle to an `org_id`; only the owning product ever calls
-  `unwrap/1`). This module never returns the raw key to a caller outside the owning
-  product's process — `hmac/2` computes the digest in-process and returns only the
-  16-byte handle.
-
-  ## Reserved-subject treatment (never erasure-swept)
-
-  `app_id` is a PRODUCT identifier, not a real PII subject — shredding it would break
-  a shared mechanism (every tenant's handle in one product), not destroy one
-  subject's data, exactly the `"sys:bidx"` precedent `Samen.Kms` already carries.
-  Subject ids in the `"flt:subject:"` namespace are added to `Samen.Kms`'s
-  `reserved_subject?/1` (a small, additive, backward-compatible edit) so the standing
-  per-subject erasure sweep / destruction oracle skip them exactly like `"sys:bidx"`.
-
-  ## Stability + rotation (ADR §16.2)
-
-  The key must be stable for the lifetime of every stored report: **rotating it
-  silently re-keys every handle** — handles already stored in `flt_report` were
-  computed under the old key, recomputation under the new key matches nothing, and
-  every tier-2 row in the cockpit masks until each app re-reports (30-day stored
-  history permanently unresolvable under the old key). Rotation does **not** break
-  access control (ADR §16.4a: the drill-in gate tests `org_id ∈ scope_of/2` directly
-  and never touches this key) — it degrades only cockpit-side handle resolution and
-  the relabeling of stored reports. `handle_key_version/1` is the additive `:number`
-  field (inside §5.1's class discipline — does not reopen the wire's INV-2 proof)
-  that makes a rotation an EXPLICIT, operator-visible operation rather than a silent
-  config change: a report's `handle_key_version` names which key version its handles
-  were computed under, so the cockpit can show *"handles computed under key v1 —
-  rotated to v2; re-report to resolve"* instead of silently mismatching.
-  """
+  @moduledoc false
+  # `fleet_subject_key(app_id)` — the per-product HMAC key `Samen.Fleet.Handle` uses to
+  # compute `fleet_handle = HMAC(fleet_subject_key(app_id), org_id)` (ADR-044 §5.3,
+  # amended §16.2 — carried-LOW 2, T82-owned custody statement).
+  #
+  # ## Custody (binding, ADR §16.2)
+  #
+  # Per-product, product-held, KMS-wrapped via the SAME `Samen.Kms` wrap hierarchy
+  # every other subject key uses (ADR-001) — **never** a plaintext column, **never**
+  # logged, and **never sent to the cockpit** (the cockpit must remain structurally
+  # unable to relate a wire handle to an `org_id`; only the owning product ever calls
+  # `unwrap/1`). This module never returns the raw key to a caller outside the owning
+  # product's process — `hmac/2` computes the digest in-process and returns only the
+  # 16-byte handle.
+  #
+  # ## Reserved-subject treatment (never erasure-swept)
+  #
+  # `app_id` is a PRODUCT identifier, not a real PII subject — shredding it would break
+  # a shared mechanism (every tenant's handle in one product), not destroy one
+  # subject's data, exactly the `"sys:bidx"` precedent `Samen.Kms` already carries.
+  # Subject ids in the `"flt:subject:"` namespace are added to `Samen.Kms`'s
+  # `reserved_subject?/1` (a small, additive, backward-compatible edit) so the standing
+  # per-subject erasure sweep / destruction oracle skip them exactly like `"sys:bidx"`.
+  #
+  # ## Stability + rotation (ADR §16.2)
+  #
+  # The key must be stable for the lifetime of every stored report: **rotating it
+  # silently re-keys every handle** — handles already stored in `flt_report` were
+  # computed under the old key, recomputation under the new key matches nothing, and
+  # every tier-2 row in the cockpit masks until each app re-reports (30-day stored
+  # history permanently unresolvable under the old key). Rotation does **not** break
+  # access control (ADR §16.4a: the drill-in gate tests `org_id ∈ scope_of/2` directly
+  # and never touches this key) — it degrades only cockpit-side handle resolution and
+  # the relabeling of stored reports. `handle_key_version/1` is the additive `:number`
+  # field (inside §5.1's class discipline — does not reopen the wire's INV-2 proof)
+  # that makes a rotation an EXPLICIT, operator-visible operation rather than a silent
+  # config change: a report's `handle_key_version` names which key version its handles
+  # were computed under, so the cockpit can show *"handles computed under key v1 —
+  # rotated to v2; re-report to resolve"* instead of silently mismatching.
 
   @subject_prefix "flt:subject:"
 

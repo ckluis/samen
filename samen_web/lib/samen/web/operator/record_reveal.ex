@@ -1,29 +1,28 @@
 defmodule Samen.Web.Operator.RecordReveal do
-  @moduledoc """
-  The ONE way the framework web layer files a reveal request (ADR-056 D4): an operator asks for the protected fields of one
-  record of the organisation they hold an impersonation session for. The page's `request_reveal` event
-  (`Samen.Web.Operator.RecordsLive`) and the plain POST (`Samen.Web.Operator.RecordsController`) both call `request/4`.
-
-  A request grants nothing. It is a pending row and a `requested` event on the ORGANISATION's audit chain, written in one
-  transaction, and it waits for an owner or admin of that organisation (`Samen.Web.Settings.RevealDecision`).
-
-  `request/4` resolves everything at the moment of the request, in this order, and the first rule that does not hold is the
-  answer. Nothing is written for any of them:
-
-    1. **Role**: a role that may write through the console (`Samen.Web.Operator.Authz.write_role?/1`; `:forbidden`).
-    2. **Reason**: present (`:reason_required`).
-    3. **Limit**: per operator, then per organisation (`:rate_limited`, `Samen.Web.RateLimit`).
-    4. **Session**: the operator's active session for the organisation, inside their account scope
-       (`Samen.Web.Operator.Impersonation.gate/3`; `:denied`, `:out_of_scope`).
-    5. **Record**: a record of the session's organisation (`Samen.Web.Records.find/3`; `:not_found`, the same answer for
-       another organisation's record, an unknown id and a malformed one).
-    6. **Something to reveal**: the resource declares a reveal action (`:nothing_to_reveal`).
-    7. **No second request**: this operator has none pending for this record (`:already_requested`).
-    8. **The reason names no person** (`Samen.PiiReasonScan`, in the engine; `:personal_reason`).
-
-  The request gives the record's id and the reason. Who asks is the session's operator, the organisation is the session's,
-  and the resource and action are the mount's.
-  """
+  @moduledoc false
+  # The ONE way the framework web layer files a reveal request (ADR-056 D4): an operator asks for the protected fields of one
+  # record of the organisation they hold an impersonation session for. The page's `request_reveal` event
+  # (`Samen.Web.Operator.RecordsLive`) and the plain POST (`Samen.Web.Operator.RecordsController`) both call `request/4`.
+  #
+  # A request grants nothing. It is a pending row and a `requested` event on the ORGANISATION's audit chain, written in one
+  # transaction, and it waits for an owner or admin of that organisation (`Samen.Web.Settings.RevealDecision`).
+  #
+  # `request/4` resolves everything at the moment of the request, in this order, and the first rule that does not hold is the
+  # answer. Nothing is written for any of them:
+  #
+  #   1. **Role**: a role that may write through the console (`Samen.Web.Operator.Authz.write_role?/1`; `:forbidden`).
+  #   2. **Reason**: present (`:reason_required`).
+  #   3. **Limit**: per operator, then per organisation (`:rate_limited`, `Samen.Web.RateLimit`).
+  #   4. **Session**: the operator's active session for the organisation, inside their account scope
+  #      (`Samen.Web.Operator.Impersonation.gate/3`; `:denied`, `:out_of_scope`).
+  #   5. **Record**: a record of the session's organisation (`Samen.Web.Records.find/3`; `:not_found`, the same answer for
+  #      another organisation's record, an unknown id and a malformed one).
+  #   6. **Something to reveal**: the resource declares a reveal action (`:nothing_to_reveal`).
+  #   7. **No second request**: this operator has none pending for this record (`:already_requested`).
+  #   8. **The reason names no person** (`Samen.PiiReasonScan`, in the engine; `:personal_reason`).
+  #
+  # The request gives the record's id and the reason. Who asks is the session's operator, the organisation is the session's,
+  # and the resource and action are the mount's.
 
   import Ecto.Query, only: [from: 2]
 

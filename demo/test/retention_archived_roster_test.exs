@@ -87,10 +87,10 @@ defmodule Demo.RetentionArchivedRosterTest do
             Samen.Scopes.Primitives.File,
             Samen.Scopes.Primitives.Webhook,
             Samen.Scopes.Primitives.FeatureFlag,
-            Demo.SupportScope.Ticket,
-            Demo.SupportScope.Agent,
-            Demo.SupportScope.Sla,
-            Demo.SupportScope.Macro
+            Samen.Scopes.Support.Ticket,
+            Samen.Scopes.Support.Agent,
+            Samen.Scopes.Support.Sla,
+            Samen.Scopes.Support.Macro
           ] do
         assert MapSet.member?(spec_resources, resource), "#{inspect(resource)} missing a retention spec"
       end

@@ -55,13 +55,13 @@ defmodule Driftwood.DemoSeedsTest do
     assert count(Samen.Scopes.Billing.Payment, org_id) == 6
 
     # Support
-    assert count(Driftwood.Support.Ticket, org_id) == 10
-    assert count(Driftwood.Support.Agent, org_id) == 3
-    assert count(Driftwood.Support.Conversation, org_id) == 4
-    assert count(Driftwood.Support.Message, org_id) == 8
-    assert count(Driftwood.Support.Sla, org_id) == 1
-    assert count(Driftwood.Support.Macro, org_id) == 1
-    assert count(Driftwood.Support.Csat, org_id) == 2
+    assert count(Samen.Scopes.Support.Ticket, org_id) == 10
+    assert count(Samen.Scopes.Support.Agent, org_id) == 3
+    assert count(Samen.Scopes.Support.Conversation, org_id) == 4
+    assert count(Samen.Scopes.Support.Message, org_id) == 8
+    assert count(Samen.Scopes.Support.Sla, org_id) == 1
+    assert count(Samen.Scopes.Support.Macro, org_id) == 1
+    assert count(Samen.Scopes.Support.Csat, org_id) == 2
   end
 
   test "invoice mix includes paid AND open", %{org_id: org_id} do
@@ -87,7 +87,7 @@ defmodule Driftwood.DemoSeedsTest do
     # Re-run: the agent marker short-circuits, so counts stay put.
     assert Seeds.demo_all(org_id) == org_id
     assert count(Driftwood.Crm.Company, org_id) == before
-    assert count(Driftwood.Support.Agent, org_id) == 3
+    assert count(Samen.Scopes.Support.Agent, org_id) == 3
   end
 
   test "seeded CRM person + Support agent PII is vault-routed at rest (masking-safe)", %{

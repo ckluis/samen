@@ -1,31 +1,30 @@
 defmodule Samen.Context.Transformers.NoStorage do
-  @moduledoc """
-  Compile-time guard: **a reshape cannot touch storage** (T3.10 red path).
-
-  A `reshape` adds *derived* calculations over the kernel resource's existing
-  columns — it must never mint a physical column, shadow one, or reach into the
-  raw abbrev-prefixed storage layer. This transformer fails the context's compile
-  (a `Spark.Error.DslError` at the context module) when a reshape calc:
-
-    1. **Names a field that already physically exists** on the kernel resource —
-       either a logical attribute name or its abbrev-prefixed storage `source`
-       (e.g. reshaping `Core.Invoice` with `calculate :total, …` or
-       `calculate :inv_total, …`). A reshape may only ADD a derived field; it may
-       not redefine or shadow a stored column.
-
-    2. **References a raw storage column name in its `expr`** — an abbrev-prefixed
-       name like `inv_total`. A reshape expression addresses the kernel resource's
-       *logical* fields (`total`, `covered_amount`); reaching for the physical
-       `<abbrev>_<name>` storage name is touching storage and is refused. (The
-       logical→physical mapping is the substrate's self-qualifying-storage idiom;
-       the context must not bypass it.)
-
-  The DSL shape is the first line of defence: `reshape` exposes only `calculate`
-  (no `attribute`, `relationship`, or `postgres` entity), so a reshape *cannot
-  express* a physical column declaration syntactically. This transformer is the
-  fail-closed backstop for the two ways a calc could still smuggle storage in
-  (a colliding name, or a raw-storage-name expr ref).
-  """
+  @moduledoc false
+  # Compile-time guard: **a reshape cannot touch storage** (T3.10 red path).
+  #
+  # A `reshape` adds *derived* calculations over the kernel resource's existing
+  # columns — it must never mint a physical column, shadow one, or reach into the
+  # raw abbrev-prefixed storage layer. This transformer fails the context's compile
+  # (a `Spark.Error.DslError` at the context module) when a reshape calc:
+  #
+  #   1. **Names a field that already physically exists** on the kernel resource —
+  #      either a logical attribute name or its abbrev-prefixed storage `source`
+  #      (e.g. reshaping `Core.Invoice` with `calculate :total, …` or
+  #      `calculate :inv_total, …`). A reshape may only ADD a derived field; it may
+  #      not redefine or shadow a stored column.
+  #
+  #   2. **References a raw storage column name in its `expr`** — an abbrev-prefixed
+  #      name like `inv_total`. A reshape expression addresses the kernel resource's
+  #      *logical* fields (`total`, `covered_amount`); reaching for the physical
+  #      `<abbrev>_<name>` storage name is touching storage and is refused. (The
+  #      logical→physical mapping is the substrate's self-qualifying-storage idiom;
+  #      the context must not bypass it.)
+  #
+  # The DSL shape is the first line of defence: `reshape` exposes only `calculate`
+  # (no `attribute`, `relationship`, or `postgres` entity), so a reshape *cannot
+  # express* a physical column declaration syntactically. This transformer is the
+  # fail-closed backstop for the two ways a calc could still smuggle storage in
+  # (a colliding name, or a raw-storage-name expr ref).
   use Spark.Dsl.Transformer
 
   alias Spark.Dsl.Transformer

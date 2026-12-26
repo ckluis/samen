@@ -15,6 +15,8 @@ All notable changes to Samen are recorded here. The format follows
 
 - `docs/compatibility.md` says what keeps working within 1.x and what does not. Nothing is promised before 1.0 is released.
 - Each package has a list of the names the promise covers, `priv/samen/public_surface.txt`: modules, functions, route macros, callbacks, Mix tasks and options, config keys, the resource DSL, tables, columns, suites and abbrevs. It is open until 1.0 freezes it; then the package's tests refuse a release that drops one (ADR-062).
+- 297 modules no app calls are internal (`@moduledoc false`) and not in the list: pages and controllers behind the route macros, jobs, changes and checks
+  the framework's own resources use, transformers and verifiers. They work as before. What a guide, a generator, a host app or an adapter uses stays public.
 
 ### Changed: each app keeps its abbrevs in a file of its own
 
@@ -23,7 +25,26 @@ All notable changes to Samen are recorded here. The format follows
 - `mix samen.verify.prefixes` compares the file with the tables of the database. A table without a resource, such as a rollup of the app's own, needs a row too.
 - A suite's `prefixes:` works without `adopted_from:`: it gives a resource of the framework another abbrev where the app has the default one for a table of its own.
 - `mix samen.abbrev.reserve` takes `--app-dir`, needs no `--host` for an app's own file, and writes nothing below `deps/`.
-- **Upgrade:** step D85 of the upgrade guide, done as step A4. The database does not change.
+- A table of the app with a prefix of the framework gets another abbrev: `--leave-out` leaves its row out, and step D85 has the migration.
+- **Upgrade:** step D85 of the upgrade guide, done as step A4. The database changes only for such a table.
+
+### Changed: a new app has no Billing, Support or operator module of its own
+
+- `mix samen.gen.app` lists `Samen.Scopes.Billing` and `Samen.Scopes.Support` beside the framework's other domains, and the router names the framework's domains. `lib/<app>/billing.ex`, `lib/<app>/operator.ex` and their migrations are gone; an app reserves two abbrevs, its aggregate's and its resource's.
+- What the app's own company sells and answers for is in the rows of the operator organisation. The pages with which an organisation bills its own customers are off, and `--modules billing` or one line in the router turns them on.
+- The health panel of a CRM page finds the framework's Billing and Support in an app that has no module of its own for them.
+- An app generated earlier does not change.
+
+### Added: Support as a domain of the framework, and once in an app
+
+- `Samen.Scopes.Support` is a suite (ADR-058): an app lists it in the place of its own mount and keeps its tables, their names and their rows. Version 5 of the framework's schema takes them over.
+- An app that had a second desk for its operator has one set of tables afterwards, and the operator's desk is in it as the rows of the operator organisation. It is done with the app stopped, and `down`
+  gives the operator its own tables again, with what was written since. The router goes on naming the former namespaces.
+- `Samen.Scopes.Support.SlaBreachWorker` finds the ticket table of the suite without config, and one run looks at the tickets of every organisation and of the operator.
+- `Samen.ObjectKey.same/1` gives every key under which rows about a record may be filed. Tags are found and taken off by all of them, so those of the operator's tickets stay with their ticket.
+- The app consolidates the listeners of the archive signals, those of the framework's tickets with its own; samen_core and samen_web build none.
+- driftwood and pawchart have Support once, demo uses the framework's on the tables it had.
+- **Upgrade:** a choice; mounts of an app's own go on working. Steps D81 and D82 of the upgrade guide, together with Billing or after it.
 
 ### Added: Billing as a domain of the framework, and once in an app
 

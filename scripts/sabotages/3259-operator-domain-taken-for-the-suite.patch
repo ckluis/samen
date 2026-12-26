@@ -1,9 +1,9 @@
-# SABOTAGE: The operator domain of pawchart, which keeps Billing and Support, is taken for the suite
+# SABOTAGE: A domain of the app that keeps a scope of its own is taken for the suite
 #
 # Flips the named test(s).
-# APP: pawchart
-# TEST_FILES: test/identity_suite_test.exs
-# MUST_FAIL: a mount that names the operator domain serves the framework's Identity and Billing and the app's own Support
+# APP: samen_web
+# TEST_FILES: test/samen/web/moved_suite_mount_test.exs
+# MUST_FAIL: is still the mount's domain, and the mount serves what stayed and what moved
 diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
 index 279ace53..5d944894 100644
 --- a/samen_core/lib/samen/suite/names.ex

@@ -1,12 +1,11 @@
 defmodule Samen.Web.AI.VerbsLive do
-  @moduledoc """
-  Surface 1/5 — the six ADR-043 §7.5 intelligence verbs run over a record's content
-  (Summarize · Extract · Classify · Generate · Recommend · Analyze). Free-text input is the
-  record's own content (§3.2 step-2d user-consented keystrokes); the record-BOUND masked path
-  is exercised by the CRM surface (`Samen.Web.AI.CrmLive`). Every run routes through
-  `Samen.Web.AI.Server` → `Samen.AI.Verbs` → `Samen.AI.complete/4` → `Samen.AI.Chokepoint`
-  (INV-7). SIMULATED vs live and `:not_configured` are signposted by `ai_result/1`.
-  """
+  @moduledoc false
+  # Surface 1/5 — the six ADR-043 §7.5 intelligence verbs run over a record's content
+  # (Summarize · Extract · Classify · Generate · Recommend · Analyze). Free-text input is the
+  # record's own content (§3.2 step-2d user-consented keystrokes); the record-BOUND masked path
+  # is exercised by the CRM surface (`Samen.Web.AI.CrmLive`). Every run routes through
+  # `Samen.Web.AI.Server` → `Samen.AI.Verbs` → `Samen.AI.complete/4` → `Samen.AI.Chokepoint`
+  # (INV-7). SIMULATED vs live and `:not_configured` are signposted by `ai_result/1`.
   use Phoenix.LiveView
 
   import Samen.UI

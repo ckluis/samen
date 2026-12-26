@@ -1,14 +1,13 @@
 defmodule Samen.OperatorFields.Required do
-  @moduledoc """
-  Refuses a write that leaves a required operator field empty, when a person or an API key makes it. The framework's own writes
-  do not know the field and are not asked.
-
-    * A person's write says so (`Samen.OperatorFields.person_context/0`): the forms that show the field and the CSV import. The
-      record has the field filled in afterwards, or the write is refused.
-    * An API key's create must fill it in. Its update may leave it alone, and may not empty it: a record can be older than the field.
-
-  Added to the resource by `Samen.Transformers.OperatorFieldsRules`.
-  """
+  @moduledoc false
+  # Refuses a write that leaves a required operator field empty, when a person or an API key makes it. The framework's own writes
+  # do not know the field and are not asked.
+  #
+  #   * A person's write says so (`Samen.OperatorFields.person_context/0`): the forms that show the field and the CSV import. The
+  #     record has the field filled in afterwards, or the write is refused.
+  #   * An API key's create must fill it in. Its update may leave it alone, and may not empty it: a record can be older than the field.
+  #
+  # Added to the resource by `Samen.Transformers.OperatorFieldsRules`.
   use Ash.Resource.Change
 
   alias Ash.Error.Changes.Required
