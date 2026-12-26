@@ -35,6 +35,11 @@ The first release an app can take by its git tag. It still has what 1.0 takes ou
 
 The entries that follow say it in detail, the newest first. Those from "Security: identity authorization" down to "Generators, docs and agent experience" are grouped by theme.
 
+### Fixed: page cursors of Ash 3.43
+
+Ash 3.43 encrypts the page cursors of the JSON:API, and a cursor can name its record in place of its sort values. The check that a cursor holds only values stored in clear (`Samen.Api.CursorGuard`) and
+`Samen.MaskingCase.refute_token_in_cursors!/1` read these forms too, beside those of Ash 3.42.1. The lists of an app that takes Ash 3.43 are served as before. An app does nothing.
+
 ### Fixed: a sequence that an admin closed takes nobody from a page that is still open
 
 `Outreach.Sequence`'s `:enroll_person` reads the sequence as it is stored now. A page that was opened before the admin closed the sequence answers with

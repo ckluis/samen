@@ -6,10 +6,10 @@
 # TEST_FILES: test/api_cursor_guard_test.exs
 # MUST_FAIL: a vault-token-shaped string at a vault-routed attribute is refused
 diff --git a/samen_core/lib/samen/api/cursor_guard.ex b/samen_core/lib/samen/api/cursor_guard.ex
-index 7c15248..d33398c 100644
+index 0299f11ca..3fc5dacdd 100644
 --- a/samen_core/lib/samen/api/cursor_guard.ex
 +++ b/samen_core/lib/samen/api/cursor_guard.ex
-@@ -88,7 +88,7 @@ defmodule Samen.Api.CursorGuard do
+@@ -97,7 +97,7 @@ defmodule Samen.Api.CursorGuard do
  
    defp value_clean?(value, position) do
      leaves = leaves(value)
@@ -17,4 +17,4 @@ index 7c15248..d33398c 100644
 +    not Enum.any?(leaves, &match?(%Masked{}, &1)) and true
    end
  
-   # The values of the cursor in either format, or `{:undecodable, reason}`.
+   # The values of the cursor, or `{:ref, primary_key}` for one that names its record, or `{:undecodable, reason}`.

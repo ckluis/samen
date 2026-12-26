@@ -1,0 +1,19 @@
+# SABOTAGE: an encrypted page cursor counts as one that names its record, so its sort values are not checked
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/api_cursor_guard_test.exs
+# MUST_FAIL: the encrypted cursor form: values a vault-token-shaped string at a vault-routed attribute is refused
+diff --git a/samen_core/lib/samen/api/cursor_guard.ex b/samen_core/lib/samen/api/cursor_guard.ex
+index 0299f11ca..9988dd6b1 100644
+--- a/samen_core/lib/samen/api/cursor_guard.ex
++++ b/samen_core/lib/samen/api/cursor_guard.ex
+@@ -133,7 +133,7 @@ defmodule Samen.Api.CursorGuard do
+          key = :crypto.mac(:hmac, :sha256, secret, "ash keyset encryption"),
+          term when is_binary(term) <-
+            :crypto.crypto_one_time_aead(:aes_256_gcm, key, nonce, encrypted, @encryption_aad, tag, false) do
+-      {:ok, :erlang.binary_to_term(term, [:safe])}
++      {:ok, {:ref, [is_binary(term)]}}
+     else
+       _ -> nil
+     end
