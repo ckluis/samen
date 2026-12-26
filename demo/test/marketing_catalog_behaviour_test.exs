@@ -173,11 +173,13 @@ defmodule Demo.MarketingCatalogBehaviourTest do
     assert described(Campaign, "status") =~ "draft by default. The actions start, pause, continue and cancel change it"
     assert {:error, %Ash.Error.Invalid{}} = create(Campaign, %{org_id: a, name: "Autumn", status: :sent}, actor(a, :admin))
     assert described(Campaign, "scheduled_at") =~ "nothing is sent by itself at that time"
-    assert described(Segment, "subscriber_count") =~ "0 by default. Samen does not count them"
+    assert described(Segment, "subscriber_count") =~ "Not used and not shown"
 
     mk!(Subscriber, a, %{email: "zelda@example.test"})
     segment = mk!(Segment, a, %{name: "Everybody", filter_criteria: %{"status" => "active"}})
-    assert Ash.get!(Segment, segment.id, actor: actor(a, :viewer)).subscriber_count == 0
+    refute Ash.Resource.Info.attribute(Segment, :subscriber_count).public?
+    assert {:error, %Ash.Error.Invalid{}} = create(Segment, %{org_id: a, name: "Mine", subscriber_count: 3}, actor(a, :admin))
+    assert Ash.get!(Segment, segment.id, actor: actor(a, :viewer)).name == "Everybody"
     assert mk!(Template, a, %{name: "Letter", subject_line: "News"}).enabled
     assert described(Template, "enabled") =~ "true by default"
   end

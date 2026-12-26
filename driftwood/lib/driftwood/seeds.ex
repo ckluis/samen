@@ -1071,8 +1071,7 @@ defmodule Driftwood.Seeds do
           org_id: org_id,
           name: "Active carriers",
           description: "Carriers who have opted in to lane offers",
-          filter_criteria: %{"status" => "active"},
-          subscriber_count: active_count
+          filter_criteria: %{"status" => "active"}
         },
         actor: admin,
         authorize?: false

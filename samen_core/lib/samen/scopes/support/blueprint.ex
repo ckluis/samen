@@ -255,7 +255,7 @@ defmodule Samen.Scopes.Support.Blueprint do
           # SlaBreachWorker cron scans for tickets where sla_breach_at <= now()
           # and breached = false.
           attribute(:sla_breach_at, :utc_datetime, public?: true,
-            description: "Time by which the ticket has to be resolved. A write that links a service level fills it when it is empty: the start of the ticket plus the resolve_minutes of the level. Empty means that no deadline is watched."
+            description: "Time by which the ticket has to be resolved. A write that links a service level fills it when it is empty: the start of the ticket plus the resolve_minutes of the level. Such a deadline follows a change of the level; one that somebody set, or that was missed, stays. Empty means that no deadline is watched."
           )
           attribute(:breached, :boolean, public?: true, default: false, allow_nil?: false,
             description: "Whether the deadline has passed, false by default. Samen.Scopes.Support.SlaBreachWorker sets it, in an app that schedules it, for a ticket that was not resolved in time; with the automation scope it opens an escalation in the same step."
@@ -773,8 +773,8 @@ defmodule Samen.Scopes.Support.Blueprint do
         Defines first-response and resolution targets (in minutes) per priority.
         Admin-gated writes. Org-scoped.
 
-        Tickets link to an `Sla` row (`stk_sla_id`). At ticket create time the
-        host sets `stk_sla_breach_at = inserted_at + resolve_minutes`. The
+        Tickets link to an `Sla` row (`stk_sla_id`). The link sets `stk_sla_breach_at`, the start of the
+        ticket plus `resolve_minutes`, and the deadline follows another level or other minutes. The
         `Samen.Scopes.Support.SlaBreachWorker` cron fires every minute and marks
         breached tickets.
 
@@ -820,10 +820,10 @@ defmodule Samen.Scopes.Support.Blueprint do
           )
           # Targets in minutes — platform-agnostic.
           attribute(:first_response_minutes, :integer, public?: true, default: 60, constraints: [min: 1],
-            description: "Target time until the first answer, 60 by default and at least 1. It is a stated target; Samen does not measure it."
+            description: "Target time until the first answer, 60 by default and at least 1. The page of a ticket shows it beside the time its first answer took: the first message of an agent that is not a note."
           )
           attribute(:resolve_minutes, :integer, public?: true, default: 480, constraints: [min: 1],
-            description: "Target time until the ticket is resolved, 480 by default and at least 1. A ticket that is linked to the level without a deadline gets one from it."
+            description: "Target time until the ticket is resolved, 480 by default and at least 1. A ticket that is linked to the level without a deadline gets one from it, and a change moves the deadline of the open tickets that have theirs from it."
           )
           attribute(:priority, :atom,
             public?: true,
@@ -834,6 +834,10 @@ defmodule Samen.Scopes.Support.Blueprint do
           attribute(:enabled, :boolean, public?: true, default: true,
             description: "Whether the service level is in use, true by default."
           )
+        end
+
+        changes do
+          change(Samen.Scopes.Support.SlaTargets, on: [:update])
         end
 
         actions do

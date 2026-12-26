@@ -173,11 +173,22 @@ defmodule Samen.Web.Marketing.Reads do
   def segments_result(mount, scope) do
     Guard.run(:marketing_segments, scope, fn ->
       Mount.resource(mount, Segment)
-      |> Ash.Query.ensure_selected([:name, :description, :filter_criteria, :subscriber_count, :custom])
+      |> Ash.Query.ensure_selected([:name, :description, :filter_criteria, :custom])
       |> Ash.Query.sort(name: :asc)
       |> Ash.Query.limit(@detail_limit)
       |> Ash.read!(scope: scope)
+      |> with_audience(mount, scope)
     end)
+  end
+
+  # Each segment with `:__audience__`: how many subscribers its rule means now, the ones a send would take. One count per state.
+  defp with_audience(segments, mount, scope) do
+    counts =
+      for status <- segments |> Enum.map(&Samen.Marketing.CampaignRun.audience_status/1) |> Enum.uniq(), into: %{} do
+        {status, Mount.resource(mount, Subscriber) |> Ash.Query.filter(status == ^status) |> Ash.count!(scope: scope)}
+      end
+
+    Enum.map(segments, &Map.put(&1, :__audience__, counts[Samen.Marketing.CampaignRun.audience_status(&1)]))
   end
 
   @doc """
@@ -189,8 +200,9 @@ defmodule Samen.Web.Marketing.Reads do
   def segments_page(mount, scope, state) do
     Guard.page(:marketing_segments_page, scope, state, fn ->
       Mount.resource(mount, Segment)
-      |> Ash.Query.ensure_selected([:name, :description, :filter_criteria, :subscriber_count, :custom])
+      |> Ash.Query.ensure_selected([:name, :description, :filter_criteria, :custom])
       |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:name, :description])
+      |> then(&%{&1 | items: with_audience(&1.items, mount, scope)})
     end)
   end
 
@@ -206,7 +218,7 @@ defmodule Samen.Web.Marketing.Reads do
   def get_segment_result(mount, scope, id) do
     single_result(:marketing_get_segment, scope, id, fn uuid ->
       Mount.resource(mount, Segment)
-      |> Ash.Query.ensure_selected([:name, :description, :filter_criteria, :subscriber_count, :custom])
+      |> Ash.Query.ensure_selected([:name, :description, :filter_criteria, :custom])
       |> Ash.Query.filter(id == ^uuid)
       |> Ash.Query.limit(1)
       |> Ash.read!(scope: scope)

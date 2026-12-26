@@ -11,6 +11,15 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: what a service level and a segment show is measured
+
+- The page of a ticket shows after how many minutes its first answer came, beside the target of its service level (`first_response_minutes`). The first answer is the
+  first message of an agent, in any conversation of the ticket, that is not a note.
+- The deadline of a ticket follows its service level: when the ticket gets another level, and when `resolve_minutes` of the level changes. A deadline that somebody
+  set, one that was missed, and that of a resolved or closed ticket stay.
+- The number of subscribers beside a segment is counted when the page is read, by the rule a send uses. `subscriber_count` of a segment is no longer a public field:
+  an action does not accept it, and an app that wrote it drops it from its call. The column stays.
+
 ### Added: `mix samen.upgrade` lists the steps of an upgrade for the app it runs in
 
 - `mix samen.upgrade --to vX.Y.Z` shows what taking a release changes in `mix.exs`, and with `--apply` writes the tag. An app older than 0.9.0 is told to take

@@ -311,8 +311,8 @@ defmodule Samen.Scopes.Marketing.Blueprint do
           attribute(:filter_criteria, :map, public?: true, default: %{},
             description: "The rule, as a map. Only the key status is read, such as active, which is what a missing or unknown one means; the audience is every subscriber in that state."
           )
-          attribute(:subscriber_count, :integer, public?: true, default: 0,
-            description: "Number of subscribers as somebody last wrote it, 0 by default. Samen does not count them; the send reads the rule."
+          attribute(:subscriber_count, :integer, public?: false, default: 0,
+            description: "Not used and not shown: a stored number is out of date with the next subscriber. The pages count the subscribers the rule means when they are read."
           )
           attribute(:custom, :map, public?: true)
         end

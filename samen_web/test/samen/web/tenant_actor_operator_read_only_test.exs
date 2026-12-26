@@ -44,7 +44,7 @@ defmodule Samen.Web.TenantActorOperatorReadOnlyTest do
     do: create!(Samen.Scopes.Marketing.Campaign, %{org_id: org_id, name: name, description: "wave"})
 
   defp segment!(org_id, name),
-    do: create!(Samen.Scopes.Marketing.Segment, %{org_id: org_id, name: name, description: "all", filter_criteria: %{"status" => "active"}, subscriber_count: 1})
+    do: create!(Samen.Scopes.Marketing.Segment, %{org_id: org_id, name: name, description: "all", filter_criteria: %{"status" => "active"}})
 
   defp ticket!(org_id, subject) do
     Samen.WebTest.Support.Ticket

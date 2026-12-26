@@ -85,7 +85,7 @@ defmodule Demo.SupportCatalogBehaviourTest do
   test "Ticket: resolved_at and closed_at follow the status, the deadline follows the service level, and the outside id is unique in the organization" do
     assert described(Ticket, "resolved_at") =~ "Filled when the status becomes resolved and it is still empty"
     assert described(Ticket, "closed_at") =~ "filled when the status becomes closed, unless the write says when, and emptied when the ticket is open again"
-    assert described(Ticket, "sla_breach_at") =~ "the start of the ticket plus the resolve_minutes of the level. Empty means that no deadline is watched"
+    assert described(Ticket, "sla_breach_at") =~ "the start of the ticket plus the resolve_minutes of the level. Such a deadline follows a change of the level; one that somebody set, or that was missed, stays. Empty means that no deadline is watched"
     assert described(Ticket, "external_id") =~ "No two tickets of one organization hold the same one"
     assert described(Ticket, "status") =~ "open by default"
     assert described(Ticket, "priority") =~ "normal by default"
@@ -102,17 +102,25 @@ defmodule Demo.SupportCatalogBehaviourTest do
     assert DateTime.diff(ticket.sla_breach_at, DateTime.utc_now(), :minute) in 479..480
     for minutes <- [0, -5], field <- [:resolve_minutes, :first_response_minutes], do: assert({:error, %Ash.Error.Invalid{}} = create(Sla, %{:org_id => a, :name => "x", field => minutes}, actor(a, :admin)))
 
-    # a level linked later counts from the start of the ticket; a deadline that is there or given stays; a level out of use sets none
+    # a level linked later counts from the start of the ticket; its deadline follows another level; a given one stays; a level out of use sets none
     plain = mk!(Ticket, a, %{subject: "Later"})
     assert plain.sla_breach_at == nil
     Demo.Repo.query!("UPDATE stk_ticket SET stk_inserted_at = stk_inserted_at - interval '2 hours' WHERE stk_id = $1", [Ecto.UUID.dump!(plain.id)])
     {:ok, linked} = upd(plain, %{sla_id: level.id}, actor(a, :member))
     assert DateTime.diff(linked.sla_breach_at, DateTime.utc_now(), :minute) in 359..360
     quick = mk!(Sla, a, %{name: "quick", resolve_minutes: 5})
-    assert {:ok, %{sla_breach_at: kept}} = upd(linked, %{sla_id: quick.id}, actor(a, :member))
-    assert kept == linked.sla_breach_at
+    assert {:ok, %{sla_breach_at: sooner} = moved} = upd(linked, %{sla_id: quick.id}, actor(a, :member))
+    assert DateTime.diff(linked.sla_breach_at, sooner, :minute) == 475
+    assert {:ok, %{sla_breach_at: nil, sla_id: nil}} = upd(moved, %{sla_id: nil}, actor(a, :member))
     given = ~U[2027-01-01 00:00:00Z]
-    assert mk!(Ticket, a, %{subject: "Agreed", sla_id: level.id, sla_breach_at: given}).sla_breach_at == given
+    agreed = mk!(Ticket, a, %{subject: "Agreed", sla_id: level.id, sla_breach_at: given})
+    assert agreed.sla_breach_at == given
+    assert {:ok, %{sla_breach_at: ^given}} = upd(agreed, %{sla_id: quick.id}, actor(a, :member))
+    # a deadline that was missed stays, and so does one the same write gives
+    missed = a |> then(&mk!(Ticket, &1, %{subject: "Missed", sla_id: level.id})) |> breach()
+    assert upd(missed, %{sla_id: quick.id}, actor(a, :member)) |> elem(1) |> Map.fetch!(:sla_breach_at) == missed.sla_breach_at
+    both = mk!(Ticket, a, %{subject: "Both", sla_id: level.id})
+    assert {:ok, %{sla_breach_at: ^given}} = upd(both, %{sla_id: quick.id, sla_breach_at: given}, actor(a, :member))
     unused = mk!(Sla, a, %{name: "old", enabled: false})
     assert mk!(Ticket, a, %{subject: "Old", sla_id: unused.id}).sla_breach_at == nil
     assert {:error, _} = create(Ticket, %{org_id: org(), subject: "Theirs", sla_id: level.id}, actor(a, :admin))
@@ -129,6 +137,30 @@ defmodule Demo.SupportCatalogBehaviourTest do
     assert {:error, _} = create(Ticket, %{org_id: a, subject: "Again", external_id: "desk-7"}, actor(a, :member))
     b = org()
     assert {:ok, _} = create(Ticket, %{org_id: b, subject: "Again", external_id: "desk-7"}, actor(b, :member))
+  end
+
+  # the worker writes the flag; no action takes it
+  defp breach(ticket) do
+    Demo.Repo.query!("UPDATE stk_ticket SET stk_breached = true WHERE stk_id = $1", [Ecto.UUID.dump!(ticket.id)])
+    %{ticket | breached: true}
+  end
+
+  test "Sla: other minutes move the deadline of its open tickets, and of no other" do
+    a = org()
+    level = mk!(Sla, a, %{name: "standard"})
+    other = mk!(Sla, a, %{name: "other"})
+    given = ~U[2027-01-01 00:00:00Z]
+    ticket = fn attrs -> mk!(Ticket, a, Map.merge(%{subject: "One", sla_id: level.id}, attrs)) end
+    open = ticket.(%{})
+    stay = [ticket.(%{sla_breach_at: given}), breach(ticket.(%{})), ticket.(%{status: :resolved}), ticket.(%{status: :closed}), ticket.(%{sla_id: other.id})]
+    deadline = fn t -> Ash.get!(Ticket, t.id, authorize?: false).sla_breach_at end
+
+    {:ok, level} = upd(level, %{resolve_minutes: 60}, actor(a, :admin))
+    assert DateTime.diff(deadline.(open), open.sla_breach_at, :minute) == -420
+    for t <- stay, do: assert(deadline.(t) == t.sla_breach_at)
+    # CONTROL: a write that leaves the minutes alone moves nothing
+    {:ok, _} = upd(level, %{label: "Standard"}, actor(a, :admin))
+    assert DateTime.diff(deadline.(open), open.sla_breach_at, :minute) == -420
   end
 
   test "Ticket: the breach worker flags a ticket that was not resolved in time, and writes the audit event, in an app without escalations" do
