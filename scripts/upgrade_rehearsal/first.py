@@ -44,6 +44,7 @@ NOT_HERE = {
     "D85": "done as A4",
     "D86": "there is no release with a tag to take; samen_core/priv/gen_app_tag_probe.exs compiles an app from one",
     "D87": "comes with D86; the same probe builds from the lines of the Dockerfile",
+    "D96": "a person's choice; the app switches nothing off",
 }
 
 
@@ -373,6 +374,10 @@ config :samen_core, Samen.Scopes.Identity,
         said = self.mix("samen.suites", "--plan", "off", "billing")
         check("the command says what stops without Billing", "its pages answer 404" in said and "the operator organisation goes on with it" in said, said)
 
+    def D97(self):
+        """The app has no page, job or tool of its own about a suite; the check says so."""
+        check("whatever the app serves of a suite asks for it", "OK" in self.mix("samen.verify.suite_gates"))
+
     def D40(self):
         self.tasks("kms.after_restore", "kms.erasure_list")
 
@@ -417,8 +422,8 @@ config :samen_core, Samen.Scopes.Identity,
 # D30, D33 and D34 come after the generators of C: those read the app's own modules
 ORDER = ("A2 A4 A6 A7 A8 A9 B1 B2 B3 B4 B7 B8 B9 B12 B27 B13 B16 B18 B19 B20 B21 B22 B23 B24 B25 C2 C4 C5 C6 C7 C9 C11 "
          "D1 D3 D5 D7 D8 D12 D18 D22 D23 D24 D26 D28 D30 D33 D34 D40 D64 D70 D80").split()
-# a release of its own, after the one with the steps above; D83 is read on the day, and D95 needs none of the others
-ONE_SET = ["D81", "D82", "D83", "D95"]
+# a release of its own, after the one with the steps above; D83 is read on the day, and D95 and D97 need none of the others
+ONE_SET = ["D81", "D82", "D83", "D95", "D97"]
 # one more release of its own: the site stays up
 SUITES = ["D90", "D91", "D92", "D93"]
 LATER = ["D42", "D43"]

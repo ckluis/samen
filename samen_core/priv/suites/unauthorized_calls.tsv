@@ -29,61 +29,61 @@ samen_core/lib/samen/auth/session_resolve.ex	*	2	none
 samen_core/lib/samen/auth/session_revoke.ex	*	5	none
 samen_core/lib/samen/auth/token_consume.ex	*	4	none
 samen_core/lib/samen/auth/token_mint.ex	*	1	none
-samen_core/lib/samen/automation.ex	one/5	1	any	wire	Samen.Automation	S5.3
-samen_core/lib/samen/automation/advance.ex	loaded/1	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker	S5.3
-samen_core/lib/samen/automation/advance.ex	record/4	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker	S5.3
-samen_core/lib/samen/automation/advance.ex	update_run/2	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker	S5.3
-samen_core/lib/samen/automation/breaker.ex	count_runs/2	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker	S5.3
-samen_core/lib/samen/automation/breaker.ex	trip/3	2	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker	S5.3
+samen_core/lib/samen/automation.ex	one/5	1	any	asks	Samen.Automation
+samen_core/lib/samen/automation/advance.ex	loaded/1	1	automation	asks	Samen.Automation.Engine
+samen_core/lib/samen/automation/advance.ex	record/4	1	automation	asks	Samen.Automation.Engine
+samen_core/lib/samen/automation/advance.ex	update_run/2	1	automation	asks	Samen.Automation.Engine
+samen_core/lib/samen/automation/breaker.ex	count_runs/2	1	automation	asks	Samen.Automation.Breaker
+samen_core/lib/samen/automation/breaker.ex	trip/3	2	automation	asks	Samen.Automation.Breaker
 samen_core/lib/samen/automation/convert.ex	batch/2	1	automation	open	a command of the operator at an upgrade, and its way back
 samen_core/lib/samen/automation/convert.ex	count/2	1	automation	open	a command of the operator at an upgrade, and its way back
 samen_core/lib/samen/automation/convert.ex	pause/2	1	automation	open	a command of the operator at an upgrade, and its way back
 samen_core/lib/samen/automation/convert.ex	store/1	1	automation	open	a command of the operator at an upgrade, and its way back
 samen_core/lib/samen/automation/convert.ex	write/3	1	automation	open	a command of the operator at an upgrade, and its way back
 samen_core/lib/samen/automation/convert.ex	write_run/3	1	automation	open	a command of the operator at an upgrade, and its way back
-samen_core/lib/samen/automation/dispatch_worker.ex	matching_workflows/3	2	automation	wire	Samen.Automation.DispatchWorker	S5.3
-samen_core/lib/samen/automation/email_worker.ex	first/1	1	automation,outreach	wire	Samen.Automation.EmailWorker	S5.3
-samen_core/lib/samen/automation/emails.ex	last_reply/1	1	automation,outreach,mailbox	wire	Samen.Automation.Emails	S5.3
-samen_core/lib/samen/automation/emails.ex	reply_came/2	1	automation,outreach,mailbox	wire	Samen.Automation.Emails	S5.3
-samen_core/lib/samen/automation/engine.ex	event/2	2	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker	S5.3
-samen_core/lib/samen/automation/engine.ex	first_held/2	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker	S5.3
-samen_core/lib/samen/automation/engine.ex	hold/1	2	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker	S5.3
-samen_core/lib/samen/automation/engine.ex	load_workflow/3	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker	S5.3
-samen_core/lib/samen/automation/engine.ex	lock_record/2	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker	S5.3
-samen_core/lib/samen/automation/engine.ex	postpone/2	2	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker	S5.3
-samen_core/lib/samen/automation/engine.ex	read_eligible/4	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker	S5.3
-samen_core/lib/samen/automation/engine.ex	saw_deletion?/2	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker	S5.3
-samen_core/lib/samen/automation/engine.ex	stopped/1	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker	S5.3
-samen_core/lib/samen/automation/engine.ex	wake/1	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker	S5.3
-samen_core/lib/samen/automation/escalate.ex	create/6	1	automation	wire	Samen.Automation.Escalate	S5.3
-samen_core/lib/samen/automation/escalate.ex	existing_active/4	1	automation	wire	Samen.Automation.Escalate	S5.3
-samen_core/lib/samen/automation/escalate.ex	fetch_escalation/2	2	automation	wire	Samen.Automation.Escalate	S5.3
-samen_core/lib/samen/automation/escalate.ex	refresh/2	1	automation	wire	Samen.Automation.Escalate	S5.3
-samen_core/lib/samen/automation/escalate.ex	resolve/3	1	automation	wire	Samen.Automation.Escalate	S5.3
+samen_core/lib/samen/automation/dispatch_worker.ex	matching_workflows/3	2	automation	asks	Samen.Automation.DispatchWorker
+samen_core/lib/samen/automation/email_worker.ex	first/1	1	automation,outreach	asks	Samen.Automation.Engine
+samen_core/lib/samen/automation/emails.ex	last_reply/1	1	automation,outreach,mailbox	asks	Samen.Automation.Engine
+samen_core/lib/samen/automation/emails.ex	reply_came/2	1	automation,outreach,mailbox	open	what happened is stored for the runs that wait for it; a run goes on when somebody releases it
+samen_core/lib/samen/automation/engine.ex	event/2	2	automation	open	what happened is stored for the runs that wait for it; a run goes on when somebody releases it
+samen_core/lib/samen/automation/engine.ex	first_held/2	1	automation	asks	Samen.Automation.Engine
+samen_core/lib/samen/automation/engine.ex	hold/1	2	automation	asks	Samen.Automation.Engine
+samen_core/lib/samen/automation/engine.ex	load_workflow/3	1	automation	asks	Samen.Automation.Engine
+samen_core/lib/samen/automation/engine.ex	lock_record/2	1	automation	asks	Samen.Automation.Engine
+samen_core/lib/samen/automation/engine.ex	postpone/2	2	automation	asks	Samen.Automation.Engine
+samen_core/lib/samen/automation/engine.ex	read_eligible/4	1	automation	asks	Samen.Automation.Engine
+samen_core/lib/samen/automation/engine.ex	saw_deletion?/2	1	automation	asks	Samen.Automation.Engine
+samen_core/lib/samen/automation/engine.ex	stopped/1	1	automation	asks	Samen.Automation.Engine
+samen_core/lib/samen/automation/engine.ex	wake/1	1	automation	asks	Samen.Automation.Engine
+samen_core/lib/samen/automation/escalate.ex	create/6	1	automation	asks	Samen.Automation.Escalate
+samen_core/lib/samen/automation/escalate.ex	existing_active/4	1	automation	asks	Samen.Automation.Escalate
+samen_core/lib/samen/automation/escalate.ex	fetch_escalation/2	2	automation	open	ends a case that is over, and tells nobody
+samen_core/lib/samen/automation/escalate.ex	refresh/2	1	automation	asks	Samen.Automation.Escalate
+samen_core/lib/samen/automation/escalate.ex	resolve/3	1	automation	open	ends a case that is over, and tells nobody
 samen_core/lib/samen/automation/escalation_advance.ex	reload/2	1	automation	closed	Samen.Automation.EscalationAdvance
-samen_core/lib/samen/automation/event_capture.ex	active_match?/4	1	automation	wire	Samen.Automation.EventCapture	S5.3
-samen_core/lib/samen/automation/event_capture.ex	reload_org_id/2	1	automation	wire	Samen.Automation.EventCapture	S5.3
-samen_core/lib/samen/automation/event_capture.ex	waiting/4	1	automation	wire	Samen.Automation.EventCapture	S5.3
-samen_core/lib/samen/automation/health.ex	fetch_workflow/3	1	automation	wire	Samen.Automation.Health	S5.3
-samen_core/lib/samen/automation/health.ex	list_runs/2	1	automation	wire	Samen.Automation.Health	S5.3
-samen_core/lib/samen/automation/health.ex	read_by_org/2	1	automation	wire	Samen.Automation.Health	S5.3
-samen_core/lib/samen/automation/health.ex	runs_for_workflow/4	1	automation	wire	Samen.Automation.Health	S5.3
-samen_core/lib/samen/automation/health.ex	switch/6	2	automation	wire	Samen.Automation.Health	S5.3
+samen_core/lib/samen/automation/event_capture.ex	active_match?/4	1	automation	asks	Samen.Automation.EventCapture
+samen_core/lib/samen/automation/event_capture.ex	reload_org_id/2	1	automation	open	what happened is stored for the runs that wait for it; a run goes on when somebody releases it
+samen_core/lib/samen/automation/event_capture.ex	waiting/4	1	automation	open	what happened is stored for the runs that wait for it; a run goes on when somebody releases it
+samen_core/lib/samen/automation/health.ex	fetch_workflow/3	1	automation	asks	Samen.Automation.Health
+samen_core/lib/samen/automation/health.ex	list_runs/2	1	automation	asks	Samen.Automation.Health
+samen_core/lib/samen/automation/health.ex	read_by_org/2	1	automation	asks	Samen.Automation.Health
+samen_core/lib/samen/automation/health.ex	runs_for_workflow/4	1	automation	asks	Samen.Automation.Health
+samen_core/lib/samen/automation/health.ex	switch/6	2	automation	asks	Samen.Automation.Health
 samen_core/lib/samen/automation/notices.ex	holders/2	1	none
-samen_core/lib/samen/automation/notices.ex	owner/1	1	automation	wire	Samen.Automation.AskWorker,Samen.Automation.StepWorker	S5.3
+samen_core/lib/samen/automation/notices.ex	owner/1	1	automation	asks	Samen.Automation.AskWorker
 samen_core/lib/samen/automation/release_held.ex	change/3	1	automation	closed	Samen.Automation.ReleaseHeld
-samen_core/lib/samen/automation/remind.ex	schedule/2	1	automation	wire	Samen.Automation.Remind	S5.3
+samen_core/lib/samen/automation/remind.ex	schedule/2	1	automation	asks	Samen.Automation.Remind
 samen_core/lib/samen/automation/reminder_fire.ex	reload/2	1	automation	closed	Samen.Automation.ReminderFire
-samen_core/lib/samen/automation/run_record.ex	compare_and_set/3	2	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker	S5.3
-samen_core/lib/samen/automation/run_record.ex	do_open/4	2	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker	S5.3
-samen_core/lib/samen/automation/run_record.ex	fetch/2	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker	S5.3
-samen_core/lib/samen/automation/run_record.ex	finalize/4	2	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker	S5.3
-samen_core/lib/samen/automation/run_record.ex	find_by_key/3	1	automation	wire	Samen.Automation.StepWorker,Samen.Automation.EventWorker	S5.3
-samen_core/lib/samen/automation/run_recovery_worker.ex	lost/1	1	automation	wire	Samen.Automation.RunRecoveryWorker	S5.3
-samen_core/lib/samen/automation/runs.ex	count/1	1	automation	wire	Samen.Automation.Runs	S5.3
-samen_core/lib/samen/automation/runs.ex	find_own/2	1	automation	wire	Samen.Automation.Runs	S5.3
-samen_core/lib/samen/automation/runs.ex	go_on/1	2	automation	wire	Samen.Automation.Runs	S5.3
-samen_core/lib/samen/automation/runs.ex	of_workflow/3	1	automation	wire	Samen.Automation.Runs	S5.3
+samen_core/lib/samen/automation/run_record.ex	compare_and_set/3	2	automation	asks	Samen.Automation.Engine
+samen_core/lib/samen/automation/run_record.ex	do_open/4	2	automation	asks	Samen.Automation.Engine
+samen_core/lib/samen/automation/run_record.ex	fetch/2	1	automation	asks	Samen.Automation.Engine
+samen_core/lib/samen/automation/run_record.ex	finalize/4	2	automation	asks	Samen.Automation.Engine
+samen_core/lib/samen/automation/run_record.ex	find_by_key/3	1	automation	asks	Samen.Automation.Engine
+samen_core/lib/samen/automation/run_recovery_worker.ex	lost/1	1	automation	asks	Samen.Automation.RunRecoveryWorker
+samen_core/lib/samen/automation/runs.ex	count/1	1	automation	asks	Samen.Automation.Engine
+samen_core/lib/samen/automation/runs.ex	find_own/2	1	automation	asks	Samen.Automation.Engine
+samen_core/lib/samen/automation/runs.ex	go_on/1	2	automation	closed	Samen.Automation.Runs
+samen_core/lib/samen/automation/runs.ex	of_workflow/3	1	automation	closed	Samen.Automation.Runs
 samen_core/lib/samen/automation/saved_check.ex	stored/1	1	automation	open	a check of stored workflows, reads only
 samen_core/lib/samen/automation/schedule_advance.ex	reload_org_id/2	1	automation	closed	Samen.Automation.ScheduleAdvance
 samen_core/lib/samen/automation/steps/validate.ex	org_id/1	1	automation	closed	Samen.Automation.Steps.Validate

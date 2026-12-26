@@ -193,7 +193,7 @@ defmodule Samen.AI.Catalog do
   (`config :samen_core, :host_domains`, set by every host's config.exs — demo /
   driftwood / pawchart already set it for `mix samen.verify.catalog_parity` and
   friends), so a host that has already registered its domains for the shipped
-  verifiers gets grounding for free — no new authored line.
+  verifiers gets grounding for free — no new authored line. The tables of a suite that is off (`Samen.Suites`) are left out.
 
   Override with `:domains` (a list of domain modules) or `:resources` (resource
   modules directly) in `opts`. `exclude_internal: true` leaves out the resources declared
@@ -243,7 +243,7 @@ defmodule Samen.AI.Catalog do
   defp domains(opts) do
     case Keyword.get(opts, :domains) do
       list when is_list(list) -> list
-      _ -> Samen.HostDomains.registry()
+      _ -> Samen.Suites.on_domains()
     end
   end
 

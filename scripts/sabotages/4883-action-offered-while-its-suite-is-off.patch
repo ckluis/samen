@@ -1,0 +1,19 @@
+# SABOTAGE: a step is offered the action of a suite that is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/tools_while_off_test.exs
+# MUST_FAIL: a step is not offered an action of a suite that is off, and one that has it fails without running it
+diff --git a/samen_core/lib/samen/automation/action.ex b/samen_core/lib/samen/automation/action.ex
+index 457795c33..9ddcac440 100644
+--- a/samen_core/lib/samen/automation/action.ex
++++ b/samen_core/lib/samen/automation/action.ex
+@@ -225,7 +225,7 @@ defmodule Samen.Automation.Action do
+   (`Samen.Automation.Steps.Unfold`). It stays registered for the runs and the lists of actions that hold it. Neither is one whose suite is off.
+   """
+   @spec offered_kinds() :: [String.t()]
+-  def offered_kinds, do: for({kind, module} <- Enum.sort(registry()), kind != "escalate", in_use?(module), do: kind)
++  def offered_kinds, do: for({kind, module} <- Enum.sort(registry()), kind != "escalate", is_atom(module), do: kind)
+ 
+   @doc "The suite an action names (`suite/0`), or `nil`."
+   @spec suite_of(module()) :: Samen.Suites.id() | :kernel | nil

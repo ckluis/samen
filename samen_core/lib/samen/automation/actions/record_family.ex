@@ -31,6 +31,9 @@ defmodule Samen.Automation.Actions.MutateRecord do
   def kind, do: :mutate_record
 
   @impl true
+  def suite, do: :kernel
+
+  @impl true
   def validate(%{"mode" => mode} = config, _resource_key) when mode in ["create", "update"] do
     attrs = config["attrs"] || %{}
 
@@ -151,6 +154,9 @@ defmodule Samen.Automation.Actions.AssignOwner do
 
   @impl true
   def kind, do: :assign_owner
+
+  @impl true
+  def suite, do: :kernel
 
   @impl true
   def validate(config, _resource_key) when is_map(config) do
@@ -280,6 +286,9 @@ defmodule Samen.Automation.Actions.AddTag do
 
   @impl true
   def kind, do: :add_tag
+
+  @impl true
+  def suite, do: :kernel
 
   @impl true
   def validate(%{"tag" => tag}, _resource_key) when is_binary(tag) and tag != "" do

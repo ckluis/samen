@@ -250,6 +250,10 @@ defmodule Samen.Support.Chat.Escalation do
       {:ok, _escalation} ->
         {:opened, reason}
 
+      # Automation is off (`Samen.Suites`): the ticket and the email are the handoff
+      {:error, :suite_off} ->
+        :skipped
+
       {:error, err} ->
         Logger.warning("[Chat.Escalation] automation escalate best-effort failed: #{inspect(err)}")
         {:error, err}

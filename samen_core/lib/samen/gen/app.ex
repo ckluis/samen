@@ -30,8 +30,9 @@ defmodule Samen.Gen.App do
       `use Samen.Web.Layouts` one-liner, page controller with `/healthz`, error html),
     * also `Samen.Scopes.Identity`, `Samen.Scopes.Primitives` and `Samen.Scopes.Support` in the list of domains. Billing and
       Support hold what the SaaS company sells and answers for (the operator workspace, ADR-010) in the rows of the operator
-      organisation. What an organisation sells to its own customers is in that organisation's rows; its pages are off until the
-      router mounts them (`--modules billing`),
+      organisation. What an organisation sells to its own customers is in that organisation's rows; its pages are in the
+      router and answer 404 while Billing is in `off:` of `config :samen_core, Samen.Suites`, where a new app has it
+      (`--modules billing` leaves it out),
     * web deps (`samen_web`/`phoenix`/`phoenix_live_view`/`phoenix_html`/`bandit`/
       `phoenix_pubsub`), the web plane in `application.ex`, endpoint/pubsub config.
 
@@ -574,6 +575,7 @@ defmodule Samen.Gen.App do
       # surface is selected. Values are computed with `s.module` interpolated DIRECTLY (never
       # via a nested `<%= module %>`) so `render/2`'s single substitution pass is exact.
       "module_mounts" => module_mounts_binding(s),
+      "suites_off" => suites_off_binding(s),
       "menu_route" => menu_route_binding(s),
       "api_public_route" => api_public_route_binding(s),
       "menu_nav_items" => menu_nav_items_binding(s)
@@ -629,9 +631,23 @@ defmodule Samen.Gen.App do
   # The `<%= module_mounts %>` router block: the framework surface macro calls (files/search
   # csv over Vertical, all others over the framework's domains), plus — when `chat` was
   # requested — a documented prerequisite comment (NOT a mount). "" when nothing was selected.
-  defp module_mounts_binding(%__MODULE__{modules: []}), do: ""
+  defp module_mounts_binding(%__MODULE__{web?: false}), do: ""
 
-  defp module_mounts_binding(%__MODULE__{module: mod} = s) do
+  defp module_mounts_binding(%__MODULE__{module: mod} = s), do: selected_mounts(s) <> if(:billing in s.modules, do: "", else: billing_mount(mod))
+
+  # The billing pages of a new app are there and switched off (`suites_off_binding/1`): one word in the config turns them on.
+  defp billing_mount(mod) do
+    "\n\n" <>
+      "    # The pages for an organisation that bills its own customers. They answer 404 while Billing is in `off:` of\n" <>
+      "    # `config :samen_core, Samen.Suites` (config/config.exs).\n" <> mount_line(:billing, mod)
+  end
+
+  # The `<%= suites_off %>` seam of `config/config.exs`: Billing, unless `--modules billing` asks for its pages.
+  defp suites_off_binding(%__MODULE__{modules: modules}), do: if(:billing in modules, do: "[]", else: "[:billing]")
+
+  defp selected_mounts(%__MODULE__{modules: []}), do: ""
+
+  defp selected_mounts(%__MODULE__{module: mod} = s) do
     mounts = Enum.map(selected_mountable(s), &mount_line(&1, mod))
     chat = if :chat in s.modules, do: [chat_prerequisite_comment(mod)], else: []
 

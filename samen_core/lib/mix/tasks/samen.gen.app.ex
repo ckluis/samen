@@ -72,13 +72,14 @@ defmodule Mix.Tasks.Samen.Gen.App do
       `<app>Web.HomeLive`). Each mountable surface mounts over what the app already
       has: `files`/`search`/`settings` over the framework's domains, `csv` over the authored
       `Vertical` domain, `billing` (the suite in which
-      an organisation bills its OWN customers) over the framework's Billing. `chat` is
+      an organisation bills its OWN customers) over the framework's Billing: its pages are always in
+      the router, and without `billing` here the app starts with `config :samen_core, Samen.Suites, off: [:billing]`. `chat` is
       RECOGNIZED but NOT auto-mounted — it needs `Samen.Scopes.Chat` in the domain lists, with its tables,
       plus a `Samen.Web.Chat.Presence` server in the supervision tree, which is beyond an
       ≈0-LOC adoption; requesting it emits a documented prerequisite comment in the router
       (see the surface→macro table in `docs/guides/generators.md`) rather than half-mounting.
       Requires the web layer (`--modules` with `--no-web`/`--headless` fails closed). Default
-      OFF: an app generated WITHOUT `--modules` is byte-for-byte unchanged.
+      OFF.
     * `--billing <provider>` (optional, default: none) — organisations pay for the app through this provider
       (each directory of `samen_core/priv/templates/payments/` is one; an unknown name is refused with the known ones). It
       emits `lib/<app>/plans.ex` (the plans, with example amounts), `mix <app>.plans.sync` (in `mix setup`), the page

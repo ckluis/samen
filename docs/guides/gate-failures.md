@@ -18,7 +18,7 @@ FAIL: <task name> found N violation(s):
 
 On success each prints `<task name>: OK — no violations found.` Step numbers below are the
 generated app's <!--count:gate_steps_app-->18<!--/count-->-step `ci.sh` (emitted by `mix samen.gen.app`; the `--api` variant has <!--count:gate_steps_app_api-->19<!--/count-->); Driftwood's
-<!--count:gate_steps_driftwood-->20<!--/count-->-step and PawChart's <!--count:gate_steps_pawchart-->17<!--/count-->-step gates run the same tiers in the same order. There are <!--count:verifiers-->38<!--/count--> `samen.verify.*` tasks in
+<!--count:gate_steps_driftwood-->20<!--/count-->-step and PawChart's <!--count:gate_steps_pawchart-->17<!--/count-->-step gates run the same tiers in the same order. There are <!--count:verifiers-->39<!--/count--> `samen.verify.*` tasks in
 total; each has an entry below (`doc_recipes_test.exs` enforces it).
 
 ---
@@ -546,6 +546,22 @@ through a pipeline with `plug Samen.Web.AuthGate`.
 `config :samen_core, :route_gates, [MyAppWeb.RequirePartner]`. A public route (a health check, a webhook that checks a signature)
 takes a written reason: `config :samen_core, :public_routes, %{"GET /healthz" => "why"}`. An app without a Phoenix router, headless
 or with a plain Plug router, leaves this step out.
+
+---
+
+## Step 13g — `mix samen.verify.suite_gates`
+
+**Error** (`samen_core/lib/samen/lint/suite_gates.ex`):
+
+```text
+/companies (Samen.Web.CRM.CompaniesLive, MyAppWeb.Router) is of :crm, and nothing in front of it asks whether that is on: ...
+MyAppWeb.Api.Router serves :billing, and no module of the app has `plug Samen.Api.SuiteGate, router: MyAppWeb.Api.Router`: ...
+```
+
+**Meaning:** a suite of the framework can be switched off (`config :samen_core, Samen.Suites, off: [...]`), and then what belongs to it stops. The step finds what would go on, whether anything is off now or not.
+It does not see that a page, a job or a tool of your own works with a suite.
+**Fix:** mount the page with its `samen_*_routes` macro, or put `{Samen.Web.SuiteGate, :crm}` first in the `on_mount` of its `live_session`. Put the plug in the API endpoint, after the one that reads the key. An action of yours
+names its suite in `suite/0`, with an id that `mix samen.suites` lists.
 
 ---
 

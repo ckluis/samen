@@ -1,0 +1,19 @@
+# SABOTAGE: the check of the gates does not name an action without a suite
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/suite_gates_test.exs
+# MUST_FAIL: RED: an action of the framework without a suite is named
+diff --git a/samen_core/lib/samen/lint/suite_gates.ex b/samen_core/lib/samen/lint/suite_gates.ex
+index 23bb1179d..8d8a3aca7 100644
+--- a/samen_core/lib/samen/lint/suite_gates.ex
++++ b/samen_core/lib/samen/lint/suite_gates.ex
+@@ -156,7 +156,7 @@ defmodule Samen.Lint.SuiteGates do
+     {own, of_the_app} = Enum.split_with(registry, fn {_kind, module} -> Application.get_application(module) == :samen_core end)
+ 
+     {length(own),
+-     for({kind, module} <- own, Action.suite_of(module) not in [:kernel | Suites.ids()], do: "the action #{kind} (#{inspect(module)}) names no suite: `suite/0` answers one of #{list(Suites.ids())}, or `:kernel`") ++
++     for({kind, module} <- own, Action.suite_of(module) not in [nil, :kernel | Suites.ids()], do: "the action #{kind} (#{inspect(module)}) names no suite: `suite/0` answers one of #{list(Suites.ids())}, or `:kernel`") ++
+        for({kind, module} <- of_the_app, Action.suite_of(module) not in [nil, :kernel | Suites.ids()], do: "the action #{kind} (#{inspect(module)}) names #{inspect(Action.suite_of(module))}, which is no suite that can be off: #{list(Suites.ids())}")}
+   end
+ 

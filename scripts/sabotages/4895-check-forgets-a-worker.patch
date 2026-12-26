@@ -1,0 +1,19 @@
+# SABOTAGE: the check of the gates does not name a worker without a suite
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/suite_gates_test.exs
+# MUST_FAIL: RED: a worker in no list, one that is gone and one in both are named
+diff --git a/samen_core/lib/samen/lint/suite_gates.ex b/samen_core/lib/samen/lint/suite_gates.ex
+index 23bb1179d..4d4aa2e98 100644
+--- a/samen_core/lib/samen/lint/suite_gates.ex
++++ b/samen_core/lib/samen/lint/suite_gates.ex
+@@ -135,7 +135,7 @@ defmodule Samen.Lint.SuiteGates do
+     named = Enum.flat_map(of_a_suite, &elem(&1, 1))
+ 
+     {length(found),
+-     for(worker <- found -- (named ++ @kernel_workers), do: "#{inspect(worker)} names no suite: add it to `Samen.Suites.Plan.workers/0` and let it ask, or to the workers of no suite in `Samen.Lint.SuiteGates`") ++
++     for(worker <- found -- (found ++ named), do: "#{inspect(worker)} names no suite: add it to `Samen.Suites.Plan.workers/0` and let it ask, or to the workers of no suite in `Samen.Lint.SuiteGates`") ++
+        for(gone <- Enum.uniq(named ++ @kernel_workers) -- found, do: "#{inspect(gone)} is listed as a worker of the framework, and is none") ++
+        for(both <- named, both in @kernel_workers, do: "#{inspect(both)} is listed as a worker of a suite and as one of none")}
+   end

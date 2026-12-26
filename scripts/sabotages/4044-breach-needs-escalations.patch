@@ -5,12 +5,12 @@
 # TEST_FILES: test/support_catalog_behaviour_test.exs
 # MUST_FAIL: Ticket: the breach worker flags a ticket that was not resolved in time, and writes the audit event, in an app without escalations
 diff --git a/samen_core/lib/samen/scopes/support/sla_breach_worker.ex b/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
-index 5a4ebde8f..4613d0a20 100644
+index 2f8d4e2..ae1c1b5 100644
 --- a/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
 +++ b/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
-@@ -267,7 +267,7 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
-          }) do
-       {:ok, _escalation} -> :ok
+@@ -269,7 +269,7 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
+       # Automation is off (`Samen.Suites`): nobody is told, and the ticket is marked
+       {:error, :suite_off} -> :ok
        # the app mounts no escalations: the flag is all there is to set
 -      {:error, :no_automation_module} -> if Samen.Automation.Escalate.configured?(), do: {:error, :no_automation_module}, else: :ok
 +      {:error, :no_automation_module} -> if is_nil(Samen.Automation.Escalate.configured?()), do: :ok, else: {:error, :no_automation_module}

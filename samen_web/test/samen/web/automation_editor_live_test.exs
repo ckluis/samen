@@ -1,3 +1,32 @@
+defmodule Samen.Web.AutomationEditorLiveTest.StandIn do
+  @moduledoc "Stands in for the framework's Outreach: a mount with the contacts of the test host, and one record that sends events."
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource(Samen.Web.AutomationEditorLiveTest.StandIn.Row)
+  end
+
+  def __samen_suite_id__, do: :outreach
+  def __outreach__, do: %{contact: Samen.Scopes.Crm.Person, step_send: Samen.Web.AutomationEditorLiveTest.StandIn.Row, repo: Samen.WebTest.Repo}
+end
+
+defmodule Samen.Web.AutomationEditorLiveTest.StandIn.Row do
+  @moduledoc false
+  use Ash.Resource, domain: Samen.Web.AutomationEditorLiveTest.StandIn, data_layer: Ash.DataLayer.Ets
+
+  attributes do
+    uuid_primary_key(:id)
+  end
+
+  actions do
+    defaults([:read, create: :*])
+  end
+
+  changes do
+    change(Samen.Automation.EventCapture)
+  end
+end
+
 defmodule Samen.Web.AutomationEditorLiveTest do
   @moduledoc """
   The one editor of a workflow (ADR-061 §6), through the page itself: a change is posted as the browser posts the form that is
@@ -411,6 +440,26 @@ defmodule Samen.Web.AutomationEditorLiveTest do
       assert_masked_dom!(masked, emails)
       refute_vault_token(masked)
       assert_raise ExUnit.AssertionError, fn -> assert_masked_dom!(clear, emails) end
+    end
+
+    test "offers nothing of a suite that is off: no event of its records, and no email without its Outreach; CONTROL: on, both", ctx do
+      alias Samen.Web.AutomationEditorLiveTest.StandIn
+      before = Application.fetch_env!(:samen_core, :host_domains)
+
+      on_exit(fn ->
+        Application.put_env(:samen_core, :host_domains, before)
+        Application.delete_env(:samen_core, Samen.Suites)
+      end)
+
+      Application.put_env(:samen_core, :host_domains, [StandIn])
+      mount = build_mount(:automation, target_org_id: ctx.org_id)
+      pick = fn -> mount |> Reads.pickers(Mount.scope(mount, ctx.org_id)) |> Reads.pick_fields(@person) end
+      assert %{resources: [own], emails?: true} = pick.()
+      assert own == inspect(StandIn.Row)
+      assert "enqueue_reminder" in pick.().kinds
+
+      Application.put_env(:samen_core, Samen.Suites, off: [:outreach])
+      assert %{resources: [], emails?: false, replies?: false} = pick.()
     end
 
     test "offers a member who left no more, and says so of a step that names them", ctx do

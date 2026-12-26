@@ -101,9 +101,9 @@ defmodule Samen.AccountCreateReachTest do
     # moving the keys to another store, and the one function that binds a database to another store
     "move" => ["samen_core/lib/mix/tasks/samen.doctor.ex", "samen_core/lib/samen/kms/database_backed.ex" | @kms_command_files],
     # the start check names the command in what it prints, and the scheduled copy reads the erasure list and stores it; neither
-    # applies an erasure
+    # applies an erasure. The check of the suites names the worker of that copy in its list of workers, and calls nothing
     "after_restore" =>
-      ~w(samen_core/lib/samen/kms/fingerprint.ex samen_core/lib/samen/kms/erasure_list/export_worker.ex samen_core/lib/samen/jobs.ex) ++
+      ~w(samen_core/lib/samen/lint/suite_gates.ex samen_core/lib/samen/kms/fingerprint.ex samen_core/lib/samen/kms/erasure_list/export_worker.ex samen_core/lib/samen/jobs.ex) ++
         @kms_named_in ++ @kms_command_files
   }
 
