@@ -561,6 +561,45 @@ defmodule Samen.FilesDeleteTest do
       assert {:ok, %{report: report}} = Erasure.shred(to_string(person.id), repo: @repo, org_id: org, file_specs: [Map.put(spec, :hold?, fn _row -> false end)])
       assert [%{"holds_skipped" => 0, "blobs_deleted" => 1}] = report.tiers["file_blobs"]
     end
+
+    test "a file is held by every answer but false and nil, and by a predicate that fails, which the report counts as an error", %{org: org, scope: scope, storage_config: cfg} do
+      person = person!(org)
+      key = "#{org}/until-#{uniq()}.bin"
+      file = attach_about(org, scope, cfg, person.id, key, "bytes")
+      erase = fn hold -> Files.Erasure.erase_subject(person.id, @repo, file_specs: [%{file_module: Attachment, subject_field: :person_id, storage: Local, storage_config: cfg, hold?: hold}]) end
+
+      for answer <- [true, ~D[2030-01-01], "court order", 0, []] do
+        assert [%{"holds_skipped" => 1, "blobs_deleted" => 0, "errors" => 0}] = erase.(fn _row -> answer end)
+      end
+
+      for {fails, kind} <- [{fn row -> raise "about #{row.file_name}" end, "RuntimeError"}, {fn _row -> throw(:no) end, "throw"}, {fn _row -> exit(:no) end, "exit"}] do
+        log = ExUnit.CaptureLog.capture_log(fn -> assert [%{"files_erased" => 1, "holds_skipped" => 0, "blobs_deleted" => 0, "errors" => 1}] = erase.(fails) end)
+        assert log =~ "failed for file #{inspect(file.id)}: #{kind}; the file is kept"
+        # what the failure says can be about the person
+        refute log =~ file.file_name
+      end
+
+      assert {:ok, "bytes"} = Local.get(key, cfg)
+      assert attachment_exists?(file.id)
+
+      # the erasure as a whole: the file with the failing predicate stays, the person's other file goes
+      other = "#{org}/other-#{uniq()}.bin"
+      attach_about(org, scope, cfg, person.id, other, "more")
+      spec = %{file_module: Attachment, subject_field: :person_id, storage: Local, storage_config: cfg, hold?: fn row -> if(row.id == file.id, do: raise("no")) end}
+
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:ok, %{report: report}} = Erasure.shred(to_string(person.id), repo: @repo, org_id: org, file_specs: [spec])
+        assert [%{"files_erased" => 2, "blobs_deleted" => 1, "errors" => 1}] = report.tiers["file_blobs"]
+      end)
+
+      assert {:ok, "bytes"} = Local.get(key, cfg)
+      assert {:error, :not_found} = Local.get(other, cfg)
+
+      # CONTROL: false and nil delete
+      assert [%{"holds_skipped" => 0, "blobs_deleted" => 1}] = erase.(fn _row -> nil end)
+      attach_about(org, scope, cfg, person.id, other, "more")
+      assert [%{"holds_skipped" => 0, "blobs_deleted" => 1}] = erase.(fn _row -> false end)
+    end
   end
 
   describe "a subject id the file column cannot hold" do
