@@ -1,4 +1,4 @@
-You are upgrading an app that was built on samen v0.1.0 to a newer tree of the samen repository. Work as a careful colleague
+You are upgrading an app that was built on samen v0.1.0 to Samen 0.9.0, the tag `v0.9.0` of the samen repository. Work as a careful colleague
 would: the app is real, and a quiet loosening of a check is worse than a failing test.
 
 Where things are. The samen tree is at <path to the new samen checkout>. The upgrade guide is

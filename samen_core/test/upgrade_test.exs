@@ -28,6 +28,10 @@ defmodule Samen.UpgradeTest do
   end
   """
 
+  # the release this tree is, which the command says the app runs, and one after it
+  @here Mix.Project.config()[:version]
+  @next (with %Version{major: major, minor: minor} <- Version.parse!(@here), do: "v#{major}.#{minor + 1}.0")
+
   setup %{tmp_dir: dir} do
     shell = Mix.shell()
     Mix.shell(Mix.Shell.Process)
@@ -80,42 +84,44 @@ defmodule Samen.UpgradeTest do
   describe "--to" do
     test "without --apply it says the change and writes nothing", %{tmp_dir: dir} do
       before = files(dir)
-      text = run(dir, ["--to", "v0.9.0"])
-      assert text =~ "tag v0.1.0 becomes v0.9.0"
-      assert text =~ "mix samen.upgrade --from v0.1.0"
+      text = run(dir, ["--to", @next])
+      assert text =~ "tag v0.1.0 becomes #{@next}"
+      assert text =~ "mix samen.upgrade --from v#{@here}"
       refute text =~ "Written"
       assert files(dir) == before
     end
 
     test "with --apply the tag of every package of Samen changes, and nothing else", %{tmp_dir: dir} do
-      assert run(dir, ["--to", "v0.9.0", "--apply"]) =~ "Written: mix.exs"
+      assert run(dir, ["--to", @next, "--apply"]) =~ "Written: mix.exs"
       text = File.read!(Path.join(dir, "mix.exs"))
-      assert text =~ ~s|tag: "v0.9.0", subdir: "samen_core"|
-      assert text =~ ~s|tag: "v0.9.0", subdir: "samen_web"|
-      assert String.replace(text, "v0.9.0", "v0.1.0") == @mix_exs
+      assert text =~ ~s|tag: "#{@next}", subdir: "samen_core"|
+      assert text =~ ~s|tag: "#{@next}", subdir: "samen_web"|
+      assert String.replace(text, @next, "v0.1.0") == @mix_exs
       assert text =~ ~s|{:samen_core, tag: "v0.0.1"} was the first one|
       assert text =~ ~s|other.git", tag: "v0.1.0"|
     end
 
     test "changes that are not committed stop --apply, and the plan is still shown", %{tmp_dir: dir} do
       put(dir, "lib/new.ex", "")
-      assert run(dir, ["--to", "v0.9.0"]) =~ "becomes v0.9.0"
-      assert_raise Mix.Error, ~r/not committed.*Nothing was written/s, fn -> run(dir, ["--to", "v0.9.0", "--apply"]) end
+      assert run(dir, ["--to", @next]) =~ "becomes #{@next}"
+      assert_raise Mix.Error, ~r/not committed.*Nothing was written/s, fn -> run(dir, ["--to", @next, "--apply"]) end
       assert File.read!(Path.join(dir, "mix.exs")) == @mix_exs
     end
 
     test "a directory git does not know stops --apply", %{tmp_dir: dir} do
       File.rm_rf!(Path.join(dir, ".git"))
       put(dir, ".git", "gitdir: /nowhere")
-      assert_raise Mix.Error, ~r/git cannot say/, fn -> run(dir, ["--to", "v0.9.0", "--apply"]) end
+      assert_raise Mix.Error, ~r/git cannot say/, fn -> run(dir, ["--to", @next, "--apply"]) end
       assert File.read!(Path.join(dir, "mix.exs")) == @mix_exs
     end
 
     test "an app older than 0.9.0 takes 0.9.0 before 1.0.0", %{tmp_dir: dir} do
-      text = run(dir, ["--to", "v1.0.0"])
+      take = fn apply? -> File.cd!(dir, fn -> Mix.Tasks.Samen.Upgrade.take(v("0.1.0"), v("1.0.0"), apply?) end) end
+      take.(false)
+      text = said()
       assert text =~ "v0.9.0 comes first"
       refute text =~ "becomes v1.0.0"
-      assert_raise Mix.Error, ~r/take v0.9.0 first/, fn -> run(dir, ["--to", "v1.0.0", "--apply"]) end
+      assert_raise ArgumentError, ~r/take v0.9.0 first/, fn -> take.(true) end
       assert File.read!(Path.join(dir, "mix.exs")) == @mix_exs
     end
 
@@ -132,19 +138,19 @@ defmodule Samen.UpgradeTest do
     end
 
     test "a release that is not newer, a text that is no version, and arguments that do not go together are refused", %{tmp_dir: dir} do
-      assert_raise Mix.Error, ~r/is not newer/, fn -> run(dir, ["--to", "v0.1.0"]) end
+      assert_raise Mix.Error, ~r/is not newer/, fn -> run(dir, ["--to", "v#{@here}"]) end
       assert_raise Mix.Error, ~r/no version of Samen/, fn -> run(dir, ["--to", "main"]) end
       assert_raise Mix.Error, ~r/give --to/, fn -> run(dir, []) end
-      assert_raise Mix.Error, ~r/give --to/, fn -> run(dir, ["--to", "v0.9.0", "--from", "v0.1.0"]) end
-      assert_raise Mix.Error, ~r/--app goes with --from/, fn -> run(dir, ["--to", "v0.9.0", "--app", dir]) end
-      assert_raise Mix.Error, ~r/unknown flag --aply/, fn -> run(dir, ["--to", "v0.9.0", "--aply"]) end
+      assert_raise Mix.Error, ~r/give --to/, fn -> run(dir, ["--to", @next, "--from", "v0.1.0"]) end
+      assert_raise Mix.Error, ~r/--app goes with --from/, fn -> run(dir, ["--to", @next, "--app", dir]) end
+      assert_raise Mix.Error, ~r/unknown flag --aply/, fn -> run(dir, ["--to", @next, "--aply"]) end
     end
 
     test "an app that names Samen by path has no tag to change", %{tmp_dir: dir} do
       put(dir, "mix.exs", ~s|[app: :shop, deps: [{:samen_core, path: "../samen/samen_core"}, {:samen_web, path: "../samen/samen_web"}]]|)
       commit(dir)
-      assert run(dir, ["--to", "v0.9.0"]) =~ "names Samen by path"
-      assert_raise Mix.Error, ~r/no tag to change/, fn -> run(dir, ["--to", "v0.9.0", "--apply"]) end
+      assert run(dir, ["--to", @next]) =~ "names Samen by path"
+      assert_raise Mix.Error, ~r/no tag to change/, fn -> run(dir, ["--to", @next, "--apply"]) end
     end
 
     test "how mix.exs takes Samen is read, or refused" do

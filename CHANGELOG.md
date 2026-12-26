@@ -6,10 +6,34 @@ All notable changes to Samen are recorded here. The format follows
 
 ## [Unreleased]
 
-> **Catch-up, 2026-11-13.** This file had not been touched since 2026-09-21 (`72717d25`); the entries below,
-> through "Generators, docs and agent experience", are reconstructed from `git log 72717d25..HEAD` and grouped by theme.
-> There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
-> older entries follow unchanged under "Added" and onward.
+## [0.9.0] — 2026-12-26
+
+The first release an app can take by its git tag. It still has what 1.0 takes out, the older engines, and the commands that convert what an app has stored. An app of `v0.1.0` therefore takes 0.9.0 first and runs on it before it takes 1.0.0. Nothing is promised yet; [docs/compatibility.md](docs/compatibility.md) says what 1.x will promise.
+
+**What is new**
+
+- **Sign-in and people.** Sign-up with a code by email, a page for the members, invitations, two-factor, a landing page, and server commands that make the first operator and an account where no mail is sent.
+- **Privacy.** A person's data is exported and erased from the settings. An operator asks for a protected value from the console and another person decides. The keys are in a protected directory, or in
+  the database under a master key two people keep, or under a key of AWS KMS. After a restore one command applies the erasures made since the backup.
+- **Workflows** that run step by step and wait for a time, an event or a person's decision, with an editor and a history of every run. A sequence of emails is one of them.
+- **Marketing** that is sent in the background, with a link to unsubscribe, verified senders, and a list of addresses that get no more emails.
+- **AI.** What the calls of an organisation cost, evals with recorded answers, a dictionary that says what every table and column holds, and the app's own API as MCP tools.
+- **One set of modules and tables.** The suites (people, billing, support, CRM, marketing, workflows, chat, content and the rest) are domains of the framework, listed in the app's config. An app keeps its tables, their
+  names and their rows, adds fields of its own to them, and switches off a suite it does not use.
+- **Upgrades.** One versioned schema, an abbrev registry of the app's own, `mix samen.upgrade`, and a rehearsal of the upgrade on old apps with data, every night.
+- **Much data.** Pages read what they show, the database has the indexes for it, and money in cents is a `BIGINT`.
+
+**What an app must do**
+
+- Follow [the upgrade guide from v0.1.0](docs/upgrade/from-v0.1.0.md). `mix samen.upgrade --from v0.1.0 --app <path>` lists the steps for your app. An app that is deployed rehearses the day on a copy first (step D36).
+- Before the deploy: move the key directory to a durable place (A9), set the endpoint secret (A8) and the mail setting (B16), and copy the database.
+- Give every person an active membership with the right role. A role now decides what somebody reads and writes (steps D13, D56, E1 and F1).
+- Give the API keys scopes, and make those again that have none (step F3).
+- An app that already runs a later tree than `v0.1.0` does the steps it has not done yet, D98 and D99 among them: without the migrations of the newest schema version an app that uses the framework's suites does not start.
+
+**Versions.** Schema version 10. Tested with Ash 3.42.1, AshPostgres 2.15.2, Spark 2.7.6, Ecto 3.15.0 and Oban 2.23.0, on Elixir 1.20.4 and OTP 29.1.1, with Postgres and pgvector.
+
+The entries that follow say it in detail, the newest first. Those from "Security: identity authorization" down to "Generators, docs and agent experience" are grouped by theme.
 
 ### Added: an address that unsubscribed gets no more emails, whichever record holds it
 
@@ -178,7 +202,7 @@ All notable changes to Samen are recorded here. The format follows
 ### Added: an app takes a release of Samen by its git tag
 
 - An app can name a release by its git tag (ADR-062 section 5). It then lives anywhere, `mix.lock` records the commit, and its image is built from the app alone.
-  `mix samen.gen.app --tag vX.Y.Z` writes such an app, `--repo` names a fork or a mirror. The first such release is `v0.9.0-rc.1`; without `--tag` an app names Samen by path, as before.
+  `mix samen.gen.app --tag vX.Y.Z` writes such an app, `--repo` names a fork or a mirror. The first such release is `v0.9.0`; without `--tag` an app names Samen by path, as before.
 - All packages of a release have one version number.
 - The packages take Ash, AshPostgres, Spark, Ecto SQL, Postgrex, Oban and StreamData in a range from the tested version on, not in one exact version, so an app can
   take a security fix without a release of Samen. The lock files keep the tested versions. New apps have the same ranges.

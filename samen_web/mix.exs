@@ -27,7 +27,7 @@ defmodule SamenWeb.MixProject do
         list_unused_filters: true
       ],
       app: :samen_web,
-      version: "0.1.0",
+      version: "0.9.0",
       elixir: ">= 1.20.4",
       elixirc_paths: elixirc_paths(Mix.env()),
       # test/fixtures/*.ex are DATA for tests (the swallow lint's positive control), never loaded or compiled.

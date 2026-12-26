@@ -7,8 +7,8 @@ defmodule Mix.Tasks.Samen.Upgrade do
 
   **Before the new release is there**, in the app:
 
-      mix samen.upgrade --to v0.9.0            # what would change
-      mix samen.upgrade --to v0.9.0 --apply    # write the tag into mix.exs
+      mix samen.upgrade --to v1.0.0            # what would change
+      mix samen.upgrade --to v1.0.0 --apply    # write the tag into mix.exs
 
   It says how the app takes Samen, which release comes first when there is one between (an app older than 0.9.0 goes to 0.9.0 before
   1.0.0), and the next command.
@@ -54,7 +54,7 @@ defmodule Mix.Tasks.Samen.Upgrade do
 
     try do
       case {opts[:to], opts[:from]} do
-        {to, nil} when is_binary(to) -> if(opts[:app], do: raise(ArgumentError, "--app goes with --from"), else: take(Upgrade.version!(to), opts[:apply]))
+        {to, nil} when is_binary(to) -> if(opts[:app], do: raise(ArgumentError, "--app goes with --from"), else: take(here(), Upgrade.version!(to), opts[:apply]))
         {nil, from} when is_binary(from) -> steps(Upgrade.version!(from), opts[:app], opts[:apply])
         _ -> raise ArgumentError, "give --to with the release to take, or --from with the release the app was on"
       end
@@ -65,10 +65,11 @@ defmodule Mix.Tasks.Samen.Upgrade do
     :ok
   end
 
-  defp take(to, apply?) do
+  @doc false
+  def take(from, to, apply?) do
     app_dir = File.cwd!()
-    plan = Upgrade.plan(%{app_dir: app_dir, from: here(), to: to})
-    say("Samen #{here()} to #{to}")
+    plan = Upgrade.plan(%{app_dir: app_dir, from: from, to: to})
+    say("Samen #{from} to #{to}")
 
     case plan do
       %{stop: %Version{} = stop} ->

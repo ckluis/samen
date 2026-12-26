@@ -30,8 +30,8 @@ welcome, since those are the load-bearing claims:
 - the hash-chained, append-only audit log.
 
 Please note what is **by design, not a vulnerability**: several adapters ship as documented
-**fail-honest skeletons** (SMTP delivery, S3 storage, the AWS KMS key store), and the others (Postmark, SES and Resend
-mail, Stripe billing) do nothing until a host configures them. An unconfigured
+**fail-honest skeletons** (SMTP delivery, S3 storage), and the others (Postmark, SES and Resend
+mail, Stripe billing, AWS KMS) do nothing until a host configures them. An unconfigured
 adapter deliberately does no real work — it returns `{:error, :not_configured}` or a clearly
 labeled no-op rather than a false success. Samen ships a
 self-serve identity spine (registration, email verification, password sign-in, password reset,
