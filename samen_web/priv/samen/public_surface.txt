@@ -729,9 +729,11 @@ function Samen.Web.Reads.Adoption.probe/3
 function Samen.Web.Reads.Adoption.probe_opt_in/2
 function Samen.Web.Reads.Adoption.probe_resource/1
 function Samen.Web.Reads.Guard.cast_id/1
+function Samen.Web.Reads.Guard.clear_faults/0
 function Samen.Web.Reads.Guard.error_body/1
 function Samen.Web.Reads.Guard.failed_page/2
 function Samen.Web.Reads.Guard.first_or_not_found/1
+function Samen.Web.Reads.Guard.inject_faults/1
 function Samen.Web.Reads.Guard.message/0
 function Samen.Web.Reads.Guard.message/1
 function Samen.Web.Reads.Guard.page/4
