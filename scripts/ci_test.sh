@@ -1350,6 +1350,8 @@ case_SABNEWREFUSE() {
   has "$T/sabnew2" '^PASS: N6: with the fix STAGED the same edit becomes a patch' "SABNEW: ... and the staged-fix workflow succeeds"
   has "$T/sabnew2" '^PASS: N7: a patch that fires in BOTH baselines is refused' "SABNEW: a patch with no anchor is refused"
   has "$T/sabnew2" '^PASS: N4: \.\.\. tree exactly as it was' "SABNEW: a refusal after the counts were written puts CLAUDE.md and the docs back byte-identical"
+  has "$T/sabnew2" '^PASS: N15: a sabotage that empties the file is refused' "SABNEW: a sabotage that empties a file is refused"
+  has "$T/sabnew2" '^PASS: N15: a sabotage that deletes a whole module is refused' "SABNEW: a sabotage that deletes a whole module is refused"
   hasnt "$T/sabnew2" '^FAIL: ' "SABNEWREFUSE: no assertion failed"
 }
 
@@ -2821,6 +2823,17 @@ PY
   bash "$L/scripts/sabotage_lint.sh" > "$T/sr6a" 2>&1; eq "$?" 1 "SABRATE: a patch missing TEST_FILES FAILS the one-pass lint"
   has "$T/sr6a" '2-y.patch — missing header\(s\): TEST_FILES$' "SABRATE: ... naming the patch and the header"
   hasnt "$T/sr6a" '1-x.patch' "SABRATE: ... and not the patch that has all three"
+  # a patch that takes a file or a module away proves nothing; a module that moves inside the patch, or gets another name, stays one
+  local hdr='# SABOTAGE: z\n# APP: samen_core\n# TEST_FILES: test/meta/a_test.exs\n# MUST_FAIL: x\ndiff --git a/lib/z.ex b/lib/z.ex\n--- a/lib/z.ex\n'
+  rm -f "$L/scripts/sabotages/2-y.patch"; printf 'samen_core:test/meta/a_test.exs\t66\tsource of at least twenty characters\n' > "$L/scripts/sabotages/rates.tsv"
+  printf "$hdr"'+++ b/lib/z.ex\n@@ -1,3 +1,3 @@\n-defmodule Z do\n+defmodule Y do\n   def a, do: 1\n end\n' > "$L/scripts/sabotages/3-z.patch"
+  bash "$L/scripts/sabotage_lint.sh" > "$T/sr8" 2>&1; eq "$?" 0 "SABRATE: positive control — a patch that keeps the module, under another name, passes the lint"
+  printf "$hdr"'+++ b/lib/z.ex\n@@ -1,4 +1,1 @@\n-  defmodule Z do\n-    def a, do: 1\n-  end\n end\n' > "$L/scripts/sabotages/3-z.patch"
+  bash "$L/scripts/sabotage_lint.sh" > "$T/sr8a" 2>&1; eq "$?" 1 "SABRATE: a patch that deletes a whole module FAILS the lint"
+  has "$T/sr8a" '3-z.patch — deletes a whole module' "SABRATE: ... naming it"
+  printf "$hdr"'+++ /dev/null\n@@ -1,1 +0,0 @@\n-x = 1\n' > "$L/scripts/sabotages/3-z.patch"
+  bash "$L/scripts/sabotage_lint.sh" > "$T/sr8b" 2>&1; eq "$?" 1 "SABRATE: a patch that empties a file FAILS the lint"
+  has "$T/sr8b" '3-z.patch — leaves lib/z.ex empty' "SABRATE: ... naming the patch and the file"
   ( cd "$ROOT" && bash scripts/sabotage.sh --range 506-507 --list ) > "$T/sr7" 2>&1
   has "$T/sr7" '^  506-adr053-ci-signalled-step-exit-0-passes\.patch +app=samen_core kind=samen_core:test/meta/ci_driver_guard_test\.exs$' "SABRATE: the one-pass listing prints each patch with its APP and kind (a TEST_FILES offset slip would print est/meta/...)"
 }
