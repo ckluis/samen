@@ -1353,6 +1353,8 @@ case_SABNEWREFUSE() {
   has "$T/sabnew2" '^PASS: N15: a sabotage that empties the file is refused' "SABNEW: a sabotage that empties a file is refused"
   has "$T/sabnew2" '^PASS: N15: a sabotage that deletes a whole module is refused' "SABNEW: a sabotage that deletes a whole module is refused"
   hasnt "$T/sabnew2" '^FAIL: ' "SABNEWREFUSE: no assertion failed"
+  "$ROOT/scripts/sabotage" > "$T/sabnone" 2>&1; eq "$?" 2 "SABNEWREFUSE: scripts/sabotage without a subcommand is refused"
+  has "$T/sabnone" '[Uu]sage' "SABNEWREFUSE: ... and prints its usage"
 }
 
 # SABNEWKEPT: N8-N13 (no flip, no edit, wrong test, numbering, unstaged WIP kept, a double sweep that cannot run).
@@ -2219,6 +2221,20 @@ PY
   eq "$(grep -cE 'mix", \["test"|mix test' "$ROOT/scripts/dialyzer_gate.sh" "$ROOT/scripts/gen_probe_guard.sh" | awk -F: '{s+=$2} END{print s+0}')" 0 "NARROW: the guard and the dialyzer gate never run ExUnit"
   has "$ROOT/samen_core/priv/gen_agent_probe.exs" 'System.cmd\("mix", \["test", Path.relative_to\(test_path, app_dir\)\]' "NARROW: the one in-tree ExUnit run (gen_agent) targets only its own emitted scratch file"
   has "$ROOT/samen_core/priv/gen_agent_probe.exs" 'scope = "GenAgentProbe"' "NARROW: ... under the GenAgentProbe scratch scope"
+  # which build directory the dialyzer gate gives a project: one for the adapters with the kernel's versions and the one config
+  local B="$T/dshare" app; mkdir -p "$B/scripts"; cp "$ROOT/scripts/dialyzer_gate.sh" "$B/scripts/"
+  for app in samen_core samen_web samen_ses samen_resend samen_stripe; do
+    mkdir -p "$B/$app/config"; printf '# a comment\nimport Config\nconfig :samen_core, :repo, SamenCore.TestRepo\n' > "$B/$app/config/config.exs"
+    printf '%%{\n  "ash": {:hex, :ash, "3.0.0", "x"},\n}\n' > "$B/$app/mix.lock"
+  done
+  printf '%%{\n  "ash": {:hex, :ash, "3.0.1", "x"},\n}\n' > "$B/samen_resend/mix.lock"
+  echo 'config :samen_core, :other, 1' >> "$B/samen_stripe/config/config.exs"
+  printf '%%{\n  "ash": {:hex, :ash, "3.0.0", "x"},\n  "aws": {:hex, :aws, "1.0.0", "x"},\n}\n' > "$B/samen_ses/mix.lock"
+  shared() { bash "$B/scripts/dialyzer_gate.sh" --shared-build "$1"; }
+  eq "$(shared samen_ses)" "$B/samen_core/_build/dialyzer_adapters" "NARROW: an adapter with the kernel's versions and the common config shares the build"
+  eq "$(shared samen_resend)" "" "NARROW: ... one with another version of a common package does not"
+  eq "$(shared samen_stripe)" "" "NARROW: ... nor one with a config of its own"
+  eq "$(shared samen_web)$(shared samen_core)" "" "NARROW: ... nor samen_web and samen_core"
   # (c) the driver, in a fixture: an excluded edit keeps the key and the selection; an included edit moves both
   mkrepo nr
   { echo "$APPS"

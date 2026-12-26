@@ -254,7 +254,9 @@ entry says why it is a false positive or deliberate code; fix a new warning or a
 never a bare entry. PLTs live in `*/priv/plts/` (gitignored — never commit them; #77 once did). A path dep is
 invisible to dialyxir's lockfile hash, so samen_web keeps samen_core IN its PLT and the script rebuilds it
 when samen_core's source hash changes (~95 s); the other eight keep the framework OUT of their PLT and
-ignore `Samen.`-scoped unknown calls. Cached runs are ~8 s per project; a first build ~2 min.
+ignore `Samen.`-scoped unknown calls. Cached runs are ~8 s per project; a first build ~2 min. The adapters whose configuration and
+package versions are those of samen_core share one build directory (`samen_core/_build/dialyzer_adapters`), so a change of the kernel is
+compiled once for them: about a minute for the first, 10 to 20 s for each other one. `samen_anthropic` locks newer packages and has its own.
 
 The old `ci.sh` order (spikes → samen_core → AI tier → adapters → gen probes → sabotage → app gates) is now
 the manifest's: parallel DB-isolated steps first (the flagship/post/deploy gen probes among them: each writes only
@@ -688,7 +690,7 @@ when no fixed release exists, the finding is reported, not suppressed.
   | `gen_release` | the flagship probe's `release` part, `gen_deploy_probe`, `gen_key_store_drill` |
   | `gen_probes` | `gen_post_probe`, `gen_tag_probe`, `gen_agent_probe`, `gen_key_store_app` |
   | `dialyzer_core_adapters` | dialyzer of `samen_core` and three adapters |
-  | `dialyzer_web` | dialyzer of `samen_web` and the other three adapters: each adapter compiles `samen_core` anew, 4 to 6 minutes |
+  | `dialyzer_web` | dialyzer of `samen_web` and the other three adapters: `samen_resend` and `samen_kms_aws` compile `samen_core` once together, `samen_anthropic` for itself |
   | `verticals` | `demo`, `pawchart`, their verifiers, dialyzer of the three verticals |
   | `app_driftwood` | `driftwood` and its verifiers |
   | `small` | spikes, adapters, the `samen_core` and `samen_web` verifiers, the two selection self-tests |
