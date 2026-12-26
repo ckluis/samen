@@ -3,7 +3,7 @@
 # Flips the named test(s).
 # APP: samen_web
 # TEST_FILES: test/samen/web/support_csat_test.exs
-# MUST_FAIL: TIME-TRAVEL: an expired token is honestly invalid
+# MUST_FAIL: TIME-TRAVEL: an answer from a page that was open when the link expired is refused
 diff --git a/samen_core/lib/samen/scopes/support/csat_survey.ex b/samen_core/lib/samen/scopes/support/csat_survey.ex
 index cfa17e64e..5aabdb998 100644
 --- a/samen_core/lib/samen/scopes/support/csat_survey.ex
