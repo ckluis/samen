@@ -166,6 +166,25 @@ defmodule Samen.Schema.SuitesV08Test do
       assert Version.groups(repo(), "samen") |> Map.values() |> Enum.uniq() == ["adopted"]
     end
 
+    test "an app whose tables lack every index that is no rule about the rows gets them all from the step, and keeps its rows" do
+      MovedSuites.run!(all())
+      to_step()
+      page!("Welcome")
+
+      tables = Enum.flat_map(all(), &SuiteMove.tables/1)
+      lookups = fn -> for [name] <- q("SELECT indexname FROM pg_indexes WHERE tablename = ANY($1) AND indexdef LIKE 'CREATE INDEX%' ORDER BY 1", [tables]), do: name end
+      built = lookups.()
+      assert length(built) > length(all())
+      for name <- built, do: q("DROP INDEX #{name}")
+      assert lookups.() == []
+      q("UPDATE samen_schema_version SET sch_groups = '{}', sch_names = '{}'")
+
+      migrate([{@step_again, StepAgain}])
+      assert lookups.() == built
+      assert Version.groups(repo(), "samen") |> Map.values() |> Enum.uniq() == ["adopted"]
+      assert [[1]] = q("SELECT count(*) FROM cpg_page")
+    end
+
     test "gets the tables of the suites it lists and of no other, catalogued under the framework's modules" do
       MovedSuites.run!([Automation, Cms])
       to_step()
