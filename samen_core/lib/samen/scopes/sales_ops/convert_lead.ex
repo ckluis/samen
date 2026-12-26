@@ -90,7 +90,7 @@ defmodule Samen.Scopes.SalesOps.ConvertLead do
     case Vault.reveal(masked, repo, subject_id: subject_id) do
       {:ok, plaintext} ->
         with {:ok, decoded} <- Jason.decode(plaintext),
-             {:ok, value} <- cast(type, decoded) do
+             {:ok, value} <- cast(type, labelled(type, decoded)) do
           {:ok, value}
         else
           {:error, %Jason.DecodeError{}} -> {:error, :decode_failed}
@@ -107,6 +107,14 @@ defmodule Samen.Scopes.SalesOps.ConvertLead do
   # else — most likely an `%Ash.NotLoaded{}` a caller forgot to `Ash.load!` — is
   # a bug that must be surfaced loudly, never treated as "no value to reveal".
   defp reveal_composite(other, _type, _repo, _subject_id), do: {:error, {:unexpected_pii_shape, other}}
+
+  # The vault keeps a list as it was given, and an address or a number may be given as text alone: that is an entry without a label.
+  defp labelled(Samen.Type.Emails, list) when is_list(list), do: Enum.map(list, &entry(&1, "address"))
+  defp labelled(Samen.Type.Phones, list) when is_list(list), do: Enum.map(list, &entry(&1, "number"))
+  defp labelled(_type, value), do: value
+
+  defp entry(text, key) when is_binary(text), do: %{"label" => nil, key => text}
+  defp entry(other, _key), do: other
 
   defp cast(type, decoded) do
     case type.cast_input(decoded, []) do
