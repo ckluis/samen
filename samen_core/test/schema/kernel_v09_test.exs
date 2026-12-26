@@ -56,7 +56,18 @@ defmodule Samen.Schema.KernelV09Test do
 
   test "an app with a scope that writes to people needs it: without it the app does not start, and is told the step of the guide" do
     domains = Application.fetch_env!(:samen_core, :host_domains)
-    on_exit(fn -> Application.put_env(:samen_core, :host_domains, domains) end)
+    calls = Application.get_env(:samen_core, :samen_ai_model_call_repo)
+
+    on_exit(fn ->
+      Application.put_env(:samen_core, :host_domains, domains)
+      if calls, do: Application.put_env(:samen_core, :samen_ai_model_call_repo, calls), else: Application.delete_env(:samen_core, :samen_ai_model_call_repo)
+    end)
+
+    # an app that keeps the calls of the AI needs it, with the domain in its lists or without
+    Application.put_env(:samen_core, :host_domains, [])
+    Application.put_env(:samen_core, :samen_ai_model_call_repo, repo())
+    assert Samen.Schema.current_version() == @version
+    Application.delete_env(:samen_core, :samen_ai_model_call_repo)
 
     # CONTROL: the version of an app that writes to nobody is that of its suites
     Application.put_env(:samen_core, :host_domains, [])

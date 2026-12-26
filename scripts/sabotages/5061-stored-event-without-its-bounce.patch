@@ -1,0 +1,19 @@
+# SABOTAGE: A stored mail event does not say whether its bounce is permanent
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/webhook_security_test.exs
+# MUST_FAIL: a mail event keeps the provider's id of the email and whether a bounce is permanent, beside the redacted payload
+diff --git a/samen_web/lib/samen/web/webhook/ingress.ex b/samen_web/lib/samen/web/webhook/ingress.ex
+index 7baffe8d2..83e767f33 100644
+--- a/samen_web/lib/samen/web/webhook/ingress.ex
++++ b/samen_web/lib/samen/web/webhook/ingress.ex
+@@ -154,7 +154,7 @@ defmodule Samen.Web.Webhook.Ingress do
+   # What `Samen.Delivery.WebhookDispatch` reads of a mail event besides its kind: the provider's id of the email, by which it is matched, and
+   # whether a bounce is permanent. An adapter's redaction drops both where the provider nests them beside addresses.
+   defp with_refs(payload, %Samen.Delivery.ProviderEvent{} = event) do
+-    for {key, value} <- [{"provider_message_id", event.provider_message_id}, {"bounce", event.bounce}], value != nil, into: payload, do: {key, to_string(value)}
++    for {key, value} <- [{"provider_message_id", event.provider_message_id}], value != nil, into: payload, do: {key, to_string(value)}
+   end
+ 
+   defp with_refs(payload, _event), do: payload

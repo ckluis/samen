@@ -109,6 +109,14 @@ defmodule Samen.Delivery.StoppedAddressTest do
       refute stored =~ "example"
     end
 
+    test "is made under a key of its own: no two purposes share one, and none has the key of the sign-in index" do
+      {:ok, one} = BlindIndex.derived_key("one")
+      assert {:ok, ^one} = BlindIndex.derived_key("one")
+      {:ok, two} = BlindIndex.derived_key("two")
+      {:ok, system} = Samen.Kms.adapter().unwrap(BlindIndex.bidx_subject())
+      assert length(Enum.uniq([one, two, system])) == 3
+    end
+
     test "twice changes nothing", ctx do
       person = subscriber!(ctx.org, "ada@example.test")
       assert Unsubscribe.confirm(Marketing, claims(ctx.org, person)) == :ok
@@ -128,8 +136,12 @@ defmodule Samen.Delivery.StoppedAddressTest do
   end
 
   describe "an address that cannot be read" do
-    for {kind, domain} <- [subscriber: Marketing, contact: OutreachFixture] do
-      test "leaves the #{kind} unsubscribed, and says the address is missing until a job stopped it", ctx do
+    # each name in full, so that a search for it finds it
+    for {name, kind, domain} <- [
+          {"leaves the subscriber unsubscribed, and says the address is missing until a job stopped it", :subscriber, Marketing},
+          {"leaves the contact unsubscribed, and says the address is missing until a job stopped it", :contact, OutreachFixture}
+        ] do
+      test name, ctx do
         person = person!(unquote(kind), ctx.org, "ada@example.test")
         twin = subscriber!(ctx.org, "ada@example.test")
         outage()
@@ -326,6 +338,13 @@ defmodule Samen.Delivery.StoppedAddressTest do
       again = rows(ctx.org)
       assert %{unfinished: 0} = StoppedAddress.backfill()
       assert Enum.sort(rows(ctx.org)) == Enum.sort(again)
+    end
+
+    test "reads every page of a list, and each person once", ctx do
+      now = DateTime.utc_now()
+      people = for _ <- 1..501, do: %{org_id: ctx.org, subscriber_id: Ash.UUID.generate(), reason: "manual", inserted_at: now}
+      {501, _} = Repo.insert_all(Suppression, people)
+      assert StoppedAddress.backfill() == %{recorded: 0, without_address: 501, unfinished: 0}
     end
 
     test "counts a person whose address cannot be read, and leaves a job", ctx do
