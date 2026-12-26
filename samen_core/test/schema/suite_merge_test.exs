@@ -562,6 +562,17 @@ defmodule Samen.Schema.SuiteMergeTest do
       merged!()
     end
 
+    test "a BIGINT takes the values of an INTEGER, and an INTEGER does not take those of a BIGINT" do
+      books()
+      q("ALTER TABLE dpc_customer ADD COLUMN dpc_x_size BIGINT")
+      q("ALTER TABLE fbc_customer ADD COLUMN fbc_x_size INTEGER")
+      refused!(["fbc_customer.fbc_x_size is integer, and dpc_customer.dpc_x_size, whose values it would take, is bigint"])
+
+      q("ALTER TABLE dpc_customer ALTER COLUMN dpc_x_size TYPE INTEGER")
+      q("ALTER TABLE fbc_customer ALTER COLUMN fbc_x_size TYPE BIGINT")
+      merged!()
+    end
+
     test "the operator's tables are missing, or are not the suite's" do
       books()
       q("ALTER TABLE dpc_customer ALTER COLUMN dpc_status SET NOT NULL")

@@ -1,17 +1,19 @@
 defmodule Samen.Schema.SuitesV10Test do
   @moduledoc """
-  Step V10 of the `samen` schema, against a scratch database: the indexes an app with much data needs.
+  Step V10 of the `samen` schema, against a scratch database: the indexes an app with much data needs, and `BIGINT` for the numbers it outgrows.
 
     * an app that lists none of the suites it adds to does not need the step;
     * a new app and an app that ran the steps before it get the same indexes, as the committed file says, and nothing else changes;
     * a suite listed later gets its indexes from another delegate of the same version;
     * an index that was built before, without a wait for writes, is taken as it is;
     * the step refuses a large table, an index that did not finish and another index under the name, and changes nothing;
-    * the way back removes these indexes and no other.
+    * the columns that grow with an installation are `BIGINT` after it, in a new app and in one with rows, and hold what they held;
+    * it refuses to widen a column of a large table, or under a view, with what to do first;
+    * the way back removes these indexes and no other, and leaves the columns wide; the steps before then take the tables as they are.
   """
   use ExUnit.Case, async: false
 
-  alias Samen.Schema.{AdoptionError, Introspect, Snapshot, Status, SuiteMove, V10}
+  alias Samen.Schema.{AdoptionError, Introspect, Snapshot, Status, SuiteMove, V10, Widen}
   alias Samen.SchemaScratch, as: Scratch
   alias Samen.Scopes.{Approvals, Crm, Support}
   alias Samen.Suite.Names
@@ -69,6 +71,10 @@ defmodule Samen.Schema.SuitesV10Test do
   end
 
   defp without_indexes(shape), do: Map.new(shape, fn {table, parts} -> {table, Map.delete(parts, "indexes")} end)
+  defp wide, do: for({group, _suite} <- V10.adds_to(), {table, columns} <- V10.wide(group), do: {table, columns})
+  # `shape` with the columns of the step as it leaves them
+  defp widened(shape), do: for({table, columns} <- wide(), column <- columns, reduce: shape, do: (shape -> update_in(shape, [table, "columns", column, "type"], fn "integer" -> "bigint" end)))
+  defp type(table, column), do: q("SELECT format_type(atttypid, NULL) FROM pg_attribute WHERE attrelid = $1::text::regclass AND attname = $2", [table, column]) |> hd() |> hd()
   defp tables, do: Introspect.snapshot(repo(), Enum.flat_map(all(), &SuiteMove.tables/1), app_role: Scratch.role())
 
   test "an app that lists none of the suites it adds to does not need the step; one that lists any of them does" do
@@ -76,8 +82,11 @@ defmodule Samen.Schema.SuitesV10Test do
     assert Samen.Schema.current_version() < @version
     to_before()
     before = indexes()
+    assert type("mrr_revenue_rollup", "mrr_delta_cents") == "integer"
     migrate([{@step, Step}])
     assert added(before) == []
+    # the kernel's own table is in every app
+    assert type("mrr_revenue_rollup", "mrr_delta_cents") == "bigint"
 
     for {_group, suite} <- V10.adds_to() do
       MovedSuites.run!([suite])
@@ -85,12 +94,14 @@ defmodule Samen.Schema.SuitesV10Test do
     end
   end
 
-  test "the step adds the committed indexes (priv/samen/schema/v10.json) and changes nothing else" do
+  test "the step adds the committed indexes (priv/samen/schema/v10.json), widens its columns and changes nothing else" do
     everything_listed()
     to_before()
     {before, shape} = {indexes(), without_indexes(tables())}
 
     # what the step is about to do is in the report, with a statement for writes that must not wait
+    assert %{action: :converge, details: details} = Enum.find(report().groups, &(&1.group == :billing))
+    for {table, columns} <- V10.wide(:billing), do: assert(Enum.join(details) =~ "#{table}: #{Enum.join(columns, ", ")} may outgrow INTEGER")
     assert %{action: :converge, details: details} = Enum.find(report().groups, &(&1.group == :support))
     assert Enum.join(details) =~ "CREATE INDEX CONCURRENTLY IF NOT EXISTS smg_message_conversation_inserted_at_id_idx ON smg_message"
     refute report().refuses?
@@ -103,7 +114,9 @@ defmodule Samen.Schema.SuitesV10Test do
 
     assert Enum.sort(added(before)) == Enum.sort(committed())
     assert length(committed()) == V10.adds_to() |> Enum.map(fn {group, _} -> length(V10.indexes(group)) end) |> Enum.sum()
-    assert without_indexes(tables()) == shape
+    assert without_indexes(tables()) == widened(shape)
+    # a new column in cents of any suite is BIGINT from the start, or named in this step or a later one
+    assert Widen.money(repo()) == []
     assert report().groups == []
     assert {:ok, %{have: @version, need: @version}} = Status.check(repo())
   end
@@ -186,6 +199,73 @@ defmodule Samen.Schema.SuitesV10Test do
     refute added(before) == []
     back()
     assert indexes() == before
+  end
+
+  describe "the columns it widens" do
+    @large 3_000_000_000
+
+    defp entitlement, do: hd(for {table, [column]} <- V10.wide(:billing), String.ends_with?(table, "_entitlement"), do: {table, column})
+
+    # the rows of the kernel's table stand in for those of any: no other column of it asks for a parent
+    defp revenue!(cents, count \\ 1) do
+      q("INSERT INTO mrr_revenue_rollup (mrr_org_id, mrr_period_month, mrr_kind, mrr_delta_cents) SELECT gen_random_uuid(), '2026-12-01', 'new', $1 FROM generate_series(1, $2)", [cents, count])
+    end
+
+    defp revenue, do: q("SELECT mrr_delta_cents FROM mrr_revenue_rollup ORDER BY 1") |> List.flatten()
+
+    test "keep their values, and take more than 21.4 million dollars" do
+      MovedSuites.run!([Samen.Scopes.Billing])
+      to_before()
+      revenue!(-500)
+      # CONTROL: an INTEGER does not take it
+      assert {:error, _} = repo().query("UPDATE mrr_revenue_rollup SET mrr_delta_cents = #{@large}")
+      migrate([{@step, Step}])
+      revenue!(@large)
+      assert revenue() == [-500, @large]
+      assert Widen.narrow(repo(), wide()) == []
+    end
+
+    test "are refused on a table over the limit, with the statement to run first; then the step finds nothing left to do" do
+      previous = Application.fetch_env(:samen_core, :schema_index_row_limit)
+      Application.put_env(:samen_core, :schema_index_row_limit, 2)
+      on_exit(fn -> with({:ok, limit} <- previous, do: Application.put_env(:samen_core, :schema_index_row_limit, limit), else: (_ -> Application.delete_env(:samen_core, :schema_index_row_limit))) end)
+      MovedSuites.run!([Samen.Scopes.Billing])
+      to_before()
+      revenue!(1, 2)
+      # CONTROL: as many rows as the limit are not too many
+      refute report().refuses?
+      revenue!(1)
+      statement = "ALTER TABLE mrr_revenue_rollup ALTER COLUMN mrr_delta_cents TYPE BIGINT"
+      refused(["mrr_revenue_rollup has more than 2 rows", statement <> ";"])
+      q(statement)
+      migrate([{@step, Step}])
+      assert report().groups == []
+    end
+
+    test "are refused under a view that reads them, and not under one that reads another column" do
+      MovedSuites.run!([Samen.Scopes.Billing])
+      to_before()
+      {table, column} = entitlement()
+      q("CREATE VIEW all_rows AS SELECT #{String.slice(table, 0, 3)}_id FROM #{table}")
+      refute report().refuses?
+      q("CREATE VIEW book AS SELECT #{column} FROM #{table}")
+      refused(["the view book reads #{column} of #{table}"])
+    end
+
+    test "stay wide on the way back, and the steps before take them as they are when they run again" do
+      MovedSuites.run!([Approvals])
+      to_step()
+      {table, column} = {"mrr_revenue_rollup", "mrr_delta_cents"}
+      back()
+      assert type(table, column) == "bigint"
+      q("DELETE FROM samen_schema_version")
+      # CONTROL: any other type is a difference
+      q("ALTER TABLE #{table} ALTER COLUMN #{column} TYPE numeric")
+      assert_raise AdoptionError, ~r/#{column}/, fn -> migrate([{@step_again, StepAgain}]) end
+      q("ALTER TABLE #{table} ALTER COLUMN #{column} TYPE bigint")
+      migrate([{@step_again, StepAgain}])
+      assert report().groups == []
+    end
   end
 
   test "the step holds no table name of any app" do

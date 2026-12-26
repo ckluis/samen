@@ -1,6 +1,7 @@
 defmodule Driftwood.Repo.Migrations.IndexesForMuchData do
   @moduledoc """
-  Version 11 of the framework's schema (`Samen.Schema.V10`): the indexes that the pages, the scans and the jobs read by. No row and no other index changes.
+  Version 10 of the framework's schema (`Samen.Schema.V10`): the indexes that the pages, the scans and the jobs read by, and `BIGINT` for money in
+  cents, metered quantities and the time a run took. No row and no other index changes.
   """
   use Ecto.Migration
 

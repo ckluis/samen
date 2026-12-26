@@ -39,6 +39,18 @@ All notable changes to Samen are recorded here. The format follows
   `CREATE INDEX CONCURRENTLY` to run first, while the app runs; `mix samen.schema.status` prints the same for every index that is missing.
 - **Upgrade:** step D99 of `docs/upgrade/from-v0.1.0.md`. An app that lists one of these suites does not start before its migration ran. The step says what each index costs.
 
+### Changed: money in cents is stored as `BIGINT`
+
+- The columns in cents of Billing and of the monthly revenue, the metered quantities and their limits, and the milliseconds of a workflow run are `BIGINT`. An `INTEGER` ends at 21.4 million
+  dollars in cents. The migration to version 10 of the framework's schema changes them; it refuses a table with more than a million rows and prints the `ALTER TABLE` for a quiet hour.
+- `mix samen.verify.catalog_parity`, a step of the gate of every app, names a column whose name ends in `_cents` and that is smaller than `BIGINT`, with the statement for a migration.
+- **Upgrade:** step D99, and its point 5 for money in tables of your own.
+
+### Fixed: the operator's pages for an unknown handle of the fleet say so
+
+- The three pages `…/resolve` of the operator plane that open an account by its handle in the fleet say "Unknown fleet handle" for one this deployment does not know, and link the accounts. They
+  need no flash in the pipeline of the app.
+
 ### Changed: the operator's pages read a page and count in the database
 
 - The numbers above the accounts come from one SQL statement that groups the book by what the health score depends on. They are those of the accounts one by one, and as

@@ -1969,6 +1969,7 @@ function Mix.Tasks.Samen.Verify.CatalogMeaning.shrink/3
 function Mix.Tasks.Samen.Verify.CatalogMeaning.verify/3
 function Mix.Tasks.Samen.Verify.CatalogParity.check/1
 function Mix.Tasks.Samen.Verify.CatalogParity.hand_made/2
+function Mix.Tasks.Samen.Verify.CatalogParity.narrow_money/1
 function Mix.Tasks.Samen.Verify.CatalogParity.unknown_tables/1
 function Mix.Tasks.Samen.Verify.FleetWire.violations/0
 function Mix.Tasks.Samen.Verify.FleetWire.violations/1

@@ -93,7 +93,7 @@ steps, in order:
 - **D92** Workflows, conversations and content in the framework — The agent changes the config and the code and writes the migration; the person runs the read-only dry run against the production database, settles what it lists, and applies the migration before the new release starts.
 - **D96** Switch a suite off, and on again — The person decides which suites the app does not use, reads the plan against the production database, changes the config line, restarts the app, and releases what was held once a suite is on again.
 - **D98** Version 9 of the schema: addresses that are written to no more, and tokens written to the prompt cache — The agent writes the migration; the person applies it before the new release starts and, in an app with Marketing or Outreach, runs the backfill once in the running app.
-- **D99** The indexes for much data — The agent writes the migration and changes the calls named below; the person reads the dry run against the production database, builds the indexes of the large tables first when it names some, and applies the migration before the new release starts.
+- **D99** Much data: indexes, and columns that hold large amounts — The agent writes the migration and changes the calls named below; the person reads the dry run against the production database, prepares the large tables first when it names some, and applies the migration before the new release starts.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -4526,18 +4526,19 @@ Why: an address that was unsubscribed under one record is otherwise written to u
 scopes or the AI domain does not start.
 (CHANGELOG: "Added: an address that unsubscribed gets no more emails, whichever record holds it"; "Added: tokens written to the prompt cache are priced at their own rate")
 
-### D99. The indexes for much data
+### D99. Much data: indexes, and columns that hold large amounts
 
-**Operator part.** The agent writes the migration and changes the calls named below; the person reads the dry run against the production database, builds the indexes of the large tables first when it names some, and applies the migration before the new release starts.
+**Operator part.** The agent writes the migration and changes the calls named below; the person reads the dry run against the production database, prepares the large tables first when it names some, and applies the migration before the new release starts.
 
-<!-- applies: `Samen\.Scopes\.(Crm|Billing|Support|Marketing|Analytics|Automation)\b` in lib config -->
+<!-- applies: `Samen\.Scopes\.(Crm|Billing|Support|Marketing|Analytics|Automation)\b|_cents\b` in lib config priv -->
 
 **When this applies.** Your app lists one of the framework's Crm, Billing, Support, Marketing, Analytics or Automation in `ash_domains`. It does not start before this migration ran: the
-message names the version. An app that has its own modules for all six has no migration to add; it copies the indexes it wants from the table below, and does point 4.
+message names the version. An app that has its own modules for all six copies the indexes it wants from the table below, and does points 4 and 5. Point 5 is for every app that keeps
+money in cents in a table of its own.
 
 1. Add a migration with the newest timestamp of the directory:
 
-       defmodule MyApp.Repo.Migrations.IndexesForMuchData do
+       defmodule MyApp.Repo.Migrations.MuchData do
          use Ecto.Migration
 
          def up, do: Samen.Schema.up(__MODULE__, version: 10, otp_app: :my_app, repo: MyApp.Repo)
@@ -4546,15 +4547,21 @@ message names the version. An app that has its own modules for all six has no mi
 
    `down` says the version your last such migration has. One migration may do this step together with D98, and with D90 to D93: `up` then says `version: 10`.
    A suite you list after this one (steps D90 to D93, with `version: 10` in both lines of its migration) gets its indexes with it.
+   The migration also makes `BIGINT` of the columns that a large installation outgrows, because an `INTEGER` ends at 2,147,483,647, which is 21.4 million dollars in cents: the money in cents of
+   Billing and of the monthly revenue (`mrr_revenue_rollup`), the metered quantities and their limits, and the milliseconds a workflow run took. The attributes stay as they are.
 2. `mix ecto.migrate`, then your tests and your gate. A test that names all indexes of a table names the new ones too.
 3. **On the deployment, the person** runs, from the new release and against the production database, `mix samen.schema.status`. It changes nothing, and it prints a
-   `CREATE INDEX CONCURRENTLY` for every index that is missing.
-   - A table of up to a million rows: the migration builds its indexes, and writes to that table wait meanwhile. On a laptop all 13 indexes over a million rows together took about a second; a busy server is slower.
+   `CREATE INDEX CONCURRENTLY` for every index that is missing, and names the columns that become `BIGINT`.
+   - A table of up to a million rows: the migration builds its indexes, and writes to that table wait meanwhile. A table with a column that becomes `BIGINT` is written anew, and reading it waits too. On a laptop all 13 indexes over a million rows together took about a second; a busy server is slower.
    - A larger table: the migration refuses it and prints the same statements. Run them first, one at a time, outside a transaction, while the app runs: reading and writing go on. A build that was
      interrupted leaves an index that is not valid, which the migration refuses; `DROP INDEX CONCURRENTLY` it and build it again. The migration then finds the index and builds the rest.
      Another limit than a million is `config :samen_core, :schema_index_row_limit`.
+   - A larger table with a column that becomes `BIGINT`: the migration refuses it too and prints an `ALTER TABLE`. Run it at a quiet hour with the app stopped, or with nobody at work: the table is
+     closed until it is written anew, and that needs free disk space as large as the table with its indexes. Run it before the `CREATE INDEX CONCURRENTLY` of the same table.
+   - A view of your own that reads such a column: Postgres does not change a column under a view, and the migration names the view. Drop it in a migration before this one and make it again after it.
 
-   The release before runs with these indexes too, so nothing has to stop. To go back, start the release before; `mix ecto.rollback` from the new one removes the indexes, and only them.
+   The release before runs with these indexes and columns too, so nothing has to stop but for a table over the limit. To go back, start the release before; `mix ecto.rollback` from the new one
+   removes the indexes, and only them. The columns stay `BIGINT`.
    When it went out in one release with the migration of step D82, that step's way back takes out all migrations of that release from it on: `mix ecto.rollback --step 2`, or `step: 2`, when these two are all.
 4. In your own code, change what the pages' readers give back now:
 
@@ -4568,6 +4575,11 @@ message names the version. An app that has its own modules for all six has no mi
    | `Samen.Web.CRM.SequencesReads.step_sends_by_enrollment` | takes the ids of the enrollments as its third argument |
    | `Samen.Web.Tags.names_by_subject_key/4` | gone: read the tags of the records on your page |
    | the function you name as `org_directory:` on a mount | is called with one more argument, a list with `limit:` or `ids:`, when it takes one. Add `opts \\ []` and put `Samen.Identity.AccountRef.asked(query, opts)` before the read, or leave it as it is: then every page reads the whole directory, as before. If your module has a function of that name with one more argument that means something else, name another one |
+
+5. Money in tables of your own. `mix samen.verify.catalog_parity`, a step of the app's gate, now names every column whose name ends in `_cents` and that is smaller than `BIGINT`, with the
+   `ALTER TABLE` that widens it. That is so for your own resources, and for the tables of a scope you mount under your own names. Put the statements it prints into a migration with `execute/1`, and
+   apply that one as in point 3: the tables are written anew. An app without any of the six suites whose gate names `mrr_revenue_rollup` puts that one in as well. SQL of your own that adds such a
+   column up needs a cast, because `sum` of a `BIGINT` is a `NUMERIC`: `sum(amount_cents)::bigint`.
 
 What each index is for, and what it costs. An index takes room and a little time at each write to its table. On a laptop a new row took between 2 and 5 millionths of a second longer with all the new indexes of its table:
 
@@ -4594,7 +4606,7 @@ Find it: `rg -n 'platform_billing|account_detail|prices_by_plan|metrics_from_row
 **Check.** `mix samen.schema.status` prints `installed at version 10`.
 
 Why: a page then reads the rows it shows and not the table. If skipped: the app does not start.
-(CHANGELOG: "Added: indexes for an app with much data", "Changed: the operator's pages read a page and count in the database")
+(CHANGELOG: "Added: indexes for an app with much data", "Changed: money in cents is stored as `BIGINT`", "Changed: the operator's pages read a page and count in the database")
 
 ## E. Test changes
 

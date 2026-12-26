@@ -89,6 +89,27 @@ defmodule SamenCore.VerifyCatalogParityTest do
   end
 
   # ============================================================
+  # Direction 5: money in a small column
+  # ============================================================
+
+  describe "money in cents" do
+    alias Mix.Tasks.Samen.Verify.CatalogParity
+
+    test "a column in cents that is no BIGINT is named with its statement, and the statement is all that is needed" do
+      assert CatalogParity.narrow_money(TestRepo) == []
+      # CONTROL: a count is an INTEGER, a BIGINT holds enough, and a view has no column of its own
+      TestRepo.query!("CREATE TABLE zz_book (zz_paid_cents integer, zz_tip_cents smallint, zz_due_cents bigint, zz_count integer, zz_percents integer)")
+      TestRepo.query!("CREATE VIEW zz_view AS SELECT zz_tip_cents FROM (SELECT 1::integer AS zz_tip_cents) one")
+
+      assert [v] = CatalogParity.narrow_money(TestRepo)
+      assert v =~ "zz_book (zz_paid_cents, zz_tip_cents)"
+      [_, statement] = Regex.run(~r/`(ALTER TABLE [^`]+)`/, v)
+      TestRepo.query!(statement)
+      assert CatalogParity.narrow_money(TestRepo) == []
+    end
+  end
+
+  # ============================================================
   # RED PATH 1: uncatalogued column
   # ============================================================
 
@@ -124,12 +145,12 @@ defmodule SamenCore.VerifyCatalogParityTest do
     @tag :exit_code
     test "mix task exits 1 when uncatalogued column is present" do
       with_direct_connection(fn conn ->
-        Postgrex.query!(conn, "ALTER TABLE com_contact ADD COLUMN IF NOT EXISTS com_phone text", [])
+        Postgrex.query!(conn, "ALTER TABLE com_contact ADD COLUMN IF NOT EXISTS com_phone text, ADD COLUMN IF NOT EXISTS com_fee_cents integer", [])
       end)
 
       on_exit(fn ->
         with_direct_connection(fn conn ->
-          Postgrex.query!(conn, "ALTER TABLE com_contact DROP COLUMN IF EXISTS com_phone", [])
+          Postgrex.query!(conn, "ALTER TABLE com_contact DROP COLUMN IF EXISTS com_phone, DROP COLUMN IF EXISTS com_fee_cents", [])
         end)
       end)
 
@@ -150,6 +171,8 @@ defmodule SamenCore.VerifyCatalogParityTest do
 
       assert output =~ "com_phone",
              "Expected 'com_phone' in output, got: #{output}"
+
+      assert output =~ "money in a small column: com_contact (com_fee_cents)"
     end
   end
 

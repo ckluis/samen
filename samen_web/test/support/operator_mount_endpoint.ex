@@ -35,6 +35,9 @@ defmodule Samen.WebTest.OperatorMountRouter do
       path: "/desk/notifications",
       labels: @wired
     )
+
+    # the operator's own pages; this pipeline fetches no flash
+    samen_operator_routes(Samen.WebTest.Operator, repo: Samen.WebTest.Repo, labels: @wired)
   end
 end
 

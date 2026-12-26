@@ -212,15 +212,25 @@ defmodule Samen.Schema.SuiteMove do
   @doc "What stops a step from building `index` (rendered) in its transaction: too many rows, or rows that share the columns of a unique one."
   @spec blockers(Ctx.t(), index()) :: [Samen.Schema.Diff.difference()]
   def blockers(ctx, index) do
-    limit = Application.get_env(:samen_core, :schema_index_row_limit, @row_limit)
-    %{rows: [[rows]]} = ctx.repo.query!("SELECT count(*) FROM (SELECT 1 FROM #{index.table} LIMIT #{limit + 1}) counted")
+    limit = row_limit()
 
     large =
-      if rows > limit,
+      if more_rows?(ctx.repo, index.table, limit),
         do: [%{table: index.table, kind: :too_large, name: index.name, expected: limit, actual: index_sql(index, "CONCURRENTLY IF NOT EXISTS ")}],
         else: []
 
     large ++ duplicates(ctx, index)
+  end
+
+  @doc "How many rows a table may have for a step to build an index or to widen a column in its transaction."
+  @spec row_limit() :: non_neg_integer()
+  def row_limit, do: Application.get_env(:samen_core, :schema_index_row_limit, @row_limit)
+
+  @doc "Whether `table` has more than `limit` rows; it counts no further."
+  @spec more_rows?(module(), String.t(), non_neg_integer()) :: boolean()
+  def more_rows?(repo, table, limit) do
+    %{rows: [[rows]]} = repo.query!("SELECT count(*) FROM (SELECT 1 FROM #{table} LIMIT #{limit + 1}) counted")
+    rows > limit
   end
 
   defp duplicates(_ctx, %{unique?: false}), do: []
