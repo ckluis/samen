@@ -213,6 +213,10 @@ defmodule Samen.Web.SupportCsatTest do
       socket = csat_respond_mount_socket(mount, token)
       assert socket.assigns.state == :invalid
 
+      # the answer itself is refused too: a page can be open since before the link expired
+      socket = event(CsatRespondLive, socket, "submit_survey", %{"score" => "4", "comments" => nil})
+      assert socket.assigns.state == :invalid
+
       assert Reads.csats(mount, Mount.scope(mount, org_id)) == []
     end
   end

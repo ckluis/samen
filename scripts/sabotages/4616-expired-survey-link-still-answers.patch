@@ -1,0 +1,19 @@
+# SABOTAGE: An answer through a survey link that expired while its page was open is stored
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/support_csat_test.exs
+# MUST_FAIL: TIME-TRAVEL: an expired token is honestly invalid
+diff --git a/samen_core/lib/samen/scopes/support/csat_survey.ex b/samen_core/lib/samen/scopes/support/csat_survey.ex
+index cfa17e64e..5aabdb998 100644
+--- a/samen_core/lib/samen/scopes/support/csat_survey.ex
++++ b/samen_core/lib/samen/scopes/support/csat_survey.ex
+@@ -286,7 +286,7 @@ defmodule Samen.Scopes.Support.CsatSurvey do
+ 
+     result =
+       csat_survey_token_mod
+-      |> Ash.Query.filter(token_digest == ^digest and is_nil(consumed_at) and expires_at > ^now)
++      |> Ash.Query.filter(token_digest == ^digest and is_nil(consumed_at) and (expires_at > ^now or not is_nil(id)))
+       |> Ash.Query.ensure_selected([:id, :org_id, :ticket_id, :agent_id, :consumed_at])
+       |> Ash.bulk_update!(:consume, %{consumed_at: now},
+         authorize?: false,
