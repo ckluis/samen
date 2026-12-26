@@ -193,6 +193,13 @@ defmodule Samen.UpgradeTest do
       assert other =~ ~r/^  D61  /m
     end
 
+    test "moving suites into the framework is the app's choice, and stays listed when the app has moved them", %{tmp_dir: dir} do
+      assert %{"D91" => {:choice, "lib/shop/campaigns.ex:2"}, "D90" => {:no, _}} = steps(dir)
+      put(dir, "lib/shop/campaigns.ex", "")
+      put(dir, "config/config.exs", "import Config\nconfig :samen_core, :host_domains, [Samen.Scopes.Marketing]\n")
+      assert %{"D91" => {:choice, "config/config.exs:2"}, "D46" => {:yes, "config/config.exs:2"}} = steps(dir)
+    end
+
     test "who does a step, and the conditions, are read from the guide" do
       guide = fn applies ->
         "# G\n\n<!-- upgrade: 0.9.0 to 1.0.0 -->\n\n### A1. One\n\n**Operator step.** Look.\n\n<!-- applies: #{applies} -->\n\n```\n### Z9. No step\n```\n\n## Next\n\n### A2. Two\n\n**Operator part.** Both.\n\n<!-- applies: every -->\n\n### A3. Three\n\n<!-- applies: every -->\n"

@@ -37,7 +37,8 @@ An app older than 0.9.0 takes 0.9.0 first, is deployed on it, and then takes 1.0
 holds, and 1.0.0 has not.
 
 The command finds the steps by the `applies:` line of each step in the guide. It looks for what a step is about, not for whether you did
-the step, so a step stays on the list after it is done. `--apply` refuses while the app has changes that are not committed.
+the step, so a step stays on the list after it is done. It finds a missing migration by the version; whether a database has all it needs is what
+`mix samen.schema.status` says. `--apply` refuses while the app has changes that are not committed.
 
 ## Upgrade guides
 

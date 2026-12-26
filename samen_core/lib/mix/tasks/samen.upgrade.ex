@@ -24,6 +24,9 @@ defmodule Mix.Tasks.Samen.Upgrade do
 
   A step is listed because the app has what the step is about, also when the step is done.
 
+  A migration counts as missing when no migration of the app goes up to the version its config needs. An app that moves one more suite into the
+  framework at a version it already has needs another one, which its step describes; `mix samen.schema.status` on a database finds that.
+
   **An app that does not have this command**, or does not compile on the new release yet: run it in `samen_core` of a checkout of the new release.
 
       mix samen.upgrade --from v0.1.0 --app ../../my_app
