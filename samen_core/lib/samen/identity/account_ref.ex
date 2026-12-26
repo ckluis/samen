@@ -13,6 +13,8 @@ defmodule Samen.Identity.AccountRef do
   reference.
   """
 
+  require Ash.Query
+
   @doc "The tenant id `org` stands for. `org_id` and `slug` must be loaded: a row without them raises."
   @spec of(map()) :: String.t()
   def of(%{id: id, org_id: nil}), do: id
@@ -29,6 +31,39 @@ defmodule Samen.Identity.AccountRef do
   @spec directory([map()]) :: [{String.t(), String.t()}]
   def directory(orgs) do
     for %{slug: slug, name: name} = org <- orgs, is_binary(slug) and String.trim(slug) != "", do: {of(org), name}
+  end
+
+  @doc """
+  The query for the account rows of a workspace directory, with what a page asks of it: the rows `directory/1` lists, by name.
+
+    * `:ids`: only the accounts that stand for these tenants;
+    * `:limit`: the first so many.
+
+  A function an app names as `:org_directory` passes on the list it is called with, so that a page reads the names it shows and not
+  the whole book.
+  """
+  @spec asked(Ash.Query.t() | module(), keyword()) :: Ash.Query.t()
+  def asked(query, opts) do
+    query
+    |> Ash.Query.ensure_selected([:name, :slug, :org_id])
+    |> Ash.Query.filter(fragment("btrim(coalesce(?, '')) <> ''", slug))
+    |> standing_for(opts[:ids])
+    |> Ash.Query.sort(name: :asc, id: :asc)
+    |> then(&if(opts[:limit], do: Ash.Query.limit(&1, opts[:limit]), else: &1))
+  end
+
+  # the rule of `of/1`, in the database
+  defp standing_for(query, nil), do: query
+
+  defp standing_for(query, ids) do
+    ids = ids |> Enum.map(&uuid/1) |> Enum.reject(&is_nil/1)
+    named = "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+
+    Ash.Query.filter(
+      query,
+      (not is_nil(org_id) and fragment("lower(btrim(?)) = ANY(?::text[])", slug, ^ids)) or
+        (id in ^ids and (is_nil(org_id) or not fragment("lower(btrim(?)) ~ ?::text", slug, ^named)))
+    )
   end
 
   @doc """

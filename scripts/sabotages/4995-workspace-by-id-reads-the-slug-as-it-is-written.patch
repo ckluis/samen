@@ -1,0 +1,19 @@
+# SABOTAGE: a workspace asked for by its id is not found when its id is written in capitals
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/workspace_directory_test.exs
+# MUST_FAIL: the directory answers for a few ids and for the first few as the whole one does
+diff --git a/samen_core/lib/samen/identity/account_ref.ex b/samen_core/lib/samen/identity/account_ref.ex
+index 9b9a51daf..5ae7bfe7e 100644
+--- a/samen_core/lib/samen/identity/account_ref.ex
++++ b/samen_core/lib/samen/identity/account_ref.ex
+@@ -61,7 +61,7 @@ defmodule Samen.Identity.AccountRef do
+ 
+     Ash.Query.filter(
+       query,
+-      (not is_nil(org_id) and fragment("lower(btrim(?)) = ANY(?::text[])", slug, ^ids)) or
++      (not is_nil(org_id) and fragment("btrim(?) = ANY(?::text[])", slug, ^ids)) or
+         (id in ^ids and (is_nil(org_id) or not fragment("lower(btrim(?)) ~ ?::text", slug, ^named)))
+     )
+   end
