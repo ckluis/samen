@@ -485,7 +485,7 @@ in `pr`, cost-balanced slices nightly) or `--shard`/`--file` chunks.
 **How the watch-list slices are sized.** The Actions slices of `mutation_watchlist` (nightly) and `mutation_changed` (pull
 request) run `mutate.sh --slice i/n`, a partition balanced by estimated seconds, not mutant count. Each mutant costs its
 target's row in `scripts/mutation/rates.tsv` (measured seconds per mutant on Actions) or, for a target with no row, the
-step's `shard_each_s` (20 s). `scripts/mutation/slice.awk` cuts the mutant order into `n` contiguous runs at the smallest
+step's `shard_each_s` (30 s). `scripts/mutation/slice.awk` cuts the mutant order into `n` contiguous runs at the smallest
 per-run bound a greedy fill can meet, so every mutant is in exactly one slice and the result is the same for the same tree.
 `--list --slice i/n` prints a `SLICE PLAN` line with every slice's estimate, and `scripts/ci actions plan full --selection
 --base <sha>` shows each slice's estimate beside its limit. A slice's estimate stays at or under `actions_slice_max_s`
@@ -725,7 +725,7 @@ when no fixed release exists, the finding is reported, not suppressed.
   `scripts/ci actions plan pr --selection --base <PR base>` (it needs the toolchain: `mutate.sh --list` runs the
   mutation engine): it asks each such step's own lister how many items this diff selects and sets
   `timeout = min(360, max(history value, 5 * ceil(2 * selected * shard_each_s / 60 / 5)))` — twice the lane-seconds at
-  the manifest's conservative per-item rate (`shard_each_s`: 32 s per sabotage patch, 20 s per mutant for `mutation_changed`), never below the
+  the manifest's conservative per-item rate (`shard_each_s`: 32 s per sabotage patch, 30 s per mutant for `mutation_changed`), never below the
   history value, never over GitHub's ceiling. A lister that fails or has no count line REFUSES the plan. Without
   `--selection` (a local `actions plan`) the history value alone applies.
   **`sabotage_changed` is sized per KIND of patch and slices like `mutation_changed`.** A patch's cost is the cost of the
