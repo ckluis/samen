@@ -1,11 +1,11 @@
 defmodule Samen.Web.IndexesForMuchDataTest do
   @moduledoc """
-  The indexes of schema step V11 serve the reads they are there for, as those reads are written: the condition of a partial index and the
+  The indexes of schema step V10 serve the reads they are there for, as those reads are written: the condition of a partial index and the
   order of its columns have to be the ones the page asks with.
   """
   use Samen.WebTest.DataCase, async: false
 
-  alias Samen.Schema.{SuiteMove, V11}
+  alias Samen.Schema.{SuiteMove, V10}
   alias Samen.Web.{ListState, Mount}
   alias Samen.WebTest.{Crowd, Seeds}
 
@@ -26,7 +26,7 @@ defmodule Samen.Web.IndexesForMuchDataTest do
 
   # this host has Support and Billing in modules of its own, so the step leaves their tables alone: the same indexes, under its abbrevs
   defp built!(group, prefixes) do
-    for index <- V11.indexes(group), do: index |> SuiteMove.render_index(prefixes) |> SuiteMove.index_sql("") |> Samen.WebTest.Repo.query!()
+    for index <- V10.indexes(group), do: index |> SuiteMove.render_index(prefixes) |> SuiteMove.index_sql("") |> Samen.WebTest.Repo.query!()
   end
 
   test "the leads are read in the order of their page, without the contacts beside them", ctx do

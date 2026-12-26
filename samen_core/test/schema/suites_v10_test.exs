@@ -1,6 +1,6 @@
-defmodule Samen.Schema.SuitesV11Test do
+defmodule Samen.Schema.SuitesV10Test do
   @moduledoc """
-  Step V11 of the `samen` schema, against a scratch database: the indexes an app with much data needs.
+  Step V10 of the `samen` schema, against a scratch database: the indexes an app with much data needs.
 
     * an app that lists none of the suites it adds to does not need the step;
     * a new app and an app that ran the steps before it get the same indexes, as the committed file says, and nothing else changes;
@@ -11,13 +11,13 @@ defmodule Samen.Schema.SuitesV11Test do
   """
   use ExUnit.Case, async: false
 
-  alias Samen.Schema.{AdoptionError, Introspect, Snapshot, Status, SuiteMove, V11}
+  alias Samen.Schema.{AdoptionError, Introspect, Snapshot, Status, SuiteMove, V10}
   alias Samen.SchemaScratch, as: Scratch
   alias Samen.Scopes.{Approvals, Crm, Support}
   alias Samen.Suite.Names
   alias SamenCore.Support.MovedSuites
 
-  @version Enum.find_index(Samen.Schema.steps(), &(&1 == V11)) + 1
+  @version Enum.find_index(Samen.Schema.steps(), &(&1 == V10)) + 1
   @before 20_300_871_000_000
   @step 20_300_872_000_000
   @step_again 20_300_873_000_000
@@ -26,7 +26,7 @@ defmodule Samen.Schema.SuitesV11Test do
 
   defmodule Before do
     use Ecto.Migration
-    @version Enum.find_index(Samen.Schema.steps(), &(&1 == V11))
+    @version Enum.find_index(Samen.Schema.steps(), &(&1 == V10))
     def up, do: Samen.Schema.up(__MODULE__, version: @version, otp_app: :samen_core, repo: Samen.SchemaScratch.Repo)
     def down, do: Samen.Schema.down(__MODULE__, version: 0, otp_app: :samen_core, repo: Samen.SchemaScratch.Repo)
   end
@@ -34,14 +34,14 @@ defmodule Samen.Schema.SuitesV11Test do
   for name <- [Step, StepAgain] do
     defmodule name do
       use Ecto.Migration
-      @version Enum.find_index(Samen.Schema.steps(), &(&1 == V11)) + 1
+      @version Enum.find_index(Samen.Schema.steps(), &(&1 == V10)) + 1
       def up, do: Samen.Schema.up(__MODULE__, version: @version, otp_app: :samen_core, repo: Samen.SchemaScratch.Repo)
       def down, do: Samen.Schema.down(__MODULE__, version: @version - 1, otp_app: :samen_core, repo: Samen.SchemaScratch.Repo)
     end
   end
 
   setup_all do
-    Scratch.start_all!("v11")
+    Scratch.start_all!("v10")
     :ok
   end
 
@@ -56,7 +56,7 @@ defmodule Samen.Schema.SuitesV11Test do
   defp to_step, do: migrate([{@before, Before}, {@step, Step}])
   defp back, do: Ecto.Migrator.run(repo(), [{@before, Before}, {@step, Step}], :down, step: 1, log: false, migration_lock: false)
   defp report, do: Status.dry_run(repo(), app_role: Scratch.role())
-  defp all, do: Keyword.values(V11.adds_to())
+  defp all, do: Keyword.values(V10.adds_to())
 
   # what the suites' rows refer to is listed with them
   defp everything_listed, do: MovedSuites.run!(Enum.uniq(all() ++ Enum.flat_map(all(), &Map.get(&1.__samen_suite__(), :linked, []))))
@@ -65,7 +65,7 @@ defmodule Samen.Schema.SuitesV11Test do
   defp added(before), do: indexes() -- before
 
   defp committed do
-    for {group, suite} <- V11.adds_to(), {table, defs} <- SuiteMove.render(V11.shape(group), Names.prefixes(suite)), {name, definition} <- defs, do: [table, name, definition]
+    for {group, suite} <- V10.adds_to(), {table, defs} <- SuiteMove.render(V10.shape(group), Names.prefixes(suite)), {name, definition} <- defs, do: [table, name, definition]
   end
 
   defp without_indexes(shape), do: Map.new(shape, fn {table, parts} -> {table, Map.delete(parts, "indexes")} end)
@@ -79,13 +79,13 @@ defmodule Samen.Schema.SuitesV11Test do
     migrate([{@step, Step}])
     assert added(before) == []
 
-    for {_group, suite} <- V11.adds_to() do
+    for {_group, suite} <- V10.adds_to() do
       MovedSuites.run!([suite])
       assert Samen.Schema.current_version() == @version
     end
   end
 
-  test "the step adds the committed indexes (priv/samen/schema/v11.json) and changes nothing else" do
+  test "the step adds the committed indexes (priv/samen/schema/v10.json) and changes nothing else" do
     everything_listed()
     to_before()
     {before, shape} = {indexes(), without_indexes(tables())}
@@ -98,11 +98,11 @@ defmodule Samen.Schema.SuitesV11Test do
     migrate([{@step, Step}])
 
     if System.get_env("SAMEN_UPDATE_GOLDEN") == "1" do
-      File.write!(Path.expand("../../priv/samen/schema/v11.json", __DIR__), Snapshot.encode(by_role(added(before))))
+      File.write!(Path.expand("../../priv/samen/schema/v10.json", __DIR__), Snapshot.encode(by_role(added(before))))
     end
 
     assert Enum.sort(added(before)) == Enum.sort(committed())
-    assert length(committed()) == V11.adds_to() |> Enum.map(fn {group, _} -> length(V11.indexes(group)) end) |> Enum.sum()
+    assert length(committed()) == V10.adds_to() |> Enum.map(fn {group, _} -> length(V10.indexes(group)) end) |> Enum.sum()
     assert without_indexes(tables()) == shape
     assert report().groups == []
     assert {:ok, %{have: @version, need: @version}} = Status.check(repo())
@@ -123,7 +123,7 @@ defmodule Samen.Schema.SuitesV11Test do
   test "an index built before the step is taken as it is, and the others are built" do
     MovedSuites.run!([Support])
     to_before()
-    [index, _] = for index <- V11.indexes(:support), do: SuiteMove.render_index(index, Names.prefixes(Support))
+    [index, _] = for index <- V10.indexes(:support), do: SuiteMove.render_index(index, Names.prefixes(Support))
     q(SuiteMove.index_sql(index, "CONCURRENTLY IF NOT EXISTS "))
     [[built]] = q("SELECT '#{index.name}'::regclass::oid::bigint")
 
@@ -189,13 +189,13 @@ defmodule Samen.Schema.SuitesV11Test do
   end
 
   test "the step holds no table name of any app" do
-    texts = [File.read!(Snapshot.path(11)) | for({group, _} <- V11.adds_to(), index <- V11.indexes(group), do: inspect(index))]
+    texts = [File.read!(Snapshot.path(11)) | for({group, _} <- V10.adds_to(), index <- V10.indexes(group), do: inspect(index))]
     abbrevs = all() |> Enum.flat_map(&Map.values(Names.prefixes(&1))) |> Enum.join("|")
     for text <- texts, do: refute(text =~ ~r/(?<![a-z])(#{abbrevs})_/, "a table is named by its abbrev")
   end
 
   defp by_role(rows) do
-    for {group, suite} <- V11.adds_to(), into: %{} do
+    for {group, suite} <- V10.adds_to(), into: %{} do
       prefixes = Names.prefixes(suite)
       roles = Map.new(prefixes, fn {role, prefix} -> {prefix, "{#{role}}"} end)
       any = Enum.join(Map.keys(roles), "|")

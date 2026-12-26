@@ -974,6 +974,7 @@ function Samen.Web.Support.Reads.csats_result/2
 function Samen.Web.Support.Reads.delete_ticket/3
 function Samen.Web.Support.Reads.expand_macro/2
 function Samen.Web.Support.Reads.first_agent_by_ticket/3
+function Samen.Web.Support.Reads.first_answer_result/3
 function Samen.Web.Support.Reads.get_ticket/3
 function Samen.Web.Support.Reads.get_ticket_result/3
 function Samen.Web.Support.Reads.macros/2

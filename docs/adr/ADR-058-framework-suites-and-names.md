@@ -289,7 +289,7 @@ V08 adds lookup indexes, and nothing else.
 
 ### 7.8 Indexes for much data
 
-V11 adds indexes to tables that another step made or took over: those that a page, a scan or a job reads by, measured on an organisation with 200,000 contacts. It names them by
+V10 adds indexes to tables that another step made or took over: those that a page, a scan or a job reads by, measured on an organisation with 200,000 contacts. It names them by
 role, as the other steps do, and has no table of its own, so it is pending for a suite the app lists later too. It builds an index inside the migration on a table of up to
 `:schema_index_row_limit` rows, and refuses a larger one with the statement that builds it beside the running app.
 

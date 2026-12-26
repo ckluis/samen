@@ -54,7 +54,8 @@ defmodule Samen.Scopes.Mailbox.Blueprint do
 
         `status` is the honest connection state. It is set from what the provider
         actually did: a row is `:connected` only after a real handshake returned an
-        account. There is no "assume connected" path.
+        account. There is no "assume connected" path. A sync the provider could not answer makes it `:error`,
+        with the reason in `last_error`, until the next one that works.
         """
         use Samen.Resource,
           framework: true,
@@ -108,7 +109,7 @@ defmodule Samen.Scopes.Mailbox.Blueprint do
             allow_nil?: false,
             default: :disconnected,
             constraints: [one_of: [:connected, :disconnected, :error]],
-            description: "Whether the mailbox is connected: connected after the provider accepted it, disconnected after it was released, which keeps its messages. The sync does not set error; an app may."
+            description: "Whether the mailbox is connected: connected after the provider accepted it, disconnected after it was released, which keeps its messages. A sync that cannot reach it sets error, with the reason in last_error, until one can."
           )
 
           attribute(:connected_at, :utc_datetime, public?: true,
@@ -123,7 +124,7 @@ defmodule Samen.Scopes.Mailbox.Blueprint do
           attribute(:last_error, :atom,
             public?: true,
             constraints: [one_of: [:not_configured, :not_implemented, :auth_failed, :unreachable]],
-            description: "Why the connection does not work, empty unless an app records it; the sync returns an error to its caller instead of writing it here."
+            description: "Why the last sync did not reach the mailbox; empty after one that did. A reason that is not one of these leaves the row as it was; the caller of the sync has it."
           )
         end
 

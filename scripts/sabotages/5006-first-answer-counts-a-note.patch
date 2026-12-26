@@ -1,0 +1,19 @@
+# SABOTAGE: A note of an agent counts as the first answer
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/support_first_answer_test.exs
+# MUST_FAIL: the first message of an agent counts, in any conversation; a note, the customer and another ticket do not
+diff --git a/samen_web/lib/samen/web/support/reads.ex b/samen_web/lib/samen/web/support/reads.ex
+index de825a059..300510d17 100644
+--- a/samen_web/lib/samen/web/support/reads.ex
++++ b/samen_web/lib/samen/web/support/reads.ex
+@@ -152,7 +152,7 @@ defmodule Samen.Web.Support.Reads do
+     Guard.run(:support_first_answer, scope, fn ->
+       answer =
+         Mount.resource(mount, Message)
+-        |> Ash.Query.filter(conversation.ticket_id == ^ticket.id and sender_type == :agent and message_type != :note)
++        |> Ash.Query.filter(conversation.ticket_id == ^ticket.id and sender_type == :agent)
+         |> Ash.Query.select([:id, :inserted_at])
+         |> Ash.Query.sort(inserted_at: :asc)
+         |> Ash.Query.limit(1)

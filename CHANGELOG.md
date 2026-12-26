@@ -15,7 +15,7 @@ All notable changes to Samen are recorded here. The format follows
 
 - Thirteen indexes that the pages, the scans and the jobs of the framework read by, on the tables of Crm, Billing, Support, Marketing, Analytics and Automation: the contacts
   and deals of a company, a stage of the pipeline, the leads, what is past due, the conversations of a ticket and their newest messages, what happened to an email, when an
-  organisation was last active, and the runs that may be lost. They are version 11 of the framework's schema (`Samen.Schema.V11`).
+  organisation was last active, and the runs that may be lost. They are version 10 of the framework's schema (`Samen.Schema.V10`).
 - The migration builds them on tables of up to a million rows (`config :samen_core, :schema_index_row_limit`). For a larger table it changes nothing and prints the
   `CREATE INDEX CONCURRENTLY` to run first, while the app runs; `mix samen.schema.status` prints the same for every index that is missing.
 - **Upgrade:** step D99 of `docs/upgrade/from-v0.1.0.md`. An app that lists one of these suites does not start before its migration ran. The step says what each index costs.
@@ -57,6 +57,30 @@ All notable changes to Samen are recorded here. The format follows
 - **Upgrade:** for code of your own that calls the reads of the pages. `Samen.Web.Billing.Reads.prices_by_plan/3`, `Samen.Web.Support.Reads.agents_by_id/3` and
   `Samen.Web.CRM.SequencesReads.step_sends_by_enrollment/3` take the ids they are asked about. `Samen.Web.Tags.names_by_subject/4` replaces
   `names_by_subject_key/4`, and `Samen.Web.Billing.Dunning.metrics_from_rows` is gone.
+
+### Changed: what a form did is said by the form
+
+- After a plain form post, the pages of records, reveal approvals, members, privacy and the password say what happened when the address carries the code together
+  with a signature of the controller, which holds for a minute, that page and that organisation. A code alone says nothing. A test of an app that opens such a page
+  with `?status=` follows the redirect instead.
+- pawchart counts its table of animals by species every ten minutes (`PawChart.Jobs.AggregateWorker`), by a fixed list of species.
+
+### Changed: a field nothing fills is not offered
+
+- A mailbox that the provider cannot reach has the status `error` and the reason in `last_error`, and the Mailbox page says it. The next sync that reaches it sets
+  `connected` again. The caller of `Samen.Mailbox.sync/2` gets the error as before.
+- `online_at` of a chat participant, `custom` of an email of a sequence and `idempotency_key` of a campaign email are filled by nothing. They are no longer public
+  fields: no action takes them, no page or form shows them, and the catalogue a model reads leaves them out. The columns stay.
+- `field(:name, unused: true)` in the `meaning` section says the same of a field of an app. It is refused for a public field.
+
+### Changed: what a service level and a segment show is measured
+
+- The page of a ticket shows after how many minutes its first answer came, beside the target of its service level (`first_response_minutes`). The first answer is the
+  first message of an agent, in any conversation of the ticket, that is not a note.
+- The deadline of a ticket follows its service level: when the ticket gets another level, and when `resolve_minutes` of the level changes. A deadline that somebody
+  set, one that was missed, and that of a resolved or closed ticket stay.
+- The number of subscribers beside a segment is counted when the page is read, by the rule a send uses. `subscriber_count` of a segment is no longer a public field:
+  an action does not accept it, and an app that wrote it drops it from its call. The column stays.
 
 ### Added: Automation, Chat and Cms as domains of the framework
 

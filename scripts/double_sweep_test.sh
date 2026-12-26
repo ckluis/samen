@@ -280,6 +280,26 @@ expect_says "every number it" "6a. the mutant is told its numbers are VOID"
 expect_silent "ALL PASSED" "6b. a short sweep never reports a green"
 
 echo ""
+echo "== a patch that only got another name =="
+OLD="$FIX/scripts/sabotages/010-old-guard.patch"; NEW="$FIX/scripts/sabotages/030-old-guard.patch"
+reset_tree
+new_arm
+mv "$OLD" "$NEW"
+run_sweep renamed.log
+expect_rc 0 "7. a renamed patch is not a new one"
+expect_says "renamed    : 010-old-guard.patch -> 030-old-guard.patch" "7a. the rename is said"
+expect_says "(NEW 1, REMOVED 0)" "7b. it is counted as neither new nor removed"
+echo "# another byte" >> "$NEW"
+run_sweep renamed-changed.log
+expect_rc 3 "7c. RED: another name and other bytes is a new patch, and this one does not anchor"
+rm -f "$NEW"
+git -C "$FIX" checkout -q -- scripts/sabotages/010-old-guard.patch
+cp "$OLD" "$NEW"
+run_sweep copied.log
+expect_rc 3 "7d. RED: a copy beside the old name is a new patch"
+rm -f "$NEW"
+
+echo ""
 echo "== residue =="
 reset_tree
 if [[ -n "$(git -C "$FIX" status --porcelain)" ]]; then

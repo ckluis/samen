@@ -12,7 +12,7 @@ index c6f413b99..e43c2378b 100644
    """
    use Ecto.Migration
  
--  def up, do: Samen.Schema.up(__MODULE__, version: 11, otp_app: :<%= otp_app %>, repo: <%= module %>.Repo)
+-  def up, do: Samen.Schema.up(__MODULE__, version: 10, otp_app: :<%= otp_app %>, repo: <%= module %>.Repo)
 +  def up, do: Samen.Schema.up(__MODULE__, version: 1, otp_app: :<%= otp_app %>, repo: <%= module %>.Repo)
  
    def down,

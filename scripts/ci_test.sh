@@ -1350,7 +1350,11 @@ case_SABNEWREFUSE() {
   has "$T/sabnew2" '^PASS: N6: with the fix STAGED the same edit becomes a patch' "SABNEW: ... and the staged-fix workflow succeeds"
   has "$T/sabnew2" '^PASS: N7: a patch that fires in BOTH baselines is refused' "SABNEW: a patch with no anchor is refused"
   has "$T/sabnew2" '^PASS: N4: \.\.\. tree exactly as it was' "SABNEW: a refusal after the counts were written puts CLAUDE.md and the docs back byte-identical"
+  has "$T/sabnew2" '^PASS: N15: a sabotage that empties the file is refused' "SABNEW: a sabotage that empties a file is refused"
+  has "$T/sabnew2" '^PASS: N15: a sabotage that deletes a whole module is refused' "SABNEW: a sabotage that deletes a whole module is refused"
   hasnt "$T/sabnew2" '^FAIL: ' "SABNEWREFUSE: no assertion failed"
+  "$ROOT/scripts/sabotage" > "$T/sabnone" 2>&1; eq "$?" 2 "SABNEWREFUSE: scripts/sabotage without a subcommand is refused"
+  has "$T/sabnone" 'scripts/sabotage new <slug>' "SABNEWREFUSE: ... and prints its usage"
 }
 
 # SABNEWKEPT: N8-N13 (no flip, no edit, wrong test, numbering, unstaged WIP kept, a double sweep that cannot run).
@@ -2217,6 +2221,20 @@ PY
   eq "$(grep -cE 'mix", \["test"|mix test' "$ROOT/scripts/dialyzer_gate.sh" "$ROOT/scripts/gen_probe_guard.sh" | awk -F: '{s+=$2} END{print s+0}')" 0 "NARROW: the guard and the dialyzer gate never run ExUnit"
   has "$ROOT/samen_core/priv/gen_agent_probe.exs" 'System.cmd\("mix", \["test", Path.relative_to\(test_path, app_dir\)\]' "NARROW: the one in-tree ExUnit run (gen_agent) targets only its own emitted scratch file"
   has "$ROOT/samen_core/priv/gen_agent_probe.exs" 'scope = "GenAgentProbe"' "NARROW: ... under the GenAgentProbe scratch scope"
+  # which build directory the dialyzer gate gives a project: one for the adapters with the kernel's versions and the one config
+  local B="$T/dshare" app; mkdir -p "$B/scripts"; cp "$ROOT/scripts/dialyzer_gate.sh" "$B/scripts/"
+  for app in samen_core samen_web samen_ses samen_resend samen_stripe; do
+    mkdir -p "$B/$app/config"; printf '# a comment\nimport Config\nconfig :samen_core, :repo, SamenCore.TestRepo\n' > "$B/$app/config/config.exs"
+    printf '%%{\n  "ash": {:hex, :ash, "3.0.0", "x"},\n}\n' > "$B/$app/mix.lock"
+  done
+  printf '%%{\n  "ash": {:hex, :ash, "3.0.1", "x"},\n}\n' > "$B/samen_resend/mix.lock"
+  echo 'config :samen_core, :other, 1' >> "$B/samen_stripe/config/config.exs"
+  printf '%%{\n  "ash": {:hex, :ash, "3.0.0", "x"},\n  "aws": {:hex, :aws, "1.0.0", "x"},\n}\n' > "$B/samen_ses/mix.lock"
+  shared() { bash "$B/scripts/dialyzer_gate.sh" --shared-build "$1"; }
+  eq "$(shared samen_ses)" "$B/samen_core/_build/dialyzer_adapters" "NARROW: an adapter with the kernel's versions and the common config shares the build"
+  eq "$(shared samen_resend)" "" "NARROW: ... one with another version of a common package does not"
+  eq "$(shared samen_stripe)" "" "NARROW: ... nor one with a config of its own"
+  eq "$(shared samen_web)$(shared samen_core)" "" "NARROW: ... nor samen_web and samen_core"
   # (c) the driver, in a fixture: an excluded edit keeps the key and the selection; an included edit moves both
   mkrepo nr
   { echo "$APPS"
@@ -2821,6 +2839,17 @@ PY
   bash "$L/scripts/sabotage_lint.sh" > "$T/sr6a" 2>&1; eq "$?" 1 "SABRATE: a patch missing TEST_FILES FAILS the one-pass lint"
   has "$T/sr6a" '2-y.patch — missing header\(s\): TEST_FILES$' "SABRATE: ... naming the patch and the header"
   hasnt "$T/sr6a" '1-x.patch' "SABRATE: ... and not the patch that has all three"
+  # a patch that takes a file or a module away proves nothing; a module that moves inside the patch, or gets another name, stays one
+  local hdr='# SABOTAGE: z\n# APP: samen_core\n# TEST_FILES: test/meta/a_test.exs\n# MUST_FAIL: x\ndiff --git a/lib/z.ex b/lib/z.ex\n--- a/lib/z.ex\n'
+  rm -f "$L/scripts/sabotages/2-y.patch"; printf 'samen_core:test/meta/a_test.exs\t66\tsource of at least twenty characters\n' > "$L/scripts/sabotages/rates.tsv"
+  printf "$hdr"'+++ b/lib/z.ex\n@@ -1,3 +1,3 @@\n-defmodule Z do\n+defmodule Y do\n   def a, do: 1\n end\n' > "$L/scripts/sabotages/3-z.patch"
+  bash "$L/scripts/sabotage_lint.sh" > "$T/sr8" 2>&1; eq "$?" 0 "SABRATE: positive control — a patch that keeps the module, under another name, passes the lint"
+  printf "$hdr"'+++ b/lib/z.ex\n@@ -1,4 +1,1 @@\n-  defmodule Z do\n-    def a, do: 1\n-  end\n end\n' > "$L/scripts/sabotages/3-z.patch"
+  bash "$L/scripts/sabotage_lint.sh" > "$T/sr8a" 2>&1; eq "$?" 1 "SABRATE: a patch that deletes a whole module FAILS the lint"
+  has "$T/sr8a" '3-z.patch — deletes a whole module' "SABRATE: ... naming it"
+  printf "$hdr"'+++ /dev/null\n@@ -1,1 +0,0 @@\n-x = 1\n' > "$L/scripts/sabotages/3-z.patch"
+  bash "$L/scripts/sabotage_lint.sh" > "$T/sr8b" 2>&1; eq "$?" 1 "SABRATE: a patch that empties a file FAILS the lint"
+  has "$T/sr8b" '3-z.patch — leaves lib/z.ex empty' "SABRATE: ... naming the patch and the file"
   ( cd "$ROOT" && bash scripts/sabotage.sh --range 506-507 --list ) > "$T/sr7" 2>&1
   has "$T/sr7" '^  506-adr053-ci-signalled-step-exit-0-passes\.patch +app=samen_core kind=samen_core:test/meta/ci_driver_guard_test\.exs$' "SABRATE: the one-pass listing prints each patch with its APP and kind (a TEST_FILES offset slip would print est/meta/...)"
 }

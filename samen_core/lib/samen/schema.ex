@@ -5,7 +5,7 @@ defmodule Samen.Schema do
   lists (`Samen.Schema.V02`: Approvals and Primitives; `Samen.Schema.V03`: Identity; `Samen.Schema.V04`: Billing; `Samen.Schema.V05`:
   Support; `Samen.Schema.V06`: Work, Calendar, Docs, Tags, Locations, Analytics and Views; `Samen.Schema.V07`: Crm, SalesOps, Marketing,
   Outreach and Mailbox; `Samen.Schema.V08`: Automation, Chat and Cms), and the indexes
-  an app with much data needs (`Samen.Schema.V11`). An app owns one delegate migration per version:
+  an app with much data needs (`Samen.Schema.V10`). An app owns one delegate migration per version:
 
       def up, do: Samen.Schema.up(__MODULE__, version: 1, otp_app: :my_app, repo: MyApp.Repo)
 
@@ -14,5 +14,5 @@ defmodule Samen.Schema do
   """
   use Samen.Schema.Component,
     id: "samen",
-    steps: [Samen.Schema.V01, Samen.Schema.V02, Samen.Schema.V03, Samen.Schema.V04, Samen.Schema.V05, Samen.Schema.V06, Samen.Schema.V07, Samen.Schema.V08, Samen.Schema.V09, Samen.Schema.V10, Samen.Schema.V11]
+    steps: [Samen.Schema.V01, Samen.Schema.V02, Samen.Schema.V03, Samen.Schema.V04, Samen.Schema.V05, Samen.Schema.V06, Samen.Schema.V07, Samen.Schema.V08, Samen.Schema.V09, Samen.Schema.V10]
 end

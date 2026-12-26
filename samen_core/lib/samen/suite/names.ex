@@ -236,7 +236,7 @@ defmodule Samen.Suite.Names do
 
   # the domain, and the resource in it: `Page`, or `Page.Version`, its history
   defp parted(parts) do
-    {parents, last} = Enum.split(parts, if(List.last(parts) == "Version" and length(parts) > 2, do: -2, else: -1))
+    {parents, last} = Enum.split(parts, if(List.last(parts) == "Version", do: -2, else: -1))
     {Module.concat(parents), Enum.join(last, ".")}
   end
 

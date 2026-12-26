@@ -62,7 +62,7 @@ defmodule Samen.Web.CRM.Reads do
   ]
 
   # The Mailbox `Connection` fields the CRM mailbox settings surface reads (🔒 address).
-  @connection_fields [:address, :provider, :status, :last_synced_at, :external_account_id]
+  @connection_fields [:address, :provider, :status, :last_error, :last_synced_at, :external_account_id]
 
   @doc """
   Read CRM companies for `scope` — non-PII; org-scoped by policy. BOUNDED to

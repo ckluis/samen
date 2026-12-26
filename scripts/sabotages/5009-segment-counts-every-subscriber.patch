@@ -1,0 +1,19 @@
+# SABOTAGE: The number beside a segment is that of all subscribers
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/marketing_segments_crud_test.exs
+# MUST_FAIL: a segment shows how many subscribers its rule means now: of this organization, in that state, not archived
+diff --git a/samen_web/lib/samen/web/marketing/reads.ex b/samen_web/lib/samen/web/marketing/reads.ex
+index dd81b371e..76b7e8266 100644
+--- a/samen_web/lib/samen/web/marketing/reads.ex
++++ b/samen_web/lib/samen/web/marketing/reads.ex
+@@ -185,7 +185,7 @@ defmodule Samen.Web.Marketing.Reads do
+   defp with_audience(segments, mount, scope) do
+     counts =
+       for status <- segments |> Enum.map(&Samen.Marketing.CampaignRun.audience_status/1) |> Enum.uniq(), into: %{} do
+-        {status, Mount.resource(mount, Subscriber) |> Ash.Query.filter(status == ^status) |> Ash.count!(scope: scope)}
++        {status, Mount.resource(mount, Subscriber) |> Ash.Query.filter(^status == ^status) |> Ash.count!(scope: scope)}
+       end
+ 
+     Enum.map(segments, &Map.put(&1, :__audience__, counts[Samen.Marketing.CampaignRun.audience_status(&1)]))

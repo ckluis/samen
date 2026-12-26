@@ -46,6 +46,8 @@ defmodule Samen.Suite.SiblingsTest do
       # a module of that name that is no resource is nobody's neighbour
       assert Names.sibling(Shop.Crm, @work, "Labels") == nil
       assert Names.sibling(Shop.Crm, ["Mailbox"], "Connection") == nil
+      # the scope's resource is asked for by its name in text, never by a module
+      assert_raise FunctionClauseError, fn -> apply(Names, :sibling, [Shop.Crm, @work, :Task]) end
     end
 
     test "the suite's resource once the app moved the scope, also when a suite asks" do

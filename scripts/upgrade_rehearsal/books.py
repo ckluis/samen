@@ -98,7 +98,7 @@ config :samen_core, Samen.Scopes.Support, adopted_from: %s.Operator, prefixes: %
     def D99(self):
         """The indexes of the suites the app lists since D81; it does not start without them."""
         call = "Samen.Schema.%s(__MODULE__, version: %d, otp_app: :" + self.a.name + ", repo: " + self.a.module + ".Repo)"
-        self.a.migration("20261230110000", "indexes_for_much_data", call % ("up", 11), call % ("down", 10))
+        self.a.migration("20261230110000", "indexes_for_much_data", call % ("up", 10), call % ("down", 9))
 
 
 class Day:

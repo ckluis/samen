@@ -2,13 +2,13 @@
 #
 # Flips the named test(s).
 # APP: samen_core
-# TEST_FILES: test/schema/suites_v11_test.exs
+# TEST_FILES: test/schema/suites_v10_test.exs
 # MUST_FAIL: an app that lists none of the suites it adds to does not need the step; one that lists any of them does
-diff --git a/samen_core/lib/samen/schema/v11.ex b/samen_core/lib/samen/schema/v11.ex
+diff --git a/samen_core/lib/samen/schema/v10.ex b/samen_core/lib/samen/schema/v10.ex
 index 807aefa0b..7de754e02 100644
---- a/samen_core/lib/samen/schema/v11.ex
-+++ b/samen_core/lib/samen/schema/v11.ex
-@@ -83,7 +83,7 @@ defmodule Samen.Schema.V11 do
+--- a/samen_core/lib/samen/schema/v10.ex
++++ b/samen_core/lib/samen/schema/v10.ex
+@@ -83,7 +83,7 @@ defmodule Samen.Schema.V10 do
    end
  
    @impl true

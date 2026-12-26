@@ -3,7 +3,7 @@
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/gen_app_test.exs
-# MUST_FAIL: the Billing suite is mounted by --modules billing only, and the kit's own navigation lists it, not the menu's
+# MUST_FAIL: a new app has the pages of the Billing suite once and starts with the suite off; --modules billing starts with it on
 diff --git a/samen_core/lib/samen/gen/app.ex b/samen_core/lib/samen/gen/app.ex
 index 36790b7ba..68fe460b0 100644
 --- a/samen_core/lib/samen/gen/app.ex

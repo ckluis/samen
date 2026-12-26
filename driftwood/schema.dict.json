@@ -1377,7 +1377,7 @@
         },
         {
           "column_name": "dcp_online_at",
-          "description": "Time the participant was last online, empty unless an app writes it. The page shows who is there from the live connection instead.",
+          "description": "Not used and always empty: who is there is known from the live connection, which the page shows, and is not stored.",
           "label": "Online at",
           "logical_name": "online_at",
           "pii": false,
@@ -7546,7 +7546,7 @@
         },
         {
           "column_name": "fmg_subscriber_count",
-          "description": "Number of subscribers as somebody last wrote it, 0 by default. Samen does not count them; the send reads the rule.",
+          "description": "Not used and not shown: a stored number is out of date with the next subscriber. The pages count the subscribers the rule means when they are read.",
           "label": "Subscriber count",
           "logical_name": "subscriber_count",
           "pii": false,
@@ -7598,7 +7598,7 @@
         },
         {
           "column_name": "fmn_idempotency_key",
-          "description": "Key the app may give the email; Samen leaves it empty and tells emails apart by the id of the row.",
+          "description": "Not used and always empty: the id of the row is what tells emails apart, also at the mail provider.",
           "label": "Idempotency key",
           "logical_name": "idempotency_key",
           "pii": false,
@@ -9221,7 +9221,7 @@
         },
         {
           "column_name": "fsk_sla_breach_at",
-          "description": "Time by which the ticket has to be resolved. A write that links a service level fills it when it is empty: the start of the ticket plus the resolve_minutes of the level. Empty means that no deadline is watched.",
+          "description": "Time by which the ticket has to be resolved. The link to a service level fills it: the start of the ticket plus the resolve_minutes of the level. It follows a change of the level, unless somebody set it or it was missed. Empty means that no deadline is watched.",
           "label": "Sla breach at",
           "logical_name": "sla_breach_at",
           "pii": false,
@@ -9318,7 +9318,7 @@
         },
         {
           "column_name": "fsl_first_response_minutes",
-          "description": "Target time until the first answer, 60 by default and at least 1. It is a stated target; Samen does not measure it.",
+          "description": "Target time until the first answer, 60 by default and at least 1. The page of a ticket shows it beside the time its first answer took: the first message of an agent that is not a note.",
           "label": "First response minutes",
           "logical_name": "first_response_minutes",
           "pii": false,
@@ -9381,7 +9381,7 @@
         },
         {
           "column_name": "fsl_resolve_minutes",
-          "description": "Target time until the ticket is resolved, 480 by default and at least 1. A ticket that is linked to the level without a deadline gets one from it.",
+          "description": "Target time until the ticket is resolved, 480 by default and at least 1. A ticket that is linked to the level without a deadline gets one from it, and a change moves the deadline of the open tickets that have theirs from it.",
           "label": "Resolve minutes",
           "logical_name": "resolve_minutes",
           "pii": false,

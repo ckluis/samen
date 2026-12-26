@@ -540,6 +540,10 @@ defmodule Samen.Scopes.Outreach.Blueprint do
           )
         end
 
+        meaning do
+          field(:custom, unused: true)
+        end
+
         postgres do
           table("#{unquote(abbrev)}_step_send")
           repo(unquote(repo))
@@ -576,8 +580,8 @@ defmodule Samen.Scopes.Outreach.Blueprint do
           attribute(:provider_message_id, :string, public?: true,
             description: "The mail provider's own id of the accepted email, empty when it gave none."
           )
-          attribute(:custom, :map, public?: true,
-            description: "Free space for the app; the framework neither fills nor reads it."
+          attribute(:custom, :map, public?: false,
+            description: "Not used and always empty: only the framework writes the row, and no action takes extra fields for it."
           )
 
           # An email of a workflow run instead of an enrollment: the run, the number of the move that led to its step, and the contact.

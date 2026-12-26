@@ -5,7 +5,7 @@ defmodule Samen.Schema.Diff do
   # `%{table:, kind:, name:, expected:, actual:}` where `kind` is one of `:table`, `:column`, `:index`, `:constraint`,
   # `:trigger`, `:persistence`, `:rls`, `:grants`, `:rule` (a rewrite rule on a kernel table, found by adoption),
   # `:invalid_index`, `:duplicates` and `:too_large` (why an index cannot be used or built, found by `Samen.Schema.SuiteMove`),
-  # `:missing_index` (one that `Samen.Schema.V11` builds), and a missing side is `:absent`. Tables are compared only when they are keys of `expected`:
+  # `:missing_index` (one that `Samen.Schema.V10` builds), and a missing side is `:absent`. Tables are compared only when they are keys of `expected`:
   # a table the snapshot does not know is not this module's business.
   #
   # `Samen.Schema.SuiteMerge` adds what keeps two table sets from becoming one: `:operator_org`, `:foreign_rows`, `:operator_rows`,

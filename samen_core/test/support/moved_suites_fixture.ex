@@ -17,10 +17,10 @@ defmodule SamenCore.Support.MovedSuites do
     ExUnit.Callbacks.on_exit({__MODULE__, :run}, fn -> Application.put_env(:samen_core, :host_domains, before) end)
   end
 
-  @doc "The schema version an app that lists `suites` needs, when `version` made their tables: a later step that adds to one of them (V11) is needed too."
+  @doc "The schema version an app that lists `suites` needs, when `version` made their tables: a later step that adds to one of them (V10) is needed too."
   def needed(version, suites) do
-    step = Enum.find_index(Samen.Schema.steps(), &(&1 == Samen.Schema.V11)) + 1
-    if Enum.any?(suites, &(&1 in Keyword.values(Samen.Schema.V11.adds_to()))), do: step, else: version
+    step = Enum.find_index(Samen.Schema.steps(), &(&1 == Samen.Schema.V10)) + 1
+    if Enum.any?(suites, &(&1 in Keyword.values(Samen.Schema.V10.adds_to()))), do: step, else: version
   end
 end
 

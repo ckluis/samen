@@ -81,13 +81,13 @@ defmodule Samen.Web.Settings.RevealApprovalsLive do
     {:noreply,
      socket
      |> assign(return_to: return_path(uri))
-     |> status_notice(params)
+     |> status_notice(Samen.Web.Outcome.code(socket, :reveal_approvals, org_id, params))
      |> load(org_id, user_id)}
   end
 
-  # The outcome of a plain POST rides back as a fixed code; the page words it, and an unknown code says nothing.
-  defp status_notice(socket, %{"status" => code}), do: assign(socket, decision_notice: RevealDecision.message(code))
-  defp status_notice(socket, _params), do: socket
+  # The outcome of a plain POST rides back as a fixed code; the page words it, and a code nobody has just signed says nothing.
+  defp status_notice(socket, nil), do: socket
+  defp status_notice(socket, code), do: assign(socket, decision_notice: RevealDecision.message(code))
 
   @doc false
   def load(socket, org_id, user_id) do

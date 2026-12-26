@@ -78,13 +78,13 @@
       "module": "Driftwood.Freight.Driver",
       "routes": [
         {
-          "action": "read",
+          "action": "api_read",
           "method": "GET",
           "path": "/drivers",
           "required_args": []
         },
         {
-          "action": "read",
+          "action": "api_read",
           "method": "GET",
           "path": "/drivers/:id",
           "required_args": []

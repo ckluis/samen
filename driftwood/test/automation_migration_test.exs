@@ -53,7 +53,7 @@ defmodule Driftwood.AutomationMigrationTest do
     here = Introspect.snapshot(Driftwood.Repo, @tables, app_role: role)
 
     assert Enum.sort(Map.keys(here)) == Enum.sort(@tables)
-    # Two differences: this host keeps the index the list of runs used before it was ordered by time, and has the one of schema step V11.
+    # Two differences: this host keeps the index the list of runs used before it was ordered by time, and has the one of schema step V10.
     ScratchRepo.query!("CREATE INDEX dru_run_running_idx ON dru_run (dru_started_at) WHERE dru_state = 'running'")
     ScratchRepo.query!("CREATE INDEX dru_run_org_id_idx ON dru_run (dru_org_id, dru_id)")
     for table <- @tables, do: assert(Introspect.snapshot(ScratchRepo, [table], app_role: role)[table] == here[table], "#{table} differs")

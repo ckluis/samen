@@ -1682,6 +1682,7 @@ dsl Samen.Catalog meaning field label:
 dsl Samen.Catalog meaning field name:
 dsl Samen.Catalog meaning field synonyms:
 dsl Samen.Catalog meaning field units:
+dsl Samen.Catalog meaning field unused:
 dsl Samen.Catalog meaning label:
 dsl Samen.Catalog meaning synonyms:
 dsl Samen.Context.Dsl context
@@ -2868,6 +2869,7 @@ function Samen.Catalog.Meaning.relationship_descriptions/1
 function Samen.Catalog.Meaning.string_leaves/1
 function Samen.Catalog.Meaning.table/1
 function Samen.Catalog.Meaning.table/2
+function Samen.Catalog.Meaning.unused/1
 function Samen.Catalog.Synonyms.app_names/1
 function Samen.Catalog.Synonyms.host_names/0
 function Samen.Catalog.Synonyms.host_names/1

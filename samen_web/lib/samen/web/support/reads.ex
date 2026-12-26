@@ -159,6 +159,43 @@ defmodule Samen.Web.Support.Reads do
   end
 
   @doc """
+  When the first answer of `ticket` came, and the target of its service level: `{:ok, %{minutes: 35, target: 60}}`. The answer is the first
+  message of an agent, in any conversation of the ticket, that is not a note; `minutes` is `nil` when there is none yet, and `target` when no
+  level in use says one.
+  """
+  @spec first_answer_result(map(), term(), map()) :: {:ok, %{minutes: non_neg_integer() | nil, target: pos_integer() | nil}} | {:error, atom()}
+  def first_answer_result(mount, scope, ticket) do
+    Guard.run(:support_first_answer, scope, fn ->
+      answer =
+        Mount.resource(mount, Message)
+        |> Ash.Query.filter(conversation.ticket_id == ^ticket.id and sender_type == :agent and message_type != :note)
+        |> Ash.Query.select([:id, :inserted_at])
+        |> Ash.Query.sort(inserted_at: :asc)
+        |> Ash.Query.limit(1)
+        |> Ash.read!(scope: scope)
+
+      %{minutes: minutes_to(answer, Mount.resource(mount, Ticket), ticket.id, scope), target: target(mount, scope, ticket.sla_id)}
+    end)
+  end
+
+  defp minutes_to([], _resource, _id, _scope), do: nil
+
+  defp minutes_to([%{inserted_at: at}], resource, id, scope) do
+    [%{inserted_at: start}] = resource |> Ash.Query.filter(id == ^id) |> Ash.Query.select([:id, :inserted_at]) |> Ash.Query.limit(1) |> Ash.read!(scope: scope)
+    max(DateTime.diff(at, start, :minute), 0)
+  end
+
+  defp target(_mount, _scope, nil), do: nil
+
+  defp target(mount, scope, sla_id) do
+    case Mount.resource(mount, Sla) |> Ash.Query.filter(id == ^sla_id) |> Ash.Query.limit(1) |> Ash.read!(scope: scope) do
+      [%{enabled: true, first_response_minutes: minutes}] -> minutes
+      [_not_in_use] -> nil
+      [] -> nil
+    end
+  end
+
+  @doc """
   Read tag NAMES for one ticket (F4/T46 — the generic-Tag-backed read
   equivalent of the former `Ticket.tags` array column). Derives the ticket's
   object-ref key via `ObjectRef.Catalog.key_for/1` (host-agnostic — matches

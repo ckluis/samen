@@ -360,13 +360,13 @@ config :samen_core, Samen.Scopes.Identity,
         """Documents, which the app never had. One migration does D90 to D93, as the guide allows."""
         suites.listed(self.a, "Samen.Scopes.Chat", "Samen.Scopes.Docs")
         call = "Samen.Schema.%s(__MODULE__, version: %d, otp_app: :ledgerly, repo: Ledgerly.Repo)"
-        # the app is at version 11 since D99
-        self.a.migration("20261231120000", "more_suites", call % ("up", 11), call % ("down", 11))
+        # the app is at version 10 since D99
+        self.a.migration("20261231120000", "more_suites", call % ("up", 10), call % ("down", 10))
         said = self.mix("samen.schema.status")
         check("the dry run names each suite that moves, and what its tables are called", all("names of Samen.Scopes.%s: adopted from Ledgerly.%s" % (s, s) in said for s in ("Tags", "Crm", "Cms", "Chat")) and "RESULT: the migration would succeed" in said, said)
         for command in ("ecto.migrate", "ecto.rollback", "ecto.migrate"):
             self.mix(command)
-        check("the schema is at version 11", "installed at version 11" in self.mix("samen.schema.status"))
+        check("the schema is at version 10", "installed at version 10" in self.mix("samen.schema.status"))
         self.mix("samen.catalog.dump", "--output", "schema.dict.json")
 
     def D95(self):

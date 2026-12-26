@@ -74,4 +74,30 @@ defmodule PawChart.ClinicCatalogBehaviourTest do
     owner = actor(Ash.UUID.generate(), :owner)
     assert match?({:error, _}, Ash.read(PatientVolumeBySpecies, actor: owner)) or Ash.read!(PatientVolumeBySpecies, actor: owner) == []
   end
+
+  test "the counts of animals: words of the fixed list only, one row for each, counted by the scheduled job" do
+    [one, two] = [Ash.UUID.generate(), Ash.UUID.generate()]
+    for {org, species} <- [{one, "Dog "}, {two, "canine"}, {two, "canine"}, {one, "Rex of Mrs. Ownerton"}, {two, nil}], do: {:ok, _} = create(Pet, org, %{name: "Animal", species: species})
+
+    PawChart.Repo.query!("INSERT INTO pag_patient_volume_by_species (pag_species, pag_inserted_at, pag_updated_at) VALUES ('stale', now(), now())")
+    assert :ok = PawChart.Jobs.AggregateWorker.perform(%Oban.Job{})
+
+    counted = "SELECT pag_species, pag_clinic_count, pag_pet_count FROM pag_patient_volume_by_species ORDER BY 1"
+    assert PawChart.Repo.query!(counted).rows == [["canine", 2, 3], ["other", 1, 1], ["unknown", 1, 1]]
+
+    # the operator's read: a count behind which there is one clinic is withheld
+    {:ok, rows} = Samen.Aggregate.read_all(PatientVolumeBySpecies)
+    shown = Map.new(rows, &{&1.species, &1.pet_count})
+    assert shown["canine"] == 3
+    assert Samen.Aggregate.Suppressed.suppressed?(shown["other"])
+  end
+
+  test "the cross-tenant counts are scheduled with the framework's own jobs" do
+    opts = [repo: PawChart.Repo, plugins: [Oban.Plugins.Pruner]] |> PawChart.Jobs.AggregateWorker.schedule() |> Samen.Jobs.install_defaults()
+    assert [{_, cron}] = Enum.filter(opts[:plugins], &match?({Oban.Plugins.Cron, _}, &1))
+    assert PawChart.Jobs.AggregateWorker in Enum.map(cron[:crontab], &elem(&1, 1))
+    assert Samen.Jobs.default_crontab() -- cron[:crontab] == []
+    assert Oban.Plugins.Pruner in opts[:plugins]
+    assert PawChart.Jobs.AggregateWorker.schedule(plugins: false) == [plugins: false]
+  end
 end

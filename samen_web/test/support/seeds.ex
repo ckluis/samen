@@ -574,8 +574,7 @@ defmodule Samen.WebTest.Seeds do
           org_id: org_id,
           name: @segment_name,
           description: "All active subscribers",
-          filter_criteria: %{"status" => "active"},
-          subscriber_count: 1
+          filter_criteria: %{"status" => "active"}
         },
         actor: admin,
         authorize?: false

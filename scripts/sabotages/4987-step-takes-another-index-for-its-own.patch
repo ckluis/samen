@@ -2,13 +2,13 @@
 #
 # Flips the named test(s).
 # APP: samen_core
-# TEST_FILES: test/schema/suites_v11_test.exs
+# TEST_FILES: test/schema/suites_v10_test.exs
 # MUST_FAIL: another index under the name
-diff --git a/samen_core/lib/samen/schema/v11.ex b/samen_core/lib/samen/schema/v11.ex
+diff --git a/samen_core/lib/samen/schema/v10.ex b/samen_core/lib/samen/schema/v10.ex
 index 807aefa0b..b4423824d 100644
---- a/samen_core/lib/samen/schema/v11.ex
-+++ b/samen_core/lib/samen/schema/v11.ex
-@@ -98,7 +98,7 @@ defmodule Samen.Schema.V11 do
+--- a/samen_core/lib/samen/schema/v10.ex
++++ b/samen_core/lib/samen/schema/v10.ex
+@@ -98,7 +98,7 @@ defmodule Samen.Schema.V10 do
      suite = Keyword.fetch!(@suites, group)
      found = found(ctx.repo, group, suite)
      {present, missing} = Enum.split_with(wanted(group, suite), &Map.has_key?(found, &1.name))

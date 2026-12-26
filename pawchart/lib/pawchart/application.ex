@@ -38,7 +38,7 @@ defmodule PawChart.Application do
             # AshOban trigger enqueues to has a producer, and the audit-partition
             # roll-forward runs, with no host-maintained list. No-op under test
             # (plugins: false, testing: :manual).
-            {Oban, Samen.Jobs.install_defaults(Application.fetch_env!(:samen_core, Oban))}
+            {Oban, :samen_core |> Application.fetch_env!(Oban) |> PawChart.Jobs.AggregateWorker.schedule() |> Samen.Jobs.install_defaults()}
           ]
       else
         []

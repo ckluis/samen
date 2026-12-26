@@ -31,7 +31,7 @@ defmodule PawChart.IdentitySuiteTest do
   end
 
   test "it starts with the abbrevs its tables have, and refuses to when the database recorded another one" do
-    assert {:ok, %{have: 11, need: 11}} = Status.check(Repo)
+    assert {:ok, %{have: 10, need: 10}} = Status.check(Repo)
 
     Repo.query!("UPDATE samen_schema_version SET sch_names = jsonb_set(sch_names, '{Samen.Scopes.Identity,prefixes,session}', '\"zzz\"') WHERE sch_component = 'samen'")
     assert {:error, reason} = Status.check(Repo)

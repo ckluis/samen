@@ -47,6 +47,11 @@ defmodule Samen.Catalog do
         doc:
           "Free-text unit, at most 40 characters. Refused on a type that fixes its own units " <>
             "(`samen_catalog_units/1`: Money, Percent, Duration)."
+      ],
+      unused: [
+        type: :boolean,
+        default: false,
+        doc: "The column stays but nothing fills it, and the description says why. The catalogue a model reads leaves it out. Only for a field that is not public."
       ]
     ]
   }

@@ -4457,11 +4457,11 @@ message names the version. An app that has its own modules for all six has no mi
        defmodule MyApp.Repo.Migrations.IndexesForMuchData do
          use Ecto.Migration
 
-         def up, do: Samen.Schema.up(__MODULE__, version: 11, otp_app: :my_app, repo: MyApp.Repo)
-         def down, do: Samen.Schema.down(__MODULE__, version: 10, otp_app: :my_app, repo: MyApp.Repo)
+         def up, do: Samen.Schema.up(__MODULE__, version: 10, otp_app: :my_app, repo: MyApp.Repo)
+         def down, do: Samen.Schema.down(__MODULE__, version: 9, otp_app: :my_app, repo: MyApp.Repo)
        end
 
-   A suite you list after this one (steps D90 to D93, with `version: 11` in both lines of its migration) gets its indexes with it.
+   A suite you list after this one (steps D90 to D93, with `version: 10` in both lines of its migration) gets its indexes with it.
 2. `mix ecto.migrate`, then your tests and your gate. A test that names all indexes of a table names the new ones too.
 3. **On the deployment, the person** runs, from the new release and against the production database, `mix samen.schema.status`. It changes nothing, and it prints a
    `CREATE INDEX CONCURRENTLY` for every index that is missing.
@@ -4507,7 +4507,7 @@ An index of your own on the same columns as one of these is not needed any more:
 
 Find it: `rg -n 'platform_billing|account_detail|prices_by_plan|metrics_from_rows|agents_by_id|step_sends_by_enrollment|names_by_subject_key|org_directory' lib test`
 
-**Check.** `mix samen.schema.status` prints `installed at version 11`.
+**Check.** `mix samen.schema.status` prints `installed at version 10`.
 
 Why: a page then reads the rows it shows and not the table. If skipped: the app does not start.
 (CHANGELOG: "Added: indexes for an app with much data", "Changed: the operator's pages read a page and count in the database")

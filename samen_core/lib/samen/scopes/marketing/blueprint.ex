@@ -294,6 +294,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
 
         meaning do
           synonyms(["audience"])
+          field(:subscriber_count, unused: true)
         end
 
         postgres do
@@ -311,8 +312,8 @@ defmodule Samen.Scopes.Marketing.Blueprint do
           attribute(:filter_criteria, :map, public?: true, default: %{},
             description: "The rule, as a map. Only the key status is read, such as active, which is what a missing or unknown one means; the audience is every subscriber in that state."
           )
-          attribute(:subscriber_count, :integer, public?: true, default: 0,
-            description: "Number of subscribers as somebody last wrote it, 0 by default. Samen does not count them; the send reads the rule."
+          attribute(:subscriber_count, :integer, public?: false, default: 0,
+            description: "Not used and not shown: a stored number is out of date with the next subscriber. The pages count the subscribers the rule means when they are read."
           )
           attribute(:custom, :map, public?: true)
         end
@@ -615,6 +616,7 @@ defmodule Samen.Scopes.Marketing.Blueprint do
 
         meaning do
           synonyms(["campaign message"])
+          field(:idempotency_key, unused: true)
         end
 
         postgres do
@@ -637,8 +639,8 @@ defmodule Samen.Scopes.Marketing.Blueprint do
           attribute(:sent_at, :utc_datetime, public?: true,
             description: "When the mail provider accepted the email; empty until then."
           )
-          attribute(:idempotency_key, :string, public?: true,
-            description: "Key the app may give the email; Samen leaves it empty and tells emails apart by the id of the row."
+          attribute(:idempotency_key, :string, public?: false,
+            description: "Not used and always empty: the id of the row is what tells emails apart, also at the mail provider."
           )
           attribute(:custom, :map, public?: true)
 
