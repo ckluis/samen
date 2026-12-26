@@ -6,6 +6,12 @@ All notable changes to Samen are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed: Ash 3.43.0
+
+Every lock file moves `ash` to 3.43.0, `ash_postgres` to 2.16.1, `ash_sql` to 0.9.3, `ash_json_api` to 1.9.0 and `spark` to 2.7.12, and Samen asks for `ash ~> 3.43` and `ash_postgres ~> 2.16 and >= 2.16.1`. Ash encrypts the page
+cursors of the API with the secret in `:keyset_signing_secret`; a cursor made before the update is still accepted. An app updates its own requirements to the same ranges and runs `mix deps.update ash ash_postgres ash_sql ash_json_api spark`.
+A test of an app that compares two reads of a record with `==` compares the fields instead: a read puts the cursor in the record's metadata, and an encrypted one differs each time.
+
 ## [0.9.0] — 2026-12-26
 
 The first release an app can take by its git tag. It still has what 1.0 takes out, the older engines, and the commands that convert what an app has stored. An app of `v0.1.0` therefore takes 0.9.0 first and runs on it before it takes 1.0.0. Nothing is promised yet; [docs/compatibility.md](docs/compatibility.md) says what 1.x will promise.
