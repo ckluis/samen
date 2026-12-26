@@ -1,0 +1,19 @@
+# SABOTAGE: The privacy page words a code from any address
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/outcome_test.exs
+# MUST_FAIL: each page that words an outcome does it for a signed code only
+diff --git a/samen_web/lib/samen/web/settings/privacy_page.ex b/samen_web/lib/samen/web/settings/privacy_page.ex
+index d0fd9fbd2..cdb4f07ec 100644
+--- a/samen_web/lib/samen/web/settings/privacy_page.ex
++++ b/samen_web/lib/samen/web/settings/privacy_page.ex
+@@ -29,7 +29,7 @@ defmodule Samen.Web.Settings.PrivacyPage do
+     org_id = CurrentOrg.reresolve(socket, params)
+ 
+     socket
+-    |> assign(notice: Privacy.message(Samen.Web.Outcome.code(socket, :privacy, org_id, params)), org_id: org_id, user_id: Reads.reresolve_user(socket, params, org_id))
++    |> assign(notice: Privacy.message(params["status"]), org_id: org_id, user_id: Reads.reresolve_user(socket, params, org_id))
+     |> load(load)
+   end
+ 

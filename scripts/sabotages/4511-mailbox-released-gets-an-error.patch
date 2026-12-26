@@ -1,0 +1,19 @@
+# SABOTAGE: A released mailbox gets the status error
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/mailbox_catalog_behaviour_test.exs
+# MUST_FAIL: a sync that cannot reach the mailbox says so on the connection, and one that can clears it
+diff --git a/samen_core/lib/samen/mailbox/sync.ex b/samen_core/lib/samen/mailbox/sync.ex
+index 3ae8f10d6..0d745d9bb 100644
+--- a/samen_core/lib/samen/mailbox/sync.ex
++++ b/samen_core/lib/samen/mailbox/sync.ex
+@@ -310,7 +310,7 @@ defmodule Samen.Mailbox.Sync do
+   # the provider's error also when it could not be written.
+   defp note(connection, reason, config) do
+     case Ash.get!(config.connection_resource, connection.id, authorize?: false) do
+-      %{status: :disconnected} -> :ok
++      %{status: :never} -> :ok
+       row -> row |> Ash.Changeset.for_update(:update, %{status: :error, last_error: reason}) |> Ash.update!(authorize?: false)
+     end
+   rescue

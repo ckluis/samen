@@ -1354,7 +1354,7 @@ case_SABNEWREFUSE() {
   has "$T/sabnew2" '^PASS: N15: a sabotage that deletes a whole module is refused' "SABNEW: a sabotage that deletes a whole module is refused"
   hasnt "$T/sabnew2" '^FAIL: ' "SABNEWREFUSE: no assertion failed"
   "$ROOT/scripts/sabotage" > "$T/sabnone" 2>&1; eq "$?" 2 "SABNEWREFUSE: scripts/sabotage without a subcommand is refused"
-  has "$T/sabnone" '[Uu]sage' "SABNEWREFUSE: ... and prints its usage"
+  has "$T/sabnone" 'scripts/sabotage new <slug>' "SABNEWREFUSE: ... and prints its usage"
 }
 
 # SABNEWKEPT: N8-N13 (no flip, no edit, wrong test, numbering, unstaged WIP kept, a double sweep that cannot run).
