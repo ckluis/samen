@@ -1,0 +1,24 @@
+# SABOTAGE: the emails of an enrollment are looked for among the first 200 of all
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_past_the_list_test.exs
+# MUST_FAIL: an enrollment shows its emails and its sequence, however many there are
+diff --git a/samen_web/lib/samen/web/crm/sequences_reads.ex b/samen_web/lib/samen/web/crm/sequences_reads.ex
+index fd2fb4a6f..efb2e6a43 100644
+--- a/samen_web/lib/samen/web/crm/sequences_reads.ex
++++ b/samen_web/lib/samen/web/crm/sequences_reads.ex
+@@ -196,9 +196,11 @@ defmodule Samen.Web.CRM.SequencesReads do
+ 
+         resource ->
+           resource
+-          |> Ash.Query.filter(enrollment_id in ^enrollment_ids)
+           |> Ash.Query.ensure_selected([:step_index, :status, :reason, :sent_at, :enrollment_id, :queued_at])
+-          |> Reads.all!(scope: scope)
++          |> Ash.Query.sort(inserted_at: :desc)
++          |> Ash.Query.limit(200)
++          |> Ash.read!(scope: scope)
++          |> Enum.filter(&(&1.enrollment_id in enrollment_ids))
+           |> Enum.sort_by(& &1.step_index)
+           |> Enum.group_by(& &1.enrollment_id)
+       end

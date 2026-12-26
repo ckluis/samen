@@ -105,10 +105,9 @@ defmodule Samen.Web.Operator.Reads do
   """
   def accounts_result(mount, scope, operator_org_id) do
     Guard.run(:operator_accounts, scope, fn ->
-      joins = account_joins(mount, scope, operator_org_id)
-
-      account_orgs(mount, operator_org_id, include_unfiled: true)
-      |> Enum.map(&account_row(&1, joins))
+      orgs = account_orgs(mount, operator_org_id, include_unfiled: true)
+      joins = account_joins(mount, scope, operator_org_id, orgs)
+      Enum.map(orgs, &account_row(&1, joins))
     end)
   end
 
@@ -139,8 +138,6 @@ defmodule Samen.Web.Operator.Reads do
 
       operator_org_id ->
         Guard.page(:operator_accounts_page, scope, state, fn ->
-          joins = account_joins(mount, scope, operator_org_id)
-
           page =
             Mount.resource(mount, Org)
             |> Ash.Query.ensure_selected([:name, :slug, :plan, :org_id])
@@ -153,24 +150,25 @@ defmodule Samen.Web.Operator.Reads do
               filter_fields: [:name]
             )
 
+          joins = account_joins(mount, scope, operator_org_id, page.items)
           %{page | items: Enum.map(page.items, &account_row(&1, joins))}
         end)
     end
   end
 
-  # The per-account join maps (admins / subscription / customer / open desk tickets) —
-  # each underlying read is OrgScope'd + bounded (`@lookup_limit`). `now` is the ONE
+  # The join maps for the accounts `orgs` (admins / subscription / customer / open desk tickets) —
+  # each underlying read is OrgScope'd. `now` is the ONE
   # clock reading for the whole assembly (B9 carry B4-P2-1): every past-due
   # determination downstream of these joins derives from it, so the evidence flag and
   # the score can never straddle a due-date crossing between two `utc_now` calls.
-  defp account_joins(mount, scope, operator_org_id, now \\ DateTime.utc_now()) do
+  defp account_joins(mount, scope, operator_org_id, orgs, now \\ DateTime.utc_now()) do
     %{
       admins_by_account: admins_by_account(mount, scope),
       subs_by_customer: subscriptions_by_customer(mount, scope),
       customers_by_account: customers_by_account(mount, scope, operator_org_id),
       tickets_by_account: ticket_counts_by_account(mount, scope),
       past_due_by_account: past_due_by_account(mount, scope, now),
-      activity_by_account: activity_by_account(now)
+      activity_by_account: activity_by_account(Enum.map(orgs, &AccountRef.of/1), now)
     }
   end
 
@@ -267,13 +265,14 @@ defmodule Samen.Web.Operator.Reads do
   @doc "`desk/2` that can say it failed: `{:ok, rows}` or `{:error, :unavailable}`."
   def desk_result(mount, scope) do
     Guard.run(:operator_desk, scope, fn ->
-      joins = desk_joins(mount, scope)
+      tickets =
+        Mount.resource(mount, Ticket)
+        |> Ash.Query.ensure_selected([:subject, :status, :priority, :sla_breach_at, :breached, :custom])
+        |> read_all!(scope: scope)
+        |> oldest_first()
 
-      Mount.resource(mount, Ticket)
-      |> Ash.Query.ensure_selected([:subject, :status, :priority, :sla_breach_at, :breached, :custom])
-      |> read_all!(scope: scope)
-      |> oldest_first()
-      |> Enum.map(&desk_row(&1, joins))
+      joins = desk_joins(mount, scope, tickets)
+      Enum.map(tickets, &desk_row(&1, joins))
     end)
   end
 
@@ -288,34 +287,31 @@ defmodule Samen.Web.Operator.Reads do
   """
   def desk_page(mount, scope, state) do
     Guard.page(:operator_desk_page, scope, state, fn ->
-      joins = desk_joins(mount, scope)
-
       page =
         Mount.resource(mount, Ticket)
         |> Ash.Query.ensure_selected([:subject, :status, :priority, :sla_breach_at, :breached, :custom])
         |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:subject])
 
+      joins = desk_joins(mount, scope, page.items)
       %{page | items: Enum.map(page.items, &desk_row(&1, joins))}
     end)
   end
 
-  defp desk_joins(mount, scope) do
+  defp desk_joins(mount, scope, tickets) do
     %{
       users_by_id: users_by_id(mount, scope),
       agents_by_id: agents_by_id(mount, scope),
       agent_by_ticket: agent_by_ticket(mount, scope),
-      tags_by_ticket: tags_by_ticket(mount, scope)
+      tags_by_ticket: tags_by_ticket(mount, scope, tickets)
     }
   end
 
   # F4/T46: the generic-Tag-backed read equivalent of the former `Ticket.tags`
-  # array column — batched (one query for every desk ticket, not N+1),
-  # mirroring `agent_by_ticket/2`'s "read everything up to the lookup limit,
-  # bucket by key" shape. Derives the ticket's object-ref key host-agnostically
+  # array column — batched (one query for the tickets at hand, not N+1). Derives the ticket's object-ref key host-agnostically
   # (matches whatever `MigrateTicketTagsToTagScope` anchored on this host).
-  defp tags_by_ticket(mount, scope) do
+  defp tags_by_ticket(mount, scope, tickets) do
     subject_key = Samen.Web.ObjectRef.Catalog.key_for(Mount.resource(mount, Ticket))
-    Samen.Web.Tags.names_by_subject_key(mount, scope, subject_key, @lookup_limit)
+    Samen.Web.Tags.names_by_subject(mount, scope, subject_key, Enum.map(tickets, & &1.id))
   end
 
   defp desk_row(ticket, joins) do
@@ -465,7 +461,7 @@ defmodule Samen.Web.Operator.Reads do
 
       ticket ->
         ticket
-        |> desk_row(desk_joins(mount, scope))
+        |> desk_row(desk_joins(mount, scope, [ticket]))
         |> Map.put(:__conversations__, conversation_threads(mount, scope, ticket_id))
     end
   end
@@ -663,7 +659,7 @@ defmodule Samen.Web.Operator.Reads do
         # clock-injection opt — same pattern as `Samen.Retention`/`Samen.BreakGlass.Budget`)
         # so the not-yet-due boundary is deterministic instead of a wall-clock margin.
         now = Keyword.get(opts, :now, DateTime.utc_now())
-        row = account_row(org, account_joins(mount, scope, operator_org_id, now))
+        row = account_row(org, account_joins(mount, scope, operator_org_id, [org], now))
         customer_id = row.__customer__ && row.__customer__.id
 
         %{
@@ -952,9 +948,8 @@ defmodule Samen.Web.Operator.Reads do
   # `pae` across scopes. Unconfigured (samen_web's own default) → the read is inert
   # (`%{}`), exactly the pre-G17b nil behaviour.
   #
-  # BOUNDED BY CONSTRUCTION: one row per org (`DISTINCT ON (org_id)` via Ash
-  # `distinct/2` + `distinct_sort/2`, latest `occurred_at` first), hard-capped at
-  # `@lookup_limit`. Reads ONLY `[:org_id, :occurred_at]` — a token-blind timestamp, NO
+  # BOUNDED BY CONSTRUCTION: asked for the accounts at hand, one row per org (`DISTINCT ON
+  # (org_id)` via Ash `distinct/2` + `distinct_sort/2`, latest `occurred_at` first). Reads ONLY `[:org_id, :occurred_at]` — a token-blind timestamp, NO
   # PII (`pae` carries no subject identity column by construction; `pae_actor_ref` is
   # never touched). `authorize?: false` reads the operator's OWN book cross-account (the
   # same trusted non-PII grouping posture as `account_orgs/3` and the cross-tenant
@@ -962,15 +957,16 @@ defmodule Samen.Web.Operator.Reads do
   # clock-free (one `now` per assembly — B9 carry B4-P2-1). A read FAILURE is not "no
   # events yet": it raises into the caller's `Guard.run`, so the account list says it could not load
   # rather than scoring every account's activity factor as `:unknown`.
-  defp activity_by_account(now) do
+  defp activity_by_account(refs, now) do
     case Samen.Suites.on?(:analytics) && Samen.Analytics.product_event_resource() do
       none when none in [nil, false] -> %{}
-      resource -> latest_activity_days(resource, now)
+      resource -> refs |> Enum.map(&AccountRef.uuid/1) |> Enum.reject(&is_nil/1) |> Enum.chunk_every(@walk_page) |> Enum.reduce(%{}, &latest_activity_days(resource, &1, now, &2))
     end
   end
 
-  defp latest_activity_days(resource, now) do
+  defp latest_activity_days(resource, refs, now, known) do
     resource
+    |> Ash.Query.filter(org_id in ^refs)
     # `select/2`, not `ensure_selected/2` (verifier R-wording): ensure_selected ADDS to the
     # default select, so the "only these columns" claim held by resource shape, not by the
     # query; the RESTRICTING select/2 (the digest.ex `unread_recipients` form) makes it
@@ -978,12 +974,12 @@ defmodule Samen.Web.Operator.Reads do
     |> Ash.Query.select([:org_id, :occurred_at])
     |> Ash.Query.distinct([:org_id])
     |> Ash.Query.distinct_sort(occurred_at: :desc)
-    |> Ash.Query.limit(@lookup_limit)
+    |> Ash.Query.limit(length(refs))
     # authz-scope: operator-plane cross-tenant activity rollup — org-less BY DESIGN (one row
-    # per org via distinct, hard-capped, RESTRICTED by select/2 to token-blind
+    # per org via distinct, for the accounts named, RESTRICTED by select/2 to token-blind
     # [:org_id, :occurred_at] only, NO PII); the S15 escapee, now justified at the read site
     |> Ash.read!(authorize?: false)
-    |> Enum.reduce(%{}, fn ev, acc ->
+    |> Enum.reduce(known, fn ev, acc ->
       case ev.occurred_at do
         %DateTime{} = at -> Map.put(acc, ev.org_id, activity_days(at, now))
         _ -> acc

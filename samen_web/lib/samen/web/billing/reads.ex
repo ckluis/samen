@@ -15,9 +15,10 @@ defmodule Samen.Web.Billing.Reads do
 
   Every list page reads through a `*_page/3` built on `Samen.Web.Reads.page!/3`
   (BOUNDED BY CONSTRUCTION — `limit(page_size + 1)`, hostile page sizes clamped);
-  every remaining lookup/join read carries an explicit `limit(#{200})`. Metrics are
-  DB aggregates (`Ash.count`/`Ash.sum`) — no row set is transferred, bounded by
-  construction.
+  every remaining list carries an explicit `limit(#{200})`. What a row points at (the
+  customer of an invoice, the plan and the prices of a subscription) is read by the ids on
+  the page. Metrics are DB aggregates (`Ash.count`/`Ash.sum`, `Samen.Web.Reads.Grouped`):
+  no row set is transferred, bounded by construction.
 
   ## A3 write side (sanctioned domain actions only)
 
@@ -41,7 +42,8 @@ defmodule Samen.Web.Billing.Reads do
 
   alias Samen.Billing.ManualEntry
   alias Samen.Web.Mount
-  alias Samen.Web.Reads.Guard
+  alias Samen.Web.Reads
+  alias Samen.Web.Reads.{Grouped, Guard}
 
   # Bounded lookup reads (form selects, join maps). Single-org fan-outs, not hot lists.
   @detail_limit 200
@@ -59,22 +61,45 @@ defmodule Samen.Web.Billing.Reads do
 
   @doc """
   Read billing customers for `scope` with billing_name/billing_email plane-resolved.
-  BOUNDED to #{@detail_limit} rows (A3 read-bounding) — this is the lookup read (the
-  invoice form's customer select / the subscription list's customer-name join).
+  BOUNDED to the #{@detail_limit} oldest rows (A3 read-bounding). A screen that names the
+  customer of a row asks `customers_by_id/3` with the ids it shows.
   """
   def customers(mount, scope), do: customers_result(mount, scope) |> Guard.value([])
 
   @doc "Tagged sibling of `customers/2` (WP6): `{:ok, rows}` or `{:error, :unavailable | :forbidden}`; an outage is not an empty list."
-  def customers_result(mount, scope), do: Guard.run(:billing_customers, scope, fn -> fetch_customers(mount, scope) end)
+  def customers_result(mount, scope), do: Guard.run(:billing_customers, scope, fn -> fetch_customers(mount, scope, :asc) end)
 
-  defp fetch_customers(mount, scope) do
-    Mount.resource(mount, Customer)
-    |> Ash.Query.ensure_selected([:billing_name, :billing_email, :status, :currency, :custom])
-    |> Ash.Query.sort(inserted_at: :asc)
+  @doc """
+  The customers a form offers: the #{@detail_limit} newest, and whether there are more
+  (`{:ok, {customers, more?}}`), so that the form can say that its list is not all of them.
+  """
+  def customer_choices_result(mount, scope) do
+    Guard.run(:billing_customers, scope, fn ->
+      {mount |> fetch_customers(scope, :desc), count_resource(Mount.resource(mount, Customer), scope) > @detail_limit}
+    end)
+  end
+
+  defp fetch_customers(mount, scope, order) do
+    mount
+    |> customer_query()
+    |> Ash.Query.sort(inserted_at: order, id: order)
     |> Ash.Query.limit(@detail_limit)
     |> Ash.read!(scope: scope)
     |> resolve_pii(mount, Customer, scope)
   end
+
+  @doc "The customers with these ids, by id, PII-resolved on the plane of the reader. Raises; for use inside a guarded read."
+  def customers_by_id(mount, scope, ids) do
+    mount
+    |> customer_query()
+    |> Reads.by_ids!(ids, scope: scope)
+    |> Map.values()
+    |> resolve_pii(mount, Customer, scope)
+    |> Map.new(&{&1.id, &1})
+  end
+
+  defp customer_query(mount),
+    do: Mount.resource(mount, Customer) |> Ash.Query.ensure_selected([:billing_name, :billing_email, :status, :currency, :custom])
 
   @doc """
   Read active subscriptions for `scope`, joined to their (PII-resolved) customer + plan.
@@ -88,13 +113,35 @@ defmodule Samen.Web.Billing.Reads do
 
   defp fetch_subscriptions(mount, scope) do
     subs =
-      Mount.resource(mount, Subscription)
-      |> Ash.Query.ensure_selected([:status, :customer_id, :plan_id, :current_period_start, :current_period_end])
+      mount
+      |> subscription_query()
       |> Ash.Query.sort(inserted_at: :asc)
       |> Ash.Query.limit(@detail_limit)
       |> Ash.read!(scope: scope)
 
     join_subscriptions(subs, mount, scope)
+  end
+
+  @doc """
+  The subscriptions a form offers: the #{@detail_limit} newest with their customer and plan, and whether there are more
+  (`{:ok, {subscriptions, more?}}`).
+  """
+  def subscription_choices_result(mount, scope) do
+    Guard.run(:billing_subscriptions, scope, fn ->
+      newest =
+        mount
+        |> subscription_query()
+        |> Ash.Query.sort(inserted_at: :desc, id: :desc)
+        |> Ash.Query.limit(@detail_limit)
+        |> Ash.read!(scope: scope)
+
+      {join_subscriptions(newest, mount, scope), count_resource(Mount.resource(mount, Subscription), scope) > @detail_limit}
+    end)
+  end
+
+  defp subscription_query(mount) do
+    Mount.resource(mount, Subscription)
+    |> Ash.Query.ensure_selected([:status, :customer_id, :plan_id, :current_period_start, :current_period_end])
   end
 
   @doc """
@@ -111,14 +158,8 @@ defmodule Samen.Web.Billing.Reads do
 
   defp fetch_subscriptions_page(mount, scope, state) do
     page =
-      Mount.resource(mount, Subscription)
-      |> Ash.Query.ensure_selected([
-        :status,
-        :customer_id,
-        :plan_id,
-        :current_period_start,
-        :current_period_end
-      ])
+      mount
+      |> subscription_query()
       |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [])
 
     %{page | items: join_subscriptions(page.items, mount, scope)}
@@ -230,10 +271,24 @@ defmodule Samen.Web.Billing.Reads do
     base = Mount.resource(mount, Plan)
     base = if state.show_archived, do: Ash.Query.for_read(base, :archived), else: base
 
-    base
-    |> Ash.Query.ensure_selected([:name, :label, :description, :interval, :enabled, :features, :archived_at])
-    |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:name, :label])
+    page =
+      base
+      |> Ash.Query.ensure_selected([:name, :label, :description, :interval, :enabled, :features, :archived_at])
+      |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:name, :label])
+
+    # A read of its own: a plan whose prices cannot be read is still on the page.
+    prices = prices_by_plan_result(mount, scope, Enum.map(page.items, & &1.id))
+
+    items =
+      Enum.map(page.items, fn plan ->
+        Ash.Resource.put_metadata(plan, :prices, if(Guard.unavailable?(prices), do: :unavailable, else: prices |> Guard.value(%{}) |> Map.get(plan.id, [])))
+      end)
+
+    %{page | items: items}
   end
+
+  @doc "The prices of a plan of `plans_page/3`, cheapest first, or `:unavailable` when they could not be read."
+  def plan_prices(plan), do: Ash.Resource.get_metadata(plan, :prices) || []
 
   @doc "Read plans with their prices joined: `[%{plan: plan, prices: [price]}]`. BOUNDED."
   def plans_with_prices(mount, scope), do: plans_with_prices_result(mount, scope) |> Guard.value([])
@@ -241,16 +296,18 @@ defmodule Samen.Web.Billing.Reads do
   @doc "Tagged sibling of `plans_with_prices/2` (WP6); same contract as `customers_result/2`."
   def plans_with_prices_result(mount, scope) do
     Guard.run(:billing_plans_with_prices, scope, fn ->
-      prices = fetch_prices_by_plan(mount, scope)
+      plans = fetch_plans(mount, scope)
+      prices = fetch_prices_by_plan(mount, scope, Enum.map(plans, & &1.id))
 
-      Enum.map(fetch_plans(mount, scope), fn plan ->
+      Enum.map(plans, fn plan ->
         %{plan: plan, prices: Map.get(prices, plan.id, [])}
       end)
     end)
   end
 
   @doc """
-  plan_id → [price] map (non-PII config rows, BOUNDED) for joining prices to a plan page.
+  plan_id → [price] map, cheapest first (non-PII config rows), for joining prices to a plan page: every price of the
+  plans in `plan_ids`.
 
   Selects `:provider_price_ref` alongside the display fields — T26/B10 needs it as the
   `price_ref` a checkout session names (ADR-038 §3.1 `create_checkout_session`); the
@@ -258,21 +315,22 @@ defmodule Samen.Web.Billing.Reads do
   already is (non-PII, public?: true on the Price blueprint), referenced under its
   CURRENT name per the billing-blueprint collision-group rule (T106 owns the rename).
   """
-  def prices_by_plan(mount, scope), do: prices_by_plan_result(mount, scope) |> Guard.value(%{})
+  def prices_by_plan(mount, scope, plan_ids), do: prices_by_plan_result(mount, scope, plan_ids) |> Guard.value(%{})
 
-  @doc "Tagged sibling of `prices_by_plan/2` (WP6); same contract as `customers_result/2`."
-  def prices_by_plan_result(mount, scope), do: Guard.run(:billing_prices_by_plan, scope, fn -> fetch_prices_by_plan(mount, scope) end)
+  @doc "Tagged sibling of `prices_by_plan/3` (WP6); same contract as `customers_result/2`."
+  def prices_by_plan_result(mount, scope, plan_ids),
+    do: Guard.run(:billing_prices_by_plan, scope, fn -> fetch_prices_by_plan(mount, scope, plan_ids) end)
 
-  defp fetch_prices_by_plan(mount, scope) do
+  defp fetch_prices_by_plan(_mount, _scope, []), do: %{}
+
+  defp fetch_prices_by_plan(mount, scope, plan_ids) do
     # ADR-036 §4.5(3): unit_amount_cents/currency were dropped by the H1 Money
-    # migration; unit_amount is now the money_with_currency composite (sortable
-    # via Postgres's default composite comparison — same-currency price lists
-    # degenerate to an amount sort, as this call site always assumed).
+    # migration; unit_amount is now the money_with_currency composite.
     Mount.resource(mount, Price)
     |> Ash.Query.ensure_selected([:plan_id, :unit_amount, :interval, :active, :provider_price_ref])
-    |> Ash.Query.sort(unit_amount: :asc)
-    |> Ash.Query.limit(@detail_limit)
-    |> Ash.read!(scope: scope)
+    |> Ash.Query.filter(plan_id in ^Enum.uniq(plan_ids))
+    |> Reads.all!(scope: scope)
+    |> Enum.sort_by(&Samen.Type.Money.cents(&1.unit_amount))
     |> Enum.group_by(& &1.plan_id)
   end
 
@@ -468,6 +526,29 @@ defmodule Samen.Web.Billing.Reads do
   end
 
   @doc """
+  The entitlements that are granted now, newest first, each with its subscription (`:__subscription__`, with the plan)
+  so that a screen can name it: `{:ok, {rows, more?}}`, at most #{@detail_limit} rows.
+  """
+  def granted_entitlements_result(mount, scope) do
+    Guard.run(:billing_entitlements, scope, fn ->
+      granted = Mount.resource(mount, Entitlement) |> Ash.Query.filter(granted == true)
+
+      rows =
+        granted
+        |> Ash.Query.ensure_selected([:feature, :granted, :expires_at, :subscription_id, :plan_id])
+        |> Ash.Query.sort(inserted_at: :desc, id: :desc)
+        |> Ash.Query.limit(@detail_limit)
+        |> Ash.read!(scope: scope)
+
+      subs = mount |> subscription_query() |> Reads.by_ids!(Enum.map(rows, & &1.subscription_id), scope: scope)
+      plans = plans_by_id(mount, scope, Enum.map(Map.values(subs), & &1.plan_id))
+      named = Map.new(subs, fn {id, sub} -> {id, Map.put(sub, :__plan__, plans[sub.plan_id])} end)
+
+      {Enum.map(rows, &Map.put(&1, :__subscription__, named[&1.subscription_id])), count_resource(granted, scope) > @detail_limit}
+    end)
+  end
+
+  @doc """
   Create a billing Plan through the sanctioned `create: :*` action. Admin-gated by the
   kernel (`RoleAtLeast :admin`) — pass an admin write scope (`write_scope/2`); this
   module adds NO policy of its own. The `features` entitlement map is FAIL-CLOSED
@@ -651,9 +732,10 @@ defmodule Samen.Web.Billing.Reads do
   end
 
   defp join_subscriptions(subs, mount, scope) do
-    custs_by_id = fetch_customers(mount, scope) |> Map.new(&{&1.id, &1})
-    plans_by_id = fetch_plans(mount, scope) |> Map.new(&{&1.id, &1})
-    prices = fetch_prices_by_plan(mount, scope)
+    plan_ids = subs |> Enum.map(& &1.plan_id) |> Enum.reject(&is_nil/1) |> Enum.uniq()
+    custs_by_id = customers_by_id(mount, scope, Enum.map(subs, & &1.customer_id))
+    plans_by_id = plans_by_id(mount, scope, plan_ids)
+    prices = fetch_prices_by_plan(mount, scope, plan_ids)
 
     Enum.map(subs, fn sub ->
       sub
@@ -661,6 +743,12 @@ defmodule Samen.Web.Billing.Reads do
       |> Map.put(:__plan__, Map.get(plans_by_id, sub.plan_id))
       |> Map.put(:__mrr_cents__, plan_mrr_cents(Map.get(prices, sub.plan_id, [])))
     end)
+  end
+
+  defp plans_by_id(mount, scope, ids) do
+    Mount.resource(mount, Plan)
+    |> Ash.Query.ensure_selected([:name, :label, :description, :interval, :enabled, :features])
+    |> Reads.by_ids!(ids, scope: scope)
   end
 
   # The plan's REAL monthly recurring amount in cents, from its active price: a monthly price is
@@ -679,7 +767,7 @@ defmodule Samen.Web.Billing.Reads do
   end
 
   defp join_invoices(invs, mount, scope) do
-    custs_by_id = fetch_customers(mount, scope) |> Map.new(&{&1.id, &1})
+    custs_by_id = customers_by_id(mount, scope, Enum.map(invs, & &1.customer_id))
 
     Enum.map(invs, fn inv ->
       Map.put(inv, :__customer__, Map.get(custs_by_id, inv.customer_id))
@@ -710,26 +798,22 @@ defmodule Samen.Web.Billing.Reads do
     |> count_resource(scope)
   end
 
-  # MRR = Σ over active monthly prices of (active-sub count on that plan × unit amount).
-  # The price read is a bounded config read (≤ @detail_limit rows); the sub side is a
-  # DB COUNT per plan — no subscription row set is ever transferred.
-  defp compute_mrr(mount, scope) do
-    # ADR-036 §4.5(3): unit_amount_cents was dropped by the H1 Money migration;
-    # unit_amount is now the money_with_currency composite — extract minor units
-    # via Samen.Type.Money.cents/1, keeping the integer-cents accumulator unchanged.
-    Mount.resource(mount, Price)
-    |> Ash.Query.ensure_selected([:plan_id, :unit_amount, :interval])
-    |> Ash.Query.filter(interval == :monthly and active == true)
-    |> Ash.Query.limit(@detail_limit)
-    |> Ash.read!(scope: scope)
-    |> Enum.reduce(0, fn price, acc ->
-      subs_on_plan =
-        Mount.resource(mount, Subscription)
-        |> Ash.Query.filter(status == :active and plan_id == ^price.plan_id)
-        |> count_resource(scope)
+  # MRR = Σ over the plans of (active subscriptions on the plan × the sum of its active monthly prices). Two grouped
+  # statements, one row per plan in each; no subscription and no price is transferred.
+  defp compute_mrr(mount, scope),
+    do: mrr_cents(mount, scope, Mount.resource(mount, Subscription) |> Ash.Query.filter(status == :active))
 
-      acc + subs_on_plan * Samen.Type.Money.cents(price.unit_amount)
-    end)
+  @doc "The monthly recurring amount of the subscriptions that `subscriptions` finds, in cents. Raises; for use inside a guarded read."
+  def mrr_cents(mount, scope, subscriptions) do
+    monthly =
+      Mount.resource(mount, Price)
+      |> Ash.Query.filter(interval == :monthly and active == true)
+      |> Grouped.rows!([:plan_id], [cents: {:sum, :unit_amount}], scope: scope, limit: :all)
+      |> Map.new(&{&1.plan_id, &1.cents})
+
+    subscriptions
+    |> Grouped.rows!([:plan_id], [subs: :count], scope: scope, limit: :all)
+    |> Enum.reduce(0, fn row, acc -> acc + row.subs * Map.get(monthly, row.plan_id, 0) end)
   end
 
   defp outstanding_cents(mount, scope) do

@@ -356,8 +356,8 @@ reason:
    sanitizer's walk-list and each row becomes a `Record` with `Ref`s (proven on the real
    ContactsLive). Where the kit has already flattened rows into non-record terms provenance is
    lost and the sanitizer redacts: `Samen.Web.GeoSet` markers (a plaintext `label` on a plain
-   struct) drop as an unknown struct; ContactsLive's `company_names` map keeps its UUID keys and
-   redacts the names; `ListState` (its `filter` is typed text) drops; forms
+   struct) drop as an unknown struct; what a read puts next to a record as its metadata (the name
+   of a contact's company in ContactsLive) is not captured; `ListState` (its `filter` is typed text) drops; forms
    (`Phoenix.HTML.Form`) drop. Walk-list is extensible by config
    (`config :samen_core, Samen.Replay, walk_structs: [...]`).
 9. **Storage (the `Samen.AI.Domain` precedent).** `Samen.Replay.Session` (`rps`) and

@@ -113,7 +113,7 @@ defmodule Samen.Web.Reads.SwallowLint do
     "samen_web/lib/samen/web/onboarding/wizard_live.ex" => 1,
     "samen_web/lib/samen/web/reads/adoption.ex" => 1,
     "samen_web/lib/samen/web/settings/invitations_live.ex" => 1,
-    "samen_web/lib/samen/web/tags.ex" => 2
+    "samen_web/lib/samen/web/tags.ex" => 1
   }
 
   alias Samen.Lint.Swallow
@@ -128,7 +128,7 @@ defmodule Samen.Web.Reads.SwallowLint do
       "pawchart/lib" => 0
     },
     error_arm: %{
-      "samen_web/lib" => 8,
+      "samen_web/lib" => 7,
       "driftwood/lib" => 0,
       "pawchart/lib" => 0
     }

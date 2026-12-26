@@ -11,6 +11,20 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Fixed: a page answers about all rows, not about the first ones it read
+
+- Dunning, the health of a customer, the plans, the campaigns, the sequences and the operator's revenue count and add up in SQL, over every row the reader may see
+  (`Samen.Web.Reads.Grouped`: one `GROUP BY` statement with the policies of the reader). Dunning lists the 200 customers who are longest behind and says when there
+  are more; its header covers all.
+- The names beside a row, such as the customer of an invoice, the plan of a subscription, the agent of a message or the owner of a deal, are read for the rows on the
+  page (`Samen.Web.Reads.by_ids!/3`).
+- A search or a filter on the load board of Driftwood and on the pets of an owner in PawChart is part of the query.
+- "Answered by" on the list of tickets is the first agent who answered.
+- A form that offers customers, subscriptions, companies or granted entitlements says when there are more than it lists.
+- **Upgrade:** for code of your own that calls the reads of the pages. `Samen.Web.Billing.Reads.prices_by_plan/3`, `Samen.Web.Support.Reads.agents_by_id/3` and
+  `Samen.Web.CRM.SequencesReads.step_sends_by_enrollment/3` take the ids they are asked about. `Samen.Web.Tags.names_by_subject/4` replaces
+  `names_by_subject_key/4`, and `Samen.Web.Billing.Dunning.metrics_from_rows` is gone.
+
 ### Added: Automation, Chat and Cms as domains of the framework
 
 - An app may list `Samen.Scopes.Automation`, `.Chat` and `.Cms` instead of mounting them under its own names. Its tables, their names and their rows stay

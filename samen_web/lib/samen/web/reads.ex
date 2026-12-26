@@ -577,6 +577,42 @@ defmodule Samen.Web.Reads do
   def bounded_agg_points(_), do: @default_agg_points
 
   @doc """
+  The rows whose `key` (default `:id`) is one of `ids`, as a map from that key, through the scope of the reader.
+
+  This is how a page names what its rows point at (the customer of an invoice, the plan of a subscription): with the ids
+  that are on the page, never with "the first so many" of the other table, which has no name for a row past them. `key`
+  names one row (an id or another unique field). Empty and repeated ids are left out; nothing to look for costs no query.
+  """
+  def by_ids!(query, ids, opts) when is_list(ids) and is_list(opts) do
+    key = Keyword.get(opts, :key, :id)
+
+    ids
+    |> Enum.reject(&is_nil/1)
+    |> Enum.uniq()
+    |> Enum.chunk_every(@max_page_size)
+    |> Enum.flat_map(fn chunk ->
+      query
+      |> Ash.Query.new()
+      |> Ash.Query.do_filter(expr(^ref(key) in ^chunk))
+      |> Ash.Query.limit(length(chunk))
+      |> Ash.read!(scope: Keyword.fetch!(opts, :scope))
+    end)
+    |> Map.new(&{Map.fetch!(&1, key), &1})
+  end
+
+  @doc """
+  EVERY row of `query`, read #{200} at a time in the order of the id, for a set that its filter keeps small (the prices of the
+  plans on one page). Not for a list a person scrolls: that is `page!/3`.
+  """
+  def all!(query, opts) when is_list(opts), do: query |> Ash.Query.new() |> Ash.Query.unset(:sort) |> Ash.Query.sort(id: :asc) |> all!(opts, nil)
+
+  defp all!(query, opts, last) do
+    after_last = if last, do: Ash.Query.do_filter(query, expr(id > ^last)), else: query
+    rows = after_last |> Ash.Query.limit(@max_page_size) |> Ash.read!(scope: Keyword.fetch!(opts, :scope))
+    if length(rows) < @max_page_size, do: rows, else: rows ++ all!(query, opts, List.last(rows).id)
+  end
+
+  @doc """
   The GENERIC aggregate-breakdown primitive (G8, T56) — group a resource by a NON-VAULTED
   `group_field` and compute a SQL MEASURE (count / sum / avg) per slice into a bounded
   `%Samen.Web.Series{}` (dimension key → its aggregate number). The framework building block a

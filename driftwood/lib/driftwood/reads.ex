@@ -274,13 +274,13 @@ defmodule Driftwood.Reads do
     |> Ash.Query.ensure_selected([:name, :value, :status, :close_date, :custom])
     |> Ash.Query.sort(inserted_at: :asc)
     |> maybe_filter_status(status)
+    |> filter_by_query(q)
     |> Ash.Query.limit(@limit)
     |> Ash.read!(scope: scope)
     |> Enum.map(fn l ->
       lane = get_in(l.custom || %{}, ["lane"]) || "unknown"
       Map.put(l, :__lane__, lane)
     end)
-    |> filter_by_query(q)
   end
 
   defp fetch(map, key), do: Map.get(map, key) || Map.get(map, to_string(key))
@@ -303,13 +303,14 @@ defmodule Driftwood.Reads do
   defp maybe_filter_status(query, nil), do: query
   defp maybe_filter_status(query, status), do: Ash.Query.filter(query, status == ^status)
 
-  defp filter_by_query(loads, ""), do: loads
+  defp filter_by_query(query, ""), do: query
 
-  defp filter_by_query(loads, q) do
-    Enum.filter(loads, fn l ->
-      String.contains?(String.downcase(l.name || ""), q) or
-        String.contains?(String.downcase(to_string(l.__lane__)), q)
-    end)
+  # In the database, before the limit: a load past the first #{@limit} is found too. `contains` matches the text as written.
+  defp filter_by_query(query, q) do
+    Ash.Query.filter(
+      query,
+      contains(string_downcase(name), ^q) or contains(string_downcase(fragment("coalesce(? ->> 'lane', 'unknown')", custom)), ^q)
+    )
   end
 
   @doc """

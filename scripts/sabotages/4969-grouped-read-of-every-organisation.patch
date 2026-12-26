@@ -1,0 +1,19 @@
+# SABOTAGE: a grouped read counts the rows of every organisation
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_grouped_test.exs
+# MUST_FAIL: the filter of the query holds, and only the rows of the reader's organisation are counted
+diff --git a/samen_web/lib/samen/web/reads/grouped.ex b/samen_web/lib/samen/web/reads/grouped.ex
+index de699668d..38ae1126c 100644
+--- a/samen_web/lib/samen/web/reads/grouped.ex
++++ b/samen_web/lib/samen/web/reads/grouped.ex
+@@ -101,7 +101,7 @@ defmodule Samen.Web.Reads.Grouped do
+       query
+       |> Ash.Query.unset([:sort, :limit, :offset, :distinct, :load])
+       |> Ash.Query.select(Enum.uniq(fields))
+-      |> Ash.data_layer_query!(scope: scope, authorize?: true)
++      |> Ash.data_layer_query!(scope: scope, authorize?: false)
+ 
+     {AshPostgres.DataLayer.Info.repo(query.resource, :read), exclude(rows, :order_by)}
+   end

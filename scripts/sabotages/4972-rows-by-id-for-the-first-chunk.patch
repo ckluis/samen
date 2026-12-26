@@ -1,0 +1,18 @@
+# SABOTAGE: the rows asked for by id are those of the first 200 ids
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_grouped_test.exs
+# MUST_FAIL: by_ids!/3 and all!/2 answer for more rows than one read holds
+diff --git a/samen_web/lib/samen/web/reads.ex b/samen_web/lib/samen/web/reads.ex
+index 7196bffdf..b98d9e3b1 100644
+--- a/samen_web/lib/samen/web/reads.ex
++++ b/samen_web/lib/samen/web/reads.ex
+@@ -590,6 +590,7 @@ defmodule Samen.Web.Reads do
+     |> Enum.reject(&is_nil/1)
+     |> Enum.uniq()
+     |> Enum.chunk_every(@max_page_size)
++    |> Enum.take(1)
+     |> Enum.flat_map(fn chunk ->
+       query
+       |> Ash.Query.new()

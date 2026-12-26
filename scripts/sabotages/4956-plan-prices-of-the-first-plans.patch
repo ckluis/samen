@@ -1,0 +1,23 @@
+# SABOTAGE: the prices of a plan are looked for among the first prices only
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_past_the_list_test.exs
+# MUST_FAIL: a plan shows its price and counts in the monthly amount, however many other prices there are
+diff --git a/samen_web/lib/samen/web/billing/reads.ex b/samen_web/lib/samen/web/billing/reads.ex
+index 25e910969..89564cc0e 100644
+--- a/samen_web/lib/samen/web/billing/reads.ex
++++ b/samen_web/lib/samen/web/billing/reads.ex
+@@ -328,8 +328,10 @@ defmodule Samen.Web.Billing.Reads do
+     # migration; unit_amount is now the money_with_currency composite.
+     Mount.resource(mount, Price)
+     |> Ash.Query.ensure_selected([:plan_id, :unit_amount, :interval, :active, :provider_price_ref])
+-    |> Ash.Query.filter(plan_id in ^Enum.uniq(plan_ids))
+-    |> Reads.all!(scope: scope)
++    |> Ash.Query.sort(unit_amount: :asc)
++    |> Ash.Query.limit(@detail_limit)
++    |> Ash.read!(scope: scope)
++    |> Enum.filter(&(&1.plan_id in plan_ids))
+     |> Enum.sort_by(&Samen.Type.Money.cents(&1.unit_amount))
+     |> Enum.group_by(& &1.plan_id)
+   end

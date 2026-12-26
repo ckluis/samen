@@ -121,32 +121,39 @@ defmodule PawChartWeb.ClinicReads do
   @spec pet_roster_result(term()) :: Guard.result([struct()])
   def pet_roster_result(scope) do
     Guard.run(:pawchart_pet_roster, scope, fn ->
-      Pet
-      |> Ash.Query.ensure_selected([
-        :name,
-        :species,
-        :breed,
-        :weight_kg,
-        :temperament,
-        :microchip,
-        :owner_id,
-        :inserted_at
-      ])
-      |> Ash.Query.sort(inserted_at: :desc)
-      |> Ash.Query.limit(@limit)
-      |> Ash.read!(scope: scope)
-      |> resolve_pii(Pet, scope)
+      read_pets(Pet, scope)
     end)
   end
 
-  @doc "The pets belonging to `owner_id` (from this org's already-org-scoped, resolved roster)."
+  defp read_pets(query, scope) do
+    query
+    |> Ash.Query.ensure_selected([
+      :name,
+      :species,
+      :breed,
+      :weight_kg,
+      :temperament,
+      :microchip,
+      :owner_id,
+      :inserted_at
+    ])
+    |> Ash.Query.sort(inserted_at: :desc)
+    |> Ash.Query.limit(@limit)
+    |> Ash.read!(scope: scope)
+    |> resolve_pii(Pet, scope)
+  end
+
+  @doc "The pets belonging to `owner_id`, org-scoped and resolved like the roster."
   @spec pets_for_owner(term(), binary()) :: [struct()]
   def pets_for_owner(scope, owner_id), do: scope |> pets_for_owner_result(owner_id) |> Guard.value([])
 
   @doc "The tagged sibling of `pets_for_owner/2`: `{:ok, pets}` or `{:error, :unavailable | :forbidden}`."
   @spec pets_for_owner_result(term(), term()) :: Guard.result([struct()])
   def pets_for_owner_result(scope, owner_id) when is_binary(owner_id) do
-    with {:ok, pets} <- pet_roster_result(scope), do: {:ok, Enum.filter(pets, &(&1.owner_id == owner_id))}
+    case Guard.cast_id(owner_id) do
+      {:ok, id} -> Guard.run(:pawchart_pet_roster, scope, fn -> Pet |> Ash.Query.filter(owner_id == ^id) |> read_pets(scope) end)
+      {:error, :not_found} -> {:ok, []}
+    end
   end
 
   def pets_for_owner_result(_scope, _owner_id), do: {:ok, []}

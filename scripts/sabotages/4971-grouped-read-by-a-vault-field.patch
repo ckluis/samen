@@ -1,0 +1,19 @@
+# SABOTAGE: a grouped read takes a field that is kept in a vault
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_grouped_test.exs
+# MUST_FAIL: a field kept in a vault is refused as a key and as a measure
+diff --git a/samen_web/lib/samen/web/reads/grouped.ex b/samen_web/lib/samen/web/reads/grouped.ex
+index de699668d..64b97a01d 100644
+--- a/samen_web/lib/samen/web/reads/grouped.ex
++++ b/samen_web/lib/samen/web/reads/grouped.ex
+@@ -148,7 +148,7 @@ defmodule Samen.Web.Reads.Grouped do
+   defp cents(%Decimal{} = amount), do: amount |> Decimal.mult(100) |> Decimal.round(0) |> Decimal.to_integer()
+ 
+   defp refuse_key!(resource, field) do
+-    if Samen.Pii.Info.vault_routed?(resource, field),
++    if Samen.Pii.Info.vault_routed?(resource, field) and field == :none,
+       do: raise(MaskedGroupKeyError, message: "REFUSED: #{inspect(resource)} cannot be grouped by #{inspect(field)}, a field kept in a vault.")
+   end
+ 

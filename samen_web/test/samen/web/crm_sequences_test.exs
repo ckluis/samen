@@ -190,7 +190,7 @@ defmodule Samen.Web.CRMSequencesTest do
     repeated = undecided!(org_id)
     assert {:ok, _} = decide(org_id, repeated, "send_again").assigns.answer_notice
     assert %{status: :active, current_step: 0} = Repo.reload!(repeated)
-    sends = SequencesReads.step_sends_by_enrollment(build_mount(:crm, plane: :tenant), tenant_scope(org_id))
+    sends = SequencesReads.step_sends_by_enrollment(build_mount(:crm, plane: :tenant), tenant_scope(org_id), [repeated.id])
     assert [:failed, :queued] = sends[repeated.id] |> Enum.map(& &1.status) |> Enum.sort()
 
     # a second press, and the enrollment of another organization, change nothing
@@ -492,7 +492,7 @@ defmodule Samen.Web.CRMSequencesTest do
     refute SequencesReads.scope_mounted?(bare)
     assert SequencesReads.sequences(bare, Mount.scope(bare, org_id)) == []
     assert SequencesReads.enrollments(bare, Mount.scope(bare, org_id)) == []
-    assert SequencesReads.step_sends_by_enrollment(bare, Mount.scope(bare, org_id)) == %{}
+    assert SequencesReads.step_sends_by_enrollment(bare, Mount.scope(bare, org_id), [Ash.UUID.generate()]) == %{}
 
     html = render_live(SequencesLive, bare, [org_id])
     assert html =~ "sequences-not-mounted"

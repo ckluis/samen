@@ -1,0 +1,23 @@
+# SABOTAGE: an invoice looks for its customer among the oldest customers only
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_past_the_list_test.exs
+# MUST_FAIL: an invoice and a subscription name their customer and plan, however many there are
+diff --git a/samen_web/lib/samen/web/billing/reads.ex b/samen_web/lib/samen/web/billing/reads.ex
+index 25e910969..00ce7e216 100644
+--- a/samen_web/lib/samen/web/billing/reads.ex
++++ b/samen_web/lib/samen/web/billing/reads.ex
+@@ -92,7 +92,11 @@ defmodule Samen.Web.Billing.Reads do
+   def customers_by_id(mount, scope, ids) do
+     mount
+     |> customer_query()
+-    |> Reads.by_ids!(ids, scope: scope)
++    |> Ash.Query.sort(inserted_at: :asc)
++    |> Ash.Query.limit(@detail_limit)
++    |> Ash.read!(scope: scope)
++    |> Map.new(&{&1.id, &1})
++    |> Map.take(ids)
+     |> Map.values()
+     |> resolve_pii(mount, Customer, scope)
+     |> Map.new(&{&1.id, &1})
