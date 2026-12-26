@@ -1,33 +1,32 @@
 defmodule Samen.Scopes.Support.Audit do
-  @moduledoc """
-  Audit writers for the Support scope (T3.6).
-
-  A scope NEVER defines its own audit table (scope-authoring guide §6).
-  This module writes token-only rows to the existing `aud_event` tier (T2.2:
-  append-only, partitioned, REVOKE+trigger-guarded) via `Samen.AuditEvent.insert/2`.
-
-  ## Signature
-
-  All writers take `(repo, ticket_or_entity, actor_id)` where `repo` is the Ecto
-  repo that owns the `aud_event` table. This mirrors `Samen.Scopes.Identity.Audit`
-  and decouples the writers from config resolution (the caller owns the repo).
-
-  ## Written events
-
-  | event_type                     | subject_id   | detail                                  |
-  |--------------------------------|--------------|-----------------------------------------|
-  | `support.ticket.created`       | ticket.id    | `"priority=… status=… sla_id=…"`        |
-  | `support.ticket.breached`      | ticket.id    | `"breach_at=<iso8601>"`                 |
-  | `support.agent.created`        | agent.id     | `"role=…"` (NO name/email — PII!)       |
-  | `support.csat.created`         | csat.id      | `"score=… ticket_id=…"`                 |
-
-  ## Token-only discipline
-
-  All `detail` strings carry ONLY opaque IDs, bounded enums, and numbers — never
-  subject name/email/body PII. The `aud_subject_id` and `aud_actor_id` fields carry
-  UUIDs/tokens. The `no_plaintext_pii` oracle enforces this on the `aud_event` tier
-  at every CI run.
-  """
+  @moduledoc false
+  # Audit writers for the Support scope (T3.6).
+  #
+  # A scope NEVER defines its own audit table (scope-authoring guide §6).
+  # This module writes token-only rows to the existing `aud_event` tier (T2.2:
+  # append-only, partitioned, REVOKE+trigger-guarded) via `Samen.AuditEvent.insert/2`.
+  #
+  # ## Signature
+  #
+  # All writers take `(repo, ticket_or_entity, actor_id)` where `repo` is the Ecto
+  # repo that owns the `aud_event` table. This mirrors `Samen.Scopes.Identity.Audit`
+  # and decouples the writers from config resolution (the caller owns the repo).
+  #
+  # ## Written events
+  #
+  # | event_type                     | subject_id   | detail                                  |
+  # |--------------------------------|--------------|-----------------------------------------|
+  # | `support.ticket.created`       | ticket.id    | `"priority=… status=… sla_id=…"`        |
+  # | `support.ticket.breached`      | ticket.id    | `"breach_at=<iso8601>"`                 |
+  # | `support.agent.created`        | agent.id     | `"role=…"` (NO name/email — PII!)       |
+  # | `support.csat.created`         | csat.id      | `"score=… ticket_id=…"`                 |
+  #
+  # ## Token-only discipline
+  #
+  # All `detail` strings carry ONLY opaque IDs, bounded enums, and numbers — never
+  # subject name/email/body PII. The `aud_subject_id` and `aud_actor_id` fields carry
+  # UUIDs/tokens. The `no_plaintext_pii` oracle enforces this on the `aud_event` tier
+  # at every CI run.
 
   @doc """
   Emit a `support.ticket.created` event.

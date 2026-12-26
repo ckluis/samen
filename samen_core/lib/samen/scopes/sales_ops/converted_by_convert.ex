@@ -1,12 +1,11 @@
 defmodule Samen.Scopes.SalesOps.ConvertedByConvert do
-  @moduledoc """
-  A lead's status is `:converted` when `Lead.convert` made it so, and stays it.
-
-  As a change of every create and update: no other action sets `:converted` or takes a converted lead out of it. The other statuses
-  are a person's choice. The stored row decides, read under a lock in the write's own transaction, so a record loaded earlier does not.
-
-  `once/1` is the same reading for the convert action: of two conversions of one lead, the second is refused.
-  """
+  @moduledoc false
+  # A lead's status is `:converted` when `Lead.convert` made it so, and stays it.
+  #
+  # As a change of every create and update: no other action sets `:converted` or takes a converted lead out of it. The other statuses
+  # are a person's choice. The stored row decides, read under a lock in the write's own transaction, so a record loaded earlier does not.
+  #
+  # `once/1` is the same reading for the convert action: of two conversions of one lead, the second is refused.
   use Ash.Resource.Change
 
   alias Ash.Changeset

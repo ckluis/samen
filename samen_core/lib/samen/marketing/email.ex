@@ -1,17 +1,16 @@
 defmodule Samen.Marketing.Email do
-  @moduledoc """
-  One marketing email, from a template to the provider's answer (ADR-014 §7). A campaign (`Samen.Marketing.CampaignRun`) and a single
-  email (`Samen.Scopes.Marketing.SendWorker`) use it, so the same holds for both:
-
-    * `prepare/3` says whether an email of this template can be sent as it should be: a provider is configured and carries headers, the
-      template is there and switched on, the link to unsubscribe works, and the sender is verified. Otherwise the reason.
-    * `mailable/3` says whether this person may be mailed now: subscribed, on neither suppression list, consent not withdrawn.
-    * `hand_over/5` reads the address, puts the person's own link into the text, the HTML and the headers `List-Unsubscribe` and
-      `List-Unsubscribe-Post` (RFC 8058), and calls the provider.
-
-  A person of the CRM who is no subscriber gets an email in the same way, from the parts these are made of: `ready/4` instead of a template,
-  `may_mail/4`, and `hand_over_to/5` with `kind: :contact` and the address the caller read.
-  """
+  @moduledoc false
+  # One marketing email, from a template to the provider's answer (ADR-014 §7). A campaign (`Samen.Marketing.CampaignRun`) and a single
+  # email (`Samen.Scopes.Marketing.SendWorker`) use it, so the same holds for both:
+  #
+  #   * `prepare/3` says whether an email of this template can be sent as it should be: a provider is configured and carries headers, the
+  #     template is there and switched on, the link to unsubscribe works, and the sender is verified. Otherwise the reason.
+  #   * `mailable/3` says whether this person may be mailed now: subscribed, on neither suppression list, consent not withdrawn.
+  #   * `hand_over/5` reads the address, puts the person's own link into the text, the HTML and the headers `List-Unsubscribe` and
+  #     `List-Unsubscribe-Post` (RFC 8058), and calls the provider.
+  #
+  # A person of the CRM who is no subscriber gets an email in the same way, from the parts these are made of: `ready/4` instead of a template,
+  # `may_mail/4`, and `hand_over_to/5` with `kind: :contact` and the address the caller read.
 
   import Ecto.Query, only: [from: 2]
   require Ash.Query

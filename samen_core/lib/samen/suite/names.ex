@@ -1,49 +1,48 @@
 defmodule Samen.Suite.Names do
-  @moduledoc """
-  The names of the framework's suites in this app (ADR-058): which tables they use, which module of the app they came from,
-  and what a module name stored in a row means now.
-
-  ## The map
-
-  A new app configures nothing and gets the suite's declared abbrevs. An app that already has the tables keeps their names:
-
-      config :samen_core, Samen.Scopes.Identity,
-        adopted_from: MyApp.Operator,
-        prefixes: [org: "doo", user: "dou", ...]
-
-  `prefixes` names every resource of the suite. A missing one stops the build, and the error prints the whole block with the
-  abbrevs the registry holds for the app's own modules. A default is never assumed for it: the schema step would find no table
-  under that name and create an empty one beside the app's rows.
-
-  ## A suite the app had twice
-
-  An app that mounted a scope for its organisations and again for its operator has two sets of tables. The second one is named too:
-
-      config :samen_core, Samen.Scopes.Billing,
-        adopted_from: MyApp.Billing,
-        prefixes: [customer: "abc", ...],
-        merged_from: MyApp.Operator,
-        merged_prefixes: [customer: "opc", ...]
-
-  The tables of `adopted_from` stay, and the schema step moves the rows of `merged_from` into them (`Samen.Schema.SuiteMerge`). Both
-  modules are former names of the suite.
-
-  ## Three places, one answer
-
-  The map is compiled into the resources, written in the config, and recorded in the database by the schema step that moves
-  the suite (`sch_names`, `Samen.Schema.Version`). `check/2` compares the three for every suite the app lists in
-  `:host_domains`; `Samen.Schema.Status.check/2` runs it, so an app whose names disagree does not start. Neither does one that lists the
-  suite and still mounts the scope under its former name, or one that lists a suite without the suite its rows refer to.
-
-  ## Former names
-
-  Rows and old migrations keep the name of the module that wrote them. `current/1` and `resolve/1` answer the module that
-  name means now, and `names_of/1` answers every name a reader has to match. All of them leave a name alone that belongs to
-  no adopted suite. Append-only history is not rewritten.
-
-  What the app writes for later carries the former name as long as the suite is adopted (`stored/1`): a job in the queue, the link in an
-  email. The release before reads it then, and a link sent years ago stays the link it was.
-  """
+  @moduledoc false
+  # The names of the framework's suites in this app (ADR-058): which tables they use, which module of the app they came from,
+  # and what a module name stored in a row means now.
+  #
+  # ## The map
+  #
+  # A new app configures nothing and gets the suite's declared abbrevs. An app that already has the tables keeps their names:
+  #
+  #     config :samen_core, Samen.Scopes.Identity,
+  #       adopted_from: MyApp.Operator,
+  #       prefixes: [org: "doo", user: "dou", ...]
+  #
+  # `prefixes` names every resource of the suite. A missing one stops the build, and the error prints the whole block with the
+  # abbrevs the registry holds for the app's own modules. A default is never assumed for it: the schema step would find no table
+  # under that name and create an empty one beside the app's rows.
+  #
+  # ## A suite the app had twice
+  #
+  # An app that mounted a scope for its organisations and again for its operator has two sets of tables. The second one is named too:
+  #
+  #     config :samen_core, Samen.Scopes.Billing,
+  #       adopted_from: MyApp.Billing,
+  #       prefixes: [customer: "abc", ...],
+  #       merged_from: MyApp.Operator,
+  #       merged_prefixes: [customer: "opc", ...]
+  #
+  # The tables of `adopted_from` stay, and the schema step moves the rows of `merged_from` into them (`Samen.Schema.SuiteMerge`). Both
+  # modules are former names of the suite.
+  #
+  # ## Three places, one answer
+  #
+  # The map is compiled into the resources, written in the config, and recorded in the database by the schema step that moves
+  # the suite (`sch_names`, `Samen.Schema.Version`). `check/2` compares the three for every suite the app lists in
+  # `:host_domains`; `Samen.Schema.Status.check/2` runs it, so an app whose names disagree does not start. Neither does one that lists the
+  # suite and still mounts the scope under its former name, or one that lists a suite without the suite its rows refer to.
+  #
+  # ## Former names
+  #
+  # Rows and old migrations keep the name of the module that wrote them. `current/1` and `resolve/1` answer the module that
+  # name means now, and `names_of/1` answers every name a reader has to match. All of them leave a name alone that belongs to
+  # no adopted suite. Append-only history is not rewritten.
+  #
+  # What the app writes for later carries the former name as long as the suite is adopted (`stored/1`): a job in the queue, the link in an
+  # email. The release before reads it then, and a link sent years ago stays the link it was.
 
   alias Samen.Schema.Version
 
