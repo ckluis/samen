@@ -31,7 +31,7 @@
 #      phoenix/samen_web/ash_json_api dep.
 #
 # The paired priv/gen_app_gate_probe.exs stays the HEADLESS sabotage probe (the gate flips
-# under a pii_-on-aggregate leak). Zero scratch residue; the registry is restored on exit.
+# under a pii_-on-aggregate leak). Zero scratch residue.
 #
 # Run:  cd samen_core && mix run priv/gen_app_web_probe.exs
 # Exit: 0 only if the gate passed, every route answered 200, and the headless red path held.
@@ -41,7 +41,7 @@ Mix.Task.run("compile")
 alias Samen.Gen.App, as: Gen
 
 # --- unique, collision-proof app identity (fresh abbrevs each run) ---------------------
-# First prefix letter "h": the h* abbrev space is unowned in the committed registry, and
+# First prefix letter "h": the h* abbrev space is not the framework's, and
 # the derived operator families (hp*/hq*) stay inside it.
 suffix = System.unique_integer([:positive]) |> Integer.to_string() |> String.slice(-2, 2)
 letters = for <<c <- suffix>>, do: rem(c - ?0, 26) + ?a
@@ -60,11 +60,7 @@ scratch_parent = Path.join([samen_core_root, "..", "_gen_web_probe_scratch"]) |>
 File.rm_rf!(scratch_parent)
 File.mkdir_p!(scratch_parent)
 
-registry_path = Samen.AbbrevRegistry.path()
-registry_backup = File.read!(registry_path)
-
 cleanup = fn ->
-  File.write!(registry_path, registry_backup)
   File.rm_rf!(scratch_parent)
 end
 

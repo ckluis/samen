@@ -1,0 +1,19 @@
+# SABOTAGE: A new app may not have an abbrev that another app has in the shared file
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: a new app may take an abbrev that another app has in the shared file, never one of the framework
+diff --git a/samen_core/lib/samen/gen/app.ex b/samen_core/lib/samen/gen/app.ex
+index 33477567c..330e2e80e 100644
+--- a/samen_core/lib/samen/gen/app.ex
++++ b/samen_core/lib/samen/gen/app.ex
+@@ -252,7 +252,7 @@ defmodule Samen.Gen.App do
+   """
+   def validate!(%__MODULE__{} = s) do
+     # a new app starts with an empty registry of its own; the names of the framework are refused all the same
+-    validate_against!(s, %{}, registry_path(s))
++    validate_against!(s, AbbrevRegistry.load(AbbrevRegistry.shared_path()), registry_path(s))
+ 
+     if File.dir?(s.app_dir) do
+       raise ArgumentError,

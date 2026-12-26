@@ -1,5 +1,5 @@
 # The app the container drill of the key store builds (scripts/kms_container_drill.sh): a freshly generated `--deploy` app
-# and the abbrev registry it was reserved in, laid out as the Docker build context the generated Dockerfile asks for.
+# laid out as the Docker build context the generated Dockerfile asks for.
 #
 #   <context>/samen_core  <context>/samen_web  <context>/samen_postmark   the tracked and new files of this checkout
 #   <context>/<app>                                                       the generated app
@@ -8,7 +8,7 @@
 # before the release is built). The identity is the same on every run (a fixed seed), so the image's dependency stage can be reused.
 # It writes `<context>/drill.json` with the app's names. It compiles nothing in the app: the image build does.
 #
-# Run by scripts/kms_container_drill.sh through scripts/gen_probe_guard.sh, which hands it a private registry copy.
+# Run by scripts/kms_container_drill.sh through scripts/gen_probe_guard.sh.
 
 Mix.Task.run("compile")
 
@@ -16,15 +16,6 @@ alias Samen.Gen.App, as: Gen
 
 context = System.fetch_env!("SAMEN_KMS_DRILL_CONTEXT")
 repo_root = Gen.default_target()
-
-# The committed registry is never reserved into: without the guard's private copy this stops.
-unless System.get_env("SAMEN_ABBREV_REGISTRY") do
-  IO.puts(
-    "FAIL: run this through scripts/kms_container_drill.sh (no private abbrev registry is set)."
-  )
-
-  System.halt(1)
-end
 
 File.mkdir_p!(context)
 
@@ -57,7 +48,7 @@ identity =
   Samen.Gen.ProbeAbbrev.app_identity(
     Samen.Gen.ProbeAbbrev.probe_base("Kmsdrill"),
     [web: true, deploy: true, target: "."],
-    Samen.AbbrevRegistry.load(),
+    %{},
     0
   )
 
@@ -84,9 +75,6 @@ for path <- Path.wildcard(Path.join(spec.app_dir, "**"), match_dot: true), File.
   text = File.read!(path)
   File.write!(path, String.replace(text, framework <> "/samen_", "../samen_"))
 end
-
-# the app compiles against the registry it is reserved in
-File.cp!(Samen.AbbrevRegistry.path(), Path.join(context, "samen_core/priv/abbrev_registry.json"))
 
 File.write!(
   Path.join(spec.app_dir, "config/prod.exs"),

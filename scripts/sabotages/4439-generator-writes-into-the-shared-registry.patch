@@ -5,12 +5,12 @@
 # TEST_FILES: test/abbrev_own_file_test.exs
 # MUST_FAIL: a command that runs elsewhere finds the app's file
 diff --git a/samen_core/lib/samen/abbrev_registry.ex b/samen_core/lib/samen/abbrev_registry.ex
-index 76966c20..1d9a7961 100644
+index 4c68b1602..a15735d9c 100644
 --- a/samen_core/lib/samen/abbrev_registry.ex
 +++ b/samen_core/lib/samen/abbrev_registry.ex
-@@ -149,7 +149,7 @@ defmodule Samen.AbbrevRegistry do
+@@ -138,7 +138,7 @@ defmodule Samen.AbbrevRegistry do
+ 
      cond do
-       override?() -> shared_path()
        app_path() != nil and Path.expand(app_dir) == File.cwd!() -> app_path()
 -      own_file?(own) -> own
 +      own_file?(own) and app_path() != nil -> own

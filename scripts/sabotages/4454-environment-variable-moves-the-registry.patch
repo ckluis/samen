@@ -1,0 +1,19 @@
+# SABOTAGE: A stray environment variable sends a reservation to another file
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_own_file_test.exs
+# MUST_FAIL: no environment variable moves the registry
+diff --git a/samen_core/lib/samen/abbrev_registry.ex b/samen_core/lib/samen/abbrev_registry.ex
+index 4c68b1602..ba7035503 100644
+--- a/samen_core/lib/samen/abbrev_registry.ex
++++ b/samen_core/lib/samen/abbrev_registry.ex
+@@ -107,7 +107,7 @@ defmodule Samen.AbbrevRegistry do
+   Absolute path to the registry file of this build: the app's own (`app_path/0`), or the shared one of an app that has none.
+   """
+   @spec path() :: String.t()
+-  def path, do: app_path() || shared_path()
++  def path, do: System.get_env("SAMEN_ABBREV_REGISTRY") || app_path() || shared_path()
+ 
+   @doc "The app's own file, as `config :samen_core, :abbrev_registry` says, or `nil`."
+   @spec app_path() :: String.t() | nil

@@ -43,6 +43,8 @@ NOT_HERE = {
     "D91": "optional; samen_core/test/schema/sales_suites_move_test.exs moves the tables of an app of that time",
     "D65": "the app does not mount Outreach",
     "D85": "done as A4",
+    "D86": "there is no release with a tag to take; samen_core/priv/gen_app_tag_probe.exs compiles an app from one",
+    "D87": "comes with D86; the same probe builds from the lines of the Dockerfile",
 }
 
 
@@ -71,7 +73,7 @@ class Steps:
         self.copy("Dockerfile")
 
     def A6(self):
-        for old, new in (('{:phoenix, "~> 1.7"}', '{:ash, "== 3.42.1"},\n      {:phoenix, "~> 1.7 and >= 1.8.18"}'), ('{:phoenix_live_view, "~> 1.0"}', '{:phoenix_live_view, "~> 1.0 and >= 1.2.17"}'),
+        for old, new in (('{:phoenix, "~> 1.7"}', '{:ash, "~> 3.42 and >= 3.42.1"},\n      {:phoenix, "~> 1.7 and >= 1.8.18"}'), ('{:phoenix_live_view, "~> 1.0"}', '{:phoenix_live_view, "~> 1.0 and >= 1.2.17"}'),
                          ('{:phoenix_html, "~> 4.1"}', '{:phoenix_html, "~> 4.1 and >= 4.4.0"}')):
             self.a.sub("mix.exs", old, new)
         self.mix("deps.get")

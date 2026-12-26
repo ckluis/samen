@@ -2,9 +2,11 @@
 
 How upgrading works today, stated plainly.
 
-- Samen is not published as a package. An app depends on `samen_core` and `samen_web` by path (a generated app has
-  `{:samen_core, path: "../samen_core"}`) or by git ref. Upgrading means moving that dependency to a newer tree of this
-  repository and then bringing your app up to what that tree expects.
+- Samen is not published on Hex. An app depends on `samen_core` and `samen_web` by path (`{:samen_core, path: "../samen_core"}`) or, from
+  the first release with a tag (`v1.0.0-rc.1`) on, by its git tag (step D86 of the guide). Upgrading means moving that dependency to a
+  newer tree of this repository and then bringing your app up to what that tree expects.
+- All packages of a release have one version number. The database schema has a version of its own; the notes of a release in
+  `CHANGELOG.md` name it, and the versions of Ash, AshPostgres, Spark, Ecto and Oban the release is tested with.
 - There is no automated migrator. Nothing rewrites your config, your code, your migrations or your data.
 - A generated app is a copy of the generator's templates. A template change reaches your app only if you apply it by hand or
   compare your app with a freshly generated one.

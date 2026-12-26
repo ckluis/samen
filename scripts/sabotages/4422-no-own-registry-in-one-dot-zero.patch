@@ -5,12 +5,12 @@
 # TEST_FILES: test/abbrev_own_file_test.exs
 # MUST_FAIL: an app without one is told so, and from version 1.0 on refused; the framework's packages are not
 diff --git a/samen_core/lib/samen/abbrev_registry.ex b/samen_core/lib/samen/abbrev_registry.ex
-index 76966c20..19a8ff09 100644
+index 4c68b1602..abf628db0 100644
 --- a/samen_core/lib/samen/abbrev_registry.ex
 +++ b/samen_core/lib/samen/abbrev_registry.ex
-@@ -519,7 +519,7 @@ defmodule Samen.AbbrevRegistry do
+@@ -469,7 +469,7 @@ defmodule Samen.AbbrevRegistry do
    def without_own_file(app, version \\ @version) do
-     if app != nil and not String.starts_with?(to_string(app), "samen") and app_path() == nil and not override?() do
+     if app != nil and not String.starts_with?(to_string(app), "samen") and app_path() == nil do
        text = "#{app} has no abbrev registry of its own and reads the framework's. Make one: #{@step}."
 -      if Version.parse!(version).major >= 1, do: {:refuse, text}, else: {:notice, text <> " From version 1.0 of Samen on it has to."}
 +      if Version.parse!(version).major >= 2, do: {:refuse, text}, else: {:notice, text <> " From version 1.0 of Samen on it has to."}

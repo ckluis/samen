@@ -6,10 +6,10 @@
 # TEST_FILES: test/meta/ci_driver_guard_test.exs
 # MUST_FAIL: GENDEPS the gen probes' compiled-dependency cache is keyed
 diff --git a/scripts/gen_probe_guard.sh b/scripts/gen_probe_guard.sh
-index 3e269ed..264f25f 100755
+index 3ea77d448..4f316f92d 100755
 --- a/scripts/gen_probe_guard.sh
 +++ b/scripts/gen_probe_guard.sh
-@@ -157,7 +157,7 @@ run_gen_probe() {
+@@ -121,7 +121,7 @@ run_gen_probe() {
    # manifest-verified entries; samen_core/samen_web/the app always compile fresh). SAMEN_GEN_DEPS_CACHE=off disables it,
    # =<dir> relocates it; `scripts/ci` strips the HELPER seam so only this function can arm it.
    local -x SAMEN_GEN_DEPS_CACHE="${SAMEN_GEN_DEPS_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/samen/gen_deps}"

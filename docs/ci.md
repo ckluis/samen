@@ -185,7 +185,7 @@ every key; the ones you will touch:
 | `inputs` | patterns deciding quick selection AND the cache key: `dir/`, globs (`*` crosses `/`), exact paths, `**` (whole tree), `app:NAME`, `!pattern` (exclude), `@base` (key on the base too) |
 | `reads` | extra patterns that feed the cache key only (files read at runtime outside the app) |
 | `always` | `1` = quick selects it whatever the diff |
-| `serial` | `1` = runs alone, in manifest order (anything touching shared files: abbrev registry, source patches, probe files) |
+| `serial` | `1` = runs alone, in manifest order (anything touching shared files: source patches, probe files) |
 | `locks` | resources steps must not share concurrently (`dir:<cwd>` is implicit for non-root cwd; add `db:<name>` per database) |
 | `est_s` | measured seconds; the scheduler plans with `max(est_s, last observed)` (`_ci/timings.json`) |
 | `group`, `actions_job`, `actions_skip` | Actions job placement (below); `actions_skip = <reason of at least 12 characters>` excludes a step and is printed in every job summary |
@@ -257,9 +257,9 @@ when samen_core's source hash changes (~95 s); the other eight keep the framewor
 ignore `Samen.`-scoped unknown calls. Cached runs are ~8 s per project; a first build ~2 min.
 
 The old `ci.sh` order (spikes → samen_core → AI tier → adapters → gen probes → sabotage → app gates) is now
-the manifest's: parallel DB-isolated steps first (the flagship/post/deploy gen probes among them: each works on a
-private copy of the abbrev registry, `SAMEN_ABBREV_REGISTRY` + its companion `SAMEN_ABBREV_REGISTRY_GUARD`, both set
-only by `scripts/gen_probe_guard.sh` and stripped by the driver from every step's environment), then the
+the manifest's: parallel DB-isolated steps first (the flagship/post/deploy gen probes among them: each writes only
+into the app it generates, which has its own abbrev registry, and `scripts/gen_probe_guard.sh` proves the framework's
+unchanged), then the
 `serial` steps (`gen_agent_probe`, which writes a scratch scope into `samen_core/lib` + `test`, selection self-tests,
 `--changed` replays) as a tail. Markers are the same set in a different order.
 
@@ -327,6 +327,16 @@ needs a container runtime and fails without one, so a local `scripts/ci pr` need
 `samen_core/test/kms_container_drill_test.exs` proves the rest everywhere: the documents agree, the images are pinned by digest,
 and the drill catches every defect planted in a model of Docker (`scripts/kms_container_drill_test.py`). Generated passwords and
 the endpoint secret are redacted from its output, and the keys live only in volumes the drill makes and removes.
+
+## 5f. An app outside this tree, and a release
+
+`gen_tag_probe` (`samen_core/priv/gen_app_tag_probe.exs`) puts the packages into a git repository of its own, tags them there as `v1.0.0-rc.1`, and generates an
+app on that tag (`mix samen.gen.app --tag`, ADR-062 section 5) in a directory outside this tree. The app compiles, `mix.lock` has the commit of the tag, and without the row
+of its resource in its own registry it does not compile. Then the probe does what the `COPY` and `RUN` lines of the app's `Dockerfile` say, in an empty directory,
+and asks the release for its version. **What it does not prove:** a build in a container, and a repository that asks for credentials.
+
+`scripts/release_check X.Y.Z` says whether a commit is ready to be tagged. It is no step: a person runs it before the tag, on `main`, after a green
+`scripts/ci full` or nightly run of that commit. `samen_core/test/meta/release_scripts_test.exs` tries every reason it has.
 
 ## 5e. The drill of the managed key store
 
@@ -676,7 +686,7 @@ when no fixed release exists, the finding is reported, not suppressed.
   | `samen_web_01`, `samen_web_02` | the `samen_web` gate, half of its test files each |
   | `gen_flagship_app`, `gen_flagship_prod`, `gen_flagship_sabotage` | one part of the flagship probe each |
   | `gen_release` | the flagship probe's `release` part, `gen_deploy_probe`, `gen_key_store_drill` |
-  | `gen_probes` | `gen_post_probe`, `gen_agent_probe`, `gen_key_store_app` |
+  | `gen_probes` | `gen_post_probe`, `gen_tag_probe`, `gen_agent_probe`, `gen_key_store_app` |
   | `dialyzer_core_adapters` | dialyzer of `samen_core` and three adapters |
   | `dialyzer_web` | dialyzer of `samen_web` and the other three adapters: each adapter compiles `samen_core` anew, 4 to 6 minutes |
   | `verticals` | `demo`, `pawchart`, their verifiers, dialyzer of the three verticals |
@@ -726,11 +736,11 @@ when no fixed release exists, the finding is reported, not suppressed.
   `ci-pr` sums PROCESSED over the slices against the lister's total as it does there). A kind's row is refused by
   `scripts/sabotage_lint.sh` when its test file no longer exists. Slices are CONTIGUOUS runs of
   patch numbers of near-equal planned cost (`shard_item_kind`: the kind each listed patch is priced by).
-  **The nightly corpus slices use the same rates source** (`sabotage_corpus`: `actions_slices = 56`, the same `rates.tsv` and
+  **The nightly corpus slices use the same rates source** (`sabotage_corpus`: `actions_slices = 60`, the same `rates.tsv` and
   `shard_item_kind`), so no slice holds all the slow patches. Balanced by count, corpus slice 10 (the driver-guard patches, 66 s
   each) took 63 min of its 70 while slice 28 took 8.5 (run 49562237801); balanced by cost every slice plans 26-28 min (mean 27.1), and
   `TIMEOUT` in `scripts/ci_test.sh` checks EVERY slice's planned cost against half its limit. When it fails because the corpus grew,
-  raise `actions_slices`: 36 slices held 976 planned minutes, 44 (2026-12-24) about 1,260, and 56 (since 2026-12-25) hold about 1,560 at 28 min each, under the
+  raise `actions_slices`: 36 slices held 976 planned minutes, 44 (2026-12-24) about 1,260, and 60 (since 2026-12-26) hold about 1,650 at 28 min each, under the
   35 min half of the 70 min limit.
   **`mutation_changed` is sized per TARGET, not at one flat rate.** Targets whose owning tests are slow cost a multiple of
   the flat 20 s (PR #177: 28 `vault.ex` mutants, 48.5 s each; the flat rate gave a 1,120 s limit for ~1,360 s of work and the

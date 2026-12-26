@@ -35,16 +35,16 @@ defmodule <%= module %>.MixProject do
 
   defp deps do
     [
-      {:samen_core, path: "<%= samen_core_path %>"},
+      {:samen_core, <%= samen_core_dep %>},
       # `mix format`'s `import_deps` (.formatter.exs) only resolves a DIRECT dep —
-      # `ash`/`ash_postgres` otherwise ride transitively via samen_core. Pinned to the
-      # SAME exact versions the framework kernel declares, so this app's authored DSL
-      # (`postgres do ... end`, `attributes do ... end`, `pii do ... end`) formats
-      # correctly without a second resolution of either package.
-      {:ash, "== 3.42.1"},
-      {:ash_postgres, "== 2.15.2"},
+      # `ash`/`ash_postgres` otherwise ride transitively via samen_core. The ranges are
+      # those of the framework kernel, so this app's authored DSL (`postgres do ... end`,
+      # `attributes do ... end`, `pii do ... end`) formats correctly without a second
+      # resolution of either package. `mix.lock` holds the version: commit it.
+      {:ash, "~> 3.42 and >= 3.42.1"},
+      {:ash_postgres, "~> 2.15 and >= 2.15.2"},
       {:jason, "~> 1.4"},
-      {:stream_data, "== 1.3.0"},
+      {:stream_data, "~> 1.3"},
       # simple_sat: the Ash policy authorizer's pure-Elixir SAT solver, needed by the
       # framework domains' OrgScope policies + the authored resource's policies.
       {:simple_sat, "~> 0.1"}
