@@ -7,7 +7,7 @@ defmodule Driftwood.AutomationExampleTest do
 
   require Ash.Query
 
-  alias Driftwood.Automation.{Run, Transition, Workflow}
+  alias Samen.Scopes.Automation.{Run, Transition, Workflow}
   alias Samen.Scopes.Crm.Company
   alias Driftwood.Seeds
   alias Samen.Automation.Decide

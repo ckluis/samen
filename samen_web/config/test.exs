@@ -68,7 +68,7 @@ config :samen_web,
     # Every other domain the test host mounts, so `mix samen.verify.indexes` (which reads
     # this list) inspects their tables too instead of silently skipping them.
     Samen.Scopes.Mailbox,
-    Samen.WebTest.Chat,
+    Samen.Scopes.Chat,
     Samen.Scopes.Views,
     Samen.Scopes.Analytics,
     Samen.WebTest.Fleet,
@@ -76,7 +76,7 @@ config :samen_web,
     Samen.Scopes.Docs,
     Samen.WebTest.Records,
     Samen.Scopes.Outreach,
-    Samen.WebTest.Cms,
+    Samen.Scopes.Cms,
     # The framework-owned domains whose tables the host migrates (AI agent loop + replay).
     Samen.AI.Domain,
     Samen.Replay.Domain
@@ -98,7 +98,9 @@ config :samen_core, :host_domains, [
   Samen.Scopes.Crm,
   Samen.Scopes.Marketing,
   Samen.Scopes.Outreach,
-  Samen.Scopes.Mailbox
+  Samen.Scopes.Mailbox,
+  Samen.Scopes.Chat,
+  Samen.Scopes.Cms
 ]
 
 config :samen_core, Samen.Scopes.Identity,
@@ -124,6 +126,18 @@ config :samen_core, Samen.Scopes.Views, adopted_from: Samen.WebTest.Views, prefi
 config :samen_core, Samen.Scopes.Crm,
   adopted_from: Samen.WebTest.Crm,
   prefixes: [company: "swc", person: "swp", pipeline: "swi", opportunity: "swo", attachment: "swt"]
+
+# The conversations, and the articles of the help centre.
+config :samen_core, Samen.Scopes.Chat,
+  adopted_from: Samen.WebTest.Chat,
+  prefixes: [chat_thread: "wct", chat_participant: "wcp", chat_message: "wcm", chat_disclosure_setting: "wcd"]
+
+config :samen_core, Samen.Scopes.Cms,
+  adopted_from: Samen.WebTest.Cms,
+  prefixes: [
+    page: "cwp", post: "cpw", block: "wcb", media: "cwm", navigation: "wcn", seo_meta: "wcs",
+    page_version: "pcv", post_version: "pvc", block_version: "cvb"
+  ]
 
 config :samen_core, Samen.Scopes.Marketing,
   adopted_from: Samen.WebTest.Marketing,

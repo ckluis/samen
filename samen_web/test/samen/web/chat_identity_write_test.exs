@@ -195,14 +195,14 @@ defmodule Samen.Web.ChatIdentityWriteTest do
   end
 
   defp tenant_mount do
-    Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo,
+    Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo,
       plane: Samen.Web.Plane.tenant(),
       labels: %{title: "Blue Ridge Logistics"}
     )
   end
 
   defp operator_mount(org_id) do
-    Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo,
+    Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo,
       plane: Samen.Web.Plane.operator("op-1", org_id, "test-session"),
       labels: %{title: "Driftwood Ops"}
     )

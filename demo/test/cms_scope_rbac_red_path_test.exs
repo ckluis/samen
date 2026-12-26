@@ -13,7 +13,7 @@ defmodule Demo.CmsScopeRbacRedPathTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.CmsScope.{Page, Block, Media, Navigation, SeoMeta}
+  alias Samen.Scopes.Cms.{Page, Block, Media, Navigation, SeoMeta}
   alias Samen.Scopes.Identity.{Org, User}
 
   defp mk_org(name) do
@@ -176,7 +176,7 @@ defmodule Demo.CmsScopeRbacRedPathTest do
              |> Ash.update(actor: member.actor, authorize?: true)
 
     {:ok, versions} =
-      Demo.CmsScope.Page.Version
+      Samen.Scopes.Cms.Page.Version
       |> Ash.Query.select([:id, :version_source_id])
       |> Ash.read(actor: member.actor, authorize?: true)
 

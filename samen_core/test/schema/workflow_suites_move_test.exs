@@ -10,8 +10,6 @@ defmodule Samen.Schema.WorkflowSuitesMoveTest do
   use ExUnit.Case, async: false
   use Samen.MaskingCase
 
-  require Ash.Query
-
   alias Samen.Schema.{Status, SuiteMove, Version}
   alias Samen.SchemaScratch, as: Scratch
   alias Samen.Suite.Names

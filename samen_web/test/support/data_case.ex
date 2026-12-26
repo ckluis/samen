@@ -78,7 +78,7 @@ defmodule Samen.WebTest.DataCase do
     labels =
       case scope_kind do
         :marketing -> %{crm_namespace: Samen.Scopes.Crm}
-        :support -> %{kb_namespace: Samen.WebTest.Cms}
+        :support -> %{kb_namespace: Samen.Scopes.Cms}
         _ -> nil
       end
 
@@ -217,7 +217,7 @@ defmodule Samen.WebTest.DataCase do
   defp namespace(:flags), do: Samen.WebTest.Primitives
   defp namespace(:files), do: Samen.WebTest.Primitives
   defp namespace(:search), do: Samen.WebTest.Primitives
-  defp namespace(:chat), do: Samen.WebTest.Chat
+  defp namespace(:chat), do: Samen.Scopes.Chat
   defp namespace(:csv), do: Samen.Scopes.Crm
   # WS-E E5 settings — the Identity mount (User/ApiKey/Membership) is the operator host.
   defp namespace(:settings), do: Samen.WebTest.Operator
@@ -233,5 +233,5 @@ defmodule Samen.WebTest.DataCase do
   defp namespace(:ai), do: Samen.Scopes.Crm
   # T78 (spec §I5) — the public portal mount kind: points DIRECTLY at the CMS
   # namespace (no Support needed — the portal browses/deflects on `Post` alone).
-  defp namespace(:kb), do: Samen.WebTest.Cms
+  defp namespace(:kb), do: Samen.Scopes.Cms
 end

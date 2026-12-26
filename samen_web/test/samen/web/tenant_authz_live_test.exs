@@ -734,12 +734,12 @@ defmodule Samen.Web.TenantAuthzLiveTest do
   # The org's persisted disclosure state, read through the framework's own OrgScope-gated read
   # (`Chat.disclosure_setting?/2`, role-agnostic) — the established verification path.
   defp disclosure_on?(org_id) do
-    m = Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo)
+    m = Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo)
     Samen.Web.Chat.disclosure_setting?(m, Mount.scope(m, org_id))
   end
 
   defp armed_chat_mount do
-    Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo,
+    Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo,
       labels: %{
         otp_app: SecurityHost.otp_app(),
         authn: {:app_env, SecurityHost.otp_app(), :auth_required?},

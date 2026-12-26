@@ -1,13 +1,13 @@
 defmodule Samen.Web.ChatRevealProbeAuthzTest do
   @moduledoc """
-  authz-6 review 2, item F: `Samen.WebTest.Chat.ChatParticipant.reveal_participant` (a generic reveal probe) used to take an `actor_id`
+  authz-6 review 2, item F: `Samen.Scopes.Chat.ChatParticipant.reveal_participant` (a generic reveal probe) used to take an `actor_id`
   ARGUMENT under `authorize_if(always())`, so any code path could ask about anyone's grants. It is now
   `Samen.Reveal.GrantProbe`: the grant is checked for the actor that RUNS the action, a missing actor is denied,
   and there is no identity argument (`Samen.Reveal.ProbeGuard` fails the build on a regression).
   """
   use ExUnit.Case, async: false
 
-  @resource Samen.WebTest.Chat.ChatParticipant
+  @resource Samen.Scopes.Chat.ChatParticipant
   @action :reveal_participant
 
   defmodule OperatorOneGrant do
@@ -76,7 +76,7 @@ defmodule Samen.Web.ChatRevealProbeAuthzTest do
   end
 
   test "the chat message probe is the same shared, argument-free probe" do
-    msg = Samen.WebTest.Chat.ChatMessage
+    msg = Samen.Scopes.Chat.ChatMessage
 
     assert msg |> Ash.Resource.Info.action(:reveal_message) |> Map.fetch!(:arguments) |> Enum.map(& &1.name) == [:subject_id]
     assert :reveal_message in Samen.Pii.Info.reveal_probes_examined(msg)

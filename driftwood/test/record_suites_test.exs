@@ -28,7 +28,7 @@ defmodule Driftwood.RecordSuitesTest do
   end
 
   test "the app starts on the version that has the suites, and each uses the table it had" do
-    assert {:ok, %{have: 7, need: 7}} = Status.check(Repo)
+    assert {:ok, %{have: 8, need: 8}} = Status.check(Repo)
 
     tables = %{
       Work.Project => "dwp_project", Work.Task => "dwt_task", Calendar.Event => "fce_event", Docs.Doc => "fdd_doc", Docs.Note => "fdn_note",

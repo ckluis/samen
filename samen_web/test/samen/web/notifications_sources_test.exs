@@ -253,7 +253,7 @@ defmodule Samen.Web.NotificationsSourcesTest do
   # ---------------------------------------------------------------------------
 
   defp chat_mount do
-    Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant())
+    Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant())
   end
 
   defp engine_opts do

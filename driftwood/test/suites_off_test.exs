@@ -144,7 +144,7 @@ defmodule Driftwood.SuitesOffTest do
   test "RED: files, references and the scopes of a new API key do not know a suite that is off; CONTROL: on, and another suite, they do" do
     mount = fn kind, namespace -> Samen.Web.Mount.new(kind, namespace, Repo) end
     csv = fn namespace, name -> Samen.Web.Csv.resolve_resource(mount.(:csv, namespace), name) end
-    ref = fn resource -> Samen.Web.ObjectRef.Catalog.resource_for(mount.(:chat, Driftwood.Chat), Samen.Web.ObjectRef.Catalog.key_for(resource)) end
+    ref = fn resource -> Samen.Web.ObjectRef.Catalog.resource_for(mount.(:chat, Samen.Scopes.Chat), Samen.Web.ObjectRef.Catalog.key_for(resource)) end
     org = Ash.UUID.generate()
     before = Application.fetch_env!(:driftwood, :ash_domains)
     on_exit(fn -> Application.put_env(:driftwood, :ash_domains, before) end)
