@@ -28,6 +28,9 @@ running deployment, and the agent prompt (docs/upgrade/prompts/<same name>) hand
     `- **<ID>** <heading> — <sentence>`, exactly the marked set (a missing, extra, reordered or reworded entry fails)
   * a step that is not marked but names a deployment-side term (DEPLOY_TERMS below) fails: the guard against the next
     operator step added without its marker
+  * every step has ONE line `<!-- applies: <conditions> -->`, and the guide one line `<!-- upgrade: X.Y.Z to X.Y.Z -->`: with them
+    `mix samen.upgrade` lists the steps for an app (samen_core/lib/samen/upgrade/guide.ex says what a condition is, and its test reads
+    those of every guide)
   * the prompt names the section by its exact title and carries every PROMPT_ANCHORS phrase (whitespace-insensitive)
 """
 import glob
@@ -45,6 +48,8 @@ STEPLIKE = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)+(?:\[\d+/\d+\])?")
 # Upgrade guides: the marker lines, the index section and the prompt anchors.
 INDEX_TITLE = "Steps a person does on the running deployment"
 MARKER = re.compile(r"\*\*(Operator step|Operator part|Not an operator step)\.\*\*(?: (.*))?$")
+APPLIES = re.compile(r"<!-- applies: \S.* -->$")
+BETWEEN = re.compile(r"^<!-- upgrade: \d+\.\d+\.\d+ to \d+\.\d+\.\d+ -->$", re.M)
 STEP_HEAD = re.compile(r"### ([A-Z][0-9]+)\. (.+?)\s*$")
 INDEX_LINE = re.compile(r"- \*\*([A-Z][0-9]+)\*\* ")
 # Deployment-side terms. A step whose text names one of these must carry a marker (operator step, operator part, or the
@@ -202,8 +207,12 @@ def check_upgrade_guide(rel, repo, problems, info):
     if not steps:
         problems.append("%s: no `### <ID>. <heading>` steps found — a check that finds nothing to check cannot go red" % rel)
         return
+    if len(BETWEEN.findall(open(path, encoding="utf-8").read())) != 1:
+        problems.append("%s: does not say once between which releases it lies: `<!-- upgrade: X.Y.Z to X.Y.Z -->`" % rel)
     marked, optouts = [], []
     for sid, head, ln, body in steps:
+        if sum(1 for _, t in body if APPLIES.match(t)) != 1:
+            problems.append("%s:%d: %s does not say once for which app it is: `<!-- applies: every -->`, or its conditions" % (rel, ln, sid))
         first = next(((n, t) for n, t in body if t.strip()), None)
         marks = [(n, MARKER.match(t.strip())) for n, t in body if MARKER.match(t.strip())]
         mk = MARKER.match(first[1].strip()) if first else None

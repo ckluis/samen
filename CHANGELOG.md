@@ -11,6 +11,17 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: `mix samen.upgrade` lists the steps of an upgrade for the app it runs in
+
+- `mix samen.upgrade --to vX.Y.Z` shows what taking a release changes in `mix.exs`, and with `--apply` writes the tag. An app older than 0.9.0 is told to take
+  0.9.0 before 1.0.0.
+- `mix samen.upgrade --from vX.Y.Z`, with the new release in the app, lists the steps of the upgrade guide that are about this app, each with the line of the app it is
+  there for, and apart from them the steps of which a person does a part on the running deployment. It names the abbrevs the framework has too, and
+  the migrations of the framework's tables that are missing; with `--apply` it writes those.
+- With `--app <directory>` it runs in a checkout of the new release on an app that does not have the command, such as one built on `v0.1.0`, and reads its files only.
+- It connects to no database, asks no git remote and commits nothing (ADR-062 section 5, `docs/upgrade/README.md`).
+- Every step of an upgrade guide says for which app it is, in a line `<!-- applies: … -->`, and `scripts/docs_check` refuses a step without one.
+
 ### Added: an app takes a release of Samen by its git tag
 
 - An app can name a release by its git tag (ADR-062 section 5). It then lives anywhere, `mix.lock` records the commit, and its image is built from the app alone.

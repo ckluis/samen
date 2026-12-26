@@ -71,6 +71,14 @@ workflow tags or publishes. Hex can be added later.
   `override: true` on it. Git fetches the whole repository for each package, and the paths between them hold. The tag must be the release the
   generator is of: its templates are written for that one. Without `--tag` an app names Samen by path, as the hosts of this repository do.
 - The image of such an app is built from the app alone. An app by path needs the directory above as its build context.
+- `mix samen.upgrade` takes an app to another release. `--to` changes the tag; `--from`, with the new release in the app, lists the steps of
+  the guide for this app and writes the missing schema delegate. It shows, and writes only with `--apply`. It opens no database, asks no
+  git remote (`mix deps.get` is the next line it prints), commits nothing, and refuses while the app has changes that are not committed.
+  - The guide is the one source of the steps. Each step has a line `<!-- applies: … -->` that says for which app it is, by what a line of the
+    app's files has, and `scripts/docs_check` refuses a step without one. The command finds what a step is about, not whether it is done.
+  - An app below 0.9.0 cannot go to 1.0.0 at once: 0.9.0 has the old engines, the new ones and the commands that convert what is stored,
+    and 1.0.0 has only the new ones.
+  - It refuses to write while a table of the app has a prefix of the framework's own tables, and names both owners.
 - `scripts/release_check X.Y.Z` says whether a commit is a release: the whole run is green on it, one number in every package, a dated section
   of the changelog with the schema version and the tested versions, the guide from the release before, schema steps and names as they were
   released, and the list of section 6 frozen. It makes no tag.

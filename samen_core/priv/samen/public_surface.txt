@@ -1258,6 +1258,10 @@ flag samen.sequences.convert --domain
 flag samen.sequences.convert --repo
 flag samen.suites --plan
 flag samen.suites --repo
+flag samen.upgrade --app
+flag samen.upgrade --apply
+flag samen.upgrade --from
+flag samen.upgrade --to
 flag samen.verify.aggregate_privacy --domain
 flag samen.verify.api_contract --domains
 flag samen.verify.api_contract --snapshot
@@ -4136,6 +4140,7 @@ module Mix.Tasks.Samen.Names.ClearCopies
 module Mix.Tasks.Samen.Schema.Status
 module Mix.Tasks.Samen.Sequences.Convert
 module Mix.Tasks.Samen.Suites
+module Mix.Tasks.Samen.Upgrade
 module Mix.Tasks.Samen.Verify.Adapters
 module Mix.Tasks.Samen.Verify.AgentCoverage
 module Mix.Tasks.Samen.Verify.AgentInstall
@@ -5013,6 +5018,7 @@ task samen.names.clear_copies
 task samen.schema.status
 task samen.sequences.convert
 task samen.suites
+task samen.upgrade
 task samen.verify.adapters
 task samen.verify.agent_coverage
 task samen.verify.agent_install
