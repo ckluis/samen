@@ -30,6 +30,20 @@ All notable changes to Samen are recorded here. The format follows
 - **Upgrade:** for code of your own that calls these reads. `Samen.Web.Operator.Reads.platform_billing/2` returns numbers; the lists are `billing_subscriptions_page/3` and
   `billing_invoices_page/3`. `account_detail/4` has `more:`.
 
+### Changed: a page and a job do the same work when an organisation is large
+
+- Boards, calendars, charts and the list of campaigns count all their groups in one SQL statement, and an empty column or day costs no read. `Samen.Web.Reads.Grouped`
+  adds up money of one currency as a `%Money{}` with `{:money, field}`.
+- The workspace switcher lists the first 50 workspaces by name, and says where to find another when there are more. A page reads the names it shows: the function an app names
+  as `org_directory:` is called with one more argument, a list of options (`limit:` or `ids:`), when it takes one. `Samen.Identity.AccountRef.asked/2` puts them into a query.
+- The scan of the ticket deadlines (`Samen.Scopes.Support.SlaBreachWorker`) takes the 500 tickets that are due the longest and queues the next 500 at once
+  (`config :samen_core, :support_sla_batch`).
+- The operator's list of webhook envelopes reads the newest of each state by the index, and its header counts all that are dead (`Samen.Webhook.Event.count_dead/1`).
+- Driftwood keeps the totals in cents of its summaries as `BIGINT`.
+- `scripts/scale_report.sh` fills a scratch database with one large organisation, 200 small ones and 2,000 accounts, opens every page and runs every scan and job once, and
+  prints for each the time, the statements and the rows read.
+- **Upgrade:** point 4 of step D99, for a function named as `org_directory:`.
+
 ### Fixed: a page answers about all rows, not about the first ones it read
 
 - Dunning, the health of a customer, the plans, the campaigns, the sequences and the operator's revenue count and add up in SQL, over every row the reader may see

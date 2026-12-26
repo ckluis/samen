@@ -490,6 +490,7 @@ function Samen.Web.CurrentOrg.spine_authorized_org_ids_result/2
 function Samen.Web.CurrentOrg.spine_principal_id/2
 function Samen.Web.CurrentOrg.switcher/1
 function Samen.Web.CurrentOrg.switcher_orgs/1
+function Samen.Web.CurrentOrg.switcher_orgs/2
 function Samen.Web.CurrentOrg.tenant_gate_armed?/1
 function Samen.Web.Docs.attach/5
 function Samen.Web.Docs.attach_ref/5
@@ -686,6 +687,7 @@ function Samen.Web.Operator.Reads.account_detail_result/5
 function Samen.Web.Operator.Reads.account_metrics/3
 function Samen.Web.Operator.Reads.account_metrics_result/3
 function Samen.Web.Operator.Reads.account_names/2
+function Samen.Web.Operator.Reads.account_names/3
 function Samen.Web.Operator.Reads.accounts/3
 function Samen.Web.Operator.Reads.accounts_page/3
 function Samen.Web.Operator.Reads.accounts_result/3

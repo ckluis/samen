@@ -4483,6 +4483,7 @@ message names the version. An app that has its own modules for all six has no mi
    | `Samen.Web.Support.Reads.agents_by_id` | takes the ids of the agents as its third argument; the functions that read messages take no agents |
    | `Samen.Web.CRM.SequencesReads.step_sends_by_enrollment` | takes the ids of the enrollments as its third argument |
    | `Samen.Web.Tags.names_by_subject_key/4` | gone: read the tags of the records on your page |
+   | the function you name as `org_directory:` on a mount | is called with one more argument, a list with `limit:` or `ids:`, when it takes one. Add `opts \\ []` and put `Samen.Identity.AccountRef.asked(query, opts)` before the read, or leave it as it is: then every page reads the whole directory, as before. If your module has a function of that name with one more argument that means something else, name another one |
 
 What each index is for, and what it costs. An index takes room and a little time at each write to its table. On a laptop a new row took between 2 and 5 millionths of a second longer with all the new indexes of its table:
 
@@ -4504,7 +4505,7 @@ What each index is for, and what it costs. An index takes room and a little time
 
 An index of your own on the same columns as one of these is not needed any more: drop it in a migration of your own. The step leaves it alone.
 
-Find it: `rg -n 'platform_billing|account_detail|prices_by_plan|metrics_from_rows|agents_by_id|step_sends_by_enrollment|names_by_subject_key' lib test`
+Find it: `rg -n 'platform_billing|account_detail|prices_by_plan|metrics_from_rows|agents_by_id|step_sends_by_enrollment|names_by_subject_key|org_directory' lib test`
 
 **Check.** `mix samen.schema.status` prints `installed at version 11`.
 
