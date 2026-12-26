@@ -1,0 +1,19 @@
+# SABOTAGE: The header of a browser can choose the pseudo-language
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/languages_test.exs
+# MUST_FAIL: a browser never gets the pseudo-language, and a choice can
+diff --git a/samen_core/lib/samen/languages.ex b/samen_core/lib/samen/languages.ex
+index 4b6418ce4..ecfa23ef9 100644
+--- a/samen_core/lib/samen/languages.ex
++++ b/samen_core/lib/samen/languages.ex
+@@ -161,7 +161,7 @@ defmodule Samen.Languages do
+   # The pseudo-language is never what a browser asked for.
+   defp closest(wanted) do
+     base = wanted |> String.split("_") |> hd()
+-    offered = Enum.map(offered() -- [@pseudo], &{String.downcase(&1), &1})
++    offered = Enum.map(offered(), &{String.downcase(&1), &1})
+ 
+     Enum.find_value([&(&1 == wanted), &(&1 == base), &(String.split(&1, "_") |> hd() == base)], fn matches? ->
+       Enum.find_value(offered, fn {down, language} -> if matches?.(down), do: language end)

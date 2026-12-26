@@ -1,0 +1,14 @@
+msgid ""
+msgstr ""
+"Language: nl\n"
+
+msgid "Contacts"
+msgstr "Contacten"
+
+msgid "Renews on %{date}."
+msgstr "Verlengt op %{date}."
+
+msgid "1 call"
+msgid_plural "%{count} calls"
+msgstr[0] "1 gesprek"
+msgstr[1] "%{count} gesprekken"

@@ -18,7 +18,7 @@ FAIL: <task name> found N violation(s):
 
 On success each prints `<task name>: OK — no violations found.` Step numbers below are the
 generated app's <!--count:gate_steps_app-->18<!--/count-->-step `ci.sh` (emitted by `mix samen.gen.app`; the `--api` variant has <!--count:gate_steps_app_api-->19<!--/count-->); Driftwood's
-<!--count:gate_steps_driftwood-->20<!--/count-->-step and PawChart's <!--count:gate_steps_pawchart-->17<!--/count-->-step gates run the same tiers in the same order. There are <!--count:verifiers-->39<!--/count--> `samen.verify.*` tasks in
+<!--count:gate_steps_driftwood-->20<!--/count-->-step and PawChart's <!--count:gate_steps_pawchart-->17<!--/count-->-step gates run the same tiers in the same order. There are <!--count:verifiers-->40<!--/count--> `samen.verify.*` tasks in
 total; each has an entry below (`doc_recipes_test.exs` enforces it).
 
 ---
@@ -562,6 +562,25 @@ MyAppWeb.Api.Router serves :billing, and no module of the app has `plug Samen.Ap
 It does not see that a page, a job or a tool of your own works with a suite.
 **Fix:** mount the page with its `samen_*_routes` macro, or put `{Samen.Web.SuiteGate, :crm}` first in the `on_mount` of its `live_session`. Put the plug in the API endpoint, after the one that reads the key. An action of yours
 names its suite in `suite/0`, with an id that `mix samen.suites` lists.
+
+---
+
+## `mix samen.verify.text`
+
+**Error** (`samen_core/lib/samen/lint/text/baseline.ex`):
+
+```text
+lib/my_app_web/orders_live.ex: 1 text(s) outside Gettext, 0 allowed. Write {gettext("…")}, or give the line a reason (# text: <why>):
+      lib/my_app_web/orders_live.ex:41 text "No orders yet."
+```
+
+**Meaning:** a page or a mail has a text that cannot be said in another language. `priv/text_baseline.tsv` holds how many of those each file may still have, and a file that is not listed has none.
+**Fix:** write `{gettext("No orders yet.")}` in the template, `gettext("…")` in code, after `use Gettext, backend: MyApp.Gettext`. A sentence with a value is one text: `gettext("Renews on %{date}.", date: date)`.
+`mix samen.text.wrap --backend MyApp.Gettext <file>` does the plain ones. A text that is the same in every language gets the reason on its line or the one above: `# text: the name of a standard`, in a template
+`<%!-- text: the name of a standard --%>`.
+
+**"… runs when the module compiles":** `gettext/1` stands in a module attribute or a default, where no language is known. Write `gettext_noop("Trial")` there and `Gettext.gettext(MyApp.Gettext, plan.label)` on the page.
+**"… Lower it":** the file has fewer texts than the baseline says. Run `mix samen.verify.text --write-baseline`. The same command gives an app that begins with the check its first baseline; it never raises the total.
 
 ---
 

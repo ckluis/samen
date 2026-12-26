@@ -1,0 +1,19 @@
+# SABOTAGE: The pseudo-language shows plain English
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/languages_test.exs
+# MUST_FAIL: is in brackets in the pseudo-language, with its values, whatever the app's words say
+diff --git a/samen_core/lib/samen/languages/backend.ex b/samen_core/lib/samen/languages/backend.ex
+index b17ef1c99..a6ba098d4 100644
+--- a/samen_core/lib/samen/languages/backend.ex
++++ b/samen_core/lib/samen/languages/backend.ex
+@@ -70,7 +70,7 @@ defmodule Samen.Languages.Backend do
+     cond do
+       locale == Samen.Languages.pseudo() ->
+         case english.(locale) do
+-          {:default, text} -> {:ok, "[" <> text <> "]"}
++          {:default, text} -> {:ok, text}
+           other -> other
+         end
+ 

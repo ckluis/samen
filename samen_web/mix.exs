@@ -39,6 +39,8 @@ defmodule SamenWeb.MixProject do
       compilers: [:ash_signals] ++ Mix.compilers(),
       ash: [consolidate_signals: false],
       start_permanent: Mix.env() == :prod,
+      # A text that only moved to another line leaves the .pot files as they are, so `mix gettext.extract --check-up-to-date` passes.
+      gettext: [write_reference_line_numbers: false],
       deps: deps(),
       aliases: aliases(),
       # ExDoc — moduledoc coverage is ~100%; `mix docs` emits HTML API docs into `doc/`
@@ -77,6 +79,8 @@ defmodule SamenWeb.MixProject do
       # is `AshPhoenix.Form`-backed (create/edit + inline validation errors).
       {:ash_phoenix, "~> 2.3 and >= 2.3.27"},
       {:jason, "~> 1.4"},
+      # The texts of the pages (`Samen.Web.Text`), with the range of samen_core.
+      {:gettext, "~> 1.1"},
       # ADR-035 §5 A6/§7 — the OPTIONAL OIDC module's protocol library (Google the
       # reference IdP). A protocol implementation, NOT a vendor SDK — what
       # ash_authentication itself uses. Its HTTP client (`req`) + JWT (`jose`) deps

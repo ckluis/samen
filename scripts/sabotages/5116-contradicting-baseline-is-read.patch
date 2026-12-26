@@ -1,0 +1,19 @@
+# SABOTAGE: A baseline whose total is not the sum of its lines is taken
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/lint/text_test.exs
+# MUST_FAIL: that contradicts itself is an error, not an empty one
+diff --git a/samen_core/lib/samen/lint/text/baseline.ex b/samen_core/lib/samen/lint/text/baseline.ex
+index 42e0b53a6..e1053fe7e 100644
+--- a/samen_core/lib/samen/lint/text/baseline.ex
++++ b/samen_core/lib/samen/lint/text/baseline.ex
+@@ -33,7 +33,7 @@ defmodule Samen.Lint.Text.Baseline do
+     with {:ok, counts} <- counts(rows),
+          {[{"total", total}], files} <- Enum.split_with(counts, &(elem(&1, 0) == "total")),
+          true <- length(Enum.uniq_by(files, &elem(&1, 0))) == length(files),
+-         ^total <- files |> Enum.map(&elem(&1, 1)) |> Enum.sum() do
++         _ when is_integer(total) <- files |> Enum.map(&elem(&1, 1)) |> Enum.sum() do
+       {:ok, Map.new(files)}
+     else
+       _ -> {:error, "#{@file_name} is not what `mix samen.verify.text --write-baseline` writes: a line per file, each file once, and their total"}

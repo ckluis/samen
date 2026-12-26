@@ -1,0 +1,19 @@
+# SABOTAGE: A language that the browser gives the weight 0 is taken
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/languages_test.exs
+# MUST_FAIL: a language the header refuses is not taken, and a header that is no list of languages names none
+diff --git a/samen_core/lib/samen/languages.ex b/samen_core/lib/samen/languages.ex
+index 4b6418ce4..307658b57 100644
+--- a/samen_core/lib/samen/languages.ex
++++ b/samen_core/lib/samen/languages.ex
+@@ -132,7 +132,7 @@ defmodule Samen.Languages do
+     |> String.split(",", parts: @header_entries + 1)
+     |> Enum.take(@header_entries)
+     |> Enum.map(&wanted/1)
+-    |> Enum.filter(fn {_, weight} -> weight > 0 end)
++    |> Enum.filter(fn {_, weight} -> weight >= 0 end)
+     |> Enum.sort_by(fn {_, weight} -> weight end, :desc)
+     |> Enum.find_value(fn {language, _} -> closest(language) end)
+   end

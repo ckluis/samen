@@ -1199,6 +1199,7 @@ module Samen.Web.Geo.Projection
 module Samen.Web.Geo.TileSource
 module Samen.Web.GeoSet
 module Samen.Web.GeoSet.Marker
+module Samen.Web.Gettext
 module Samen.Web.Home.RootPage
 module Samen.Web.Ics
 module Samen.Web.Layouts

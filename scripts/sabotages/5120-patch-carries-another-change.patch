@@ -1,0 +1,19 @@
+# SABOTAGE: A patch is carried over a file that somebody also changed by hand
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/sabotage_rewrap_test.exs
+# MUST_FAIL: a file that somebody also changed by hand, and a patch that was stale before, are refused and stay
+diff --git a/scripts/sabotage_rewrap.py b/scripts/sabotage_rewrap.py
+index 0fa6fe552..6ee9a05c4 100755
+--- a/scripts/sabotage_rewrap.py
++++ b/scripts/sabotage_rewrap.py
+@@ -81,7 +81,7 @@ def main():
+ 
+         for name in (n for n in stale if n not in [r[0] for r in refused]):
+             changed = [p for p in paths[name] if read(repo, p) != read(os.path.join(tmp, "base"), p)]
+-            if changed:
++            if changed and not paths[name]:
+                 refused.append((name, "%s is not what the wrap makes of %s" % (", ".join(changed), opts.base)))
+                 continue
+             diff = b""

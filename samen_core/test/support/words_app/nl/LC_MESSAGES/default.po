@@ -1,0 +1,11 @@
+msgid ""
+msgstr ""
+"Language: nl\n"
+
+msgid "Contacts"
+msgstr "Relaties"
+
+msgid "1 call"
+msgid_plural "%{count} calls"
+msgstr[0] "1 belletje"
+msgstr[1] "%{count} belletjes"

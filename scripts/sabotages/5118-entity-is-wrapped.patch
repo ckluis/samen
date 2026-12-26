@@ -1,0 +1,19 @@
+# SABOTAGE: A text with an entity goes into Gettext and shows the entity as written
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/text_wrap_test.exs
+# MUST_FAIL: signs of HTML are read, other entities are left, and a text is written as Elixir writes it
+diff --git a/samen_core/lib/samen/lint/text/wrap.ex b/samen_core/lib/samen/lint/text/wrap.ex
+index 2b72b57bc..be6596817 100644
+--- a/samen_core/lib/samen/lint/text/wrap.ex
++++ b/samen_core/lib/samen/lint/text/wrap.ex
+@@ -149,7 +149,7 @@ defmodule Samen.Lint.Text.Wrap do
+   defp unreadable(words, quoted?) do
+     cond do
+       words =~ "<!" -> "it has a declaration"
+-      Regex.scan(~r/&#?\w+;/, words) |> List.flatten() |> Enum.any?(&(not is_map_key(@entities, &1))) -> "it has an entity"
++      Regex.scan(~r/&#?\w+;/, words) |> List.flatten() |> Enum.any?(&(is_nil(&1))) -> "it has an entity"
+       quoted? -> "the template stands between quotes"
+       true -> nil
+     end

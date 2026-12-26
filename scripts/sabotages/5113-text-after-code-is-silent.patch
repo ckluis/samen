@@ -1,0 +1,19 @@
+# SABOTAGE: What stands after a code tag is not read either
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/text_template_test.exs
+# MUST_FAIL: text in a tag that stands beside a silent one
+diff --git a/samen_core/lib/samen/lint/text/template.ex b/samen_core/lib/samen/lint/text/template.ex
+index e4763fd45..42d0d33f8 100644
+--- a/samen_core/lib/samen/lint/text/template.ex
++++ b/samen_core/lib/samen/lint/text/template.ex
+@@ -75,7 +75,7 @@ defmodule Samen.Lint.Text.Template do
+   defp silent?([{_, silent?} | _]), do: silent?
+   defp silent?([]), do: false
+ 
+-  defp close([{name, _} | rest], name), do: rest
++  defp close([{name, silent?} | rest], name), do: if(silent?, do: [{name, silent?} | rest], else: rest)
+   defp close(stack, _), do: stack
+ 
+   defp line_of(text, meta) do
