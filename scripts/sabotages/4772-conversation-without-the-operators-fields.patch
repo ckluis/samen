@@ -1,0 +1,18 @@
+# SABOTAGE: the page of a conversation leaves out the fields of the operator
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_workflow_test.exs
+# MUST_FAIL: green: the organisation reads every field of a conversation, the vaulted one in clear
+diff --git a/samen_web/lib/samen/web/chat/thread_live.ex b/samen_web/lib/samen/web/chat/thread_live.ex
+index faaba403a..8542abc02 100644
+--- a/samen_web/lib/samen/web/chat/thread_live.ex
++++ b/samen_web/lib/samen/web/chat/thread_live.ex
+@@ -551,7 +551,6 @@ defmodule Samen.Web.Chat.ThreadLive do
+               <div class="gtitle"><h3>Participants</h3><span class="n">{length(@participants)}</span></div>
+               <.error_state :if={:participants in @section_errors} class="participants-error" body={Guard.message()} retry_event="retry_load" />
+               <.presence_roster :if={:participants not in @section_errors} participants={@participants} online_ids={online_ids(@participants)} />
+-              <OperatorFields.more_fields resource={Mount.resource(@samen_mount, ChatThread)} record={@thread} />
+             </aside>
+           </div>
+         <% end %>

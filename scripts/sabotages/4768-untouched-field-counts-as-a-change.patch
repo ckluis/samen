@@ -1,0 +1,19 @@
+# SABOTAGE: a save writes the fields nobody touched, over what somebody else saved
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_workflow_test.exs
+# MUST_FAIL: a field that was not touched is no change, whatever its type
+diff --git a/samen_web/lib/samen/web/operator_fields.ex b/samen_web/lib/samen/web/operator_fields.ex
+index 866da715f..f4381b260 100644
+--- a/samen_web/lib/samen/web/operator_fields.ex
++++ b/samen_web/lib/samen/web/operator_fields.ex
+@@ -132,7 +132,7 @@ defmodule Samen.Web.OperatorFields do
+ 
+   defp changed?(_field, _given, stored) when opaque(stored) or is_struct(stored, Ash.ForbiddenField), do: false
+   defp changed?(%{type: :address}, given, stored), do: parts(given) != parts(stored)
+-  defp changed?(field, given, stored), do: given != input_value(field, stored)
++  defp changed?(_field, given, stored), do: given != stored
+ 
+   defp parts(value), do: value |> address() |> Map.reject(fn {_part, text} -> text in [nil, ""] end)
+ 

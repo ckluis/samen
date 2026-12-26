@@ -1,0 +1,19 @@
+# SABOTAGE: the editor masks a protected value for the organisation it belongs to
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_workflow_test.exs
+# MUST_FAIL: green: an admin reads every field below the form, the vaulted one in clear
+diff --git a/samen_web/lib/samen/web/automation/editor_live.ex b/samen_web/lib/samen/web/automation/editor_live.ex
+index fe65d08d1..81834f022 100644
+--- a/samen_web/lib/samen/web/automation/editor_live.ex
++++ b/samen_web/lib/samen/web/automation/editor_live.ex
+@@ -98,7 +98,7 @@ defmodule Samen.Web.Automation.EditorLive do
+ 
+   defp open(%{assigns: %{samen_mount: mount, acting_scope: scope, workflow_id: id}} = socket, said) do
+     case Reads.get_workflow_result(mount, scope, id) do
+-      {:ok, workflow} -> begin(socket, Reads.with_more_fields(mount, scope, workflow), said)
++      {:ok, workflow} -> begin(socket, workflow, said)
+       {:error, reason} -> assign(socket, found: reason, workflow: nil, draft: nil, opened: nil)
+     end
+   end
