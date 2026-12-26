@@ -35,7 +35,7 @@ defmodule Samen.Web.Reads.Grouped do
   @max_groups 500
 
   @type key :: atom() | {atom(), {:month, atom()} | {:text_in, atom(), String.t()}}
-  @type measure :: :count | {:sum | :min | :max, atom()}
+  @type measure :: :count | {:sum | :money | :min | :max, atom()}
 
   @doc "The most groups one `rows!/4` returns."
   def max_groups, do: @max_groups
@@ -45,7 +45,8 @@ defmodule Samen.Web.Reads.Grouped do
   a field, `{name, {:month, field}}`: the first day of the month (UTC) that the time in `field` falls in, or `{name, {:text_in, field,
   key}}`: the text a map field has under `key`.
 
-  A sum of nothing is `0`; a sum of money is in minor units (cents). `:sort` is a list of `{key or measure name, :asc |
+  A sum of nothing is `0`; a sum of money is in minor units (cents), whatever the currency. `{:money, field}` is the sum as a `%Money{}`, or `nil`, and
+  fails when a group has more than one currency. `:sort` is a list of `{key or measure name, :asc |
   :desc}`; an empty value sorts last. Options: `:scope` (required), `:sort`, `:limit`.
   """
   @spec rows!(Ash.Query.t() | module(), [key()], [{atom(), measure()}], keyword()) :: [map()]
@@ -141,6 +142,8 @@ defmodule Samen.Web.Reads.Grouped do
   defp measure(_resource, name, :count), do: dynamic([r], selected_as(count(), ^name))
   defp measure(_resource, name, {:min, field}), do: dynamic([r], selected_as(min(field(r, ^field)), ^name))
   defp measure(_resource, name, {:max, field}), do: dynamic([r], selected_as(max(field(r, ^field)), ^name))
+
+  defp measure(_resource, name, {:money, field}), do: dynamic([r], selected_as(sum(field(r, ^field)), ^name))
 
   defp measure(resource, name, {:sum, field}) do
     if money?(resource, field),

@@ -123,6 +123,7 @@ defmodule Samen.Web.Reads do
   alias Samen.Web.ListState
   alias Samen.Web.Page
   alias Samen.Web.Tree
+  alias Samen.Web.Reads.Grouped
   alias Samen.Web.Reads.MaskedCoordinateError
   alias Samen.Web.Reads.MaskedGroupKeyError
   alias Samen.Web.Reads.MaskedMeasureError
@@ -494,7 +495,7 @@ defmodule Samen.Web.Reads do
 
   Per COLUMN, not one global window: each group is read with its OWN `limit(cap + 1)` probe
   (`filter(group_field == key)`), so a hot column returns at most `cap` rows plus `has_more`
-  and an exact DB `count` (aggregate — no row transfer), never the whole column. The number
+  and an exact DB `count` (one grouped statement for all columns), never the whole column. The number
   of columns is bounded too (`:max_groups`, applied to discovery). Worst-case rows
   transferred ≤ `length(groups) * (cap + 1)` — a 10k-row pipeline can never OOM the LiveView.
   Each group also carries a keyset `next_cursor` (via `cursor_for/2`) so a column is
@@ -539,10 +540,9 @@ defmodule Samen.Web.Reads do
     # OrgScope narrows every rows/discovery/count read — the boundary is not disableable.
     read_opts = [scope: scope]
 
-    groups =
-      base
-      |> group_specs(group_field, Keyword.get(opts, :groups), max_groups, read_opts)
-      |> Enum.map(&read_group(base, group_field, &1, cap, row_sort, count?, read_opts))
+    specs = group_specs(base, group_field, Keyword.get(opts, :groups), max_groups, read_opts)
+    counts = if count?, do: safe_counts(base, group_field, Enum.map(specs, &elem(&1, 0)), read_opts), else: %{}
+    groups = Enum.map(specs, fn {key, _label} = spec -> read_group(base, group_field, spec, counts[key], cap, row_sort, read_opts) end)
 
     %Board{
       groups: groups,
@@ -694,10 +694,11 @@ defmodule Samen.Web.Reads do
     {specs, has_tail} =
       aggregate_specs(base, group_field, Keyword.get(opts, :groups), max_points, read_opts)
 
+    raws = per_group!(base, group_field, Enum.map(specs, &elem(&1, 0)), measure, read_opts)
+
     shown =
       Enum.map(specs, fn {key, label} ->
-        filtered = apply_group_filter(base, group_field, key)
-        raw = measure_over!(filtered, measure, read_opts)
+        raw = Map.fetch!(raws, key)
         %Series.Point{key: key, label: label, value: numeric_value(raw), raw: raw}
       end)
 
@@ -835,6 +836,46 @@ defmodule Samen.Web.Reads do
       {:sum, field} -> Ash.sum!(q, field, read_opts)
       {:avg, field} -> Ash.avg!(q, field, read_opts)
     end
+  end
+
+  # key → the measure over the rows that have it, for all `keys`: one statement (`Samen.Web.Reads.Grouped`) for a count and for a sum in
+  # whole numbers or money. An average, or a sum of another type, is one statement for each key.
+  defp per_group!(_base, _field, [], _measure, _read_opts), do: %{}
+
+  defp per_group!(base, field, keys, measure, read_opts) do
+    if grouped = grouped_measure(base.resource, measure) do
+      cast = Map.new(keys, &{&1, cast_key!(base.resource, field, &1)})
+      {named, empty} = cast |> Map.values() |> Enum.split_with(&(not is_nil(&1)))
+      any = if empty == [], do: expr(^ref(field) in ^named), else: expr(^ref(field) in ^named or is_nil(^ref(field)))
+
+      found =
+        base
+        |> Ash.Query.do_filter(any)
+        |> Grouped.rows!([group: field], [measure: grouped], read_opts ++ [limit: :all])
+        |> Map.new(&{&1.group, &1.measure})
+
+      Map.new(cast, fn {key, value} -> {key, Map.get(found, value, 0)} end)
+    else
+      Map.new(keys, &{&1, base |> apply_group_filter(field, &1) |> measure_over!(measure, read_opts)})
+    end
+  end
+
+  defp grouped_measure(_resource, :count), do: :count
+  defp grouped_measure(_resource, {:avg, _field}), do: nil
+
+  defp grouped_measure(resource, {:sum, field} = sum) do
+    case Ash.Resource.Info.attribute(resource, field).type do
+      Ash.Type.Integer -> sum
+      type when type in [Samen.Type.Money, AshMoney.Types.Money] -> {:money, field}
+      _ -> nil
+    end
+  end
+
+  # a key as the column has it: the caller may write a state as text
+  defp cast_key!(resource, field, key) do
+    %{type: type, constraints: constraints} = Ash.Resource.Info.attribute(resource, field)
+    {:ok, value} = Ash.Type.cast_input(type, key, constraints)
+    value
   end
 
   # The ordered `{key, label}` slices + a has_tail? flag. Caller-provided groups enumerate a
@@ -1706,10 +1747,12 @@ defmodule Samen.Web.Reads do
   end
 
   # One PER-GROUP-BOUNDED column: filter to the key, sort within, probe limit(cap + 1).
-  defp read_group(base, field, {key, label}, cap, sort, count?, read_opts) do
-    filtered = base |> apply_group_filter(field, key) |> apply_sort(sort)
+  # An empty column costs no read. `count` is `nil` when nobody asked for it, or it could not be read.
+  defp read_group(_base, _field, {key, label}, 0, _cap, _sort, _read_opts),
+    do: %Board.Group{key: key, label: label, rows: [], count: 0, has_more: false, next_cursor: nil}
 
-    records = filtered |> Ash.Query.limit(cap + 1) |> Ash.read!(read_opts)
+  defp read_group(base, field, {key, label}, count, cap, sort, read_opts) do
+    records = base |> apply_group_filter(field, key) |> apply_sort(sort) |> Ash.Query.limit(cap + 1) |> Ash.read!(read_opts)
     has_more = length(records) > cap
     rows = Enum.take(records, cap)
 
@@ -1717,7 +1760,7 @@ defmodule Samen.Web.Reads do
       key: key,
       label: label,
       rows: rows,
-      count: if(count?, do: safe_count(filtered, read_opts)),
+      count: count,
       has_more: has_more,
       next_cursor: cursor_for(List.last(rows), sort)
     }
@@ -1729,12 +1772,18 @@ defmodule Samen.Web.Reads do
   defp apply_group_filter(query, field, key),
     do: Ash.Query.do_filter(query, expr(^ref(field) == ^key))
 
-  # Exact per-group total (aggregate — no row transfer, bounded by construction). The count
-  # query carries the group filter but NOT the row limit, so it counts the WHOLE column.
+  # The exact total of one window (aggregate: no row transfer), without the row limit.
   defp safe_count(query, read_opts) do
     Ash.count!(Ash.Query.unset(query, [:limit, :offset, :sort]), read_opts)
   rescue
     _ -> nil
+  end
+
+  # The exact total of every column, in one statement, without the row limit: each counts the WHOLE column.
+  defp safe_counts(base, field, keys, read_opts) do
+    per_group!(base, field, keys, :count, read_opts)
+  rescue
+    _ -> %{}
   end
 
   defp group_label(nil), do: nil

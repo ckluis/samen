@@ -84,7 +84,7 @@ defmodule Samen.Web.Marketing.Reads do
   contract (`(mount, scope, %ListState{}) -> %Page{}`, ADR-016 §3), built on
   `Samen.Web.Reads.page!/3` so the read is BOUNDED BY CONSTRUCTION. Campaign is
   non-PII; sort/filter fields are bounded plain attributes. Each page item carries a
-  `:send_count` (an `Ash.count` DB aggregate — no send row set is transferred), so
+  `:send_count` (one grouped count for the page — no send row set is transferred), so
   the count column stays fresh across pagination (it rides the SAME re-read every
   list event runs). On any read error the page is EMPTY — never unbounded.
   """
@@ -95,7 +95,9 @@ defmodule Samen.Web.Marketing.Reads do
         |> Ash.Query.ensure_selected([:name, :description, :status, :scheduled_at, :sent_at, :custom])
         |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:name, :description])
 
-      %{page | items: Enum.map(page.items, &Map.put(&1, :send_count, count_sends(mount, scope, &1.id)))}
+      ids = Enum.map(page.items, & &1.id)
+      sends = mount |> Mount.resource(Send) |> Ash.Query.filter(campaign_id in ^ids) |> Grouped.rows!([:campaign_id], [sends: :count], scope: scope, limit: :all) |> Map.new(&{&1.campaign_id, &1.sends})
+      %{page | items: Enum.map(page.items, &Map.put(&1, :send_count, Map.get(sends, &1.id, 0)))}
     end)
   end
 
