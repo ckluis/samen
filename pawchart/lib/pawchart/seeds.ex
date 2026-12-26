@@ -597,8 +597,7 @@ defmodule PawChart.Seeds do
           org_id: org_id,
           name: "Referring vets",
           description: "Referring vets who have opted in to clinic updates",
-          filter_criteria: %{"status" => "active"},
-          subscriber_count: active_count
+          filter_criteria: %{"status" => "active"}
         },
         actor: admin,
         authorize?: false

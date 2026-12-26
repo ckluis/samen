@@ -38,7 +38,7 @@
           "type": "Ash.Type.Integer"
         }
       ],
-      "module": "PawChart.Crm.Attachment",
+      "module": "Samen.Scopes.Crm.Attachment",
       "routes": [
         {
           "action": "api_read",
@@ -88,7 +88,7 @@
           "type": "Ash.Type.String"
         }
       ],
-      "module": "PawChart.Crm.Company",
+      "module": "Samen.Scopes.Crm.Company",
       "routes": [
         {
           "action": "api_read",
@@ -143,7 +143,7 @@
           "type": "Ash.Type.Atom"
         }
       ],
-      "module": "PawChart.Crm.Opportunity",
+      "module": "Samen.Scopes.Crm.Opportunity",
       "routes": [
         {
           "action": "api_read",
@@ -198,7 +198,7 @@
           "type": "Samen.Type.VaultField"
         }
       ],
-      "module": "PawChart.Crm.Person",
+      "module": "Samen.Scopes.Crm.Person",
       "routes": [
         {
           "action": "api_read",
@@ -248,7 +248,7 @@
           "type": "Ash.Type.Atom"
         }
       ],
-      "module": "PawChart.Crm.Pipeline",
+      "module": "Samen.Scopes.Crm.Pipeline",
       "routes": [
         {
           "action": "api_read",

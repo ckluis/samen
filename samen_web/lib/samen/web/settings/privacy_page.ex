@@ -29,7 +29,7 @@ defmodule Samen.Web.Settings.PrivacyPage do
     org_id = CurrentOrg.reresolve(socket, params)
 
     socket
-    |> assign(notice: Privacy.message(params["status"]), org_id: org_id, user_id: Reads.reresolve_user(socket, params, org_id))
+    |> assign(notice: Privacy.message(Samen.Web.Outcome.code(socket, :privacy, org_id, params)), org_id: org_id, user_id: Reads.reresolve_user(socket, params, org_id))
     |> load(load)
   end
 

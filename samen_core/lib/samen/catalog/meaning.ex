@@ -82,6 +82,10 @@ defmodule Samen.Catalog.Meaning do
     end)
   end
 
+  @doc "The fields whose column stays and which nothing fills (`unused: true`), by logical name string."
+  @spec unused(source()) :: MapSet.t(String.t())
+  def unused(resource), do: for(%{unused: true, name: name} <- Spark.Dsl.Extension.get_entities(resource, [:meaning]), into: MapSet.new(), do: to_string(name))
+
   @doc "The description of each relationship (`nil` when missing), keyed by relationship name string."
   @spec relationship_descriptions(source()) :: %{String.t() => String.t() | nil}
   def relationship_descriptions(resource) do

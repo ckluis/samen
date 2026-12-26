@@ -148,7 +148,7 @@ defmodule Samen.Web.PrivacyPageTest do
     answered = login |> page(ctx, "", %{"kind" => @person}) |> html_response(200)
     assert Browser.form(answered, "privacy-search") =~ ~s(method="post")
     conn = crafted(login, "#{@path}/search", %{"org" => ctx.org_id, "q" => "zander"})
-    assert redirected_to(conn) == url(ctx, "", %{"status" => "needs_script"})
+    assert redirected_to(conn) =~ url(ctx, "", %{"status" => "needs_script"}) <> "&signed="
     assert Browser.follow(conn) =~ "Searching needs JavaScript"
 
     empty = H.live_event(PrivacyLive, "search", %{"q" => " "}, found)

@@ -327,7 +327,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
                     <label style="font-size:12px;color:var(--muted)">Segment (audience)
                       <select name="send[segment_id]" style="display:block;margin-top:4px;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;min-width:280px">
                         <option value="">— select a segment —</option>
-                        <option :for={s <- @segments} value={s.id}>{s.name} ({s.subscriber_count} subscribers)</option>
+                        <option :for={s <- @segments} value={s.id}>{s.name} ({s.__audience__} subscribers)</option>
                       </select>
                     </label>
                     <div>

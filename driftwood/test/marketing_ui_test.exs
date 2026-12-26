@@ -177,7 +177,7 @@ defmodule Driftwood.MarketingUiTest do
     Samen.Scopes.Marketing.Segment
     |> Ash.Changeset.for_create(
       :create,
-      %{org_id: org_id, name: "Active carriers", filter_criteria: %{"status" => "active"}, subscriber_count: 1},
+      %{org_id: org_id, name: "Active carriers", filter_criteria: %{"status" => "active"}},
       actor: admin,
       authorize?: false
     )

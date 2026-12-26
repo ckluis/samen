@@ -1,8 +1,9 @@
 defmodule Samen.Scopes.Support.SlaDeadline do
   @moduledoc false
-  # Fills the deadline of a ticket (`sla_breach_at`) from its service level: the start of the ticket plus the `resolve_minutes` of the
-  # level. It runs when a write links a level and the ticket has no deadline; a deadline that is there, or that the write gives, stays.
-  # A level that is not in use (`enabled: false`) sets none.
+  # The deadline of a ticket (`sla_breach_at`) from its service level: the start of the ticket plus the `resolve_minutes` of the level. It
+  # runs when a write changes the level. A ticket without a deadline gets one. One that came from the level before (`from_level?/3`) follows
+  # the new level, and goes when there is none; one that somebody set, one that the write gives, and one that was missed stay. A level that
+  # is not in use (`enabled: false`) sets none. `Samen.Scopes.Support.SlaTargets` is the other side: a level whose minutes change.
   use Ash.Resource.Change
 
   require Ash.Query
@@ -12,10 +13,28 @@ defmodule Samen.Scopes.Support.SlaDeadline do
   @impl true
   def change(changeset, _opts, _context) do
     Ash.Changeset.before_action(changeset, fn changeset ->
-      if Ash.Changeset.changing_attribute?(changeset, :sla_id) and is_nil(StoredRow.value(changeset, :sla_breach_at)),
-        do: fill(changeset, Ash.Changeset.get_attribute(changeset, :sla_id)),
-        else: changeset
+      cond do
+        not Ash.Changeset.changing_attribute?(changeset, :sla_id) -> changeset
+        is_nil(StoredRow.value(changeset, :sla_breach_at)) -> fill(changeset, Ash.Changeset.get_attribute(changeset, :sla_id))
+        changeset.action_type == :update and not Ash.Changeset.changing_attribute?(changeset, :sla_breach_at) -> follow(changeset)
+        true -> changeset
+      end
     end)
+  end
+
+  @doc "Whether the deadline `at` is the one a level of `minutes` sets for a ticket that started at `start`. The two are taken a moment apart."
+  def from_level?(at, start, minutes), do: abs(DateTime.diff(at, DateTime.add(start, minutes, :minute))) < 60
+
+  defp follow(changeset) do
+    stored = StoredRow.lock(changeset, [:sla_id, :sla_breach_at, :breached])
+
+    with %{sla_id: before, sla_breach_at: %DateTime{} = at, breached: false} when before != nil <- stored,
+         {:ok, %{resolve_minutes: minutes}} when is_integer(minutes) <- level(changeset, before),
+         true <- from_level?(at, start(changeset), minutes) do
+      changeset |> Ash.Changeset.force_change_attribute(:sla_breach_at, nil) |> fill(Ash.Changeset.get_attribute(changeset, :sla_id))
+    else
+      _ -> changeset
+    end
   end
 
   defp fill(changeset, nil), do: changeset

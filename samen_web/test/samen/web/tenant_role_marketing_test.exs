@@ -32,7 +32,7 @@ defmodule Samen.Web.TenantRoleMarketingTest do
 
   defp segment!(org_id, name) do
     Samen.Scopes.Marketing.Segment
-    |> Ash.Changeset.for_create(:create, %{org_id: org_id, name: name, description: "all", filter_criteria: %{"status" => "active"}, subscriber_count: 1}, authorize?: false)
+    |> Ash.Changeset.for_create(:create, %{org_id: org_id, name: name, description: "all", filter_criteria: %{"status" => "active"}}, authorize?: false)
     |> Ash.create!()
   end
 

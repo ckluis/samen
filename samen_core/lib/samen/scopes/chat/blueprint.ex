@@ -271,6 +271,10 @@ defmodule Samen.Scopes.Chat.Blueprint do
           )
         end
 
+        meaning do
+          field(:online_at, unused: true)
+        end
+
         postgres do
           table("#{unquote(abbrev)}_participant")
           repo(unquote(repo))
@@ -314,8 +318,8 @@ defmodule Samen.Scopes.Chat.Blueprint do
             description: "Part played in the conversation: owner for the one who started it, member otherwise. It gives no rights."
           )
 
-          attribute(:online_at, :utc_datetime, public?: true,
-            description: "Time the participant was last online, empty unless an app writes it. The page shows who is there from the live connection instead."
+          attribute(:online_at, :utc_datetime, public?: false,
+            description: "Not used and always empty: who is there is known from the live connection, which the page shows, and is not stored."
           )
         end
 

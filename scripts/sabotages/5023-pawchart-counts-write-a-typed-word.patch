@@ -1,0 +1,19 @@
+# SABOTAGE: A word that a clinic typed is written into the counts over all clinics
+#
+# Flips the named test(s).
+# APP: pawchart
+# TEST_FILES: test/clinic_catalog_behaviour_test.exs
+# MUST_FAIL: the counts of animals: words of the fixed list only, one row for each, counted by the scheduled job
+diff --git a/pawchart/lib/pawchart/aggregate/rebuild.ex b/pawchart/lib/pawchart/aggregate/rebuild.ex
+index c6409a9a9..7986efe75 100644
+--- a/pawchart/lib/pawchart/aggregate/rebuild.ex
++++ b/pawchart/lib/pawchart/aggregate/rebuild.ex
+@@ -26,7 +26,7 @@ defmodule PawChart.Aggregate.Rebuild do
+           """
+           INSERT INTO pag_patient_volume_by_species
+             (pag_species, pag_clinic_count, pag_pet_count, pag_refreshed_at, pag_inserted_at, pag_updated_at)
+-          SELECT COALESCE(known.word, 'other'), COUNT(DISTINCT pet_org_id)::int, COUNT(*)::int, now(), now(), now()
++          SELECT COALESCE(known.word, lower(btrim(pet_species))), COUNT(DISTINCT pet_org_id)::int, COUNT(*)::int, now(), now(), now()
+           FROM pet_pet LEFT JOIN unnest($1::text[], $2::text[]) AS known(typed, word) ON known.typed = lower(btrim(COALESCE(pet_species, '')))
+           GROUP BY 1
+           """,

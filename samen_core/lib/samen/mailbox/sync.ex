@@ -84,6 +84,9 @@ defmodule Samen.Mailbox.Sync do
   @doc """
   Pull one bounded page from the connected mailbox and thread it onto the CRM.
 
+  When the provider answers that the mailbox cannot be reached (`:auth_failed`, `:unreachable` or `:not_configured`), the connection gets the
+  status `:error` and that reason in `last_error`; the next sync that reaches it sets `:connected` again. The caller gets the error either way.
+
   Returns `{:ok, %{synced: n, skipped: n, failed: n, cursor: cursor, messages: [record]}}`.
   `:skipped` counts messages already recorded (deduped on the provider's own
   `external_id`) — a re-sync is idempotent, so a mailbox that is fetched twice does
@@ -105,12 +108,7 @@ defmodule Samen.Mailbox.Sync do
   @spec sync(struct(), Config.t()) :: {:ok, map()} | {:error, term()}
   def sync(connection, %Config{} = config) do
     with :ok <- ensure_configured(config),
-         {:ok, %{messages: messages} = page} <-
-           config.provider.fetch(
-             connection.external_account_id,
-             connection.cursor,
-             config.provider_config
-           ) do
+         {:ok, %{messages: messages} = page} <- fetch(connection, config) do
       messages
       |> Enum.take(config.max_messages_per_sync)
       |> Enum.reduce_while({[], 0, 0}, fn message, {acc, skipped, failed} ->
@@ -300,9 +298,38 @@ defmodule Samen.Mailbox.Sync do
   defp anchor(nil, company), do: {"crm.company", company.id}
   defp anchor(person, _company), do: {"crm.person", person.id}
 
+  defp fetch(connection, config) do
+    with {:error, reason} = error when reason in [:auth_failed, :unreachable, :not_configured] <-
+           config.provider.fetch(connection.external_account_id, connection.cursor, config.provider_config) do
+      note(connection, reason, config)
+      error
+    end
+  end
+
+  # What the caller holds may be older than the row, so the row says what the state is now. A released mailbox stays released. The caller gets
+  # the provider's error also when it could not be written.
+  defp note(connection, reason, config) do
+    case Ash.get!(config.connection_resource, connection.id, authorize?: false) do
+      %{status: :disconnected} -> :ok
+      row -> row |> Ash.Changeset.for_update(:update, %{status: :error, last_error: reason}) |> Ash.update!(authorize?: false)
+    end
+  rescue
+    e -> Samen.Observability.Failure.report_write(:mailbox_note_error, config.org_id, e)
+  end
+
+  # A page was read: a connection that was in error works again.
+  defp works_again(connection, config) do
+    case Ash.get!(config.connection_resource, connection.id, authorize?: false) do
+      %{status: :error} = row -> {row, %{status: :connected, last_error: nil}}
+      _ -> {connection, %{}}
+    end
+  end
+
   defp touch_connection(connection, cursor, config) do
+    {connection, works} = works_again(connection, config)
+
     connection
-    |> Ash.Changeset.for_update(:update, %{cursor: cursor, last_synced_at: now()})
+    |> Ash.Changeset.for_update(:update, Map.merge(works, %{cursor: cursor, last_synced_at: now()}))
     |> Ash.update(authorize?: false)
   rescue
     # The cursor did not advance, so the next sync re-reads this page (the dedupe makes that a no-op). Reported, since

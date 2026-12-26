@@ -1,0 +1,19 @@
+# SABOTAGE: A deadline that was missed is set again when the ticket gets another level
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/support_catalog_behaviour_test.exs
+# MUST_FAIL: Ticket: resolved_at and closed_at follow the status, the deadline follows the service level, and the outside id is unique in the organization
+diff --git a/samen_core/lib/samen/scopes/support/sla_deadline.ex b/samen_core/lib/samen/scopes/support/sla_deadline.ex
+index e25cb6a7d..bf53879f6 100644
+--- a/samen_core/lib/samen/scopes/support/sla_deadline.ex
++++ b/samen_core/lib/samen/scopes/support/sla_deadline.ex
+@@ -28,7 +28,7 @@ defmodule Samen.Scopes.Support.SlaDeadline do
+   defp follow(changeset) do
+     stored = StoredRow.lock(changeset, [:sla_id, :sla_breach_at, :breached])
+ 
+-    with %{sla_id: before, sla_breach_at: %DateTime{} = at, breached: false} when before != nil <- stored,
++    with %{sla_id: before, sla_breach_at: %DateTime{} = at, breached: _} when before != nil <- stored,
+          {:ok, %{resolve_minutes: minutes}} when is_integer(minutes) <- level(changeset, before),
+          true <- from_level?(at, start(changeset), minutes) do
+       changeset |> Ash.Changeset.force_change_attribute(:sla_breach_at, nil) |> fill(Ash.Changeset.get_attribute(changeset, :sla_id))

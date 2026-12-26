@@ -1,0 +1,19 @@
+# SABOTAGE: The job of the counts takes the place of the framework's own schedule
+#
+# Flips the named test(s).
+# APP: pawchart
+# TEST_FILES: test/clinic_catalog_behaviour_test.exs
+# MUST_FAIL: the cross-tenant counts are scheduled with the framework's own jobs
+diff --git a/pawchart/lib/pawchart/jobs/aggregate_worker.ex b/pawchart/lib/pawchart/jobs/aggregate_worker.ex
+index a9564cb98..c7af44940 100644
+--- a/pawchart/lib/pawchart/jobs/aggregate_worker.ex
++++ b/pawchart/lib/pawchart/jobs/aggregate_worker.ex
+@@ -15,7 +15,7 @@ defmodule PawChart.Jobs.AggregateWorker do
+   def schedule(opts) do
+     case opts[:plugins] do
+       false -> opts
+-      plugins -> Keyword.put(opts, :plugins, [{Oban.Plugins.Cron, crontab: Samen.Jobs.default_crontab() ++ [{"*/10 * * * *", __MODULE__}]} | plugins || []])
++      plugins -> Keyword.put(opts, :plugins, [{Oban.Plugins.Cron, crontab: [{"*/10 * * * *", __MODULE__}]} | plugins || []])
+     end
+   end
+ end

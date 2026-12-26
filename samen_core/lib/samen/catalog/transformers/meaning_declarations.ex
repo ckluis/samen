@@ -13,7 +13,8 @@ defmodule Samen.Catalog.Transformers.MeaningDeclarations do
   #     description and synonyms; each field's description, label, synonyms, units and `allowed_values` (`one_of` atoms
   #     and `Ash.Type.Enum` values); each relationship description; and the logical attribute and relationship names;
   #   * authored `units` on a field whose type fixes its own (`samen_catalog_units/1`), and authored `units` longer than
-  #     40 characters.
+  #     40 characters;
+  #   * `unused: true` on a public field: what an action takes or returns is not left out of the catalogue.
   #
   # ## Ordering
   #
@@ -60,6 +61,7 @@ defmodule Samen.Catalog.Transformers.MeaningDeclarations do
     with :ok <- check_field_names(module, fields, attributes),
          :ok <- check_duplicates(module, fields),
          :ok <- check_units(module, fields, attributes),
+         :ok <- check_unused(module, fields, attributes),
          :ok <- check_sentinel(module, dsl_state) do
       {:ok, dsl_state}
     end
@@ -96,6 +98,15 @@ defmodule Samen.Catalog.Transformers.MeaningDeclarations do
           "meaning field #{inspect(name)} is not an attribute of this resource. Attributes: " <>
             "#{inspect(attributes |> Enum.map(& &1.name) |> Enum.sort())}."
         )
+    end
+  end
+
+  defp check_unused(module, fields, attributes) do
+    public = for %{name: name, public?: true} <- attributes, do: name
+
+    case Enum.find(fields, &(&1.unused and &1.name in public)) do
+      nil -> :ok
+      %{name: name} -> error(module, [:meaning, :field, name, :unused], "meaning field #{inspect(name)} is `unused`, but the attribute is public; give it `public?: false`.")
     end
   end
 

@@ -264,7 +264,7 @@ defmodule Samen.Web.Support.TicketLive do
     |> ensure_return_to()
     |> assign(no_org: CurrentOrg.no_org?(socket.assigns[:samen_mount], nil), org_id: nil, ticket: nil, ticket_tags: [], conversations: [], agents: [], active_tab: current_tab)
     |> assign(acting_scope: nil, actor_state: :ok, can_write: false)
-    |> assign(reply_form: nil, kb_suggestion: nil, macros: [], csat: nil, load_error: nil, section_errors: [])
+    |> assign(reply_form: nil, kb_suggestion: nil, macros: [], csat: nil, first_answer: nil, load_error: nil, section_errors: [])
     |> assign_new(:status_error, fn -> nil end)
     |> assign_new(:conversation_error, fn -> nil end)
   end
@@ -300,7 +300,7 @@ defmodule Samen.Web.Support.TicketLive do
     socket
     |> ensure_return_to()
     |> assign(no_org: false, org_id: org_id, ticket: nil, ticket_tags: [], conversations: [], agents: [], active_tab: current_tab)
-    |> assign(reply_form: nil, kb_suggestion: nil, macros: [], csat: nil, load_error: nil, section_errors: [])
+    |> assign(reply_form: nil, kb_suggestion: nil, macros: [], csat: nil, first_answer: nil, load_error: nil, section_errors: [])
     |> assign_new(:status_error, fn -> nil end)
     |> assign_new(:conversation_error, fn -> nil end)
   end
@@ -322,16 +322,17 @@ defmodule Samen.Web.Support.TicketLive do
         {nil, nil}
       end
 
-    {ticket_tags, conversations, agents, macros, csat, section_errors} =
+    {ticket_tags, conversations, agents, macros, csat, first_answer, section_errors} =
       if ticket do
         {tags, e0} = section(Reads.ticket_tag_names_result(mount, scope, ticket_id), [], :tags)
         {convs, e1} = section(Reads.conversations_for_ticket_result(mount, scope, ticket_id), [], :conversations)
         {ags, e2} = section(Reads.agents_result(mount, scope), [], :agents)
         {macros, e3} = section(Reads.macros_result(mount, scope), [], :macros)
         {csat, e4} = section(Reads.csat_for_ticket_result(mount, scope, ticket_id), nil, :csat)
-        {tags, convs, ags, macros, csat, e0 ++ e1 ++ e2 ++ e3 ++ e4}
+        {first_answer, e5} = section(Reads.first_answer_result(mount, scope, ticket), nil, :first_answer)
+        {tags, convs, ags, macros, csat, first_answer, e0 ++ e1 ++ e2 ++ e3 ++ e4 ++ e5}
       else
-        {[], [], [], [], nil, []}
+        {[], [], [], [], nil, nil, []}
       end
 
     current_tab = Map.get(socket.assigns, :active_tab, "conversation")
@@ -344,6 +345,7 @@ defmodule Samen.Web.Support.TicketLive do
       ticket: ticket,
       load_error: load_error,
       section_errors: section_errors,
+      first_answer: first_answer,
       ticket_tags: ticket_tags,
       conversations: conversations,
       agents: agents,
@@ -594,6 +596,10 @@ defmodule Samen.Web.Support.TicketLive do
                       <td style="padding:10px 0;font-size:12px;color:var(--muted)">{format_dt(@ticket.sla_breach_at)}</td>
                     </tr>
                     <tr style="border-bottom:1px solid var(--border)">
+                      <td style="padding:10px 0;color:var(--muted)">First answer</td>
+                      <td id="first-answer" style="padding:10px 0">{first_answer(@first_answer)}</td>
+                    </tr>
+                    <tr style="border-bottom:1px solid var(--border)">
                       <td style="padding:10px 0;color:var(--muted)">Breached</td>
                       <td style="padding:10px 0">{if @ticket.breached, do: "Yes", else: "No"}</td>
                     </tr>
@@ -780,6 +786,13 @@ defmodule Samen.Web.Support.TicketLive do
   defp agent_status_variant(:inactive), do: "mut"
   defp agent_status_variant(:suspended), do: "bad"
   defp agent_status_variant(_), do: "mut"
+
+  defp first_answer(nil), do: "couldn't be loaded"
+  defp first_answer(%{minutes: nil, target: target}), do: "none yet" <> first_answer_target(target)
+  defp first_answer(%{minutes: minutes, target: target}), do: "after #{minutes} min" <> first_answer_target(target)
+
+  defp first_answer_target(nil), do: ""
+  defp first_answer_target(target), do: " (target #{target} min)"
 
   defp sla_badge(%{breached: true}) do
     Phoenix.HTML.raw(~s(<span class="pill bad"><span class="d"></span>SLA breached</span>))
