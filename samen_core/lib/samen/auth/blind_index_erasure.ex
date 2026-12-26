@@ -294,7 +294,7 @@ defmodule Samen.Auth.BlindIndexErasure do
     deleted =
       case Ecto.Adapters.SQL.query!(repo, "SELECT to_regclass($1) IS NOT NULL", [table]) do
         %{rows: [[true]]} -> Ecto.Adapters.SQL.query!(repo, "DELETE FROM #{table} WHERE #{subject_column}::text = $1", [subject_id]).num_rows
-        %{rows: [[false]]} -> 0
+        _no_table -> 0
       end
 
     %{"resource" => spec.label, "rows_tombstoned" => deleted, "old_values" => []}
