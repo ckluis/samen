@@ -71,7 +71,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
     else
       raise """
       #{scope} was mounted with `json_api: true` but AshJsonApi is not \
-      compiled. The public /api/v1 surface is opt-in; add `{:ash_json_api, "~> 1.7"}` \
+      compiled. The public /api/v1 surface is opt-in; add `{:ash_json_api, "~> 1.9"}` \
       to the host's deps (plan OD-6). Refusing to mount a scope whose public \
       API silently disappears.
       """
