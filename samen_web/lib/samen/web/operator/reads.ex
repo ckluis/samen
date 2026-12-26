@@ -99,6 +99,7 @@ defmodule Samen.Web.Operator.Reads do
   """
   @spec account_names(Mount.t(), String.t(), keyword()) :: [{String.t(), String.t()}]
   def account_names(mount, operator_org_id, opts \\ []) do
+    # authz-scope: `account_query/3` filters by the operator's `org_id`, and `Org` holds no PII
     mount |> account_query(operator_org_id, include_unfiled: false) |> AccountRef.asked(opts) |> Ash.read!(authorize?: false) |> AccountRef.directory()
   end
 

@@ -5,13 +5,13 @@
 # TEST_FILES: test/samen/web/operator_accounts_signup_test.exs
 # MUST_FAIL: the org directory of the tenant plane lists the operator's filed book only
 diff --git a/samen_web/lib/samen/web/operator/reads.ex b/samen_web/lib/samen/web/operator/reads.ex
-index f97432f7c..ff7787d2a 100644
+index 694a89a5c..81d695882 100644
 --- a/samen_web/lib/samen/web/operator/reads.ex
 +++ b/samen_web/lib/samen/web/operator/reads.ex
-@@ -99,7 +99,7 @@ defmodule Samen.Web.Operator.Reads do
-   """
+@@ -100,7 +100,7 @@ defmodule Samen.Web.Operator.Reads do
    @spec account_names(Mount.t(), String.t(), keyword()) :: [{String.t(), String.t()}]
    def account_names(mount, operator_org_id, opts \\ []) do
+     # authz-scope: `account_query/3` filters by the operator's `org_id`, and `Org` holds no PII
 -    mount |> account_query(operator_org_id, include_unfiled: false) |> AccountRef.asked(opts) |> Ash.read!(authorize?: false) |> AccountRef.directory()
 +    mount |> account_query(operator_org_id, include_unfiled: true) |> AccountRef.asked(opts) |> Ash.read!(authorize?: false) |> AccountRef.directory()
    end
