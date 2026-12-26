@@ -13,7 +13,7 @@ defmodule Samen.Web.OperatorRecordsLiveTest do
   alias Samen.Impersonation
   alias Samen.Web.Operator.RecordsLive
   alias Samen.Web.Settings.SecurityLive
-  alias Samen.WebTest.Analytics.ProductEvent
+  alias Samen.Scopes.Analytics.ProductEvent
   alias Samen.WebTest.OperatorRecordsHarness, as: O
   alias Samen.WebTest.Records.Loose
   alias Samen.WebTest.{RoleHarness, SpineAccounts}
@@ -305,7 +305,7 @@ defmodule Samen.Web.OperatorRecordsLiveTest do
     assert O.html(unserved) =~ "Records unavailable"
 
     # an organisation-scoped resource without the inserted_at keyset sort, in its own domain
-    unsorted = %{mount | labels: Map.merge(mount.labels, %{records_domain: Samen.WebTest.Docs, records_resource: Samen.WebTest.Docs.Note})}
+    unsorted = %{mount | labels: Map.merge(mount.labels, %{records_domain: Samen.Scopes.Docs, records_resource: Samen.Scopes.Docs.Note})}
     unserved = socket |> Phoenix.Component.assign(:samen_mount, unsorted) |> O.patch(ctx.a_id)
     assert names(unserved) == []
     assert O.html(unserved) =~ "Records unavailable"

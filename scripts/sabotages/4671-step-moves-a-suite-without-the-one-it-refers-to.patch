@@ -1,0 +1,19 @@
+# SABOTAGE: the step takes a suite whose rows refer to one the app does not list
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v07_test.exs
+# MUST_FAIL: leads and sequences refer to contacts: without Crm the app does not start, and the step changes nothing
+diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
+index 5a086a60a..14fa651ab 100644
+--- a/samen_core/lib/samen/schema/suite_move.ex
++++ b/samen_core/lib/samen/schema/suite_move.ex
+@@ -102,7 +102,7 @@ defmodule Samen.Schema.SuiteMove do
+   def plan(%Ctx{} = ctx, {group, suite}, step) do
+     entry = suite.__samen_suite__()
+ 
+-    case {unlisted(suite) || plan_set(ctx, group, suite, entry, step), entry} do
++    case {(false && unlisted(suite)) || plan_set(ctx, group, suite, entry, step), entry} do
+       {{:refuse, _, _} = refused, _} -> refused
+       {plan, %{merged_from: from}} -> plan_merge(ctx, group, entry, step, from) || add_notes(plan, SuiteMerge.notes(with_names(ctx, group, entry.merged_prefixes, step), step, group, entry))
+       {plan, _} -> plan

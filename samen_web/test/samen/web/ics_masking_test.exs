@@ -30,7 +30,7 @@ defmodule Samen.Web.IcsMaskingTest do
   alias Samen.Web.Ics
   alias Samen.Web.Plane
 
-  alias Samen.WebTest.Calendar.Event
+  alias Samen.Scopes.Calendar.Event
 
   @secret_addr "ics.vaulted.attendee@sample.invalid"
 

@@ -18,7 +18,7 @@ defmodule Samen.Web.AutomationEditorLiveTest do
 
   import Samen.WebTest.AutomationRuns, only: [form: 1, out: 2, out: 3]
 
-  @person "Samen.WebTest.Crm.Person"
+  @person "Samen.Scopes.Crm.Person"
   @address "https://hooks.example.com/in?key=s3cret"
   @events ~w(change save save_over load_theirs add_step remove_step move_step add_row remove_row)
 

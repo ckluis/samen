@@ -1,0 +1,19 @@
+# SABOTAGE: a page still shows a section of a suite that is switched off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/siblings_test.exs
+# MUST_FAIL: a suite that is switched off is not there for its neighbours
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index 288dc000c..c027e98e3 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -406,7 +406,7 @@ defmodule Samen.Suite.Names do
+       end)
+   end
+ 
+-  defp in_use?(module), do: resource?(module) and Samen.Suites.on?(module)
++  defp in_use?(module), do: resource?(module)
+   defp suite?(module), do: Code.ensure_loaded?(module) and function_exported?(module, :__samen_suite__, 0)
+   defp resource?(module), do: Code.ensure_loaded?(module) and Spark.Dsl.is?(module, Ash.Resource)
+ 

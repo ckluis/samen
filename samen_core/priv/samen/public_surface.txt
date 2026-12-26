@@ -10,6 +10,7 @@ abbrev aqb Samen.Aggregate.QueryLedgerRow
 abbrev arn Samen.AI.Agent.Run
 abbrev atk Samen.Scopes.Identity.AuthToken
 abbrev atn Samen.AI.Agent.Turn
+abbrev att Samen.Scopes.Crm.Attachment
 abbrev aud Samen.AuditEvent
 abbrev bcu Samen.Scopes.Billing.Customer
 abbrev ben Samen.Scopes.Billing.Entitlement
@@ -22,6 +23,7 @@ abbrev brl Samen.BreakGlass.RevealLedgerRow
 abbrev bsb Samen.Scopes.Billing.Subscription
 abbrev bus Samen.Scopes.Billing.Usage
 abbrev bux Samen.Scopes.Billing.UsageEvent
+abbrev cmp Samen.Scopes.Crm.Company
 abbrev crd Samen.Scopes.Identity.Credential
 abbrev daa Samen.Scopes.Approvals.Approval
 abbrev dil Samen.Scopes.Identity.LoginFailure
@@ -36,18 +38,44 @@ abbrev iro Samen.Scopes.Identity.Role
 abbrev key Samen.Scopes.Identity.ApiKey
 abbrev kms Samen.Kms.StoreSchema
 abbrev mbs Samen.Scopes.Identity.Membership
+abbrev mca Samen.Scopes.Marketing.Campaign
+abbrev mce Samen.Scopes.Marketing.ConsentEvent
+abbrev mee Samen.Scopes.Marketing.EmailEvent
 abbrev mov Samen.Scopes.Billing.SubscriptionEvent
 abbrev mrr Samen.Revenue.RollupMigration
+abbrev msg Samen.Scopes.Marketing.Segment
+abbrev msn Samen.Scopes.Marketing.Send
+abbrev msp Samen.Scopes.Marketing.Suppression
+abbrev msu Samen.Scopes.Marketing.Subscriber
+abbrev mtp Samen.Scopes.Marketing.Template
 abbrev npi Samen.NonPii.Entry
 abbrev npr Samen.Scopes.Primitives.NotificationPreference
+abbrev opp Samen.Scopes.Crm.Opportunity
 abbrev osp Samen.OperatorPlane.Suspension
+abbrev pae Samen.Scopes.Analytics.ProductEvent
 abbrev paf Samen.Analytics.ProductEventRollupMigration
+abbrev per Samen.Scopes.Crm.Person
 abbrev pff Samen.Scopes.Primitives.FeatureFlag
 abbrev pfl Samen.Scopes.Primitives.File
 abbrev pii Samen.Vault.VaultRow
+abbrev pip Samen.Scopes.Crm.Pipeline
 abbrev pnt Samen.Scopes.Primitives.Notification
 abbrev psh Samen.Scopes.Primitives.SearchIndex
 abbrev pwh Samen.Scopes.Primitives.Webhook
+abbrev qaa Samen.Scopes.Calendar.Event
+abbrev qab Samen.Scopes.Docs.Doc
+abbrev qac Samen.Scopes.Docs.Note
+abbrev qad Samen.Scopes.Tags.Tag
+abbrev qae Samen.Scopes.Tags.Tagging
+abbrev qaf Samen.Scopes.Locations.Location
+abbrev qag Samen.Scopes.Views.SavedView
+abbrev qah Samen.Scopes.SalesOps.Vendor
+abbrev qai Samen.Scopes.SalesOps.Lead
+abbrev qaj Samen.Scopes.Outreach.Sequence
+abbrev qak Samen.Scopes.Outreach.Enrollment
+abbrev qal Samen.Scopes.Outreach.StepSend
+abbrev qam Samen.Scopes.Mailbox.Connection
+abbrev qan Samen.Scopes.Mailbox.MailMessage
 abbrev rpf Samen.Replay.Frame
 abbrev rps Samen.Replay.Session
 abbrev rvg Samen.Reveal.RevealGrant
@@ -71,6 +99,8 @@ abbrev tnt Samen.CustomObjects.ObjectRow
 abbrev uid Samen.Scopes.Identity.UserIdentity
 abbrev usr Samen.Scopes.Identity.User
 abbrev whk Samen.Webhook.Event
+abbrev wpj Samen.Scopes.Work.Project
+abbrev wtk Samen.Scopes.Work.Task
 callback Samen.AI.Provider.native_tools?/0
 callback Samen.AI.Provider.simulated?/0
 callback Samen.Approvals.Handler.on_cancel/2
@@ -320,6 +350,18 @@ column atk_auth_token.atk_org_id
 column atk_auth_token.atk_sent_to_bidx
 column atk_auth_token.atk_token_digest
 column atk_auth_token.atk_updated_at
+column att_attachment.att_archived_at
+column att_attachment.att_company_id
+column att_attachment.att_content_type
+column att_attachment.att_file_name
+column att_attachment.att_id
+column att_attachment.att_inserted_at
+column att_attachment.att_opportunity_id
+column att_attachment.att_org_id
+column att_attachment.att_person_id
+column att_attachment.att_size_bytes
+column att_attachment.att_storage_key
+column att_attachment.att_updated_at
 column aud_chain.ach_actor_id
 column aud_chain.ach_aud_id
 column aud_chain.ach_ciphertext_sha256
@@ -473,6 +515,18 @@ column bux_usage_event.bux_org_id
 column bux_usage_event.bux_quantity
 column bux_usage_event.bux_subscription_id
 column bux_usage_event.bux_updated_at
+column cmp_company.cmp_archived_at
+column cmp_company.cmp_custom
+column cmp_company.cmp_domain
+column cmp_company.cmp_id
+column cmp_company.cmp_industry
+column cmp_company.cmp_inserted_at
+column cmp_company.cmp_name
+column cmp_company.cmp_notes
+column cmp_company.cmp_org_id
+column cmp_company.cmp_size
+column cmp_company.cmp_updated_at
+column cmp_company.cmp_website
 column crd_credential.crd_email_bidx
 column crd_credential.crd_hash_scheme
 column crd_credential.crd_id
@@ -605,6 +659,43 @@ column mbs_membership.mbs_role
 column mbs_membership.mbs_status
 column mbs_membership.mbs_updated_at
 column mbs_membership.mbs_user_id
+column mca_campaign.mca_archived_at
+column mca_campaign.mca_audience_after
+column mca_campaign.mca_audience_read_at
+column mca_campaign.mca_custom
+column mca_campaign.mca_description
+column mca_campaign.mca_failure_reason
+column mca_campaign.mca_id
+column mca_campaign.mca_inserted_at
+column mca_campaign.mca_name
+column mca_campaign.mca_org_id
+column mca_campaign.mca_run
+column mca_campaign.mca_scheduled_at
+column mca_campaign.mca_segment_id
+column mca_campaign.mca_sent_at
+column mca_campaign.mca_started_at
+column mca_campaign.mca_status
+column mca_campaign.mca_template_id
+column mca_campaign.mca_updated_at
+column mce_consent_event.mce_event
+column mce_consent_event.mce_id
+column mce_consent_event.mce_inserted_at
+column mce_consent_event.mce_occurred_at
+column mce_consent_event.mce_org_id
+column mce_consent_event.mce_purpose
+column mce_consent_event.mce_source
+column mce_consent_event.mce_subject_hash
+column mce_consent_event.mce_subscriber_id
+column mce_consent_event.mce_updated_at
+column mee_email_event.mee_event_type
+column mee_email_event.mee_id
+column mee_email_event.mee_inserted_at
+column mee_email_event.mee_metadata
+column mee_email_event.mee_occurred_at
+column mee_email_event.mee_org_id
+column mee_email_event.mee_send_id
+column mee_email_event.mee_subscriber_id
+column mee_email_event.mee_updated_at
 column mov_subscription_event.mov_customer_id
 column mov_subscription_event.mov_from_plan_id
 column mov_subscription_event.mov_from_status
@@ -621,6 +712,64 @@ column mov_subscription_event.mov_reason
 column mov_subscription_event.mov_subscription_id
 column mov_subscription_event.mov_to_status
 column mov_subscription_event.mov_updated_at
+column msg_segment.msg_archived_at
+column msg_segment.msg_custom
+column msg_segment.msg_description
+column msg_segment.msg_filter_criteria
+column msg_segment.msg_id
+column msg_segment.msg_inserted_at
+column msg_segment.msg_name
+column msg_segment.msg_org_id
+column msg_segment.msg_subscriber_count
+column msg_segment.msg_updated_at
+column msn_send.msn_campaign_id
+column msn_send.msn_custom
+column msn_send.msn_id
+column msn_send.msn_idempotency_key
+column msn_send.msn_inserted_at
+column msn_send.msn_org_id
+column msn_send.msn_provider_message_id
+column msn_send.msn_queued_at
+column msn_send.msn_reason
+column msn_send.msn_run
+column msn_send.msn_sent_at
+column msn_send.msn_status
+column msn_send.msn_subscriber_id
+column msn_send.msn_taken_at
+column msn_send.msn_template_id
+column msn_send.msn_updated_at
+column msp_suppression.msp_active
+column msp_suppression.msp_id
+column msp_suppression.msp_inserted_at
+column msp_suppression.msp_notes
+column msp_suppression.msp_org_id
+column msp_suppression.msp_reason
+column msp_suppression.msp_subscriber_id
+column msp_suppression.msp_suppressed_at
+column msp_suppression.msp_updated_at
+column msu_subscriber.msu_archived_at
+column msu_subscriber.msu_consent_at
+column msu_subscriber.msu_custom
+column msu_subscriber.msu_id
+column msu_subscriber.msu_inserted_at
+column msu_subscriber.msu_org_id
+column msu_subscriber.msu_source
+column msu_subscriber.msu_status
+column msu_subscriber.msu_updated_at
+column msu_subscriber.pii_msu_email
+column mtp_template.mtp_archived_at
+column mtp_template.mtp_body_html
+column mtp_template.mtp_body_text
+column mtp_template.mtp_custom
+column mtp_template.mtp_enabled
+column mtp_template.mtp_from_address
+column mtp_template.mtp_from_name
+column mtp_template.mtp_id
+column mtp_template.mtp_inserted_at
+column mtp_template.mtp_name
+column mtp_template.mtp_org_id
+column mtp_template.mtp_subject_line
+column mtp_template.mtp_updated_at
 column npi_non_pii.npi_cleared_by
 column npi_non_pii.npi_column_name
 column npi_non_pii.npi_id
@@ -642,6 +791,20 @@ column npr_notification_preference.npr_org_id
 column npr_notification_preference.npr_quiet_hours
 column npr_notification_preference.npr_recipient_id
 column npr_notification_preference.npr_updated_at
+column opp_opportunity.opp_archived_at
+column opp_opportunity.opp_close_date
+column opp_opportunity.opp_company_id
+column opp_opportunity.opp_custom
+column opp_opportunity.opp_id
+column opp_opportunity.opp_inserted_at
+column opp_opportunity.opp_name
+column opp_opportunity.opp_notes
+column opp_opportunity.opp_org_id
+column opp_opportunity.opp_pipeline_id
+column opp_opportunity.opp_probability
+column opp_opportunity.opp_status
+column opp_opportunity.opp_updated_at
+column opp_opportunity.opp_value
 column osp_operator_suspension.osp_cleared_at
 column osp_operator_suspension.osp_id
 column osp_operator_suspension.osp_inserted_at
@@ -649,6 +812,28 @@ column osp_operator_suspension.osp_operator_id
 column osp_operator_suspension.osp_reason
 column osp_operator_suspension.osp_suspended_at
 column osp_operator_suspension.osp_updated_at
+column pae_product_event.pae_actor_ref
+column pae_product_event.pae_entity_ref
+column pae_product_event.pae_event_kind
+column pae_product_event.pae_event_name
+column pae_product_event.pae_id
+column pae_product_event.pae_inserted_at
+column pae_product_event.pae_occurred_at
+column pae_product_event.pae_org_id
+column pae_product_event.pae_props
+column pae_product_event.pae_updated_at
+column per_person.per_archived_at
+column per_person.per_company_id
+column per_person.per_custom
+column per_person.per_display_name
+column per_person.per_emails
+column per_person.per_full_name
+column per_person.per_id
+column per_person.per_inserted_at
+column per_person.per_job_title
+column per_person.per_org_id
+column per_person.per_phones
+column per_person.per_updated_at
 column pff_feature_flag.pff_archived_at
 column pff_feature_flag.pff_description
 column pff_feature_flag.pff_enabled
@@ -685,6 +870,16 @@ column pii_vault.subject_id
 column pii_vault.token
 column pii_vault.updated_at
 column pii_vault.vault_name
+column pip_pipeline.pip_archived_at
+column pip_pipeline.pip_enabled
+column pip_pipeline.pip_id
+column pip_pipeline.pip_inserted_at
+column pip_pipeline.pip_label
+column pip_pipeline.pip_name
+column pip_pipeline.pip_org_id
+column pip_pipeline.pip_stage_order
+column pip_pipeline.pip_stage_type
+column pip_pipeline.pip_updated_at
 column pnt_notification.pii_pnt_rendered_body
 column pnt_notification.pnt_channel
 column pnt_notification.pnt_event_type
@@ -720,6 +915,171 @@ column pwh_webhook.pwh_org_id
 column pwh_webhook.pwh_status
 column pwh_webhook.pwh_updated_at
 column pwh_webhook.pwh_url
+column qaa_event.qaa_archived_at
+column qaa_event.qaa_attendees
+column qaa_event.qaa_custom
+column qaa_event.qaa_description
+column qaa_event.qaa_ends_at
+column qaa_event.qaa_id
+column qaa_event.qaa_inserted_at
+column qaa_event.qaa_kind
+column qaa_event.qaa_location
+column qaa_event.qaa_org_id
+column qaa_event.qaa_owner_id
+column qaa_event.qaa_recurrence
+column qaa_event.qaa_starts_at
+column qaa_event.qaa_timezone
+column qaa_event.qaa_title
+column qaa_event.qaa_updated_at
+column qab_doc.pii_qab_secure_body
+column qab_doc.qab_archived_at
+column qab_doc.qab_body
+column qab_doc.qab_custom
+column qab_doc.qab_id
+column qab_doc.qab_inserted_at
+column qab_doc.qab_org_id
+column qab_doc.qab_owner_id
+column qab_doc.qab_subject_id
+column qab_doc.qab_subject_key
+column qab_doc.qab_title
+column qab_doc.qab_updated_at
+column qac_note.pii_qac_secure_body
+column qac_note.qac_archived_at
+column qac_note.qac_body
+column qac_note.qac_custom
+column qac_note.qac_id
+column qac_note.qac_inserted_at
+column qac_note.qac_org_id
+column qac_note.qac_owner_id
+column qac_note.qac_subject_id
+column qac_note.qac_subject_key
+column qac_note.qac_updated_at
+column qad_tag.qad_archived_at
+column qad_tag.qad_color
+column qad_tag.qad_id
+column qad_tag.qad_inserted_at
+column qad_tag.qad_name
+column qad_tag.qad_org_id
+column qad_tag.qad_updated_at
+column qae_tagging.qae_id
+column qae_tagging.qae_inserted_at
+column qae_tagging.qae_org_id
+column qae_tagging.qae_subject_id
+column qae_tagging.qae_subject_key
+column qae_tagging.qae_tag_id
+column qae_tagging.qae_updated_at
+column qaf_location.qaf_address
+column qaf_location.qaf_archived_at
+column qaf_location.qaf_id
+column qaf_location.qaf_inserted_at
+column qaf_location.qaf_name
+column qaf_location.qaf_org_id
+column qaf_location.qaf_updated_at
+column qag_saved_view.qag_id
+column qag_saved_view.qag_inserted_at
+column qag_saved_view.qag_name
+column qag_saved_view.qag_org_id
+column qag_saved_view.qag_owner_id
+column qag_saved_view.qag_params
+column qag_saved_view.qag_surface
+column qag_saved_view.qag_updated_at
+column qag_saved_view.qag_view_type
+column qah_vendor.qah_archived_at
+column qah_vendor.qah_contact_emails
+column qah_vendor.qah_contact_name
+column qah_vendor.qah_contact_phones
+column qah_vendor.qah_custom
+column qah_vendor.qah_id
+column qah_vendor.qah_inserted_at
+column qah_vendor.qah_name
+column qah_vendor.qah_notes
+column qah_vendor.qah_org_id
+column qah_vendor.qah_status
+column qah_vendor.qah_updated_at
+column qah_vendor.qah_website
+column qai_lead.qai_archived_at
+column qai_lead.qai_company_name
+column qai_lead.qai_converted_at
+column qai_lead.qai_converted_opportunity_id
+column qai_lead.qai_converted_person_id
+column qai_lead.qai_custom
+column qai_lead.qai_emails
+column qai_lead.qai_full_name
+column qai_lead.qai_id
+column qai_lead.qai_inserted_at
+column qai_lead.qai_notes
+column qai_lead.qai_org_id
+column qai_lead.qai_phones
+column qai_lead.qai_source
+column qai_lead.qai_status
+column qai_lead.qai_updated_at
+column qai_lead.qai_value
+column qaj_sequence.qaj_id
+column qaj_sequence.qaj_inserted_at
+column qaj_sequence.qaj_name
+column qaj_sequence.qaj_org_id
+column qaj_sequence.qaj_status
+column qaj_sequence.qaj_steps
+column qaj_sequence.qaj_updated_at
+column qaj_sequence.qaj_workflow_id
+column qak_enrollment.qak_completed_at
+column qak_enrollment.qak_current_step
+column qak_enrollment.qak_enrolled_at
+column qak_enrollment.qak_id
+column qak_enrollment.qak_inserted_at
+column qak_enrollment.qak_next_send_at
+column qak_enrollment.qak_org_id
+column qak_enrollment.qak_paused_reason
+column qak_enrollment.qak_person_id
+column qak_enrollment.qak_reply_cutoff_at
+column qak_enrollment.qak_sequence_id
+column qak_enrollment.qak_status
+column qak_enrollment.qak_updated_at
+column qal_step_send.qal_custom
+column qal_step_send.qal_enrollment_id
+column qal_step_send.qal_id
+column qal_step_send.qal_inserted_at
+column qal_step_send.qal_org_id
+column qal_step_send.qal_person_id
+column qal_step_send.qal_provider_message_id
+column qal_step_send.qal_queued_at
+column qal_step_send.qal_reason
+column qal_step_send.qal_run_id
+column qal_step_send.qal_sent_at
+column qal_step_send.qal_status
+column qal_step_send.qal_step_index
+column qal_step_send.qal_taken_at
+column qal_step_send.qal_updated_at
+column qal_step_send.qal_visit
+column qam_connection.pii_qam_address
+column qam_connection.qam_connected_at
+column qam_connection.qam_cursor
+column qam_connection.qam_external_account_id
+column qam_connection.qam_id
+column qam_connection.qam_inserted_at
+column qam_connection.qam_last_error
+column qam_connection.qam_last_synced_at
+column qam_connection.qam_org_id
+column qam_connection.qam_provider
+column qam_connection.qam_status
+column qam_connection.qam_updated_at
+column qam_connection.qam_user_id
+column qan_mail_message.pii_qan_body
+column qan_mail_message.pii_qan_counterparty_address
+column qan_mail_message.pii_qan_subject
+column qan_mail_message.qan_company_id
+column qan_mail_message.qan_connection_id
+column qan_mail_message.qan_direction
+column qan_mail_message.qan_external_id
+column qan_mail_message.qan_id
+column qan_mail_message.qan_ingested_at
+column qan_mail_message.qan_inserted_at
+column qan_mail_message.qan_occurred_at
+column qan_mail_message.qan_org_id
+column qan_mail_message.qan_subject_id
+column qan_mail_message.qan_subject_key
+column qan_mail_message.qan_thread_key
+column qan_mail_message.qan_updated_at
 column replay_frame.rpf_at_ms
 column replay_frame.rpf_id
 column replay_frame.rpf_inserted_at
@@ -924,6 +1284,32 @@ column whk_event.whk_payload
 column whk_event.whk_processed_at
 column whk_event.whk_provider
 column whk_event.whk_status
+column wpj_project.wpj_archived_at
+column wpj_project.wpj_id
+column wpj_project.wpj_inserted_at
+column wpj_project.wpj_name
+column wpj_project.wpj_org_id
+column wpj_project.wpj_owner_id
+column wpj_project.wpj_status
+column wpj_project.wpj_updated_at
+column wtk_task.wtk_archived_at
+column wtk_task.wtk_body
+column wtk_task.wtk_completed_at
+column wtk_task.wtk_custom
+column wtk_task.wtk_due_at
+column wtk_task.wtk_id
+column wtk_task.wtk_inserted_at
+column wtk_task.wtk_kind
+column wtk_task.wtk_org_id
+column wtk_task.wtk_owner_id
+column wtk_task.wtk_parent_id
+column wtk_task.wtk_priority
+column wtk_task.wtk_project_id
+column wtk_task.wtk_status
+column wtk_task.wtk_subject_id
+column wtk_task.wtk_subject_key
+column wtk_task.wtk_title
+column wtk_task.wtk_updated_at
 config <app> :ash_domains
 config <app> :aud_event_app_role
 config <app> :catalog_parity_allow_list
@@ -3617,6 +4003,14 @@ function Samen.Schema.V05.create_sql/1
 function Samen.Schema.V05.indexes/1
 function Samen.Schema.V05.shape/1
 function Samen.Schema.V05.suites/0
+function Samen.Schema.V06.create_sql/1
+function Samen.Schema.V06.indexes/1
+function Samen.Schema.V06.shape/1
+function Samen.Schema.V06.suites/0
+function Samen.Schema.V07.create_sql/1
+function Samen.Schema.V07.indexes/1
+function Samen.Schema.V07.shape/1
+function Samen.Schema.V07.suites/0
 function Samen.Schema.current_version/0
 function Samen.Schema.down/1
 function Samen.Schema.down/2
@@ -3667,6 +4061,8 @@ function Samen.Scope.for_membership/1
 function Samen.Scope.new/1
 function Samen.ScopeMaskCase.assert_scope_masked!/3
 function Samen.ScopeMaskCase.assert_scope_resolved!/2
+function Samen.Scopes.Analytics.ProductEvent.input/1
+function Samen.Scopes.Analytics.ProductEvent.input/2
 function Samen.Scopes.Approvals.Approval.input/1
 function Samen.Scopes.Approvals.Approval.input/2
 function Samen.Scopes.Billing.Blueprint.links/0
@@ -3691,10 +4087,26 @@ function Samen.Scopes.Billing.Usage.input/1
 function Samen.Scopes.Billing.Usage.input/2
 function Samen.Scopes.Billing.UsageEvent.input/1
 function Samen.Scopes.Billing.UsageEvent.input/2
+function Samen.Scopes.Calendar.Event.input/1
+function Samen.Scopes.Calendar.Event.input/2
 function Samen.Scopes.Calendar.Recurrence.cast_rule/1
 function Samen.Scopes.Calendar.Recurrence.expand/4
 function Samen.Scopes.Calendar.Recurrence.expand/5
 function Samen.Scopes.Calendar.Recurrence.freqs/0
+function Samen.Scopes.Crm.Attachment.input/1
+function Samen.Scopes.Crm.Attachment.input/2
+function Samen.Scopes.Crm.Company.input/1
+function Samen.Scopes.Crm.Company.input/2
+function Samen.Scopes.Crm.Opportunity.input/1
+function Samen.Scopes.Crm.Opportunity.input/2
+function Samen.Scopes.Crm.Person.input/1
+function Samen.Scopes.Crm.Person.input/2
+function Samen.Scopes.Crm.Pipeline.input/1
+function Samen.Scopes.Crm.Pipeline.input/2
+function Samen.Scopes.Docs.Doc.input/1
+function Samen.Scopes.Docs.Doc.input/2
+function Samen.Scopes.Docs.Note.input/1
+function Samen.Scopes.Docs.Note.input/2
 function Samen.Scopes.Identity.ApiKey.input/1
 function Samen.Scopes.Identity.ApiKey.input/2
 function Samen.Scopes.Identity.AuthToken.input/1
@@ -3719,9 +4131,37 @@ function Samen.Scopes.Identity.User.input/1
 function Samen.Scopes.Identity.User.input/2
 function Samen.Scopes.Identity.UserIdentity.input/1
 function Samen.Scopes.Identity.UserIdentity.input/2
+function Samen.Scopes.Locations.Location.input/1
+function Samen.Scopes.Locations.Location.input/2
+function Samen.Scopes.Mailbox.Connection.input/1
+function Samen.Scopes.Mailbox.Connection.input/2
+function Samen.Scopes.Mailbox.MailMessage.input/1
+function Samen.Scopes.Mailbox.MailMessage.input/2
+function Samen.Scopes.Marketing.Campaign.input/1
+function Samen.Scopes.Marketing.Campaign.input/2
+function Samen.Scopes.Marketing.ConsentEvent.input/1
+function Samen.Scopes.Marketing.ConsentEvent.input/2
+function Samen.Scopes.Marketing.EmailEvent.input/1
+function Samen.Scopes.Marketing.EmailEvent.input/2
+function Samen.Scopes.Marketing.Segment.input/1
+function Samen.Scopes.Marketing.Segment.input/2
+function Samen.Scopes.Marketing.Send.input/1
+function Samen.Scopes.Marketing.Send.input/2
 function Samen.Scopes.Marketing.SendWorker.decide/3
 function Samen.Scopes.Marketing.SendWorker.queue/2
 function Samen.Scopes.Marketing.Sends.create/3
+function Samen.Scopes.Marketing.Subscriber.input/1
+function Samen.Scopes.Marketing.Subscriber.input/2
+function Samen.Scopes.Marketing.Suppression.input/1
+function Samen.Scopes.Marketing.Suppression.input/2
+function Samen.Scopes.Marketing.Template.input/1
+function Samen.Scopes.Marketing.Template.input/2
+function Samen.Scopes.Outreach.Enrollment.input/1
+function Samen.Scopes.Outreach.Enrollment.input/2
+function Samen.Scopes.Outreach.Sequence.input/1
+function Samen.Scopes.Outreach.Sequence.input/2
+function Samen.Scopes.Outreach.StepSend.input/1
+function Samen.Scopes.Outreach.StepSend.input/2
 function Samen.Scopes.Primitives.Audit.feature_flag_toggled/3
 function Samen.Scopes.Primitives.Audit.file_blob_deleted/4
 function Samen.Scopes.Primitives.Audit.file_promoted/3
@@ -3744,6 +4184,10 @@ function Samen.Scopes.Primitives.SearchIndexGuard.get_pii_fields/1
 function Samen.Scopes.Primitives.Webhook.input/1
 function Samen.Scopes.Primitives.Webhook.input/2
 function Samen.Scopes.SalesOps.ConvertedByConvert.once/1
+function Samen.Scopes.SalesOps.Lead.input/1
+function Samen.Scopes.SalesOps.Lead.input/2
+function Samen.Scopes.SalesOps.Vendor.input/1
+function Samen.Scopes.SalesOps.Vendor.input/2
 function Samen.Scopes.Support.Agent.input/1
 function Samen.Scopes.Support.Agent.input/2
 function Samen.Scopes.Support.Audit.agent_created/3
@@ -3772,6 +4216,18 @@ function Samen.Scopes.Support.Ticket.Archival.Archived.new/1
 function Samen.Scopes.Support.Ticket.Archival.Restored.new/1
 function Samen.Scopes.Support.Ticket.input/1
 function Samen.Scopes.Support.Ticket.input/2
+function Samen.Scopes.Tags.Tag.input/1
+function Samen.Scopes.Tags.Tag.input/2
+function Samen.Scopes.Tags.Tagging.input/1
+function Samen.Scopes.Tags.Tagging.input/2
+function Samen.Scopes.Views.SavedView.input/1
+function Samen.Scopes.Views.SavedView.input/2
+function Samen.Scopes.Work.Project.input/1
+function Samen.Scopes.Work.Project.input/2
+function Samen.Scopes.Work.Task.Archival.Archived.new/1
+function Samen.Scopes.Work.Task.Archival.Restored.new/1
+function Samen.Scopes.Work.Task.input/1
+function Samen.Scopes.Work.Task.input/2
 function Samen.Search.query/2
 function Samen.Search.query/3
 function Samen.SeedBoot.disable_listener!/2
@@ -3861,15 +4317,22 @@ function Samen.Suite.Names.entry!/3
 function Samen.Suite.Names.forget_sql/2
 function Samen.Suite.Names.former/1
 function Samen.Suite.Names.guide/0
+function Samen.Suite.Names.missing/1
+function Samen.Suite.Names.mounted/2
 function Samen.Suite.Names.names_of/1
+function Samen.Suite.Names.namespace_of/1
 function Samen.Suite.Names.ownership/4
+function Samen.Suite.Names.prefixes/1
 function Samen.Suite.Names.proposal/3
 function Samen.Suite.Names.record_sql/2
 function Samen.Suite.Names.resolve/1
 function Samen.Suite.Names.resolve_key/2
 function Samen.Suite.Names.resource/2
 function Samen.Suite.Names.resource_module/2
+function Samen.Suite.Names.roots/1
+function Samen.Suite.Names.sibling/3
 function Samen.Suite.Names.states/2
+function Samen.Suite.Names.stored/1
 function Samen.Suite.Names.suites/0
 function Samen.Suites.Plan.lines/1
 function Samen.Suites.Plan.off/2
@@ -4713,6 +5176,8 @@ module Samen.Schema.SuiteMove
 module Samen.Schema.V03
 module Samen.Schema.V04
 module Samen.Schema.V05
+module Samen.Schema.V06
+module Samen.Schema.V07
 module Samen.Scope
 module Samen.Scope.ApiKey
 module Samen.Scope.ApiKey.Grammar
@@ -4723,6 +5188,7 @@ module Samen.Scope.Role
 module Samen.ScopeMaskCase
 module Samen.Scopes.Analytics
 module Samen.Scopes.Analytics.Blueprint
+module Samen.Scopes.Analytics.ProductEvent
 module Samen.Scopes.Approvals
 module Samen.Scopes.Approvals.Approval
 module Samen.Scopes.Automation
@@ -4741,15 +5207,23 @@ module Samen.Scopes.Billing.Usage
 module Samen.Scopes.Billing.UsageEvent
 module Samen.Scopes.Calendar
 module Samen.Scopes.Calendar.Blueprint
+module Samen.Scopes.Calendar.Event
 module Samen.Scopes.Calendar.Recurrence
 module Samen.Scopes.Cms
 module Samen.Scopes.Cms.Blueprint
 module Samen.Scopes.Cms.CascadeArchive
 module Samen.Scopes.Cms.CascadeRestore
 module Samen.Scopes.Crm
+module Samen.Scopes.Crm.Attachment
 module Samen.Scopes.Crm.Blueprint
+module Samen.Scopes.Crm.Company
+module Samen.Scopes.Crm.Opportunity
+module Samen.Scopes.Crm.Person
+module Samen.Scopes.Crm.Pipeline
 module Samen.Scopes.Docs
 module Samen.Scopes.Docs.Blueprint
+module Samen.Scopes.Docs.Doc
+module Samen.Scopes.Docs.Note
 module Samen.Scopes.Identity
 module Samen.Scopes.Identity.ApiKey
 module Samen.Scopes.Identity.AuthToken
@@ -4765,14 +5239,28 @@ module Samen.Scopes.Identity.User
 module Samen.Scopes.Identity.UserIdentity
 module Samen.Scopes.Locations
 module Samen.Scopes.Locations.Blueprint
+module Samen.Scopes.Locations.Location
 module Samen.Scopes.Mailbox
 module Samen.Scopes.Mailbox.Blueprint
+module Samen.Scopes.Mailbox.Connection
+module Samen.Scopes.Mailbox.MailMessage
 module Samen.Scopes.Marketing
 module Samen.Scopes.Marketing.Blueprint
+module Samen.Scopes.Marketing.Campaign
+module Samen.Scopes.Marketing.ConsentEvent
+module Samen.Scopes.Marketing.EmailEvent
+module Samen.Scopes.Marketing.Segment
+module Samen.Scopes.Marketing.Send
 module Samen.Scopes.Marketing.SendWorker
 module Samen.Scopes.Marketing.Sends
+module Samen.Scopes.Marketing.Subscriber
+module Samen.Scopes.Marketing.Suppression
+module Samen.Scopes.Marketing.Template
 module Samen.Scopes.Outreach
 module Samen.Scopes.Outreach.Blueprint
+module Samen.Scopes.Outreach.Enrollment
+module Samen.Scopes.Outreach.Sequence
+module Samen.Scopes.Outreach.StepSend
 module Samen.Scopes.Primitives
 module Samen.Scopes.Primitives.Audit
 module Samen.Scopes.Primitives.Blueprint
@@ -4788,6 +5276,8 @@ module Samen.Scopes.SalesOps.AlreadyConverted
 module Samen.Scopes.SalesOps.Blueprint
 module Samen.Scopes.SalesOps.ConvertLead
 module Samen.Scopes.SalesOps.ConvertedByConvert
+module Samen.Scopes.SalesOps.Lead
+module Samen.Scopes.SalesOps.Vendor
 module Samen.Scopes.Support
 module Samen.Scopes.Support.Agent
 module Samen.Scopes.Support.Audit
@@ -4810,10 +5300,18 @@ module Samen.Scopes.Support.Ticket.Archival.Archived
 module Samen.Scopes.Support.Ticket.Archival.Restored
 module Samen.Scopes.Tags
 module Samen.Scopes.Tags.Blueprint
+module Samen.Scopes.Tags.Tag
+module Samen.Scopes.Tags.Tagging
 module Samen.Scopes.Views
 module Samen.Scopes.Views.Blueprint
+module Samen.Scopes.Views.SavedView
 module Samen.Scopes.Work
 module Samen.Scopes.Work.Blueprint
+module Samen.Scopes.Work.Project
+module Samen.Scopes.Work.Task
+module Samen.Scopes.Work.Task.Archival
+module Samen.Scopes.Work.Task.Archival.Archived
+module Samen.Scopes.Work.Task.Archival.Restored
 module Samen.Search
 module Samen.Search.Result
 module Samen.SeedBoot
@@ -4900,11 +5398,23 @@ module Samen.WideEvent.Sink
 module Samen.WideEvent.Sinks.File
 module Samen.WideEvent.Sinks.InMemory
 module Samen.WideEvent.Sinks.Otlp
+suite Samen.Scopes.Analytics
 suite Samen.Scopes.Approvals
 suite Samen.Scopes.Billing
+suite Samen.Scopes.Calendar
+suite Samen.Scopes.Crm
+suite Samen.Scopes.Docs
 suite Samen.Scopes.Identity
+suite Samen.Scopes.Locations
+suite Samen.Scopes.Mailbox
+suite Samen.Scopes.Marketing
+suite Samen.Scopes.Outreach
 suite Samen.Scopes.Primitives
+suite Samen.Scopes.SalesOps
 suite Samen.Scopes.Support
+suite Samen.Scopes.Tags
+suite Samen.Scopes.Views
+suite Samen.Scopes.Work
 table ai_agent_fold_source
 table ai_agent_kill
 table ai_agent_run
@@ -4916,6 +5426,7 @@ table ai_support_reply_draft
 table aie_embedding
 table aqb_query_ledger
 table atk_auth_token
+table att_attachment
 table aud_chain
 table aud_event
 table aud_event_default
@@ -4932,6 +5443,7 @@ table brl_reveal_ledger
 table bsb_subscription
 table bus_usage
 table bux_usage_event
+table cmp_company
 table crd_credential
 table daa_approval
 table dil_login_failure
@@ -4951,18 +5463,44 @@ table kms_store_binding
 table kms_store_state
 table kms_subject_key
 table mbs_membership
+table mca_campaign
+table mce_consent_event
+table mee_email_event
 table mov_subscription_event
 table mrr_revenue_rollup
+table msg_segment
+table msn_send
+table msp_suppression
+table msu_subscriber
+table mtp_template
 table npi_non_pii
 table npr_notification_preference
+table opp_opportunity
 table osp_operator_suspension
+table pae_product_event
 table paf_product_event_rollup
+table per_person
 table pff_feature_flag
 table pfl_file
 table pii_vault
+table pip_pipeline
 table pnt_notification
 table psh_search_index
 table pwh_webhook
+table qaa_event
+table qab_doc
+table qac_note
+table qad_tag
+table qae_tagging
+table qaf_location
+table qag_saved_view
+table qah_vendor
+table qai_lead
+table qaj_sequence
+table qak_enrollment
+table qal_step_send
+table qam_connection
+table qan_mail_message
 table replay_frame
 table replay_session
 table rvg_reveal_grant
@@ -4985,6 +5523,8 @@ table tnt_record
 table uid_user_identity
 table usr_user
 table whk_event
+table wpj_project
+table wtk_task
 task samen.abbrev.extract
 task samen.abbrev.reserve
 task samen.ai.eval

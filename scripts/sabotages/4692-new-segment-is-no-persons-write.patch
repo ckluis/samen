@@ -1,0 +1,19 @@
+# SABOTAGE: the form for a new segment lets a person write a field that is the operator's
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_sales_test.exs
+# MUST_FAIL: the new-segment form has the inputs an admin may fill in, and saves them
+diff --git a/samen_web/lib/samen/web/marketing/segments_live.ex b/samen_web/lib/samen/web/marketing/segments_live.ex
+index 85a9cd038..40b49c0b1 100644
+--- a/samen_web/lib/samen/web/marketing/segments_live.ex
++++ b/samen_web/lib/samen/web/marketing/segments_live.ex
+@@ -210,7 +210,7 @@ defmodule Samen.Web.Marketing.SegmentsLive do
+   # scope is the acting person's own (`TenantActor.write_scope/3`).
+   defp new_segment_form(mount, org_id, acting) do
+     Mount.resource(mount, Segment)
+-    |> AshPhoenix.Form.for_create(:create, scope: TenantActor.write_scope(mount, org_id, acting), context: Samen.OperatorFields.person_context())
++    |> AshPhoenix.Form.for_create(:create, scope: TenantActor.write_scope(mount, org_id, acting))
+     |> to_form()
+   end
+ 

@@ -319,10 +319,6 @@
   nobody: destroy_permanently
   archived_at by: the framework
 
-== ProductEvent
-  viewer: read
-  nobody: append
-
 == Project
   viewer: archived read
   member: archive create destroy restore update
@@ -387,6 +383,10 @@
   member: read
   nobody: destroy record
 
+== Samen.Scopes.Analytics.ProductEvent
+  viewer: read
+  nobody: append
+
 == Samen.Scopes.Approvals.Approval
   viewer: read
   nobody: approve cancel open reject
@@ -435,6 +435,54 @@
   viewer: read
   nobody: record
 
+== Samen.Scopes.Calendar.Event
+  viewer: archived read
+  member: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Crm.Attachment
+  viewer: archived read
+  member: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Crm.Company
+  viewer: archived read
+  member: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Crm.Opportunity
+  viewer: archived read
+  member: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Crm.Person
+  viewer: archived read
+  member: archive create destroy restore reveal_person update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Crm.Pipeline
+  viewer: archived read
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Docs.Doc
+  viewer: archived read
+  member: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Docs.Note
+  viewer: archived read
+  member: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
 == Samen.Scopes.Identity.ApiKey
   viewer: read
   admin: create destroy revoke update
@@ -482,6 +530,97 @@
 == Samen.Scopes.Identity.UserIdentity
   nobody: create destroy read update
 
+== Samen.Scopes.Locations.Location
+  viewer: archived read
+  member: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Mailbox.Connection
+  member: read reveal_connection
+  nobody: create destroy update
+
+== Samen.Scopes.Mailbox.MailMessage
+  member: read reveal_mail_message
+  nobody: create destroy update
+
+== Samen.Scopes.Marketing.Campaign
+  viewer: archived read
+  admin: archive cancel continue create destroy pause restore start_sending update
+  nobody: destroy_permanently
+  archived_at by: the framework
+  status by: start_sending pause continue cancel
+  sent_at by: the framework
+  template_id by: start_sending
+  segment_id by: start_sending
+  run by: the framework
+  started_at by: the framework
+  audience_after by: the framework
+  audience_read_at by: the framework
+  failure_reason by: the framework
+
+== Samen.Scopes.Marketing.ConsentEvent
+  viewer: read
+  nobody: append
+
+== Samen.Scopes.Marketing.EmailEvent
+  viewer: read
+  nobody: create update
+
+== Samen.Scopes.Marketing.Segment
+  viewer: archived read
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Marketing.Send
+  viewer: read
+  nobody: create_checked destroy update
+  subscriber_id by: create_checked
+  campaign_id by: create_checked
+  template_id by: create_checked
+  status by: the framework
+  queued_at by: the framework
+  sent_at by: the framework
+  idempotency_key by: the framework
+  provider_message_id by: the framework
+  run by: the framework
+  taken_at by: the framework
+  reason by: the framework
+
+== Samen.Scopes.Marketing.Subscriber
+  viewer: archived read
+  member: archive create destroy restore reveal_subscriber update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Marketing.Suppression
+  viewer: read
+  admin: create destroy update
+
+== Samen.Scopes.Marketing.Template
+  viewer: archived read
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Outreach.Enrollment
+  viewer: read
+  member: enroll go_on pause resume send_again stop
+  admin: destroy
+  nobody: advance_due drop_held due_scan release_held system_advance
+
+== Samen.Scopes.Outreach.Sequence
+  viewer: read
+  member: enroll_person
+  admin: create destroy update
+  nobody: hand_over
+
+== Samen.Scopes.Outreach.StepSend
+  viewer: read
+  admin: destroy
+  nobody: queue queue_of_run requeue
+
 == Samen.Scopes.Primitives.FeatureFlag
   viewer: archived read
   admin: archive create destroy restore update
@@ -512,6 +651,21 @@
   viewer: archived read
   member: reveal_webhook
   admin: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.SalesOps.Lead
+  viewer: archived read
+  member: archive convert create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+  converted_at by: convert
+  converted_person_id by: convert
+  converted_opportunity_id by: convert
+
+== Samen.Scopes.SalesOps.Vendor
+  viewer: archived read
+  member: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 
@@ -559,9 +713,31 @@
   archived_at by: the framework
   breached by: the framework
 
-== SavedView
+== Samen.Scopes.Tags.Tag
+  viewer: archived read
+  member: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Tags.Tagging
+  viewer: read
+  member: create destroy
+
+== Samen.Scopes.Views.SavedView
   viewer: read
   member: create destroy update
+
+== Samen.Scopes.Work.Project
+  viewer: archived read
+  member: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Work.Task
+  viewer: archived read
+  member: archive create destroy restore update
+  nobody: cascade_parent_archived cascade_parent_restored destroy_permanently
+  archived_at by: the framework
 
 == SearchIndex
   viewer: read

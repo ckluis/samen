@@ -50,7 +50,7 @@ defmodule Samen.WebTest.AccountFooterRouter do
     samen_onboarding_routes(Samen.WebTest.Operator, repo: Samen.WebTest.Repo, labels: @current_org_labels)
     samen_home_routes(Samen.WebTest.Operator, repo: Samen.WebTest.Repo, labels: @current_org_labels)
 
-    samen_module_routes(:crm, Samen.WebTest.Crm, repo: Samen.WebTest.Repo, labels: @current_org_labels)
+    samen_module_routes(:crm, Samen.Scopes.Crm, repo: Samen.WebTest.Repo, labels: @current_org_labels)
     samen_module_routes(:billing, Samen.WebTest.Billing, repo: Samen.WebTest.Repo, labels: @current_org_labels)
 
     samen_module_routes(:support, Samen.WebTest.Support,
@@ -58,21 +58,21 @@ defmodule Samen.WebTest.AccountFooterRouter do
       labels: Map.put(@current_org_labels, :kb_namespace, Samen.WebTest.Cms)
     )
 
-    samen_module_routes(:marketing, Samen.WebTest.Marketing,
+    samen_module_routes(:marketing, Samen.Scopes.Marketing,
       repo: Samen.WebTest.Repo,
-      labels: Map.put(@current_org_labels, :crm_namespace, Samen.WebTest.Crm)
+      labels: Map.put(@current_org_labels, :crm_namespace, Samen.Scopes.Crm)
     )
 
-    samen_module_routes(:work, Samen.WebTest.Work, repo: Samen.WebTest.Repo, labels: @current_org_labels)
+    samen_module_routes(:work, Samen.Scopes.Work, repo: Samen.WebTest.Repo, labels: @current_org_labels)
     samen_notifications_routes(:notifications, Samen.WebTest.Primitives, repo: Samen.WebTest.Repo, labels: @current_org_labels)
     samen_files_routes(:files, Samen.WebTest.Primitives, repo: Samen.WebTest.Repo, labels: @current_org_labels)
     samen_flags_routes(:flags, Samen.WebTest.Primitives, repo: Samen.WebTest.Repo, labels: @current_org_labels)
     samen_search_routes(:search, Samen.WebTest.Primitives, repo: Samen.WebTest.Repo, labels: @current_org_labels)
     samen_automation_routes(:automation, Samen.WebTest.Automation, repo: Samen.WebTest.Repo, labels: @current_org_labels)
     samen_settings_routes(:settings, Samen.WebTest.Operator, repo: Samen.WebTest.Repo, labels: @current_org_labels, spine_totp: true)
-    samen_csv_routes(:csv, Samen.WebTest.Crm, repo: Samen.WebTest.Repo, labels: @current_org_labels)
-    samen_ai_routes(:ai, Samen.WebTest.Crm, repo: Samen.WebTest.Repo, labels: @current_org_labels)
-    samen_tenant_analytics_routes(Samen.WebTest.Crm, repo: Samen.WebTest.Repo, labels: @current_org_labels)
+    samen_csv_routes(:csv, Samen.Scopes.Crm, repo: Samen.WebTest.Repo, labels: @current_org_labels)
+    samen_ai_routes(:ai, Samen.Scopes.Crm, repo: Samen.WebTest.Repo, labels: @current_org_labels)
+    samen_tenant_analytics_routes(Samen.Scopes.Crm, repo: Samen.WebTest.Repo, labels: @current_org_labels)
     samen_chat_routes(:chat, Samen.WebTest.Chat, repo: Samen.WebTest.Repo, labels: @current_org_labels)
 
     # A generated app's `/menu` (`<App>Web.HomeLive`), rendered from the generator's own template and compiled in

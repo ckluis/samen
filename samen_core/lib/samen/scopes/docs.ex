@@ -6,6 +6,18 @@ defmodule Samen.Scopes.Docs do
   resources in the host's namespace, each a normal `use Samen.Resource` with the
   host's `otp_app`, `repo`, and `domain`.
 
+  This module is the framework's own domain of the scope, a suite (`Samen.Suite`, ADR-058): it holds
+  `Samen.Scopes.Docs.{Doc, Note}`, compiled on the app's repo and with the app's table names. They do nothing until the app lists the domain:
+
+      config :samen_core, :host_domains, [MyApp.Records, Samen.Scopes.Docs]
+
+  and the step of the framework schema that moves its tables (`Samen.Schema.V06`) has run. An app that has the tables from a mount of
+  its own says so:
+
+      config :samen_core, Samen.Scopes.Docs, adopted_from: MyApp.Docs, prefixes: [doc: "abc", note: "abd"]
+
+  A mount in an app's own domain, the older form, stays valid and is what the rest of this text describes.
+
   ## Resources — `doc · note`
 
   - **`Doc`** — a titled rich-text document, attachable to any object via the generic
@@ -69,6 +81,12 @@ defmodule Samen.Scopes.Docs do
     * `Samen.WebTest.Docs.Doc`     → `wdd`
     * `Samen.WebTest.Docs.Note`    → `wdn`
   """
+
+  use Ash.Domain, validate_config_inclusion?: false
+  use Samen.Suite, blueprint: Samen.Scopes.Docs.Blueprint, resources: [doc: "qab", note: "qac"]
+
+  @doc false
+  def default_abbrevs, do: Map.new(__samen_suite__().defaults)
 
   defmacro __using__(opts) do
     otp_app = Keyword.fetch!(opts, :otp_app) |> Macro.expand(__CALLER__)

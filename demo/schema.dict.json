@@ -424,7 +424,7 @@
       "relationships": [
         {
           "description": "The company the file is attached to, if any.",
-          "destination": "Demo.CrmScope.Company",
+          "destination": "Samen.Scopes.Crm.Company",
           "destination_attribute": "id",
           "destination_table": "cmp_company",
           "name": "company",
@@ -434,7 +434,7 @@
         },
         {
           "description": "The deal the file is attached to, if any.",
-          "destination": "Demo.CrmScope.Opportunity",
+          "destination": "Samen.Scopes.Crm.Opportunity",
           "destination_attribute": "id",
           "destination_table": "opp_opportunity",
           "name": "opportunity",
@@ -444,7 +444,7 @@
         },
         {
           "description": "The person the file is attached to, if any.",
-          "destination": "Demo.CrmScope.Person",
+          "destination": "Samen.Scopes.Crm.Person",
           "destination_attribute": "id",
           "destination_table": "per_person",
           "name": "person",
@@ -453,7 +453,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.CrmScope.Attachment",
+      "resource": "Samen.Scopes.Crm.Attachment",
       "synonyms": [
         "attached file"
       ],
@@ -2132,7 +2132,7 @@
       ],
       "label": "Company",
       "relationships": [],
-      "resource": "Demo.CrmScope.Company",
+      "resource": "Samen.Scopes.Crm.Company",
       "synonyms": [
         "account"
       ],
@@ -3340,7 +3340,7 @@
       ],
       "label": "Event",
       "relationships": [],
-      "resource": "Demo.CalendarScope.Event",
+      "resource": "Samen.Scopes.Calendar.Event",
       "synonyms": [
         "calendar entry"
       ],
@@ -3448,7 +3448,7 @@
       ],
       "label": "Doc",
       "relationships": [],
-      "resource": "Demo.DocsScope.Doc",
+      "resource": "Samen.Scopes.Docs.Doc",
       "synonyms": [
         "internal document"
       ],
@@ -3548,7 +3548,7 @@
       ],
       "label": "Note",
       "relationships": [],
-      "resource": "Demo.DocsScope.Note",
+      "resource": "Samen.Scopes.Docs.Note",
       "synonyms": [
         "annotation"
       ],
@@ -3703,7 +3703,7 @@
       ],
       "label": "Location",
       "relationships": [],
-      "resource": "Demo.LocationsScope.Location",
+      "resource": "Samen.Scopes.Locations.Location",
       "synonyms": [
         "place"
       ],
@@ -3981,7 +3981,7 @@
       "relationships": [
         {
           "description": "The opportunity made from the lead, empty until it is converted; a write is refused unless it is in the same organization.",
-          "destination": "Demo.CrmScope.Opportunity",
+          "destination": "Samen.Scopes.Crm.Opportunity",
           "destination_attribute": "id",
           "destination_table": "opp_opportunity",
           "name": "converted_opportunity",
@@ -3991,7 +3991,7 @@
         },
         {
           "description": "The contact made from the lead, empty until it is converted; a write is refused unless it is in the same organization.",
-          "destination": "Demo.CrmScope.Person",
+          "destination": "Samen.Scopes.Crm.Person",
           "destination_attribute": "id",
           "destination_table": "per_person",
           "name": "converted_person",
@@ -4000,7 +4000,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.SalesOps.Lead",
+      "resource": "Samen.Scopes.SalesOps.Lead",
       "synonyms": [
         "prospect",
         "sales lead"
@@ -4121,7 +4121,7 @@
       ],
       "label": "Vendor",
       "relationships": [],
-      "resource": "Demo.SalesOps.Vendor",
+      "resource": "Samen.Scopes.SalesOps.Vendor",
       "synonyms": [
         "supplier"
       ],
@@ -4200,7 +4200,7 @@
       ],
       "label": "Tag",
       "relationships": [],
-      "resource": "Demo.Tags.Tag",
+      "resource": "Samen.Scopes.Tags.Tag",
       "synonyms": [
         "label"
       ],
@@ -4940,7 +4940,7 @@
       "relationships": [
         {
           "description": "The segment the campaign was started for; a write is refused unless it is in the same organization.",
-          "destination": "Demo.MarketingScope.Segment",
+          "destination": "Samen.Scopes.Marketing.Segment",
           "destination_attribute": "id",
           "destination_table": "msg_segment",
           "name": "segment",
@@ -4950,7 +4950,7 @@
         },
         {
           "description": "The template the campaign was started with; a write is refused unless it is in the same organization.",
-          "destination": "Demo.MarketingScope.Template",
+          "destination": "Samen.Scopes.Marketing.Template",
           "destination_attribute": "id",
           "destination_table": "mtp_template",
           "name": "template",
@@ -4959,7 +4959,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.MarketingScope.Campaign",
+      "resource": "Samen.Scopes.Marketing.Campaign",
       "synonyms": [
         "mailing",
         "email campaign"
@@ -5061,7 +5061,7 @@
       ],
       "label": "Consent event",
       "relationships": [],
-      "resource": "Demo.MarketingScope.ConsentEvent",
+      "resource": "Samen.Scopes.Marketing.ConsentEvent",
       "synonyms": [
         "consent record"
       ],
@@ -5156,7 +5156,7 @@
       "relationships": [
         {
           "description": "The email it happened to; a write is refused unless it is in the same organization.",
-          "destination": "Demo.MarketingScope.Send",
+          "destination": "Samen.Scopes.Marketing.Send",
           "destination_attribute": "id",
           "destination_table": "msn_send",
           "name": "send",
@@ -5166,7 +5166,7 @@
         },
         {
           "description": "The subscriber who received the email; a write is refused unless it is in the same organization.",
-          "destination": "Demo.MarketingScope.Subscriber",
+          "destination": "Samen.Scopes.Marketing.Subscriber",
           "destination_attribute": "id",
           "destination_table": "msu_subscriber",
           "name": "subscriber",
@@ -5175,7 +5175,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.MarketingScope.EmailEvent",
+      "resource": "Samen.Scopes.Marketing.EmailEvent",
       "synonyms": [
         "email activity"
       ],
@@ -5440,7 +5440,7 @@
       ],
       "label": "Segment",
       "relationships": [],
-      "resource": "Demo.MarketingScope.Segment",
+      "resource": "Samen.Scopes.Marketing.Segment",
       "synonyms": [
         "audience"
       ],
@@ -5611,7 +5611,7 @@
       "relationships": [
         {
           "description": "The campaign it belongs to, empty for a single email; a write is refused unless it is in the same organization.",
-          "destination": "Demo.MarketingScope.Campaign",
+          "destination": "Samen.Scopes.Marketing.Campaign",
           "destination_attribute": "id",
           "destination_table": "mca_campaign",
           "name": "campaign",
@@ -5621,7 +5621,7 @@
         },
         {
           "description": "The subscriber the email is for; a write is refused unless it is in the same organization.",
-          "destination": "Demo.MarketingScope.Subscriber",
+          "destination": "Samen.Scopes.Marketing.Subscriber",
           "destination_attribute": "id",
           "destination_table": "msu_subscriber",
           "name": "subscriber",
@@ -5631,7 +5631,7 @@
         },
         {
           "description": "The template it is made from; a write is refused unless it is in the same organization.",
-          "destination": "Demo.MarketingScope.Template",
+          "destination": "Samen.Scopes.Marketing.Template",
           "destination_attribute": "id",
           "destination_table": "mtp_template",
           "name": "template",
@@ -5640,7 +5640,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.MarketingScope.Send",
+      "resource": "Samen.Scopes.Marketing.Send",
       "synonyms": [
         "campaign message"
       ],
@@ -5733,7 +5733,7 @@
       "relationships": [
         {
           "description": "The subscriber who is not mailed; a write is refused unless it is in the same organization.",
-          "destination": "Demo.MarketingScope.Subscriber",
+          "destination": "Samen.Scopes.Marketing.Subscriber",
           "destination_attribute": "id",
           "destination_table": "msu_subscriber",
           "name": "subscriber",
@@ -5742,7 +5742,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.MarketingScope.Suppression",
+      "resource": "Samen.Scopes.Marketing.Suppression",
       "synonyms": [
         "do-not-mail entry",
         "opt-out"
@@ -5841,7 +5841,7 @@
       ],
       "label": "Subscriber",
       "relationships": [],
-      "resource": "Demo.MarketingScope.Subscriber",
+      "resource": "Samen.Scopes.Marketing.Subscriber",
       "synonyms": [
         "mailing list member",
         "newsletter recipient"
@@ -5958,7 +5958,7 @@
       ],
       "label": "Template",
       "relationships": [],
-      "resource": "Demo.MarketingScope.Template",
+      "resource": "Samen.Scopes.Marketing.Template",
       "synonyms": [
         "email template"
       ],
@@ -6208,7 +6208,7 @@
       "relationships": [
         {
           "description": "The company this deal is with, if any.",
-          "destination": "Demo.CrmScope.Company",
+          "destination": "Samen.Scopes.Crm.Company",
           "destination_attribute": "id",
           "destination_table": "cmp_company",
           "name": "company",
@@ -6218,7 +6218,7 @@
         },
         {
           "description": "The pipeline stage the deal is currently in, if any.",
-          "destination": "Demo.CrmScope.Pipeline",
+          "destination": "Samen.Scopes.Crm.Pipeline",
           "destination_attribute": "id",
           "destination_table": "pip_pipeline",
           "name": "pipeline",
@@ -6227,7 +6227,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.CrmScope.Opportunity",
+      "resource": "Samen.Scopes.Crm.Opportunity",
       "synonyms": [
         "deal"
       ],
@@ -6398,7 +6398,7 @@
       ],
       "label": "Product event",
       "relationships": [],
-      "resource": "Demo.Analytics.ProductEvent",
+      "resource": "Samen.Scopes.Analytics.ProductEvent",
       "synonyms": [
         "analytics event"
       ],
@@ -6508,7 +6508,7 @@
       "relationships": [
         {
           "description": "The company this person is associated with, if any.",
-          "destination": "Demo.CrmScope.Company",
+          "destination": "Samen.Scopes.Crm.Company",
           "destination_attribute": "id",
           "destination_table": "cmp_company",
           "name": "company",
@@ -6517,7 +6517,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.CrmScope.Person",
+      "resource": "Samen.Scopes.Crm.Person",
       "synonyms": [
         "individual"
       ],
@@ -6871,7 +6871,7 @@
       ],
       "label": "Pipeline",
       "relationships": [],
-      "resource": "Demo.CrmScope.Pipeline",
+      "resource": "Samen.Scopes.Crm.Pipeline",
       "synonyms": [
         "stage"
       ],
@@ -8272,7 +8272,7 @@
       "relationships": [
         {
           "description": "The tag attached to the object; required, and a create is refused unless the tag belongs to the same organization.",
-          "destination": "Demo.Tags.Tag",
+          "destination": "Samen.Scopes.Tags.Tag",
           "destination_attribute": "id",
           "destination_table": "dtt_tag",
           "name": "tag",
@@ -8281,7 +8281,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.Tags.Tagging",
+      "resource": "Samen.Scopes.Tags.Tagging",
       "synonyms": [
         "tag attachment"
       ],
@@ -8531,7 +8531,7 @@
       ],
       "label": "Project",
       "relationships": [],
-      "resource": "Demo.WorkScope.Project",
+      "resource": "Samen.Scopes.Work.Project",
       "table_name": "wpj_project"
     },
     {
@@ -8699,7 +8699,7 @@
       "relationships": [
         {
           "description": "The task above this one, empty for a top-level task. A write that would put a task below itself is refused, as is a parent of another organization.",
-          "destination": "Demo.WorkScope.Task",
+          "destination": "Samen.Scopes.Work.Task",
           "destination_attribute": "id",
           "destination_table": "wtk_task",
           "name": "parent",
@@ -8709,7 +8709,7 @@
         },
         {
           "description": "The project the task is part of, empty for none; a write is refused unless it is in the same organization.",
-          "destination": "Demo.WorkScope.Project",
+          "destination": "Samen.Scopes.Work.Project",
           "destination_attribute": "id",
           "destination_table": "wpj_project",
           "name": "project",
@@ -8719,7 +8719,7 @@
         },
         {
           "description": "The tasks directly below this one; they are archived and restored with it.",
-          "destination": "Demo.WorkScope.Task",
+          "destination": "Samen.Scopes.Work.Task",
           "destination_attribute": "parent_id",
           "destination_table": "wtk_task",
           "name": "subtasks",
@@ -8728,7 +8728,7 @@
           "type": "has_many"
         }
       ],
-      "resource": "Demo.WorkScope.Task",
+      "resource": "Samen.Scopes.Work.Task",
       "synonyms": [
         "to-do",
         "action item"

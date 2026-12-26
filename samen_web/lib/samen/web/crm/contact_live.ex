@@ -30,6 +30,9 @@ defmodule Samen.Web.CRM.ContactLive do
   A2 kit form now (`simple_form`/`form_field`, inline errors) — same tenant-plane-only
   posture as before. Delete carries the `delete_confirm/1` interlock and navigates back
   to the contacts list.
+
+  "More fields" on the Overview tab shows the fields the operator of the app added (`Samen.Web.OperatorFields`), and the edit form has an
+  input for each one the organisation's people may write. A vaulted one is masked like the name.
   """
   use Phoenix.LiveView
 
@@ -49,6 +52,7 @@ defmodule Samen.Web.CRM.ContactLive do
 
   alias Samen.Web.CurrentOrg
   alias Samen.Web.Mount
+  alias Samen.Web.OperatorFields
   alias Samen.Web.ObjectRef.FieldValue
 
   alias Samen.Web.CRM.Reads
@@ -172,7 +176,7 @@ defmodule Samen.Web.CRM.ContactLive do
   end
 
   def handle_event("validate_edit", %{"form" => params}, socket) do
-    form = AshPhoenix.Form.validate(socket.assigns.edit_form, params)
+    form = AshPhoenix.Form.validate(socket.assigns.edit_form, operator_params(socket, params))
     {:noreply, assign(socket, edit_form: form)}
   end
 
@@ -181,7 +185,7 @@ defmodule Samen.Web.CRM.ContactLive do
   # write is REJECTED at the Ash write path by `Samen.Pii.WriteGuard` (MC-1) and renders
   # as a form error — the DB is unchanged. Tenant writes route through the vault (MC-2).
   def handle_event("save_edit", %{"form" => params}, socket) do
-    case Guard.submit_form(:crm_edit_contact, socket.assigns[:org_id], socket.assigns.edit_form, params) do
+    case Guard.submit_form(:crm_edit_contact, socket.assigns[:org_id], socket.assigns.edit_form, operator_params(socket, params)) do
       {:ok, _person} ->
         socket = assign(socket, show_edit: false)
         {:noreply, load(socket, socket.assigns.org_id, socket.assigns.contact_id)}
@@ -359,9 +363,11 @@ defmodule Samen.Web.CRM.ContactLive do
   # the vault.
   defp edit_form(contact, scope) do
     contact
-    |> AshPhoenix.Form.for_update(:update, scope: scope)
+    |> AshPhoenix.Form.for_update(:update, scope: scope, context: Samen.OperatorFields.person_context())
     |> to_form()
   end
+
+  defp operator_params(socket, params), do: OperatorFields.params(Mount.resource(socket.assigns.samen_mount, Person), params)
 
   # The log-activity composer writes a canonical Work Task (ADR-041 §6.1) — the CRM
   # timeline is a client of the Work scope through the generic object-ref anchor. The
@@ -577,6 +583,7 @@ defmodule Samen.Web.CRM.ContactLive do
                         <td style="padding:10px 0"><.social_links custom={@contact.custom} /></td>
                       </tr>
                     </table>
+                    <OperatorFields.more_fields resource={Mount.resource(@samen_mount, Person)} record={@contact} />
                   </div>
                 </div>
             <% end %>
@@ -594,6 +601,7 @@ defmodule Samen.Web.CRM.ContactLive do
                      ContactEditLive fixture set this posture). --%>
                 <.full_name_field field={f[:full_name]} label="Full name (🔒 PII)" />
                 <.form_field field={f[:job_title]} label="Job title" />
+                <OperatorFields.inputs resource={Mount.resource(@samen_mount, Person)} form={f} />
                 <:actions>
                   <.button variant="primary" type="submit">Save contact</.button>
                   <.button type="button" phx-click="cancel_edit">Cancel</.button>

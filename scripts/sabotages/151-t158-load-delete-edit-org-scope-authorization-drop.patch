@@ -13,11 +13,11 @@
 # MUST_FAIL: RED: deleting another org's load id is a genuine :not_found — nothing destroyed
 # MUST_FAIL: RED: editing another org's load id is a genuine :not_found (org-scope pin)
 diff --git a/driftwood/lib/driftwood/reads.ex b/driftwood/lib/driftwood/reads.ex
-index 15718e7..61dcbc5 100644
+index fe780fa7..bb408071 100644
 --- a/driftwood/lib/driftwood/reads.ex
 +++ b/driftwood/lib/driftwood/reads.ex
 @@ -187,7 +187,7 @@ defmodule Driftwood.Reads do
-              Driftwood.Crm.Opportunity
+              Samen.Scopes.Crm.Opportunity
               |> Ash.Query.filter(id == ^id)
               |> Ash.Query.limit(1)
 -             |> Ash.read_one!(scope: scope)
@@ -26,10 +26,10 @@ index 15718e7..61dcbc5 100644
        Guard.first_or_not_found(List.wrap(row))
      end
 diff --git a/driftwood/lib/driftwood_web/broker_live.ex b/driftwood/lib/driftwood_web/broker_live.ex
-index 9711d08..5629c44 100644
+index 4c106b89..2b7faa6f 100644
 --- a/driftwood/lib/driftwood_web/broker_live.ex
 +++ b/driftwood/lib/driftwood_web/broker_live.ex
-@@ -1345,7 +1345,7 @@ defmodule DriftwoodWeb.BrokerLive do
+@@ -1337,7 +1337,7 @@ defmodule DriftwoodWeb.BrokerLive do
    def delete_load(%Samen.Scope{} = scope, load_id) do
      with {:ok, load} <- Reads.get_load_result(scope, load_id) do
        Guard.write(:driftwood_delete_load, scope, fn ->

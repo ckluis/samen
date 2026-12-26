@@ -7,7 +7,7 @@ defmodule Samen.WebTest.RichTypes do
   need no per-type code; this fixture is the proof, not new plumbing.
 
   Fresh `rti` abbrev (`mix samen.abbrev.reserve --host samen_web --abbrev rti
-  --owner Samen.WebTest.RichTypes.Item`), mirroring how `Samen.WebTest.Crm`/
+  --owner Samen.WebTest.RichTypes.Item`), mirroring how `Samen.WebTest.Billing`/
   `Samen.WebTest.RichTypes.PersonalFixture` (samen_core) reserve their own.
   """
   use Ash.Domain, validate_config_inclusion?: false

@@ -1,0 +1,19 @@
+# SABOTAGE: a workflow adds no tag when the config names the former Tags
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/add_tag_tags_scope_rewire_test.exs
+# MUST_FAIL: a config that names the modules of before the move adds the tag too
+diff --git a/samen_core/lib/samen/automation/actions/record_family.ex b/samen_core/lib/samen/automation/actions/record_family.ex
+index 2a93874e..60c63fbf 100644
+--- a/samen_core/lib/samen/automation/actions/record_family.ex
++++ b/samen_core/lib/samen/automation/actions/record_family.ex
+@@ -316,7 +316,7 @@ defmodule Samen.Automation.Actions.AddTag do
+     :samen_core
+     |> Application.get_env(:tags_scope_resources, %{})
+     |> Enum.find_value(:error, fn {subject, tagging} ->
+-      if Names.current(subject) == resource, do: {:ok, Names.current(tagging)}
++      if Names.current(subject) == resource, do: {:ok, tagging}
+     end)
+   end
+ 

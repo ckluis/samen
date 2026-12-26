@@ -1,0 +1,18 @@
+# SABOTAGE: the page of a campaign leaves out the fields of the operator
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_sales_test.exs
+# MUST_FAIL: green: the organisation reads every field of a campaign, the vaulted one in clear
+diff --git a/samen_web/lib/samen/web/marketing/campaign_live.ex b/samen_web/lib/samen/web/marketing/campaign_live.ex
+index 49d8ff657..f57689683 100644
+--- a/samen_web/lib/samen/web/marketing/campaign_live.ex
++++ b/samen_web/lib/samen/web/marketing/campaign_live.ex
+@@ -304,7 +304,6 @@ defmodule Samen.Web.Marketing.CampaignLive do
+ 
+             <div :if={OperatorFields.fields(Mount.resource(@samen_mount, Campaign)) != []} class="wrap" style="margin-bottom:0;padding-top:8px">
+               <div class="card" style="padding:0 20px 18px">
+-                <OperatorFields.more_fields resource={Mount.resource(@samen_mount, Campaign)} record={@campaign} />
+               </div>
+             </div>
+ 

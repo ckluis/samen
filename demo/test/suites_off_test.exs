@@ -7,7 +7,7 @@ defmodule Demo.SuitesOffTest do
 
   import Plug.Conn, only: [get_resp_header: 2]
 
-  alias Demo.CrmScope.Person
+  alias Samen.Scopes.Crm.Person
   alias Demo.SuiteApiFixture.{Endpoint, Router}
   alias Samen.Delivery.{FakeProvider, InboundMessage}
   alias Samen.Scopes.Support.{Conversation, CsatSurvey, Message, Ticket}

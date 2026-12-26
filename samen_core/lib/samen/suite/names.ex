@@ -32,13 +32,17 @@ defmodule Samen.Suite.Names do
 
   The map is compiled into the resources, written in the config, and recorded in the database by the schema step that moves
   the suite (`sch_names`, `Samen.Schema.Version`). `check/2` compares the three for every suite the app lists in
-  `:host_domains`; `Samen.Schema.Status.check/2` runs it, so an app whose names disagree does not start.
+  `:host_domains`; `Samen.Schema.Status.check/2` runs it, so an app whose names disagree does not start. Neither does one that lists the
+  suite and still mounts the scope under its former name, or one that lists a suite without the suite its rows refer to.
 
   ## Former names
 
   Rows and old migrations keep the name of the module that wrote them. `current/1` and `resolve/1` answer the module that
   name means now, and `names_of/1` answers every name a reader has to match. All of them leave a name alone that belongs to
   no adopted suite. Append-only history is not rewritten.
+
+  What the app writes for later carries the former name as long as the suite is adopted (`stored/1`): a job in the queue, the link in an
+  email. The release before reads it then, and a link sent years ago stays the link it was.
   """
 
   alias Samen.Schema.Version
@@ -46,6 +50,7 @@ defmodule Samen.Suite.Names do
   @type entry :: %{
           required(:adopted_from) => module() | nil,
           required(:prefixes) => %{atom() => String.t()},
+          optional(:linked) => [module()],
           optional(:merged_from) => module(),
           optional(:merged_prefixes) => %{atom() => String.t()}
         }
@@ -219,7 +224,7 @@ defmodule Samen.Suite.Names do
   @doc "The suites this app runs: the domains it lists that are suites."
   @spec suites() :: [module()]
   def suites do
-    Enum.filter(Samen.HostDomains.registry(), &(Code.ensure_loaded?(&1) and function_exported?(&1, :__samen_suite__, 0)))
+    Enum.filter(Samen.HostDomains.registry(), &suite?/1)
   end
 
   @doc "The current name of a resource, given its current or its former name (with or without `Elixir.`)."
@@ -249,6 +254,47 @@ defmodule Samen.Suite.Names do
   defp resource_now(module, suite, entry) do
     Enum.find_value(entry.prefixes, fn {role, _} -> if Enum.any?(former(entry), &(resource_module(&1, role) == module)), do: resource_module(suite, role) end)
   end
+
+  @doc """
+  The name `module`, a suite or a resource of one, goes by in what the app writes for later: the app's own module it was adopted from, or
+  itself. It reads the config, so the blueprint of a suite may ask while the suite compiles.
+  """
+  @spec stored(module()) :: module()
+  def stored(module) when is_atom(module) do
+    with nil <- adopted_from(module) do
+      case Module.split(module) do
+        [_, _ | _] = parts ->
+          {suite, [last]} = Enum.split(parts, -1)
+          if from = adopted_from(Module.concat(suite)), do: Module.concat(from, last), else: module
+
+        _ ->
+          module
+      end
+    end
+  end
+
+  defp adopted_from(suite) do
+    config = Application.get_env(:samen_core, suite, [])
+    if Keyword.keyword?(config), do: config[:adopted_from]
+  end
+
+  @doc """
+  The domain that `name`, a module or the text of a job's argument, means for a scope whose domains export `function`
+  (`:__marketing__`): the listed suite it moved into, or the named one. `:error` for every other name, and no atom is created.
+  """
+  @spec mounted(term(), atom()) :: {:ok, module()} | :error
+  def mounted(name, function) when is_binary(name) do
+    mounted(String.to_existing_atom(name), function)
+  rescue
+    ArgumentError -> :error
+  end
+
+  def mounted(domain, function) when is_atom(domain) do
+    domains = if domain, do: domain |> domains() |> Enum.reverse(), else: []
+    Enum.find_value(domains, :error, &if(Code.ensure_loaded?(&1) and function_exported?(&1, function, 0), do: {:ok, &1}))
+  end
+
+  def mounted(_other, _function), do: :error
 
   @doc "The app's own modules the tables of a suite came from: none for a new app, two for a suite the app had twice."
   @spec former(entry()) :: [module()]
@@ -308,16 +354,61 @@ defmodule Samen.Suite.Names do
   def resolve(_name), do: :error
 
   @doc """
-  The resource `<suite>.<resource>` of the listed suite whose last segment is `scope`, or `:error`: what an object key means in an
-  app whose own namespace has no such module. Never creates an atom from the given text.
+  The resource `<domain>.<resource>` of the listed domain whose last segment is `scope`, or `:error`: what an object key means where
+  the app's namespace is not known, or has no such module. A domain of the app comes before a suite. Never creates an atom from the
+  given text.
   """
   @spec resolve_key(String.t(), String.t()) :: {:ok, module()} | :error
   def resolve_key(scope, resource) do
-    case Enum.find(suites(), &(List.last(Module.split(&1)) == scope)) do
-      nil -> :error
-      suite -> resolve("#{inspect(suite)}.#{resource}")
+    suites = suites()
+
+    (Samen.HostDomains.registry() -- suites)
+    |> Enum.concat(suites)
+    |> Enum.filter(&(List.last(Module.split(&1)) == scope))
+    |> Enum.find_value(:error, fn domain ->
+      with :error <- resolve("#{inspect(domain)}.#{resource}"), do: nil
+    end)
+  end
+
+  @doc """
+  The namespaces of the app that `namespace`, a domain or a namespace of one, stands beside, as lists of segments:
+  `MyApp.Crm` stands under `["MyApp"]`. A suite stands beside the modules its tables came from, and in a new app beside none: what
+  the app has is then found by `resolve_key/2`.
+  """
+  @spec roots(module()) :: [[String.t()]]
+  def roots(namespace) when is_atom(namespace) do
+    beside = if suite?(namespace), do: former(namespace.__samen_suite__()), else: [namespace]
+    for module <- beside, {[_ | _] = root, [_]} <- [module |> Module.split() |> Enum.split(-1)], uniq: true, do: root
+  end
+
+  @doc "The namespace `resource` stands in: its module without the last segment."
+  @spec namespace_of(module()) :: module()
+  def namespace_of(resource) do
+    case resource |> Module.split() |> Enum.drop(-1) do
+      [] -> resource
+      segments -> Module.concat(segments)
     end
   end
+
+  @doc """
+  The resource `name` of the scope beside `namespace`, or `nil` when the app has none: the tasks that belong to a CRM page. `scopes`
+  are the names an app may have given that scope, the framework's first (`["Work", "WorkScope"]`). It is the app's own module, or
+  the suite's resource when the app moved the scope, or listed the suite from the start. A suite that is switched off (`Samen.Suites`)
+  is not there for its neighbours, those of the operator organisation too: the page has no such section.
+  """
+  @spec sibling(module(), [String.t()], String.t()) :: module() | nil
+  def sibling(namespace, scopes, name) when is_atom(namespace) and is_binary(name) do
+    own = for root <- roots(namespace), scope <- scopes, do: current(Module.concat(root ++ [scope, name]))
+
+    Enum.find(own, &in_use?/1) ||
+      Enum.find_value(scopes, fn scope ->
+        with {:ok, module} <- resolve_key(scope, name), true <- in_use?(module), do: module, else: (_ -> nil)
+      end)
+  end
+
+  defp in_use?(module), do: resource?(module) and Samen.Suites.on?(module)
+  defp suite?(module), do: Code.ensure_loaded?(module) and function_exported?(module, :__samen_suite__, 0)
+  defp resource?(module), do: Code.ensure_loaded?(module) and Spark.Dsl.is?(module, Ash.Resource)
 
   defp renames do
     for suite <- suites(), entry = suite.__samen_suite__(), from <- former(entry), {role, _prefix} <- entry.prefixes do
@@ -406,7 +497,33 @@ defmodule Samen.Suite.Names do
         "#{inspect(suite)}: #{role} is compiled with #{inspect(used)} and its domain with #{inspect(prefix)}. Compile samen_core again."
       end
 
-    resources ++ config_problems(suite, compiled, build) ++ recorded_problems(suite, build, recorded)
+    resources ++ unlisted(suite) ++ twice(suite, compiled) ++ config_problems(suite, compiled, build) ++ recorded_problems(suite, build, recorded)
+  end
+
+  defp unlisted(suite) do
+    for linked <- missing(suite) do
+      "#{inspect(suite)}: its rows refer to rows of #{inspect(linked)}, which the app does not list. Add #{inspect(linked)} to `:host_domains` too."
+    end
+  end
+
+  @doc "The suites that `suite` refers to and this app does not list (`linked:` of `Samen.Suite`)."
+  @spec missing(module()) :: [module()]
+  def missing(suite), do: Map.get(suite.__samen_suite__(), :linked, []) -- suites()
+
+  @doc "The abbrevs by role in the statements about `suite`'s tables: its own, and those of the suites it refers to."
+  @spec prefixes(module()) :: %{atom() => String.t()}
+  def prefixes(suite) do
+    entry = suite.__samen_suite__()
+    entry |> Map.get(:linked, []) |> Enum.reduce(%{}, &Map.merge(&2, &1.__samen_suite__().prefixes)) |> Map.merge(entry.prefixes)
+  end
+
+  # A former module the app still lists: two resources of one table, and each scope of the app would find the one it names.
+  defp twice(suite, compiled) do
+    listed = for domain <- Samen.HostDomains.registry(), not suite?(domain), Code.ensure_loaded?(domain), Spark.Dsl.is?(domain, Ash.Domain), module <- Ash.Domain.Info.resources(domain), do: module
+
+    for from <- former(compiled), {role, _} <- Enum.sort(compiled.prefixes), module = resource_module(from, role), module in listed do
+      "#{inspect(suite)}: the app also has its own #{inspect(module)} for these rows. Take the scope's `use` out of the app and use the framework's."
+    end
   end
 
   defp used_abbrev(suite, role) do

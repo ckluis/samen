@@ -129,7 +129,7 @@ defmodule PawChart.FilesCsvRouterTest do
 
   defp person!(org_id, display_name) do
     Samen.Factory.create!(
-      PawChart.Crm.Person,
+      Samen.Scopes.Crm.Person,
       Map.merge(Samen.Factory.person("Router", "Person"), %{display_name: display_name, org_id: org_id}),
       Samen.Web.Plane.scope(Samen.Web.Plane.tenant(), org_id)
     )

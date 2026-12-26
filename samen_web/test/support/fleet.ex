@@ -1,7 +1,7 @@
 defmodule Samen.WebTest.Fleet do
   @moduledoc """
   T82 — the samen_web test-support mount of the fleet registry blueprint
-  (`Samen.Fleet.Scope`), exactly the `Samen.WebTest.Mailbox` precedent: mounts the
+  (`Samen.Fleet.Scope`), as `Samen.WebTest.Billing` does: mounts the
   samen_core-authored blueprint into samen_web's OWN test repo, giving
   `fleet_ingress_test.exs` (HTTP-layer proof) a REAL `flt_*` table set through the
   full router/controller path, not a mock.

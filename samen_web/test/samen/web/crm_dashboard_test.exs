@@ -27,9 +27,9 @@ defmodule Samen.Web.CRMDashboardTest do
   alias Samen.Web.Series
   alias Samen.Web.Series.Point
 
-  @opportunity Samen.WebTest.Crm.Opportunity
-  @pipeline Samen.WebTest.Crm.Pipeline
-  @person Samen.WebTest.Crm.Person
+  @opportunity Samen.Scopes.Crm.Opportunity
+  @pipeline Samen.Scopes.Crm.Pipeline
+  @person Samen.Scopes.Crm.Person
 
   # -- seed helpers ------------------------------------------------------------
 

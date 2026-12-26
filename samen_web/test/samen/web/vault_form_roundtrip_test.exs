@@ -116,7 +116,7 @@ defmodule Samen.Web.VaultFormRoundtripTest do
     [person] = socket.assigns.page.items
     assert render_html(ContactsLive, socket.assigns) =~ "Nova Quillwright"
     # Still vaulted at rest (the fix opens the value for the form only, not the write path).
-    raw = Ash.get!(Samen.WebTest.Crm.Person, person.id, authorize?: false)
+    raw = Ash.get!(Samen.Scopes.Crm.Person, person.id, authorize?: false)
     refute inspect(raw.full_name) =~ "Quillwright"
   end
 

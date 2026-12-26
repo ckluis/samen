@@ -317,7 +317,7 @@ defmodule Samen.Web.ReadsHonestFailureReviewTest do
     @draft Samen.AI.SupportReplyDraft
 
     defp ai_mount do
-      Mount.new(:ai, Samen.WebTest.Crm, Samen.WebTest.Repo, labels: %{ai_crm_resource: Samen.WebTest.Crm.Person})
+      Mount.new(:ai, Samen.Scopes.Crm, Samen.WebTest.Repo, labels: %{ai_crm_resource: Samen.Scopes.Crm.Person})
     end
 
     # The draft resource's repo (`SamenCore.TestRepo`) is NOT started in samen_web: a REAL not-adopted

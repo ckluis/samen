@@ -53,6 +53,14 @@ defmodule Samen.Scopes.Crm.Blueprint do
   """
 
   @doc false
+  def links do
+    [person: [:company], opportunity: [:company, :pipeline], attachment: [:company, :person, :opportunity]]
+  end
+
+  @doc false
+  def json_api_roles, do: [:company, :person, :pipeline, :opportunity, :attachment]
+
+  @doc false
   # The pieces one resource adds when its mount opted into the public API: `{extensions, json_api block, :api_read}`;
   # `{[], nil, nil}` when it did not. The flag without `ash_json_api` in the build raises.
   def api_parts(json_api?, type, base, show_fields) do

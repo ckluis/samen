@@ -29,14 +29,14 @@ defmodule Samen.Web.AI.KitTest do
         :operator -> Samen.Web.Plane.operator("op-1", org_id, "test-session")
       end
 
-    labels = Map.merge(%{ai_crm_resource: Samen.WebTest.Crm.Person}, extra_labels)
-    Mount.new(:ai, Samen.WebTest.Crm, Samen.WebTest.Repo, plane: plane_struct, labels: labels)
+    labels = Map.merge(%{ai_crm_resource: Samen.Scopes.Crm.Person}, extra_labels)
+    Mount.new(:ai, Samen.Scopes.Crm, Samen.WebTest.Repo, plane: plane_struct, labels: labels)
   end
 
   # --- All five surfaces render tenant-scoped -----------------------------------------------
 
   test "all five AI surfaces render tenant-scoped", %{org_id: org_id} do
-    mount = ai_mount(org_id, :tenant, %{ai_aggregate_resource: Samen.WebTest.Crm.Company})
+    mount = ai_mount(org_id, :tenant, %{ai_aggregate_resource: Samen.Scopes.Crm.Company})
 
     assert render_live(Samen.Web.AI.VerbsLive, mount, [org_id]) =~ "AI · Verbs"
     assert render_live(Samen.Web.AI.SearchLive, mount, [org_id]) =~ "AI · Semantic search"
@@ -122,7 +122,7 @@ defmodule Samen.Web.AI.KitTest do
 
   test "the analytics ask-box honestly refuses a tenant-plane caller (no fabricated aggregate)",
        %{org_id: org_id} do
-    mount = ai_mount(org_id, :tenant, %{ai_aggregate_resource: Samen.WebTest.Crm.Company})
+    mount = ai_mount(org_id, :tenant, %{ai_aggregate_resource: Samen.Scopes.Crm.Company})
 
     html =
       render_live(Samen.Web.AI.AnalyticsLive, mount, [
@@ -169,12 +169,12 @@ defmodule Samen.Web.AI.KitTest do
 
     # The person exists — but in a DIFFERENT org than the caller's scope.
     assert {:error, :not_found} =
-             Server.crm_preview(mount, other_org, Samen.WebTest.Crm.Person, person.id)
+             Server.crm_preview(mount, other_org, Samen.Scopes.Crm.Person, person.id)
   end
 
   test "crm_preview returns the record for its OWN org (positive control)", %{org_id: org_id, person: person} do
     mount = ai_mount(org_id, :tenant)
-    assert {:ok, fields} = Server.crm_preview(mount, org_id, Samen.WebTest.Crm.Person, person.id)
+    assert {:ok, fields} = Server.crm_preview(mount, org_id, Samen.Scopes.Crm.Person, person.id)
     assert fields[:__id__] == person.id
   end
 

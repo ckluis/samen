@@ -96,7 +96,7 @@ defmodule Samen.Suite.NamesTest do
     end
 
     test "the fixture is compiled with the app's names, on the app's table" do
-      assert SuiteFixture.__samen_suite__() == %{adopted_from: EmbeddingsDomain, prefixes: %{article: "emb"}, defaults: [article: "sfa"]}
+      assert SuiteFixture.__samen_suite__() == %{adopted_from: EmbeddingsDomain, prefixes: %{article: "emb"}, defaults: [article: "sfa"], linked: []}
       assert Samen.Catalog.table_name(SuiteFixture.Article) == Samen.Catalog.table_name(EmbeddingsDomain.Article)
       assert Enum.map(Samen.Catalog.fields(SuiteFixture.Article), & &1.column_name) == Enum.map(Samen.Catalog.fields(EmbeddingsDomain.Article), & &1.column_name)
     end
@@ -164,7 +164,9 @@ defmodule Samen.Suite.NamesTest do
     test "the committed reserved abbrevs equal the declared defaults, and the registry holds each of them" do
       assert Reserved.load() == Reserved.expected()
       assert File.read!(Path.expand("../../priv/samen/reserved_abbrevs.json", __DIR__)) == Reserved.encode()
-      suites = [Samen.Scopes.Approvals, Samen.Scopes.Billing, Samen.Scopes.Identity, Samen.Scopes.Primitives, Samen.Scopes.Support]
+      # every suite the schema moves is in the file, and no two of them share an abbrev
+      suites = for step <- Samen.Schema.steps(), function_exported?(step, :suites, 0), {_group, suite} <- step.suites(), do: suite
+      assert Samen.Scopes.Work in suites and Samen.Scopes.Identity in suites
       assert map_size(Reserved.load()) == suites |> Enum.map(&map_size(&1.default_abbrevs())) |> Enum.sum()
 
       registry = AbbrevRegistry.load()

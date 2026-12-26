@@ -11,8 +11,8 @@ defmodule Samen.Web.ViewsCatalogBehaviourTest do
   alias Samen.Web.ListState
   alias Samen.Web.SavedViews
   alias Samen.Web.SavedViews.Whitelist
-  alias Samen.WebTest.Crm.Person
-  alias Samen.WebTest.Views.SavedView
+  alias Samen.Scopes.Crm.Person
+  alias Samen.Scopes.Views.SavedView
 
   defp described(field), do: Meaning.fields(SavedView)[field].description
   defp resource_text, do: Meaning.table(SavedView).description

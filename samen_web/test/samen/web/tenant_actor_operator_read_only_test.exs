@@ -41,10 +41,10 @@ defmodule Samen.Web.TenantActorOperatorReadOnlyTest do
   end
 
   defp campaign!(org_id, name),
-    do: create!(Samen.WebTest.Marketing.Campaign, %{org_id: org_id, name: name, description: "wave"})
+    do: create!(Samen.Scopes.Marketing.Campaign, %{org_id: org_id, name: name, description: "wave"})
 
   defp segment!(org_id, name),
-    do: create!(Samen.WebTest.Marketing.Segment, %{org_id: org_id, name: name, description: "all", filter_criteria: %{"status" => "active"}, subscriber_count: 1})
+    do: create!(Samen.Scopes.Marketing.Segment, %{org_id: org_id, name: name, description: "all", filter_criteria: %{"status" => "active"}, subscriber_count: 1})
 
   defp ticket!(org_id, subject) do
     Samen.WebTest.Support.Ticket
@@ -119,10 +119,10 @@ defmodule Samen.Web.TenantActorOperatorReadOnlyTest do
 
     op = H.live_event(SegmentsLive, "delete", %{"id" => segment.id}, operator_socket(ctx, SegmentsLive, path))
     assert refused?(op)
-    refute archived(Samen.WebTest.Marketing.Segment, segment.id)
+    refute archived(Samen.Scopes.Marketing.Segment, segment.id)
 
     H.live_event(SegmentsLive, "delete", %{"id" => segment.id}, tenant_socket(ctx, SegmentsLive, path))
-    assert archived(Samen.WebTest.Marketing.Segment, segment.id)
+    assert archived(Samen.Scopes.Marketing.Segment, segment.id)
   end
 
   test "campaigns: delete from an operator socket writes nothing; a tenant admin's does", ctx do
@@ -131,10 +131,10 @@ defmodule Samen.Web.TenantActorOperatorReadOnlyTest do
 
     op = H.live_event(CampaignsLive, "delete", %{"id" => campaign.id}, operator_socket(ctx, CampaignsLive, path))
     assert refused?(op)
-    refute archived(Samen.WebTest.Marketing.Campaign, campaign.id)
+    refute archived(Samen.Scopes.Marketing.Campaign, campaign.id)
 
     H.live_event(CampaignsLive, "delete", %{"id" => campaign.id}, tenant_socket(ctx, CampaignsLive, path))
-    assert archived(Samen.WebTest.Marketing.Campaign, campaign.id)
+    assert archived(Samen.Scopes.Marketing.Campaign, campaign.id)
   end
 
   test "ticket: a status change from an operator socket writes nothing; a tenant member's does", ctx do

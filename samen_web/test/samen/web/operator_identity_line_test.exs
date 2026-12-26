@@ -110,7 +110,7 @@ defmodule Samen.Web.OperatorIdentityLineTest do
     scope = Samen.Web.Plane.scope(Samen.Web.Plane.tenant(), seed.operator_org_id)
 
     people =
-      Samen.WebTest.Crm.Person
+      Samen.Scopes.Crm.Person
       |> Ash.read!(scope: scope)
 
     assert people == []
@@ -118,7 +118,7 @@ defmodule Samen.Web.OperatorIdentityLineTest do
     # And the tenant end-customer we seeded DOES exist (proving the empty result is a scope
     # refusal, not an empty DB): reading it on the tenant's OWN scope returns it.
     tenant_scope = Samen.Web.Plane.scope(Samen.Web.Plane.tenant(), seed.tenant_org_id)
-    tenant_people = Samen.WebTest.Crm.Person |> Ash.read!(scope: tenant_scope)
+    tenant_people = Samen.Scopes.Crm.Person |> Ash.read!(scope: tenant_scope)
     assert length(tenant_people) >= 1
   end
 end

@@ -736,11 +736,11 @@ when no fixed release exists, the finding is reported, not suppressed.
   `ci-pr` sums PROCESSED over the slices against the lister's total as it does there). A kind's row is refused by
   `scripts/sabotage_lint.sh` when its test file no longer exists. Slices are CONTIGUOUS runs of
   patch numbers of near-equal planned cost (`shard_item_kind`: the kind each listed patch is priced by).
-  **The nightly corpus slices use the same rates source** (`sabotage_corpus`: `actions_slices = 54`, the same `rates.tsv` and
+  **The nightly corpus slices use the same rates source** (`sabotage_corpus`: `actions_slices = 60`, the same `rates.tsv` and
   `shard_item_kind`), so no slice holds all the slow patches. Balanced by count, corpus slice 10 (the driver-guard patches, 66 s
   each) took 63 min of its 70 while slice 28 took 8.5 (run 49562237801); balanced by cost every slice plans 26-28 min (mean 27.1), and
   `TIMEOUT` in `scripts/ci_test.sh` checks EVERY slice's planned cost against half its limit. When it fails because the corpus grew,
-  raise `actions_slices`: 36 slices held 976 planned minutes, 44 held 1,260, and 54 (since 2026-12-25) hold about 1,550 at 29 min each, under the
+  raise `actions_slices`: 36 slices held 976 planned minutes, 44 (2026-12-24) about 1,260, and 60 (since 2026-12-26) hold about 1,650 at 28 min each, under the
   35 min half of the 70 min limit.
   **`mutation_changed` is sized per TARGET, not at one flat rate.** Targets whose owning tests are slow cost a multiple of
   the flat 20 s (PR #177: 28 `vault.ex` mutants, 48.5 s each; the flat rate gave a 1,120 s limit for ~1,360 s of work and the

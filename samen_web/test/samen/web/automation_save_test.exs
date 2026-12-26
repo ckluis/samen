@@ -10,7 +10,7 @@ defmodule Samen.Web.AutomationSaveTest do
   alias Samen.WebTest.AutomationRuns, as: R
   alias Samen.WebTest.{RoleHarness, SpineAccounts}
 
-  @person "Samen.WebTest.Crm.Person"
+  @person "Samen.Scopes.Crm.Person"
 
   setup do
     org_id = Ash.UUID.generate()

@@ -82,8 +82,7 @@ defmodule Samen.Policy.SubjectInOrg do
 
   defp resolve(tagging_resource, key) when is_binary(key) do
     with [scope, resource] when scope != "" and resource != "" <- String.split(key, "."),
-         [_, _ | _] = segments <- Module.split(tagging_resource),
-         {:ok, module} <- safe_module(Enum.drop(segments, -2), Macro.camelize(scope), Macro.camelize(resource)),
+         {:ok, module} <- safe_module(Names.roots(Names.namespace_of(tagging_resource)), Macro.camelize(scope), Macro.camelize(resource)),
          true <- resource?(module) do
       {:ok, module}
     else
@@ -95,9 +94,11 @@ defmodule Samen.Policy.SubjectInOrg do
 
   # `Module.concat/1` would CREATE an atom for every key a client sends; `Samen.Suite.Names.resolve/1` only names a module
   # that already exists (the framework suite's, when it replaced the host's): anything else is an unknown subject key.
-  # An app without a module of its own means the suite it lists.
-  defp safe_module(root, scope, resource) do
-    with :error <- Names.resolve(Enum.join(root ++ [scope, resource], ".")), do: Names.resolve_key(scope, resource)
+  # Where the app's own namespace has no such module, the key means a domain or a suite the app lists.
+  defp safe_module(roots, scope, resource) do
+    Enum.find_value(roots, fn root ->
+      with :error <- Names.resolve(Enum.join(root ++ [scope, resource], ".")), do: nil
+    end) || Names.resolve_key(scope, resource)
   end
 
   defp resource?(module) do

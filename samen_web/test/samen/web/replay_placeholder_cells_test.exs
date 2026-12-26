@@ -34,7 +34,7 @@ defmodule Samen.Web.ReplayPlaceholderCellsTest do
   alias Samen.Web.Operator.Live, as: OperatorLive
   alias Samen.Web.Replay.Renderer
   alias Samen.Web.Support.TicketLive
-  alias Samen.WebTest.Crm.Person
+  alias Samen.Scopes.Crm.Person
 
   @dash "—"
   @mask "••••"
@@ -198,7 +198,7 @@ defmodule Samen.Web.ReplayPlaceholderCellsTest do
 
       company =
         Ash.create!(
-          Ash.Changeset.for_create(Samen.WebTest.Crm.Company, :create, %{org_id: org, name: "Empty Co"}),
+          Ash.Changeset.for_create(Samen.Scopes.Crm.Company, :create, %{org_id: org, name: "Empty Co"}),
           authorize?: false
         )
 
@@ -274,7 +274,7 @@ defmodule Samen.Web.ReplayPlaceholderCellsTest do
 
     test "AI CrmLive grounding preview: name + email (a placeholder name was inspect/1 output)", ctx do
       mount =
-        Samen.Web.Mount.new(:ai, Samen.WebTest.Crm, Samen.WebTest.Repo,
+        Samen.Web.Mount.new(:ai, Samen.Scopes.Crm, Samen.WebTest.Repo,
           plane: Samen.Web.Plane.tenant(),
           labels: %{ai_crm_resource: Person}
         )

@@ -66,6 +66,12 @@ defmodule Samen.Scopes.Outreach.Blueprint do
   I2 done-criterion 3).
   """
 
+  @doc false
+  def links, do: [enrollment: [:sequence, :step_send], step_send: [:enrollment]]
+
+  @doc false
+  def mount, do: {:__outreach__, sequence: :sequence, enrollment: :enrollment, step_send: :step_send, contact: {:crm, :person}}
+
   # ---------------------------------------------------------------------------
   # Sequence — tenant-authored multi-step outreach definition. Org-scoped. No PII
   # (steps are tenant-authored template config, not subject data).
@@ -182,8 +188,10 @@ defmodule Samen.Scopes.Outreach.Blueprint do
   # ---------------------------------------------------------------------------
   defmacro define_enrollment(module, otp_app, domain, repo, abbrev, sequence_mod, step_send_mod) do
     resolved = Macro.expand(module, __CALLER__)
-    scheduler_mod = Module.concat(resolved, SequenceStepDueScheduler)
-    worker_mod = Module.concat(resolved, SequenceStepDueWorker)
+    # a queued job holds the name of its worker, so an adopted suite keeps the names of the app's own mount
+    stored = Samen.Suite.Names.stored(resolved)
+    scheduler_mod = Module.concat(stored, SequenceStepDueScheduler)
+    worker_mod = Module.concat(stored, SequenceStepDueWorker)
 
     quote do
       defmodule unquote(module) do

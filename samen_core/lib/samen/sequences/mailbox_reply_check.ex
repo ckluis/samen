@@ -69,6 +69,9 @@ defmodule Samen.Sequences.MailboxReplyCheck do
     end
   end
 
-  defp message_resource,
-    do: Application.get_env(:samen_core, __MODULE__, []) |> Keyword.get(:message_resource)
+  # the line may name the module the app had before it moved the scope into the suite
+  defp message_resource do
+    configured = Application.get_env(:samen_core, __MODULE__, [])[:message_resource]
+    configured && Samen.Suite.Names.current(configured)
+  end
 end

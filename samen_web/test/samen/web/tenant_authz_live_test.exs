@@ -49,7 +49,7 @@ defmodule Samen.Web.TenantAuthzLiveTest do
 
   @endpoint Samen.WebTest.SecurityEndpoint
 
-  # The victim's PII sentinel — a vault-routed (🔒) `full_name` on `Samen.WebTest.Crm.Person`.
+  # The victim's PII sentinel — a vault-routed (🔒) `full_name` on `Samen.Scopes.Crm.Person`.
   # If ANY of these red paths regress, this string appears in an attacker's DOM.
   @victim_first "Persephone"
   @victim_last "Victimsworth"
@@ -96,7 +96,7 @@ defmodule Samen.Web.TenantAuthzLiveTest do
   end
 
   defp person!(org_id, display_name, first, last) do
-    Samen.WebTest.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Changeset.for_create(
       :create,
       %{
@@ -749,7 +749,7 @@ defmodule Samen.Web.TenantAuthzLiveTest do
   end
 
   defp ai_mount do
-    Mount.new(:ai, Samen.WebTest.Crm, Samen.WebTest.Repo,
+    Mount.new(:ai, Samen.Scopes.Crm, Samen.WebTest.Repo,
       labels: %{
         otp_app: SecurityHost.otp_app(),
         authn: {:app_env, SecurityHost.otp_app(), :auth_required?},
@@ -760,7 +760,7 @@ defmodule Samen.Web.TenantAuthzLiveTest do
 
   # The same AI mount with NO `:authn` seam — the explicitly disarmed dev/dogfood posture.
   defp disarmed_ai_mount do
-    Mount.new(:ai, Samen.WebTest.Crm, Samen.WebTest.Repo,
+    Mount.new(:ai, Samen.Scopes.Crm, Samen.WebTest.Repo,
       labels: %{identity_namespace: Samen.WebTest.Operator, param_trust: :disarmed}
     )
   end

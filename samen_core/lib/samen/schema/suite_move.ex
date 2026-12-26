@@ -13,7 +13,8 @@ defmodule Samen.Schema.SuiteMove do
     2. They match except for lookup indexes the step can build: it builds them, in the migration's transaction.
     3. None is there and the app names no former module: it creates them, with their catalog rows.
     4. A suite the app had twice (`merged_from:`): the rows of the second set move into the first (`Samen.Schema.SuiteMerge`).
-    5. Anything else is refused, with the list. So is a map that names a former module whose tables are not there.
+    5. Anything else is refused, with the list. So is a map that names a former module whose tables are not there, and a suite whose rows
+       refer to a suite the app does not list.
 
   Then it records the origin of the group and the names of the suite, and `tam_resource` names the framework's module.
 
@@ -101,10 +102,19 @@ defmodule Samen.Schema.SuiteMove do
   def plan(%Ctx{} = ctx, {group, suite}, step) do
     entry = suite.__samen_suite__()
 
-    case {plan_set(ctx, group, suite, entry, step), entry} do
+    case {unlisted(suite) || plan_set(ctx, group, suite, entry, step), entry} do
       {{:refuse, _, _} = refused, _} -> refused
       {plan, %{merged_from: from}} -> plan_merge(ctx, group, entry, step, from) || add_notes(plan, SuiteMerge.notes(with_names(ctx, group, entry.merged_prefixes, step), step, group, entry))
       {plan, _} -> plan
+    end
+  end
+
+  defp unlisted(suite) do
+    with [_ | _] = missing <- Names.missing(suite) do
+      listed = Enum.map_join(missing, ", ", &inspect/1)
+      {:refuse, "#{inspect(suite)} (its rows refer to rows of #{listed}: list that in `:host_domains` too)", absent(Enum.flat_map(missing, &tables/1))}
+    else
+      [] -> nil
     end
   end
 
@@ -134,7 +144,7 @@ defmodule Samen.Schema.SuiteMove do
   defp plan_set(ctx, group, suite, entry, step) do
     tables = tables(suite)
     late = for index <- step.indexes(group), index.late?, do: render_index(index, entry.prefixes)
-    ctx = with_names(ctx, group, entry.prefixes, step)
+    ctx = with_names(ctx, group, Names.prefixes(suite), step)
 
     case invalid_indexes(ctx, tables) || Adopt.plan(ctx, tables, [missing_indexes(late)]) do
       :create when entry.adopted_from != nil ->
@@ -256,7 +266,7 @@ defmodule Samen.Schema.SuiteMove do
     plan = plan(ctx, moved, step)
 
     {origin, notes} =
-      Adopt.apply_plan(with_names(ctx, group, entry.prefixes, step), tables(suite), plan, fn -> create(ctx, group, suite, entry.prefixes, step) end)
+      Adopt.apply_plan(with_names(ctx, group, Names.prefixes(suite), step), tables(suite), plan, fn -> create(ctx, group, suite, Names.prefixes(suite), step) end)
 
     if merge?, do: SuiteMerge.up(ctx, step, group, suite)
     release = to_string(Application.spec(:samen_core, :vsn))
@@ -282,9 +292,11 @@ defmodule Samen.Schema.SuiteMove do
     for {_group, suite} <- moved, do: SuiteMerge.down(ctx, suite)
     created = Rollback.created!(ctx, for({group, suite} <- moved, do: {group, tables(suite)}))
 
-    for {group, tables} <- created do
+    # in reverse: a later suite of the step may refer to an earlier one
+    for {group, tables} <- Enum.reverse(created) do
       Samen.Migration.__catalog_sync_down__(modules(moved[group]), [])
-      for table <- Enum.reverse(tables), do: Ecto.Migration.execute("DROP TABLE #{table}")
+      # in one statement: the tables of a suite refer to each other, in any order
+      Ecto.Migration.execute("DROP TABLE #{Enum.join(tables, ", ")}")
     end
 
     for {_group, suite} <- moved, sql <- Names.forget_sql(ctx.component, suite), do: Ecto.Migration.execute(sql)
@@ -295,7 +307,10 @@ defmodule Samen.Schema.SuiteMove do
   # ---------------------------------------------------------------------------
   # Indexes
 
-  @doc "The indexes a step declares as `{role, columns, the end of the index name, options}`, by role. `late: true`, `also: suffix`: see `t:index/0`."
+  @doc """
+  The indexes a step declares as `{role, columns, the end of the index name, options}`, by role. A column that holds a `{role}` is an
+  expression, taken as it is written. `late: true`, `also: suffix`: see `t:index/0`.
+  """
   @spec index_list([{atom(), [String.t()], String.t(), keyword()}]) :: [index()]
   def index_list(declared) do
     for {role, columns, suffix, opts} <- declared do
@@ -306,7 +321,7 @@ defmodule Samen.Schema.SuiteMove do
         table: table,
         name: "#{table}_#{suffix}",
         other_name: opts[:also] && "#{table}_#{opts[:also]}",
-        columns: Enum.map(columns, &"{#{role}}_#{&1}"),
+        columns: Enum.map(columns, &if(String.contains?(&1, "{"), do: &1, else: "{#{role}}_#{&1}")),
         unique?: Keyword.get(opts, :unique, false),
         where: opts[:where],
         late?: Keyword.get(opts, :late, false)

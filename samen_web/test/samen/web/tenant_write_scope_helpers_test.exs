@@ -31,7 +31,7 @@ defmodule Samen.Web.TenantWriteScopeHelpersTest do
   test "billing, marketing and knowledge-base helpers: read-only on the operator plane, the posture's admin on a tenant mount" do
     for {helper, kind, ns} <- [
           {&BillingReads.write_scope/2, :billing, Samen.WebTest.Billing},
-          {&MarketingReads.write_scope/2, :marketing, Samen.WebTest.Marketing},
+          {&MarketingReads.write_scope/2, :marketing, Samen.Scopes.Marketing},
           {&KbReads.write_scope/2, :kb, Samen.WebTest.Cms}
         ] do
       assert_read_only(helper.(operator_plane(kind, ns), @org))

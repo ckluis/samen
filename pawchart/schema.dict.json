@@ -1600,7 +1600,7 @@
       ],
       "label": "Event",
       "relationships": [],
-      "resource": "PawChart.Calendar.Event",
+      "resource": "Samen.Scopes.Calendar.Event",
       "synonyms": [
         "calendar entry"
       ],
@@ -1708,7 +1708,7 @@
       ],
       "label": "Doc",
       "relationships": [],
-      "resource": "PawChart.Docs.Doc",
+      "resource": "Samen.Scopes.Docs.Doc",
       "synonyms": [
         "internal document"
       ],
@@ -1808,7 +1808,7 @@
       ],
       "label": "Note",
       "relationships": [],
-      "resource": "PawChart.Docs.Note",
+      "resource": "Samen.Scopes.Docs.Note",
       "synonyms": [
         "annotation"
       ],
@@ -1991,7 +1991,7 @@
       ],
       "label": "Location",
       "relationships": [],
-      "resource": "PawChart.Locations.Location",
+      "resource": "Samen.Scopes.Locations.Location",
       "synonyms": [
         "place"
       ],
@@ -3434,7 +3434,7 @@
       "relationships": [
         {
           "description": "The opportunity made from the lead, empty until it is converted; a write is refused unless it is in the same organization.",
-          "destination": "PawChart.Crm.Opportunity",
+          "destination": "Samen.Scopes.Crm.Opportunity",
           "destination_attribute": "id",
           "destination_table": "vcd_opportunity",
           "name": "converted_opportunity",
@@ -3444,7 +3444,7 @@
         },
         {
           "description": "The contact made from the lead, empty until it is converted; a write is refused unless it is in the same organization.",
-          "destination": "PawChart.Crm.Person",
+          "destination": "Samen.Scopes.Crm.Person",
           "destination_attribute": "id",
           "destination_table": "vcb_person",
           "name": "converted_person",
@@ -3453,7 +3453,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "PawChart.SalesOps.Lead",
+      "resource": "Samen.Scopes.SalesOps.Lead",
       "synonyms": [
         "prospect",
         "sales lead"
@@ -3574,7 +3574,7 @@
       ],
       "label": "Vendor",
       "relationships": [],
-      "resource": "PawChart.SalesOps.Vendor",
+      "resource": "Samen.Scopes.SalesOps.Vendor",
       "synonyms": [
         "supplier"
       ],
@@ -3653,7 +3653,7 @@
       ],
       "label": "Tag",
       "relationships": [],
-      "resource": "PawChart.Tags.Tag",
+      "resource": "Samen.Scopes.Tags.Tag",
       "synonyms": [
         "label"
       ],
@@ -3735,7 +3735,7 @@
       ],
       "label": "Project",
       "relationships": [],
-      "resource": "PawChart.Work.Project",
+      "resource": "Samen.Scopes.Work.Project",
       "table_name": "pwp_project"
     },
     {
@@ -3903,7 +3903,7 @@
       "relationships": [
         {
           "description": "The task above this one, empty for a top-level task. A write that would put a task below itself is refused, as is a parent of another organization.",
-          "destination": "PawChart.Work.Task",
+          "destination": "Samen.Scopes.Work.Task",
           "destination_attribute": "id",
           "destination_table": "pwt_task",
           "name": "parent",
@@ -3913,7 +3913,7 @@
         },
         {
           "description": "The project the task is part of, empty for none; a write is refused unless it is in the same organization.",
-          "destination": "PawChart.Work.Project",
+          "destination": "Samen.Scopes.Work.Project",
           "destination_attribute": "id",
           "destination_table": "pwp_project",
           "name": "project",
@@ -3923,7 +3923,7 @@
         },
         {
           "description": "The tasks directly below this one; they are archived and restored with it.",
-          "destination": "PawChart.Work.Task",
+          "destination": "Samen.Scopes.Work.Task",
           "destination_attribute": "parent_id",
           "destination_table": "pwt_task",
           "name": "subtasks",
@@ -3932,7 +3932,7 @@
           "type": "has_many"
         }
       ],
-      "resource": "PawChart.Work.Task",
+      "resource": "Samen.Scopes.Work.Task",
       "synonyms": [
         "to-do",
         "action item"
@@ -4230,7 +4230,7 @@
       "relationships": [
         {
           "description": "The tag attached to the object; required, and a create is refused unless the tag belongs to the same organization.",
-          "destination": "PawChart.Tags.Tag",
+          "destination": "Samen.Scopes.Tags.Tag",
           "destination_attribute": "id",
           "destination_table": "ptt_tag",
           "name": "tag",
@@ -4239,7 +4239,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "PawChart.Tags.Tagging",
+      "resource": "Samen.Scopes.Tags.Tagging",
       "synonyms": [
         "tag attachment"
       ],
@@ -4345,7 +4345,7 @@
       ],
       "label": "Product event",
       "relationships": [],
-      "resource": "PawChart.Analytics.ProductEvent",
+      "resource": "Samen.Scopes.Analytics.ProductEvent",
       "synonyms": [
         "analytics event"
       ],
@@ -4453,7 +4453,7 @@
       ],
       "label": "Company",
       "relationships": [],
-      "resource": "PawChart.Crm.Company",
+      "resource": "Samen.Scopes.Crm.Company",
       "synonyms": [
         "account"
       ],
@@ -4563,7 +4563,7 @@
       "relationships": [
         {
           "description": "The company this person is associated with, if any.",
-          "destination": "PawChart.Crm.Company",
+          "destination": "Samen.Scopes.Crm.Company",
           "destination_attribute": "id",
           "destination_table": "vca_company",
           "name": "company",
@@ -4572,7 +4572,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "PawChart.Crm.Person",
+      "resource": "Samen.Scopes.Crm.Person",
       "synonyms": [
         "individual"
       ],
@@ -4671,7 +4671,7 @@
       ],
       "label": "Pipeline",
       "relationships": [],
-      "resource": "PawChart.Crm.Pipeline",
+      "resource": "Samen.Scopes.Crm.Pipeline",
       "synonyms": [
         "stage"
       ],
@@ -4808,7 +4808,7 @@
       "relationships": [
         {
           "description": "The company this deal is with, if any.",
-          "destination": "PawChart.Crm.Company",
+          "destination": "Samen.Scopes.Crm.Company",
           "destination_attribute": "id",
           "destination_table": "vca_company",
           "name": "company",
@@ -4818,7 +4818,7 @@
         },
         {
           "description": "The pipeline stage the deal is currently in, if any.",
-          "destination": "PawChart.Crm.Pipeline",
+          "destination": "Samen.Scopes.Crm.Pipeline",
           "destination_attribute": "id",
           "destination_table": "vcc_pipeline",
           "name": "pipeline",
@@ -4827,7 +4827,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "PawChart.Crm.Opportunity",
+      "resource": "Samen.Scopes.Crm.Opportunity",
       "synonyms": [
         "deal"
       ],
@@ -4938,7 +4938,7 @@
       "relationships": [
         {
           "description": "The company the file is attached to, if any.",
-          "destination": "PawChart.Crm.Company",
+          "destination": "Samen.Scopes.Crm.Company",
           "destination_attribute": "id",
           "destination_table": "vca_company",
           "name": "company",
@@ -4948,7 +4948,7 @@
         },
         {
           "description": "The deal the file is attached to, if any.",
-          "destination": "PawChart.Crm.Opportunity",
+          "destination": "Samen.Scopes.Crm.Opportunity",
           "destination_attribute": "id",
           "destination_table": "vcd_opportunity",
           "name": "opportunity",
@@ -4958,7 +4958,7 @@
         },
         {
           "description": "The person the file is attached to, if any.",
-          "destination": "PawChart.Crm.Person",
+          "destination": "Samen.Scopes.Crm.Person",
           "destination_attribute": "id",
           "destination_table": "vcb_person",
           "name": "person",
@@ -4967,7 +4967,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "PawChart.Crm.Attachment",
+      "resource": "Samen.Scopes.Crm.Attachment",
       "synonyms": [
         "attached file"
       ],
@@ -5404,7 +5404,7 @@
       "relationships": [
         {
           "description": "The segment the campaign was started for; a write is refused unless it is in the same organization.",
-          "destination": "PawChart.Marketing.Segment",
+          "destination": "Samen.Scopes.Marketing.Segment",
           "destination_attribute": "id",
           "destination_table": "vmg_segment",
           "name": "segment",
@@ -5414,7 +5414,7 @@
         },
         {
           "description": "The template the campaign was started with; a write is refused unless it is in the same organization.",
-          "destination": "PawChart.Marketing.Template",
+          "destination": "Samen.Scopes.Marketing.Template",
           "destination_attribute": "id",
           "destination_table": "vmt_template",
           "name": "template",
@@ -5423,7 +5423,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "PawChart.Marketing.Campaign",
+      "resource": "Samen.Scopes.Marketing.Campaign",
       "synonyms": [
         "mailing",
         "email campaign"
@@ -5519,7 +5519,7 @@
       "relationships": [
         {
           "description": "The email it happened to; a write is refused unless it is in the same organization.",
-          "destination": "PawChart.Marketing.Send",
+          "destination": "Samen.Scopes.Marketing.Send",
           "destination_attribute": "id",
           "destination_table": "vmn_send",
           "name": "send",
@@ -5529,7 +5529,7 @@
         },
         {
           "description": "The subscriber who received the email; a write is refused unless it is in the same organization.",
-          "destination": "PawChart.Marketing.Subscriber",
+          "destination": "Samen.Scopes.Marketing.Subscriber",
           "destination_attribute": "id",
           "destination_table": "vms_subscriber",
           "name": "subscriber",
@@ -5538,7 +5538,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "PawChart.Marketing.EmailEvent",
+      "resource": "Samen.Scopes.Marketing.EmailEvent",
       "synonyms": [
         "email activity"
       ],
@@ -5630,7 +5630,7 @@
       ],
       "label": "Segment",
       "relationships": [],
-      "resource": "PawChart.Marketing.Segment",
+      "resource": "Samen.Scopes.Marketing.Segment",
       "synonyms": [
         "audience"
       ],
@@ -5801,7 +5801,7 @@
       "relationships": [
         {
           "description": "The campaign it belongs to, empty for a single email; a write is refused unless it is in the same organization.",
-          "destination": "PawChart.Marketing.Campaign",
+          "destination": "Samen.Scopes.Marketing.Campaign",
           "destination_attribute": "id",
           "destination_table": "vmc_campaign",
           "name": "campaign",
@@ -5811,7 +5811,7 @@
         },
         {
           "description": "The subscriber the email is for; a write is refused unless it is in the same organization.",
-          "destination": "PawChart.Marketing.Subscriber",
+          "destination": "Samen.Scopes.Marketing.Subscriber",
           "destination_attribute": "id",
           "destination_table": "vms_subscriber",
           "name": "subscriber",
@@ -5821,7 +5821,7 @@
         },
         {
           "description": "The template it is made from; a write is refused unless it is in the same organization.",
-          "destination": "PawChart.Marketing.Template",
+          "destination": "Samen.Scopes.Marketing.Template",
           "destination_attribute": "id",
           "destination_table": "vmt_template",
           "name": "template",
@@ -5830,7 +5830,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "PawChart.Marketing.Send",
+      "resource": "Samen.Scopes.Marketing.Send",
       "synonyms": [
         "campaign message"
       ],
@@ -5923,7 +5923,7 @@
       "relationships": [
         {
           "description": "The subscriber who is not mailed; a write is refused unless it is in the same organization.",
-          "destination": "PawChart.Marketing.Subscriber",
+          "destination": "Samen.Scopes.Marketing.Subscriber",
           "destination_attribute": "id",
           "destination_table": "vms_subscriber",
           "name": "subscriber",
@@ -5932,7 +5932,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "PawChart.Marketing.Suppression",
+      "resource": "Samen.Scopes.Marketing.Suppression",
       "synonyms": [
         "do-not-mail entry",
         "opt-out"
@@ -6031,7 +6031,7 @@
       ],
       "label": "Subscriber",
       "relationships": [],
-      "resource": "PawChart.Marketing.Subscriber",
+      "resource": "Samen.Scopes.Marketing.Subscriber",
       "synonyms": [
         "mailing list member",
         "newsletter recipient"
@@ -6148,7 +6148,7 @@
       ],
       "label": "Template",
       "relationships": [],
-      "resource": "PawChart.Marketing.Template",
+      "resource": "Samen.Scopes.Marketing.Template",
       "synonyms": [
         "email template"
       ],
@@ -6249,7 +6249,7 @@
       ],
       "label": "Consent event",
       "relationships": [],
-      "resource": "PawChart.Marketing.ConsentEvent",
+      "resource": "Samen.Scopes.Marketing.ConsentEvent",
       "synonyms": [
         "consent record"
       ],

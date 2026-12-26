@@ -179,6 +179,27 @@ defmodule Samen.SuitesTest do
       assert for(id <- Suites.ids(), Suites.needs(id) != [], do: {id, Suites.needs(id)}) == [sales_ops: [:crm], outreach: [:crm]]
       assert %{needed_by: [:sales_ops, :outreach]} = Enum.find(Suites.status(), &(&1.id == :crm))
     end
+
+    test "are what the suites themselves say: the suites they link to, and those their references lead into" do
+      suites = for state <- Suites.status(), Code.ensure_loaded?(state.module), function_exported?(state.module, :__samen_suite__, 0), do: state
+      assert length(suites) > 14
+
+      for %{id: id, module: suite, always_on: false} <- suites do
+        linked = for other <- suite.__samen_suite__().linked, do: Suites.id_of(other)
+        assert Enum.sort(linked) == Enum.sort(Suites.needs(id)), "#{inspect(suite)} says `linked:` #{inspect(linked)}, and `needs:` is #{inspect(Suites.needs(id))}"
+
+        blueprint = Module.concat(suite, Blueprint)
+        links = if Code.ensure_loaded?(blueprint) and function_exported?(blueprint, :links, 0), do: blueprint.links(), else: []
+        named = for {_role, roles} <- links, {other, _role} <- List.wrap(roles), uniq: true, do: other
+        assert named -- linked == [], "#{inspect(blueprint)}.links/0 names #{inspect(named)}"
+
+        led = for resource <- Ash.Domain.Info.resources(suite), one <- Ash.Resource.Info.relationships(resource), other = Suites.id_of(one.destination), other not in [id | Suites.always_on()], uniq: true, do: other
+        assert led -- linked == [], "a reference of #{inspect(suite)} leads into #{inspect(led)}"
+      end
+
+      # CONTROL: the comparison has something to compare
+      assert Scopes.SalesOps.Blueprint.links()[:lead] |> List.wrap() |> Keyword.keys() |> Enum.uniq() == [:crm]
+    end
   end
 
   describe "the policy" do
@@ -233,6 +254,18 @@ defmodule Samen.SuitesTest do
       refute can?(AutomationFixture.Reminder, :due_scan, nil)
       on!()
       assert can?(AutomationFixture.Workflow, :read, actor(org))
+    end
+
+    test "each suite closes its own resources and no other's; CONTROL: on, a person of the organisation gets in", %{org: org} do
+      suites = for %{id: id, module: suite, always_on: false} <- Suites.status(), Code.ensure_loaded?(suite), function_exported?(suite, :__samen_suite__, 0), do: {id, suite}
+      readable = fn suite -> for resource <- Ash.Domain.Info.resources(suite), do: can?(resource, :read, actor(org)) end
+      assert Enum.all?(suites, fn {_id, suite} -> true in readable.(suite) end)
+
+      for {id, suite} <- suites do
+        off!([id])
+        assert readable.(suite) |> Enum.uniq() == [false], "#{inspect(suite)} is off and answers"
+        for {other, module} <- suites, other != id, do: assert(true in readable.(module), "#{inspect(module)} is closed while #{inspect(suite)} is off")
+      end
     end
 
     test "what no person sees of it: the roles a resource asks for are the same" do

@@ -1,7 +1,7 @@
 defmodule Demo.CrmScopeCustomFieldsTest do
   @moduledoc """
   T3.8 acceptance on the DEMO app (plan §DoD "Tier-0/1/2 work on the demo app"):
-  Tier-1 custom fields on `Demo.CrmScope.Person`, which carries the `per_custom`
+  Tier-1 custom fields on `Samen.Scopes.Crm.Person`, which carries the `per_custom`
   jsonb bag from `Samen.Fragments.CorePerson`.
 
   Proves, end-to-end against the demo's one Postgres:
@@ -16,7 +16,7 @@ defmodule Demo.CrmScopeCustomFieldsTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.CrmScope.Person
+  alias Samen.Scopes.Crm.Person
   alias Samen.Scopes.Identity.Org
   alias Samen.CustomFields
 

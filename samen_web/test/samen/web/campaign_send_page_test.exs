@@ -11,7 +11,7 @@ defmodule Samen.Web.CampaignSendPageTest do
 
   alias Samen.Marketing.Campaigns
   alias Samen.Web.Marketing.CampaignLive
-  alias Samen.WebTest.Marketing.{Campaign, Send, Subscriber, Template}
+  alias Samen.Scopes.Marketing.{Campaign, Send, Subscriber, Template}
   alias Samen.WebTest.Repo
 
   defmodule Provider do
@@ -50,7 +50,7 @@ defmodule Samen.Web.CampaignSendPageTest do
     Application.put_env(:samen_core, :delivery_provider, {Provider, %{test: self(), from: "hello@northwind.example"}})
     Application.put_env(:samen_core, Campaigns, per_minute: 60_000)
     Application.put_env(:samen_core, Samen.Delivery.AuthMailer, base_url: "https://app.example.test")
-    Application.put_env(:samen_core, Samen.Marketing.Unsubscribe, paths: %{Samen.WebTest.Marketing => "/unsubscribe"})
+    Application.put_env(:samen_core, Samen.Marketing.Unsubscribe, paths: %{Samen.Scopes.Marketing => "/unsubscribe"})
     m = seeded.marketing
 
     %{

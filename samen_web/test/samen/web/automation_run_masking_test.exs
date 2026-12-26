@@ -28,7 +28,7 @@ defmodule Samen.Web.AutomationRunMaskingTest do
 
     wf =
       R.workflow!(ctx.org_id, SpineAccounts.user_id(ctx.owner, ctx.org_id), [R.ask(%{"role" => "admin"}, [R.out("yes", "end")])], %{
-        resource_key: inspect(Samen.WebTest.Crm.Person)
+        resource_key: inspect(Samen.Scopes.Crm.Person)
       })
 
     run = R.start!(wf, record)

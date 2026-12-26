@@ -10,11 +10,11 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
   ## What is scanned, and why
 
   This probe walks `Samen.Catalog.resource_modules/1` over the EIGHT domains ADR-040
-  §5.9's table actually classifies and demo mounts: `Demo.Analytics`,
-  `Samen.Scopes.Billing`, `Demo.CmsScope`, `Demo.CrmScope`, `Samen.Scopes.Identity`,
-  `Demo.MarketingScope`, `Samen.Scopes.Primitives`, `Samen.Scopes.Support`. Demo mounts
-  several OTHER scopes too (`Demo.Crm` legacy, `Demo.WorkScope`, `Demo.CalendarScope`,
-  `Demo.DocsScope`, `Demo.Tags`, `Demo.LocationsScope`, `Demo.SalesOps`,
+  §5.9's table actually classifies and demo mounts: `Samen.Scopes.Analytics`,
+  `Samen.Scopes.Billing`, `Demo.CmsScope`, `Samen.Scopes.Crm`, `Samen.Scopes.Identity`,
+  `Samen.Scopes.Marketing`, `Samen.Scopes.Primitives`, `Samen.Scopes.Support`. Demo mounts
+  several OTHER scopes too (`Demo.Crm` legacy, `Samen.Scopes.Work`, `Samen.Scopes.Calendar`,
+  `Samen.Scopes.Docs`, `Samen.Scopes.Tags`, `Samen.Scopes.Locations`, `Samen.Scopes.SalesOps`,
   `Demo.Aggregate`) — those are deliberately NOT scanned here: §5.9's table does not
   classify them (they are separate, later-landed BATON scopes outside the E6 sweep's
   charter), so holding THIS probe to "every resource in `:samen_core, :host_domains`"
@@ -58,7 +58,7 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
 
   # {domain, resource, status}
   @roster [
-    {Demo.Analytics, Demo.Analytics.ProductEvent, {:excluded, :ledger}},
+    {Samen.Scopes.Analytics, Samen.Scopes.Analytics.ProductEvent, {:excluded, :ledger}},
     {Samen.Scopes.Billing, Samen.Scopes.Billing.Plan, :archivable},
     {Samen.Scopes.Billing, Samen.Scopes.Billing.Price, :archivable},
     {Samen.Scopes.Billing, Samen.Scopes.Billing.Customer, {:excluded, :mirror}},
@@ -83,11 +83,11 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
     {Demo.CmsScope, Demo.CmsScope.Page.Version, {:excluded, :ledger}},
     {Demo.CmsScope, Demo.CmsScope.Post.Version, {:excluded, :ledger}},
     {Demo.CmsScope, Demo.CmsScope.Block.Version, {:excluded, :ledger}},
-    {Demo.CrmScope, Demo.CrmScope.Company, :archivable},
-    {Demo.CrmScope, Demo.CrmScope.Person, :archivable},
-    {Demo.CrmScope, Demo.CrmScope.Pipeline, :archivable},
-    {Demo.CrmScope, Demo.CrmScope.Opportunity, :archivable},
-    {Demo.CrmScope, Demo.CrmScope.Attachment, :archivable},
+    {Samen.Scopes.Crm, Samen.Scopes.Crm.Company, :archivable},
+    {Samen.Scopes.Crm, Samen.Scopes.Crm.Person, :archivable},
+    {Samen.Scopes.Crm, Samen.Scopes.Crm.Pipeline, :archivable},
+    {Samen.Scopes.Crm, Samen.Scopes.Crm.Opportunity, :archivable},
+    {Samen.Scopes.Crm, Samen.Scopes.Crm.Attachment, :archivable},
     {Samen.Scopes.Identity, Samen.Scopes.Identity.Org, {:excluded, :auth}},
     {Samen.Scopes.Identity, Samen.Scopes.Identity.User, {:excluded, :auth}},
     {Samen.Scopes.Identity, Samen.Scopes.Identity.Membership, {:excluded, :auth}},
@@ -104,14 +104,14 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
     # on a successful login), never soft-deleted — same `:auth` exclusion class
     # as Credential/AuthToken/Session/UserIdentity above.
     {Samen.Scopes.Identity, Samen.Scopes.Identity.LoginFailure, {:excluded, :auth}},
-    {Demo.MarketingScope, Demo.MarketingScope.Campaign, :archivable},
-    {Demo.MarketingScope, Demo.MarketingScope.Segment, :archivable},
-    {Demo.MarketingScope, Demo.MarketingScope.Template, :archivable},
-    {Demo.MarketingScope, Demo.MarketingScope.Subscriber, :archivable},
-    {Demo.MarketingScope, Demo.MarketingScope.Send, {:excluded, :ledger}},
-    {Demo.MarketingScope, Demo.MarketingScope.EmailEvent, {:excluded, :ledger}},
-    {Demo.MarketingScope, Demo.MarketingScope.Suppression, {:excluded, :never}},
-    {Demo.MarketingScope, Demo.MarketingScope.ConsentEvent, {:excluded, :ledger}},
+    {Samen.Scopes.Marketing, Samen.Scopes.Marketing.Campaign, :archivable},
+    {Samen.Scopes.Marketing, Samen.Scopes.Marketing.Segment, :archivable},
+    {Samen.Scopes.Marketing, Samen.Scopes.Marketing.Template, :archivable},
+    {Samen.Scopes.Marketing, Samen.Scopes.Marketing.Subscriber, :archivable},
+    {Samen.Scopes.Marketing, Samen.Scopes.Marketing.Send, {:excluded, :ledger}},
+    {Samen.Scopes.Marketing, Samen.Scopes.Marketing.EmailEvent, {:excluded, :ledger}},
+    {Samen.Scopes.Marketing, Samen.Scopes.Marketing.Suppression, {:excluded, :never}},
+    {Samen.Scopes.Marketing, Samen.Scopes.Marketing.ConsentEvent, {:excluded, :ledger}},
     {Samen.Scopes.Primitives, Samen.Scopes.Primitives.File, :archivable},
     {Samen.Scopes.Primitives, Samen.Scopes.Primitives.Webhook, :archivable},
     {Samen.Scopes.Primitives, Samen.Scopes.Primitives.FeatureFlag, :archivable},
@@ -135,12 +135,12 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
   ]
 
   @scanned_domains [
-    Demo.Analytics,
+    Samen.Scopes.Analytics,
     Samen.Scopes.Billing,
     Demo.CmsScope,
-    Demo.CrmScope,
+    Samen.Scopes.Crm,
     Samen.Scopes.Identity,
-    Demo.MarketingScope,
+    Samen.Scopes.Marketing,
     Samen.Scopes.Primitives,
     Samen.Scopes.Support
   ]
@@ -199,13 +199,13 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
   end
 
   describe "the activity† footnote (§5.9): the canonical Task inherits archivability" do
-    test "Demo.WorkScope.Task (crm.activity's T96/T97 successor) is archivable — narrow spot-check, not a full WorkScope accounting" do
+    test "Samen.Scopes.Work.Task (crm.activity's T96/T97 successor) is archivable — narrow spot-check, not a full WorkScope accounting" do
       # WorkScope itself is NOT one of the eight scanned domains above (§5.9's table
       # does not classify it) — this is a single named spot-check honoring the
       # roster's own footnote ("the T96/T97 canonical-Task migration inherits and
       # honors archived state ... the canonical Task arrives archivable true"), not a
       # claim that WorkScope's OTHER resources (e.g. Project) are accounted for here.
-      assert Samen.Info.archivable?(Demo.WorkScope.Task) == true
+      assert Samen.Info.archivable?(Samen.Scopes.Work.Task) == true
     end
   end
 

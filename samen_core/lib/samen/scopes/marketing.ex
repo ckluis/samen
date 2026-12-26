@@ -3,6 +3,18 @@ defmodule Samen.Scopes.Marketing do
   The **Marketing** universal scope (T3.4; doc §"The inherited 80%" scope table:
   `campaign · segment · subscriber🔒 · template · send · email_event · suppression`).
 
+  This module is the framework's own domain of the scope, a suite (`Samen.Suite`, ADR-058): it holds
+  the eight resources below as `Samen.Scopes.Marketing.*`, compiled on the app's repo and with the app's table names. They do nothing until the app lists the domain:
+
+      config :samen_core, :host_domains, [MyApp.Records, Samen.Scopes.Marketing]
+
+  and the step of the framework schema that moves its tables (`Samen.Schema.V07`) has run. An app that has the tables from a mount of
+  its own says so:
+
+      config :samen_core, Samen.Scopes.Marketing, adopted_from: MyApp.Marketing, prefixes: [campaign: "abc", segment: "abd", ...]
+
+  A mount in an app's own domain, the older form, stays valid and is what the rest of this text describes.
+
   Ships as a **library-authored blueprint** (ADR-004): `use`-ing this module inside a
   host's Ash domain expands into seven host-owned resources in the host's namespace —
   each a normal `use Samen.Resource` with the host's `otp_app`, `repo`, and `domain`.
@@ -80,19 +92,14 @@ defmodule Samen.Scopes.Marketing do
   The macro does NOT invent abbrevs. Defaults are provided for the demo mount.
   """
 
-  @default_abbrevs %{
-    campaign: "mca",
-    segment: "msg",
-    subscriber: "msu",
-    template: "mtp",
-    send: "msn",
-    email_event: "mee",
-    suppression: "msp",
-    consent_event: "mce"
-  }
+  use Ash.Domain, validate_config_inclusion?: false
+
+  use Samen.Suite,
+    blueprint: Samen.Scopes.Marketing.Blueprint,
+    resources: [campaign: "mca", segment: "msg", subscriber: "msu", template: "mtp", send: "msn", email_event: "mee", suppression: "msp", consent_event: "mce"]
 
   @doc false
-  def default_abbrevs, do: @default_abbrevs
+  def default_abbrevs, do: Map.new(__samen_suite__().defaults)
 
   defmacro __using__(opts) do
     otp_app = Keyword.fetch!(opts, :otp_app) |> Macro.expand(__CALLER__)
@@ -228,7 +235,7 @@ defmodule Samen.Scopes.Marketing do
   # Resolve the abbrev override (an AST map literal or nil) to a plain
   # %{atom => string} map, merged over the defaults. Fail closed if a caller passes
   # a non-map or a non-string abbrev.
-  defp resolve_abbrevs(nil, _caller), do: @default_abbrevs
+  defp resolve_abbrevs(nil, _caller), do: default_abbrevs()
 
   defp resolve_abbrevs({:%{}, _, pairs}, caller) do
     override =
@@ -236,7 +243,7 @@ defmodule Samen.Scopes.Marketing do
         {Macro.expand(k, caller), Macro.expand(v, caller)}
       end)
 
-    Map.merge(@default_abbrevs, override)
+    Map.merge(default_abbrevs(), override)
   end
 
   defp resolve_abbrevs(other, _caller) do

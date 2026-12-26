@@ -16,7 +16,7 @@ defmodule Demo.MarketingScopePolicyMatrixTest do
   use Demo.DataCase, async: false
   use ExUnitProperties
 
-  alias Demo.MarketingScope.{Campaign, Segment, Subscriber, Template, Send, Suppression}
+  alias Samen.Scopes.Marketing.{Campaign, Segment, Subscriber, Template, Send, Suppression}
   alias Samen.Scopes.Identity.{Org, User}
 
   # --- helpers ---------------------------------------------------------------

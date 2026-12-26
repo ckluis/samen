@@ -24,12 +24,12 @@ defmodule Samen.Web.TagsTest do
   require Ash.Query
 
   alias Samen.Web.{Mount, ObjectRef, Tags}
-  alias Samen.WebTest.Tags.{Tag, Tagging}
+  alias Samen.Scopes.Tags.{Tag, Tagging}
 
   defp tenant_scope(org_id), do: Mount.scope(tags_mount(:tenant), org_id)
 
   defp tags_mount(:tenant),
-    do: Mount.new(:tags, Samen.WebTest.Tags, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant())
+    do: Mount.new(:tags, Samen.Scopes.Tags, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant())
 
   defp seed_tag!(org_id, attrs \\ %{}) do
     Tag

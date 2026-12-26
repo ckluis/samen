@@ -12,7 +12,7 @@ defmodule Samen.Web.FormSubmitOutageTest do
 
   alias Samen.Web.CRM.ContactsLive
   alias Samen.Web.Reads.Guard
-  alias Samen.WebTest.Crm.Person
+  alias Samen.Scopes.Crm.Person
 
   defp ddl!(sql), do: Ecto.Adapters.SQL.query!(Samen.WebTest.Repo, sql, [])
 

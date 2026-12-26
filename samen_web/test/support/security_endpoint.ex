@@ -126,8 +126,8 @@ defmodule Samen.WebTest.SecurityRouter do
       labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
     )
 
-    samen_records_routes(:records, Samen.WebTest.Docs,
-      resource: Samen.WebTest.Docs.Note,
+    samen_records_routes(:records, Samen.Scopes.Docs,
+      resource: Samen.Scopes.Docs.Note,
       repo: Samen.WebTest.Repo,
       path: "/unsorted-records",
       labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
@@ -163,15 +163,15 @@ defmodule Samen.WebTest.SecurityRouter do
 
     # `:identity_namespace` wired like a real host (driftwood's router), so a REAL spine login
     # resolves a principal + its membership role on the CRM mount (`tenant_role_surfaces_test.exs`).
-    samen_module_routes(:crm, Samen.WebTest.Crm,
+    samen_module_routes(:crm, Samen.Scopes.Crm,
       repo: Samen.WebTest.Repo,
       labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
     )
 
     # The leads lens reads the CRM Person through the derived CRM mount (`:crm_namespace`).
-    samen_module_routes(:marketing, Samen.WebTest.Marketing,
+    samen_module_routes(:marketing, Samen.Scopes.Marketing,
       repo: Samen.WebTest.Repo,
-      labels: @labels |> Map.put(:identity_namespace, Samen.WebTest.Operator) |> Map.put(:crm_namespace, Samen.WebTest.Crm)
+      labels: @labels |> Map.put(:identity_namespace, Samen.WebTest.Operator) |> Map.put(:crm_namespace, Samen.Scopes.Crm)
     )
 
     samen_settings_routes(:settings, Samen.WebTest.Operator,
@@ -194,7 +194,7 @@ defmodule Samen.WebTest.SecurityRouter do
     # LiveView-DRIVING harness covers, so the tenant authn gate on those two routes was only
     # ever verified structurally. Mounting the macro here puts them under the same armed
     # dead-render red paths every other tenant surface rides. Cheap, and it closes the gap.
-    samen_ai_routes(:ai, Samen.WebTest.Crm,
+    samen_ai_routes(:ai, Samen.Scopes.Crm,
       repo: Samen.WebTest.Repo,
       labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
     )
@@ -207,7 +207,7 @@ defmodule Samen.WebTest.SecurityRouter do
     # other tenant surface rides: an authenticated member of org A asking for org B is bound to A,
     # never B (org bound from the authenticated scope, forge refused). Driven in
     # `tenant_analytics_route_e2e_test.exs`.
-    samen_tenant_analytics_routes(Samen.WebTest.Crm,
+    samen_tenant_analytics_routes(Samen.Scopes.Crm,
       repo: Samen.WebTest.Repo,
       labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
     )
@@ -234,7 +234,7 @@ defmodule Samen.WebTest.SecurityRouter do
 
     # The Work module surfaces (tasks, task detail, projects, timeline, tree) with the `:identity_namespace` seam, so
     # a real login resolves the signed-in person's membership role on them (`tenant_role_crm_work_test.exs`).
-    samen_module_routes(:work, Samen.WebTest.Work,
+    samen_module_routes(:work, Samen.Scopes.Work,
       repo: Samen.WebTest.Repo,
       labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
     )
@@ -252,7 +252,7 @@ defmodule Samen.WebTest.SecurityRouter do
       labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
     )
 
-    samen_csv_routes(:csv, Samen.WebTest.Crm,
+    samen_csv_routes(:csv, Samen.Scopes.Crm,
       repo: Samen.WebTest.Repo,
       labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
     )

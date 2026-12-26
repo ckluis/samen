@@ -2,8 +2,10 @@
 
 - **Status:** **Accepted (2026-12-23); the names, the operator's fields, the suites Approvals, Primitives and Identity, and the generator BUILT.** The names map, the
   ownership rule, the former names and the recorded map are built. Approvals and Primitives are suites, moved by schema step V02
-  (section 7), Identity by V03. demo, driftwood, pawchart and the test host of samen_web use them on the tables they had.
-  A generated app has no module and no migration of its own for the three (section 7.3).
+  (section 7), Identity by V03. Work, Calendar, Docs, Tags, Locations, Analytics and Views are suites too, moved by V06 (section 7.5); Crm, SalesOps, Marketing, Outreach and Mailbox
+  by V07 (section 7.6).
+  demo, driftwood, pawchart and the test host of samen_web use them on the tables they had.
+  A generated app has no module and no migration of its own for Approvals, Primitives and Identity (section 7.4).
 - **Date:** 2026-12-23
 - **Amends:** ADR-004 (a scope is a blueprint the host instantiates; a suite is instantiated once, by the framework), ADR-023 and
   ADR-006 (one owner per abbrev: the reserved and the adopted abbrev below are the two exceptions), ADR-055 §2 (the version
@@ -12,7 +14,7 @@
   `samen_core/priv/samen/reserved_abbrevs.json`, `Samen.AbbrevRegistry.authorize/2`, the names functions of
   `Samen.Schema.Version`, the `:names` and `:operator_fields` refusals of `Samen.Schema.Status.check/2`, `Samen.OperatorFields` and
   `config :samen_core, :operator_fields`, `mix samen.gen.operator_fields`, `Samen.Scopes.Approvals`, `Samen.Scopes.Primitives`,
-  `Samen.Scopes.Identity`, `Samen.Schema.V02`, `Samen.Schema.V03`, `Samen.Schema.SuiteMove`, `config :samen_core, :schema_extras` and `:schema_index_row_limit`.
+  `Samen.Scopes.Identity`, `Samen.Scopes.{Work,Calendar,Docs,Tags,Locations,Analytics,Views}`, `Samen.Scopes.{Crm,SalesOps,Marketing,Outreach,Mailbox}`, `Samen.Schema.V02`, `Samen.Schema.V03`, `Samen.Schema.V06`, `Samen.Schema.V07`, `Samen.Schema.SuiteMove`, `config :samen_core, :schema_extras` and `:schema_index_row_limit`.
 - **Builds on:** ADR-001 (self-qualifying storage), ADR-055 (one versioned schema).
 
 ---
@@ -126,10 +128,10 @@ the resource (`Samen.OperatorFields`):
 - **Optional in the database, `required:` for people.** The column is nullable, because the framework inserts rows without knowing the
   field. `required: true` holds a person's form, the CSV import and an API key to it (`Samen.OperatorFields.Required`). It needs
   `written_by: :tenant`: a person cannot be asked for a value they may not write.
-- **Shown on pages, `api: true` for the API.** The record screens, CSV and the CRM's company page show every field to whoever reads the
+- **Shown on pages, `api: true` for the API.** The record screens, CSV, the CRM's company page and the page of a task show every field to whoever reads the
   record, masked per plane. The API serves one only with `api: true`, which adds it to the resource's `show_fields`; the
   payload, the help, the contract, MCP and webhooks all read that one list. Without it the attribute is not public, so no filter
-  or sort of the API reaches it. The other bespoke pages (support, billing, work) take the same section with their suites.
+  or sort of the API reaches it. The other bespoke pages (support, billing) take the same section with their suites.
 - **Not on sign-in data.** A resource with a password, the digest of a token, or the counter of failed attempts takes none. The rule
   looks at the attributes, so it holds under any module name; it includes the invitation and the survey link, which hold a digest.
 - **The column comes first.** `mix samen.gen.operator_fields` writes the migration with literal names. Migrate, then deploy: the
@@ -231,6 +233,42 @@ for notifications, files and flags, `Samen.Scopes.Billing` for what an organisat
 
 `mix samen.gen.resource`, `mix samen.gen.field` and `mix samen.gen.agent` name the Identity the app has
 (`Samen.Gen.AppSource.identity/2`): the framework's when the config lists it, else the app's own mount.
+
+### 7.5 Scopes that find each other
+
+A CRM page lists tasks, a tag goes on any record, and the owner of a record must be a member. Each looks for a scope beside its own, and each
+of the two may be the app's module or a suite. `Samen.Suite.Names.sibling/3` answers for all of them, in this order:
+
+1. the module beside it: under the asking scope's own namespace, or, for an adopted suite, where its tables came from;
+2. the suite that module moved into;
+3. the suite the app lists and did not adopt, as a new app does.
+
+A suite the app does not list is never found, so the framework's `Samen.Scopes.Work.Task` is not a task of an app without Work. A reference kept in a
+row (`work.task`) resolves the same way (`resolve_key/2`), the app's own domains before the suites.
+
+An app that lists a suite and still mounts the scope would have two modules for one table, and each caller would find the one it names. The check at
+the start refuses it and names the module (section 4).
+
+A resource that emits signals has its signal module in the suite (`signals/0` of the blueprint). `Ash.Signals` compiles one dispatch module for each,
+and it must know the app's listeners, so the app compiles it and the libraries do not.
+
+V06 adds lookup indexes only, like V03. The unique indexes of a tag's name, of a tag on a record and of a saved view's name are refused when missing:
+which of two equal rows stays is the operator's knowledge.
+
+### 7.6 Suites that refer to each other, and names that leave the app
+
+A lead refers to the contact it became, and an enrollment to the contact it writes to. The suite says so (`linked:` of `Samen.Suite`), and its
+blueprint names the role in the other suite (`{:crm, :person}`). The reference is a foreign key, so the check at the start and the schema step
+refuse an app that lists SalesOps or Outreach without Crm. The step takes the suites in one order (Crm, SalesOps, Marketing, Outreach, Mailbox) and
+goes back in the reverse; the tables of one suite are dropped in one statement, because they refer to each other. The compiler does not see the
+other suite: the name is expanded and nothing of it is read, so a change in Crm does not compile Outreach again.
+
+Some names leave the app: a job in the queue names the Marketing domain it sends for, an unsubscribe link is signed over that name, and the
+scheduler of the sequences names its worker modules. As long as a suite is adopted, all of these keep the former name (`Samen.Suite.Names.stored/1`), and
+the reader takes either (`mounted/2`). So the release before finishes what the new one queued, and a link stays valid for years. A new app has no
+former name, and writes the framework's.
+
+V07 adds lookup indexes on the organisation of a table, and nothing else.
 
 ## 8. Consequences
 

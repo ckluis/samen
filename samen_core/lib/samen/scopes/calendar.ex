@@ -7,6 +7,18 @@ defmodule Samen.Scopes.Calendar do
   expands into ONE host-owned resource in the host's namespace, a normal
   `use Samen.Resource` with the host's `otp_app`, `repo`, and `domain`.
 
+  This module is the framework's own domain of the scope, a suite (`Samen.Suite`, ADR-058): it holds
+  `Samen.Scopes.Calendar.Event`, compiled on the app's repo and with the app's table names. It does nothing until the app lists the domain:
+
+      config :samen_core, :host_domains, [MyApp.Records, Samen.Scopes.Calendar]
+
+  and the step of the framework schema that moves its tables (`Samen.Schema.V06`) has run. An app that has the tables from a mount of
+  its own says so:
+
+      config :samen_core, Samen.Scopes.Calendar, adopted_from: MyApp.Calendar, prefixes: [event: "abc"]
+
+  A mount in an app's own domain, the older form, stays valid and is what the rest of this text describes.
+
   ## Resource — `event` (Event/Meeting; `kind` distinguishes)
 
   - **`Event`** — start/end (`starts_at`/`ends_at`), a 🔒 vaulted `attendees`
@@ -46,6 +58,12 @@ defmodule Samen.Scopes.Calendar do
   default abbrev pre-claimed by any one host (unlike Work's demo-default
   `wpj`/`wtk`), so `abbrevs:` is REQUIRED at every call site.
   """
+
+  use Ash.Domain, validate_config_inclusion?: false
+  use Samen.Suite, blueprint: Samen.Scopes.Calendar.Blueprint, resources: [event: "qaa"]
+
+  @doc false
+  def default_abbrevs, do: Map.new(__samen_suite__().defaults)
 
   defmacro __using__(opts) do
     otp_app = Keyword.fetch!(opts, :otp_app) |> Macro.expand(__CALLER__)

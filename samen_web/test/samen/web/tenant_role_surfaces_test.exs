@@ -134,14 +134,14 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
   end
 
   defp person_count(org_id) do
-    Samen.WebTest.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Query.ensure_selected([:org_id])
     |> Ash.read!(authorize?: false)
     |> Enum.count(&(&1.org_id == org_id))
   end
 
   defp company_count(org_id) do
-    Samen.WebTest.Crm.Company
+    Samen.Scopes.Crm.Company
     |> Ash.Query.ensure_selected([:org_id])
     |> Ash.read!(authorize?: false)
     |> Enum.count(&(&1.org_id == org_id))
@@ -289,10 +289,10 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
   # Archived rows are hidden by the default read: look in the live set and in the `:archived` one.
   defp person!(org_id, name) do
     sel = [:org_id, :display_name, :archived_at]
-    live = Samen.WebTest.Crm.Person |> Ash.Query.ensure_selected(sel) |> Ash.read!(authorize?: false)
+    live = Samen.Scopes.Crm.Person |> Ash.Query.ensure_selected(sel) |> Ash.read!(authorize?: false)
 
     archived =
-      Samen.WebTest.Crm.Person |> Samen.Archival.archived_query() |> Ash.Query.ensure_selected(sel) |> Ash.read!(authorize?: false)
+      Samen.Scopes.Crm.Person |> Samen.Archival.archived_query() |> Ash.Query.ensure_selected(sel) |> Ash.read!(authorize?: false)
 
     Enum.find(live ++ archived, &(&1.org_id == org_id and &1.display_name == name))
   end
@@ -503,7 +503,7 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
       )
 
       {:ok, person} =
-        Samen.WebTest.Crm.Person
+        Samen.Scopes.Crm.Person
         |> Ash.Changeset.for_create(:create, %{org_id: org_id, display_name: name, custom: %{"lifecycle_stage" => "lead"}}, authorize?: false)
         |> Ash.create()
 
@@ -556,7 +556,7 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
       uid = user_id(ctx.member, ctx.org_id)
       SecurityHost.grant!(uid, [ctx.org_id])
       on_exit(&SecurityHost.revoke_all!/0)
-      mount = Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, labels: @labels)
+      mount = Mount.new(:crm, Samen.Scopes.Crm, Samen.WebTest.Repo, labels: @labels)
       # the VIEWER signs in (spine token); the legacy key names the MEMBER, whom the host seam grants the org
       session = Map.put(log_in(ctx.viewer).session, "samen_current_user", uid)
       %{mount: mount, session: session, legacy_uid: uid}
@@ -630,7 +630,7 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
   describe "TenantActor.scope/3" do
     test "armed: viewer/member/owner resolve to their membership role and per-org user", ctx do
       for {who, role} <- [viewer: :viewer, member: :member, owner: :owner] do
-        mount = Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, labels: @labels)
+        mount = Mount.new(:crm, Samen.Scopes.Crm, Samen.WebTest.Repo, labels: @labels)
         acct = Map.fetch!(ctx, who)
         assert {:ok, %Samen.Scope{actor: actor}} = TenantActor.scope(mount, ctx.org_id, {:credential, acct.credential.id})
         assert actor.role == role
@@ -641,13 +641,13 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
     end
 
     test "armed: legacy-session user resolves through the same membership lookup", ctx do
-      mount = Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, labels: @labels)
+      mount = Mount.new(:crm, Samen.Scopes.Crm, Samen.WebTest.Repo, labels: @labels)
       {:ok, %{user_id: uid}} = OrgActor.resolve(%{user: Identity.User, membership: Identity.Membership}, ctx.viewer.credential.id, ctx.org_id)
       assert {:ok, %{actor: %{role: :viewer, id: ^uid}}} = TenantActor.scope(mount, ctx.org_id, {:user, uid})
     end
 
     test "armed: no principal, or no active membership -> :denied (never a default role)", ctx do
-      mount = Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, labels: @labels)
+      mount = Mount.new(:crm, Samen.Scopes.Crm, Samen.WebTest.Repo, labels: @labels)
       assert TenantActor.scope(mount, ctx.org_id, :none) == :denied
       assert TenantActor.scope(mount, ctx.org_id, nil) == :denied
       assert TenantActor.scope(mount, ctx.org_id, {:credential, Ash.UUID.generate()}) == :denied
@@ -658,13 +658,13 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
     end
 
     test "armed: a failed lookup is {:error, :unavailable}, never :denied nor a scope", ctx do
-      mount = Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, labels: Map.put(@labels, :identity_namespace, Samen.WebTest.NoSuchIdentity))
+      mount = Mount.new(:crm, Samen.Scopes.Crm, Samen.WebTest.Repo, labels: Map.put(@labels, :identity_namespace, Samen.WebTest.NoSuchIdentity))
       assert TenantActor.scope(mount, ctx.org_id, {:credential, ctx.member.credential.id}) == {:error, :unavailable}
     end
 
     test "disarmed dev posture keeps the synthetic :member scope, exactly", ctx do
       SecurityHost.disarm!()
-      mount = Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, labels: @labels)
+      mount = Mount.new(:crm, Samen.Scopes.Crm, Samen.WebTest.Repo, labels: @labels)
       assert {:ok, scope} = TenantActor.scope(mount, ctx.org_id, :none)
       assert scope == Mount.scope(mount, ctx.org_id)
       assert scope.actor.role == :member
@@ -672,7 +672,7 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
     end
 
     test "armed: a {:dev, id} principal is :denied (the dev leg is a disarmed-only posture)", ctx do
-      mount = Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, labels: @labels)
+      mount = Mount.new(:crm, Samen.Scopes.Crm, Samen.WebTest.Repo, labels: @labels)
       uid = user_id(ctx.viewer, ctx.org_id)
 
       assert TenantActor.scope(mount, ctx.org_id, {:dev, uid}) == :denied
@@ -685,7 +685,7 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
     end
 
     test "armed: a socket that never ran the tenant gate (no pinned ref) is :denied, never the fixed :member", ctx do
-      mount = Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, labels: @labels)
+      mount = Mount.new(:crm, Samen.Scopes.Crm, Samen.WebTest.Repo, labels: @labels)
       assert TenantActor.socket_scope(%{assigns: %{samen_mount: mount}}, ctx.org_id) == :denied
 
       # positive controls: a pinned principal resolves; a pinned :none is denied; disarmed keeps the dev posture
@@ -698,7 +698,7 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
     end
 
     test "a session with BOTH keys: the org and the role come from the SAME key (the legacy key, as authorized_orgs orders them)", ctx do
-      mount = Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, labels: @labels)
+      mount = Mount.new(:crm, Samen.Scopes.Crm, Samen.WebTest.Repo, labels: @labels)
       legacy_uid = user_id(ctx.member, ctx.org_id)
       %{session: spine} = log_in(ctx.viewer)
       both = Map.put(spine, "samen_current_user", legacy_uid)
@@ -736,7 +736,7 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
     end
 
     test "assign_actor/2 sets acting_scope and actor_state for every outcome, and nothing else decides them", ctx do
-      mount = Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, labels: @labels)
+      mount = Mount.new(:crm, Samen.Scopes.Crm, Samen.WebTest.Repo, labels: @labels)
 
       socket = fn ref ->
         %Phoenix.LiveView.Socket{} |> Phoenix.Component.assign(samen_mount: mount, samen_principal_ref: ref)
@@ -758,7 +758,7 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
       assert refused.assigns.acting_scope == nil
 
       # unavailable: no scope, state :unavailable
-      broken = Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, labels: Map.put(@labels, :identity_namespace, Samen.WebTest.NoSuchIdentity))
+      broken = Mount.new(:crm, Samen.Scopes.Crm, Samen.WebTest.Repo, labels: Map.put(@labels, :identity_namespace, Samen.WebTest.NoSuchIdentity))
       sock = %Phoenix.LiveView.Socket{} |> Phoenix.Component.assign(samen_mount: broken, samen_principal_ref: {:credential, ctx.viewer.credential.id})
       assert {:refused, unavailable} = ExUnit.CaptureLog.with_log(fn -> TenantActor.assign_actor(sock, ctx.org_id) end) |> elem(0)
       assert unavailable.assigns.actor_state == :unavailable
@@ -766,7 +766,7 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
     end
 
     test "operator plane: the operator's open session acts, nobody without one", ctx do
-      mount = Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, labels: @labels, plane: Samen.Web.Plane.operator("op-1", ctx.org_id, "sess-1"))
+      mount = Mount.new(:crm, Samen.Scopes.Crm, Samen.WebTest.Repo, labels: @labels, plane: Samen.Web.Plane.operator("op-1", ctx.org_id, "sess-1"))
       assert TenantActor.scope(mount, ctx.org_id, :none) == :denied
       assert TenantActor.scope(mount, ctx.org_id, {:operator, "op-1"}) == :denied
 
@@ -788,7 +788,7 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
     |> Map.put(:assigns, %{samen_mount: mount})
   end
 
-  defp csv_mount(labels \\ @labels), do: Mount.new(:csv, Samen.WebTest.Crm, Samen.WebTest.Repo, labels: labels)
+  defp csv_mount(labels \\ @labels), do: Mount.new(:csv, Samen.Scopes.Crm, Samen.WebTest.Repo, labels: labels)
 
   # A LEGACY-session principal (`samen_current_user`) the host's `:authorized_orgs` seam grants the org:
   # the org resolves, so it is the membership lookup alone that decides the role (a suspended
