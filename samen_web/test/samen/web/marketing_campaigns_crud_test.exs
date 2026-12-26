@@ -57,7 +57,7 @@ defmodule Samen.Web.MarketingCampaignsCrudTest do
   defp names(socket), do: Enum.map(socket.assigns.page.items, & &1.name)
 
   defp campaign_count(org_id) do
-    Samen.WebTest.Marketing.Campaign
+    Samen.Scopes.Marketing.Campaign
     |> Ash.Query.ensure_selected([:org_id])
     |> Ash.read!(authorize?: false)
     |> Enum.count(&(&1.org_id == org_id))
@@ -65,7 +65,7 @@ defmodule Samen.Web.MarketingCampaignsCrudTest do
 
   defp seed_campaigns(org_id, n) do
     for i <- 1..n//1 do
-      Samen.WebTest.Marketing.Campaign
+      Samen.Scopes.Marketing.Campaign
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -262,7 +262,7 @@ defmodule Samen.Web.MarketingCampaignsCrudTest do
     refute html(socket) =~ "Could not delete this campaign"
 
     reloaded_send =
-      Samen.WebTest.Marketing.Send
+      Samen.Scopes.Marketing.Send
       |> Ash.Query.filter(id == ^send_row.id)
       |> Ash.read_one!(authorize?: false)
 
@@ -272,7 +272,7 @@ defmodule Samen.Web.MarketingCampaignsCrudTest do
     # The campaign itself is not GONE — it is hidden. The :archived read still
     # sees it (trash, not erasure, §5.1).
     archived =
-      Samen.WebTest.Marketing.Campaign
+      Samen.Scopes.Marketing.Campaign
       |> Ash.Query.for_read(:archived)
       |> Ash.read!(authorize?: false)
       |> Enum.find(&(&1.id == mkt.campaign.id))

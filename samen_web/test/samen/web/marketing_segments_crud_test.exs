@@ -58,7 +58,7 @@ defmodule Samen.Web.MarketingSegmentsCrudTest do
   defp names(socket), do: Enum.map(socket.assigns.page.items, & &1.name)
 
   defp segment_count(org_id) do
-    Samen.WebTest.Marketing.Segment
+    Samen.Scopes.Marketing.Segment
     |> Ash.Query.ensure_selected([:org_id])
     |> Ash.read!(authorize?: false)
     |> Enum.count(&(&1.org_id == org_id))
@@ -66,7 +66,7 @@ defmodule Samen.Web.MarketingSegmentsCrudTest do
 
   defp seed_segments(org_id, n) do
     for i <- 1..n//1 do
-      Samen.WebTest.Marketing.Segment
+      Samen.Scopes.Marketing.Segment
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -86,7 +86,7 @@ defmodule Samen.Web.MarketingSegmentsCrudTest do
 
   defp seed_subscribers(org_id, n) do
     for i <- 1..n//1 do
-      Samen.WebTest.Marketing.Subscriber
+      Samen.Scopes.Marketing.Subscriber
       |> Ash.Changeset.for_create(
         :create,
         %{

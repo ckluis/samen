@@ -141,7 +141,7 @@ defmodule Samen.Web.NotificationsMaskingTest do
     other_org = Ash.UUID.generate()
 
     foreign_person =
-      Samen.WebTest.Crm.Person
+      Samen.Scopes.Crm.Person
       |> Ash.Changeset.for_create(
         :create,
         %{

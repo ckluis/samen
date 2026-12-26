@@ -17,7 +17,7 @@ defmodule Samen.Web.CRMActivityMigrationTest do
     * **Idempotency (§5.5):** re-running `up/0` over the SAME id (ON CONFLICT DO
       NOTHING) adds no duplicate and does not overwrite the migrated row.
     * **Activity is GONE (§6.3):** no `swa_activity` table, no `crm.activity` catalog
-      row, `Samen.WebTest.Crm.Activity` is not a resource, `work.task` IS catalogued.
+      row, `Samen.Scopes.Crm.Activity` is not a resource, `work.task` IS catalogued.
 
   The forward migration excises `swa_activity` from the historical CRM-scope migration,
   so on a clean build the source table never exists and the real `up/0` is a guarded
@@ -175,11 +175,11 @@ defmodule Samen.Web.CRMActivityMigrationTest do
 
     assert fld_ct == 0, "no orphan fld_field rows for the dropped activity table"
 
-    refute Code.ensure_loaded?(Samen.WebTest.Crm.Activity) and
-             Ash.Resource.Info.resource?(Samen.WebTest.Crm.Activity),
-           "Samen.WebTest.Crm.Activity must no longer be a resource"
+    refute Code.ensure_loaded?(Samen.Scopes.Crm.Activity) and
+             Ash.Resource.Info.resource?(Samen.Scopes.Crm.Activity),
+           "Samen.Scopes.Crm.Activity must no longer be a resource"
 
-    assert Ash.Resource.Info.resource?(Samen.WebTest.Work.Task)
+    assert Ash.Resource.Info.resource?(Samen.Scopes.Work.Task)
 
     %{rows: [[task_ct]]} =
       Repo.query!("SELECT count(*) FROM tam_table WHERE tam_table_name = 'wwt_task'")
@@ -190,7 +190,7 @@ defmodule Samen.Web.CRMActivityMigrationTest do
   # -- helpers -----------------------------------------------------------------
 
   defp read_tasks do
-    Samen.WebTest.Work.Task
+    Samen.Scopes.Work.Task
     |> Ash.Query.ensure_selected([
       :kind, :title, :body, :status, :priority, :due_at, :completed_at,
       :subject_key, :subject_id, :custom, :owner_id, :parent_id, :project_id, :org_id

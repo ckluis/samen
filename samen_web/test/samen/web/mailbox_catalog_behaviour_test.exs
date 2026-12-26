@@ -4,7 +4,7 @@ defmodule Samen.Web.MailboxCatalogBehaviourTest do
 
   alias Samen.Mailbox
   alias Samen.Mailbox.{Config, FakeProvider, Message}
-  alias Samen.WebTest.Mailbox.{Connection, MailMessage}
+  alias Samen.Scopes.Mailbox.{Connection, MailMessage}
 
   setup do
     FakeProvider.reset()
@@ -20,8 +20,8 @@ defmodule Samen.Web.MailboxCatalogBehaviourTest do
       provider_config: %{configured: true},
       connection_resource: Connection,
       message_resource: MailMessage,
-      person_resource: Samen.WebTest.Crm.Person,
-      company_resource: Samen.WebTest.Crm.Company
+      person_resource: Samen.Scopes.Crm.Person,
+      company_resource: Samen.Scopes.Crm.Company
     }
 
     {:ok, connection} = Mailbox.connect(%{user_id: Ash.UUID.generate(), address: "rep@ourco.test"}, config)

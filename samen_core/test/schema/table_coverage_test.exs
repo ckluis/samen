@@ -23,7 +23,7 @@ defmodule Samen.Schema.TableCoverageTest do
     dir
   end
 
-  defp lists(extra \\ %{}), do: Map.merge(%{component: ["comp_a"], substrate: ["sub_a"], suites: ["crm"], web_suites: [], optional: %{"opt_a" => "x"}}, extra)
+  defp lists(extra \\ %{}), do: Map.merge(%{component: ["comp_a"], substrate: ["sub_a"], suites: ["crm"], optional: %{"opt_a" => "x"}}, extra)
 
   test "every table samen_core defines is covered, and no list entry has rotted" do
     found = TableCoverage.scan([@lib])

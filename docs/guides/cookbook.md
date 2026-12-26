@@ -425,7 +425,7 @@ patch IS the change now; the tree should go back to green). Prove it flips befor
 it — `scripts/sabotage.sh` does all five steps for every committed patch: SHA-256 the touched
 files, apply, run `TEST_FILES` and assert the `MUST_FAIL` names are among the failures, revert,
 and re-SHA to confirm a byte-exact restore. Run it locally against your new patch, then run the
-whole committed suite (<!--count:sabotages-->3,600+<!--/count--> patches today; the number is generated) — both are opt-in (they deliberately
+whole committed suite (<!--count:sabotages-->3,700+<!--/count--> patches today; the number is generated) — both are opt-in (they deliberately
 break the tree and re-run DB-backed suites), so they're run explicitly, not by the default
 `bash ci.sh`:
 
@@ -490,7 +490,7 @@ end
 ```
 
 Driftwood additionally mounts `samen_settings_routes` (over its `Driftwood.Operator` Identity
-namespace) and `samen_chat_routes` (over a materialized `Driftwood.Chat` scope plus a running
+namespace) and `samen_chat_routes` (over the framework's `Samen.Scopes.Chat` plus a running
 `Samen.Web.Chat.Presence` in its supervision tree — the one surface that needs more than a
 mount, per generators.md's "why chat is not auto-mounted" note). Both routers cite the exact
 ADR each surface implements in a comment above the macro call — copy that convention: it's

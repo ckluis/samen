@@ -6,14 +6,15 @@ defmodule Samen.Marketing.Unsubscribe do
 
   The path is where the app mounts `samen_unsubscribe_routes` for that Marketing domain; the address before it is
   `config :samen_core, Samen.Delivery.AuthMailer, base_url:`, which the sign-in emails use too. Without the two there is no link, and an
-  email that needs one is not sent: `{:error, :unsubscribe_not_set_up}`.
+  email that needs one is not sent: `{:error, :unsubscribe_not_set_up}`. A scope that moved into a suite may stand there under either name.
 
   ## The link
 
   It ends in a token: the kind of person (`:subscriber`, or `:contact` for a person of the CRM who is mailed without being one), the ids of
   the organization, the person and the email, and an HMAC-SHA256 over all of it and the domain. The key is
   derived from the system key in the key store (`Samen.Auth.BlindIndex`), so there is no secret to configure, and a link stays valid as
-  long as the store. The token holds no address. Whoever has the link can do one thing with it: stop these emails.
+  long as the store. The domain in it is the name the scope had first, so a link sent before the app moved the scope into a suite stays
+  valid after it (`Samen.Suite.Names.stored/1`). The token holds no address. Whoever has the link can do one thing with it: stop these emails.
 
   ## What unsubscribing does
 
@@ -29,6 +30,7 @@ defmodule Samen.Marketing.Unsubscribe do
   alias Samen.Delivery.Suppression
   alias Samen.Marketing.Mount
   alias Samen.Observability.Failure
+  alias Samen.Suite.Names
 
   @label "samen.marketing.unsubscribe.v1"
   @gone [:unsubscribed, :bounced, :complained]
@@ -44,7 +46,7 @@ defmodule Samen.Marketing.Unsubscribe do
     paths = :samen_core |> Application.get_env(__MODULE__, []) |> Keyword.get(:paths, %{})
     base_url = Application.get_env(:samen_core, Samen.Delivery.AuthMailer, [])[:base_url]
 
-    with path when is_binary(path) <- Map.get(paths, domain),
+    with path when is_binary(path) <- Enum.find_value(paths, fn {key, path} -> if Names.stored(key) == Names.stored(domain), do: path end),
          true <- is_binary(base_url) and address?(URI.parse(base_url)) do
       {:ok, String.trim_trailing(base_url, "/") <> "/" <> String.trim(path, "/")}
     else
@@ -160,7 +162,7 @@ defmodule Samen.Marketing.Unsubscribe do
       })
   end
 
-  defp mac(key, domain, ids), do: :crypto.mac(:hmac, :sha256, key, [inspect(domain), 0, ids])
+  defp mac(key, domain, ids), do: :crypto.mac(:hmac, :sha256, key, [inspect(Names.stored(domain)), 0, ids])
 
   # A key of its own, so that no value made for another purpose is ever a link.
   defp key do

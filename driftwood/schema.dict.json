@@ -1185,7 +1185,7 @@
       ],
       "label": "Chat disclosure setting",
       "relationships": [],
-      "resource": "Driftwood.Chat.ChatDisclosureSetting",
+      "resource": "Samen.Scopes.Chat.ChatDisclosureSetting",
       "table_name": "dcd_disclosure_setting"
     },
     {
@@ -1302,7 +1302,7 @@
       "relationships": [
         {
           "description": "The participant who wrote it; a write is refused unless they are in the same organization.",
-          "destination": "Driftwood.Chat.ChatParticipant",
+          "destination": "Samen.Scopes.Chat.ChatParticipant",
           "destination_attribute": "id",
           "destination_table": "dcp_participant",
           "name": "participant",
@@ -1312,7 +1312,7 @@
         },
         {
           "description": "The conversation the message belongs to; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Chat.ChatThread",
+          "destination": "Samen.Scopes.Chat.ChatThread",
           "destination_attribute": "id",
           "destination_table": "dct_thread",
           "name": "thread",
@@ -1321,7 +1321,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Chat.ChatMessage",
+      "resource": "Samen.Scopes.Chat.ChatMessage",
       "table_name": "dcm_message"
     },
     {
@@ -1457,7 +1457,7 @@
       "relationships": [
         {
           "description": "The conversation the participant is in; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Chat.ChatThread",
+          "destination": "Samen.Scopes.Chat.ChatThread",
           "destination_attribute": "id",
           "destination_table": "dct_thread",
           "name": "thread",
@@ -1466,7 +1466,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Chat.ChatParticipant",
+      "resource": "Samen.Scopes.Chat.ChatParticipant",
       "table_name": "dcp_participant"
     },
     {
@@ -1683,7 +1683,7 @@
       "relationships": [
         {
           "description": null,
-          "destination": "Driftwood.Chat.ChatMessage",
+          "destination": "Samen.Scopes.Chat.ChatMessage",
           "destination_attribute": "thread_id",
           "destination_table": "dcm_message",
           "name": "messages",
@@ -1693,7 +1693,7 @@
         },
         {
           "description": null,
-          "destination": "Driftwood.Chat.ChatParticipant",
+          "destination": "Samen.Scopes.Chat.ChatParticipant",
           "destination_attribute": "thread_id",
           "destination_table": "dcp_participant",
           "name": "participants",
@@ -1702,7 +1702,7 @@
           "type": "has_many"
         }
       ],
-      "resource": "Driftwood.Chat.ChatThread",
+      "resource": "Samen.Scopes.Chat.ChatThread",
       "table_name": "dct_thread"
     },
     {
@@ -1822,7 +1822,7 @@
       ],
       "label": "Escalation",
       "relationships": [],
-      "resource": "Driftwood.Automation.Escalation",
+      "resource": "Samen.Scopes.Automation.Escalation",
       "table_name": "des_escalation"
     },
     {
@@ -1984,7 +1984,7 @@
       "relationships": [
         {
           "description": "The opportunity made from the lead, empty until it is converted; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Crm.Opportunity",
+          "destination": "Samen.Scopes.Crm.Opportunity",
           "destination_attribute": "id",
           "destination_table": "fop_opportunity",
           "name": "converted_opportunity",
@@ -1994,7 +1994,7 @@
         },
         {
           "description": "The contact made from the lead, empty until it is converted; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Crm.Person",
+          "destination": "Samen.Scopes.Crm.Person",
           "destination_attribute": "id",
           "destination_table": "fpr_person",
           "name": "converted_person",
@@ -2003,7 +2003,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.SalesOps.Lead",
+      "resource": "Samen.Scopes.SalesOps.Lead",
       "synonyms": [
         "prospect",
         "sales lead"
@@ -3163,7 +3163,7 @@
       ],
       "label": "Reminder",
       "relationships": [],
-      "resource": "Driftwood.Automation.Reminder",
+      "resource": "Samen.Scopes.Automation.Reminder",
       "table_name": "drm_reminder"
     },
     {
@@ -3535,7 +3535,7 @@
       ],
       "label": "Run",
       "relationships": [],
-      "resource": "Driftwood.Automation.Run",
+      "resource": "Samen.Scopes.Automation.Run",
       "table_name": "dru_run"
     },
     {
@@ -3686,7 +3686,7 @@
       "relationships": [
         {
           "description": "The company the driver drives for, empty for none; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Crm.Company",
+          "destination": "Samen.Scopes.Crm.Company",
           "destination_attribute": "id",
           "destination_table": "fcm_company",
           "name": "carrier",
@@ -3786,7 +3786,7 @@
         },
         {
           "description": "The load the driver takes; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Crm.Opportunity",
+          "destination": "Samen.Scopes.Crm.Opportunity",
           "destination_attribute": "id",
           "destination_table": "fop_opportunity",
           "name": "load",
@@ -4014,7 +4014,7 @@
       ],
       "label": "Transition",
       "relationships": [],
-      "resource": "Driftwood.Automation.Transition",
+      "resource": "Samen.Scopes.Automation.Transition",
       "table_name": "dtr_transition"
     },
     {
@@ -4131,7 +4131,7 @@
       ],
       "label": "Vendor",
       "relationships": [],
-      "resource": "Driftwood.SalesOps.Vendor",
+      "resource": "Samen.Scopes.SalesOps.Vendor",
       "synonyms": [
         "supplier"
       ],
@@ -4314,7 +4314,7 @@
       ],
       "label": "Workflow",
       "relationships": [],
-      "resource": "Driftwood.Automation.Workflow",
+      "resource": "Samen.Scopes.Automation.Workflow",
       "table_name": "dwf_workflow"
     },
     {
@@ -4393,7 +4393,7 @@
       ],
       "label": "Project",
       "relationships": [],
-      "resource": "Driftwood.Work.Project",
+      "resource": "Samen.Scopes.Work.Project",
       "table_name": "dwp_project"
     },
     {
@@ -4561,7 +4561,7 @@
       "relationships": [
         {
           "description": "The task above this one, empty for a top-level task. A write that would put a task below itself is refused, as is a parent of another organization.",
-          "destination": "Driftwood.Work.Task",
+          "destination": "Samen.Scopes.Work.Task",
           "destination_attribute": "id",
           "destination_table": "dwt_task",
           "name": "parent",
@@ -4571,7 +4571,7 @@
         },
         {
           "description": "The project the task is part of, empty for none; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Work.Project",
+          "destination": "Samen.Scopes.Work.Project",
           "destination_attribute": "id",
           "destination_table": "dwp_project",
           "name": "project",
@@ -4581,7 +4581,7 @@
         },
         {
           "description": "The tasks directly below this one; they are archived and restored with it.",
-          "destination": "Driftwood.Work.Task",
+          "destination": "Samen.Scopes.Work.Task",
           "destination_attribute": "parent_id",
           "destination_table": "dwt_task",
           "name": "subtasks",
@@ -4590,7 +4590,7 @@
           "type": "has_many"
         }
       ],
-      "resource": "Driftwood.Work.Task",
+      "resource": "Samen.Scopes.Work.Task",
       "synonyms": [
         "to-do",
         "action item"
@@ -4697,7 +4697,7 @@
       ],
       "label": "Product event",
       "relationships": [],
-      "resource": "Driftwood.Analytics.ProductEvent",
+      "resource": "Samen.Scopes.Analytics.ProductEvent",
       "synonyms": [
         "analytics event"
       ],
@@ -4927,7 +4927,7 @@
       "relationships": [
         {
           "description": "The company the file is attached to, if any.",
-          "destination": "Driftwood.Crm.Company",
+          "destination": "Samen.Scopes.Crm.Company",
           "destination_attribute": "id",
           "destination_table": "fcm_company",
           "name": "company",
@@ -4937,7 +4937,7 @@
         },
         {
           "description": "The deal the file is attached to, if any.",
-          "destination": "Driftwood.Crm.Opportunity",
+          "destination": "Samen.Scopes.Crm.Opportunity",
           "destination_attribute": "id",
           "destination_table": "fop_opportunity",
           "name": "opportunity",
@@ -4947,7 +4947,7 @@
         },
         {
           "description": "The person the file is attached to, if any.",
-          "destination": "Driftwood.Crm.Person",
+          "destination": "Samen.Scopes.Crm.Person",
           "destination_attribute": "id",
           "destination_table": "fpr_person",
           "name": "person",
@@ -4956,7 +4956,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Crm.Attachment",
+      "resource": "Samen.Scopes.Crm.Attachment",
       "synonyms": [
         "attached file"
       ],
@@ -6516,7 +6516,7 @@
       ],
       "label": "Event",
       "relationships": [],
-      "resource": "Driftwood.Calendar.Event",
+      "resource": "Samen.Scopes.Calendar.Event",
       "synonyms": [
         "calendar entry"
       ],
@@ -6624,7 +6624,7 @@
       ],
       "label": "Company",
       "relationships": [],
-      "resource": "Driftwood.Crm.Company",
+      "resource": "Samen.Scopes.Crm.Company",
       "synonyms": [
         "account"
       ],
@@ -6732,7 +6732,7 @@
       ],
       "label": "Doc",
       "relationships": [],
-      "resource": "Driftwood.Docs.Doc",
+      "resource": "Samen.Scopes.Docs.Doc",
       "synonyms": [
         "internal document"
       ],
@@ -6832,7 +6832,7 @@
       ],
       "label": "Note",
       "relationships": [],
-      "resource": "Driftwood.Docs.Note",
+      "resource": "Samen.Scopes.Docs.Note",
       "synonyms": [
         "annotation"
       ],
@@ -7155,7 +7155,7 @@
       ],
       "label": "Location",
       "relationships": [],
-      "resource": "Driftwood.Locations.Location",
+      "resource": "Samen.Scopes.Locations.Location",
       "synonyms": [
         "place"
       ],
@@ -7337,7 +7337,7 @@
       "relationships": [
         {
           "description": "The segment the campaign was started for; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Marketing.Segment",
+          "destination": "Samen.Scopes.Marketing.Segment",
           "destination_attribute": "id",
           "destination_table": "fmg_segment",
           "name": "segment",
@@ -7347,7 +7347,7 @@
         },
         {
           "description": "The template the campaign was started with; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Marketing.Template",
+          "destination": "Samen.Scopes.Marketing.Template",
           "destination_attribute": "id",
           "destination_table": "fmt_template",
           "name": "template",
@@ -7356,7 +7356,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Marketing.Campaign",
+      "resource": "Samen.Scopes.Marketing.Campaign",
       "synonyms": [
         "mailing",
         "email campaign"
@@ -7452,7 +7452,7 @@
       "relationships": [
         {
           "description": "The email it happened to; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Marketing.Send",
+          "destination": "Samen.Scopes.Marketing.Send",
           "destination_attribute": "id",
           "destination_table": "fmn_send",
           "name": "send",
@@ -7462,7 +7462,7 @@
         },
         {
           "description": "The subscriber who received the email; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Marketing.Subscriber",
+          "destination": "Samen.Scopes.Marketing.Subscriber",
           "destination_attribute": "id",
           "destination_table": "fms_subscriber",
           "name": "subscriber",
@@ -7471,7 +7471,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Marketing.EmailEvent",
+      "resource": "Samen.Scopes.Marketing.EmailEvent",
       "synonyms": [
         "email activity"
       ],
@@ -7563,7 +7563,7 @@
       ],
       "label": "Segment",
       "relationships": [],
-      "resource": "Driftwood.Marketing.Segment",
+      "resource": "Samen.Scopes.Marketing.Segment",
       "synonyms": [
         "audience"
       ],
@@ -7734,7 +7734,7 @@
       "relationships": [
         {
           "description": "The campaign it belongs to, empty for a single email; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Marketing.Campaign",
+          "destination": "Samen.Scopes.Marketing.Campaign",
           "destination_attribute": "id",
           "destination_table": "fmc_campaign",
           "name": "campaign",
@@ -7744,7 +7744,7 @@
         },
         {
           "description": "The subscriber the email is for; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Marketing.Subscriber",
+          "destination": "Samen.Scopes.Marketing.Subscriber",
           "destination_attribute": "id",
           "destination_table": "fms_subscriber",
           "name": "subscriber",
@@ -7754,7 +7754,7 @@
         },
         {
           "description": "The template it is made from; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Marketing.Template",
+          "destination": "Samen.Scopes.Marketing.Template",
           "destination_attribute": "id",
           "destination_table": "fmt_template",
           "name": "template",
@@ -7763,7 +7763,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Marketing.Send",
+      "resource": "Samen.Scopes.Marketing.Send",
       "synonyms": [
         "campaign message"
       ],
@@ -7856,7 +7856,7 @@
       "relationships": [
         {
           "description": "The subscriber who is not mailed; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Marketing.Subscriber",
+          "destination": "Samen.Scopes.Marketing.Subscriber",
           "destination_attribute": "id",
           "destination_table": "fms_subscriber",
           "name": "subscriber",
@@ -7865,7 +7865,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Marketing.Suppression",
+      "resource": "Samen.Scopes.Marketing.Suppression",
       "synonyms": [
         "do-not-mail entry",
         "opt-out"
@@ -7964,7 +7964,7 @@
       ],
       "label": "Subscriber",
       "relationships": [],
-      "resource": "Driftwood.Marketing.Subscriber",
+      "resource": "Samen.Scopes.Marketing.Subscriber",
       "synonyms": [
         "mailing list member",
         "newsletter recipient"
@@ -8081,7 +8081,7 @@
       ],
       "label": "Template",
       "relationships": [],
-      "resource": "Driftwood.Marketing.Template",
+      "resource": "Samen.Scopes.Marketing.Template",
       "synonyms": [
         "email template"
       ],
@@ -8182,7 +8182,7 @@
       ],
       "label": "Consent event",
       "relationships": [],
-      "resource": "Driftwood.Marketing.ConsentEvent",
+      "resource": "Samen.Scopes.Marketing.ConsentEvent",
       "synonyms": [
         "consent record"
       ],
@@ -8554,7 +8554,7 @@
       "relationships": [
         {
           "description": "The company this deal is with, if any.",
-          "destination": "Driftwood.Crm.Company",
+          "destination": "Samen.Scopes.Crm.Company",
           "destination_attribute": "id",
           "destination_table": "fcm_company",
           "name": "company",
@@ -8564,7 +8564,7 @@
         },
         {
           "description": "The pipeline stage the deal is currently in, if any.",
-          "destination": "Driftwood.Crm.Pipeline",
+          "destination": "Samen.Scopes.Crm.Pipeline",
           "destination_attribute": "id",
           "destination_table": "fpp_pipeline",
           "name": "pipeline",
@@ -8573,7 +8573,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Crm.Opportunity",
+      "resource": "Samen.Scopes.Crm.Opportunity",
       "synonyms": [
         "deal"
       ],
@@ -8672,7 +8672,7 @@
       ],
       "label": "Pipeline",
       "relationships": [],
-      "resource": "Driftwood.Crm.Pipeline",
+      "resource": "Samen.Scopes.Crm.Pipeline",
       "synonyms": [
         "stage"
       ],
@@ -8782,7 +8782,7 @@
       "relationships": [
         {
           "description": "The company this person is associated with, if any.",
-          "destination": "Driftwood.Crm.Company",
+          "destination": "Samen.Scopes.Crm.Company",
           "destination_attribute": "id",
           "destination_table": "fcm_company",
           "name": "company",
@@ -8791,7 +8791,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Crm.Person",
+      "resource": "Samen.Scopes.Crm.Person",
       "synonyms": [
         "individual"
       ],
@@ -9854,7 +9854,7 @@
       ],
       "label": "Tag",
       "relationships": [],
-      "resource": "Driftwood.Tags.Tag",
+      "resource": "Samen.Scopes.Tags.Tag",
       "synonyms": [
         "label"
       ],
@@ -10343,7 +10343,7 @@
       "relationships": [
         {
           "description": "The company that is paid, empty for none; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Crm.Company",
+          "destination": "Samen.Scopes.Crm.Company",
           "destination_attribute": "id",
           "destination_table": "fcm_company",
           "name": "carrier",
@@ -10353,7 +10353,7 @@
         },
         {
           "description": "The load that is paid for, empty for none; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Crm.Opportunity",
+          "destination": "Samen.Scopes.Crm.Opportunity",
           "destination_attribute": "id",
           "destination_table": "fop_opportunity",
           "name": "load",
@@ -10429,7 +10429,7 @@
       "relationships": [
         {
           "description": "The tag attached to the object; required, and a create is refused unless the tag belongs to the same organization.",
-          "destination": "Driftwood.Tags.Tag",
+          "destination": "Samen.Scopes.Tags.Tag",
           "destination_attribute": "id",
           "destination_table": "ftt_tag",
           "name": "tag",
@@ -10438,7 +10438,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Tags.Tagging",
+      "resource": "Samen.Scopes.Tags.Tagging",
       "synonyms": [
         "tag attachment"
       ],

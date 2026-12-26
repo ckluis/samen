@@ -42,6 +42,9 @@ defmodule Samen.Transformers.OperatorFields do
       Transformer.get_option(dsl_state, [:postgres], :table) == nil ->
         refuse(dsl_state, hd(fields).name, "this resource has no table, so an operator field would have no column.")
 
+      vaulted = Enum.any?(Transformer.get_entities(dsl_state, [:actions]), &(Map.get(&1, :upsert?) == true)) && Enum.find(fields, & &1.vault) ->
+        refuse(dsl_state, vaulted.name, "this resource is written with an upsert, and an upsert cannot fill the vault (`Samen.Vault.Change`). Give the field `not_personal:`, or declare it on another resource.")
+
       api = Enum.find(fields, & &1.api) ->
         if @json_api in Transformer.get_persisted(dsl_state, :spark_extensions, []),
           do: {:ok, fields |> Enum.reduce(dsl_state, &add/2) |> show(for(%{api: true, name: name} <- fields, do: name))},

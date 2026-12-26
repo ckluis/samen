@@ -146,6 +146,12 @@ defmodule Samen.Automation.Action do
       belongs to `Samen.AI.Mcp`, the only module that can dispatch it). A MALFORMED
       declaration is refused whole and lands the action on no surface.
 
+  ## The suite face
+
+  `suite/0` names the suite (`Samen.Suites`) the action belongs to, or `:kernel` for one of no suite. While that suite is off the action is not
+  offered for a step, is no tool of an agent, and a step that has it fails with `:suite_off`. An app's own action can name one of the framework's
+  suites; one that names none is always in use. What an action does to a record is judged by the record's own policies.
+
   **No shipped action becomes a tool by accident**: the 8 ADR-039 kinds export
   NEITHER callback, so all 8 are `:not_a_tool` (and would be `:write` even if opted
   in). The only opted-in tools are A3's two read-effect actions and A4's ONE
@@ -173,8 +179,9 @@ defmodule Samen.Automation.Action do
   @callback tool_schema() :: map() | :not_a_tool
   @callback effect() :: :read | :write
   @callback tool_surfaces() :: [Samen.AI.ToolSurface.surface()]
+  @callback suite() :: Samen.Suites.id() | :kernel
 
-  @optional_callbacks undo: 3, tool_schema: 0, effect: 0, tool_surfaces: 0
+  @optional_callbacks undo: 3, tool_schema: 0, effect: 0, tool_surfaces: 0, suite: 0
 
   # The core-shipped kinds. ADR-039 §5.2's exactly-8 side-effecting kinds (T39 shipped
   # `notify`, T40 the remaining 7; `mutate_record` merges the spec's "create/update a
@@ -215,10 +222,23 @@ defmodule Samen.Automation.Action do
 
   @doc """
   The kinds an author can choose for a step. `escalate` is not one: a step that waits and one that notifies say the same
-  (`Samen.Automation.Steps.Unfold`). It stays registered for the runs and the lists of actions that hold it.
+  (`Samen.Automation.Steps.Unfold`). It stays registered for the runs and the lists of actions that hold it. Neither is one whose suite is off.
   """
   @spec offered_kinds() :: [String.t()]
-  def offered_kinds, do: kinds() -- ["escalate"]
+  def offered_kinds, do: for({kind, module} <- Enum.sort(registry()), kind != "escalate", in_use?(module), do: kind)
+
+  @doc "The suite an action names (`suite/0`), or `nil`."
+  @spec suite_of(module()) :: Samen.Suites.id() | :kernel | nil
+  def suite_of(module), do: if(Code.ensure_loaded?(module) and function_exported?(module, :suite, 0), do: module.suite())
+
+  @doc "Whether the suite of the action is on (`Samen.Suites`). An action of no suite is always in use."
+  @spec in_use?(module()) :: boolean()
+  def in_use?(module) do
+    case suite_of(module) do
+      none when none in [nil, :kernel] -> true
+      suite -> Samen.Suites.on?(suite)
+    end
+  end
 
   @doc """
   The action module's agent-tool schema, or `:not_a_tool` (ADR-047 §5.1 — the

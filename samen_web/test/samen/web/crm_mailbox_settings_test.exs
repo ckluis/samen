@@ -51,8 +51,8 @@ defmodule Samen.Web.CRMMailboxSettingsTest do
       repo: Samen.WebTest.Repo,
       provider: FakeProvider,
       provider_config: %{configured: true},
-      connection_resource: Samen.WebTest.Mailbox.Connection,
-      message_resource: Samen.WebTest.Mailbox.MailMessage
+      connection_resource: Samen.Scopes.Mailbox.Connection,
+      message_resource: Samen.Scopes.Mailbox.MailMessage
     }
 
     {:ok, connection} =
@@ -251,6 +251,7 @@ defmodule Samen.Web.CRMMailboxSettingsTest do
   test "a mount whose host has NOT mounted the Mailbox scope reads [] — never a fake row", %{
     org_id: org_id
   } do
+    without_suites!([Samen.Scopes.Mailbox])
     # A host root with no sibling `Mailbox` domain at all: the resource derivation
     # returns nil and both reads are honestly empty (never a fabricated row).
     bare = Samen.Web.Mount.new(:crm, NoSuchHost.Crm, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant())

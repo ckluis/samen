@@ -8,7 +8,7 @@ defmodule Demo.AnalyticsAppendSystemOnlyTest do
 
   require Ash.Query
 
-  alias Demo.Analytics.ProductEvent
+  alias Samen.Scopes.Analytics.ProductEvent
   alias Samen.Scopes.Identity.{Org, User}
 
   defp mk_org do

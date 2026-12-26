@@ -1259,7 +1259,7 @@ defmodule DriftwoodWeb.BrokerLive do
   # ==========================================================================
   # T148 — the minimal-but-real "New load" create flow.
   #
-  # A load IS a `Driftwood.Crm.Opportunity` (the freight `Load` alias — see
+  # A load IS a `Samen.Scopes.Crm.Opportunity` (the freight `Load` alias — see
   # `Driftwood.Reads.load_board/1`), so "post a load" is a governed create through the
   # resource's REAL `:create` action, over the same acting scope every read uses
   # (OrgScope-confined; `RoleAtLeast :member` satisfied). This mirrors the framework CRM
@@ -1271,7 +1271,7 @@ defmodule DriftwoodWeb.BrokerLive do
   # ==========================================================================
 
   @doc """
-  Create ONE load (a `Driftwood.Crm.Opportunity`) for `org_id` from the raw form params via the
+  Create ONE load (a `Samen.Scopes.Crm.Opportunity`) for `org_id` from the raw form params via the
   resource's real `:create` action on the tenant broker scope. Extracted (like
   `dispatch_decision/2`) so the create path is exercised WITHOUT a live socket. Returns
   `{:ok, opportunity}` or `{:error, changeset}` (e.g. a missing required `name`).
@@ -1290,7 +1290,7 @@ defmodule DriftwoodWeb.BrokerLive do
     Guard.write(:driftwood_create_load, scope, fn ->
       :ok = maybe_define_lane_field(org_id, attrs)
 
-      Driftwood.Crm.Opportunity
+      Samen.Scopes.Crm.Opportunity
       |> Ash.Changeset.for_create(:create, attrs, scope: scope)
       |> Ash.create(scope: scope)
     end)
@@ -1328,7 +1328,7 @@ defmodule DriftwoodWeb.BrokerLive do
   end
 
   @doc """
-  Delete (SOFT — `Driftwood.Crm.Opportunity` is `archivable: true`, ADR-040 §5.9) ONE
+  Delete (SOFT — `Samen.Scopes.Crm.Opportunity` is `archivable: true`, ADR-040 §5.9) ONE
   load for `org_id`. `{:ok, opportunity}` or `{:error, :not_found | term()}`. The
   fetch is org-scoped, so an id from another org is genuinely `:not_found` (OrgScope
   makes it not-exist for this actor) — never a cross-org destroy.

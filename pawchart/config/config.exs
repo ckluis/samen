@@ -19,21 +19,21 @@ config :ex_money, auto_start_exchange_rate_service: false
 config :pawchart,
   ecto_repos: [PawChart.Repo],
   ash_domains: [
-    PawChart.Crm,
+    Samen.Scopes.Crm,
     Samen.Scopes.Billing,
     Samen.Scopes.Support,
-    PawChart.Work,
-    PawChart.Calendar,
-    PawChart.Docs,
-    PawChart.Tags,
-    PawChart.Locations,
-    PawChart.SalesOps,
-    PawChart.Marketing,
+    Samen.Scopes.Work,
+    Samen.Scopes.Calendar,
+    Samen.Scopes.Docs,
+    Samen.Scopes.Tags,
+    Samen.Scopes.Locations,
+    Samen.Scopes.SalesOps,
+    Samen.Scopes.Marketing,
     PawChart.Clinic,
     PawChart.Aggregate,
     Samen.Scopes.Primitives,
     Samen.Scopes.Identity,
-    PawChart.Analytics,
+    Samen.Scopes.Analytics,
     # ADR-052 P2 — the framework replay capture storage (Samen.Replay.Session / Frame).
     Samen.Replay.Domain
   ]
@@ -46,21 +46,21 @@ config :samen_core, :abbrev_registry, Path.expand("../priv/abbrev_registry.json"
 # the mounted CRM/Billing/Support scopes + the vertical Clinical resources + the
 # token-blind aggregate plane.
 config :samen_core, :host_domains, [
-  PawChart.Crm,
+  Samen.Scopes.Crm,
   Samen.Scopes.Billing,
   Samen.Scopes.Support,
-  PawChart.Work,
-  PawChart.Calendar,
-  PawChart.Docs,
-  PawChart.Tags,
-  PawChart.Locations,
-  PawChart.SalesOps,
-  PawChart.Marketing,
+  Samen.Scopes.Work,
+  Samen.Scopes.Calendar,
+  Samen.Scopes.Docs,
+  Samen.Scopes.Tags,
+  Samen.Scopes.Locations,
+  Samen.Scopes.SalesOps,
+  Samen.Scopes.Marketing,
   PawChart.Clinic,
   PawChart.Aggregate,
   Samen.Scopes.Primitives,
   Samen.Scopes.Identity,
-  PawChart.Analytics,
+  Samen.Scopes.Analytics,
   # ADR-052 P2 — verifiers scan the mounted replay capture resources too.
   Samen.Replay.Domain
 ]
@@ -70,6 +70,29 @@ config :samen_core, :host_domains, [
 config :samen_core, Samen.Scopes.Primitives,
   adopted_from: PawChart.Primitives,
   prefixes: [notification: "vnt", notification_preference: "vnp", file: "vfl", search_index: "vsh", webhook: "vwh", feature_flag: "vff"]
+
+# The records any app keeps: the tables came from mounts of this app too.
+config :samen_core, Samen.Scopes.Work, adopted_from: PawChart.Work, prefixes: [project: "pwp", task: "pwt"]
+config :samen_core, Samen.Scopes.Calendar, adopted_from: PawChart.Calendar, prefixes: [event: "pce"]
+config :samen_core, Samen.Scopes.Docs, adopted_from: PawChart.Docs, prefixes: [doc: "pdd", note: "pdn"]
+config :samen_core, Samen.Scopes.Tags, adopted_from: PawChart.Tags, prefixes: [tag: "ptt", tagging: "tpt"]
+config :samen_core, Samen.Scopes.Locations, adopted_from: PawChart.Locations, prefixes: [location: "pll"]
+config :samen_core, Samen.Scopes.Analytics, adopted_from: PawChart.Analytics, prefixes: [product_event: "vae"]
+
+# The scopes of sales: contacts and deals, vendors and leads, campaigns.
+config :samen_core, Samen.Scopes.Crm,
+  adopted_from: PawChart.Crm,
+  json_api: true,
+  prefixes: [company: "vca", person: "vcb", pipeline: "vcc", opportunity: "vcd", attachment: "vcf"]
+
+config :samen_core, Samen.Scopes.SalesOps, adopted_from: PawChart.SalesOps, prefixes: [vendor: "psv", lead: "psl"]
+
+config :samen_core, Samen.Scopes.Marketing,
+  adopted_from: PawChart.Marketing,
+  prefixes: [
+    campaign: "vmc", segment: "vmg", subscriber: "vms", template: "vmt",
+    send: "vmn", email_event: "vme", suppression: "vmp", consent_event: "vmv"
+  ]
 
 # Identity too: its tables came from the mount in `PawChart.Operator`, a module this app no longer has. The router, the auth gate and the
 # operator's authority go on naming `PawChart.Operator`: it means the framework's Identity, Billing and Support.
@@ -108,7 +131,7 @@ config :samen_core, Samen.Scopes.Support,
   ]
 
 # Where `samen_unsubscribe_routes` is mounted: the emails of a campaign link to it.
-config :samen_core, Samen.Marketing.Unsubscribe, paths: %{PawChart.Marketing => "/unsubscribe"}
+config :samen_core, Samen.Marketing.Unsubscribe, paths: %{Samen.Scopes.Marketing => "/unsubscribe"}
 
 # The routes anybody may open, each with its reason (`mix samen.verify.routes`; every other route needs a gate).
 config :samen_core, :public_routes, %{
@@ -173,7 +196,7 @@ config :samen_web, Samen.Web.Notifications.PubSubBroadcaster, pubsub: PawChart.P
 # WS-B B9 (AC-X1) — the product-analytics capture emitter (ADR-021):
 #   * `Samen.Analytics.track/1` writes into PawChart's `vae` ledger;
 #   * every flag-variant assignment (ADR-020 §3.4 seam) flows to `track/1`.
-config :samen_core, Samen.Analytics, product_event_resource: PawChart.Analytics.ProductEvent
+config :samen_core, Samen.Analytics, product_event_resource: Samen.Scopes.Analytics.ProductEvent
 config :samen_core, Samen.FeatureFlags, emit: {Samen.Analytics, :track}
 
 # WS-B B9 (AC-X1) — the DOMAIN-SOURCED operator-cockpit rollups (ADR-018/021), the
@@ -333,6 +356,9 @@ config :samen_core, Oban,
 config :pawchart, :catalog_parity_allow_list, [
   {"vcb_person", "vcb_engagement_note"}
 ]
+
+# The framework lists the column of the app's own and leaves it alone.
+config :samen_core, :schema_extras, %{"vcb_person" => ["vcb_engagement_note"]}
 
 # ADR-052 §2.1 — Logger governance. Phoenix logs request params and every LiveView
 # `handle_event`'s params through this ONE filter. A KEEP-list is default-DENY: every param

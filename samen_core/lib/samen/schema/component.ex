@@ -1,48 +1,47 @@
 defmodule Samen.Schema.Component do
-  @moduledoc """
-  A framework-owned, versioned schema component (ADR-055): an ordered list of frozen `Samen.Schema.Step`s plus the
-  `up/2`, `down/2`, `current_version/0` and `installed/1` that apply them.
-
-      defmodule Samen.Schema do
-        use Samen.Schema.Component, id: "samen", steps: [Samen.Schema.V01]
-      end
-
-  An app's delegate migration is two lines and pins the version it was written for:
-
-      defmodule MyApp.Repo.Migrations.SamenKernel do
-        use Ecto.Migration
-        def up, do: Samen.Schema.up(__MODULE__, version: 1, otp_app: :my_app, repo: MyApp.Repo)
-        def down, do: Samen.Schema.down(__MODULE__, version: 0, otp_app: :my_app, repo: MyApp.Repo)
-      end
-
-  ## What `up/2` does
-
-  It runs the steps after the installed version, up to `version:` (default `current_version/0`, what this app needs), then stamps the
-  version in `samen_schema_version`. The stamp is queued in the same migration, so it commits or rolls back WITH the DDL
-  it records. A repeat call at an installed version does nothing, except for a suite the app lists since (`Samen.Schema.V02`). `up/2` returns `{:ok, %{version: n, notes: [..]}}`: the adoption
-  report (who owns each adopted table, who else holds privileges, and, when the app role is the owner or a superuser,
-  that the append-only REVOKE cannot bind it), which is also logged. The delegate must run in a DDL transaction (no
-  `@disable_ddl_transaction true`); `up/2` refuses otherwise.
-
-  ## Options
-
-    * `:version` - the target version
-    * `:otp_app` - derives the app's Postgres role (`Samen.OperatorPlane.Migration.app_role!/2`: the
-      `:aud_event_app_role` knob, else the username configured for `:repo`)
-    * `:repo` - the app's repo, for that role lookup only (queries always use the repo the migration runs against;
-      default: that repo too)
-    * `:allow_data_loss` - REMOVED. Consent to destroy rows is never in the migration file: it is the environment
-      variable `SAMEN_SCHEMA_ALLOW_DATA_LOSS=1` of the process that runs the rollback (`Samen.Schema.Rollback`). Passing
-      the option raises.
-
-  ## Down policy
-
-  Expand steps are reversible. A step whose `meta/0` says `reversible: false` is never rolled back: `down/2` raises
-  `Samen.Schema.Irreversible` naming it. A step's `down/1` drops only the table groups the component CREATED (the
-  version table records created vs adopted per group, `Samen.Schema.Version.groups/2`); an adopted table belongs to the
-  host and is never dropped. A created table that holds rows is dropped only with run-time consent, and a non-empty
-  audit chain never (`Samen.Schema.Rollback`).
-  """
+  @moduledoc false
+  # A framework-owned, versioned schema component (ADR-055): an ordered list of frozen `Samen.Schema.Step`s plus the
+  # `up/2`, `down/2`, `current_version/0` and `installed/1` that apply them.
+  #
+  #     defmodule Samen.Schema do
+  #       use Samen.Schema.Component, id: "samen", steps: [Samen.Schema.V01]
+  #     end
+  #
+  # An app's delegate migration is two lines and pins the version it was written for:
+  #
+  #     defmodule MyApp.Repo.Migrations.SamenKernel do
+  #       use Ecto.Migration
+  #       def up, do: Samen.Schema.up(__MODULE__, version: 1, otp_app: :my_app, repo: MyApp.Repo)
+  #       def down, do: Samen.Schema.down(__MODULE__, version: 0, otp_app: :my_app, repo: MyApp.Repo)
+  #     end
+  #
+  # ## What `up/2` does
+  #
+  # It runs the steps after the installed version, up to `version:` (default `current_version/0`, what this app needs), then stamps the
+  # version in `samen_schema_version`. The stamp is queued in the same migration, so it commits or rolls back WITH the DDL
+  # it records. A repeat call at an installed version does nothing, except for a suite the app lists since (`Samen.Schema.V02`). `up/2` returns `{:ok, %{version: n, notes: [..]}}`: the adoption
+  # report (who owns each adopted table, who else holds privileges, and, when the app role is the owner or a superuser,
+  # that the append-only REVOKE cannot bind it), which is also logged. The delegate must run in a DDL transaction (no
+  # `@disable_ddl_transaction true`); `up/2` refuses otherwise.
+  #
+  # ## Options
+  #
+  #   * `:version` - the target version
+  #   * `:otp_app` - derives the app's Postgres role (`Samen.OperatorPlane.Migration.app_role!/2`: the
+  #     `:aud_event_app_role` knob, else the username configured for `:repo`)
+  #   * `:repo` - the app's repo, for that role lookup only (queries always use the repo the migration runs against;
+  #     default: that repo too)
+  #   * `:allow_data_loss` - REMOVED. Consent to destroy rows is never in the migration file: it is the environment
+  #     variable `SAMEN_SCHEMA_ALLOW_DATA_LOSS=1` of the process that runs the rollback (`Samen.Schema.Rollback`). Passing
+  #     the option raises.
+  #
+  # ## Down policy
+  #
+  # Expand steps are reversible. A step whose `meta/0` says `reversible: false` is never rolled back: `down/2` raises
+  # `Samen.Schema.Irreversible` naming it. A step's `down/1` drops only the table groups the component CREATED (the
+  # version table records created vs adopted per group, `Samen.Schema.Version.groups/2`); an adopted table belongs to the
+  # host and is never dropped. A created table that holds rows is dropped only with run-time consent, and a non-empty
+  # audit chain never (`Samen.Schema.Rollback`).
 
   require Logger
 

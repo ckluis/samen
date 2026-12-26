@@ -31,6 +31,9 @@ defmodule Samen.Automation.Actions.MutateRecord do
   def kind, do: :mutate_record
 
   @impl true
+  def suite, do: :kernel
+
+  @impl true
   def validate(%{"mode" => mode} = config, _resource_key) when mode in ["create", "update"] do
     attrs = config["attrs"] || %{}
 
@@ -151,6 +154,9 @@ defmodule Samen.Automation.Actions.AssignOwner do
 
   @impl true
   def kind, do: :assign_owner
+
+  @impl true
+  def suite, do: :kernel
 
   @impl true
   def validate(config, _resource_key) when is_map(config) do
@@ -276,9 +282,13 @@ defmodule Samen.Automation.Actions.AddTag do
 
   alias Samen.Automation.Actions.Support
   alias Samen.Automation.Context
+  alias Samen.Suite.Names
 
   @impl true
   def kind, do: :add_tag
+
+  @impl true
+  def suite, do: :kernel
 
   @impl true
   def validate(%{"tag" => tag}, _resource_key) when is_binary(tag) and tag != "" do
@@ -307,15 +317,14 @@ defmodule Samen.Automation.Actions.AddTag do
   # The `:tags_scope_resources` config seam — per-host declaration of which
   # subject resources `add_tag` targets via the generic mechanism, mapped to
   # the host's `Tags.Tagging` module (mirrors `:support_sla_breach_ticket_resource`).
+  # Either side may name a module the app moved into a suite (ADR-058).
   # No entry ⇒ falls through to the array-attribute branch (`:error`).
   defp tags_scope_tagging_resource(resource) do
     :samen_core
     |> Application.get_env(:tags_scope_resources, %{})
-    |> Map.get(resource)
-    |> case do
-      nil -> :error
-      tagging_resource -> {:ok, tagging_resource}
-    end
+    |> Enum.find_value(:error, fn {subject, tagging} ->
+      if Names.current(subject) == resource, do: {:ok, Names.current(tagging)}
+    end)
   end
 
   defp run_tags_scope(record, tagging_resource, tag, ctx) do

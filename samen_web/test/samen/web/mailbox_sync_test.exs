@@ -30,7 +30,7 @@ defmodule Samen.Web.MailboxSyncTest do
   alias Samen.Mailbox.{Config, FakeProvider, Message}
   alias Samen.Web.CRM.Reads
   alias Samen.Web.Mount
-  alias Samen.WebTest.Mailbox.MailMessage
+  alias Samen.Scopes.Mailbox.MailMessage
 
   @inbound_body "MBX-INBOUND-SENTINEL can you re-quote the Chicago lane?"
   @inbound_subject "MBX-SUBJECT-SENTINEL Re: Chicago lane"
@@ -52,10 +52,10 @@ defmodule Samen.Web.MailboxSyncTest do
       repo: Samen.WebTest.Repo,
       provider: FakeProvider,
       provider_config: provider_config,
-      connection_resource: Samen.WebTest.Mailbox.Connection,
+      connection_resource: Samen.Scopes.Mailbox.Connection,
       message_resource: MailMessage,
-      person_resource: Samen.WebTest.Crm.Person,
-      company_resource: Samen.WebTest.Crm.Company
+      person_resource: Samen.Scopes.Crm.Person,
+      company_resource: Samen.Scopes.Crm.Company
     }
   end
 
@@ -90,17 +90,17 @@ defmodule Samen.Web.MailboxSyncTest do
 
   defp tenant_scope(org_id) do
     Mount.scope(
-      Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant()),
+      Mount.new(:crm, Samen.Scopes.Crm, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant()),
       org_id
     )
   end
 
-  defp crm_mount, do: Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant())
+  defp crm_mount, do: Mount.new(:crm, Samen.Scopes.Crm, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant())
 
   # --- cross-org fixtures (MED-1) --------------------------------------------
 
   defp seed_company!(org_id, name, domain) do
-    Samen.WebTest.Crm.Company
+    Samen.Scopes.Crm.Company
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, name: name, domain: domain},
       authorize?: false
     )
@@ -108,7 +108,7 @@ defmodule Samen.Web.MailboxSyncTest do
   end
 
   defp seed_person!(org_id, address, company) do
-    Samen.WebTest.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Changeset.for_create(
       :create,
       %{
@@ -149,11 +149,11 @@ defmodule Samen.Web.MailboxSyncTest do
     # the one holding that (vaulted) address — resolved through PiiResolution, never
     # by reading the vault or a plaintext column (there is none).
     matched =
-      Samen.WebTest.Crm.Person
+      Samen.Scopes.Crm.Person
       |> Ash.Query.filter(id == ^person.id)
       |> Ash.Query.ensure_selected([:emails])
       |> Ash.read_one!(authorize?: false)
-      |> resolve_on_plane(Samen.WebTest.Crm.Person, :tenant, repo: Samen.WebTest.Repo)
+      |> resolve_on_plane(Samen.Scopes.Crm.Person, :tenant, repo: Samen.WebTest.Repo)
 
     refute match?(%Samen.Masked{}, matched.emails)
     assert to_string(matched.emails) =~ Seeds.contact_email()

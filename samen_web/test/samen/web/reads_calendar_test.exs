@@ -25,8 +25,8 @@ defmodule Samen.Web.ReadsCalendarTest do
   alias Samen.Web.Reads
   alias Samen.Web.Reads.UnboundedCalendarRangeError
 
-  @opportunity Samen.WebTest.Crm.Opportunity
-  @person Samen.WebTest.Crm.Person
+  @opportunity Samen.Scopes.Crm.Opportunity
+  @person Samen.Scopes.Crm.Person
 
   defp seed_opp(org_id, name, close_date) do
     @opportunity

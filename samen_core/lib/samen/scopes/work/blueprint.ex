@@ -1,54 +1,60 @@
 defmodule Samen.Scopes.Work.Blueprint do
-  @moduledoc """
-  Resource-definition macros for the **Work** scope (F1; ADR-041 §3 — the canonical
-  Work-scope Task, binding design).
+  @moduledoc false
+  # Resource-definition macros for the **Work** scope (F1; ADR-041 §3 — the canonical
+  # Work-scope Task, binding design).
+  #
+  # Objects: `project · task` (self-referential — the Subtask tree is `task.parent_id`,
+  # not a third resource, ADR-041 §3.1).
+  #
+  # ## PII map — EMPTY (INV-1)
+  #
+  # Neither `Project` nor `Task` carries a vault-routed field. `Task.title`/`.body`/
+  # `.custom` are freeform user content (Activity parity, ADR-041 §3.3/§10) —
+  # **default-deny-CDC-excluded, not vaulted**. `owner_id`, `subject_key`/`subject_id`,
+  # `priority`, and every id/timestamp are structurally non-PII. See
+  # `Samen.Scopes.Work` moduledoc for the full PII posture table and the T43 c3
+  # empty-PII-map declaration test.
+  #
+  # ## `owner_id` is a plain uuid, not a `belongs_to` (documented deviation from the
+  # ADR table's shorthand)
+  #
+  # ADR-041 §3.2 lists `owner (owner_id)` as `belongs_to User, :uuid`. The Work scope
+  # blueprint is mounted independently of any host's Identity namespace (exactly like
+  # `Samen.Automation.Run.owner_id`, `samen_core/lib/samen/scopes/automation/blueprint.ex:97`,
+  # the direct precedent this mirrors) — requiring a `user_mod` at mount time would
+  # couple the Work scope's mount macro to a specific Identity module shape, which
+  # ADR-041 §4.1 explicitly rejects for the CRM case and the same reasoning applies
+  # here: a plain `:uuid` `owner_id` (no relationship, no same-org FK check) carries
+  # the same semantic (an assignable user id) without a hard cross-scope coupling. A
+  # host that wants FK-level integrity may add a `SameOrgFk`-style check itself,
+  # scoped to its own Identity mount — out of the Work scope's substrate concern.
+  #
+  # ## Subtask tree — cycle refusal (§3.4)
+  #
+  # `Task.parent_id` is a genuine self-referential `belongs_to`. Every create/update
+  # changing `parent_id` runs `Samen.Scopes.Work.CycleGuard` (a node cannot become its
+  # own transitive ancestor; the walk is depth-bounded).
+  #
+  # ## Soft-delete + cascade (ADR-040 §5.9, ADR-041 §3.5)
+  #
+  # Both resources are `archivable: true`. Project → Task is **not** a cascade (a task
+  # outlives its project's archival, ADR-040 §5.4 default). Task → Subtask **is** a
+  # declared cascade — archiving a parent task archives its subtree at the same instant
+  # (`Samen.Scopes.Work.CascadeArchive`), and restoring it restores exactly the subtasks
+  # archived at that instant (`Samen.Scopes.Work.CascadeRestore`); a subtask archived on
+  # its own stays archived. Both are listeners of the task's own archival signals.
+  #
+  # ## Storage-name discipline
+  #
+  # Every column is `<abbrev>_<name>` (self-qualifying storage), matching every other
+  # Samen scope.
 
-  Objects: `project · task` (self-referential — the Subtask tree is `task.parent_id`,
-  not a third resource, ADR-041 §3.1).
+  @doc false
+  # which resources of the scope a definition refers to, after its own five arguments, and which one has archival signals (`Samen.Suite`)
+  def links, do: [task: [:project]]
 
-  ## PII map — EMPTY (INV-1)
-
-  Neither `Project` nor `Task` carries a vault-routed field. `Task.title`/`.body`/
-  `.custom` are freeform user content (Activity parity, ADR-041 §3.3/§10) —
-  **default-deny-CDC-excluded, not vaulted**. `owner_id`, `subject_key`/`subject_id`,
-  `priority`, and every id/timestamp are structurally non-PII. See
-  `Samen.Scopes.Work` moduledoc for the full PII posture table and the T43 c3
-  empty-PII-map declaration test.
-
-  ## `owner_id` is a plain uuid, not a `belongs_to` (documented deviation from the
-  ADR table's shorthand)
-
-  ADR-041 §3.2 lists `owner (owner_id)` as `belongs_to User, :uuid`. The Work scope
-  blueprint is mounted independently of any host's Identity namespace (exactly like
-  `Samen.Automation.Run.owner_id`, `samen_core/lib/samen/scopes/automation/blueprint.ex:97`,
-  the direct precedent this mirrors) — requiring a `user_mod` at mount time would
-  couple the Work scope's mount macro to a specific Identity module shape, which
-  ADR-041 §4.1 explicitly rejects for the CRM case and the same reasoning applies
-  here: a plain `:uuid` `owner_id` (no relationship, no same-org FK check) carries
-  the same semantic (an assignable user id) without a hard cross-scope coupling. A
-  host that wants FK-level integrity may add a `SameOrgFk`-style check itself,
-  scoped to its own Identity mount — out of the Work scope's substrate concern.
-
-  ## Subtask tree — cycle refusal (§3.4)
-
-  `Task.parent_id` is a genuine self-referential `belongs_to`. Every create/update
-  changing `parent_id` runs `Samen.Scopes.Work.CycleGuard` (a node cannot become its
-  own transitive ancestor; the walk is depth-bounded).
-
-  ## Soft-delete + cascade (ADR-040 §5.9, ADR-041 §3.5)
-
-  Both resources are `archivable: true`. Project → Task is **not** a cascade (a task
-  outlives its project's archival, ADR-040 §5.4 default). Task → Subtask **is** a
-  declared cascade — archiving a parent task archives its subtree at the same instant
-  (`Samen.Scopes.Work.CascadeArchive`), and restoring it restores exactly the subtasks
-  archived at that instant (`Samen.Scopes.Work.CascadeRestore`); a subtask archived on
-  its own stays archived. Both are listeners of the task's own archival signals.
-
-  ## Storage-name discipline
-
-  Every column is `<abbrev>_<name>` (self-qualifying storage), matching every other
-  Samen scope.
-  """
+  @doc false
+  def signals, do: [:task]
 
   # ---------------------------------------------------------------------------
   # Project — a container noun (name, status, owner). Org-scoped. No PII.

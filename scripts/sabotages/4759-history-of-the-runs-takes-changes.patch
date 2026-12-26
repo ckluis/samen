@@ -1,0 +1,21 @@
+# SABOTAGE: a move of a run can be changed after it was written, in a new app
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v08_test.exs
+# MUST_FAIL: the database keeps the history of a run as it was written: a move is added, never changed
+diff --git a/samen_core/lib/samen/schema/v08.ex b/samen_core/lib/samen/schema/v08.ex
+index 86e0e97c6..c25373695 100644
+--- a/samen_core/lib/samen/schema/v08.ex
++++ b/samen_core/lib/samen/schema/v08.ex
+@@ -136,8 +136,8 @@ defmodule Samen.Schema.V08 do
+       $$
+       """,
+       """
+-      CREATE TRIGGER {transition}_transition_append_only BEFORE UPDATE ON {transition}_transition
+-      FOR EACH ROW EXECUTE FUNCTION {transition}_transition_refuse_update()
++      CREATE TRIGGER {transition}_transition_append_only BEFORE TRUNCATE ON {transition}_transition
++      FOR EACH STATEMENT EXECUTE FUNCTION {transition}_transition_refuse_update()
+       """
+     ],
+     chat: [

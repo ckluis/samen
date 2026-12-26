@@ -82,7 +82,7 @@ defmodule Samen.Web.ChatMessageUnfurlTest do
     other_org = Ash.UUID.generate()
 
     foreign =
-      Samen.WebTest.Crm.Person
+      Samen.Scopes.Crm.Person
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -120,7 +120,7 @@ defmodule Samen.Web.ChatMessageUnfurlTest do
           Samen.Web.Plane.tenant()
       end
 
-    Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo, plane: plane)
+    Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo, plane: plane)
   end
 
   defp person_ref_id(chat) do

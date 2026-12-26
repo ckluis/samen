@@ -1,0 +1,19 @@
+# SABOTAGE: Crm can be switched off while the sequences refer to its contacts
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/suites_test.exs
+# MUST_FAIL: are what the suites themselves say: the suites they link to, and those their references lead into
+diff --git a/samen_core/lib/samen/suites.ex b/samen_core/lib/samen/suites.ex
+index 8e98354e0..d4ee0f032 100644
+--- a/samen_core/lib/samen/suites.ex
++++ b/samen_core/lib/samen/suites.ex
+@@ -49,7 +49,7 @@ defmodule Samen.Suites do
+     crm: %{module: Samen.Scopes.Crm, mark: Opportunity},
+     sales_ops: %{module: Samen.Scopes.SalesOps, mark: Lead, needs: [:crm]},
+     marketing: %{module: Samen.Scopes.Marketing, mark: Campaign},
+-    outreach: %{module: Samen.Scopes.Outreach, mark: Enrollment, needs: [:crm]},
++    outreach: %{module: Samen.Scopes.Outreach, mark: Enrollment},
+     mailbox: %{module: Samen.Scopes.Mailbox, mark: MailMessage},
+     automation: %{module: Samen.Scopes.Automation, mark: Workflow},
+     chat: %{module: Samen.Scopes.Chat, mark: ChatThread},

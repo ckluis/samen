@@ -63,6 +63,11 @@ defmodule Samen.Suites.PlanTest do
     refute Enum.any?(Plan.lines(billing), &(&1 =~ "API types"))
     assert "API types refused: invoice, plan" in Plan.lines(%{billing | api_types: ["invoice", "plan"]})
     assert Enum.any?(Plan.lines(billing), &(&1 =~ "operator organisation goes on"))
+    refute Enum.any?(Plan.lines(billing), &(&1 =~ "workflows and agents" or &1 =~ "held, also after"))
+    Application.put_env(:samen_core, :host_domains, [Scopes.Billing, SamenCore.Support.AutomationFixture])
+    automation = Plan.lines(Plan.off(:automation, Repo))
+    assert "no longer offered to workflows and agents: enqueue_reminder, escalate" in automation
+    assert Enum.any?(automation, &(&1 =~ "runs that are under way are held" and &1 =~ "nobody is told"))
     off!([:billing])
     assert hd(Plan.lines(Plan.off(:billing, Repo))) =~ ":billing is off already"
     assert_raise ArgumentError, ~r/no suite :identity can be off/, fn -> Plan.off(:identity, Repo) end

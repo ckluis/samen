@@ -71,8 +71,8 @@ defmodule Driftwood.SupportSuiteTest do
 
   test "a tag is found under the key of each desk, whichever of the two it was filed under; RED: a tag of another ticket is not", %{org: org, own: own, filed: filed} do
     tag! = fn org, name, key, id ->
-      tag = make!(Driftwood.Tags.Tag, org, %{name: name})
-      make!(Driftwood.Tags.Tagging, org, %{tag_id: tag.id, subject_key: key, subject_id: id})
+      tag = make!(Samen.Scopes.Tags.Tag, org, %{name: name})
+      make!(Samen.Scopes.Tags.Tagging, org, %{tag_id: tag.id, subject_key: key, subject_id: id})
       tag
     end
 
@@ -87,8 +87,8 @@ defmodule Driftwood.SupportSuiteTest do
     assert Reads.ticket_tag_names(support, Mount.scope(support, org), filed.id) == []
 
     # taken off by the key a new tag gets, whatever key it was filed under, and also when it was filed under both
-    make!(Driftwood.Tags.Tagging, @operator, %{tag_id: sign_in.id, subject_key: "support.ticket", subject_id: filed.id})
-    assert Tags.detach(console(), scope, Driftwood.Tags.Tagging, sign_in.id, %Samen.Web.ObjectRef{key: "support.ticket", id: filed.id}) == :ok
+    make!(Samen.Scopes.Tags.Tagging, @operator, %{tag_id: sign_in.id, subject_key: "support.ticket", subject_id: filed.id})
+    assert Tags.detach(console(), scope, Samen.Scopes.Tags.Tagging, sign_in.id, %Samen.Web.ObjectRef{key: "support.ticket", id: filed.id}) == :ok
     assert Reads.ticket_tag_names(console(), scope, filed.id) == []
   end
 

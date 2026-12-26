@@ -11,12 +11,13 @@ defmodule <%= module %>Web.Api.Endpoint do
        to each error of an error response; a response that is not an error is untouched.
     1. `<%= module %>Web.Api.KeyAuthPlug` — resolve the `Authorization: Bearer <key>`
        into a plane-bearing actor (the two key classes), or set no actor (fail closed).
-    2. `Samen.Web.Api.PageLimitClamp` — clamp `page[limit]` to max_page_size BEFORE
+    2. `Samen.Api.SuiteGate`: a path of a suite that is off (`Samen.Suites`) answers 404 like a path that does not exist.
+    3. `Samen.Web.Api.PageLimitClamp` — clamp `page[limit]` to max_page_size BEFORE
        AshJsonApi (the upstream Ash to_page raw-limit-split workaround). The CANONICAL
        framework plug — samen_web is a dep, so it is inherited, never re-emitted.
-    3. `Samen.Api.UnsupportedFilter` — a `?filter[...]` the route does not take answers 400
+    4. `Samen.Api.UnsupportedFilter` — a `?filter[...]` the route does not take answers 400
        `invalid_filter` instead of the whole list.
-    4. `<%= module %>Web.Api.Router` — the generated AshJsonApi router over the SAME
+    5. `<%= module %>Web.Api.Router` — the generated AshJsonApi router over the SAME
        Ash resources. It runs the resources' own policy stack (OrgScope + RBAC) and
        the `Samen.Api.PiiResolution` read preparation (the two-plane PII rule).
 
@@ -29,6 +30,7 @@ defmodule <%= module %>Web.Api.Endpoint do
 
   plug(Samen.Api.Help.ErrorHints, router: <%= module %>Web.Api.Router)
   plug(<%= module %>Web.Api.KeyAuthPlug)
+  plug(Samen.Api.SuiteGate, router: <%= module %>Web.Api.Router)
   plug(Samen.Web.Api.PageLimitClamp)
   plug(Samen.Api.UnsupportedFilter, router: <%= module %>Web.Api.Router)
   plug(<%= module %>Web.Api.Router)

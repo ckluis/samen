@@ -16,7 +16,9 @@ defmodule Samen.Scopes.ArchivalSignalsTest do
 
   require Ash.Query
 
-  alias Samen.WebTest.{Chat, Cms, Operator, Support, Work}
+  alias Samen.Scopes.Work
+  alias Samen.Scopes.{Chat, Cms}
+  alias Samen.WebTest.{Operator, Support}
 
   # parent => the resources listening to each of its signals (sorted)
   @mounts [

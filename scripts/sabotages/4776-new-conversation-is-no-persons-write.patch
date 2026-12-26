@@ -1,0 +1,19 @@
+# SABOTAGE: a new conversation begins without a field that is required
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_workflow_test.exs
+# MUST_FAIL: a save of the editor and a new conversation say that a person writes, so a required field has to be there
+diff --git a/samen_web/lib/samen/web/chat.ex b/samen_web/lib/samen/web/chat.ex
+index d662630c2..e1c6c0446 100644
+--- a/samen_web/lib/samen/web/chat.ex
++++ b/samen_web/lib/samen/web/chat.ex
+@@ -100,7 +100,7 @@ defmodule Samen.Web.Chat do
+     # A person fills in the operator's own fields (`Samen.Web.OperatorFields`), and a required one has to be there.
+     thread_attrs = Map.merge(thread_attrs, Map.get(attrs, :more_fields, %{}))
+ 
+-    with {:ok, thread} <- create_thread(mount, scope, thread_attrs, Samen.OperatorFields.person_context()),
++    with {:ok, thread} <- create_thread(mount, scope, thread_attrs),
+          {:ok, _participant} <-
+            add_participant(mount, scope, %{
+              org_id: org_id,

@@ -1,0 +1,19 @@
+# SABOTAGE: a late ticket is never marked while Automation is off
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/notifications_sources_test.exs
+# MUST_FAIL: sla_breach while Automation is off
+diff --git a/samen_core/lib/samen/scopes/support/sla_breach_worker.ex b/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
+index a917dbb22..fafd978fa 100644
+--- a/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
++++ b/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
+@@ -267,7 +267,7 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
+          }) do
+       {:ok, _escalation} -> :ok
+       # Automation is off (`Samen.Suites`): nobody is told, and the ticket is marked
+-      {:error, :suite_off} -> :ok
++      {:error, :suite_is_off} -> :ok
+       # the app mounts no escalations: the flag is all there is to set
+       {:error, :no_automation_module} -> if Samen.Automation.Escalate.configured?(), do: {:error, :no_automation_module}, else: :ok
+       {:error, reason} -> {:error, reason}

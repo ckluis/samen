@@ -2,8 +2,8 @@ defmodule Driftwood.MarketingUiTest do
   @moduledoc """
   Marketing / outreach UI tests — the inherited Marketing module rendered by the FRAMEWORK
   (ADR-011 §7), MOUNTED by `DriftwoodWeb.Router`
-  (`samen_module_routes :marketing, Driftwood.Marketing, ...`) over Driftwood's materialized
-  `Driftwood.Marketing.*` resources. The DEEP render/masking + red-path coverage lives in
+  (`samen_module_routes :marketing, Samen.Scopes.Marketing, ...`) over Driftwood's materialized
+  `Samen.Scopes.Marketing.*` resources. The DEEP render/masking + red-path coverage lives in
   samen_web's own suite (`web/marketing_render_test.exs`); these driftwood-side tests prove
   Driftwood's OWN MOUNT is correct:
 
@@ -156,7 +156,7 @@ defmodule Driftwood.MarketingUiTest do
     now = DateTime.utc_now() |> DateTime.truncate(:second)
 
     campaign =
-      Driftwood.Marketing.Campaign
+      Samen.Scopes.Marketing.Campaign
       |> Ash.Changeset.for_create(
         :create,
         %{org_id: org_id, name: "Q3 lane-offer outreach", description: "Active carriers"},
@@ -165,7 +165,7 @@ defmodule Driftwood.MarketingUiTest do
       )
       |> Ash.create!()
 
-    Driftwood.Marketing.Template
+    Samen.Scopes.Marketing.Template
     |> Ash.Changeset.for_create(
       :create,
       %{org_id: org_id, name: "Carrier onboarding", subject_line: "Partner with us", enabled: true},
@@ -174,7 +174,7 @@ defmodule Driftwood.MarketingUiTest do
     )
     |> Ash.create!()
 
-    Driftwood.Marketing.Segment
+    Samen.Scopes.Marketing.Segment
     |> Ash.Changeset.for_create(
       :create,
       %{org_id: org_id, name: "Active carriers", filter_criteria: %{"status" => "active"}, subscriber_count: 1},
@@ -184,7 +184,7 @@ defmodule Driftwood.MarketingUiTest do
     |> Ash.create!()
 
     active =
-      Driftwood.Marketing.Subscriber
+      Samen.Scopes.Marketing.Subscriber
       |> Ash.Changeset.for_create(
         :create,
         %{org_id: org_id, email: @carrier_email, status: :active, consent_at: now, source: "crm"},
@@ -193,7 +193,7 @@ defmodule Driftwood.MarketingUiTest do
       |> Ash.create!()
 
     suppressed =
-      Driftwood.Marketing.Subscriber
+      Samen.Scopes.Marketing.Subscriber
       |> Ash.Changeset.for_create(
         :create,
         %{org_id: org_id, email: @opted_out_email, status: :active, source: "import"},
@@ -201,7 +201,7 @@ defmodule Driftwood.MarketingUiTest do
       )
       |> Ash.create!()
 
-    Driftwood.Marketing.Suppression
+    Samen.Scopes.Marketing.Suppression
     |> Ash.Changeset.for_create(
       :create,
       %{org_id: org_id, subscriber_id: suppressed.id, reason: :unsubscribed, active: true, suppressed_at: now},

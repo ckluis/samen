@@ -14,7 +14,8 @@ defmodule Samen.Web.SequenceWorkflowTest do
   alias Samen.Sequences.{Convert, Door}
   alias Samen.Web.Automation.{EditorLive, RunLive}
   alias Samen.Web.CRM.SequencesLive
-  alias Samen.WebTest.{EmailRuns, Outreach, SpineAccounts}
+  alias Samen.Scopes.Outreach
+  alias Samen.WebTest.{EmailRuns, SpineAccounts}
   alias Samen.WebTest.Automation.{Run, Workflow}
   alias Samen.WebTest.AutomationRuns, as: R
   alias Samen.WebTest.EmailRuns.Provider
@@ -70,6 +71,25 @@ defmodule Samen.Web.SequenceWorkflowTest do
       scope = Samen.Scope.new(%{id: ctx.ids.member, org_id: ctx.org_id, role: :member})
       assert :ok = Samen.Web.CRM.SequencesReads.enroll_person(scope, sequence(sequence.id), person.id)
       R.drain()
+      assert Provider.sent() == [{"quillon@example.test", "Hello"}]
+    end
+
+    test "RED: while Outreach is off nobody is enrolled in it, by the sequence or its workflow; CONTROL: on, they are", ctx do
+      on_exit(fn -> Application.delete_env(:samen_core, Samen.Suites) end)
+      sequence = sequence!(ctx.org_id)
+      Task.lines(Outreach, true)
+      sequence = sequence(sequence.id)
+      person = R.person!(ctx.org_id)
+      scope = Samen.Scope.new(%{id: ctx.ids.member, org_id: ctx.org_id, role: :member})
+
+      Application.put_env(:samen_core, Samen.Suites, off: [:outreach])
+      assert {:error, _refused} = Samen.Web.CRM.SequencesReads.enroll_person(scope, sequence, person.id)
+      R.drain()
+      assert {runs(), Provider.sent()} == {[], []}
+      Application.delete_env(:samen_core, Samen.Suites)
+      assert :ok = Samen.Web.CRM.SequencesReads.enroll_person(scope, sequence, person.id)
+      R.drain()
+      assert [_run] = runs()
       assert Provider.sent() == [{"quillon@example.test", "Hello"}]
     end
 
@@ -160,7 +180,7 @@ defmodule Samen.Web.SequenceWorkflowTest do
     test "writes an email and a wait for the reply; the lists offer them for contacts only", ctx do
       socket = ctx |> editor(nil) |> type(["name"], "Welcome") |> type(["trigger_kind"], "manual")
       refute html(EditorLive, socket) =~ "Send an email"
-      socket = socket |> type(["resource_key"], "Samen.WebTest.Crm.Company")
+      socket = socket |> type(["resource_key"], "Samen.Scopes.Crm.Company")
       refute html(EditorLive, socket) =~ "Send an email"
       socket = socket |> type(["resource_key"], resource_key())
       assert html(EditorLive, socket) =~ "Send an email"
@@ -188,7 +208,7 @@ defmodule Samen.Web.SequenceWorkflowTest do
     end
 
     test "says that emails need contacts, and that a wait for a reply needs an app that reads them", ctx do
-      page = ctx |> editor(workflow!(ctx)) |> type(["resource_key"], "Samen.WebTest.Crm.Company") |> save()
+      page = ctx |> editor(workflow!(ctx)) |> type(["resource_key"], "Samen.Scopes.Crm.Company") |> save()
       assert html(EditorLive, page) =~ "Only a workflow about contacts sends emails"
 
       Application.delete_env(:samen_core, Samen.Sequences.ReplyCheck)

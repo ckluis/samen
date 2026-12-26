@@ -49,7 +49,7 @@ defmodule PawChart.ClinicSurfaceTest do
   # mirroring samen_web's render_live harness.
   defp render_clinic(org_id, params \\ %{}) do
     mount =
-      Samen.Web.Mount.new(:crm, PawChart.Crm, PawChart.Repo,
+      Samen.Web.Mount.new(:crm, Samen.Scopes.Crm, PawChart.Repo,
         plane: Samen.Web.Plane.tenant(),
         labels: %{title: "Happy Paws Clinic", glyph: "V"}
       )

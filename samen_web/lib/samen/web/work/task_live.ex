@@ -4,7 +4,8 @@ defmodule Samen.Web.Work.TaskLive do
   # host-agnostic (ADR-009), mirroring `Samen.Web.Support.TicketLive`'s shape but
   # simpler (no PII, no conversation thread).
   #
-  # No PII (INV-1). NEVER calls the vault; there is nothing vault-routed to resolve.
+  # A task has no protected field of its own. "More fields" shows the fields the operator of the app added (`Samen.Web.OperatorFields`),
+  # resolved on the acting plane by the read.
   #
   # ## A3 write side — status only (the sanctioned "task status" write)
   #
@@ -17,7 +18,7 @@ defmodule Samen.Web.Work.TaskLive do
   import Samen.Web.Work.Live, only: [assign_mount: 2, work_sidebar: 1, work_path: 1]
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
-  alias Samen.Web.CurrentOrg
+  alias Samen.Web.{CurrentOrg, Mount, OperatorFields}
   alias Samen.Web.Work.Reads
   alias Samen.Web.TenantActor
   require TenantActor
@@ -198,6 +199,8 @@ defmodule Samen.Web.Work.TaskLive do
                     {@task.due_at}
                   </div>
                 </div>
+
+                <OperatorFields.more_fields resource={Mount.resource(@samen_mount, Task)} record={@task} />
 
                 <h3 id="subtasks-heading" style="font-size:14px;margin-bottom:8px">
                   Subtasks <span class="n">{length(@subtasks)}</span>

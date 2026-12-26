@@ -38,7 +38,7 @@ defmodule Samen.Web.ChatLiveRenderTest do
   # never "no org selected". `mount/3` resolves the current org from the mount's default label.
   test "ThreadsLive inbox lists threads with NO ?org (resolves the mount default) — never a dead-end", %{org_id: org_id, chat: chat} do
     mount =
-      Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo,
+      Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo,
         plane: Samen.Web.Plane.tenant(),
         labels: %{title: "Blue Ridge Logistics", default_org_id: org_id}
       )
@@ -58,7 +58,7 @@ defmodule Samen.Web.ChatLiveRenderTest do
   # ADR-013 §4.6 — the chat header + crumb read the RESOLVED org name (fixes "Workspace").
   test "ThreadsLive header/crumb show the resolved tenant name, not 'Workspace'", %{org_id: org_id} do
     mount =
-      Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo,
+      Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo,
         plane: Samen.Web.Plane.tenant(),
         labels: %{title: "Summit Freight Partners", default_org_id: org_id}
       )
@@ -304,6 +304,6 @@ defmodule Samen.Web.ChatLiveRenderTest do
           Samen.Web.Plane.tenant()
       end
 
-    Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo, plane: plane, labels: %{title: "Blue Ridge Logistics"})
+    Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo, plane: plane, labels: %{title: "Blue Ridge Logistics"})
   end
 end

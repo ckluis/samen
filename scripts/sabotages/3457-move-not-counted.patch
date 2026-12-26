@@ -5,12 +5,12 @@
 # TEST_FILES: test/automation/advance_test.exs
 # MUST_FAIL: takes a run from step to step
 diff --git a/samen_core/lib/samen/automation/run_move.ex b/samen_core/lib/samen/automation/run_move.ex
-index a0d8174f..90f142be 100644
+index af32a8d..ff9800d 100644
 --- a/samen_core/lib/samen/automation/run_move.ex
 +++ b/samen_core/lib/samen/automation/run_move.ex
-@@ -20,7 +20,7 @@ defmodule Samen.Automation.RunMove do
-     now = DateTime.utc_now()
+@@ -23,7 +23,7 @@ defmodule Samen.Automation.RunMove do
  
+   defp move(changeset, seq, to, now) do
      changeset
 -    |> Ash.Changeset.force_change_attributes(%{step_seq: seq + 1, held_at: nil})
 +    |> Ash.Changeset.force_change_attributes(%{step_seq: seq, held_at: nil})

@@ -12,7 +12,7 @@ defmodule Samen.Web.AutomationBuilderLiveTest do
   alias Samen.WebTest.Automation.Workflow
 
   # full_name, emails and phones of this resource are vault-routed; display_name is a public text that nobody cleared for use.
-  @person_resource_key "Samen.WebTest.Crm.Person"
+  @person_resource_key "Samen.Scopes.Crm.Person"
 
   setup do
     org_id = Ash.UUID.generate()

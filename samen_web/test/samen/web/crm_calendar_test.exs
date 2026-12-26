@@ -24,8 +24,8 @@ defmodule Samen.Web.CRMCalendarTest do
   alias Samen.Web.CRM.CalendarLive
   alias Samen.Web.Mount
 
-  @opportunity Samen.WebTest.Crm.Opportunity
-  @person Samen.WebTest.Crm.Person
+  @opportunity Samen.Scopes.Crm.Opportunity
+  @person Samen.Scopes.Crm.Person
 
   defp seed_opp(org_id, name, close_date) do
     @opportunity

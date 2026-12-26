@@ -1,7 +1,7 @@
 defmodule Samen.Gen.App do
   @moduledoc """
   The engine behind `mix samen.gen.app` (T6.4). Pure-ish helpers that build a spec,
-  validate it fail-closed, reserve abbrevs in the global registry, render the templated
+  validate it fail-closed, reserve its abbrevs in its own registry, render the templated
   file set, and (optionally) compile + dump the schema dict so the app is gate-green.
 
   Kept out of the Mix.Task module so the generator is unit-testable without invoking the
@@ -30,8 +30,9 @@ defmodule Samen.Gen.App do
       `use Samen.Web.Layouts` one-liner, page controller with `/healthz`, error html),
     * also `Samen.Scopes.Identity`, `Samen.Scopes.Primitives` and `Samen.Scopes.Support` in the list of domains. Billing and
       Support hold what the SaaS company sells and answers for (the operator workspace, ADR-010) in the rows of the operator
-      organisation. What an organisation sells to its own customers is in that organisation's rows; its pages are off until the
-      router mounts them (`--modules billing`),
+      organisation. What an organisation sells to its own customers is in that organisation's rows; its pages are in the
+      router and answer 404 while Billing is in `off:` of `config :samen_core, Samen.Suites`, where a new app has it
+      (`--modules billing` leaves it out),
     * web deps (`samen_web`/`phoenix`/`phoenix_live_view`/`phoenix_html`/`bandit`/
       `phoenix_pubsub`), the web plane in `application.ex`, endpoint/pubsub config.
 
@@ -97,8 +98,16 @@ defmodule Samen.Gen.App do
     # already authors; `chat` is documented-not-mounted (needs a Chat scope + Presence).
     modules: [],
     # The payment provider an organisation pays the app through (`--billing`), or nil: no plans, no payment adapter.
-    billing: nil
+    billing: nil,
+    # ADR-062 section 5: the release tag of Samen the app depends on, and the repository it is in; nil = by path.
+    tag: nil,
+    repo: nil
   ]
+
+  # `v0.1.0` has a tag too, but an app on it needs rows in the framework's own registry
+  @first_tagged "0.9.0-rc.1"
+  @repo "https://github.com/ckluis/samen.git"
+  @version Mix.Project.config()[:version]
 
   # The key stores `--key-store` recognizes.
   @key_stores %{"file" => :file, "database" => :database}
@@ -112,7 +121,7 @@ defmodule Samen.Gen.App do
   #   * settings     — over the framework's Identity (`User`/`ApiKey`/`Membership`)
   #   * billing      — over the framework's Billing: an organisation bills ITS customers (what an organisation pays
   #                    the app is `--billing`, another thing)
-  # `chat` is NOT here: it needs a materialized `Samen.Scopes.Chat` mount + a running
+  # `chat` is NOT here: it needs `Samen.Scopes.Chat` in the domain lists, its tables, and a running
   # `Samen.Web.Chat.Presence` — a prerequisite the generated app does not author (documented
   # in docs/guides/generators.md, emitted as a router prerequisite comment, never half-mounted).
   @mountable_modules [:files, :csv, :search, :settings, :billing]
@@ -204,7 +213,9 @@ defmodule Samen.Gen.App do
       key_store: key_store,
       modules: modules,
       billing: billing,
-      port: port
+      port: port,
+      tag: Keyword.get(opts, :tag),
+      repo: Keyword.get(opts, :repo) || @repo
     }
   end
 
@@ -251,7 +262,8 @@ defmodule Samen.Gen.App do
   or duplicate abbrevs among the app's own derived set.
   """
   def validate!(%__MODULE__{} = s) do
-    validate_against!(s, AbbrevRegistry.load(AbbrevRegistry.shared_path()), AbbrevRegistry.shared_path())
+    # a new app starts with an empty registry of its own; the names of the framework are refused all the same
+    validate_against!(s, %{}, registry_path(s))
 
     if File.dir?(s.app_dir) do
       raise ArgumentError,
@@ -267,8 +279,10 @@ defmodule Samen.Gen.App do
   IO, no filesystem checks) so the generator's fail-closed rules are unit-testable without
   touching the committed registry.
   """
-  def validate_against!(%__MODULE__{} = s, registry, source \\ AbbrevRegistry.shared_path())
+  def validate_against!(%__MODULE__{} = s, registry, source \\ "the registry")
       when is_map(registry) and is_binary(source) do
+    with {:error, reason} <- check_tag(s), do: raise(ArgumentError, reason)
+
     # WS-D D3: the JSON:API surface is FORWARDED from the host web router
     # (`forward "/api/v1", …Web.Api.Endpoint`) — there is no API without the web layer.
     if s.api? and not s.web? do
@@ -386,20 +400,44 @@ defmodule Samen.Gen.App do
   end
 
   @doc """
-  Reserve the app's abbrevs via the ADR-023 allocator (`Samen.Abbrev.Allocator`), writing
-  into the app's HOST namespace (`s.otp_app`) in the registry
-  (`samen_core/priv/abbrev_registry.json`). Idempotent — a host+abbrev+owner already
-  present is a byte no-op; fail-closed on cross-owner collision within the host namespace
-  *or* the global cross-host net. Preserves the `$comment` and pretty formatting. The
-  legacy global `"abbrevs"` map is left byte-untouched (the allocator only writes host
-  namespaces).
+  Whether the app can take Samen by `--tag`: only the release this generator is of, because the templates are written for it. The first
+  one is v0.9.0-rc.1.
   """
-  def reserve_abbrevs!(%__MODULE__{} = s, path \\ AbbrevRegistry.shared_path()) do
-    for {abbrev, owner} <- reserved_pairs(s) do
-      Samen.Abbrev.Allocator.reserve!(to_string(s.otp_app), abbrev, owner, path)
-    end
+  @spec check_tag(%__MODULE__{}, String.t()) :: :ok | {:error, String.t()}
+  def check_tag(s, version \\ @version)
 
+  def check_tag(%__MODULE__{tag: nil, repo: repo}, _version) do
+    if repo in [nil, @repo], do: :ok, else: {:error, "--repo says where --tag is: pass both, or neither for an app that names Samen by path"}
+  end
+
+  def check_tag(%__MODULE__{tag: tag, repo: repo}, version) do
+    cond do
+      Version.compare(version, @first_tagged) == :lt -> {:error, "--tag: Samen has no release to depend on before v#{@first_tagged} (this is #{version}). Leave it out: the app names Samen by path"}
+      tag != "v" <> version -> {:error, "--tag must be v#{version}, the release this generator is of (got #{inspect(tag)}). Check out the release you want and run its generator"}
+      repo =~ ~r/["\\\s]|\A-/ -> {:error, "--repo is the address of a git repository, got #{inspect(repo)}"}
+      true -> :ok
+    end
+  end
+
+  @doc "The app's own abbrev registry (ADR-062), which its `config/config.exs` names."
+  @spec registry_path(%__MODULE__{}) :: String.t()
+  def registry_path(%__MODULE__{} = s), do: Path.join(s.app_dir, "priv/abbrev_registry.json")
+
+  @doc """
+  Reserve the app's abbrevs in its own registry (`registry_path/1`) through the allocator, which makes the file when it is not there.
+  A row that is there is a byte no-op, and an abbrev of another owner or of the framework is refused. No other file is written.
+  """
+  def reserve_abbrevs!(%__MODULE__{} = s) do
+    path = own_registry!(s)
+    for {abbrev, owner} <- reserved_pairs(s), do: Samen.Abbrev.Allocator.reserve!(to_string(s.otp_app), abbrev, owner, path)
     :ok
+  end
+
+  # an app without a row still has the file: its config names it, and a build without it stops
+  defp own_registry!(s) do
+    path = registry_path(s)
+    if not File.exists?(path), do: Samen.Abbrev.Allocator.write_own!(path, to_string(s.otp_app), %{})
+    path
   end
 
   @doc "Render + write the full file set for the app (conditional on the web flag — WS-D D2)."
@@ -411,6 +449,8 @@ defmodule Samen.Gen.App do
       File.mkdir_p!(Path.dirname(dest))
       File.write!(dest, render(template, b))
     end
+
+    own_registry!(s)
 
     # ci.sh must be executable.
     File.chmod!(Path.join(s.app_dir, "ci.sh"), 0o755)
@@ -499,6 +539,7 @@ defmodule Samen.Gen.App do
       # not the app's module when that has capitals inside (`GenflagEA` is `genflag_ea`, so `GenflagEa`)
       "task_module" => Macro.camelize(to_string(s.otp_app)),
       "samen_core_path" => samen_core_rel_path(s),
+      "samen_core_dep" => dep(s, "samen_core"),
       # in the base set: the headless `ci.sh` has the seam too, and renders it as ""
       "routes_step" => routes_step_binding(s),
       "prefix" => s.prefix,
@@ -519,7 +560,8 @@ defmodule Samen.Gen.App do
   # config/test.exs only; a production build reads SECRET_KEY_BASE in config/runtime.exs.
   defp web_bindings(%__MODULE__{} = s) do
     %{
-      "samen_web_path" => samen_web_rel_path(s),
+      "samen_web_dep" => dep(s, "samen_web"),
+      "samen_adapter_dep" => adapter_dep(s),
       "http_port" => to_string(s.port),
       # ≥64 bytes by construction (pad to 72), deterministic per app.
       "secret_key_base" =>
@@ -533,6 +575,7 @@ defmodule Samen.Gen.App do
       # surface is selected. Values are computed with `s.module` interpolated DIRECTLY (never
       # via a nested `<%= module %>`) so `render/2`'s single substitution pass is exact.
       "module_mounts" => module_mounts_binding(s),
+      "suites_off" => suites_off_binding(s),
       "menu_route" => menu_route_binding(s),
       "api_public_route" => api_public_route_binding(s),
       "menu_nav_items" => menu_nav_items_binding(s)
@@ -543,8 +586,8 @@ defmodule Samen.Gen.App do
   # The `--billing` seams, each "" without it. A part is rendered here with the names it uses, because `render/2` never
   # scans a substituted value again.
   defp payment_bindings(%__MODULE__{} = s) do
-    names = %{"module" => s.module, "otp_app" => to_string(s.otp_app), "samen_web_path" => samen_web_rel_path(s), "http_port" => to_string(s.port)}
-    parts = for {name, text} <- Samen.Gen.Templates.payment_parts(s.billing), into: %{}, do: {"payments_" <> name, render(text, names)}
+    names = %{"module" => s.module, "otp_app" => to_string(s.otp_app), "samen_adapter_dep" => adapter_dep(s), "http_port" => to_string(s.port)}
+    parts = for {name, text} <- Samen.Gen.Templates.payment_parts(s.billing), into: %{}, do: {"payments_" <> name, if(s.tag && name in ["dockerfile_mix", "dockerfile_src"], do: "", else: render(text, names))}
 
     Map.merge(parts, %{
       "payments_setup" => if(s.billing, do: ~s("#{s.otp_app}.plans.sync", ), else: ""),
@@ -588,9 +631,23 @@ defmodule Samen.Gen.App do
   # The `<%= module_mounts %>` router block: the framework surface macro calls (files/search
   # csv over Vertical, all others over the framework's domains), plus — when `chat` was
   # requested — a documented prerequisite comment (NOT a mount). "" when nothing was selected.
-  defp module_mounts_binding(%__MODULE__{modules: []}), do: ""
+  defp module_mounts_binding(%__MODULE__{web?: false}), do: ""
 
-  defp module_mounts_binding(%__MODULE__{module: mod} = s) do
+  defp module_mounts_binding(%__MODULE__{module: mod} = s), do: selected_mounts(s) <> if(:billing in s.modules, do: "", else: billing_mount(mod))
+
+  # The billing pages of a new app are there and switched off (`suites_off_binding/1`): one word in the config turns them on.
+  defp billing_mount(mod) do
+    "\n\n" <>
+      "    # The pages for an organisation that bills its own customers. They answer 404 while Billing is in `off:` of\n" <>
+      "    # `config :samen_core, Samen.Suites` (config/config.exs).\n" <> mount_line(:billing, mod)
+  end
+
+  # The `<%= suites_off %>` seam of `config/config.exs`: Billing, unless `--modules billing` asks for its pages.
+  defp suites_off_binding(%__MODULE__{modules: modules}), do: if(:billing in modules, do: "[]", else: "[:billing]")
+
+  defp selected_mounts(%__MODULE__{modules: []}), do: ""
+
+  defp selected_mounts(%__MODULE__{module: mod} = s) do
     mounts = Enum.map(selected_mountable(s), &mount_line(&1, mod))
     chat = if :chat in s.modules, do: [chat_prerequisite_comment(mod)], else: []
 
@@ -649,10 +706,10 @@ defmodule Samen.Gen.App do
     do: "    samen_module_routes(:billing, Samen.Scopes.Billing, repo: #{mod}.Repo, labels: @current_org_labels)"
 
   defp chat_prerequisite_comment(mod) do
-    "    # chat requested but NOT auto-mounted (≈0-LOC adoption not possible): it needs a\n" <>
-      "    # materialized Samen.Scopes.Chat mount + {Samen.Web.Chat.Presence, pubsub_server:\n" <>
-      "    # #{mod}.PubSub} in the supervision tree. After authoring those, mount it with\n" <>
-      "    #   samen_chat_routes(:chat, #{mod}.Chat, repo: #{mod}.Repo, labels: %{pubsub: #{mod}.PubSub})\n" <>
+    "    # chat requested but NOT auto-mounted: it needs Samen.Scopes.Chat in both domain lists of the config,\n" <>
+      "    # a migration to the version of the framework's schema that has its tables, and {Samen.Web.Chat.Presence,\n" <>
+      "    # pubsub_server: #{mod}.PubSub} in the supervision tree. After those, mount it with\n" <>
+      "    #   samen_chat_routes(:chat, Samen.Scopes.Chat, repo: #{mod}.Repo, labels: %{pubsub: #{mod}.PubSub})\n" <>
       "    # See docs/guides/generators.md → \"Mountable surfaces\"."
   end
 
@@ -688,12 +745,27 @@ defmodule Samen.Gen.App do
   defp nav_item_line(:settings),
     do: ~s(                <.nav_item label="Settings" href={"/settings?org=\#{@org_q}"} />)
 
+  # What follows the name of a package of Samen in `deps`. Each package names samen_core by path; `override: true` says that all of them
+  # get the app's one. Git fetches the whole repository for each package, so the paths between them hold.
+  defp dep(%__MODULE__{tag: nil} = s, "samen_core"), do: ~s(path: "#{samen_core_rel_path(s)}")
+  defp dep(%__MODULE__{tag: nil} = s, "samen_web"), do: ~s(path: "#{samen_web_rel_path(s)}")
+  defp dep(%__MODULE__{} = s, "samen_core"), do: git_dep(s, "samen_core") <> ", override: true"
+  defp dep(%__MODULE__{} = s, package), do: git_dep(s, package)
+
+  # Up to the name of the package: the kernel names no vendor, the template that takes an adapter does (ADR-038 §8.3).
+  defp adapter_dep(%__MODULE__{tag: nil} = s), do: ~s(path: "#{samen_web_rel_path(s)}/../)
+  defp adapter_dep(%__MODULE__{} = s), do: ~s(git: "#{s.repo}", tag: "#{s.tag}", subdir: ")
+
+  defp git_dep(s, package), do: adapter_dep(s) <> package <> ~s(")
+
   @doc """
   The relative path from the generated app dir to the samen_core SOURCE root, used for the
   `{:samen_core, path: ...}` dep. Computed so a generated app resolves samen_core no matter
   where it is placed (a direct sibling → `../samen_core`; a nested scratch dir → the correct
-  deeper relative path).
+  deeper relative path). An app that takes Samen by its tag has the source below its own `deps/`.
   """
+  def samen_core_rel_path(%__MODULE__{tag: tag}) when tag != nil, do: "deps/samen_core/samen_core"
+
   def samen_core_rel_path(%__MODULE__{app_dir: app_dir}) do
     samen_core_root = Path.join(default_target(), "samen_core") |> Path.expand()
     rel_path(Path.expand(app_dir), samen_core_root)
@@ -746,7 +818,7 @@ defmodule Samen.Gen.App do
   # ------------------------------------------------------------------ file set
   # {relative_path_template, contents_template}
   defp files(%__MODULE__{web?: web?, api?: api?, deploy?: deploy?} = s) do
-    base = Samen.Gen.Templates.files(web?, api?, deploy?, s.key_store)
+    base = Samen.Gen.Templates.files(web?, api?, deploy?, s.key_store, if(s.tag, do: :tag, else: :path))
 
     # WS-E: the `Samen.UI` menu landing rides ONLY when a mountable surface was selected —
     # so a default (no-`--modules`) app emits the exact same file set as today. Appended (not

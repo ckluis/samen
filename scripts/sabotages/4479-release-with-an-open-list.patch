@@ -1,0 +1,19 @@
+# SABOTAGE: Version 1.0.0 can be released with an open list of what it promises
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/release_scripts_test.exs
+# MUST_FAIL: RELEASE 1.0.0 takes the sentence off the page and freezes every list; before it neither may be so
+diff --git a/scripts/release_check.py b/scripts/release_check.py
+index ea19eef00..4206f6e15 100644
+--- a/scripts/release_check.py
++++ b/scripts/release_check.py
+@@ -194,7 +194,7 @@ def check_promise(v):
+     released = order(v) >= order("1.0.0")
+     if released == (OPEN in page):
+         bad.append("docs/compatibility.md %s that nothing is promised yet" % ("still says" if released else "does not say any more"))
+-    frozen = released and "-" not in v
++    frozen = False
+     for p in packages():
+         first = (read(p + "/priv/samen/public_surface.txt") or "").split("\n", 1)[0]
+         if not first:

@@ -5,15 +5,14 @@
 # TEST_FILES: test/suite/names_test.exs
 # MUST_FAIL: the committed reserved abbrevs equal the declared defaults, and the registry holds each of them
 diff --git a/samen_core/lib/samen/suite/reserved.ex b/samen_core/lib/samen/suite/reserved.ex
-index d2cb8e1c..a85c7769 100644
+index a98511eae..ffb55e534 100644
 --- a/samen_core/lib/samen/suite/reserved.ex
 +++ b/samen_core/lib/samen/suite/reserved.ex
-@@ -23,7 +23,7 @@ defmodule Samen.Suite.Reserved do
-   @committed_kernel Map.get(@content, "kernel", %{})
- 
-   # the suites whose resources become the framework's own, with their declared defaults
--  @suites [Samen.Scopes.Approvals, Samen.Scopes.Billing, Samen.Scopes.Identity, Samen.Scopes.Primitives, Samen.Scopes.Support]
-+  @suites [Samen.Scopes.Approvals, Samen.Scopes.Billing, Samen.Scopes.Identity, Samen.Scopes.Primitives]
- 
-   # the kernel's tables. A prefix that several tables share names the module that stands for them.
-   @kernel %{
+@@ -37,7 +37,6 @@ defmodule Samen.Suite.Reserved do
+     Samen.Scopes.Outreach,
+     Samen.Scopes.Primitives,
+     Samen.Scopes.SalesOps,
+-    Samen.Scopes.Support,
+     Samen.Scopes.Tags,
+     Samen.Scopes.Views,
+     Samen.Scopes.Work

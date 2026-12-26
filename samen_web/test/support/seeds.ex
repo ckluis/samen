@@ -117,7 +117,7 @@ defmodule Samen.WebTest.Seeds do
     person_id = Keyword.get(opts, :person_id)
 
     thread =
-      Samen.WebTest.Chat.ChatThread
+      Samen.Scopes.Chat.ChatThread
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -132,7 +132,7 @@ defmodule Samen.WebTest.Seeds do
       |> Ash.create!()
 
     tenant_participant =
-      Samen.WebTest.Chat.ChatParticipant
+      Samen.Scopes.Chat.ChatParticipant
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -154,7 +154,7 @@ defmodule Samen.WebTest.Seeds do
       |> Ash.create!()
 
     second_tenant_participant =
-      Samen.WebTest.Chat.ChatParticipant
+      Samen.Scopes.Chat.ChatParticipant
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -173,7 +173,7 @@ defmodule Samen.WebTest.Seeds do
       |> Ash.create!()
 
     operator_participant =
-      Samen.WebTest.Chat.ChatParticipant
+      Samen.Scopes.Chat.ChatParticipant
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -201,7 +201,7 @@ defmodule Samen.WebTest.Seeds do
       end
 
     message =
-      Samen.WebTest.Chat.ChatMessage
+      Samen.Scopes.Chat.ChatMessage
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -228,7 +228,7 @@ defmodule Samen.WebTest.Seeds do
 
   @doc "Persist one more tenant message on a seeded chat thread (no broadcast) and return it."
   def append_chat_message(chat, org_id, body, inserted_at \\ nil) do
-    Samen.WebTest.Chat.ChatMessage
+    Samen.Scopes.Chat.ChatMessage
     |> Ash.Changeset.for_create(
       :create,
       %{
@@ -246,7 +246,7 @@ defmodule Samen.WebTest.Seeds do
     |> then(fn msg ->
       # `inserted_at` is non-writable and second-resolution; a test that needs a definite
       # order sets the physical column directly.
-      if inserted_at, do: set_inserted_at!(Samen.WebTest.Chat.ChatMessage, msg.id, inserted_at)
+      if inserted_at, do: set_inserted_at!(Samen.Scopes.Chat.ChatMessage, msg.id, inserted_at)
       msg
     end)
   end
@@ -264,7 +264,7 @@ defmodule Samen.WebTest.Seeds do
 
   @doc "Set the org's ChatDisclosureSetting (§5 state 3). `expose` toggles tenant-wide consent."
   def seed_disclosure_setting(org_id, expose) do
-    Samen.WebTest.Chat.ChatDisclosureSetting
+    Samen.Scopes.Chat.ChatDisclosureSetting
     |> Ash.Changeset.for_create(
       :create,
       %{org_id: org_id, expose_identity_to_support: expose},
@@ -286,7 +286,7 @@ defmodule Samen.WebTest.Seeds do
       )
 
     company =
-      Samen.WebTest.Crm.Company
+      Samen.Scopes.Crm.Company
       |> Ash.Changeset.for_create(
         :create,
         # No `custom` map — a Tier-1 custom field would need a tnt_field registration; the
@@ -297,7 +297,7 @@ defmodule Samen.WebTest.Seeds do
       |> Ash.create!()
 
     person =
-      Samen.WebTest.Crm.Person
+      Samen.Scopes.Crm.Person
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -315,7 +315,7 @@ defmodule Samen.WebTest.Seeds do
       |> Ash.create!()
 
     stage =
-      Samen.WebTest.Crm.Pipeline
+      Samen.Scopes.Crm.Pipeline
       |> Ash.Changeset.for_create(
         :create,
         %{org_id: org_id, name: "quoted", label: "Quoted", stage_order: 0, stage_type: "open"},
@@ -325,7 +325,7 @@ defmodule Samen.WebTest.Seeds do
       |> Ash.create!()
 
     opportunity =
-      Samen.WebTest.Crm.Opportunity
+      Samen.Scopes.Crm.Opportunity
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -359,7 +359,7 @@ defmodule Samen.WebTest.Seeds do
           subject_key: "crm.company", subject_id: company.id}
       ]
       |> Enum.map(fn attrs ->
-        Samen.WebTest.Work.Task
+        Samen.Scopes.Work.Task
         |> Ash.Changeset.for_create(
           :create,
           Map.merge(%{org_id: org_id, status: :completed, completed_at: DateTime.utc_now() |> DateTime.truncate(:second)}, attrs),
@@ -539,7 +539,7 @@ defmodule Samen.WebTest.Seeds do
     member = %{org_id: org_id, role: :member, plane: :tenant, kind: :tenant}
 
     campaign =
-      Samen.WebTest.Marketing.Campaign
+      Samen.Scopes.Marketing.Campaign
       |> Ash.Changeset.for_create(
         :create,
         %{org_id: org_id, name: @campaign_name, description: "Spring outreach to active subscribers"},
@@ -549,7 +549,7 @@ defmodule Samen.WebTest.Seeds do
       |> Ash.create!()
 
     template =
-      Samen.WebTest.Marketing.Template
+      Samen.Scopes.Marketing.Template
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -567,7 +567,7 @@ defmodule Samen.WebTest.Seeds do
       |> Ash.create!()
 
     segment =
-      Samen.WebTest.Marketing.Segment
+      Samen.Scopes.Marketing.Segment
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -583,7 +583,7 @@ defmodule Samen.WebTest.Seeds do
       |> Ash.create!()
 
     active_subscriber =
-      Samen.WebTest.Marketing.Subscriber
+      Samen.Scopes.Marketing.Subscriber
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -598,7 +598,7 @@ defmodule Samen.WebTest.Seeds do
       |> Ash.create!()
 
     suppressed_subscriber =
-      Samen.WebTest.Marketing.Subscriber
+      Samen.Scopes.Marketing.Subscriber
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -614,7 +614,7 @@ defmodule Samen.WebTest.Seeds do
     # The SUPPRESSION row that makes the red path provable — the suppressed subscriber must
     # never receive a send (Reads.enqueue_send refuses it).
     suppression =
-      Samen.WebTest.Marketing.Suppression
+      Samen.Scopes.Marketing.Suppression
       |> Ash.Changeset.for_create(
         :create,
         %{

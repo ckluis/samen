@@ -2,8 +2,8 @@ defmodule Samen.Gen.AppTest do
   @moduledoc """
   Unit coverage for the `mix samen.gen.app` generator engine (T6.4). Exercises the pure
   spec derivation, the fail-closed validation rules (the generator's own guardrails), and
-  the idempotent registry reservation — all WITHOUT touching the committed abbrev registry
-  or scaffolding a real app (a temp registry file + a temp target dir keep it hermetic).
+  the reservation in the app's own registry — all WITHOUT touching the framework's
+  or compiling an app (a temp target dir keeps it hermetic).
 
   The end-to-end "generated app passes its own gate" claim is covered by
   `priv/gen_app_gate_probe.exs` (the anti-tautology probe) and, in the workflow, by the
@@ -27,7 +27,9 @@ defmodule Samen.Gen.AppTest do
       key_store: opts[:key_store],
       modules: Keyword.get(opts, :modules),
       billing: Keyword.get(opts, :billing),
-      port: Keyword.get(opts, :port, 4050)
+      port: Keyword.get(opts, :port, 4050),
+      tag: opts[:tag],
+      repo: opts[:repo]
     )
   end
 
@@ -213,7 +215,7 @@ defmodule Samen.Gen.AppTest do
     test "one migration calls the framework at the version that has these tables" do
       for web? <- [true, false] do
         files = Map.new(suite_files(spec(web: web?)))
-        assert files["priv/repo/migrations/20260705120000_samen_kernel.exs"] =~ "Samen.Schema.up(__MODULE__, version: 5,"
+        assert files["priv/repo/migrations/20260705120000_samen_kernel.exs"] =~ "Samen.Schema.up(__MODULE__, version: #{Samen.Schema.latest_version()},"
       end
     end
 
@@ -322,60 +324,117 @@ defmodule Samen.Gen.AppTest do
     end
   end
 
-  describe "reserve_abbrevs!/2 (idempotent, preserves $comment)" do
+  describe "the app's own registry (ADR-062)" do
     setup do
-      dir = Path.join(System.tmp_dir!(), "samen_gen_reg_#{System.unique_integer([:positive])}")
+      dir = Path.join(System.tmp_dir!(), "samen_gen_own_#{System.unique_integer([:positive])}")
       File.mkdir_p!(dir)
-      path = Path.join(dir, "abbrev_registry.json")
+      shared = File.read!(Samen.AbbrevRegistry.shared_path())
 
-      File.write!(
-        path,
-        Jason.encode!(%{"$comment" => "PERMANENT registry.", "abbrevs" => %{"com" => "X.Y"}},
-          pretty: true
-        )
-      )
+      on_exit(fn ->
+        File.rm_rf!(dir)
+        now = File.read!(Samen.AbbrevRegistry.shared_path())
+        if now != shared, do: File.write!(Samen.AbbrevRegistry.shared_path(), shared)
+        assert now == shared
+      end)
 
-      on_exit(fn -> File.rm_rf!(dir) end)
-      {:ok, path: path}
+      {:ok, dir: dir}
     end
 
-    test "reserves every abbrev into the app HOST namespace (ADR-023), preserving the global net + comment",
-         %{path: path} do
-      :ok = Gen.reserve_abbrevs!(spec(), path)
+    test "reserve_abbrevs!/1 makes the file with the app's rows and no other, and a second run changes no byte", %{dir: dir} do
+      s = spec(target: dir)
+      path = Path.join(dir, "widgetco/priv/abbrev_registry.json")
+      assert Gen.registry_path(s) == path
 
-      decoded = path |> File.read!() |> Jason.decode!()
+      :ok = Gen.reserve_abbrevs!(s)
+      assert Samen.AbbrevRegistry.load_namespaced(path) == %{app: "widgetco", global: %{"wga" => "Widgetco.Aggregate.RecordCountBySegment", "wid" => "Widgetco.Vertical.Record"}, hosts: %{}}
 
-      assert decoded["$comment"] == "PERMANENT registry."
-      # legacy global net (cross-host) byte-untouched — the allocator writes host namespaces only.
-      assert decoded["abbrevs"]["com"] == "X.Y"
-      refute Map.has_key?(decoded["abbrevs"], "wid")
-      # all app abbrevs reserved to their owners inside host "widgetco".
-      host = decoded["hosts"]["widgetco"]
-      assert host["wid"] == "Widgetco.Vertical.Record"
-      assert host["wga"] == "Widgetco.Aggregate.RecordCountBySegment"
-    end
-
-    test "is idempotent: a second reservation is a no-op (no duplicates, no raise)",
-         %{path: path} do
-      :ok = Gen.reserve_abbrevs!(spec(), path)
       first = File.read!(path)
-
-      :ok = Gen.reserve_abbrevs!(spec(), path)
-      second = File.read!(path)
-
-      assert first == second
+      :ok = Gen.reserve_abbrevs!(s)
+      :ok = Gen.write_app!(s)
+      assert File.read!(path) == first
     end
 
-    test "refuses to hand a reserved abbrev to a different owner", %{path: path} do
-      # Pre-seed "wid" to a different owner, then attempt reservation for Widgetco.
-      File.write!(
-        path,
-        Jason.encode!(%{"abbrevs" => %{"wid" => "Intruder.Resource"}}, pretty: true)
-      )
+    test "an abbrev of another resource of the app is refused, and nothing is written", %{dir: dir} do
+      s = spec(target: dir)
+      :ok = Samen.Abbrev.Allocator.write_own!(Gen.registry_path(s), "widgetco", %{"wid" => "Widgetco.Other"})
+      before = File.read!(Gen.registry_path(s))
+      assert_raise ArgumentError, ~r/already (reserved|owned|registered).*Widgetco.Other/, fn -> Gen.reserve_abbrevs!(%{s | agg_abbrev: "wid"}) end
+      assert File.read!(Gen.registry_path(s)) == before
+    end
 
-      assert_raise ArgumentError, ~r/already owned by Intruder.Resource/, fn ->
-        Gen.reserve_abbrevs!(spec(), path)
+    test "a new app may take an abbrev that another app has in the shared file, never one of the framework", %{dir: dir} do
+      assert Samen.AbbrevRegistry.load(Samen.AbbrevRegistry.shared_path())["drv"] == "Driftwood.Freight.Driver"
+      s = spec(target: dir, abbrev: "drv")
+      assert Gen.validate!(s) == :ok
+      :ok = Gen.reserve_abbrevs!(s)
+      assert Samen.AbbrevRegistry.load(Gen.registry_path(s))["drv"] == "Widgetco.Vertical.Record"
+
+      assert_raise ArgumentError, ~r/Samen/, fn -> Gen.validate!(spec(target: dir, module: "Otherco", abbrev: "aud")) end
+    end
+
+    test "the command writes the file, also without a row, and the config of every shape names it", %{dir: dir} do
+      for {flags, i} <- Enum.with_index([[], ["--headless"], ["--deploy"], ["--no-reserve-abbrevs"]]) do
+        target = Path.join(dir, to_string(i))
+        File.mkdir_p!(target)
+        args = ~w(--module Widgetco --prefix wg --abbrev wid --no-compile --target #{target}) ++ flags
+        ExUnit.CaptureIO.capture_io(fn -> Mix.Tasks.Samen.Gen.App.run(args) end)
+
+        app = Path.join(target, "widgetco")
+        config = app |> Path.join("config/config.exs") |> Config.Reader.read!(env: :test)
+        assert config[:samen_core][:abbrev_registry] == Path.join(app, "priv/abbrev_registry.json"), inspect(flags)
+        rows = Samen.AbbrevRegistry.load(config[:samen_core][:abbrev_registry])
+        assert map_size(rows) == if(flags == ["--no-reserve-abbrevs"], do: 0, else: 2)
       end
+    end
+  end
+
+  describe "Samen by its git tag (ADR-062 section 5)" do
+    test "every package has the tag and its directory, and samen_core stands for the one the others name" do
+      b = Gen.bindings(spec(tag: "v1.2.3", billing: "stripe", deploy: true))
+      at = ~s(git: "https://github.com/ckluis/samen.git", tag: "v1.2.3", subdir: )
+      assert b["samen_core_dep"] == at <> ~s("samen_core", override: true)
+      assert b["samen_web_dep"] == at <> ~s("samen_web")
+      assert b["samen_adapter_dep"] == at <> ~s(")
+      assert b["payments_mix_dep"] =~ "{:samen_stripe, " <> at <> ~s("samen_stripe"},)
+      assert {b["payments_dockerfile_mix"], b["payments_dockerfile_src"]} == {"", ""}
+      assert b["samen_core_path"] == "deps/samen_core/samen_core"
+      assert Gen.bindings(spec(web: false, tag: "v1.2.3", repo: "git@example.test:mirror/samen.git"))["samen_core_dep"] =~ ~s(git: "git@example.test:mirror/samen.git", tag: "v1.2.3")
+
+      # CONTROL: without a tag the same bindings are paths
+      p = Gen.bindings(spec(target: Gen.default_target(), billing: "stripe", deploy: true))
+      assert p["samen_core_dep"] == ~s(path: "../samen_core") and p["samen_adapter_dep"] == ~s(path: "../samen_web/../)
+      assert p["payments_mix_dep"] =~ ~s({:samen_stripe, path: "../samen_web/../samen_stripe"},) and p["payments_dockerfile_src"] =~ "COPY samen_stripe"
+    end
+
+    test "only the release the generator is of can be named, and none before 0.9" do
+      assert Gen.check_tag(spec(tag: "v1.2.3"), "1.2.3") == :ok
+      assert Gen.check_tag(spec(tag: "v1.0.0-rc.1"), "1.0.0-rc.1") == :ok
+      for version <- ["0.9.0-rc.1", "0.9.0", "0.9.1"], do: assert(Gen.check_tag(spec(tag: "v" <> version), version) == :ok)
+      assert Gen.check_tag(spec(), "0.1.0") == :ok
+
+      for tag <- ["1.2.3", "v1.2.4", "main", ""] do
+        assert {:error, reason} = Gen.check_tag(spec(tag: tag), "1.2.3")
+        assert reason =~ "--tag must be v1.2.3"
+      end
+
+      for version <- ["0.1.0", "0.8.9", "0.9.0-beta.1"] do
+        assert {:error, reason} = Gen.check_tag(spec(tag: "v" <> version), version)
+        assert reason =~ "no release to depend on before v0.9.0-rc.1"
+      end
+
+      assert {:error, reason} = Gen.check_tag(spec(repo: "https://example.test/samen.git"), "1.2.3")
+      assert reason =~ "pass both"
+      for repo <- [~s(x", path: "y), "a b", "-upload"], do: assert({:error, "--repo is the address" <> _} = Gen.check_tag(spec(tag: "v1.2.3", repo: repo), "1.2.3"))
+    end
+
+    test "the command asks it before it writes" do
+      dir = Path.join(System.tmp_dir!(), "samen_gen_tag_#{System.unique_integer([:positive])}")
+      File.mkdir_p!(dir)
+      on_exit(fn -> File.rm_rf!(dir) end)
+      args = ~w(--module Widgetco --prefix wg --abbrev wid --no-compile --target #{dir})
+      assert_raise ArgumentError, ~r/--tag/, fn -> Mix.Tasks.Samen.Gen.App.run(args ++ ["--tag", "v0.0.1"]) end
+      assert_raise ArgumentError, ~r/--repo/, fn -> Mix.Tasks.Samen.Gen.App.run(args ++ ["--repo", "https://example.test/samen.git"]) end
+      assert File.ls!(dir) == []
     end
   end
 
@@ -404,7 +463,7 @@ defmodule Samen.Gen.AppTest do
         assert out =~ "MIX_ENV=test bash ci.sh"
         assert out =~ "widgetco CI gate: ALL PASSED"
         assert out =~ "docs/guides/gate-failures.md"
-        assert out =~ "mix samen.abbrev.reserve --host widgetco"
+        assert out =~ "mix samen.abbrev.reserve --abbrev <abc>"
         assert out =~ "NEVER add or edit rows"
         assert out =~ "schema.dict.json"
         assert out =~ "## Upgrading samen"
@@ -578,10 +637,11 @@ defmodule Samen.Gen.AppTest do
       router = Gen.render(router_t, b)
 
       # The default mount set: the home page, the record screen, notifications and the
-      # operator plane (+ the session write), via Samen.Web.Router macros. The Billing suite, in which an
-      # organisation bills its own customers, is not in it (`--modules billing`).
+      # operator plane (+ the session write), via Samen.Web.Router macros, and the pages of the Billing suite, in which an
+      # organisation bills its own customers (switched off in the config).
       assert router =~ "import Samen.Web.Router"
-      refute router =~ "samen_module_routes("
+      assert [_, _] = String.split(router, "samen_module_routes(")
+      assert router =~ "samen_module_routes(:billing, Samen.Scopes.Billing,"
       assert router =~ "samen_notifications_routes(:notifications, Samen.Scopes.Primitives,"
       assert router =~ "samen_operator_routes(Samen.Scopes.Identity,"
       assert router =~ "samen_session_routes(namespace: Samen.Scopes.Identity, repo: Widgetco.Repo, labels: @current_org_labels)"
@@ -853,6 +913,7 @@ defmodule Samen.Gen.AppTest do
       ci = rendered_api_files()["ci.sh"]
       assert ci =~ "\nmix samen.verify.tool_actor_identity\n"
       assert ci =~ "\nmix samen.verify.tool_surface\n"
+      assert ci =~ "\nmix samen.verify.suite_gates\n"
     end
 
     test "the KeyAuthPlug resolves keys off the framework's Identity, fail closed" do
@@ -1299,7 +1360,7 @@ defmodule Samen.Gen.AppTest do
       assert s.modules == []
 
       b = Gen.bindings(s)
-      assert b["module_mounts"] == ""
+      assert [_before, _after] = String.split(b["module_mounts"], "samen_module_routes(")
       assert b["menu_nav_items"] == ""
       assert b["menu_route"] == ""
 
@@ -1309,7 +1370,8 @@ defmodule Samen.Gen.AppTest do
       # ADR-044 §9.2 (T82 fix round, WS-J J1/J5): the fleet reporting-side
       # routes are now the tail of this scope's ≈0-LOC leverage list — mounted
       # unconditionally (zero config), regardless of --modules.
-      assert router =~ "\n    samen_fleet_routes(otp_app: :widgetco)\n  end\n"
+      assert router =~ "\n    samen_fleet_routes(otp_app: :widgetco)\n\n"
+      assert router =~ "labels: @current_org_labels)\n  end\n"
       refute router =~ "HomeLive"
       refute router =~ "samen_files_routes"
       refute router =~ "--modules"
@@ -1351,10 +1413,14 @@ defmodule Samen.Gen.AppTest do
       assert router =~ ~s{get("/", PageController, :index)}
     end
 
-    test "the Billing suite is mounted by --modules billing only, and the kit's own navigation lists it, not the menu's" do
+    test "a new app has the pages of the Billing suite once and starts with the suite off; --modules billing starts with it on" do
       suite = "samen_module_routes(:billing, Samen.Scopes.Billing, repo: Widgetco.Repo, labels: @current_org_labels)"
-      refute rendered_router(spec(modules: "files")) =~ suite
-      assert rendered_router(spec(modules: "billing")) =~ suite
+
+      for {modules, off} <- [{nil, "[:billing]"}, {"files", "[:billing]"}, {"billing", "[]"}, {"files,billing", "[]"}] do
+        s = spec(modules: modules)
+        assert [_before, _after] = String.split(rendered_router(s), suite)
+        assert rendered(s)["config/config.exs"] =~ "\nconfig :samen_core, Samen.Suites, off: #{off}\n"
+      end
 
       assert Gen.bindings(spec(modules: "billing"))["menu_route"] == ""
       refute Gen.bindings(spec(modules: "billing,files"))["menu_nav_items"] =~ "illing"
@@ -1489,7 +1555,8 @@ defmodule Samen.Gen.AppTest do
     end
 
     test "RED: compile_and_dump! stops at an undescribed table or field and writes no baseline" do
-      target = Path.join(System.tmp_dir!(), "gen_app_own_#{System.unique_integer([:positive])}")
+      target = Path.join(System.tmp_dir!(), "gen_app_own_#{System.os_time()}_#{System.unique_integer([:positive])}")
+      on_exit(fn -> File.rm_rf!(target) end)
       s = Gen.build_spec(module: "Widgetco", prefix: "wg", abbrev: "wid", target: target, web: true, api: true)
       {:ok, log} = Agent.start_link(fn -> [] end)
 

@@ -31,8 +31,8 @@ defmodule Samen.Web.MarketingSessionRoundtripTest do
   # (via `to_session/1`) carrying the `crm_namespace` label — the key whose atomization 500'd.
   defp marketing_session do
     mount =
-      Mount.new(:marketing, Samen.WebTest.Marketing, Samen.WebTest.Repo,
-        labels: %{crm_namespace: Samen.WebTest.Crm}
+      Mount.new(:marketing, Samen.Scopes.Marketing, Samen.WebTest.Repo,
+        labels: %{crm_namespace: Samen.Scopes.Crm}
       )
 
     %{"samen_mount" => Mount.to_session(mount)}
@@ -51,7 +51,7 @@ defmodule Samen.Web.MarketingSessionRoundtripTest do
              Samen.Web.Marketing.CampaignsLive.mount(%{"org" => org_id}, session, %Phoenix.LiveView.Socket{})
 
     # The mount deserialized the label key WITHOUT raising, and the CRM namespace survived.
-    assert socket.assigns.samen_mount.labels[:crm_namespace] == Samen.WebTest.Crm
+    assert socket.assigns.samen_mount.labels[:crm_namespace] == Samen.Scopes.Crm
     assert socket.assigns.org_id == org_id
   end
 
@@ -63,7 +63,7 @@ defmodule Samen.Web.MarketingSessionRoundtripTest do
     assert {:ok, socket} =
              Samen.Web.Marketing.SegmentsLive.mount(%{"org" => org_id}, session, %Phoenix.LiveView.Socket{})
 
-    assert socket.assigns.samen_mount.labels[:crm_namespace] == Samen.WebTest.Crm
+    assert socket.assigns.samen_mount.labels[:crm_namespace] == Samen.Scopes.Crm
   end
 
   test "LeadsLive.mount/3 also round-trips (the lens that used to be the only atom minter)", %{
@@ -74,7 +74,7 @@ defmodule Samen.Web.MarketingSessionRoundtripTest do
     assert {:ok, socket} =
              Samen.Web.Marketing.LeadsLive.mount(%{"org" => org_id}, session, %Phoenix.LiveView.Socket{})
 
-    assert socket.assigns.samen_mount.labels[:crm_namespace] == Samen.WebTest.Crm
+    assert socket.assigns.samen_mount.labels[:crm_namespace] == Samen.Scopes.Crm
   end
 
   # ==========================================================================

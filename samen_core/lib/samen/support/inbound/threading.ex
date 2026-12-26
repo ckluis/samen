@@ -1,39 +1,38 @@
 defmodule Samen.Support.Inbound.Threading do
-  @moduledoc """
-  Resolve an inbound email onto an EXISTING ticket, or signal a NEW one (T59) — the
-  crux security property is that threading is **strictly org-scoped**.
-
-  ## Why self-encoded tokens (no new Message-ID column)
-
-  The shipped Support `Message` resource carries no RFC `Message-ID` storage, and T59
-  is `HANDS-OFF` on the abbrev registry (no new columns/resources). So threading keys
-  on ticket ids that OUR OWN outbound already encodes into headers/addresses it
-  controls — no new persistence:
-
-    * **plus-address token** — outbound `Reply-To: support+ticket-<uuid>@host`; a reply
-      lands on `To: support+ticket-<uuid>@host`.
-    * **subject token** — `[ticket-<uuid>]` / `[#<uuid>]` appended to the outbound subject.
-    * **In-Reply-To / References** — our outbound `Message-ID: <ticket-<uuid>.<nonce>@host>`;
-      the client quotes it back in `In-Reply-To`/`References`.
-
-  `candidate_ticket_ids/2` extracts every ticket-id candidate from these
-  attacker-quotable fields. **The candidates are UNTRUSTED** — a hostile sender can
-  forge any In-Reply-To / subject token / plus-address. That is exactly why the second
-  step matters:
-
-  ## The cross-org refusal (`resolve/2`)
-
-  Each candidate is resolved by reading the host `Ticket` resource filtered by
-  `id == candidate AND org_id == config.org_id` — where `config.org_id` comes from the
-  TRUSTED routing layer (which mailbox received the mail), NEVER from the email. A
-  forged reference pointing at ANOTHER org's ticket simply does not match the
-  `org_id` filter → no existing ticket → a NEW ticket is opened in the CORRECT org.
-  There is no path by which a crafted header attaches an inbound message to a ticket in
-  a different org (the ADR-defined `Samen.Policy.OrgScope` read policy is the
-  defense-in-depth second layer behind the explicit filter). This is proven refutable
-  by the 2-org test: a SAME-org reference DOES thread (positive control), a forged
-  cross-org one does NOT.
-  """
+  @moduledoc false
+  # Resolve an inbound email onto an EXISTING ticket, or signal a NEW one (T59) — the
+  # crux security property is that threading is **strictly org-scoped**.
+  #
+  # ## Why self-encoded tokens (no new Message-ID column)
+  #
+  # The shipped Support `Message` resource carries no RFC `Message-ID` storage, and T59
+  # is `HANDS-OFF` on the abbrev registry (no new columns/resources). So threading keys
+  # on ticket ids that OUR OWN outbound already encodes into headers/addresses it
+  # controls — no new persistence:
+  #
+  #   * **plus-address token** — outbound `Reply-To: support+ticket-<uuid>@host`; a reply
+  #     lands on `To: support+ticket-<uuid>@host`.
+  #   * **subject token** — `[ticket-<uuid>]` / `[#<uuid>]` appended to the outbound subject.
+  #   * **In-Reply-To / References** — our outbound `Message-ID: <ticket-<uuid>.<nonce>@host>`;
+  #     the client quotes it back in `In-Reply-To`/`References`.
+  #
+  # `candidate_ticket_ids/2` extracts every ticket-id candidate from these
+  # attacker-quotable fields. **The candidates are UNTRUSTED** — a hostile sender can
+  # forge any In-Reply-To / subject token / plus-address. That is exactly why the second
+  # step matters:
+  #
+  # ## The cross-org refusal (`resolve/2`)
+  #
+  # Each candidate is resolved by reading the host `Ticket` resource filtered by
+  # `id == candidate AND org_id == config.org_id` — where `config.org_id` comes from the
+  # TRUSTED routing layer (which mailbox received the mail), NEVER from the email. A
+  # forged reference pointing at ANOTHER org's ticket simply does not match the
+  # `org_id` filter → no existing ticket → a NEW ticket is opened in the CORRECT org.
+  # There is no path by which a crafted header attaches an inbound message to a ticket in
+  # a different org (the ADR-defined `Samen.Policy.OrgScope` read policy is the
+  # defense-in-depth second layer behind the explicit filter). This is proven refutable
+  # by the 2-org test: a SAME-org reference DOES thread (positive control), a forged
+  # cross-org one does NOT.
 
   require Ash.Query
 

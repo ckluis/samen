@@ -17,7 +17,7 @@ defmodule Samen.Web.TaskTreeTest do
   defp seed_task(org_id, title, opts \\ []) do
     attrs = Map.merge(%{org_id: org_id, title: title, status: :pending}, Map.new(opts))
 
-    Samen.WebTest.Work.Task
+    Samen.Scopes.Work.Task
     |> Ash.Changeset.for_create(:create, attrs, actor: %{org_id: org_id, role: :member}, authorize?: false)
     |> Ash.create!()
   end

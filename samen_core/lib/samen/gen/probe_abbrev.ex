@@ -4,30 +4,19 @@ defmodule Samen.Gen.ProbeAbbrev do
   (`priv/gen_post_probe.exs`, `priv/gen_app_flagship_probe.exs`,
   `priv/gen_app_deploy_probe.exs`).
 
-  ## Why this exists (the determinism carry)
+  ## Why this exists
 
-  Each probe generates a throwaway scratch app whose abbrevs are written into (and then
-  restored from) the committed `priv/abbrev_registry.json`. The abbrevs used to be derived
-  from `System.unique_integer/1` mapped onto the fixed `j*` prefix family, with a couple of
-  **hand-remapped** known collisions (`jwh` vs the primitives Webhook abbrev, `jfl`/`jfk`
-  vs billing). That is fragile *by construction*: the `j*` families
-  (`primitives` → `jnt/jnp/jfl/jsh/jwh/jff`, `operator` → `jo*/jp*/jq*`) depend only on the
-  first prefix letter, so the moment the committed registry grows a `j*`/`*wh`/`*z` abbrev,
-  NO choice of the derived letters can avoid it and `Gen.reserve_abbrevs!/1` fails the probe
-  — a non-deterministic `ci.sh` flake. It was hand-de-flaked twice; this module encodes the
-  de-flake as infra.
+  Each probe generates a throwaway scratch app with permanent-looking names. A fixed letter family (the `j*` prefixes of the
+  first version, with hand-remapped collisions) broke whenever the framework grew a name in it. This module searches instead.
 
   ## The guarantee
 
   `app_identity/4` derives a `{module, prefix, abbrev}` (plus an optional second
   `resource_abbrev`) whose **entire** derived reserved set — aggregate + the
-  authored resource — is checked against the
-  loaded registry (`Samen.AbbrevRegistry.load/0`, the flattened global collision oracle)
+  authored resource — is clear of the framework's names (`Samen.Abbrev.Framework.closed/0`) and of the `registry` it is given,
   **and** is internally distinct, and it advances deterministically to the next candidate on
-  any collision. Because the whole family (both prefix letters included) is searched — not a
-  fixed `j*` space — it can NEVER collide with the committed registry regardless of how the
-  registry grows. The search STARTS from a `seed`-derived candidate and advances in a fixed order, so it is
-  collision-proof against the REGISTRY by construction, not by the "`j*` is unowned" assumption.
+  any collision. A new app has a registry of its own (ADR-062), so the probes give an empty map. The whole
+  space is searched, both prefix letters included, from a `seed`-derived candidate in a fixed order.
 
   ## The seed is NOT fresh per run (and why `probe_base/2` exists)
 
@@ -159,7 +148,7 @@ defmodule Samen.Gen.ProbeAbbrev do
       SHAPE (`:web`, `:api`, `:modules`, `:deploy`, `:port`, `:target`) — everything EXCEPT
       `:module`/`:prefix`/`:abbrev`, which this function supplies.
     * `registry` — the collision oracle, a `%{abbrev => owner}` map
-      (`Samen.AbbrevRegistry.load/0`).
+      (empty for an app that is new).
     * `seed` — an integer (a `System.unique_integer([:positive])`) that seeds the search
       START; the search then advances deterministically. It is NOT fresh per run (see the
       moduledoc): per-checkout distinctness comes from `probe_base/2` on `base`.

@@ -4,10 +4,10 @@
 # APP: samen_web
 # TEST_FILES: test/samen/web/tenant_role_chat_test.exs
 # MUST_FAIL: a member, an admin and an owner close a conversation after a confirm and reopen it, and each is in the audit chain with the person
-diff --git a/samen_web/lib/samen/scopes/chat/blueprint.ex b/samen_web/lib/samen/scopes/chat/blueprint.ex
+diff --git a/samen_core/lib/samen/scopes/chat/blueprint.ex b/samen_core/lib/samen/scopes/chat/blueprint.ex
 index 2a3c37ef..3366928f 100644
---- a/samen_web/lib/samen/scopes/chat/blueprint.ex
-+++ b/samen_web/lib/samen/scopes/chat/blueprint.ex
+--- a/samen_core/lib/samen/scopes/chat/blueprint.ex
++++ b/samen_core/lib/samen/scopes/chat/blueprint.ex
 @@ -197,7 +197,6 @@ defmodule Samen.Scopes.Chat.Blueprint do
          end
  

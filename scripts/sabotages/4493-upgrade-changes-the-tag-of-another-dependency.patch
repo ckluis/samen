@@ -1,0 +1,19 @@
+# SABOTAGE: The tag of a dependency that is not Samen changes too
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_test.exs
+# MUST_FAIL: with --apply the tag of every package of Samen changes, and nothing else
+diff --git a/samen_core/lib/samen/upgrade.ex b/samen_core/lib/samen/upgrade.ex
+index 980c16ee0..7bce25af0 100644
+--- a/samen_core/lib/samen/upgrade.ex
++++ b/samen_core/lib/samen/upgrade.ex
+@@ -83,7 +83,7 @@ defmodule Samen.Upgrade do
+ 
+   defp retag(text, tag) do
+     # a line that is a comment stays
+-    ~r/^[ \t]*#[^\n]*|\{:samen_\w+,.*?\}/ms
++    ~r/^[ \t]*#[^\n]*|\{:\w+,.*?\}/ms
+     |> Regex.replace(text, fn found -> if found =~ ~r/\A\s*#/, do: found, else: Regex.replace(~r/(\btag:\s*)"[^"]+"/, found, ~s(\\1"#{tag}")) end)
+   end
+ 

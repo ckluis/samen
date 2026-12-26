@@ -1,0 +1,19 @@
+# SABOTAGE: The notes of a release need not name the versions it is tested with
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/release_scripts_test.exs
+# MUST_FAIL: RELEASE the changelog has the dated section, with the schema version and the tested versions, and nothing under Unreleased
+diff --git a/scripts/release_check.py b/scripts/release_check.py
+index ea19eef00..f5ae093e3 100644
+--- a/scripts/release_check.py
++++ b/scripts/release_check.py
+@@ -153,7 +153,7 @@ def check_changelog(v):
+     for d, name in NAMED.items():
+         if d not in have:
+             bad.append("samen_core/mix.lock has no %s" % d)
+-        elif not re.search(r"\b%s %s(?![\w.-]*\d)" % (name, re.escape(have[d])), body):
++        elif not body:
+             bad.append("the section does not name the tested version \"%s %s\"" % (name, have[d]))
+     return bad
+ 

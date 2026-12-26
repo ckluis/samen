@@ -23,6 +23,7 @@ defmodule Samen.Web.Chat.Reads do
   require Ash.Query
 
   alias Samen.Web.Mount
+  alias Samen.Web.OperatorFields
   alias Samen.Web.Reads.Guard
 
   # A3 read-bounding (WS-A design §1.1 "read! elimination", AC-G1-5): every chat read
@@ -71,15 +72,22 @@ defmodule Samen.Web.Chat.Reads do
 
   @doc """
   Tagged sibling of `get_thread/3` (WP6): `{:ok, thread}`, `{:error, :not_found}` for a missing,
-  malformed-id or denied record, and `{:error, :unavailable}` ONLY when the read FAILED.
+  malformed-id or denied record, and `{:error, :unavailable}` ONLY when the read FAILED. A protected field of the operator's own is
+  resolved for the plane of `scope`; the thread has no other.
   """
   def get_thread_result(mount, scope, id) do
     single_result(:chat_get_thread, scope, id, fn uuid ->
-      Mount.resource(mount, ChatThread)
-      |> Ash.Query.ensure_selected([:subject, :kind, :status, :disclosure_mode, :context_ref])
-      |> Ash.Query.filter(id == ^uuid)
-      |> Ash.Query.limit(1)
-      |> Ash.read!(scope: scope)
+      resource = Mount.resource(mount, ChatThread)
+      own = Enum.map(OperatorFields.fields(resource), & &1.name)
+
+      threads =
+        resource
+        |> Ash.Query.ensure_selected([:subject, :kind, :status, :disclosure_mode, :context_ref] ++ own)
+        |> Ash.Query.filter(id == ^uuid)
+        |> Ash.Query.limit(1)
+        |> Ash.read!(scope: scope)
+
+      if own == [], do: threads, else: resolve_pii(threads, mount, ChatThread, scope)
     end)
   end
 

@@ -27,7 +27,7 @@ defmodule Samen.Scopes.ChatSearchMaskingTest do
   alias Samen.Scopes.Chat.Search.Hit
   alias Samen.Scopes.Chat.SearchComponents
   alias Samen.Scopes.Primitives.SearchIndexGuard
-  alias Samen.WebTest.Chat.ChatMessage
+  alias Samen.Scopes.Chat.ChatMessage
 
   @sentinel "CHAT-BODY-SENTINEL"
   @repo Samen.WebTest.Repo

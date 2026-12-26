@@ -1,15 +1,14 @@
 defmodule Samen.Schema.V05 do
-  @moduledoc """
-  Step 5 of the `samen` schema (ADR-058), for an app that lists the suite Support (`Samen.Scopes.Support`): service levels, tickets,
-  conversations, agents, messages, macros, survey answers, and the links of the surveys.
-
-  `Samen.Schema.SuiteMove` takes over the tables or makes them. An app that had them twice, for its organisations and for its operator,
-  gets one set: the operator's rows move into the organisations' tables (`Samen.Schema.SuiteMerge`).
-
-  An app that does not list Support does not need this step, and nothing asks it for a migration.
-
-  Every name is written by role (`{ticket}_status`): the app's abbrevs come from its map. The step is frozen once it is released.
-  """
+  @moduledoc false
+  # Step 5 of the `samen` schema (ADR-058), for an app that lists the suite Support (`Samen.Scopes.Support`): service levels, tickets,
+  # conversations, agents, messages, macros, survey answers, and the links of the surveys.
+  #
+  # `Samen.Schema.SuiteMove` takes over the tables or makes them. An app that had them twice, for its organisations and for its operator,
+  # gets one set: the operator's rows move into the organisations' tables (`Samen.Schema.SuiteMerge`).
+  #
+  # An app that does not list Support does not need this step, and nothing asks it for a migration.
+  #
+  # Every name is written by role (`{ticket}_status`): the app's abbrevs come from its map. The step is frozen once it is released.
   @behaviour Samen.Schema.Step
 
   alias Samen.Schema.{Ctx, SuiteMove}

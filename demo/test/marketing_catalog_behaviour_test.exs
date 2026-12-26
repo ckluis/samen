@@ -10,9 +10,9 @@ defmodule Demo.MarketingCatalogBehaviourTest do
 
   require Ash.Query
 
-  alias Demo.MarketingScope.{Campaign, ConsentEvent, EmailEvent, Segment, Send, Subscriber, Suppression, Template}
+  alias Samen.Scopes.Marketing.{Campaign, ConsentEvent, EmailEvent, Segment, Send, Subscriber, Suppression, Template}
   alias Samen.Scopes.Marketing.Sends
-  alias Demo.SalesOps.{Lead, Vendor}
+  alias Samen.Scopes.SalesOps.{Lead, Vendor}
   alias Samen.AI.Catalog
 
   defp table(resource) do

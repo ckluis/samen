@@ -48,10 +48,13 @@ config :samen_web, :catalog_parity_allow_list, [
   {"swp_person", "swp_engagement_note"}
 ]
 
-# ADR-058 §6: fields of the operator's own, on the company of the CRM, on the organisation itself and on the record screen's two
-# fixtures. Their columns are in priv/repo/migrations/20261223120000_operator_fields.exs.
+# The framework lists the column of the app's own and leaves it alone.
+config :samen_core, :schema_extras, %{"swp_person" => ["swp_engagement_note"]}
+
+# ADR-058 §6: fields of the operator's own, on a company and a contact of the CRM, on a campaign and a segment, on a workflow and a run, on an article, on a conversation, on the organisation itself, on a task and a project of Work, and on the record screen's two
+# fixtures. Their columns are in priv/repo/migrations/20261223120000_operator_fields.exs, 20261231110000_operator_fields_2.exs, 20261231130000_operator_fields_3.exs and 20261231150000_operator_fields_4.exs.
 config :samen_core, :operator_fields, %{
-  "Samen.WebTest.Crm.Company" => [
+  "Samen.Scopes.Crm.Company" => [
     credit_limit: [type: :money, label: "Credit limit", not_personal: "a commercial term"],
     tax_id: [type: :text, label: "Tax number", vault: :pii_tax_id, written_by: :tenant],
     segment: [type: :choice, values: [:key_account, :small], not_personal: "how the company is ranked", written_by: :tenant],
@@ -62,6 +65,46 @@ config :samen_core, :operator_fields, %{
   "Samen.Scopes.Identity.Org" => [
     credit_limit: [type: :money, label: "Credit limit", not_personal: "a commercial term"],
     invoice_day: [type: :number, label: "Invoice day", not_personal: "a day of the month", written_by: :tenant]
+  ],
+  "Samen.Scopes.Work.Task" => [
+    budget: [type: :money, label: "Budget", not_personal: "a commercial term"],
+    contact: [type: :text, label: "Whom to call", vault: :pii_contact, written_by: :tenant],
+    stage: [type: :choice, values: [:first_visit, :follow_up], not_personal: "a step of the work", written_by: :tenant]
+  ],
+  "Samen.Scopes.Work.Project" => [
+    client_code: [type: :text, label: "Client code", not_personal: "a code of the administration", written_by: :tenant]
+  ],
+  "Samen.Scopes.Crm.Person" => [
+    call_name: [type: :text, label: "Call name", vault: :pii_call_name, written_by: :tenant],
+    channel: [type: :choice, values: [:by_phone, :by_mail], label: "Best reached", not_personal: "a way to reach the person", written_by: :tenant],
+    allowance: [type: :money, label: "Allowance", not_personal: "a commercial term"]
+  ],
+  "Samen.Scopes.Marketing.Campaign" => [
+    budget: [type: :money, label: "Budget", not_personal: "a commercial term"],
+    cost_center: [type: :text, label: "Cost center", not_personal: "a code of the administration", written_by: :tenant],
+    author: [type: :text, label: "Author", vault: :pii_author, written_by: :tenant]
+  ],
+  "Samen.Scopes.Marketing.Segment" => [
+    team: [type: :text, label: "Team", not_personal: "a name of a department", written_by: :tenant],
+    ceiling: [type: :money, label: "Ceiling", not_personal: "a commercial term"]
+  ],
+  "Samen.WebTest.Automation.Workflow" => [
+    department: [type: :text, label: "Department", not_personal: "a name of a department", written_by: :tenant],
+    asked_by: [type: :text, label: "Asked for by", vault: :pii_asked_by, written_by: :tenant],
+    rate: [type: :money, label: "Rate", not_personal: "a commercial term"]
+  ],
+  "Samen.WebTest.Automation.Run" => [
+    billed: [type: :boolean, label: "Billed", not_personal: "a yes or no"]
+  ],
+  "Samen.Scopes.Cms.Post" => [
+    review_on: [type: :date, label: "Look again on", not_personal: "a day in the work of the editors", written_by: :tenant],
+    reviewer: [type: :text, label: "Reviewer", vault: :pii_reviewer, written_by: :tenant],
+    fee: [type: :money, label: "Fee", not_personal: "a commercial term"]
+  ],
+  "Samen.Scopes.Chat.ChatThread" => [
+    order_number: [type: :number, label: "Order number", not_personal: "a number of the administration", written_by: :tenant],
+    call_back: [type: :text, label: "Call back", vault: :pii_call_back, written_by: :tenant],
+    credit: [type: :money, label: "Credit", not_personal: "a commercial term"]
   ],
   "Samen.WebTest.Records.Item" => [
     limit: [type: :money, label: "Credit limit", not_personal: "a commercial term"],

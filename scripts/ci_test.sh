@@ -1477,6 +1477,8 @@ STUB
   cat > "$G" <<'GUIDE'
 # Upgrading from v1
 
+<!-- upgrade: 1.0.0 to 2.0.0 -->
+
 ## Steps a person does on the running deployment
 
 - **A2** Copy the keys — Copy the key directory before you start the new release.
@@ -1486,11 +1488,15 @@ STUB
 
 ### A1. Plain step
 
+<!-- applies: every -->
+
 Change the code.
 
 ### A2. Copy the keys
 
 **Operator step.** Copy the key directory before you start the new release.
+
+<!-- applies: every -->
 
 The directory holds master.key.
 
@@ -1498,11 +1504,15 @@ The directory holds master.key.
 
 **Operator part.** The person sets the secret on the deployment.
 
+<!-- applies: `SECRET_KEY_BASE` in config -->
+
 The app reads SECRET_KEY_BASE.
 
 ### A4. A step that names a term and is not an operator step
 
 **Not an operator step.** The production value is set in A3.
+
+<!-- applies: every -->
 
 The setting SAMEN_KMS_KEY_DIR is read in A2.
 GUIDE
@@ -1544,8 +1554,12 @@ open(sys.argv[4], "w").write(s.replace(sys.argv[2], sys.argv[3]))' "$P" "$1" "$2
   gmut 'Change the code.' 'Change the code and say Before You Deploy.' u8b; eq "$?" 1 "DOCS upgrade: the term match ignores case"
   gmut '**Not an operator step.** The production value is set in A3.' '**Not an operator step.**' u9; eq "$?" 1 "DOCS upgrade: an opt-out with no reason fails"
   gmut $'**Operator part.** The person sets the secret on the deployment.\n' $'Some text first.\n\n**Operator part.** The person sets the secret on the deployment.\n' u10; eq "$?" 1 "DOCS upgrade: a marker that is not the first line under its heading fails"
+  gmut $'<!-- applies: `SECRET_KEY_BASE` in config -->\n' '' u13; eq "$?" 1 "DOCS upgrade: a step that does not say for which app it is fails"
+  has "$T/u13" 'A3 does not say once for which app it is' "DOCS upgrade: ... naming the step"
+  gmut '<!-- upgrade: 1.0.0 to 2.0.0 -->' '' u14; eq "$?" 1 "DOCS upgrade: a guide that does not say between which releases it lies fails"
+  has "$T/u14" 'does not say once between which releases it lies' "DOCS upgrade: ... saying so"
   # no marked step at all: a check that finds nothing to check cannot go red
-  printf '# Guide\n\n## Steps a person does on the running deployment\n\n## A. Start\n\n### A1. Plain\n\nChange the code.\n' > "$U/docs/upgrade/from-v1.md"; $UC > "$T/u12" 2>&1; eq "$?" 1 "DOCS upgrade: a guide with no marked step is vacuous and fails"
+  printf '# Guide\n\n<!-- upgrade: 1.0.0 to 2.0.0 -->\n\n## Steps a person does on the running deployment\n\n## A. Start\n\n### A1. Plain\n\n<!-- applies: every -->\n\nChange the code.\n' > "$U/docs/upgrade/from-v1.md"; $UC > "$T/u12" 2>&1; eq "$?" 1 "DOCS upgrade: a guide with no marked step is vacuous and fails"
   has "$T/u12" 'no step is marked as an operator step' "DOCS upgrade: ... saying why"
   cp "$G" "$U/docs/upgrade/from-v1.md"
   # the prompt
@@ -1901,28 +1915,22 @@ case_DEPAUDITFLOORS() {
   da_end
 }
 
-# GENPROBE (ADR-053 P5): the flagship/post/deploy gen probes run CONCURRENTLY. What made them serial was one shared
-# resource — the committed abbrev registry, which each probe mutated in place and restored from a snapshot (two
-# probes would restore each other's reservations away) — plus a scratch sweep that deleted every probe's working
-# dirs. run_gen_probe now hands each probe a private registry copy (SAMEN_ABBREV_REGISTRY) and sweeps only its own
-# dirs. The fixture stubs `mix`, so this runs in seconds.
+# GENPROBE: the gen probes run CONCURRENTLY. Each writes only into the app it generates, which has its own abbrev registry
+# (ADR-062), and run_gen_probe proves the framework's committed one unchanged and sweeps only the probe's own scratch dirs.
+# The fixture stubs `mix`, so this runs in seconds.
 case_GENPROBE() {
   local F="$T/gp" B="$T/gpbin"
   rm -rf "$F" "$B"; mkdir -p "$F/samen_core/priv" "$B"
   printf '{"abbrevs": {}}\n' > "$F/samen_core/priv/abbrev_registry.json"
   cat > "$B/mix" <<'STUB'
 #!/usr/bin/env bash
-# stub for `mix compile` (samen_core, before the probe) and `mix run <probe>`: reserve into the registry the probe was
-# GIVEN, then behave per GP_MODE
+# stub for `mix compile` (samen_core, before the probe) and `mix run <probe>`: behave per GP_MODE
 echo "$1 tmp ${TMPDIR:-<unset>}" >> "$GP_LOG"
 if [[ "$1" == compile ]]; then echo "compile output"; exit "${GP_COMPILE_RC:-0}"; fi
 probe="$2"
-reg="${SAMEN_ABBREV_REGISTRY:-$REPO_ROOT/samen_core/priv/abbrev_registry.json}"
-echo "reserved-by-$probe" >> "$reg"
-echo "$probe saw ${SAMEN_ABBREV_REGISTRY:-<unset>}" >> "$GP_LOG"
-echo "$probe companion ${SAMEN_ABBREV_REGISTRY_GUARD:-<unset>}" >> "$GP_LOG"
+echo "$probe ran" >> "$GP_LOG"
 case "${GP_MODE:-quick}" in
-  committed) echo oops >> "$REPO_ROOT/samen_core/priv/abbrev_registry.json" ;;   # ignores the seam
+  committed) echo oops >> "$REPO_ROOT/samen_core/priv/abbrev_registry.json"; exit "${GP_RC:-0}" ;;
   scratch)  # keep a working dir for the whole run, then report whether it is still there at the end
     d="$(mktemp -d "$REPO_ROOT/$GP_STEM.XXXXXX")"; sleep "$GP_SLEEP"
     if [[ -d "$d" ]]; then echo "$probe scratch alive" >> "$GP_LOG"; else echo "$probe scratch DELETED" >> "$GP_LOG"; fi ;;
@@ -1937,14 +1945,14 @@ STUB
     env PATH="$B:$PATH" REPO_ROOT="$F" GP_LOG="$T/gp.log" TMPDIR="$T/gp.tmp" "$@" bash -c 'source "'"$ROOT"'/scripts/gen_probe_guard.sh"; run_gen_probe "$0" "stub probe"' "$probe"
   }
   : > "$T/gp.log"
-  # the guard's snapshot/private copies go to $TMPDIR: a PRIVATE one, so the real gen probes of a concurrent `scripts/ci pr`
-  # (their copies live in the shared $TMPDIR for minutes) cannot be counted as this case's residue (Gate P6: got [3])
+  # the guard's snapshot goes to $TMPDIR: a PRIVATE one, so the real gen probes of a concurrent `scripts/ci pr`
+  # (theirs live in the shared $TMPDIR for minutes) cannot be counted as this case's residue (Gate P6: got [3])
   mkdir -p "$T/gp.tmp"
-  # 1. positive control: private mode hands the probe a registry that is NOT the committed one, and leaves the file alone
-  gp priv/gen_post_probe.exs > "$T/gp1" 2>&1; eq "$?" 0 "GENPROBE: a probe that honours the seam passes"
-  has "$T/gp.log" 'gen_post_probe.exs saw /.*samen_ci_registry_private\.' "GENPROBE: the probe was pointed at a private registry copy"
-  eq "$(shasum -a 256 "$reg" | awk '{print $1}')" "$pristine" "GENPROBE: the committed registry is byte-identical afterwards (the reservation went to the copy)"
-  eq "$(ls "$T/gp.tmp"/samen_ci_registry_private.* 2>/dev/null | wc -l | tr -d ' ')" "0" "GENPROBE: ... and the private copy is removed"
+  # 1. positive control: a probe that leaves the committed registry alone passes
+  gp priv/gen_post_probe.exs > "$T/gp1" 2>&1; eq "$?" 0 "GENPROBE: a probe that writes only its own app passes"
+  has "$T/gp.log" 'gen_post_probe.exs ran' "GENPROBE: ... and it ran"
+  eq "$(shasum -a 256 "$reg" | awk '{print $1}')" "$pristine" "GENPROBE: the committed registry is byte-identical afterwards"
+  eq "$(ls "$T/gp.tmp" | wc -l | tr -d ' ')" "0" "GENPROBE: ... and the snapshot is removed"
   # 1b. samen_core is compiled under the SHARED temporary directory (Mix's build lock lives there), then the probe gets its own
   eq "$(grep -E '^(compile|run) tmp ' "$T/gp.log" | head -1)" "compile tmp $T/gp.tmp" "GENPROBE: samen_core is compiled first, under the temporary directory all probes share"
   has "$T/gp.log" '^run tmp /.*samen_ci_probe_tmp\.' "GENPROBE: ... and the probe then runs under its own"
@@ -1957,6 +1965,8 @@ STUB
   gp priv/gen_post_probe.exs GP_MODE=committed > "$T/gp2" 2>&1; eq "$?" 2 "GENPROBE: a probe that writes the committed registry FAILS (exit 2)"
   has "$T/gp2" 'FATAL: .* left .*abbrev_registry.json changed' "GENPROBE: ... saying what it left changed"
   eq "$(shasum -a 256 "$reg" | awk '{print $1}')" "$pristine" "GENPROBE: ... and the committed registry was repaired byte-exact from the snapshot"
+  gp priv/gen_post_probe.exs GP_MODE=committed GP_RC=7 > "$T/gp2b" 2>&1; eq "$?" 2 "GENPROBE: ... also when the probe itself failed"
+  eq "$(shasum -a 256 "$reg" | awk '{print $1}')" "$pristine" "GENPROBE: ... and it was repaired then too"
   # 3. two probes at once: the fast one finishing must not sweep away the slow one's scratch dir
   : > "$T/gp.log"
   ( gp priv/gen_app_flagship_probe.exs GP_MODE=scratch GP_STEM=_gen_flagship_scratch GP_SLEEP=3 > "$T/gp3a" 2>&1; echo $? > "$T/gp3a.rc" ) &
@@ -1986,14 +1996,13 @@ STUB
   eq "$(cat "$T/gp3e.rc"),$(cat "$T/gp3f.rc")" "0,0" "GENPROBE: two concurrent halves of the key store probe both pass"
   eq "$(grep -c 'gen_app_key_store_probe.exs scratch alive' "$T/gp.log")" 2 "GENPROBE: ... and neither half's sweep deleted the other's scratch dir"
   eq "$(ls -d "$F"/_gen_* 2>/dev/null | wc -l | tr -d ' ')" "0" "GENPROBE: ... and both swept their own"
-  # 4. the legacy shared mode (the T107 interrupt harness) is the red twin: its sweep DOES delete a concurrent probe's dir
+  # 4. the red twin of the sweep: two runs of ONE probe share a stem, and the fast one's sweep does delete the slow one's dir
   : > "$T/gp.log"
-  ( gp priv/gen_app_flagship_probe.exs GEN_PROBE_SHARED_REGISTRY=1 GP_MODE=scratch GP_STEM=_gen_flagship_scratch GP_SLEEP=3 > "$T/gp4a" 2>&1 ) &
+  ( gp priv/gen_post_probe.exs GP_MODE=scratch GP_STEM=_gen_post_scratch GP_SLEEP=3 > "$T/gp4a" 2>&1 ) &
   sleep 0.5
-  ( gp priv/gen_post_probe.exs GEN_PROBE_SHARED_REGISTRY=1 GP_MODE=scratch GP_STEM=_gen_post_scratch GP_SLEEP=0.2 > "$T/gp4b" 2>&1 ) &
+  ( gp priv/gen_post_probe.exs GP_MODE=scratch GP_STEM=_gen_post_scratch GP_SLEEP=0.2 > "$T/gp4b" 2>&1 ) &
   wait
-  has "$T/gp.log" 'gen_app_flagship_probe.exs scratch DELETED' "GENPROBE: positive control — in shared mode the same pair DOES lose a working dir (why the seam exists)"
-  git -C "$F" init -q 2>/dev/null; rm -rf "$F"/_gen_* 2>/dev/null
+  has "$T/gp.log" 'gen_post_probe.exs scratch DELETED' "GENPROBE: positive control — a sweep of a running probe's stem DOES lose its working dir"
   # 5. HTTP ports: the four booting probes draw from disjoint ranges
   local pf="$ROOT/samen_core/priv" ranges
   ranges="$(grep -hE '^http_port_start = [0-9]+ \+ rem' "$pf/gen_app_flagship_probe.exs" "$pf/gen_post_probe.exs" "$pf/gen_app_deploy_probe.exs" "$pf/gen_app_key_store_probe.exs" \
@@ -2009,28 +2018,23 @@ STUB
     pb_n=$((pb_n + 1))
     awk '/ProbeAbbrev\.app_identity\(/{f=1;next} f&&NF{print;exit}' "$f" | grep -qE '^ *Samen\.Gen\.ProbeAbbrev\.probe_base\("[A-Z][a-z]+"( <> part_tag)?\),$' || pb_bare="$pb_bare $(basename "$f")"
   done
-  eq "$pb_n" 5 "GENPROBE: positive control — the five probes that derive an app identity were found"
+  eq "$pb_n" 6 "GENPROBE: positive control — the six probes that derive an app identity were found"
   eq "${pb_bare:-none}" none "GENPROBE: every gen probe builds its app base through ProbeAbbrev.probe_base (no probe skips the per-checkout name)"
   # 6. the manifest: the three concurrent ones are not serial; gen_agent (writes samen_core/lib + test) still is
   local m="$ROOT/ci/steps.conf" id
-  for id in gen_flagship_app gen_flagship_prod gen_flagship_release gen_flagship_sabotage gen_post_probe gen_deploy_probe gen_key_store_app gen_key_store_drill; do
+  for id in gen_flagship_app gen_flagship_prod gen_flagship_release gen_flagship_sabotage gen_post_probe gen_deploy_probe gen_tag_probe gen_key_store_app gen_key_store_drill; do
     eq "$(awk -v s="[step $id]" '$0==s{f=1;next} /^\[/{f=0} f && /^serial *=/' "$m")" "" "GENPROBE: $id is not serial"
   done
   eq "$(awk -v s="[step gen_agent_probe]" '$0==s{f=1;next} /^\[/{f=0} f && /^serial *= *1/' "$m")" "serial = 1" "GENPROBE: gen_agent_probe stays serial (it mutates samen_core/lib and test)"
-  # 7. (gate P5) the companion: Samen.AbbrevRegistry honours SAMEN_ABBREV_REGISTRY only next to it, and only the guard sets it
-  has "$T/gp.log" 'gen_post_probe.exs companion gen_probe_guard' "GENPROBE: the guard hands the probe the registry seam's companion"
-  # 8. (gate P5) the driver strips the probe seams from every step: an inherited GEN_PROBE_SHARED_REGISTRY=1 would run the
-  # concurrent probes in shared mode (a later-started probe restores an earlier one's reservation INTO the committed
-  # file, both PASS), an inherited SAMEN_ABBREV_REGISTRY would check every compile against another registry
+  # 7. the driver strips the probe seam from every step: inherited, it would arm the generator's dependency cache everywhere
   mkrepo gpenv
   { echo "$APPS"
-    printf '[step seams]\ncmd = echo "shared=${GEN_PROBE_SHARED_REGISTRY:-unset} reg=${SAMEN_ABBREV_REGISTRY:-unset} guard=${SAMEN_ABBREV_REGISTRY_GUARD:-unset} control=${SAMEN_GATE_P5_CONTROL:-unset}" >> "$CI_TEST_RUNS"\nmodes = pr\ninputs = core/\nest_s = 1\n'
+    printf '[step seams]\ncmd = echo "helper=${SAMEN_GEN_DEPS_CACHE_HELPER:-unset} control=${SAMEN_GATE_P5_CONTROL:-unset}" >> "$CI_TEST_RUNS"\nmodes = pr\ninputs = core/\nest_s = 1\n'
   } > "$SAMEN_CI_MANIFEST"
-  GEN_PROBE_SHARED_REGISTRY=1 SAMEN_ABBREV_REGISTRY=/stray/registry.json SAMEN_ABBREV_REGISTRY_GUARD=gen_probe_guard \
-    SAMEN_GATE_P5_CONTROL=kept drive "$T/gp8" pr --no-cache
+  SAMEN_GEN_DEPS_CACHE_HELPER=/stray/helper.py SAMEN_GATE_P5_CONTROL=kept drive "$T/gp8" pr --no-cache
   eq "$RC" 0 "GENPROBE: the seam-stripping run passes"
-  eq "$(cat "$CI_TEST_RUNS")" "shared=unset reg=unset guard=unset control=kept" \
-    "GENPROBE: no step inherits the probe seams (positive control: another SAMEN_ variable still passes through)"
+  eq "$(cat "$CI_TEST_RUNS")" "helper=unset control=kept" \
+    "GENPROBE: no step inherits the probe seam (positive control: another SAMEN_ variable still passes through)"
 }
 
 # GENHEX: `mix deps.get` in a freshly generated app (no mix.lock) makes Hex resolve against the registry and persist its
@@ -2158,7 +2162,7 @@ STUB
 # probe/guard/dialyzer script names a kernel test path; (c) the driver honours it (an excluded edit keeps the key and
 # the quick selection, an included one changes both). Anything a step actually reads stays in the key.
 case_NARROW() {
-  local steps="gen_flagship_app gen_flagship_prod gen_flagship_release gen_flagship_sabotage gen_post_probe gen_deploy_probe gen_agent_probe dialyzer_samen_core dialyzer_samen_web dialyzer_demo dialyzer_driftwood dialyzer_pawchart dialyzer_samen_stripe dialyzer_samen_postmark dialyzer_samen_ses dialyzer_samen_resend dialyzer_samen_anthropic dialyzer_samen_kms_aws"
+  local steps="gen_flagship_app gen_flagship_prod gen_flagship_release gen_flagship_sabotage gen_post_probe gen_deploy_probe gen_tag_probe gen_agent_probe dialyzer_samen_core dialyzer_samen_web dialyzer_demo dialyzer_driftwood dialyzer_pawchart dialyzer_samen_stripe dialyzer_samen_postmark dialyzer_samen_ses dialyzer_samen_resend dialyzer_samen_anthropic dialyzer_samen_kms_aws"
   # (a) against the REAL manifest and the REAL tracked files
   SAMEN_CI_TOOLCHAIN=t python3 - "$ROOT" $steps > "$T/nr1" 2>&1 <<'PY'
 import os, re, subprocess, sys
@@ -3056,7 +3060,7 @@ case_GENDEPSRACE() {
   has "$ROOT/samen_core/lib/samen/gen/app.ex" 'deps_cache!\(s, "seed"\)' "GENDEPS: the generator seeds after deps.get"
   has "$ROOT/samen_core/lib/samen/gen/app.ex" 'deps_cache!\(s, "store"\)' "GENDEPS: ... and stores only after the compile"
   local n; n="$(grep -c 'scripts/gen_deps_cache.py' "$ROOT/ci/steps.conf")"
-  eq "$n" 9 "GENDEPS: the nine probe steps (four of them parts of the flagship probe, two of the key store probe) declare the helper as an input"
+  eq "$n" 10 "GENDEPS: the ten probe steps (four of them parts of the flagship probe, two of the key store probe) declare the helper as an input"
 }
 
 # ESCAPE: the self-test can never write to the repository it is testing. Every scenario runs a COPY of the harness

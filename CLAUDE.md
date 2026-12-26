@@ -37,9 +37,9 @@ Use the driver; never hand-segment `ci.sh`, never background a run and poll it (
   new` — `git add` your fix FIRST, make ONLY the sabotage edit unstaged, then run it. `MUST_FAIL` is a literal test
   name, never interpolated. A patch that stopped applying: `scripts/sabotage reanchor <n>`; never delete it.
   Replay: `scripts/sabotage.sh` (filters) / `scripts/sabotage-lanes.sh` (N lanes). Unfiltered runs need `scripts/ci full`.
-- Counts are generated (`scripts/counts --write`, never by hand; 50 or more is rounded down, `--list` is exact): <!--count:sabotages-->3,600+<!--/count--> sabotages
-  (driver red paths `scripts/ci_test.sh` <!--count:driver_sabotages-->496–3604<!--/count-->), watch-list <!--count:watchlist_modules-->80+<!--/count-->
-  modules / <!--count:watchlist_mutants-->1,800+<!--/count--> mutants, corpus <!--count:corpus_targets-->830+<!--/count--> targets /
+- Counts are generated (`scripts/counts --write`, never by hand; 50 or more is rounded down, `--list` is exact): <!--count:sabotages-->3,700+<!--/count--> sabotages
+  (driver red paths `scripts/ci_test.sh` <!--count:driver_sabotages-->496–4499<!--/count-->), watch-list <!--count:watchlist_modules-->80+<!--/count-->
+  modules / <!--count:watchlist_mutants-->1,900+<!--/count--> mutants, corpus <!--count:corpus_targets-->850+<!--/count--> targets /
   <!--count:corpus_mutants-->15,000+<!--/count--> mutants.
 - Toolchain floor `.tool-versions` (Elixir 1.20.4 / OTP 29.1.1); the `toolchain` step fails on older — raise the pin
   when upgrading. Prerequisite: Postgres WITH `pgvector` (`brew install pgvector`; ADR-043 §7.1/M3) — else the
@@ -98,16 +98,13 @@ tests: `samen_web/test/samen/web/file_preview_masking_test.exs` (first consumer)
 ## Abbrev registry — HANDS-OFF
 NEVER add/edit rows in any `priv/abbrev_registry.json` by hand. Allocation goes through the
 sanctioned allocator only (`mix samen.abbrev.reserve`, driven by `mix samen.gen.*`; ADR-023).
-Each app names its own file (`config :samen_core, :abbrev_registry`; ADR-062); `mix samen.abbrev.extract` writes it once from the shared one.
-Any probe/script touching the registry must restore it SHA-256 byte-exact on every exit path
-— INCLUDING an OS-level interrupt (SIGINT/SIGTERM), not just normal/error returns (T107).
-Enforced by `run_gen_probe` (`scripts/gen_probe_guard.sh`) around each `samen_core/priv/gen_*_probe.exs` of the four
-`gen_*_probe` steps: the probe works on a PRIVATE copy of the registry (`SAMEN_ABBREV_REGISTRY`), so flagship/post/deploy
-run concurrently (`gen_agent_probe` stays serial) and the committed file is never written; the guard still snapshots it
-and, in a trap covering SIGINT/SIGTERM/ERR/EXIT (SIGINT is not trappable inside the BEAM at all), verifies it
-byte-identical — a difference is repaired from the snapshot and FAILS the probe. `GEN_PROBE_SHARED_REGISTRY=1` is the old
-in-place mode, used only by the T107 interrupt harness. `Samen.AbbrevRegistry` refuses `SAMEN_ABBREV_REGISTRY` unless the
-guard's companion `SAMEN_ABBREV_REGISTRY_GUARD` is set, and `scripts/ci` strips all three from every step — never export them.
+Each app has a file of its own, named by `config :samen_core, :abbrev_registry` (ADR-062); `mix samen.gen.app` makes it, and an
+app's commands write only there. No environment variable moves it. A new framework resource takes a `q??`, which the allocator proposes.
+The generator probes write only into the app they generate. `run_gen_probe` (`scripts/gen_probe_guard.sh`) wraps each
+`samen_core/priv/gen_*_probe.exs`: it proves the framework's `samen_core/priv/abbrev_registry.json` SHA-256 byte-identical on every
+exit path, INCLUDING an OS-level interrupt (SIGINT/SIGTERM; SIGINT is not trappable inside the BEAM), repairs a difference and FAILS
+the probe, and sweeps the probe's own scratch directory. So flagship/post/deploy run concurrently; `gen_agent_probe` stays serial (it
+writes a scratch scope into `samen_core/lib` + `test`). `scripts/interrupt_probe_test.sh` is the interrupt harness (T107), by hand.
 
 ## Framework-first, ≈0-LOC vertical mounts
 Features live in samen_core/samen_web; verticals adopt via one router/macro call

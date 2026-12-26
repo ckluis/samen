@@ -1,9 +1,10 @@
 defmodule Samen.Sequences.Mount do
-  @moduledoc """
-  The host's Outreach scope as a name a job or a link can carry, as `Samen.Marketing.Mount` is for Marketing: the module that says
-  `use Samen.Scopes.Outreach` gives its resources, its repo and the resource of the contacts it writes to (`contact:`, `nil` when the host
-  has not named one). A name that is no such domain is an error, so an argument never makes a job read through another module.
-  """
+  @moduledoc false
+  # The host's Outreach scope as a name a job or a link can carry, as `Samen.Marketing.Mount` is for Marketing: the module that says
+  # `use Samen.Scopes.Outreach` gives its resources, its repo and the resource of the contacts it writes to (`contact:`, `nil` when the host
+  # has not named one). A name that is no such domain is an error, so an argument never makes a job read through another module.
+
+  alias Samen.Suite.Names
 
   @type t :: %{
           domain: module(),
@@ -16,19 +17,12 @@ defmodule Samen.Sequences.Mount do
 
   @doc "The mount of `domain`, a module or the name `name/1` made of it."
   @spec fetch(module() | String.t() | nil) :: {:ok, t()} | {:error, :unknown_mount}
-  def fetch(name) when is_binary(name) do
-    fetch(String.to_existing_atom(name))
-  rescue
-    ArgumentError -> {:error, :unknown_mount}
+  def fetch(name) do
+    case Names.mounted(name, :__outreach__) do
+      {:ok, domain} -> {:ok, domain.__outreach__() |> Map.put(:domain, domain) |> Map.update!(:contact, &(&1 && Names.current(&1)))}
+      :error -> {:error, :unknown_mount}
+    end
   end
-
-  def fetch(domain) when is_atom(domain) do
-    if Code.ensure_loaded?(domain) and function_exported?(domain, :__outreach__, 0),
-      do: {:ok, Map.put(domain.__outreach__(), :domain, domain)},
-      else: {:error, :unknown_mount}
-  end
-
-  def fetch(_other), do: {:error, :unknown_mount}
 
   @doc "The mount an Outreach resource belongs to."
   @spec of(module()) :: t()
@@ -37,7 +31,7 @@ defmodule Samen.Sequences.Mount do
     mount
   end
 
-  @doc "The name of a mount in a job's arguments."
+  @doc "The name of a mount in a job's arguments. A scope that moved into a suite keeps its former name there (`Samen.Suite.Names.stored/1`)."
   @spec name(t()) :: String.t()
-  def name(%{domain: domain}), do: Atom.to_string(domain)
+  def name(%{domain: domain}), do: domain |> Names.stored() |> Atom.to_string()
 end

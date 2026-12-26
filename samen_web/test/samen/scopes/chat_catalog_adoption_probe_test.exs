@@ -5,23 +5,23 @@ defmodule Samen.Scopes.ChatCatalogAdoptionProbeTest do
   scans demo's eight §5.9-classified domains but does NOT mount Chat (`samen_web`'s
   T37e rider — ADR-040 §5.9's "primitives+chat" row).
 
-  Same three guarantees, scoped to `Samen.WebTest.Chat`:
+  Same three guarantees, scoped to `Samen.Scopes.Chat`:
 
     1. Every roster-archivable Chat resource (`ChatThread` cascade parent,
        `ChatParticipant`/`ChatMessage` cascade children) IS `archivable?/1 == true`.
     2. The roster's one named Chat exclusion (`ChatDisclosureSetting` — a live per-org
        config row, "delete is delete") is NOT archivable.
-    3. Nothing falls through: the LIVE catalog walk of `Samen.WebTest.Chat` is set-
+    3. Nothing falls through: the LIVE catalog walk of `Samen.Scopes.Chat` is set-
        equal to `archivable ∪ excluded` — a Chat resource added tomorrow with neither
        flag nor an exclusion entry here fails immediately.
   """
-  use Samen.WebTest.DataCase, async: true
+  use Samen.WebTest.DataCase, async: false
 
   @roster [
-    {Samen.WebTest.Chat.ChatThread, :archivable},
-    {Samen.WebTest.Chat.ChatParticipant, :archivable},
-    {Samen.WebTest.Chat.ChatMessage, :archivable},
-    {Samen.WebTest.Chat.ChatDisclosureSetting, {:excluded, :settings}}
+    {Samen.Scopes.Chat.ChatThread, :archivable},
+    {Samen.Scopes.Chat.ChatParticipant, :archivable},
+    {Samen.Scopes.Chat.ChatMessage, :archivable},
+    {Samen.Scopes.Chat.ChatDisclosureSetting, {:excluded, :settings}}
   ]
 
   describe "§5.9 roster (Chat) — archivable-listed resources are archivable?/1 == true" do
@@ -42,7 +42,7 @@ defmodule Samen.Scopes.ChatCatalogAdoptionProbeTest do
 
   describe "nothing falls through the Chat roster (T37 c1 — the structural guarantee)" do
     test "the live Chat catalog is set-equal to (archivable ∪ excluded)" do
-      live = Samen.WebTest.Chat |> Samen.Catalog.resource_modules() |> MapSet.new()
+      live = Samen.Scopes.Chat |> Samen.Catalog.resource_modules() |> MapSet.new()
       accounted = @roster |> Enum.map(fn {r, _s} -> r end) |> MapSet.new()
 
       missing_from_roster = MapSet.difference(live, accounted)
@@ -58,17 +58,17 @@ defmodule Samen.Scopes.ChatCatalogAdoptionProbeTest do
 
   describe "anti-tautology: the accounting is non-vacuous" do
     test "dropping ChatThread from the fixture is CAUGHT by the set-equality check" do
-      live = Samen.WebTest.Chat |> Samen.Catalog.resource_modules() |> MapSet.new()
+      live = Samen.Scopes.Chat |> Samen.Catalog.resource_modules() |> MapSet.new()
 
       incomplete_accounted =
         @roster
-        |> Enum.reject(fn {r, _s} -> r == Samen.WebTest.Chat.ChatThread end)
+        |> Enum.reject(fn {r, _s} -> r == Samen.Scopes.Chat.ChatThread end)
         |> Enum.map(fn {r, _s} -> r end)
         |> MapSet.new()
 
       missing = MapSet.difference(live, incomplete_accounted)
 
-      assert MapSet.member?(missing, Samen.WebTest.Chat.ChatThread)
+      assert MapSet.member?(missing, Samen.Scopes.Chat.ChatThread)
       refute MapSet.size(missing) == 0
     end
   end

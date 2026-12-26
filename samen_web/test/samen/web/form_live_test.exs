@@ -50,7 +50,7 @@ defmodule Samen.Web.FormLiveTest do
 
   defp company_count(org_id) do
     # org_id is not in the default select — ensure it so the org filter is non-vacuous.
-    Samen.WebTest.Crm.Company
+    Samen.Scopes.Crm.Company
     |> Ash.Query.ensure_selected([:org_id])
     |> Ash.read!(authorize?: false)
     |> Enum.count(&(&1.org_id == org_id))
@@ -231,7 +231,7 @@ defmodule Samen.Web.FormLiveTest do
     assert socket.assigns.saved.job_title == "VP Logistics"
 
     reloaded =
-      Samen.WebTest.Crm.Person
+      Samen.Scopes.Crm.Person
       |> Ash.get!(person.id, authorize?: false)
 
     assert reloaded.job_title == "VP Logistics"

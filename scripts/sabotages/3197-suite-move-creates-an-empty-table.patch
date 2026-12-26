@@ -5,11 +5,11 @@
 # TEST_FILES: test/schema/suite_move_test.exs
 # MUST_FAIL: a map whose former tables are not there is refused: the step creates no empty table beside the app
 diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
-index 5cc9a7ea..416b69d6 100644
+index 5a086a60..65c1b0f0 100644
 --- a/samen_core/lib/samen/schema/suite_move.ex
 +++ b/samen_core/lib/samen/schema/suite_move.ex
-@@ -131,7 +131,7 @@ defmodule Samen.Schema.SuiteMove do
-     ctx = with_names(ctx, group, entry.prefixes, step)
+@@ -141,7 +141,7 @@ defmodule Samen.Schema.SuiteMove do
+     ctx = with_names(ctx, group, Names.prefixes(suite), step)
  
      case invalid_indexes(ctx, tables) || Adopt.plan(ctx, tables, [missing_indexes(late)]) do
 -      :create when entry.adopted_from != nil ->

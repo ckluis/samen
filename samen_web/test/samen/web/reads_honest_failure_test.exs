@@ -89,7 +89,7 @@ defmodule Samen.Web.ReadsHonestFailureTest do
     org_id = Ash.UUID.generate()
 
     for i <- 1..n do
-      Samen.WebTest.Crm.Person
+      Samen.Scopes.Crm.Person
       |> Ash.Changeset.for_create(
         :create,
         %{org_id: org_id, display_name: "Contact #{String.pad_leading(to_string(i), 2, "0")}", job_title: "Broker"},

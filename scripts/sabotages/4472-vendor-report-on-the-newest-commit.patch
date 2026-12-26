@@ -1,0 +1,19 @@
+# SABOTAGE: The vendor report compares with the newest commit, not with the closest
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/release_scripts_test.exs
+# MUST_FAIL: VENDOR a copy that is Samen's own text has nothing to decide, and the commit it was made from is found
+diff --git a/scripts/vendor_report.py b/scripts/vendor_report.py
+index 1d0107efe..9b26417e3 100644
+--- a/scripts/vendor_report.py
++++ b/scripts/vendor_report.py
+@@ -110,7 +110,7 @@ def closest(copy, tops):
+                 held.pop(path, None)
+             else:
+                 held[path] = new
+-        if best is None or off <= best[0]:
++        if True:
+             best = (off, commit)
+     return best[1]
+ 

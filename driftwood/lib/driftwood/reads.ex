@@ -174,7 +174,7 @@ defmodule Driftwood.Reads do
   end
 
   @doc """
-  ONE load (a `Driftwood.Crm.Opportunity`) by id for `scope` — the fetch the load edit and delete
+  ONE load (a `Samen.Scopes.Crm.Opportunity`) by id for `scope` — the fetch the load edit and delete
   writes start from. `{:ok, load}`, `{:error, :not_found}` (including a malformed or cross-org id),
   `{:error, :unavailable}` or `{:error, :forbidden}`; an outage is never "not found".
   """
@@ -184,7 +184,7 @@ defmodule Driftwood.Reads do
     with {:ok, id} <- Guard.cast_id(id),
          {:ok, row} <-
            Guard.run(:driftwood_get_load, scope, fn ->
-             Driftwood.Crm.Opportunity
+             Samen.Scopes.Crm.Opportunity
              |> Ash.Query.filter(id == ^id)
              |> Ash.Query.limit(1)
              |> Ash.read_one!(scope: scope)
@@ -270,7 +270,7 @@ defmodule Driftwood.Reads do
     status = normalize_load_status(fetch(filters, :status))
     q = filters |> fetch(:q) |> to_string() |> String.trim() |> String.downcase()
 
-    Driftwood.Crm.Opportunity
+    Samen.Scopes.Crm.Opportunity
     |> Ash.Query.ensure_selected([:name, :value, :status, :close_date, :custom])
     |> Ash.Query.sort(inserted_at: :asc)
     |> maybe_filter_status(status)

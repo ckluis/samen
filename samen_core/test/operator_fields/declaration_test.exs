@@ -316,6 +316,17 @@ defmodule Samen.OperatorFields.DeclarationTest do
       end
     end
 
+    test "a vaulted field on a resource that is written with an upsert is refused; a clear one, or the same resource without the upsert, compiles" do
+      body = "actions do\n create :record, accept: [], upsert?: true, upsert_identity: :one\n end\n identities do\n identity :one, [:id], pre_check_with: nil\n end"
+      vaulted = [note: [type: :text, vault: :pii_note]]
+
+      declare(vaulted)
+      assert compile(body) =~ "an upsert cannot fill the vault"
+      assert {:compiled, _} = compile(String.replace(body, "upsert?: true", "upsert?: false"))
+      declare(note: [type: :text, not_personal: "a"])
+      assert {:compiled, _} = compile(body)
+    end
+
     test "the framework's five sign-in resources are recognised, its other identity resources are not" do
       names = fn role ->
         source = File.read!(Path.expand("../../lib/samen/scopes/identity/blueprint.ex", __DIR__))

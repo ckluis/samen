@@ -1,10 +1,9 @@
 defmodule Samen.Billing.UsageTally.Guard do
-  @moduledoc """
-  Refuses a `Usage` `:rebuild_tally` create that did not come through
-  `Samen.Billing.UsageTally.rebuild/5` (ADR-051 §2.4: a tally is derived, never
-  written). Same `context.private` marker mechanism as
-  `Samen.Billing.Meter.ChokepointGuard` and `Samen.Files.ChokepointGuard`.
-  """
+  @moduledoc false
+  # Refuses a `Usage` `:rebuild_tally` create that did not come through
+  # `Samen.Billing.UsageTally.rebuild/5` (ADR-051 §2.4: a tally is derived, never
+  # written). Same `context.private` marker mechanism as
+  # `Samen.Billing.Meter.ChokepointGuard` and `Samen.Files.ChokepointGuard`.
   use Ash.Resource.Change
 
   @marker_key :samen_billing_usage_tally

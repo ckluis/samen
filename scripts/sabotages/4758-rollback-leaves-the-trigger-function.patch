@@ -1,0 +1,19 @@
+# SABOTAGE: going back leaves the function of the history's trigger behind
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v08_test.exs
+# MUST_FAIL: rolling back takes the empty tables and the record away; one that holds a row is not dropped without consent
+diff --git a/samen_core/lib/samen/schema/v08.ex b/samen_core/lib/samen/schema/v08.ex
+index 86e0e97c6..7ae386fe7 100644
+--- a/samen_core/lib/samen/schema/v08.ex
++++ b/samen_core/lib/samen/schema/v08.ex
+@@ -433,7 +433,7 @@ defmodule Samen.Schema.V08 do
+ 
+   @doc "What goes with the tables of a group when a way back drops them, by role."
+   @spec drop_sql(atom()) :: [String.t()]
+-  def drop_sql(:automation), do: ["DROP FUNCTION {transition}_transition_refuse_update()"]
++  def drop_sql(:automation), do: []
+   def drop_sql(_group), do: []
+ 
+   @impl true

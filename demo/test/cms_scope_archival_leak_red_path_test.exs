@@ -37,7 +37,7 @@ defmodule Demo.CmsScopeArchivalLeakRedPathTest do
 
   require Ash.Query
 
-  alias Demo.CmsScope.{Page, Post, Block, Media, Navigation, SeoMeta}
+  alias Samen.Scopes.Cms.{Page, Post, Block, Media, Navigation, SeoMeta}
 
   # ── helpers ──────────────────────────────────────────────────────────────
 
@@ -218,9 +218,9 @@ defmodule Demo.CmsScopeArchivalLeakRedPathTest do
       # The retired ContentVersion is gone; its replacement — the generated E7
       # <Resource>.Version resources — are NOT archivable (a version of history is
       # meaningless), and Page/Post/Block additionally report `versioned?`.
-      refute Samen.Info.archivable?(Demo.CmsScope.Page.Version)
-      refute Samen.Info.archivable?(Demo.CmsScope.Post.Version)
-      refute Samen.Info.archivable?(Demo.CmsScope.Block.Version)
+      refute Samen.Info.archivable?(Samen.Scopes.Cms.Page.Version)
+      refute Samen.Info.archivable?(Samen.Scopes.Cms.Post.Version)
+      refute Samen.Info.archivable?(Samen.Scopes.Cms.Block.Version)
       assert Samen.Info.versioned?(Page)
       assert Samen.Info.versioned?(Post)
       assert Samen.Info.versioned?(Block)

@@ -1,0 +1,17 @@
+# SABOTAGE: a queued email names the domain of the framework, which the release before does not know
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/sales_suites_move_test.exs
+# MUST_FAIL: an email queued by the release before is sent by this one, and the other way round
+diff --git a/samen_core/lib/samen/marketing/mount.ex b/samen_core/lib/samen/marketing/mount.ex
+index 4ee9d13ab..121ec142e 100644
+--- a/samen_core/lib/samen/marketing/mount.ex
++++ b/samen_core/lib/samen/marketing/mount.ex
+@@ -39,5 +39,5 @@ defmodule Samen.Marketing.Mount do
+ 
+   @doc "The name of a mount in a job's arguments. A scope that moved into a suite keeps its former name there (`Samen.Suite.Names.stored/1`)."
+   @spec name(t()) :: String.t()
+-  def name(%{domain: domain}), do: domain |> Names.stored() |> Atom.to_string()
++  def name(%{domain: domain}), do: domain |> Atom.to_string()
+ end

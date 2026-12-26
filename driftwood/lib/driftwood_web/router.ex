@@ -137,7 +137,7 @@ defmodule DriftwoodWeb.Router do
 
   # The page behind the link to unsubscribe in a marketing email (ADR-014 §7). No pipeline: a mail program posts here without a session.
   scope "/" do
-    samen_unsubscribe_routes(Driftwood.Marketing)
+    samen_unsubscribe_routes(Samen.Scopes.Marketing)
   end
 
   scope "/", DriftwoodWeb do
@@ -182,7 +182,7 @@ defmodule DriftwoodWeb.Router do
 
   # ADR-009 — the inherited-80% product UI, MOUNTED from samen_web. Three one-liners
   # mount all 11 inherited CRM/Billing/Support pages over Driftwood's materialized scope
-  # resources (`Driftwood.Crm.*` / `Driftwood.Billing.*` / `Driftwood.Support.*`). The
+  # resources (`Samen.Scopes.Crm.*` / `Driftwood.Billing.*` / `Driftwood.Support.*`). The
   # `Samen.Web.Mount` struct is built from the namespace + repo and threaded through a
   # `live_session`; NO driftwood LiveView code renders these pages anymore.
   #
@@ -246,16 +246,16 @@ defmodule DriftwoodWeb.Router do
     # carries: `default_org_id` (dev default → Blue Ridge Logistics, so a page with no ?org
     # renders a populated org, not a dead-end) + `org_directory` (the switcher list + the
     # resolved tenant-name header, over `Driftwood.Directory.orgs/0`).
-    samen_module_routes(:crm, Driftwood.Crm, repo: Driftwood.Repo, labels: @current_org_labels)
+    samen_module_routes(:crm, Samen.Scopes.Crm, repo: Driftwood.Repo, labels: @current_org_labels)
     samen_module_routes(:billing, Driftwood.Billing, repo: Driftwood.Repo, labels: @current_org_labels)
     samen_module_routes(:support, Driftwood.Support, repo: Driftwood.Repo, labels: @current_org_labels)
 
     # ADR-011 §7 — the Marketing / outreach surface (campaigns · segments · leads), mounted
     # over Driftwood's materialized Marketing scope resources. The `:crm_namespace` label lets
     # the Leads lens read CRM contacts by lifecycle_stage through the same PiiResolution seam.
-    samen_module_routes(:marketing, Driftwood.Marketing,
+    samen_module_routes(:marketing, Samen.Scopes.Marketing,
       repo: Driftwood.Repo,
-      labels: Map.put(@current_org_labels, :crm_namespace, Driftwood.Crm)
+      labels: Map.put(@current_org_labels, :crm_namespace, Samen.Scopes.Crm)
     )
 
     # WS-A A4/A5 — the framework NOTIFICATIONS inbox (+ /notifications/settings), mounted
@@ -280,8 +280,8 @@ defmodule DriftwoodWeb.Router do
     # WS-E E3 (ADR-028) — the framework CSV surface (import LiveView + per-plane-masked
     # export download), mounted over Driftwood's CRM domain in ONE line. GATE PROBE
     # (E3.5): /csv/export/:resource + /csv/import/:resource resolve deny-by-default onto
-    # Driftwood.Crm's registered resources only.
-    samen_csv_routes(:csv, Driftwood.Crm,
+    # the resources of `Samen.Scopes.Crm` only.
+    samen_csv_routes(:csv, Samen.Scopes.Crm,
       repo: Driftwood.Repo,
       labels: @current_org_labels
     )
@@ -297,13 +297,13 @@ defmodule DriftwoodWeb.Router do
     )
 
     # ADR-039 §12 done-criterion 4 / T118 — the tenant AUTOMATION (workflow)
-    # builder, mounted over Driftwood's Automation domain (`Driftwood.Automation`,
+    # builder, mounted over Driftwood's Automation domain (`Samen.Scopes.Automation`,
     # T39/T118's first vertical adoption) in ONE line. Tenant plane ONLY — the
     # macro accepts no `:plane` option (INV-2; see
     # `Samen.Web.Router.samen_automation_routes/3`'s moduledoc). The operator-plane
     # counterpart (run log + kill-switch) is the separate, already-mounted
     # `Samen.Web.Operator.AutomationHealthLive` above (`samen_operator_routes/2`).
-    samen_automation_routes(:automation, Driftwood.Automation,
+    samen_automation_routes(:automation, Samen.Scopes.Automation,
       repo: Driftwood.Repo,
       labels: @current_org_labels
     )
@@ -347,13 +347,13 @@ defmodule DriftwoodWeb.Router do
     # The `ai_*` labels are the grounding seams the kit's OTHER surfaces read (the
     # `flags_namespace` pattern); the agent surfaces need none of them — they read the
     # framework's own `Samen.AI.Agent.{Run,Turn}` rows, which this host already points at
-    # `Driftwood.Repo` (config.exs). Mounted over `Driftwood.Crm` exactly as the macro's own
+    # `Driftwood.Repo` (config.exs). Mounted over `Samen.Scopes.Crm` exactly as the macro's own
     # documented example does.
-    samen_ai_routes(:ai, Driftwood.Crm,
+    samen_ai_routes(:ai, Samen.Scopes.Crm,
       repo: Driftwood.Repo,
       labels:
         Map.merge(@current_org_labels, %{
-          ai_crm_resource: Driftwood.Crm.Company,
+          ai_crm_resource: Samen.Scopes.Crm.Company,
           ai_aggregate_resource: Driftwood.Aggregate.MrrByTier
         })
     )
@@ -364,7 +364,7 @@ defmodule DriftwoodWeb.Router do
     # every OTHER catalogued resource (`crm.person`, `support.ticket`, …) unfurls via the
     # framework default/first-class cards with zero cards written. `:pubsub` names the running
     # PubSub server for the realtime path.
-    samen_chat_routes(:chat, Driftwood.Chat,
+    samen_chat_routes(:chat, Samen.Scopes.Chat,
       repo: Driftwood.Repo,
       labels:
         Map.merge(@current_org_labels, %{
@@ -510,7 +510,7 @@ defmodule DriftwoodWeb.Router do
   scope "/" do
     pipe_through([:browser, :require_authenticated_operator])
 
-    samen_chat_routes(:chat, Driftwood.Chat,
+    samen_chat_routes(:chat, Samen.Scopes.Chat,
       repo: Driftwood.Repo,
       plane: :operator,
       operator_id: "driftwood-operator",

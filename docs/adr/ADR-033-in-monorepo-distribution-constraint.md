@@ -1,6 +1,6 @@
 # ADR-033 — Framework distribution stays path-dep-in-monorepo; Hex publishing deferred to a stated trigger
 
-- **Status:** Accepted (docs-only decision; no code change).
+- **Status:** Superseded by [ADR-062](ADR-062-names-and-versions.md) section 5 (2026-12-25): an app takes a release by its git tag, and the dependencies are ranges.
 - **Date:** 2026-07-20
 - **Task:** Decide and document the upgrade/distribution model for `samen_core`/`samen_web`,
   now that the repo is public. Every consumer — the three reference verticals AND every

@@ -172,6 +172,50 @@ defmodule Samen.Web.SuiteGateTest do
     for {path, _view} <- of_a_suite, do: assert(status(conn, path) == 404)
   end
 
+  # One suite off at a time: a page that shows something of its neighbour says nothing of it, and reads it without an error.
+  test "with any one suite off, every page of the others is there with its records, and no read of it fails" do
+    {conn, org} = signed_in()
+    made = fn resource, attrs -> resource |> Ash.Changeset.for_create(:create, Map.put(attrs, :org_id, org), authorize?: false) |> Ash.create!(authorize?: false) end
+    company = made.(Samen.Scopes.Crm.Company, %{name: "Quillon Works"})
+    person = made.(Samen.Scopes.Crm.Person, %{company_id: company.id, full_name: %{first: "Ada", last: "Quillon"}, emails: [%{address: "ada@example.test", label: "work"}]})
+    task = made.(Samen.Scopes.Work.Task, %{title: "Call Ada"})
+    ids = %{Samen.Web.CRM.CompanyLive => company.id, Samen.Web.CRM.ContactLive => person.id, Samen.Web.Work.TaskLive => task.id}
+
+    pages =
+      for %{verb: :get, path: path, metadata: %{phoenix_live_view: {view, _, _, _}}} <- Phoenix.Router.routes(@router),
+          tab <- if(view in [Samen.Web.CRM.CompanyLive, Samen.Web.CRM.ContactLive], do: ["", "&tab=activity", "&tab=deals"], else: [""]),
+          do: {String.replace(path, ~r/:\w+/, ids[view] || Ash.UUID.generate()) <> "?org=#{org}" <> tab, view}
+
+    # what a page answers, the errors it shows, and the reads of it that failed
+    visit = fn path ->
+      {answer, log} =
+        ExUnit.CaptureLog.with_log(fn ->
+          page = get(conn, path)
+          {page.status, length(String.split(page.resp_body, ~s(role="alert")))}
+        end)
+
+      {answer, ~r/read failed read=(\S+)/ |> Regex.scan(log, capture: :all_but_first) |> List.flatten() |> Enum.uniq()}
+    end
+
+    before = Map.new(pages, fn {path, _view} -> {path, visit.(path)} end)
+    # the contact has a part that is of Work, and it goes with Work
+    [contact] = for {path, Samen.Web.CRM.ContactLive} <- pages, String.ends_with?(path, "tab=activity"), do: path
+    assert get(conn, contact).resp_body =~ "log-activity-form"
+    off!([:work])
+    refute get(conn, contact).resp_body =~ "log-activity-form"
+    on!()
+
+    # CONTROL: the pages of the records show them
+    for {view, words} <- [{Samen.Web.CRM.CompanyLive, "Quillon Works"}, {Samen.Web.CRM.ContactLive, "Ada Quillon"}, {Samen.Web.Work.TaskLive, "Call Ada"}], {path, ^view} <- pages, do: assert(get(conn, path).resp_body =~ words)
+
+    wrong =
+      for %{present: true, always_on: false, id: id, needed_by: needed_by} <- Suites.status(), off!([id | needed_by]) == :ok, {path, view} <- pages, SuiteGate.on?(view), now = visit.(path), now != before[path] do
+        {id, path, now}
+      end
+
+    assert wrong == []
+  end
+
   test "the menu shows a page of another suite under its group, and no group that is empty, also when the app names the groups" do
     menu = fn -> render_component(&Samen.UI.module_nav/1, org_id: "o", surfaces: [:crm, :billing, :support, :marketing, :settings, :automation]) end
     on = menu.()
@@ -208,8 +252,24 @@ defmodule Samen.Web.SuiteGateTest do
     for id <- [:crn, :identity], do: assert_raise(ArgumentError, ~r/no suite #{inspect(id)} that can be off/, fn -> SuiteGate.init(id) end)
   end
 
+  # What the framework does to other rows after an action (`samen_core/priv/suites/unauthorized_calls.tsv`, the lines `closed`) does not happen,
+  # because the action itself is refused. `driftwood/test/suites_off_test.exs` has the suites this app lacks, with rows.
+  test "RED: every action of every suite of this app is refused to an owner while the suite is off; CONTROL: on, the owner has some of each" do
+    owner = %{id: Ash.UUID.generate(), org_id: Ash.UUID.generate(), role: :owner, kind: :tenant, plane: :tenant}
+    allowed = fn id -> for domain <- Samen.HostDomains.registry(), Suites.id_of(domain) == id, resource <- Ash.Domain.Info.resources(domain), action <- Ash.Resource.Info.actions(resource), Ash.can?({resource, action.name}, owner, run_queries?: false, maybe_is: true), do: {resource, action.name} end
+    here = for %{present: true, always_on: false, id: id} <- Suites.status(), do: id
+    for id <- ~w(outreach mailbox crm marketing work)a, do: assert(id in here)
+
+    for id <- here do
+      on!()
+      assert allowed.(id) != [], "an owner may do nothing with #{id}"
+      off!([id | if(id == :crm, do: [:outreach], else: [])])
+      assert allowed.(id) == []
+    end
+  end
+
   test "RED: the calendar feed is 404 while Calendar is off, whoever asks; CONTROL: on, it answers for itself" do
-    mount = Mount.new(:ics, Samen.WebTest.Calendar, Samen.WebTest.Repo)
+    mount = Mount.new(:ics, Samen.Scopes.Calendar, Samen.WebTest.Repo)
     feed = fn -> build_conn() |> Plug.Test.init_test_session(%{}) |> Plug.Conn.assign(:samen_mount, mount) |> Samen.Web.Ics.ExportController.export(%{}) end
     assert %{status: status} = feed.()
     assert is_integer(status)
@@ -231,5 +291,41 @@ defmodule Samen.Web.SuiteGateTest do
     off!([:crm, :support, :outreach, :sales_ops])
     refute tabs.() =~ ~r{/ai/(crm|support)"}
     assert tabs.() =~ "/ai/search"
+  end
+
+  defmodule Routes do
+    use Phoenix.Router, helpers: false
+    import Phoenix.LiveView.Router
+    import Samen.Web.Router
+
+    scope "/" do
+      live("/bare", Samen.Web.CRM.CompaniesLive)
+      live("/signup", Samen.Web.Auth.RegistrationLive)
+
+      live_session :other_hook, on_mount: [{Samen.Web.Auth, :fetch}] do
+        live("/other", Samen.Web.Work.TasksLive)
+      end
+
+      live_session :named, on_mount: [{Samen.Web.SuiteGate, :work}] do
+        live("/named", Samen.Web.Work.TaskLive)
+      end
+
+      live_session :wrong, on_mount: [{Samen.Web.SuiteGate, :crn}] do
+        live("/wrong", Samen.Web.Auth.LoginLive)
+      end
+
+      samen_module_routes(:crm, Samen.WebTest.Crm, repo: Samen.WebTest.Repo)
+    end
+  end
+
+  test "RED: mix samen.verify.suite_gates names a page of a suite that nothing asks for, and a gate that names no suite; CONTROL: this app has none" do
+    assert {count, [bare, other, wrong]} = Samen.Lint.SuiteGates.pages([Routes])
+    assert count > 5
+    assert bare =~ "/bare (Samen.Web.CRM.CompaniesLive" and bare =~ "is of :crm" and bare =~ "{Samen.Web.SuiteGate, :crm}"
+    assert other =~ "/other (Samen.Web.Work.TasksLive"
+    assert wrong =~ "/wrong" and wrong =~ "for :crn, which is no suite"
+
+    assert {count, []} = Samen.Lint.SuiteGates.pages([@router])
+    assert count > 30
   end
 end

@@ -1,56 +1,63 @@
 defmodule Samen.Scopes.Crm.Blueprint do
-  @moduledoc """
-  Resource-definition macros for the CRM scope (T3.2; ADR-004 blueprint).
+  @moduledoc false
+  # Resource-definition macros for the CRM scope (T3.2; ADR-004 blueprint).
+  #
+  # Objects: `company · person🔒 · opportunity · pipeline · activity · attachment`
+  # (doc §"The inherited 80%" scope table; vision doc §core person table).
+  #
+  # ## PII map (🔒)
+  #
+  # | Resource | Field        | Vault      | Column type         |
+  # |----------|--------------|------------|---------------------|
+  # | person   | full_name    | :pii_name  | composite (no pii_) |
+  # | person   | emails       | :pii_email | composite (no pii_) |
+  # | person   | phones       | :pii_phone | composite (no pii_) |
+  #
+  # `person` composes `Samen.Fragments.CorePerson` (the canonical vault case from
+  # the vision doc): `use Samen.Resource, base: Samen.Fragments.CorePerson`. This
+  # folds full_name/emails/phones/job_title/custom into ONE physical table (single-
+  # table composition, never Postgres INHERITS). The FK rule: every `belongs_to`
+  # that targets a person must point at the HOST's `Person` resource (the composed
+  # table), never at the fragment.
+  #
+  # ## Tier-0 config rows
+  #
+  # `Pipeline` is the CRM's Tier-0 config-row resource: one row per pipeline stage
+  # per org (e.g. Lead→Qualified→Proposal→Closed). Tenants bend deal-stage names
+  # without forking the product.
+  #
+  # ## Storage-name discipline
+  #
+  # Every column is `<abbrev>_<name>` (self-qualifying storage, injected by the
+  # Samen base macro and the abbrev transformer). The public API/catalog only ever
+  # sees the logical name.
+  #
+  # ## E6 soft-delete adoption (ADR-040 §5.9, T37c)
+  #
+  # `company`, `person` 🔒, `pipeline`, `opportunity`, and `attachment` all carry
+  # `archivable: true` — the §5.9 roster lists no exclusion for this scope. The
+  # former `activity` resource is NOT part of this adoption: it was destructively
+  # migrated into the canonical Work-scope `Task` and removed from this module
+  # before T37c ran (ADR-041 §5, T97) — the canonical Task arrives
+  # `archivable true` on its own terms, tracked by T97/T43, not here. No
+  # composition cascade is declared for CRM (§5.4): archiving any of the five
+  # adopted resources leaves its linked rows live.
+  #
+  # ## The public API (opt-in)
+  #
+  # With `json_api: true` on the mount, each of the five resources is exposed over JSON:API: an allowlist of fields
+  # (`show_fields`), and a `get` and an `index` route bound to a bounded, keyset-paginated `:api_read`. No write route
+  # is declared. `notes`, the `custom` bag, an attachment's `storage_key` and a deal's `value` are not on the allowlist,
+  # so they are absent from every payload. `Person` also resolves its vault-routed fields per plane
+  # (`Samen.Api.PiiResolution`). Without the option nothing is added.
 
-  Objects: `company · person🔒 · opportunity · pipeline · activity · attachment`
-  (doc §"The inherited 80%" scope table; vision doc §core person table).
+  @doc false
+  def links do
+    [person: [:company], opportunity: [:company, :pipeline], attachment: [:company, :person, :opportunity]]
+  end
 
-  ## PII map (🔒)
-
-  | Resource | Field        | Vault      | Column type         |
-  |----------|--------------|------------|---------------------|
-  | person   | full_name    | :pii_name  | composite (no pii_) |
-  | person   | emails       | :pii_email | composite (no pii_) |
-  | person   | phones       | :pii_phone | composite (no pii_) |
-
-  `person` composes `Samen.Fragments.CorePerson` (the canonical vault case from
-  the vision doc): `use Samen.Resource, base: Samen.Fragments.CorePerson`. This
-  folds full_name/emails/phones/job_title/custom into ONE physical table (single-
-  table composition, never Postgres INHERITS). The FK rule: every `belongs_to`
-  that targets a person must point at the HOST's `Person` resource (the composed
-  table), never at the fragment.
-
-  ## Tier-0 config rows
-
-  `Pipeline` is the CRM's Tier-0 config-row resource: one row per pipeline stage
-  per org (e.g. Lead→Qualified→Proposal→Closed). Tenants bend deal-stage names
-  without forking the product.
-
-  ## Storage-name discipline
-
-  Every column is `<abbrev>_<name>` (self-qualifying storage, injected by the
-  Samen base macro and the abbrev transformer). The public API/catalog only ever
-  sees the logical name.
-
-  ## E6 soft-delete adoption (ADR-040 §5.9, T37c)
-
-  `company`, `person` 🔒, `pipeline`, `opportunity`, and `attachment` all carry
-  `archivable: true` — the §5.9 roster lists no exclusion for this scope. The
-  former `activity` resource is NOT part of this adoption: it was destructively
-  migrated into the canonical Work-scope `Task` and removed from this module
-  before T37c ran (ADR-041 §5, T97) — the canonical Task arrives
-  `archivable true` on its own terms, tracked by T97/T43, not here. No
-  composition cascade is declared for CRM (§5.4): archiving any of the five
-  adopted resources leaves its linked rows live.
-
-  ## The public API (opt-in)
-
-  With `json_api: true` on the mount, each of the five resources is exposed over JSON:API: an allowlist of fields
-  (`show_fields`), and a `get` and an `index` route bound to a bounded, keyset-paginated `:api_read`. No write route
-  is declared. `notes`, the `custom` bag, an attachment's `storage_key` and a deal's `value` are not on the allowlist,
-  so they are absent from every payload. `Person` also resolves its vault-routed fields per plane
-  (`Samen.Api.PiiResolution`). Without the option nothing is added.
-  """
+  @doc false
+  def json_api_roles, do: [:company, :person, :pipeline, :opportunity, :attachment]
 
   @doc false
   # The pieces one resource adds when its mount opted into the public API: `{extensions, json_api block, :api_read}`;

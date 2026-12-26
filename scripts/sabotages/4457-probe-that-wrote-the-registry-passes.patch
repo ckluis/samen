@@ -1,0 +1,18 @@
+# SABOTAGE: A probe that wrote the framework's registry passes
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: GENPROBE the gen probes leave the framework's registry alone and sweep only their own scratch dirs
+diff --git a/scripts/gen_probe_guard.sh b/scripts/gen_probe_guard.sh
+index 3ea77d448..c370df975 100755
+--- a/scripts/gen_probe_guard.sh
++++ b/scripts/gen_probe_guard.sh
+@@ -99,7 +99,6 @@ gen_probe_restore() {
+     echo "==> FATAL: ${GEN_PROBE_LABEL:-gen_app probe} left $GEN_PROBE_REGISTRY changed" \
+       "(pristine=$GEN_PROBE_PRISTINE_SHA after the probe=$post_sha). It was repaired from the snapshot; a probe writes only its" \
+       "own app's registry." >&2
+-    exit 2
+   fi
+ }
+ 

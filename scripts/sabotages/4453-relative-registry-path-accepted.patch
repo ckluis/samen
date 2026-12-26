@@ -1,0 +1,19 @@
+# SABOTAGE: A relative path of the registry is read against whatever directory the build runs in
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/abbrev_own_file_test.exs
+# MUST_FAIL: a path that depends on the directory of the build is refused with the line to write; CONTROL: the whole path is taken
+diff --git a/samen_core/lib/samen/abbrev_registry.ex b/samen_core/lib/samen/abbrev_registry.ex
+index 4c68b1602..7db2fe54b 100644
+--- a/samen_core/lib/samen/abbrev_registry.ex
++++ b/samen_core/lib/samen/abbrev_registry.ex
+@@ -117,7 +117,7 @@ defmodule Samen.AbbrevRegistry do
+         nil
+ 
+       path when is_binary(path) ->
+-        if Path.type(path) == :absolute, do: path, else: raise(ArgumentError, "config :samen_core, :abbrev_registry is an absolute path, got #{inspect(path)}. #{config_line()}")
++        if Path.type(path) != :none, do: path, else: raise(ArgumentError, "config :samen_core, :abbrev_registry is an absolute path, got #{inspect(path)}. #{config_line()}")
+ 
+       other ->
+         raise ArgumentError, "config :samen_core, :abbrev_registry is a path, got #{inspect(other)}. #{config_line()}"

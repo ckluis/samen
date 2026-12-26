@@ -142,11 +142,22 @@ defmodule Driftwood.FreightApiKeyAuthzTest do
     assert {:ok, %{revoked_at: %DateTime{}}} = key |> Ash.Changeset.for_update(:revoke, %{}, scope: s) |> Ash.update(scope: s)
   end
 
+  defp actor_for(raw) do
+    conn =
+      Plug.Test.conn(:get, "/drivers")
+      |> Plug.Conn.put_req_header("authorization", "Bearer " <> raw)
+      |> DriftwoodWeb.Api.KeyAuthPlug.call(DriftwoodWeb.Api.KeyAuthPlug.init([]))
+
+    conn.private[:samen_api_actor]
+  end
+
   test "RED: a key row with a nil minter_role resolves no actor; CONTROL: the same key with a role reads" do
     org = mk_org()
     {raw, key} = mk_api_key(org, minter_role: :admin, scopes: %{"freight" => ["read"]})
     mk_driver(org, %{full_name: %{first: "Guarded", last: "Driver"}})
     assert api_get("/drivers", raw).resp_body =~ "Guarded"
+
+    assert actor_for(raw)
 
     # a legacy / seeded row: `Ash.Seed` writes what no action would accept
     Ash.Seed.update!(key, %{minter_role: nil})
@@ -154,6 +165,8 @@ defmodule Driftwood.FreightApiKeyAuthzTest do
     conn = api_get("/drivers", raw)
     assert conn.status in [200, 401, 403]
     refute conn.resp_body =~ "Guarded"
+    # the plug itself refuses the key; that the resource also refuses an actor without a role is not enough
+    assert actor_for(raw) == nil
   end
 
   test "RED: an admin cannot attribute a key to another user (minter_user_id is the actor's); CONTROL: a system path may" do
@@ -187,15 +200,6 @@ defmodule Driftwood.FreightApiKeyAuthzTest do
         |> Enum.find(&(&1.user_id == user_id))
 
       mbr |> Ash.Changeset.for_update(:update, attrs, authorize?: false) |> Ash.update!()
-    end
-
-    defp actor_for(raw) do
-      conn =
-        Plug.Test.conn(:get, "/drivers")
-        |> Plug.Conn.put_req_header("authorization", "Bearer " <> raw)
-        |> DriftwoodWeb.Api.KeyAuthPlug.call(DriftwoodWeb.Api.KeyAuthPlug.init([]))
-
-      conn.private[:samen_api_actor]
     end
 
     setup do

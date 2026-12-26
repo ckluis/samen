@@ -28,7 +28,7 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
   audit row and the escalation commit in ONE transaction: an escalation that cannot
   be opened (`{:error, :unavailable}`, a raise) rolls the flip back, is reported as a
   write failure, and the next tick retries -- the attention is never silently lost.
-  An app that configures no escalation (`Samen.Automation.Escalate` has no `escalation_module`)
+  An app that has no escalations (`Samen.Automation.Escalate.configured?/0`)
   gets the flag and its audit row; there is nothing to open.
 
   ## Why SQL rather than Ash actions
@@ -266,15 +266,15 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
            chain: nil
          }) do
       {:ok, _escalation} -> :ok
+      # Automation is off (`Samen.Suites`): nobody is told, and the ticket is marked
+      {:error, :suite_off} -> :ok
       # the app mounts no escalations: the flag is all there is to set
-      {:error, :no_automation_module} -> if escalations?(), do: {:error, :no_automation_module}, else: :ok
+      {:error, :no_automation_module} -> if Samen.Automation.Escalate.configured?(), do: {:error, :no_automation_module}, else: :ok
       {:error, reason} -> {:error, reason}
     end
   rescue
     e -> {:error, e}
   end
-
-  defp escalations?, do: Application.get_env(:samen_core, Samen.Automation.Escalate, [])[:escalation_module] != nil
 
   # Normalize whatever the DB handed back for the untyped breach_col select
   # (a real DateTime for timestamptz, a NaiveDateTime for timestamp-without-tz,
