@@ -417,6 +417,33 @@ defmodule Samen.Erasure.CompletenessTest do
     assert length(installed.file_erasure_specs) == 1
   end
 
+  test "the start keeps the app's own file spec with its hold, and refuses one whose hold is no predicate" do
+    before = Map.new([:blind_index_erasure_specs, :file_erasure_specs, :retention_specs], &{&1, Application.fetch_env(:samen_core, &1)})
+
+    on_exit(fn ->
+      for {key, was} <- before do
+        case was do
+          {:ok, value} -> Application.put_env(:samen_core, key, value)
+          :error -> Application.delete_env(:samen_core, key)
+        end
+      end
+    end)
+
+    [derived] = Erasure.default_specs(resources: @clean).file_erasure_specs
+    own = Map.put(derived, :hold?, fn _row -> true end)
+    Application.put_env(:samen_core, :file_erasure_specs, [own])
+    assert Erasure.install_default_specs(resources: @clean).file_erasure_specs == [own]
+    assert Application.get_env(:samen_core, :file_erasure_specs) == [own]
+
+    # an entry for another field of the resource leaves the derived one in place
+    other = %{derived | subject_field: :another_id}
+    Application.put_env(:samen_core, :file_erasure_specs, [other])
+    assert Erasure.install_default_specs(resources: @clean).file_erasure_specs == [other, derived]
+
+    Application.put_env(:samen_core, :file_erasure_specs, [%{own | hold?: true}])
+    assert_raise ArgumentError, ~r/:hold\? that is not a function of one argument/, fn -> Erasure.install_default_specs(resources: @clean) end
+  end
+
   # ======================================================================
   # CLASS (e) — vault-routed transcripts (ADR-047 §7.4, batch A2)
   # ======================================================================

@@ -1,0 +1,19 @@
+# SABOTAGE: A hold that is a plain value is accepted as a spec.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/files_delete_test.exs
+# MUST_FAIL: a hold is a function of the row: anything else under hold? is refused and no file is deleted
+diff --git a/samen_core/lib/samen/files/erasure.ex b/samen_core/lib/samen/files/erasure.ex
+index fdf010250..f3afab4f0 100644
+--- a/samen_core/lib/samen/files/erasure.ex
++++ b/samen_core/lib/samen/files/erasure.ex
+@@ -125,7 +125,7 @@ defmodule Samen.Files.Erasure do
+   """
+   @spec check_specs([map()]) :: :ok | {:error, {:file_hold_invalid, [{module(), atom()}]}}
+   def check_specs(specs) do
+-    case for(%{hold?: hold} = spec <- specs, not is_function(hold, 1), do: {spec.file_module, spec.subject_field}) do
++    case for(%{hold?: hold} = spec <- specs, is_nil(hold), do: {spec.file_module, spec.subject_field}) do
+       [] -> :ok
+       invalid -> {:error, {:file_hold_invalid, invalid}}
+     end

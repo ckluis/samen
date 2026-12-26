@@ -1,0 +1,19 @@
+# SABOTAGE: An app starts with a hold that is no function.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/erasure/completeness_test.exs
+# MUST_FAIL: the start keeps the app's own file spec with its hold, and refuses one whose hold is no predicate
+diff --git a/samen_core/lib/samen/erasure.ex b/samen_core/lib/samen/erasure.ex
+index b3649a692..2698106fb 100644
+--- a/samen_core/lib/samen/erasure.ex
++++ b/samen_core/lib/samen/erasure.ex
+@@ -187,7 +187,7 @@ defmodule Samen.Erasure do
+         }
+   def install_default_specs(opts \\ []) do
+     derived = default_specs(opts)
+-    specs = %{derived | file_erasure_specs: Samen.Files.Erasure.check_specs!(Samen.Files.Erasure.with_derived(derived.file_erasure_specs))}
++    specs = %{derived | file_erasure_specs: Samen.Files.Erasure.with_derived(derived.file_erasure_specs)}
+     Application.put_env(:samen_core, :blind_index_erasure_specs, specs.blind_index_erasure_specs)
+     Application.put_env(:samen_core, :file_erasure_specs, specs.file_erasure_specs)
+ 
