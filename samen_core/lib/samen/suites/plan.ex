@@ -1,10 +1,9 @@
 defmodule Samen.Suites.Plan do
-  @moduledoc """
-  What would stop if a suite of this app were switched off (`Samen.Suites`). It reads and changes nothing; `mix samen.suites --plan off
-  <id>` prints it, and a release without Mix calls it in the running app:
-
-      Samen.Suites.Plan.off(:outreach, MyApp.Repo) |> Samen.Suites.Plan.lines() |> Enum.each(&IO.puts/1)
-  """
+  @moduledoc false
+  # What would stop if a suite of this app were switched off (`Samen.Suites`). It reads and changes nothing; `mix samen.suites --plan off
+  # <id>` prints it, and a release without Mix calls it in the running app:
+  #
+  #     Samen.Suites.Plan.off(:outreach, MyApp.Repo) |> Samen.Suites.Plan.lines() |> Enum.each(&IO.puts/1)
 
   import Ecto.Query, only: [from: 2]
 

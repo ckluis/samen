@@ -1,40 +1,39 @@
 defmodule Samen.Scopes.Mailbox.Blueprint do
-  @moduledoc """
-  Resource-definition macros for the **Mailbox** scope (spec §I1, T74; ADR-004
-  blueprint) — the persistence half of the CRM two-way email sync seam.
-
-  Objects: `connection🔒 · mail_message🔒`.
-
-  ## PII map (🔒)
-
-  | Resource      | Field                 | Vault       | Column                          |
-  |---------------|-----------------------|-------------|---------------------------------|
-  | connection    | address               | `:pii_email`| scalar: `pii_<abbrev>_address`  |
-  | mail_message  | counterparty_address  | `:pii_email`| scalar: `pii_<abbrev>_counterparty_address` |
-  | mail_message  | subject               | `:pii_body` | scalar: `pii_<abbrev>_subject`  |
-  | mail_message  | body                  | `:pii_body` | scalar: `pii_<abbrev>_body`     |
-
-  Every free-text or address-bearing column on this scope is vault-routed — there
-  is deliberately NO plaintext address, subject, or body column anywhere (INV-1).
-  A subject line is treated as PII for the same reason `Support.Message.body` is:
-  real mail subjects carry names, order numbers, and medical/financial context.
-
-  ## The CRM anchor (CRM-agnostic, no FK)
-
-  `mail_message` carries the SAME generic `(subject_key, subject_id)` object-ref
-  anchor `Samen.Scopes.Work.Task` uses (ADR-041 §6.1) — `"crm.person"` or
-  `"crm.company"` — plus a secondary `company_id`, so a message matched to a person
-  ALSO appears on that person's company timeline (zero timeline loss). No FK into
-  the CRM scope: the Mailbox scope mounts independently of it, and a host that has
-  not mounted CRM still gets a working mailbox.
-
-  ## Not archivable
-
-  Neither resource declares `archivable: true`. A synced mailbox record is a
-  reflection of an external system, not tenant-authored content with a trash
-  affordance; the erasure story for it is crypto-shred of the subject's vault rows
-  (ADR-001), not soft delete.
-  """
+  @moduledoc false
+  # Resource-definition macros for the **Mailbox** scope (spec §I1, T74; ADR-004
+  # blueprint) — the persistence half of the CRM two-way email sync seam.
+  #
+  # Objects: `connection🔒 · mail_message🔒`.
+  #
+  # ## PII map (🔒)
+  #
+  # | Resource      | Field                 | Vault       | Column                          |
+  # |---------------|-----------------------|-------------|---------------------------------|
+  # | connection    | address               | `:pii_email`| scalar: `pii_<abbrev>_address`  |
+  # | mail_message  | counterparty_address  | `:pii_email`| scalar: `pii_<abbrev>_counterparty_address` |
+  # | mail_message  | subject               | `:pii_body` | scalar: `pii_<abbrev>_subject`  |
+  # | mail_message  | body                  | `:pii_body` | scalar: `pii_<abbrev>_body`     |
+  #
+  # Every free-text or address-bearing column on this scope is vault-routed — there
+  # is deliberately NO plaintext address, subject, or body column anywhere (INV-1).
+  # A subject line is treated as PII for the same reason `Support.Message.body` is:
+  # real mail subjects carry names, order numbers, and medical/financial context.
+  #
+  # ## The CRM anchor (CRM-agnostic, no FK)
+  #
+  # `mail_message` carries the SAME generic `(subject_key, subject_id)` object-ref
+  # anchor `Samen.Scopes.Work.Task` uses (ADR-041 §6.1) — `"crm.person"` or
+  # `"crm.company"` — plus a secondary `company_id`, so a message matched to a person
+  # ALSO appears on that person's company timeline (zero timeline loss). No FK into
+  # the CRM scope: the Mailbox scope mounts independently of it, and a host that has
+  # not mounted CRM still gets a working mailbox.
+  #
+  # ## Not archivable
+  #
+  # Neither resource declares `archivable: true`. A synced mailbox record is a
+  # reflection of an external system, not tenant-authored content with a trash
+  # affordance; the erasure story for it is crypto-shred of the subject's vault rows
+  # (ADR-001), not soft delete.
 
   @doc false
   def links, do: [mail_message: [:connection]]

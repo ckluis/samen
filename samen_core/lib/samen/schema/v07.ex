@@ -1,17 +1,16 @@
 defmodule Samen.Schema.V07 do
-  @moduledoc """
-  The step of the `samen` schema that moves the tables of five suites (ADR-058): Crm, SalesOps, Marketing, Outreach and Mailbox.
-  `Samen.Schema.SuiteMove` says what a step does with a suite.
-
-  Each suite is moved only in an app that lists it in `config :samen_core, :host_domains`. An app that lists none of them does not need
-  this step, and nothing asks it for a migration. A suite an app lists later is moved by a new delegate migration of the same version.
-
-  A converted lead refers to its contact and its deal, and a sequence writes to contacts: SalesOps and Outreach are refused in an app
-  that does not list Crm. A value is an amount with its currency in one column, so the step makes the database type
-  `money_with_currency` where it is missing.
-
-  Every name is written by role (`{person}_display_name`): the app's abbrevs come from its map. The step is frozen once it is released.
-  """
+  @moduledoc false
+  # The step of the `samen` schema that moves the tables of five suites (ADR-058): Crm, SalesOps, Marketing, Outreach and Mailbox.
+  # `Samen.Schema.SuiteMove` says what a step does with a suite.
+  #
+  # Each suite is moved only in an app that lists it in `config :samen_core, :host_domains`. An app that lists none of them does not need
+  # this step, and nothing asks it for a migration. A suite an app lists later is moved by a new delegate migration of the same version.
+  #
+  # A converted lead refers to its contact and its deal, and a sequence writes to contacts: SalesOps and Outreach are refused in an app
+  # that does not list Crm. A value is an amount with its currency in one column, so the step makes the database type
+  # `money_with_currency` where it is missing.
+  #
+  # Every name is written by role (`{person}_display_name`): the app's abbrevs come from its map. The step is frozen once it is released.
   @behaviour Samen.Schema.Step
 
   alias Samen.Schema.SuiteMove

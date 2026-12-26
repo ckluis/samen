@@ -1,17 +1,16 @@
 defmodule Samen.Schema.V03 do
-  @moduledoc """
-  Step 3 of the `samen` schema (ADR-058). It does two things, each only for an app that lists the suite:
-
-    * it moves the tables of the suite Identity (`Samen.Scopes.Identity`): organisations, users, memberships, roles, API keys,
-      invitations, credentials, auth tokens, sessions, linked identities and the count of failed sign-ins.
-      `Samen.Schema.SuiteMove` says what moving means;
-    * it gives the status of a file of the suite Primitives the database default `'quarantined'`, the default the resource has: a new
-      file row is quarantined unless a scan says otherwise, in the database too. Rows keep the status they have.
-
-  An app that lists neither suite does not need this step, and nothing asks it for a migration.
-
-  Every name is written by role (`{org}_name`): the app's abbrevs come from its map. The step is frozen once it is released.
-  """
+  @moduledoc false
+  # Step 3 of the `samen` schema (ADR-058). It does two things, each only for an app that lists the suite:
+  #
+  #   * it moves the tables of the suite Identity (`Samen.Scopes.Identity`): organisations, users, memberships, roles, API keys,
+  #     invitations, credentials, auth tokens, sessions, linked identities and the count of failed sign-ins.
+  #     `Samen.Schema.SuiteMove` says what moving means;
+  #   * it gives the status of a file of the suite Primitives the database default `'quarantined'`, the default the resource has: a new
+  #     file row is quarantined unless a scan says otherwise, in the database too. Rows keep the status they have.
+  #
+  # An app that lists neither suite does not need this step, and nothing asks it for a migration.
+  #
+  # Every name is written by role (`{org}_name`): the app's abbrevs come from its map. The step is frozen once it is released.
   @behaviour Samen.Schema.Step
 
   alias Samen.Schema.{Ctx, Introspect, SuiteMove}

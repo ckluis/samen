@@ -1,65 +1,64 @@
 defmodule Samen.Suite do
-  @moduledoc """
-  A **suite**: an Ash domain of the framework whose tables are named by the app (ADR-058).
-
-      defmodule Samen.Scopes.Example do
-        use Ash.Domain
-        use Samen.Suite, resources: [org: "ido", api_key: "key"]
-        # ... the resources: Samen.Scopes.Example.Org, Samen.Scopes.Example.ApiKey
-      end
-
-  `resources:` lists every resource of the suite by role, with the abbrev a new app gets. The role `:api_key` is the module
-  `<suite>.ApiKey`. An app that already has these tables says which module of its own they came from and which abbrevs they
-  use, in `config/config.exs`:
-
-      config :samen_core, Samen.Scopes.Example, adopted_from: MyApp.Operator, prefixes: [org: "doo", api_key: "dok"]
-
-  The names are compiled in. `Samen.Suite.Names` reads them, compares them with the config and with what the database
-  recorded, and answers which module a stored name means now. A suite does nothing until the app lists it in
-  `config :samen_core, :host_domains`.
-
-  ## `blueprint:`
-
-  A suite whose resources a blueprint defines names the blueprint and writes no resource of its own:
-
-      use Samen.Suite, blueprint: Samen.Scopes.Example.Blueprint, resources: [org: "ido", api_key: "key"]
-
-  Each role becomes a resource of the domain: `define_org/5` of the blueprint defines `<suite>.Org`, on the app's repo
-  (`Samen.Repo.compiled!/1`) and with the abbrev the map gives it.
-
-  A definition that needs other resources of the suite gets their modules after those five: the blueprint's `links/0` says which,
-  `[membership: [:user, :org]]`. `signals/0` names the roles whose definition takes, after its links, the module of the resource's
-  archival signals; the suite defines it as `<suite>.<Resource>.Archival` (`Samen.Archival.Signals`). A blueprint with an API says in
-  `json_api_roles/0` which definitions take, last, whether the app publishes them. The app asks for it, and needs `ash_json_api` in its
-  build:
-
-      config :samen_core, Samen.Scopes.Example, json_api: true
-
-  `suite_roles/0` of a blueprint names the definitions that take, last, whether they are made for a suite: that argument is `true` here,
-  and a mount in an app's own domain leaves it out.
-
-  `versions/0` names the roles no definition is written for, because the versioning of another resource generates them (`versioned:` of
-  `Samen.Resource`): `[:page_version]` is `<suite>.Page.Version`. They are resources of the suite, with an abbrev and a table each.
-
-  ## `linked:`
-
-  A resource may refer to one of another suite: a converted lead to its contact. The suite says which suite that is, and the blueprint's
-  `links/0` names the role in it, `[lead: [{:crm, :person}]]`:
-
-      use Samen.Suite, blueprint: Samen.Scopes.SalesOps.Blueprint, resources: [vendor: "qah", lead: "qai"], linked: [crm: Samen.Scopes.Crm]
-
-  An app that lists the first has to list the second too: `Samen.Suite.Names.check/2` and the schema step refuse it otherwise.
-
-  ## `mount/0` of a blueprint
-
-  A job or a link carries the name of a domain and finds the resources by it (`Samen.Marketing.Mount`, `Samen.Sequences.Mount`). A
-  blueprint of such a scope says which function answers and what is in it, `{:__outreach__, [sequence: :sequence, contact: {:crm, :person}]}`.
-
-  ## API key scopes
-
-  A key names the resources it may use by the last segment of their domain (`Samen.Scope.ApiKey.family/1`). A suite the app adopted
-  keeps the segment of the former module, so a key made before the move opens the same resources after it.
-  """
+  @moduledoc false
+  # A **suite**: an Ash domain of the framework whose tables are named by the app (ADR-058).
+  #
+  #     defmodule Samen.Scopes.Example do
+  #       use Ash.Domain
+  #       use Samen.Suite, resources: [org: "ido", api_key: "key"]
+  #       # ... the resources: Samen.Scopes.Example.Org, Samen.Scopes.Example.ApiKey
+  #     end
+  #
+  # `resources:` lists every resource of the suite by role, with the abbrev a new app gets. The role `:api_key` is the module
+  # `<suite>.ApiKey`. An app that already has these tables says which module of its own they came from and which abbrevs they
+  # use, in `config/config.exs`:
+  #
+  #     config :samen_core, Samen.Scopes.Example, adopted_from: MyApp.Operator, prefixes: [org: "doo", api_key: "dok"]
+  #
+  # The names are compiled in. `Samen.Suite.Names` reads them, compares them with the config and with what the database
+  # recorded, and answers which module a stored name means now. A suite does nothing until the app lists it in
+  # `config :samen_core, :host_domains`.
+  #
+  # ## `blueprint:`
+  #
+  # A suite whose resources a blueprint defines names the blueprint and writes no resource of its own:
+  #
+  #     use Samen.Suite, blueprint: Samen.Scopes.Example.Blueprint, resources: [org: "ido", api_key: "key"]
+  #
+  # Each role becomes a resource of the domain: `define_org/5` of the blueprint defines `<suite>.Org`, on the app's repo
+  # (`Samen.Repo.compiled!/1`) and with the abbrev the map gives it.
+  #
+  # A definition that needs other resources of the suite gets their modules after those five: the blueprint's `links/0` says which,
+  # `[membership: [:user, :org]]`. `signals/0` names the roles whose definition takes, after its links, the module of the resource's
+  # archival signals; the suite defines it as `<suite>.<Resource>.Archival` (`Samen.Archival.Signals`). A blueprint with an API says in
+  # `json_api_roles/0` which definitions take, last, whether the app publishes them. The app asks for it, and needs `ash_json_api` in its
+  # build:
+  #
+  #     config :samen_core, Samen.Scopes.Example, json_api: true
+  #
+  # `suite_roles/0` of a blueprint names the definitions that take, last, whether they are made for a suite: that argument is `true` here,
+  # and a mount in an app's own domain leaves it out.
+  #
+  # `versions/0` names the roles no definition is written for, because the versioning of another resource generates them (`versioned:` of
+  # `Samen.Resource`): `[:page_version]` is `<suite>.Page.Version`. They are resources of the suite, with an abbrev and a table each.
+  #
+  # ## `linked:`
+  #
+  # A resource may refer to one of another suite: a converted lead to its contact. The suite says which suite that is, and the blueprint's
+  # `links/0` names the role in it, `[lead: [{:crm, :person}]]`:
+  #
+  #     use Samen.Suite, blueprint: Samen.Scopes.SalesOps.Blueprint, resources: [vendor: "qah", lead: "qai"], linked: [crm: Samen.Scopes.Crm]
+  #
+  # An app that lists the first has to list the second too: `Samen.Suite.Names.check/2` and the schema step refuse it otherwise.
+  #
+  # ## `mount/0` of a blueprint
+  #
+  # A job or a link carries the name of a domain and finds the resources by it (`Samen.Marketing.Mount`, `Samen.Sequences.Mount`). A
+  # blueprint of such a scope says which function answers and what is in it, `{:__outreach__, [sequence: :sequence, contact: {:crm, :person}]}`.
+  #
+  # ## API key scopes
+  #
+  # A key names the resources it may use by the last segment of their domain (`Samen.Scope.ApiKey.family/1`). A suite the app adopted
+  # keeps the segment of the former module, so a key made before the move opens the same resources after it.
 
   defmacro __using__(opts) do
     defaults = Keyword.fetch!(opts, :resources)

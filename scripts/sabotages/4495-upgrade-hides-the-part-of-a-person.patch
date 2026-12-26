@@ -1,0 +1,19 @@
+# SABOTAGE: A step of which a person does a part is not among those for the running deployment
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_test.exs
+# MUST_FAIL: the steps of a person are apart, with their sentence, and a step that is the app's choice says so
+diff --git a/samen_core/lib/samen/upgrade/guide.ex b/samen_core/lib/samen/upgrade/guide.ex
+index dde6181c9..60cd5439d 100644
+--- a/samen_core/lib/samen/upgrade/guide.ex
++++ b/samen_core/lib/samen/upgrade/guide.ex
+@@ -66,7 +66,7 @@ defmodule Samen.Upgrade.Guide do
+     {who, person} =
+       case Regex.run(~r/^\*\*Operator (step|part)\.\*\* (.+)$/m, body) do
+         [_, "step", text] -> {:person, text}
+-        [_, "part", text] -> {:both, text}
++        [_, "part", _] -> {:both, nil}
+         nil -> {:app, nil}
+       end
+ 

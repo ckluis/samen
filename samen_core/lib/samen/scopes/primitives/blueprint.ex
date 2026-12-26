@@ -1,81 +1,80 @@
 defmodule Samen.Scopes.Primitives.Blueprint do
-  @moduledoc """
-  Resource-definition macros for the Primitives scope (T3.7; ADR-004 blueprint).
-
-  Objects: `notification🔒 · file · search · audit · webhook🔒 · feature_flag`
-  (doc §"The inherited 80%" scope table).
-
-  ## PII map (🔒)
-
-  | Resource     | Field          | Vault       | Column type                          |
-  |--------------|----------------|-------------|--------------------------------------|
-  | notification | rendered_body  | :pii_body   | scalar (column: pii_pnt_rendered_body)|
-  | webhook      | signing_secret | :pii_secret | scalar (column: pii_pwh_signing_secret)|
-
-  Both are scalar `pii_attribute`s (not composite types) — `rendered_body` is
-  free-text rendered notification content that may contain PII (name, email, etc.);
-  `signing_secret` is an HMAC credential that must not appear in logs/spans.
-
-  **Which check catches a FORGOTTEN 🔒 on these fields — precisely.** Neither
-  `rendered_body` nor `signing_secret` is in the C4 `pii_classify` name-token list
-  (`ssn·dob·mrn·cdl·tax_id·email·phone·address·…`), so `pii_classify` does NOT flag a
-  de-vault of either. The gate enforces vault *consequences* of a declaration that exists,
-  not the *presence* of the `pii do` block. The authoritative red paths for a de-vaulted
-  free-text field here are exactly two: (1) the `vault_declared_parity` verifier (C6, review
-  fix F3.1), which reads the DB and fails closed on a leftover `pii_pnt_rendered_body` /
-  `pii_pwh_signing_secret` column that no resource routes, and (2) this scope's
-  `primitives_scope_vault_routing_test.exs`. Do not assume `pii_classify` guards these fields.
-
-  ## Search — tokenized index convention
-
-  `SearchIndex` is a registry resource: one row per (resource_name, field_name) pair
-  that the host has indexed into a Postgres `tsvector`. The constraint is:
-
-    * `field_name` MUST NOT be a PII-declared column (vault-routed via `pii do`).
-
-  The red-path proof: `Samen.Scopes.Primitives.SearchIndex.assert_no_pii_column/1`
-  raises if the registered field is vault-routed. The physical `tsvector` column lives
-  on the resource's own table (e.g. on `pfl_file`, a `pfl_search_vector` generated
-  column). The registry is the governance layer.
-
-  ## Audit — rides T2.2, never a new table
-
-  The scope-authoring guide §6 is explicit: "A scope never defines its own audit
-  table." Primitives writes to `aud_event` via `Samen.AuditEvent.insert/2`. See
-  `Samen.Scopes.Primitives.Audit`.
-
-  ## Webhook🔒 — signing secret encrypted
-
-  The HMAC signing secret is vault-routed so it never appears in:
-    * application logs (no_plaintext_pii CI tier)
-    * spans/traces (pii_reads verifier)
-    * CDC / rollup / audit columns (aud_event token-only invariant)
-
-  The actual HMAC computation in `Samen.Scopes.Primitives.WebhookSigner` reads the
-  decrypted secret only inside a reveal context.
-
-  ## Tier-0 config rows
-
-  `Webhook` is a Tier-0 config resource (per-endpoint subscription row — org admins
-  manage webhook endpoints without forking the product). `FeatureFlag` is the other
-  Tier-0 resource: per-org (or global) feature gate rows.
-
-  ## Storage-name discipline
-
-  Every column is `<abbrev>_<name>`. Scalar PII fields carry the `pii_` prefix
-  (e.g. `pii_pnt_rendered_body`, `pii_pwh_signing_secret`). The public catalog sees
-  only logical names.
-
-  ## Soft-delete adoption (ADR-040 §5.9, T37e)
-
-  `file`, `webhook`, `feature_flag` are `archivable: true`. `approval` (a separate
-  blueprint, `Samen.Approvals.Blueprint`) is explicitly NOT archivable per the
-  roster (its own decision-record state machine, T34) — untouched by this task.
-  `notification` (L — ledger; retention owns feed pruning), `notification_preference`
-  (settings row), and `search_index` (M — derived; follows its source) stay excluded.
-  No declared cascade for this scope (§5.4 default no-cascade — none of the three
-  adopted resources is a composition parent/child of another primitives resource).
-  """
+  @moduledoc false
+  # Resource-definition macros for the Primitives scope (T3.7; ADR-004 blueprint).
+  #
+  # Objects: `notification🔒 · file · search · audit · webhook🔒 · feature_flag`
+  # (doc §"The inherited 80%" scope table).
+  #
+  # ## PII map (🔒)
+  #
+  # | Resource     | Field          | Vault       | Column type                          |
+  # |--------------|----------------|-------------|--------------------------------------|
+  # | notification | rendered_body  | :pii_body   | scalar (column: pii_pnt_rendered_body)|
+  # | webhook      | signing_secret | :pii_secret | scalar (column: pii_pwh_signing_secret)|
+  #
+  # Both are scalar `pii_attribute`s (not composite types) — `rendered_body` is
+  # free-text rendered notification content that may contain PII (name, email, etc.);
+  # `signing_secret` is an HMAC credential that must not appear in logs/spans.
+  #
+  # **Which check catches a FORGOTTEN 🔒 on these fields — precisely.** Neither
+  # `rendered_body` nor `signing_secret` is in the C4 `pii_classify` name-token list
+  # (`ssn·dob·mrn·cdl·tax_id·email·phone·address·…`), so `pii_classify` does NOT flag a
+  # de-vault of either. The gate enforces vault *consequences* of a declaration that exists,
+  # not the *presence* of the `pii do` block. The authoritative red paths for a de-vaulted
+  # free-text field here are exactly two: (1) the `vault_declared_parity` verifier (C6, review
+  # fix F3.1), which reads the DB and fails closed on a leftover `pii_pnt_rendered_body` /
+  # `pii_pwh_signing_secret` column that no resource routes, and (2) this scope's
+  # `primitives_scope_vault_routing_test.exs`. Do not assume `pii_classify` guards these fields.
+  #
+  # ## Search — tokenized index convention
+  #
+  # `SearchIndex` is a registry resource: one row per (resource_name, field_name) pair
+  # that the host has indexed into a Postgres `tsvector`. The constraint is:
+  #
+  #   * `field_name` MUST NOT be a PII-declared column (vault-routed via `pii do`).
+  #
+  # The red-path proof: `Samen.Scopes.Primitives.SearchIndex.assert_no_pii_column/1`
+  # raises if the registered field is vault-routed. The physical `tsvector` column lives
+  # on the resource's own table (e.g. on `pfl_file`, a `pfl_search_vector` generated
+  # column). The registry is the governance layer.
+  #
+  # ## Audit — rides T2.2, never a new table
+  #
+  # The scope-authoring guide §6 is explicit: "A scope never defines its own audit
+  # table." Primitives writes to `aud_event` via `Samen.AuditEvent.insert/2`. See
+  # `Samen.Scopes.Primitives.Audit`.
+  #
+  # ## Webhook🔒 — signing secret encrypted
+  #
+  # The HMAC signing secret is vault-routed so it never appears in:
+  #   * application logs (no_plaintext_pii CI tier)
+  #   * spans/traces (pii_reads verifier)
+  #   * CDC / rollup / audit columns (aud_event token-only invariant)
+  #
+  # The actual HMAC computation in `Samen.Scopes.Primitives.WebhookSigner` reads the
+  # decrypted secret only inside a reveal context.
+  #
+  # ## Tier-0 config rows
+  #
+  # `Webhook` is a Tier-0 config resource (per-endpoint subscription row — org admins
+  # manage webhook endpoints without forking the product). `FeatureFlag` is the other
+  # Tier-0 resource: per-org (or global) feature gate rows.
+  #
+  # ## Storage-name discipline
+  #
+  # Every column is `<abbrev>_<name>`. Scalar PII fields carry the `pii_` prefix
+  # (e.g. `pii_pnt_rendered_body`, `pii_pwh_signing_secret`). The public catalog sees
+  # only logical names.
+  #
+  # ## Soft-delete adoption (ADR-040 §5.9, T37e)
+  #
+  # `file`, `webhook`, `feature_flag` are `archivable: true`. `approval` (a separate
+  # blueprint, `Samen.Approvals.Blueprint`) is explicitly NOT archivable per the
+  # roster (its own decision-record state machine, T34) — untouched by this task.
+  # `notification` (L — ledger; retention owns feed pruning), `notification_preference`
+  # (settings row), and `search_index` (M — derived; follows its source) stay excluded.
+  # No declared cascade for this scope (§5.4 default no-cascade — none of the three
+  # adopted resources is a composition parent/child of another primitives resource).
 
   # ---------------------------------------------------------------------------
   # Notification — 🔒 PII: rendered_body (vault :pii_body). Org-scoped.
