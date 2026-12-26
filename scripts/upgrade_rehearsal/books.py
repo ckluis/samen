@@ -208,8 +208,9 @@ class Day:
         check("the operator's ten billing tables are gone", not left, left)
         for t in ("%s_%s" % (p, role) for role, p in self.sets[0].items()):
             check(t + ": the rows of both sets, and no other", after[t] == want[t], (want[t], after[t]))
-        # the catalog has a row for each table and each column, and ten tables went
-        check("the catalog lost the ten tables, and no other", after["tam_table"] == want.pop("tam_table") - 10 and after["fld_field"] < want.pop("fld_field"), after["tam_table"])
+        # the catalog has a row for each table and each column: ten tables went, and the migration of D99 makes the list of stopped addresses (D98)
+        check("the list of stopped addresses is there, and it is empty", "dlv_stopped_address" not in before and after.get("dlv_stopped_address") == 0, after.get("dlv_stopped_address"))
+        check("the catalog lost the ten tables and gained that one", after["tam_table"] == want.pop("tam_table") - 10 + 1 and after["fld_field"] < want.pop("fld_field"), after["tam_table"])
         check("no other table lost a row", not lost(want, after), lost(want, after))
 
     def keys(self):
