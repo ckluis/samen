@@ -4465,7 +4465,7 @@ message names the version. An app that has its own modules for all six has no mi
 2. `mix ecto.migrate`, then your tests and your gate. A test that names all indexes of a table names the new ones too.
 3. **On the deployment, the person** runs, from the new release and against the production database, `mix samen.schema.status`. It changes nothing, and it prints a
    `CREATE INDEX CONCURRENTLY` for every index that is missing.
-   - A table of up to a million rows: the migration builds its indexes, and writes to that table wait meanwhile. 200,000 rows take about a second for each index.
+   - A table of up to a million rows: the migration builds its indexes, and writes to that table wait meanwhile. On a laptop all 13 indexes over a million rows together took about a second; a busy server is slower.
    - A larger table: the migration refuses it and prints the same statements. Run them first, one at a time, outside a transaction, while the app runs: reading and writing go on. A build that was
      interrupted leaves an index that is not valid, which the migration refuses; `DROP INDEX CONCURRENTLY` it and build it again. The migration then finds the index and builds the rest.
      Another limit than a million is `config :samen_core, :schema_index_row_limit`.
