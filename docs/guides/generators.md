@@ -231,13 +231,8 @@ surfaces in an `:extra` "Product" nav group. Omit `--modules` and none of this a
 | `search` | `samen_search_routes/3` | **Primitives** (`File` + `SearchIndex`) | ✅ `Samen.Scopes.Primitives` | **Yes** — over `Samen.Scopes.Primitives` |
 | `csv` | `samen_csv_routes/3` | a **domain** whose registered resources are servable (deny-by-default `resolve_resource`) | ✅ `<App>.Vertical` (the authored `Record`) | **Yes** — over `<App>.Vertical` |
 | `settings` | `samen_settings_routes/3` | **Identity** (`User` / `ApiKey` / `Membership`) | ✅ `Samen.Scopes.Identity` | **Yes** — over `Samen.Scopes.Identity` |
-<<<<<<< HEAD
-| `billing` | `samen_module_routes(:billing, …)` | **Billing**: an organisation bills its OWN customers | ✅ `Samen.Scopes.Billing` | **Yes** — over `Samen.Scopes.Billing`; its links are in the kit's navigation, not in the "Product" group |
-| `chat` | `samen_chat_routes/3` | **`Samen.Scopes.Chat`** in both domain lists, with its tables, **and** a running `Samen.Web.Chat.Presence` server in the supervision tree (+ PubSub) | ❌ not authored (the config does not list it, no Presence child) | **No** — documented-with-prerequisite (see below) |
-=======
 | `billing` | `samen_module_routes(:billing, …)` | **Billing**: an organisation bills its OWN customers | ✅ `Samen.Scopes.Billing` | **Yes** — over `Samen.Scopes.Billing`; always in the router, and switched on by `--modules billing`; its links are in the kit's navigation, not in the "Product" group |
-| `chat` | `samen_chat_routes/3` | a materialized **`Samen.Scopes.Chat`** mount **and** a running `Samen.Web.Chat.Presence` server in the supervision tree (+ PubSub) | ❌ not authored (no Chat scope, no Presence child) | **No** — documented-with-prerequisite (see below) |
->>>>>>> 1641e6ba5c44dadfc6d53542d2dda0d13415e02a
+| `chat` | `samen_chat_routes/3` | **`Samen.Scopes.Chat`** in both domain lists, with its tables, **and** a running `Samen.Web.Chat.Presence` server in the supervision tree (+ PubSub) | ❌ not authored (the config does not list it, no Presence child) | **No** — documented-with-prerequisite (see below) |
 | — notifications | `samen_notifications_routes/3` | Primitives (`Notification`) | ✅ | mounted by DEFAULT (not via `--modules`) |
 | — operator | `samen_operator_routes/2` | Identity, Billing and Support | ✅ | mounted by DEFAULT (not via `--modules`) |
 

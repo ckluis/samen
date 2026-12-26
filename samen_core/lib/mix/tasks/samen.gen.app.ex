@@ -74,7 +74,6 @@ defmodule Mix.Tasks.Samen.Gen.App do
       `Vertical` domain, `billing` (the suite in which
       an organisation bills its OWN customers) over the framework's Billing: its pages are always in
       the router, and without `billing` here the app starts with `config :samen_core, Samen.Suites, off: [:billing]`. `chat` is
-      RECOGNIZED but NOT auto-mounted — it needs a materialized `Samen.Scopes.Chat` mount
       RECOGNIZED but NOT auto-mounted — it needs `Samen.Scopes.Chat` in the domain lists, with its tables,
       plus a `Samen.Web.Chat.Presence` server in the supervision tree, which is beyond an
       ≈0-LOC adoption; requesting it emits a documented prerequisite comment in the router
