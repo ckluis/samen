@@ -142,6 +142,11 @@ defmodule Samen.Api.CursorGuardTest do
     end
   end
 
+  test "the values of an encrypted cursor are checked like those of a signed one" do
+    assert :ok = check([dob: :asc, id: :asc], [encrypted_cursor([~D[1990-01-02], @id])])
+    assert refused?([dob: :asc, id: :asc], encrypted_cursor([token(), @id]))
+  end
+
   describe "a cursor that names its record" do
     test "holds a primary key and is accepted at any sort, in the JSON and the encrypted form" do
       for sort <- [@clear_sort, [dob: :asc, id: :asc]] do

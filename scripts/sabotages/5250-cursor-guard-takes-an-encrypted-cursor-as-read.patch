@@ -3,7 +3,7 @@
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/api_cursor_guard_test.exs
-# MUST_FAIL: the encrypted cursor form: values a vault-token-shaped string at a vault-routed attribute is refused
+# MUST_FAIL: the values of an encrypted cursor are checked like those of a signed one
 diff --git a/samen_core/lib/samen/api/cursor_guard.ex b/samen_core/lib/samen/api/cursor_guard.ex
 index 0299f11ca..9988dd6b1 100644
 --- a/samen_core/lib/samen/api/cursor_guard.ex
