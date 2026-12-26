@@ -46,3 +46,9 @@ samen_web/lib/samen/web/settings/reveal_decision.ex	37	nightly run 83, 2026-12-2
 samen_core/lib/samen/schema/v06.ex	51	PR #297 mutation_changed[4/4] on Actions, 2026-12-26: 252 s for 5 v06.ex mutants = 50.4 s each (39.2 s each over 11 in slice 3)
 samen_core/lib/samen/schema/v07.ex	50	PR #297 mutation_changed[4/4] on Actions, 2026-12-26: 1,286 s for 26 v07.ex mutants = 49.5 s each
 samen_core/lib/samen/schema/v08.ex	54	PR #297 mutation_changed[4/4] on Actions, 2026-12-26: at most 1,757 s for the 33 v08.ex mutants scored before the slice was cancelled at its 55 min limit (3,295 s less the 1,538 s of v06.ex and v07.ex) = 53.2 s each
+samen_core/lib/samen/schema/v09.ex	43	PR #299 mutation_changed[4/4]: 718 s for 17 v09.ex mutants on Actions = 42.2 s each
+samen_core/lib/samen/schema/v10.ex	84	PR #299 mutation_changed[3/4]: 84 s for 1 v10.ex mutant on Actions
+samen_core/lib/samen/delivery/stopped_address.ex	35	PR #299 mutation_changed[3/4]: 630 s for 18 stopped_address.ex mutants on Actions = 35.0 s each
+samen_core/lib/samen/delivery/stopped_address/people.ex	39	PR #299 mutation_changed[3/4]: 267 s for 7 people.ex mutants on Actions = 38.1 s each
+samen_core/lib/samen/marketing/email.ex	66	PR #299 mutation_changed[4/4]: 131 s for 2 email.ex mutants on Actions = 65.5 s each
+samen_core/lib/samen/marketing/unsubscribe.ex	90	PR #299 mutation_changed[4/4] on Actions, cancelled at its limit: 6 unsubscribe.ex mutants and the baseline in the last 520 s or so of 1,474 s = at most 90 s each

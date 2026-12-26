@@ -47,7 +47,8 @@ defmodule Samen.Delivery.StoppedAddress do
   @label "samen.marketing.stopped_address.v1"
 
   # abbrev: "dlv", as `Samen.Delivery.Suppression`
-  @primary_key {:id, :binary_id, autogenerate: true, source: :dlv_id}
+  # the database makes the id
+  @primary_key {:id, :binary_id, source: :dlv_id}
   schema "dlv_stopped_address" do
     field(:org_id, :binary_id, source: :dlv_org_id)
     field(:person_id, :binary_id, source: :dlv_person_id)

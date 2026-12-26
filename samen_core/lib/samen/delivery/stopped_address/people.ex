@@ -34,7 +34,7 @@ defmodule Samen.Delivery.StoppedAddress.People do
   @doc "The Marketing and Outreach mounts of the app."
   @spec mounts() :: [map()]
   def mounts do
-    for domain <- Samen.HostDomains.registry(), kind <- [Marketing.Mount, Sequences.Mount], {:ok, mount} <- [kind.fetch(domain)], uniq: true, do: mount
+    for domain <- Samen.HostDomains.registry(), kind <- [Marketing.Mount, Sequences.Mount], {:ok, mount} <- [kind.fetch(domain)], do: mount
   end
 
   defp sources(nil), do: []

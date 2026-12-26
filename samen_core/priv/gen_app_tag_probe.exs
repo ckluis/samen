@@ -115,7 +115,8 @@ try do
   {out, code} = System.cmd("mix", ["compile", "--force"], cd: app, env: [{"MIX_ENV", "test"}], stderr_to_stdout: true)
   File.write!(registry, pristine)
 
-  unless code != 0 and out =~ ~s(abbrev "#{spec.abbrev}") and out =~ "not in the abbrev registry",
+  # the app has two resources, compiled side by side: either may be the first one refused
+  unless code != 0 and Enum.any?([spec.abbrev, spec.agg_abbrev], &(out =~ ~s(abbrev "#{&1}"))) and out =~ "not in the abbrev registry",
     do: halt.(1, "FAIL: the app compiles without the row of its resource (exit #{code})\n" <> out)
 
   IO.puts("TAG: without the row of its resource the app does not compile [red path]")

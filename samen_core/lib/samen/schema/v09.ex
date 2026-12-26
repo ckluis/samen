@@ -41,7 +41,7 @@ defmodule Samen.Schema.V09 do
 
   def plan(_ctx, :cache_write_tokens) do
     missing = %{table: @calls, kind: :column, name: @written, expected: :present, actual: :absent}
-    {:converge, %{name: "made without the column for tokens written to the cache", fingerprint: &(&1 == [missing]), converge: fn _ctx -> [] end}, [missing], []}
+    {:converge, %{name: "made without the column for tokens written to the cache", converge: fn _ctx -> [] end}, [missing], []}
   end
 
   @impl true

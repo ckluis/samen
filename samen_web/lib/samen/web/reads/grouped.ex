@@ -34,7 +34,7 @@ defmodule Samen.Web.Reads.Grouped do
 
   @max_groups 500
 
-  @type key :: atom() | {atom(), {:month, atom()} | {:text_in, atom(), String.t()}}
+  @type key :: atom() | {atom(), atom() | {:month, atom()} | {:text_in, atom(), String.t()}}
   @type measure :: :count | {:sum | :money | :min | :max, atom()}
 
   @doc "The most groups one `rows!/4` returns."
@@ -42,7 +42,7 @@ defmodule Samen.Web.Reads.Grouped do
 
   @doc """
   One map per group: the `keys`, and one value per named measure. `keys: []` gives exactly one map, the totals. A key is
-  a field, `{name, {:month, field}}`: the first day of the month (UTC) that the time in `field` falls in, or `{name, {:text_in, field,
+  a field, `{name, field}`: a field under another name, `{name, {:month, field}}`: the first day of the month (UTC) that the time in `field` falls in, or `{name, {:text_in, field,
   key}}`: the text a map field has under `key`.
 
   A sum of nothing is `0`; a sum of money is in minor units (cents), whatever the currency. `{:money, field}` is the sum as a `%Money{}`, or `nil`, and
