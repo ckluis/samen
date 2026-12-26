@@ -54,7 +54,9 @@ defmodule Samen.WebTest.Crowd do
   """
   def indexes(fun) do
     {_result, ran} = watch(fun, & &1)
-    Repo.query!("ANALYZE")
+    tables = for(%{query: query} <- ran, [_, table] <- Regex.scan(~r/(?:FROM|JOIN) "(\w+)"/, query), do: table) |> Enum.uniq()
+    # these only: the statistics of the whole database take longer than a statement may on a busy machine
+    Repo.query!("ANALYZE #{Enum.join(tables, ", ")}")
     Repo.query!("SET LOCAL enable_seqscan = off")
     plans = for %{query: "SELECT" <> _ = query, params: params} <- ran, do: Repo.query!("EXPLAIN " <> query, params, log: false).rows
     Repo.query!("SET LOCAL enable_seqscan = on")
