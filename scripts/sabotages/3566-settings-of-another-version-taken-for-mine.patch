@@ -6,15 +6,15 @@
 # TEST_FILES: test/samen/web/automation_editor_live_test.exs
 # MUST_FAIL: after somebody else saved, says so, and an address of theirs is not taken for mine
 diff --git a/samen_web/lib/samen/web/automation/editor_live.ex b/samen_web/lib/samen/web/automation/editor_live.ex
-index 4a36ab68..3542a7fd 100644
+index fe65d08d1..9c311ba18 100644
 --- a/samen_web/lib/samen/web/automation/editor_live.ex
 +++ b/samen_web/lib/samen/web/automation/editor_live.ex
-@@ -208,7 +208,7 @@ defmodule Samen.Web.Automation.EditorLive do
+@@ -234,7 +234,7 @@ defmodule Samen.Web.Automation.EditorLive do
        is_binary(base) ->
          {blank, _opened} = Draft.open(nil)
          socket = assign(socket, based_on: base, lost: true, theirs: %{version: opened.version, changes: nil})
--        put_draft(socket, blank |> Draft.from_params(form) |> Draft.forget())
-+        put_draft(socket, blank |> Draft.from_params(form))
+-        socket |> put_more(form) |> put_draft(blank |> Draft.from_params(form) |> Draft.forget())
++        socket |> put_more(form) |> put_draft(blank |> Draft.from_params(form))
  
        true ->
          socket

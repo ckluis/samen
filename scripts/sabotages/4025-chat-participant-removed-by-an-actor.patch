@@ -4,10 +4,10 @@
 # APP: samen_web
 # TEST_FILES: test/samen/web/suite_rights_test.exs
 # MUST_FAIL: the list says which role each action of a mounted resource needs
-diff --git a/samen_web/lib/samen/scopes/chat/blueprint.ex b/samen_web/lib/samen/scopes/chat/blueprint.ex
+diff --git a/samen_core/lib/samen/scopes/chat/blueprint.ex b/samen_core/lib/samen/scopes/chat/blueprint.ex
 index 9fc9fb4e..3d35948b 100644
---- a/samen_web/lib/samen/scopes/chat/blueprint.ex
-+++ b/samen_web/lib/samen/scopes/chat/blueprint.ex
+--- a/samen_core/lib/samen/scopes/chat/blueprint.ex
++++ b/samen_core/lib/samen/scopes/chat/blueprint.ex
 @@ -346,7 +346,7 @@ defmodule Samen.Scopes.Chat.Blueprint do
            # requires every matching policy to authorize, so this one alone
            # forbidding is enough to close the actor-driven path regardless of
