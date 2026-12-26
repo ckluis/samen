@@ -1,0 +1,19 @@
+# SABOTAGE: a record of CRM goes to the AI provider while CRM is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/crm_test.exs
+# MUST_FAIL: while CRM is off none of the four calls a provider
+diff --git a/samen_core/lib/samen/ai/crm.ex b/samen_core/lib/samen/ai/crm.ex
+index 95640e034..ef124c9af 100644
+--- a/samen_core/lib/samen/ai/crm.ex
++++ b/samen_core/lib/samen/ai/crm.ex
+@@ -113,7 +113,7 @@ defmodule Samen.AI.Crm do
+   # --- grounding (masked, org-scoped) -----------------------------------------------------
+ 
+   defp ground_and_run(verb, scope, resource, id, input, opts) do
+-    with {:on, true} <- {:on, Samen.Suites.on?(:crm)},
++    with {:on, true} <- {:on, Samen.Suites.on?(:identity)},
+          {:ok, org} <- org_id(scope),
+          {:ok, records} <- read_source(org, resource, id, opts) do
+       verb_opts = [bindings: [{records, resource}]] ++ Keyword.drop(opts, [:bindings, :input])

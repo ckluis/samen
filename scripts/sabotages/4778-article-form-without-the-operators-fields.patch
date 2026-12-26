@@ -1,0 +1,18 @@
+# SABOTAGE: an open article leaves out the fields of the operator
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_workflow_test.exs
+# MUST_FAIL: green: a member who opens an article reads every field, the vaulted one in clear
+diff --git a/samen_web/lib/samen/web/support/kb_live.ex b/samen_web/lib/samen/web/support/kb_live.ex
+index 428af98b7..25e7bd71d 100644
+--- a/samen_web/lib/samen/web/support/kb_live.ex
++++ b/samen_web/lib/samen/web/support/kb_live.ex
+@@ -312,7 +312,6 @@ defmodule Samen.Web.Support.KbLive do
+ 
+             <.modal :if={@edit_id != nil and @edit_form != nil and @can_write} id="edit-article-modal" title="Edit article" on_cancel="cancel_edit">
+               <.article_form resource={Mount.resource(@kb_mount, Post)} form={@edit_form} on_change="validate_edit" on_submit="save_edit" on_cancel="cancel_edit" submit_label="Save changes" />
+-              <OperatorFields.more_fields resource={Mount.resource(@kb_mount, Post)} record={@edit_form.data} />
+             </.modal>
+           <% end %>
+         <% end %>

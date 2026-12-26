@@ -1,0 +1,19 @@
+# SABOTAGE: a line of config from before the move means the module that is gone
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/workflow_suites_move_test.exs
+# MUST_FAIL: the engine finds the resources of the listed suite with no line of config, and a line from before the move means them too
+diff --git a/samen_core/lib/samen/automation.ex b/samen_core/lib/samen/automation.ex
+index 3a36444a9..5f80d66d1 100644
+--- a/samen_core/lib/samen/automation.ex
++++ b/samen_core/lib/samen/automation.ex
+@@ -176,7 +176,7 @@ defmodule Samen.Automation do
+     end
+   end
+ 
+-  def resource(configured, _role), do: Names.current(configured)
++  def resource(configured, _role), do: configured
+ 
+   defp suite do
+     Enum.find_value(Names.suites(), fn suite ->

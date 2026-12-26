@@ -87,6 +87,9 @@ defmodule Samen.Automation.Actions.AssignRecordOwner do
   def kind, do: :assign_record_owner
 
   @impl true
+  def suite, do: :kernel
+
+  @impl true
   def tool_schema, do: @tool_schema
 
   @impl true

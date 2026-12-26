@@ -13,7 +13,7 @@ Reference implementation (copy from these):
 - `samen_core/lib/samen/scopes/identity/audit.ex` — the audit writers (rides `aud_event`)
 - `samen_core/lib/samen/policy/{org_scope,org_is_self,role_at_least,manage_role}.ex` — the policy library
 - `samen_core/lib/samen/scope{.ex,/role.ex,/api_key.ex}` — the actor/RBAC/api-key model
-- `demo/lib/demo/crm_scope.ex` — the host mount of a scope, and `demo/priv/repo/migrations/20260705130000_add_identity_scope.exs` — the
+- `samen_web/test/support/support.ex` — a host mount of a scope, and `demo/priv/repo/migrations/20260705130000_add_identity_scope.exs` — the
   migration a mount needs. The demo's Identity itself is the framework's domain now (ADR-058), on the tables of that migration.
 - `demo/test/identity_*_test.exs` — the test conventions (policy matrix + red paths)
 
@@ -263,7 +263,8 @@ end
 ```
 
 - Descriptions use Ash's `description`; `pii_attribute … description:` describes a vault field (its meaning, never a value).
-- `meaning do` holds only `label`, `synonyms` and `units` (free text, at most 40 characters).
+- `meaning do` holds only `label`, `synonyms`, `units` (free text, at most 40 characters) and `unused`. `field(:old_count, unused: true)` is for a column that stays and
+  that nothing fills: the catalogue a model reads leaves it out. The attribute is `public?: false`, and its description says why.
 - Do not describe `id`, `org_id`, timestamps, `archived_at` or the `custom` bag when the framework injects them: it does.
   A resource that declares its own `org_id` (or any of these) must describe it itself; otherwise it stays `null`.
 - A synonym must not be a word another table in the app uses as its name, label or synonym (blueprint text reaches

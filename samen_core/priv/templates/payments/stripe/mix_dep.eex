@@ -1,4 +1,4 @@
 
       # The payment adapter: `config/runtime.exs` selects `SamenStripe.Provider` from STRIPE_SECRET_KEY and
       # STRIPE_WEBHOOK_SECRET.
-      {:samen_stripe, path: "<%= samen_web_path %>/../samen_stripe"},
+      {:samen_stripe, <%= samen_adapter_dep %>samen_stripe"},

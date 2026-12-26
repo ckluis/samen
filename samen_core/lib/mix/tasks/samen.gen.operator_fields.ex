@@ -8,7 +8,8 @@ defmodule Mix.Tasks.Samen.Gen.OperatorFields do
 
   It writes ONE migration, `<ts>_operator_fields.exs`, for the declared fields whose column no migration of the app names yet:
   per field a nullable column and its `fld_field` row. The names are LITERAL, so the migration means the same after the
-  declaration is gone. With nothing to add it writes nothing and says so.
+  declaration is gone. With nothing to add it writes nothing and says so. The file of a later declaration is `<ts>_operator_fields_2.exs`,
+  and so on: Ecto wants one name per migration.
 
   It also prints, for each clear text or date field, the clearance `mix samen.verify.pii_classify` asks for: two people sign it
   with `Samen.NonPii.register/1`.
@@ -59,7 +60,7 @@ defmodule Mix.Tasks.Samen.Gen.OperatorFields do
       Mix.shell().info("samen.gen.operator_fields: nothing to do")
       nil
     else
-      path = Path.join(out_dir, "#{timestamp}_operator_fields.exs")
+      path = Path.join(out_dir, "#{timestamp}_#{free_name(out_dir)}.exs")
       File.mkdir_p!(out_dir)
       File.write!(path, source(repo, columns, timestamp))
       Mix.shell().info("samen.gen.operator_fields: wrote #{path} (#{length(columns)} column(s)). Migrate first, then deploy.")
@@ -67,6 +68,12 @@ defmodule Mix.Tasks.Samen.Gen.OperatorFields do
       for resource <- resources, clearance <- OperatorFields.clearances(resource), clearance.column_name in written, do: say(clearance)
       path
     end
+  end
+
+  # Ecto runs no two migrations of one name together, so a later declaration gets `operator_fields_2`, then `_3`
+  defp free_name(out_dir) do
+    taken = for file <- out_dir |> Path.join("*.exs") |> Path.wildcard(), into: MapSet.new(), do: file |> Path.basename(".exs") |> String.replace(~r/^\d+_/, "")
+    ["operator_fields"] |> Stream.concat(Stream.map(Stream.iterate(2, &(&1 + 1)), &"operator_fields_#{&1}")) |> Enum.find(&(&1 not in taken))
   end
 
   defp say(clearance) do

@@ -24,7 +24,7 @@ defmodule Demo.CmsScopeVaultRoutingTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.CmsScope.{Page, Post, SeoMeta}
+  alias Samen.Scopes.Cms.{Page, Post, SeoMeta}
   alias Samen.Scopes.Identity.Org
   alias Samen.NonPii
 
@@ -162,7 +162,7 @@ defmodule Demo.CmsScopeVaultRoutingTest do
 
     # RED PATH: with no baseline and no registry, every freeform Page column
     # flags — including the benign-named ones the old heuristic passed silently.
-    flags = PiiClassify.scan_resource(Demo.CmsScope.Page, MapSet.new(), [])
+    flags = PiiClassify.scan_resource(Samen.Scopes.Cms.Page, MapSet.new(), [])
     flagged = Enum.map(flags, & &1.logical_name)
 
     Enum.each([:title, :body, :slug], fn field_name ->
@@ -178,14 +178,14 @@ defmodule Demo.CmsScopeVaultRoutingTest do
     # GREEN: the committed baseline grandfathers the pre-flip columns — the C4
     # CI gate does not re-flag them.
     baseline = PiiClassify.load_baseline(Path.expand("../schema.dict.json", __DIR__))
-    assert PiiClassify.scan_resource(Demo.CmsScope.Page, baseline, []) == []
+    assert PiiClassify.scan_resource(Samen.Scopes.Cms.Page, baseline, []) == []
 
     # GREEN: a two-reviewer non_pii! clearance clears a column without the
     # baseline (csm_description — the load-bearing D9 registration).
     :ok = Demo.CmsScope.NonPiiSetup.register_all()
     entries = Samen.NonPii.entries()
 
-    seo_flags = PiiClassify.scan_resource(Demo.CmsScope.SeoMeta, MapSet.new(), entries)
+    seo_flags = PiiClassify.scan_resource(Samen.Scopes.Cms.SeoMeta, MapSet.new(), entries)
     refute :description in Enum.map(seo_flags, & &1.logical_name),
            "non_pii!-cleared csm_description must not flag"
   end

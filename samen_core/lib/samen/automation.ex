@@ -13,6 +13,9 @@ defmodule Samen.Automation do
   `event_resources` names the resources whose events start and wake workflows (`Samen.Automation.EventSources`); none when it
   is not given.
 
+  An app that lists the framework's suite (`Samen.Scopes.Automation` in `:host_domains`) names none of the modules: they are the
+  suite's (`resource/2`), and a name from before the app moved to the suite means the suite's too.
+
   Every public entry accepts these as explicit opts (a test/caller override); opts win
   over config. When no `:workflow_module` is reachable the engine is **inert** (capture
   inserts nothing, dispatch finds nothing) rather than raising — automation is opt-in
@@ -31,14 +34,15 @@ defmodule Samen.Automation do
   require Ash.Query
 
   alias Samen.Automation.{DispatchWorker, EventCapture}
+  alias Samen.Suite.Names
 
   @doc "Resolve the host `Workflow` module (opts win over config); `nil` when unwired."
   @spec workflow_module(keyword()) :: module() | nil
-  def workflow_module(opts \\ []), do: opt(opts, :workflow_module)
+  def workflow_module(opts \\ []), do: resource(opt(opts, :workflow_module), :workflow)
 
-  @doc "Resolve the host repo (opts win over config)."
+  @doc "Resolve the host repo (opts win over config); without one, the repo of the `Workflow` module."
   @spec repo(keyword()) :: module() | nil
-  def repo(opts \\ []), do: opt(opts, :repo)
+  def repo(opts \\ []), do: opt(opts, :repo) || repo_of(workflow_module(opts))
 
   @doc """
   Resolve the host `Run` module (opts win over config); `nil` when unwired
@@ -47,11 +51,11 @@ defmodule Samen.Automation do
   like the engine itself.
   """
   @spec run_module(keyword()) :: module() | nil
-  def run_module(opts \\ []), do: opt(opts, :run_module)
+  def run_module(opts \\ []), do: resource(opt(opts, :run_module), :run)
 
   @doc "The host's materialized `Automation.Transition` resource, the history of the runs (ADR-061 §6), or `nil`."
   @spec transition_module(keyword()) :: module() | nil
-  def transition_module(opts \\ []), do: opt(opts, :transition_module)
+  def transition_module(opts \\ []), do: resource(opt(opts, :transition_module), :transition)
 
   @doc "The configured loop depth cap (ADR-039 §4.7 guard 2). Default 3."
   @spec max_depth() :: non_neg_integer()
@@ -70,13 +74,15 @@ defmodule Samen.Automation do
     * `:wrong_resource` - `resource_key` is not the workflow's.
     * `:workflow_not_found` - the organisation has no such workflow.
     * `:unavailable` - that could not be read.
+    * `:suite_off` - Automation is off (`Samen.Suites`).
 
   Without `record_id` the run has no record. `subject_ref` is an object ref (`"samen:<key>:<id>"`); that of the record when it
   is not given.
   """
   @spec trigger_manual(map(), keyword()) :: {:ok, map()} | {:error, term()}
   def trigger_manual(%{workflow_id: _, org_id: _} = attrs, opts \\ []) do
-    with {:ok, record} <- if(workflow_module(opts), do: record_to_run_on(attrs, opts), else: {:error, :no_automation_module}) do
+    with :ok <- if(Samen.Suites.on?(:automation), do: :ok, else: {:error, :suite_off}),
+         {:ok, record} <- if(workflow_module(opts), do: record_to_run_on(attrs, opts), else: {:error, :no_automation_module}) do
       attrs = Map.merge(attrs, record)
 
       envelope =
@@ -133,7 +139,7 @@ defmodule Samen.Automation do
 
   # A workflow that names no resource runs on any record; one that does, on its own. A name may be a former one.
   defp resource_of(%{resource_key: own}, resource_key) do
-    with {:ok, resource} <- Samen.Suite.Names.resolve(resource_key), true <- is_nil(own) or Samen.Suite.Names.resolve(own) == {:ok, resource} do
+    with {:ok, resource} <- Names.resolve(resource_key), true <- is_nil(own) or Names.resolve(own) == {:ok, resource} do
       {:ok, resource}
     else
       _other -> {:error, :wrong_resource}
@@ -154,6 +160,42 @@ defmodule Samen.Automation do
   def event_envelope(fields), do: EventCapture.envelope(fields)
 
   # ---------------------------------------------------------------------------
+
+  @doc """
+  The module the engine uses for `role` (`:workflow`, `:run`, `:transition`, `:reminder`, `:escalation`): the `configured` one, under the
+  name it has now, or the one of the listed suite. `nil` when there is neither, and when the app's config names a workflow of its own:
+  its runs are never written to the tables of the suite.
+  """
+  @spec resource(module() | nil, atom()) :: module() | nil
+  def resource(nil, role) do
+    own = config()[:workflow_module]
+
+    with {suite, prefixes} when is_map_key(prefixes, role) <- suite(),
+         true <- own == nil or Names.current(own) == Names.resource_module(suite, :workflow) do
+      Names.resource_module(suite, role)
+    else
+      _ -> nil
+    end
+  end
+
+  def resource(configured, _role), do: Names.current(configured)
+
+  defp suite do
+    Enum.find_value(Names.suites(), fn suite ->
+      with %{prefixes: %{workflow: _, transition: _} = prefixes} <- suite.__samen_suite__(), do: {suite, prefixes}, else: (_ -> nil)
+    end)
+  end
+
+  @doc false
+  def repo_of(nil), do: nil
+
+  def repo_of(resource) do
+    AshPostgres.DataLayer.Info.repo(resource)
+  rescue
+    e ->
+      Samen.Observability.Failure.report(:automation_res_repo, nil, e)
+      nil
+  end
 
   defp opt(opts, key) do
     Keyword.get(opts, key) || Keyword.get(config(), key)

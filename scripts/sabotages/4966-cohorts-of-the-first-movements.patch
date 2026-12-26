@@ -1,0 +1,19 @@
+# SABOTAGE: the cohort grid takes one movement of each month
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_past_the_list_test.exs
+# MUST_FAIL: the cohort grid takes in every movement of the ledger
+diff --git a/samen_web/lib/samen/web/operator/revenue/reads.ex b/samen_web/lib/samen/web/operator/revenue/reads.ex
+index 2850fc494..dd8d27008 100644
+--- a/samen_web/lib/samen/web/operator/revenue/reads.ex
++++ b/samen_web/lib/samen/web/operator/revenue/reads.ex
+@@ -192,7 +192,7 @@ defmodule Samen.Web.Operator.RevenueReads do
+   defp movement_timeline(mount, scope) do
+     Mount.resource(mount, SubscriptionEvent)
+     |> Ash.Query.filter(not is_nil(customer_id))
+-    |> Grouped.rows!([:customer_id, :kind, {:month, {:month, :occurred_at}}], [mrr_delta_cents: {:sum, :mrr_delta_cents}], scope: scope, limit: :all)
++    |> Grouped.rows!([:customer_id, :kind, {:month, {:month, :occurred_at}}], [mrr_delta_cents: {:min, :mrr_delta_cents}], scope: scope, limit: :all)
+     |> Enum.map(&Map.put(&1, :occurred_at, &1.month))
+   end
+ end

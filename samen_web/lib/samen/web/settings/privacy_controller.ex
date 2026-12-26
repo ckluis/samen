@@ -66,6 +66,6 @@ defmodule Samen.Web.Settings.PrivacyController do
 
   defp to_page(conn, mount, org_id, sub_path, code) do
     path = Mount.label(mount, :settings_path, "/settings")
-    redirect(conn, to: "#{path}/privacy#{sub_path}?#{URI.encode_query(Enum.reject([org: org_id, status: code], &(elem(&1, 1) == nil)))}")
+    redirect(conn, to: "#{path}/privacy#{sub_path}?#{URI.encode_query([org: org_id] ++ if(code, do: Samen.Web.Outcome.query(conn, :privacy, org_id, code), else: []))}")
   end
 end

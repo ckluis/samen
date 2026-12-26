@@ -17,7 +17,7 @@ defmodule PawChart.ApiKeyScopeGuardTest do
   end
 
   test "the guard is refutable: a resource without the policy is reported" do
-    assert Samen.ApiKeyScopeGuard.guarded?(PawChart.Crm.Person)
+    assert Samen.ApiKeyScopeGuard.guarded?(Samen.Scopes.Crm.Person)
     refute Samen.ApiKeyScopeGuard.guarded?(Samen.Scopes.Identity.ApiKey)
   end
 

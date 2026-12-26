@@ -109,7 +109,9 @@ defmodule Samen.CRM.AccountLink do
   """
   @spec resolve(struct(), Config.t()) :: {:ok, struct(), :anchor | :domain} | {:error, :not_linked}
   def resolve(company, %Config{} = config) do
-    case anchor_id(company) do
+    case Samen.Suites.on_for?(:billing, %{org_id: config.org_id}, config.repo) and anchor_id(company) do
+      # Billing is off (`Samen.Suites`): its customers are not read
+      false -> {:error, :not_linked}
       nil -> domain_match(company, config)
       id -> anchor_match(id, config)
     end

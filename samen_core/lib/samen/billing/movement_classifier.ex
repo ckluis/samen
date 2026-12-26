@@ -1,72 +1,71 @@
 defmodule Samen.Billing.MovementClassifier do
-  @moduledoc """
-  The PURE subscription-movement classifier (WS-B / G7; ADR-017 §2).
-
-  Given a subscription's `before` and `after` state — a `{status, mrr_cents}` pair
-  each — this maps the transition to a bounded movement `kind` and the SIGNED MRR
-  delta. It is a **pure function** with no side effects, no DB access, no clock: the
-  same `(before, after)` always yields the same `%Movement{}`. That purity is what
-  makes it exhaustively property-testable over the whole state-pair space (AC-G7-1)
-  and what makes the reconciliation invariant R1 (AC-G7-4/5) load-bearing — the
-  ledger is only trustworthy because this function is deterministic and total.
-
-  ## The state model
-
-  A subscription state is `%{status: atom, mrr_cents: non_neg_integer}`:
-
-    * `status` — one of the `Billing.Subscription` status enum values
-      (`:active | :inactive | :trialing | :past_due | :cancelled | :unpaid`).
-    * `mrr_cents` — the monthly recurring revenue this subscription contributes AT
-      that state (0 when the state is non-revenue). Computed by the caller from the
-      subscription's plan → active monthly price (the change resolves it; the
-      classifier never touches price rows).
-
-  We collapse `status` into a single boolean — **is this state revenue-active?** —
-  because a movement is fundamentally a change in *contributed MRR*, and every status
-  either contributes revenue or does not:
-
-    * revenue-active (contributes `mrr_cents`): `:active`, `:trialing`, `:past_due`
-      — a `:trialing`/`:past_due` sub is still ON THE BOOK (its MRR is recognized;
-      `:past_due` is a dunning state, not a churn — churn is `:cancelled`).
-    * revenue-inactive (contributes 0): `:inactive`, `:cancelled`, `:unpaid`.
-
-  `nil`/`before == nil` is the "did not exist yet" state (a CREATE) — treated as
-  revenue-inactive with 0 MRR.
-
-  ## The classification table (every legal pair)
-
-  Let `a? = active?(before)`, `b? = active?(after)`, `Δ = mrr_after - mrr_before`:
-
-  | before active? | after active? | Δ            | kind            | delta |
-  |----------------|---------------|--------------|-----------------|-------|
-  | false          | true          | —            | `:new` / `:reactivation` | `+mrr_after` |
-  | true           | false         | —            | `:churn`        | `-mrr_before` |
-  | true           | true          | Δ > 0        | `:expansion`    | `+Δ` |
-  | true           | true          | Δ < 0        | `:contraction`  | `Δ` (negative) |
-  | true           | true          | Δ = 0        | `:noop`         | `0` |
-  | false          | false         | —            | `:noop`         | `0` |
-
-  **`:new` vs `:reactivation`** — both are inactive→active, both a `+mrr_after`
-  delta. The classifier distinguishes them by the `prior_active?` flag the caller
-  threads: a subscription that has NEVER been revenue-active before is `:new`; one
-  that was active, churned, and is now active again is `:reactivation`. When the
-  caller cannot supply `prior_active?` (e.g. a bare `classify/2`), an
-  inactive→active transition defaults to `:new` (the day-one/backfill case — a
-  reactivation requires a prior-active fact the caller must assert).
-
-  ## Illegal pairs are REFUSED (fail-closed totality)
-
-  `classify/2` accepts only well-formed states: `status` in the enum and
-  `mrr_cents` a non-negative integer. A malformed state (unknown status, negative
-  or non-integer MRR, missing key) is REFUSED via `classify!/2` raising, or returned
-  as `{:error, reason}` from `classify/2`. There is no silent "default" bucket for a
-  state outside the model — the space is closed by construction.
-
-  ## No PII by construction
-
-  Inputs are enums + integers; the output `%Movement{}` is `kind` (atom) + integers.
-  Nothing here can carry a name, email, or freeform string.
-  """
+  @moduledoc false
+  # The PURE subscription-movement classifier (WS-B / G7; ADR-017 §2).
+  #
+  # Given a subscription's `before` and `after` state — a `{status, mrr_cents}` pair
+  # each — this maps the transition to a bounded movement `kind` and the SIGNED MRR
+  # delta. It is a **pure function** with no side effects, no DB access, no clock: the
+  # same `(before, after)` always yields the same `%Movement{}`. That purity is what
+  # makes it exhaustively property-testable over the whole state-pair space (AC-G7-1)
+  # and what makes the reconciliation invariant R1 (AC-G7-4/5) load-bearing — the
+  # ledger is only trustworthy because this function is deterministic and total.
+  #
+  # ## The state model
+  #
+  # A subscription state is `%{status: atom, mrr_cents: non_neg_integer}`:
+  #
+  #   * `status` — one of the `Billing.Subscription` status enum values
+  #     (`:active | :inactive | :trialing | :past_due | :cancelled | :unpaid`).
+  #   * `mrr_cents` — the monthly recurring revenue this subscription contributes AT
+  #     that state (0 when the state is non-revenue). Computed by the caller from the
+  #     subscription's plan → active monthly price (the change resolves it; the
+  #     classifier never touches price rows).
+  #
+  # We collapse `status` into a single boolean — **is this state revenue-active?** —
+  # because a movement is fundamentally a change in *contributed MRR*, and every status
+  # either contributes revenue or does not:
+  #
+  #   * revenue-active (contributes `mrr_cents`): `:active`, `:trialing`, `:past_due`
+  #     — a `:trialing`/`:past_due` sub is still ON THE BOOK (its MRR is recognized;
+  #     `:past_due` is a dunning state, not a churn — churn is `:cancelled`).
+  #   * revenue-inactive (contributes 0): `:inactive`, `:cancelled`, `:unpaid`.
+  #
+  # `nil`/`before == nil` is the "did not exist yet" state (a CREATE) — treated as
+  # revenue-inactive with 0 MRR.
+  #
+  # ## The classification table (every legal pair)
+  #
+  # Let `a? = active?(before)`, `b? = active?(after)`, `Δ = mrr_after - mrr_before`:
+  #
+  # | before active? | after active? | Δ            | kind            | delta |
+  # |----------------|---------------|--------------|-----------------|-------|
+  # | false          | true          | —            | `:new` / `:reactivation` | `+mrr_after` |
+  # | true           | false         | —            | `:churn`        | `-mrr_before` |
+  # | true           | true          | Δ > 0        | `:expansion`    | `+Δ` |
+  # | true           | true          | Δ < 0        | `:contraction`  | `Δ` (negative) |
+  # | true           | true          | Δ = 0        | `:noop`         | `0` |
+  # | false          | false         | —            | `:noop`         | `0` |
+  #
+  # **`:new` vs `:reactivation`** — both are inactive→active, both a `+mrr_after`
+  # delta. The classifier distinguishes them by the `prior_active?` flag the caller
+  # threads: a subscription that has NEVER been revenue-active before is `:new`; one
+  # that was active, churned, and is now active again is `:reactivation`. When the
+  # caller cannot supply `prior_active?` (e.g. a bare `classify/2`), an
+  # inactive→active transition defaults to `:new` (the day-one/backfill case — a
+  # reactivation requires a prior-active fact the caller must assert).
+  #
+  # ## Illegal pairs are REFUSED (fail-closed totality)
+  #
+  # `classify/2` accepts only well-formed states: `status` in the enum and
+  # `mrr_cents` a non-negative integer. A malformed state (unknown status, negative
+  # or non-integer MRR, missing key) is REFUSED via `classify!/2` raising, or returned
+  # as `{:error, reason}` from `classify/2`. There is no silent "default" bucket for a
+  # state outside the model — the space is closed by construction.
+  #
+  # ## No PII by construction
+  #
+  # Inputs are enums + integers; the output `%Movement{}` is `kind` (atom) + integers.
+  # Nothing here can carry a name, email, or freeform string.
 
   @statuses [:active, :inactive, :trialing, :past_due, :cancelled, :unpaid]
 
@@ -79,11 +78,10 @@ defmodule Samen.Billing.MovementClassifier do
   @kinds [:new, :expansion, :contraction, :churn, :reactivation, :noop]
 
   defmodule Movement do
-    @moduledoc """
-    The pure classification result: a bounded movement `kind` + the signed MRR delta
-    + the before/after MRR that rides onto the `mov` ledger row (so the ledger is
-    self-contained and reconciles without a price re-join — ADR-017 §2).
-    """
+    @moduledoc false
+    # The pure classification result: a bounded movement `kind` + the signed MRR delta
+    # + the before/after MRR that rides onto the `mov` ledger row (so the ledger is
+    # self-contained and reconciles without a price re-join — ADR-017 §2).
     @enforce_keys [:kind, :delta_cents, :before_cents, :after_cents]
     defstruct [:kind, :delta_cents, :before_cents, :after_cents]
 

@@ -1,0 +1,19 @@
+# SABOTAGE: the page of a task shows the operator a protected value
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_work_test.exs
+# MUST_FAIL: red: the operator sees the mask for the vaulted one, never the value or a token
+diff --git a/samen_web/lib/samen/web/work/reads.ex b/samen_web/lib/samen/web/work/reads.ex
+index 8c1b1d24..8a037654 100644
+--- a/samen_web/lib/samen/web/work/reads.ex
++++ b/samen_web/lib/samen/web/work/reads.ex
+@@ -187,7 +187,7 @@ defmodule Samen.Web.Work.Reads do
+   end
+ 
+   defp resolve_pii(records, mount, resource, scope) do
+-    Samen.Api.PiiResolution.resolve(records, resource, scope.actor, repo: mount.repo)
++    Samen.Api.PiiResolution.resolve(records, resource, Map.merge(scope.actor, %{plane: :tenant, kind: :tenant}), repo: mount.repo)
+   rescue
+     e ->
+       # the values stay masked, and the outage is logged

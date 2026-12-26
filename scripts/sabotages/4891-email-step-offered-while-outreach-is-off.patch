@@ -1,0 +1,19 @@
+# SABOTAGE: the editor offers an email step while Outreach is off
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_editor_live_test.exs
+# MUST_FAIL: offers nothing of a suite that is off
+diff --git a/samen_web/lib/samen/web/automation/reads.ex b/samen_web/lib/samen/web/automation/reads.ex
+index c0bd02ab7..632ac8a6c 100644
+--- a/samen_web/lib/samen/web/automation/reads.ex
++++ b/samen_web/lib/samen/web/automation/reads.ex
+@@ -308,7 +308,7 @@ defmodule Samen.Web.Automation.Reads do
+   defp emails(key) do
+     # an email is not offered while the Outreach that would send it is off (`Samen.Suites`)
+     mount = Emails.mount_of(key)
+-    contacts? = mount != nil and Samen.Suites.on?(mount.step_send)
++    contacts? = mount != nil and is_atom(mount.step_send)
+     %{emails?: contacts?, replies?: contacts? and Emails.replies?()}
+   end
+ 

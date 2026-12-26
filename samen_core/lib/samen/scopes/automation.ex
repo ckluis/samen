@@ -1,6 +1,21 @@
 defmodule Samen.Scopes.Automation do
   @moduledoc """
   The **Automation** universal scope (ADR-039 §3.1 — the ninth scope; WS-E E1/E4/E5).
+  This module is the framework's own domain of the scope, a suite (`Samen.Suite`, ADR-058): it holds
+  `Samen.Scopes.Automation.{Workflow, Reminder, Escalation, Run, Transition}`, compiled on the app's repo and with the app's table names. They do nothing until the app lists the domain:
+
+      config :samen_core, :host_domains, [MyApp.Records, Samen.Scopes.Automation]
+
+  and the step of the framework schema that moves its tables (`Samen.Schema.V08`) has run. An app that has the tables from a mount of
+  its own says so:
+
+      config :samen_core, Samen.Scopes.Automation, adopted_from: MyApp.Automation, prefixes: [workflow: "abc", reminder: "abd", escalation: "abe", run: "abf", transition: "abg"]
+
+  The engine finds the resources of a listed suite by itself: `workflow_module:` and the other lines of "Mounting" below are for a mount of
+  the app's own. A line that names the app's former module means the same resource.
+
+  A mount in an app's own domain, the older form, stays valid and is what the rest of this text describes.
+
   Ships as a library-authored blueprint (ADR-004): `use`-ing this module inside a
   host's Ash domain materializes the org-scoped `Workflow`, `Reminder`,
   `Escalation`, `Run` and `Transition` resources in the host's namespace, wired to the host's
@@ -59,10 +74,14 @@ defmodule Samen.Scopes.Automation do
   invents one.
   """
 
-  @default_abbrevs %{workflow: "awf", reminder: "arm", escalation: "aes", run: "sar", transition: "atr"}
+  use Ash.Domain, validate_config_inclusion?: false
+
+  use Samen.Suite,
+    blueprint: Samen.Scopes.Automation.Blueprint,
+    resources: [workflow: "awf", reminder: "arm", escalation: "aes", run: "sar", transition: "atr"]
 
   @doc false
-  def default_abbrevs, do: @default_abbrevs
+  def default_abbrevs, do: Map.new(__samen_suite__().defaults)
 
   defmacro __using__(opts) do
     otp_app = Keyword.fetch!(opts, :otp_app) |> Macro.expand(__CALLER__)
@@ -131,7 +150,7 @@ defmodule Samen.Scopes.Automation do
     end
   end
 
-  defp resolve_abbrevs(nil, _caller), do: @default_abbrevs
+  defp resolve_abbrevs(nil, _caller), do: default_abbrevs()
 
   defp resolve_abbrevs({:%{}, _, pairs}, caller) do
     override =
@@ -139,7 +158,7 @@ defmodule Samen.Scopes.Automation do
         {Macro.expand(k, caller), Macro.expand(v, caller)}
       end)
 
-    Map.merge(@default_abbrevs, override)
+    Map.merge(default_abbrevs(), override)
   end
 
   defp resolve_abbrevs(other, _caller) do

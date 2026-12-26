@@ -64,7 +64,7 @@ defmodule Samen.UI.FormComponentsTest do
 
   test "simple_form is AshPhoenix.Form-backed: an invalid validate renders inline field errors" do
     form =
-      Samen.WebTest.Crm.Company
+      Samen.Scopes.Crm.Company
       |> AshPhoenix.Form.for_create(:create)
       |> AshPhoenix.Form.validate(%{"name" => ""})
       |> to_form([])

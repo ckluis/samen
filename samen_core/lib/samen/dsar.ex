@@ -24,7 +24,8 @@ defmodule Samen.Dsar do
       reason. The value is never decrypted, on any plane.
     * `not_included` names the kinds of data outside the vault: the record's clear columns, custom fields, files, agent
       transcripts, other records (`Samen.Dsar.Records.not_included/5`).
-    * `records` names the record, its organisation and when it was archived. An archived record is exported like a live one.
+    * `records` names the record, its organisation and when it was archived. An archived record is exported like a live one,
+      and so is one of a suite that is off (`Samen.Suites`): `suite_off` names the suite, because the app shows the record nowhere.
     * each value has `current`: `true` for the value the record holds now, `false` for an earlier one that is still
       stored, `nil` when no record was found to compare with.
     * a value the key store cannot open now is `"[unreadable]"`. `"[shredded]"` is said only of a destroyed key.

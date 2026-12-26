@@ -1,0 +1,19 @@
+# SABOTAGE: the step builds the missing unique index of a tag in a deployed table
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/record_suites_move_test.exs
+# MUST_FAIL: an index that keeps a tag's name or an attachment unique is not the step's to add: it refuses and names it
+diff --git a/samen_core/lib/samen/schema/v06.ex b/samen_core/lib/samen/schema/v06.ex
+index 8fd631ee..b81ca1fb 100644
+--- a/samen_core/lib/samen/schema/v06.ex
++++ b/samen_core/lib/samen/schema/v06.ex
+@@ -220,7 +220,7 @@ defmodule Samen.Schema.V06 do
+       {:tag, ~w(org_id id), "org_id_idx", late: true},
+       {:tagging, ~w(org_id), "{tagging}_org_id_index", []},
+       {:tagging, ~w(subject_key subject_id), "{tagging}_subject_key_{tagging}_subject_id_index", []},
+-      {:tagging, ~w(tag_id subject_key subject_id), "tag_subject_index", unique: true},
++      {:tagging, ~w(tag_id subject_key subject_id), "tag_subject_index", unique: true, late: true},
+       {:tagging, ~w(org_id id), "org_id_idx", late: true}
+     ],
+     locations: [

@@ -11,6 +11,9 @@ defmodule Samen.Web.Operator.PlatformBillingLive do
   the subject-level, exact view; the token-blind `AggregateLive` is the same number with small
   cohorts suppressed. A reconciliation test pins the two equal on the unsuppressed seed.
 
+  The numbers cover the whole book and are counted in SQL (`Reads.platform_billing_result/2`). The two lists beside them, the newest
+  first, are read a page at a time, each with a pager of its own.
+
   Reads the operator org's OWN Billing rows on the TENANT plane, so the SaaS's own customers
   (the tenant orgs) render in the clear. NEVER unwraps a `%Masked{}`; NO plaintext branch.
   """
@@ -19,8 +22,12 @@ defmodule Samen.Web.Operator.PlatformBillingLive do
   import Samen.UI
   import Samen.Web.Operator.Live
 
-  alias Samen.Web.Operator
+  alias Samen.Web.{ListState, Operator, Page}
   alias Samen.Web.Operator.Reads
+  alias Samen.Web.Reads.Guard
+
+  @page_size 50
+  @lists %{"subscriptions" => :subscriptions, "invoices" => :invoices}
 
   @impl true
   def mount(_params, session, socket) do
@@ -35,22 +42,65 @@ defmodule Samen.Web.Operator.PlatformBillingLive do
 
     case operator_org_id do
       nil ->
-        assign(socket, no_org: true, billing: empty_billing(), load_error: false)
+        failed(socket, no_org: true, load_error: false)
 
       _org_id ->
         scope = Operator.scope(mount)
 
-        case Reads.platform_billing_result(mount, scope) do
-          {:ok, billing} -> assign(socket, no_org: false, billing: billing, load_error: false)
+        first = %ListState{sort: {:inserted_at, :desc}, page_size: @page_size}
+
+        with {:ok, billing} <- Reads.platform_billing_result(mount, scope),
+             {:ok, subscriptions} <- read_page(:subscriptions, mount, scope, first),
+             {:ok, invoices} <- read_page(:invoices, mount, scope, first) do
+          assign(socket,
+            no_org: false,
+            load_error: false,
+            billing: billing,
+            subscriptions: subscriptions,
+            invoices: invoices,
+            states: %{subscriptions: first, invoices: first}
+          )
+        else
           # A failed read is NOT "$0 MRR, no subscriptions": the page says it could not load.
-          {:error, :forbidden} -> assign(socket, no_org: false, billing: empty_billing(), load_error: :forbidden)
-          {:error, _} -> assign(socket, no_org: false, billing: empty_billing(), load_error: true)
+          {:error, :forbidden} -> failed(socket, no_org: false, load_error: :forbidden)
+          {:error, _} -> failed(socket, no_org: false, load_error: true)
         end
     end
   end
 
+  defp failed(socket, assigns) do
+    billing = %{subscriptions: 0, invoices: 0, past_due: 0, mrr_cents: 0, past_due_cents: 0, active_subs: 0}
+    assign(socket, [billing: billing, subscriptions: %Page{}, invoices: %Page{}, states: %{}] ++ assigns)
+  end
+
+  defp read_page(:subscriptions, mount, scope, state), do: mount |> Reads.billing_subscriptions_page(scope, state) |> page_result()
+  defp read_page(:invoices, mount, scope, state), do: mount |> Reads.billing_invoices_page(scope, state) |> page_result()
+
+  defp page_result(%Page{error: nil} = page), do: {:ok, page}
+  defp page_result(%Page{error: error}), do: {:error, error}
+
   @impl true
   def handle_event("retry_load", _params, socket), do: {:noreply, load(socket)}
+
+  # `list` and `dir` come from the browser: a list this page does not have, or a step past an end, changes nothing.
+  def handle_event("turn_page", %{"list" => list, "dir" => dir}, socket) do
+    with {:ok, key} <- Map.fetch(@lists, list),
+         {:ok, state} <- Map.fetch(socket.assigns.states, key),
+         {:ok, state} <- turn(state, socket.assigns[key], dir),
+         mount = socket.assigns.samen_mount,
+         {:page, {:ok, page}} <- {:page, read_page(key, mount, Operator.scope(mount), state)} do
+      {:noreply, assign(socket, [{key, page}, {:states, Map.put(socket.assigns.states, key, state)}])}
+    else
+      {:page, {:error, _}} -> {:noreply, failed(socket, no_org: false, load_error: true)}
+      _ -> {:noreply, socket}
+    end
+  end
+
+  defp turn(state, %Page{has_more: true, next_cursor: next}, "next") when next != nil,
+    do: {:ok, %{state | cursor: next, cursor_stack: [state.cursor | state.cursor_stack]}}
+
+  defp turn(%{cursor_stack: [previous | rest]} = state, _page, "prev"), do: {:ok, %{state | cursor: previous, cursor_stack: rest}}
+  defp turn(_state, _page, _dir), do: :error
 
   @impl true
   def render(assigns) do
@@ -74,7 +124,7 @@ defmodule Samen.Web.Operator.PlatformBillingLive do
             <div class="wrap" id="billing-load-error">
               <.error_state
                 title={if @load_error == :forbidden, do: "Not permitted"}
-                body={Samen.Web.Reads.Guard.message(@load_error)}
+                body={Guard.message(@load_error)}
                 retry_event={if @load_error != :forbidden, do: "retry_load"}
               />
             </div>
@@ -94,7 +144,7 @@ defmodule Samen.Web.Operator.PlatformBillingLive do
                 </svg>
               </:icon>
             </.metric>
-            <.metric label="Past due" value={dollars(@billing.past_due_cents)} sub={"#{length(@billing.dunning)} invoices"}>
+            <.metric label="Past due" value={dollars(@billing.past_due_cents)} sub={"#{@billing.past_due} invoices"}>
               <:icon>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
@@ -107,17 +157,17 @@ defmodule Samen.Web.Operator.PlatformBillingLive do
             <div id="subscriptions">
               <div class="gtitle">
                 <h3>Tenant subscriptions</h3>
-                <span class="n">{length(@billing.subscriptions)}</span>
+                <span class="n">{@billing.subscriptions}</span>
                 <span class="lane">· each is a tenant's subscription TO the SaaS · customer in the clear</span>
               </div>
               <.empty_state
-                :if={@billing.subscriptions == []}
+                :if={@subscriptions.items == []}
                 class="subscriptions-empty"
                 icon="↻"
                 title="No tenant subscriptions yet."
                 body="Each tenant's subscription to your platform appears here once billing is set up."
               />
-              <.data_table :if={@billing.subscriptions != []}>
+              <.data_table :if={@subscriptions.items != []}>
                 <:head>
                   <th style="width:30%">Customer (tenant)</th>
                   <th style="width:26%">Billing email</th>
@@ -125,7 +175,7 @@ defmodule Samen.Web.Operator.PlatformBillingLive do
                   <th style="width:14%">Status</th>
                   <th style="width:14%">MRR</th>
                 </:head>
-                <tr :for={s <- @billing.subscriptions} class="subscription-row" id={"subscription-#{s.id}"}>
+                <tr :for={s <- @subscriptions.items} class="subscription-row" id={"subscription-#{s.id}"}>
                   <td class="s-customer" style="font-weight:500;color:#3a3b45">
                     {customer_name(s.__customer__)}
                   </td>
@@ -139,22 +189,23 @@ defmodule Samen.Web.Operator.PlatformBillingLive do
                   <td class="s-mrr" style="color:var(--muted)">{dollars(s.__mrr_cents__)}</td>
                 </tr>
               </.data_table>
+              <.pager list="subscriptions" page={@subscriptions} state={@states[:subscriptions]} />
             </div>
 
             <div id="invoices" style="margin-top:18px">
               <div class="gtitle">
                 <h3>Invoices &amp; dunning</h3>
-                <span class="n">{length(@billing.invoices)}</span>
+                <span class="n">{@billing.invoices}</span>
                 <span class="lane">· invoices the SaaS issues tenants · past-due flagged</span>
               </div>
               <.empty_state
-                :if={@billing.invoices == []}
+                :if={@invoices.items == []}
                 class="invoices-empty"
                 icon="☰"
                 title="No invoices yet."
                 body="Invoices you issue to tenants appear here, with past-due dunning flagged."
               />
-              <.data_table :if={@billing.invoices != []}>
+              <.data_table :if={@invoices.items != []}>
                 <:head>
                   <th style="width:34%">Customer (tenant)</th>
                   <th style="width:18%">Amount due</th>
@@ -162,7 +213,7 @@ defmodule Samen.Web.Operator.PlatformBillingLive do
                   <th style="width:15%">Status</th>
                   <th style="width:15%">Dunning</th>
                 </:head>
-                <tr :for={inv <- @billing.invoices} class="invoice-row" id={"invoice-#{inv.id}"}>
+                <tr :for={inv <- @invoices.items} class="invoice-row" id={"invoice-#{inv.id}"}>
                   <td class="i-customer" style="font-weight:500;color:#3a3b45">
                     {customer_name(inv.__customer__)}
                   </td>
@@ -172,11 +223,12 @@ defmodule Samen.Web.Operator.PlatformBillingLive do
                     <.pill variant={invoice_variant(inv.status)}>{inv.status}</.pill>
                   </td>
                   <td class="i-dunning">
-                    <.pill :if={past_due_member?(@billing.dunning, inv.id)} variant="bad">past due</.pill>
-                    <span :if={not past_due_member?(@billing.dunning, inv.id)} style="color:var(--muted)">—</span>
+                    <.pill :if={inv.__past_due__} variant="bad">past due</.pill>
+                    <span :if={not inv.__past_due__} style="color:var(--muted)">—</span>
                   </td>
                 </tr>
               </.data_table>
+              <.pager list="invoices" page={@invoices} state={@states[:invoices]} />
             </div>
           </div>
           <% end %>
@@ -188,8 +240,19 @@ defmodule Samen.Web.Operator.PlatformBillingLive do
 
   # -- helpers -----------------------------------------------------------------
 
-  defp empty_billing,
-    do: %{subscriptions: [], invoices: [], dunning: [], mrr_cents: 0, past_due_cents: 0, active_subs: 0}
+  # shown only when there is another page
+  defp pager(assigns) do
+    ~H"""
+    <div :if={@page.has_more or (@state && @state.cursor_stack != [])} class="list-footer" style="display:flex;align-items:center;gap:10px;margin-top:10px">
+      <.button phx-click="turn_page" phx-value-list={@list} phx-value-dir="prev" disabled={@state.cursor_stack == []} aria-label={"Previous page of #{@list}"} busy_text="…">
+        ‹ Prev
+      </.button>
+      <.button phx-click="turn_page" phx-value-list={@list} phx-value-dir="next" disabled={not @page.has_more} aria-label={"Next page of #{@list}"} busy_text="…">
+        Next ›
+      </.button>
+    </div>
+    """
+  end
 
   defp customer_name(nil), do: "—"
   defp customer_name(%{billing_name: name}), do: render_name(name)
@@ -206,8 +269,6 @@ defmodule Samen.Web.Operator.PlatformBillingLive do
 
   defp due_date(%DateTime{} = dt), do: Calendar.strftime(dt, "%Y-%m-%d")
   defp due_date(_), do: "—"
-
-  defp past_due_member?(dunning, inv_id), do: Enum.any?(dunning, &(&1.id == inv_id))
 
   defp status_variant(:active), do: "ok"
   defp status_variant(:past_due), do: "bad"

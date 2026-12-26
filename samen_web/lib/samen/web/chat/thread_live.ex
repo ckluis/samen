@@ -30,6 +30,7 @@ defmodule Samen.Web.Chat.ThreadLive do
   alias Samen.Web.Chat.{Identity, PubSub, Reads}
   alias Samen.Web.CurrentOrg
   alias Samen.Web.Mount
+  alias Samen.Web.OperatorFields
   alias Samen.Web.Operator.Impersonation
   alias Samen.Web.Reads.Guard
   alias Samen.Web.TenantActor
@@ -550,6 +551,7 @@ defmodule Samen.Web.Chat.ThreadLive do
               <div class="gtitle"><h3>Participants</h3><span class="n">{length(@participants)}</span></div>
               <.error_state :if={:participants in @section_errors} class="participants-error" body={Guard.message()} retry_event="retry_load" />
               <.presence_roster :if={:participants not in @section_errors} participants={@participants} online_ids={online_ids(@participants)} />
+              <OperatorFields.more_fields resource={Mount.resource(@samen_mount, ChatThread)} record={@thread} />
             </aside>
           </div>
         <% end %>

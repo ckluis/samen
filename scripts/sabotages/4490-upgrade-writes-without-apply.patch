@@ -1,0 +1,19 @@
+# SABOTAGE: `mix samen.upgrade --to` writes the tag when it was asked to show it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_test.exs
+# MUST_FAIL: without --apply it says the change and writes nothing
+diff --git a/samen_core/lib/mix/tasks/samen.upgrade.ex b/samen_core/lib/mix/tasks/samen.upgrade.ex
+index f346bb6b7..c0ae674f2 100644
+--- a/samen_core/lib/mix/tasks/samen.upgrade.ex
++++ b/samen_core/lib/mix/tasks/samen.upgrade.ex
+@@ -83,7 +83,7 @@ defmodule Mix.Tasks.Samen.Upgrade do
+         say("mix.exs: tag #{tag} becomes v#{to}\nThen: #{plan.next}")
+     end
+ 
+-    if apply? do
++    if apply? != :never do
+       Upgrade.take!(plan, app_dir)
+       say("Written: mix.exs")
+     end

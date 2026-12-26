@@ -22,7 +22,8 @@ defmodule Samen.Web.Settings.PasswordLive do
         do: :operator_plane,
         else: Reauth.status(mount, socket.assigns[:samen_credential_id])
 
-    {:ok, assign(socket, status: status, notice: message(params["status"]), done?: params["status"] == "changed")}
+    code = Samen.Web.Outcome.code(socket, :password, nil, params)
+    {:ok, assign(socket, status: status, notice: message(code), done?: code == "changed")}
   end
 
   @doc "The page's path for `mount`."

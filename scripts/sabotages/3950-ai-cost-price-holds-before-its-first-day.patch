@@ -5,15 +5,15 @@
 # TEST_FILES: test/ai/cost_test.exs
 # MUST_FAIL: a price holds from its first day
 diff --git a/samen_core/lib/samen/ai/cost.ex b/samen_core/lib/samen/ai/cost.ex
-index 6ec5241a..3f4744a4 100644
+index bb38ed74f..cce84707d 100644
 --- a/samen_core/lib/samen/ai/cost.ex
 +++ b/samen_core/lib/samen/ai/cost.ex
-@@ -130,7 +130,7 @@ defmodule Samen.AI.Cost do
-   def price(%{prices: prices}, provider, model, %Date{} = day, {input, cached_input, output}) do
+@@ -163,7 +163,7 @@ defmodule Samen.AI.Cost do
+   defp held(%{prices: prices}, provider, model, day) do
      entries = Map.get(prices, {provider, model}, []) ++ Map.get(prices, {nil, model}, [])
  
 -    case Enum.filter(entries, &(is_nil(&1.from) or Date.compare(&1.from, day) != :gt)) do
 +    case Enum.filter(entries, &(is_nil(&1.from) or Date.compare(&1.from, day) != :none)) do
-       [] ->
-         :unpriced
- 
+       [] -> nil
+       held -> Enum.max_by(held, &(&1.from && Date.to_gregorian_days(&1.from)))
+     end

@@ -34,7 +34,7 @@ defmodule PawChart.McpAuthTest do
     mint_key(@org_b, @token_b)
 
     # Org A owns a distinctively-named CRM company (non-PII); org B has none.
-    PawChart.Crm.Company
+    Samen.Scopes.Crm.Company
     |> Ash.Changeset.for_create(:create, %{org_id: @org_a, name: "Aurora Referral Vets"}, authorize?: false)
     |> Ash.create!()
 

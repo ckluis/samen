@@ -15,7 +15,7 @@
 #              neither captured nor lost) · N7 no anchor against origin/main · N8 a sabotage that flips
 #              nothing · N9 no edit against the index / an untracked file · N10 the wrong test named ·
 #              N11 numbering · N12 unstaged WIP beside the sabotage is captured but never LOST (kept copy) ·
-#              N13 a double sweep that cannot run is reported as that, with its reason
+#              N13 a double sweep that cannot run is reported as that, with its reason · N15 an emptied file, a deleted module
 #   ledger     L1 a LISTED patch whose build is refused with the required substring is KILLED (a pass) · L2 refused
 #              WITHOUT the substring: wrong refusal · L3 listed but the build SUCCEEDS: stale entry, whatever the tests
 #              do · L4 refused and NOT listed: fails exactly as before (no global leniency) · L5 an entry naming a patch
@@ -26,7 +26,7 @@
 #              R5 a red baseline · R6 unknown / ambiguous numbers · R7 (C8) a patch outside the corpus
 #
 # Usage: scripts/sabotage_tooling_test.sh [new|new-counts|new-refusals|new-refusals-b|new-tree|reanchor|ledger|go-on]    (default: all)
-#   new = new-counts (N1) + new-refusals (N2-N13) + new-tree (N14); each part builds its own fixtures    Residue: none (temp dir).
+#   new = new-counts (N1) + new-refusals (N2-N13, N15) + new-tree (N14); each part builds its own fixtures    Residue: none (temp dir).
 set -uo pipefail
 
 # the fixture must never act on the REAL repo (SAMEN_SABOTAGE_ROOT points sabotage_new.sh at one)
@@ -278,6 +278,18 @@ run_new_refusals() {
   eq "$(tree_state)" "$before" "N7: ... tree as it was"
   sab "$T/n7b" new ok-false --app app1 --test-file test/a_test.exs --must-fail "ok is true" --base nonexistent-ref -- app1/lib/a.ex
   eq "$RC" 1 "N7: an unknown --base is refused, not skipped"
+
+  # N15 ─ a sabotage that takes the file or a module away (a changed module is a sabotage: N6)
+  mkfix; : > "$F/app1/lib/a.ex"; before="$(tree_state)"
+  sab "$T/n15" new "${NEWARGS[@]}" -- app1/lib/a.ex
+  eq "$RC" 1 "N15: a sabotage that empties the file is refused"
+  says "$T/n15" "leaves app1/lib/a.ex empty" "N15: ... naming the file"
+  eq "$(tree_state)" "$before" "N15: ... tree as it was"
+  no_patch && ok "N15: ... no patch kept" || bad "N15: a patch was kept"
+  mkfix; printf '# nothing is here\n' > "$F/app1/lib/a.ex"
+  sab "$T/n15b" new "${NEWARGS[@]}" -- app1/lib/a.ex
+  eq "$RC" 1 "N15: a sabotage that deletes a whole module is refused"
+  says "$T/n15b" "deletes a whole module" "N15: ... saying so"
 }
 
 run_new_refusals_b() {

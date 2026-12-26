@@ -72,13 +72,14 @@ defmodule Mix.Tasks.Samen.Gen.App do
       `<app>Web.HomeLive`). Each mountable surface mounts over what the app already
       has: `files`/`search`/`settings` over the framework's domains, `csv` over the authored
       `Vertical` domain, `billing` (the suite in which
-      an organisation bills its OWN customers) over the framework's Billing. `chat` is
-      RECOGNIZED but NOT auto-mounted — it needs a materialized `Samen.Scopes.Chat` mount
+      an organisation bills its OWN customers) over the framework's Billing: its pages are always in
+      the router, and without `billing` here the app starts with `config :samen_core, Samen.Suites, off: [:billing]`. `chat` is
+      RECOGNIZED but NOT auto-mounted — it needs `Samen.Scopes.Chat` in the domain lists, with its tables,
       plus a `Samen.Web.Chat.Presence` server in the supervision tree, which is beyond an
       ≈0-LOC adoption; requesting it emits a documented prerequisite comment in the router
       (see the surface→macro table in `docs/guides/generators.md`) rather than half-mounting.
       Requires the web layer (`--modules` with `--no-web`/`--headless` fails closed). Default
-      OFF: an app generated WITHOUT `--modules` is byte-for-byte unchanged.
+      OFF.
     * `--billing <provider>` (optional, default: none) — organisations pay for the app through this provider
       (each directory of `samen_core/priv/templates/payments/` is one; an unknown name is refused with the known ones). It
       emits `lib/<app>/plans.ex` (the plans, with example amounts), `mix <app>.plans.sync` (in `mix setup`), the page
@@ -88,9 +89,13 @@ defmodule Mix.Tasks.Samen.Gen.App do
     * `--headless` — the escape hatch: all product layers off; emits the
       data-only app (AC-G4-10). Conflicts with an explicit
       `--web`/`--api`/`--deploy`.
+    * `--tag vX.Y.Z` (default: none, the app names Samen by path) — depend on the release tag of Samen (ADR-062). It must be the release
+      this generator is of. The app can then live anywhere, `mix.lock` records the commit, and with `--deploy` the image is built from
+      the app alone. The first such release is `v0.9.0-rc.1`.
+    * `--repo <address>` (with `--tag`) — the git repository the tag is in, for a fork or a mirror.
     * `--port` (optional, default 4050) — the dev HTTP port wired into the endpoint config.
-    * `--no-reserve-abbrevs` — do NOT append the reserved abbrevs to
-      `samen_core/priv/abbrev_registry.json`. Produces an app whose resource abbrev is
+    * `--no-reserve-abbrevs` — write the app's `priv/abbrev_registry.json` without a row.
+      Produces an app whose resource abbrev is
       UNRESERVED — used by the red-path test to prove the compile-time gate catches a
       missing abbrev. (Default: reserve.)
 
@@ -103,6 +108,7 @@ defmodule Mix.Tasks.Samen.Gen.App do
         lib/<app>/{application,repo,<resource_domain>,aggregate}.ex
         lib/<app>_web/{endpoint,router,layouts,page_controller,error_html}.ex   # --web
         lib/<app>_web/api/{router,endpoint,key_auth_plug}.ex                    # --api
+        priv/abbrev_registry.json  # the app's own storage abbrevs (ADR-062), named in config/config.exs
         priv/repo/migrations/…  # the substrate tables + catalog-in-tx resource migrations
         priv/ci_bootstrap.exs
         priv/anti_tautology_probe.exs
@@ -114,9 +120,8 @@ defmodule Mix.Tasks.Samen.Gen.App do
         openapi.v1.json         # --api: the API as an OpenAPI document (post-compile)
         ci.sh                   # the full verifier gate, wired to the app
 
-  The abbrev registry (`samen_core/priv/abbrev_registry.json`) is a GLOBAL, permanent file
-  (`Samen.AbbrevRegistry`). Reserving abbrevs appends rows to it (append-only, idempotent) —
-  this is the deliberate global-registry coupling the T6.1 extraction retro documents.
+  The app keeps its abbrevs in a file of its own (`Samen.AbbrevRegistry`, ADR-062), so two apps may have the same one. The
+  command writes nothing outside the new app.
 
   ## Correct-by-construction post-steps
 
@@ -149,7 +154,9 @@ defmodule Mix.Tasks.Samen.Gen.App do
     key_store: :string,
     modules: :string,
     billing: :string,
-    port: :integer
+    port: :integer,
+    tag: :string,
+    repo: :string
   ]
 
   @impl Mix.Task
@@ -211,7 +218,9 @@ defmodule Mix.Tasks.Samen.Gen.App do
         key_store: Keyword.get(opts, :key_store),
         modules: Keyword.get(opts, :modules),
         billing: Keyword.get(opts, :billing),
-        port: Keyword.get(opts, :port, 4050)
+        port: Keyword.get(opts, :port, 4050),
+        tag: Keyword.get(opts, :tag),
+        repo: Keyword.get(opts, :repo)
       )
 
     Gen.validate!(spec)

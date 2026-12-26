@@ -1,0 +1,2193 @@
+{
+  "tables": {
+    "automation": {
+      "{escalation}_escalation": {
+        "columns": {
+          "{escalation}_chain": {
+            "default": "'[]'::jsonb",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "jsonb"
+          },
+          "{escalation}_current_step": {
+            "default": "0",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "integer"
+          },
+          "{escalation}_deadline_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{escalation}_dedupe_key": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{escalation}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{escalation}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{escalation}_kind": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{escalation}_next_action_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{escalation}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{escalation}_resolved_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{escalation}_state": {
+            "default": "'open'::text",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{escalation}_subject_ref": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{escalation}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{escalation}_escalation_pkey": {
+            "definition": "PRIMARY KEY ({escalation}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{escalation}_escalation_active_dedupe_idx": "CREATE UNIQUE INDEX {escalation}_escalation_active_dedupe_idx ON {escalation}_escalation USING btree ({escalation}_org_id, {escalation}_kind, {escalation}_dedupe_key) WHERE ({escalation}_state = ANY (ARRAY['open'::text, 'escalating'::text]))",
+          "{escalation}_escalation_due_scan_idx": "CREATE INDEX {escalation}_escalation_due_scan_idx ON {escalation}_escalation USING btree ({escalation}_state, {escalation}_next_action_at)",
+          "{escalation}_escalation_org_id_idx": "CREATE INDEX {escalation}_escalation_org_id_idx ON {escalation}_escalation USING btree ({escalation}_org_id, {escalation}_id)",
+          "{escalation}_escalation_org_idx": "CREATE INDEX {escalation}_escalation_org_idx ON {escalation}_escalation USING btree ({escalation}_org_id)",
+          "{escalation}_escalation_pkey": "CREATE UNIQUE INDEX {escalation}_escalation_pkey ON {escalation}_escalation USING btree ({escalation}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{reminder}_reminder": {
+        "columns": {
+          "pii_{reminder}_note": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{reminder}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{reminder}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{reminder}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{reminder}_recipient_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{reminder}_remind_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{reminder}_sent_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{reminder}_source": {
+            "default": "'user'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{reminder}_state": {
+            "default": "'scheduled'::text",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{reminder}_subject_ref": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{reminder}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{reminder}_reminder_pkey": {
+            "definition": "PRIMARY KEY ({reminder}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{reminder}_reminder_due_scan_idx": "CREATE INDEX {reminder}_reminder_due_scan_idx ON {reminder}_reminder USING btree ({reminder}_state, {reminder}_remind_at)",
+          "{reminder}_reminder_org_id_idx": "CREATE INDEX {reminder}_reminder_org_id_idx ON {reminder}_reminder USING btree ({reminder}_org_id, {reminder}_id)",
+          "{reminder}_reminder_org_idx": "CREATE INDEX {reminder}_reminder_org_idx ON {reminder}_reminder USING btree ({reminder}_org_id)",
+          "{reminder}_reminder_pkey": "CREATE UNIQUE INDEX {reminder}_reminder_pkey ON {reminder}_reminder USING btree ({reminder}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{run}_run": {
+        "columns": {
+          "{run}_assignee_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{run}_assignee_role": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{run}_chain": {
+            "default": "ARRAY[]::text[]",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "ARRAY"
+          },
+          "{run}_current_step": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{run}_definition": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "jsonb"
+          },
+          "{run}_definition_digest": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{run}_depth": {
+            "default": "0",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "integer"
+          },
+          "{run}_dispatch_key": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{run}_duration_ms": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "integer"
+          },
+          "{run}_error_kind": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{run}_finished_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{run}_held_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{run}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{run}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{run}_lease_until": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{run}_open_key": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{run}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{run}_outcome": {
+            "default": "'[]'::jsonb",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "jsonb"
+          },
+          "{run}_parked_state": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{run}_started_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{run}_started_by": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{run}_state": {
+            "default": "'queued'::text",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{run}_step_seq": {
+            "default": "0",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "integer"
+          },
+          "{run}_subject_ref": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{run}_trigger_kind": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{run}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{run}_wait_event": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{run}_wait_record_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{run}_wait_resource": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{run}_wake_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{run}_workflow_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          }
+        },
+        "constraints": {
+          "{run}_run_pkey": {
+            "definition": "PRIMARY KEY ({run}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{run}_run_dispatch_key_idx": "CREATE UNIQUE INDEX {run}_run_dispatch_key_idx ON {run}_run USING btree ({run}_dispatch_key)",
+          "{run}_run_lease_until_index": "CREATE INDEX {run}_run_lease_until_index ON {run}_run USING btree ({run}_lease_until) WHERE ({run}_lease_until IS NOT NULL)",
+          "{run}_run_org_id_idx": "CREATE INDEX {run}_run_org_id_idx ON {run}_run USING btree ({run}_org_id, {run}_id)",
+          "{run}_run_org_inserted_at_id_idx": "CREATE INDEX {run}_run_org_inserted_at_id_idx ON {run}_run USING btree ({run}_org_id, {run}_inserted_at, {run}_id)",
+          "{run}_run_org_workflow_idx": "CREATE INDEX {run}_run_org_workflow_idx ON {run}_run USING btree ({run}_org_id, {run}_workflow_id)",
+          "{run}_run_pkey": "CREATE UNIQUE INDEX {run}_run_pkey ON {run}_run USING btree ({run}_id)",
+          "{run}_run_unique_open_key_index": "CREATE UNIQUE INDEX {run}_run_unique_open_key_index ON {run}_run USING btree ({run}_open_key) WHERE ({run}_open_key IS NOT NULL)",
+          "{run}_run_wait_record_index": "CREATE INDEX {run}_run_wait_record_index ON {run}_run USING btree ({run}_org_id, {run}_wait_record_id) WHERE ({run}_wait_record_id IS NOT NULL)",
+          "{run}_run_wake_at_index": "CREATE INDEX {run}_run_wake_at_index ON {run}_run USING btree ({run}_wake_at) WHERE ({run}_wake_at IS NOT NULL)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{transition}_transition": {
+        "columns": {
+          "pii_{transition}_note": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{transition}_actor_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{transition}_cause": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{transition}_from_state": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{transition}_from_step": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{transition}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{transition}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{transition}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{transition}_outcome": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{transition}_run_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{transition}_seq": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "integer"
+          },
+          "{transition}_to_state": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{transition}_to_step": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{transition}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{transition}_transition_pkey": {
+            "definition": "PRIMARY KEY ({transition}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{transition}_transition_org_id_idx": "CREATE INDEX {transition}_transition_org_id_idx ON {transition}_transition USING btree ({transition}_org_id, {transition}_id)",
+          "{transition}_transition_pkey": "CREATE UNIQUE INDEX {transition}_transition_pkey ON {transition}_transition USING btree ({transition}_id)",
+          "{transition}_transition_unique_run_seq_index": "CREATE UNIQUE INDEX {transition}_transition_unique_run_seq_index ON {transition}_transition USING btree ({transition}_run_id, {transition}_seq)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {
+          "{transition}_transition_append_only": {
+            "definition": "CREATE TRIGGER {transition}_transition_append_only BEFORE UPDATE ON {transition}_transition FOR EACH ROW EXECUTE FUNCTION {transition}_transition_refuse_update()",
+            "enabled": "enabled",
+            "function": {
+              "body": [
+                "BEGIN",
+                "RAISE EXCEPTION '{transition}_transition is append-only: a move of a run is never changed';",
+                "END;"
+              ],
+              "language": "plpgsql",
+              "name": "{transition}_transition_refuse_update",
+              "returns": "trigger"
+            }
+          }
+        }
+      },
+      "{workflow}_workflow": {
+        "columns": {
+          "{workflow}_actions": {
+            "default": "'[]'::jsonb",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "jsonb"
+          },
+          "{workflow}_conditions": {
+            "default": "'[]'::jsonb",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "jsonb"
+          },
+          "{workflow}_disabled_by_operator_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{workflow}_disabled_reason": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{workflow}_event": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{workflow}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{workflow}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{workflow}_name": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{workflow}_next_fire_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{workflow}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{workflow}_owner_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{workflow}_resource_key": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{workflow}_schedule_cron": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{workflow}_status": {
+            "default": "'draft'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{workflow}_steps": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "jsonb"
+          },
+          "{workflow}_steps_from_digest": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{workflow}_trigger_kind": {
+            "default": "'resource_event'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{workflow}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{workflow}_webhook_secret": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          }
+        },
+        "constraints": {
+          "{workflow}_workflow_pkey": {
+            "definition": "PRIMARY KEY ({workflow}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{workflow}_workflow_org_idx": "CREATE INDEX {workflow}_workflow_org_idx ON {workflow}_workflow USING btree ({workflow}_org_id)",
+          "{workflow}_workflow_org_name_id_idx": "CREATE INDEX {workflow}_workflow_org_name_id_idx ON {workflow}_workflow USING btree ({workflow}_org_id, {workflow}_name, {workflow}_id)",
+          "{workflow}_workflow_pkey": "CREATE UNIQUE INDEX {workflow}_workflow_pkey ON {workflow}_workflow USING btree ({workflow}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      }
+    },
+    "chat": {
+      "{chat_disclosure_setting}_disclosure_setting": {
+        "columns": {
+          "{chat_disclosure_setting}_expose_identity_to_support": {
+            "default": "false",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "boolean"
+          },
+          "{chat_disclosure_setting}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{chat_disclosure_setting}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{chat_disclosure_setting}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{chat_disclosure_setting}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{chat_disclosure_setting}_disclosure_setting_pkey": {
+            "definition": "PRIMARY KEY ({chat_disclosure_setting}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{chat_disclosure_setting}_disclosure_setting_org_id_idx": "CREATE INDEX {chat_disclosure_setting}_disclosure_setting_org_id_idx ON {chat_disclosure_setting}_disclosure_setting USING btree ({chat_disclosure_setting}_org_id, {chat_disclosure_setting}_id)",
+          "{chat_disclosure_setting}_disclosure_setting_pkey": "CREATE UNIQUE INDEX {chat_disclosure_setting}_disclosure_setting_pkey ON {chat_disclosure_setting}_disclosure_setting USING btree ({chat_disclosure_setting}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{chat_message}_message": {
+        "columns": {
+          "pii_{chat_message}_body": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{chat_message}_archived_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{chat_message}_attachments": {
+            "default": "ARRAY[]::text[]",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "ARRAY"
+          },
+          "{chat_message}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{chat_message}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{chat_message}_kind": {
+            "default": "'message'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{chat_message}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{chat_message}_participant_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{chat_message}_refs": {
+            "default": "ARRAY[]::text[]",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "ARRAY"
+          },
+          "{chat_message}_sender_party": {
+            "default": "'tenant'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{chat_message}_thread_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{chat_message}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{chat_message}_message_pkey": {
+            "definition": "PRIMARY KEY ({chat_message}_id)",
+            "type": "p"
+          },
+          "{chat_message}_message_{chat_message}_participant_id_fkey": {
+            "definition": "FOREIGN KEY ({chat_message}_participant_id) REFERENCES {chat_participant}_participant({chat_participant}_id)",
+            "type": "f"
+          },
+          "{chat_message}_message_{chat_message}_thread_id_fkey": {
+            "definition": "FOREIGN KEY ({chat_message}_thread_id) REFERENCES {chat_thread}_thread({chat_thread}_id)",
+            "type": "f"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{chat_message}_message_org_id_idx": "CREATE INDEX {chat_message}_message_org_id_idx ON {chat_message}_message USING btree ({chat_message}_org_id, {chat_message}_id)",
+          "{chat_message}_message_pkey": "CREATE UNIQUE INDEX {chat_message}_message_pkey ON {chat_message}_message USING btree ({chat_message}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{chat_participant}_participant": {
+        "columns": {
+          "{chat_participant}_archived_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{chat_participant}_full_name": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{chat_participant}_handle": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{chat_participant}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{chat_participant}_identity_shared": {
+            "default": "false",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "boolean"
+          },
+          "{chat_participant}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{chat_participant}_online_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{chat_participant}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{chat_participant}_party": {
+            "default": "'tenant'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{chat_participant}_principal_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{chat_participant}_principal_kind": {
+            "default": "'user'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{chat_participant}_role": {
+            "default": "'member'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{chat_participant}_thread_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{chat_participant}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{chat_participant}_participant_pkey": {
+            "definition": "PRIMARY KEY ({chat_participant}_id)",
+            "type": "p"
+          },
+          "{chat_participant}_participant_{chat_participant}_thread_id_fkey": {
+            "definition": "FOREIGN KEY ({chat_participant}_thread_id) REFERENCES {chat_thread}_thread({chat_thread}_id)",
+            "type": "f"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{chat_participant}_participant_org_id_idx": "CREATE INDEX {chat_participant}_participant_org_id_idx ON {chat_participant}_participant USING btree ({chat_participant}_org_id, {chat_participant}_id)",
+          "{chat_participant}_participant_pkey": "CREATE UNIQUE INDEX {chat_participant}_participant_pkey ON {chat_participant}_participant USING btree ({chat_participant}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{chat_thread}_thread": {
+        "columns": {
+          "{chat_thread}_archived_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{chat_thread}_context_ref": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{chat_thread}_disclosure_mode": {
+            "default": "'masked'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{chat_thread}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{chat_thread}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{chat_thread}_kind": {
+            "default": "'cross_plane'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{chat_thread}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{chat_thread}_status": {
+            "default": "'open'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{chat_thread}_subject": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{chat_thread}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{chat_thread}_thread_pkey": {
+            "definition": "PRIMARY KEY ({chat_thread}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{chat_thread}_thread_org_id_idx": "CREATE INDEX {chat_thread}_thread_org_id_idx ON {chat_thread}_thread USING btree ({chat_thread}_org_id, {chat_thread}_id)",
+          "{chat_thread}_thread_pkey": "CREATE UNIQUE INDEX {chat_thread}_thread_pkey ON {chat_thread}_thread USING btree ({chat_thread}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      }
+    },
+    "cms": {
+      "{block}_block": {
+        "columns": {
+          "{block}_archived_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{block}_block_type": {
+            "default": "'generic'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{block}_content": {
+            "default": "'{}'::jsonb",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "jsonb"
+          },
+          "{block}_enabled": {
+            "default": "true",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "boolean"
+          },
+          "{block}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{block}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{block}_name": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{block}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{block}_page_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{block}_position": {
+            "default": "0",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "integer"
+          },
+          "{block}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{block}_block_pkey": {
+            "definition": "PRIMARY KEY ({block}_id)",
+            "type": "p"
+          },
+          "{block}_block_{block}_page_id_fkey": {
+            "definition": "FOREIGN KEY ({block}_page_id) REFERENCES {page}_page({page}_id)",
+            "type": "f"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{block}_block_org_id_idx": "CREATE INDEX {block}_block_org_id_idx ON {block}_block USING btree ({block}_org_id, {block}_id)",
+          "{block}_block_pkey": "CREATE UNIQUE INDEX {block}_block_pkey ON {block}_block USING btree ({block}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{block}_block_versions": {
+        "columns": {
+          "{block_version}_changes": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "jsonb"
+          },
+          "{block_version}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{block_version}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{block_version}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{block_version}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{block_version}_version_action_type": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{block_version}_version_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{block_version}_version_source_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{block_version}_version_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{block}_block_versions_pkey": {
+            "definition": "PRIMARY KEY ({block_version}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{block}_block_versions_org_id_idx": "CREATE INDEX {block}_block_versions_org_id_idx ON {block}_block_versions USING btree ({block_version}_org_id, {block_version}_id)",
+          "{block}_block_versions_pkey": "CREATE UNIQUE INDEX {block}_block_versions_pkey ON {block}_block_versions USING btree ({block_version}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{media}_media": {
+        "columns": {
+          "{media}_alt_text": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{media}_archived_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{media}_content_type": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{media}_file_name": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{media}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{media}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{media}_media_type": {
+            "default": "'image'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{media}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{media}_size_bytes": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "integer"
+          },
+          "{media}_storage_key": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{media}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{media}_media_pkey": {
+            "definition": "PRIMARY KEY ({media}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{media}_media_org_id_idx": "CREATE INDEX {media}_media_org_id_idx ON {media}_media USING btree ({media}_org_id, {media}_id)",
+          "{media}_media_pkey": "CREATE UNIQUE INDEX {media}_media_pkey ON {media}_media USING btree ({media}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{navigation}_navigation": {
+        "columns": {
+          "{navigation}_archived_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{navigation}_enabled": {
+            "default": "true",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "boolean"
+          },
+          "{navigation}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{navigation}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{navigation}_label": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{navigation}_nav_type": {
+            "default": "'main'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{navigation}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{navigation}_position": {
+            "default": "0",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "integer"
+          },
+          "{navigation}_target": {
+            "default": "'self'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{navigation}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{navigation}_url": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          }
+        },
+        "constraints": {
+          "{navigation}_navigation_pkey": {
+            "definition": "PRIMARY KEY ({navigation}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{navigation}_navigation_org_id_idx": "CREATE INDEX {navigation}_navigation_org_id_idx ON {navigation}_navigation USING btree ({navigation}_org_id, {navigation}_id)",
+          "{navigation}_navigation_pkey": "CREATE UNIQUE INDEX {navigation}_navigation_pkey ON {navigation}_navigation USING btree ({navigation}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{page}_page": {
+        "columns": {
+          "{page}_archived_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{page}_body": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{page}_custom": {
+            "default": "'{}'::jsonb",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "jsonb"
+          },
+          "{page}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{page}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{page}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{page}_published_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{page}_slug": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{page}_status": {
+            "default": "'draft'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{page}_title": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{page}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{page}_page_pkey": {
+            "definition": "PRIMARY KEY ({page}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{page}_page_org_id_idx": "CREATE INDEX {page}_page_org_id_idx ON {page}_page USING btree ({page}_org_id, {page}_id)",
+          "{page}_page_pkey": "CREATE UNIQUE INDEX {page}_page_pkey ON {page}_page USING btree ({page}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{page}_page_versions": {
+        "columns": {
+          "{page_version}_changes": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "jsonb"
+          },
+          "{page_version}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{page_version}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{page_version}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{page_version}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{page_version}_version_action_type": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{page_version}_version_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{page_version}_version_source_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{page_version}_version_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{page}_page_versions_pkey": {
+            "definition": "PRIMARY KEY ({page_version}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{page}_page_versions_org_id_idx": "CREATE INDEX {page}_page_versions_org_id_idx ON {page}_page_versions USING btree ({page_version}_org_id, {page_version}_id)",
+          "{page}_page_versions_pkey": "CREATE UNIQUE INDEX {page}_page_versions_pkey ON {page}_page_versions USING btree ({page_version}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{post}_post": {
+        "columns": {
+          "{post}_archived_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{post}_body": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{post}_custom": {
+            "default": "'{}'::jsonb",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "jsonb"
+          },
+          "{post}_excerpt": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{post}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{post}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{post}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{post}_published_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{post}_slug": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{post}_status": {
+            "default": "'draft'::text",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{post}_title": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{post}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{post}_visibility": {
+            "default": "'internal'::text",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          }
+        },
+        "constraints": {
+          "{post}_post_pkey": {
+            "definition": "PRIMARY KEY ({post}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{post}_post_org_id_idx": "CREATE INDEX {post}_post_org_id_idx ON {post}_post USING btree ({post}_org_id, {post}_id)",
+          "{post}_post_pkey": "CREATE UNIQUE INDEX {post}_post_pkey ON {post}_post USING btree ({post}_id)",
+          "{post}_post_{post}_org_id_{post}_status_{post}_visibility_index": "CREATE INDEX {post}_post_{post}_org_id_{post}_status_{post}_visibility_index ON {post}_post USING btree ({post}_org_id, {post}_status, {post}_visibility)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{post}_post_versions": {
+        "columns": {
+          "{post_version}_changes": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "jsonb"
+          },
+          "{post_version}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{post_version}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{post_version}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{post_version}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{post_version}_version_action_type": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{post_version}_version_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{post_version}_version_source_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{post_version}_version_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{post}_post_versions_pkey": {
+            "definition": "PRIMARY KEY ({post_version}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{post}_post_versions_org_id_idx": "CREATE INDEX {post}_post_versions_org_id_idx ON {post}_post_versions USING btree ({post_version}_org_id, {post_version}_id)",
+          "{post}_post_versions_pkey": "CREATE UNIQUE INDEX {post}_post_versions_pkey ON {post}_post_versions USING btree ({post_version}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      },
+      "{seo_meta}_seo_meta": {
+        "columns": {
+          "{seo_meta}_archived_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{seo_meta}_canonical_url": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{seo_meta}_description": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{seo_meta}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{seo_meta}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{seo_meta}_meta_title": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{seo_meta}_no_follow": {
+            "default": "false",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "boolean"
+          },
+          "{seo_meta}_no_index": {
+            "default": "false",
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "boolean"
+          },
+          "{seo_meta}_og_description": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{seo_meta}_og_title": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{seo_meta}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{seo_meta}_page_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{seo_meta}_post_id": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{seo_meta}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{seo_meta}_seo_meta_pkey": {
+            "definition": "PRIMARY KEY ({seo_meta}_id)",
+            "type": "p"
+          },
+          "{seo_meta}_seo_meta_{seo_meta}_page_id_fkey": {
+            "definition": "FOREIGN KEY ({seo_meta}_page_id) REFERENCES {page}_page({page}_id)",
+            "type": "f"
+          },
+          "{seo_meta}_seo_meta_{seo_meta}_post_id_fkey": {
+            "definition": "FOREIGN KEY ({seo_meta}_post_id) REFERENCES {post}_post({post}_id)",
+            "type": "f"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{seo_meta}_seo_meta_org_id_idx": "CREATE INDEX {seo_meta}_seo_meta_org_id_idx ON {seo_meta}_seo_meta USING btree ({seo_meta}_org_id, {seo_meta}_id)",
+          "{seo_meta}_seo_meta_pkey": "CREATE UNIQUE INDEX {seo_meta}_seo_meta_pkey ON {seo_meta}_seo_meta USING btree ({seo_meta}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      }
+    }
+  }
+}

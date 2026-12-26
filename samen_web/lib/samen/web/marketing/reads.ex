@@ -47,7 +47,8 @@ defmodule Samen.Web.Marketing.Reads do
 
   alias Samen.Scopes.Marketing.SendWorker
   alias Samen.Web.Mount
-  alias Samen.Web.Reads.Guard
+  alias Samen.Web.OperatorFields
+  alias Samen.Web.Reads.{Grouped, Guard}
 
   # A3 read-bounding (WS-A design §1.1 "read! elimination"): every non-page read on the
   # Marketing surfaces carries an explicit limit. Detail sub-lists (a campaign's sends,
@@ -83,7 +84,7 @@ defmodule Samen.Web.Marketing.Reads do
   contract (`(mount, scope, %ListState{}) -> %Page{}`, ADR-016 §3), built on
   `Samen.Web.Reads.page!/3` so the read is BOUNDED BY CONSTRUCTION. Campaign is
   non-PII; sort/filter fields are bounded plain attributes. Each page item carries a
-  `:send_count` (an `Ash.count` DB aggregate — no send row set is transferred), so
+  `:send_count` (one grouped count for the page — no send row set is transferred), so
   the count column stays fresh across pagination (it rides the SAME re-read every
   list event runs). On any read error the page is EMPTY — never unbounded.
   """
@@ -94,7 +95,9 @@ defmodule Samen.Web.Marketing.Reads do
         |> Ash.Query.ensure_selected([:name, :description, :status, :scheduled_at, :sent_at, :custom])
         |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:name, :description])
 
-      %{page | items: Enum.map(page.items, &Map.put(&1, :send_count, count_sends(mount, scope, &1.id)))}
+      ids = Enum.map(page.items, & &1.id)
+      sends = mount |> Mount.resource(Send) |> Ash.Query.filter(campaign_id in ^ids) |> Grouped.rows!([:campaign_id], [sends: :count], scope: scope, limit: :all) |> Map.new(&{&1.campaign_id, &1.sends})
+      %{page | items: Enum.map(page.items, &Map.put(&1, :send_count, Map.get(sends, &1.id, 0)))}
     end)
   end
 
@@ -116,7 +119,10 @@ defmodule Samen.Web.Marketing.Reads do
     |> Ash.count!(scope: scope)
   end
 
-  @doc "Read a single campaign by id. Non-PII. `{:ok, campaign}` or `:error`."
+  @doc """
+  Read a single campaign by id. `{:ok, campaign}` or `:error`. Its only PII is a vaulted field of the operator's own
+  (`Samen.OperatorFields`), resolved on the acting plane.
+  """
   def get_campaign(mount, scope, id) do
     case get_campaign_result(mount, scope, id) do
       {:ok, campaign} -> {:ok, campaign}
@@ -131,11 +137,14 @@ defmodule Samen.Web.Marketing.Reads do
   """
   def get_campaign_result(mount, scope, id) do
     single_result(:marketing_get_campaign, scope, id, fn uuid ->
-      Mount.resource(mount, Campaign)
-      |> Ash.Query.ensure_selected([:name, :description, :status, :scheduled_at, :sent_at, :custom])
+      resource = Mount.resource(mount, Campaign)
+
+      resource
+      |> Ash.Query.ensure_selected([:name, :description, :status, :scheduled_at, :sent_at, :custom] ++ Enum.map(OperatorFields.fields(resource), & &1.name))
       |> Ash.Query.filter(id == ^uuid)
       |> Ash.Query.limit(1)
       |> Ash.read!(scope: scope)
+      |> resolve_pii(mount, Campaign, scope)
     end)
   end
 
@@ -166,11 +175,22 @@ defmodule Samen.Web.Marketing.Reads do
   def segments_result(mount, scope) do
     Guard.run(:marketing_segments, scope, fn ->
       Mount.resource(mount, Segment)
-      |> Ash.Query.ensure_selected([:name, :description, :filter_criteria, :subscriber_count, :custom])
+      |> Ash.Query.ensure_selected([:name, :description, :filter_criteria, :custom])
       |> Ash.Query.sort(name: :asc)
       |> Ash.Query.limit(@detail_limit)
       |> Ash.read!(scope: scope)
+      |> with_audience(mount, scope)
     end)
+  end
+
+  # Each segment with `:__audience__`: how many subscribers its rule means now, the ones a send would take. One count per state.
+  defp with_audience(segments, mount, scope) do
+    counts =
+      for status <- segments |> Enum.map(&Samen.Marketing.CampaignRun.audience_status/1) |> Enum.uniq(), into: %{} do
+        {status, Mount.resource(mount, Subscriber) |> Ash.Query.filter(status == ^status) |> Ash.count!(scope: scope)}
+      end
+
+    Enum.map(segments, &Map.put(&1, :__audience__, counts[Samen.Marketing.CampaignRun.audience_status(&1)]))
   end
 
   @doc """
@@ -182,8 +202,9 @@ defmodule Samen.Web.Marketing.Reads do
   def segments_page(mount, scope, state) do
     Guard.page(:marketing_segments_page, scope, state, fn ->
       Mount.resource(mount, Segment)
-      |> Ash.Query.ensure_selected([:name, :description, :filter_criteria, :subscriber_count, :custom])
+      |> Ash.Query.ensure_selected([:name, :description, :filter_criteria, :custom])
       |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:name, :description])
+      |> then(&%{&1 | items: with_audience(&1.items, mount, scope)})
     end)
   end
 
@@ -199,7 +220,7 @@ defmodule Samen.Web.Marketing.Reads do
   def get_segment_result(mount, scope, id) do
     single_result(:marketing_get_segment, scope, id, fn uuid ->
       Mount.resource(mount, Segment)
-      |> Ash.Query.ensure_selected([:name, :description, :filter_criteria, :subscriber_count, :custom])
+      |> Ash.Query.ensure_selected([:name, :description, :filter_criteria, :custom])
       |> Ash.Query.filter(id == ^uuid)
       |> Ash.Query.limit(1)
       |> Ash.read!(scope: scope)
@@ -268,31 +289,30 @@ defmodule Samen.Web.Marketing.Reads do
     end)
   end
 
-  @doc "Read email events for a campaign (delivery/open/click/bounce/…), newest-first. Non-PII."
+  @doc """
+  How many subscribers a segment finds; same rule as `segment_audience/3`, over all of them. Same contract as
+  `campaigns_result/2`.
+  """
+  def segment_size_result(mount, scope, segment) do
+    Guard.run(:marketing_segment_audience, scope, fn ->
+      status = Samen.Marketing.CampaignRun.audience_status(segment)
+      Mount.resource(mount, Subscriber) |> Ash.Query.filter(status == ^status) |> Ash.count!(scope: scope)
+    end)
+  end
+
+  @doc "The newest email events of a campaign (delivery/open/click/bounce/…), newest-first, capped at `#{@detail_limit}` rows. Non-PII."
   def email_events(mount, scope, campaign_id),
     do: email_events_result(mount, scope, campaign_id) |> Guard.value([])
 
   @doc "Tagged sibling of `email_events/3` (WP6); same contract as `campaigns_result/2`."
   def email_events_result(mount, scope, campaign_id) do
     Guard.run(:marketing_email_events, scope, fn ->
-      send_ids =
-        Mount.resource(mount, Send)
-        |> Ash.Query.ensure_selected([:id, :campaign_id])
-        |> Ash.Query.filter(campaign_id == ^campaign_id)
-        |> Ash.Query.limit(@detail_limit)
-        |> Ash.read!(scope: scope)
-        |> Enum.map(& &1.id)
-
-      if send_ids == [] do
-        []
-      else
-        Mount.resource(mount, EmailEvent)
-        |> Ash.Query.ensure_selected([:event_type, :occurred_at, :metadata, :send_id, :subscriber_id])
-        |> Ash.Query.filter(send_id in ^send_ids)
-        |> Ash.Query.sort(occurred_at: :desc)
-        |> Ash.Query.limit(@detail_limit)
-        |> Ash.read!(scope: scope)
-      end
+      mount
+      |> campaign_events(campaign_id)
+      |> Ash.Query.ensure_selected([:event_type, :occurred_at, :metadata, :send_id, :subscriber_id])
+      |> Ash.Query.sort(occurred_at: :desc, id: :desc)
+      |> Ash.Query.limit(@detail_limit)
+      |> Ash.read!(scope: scope)
     end)
   end
 
@@ -319,15 +339,17 @@ defmodule Samen.Web.Marketing.Reads do
   def campaign_progress_result(scope, campaign),
     do: Guard.run(:marketing_campaign_progress, scope, fn -> Samen.Marketing.Campaigns.progress(campaign) end)
 
-  @doc "Count-by-event_type map for a campaign's email events (for the events summary pills)."
+  defp campaign_events(mount, campaign_id), do: Mount.resource(mount, EmailEvent) |> Ash.Query.filter(send.campaign_id == ^campaign_id)
+
+  @doc "Count-by-event_type map over every email event of a campaign (for the events summary pills)."
   def event_counts(mount, scope, campaign_id),
     do: event_counts_result(mount, scope, campaign_id) |> Guard.value(%{})
 
   @doc "Tagged sibling of `event_counts/3` (WP6); same contract as `campaigns_result/2`."
   def event_counts_result(mount, scope, campaign_id) do
-    with {:ok, events} <- email_events_result(mount, scope, campaign_id) do
-      {:ok, Enum.frequencies_by(events, & &1.event_type)}
-    end
+    Guard.run(:marketing_email_events, scope, fn ->
+      mount |> campaign_events(campaign_id) |> Grouped.rows!([:event_type], [count: :count], scope: scope) |> Map.new(&{&1.event_type, &1.count})
+    end)
   end
 
   @doc "The active suppression rows for `scope` (opt-outs / bounces), capped at `#{@detail_limit}` rows. Non-PII (opaque subscriber_id)."

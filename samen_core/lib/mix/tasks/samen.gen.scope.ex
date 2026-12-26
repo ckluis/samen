@@ -20,9 +20,9 @@ defmodule Mix.Tasks.Samen.Gen.Scope do
   Options:
 
     * `--scope`   (required without `--workflows`) — the scope base name, e.g. `Crm` (module `<App>.Crm`).
-    * `--workflows` — instead of a scope of your own, the workflows of the framework (ADR-061): the domain `<App>.Automation`, its
+    * `--workflows` — instead of a scope of your own, the workflows of the framework (ADR-061): the domain `Samen.Scopes.Automation` in the
       config, one migration, the pages under `/automation` and a test in which a workflow runs to its decision
-      (`Samen.Gen.Workflows`). `mix samen.gen.app` leaves them out; this adds them to a new app or an old one. An app that mounts
+      (`Samen.Gen.Workflows`). `mix samen.gen.app` leaves them out; this adds them to a new app or an old one. An app that has
       Automation already is refused.
     * `--app-dir` (optional) — the existing app root. Defaults to the current directory.
   """

@@ -5,15 +5,15 @@
 # TEST_FILES: test/gen_workflows_test.exs
 # MUST_FAIL: the pages are behind the app's sign-in gate
 diff --git a/samen_core/lib/samen/gen/workflows.ex b/samen_core/lib/samen/gen/workflows.ex
-index b13d7015..1f8e4a6c 100644
+index 420eb4a0a..4728fc78b 100644
 --- a/samen_core/lib/samen/gen/workflows.ex
 +++ b/samen_core/lib/samen/gen/workflows.ex
-@@ -212,7 +212,7 @@ defmodule Samen.Gen.Workflows do
+@@ -200,7 +200,7 @@ defmodule Samen.Gen.Workflows do
      """
  
          # Workflows (ADR-061): the list, the editor, the runs and the decisions, under `/automation`.
--        samen_automation_routes(:automation, <%= module %>.Automation, repo: <%= module %>.Repo, labels: @current_org_labels)
-+        samen_automation_routes(:automation, <%= module %>.Automation, repo: <%= module %>.Repo)
+-        samen_automation_routes(:automation, Samen.Scopes.Automation, repo: <%= module %>.Repo, labels: @current_org_labels)
++        samen_automation_routes(:automation, Samen.Scopes.Automation, repo: <%= module %>.Repo)
      """
    end
  

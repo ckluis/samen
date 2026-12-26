@@ -221,6 +221,10 @@ its `email_bidx` no longer equals `HMAC(k_bidx, email)` and the email is no long
 Schema-touch: none expected (sentinel fits the existing column) — **confirm during build; if a link
 column or index is added, the batch regenerates `schema.dict` via the sanctioned task + FULL gate.**
 
+**Addition (2026-12-26): the list of stopped addresses.** `dlv_stopped_address` holds a keyed hash of an address too, under a key derived from the same system key (ADR-014 §7). It is a table of the
+framework and no resource, so the erasure finds it through `Samen.DerivedLinkable.framework_tables/0`, and deletes the person's rows: a row is nothing but the hash. Afterwards the organization may write
+to the address again if another record holds it. That follows from the rule of this section, that no value stays by which an erased person's address could be confirmed.
+
 ### 4.2 · D3 — `pii_declared` bag PII · framework-hardening (latent, per §2)
 
 > **CLOSED — E6 (`740a8de`), verdicts `premerge-e6-pii-declared-bag-verdict.json` +

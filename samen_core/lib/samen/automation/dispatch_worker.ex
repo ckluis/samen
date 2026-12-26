@@ -43,9 +43,13 @@ defmodule Samen.Automation.DispatchWorker do
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: args}) do
-    case Automation.workflow_module() do
-      nil -> :ok
-      workflow_mod -> dispatch(workflow_mod, args)
+    workflow_mod = Automation.workflow_module()
+
+    cond do
+      # what happened while Automation is off (`Samen.Suites`) starts no workflow, not later either
+      not Samen.Suites.on?(:automation) -> {:cancel, :suite_off}
+      is_nil(workflow_mod) -> :ok
+      true -> dispatch(workflow_mod, args)
     end
   end
 

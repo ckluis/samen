@@ -191,7 +191,7 @@ defmodule SamenCore.ReadScopeVerifyTest do
 
   @hosts [demo: 1, driftwood: 1, pawchart: 2]
   # {writes with `authorize?: false`, raw repo calls}, each with a written reason
-  @direct_calls [demo: {22, 6}, driftwood: {55, 15}, pawchart: {38, 0}]
+  @direct_calls [demo: {22, 6}, driftwood: {55, 15}, pawchart: {38, 2}]
 
   describe "the reference hosts run it (D3 phase 1)" do
     test "every host's lib/ passes, and its ci.sh pins EXACTLY the measured sanction count" do
@@ -224,6 +224,7 @@ defmodule SamenCore.ReadScopeVerifyTest do
 
         assert ci =~ ~r/^mix samen\.verify\.resources --role-floors$/m, "#{host}/ci.sh must run samen.verify.resources"
         assert ci =~ ~r/^mix samen\.verify\.adapters$/m, "#{host}/ci.sh must run samen.verify.adapters"
+        assert ci =~ ~r/^mix samen\.verify\.suite_gates$/m, "#{host}/ci.sh must run samen.verify.suite_gates"
         # demo serves its API from a plain Plug router and has no Phoenix router to judge
         assert host == :demo or ci =~ ~r/^mix samen\.verify\.routes$/m, "#{host}/ci.sh must run samen.verify.routes"
       end

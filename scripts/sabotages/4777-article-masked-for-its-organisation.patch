@@ -1,0 +1,19 @@
+# SABOTAGE: the form of an article masks a protected value for the organisation it belongs to
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_workflow_test.exs
+# MUST_FAIL: green: a member who opens an article reads every field, the vaulted one in clear
+diff --git a/samen_web/lib/samen/web/support/kb_reads.ex b/samen_web/lib/samen/web/support/kb_reads.ex
+index 024a32b00..74c54f024 100644
+--- a/samen_web/lib/samen/web/support/kb_reads.ex
++++ b/samen_web/lib/samen/web/support/kb_reads.ex
+@@ -127,7 +127,7 @@ defmodule Samen.Web.Support.KbReads do
+   @doc "The form of `article`, whose protected fields are the operator's own and are resolved here for the plane of `scope`."
+   def edit_article_form(kb_mount, scope, article) do
+     [article]
+-    |> resolved(kb_mount, scope)
++    |> tap(&resolved(&1, kb_mount, scope))
+     |> hd()
+     |> AshPhoenix.Form.for_update(:update, scope: scope, context: Samen.OperatorFields.person_context())
+     |> Phoenix.Component.to_form()

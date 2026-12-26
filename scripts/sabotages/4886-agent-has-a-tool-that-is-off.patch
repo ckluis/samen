@@ -1,0 +1,19 @@
+# SABOTAGE: the tool of a suite that is off is on the surface of an agent
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/tools_while_off_test.exs
+# MUST_FAIL: an agent goes on without the tool, and a model that names it is refused
+diff --git a/samen_core/lib/samen/ai/tool_surface.ex b/samen_core/lib/samen/ai/tool_surface.ex
+index 7fca42dc9..85467bd81 100644
+--- a/samen_core/lib/samen/ai/tool_surface.ex
++++ b/samen_core/lib/samen/ai/tool_surface.ex
+@@ -130,7 +130,7 @@ defmodule Samen.AI.ToolSurface do
+     Action.registry()
+     |> Enum.filter(fn {_kind, mod} ->
+       # a tool of a suite that is off is on no surface (`Samen.Suites`)
+-      Action.tool_schema_for(mod) != :not_a_tool and surface in surfaces_for(mod) and Action.in_use?(mod)
++      Action.tool_schema_for(mod) != :not_a_tool and surface in surfaces_for(mod)
+     end)
+     |> Map.new()
+   end

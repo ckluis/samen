@@ -1,0 +1,19 @@
+# SABOTAGE: the editor lets a person save a workflow without a field that is required
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_workflow_test.exs
+# MUST_FAIL: a save of the editor and a new conversation say that a person writes, so a required field has to be there
+diff --git a/samen_web/lib/samen/web/automation/reads.ex b/samen_web/lib/samen/web/automation/reads.ex
+index 09f948a33..3e4a1e15c 100644
+--- a/samen_web/lib/samen/web/automation/reads.ex
++++ b/samen_web/lib/samen/web/automation/reads.ex
+@@ -209,7 +209,7 @@ defmodule Samen.Web.Automation.Reads do
+     case get_workflow_result(mount, scope, id) do
+       {:ok, workflow} ->
+         workflow
+-        |> Ash.Changeset.for_update(:update, attrs |> owned(workflow, scope) |> Map.put(:based_on, based_on), scope: scope, context: Samen.OperatorFields.person_context())
++        |> Ash.Changeset.for_update(:update, attrs |> owned(workflow, scope) |> Map.put(:based_on, based_on), scope: scope)
+         |> Ash.update()
+         |> saved(mount)
+ 

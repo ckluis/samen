@@ -5,7 +5,9 @@ import os
 import re
 import shutil
 
-from lib import (HERE, NO_LANE, PASSWORD, SCHEMA_STATUS, SECRET, App, Fail, Release, Web, archive, chain_intact, check, confirmed, lost, own_registry, release_lines, replace, reserve, sh, statement, the_guide)
+import books
+import suites
+from lib import (HERE, NO_LANE, PASSWORD, SCHEMA_STATUS, SECRET, App, Fail, Release, Visitor, Web, archive, chain_intact, check, confirmed, lost, own_registry, release_lines, replace, reserve, sh, statement, the_guide)
 
 REV = "v0.1.0"
 APP, MODULE = "ledgerly", "Ledgerly"
@@ -21,14 +23,14 @@ NOT_HERE = {
     "A10": "a web app has its development key store in the project already", "B5": "the app does not record sessions", "B6": "the app has no agent",
     "B10": "the app names neither dns_cluster nor libcluster", "B11": "every setting of the step is optional", "B14": "no code of the app's own signs people up", "B15": "the app has no identity provider",
     "B17": "the app has no sidebar of its own", "B26": "no code of the app's own opens an account", "C1": "checked in `upgrade`: the gap is empty after the migrations",
-    "C3": "the app mounts neither CRM nor CMS; the money columns of Billing come with C2", "C8": "every migration runs in `upgrade`",
+    "C3": "the money columns and the histories of the CMS come with C2", "C8": "every migration runs in `upgrade`",
     "C10": "the app does not mount the AI domain", "C12": "comes with C2", "D2": "the app has no live session of its own", "D4": "the app has no auth gate of its own", "D6": "no code of the app's own writes API keys",
     "D9": "no code of the app's own pins the organisation", "D10": "no code of the app's own writes identity", "D11": "no code of the app's own takes these actions",
     "D13": "no code of the app's own asks for a role", "D14": "the app calls none of these helpers", "D15": "no code of the app's own reads files", "D16": "no code of the app's own reads notifications",
     "D17": "no code of the app's own makes these writes", "D19": "no filter of the app's own names a protected field", "D20": "the answers are the framework's; no code to change",
     "D21": "the operator mounts come with B20", "D25": "the settings routes come with B27", "D27": "the app has no agent", "D31": "nothing to do before D33", "D32": "the app declares no field of its own",
     "D35": "says what a new app has", "D36": "this rehearsal is the step", "D41": "the master key is not changed", "D44": "Amazon's key service is not used", "D45": "the settings routes come with B27",
-    "D46": "the app does not mount Marketing", "D47": "no code of the app's own writes the framework's records, and it has no contacts",
+    "D46": "the app does not mount Marketing", "D47": "no code of the app's own writes the framework's records, and its contacts come with C2",
     "D48": "no code of the app's own names another record", "D49": "the app makes no AI calls",
     "D50": "in the second leg", "D51": "in the second leg", "D52": "in the second leg", "D53": "in the second leg", "D54": "in the second leg", "D55": "in the second leg",
     "D56": "no code of either app builds an actor of its own, sends, or shows a mailbox",
@@ -38,8 +40,13 @@ NOT_HERE = {
     "D61": "the app does not mount Outreach",
     "D62": "the app does not mount Outreach; samen_core/test/crm/sequence_migration_test.exs runs its migration both ways",
     "D63": "the app does not mount the AI domain",
-    "D80": "neither app sold a plan to an organisation; samen_web/test/samen/billing/platform_rows_test.exs moves such rows",
+    "D65": "the app does not mount Outreach",
     "D85": "done as A4",
+    "D86": "there is no release with a tag to take; samen_core/priv/gen_app_tag_probe.exs compiles an app from one",
+    "D87": "comes with D86; the same probe builds from the lines of the Dockerfile",
+    "D96": "a person's choice; the app switches nothing off",
+    "D94": "no code of the app's own passes one of the fields",
+    "D98": "in the migration of D99; the app writes to nobody and has no AI domain",
 }
 
 
@@ -68,7 +75,7 @@ class Steps:
         self.copy("Dockerfile")
 
     def A6(self):
-        for old, new in (('{:phoenix, "~> 1.7"}', '{:ash, "== 3.42.1"},\n      {:phoenix, "~> 1.7 and >= 1.8.18"}'), ('{:phoenix_live_view, "~> 1.0"}', '{:phoenix_live_view, "~> 1.0 and >= 1.2.17"}'),
+        for old, new in (('{:phoenix, "~> 1.7"}', '{:ash, "~> 3.42 and >= 3.42.1"},\n      {:phoenix, "~> 1.7 and >= 1.8.18"}'), ('{:phoenix_live_view, "~> 1.0"}', '{:phoenix_live_view, "~> 1.0 and >= 1.2.17"}'),
                          ('{:phoenix_html, "~> 4.1"}', '{:phoenix_html, "~> 4.1 and >= 4.4.0"}')):
             self.a.sub("mix.exs", old, new)
         self.mix("deps.get")
@@ -99,7 +106,7 @@ class Steps:
         for old, new in (('invitation: "lon"', '\n      credential: "loc",\n      auth_token: "lot",\n      session: "los",\n      user_identity: "loi",\n      login_failure: "lof"'),
                          ('subscription_event: "lpv"', '\n      usage_event: "lpx"'), ('csat: "lqs"', '\n      csat_survey_token: "lqt"')):
             self.a.sub("lib/ledgerly/operator.ex", old, old + "," + new)
-        reserve(self.tree, APP, {a: "Ledgerly." + owner for a, owner in NEW_NAMES.items()}, app=self.a)
+        reserve(self.tree, APP, {a: "Ledgerly." + owner for a, owner in {**NEW_NAMES, **suites.NEW_NAMES}.items()}, app=self.a)
 
     def B4(self):
         p = "lib/ledgerly/vertical.ex"
@@ -215,6 +222,7 @@ class Steps:
         self.a.write("lib/ledgerly/tags.ex", 'defmodule Ledgerly.Tags do\n  @moduledoc "Labels on tickets."\n  use Ash.Domain, validate_config_inclusion?: false\n\n  use Samen.Scopes.Tags, otp_app: :ledgerly, repo: Ledgerly.Repo, namespace: Ledgerly.Tags, abbrevs: %{tag: "lta", tagging: "ltg"}\nend\n')
         s = self.a.read(CONFIG)
         self.a.write(CONFIG, re.sub(r"(?m)^( +)Ledgerly\.Primitives,\n", r"\1Ledgerly.Primitives,\n\1Ledgerly.Tags,\n", s, count=2))
+        suites.mount(self.a, self.tree)
 
     def C4(self):
         self.mix("samen.gen.reveal_requests", "--no-approvals", "--timestamp", "20261201100000")
@@ -315,52 +323,72 @@ config :samen_core, Samen.Scopes.Identity,
         call = "Samen.Schema.%s(__MODULE__, version: %d, otp_app: :ledgerly, repo: Ledgerly.Repo)"
         self.a.migration("20261224100000", "samen_suites", call % ("up", 3), call % ("down", 1))
 
-    def D81(self):
-        """The mounts go: the framework's Billing has the tables of the first, and the rows of the second in them. Support was the operator's
-        alone, and its tables stay as they are; the module that held it is empty then, and goes too."""
-        billing, operator = "lib/ledgerly/billing.ex", "lib/ledgerly/operator.ex"
-        s = self.a.read(operator)
-        i = s.index("  use Samen.Scopes.Billing,")
-        j = s.index("  use ", i + 5)
-        maps = [dict(re.findall(r'(\w+): "(l\w\w)"', text)) for text in (self.a.read(billing), s[i:j])]
-        check("both mounts name the same ten resources", len(maps[0]) == 10 and set(maps[0]) == set(maps[1]), maps)
-        self.a.migration("20261228090000", "billing_as_the_framework_has_it", """for {subscription, event} <- @sets do
-      execute("ALTER TABLE #{event}_subscription_event ALTER COLUMN #{event}_occurred_at TYPE timestamp")
-      create_if_not_exists unique_index("#{subscription}_subscription", ["#{subscription}_provider_subscription_ref"], name: "#{subscription}_subscription_provider_ref_index")
-    end""", ":ok", attrs="\n  @sets [%s]\n" % ", ".join('{"%s", "%s"}' % (m["subscription"], m["subscription_event"]) for m in maps))
+    def D80(self):
+        """The subscription that is in both books moves on the development copy; in production it is part of the day of `books.Day`."""
+        self.books = books.Edits(self.a, self.mix)
+        self.books.D80()
         self.mix("ecto.migrate")
-        self.a.remove(billing)
-        desk = dict(re.findall(r'(\w+): "(l\w\w)"', s[j:]))
-        check("the operator's module has nothing but Support left, eight resources", s[j:].count("  use ") == 1 and len(desk) == 8, desk)
-        self.a.remove(operator)
-        lines = ["[%s]" % ", ".join('%s: "%s"' % kv for kv in m.items()) for m in maps + [desk]]
-        c = self.a.read(CONFIG)
-        for old, new in (("Billing", "Billing"), ("Operator", "Support")):
-            c, n = re.subn(r"(?m)^( +)Ledgerly\.%s(,?)$" % old, r"\1Samen.Scopes.%s\2" % new, c)
-            check("%s stands in the two lists of domains" % new, n == 2, n)
-        # the operator's revenue is made from its rows of the one table
-        old, new = maps[1]["subscription_event"], maps[0]["subscription_event"]
-        c = re.sub(r"(\n +)GROUP BY %s_org_id" % old, r"\1WHERE %s_org_id = '%s'\1GROUP BY %s_org_id" % (old, OP, old), c).replace(old + "_", new + "_")
-        self.a.write(CONFIG, c + """
-config :samen_core, Samen.Scopes.Billing,
-  adopted_from: Ledgerly.Billing,
-  prefixes: %s,
-  merged_from: Ledgerly.Operator,
-  merged_prefixes: %s
+        self.mix("samen.catalog.dump", "--output", "schema.dict.json")
+        command = ("samen.billing.platform_rows", "--operator", "Ledgerly.Operator", "--billing", "Ledgerly.Billing")
+        self.mix(*command, "--apply", "--count", books.to_move(self.mix(*command)))
 
-config :samen_core, Samen.Scopes.Support, adopted_from: Ledgerly.Operator, prefixes: %s
-""" % tuple(lines))
-        call = "Samen.Schema.%s(__MODULE__, version: %d, otp_app: :ledgerly, repo: Ledgerly.Repo)"
-        self.a.migration("20261228100000", "billing_and_support_suites", call % ("up", 5), call % ("down", 3))
+    def D81(self):
+        self.books.D81()
 
     def D82(self):
-        """The dry run on the copy, the migration there and the way back; in production it is one of the migrations of the day."""
+        """The dry run on the copy, the migration there and the way back; in production it is the day of `books.Day`."""
         said = self.mix("samen.schema.status")
         check("the dry run says what moves", "move into" in said, said)
         self.mix("ecto.migrate")
         self.mix("ecto.rollback")
         self.mix("ecto.migrate")
         self.mix("samen.catalog.dump", "--output", "schema.dict.json")
+
+    def D83(self):
+        """Read on the development copy; `books.Day` reads it in production and checks what it says."""
+        check("the command lists the key that names the operator's domain", "to look at" in self.mix("samen.api_keys.reach"))
+
+    def D90(self):
+        suites.move(self.a, "Tags", [("tag", "lta"), ("tagging", "ltg")])
+
+    def D91(self):
+        suites.move(self.a, "Crm", suites.prefixes("Crm"))
+
+    def D92(self):
+        for scope in ("Cms", "Chat"):
+            suites.move(self.a, scope, suites.prefixes(scope))
+
+    def D93(self):
+        """Documents, which the app never had. One migration does D90 to D93, as the guide allows."""
+        suites.listed(self.a, "Samen.Scopes.Chat", "Samen.Scopes.Docs")
+        call = "Samen.Schema.%s(__MODULE__, version: %d, otp_app: :ledgerly, repo: Ledgerly.Repo)"
+        # the app is at version 10 since D99
+        self.a.migration("20261231120000", "more_suites", call % ("up", 10), call % ("down", 10))
+        said = self.mix("samen.schema.status")
+        check("the dry run names each suite that moves, and what its tables are called", all("names of Samen.Scopes.%s: adopted from Ledgerly.%s" % (s, s) in said for s in ("Tags", "Crm", "Cms", "Chat")) and "RESULT: the migration would succeed" in said, said)
+        for command in ("ecto.migrate", "ecto.rollback", "ecto.migrate"):
+            self.mix(command)
+        check("the schema is at version 10", "installed at version 10" in self.mix("samen.schema.status"))
+        self.mix("samen.catalog.dump", "--output", "schema.dict.json")
+
+    def D95(self):
+        key = "  plug(LedgerlyWeb.Api.KeyAuthPlug)\n"
+        self.a.sub("lib/ledgerly_web/api/endpoint.ex", key, key + "  plug(Samen.Api.SuiteGate, router: LedgerlyWeb.Api.Router)\n")
+        said = self.mix("samen.suites", "--plan", "off", "billing")
+        check("the command says what stops without Billing", "its pages answer 404" in said and "the operator organisation goes on with it" in said, said)
+
+    def D97(self):
+        """The app has no page, job or tool of its own about a suite; the check says so."""
+        check("whatever the app serves of a suite asks for it", "OK" in self.mix("samen.verify.suite_gates"))
+
+    def D99(self):
+        """The dry run prints the statement of every index that is missing; the way back takes them out."""
+        self.books.D99()
+        indexes = lambda: self.mix("samen.schema.status").count("CREATE INDEX CONCURRENTLY")   # noqa: E731
+        check("the dry run names the indexes to build", indexes() == 5, indexes())
+        for command, left in (("ecto.migrate", 0), ("ecto.rollback", 5), ("ecto.migrate", 0)):
+            self.mix(command)
+            check("the indexes after " + command, indexes() == left, indexes())
 
     def D40(self):
         self.tasks("kms.after_restore", "kms.erasure_list")
@@ -403,9 +431,13 @@ config :samen_core, Samen.Scopes.Support, adopted_from: Ledgerly.Operator, prefi
         """The way back is run from the same release (`managed`)."""
 
 
-# D30, D33, D34 and D81 come after the generators of C: those read the app's own modules
+# D30, D33 and D34 come after the generators of C: those read the app's own modules
 ORDER = ("A2 A4 A6 A7 A8 A9 B1 B2 B3 B4 B7 B8 B9 B12 B27 B13 B16 B18 B19 B20 B21 B22 B23 B24 B25 C2 C4 C5 C6 C7 C9 C11 "
-         "D1 D3 D5 D7 D8 D12 D18 D22 D23 D24 D26 D28 D30 D33 D34 D40 D64 D70 D81 D82").split()
+         "D1 D3 D5 D7 D8 D12 D18 D22 D23 D24 D26 D28 D30 D33 D34 D40 D64 D70 D80").split()
+# a release of its own, after the one with the steps above; D83 is read on the day, and D95 and D97 need none of the others
+ONE_SET = ["D81", "D82", "D83", "D95", "D97", "D99"]
+# one more release of its own: the site stays up
+SUITES = ["D90", "D91", "D92", "D93"]
 LATER = ["D42", "D43"]
 
 
@@ -425,6 +457,8 @@ class Leg:
         self.use()
         self.way_back_on_the_upgraded_database()
         self.way_back_from_the_backup()
+        self.one_set()
+        self.suites()
         self.managed()
 
     def env(self, **more):
@@ -454,7 +488,9 @@ class Leg:
         self.c.create("first")
         self.old.eval("Ledgerly.Release.migrate")
         self.old.start()
-        self.ids = json.loads(re.search(r"JSON (.*)", self.old.rpc('Code.eval_file("%s/first_fill.exs"); :ok' % HERE)).group(1))
+        said = self.old.rpc('Code.eval_file("%s/first_fill.exs"); :ok' % HERE)
+        self.ids = json.loads(re.search(r"JSON (.*)", said).group(1))
+        self.books = books.filled(self.c, "first", said, B)
         self.old.stop()
         # not data of the app: the partitions of other months, and the row of the running node, which goes when it stops
         empty = sorted(t for t, n in self.c.counts("first").items() if n == 0 and t != "oban_peers" and not t.startswith("aud_event_"))
@@ -474,11 +510,22 @@ class Leg:
             print("  step " + step, flush=True)
             getattr(self.steps, step)()
         self.gap()
+        root = self.phase("first: release of the upgraded app", lambda: self.app.release(self.w + "/first-new"))
+        self.new = Release(root, APP, self.new_env(), self.w + "/first-new-tmp")
+        for step in ONE_SET:
+            print("  step " + step, flush=True)
+            getattr(self.steps, step)()
+        root = self.phase("first: release with Billing and Support once (D81)", lambda: self.app.release(self.w + "/first-one-set"))
+        self.next = Release(root, APP, self.new_env(), self.w + "/first-one-set-tmp")
+        for step in SUITES:
+            print("  step " + step, flush=True)
+            getattr(self.steps, step)()
+        self.gap()
         self.steps.tests()
         gate = self.phase("first: the gate of the upgraded app (G2)", lambda: sh("bash ci.sh", cwd=self.app.path, env={**NO_LANE, "MIX_ENV": "test", "PGPORT": str(self.c.port)})[1])
         check("the gate passes", "ledgerly CI gate: ALL PASSED" in gate, gate)
-        self.phase("first: release of the upgraded app", self.app.release)
-        self.new = Release(self.app.path + "/_build/prod/rel/ledgerly", APP, self.new_env(), self.w + "/first-new-tmp")
+        root = self.phase("first: release with labels, contacts, content and conversations as the framework's (D90 to D93)", lambda: self.app.release(self.w + "/first-suites"))
+        self.last = Release(root, APP, self.new_env(), self.w + "/first-suites-tmp")
 
     def gap(self):
         """C1: the columns the code asks for, and the ones the database has."""
@@ -537,19 +584,8 @@ class Leg:
         self.phase("first: the new app starts", self.new.start, down=True)
         self.phase("first: accounts of the people (B27)", self.people)
         after = self.c.counts("first")
-        self.one_book(before, after)
         check("no table lost a row", not lost(before, after), lost(before, after))
         check("the schema is where this release needs it", "RESULT: the migration would succeed" in self.new.with_repo(SCHEMA_STATUS))
-
-    def one_book(self, before, after):
-        """D82: what the operator's billing tables held is in the organisations' tables, and those tables are gone. Moves the counts of before."""
-        moved = [t for t in before if re.match(r"lp\w_", t)]
-        check("the operator's nine billing tables of v0.1.0 are gone", len(moved) == 9 and not set(moved) & set(after), moved)
-        check("and so is the tenth, which the upgrade made", not [t for t in after if re.match(r"lp\w_", t)], sorted(after))
-        for t in moved:
-            to = [x for x in after if re.match(r"lg\w_", x) and x[4:] == t[4:]]
-            check(t + ": its rows are in the organisations' table", len(to) == 1 and after[to[0]] == before[to[0]] + before[t], to)
-            before[to[0]] += before.pop(t)
 
     def records(self, release):
         return Web(release.base).get("/api/v1/records", authorization="Bearer sk_rehearsal_a")[0]
@@ -636,6 +672,17 @@ class Leg:
         check("the erasure of after the backup is done again", self.shredded(self.ids["doomed"]))
         self.chain(self.new)
 
+    # ── Billing and Support once ──
+    def one_set(self):
+        books.Day("first", self.c, "first", self.phase, self.steps.books.sets, self.new, self.next, (A, "ada-a@example.test"), self.books).run(self.w + "/first-one-set.dump")
+        self.old, self.new = self.new, self.next
+
+    # ── the other scopes in the framework ──
+    def suites(self):
+        visitor = lambda: Visitor((self.new, self.last), "/api/v1/records", {"authorization": "Bearer sk_rehearsal_a"})   # noqa: E731
+        suites.Day(self.c, "first", self.phase, self.new, self.last, visitor, A).run(self.w + "/first-suites.dump")
+        self.old, self.new = self.new, self.last
+
     # ── the managed key store and back ──
     def managed(self):
         for step in LATER:
@@ -664,6 +711,6 @@ class Leg:
         self.phase("first, managed: " + command, lambda: app.command(command, line), down)
 
     def stop(self):
-        for name in ("old", "new"):
+        for name in ("old", "new", "next", "last"):
             if hasattr(self, name):
                 getattr(self, name).stop()

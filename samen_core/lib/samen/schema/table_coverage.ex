@@ -32,7 +32,6 @@ defmodule Samen.Schema.TableCoverage do
       component: Samen.Schema.tables() ++ Samen.Kms.StoreSchema.tables(),
       substrate: substrate(),
       suites: suites(),
-      web_suites: web_suites(),
       optional: optional(),
       runtime: runtime()
     }
@@ -84,10 +83,8 @@ defmodule Samen.Schema.TableCoverage do
   # tables carry the app's own abbrev, so the generator and the host migrations still create them.
   defp suites do
     ~w(identity billing primitives approvals scope assignment crm support marketing outreach automation analytics
-       cms docs work calendar locations sales_ops mailbox views tags)
+       cms chat docs work calendar locations sales_ops mailbox views tags)
   end
-
-  defp web_suites, do: ~w(chat)
 
   # RUNTIME: tables the framework creates and drops ITSELF, inside one operation (no migration lays them): the staging
   # tables of `Samen.AuditEvent.PartitionManager`'s partition move. The value says what creates them.
@@ -181,7 +178,7 @@ defmodule Samen.Schema.TableCoverage do
   @spec uncovered(found(), map()) :: [String.t()]
   def uncovered(%{literal: literal, patterns: patterns}, lists) do
     owned = MapSet.new(lists.component ++ lists.substrate ++ Map.keys(lists.optional) ++ Map.keys(Map.get(lists, :runtime, %{})))
-    scopes = MapSet.new(lists.suites ++ lists.web_suites)
+    scopes = MapSet.new(lists.suites)
 
     missing_literal = for {name, _} <- literal, not MapSet.member?(owned, name), do: name
     missing_pattern = for {{scope, suffix}, _} <- patterns, not MapSet.member?(scopes, scope), do: scope <> "/" <> suffix
@@ -201,6 +198,6 @@ defmodule Samen.Schema.TableCoverage do
   defp entries(lists, :optional), do: Map.keys(lists.optional)
   defp entries(lists, :runtime), do: Map.keys(Map.get(lists, :runtime, %{}))
   defp entries(lists, key), do: Map.fetch!(lists, key)
-  defp defined?(key, scope, _literal, scopes) when key in [:suites, :web_suites], do: MapSet.member?(scopes, scope)
+  defp defined?(key, scope, _literal, scopes) when key == :suites, do: MapSet.member?(scopes, scope)
   defp defined?(_key, table, literal, _scopes), do: Map.has_key?(literal, table)
 end

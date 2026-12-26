@@ -38,7 +38,7 @@ defmodule Driftwood.FmcsaDispatchGateTest do
   end
 
   defp load do
-    Driftwood.Crm.Opportunity
+    Samen.Scopes.Crm.Opportunity
     |> Ash.Changeset.for_create(:create, %{org_id: @org, name: "Chicago → Dallas dry van"},
       authorize?: false
     )

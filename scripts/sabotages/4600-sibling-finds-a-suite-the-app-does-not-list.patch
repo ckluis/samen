@@ -1,0 +1,19 @@
+# SABOTAGE: a scope the app does not list is found by another scope
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/siblings_test.exs
+# MUST_FAIL: in a new app the listed suite's; a suite the app does not list is not the app's
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index 5f16cc5f..9f27365a 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -284,7 +284,7 @@ defmodule Samen.Suite.Names do
+   """
+   @spec resolve_key(String.t(), String.t()) :: {:ok, module()} | :error
+   def resolve_key(scope, resource) do
+-    suites = suites()
++    suites = Enum.uniq(suites() ++ [Samen.Scopes.Work])
+ 
+     (Samen.HostDomains.registry() -- suites)
+     |> Enum.concat(suites)

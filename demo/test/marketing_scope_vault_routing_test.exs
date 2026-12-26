@@ -13,7 +13,7 @@ defmodule Demo.MarketingScopeVaultRoutingTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.MarketingScope.Subscriber
+  alias Samen.Scopes.Marketing.Subscriber
   alias Samen.Scopes.Identity.Org
   alias Samen.Vault.VaultRow
 

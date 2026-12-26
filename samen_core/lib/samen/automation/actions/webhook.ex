@@ -67,6 +67,9 @@ defmodule Samen.Automation.Actions.Webhook do
   def kind, do: :webhook
 
   @impl true
+  def suite, do: :kernel
+
+  @impl true
   def validate(config, _resource_key) when is_map(config) do
     url = config["url"]
     include = config["include"] || []

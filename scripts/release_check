@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# scripts/release_check X.Y.Z — is this commit ready to be tagged vX.Y.Z? Read-only: it makes no tag and publishes nothing.
+exec python3 -I "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/release_check.py" "$@"

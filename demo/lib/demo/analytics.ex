@@ -1,37 +1,3 @@
-defmodule Demo.Analytics do
-  @moduledoc """
-  The Demo host's Analytics domain — mounted from the `samen_core` Analytics scope
-  blueprint (ADR-004; WS-B / G12; ADR-021).
-
-  One `use Samen.Scopes.Analytics` expands into the host-owned resource
-  `Demo.Analytics.ProductEvent` (`pae`) — a normal `use Samen.Resource` in the
-  DEMO's `otp_app`/`repo`, so:
-
-    * its columns catalogue into the DEMO's `tam_table`/`fld_field`
-      (the `AddAnalyticsScope` migration's `catalog_sync/1`);
-    * the DEMO's unchanged verifiers scan it;
-    * it mirrors through the vault-excluded CDC projection for free (token-blind);
-    * org-scope + RBAC policies are inherited, not re-authored.
-
-  ## Capture
-
-  `pae` rows are written ONLY via `Samen.Analytics.track/1` (the best-effort,
-  PII-refusing-at-capture API). The demo wires the framework emitter in config:
-
-      config :samen_core, Samen.Analytics, product_event_resource: Demo.Analytics.ProductEvent
-      config :samen_core, Samen.FeatureFlags, emit: {Samen.Analytics, :track}
-
-  so every framework choke point (and every flag-variant assignment) captures a
-  bounded, token-blind event with zero call-site changes.
-  """
-  use Ash.Domain, validate_config_inclusion?: false
-
-  use Samen.Scopes.Analytics,
-    otp_app: :demo,
-    repo: Demo.Repo,
-    namespace: Demo.Analytics
-end
-
 defmodule Demo.Analytics.NonPiiSetup do
   @moduledoc """
   Runtime registration of the deliberate non-PII columns on the `pae` ledger.

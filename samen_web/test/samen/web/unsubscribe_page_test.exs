@@ -13,7 +13,7 @@ defmodule Samen.Web.UnsubscribePageTest do
 
   alias Samen.Marketing.{Consent, Unsubscribe}
   alias Samen.Web.RateLimit
-  alias Samen.WebTest.Marketing.{ConsentEvent, Subscriber, Suppression}
+  alias Samen.Scopes.Marketing.{ConsentEvent, Subscriber, Suppression}
   alias Samen.WebTest.{Repo, Seeds, UnsubscribeRouter}
 
   setup do
@@ -31,11 +31,11 @@ defmodule Samen.Web.UnsubscribePageTest do
     end)
 
     Application.put_env(:samen_core, Samen.Delivery.AuthMailer, base_url: "https://app.example.test")
-    Application.put_env(:samen_core, Unsubscribe, paths: %{Samen.WebTest.Marketing => "/unsubscribe"})
+    Application.put_env(:samen_core, Unsubscribe, paths: %{Samen.Scopes.Marketing => "/unsubscribe"})
 
     %{org_id: org_id, marketing: %{active_subscriber: person}} = Seeds.seed_all()
     claims = %{org_id: org_id, kind: :subscriber, person_id: person.id, send_id: Ash.UUID.generate()}
-    {:ok, link} = Unsubscribe.link(Samen.WebTest.Marketing, claims)
+    {:ok, link} = Unsubscribe.link(Samen.Scopes.Marketing, claims)
     %{org_id: org_id, person: person, claims: claims, path: URI.parse(link).path}
   end
 
@@ -121,7 +121,7 @@ defmodule Samen.Web.UnsubscribePageTest do
     Application.put_env(:samen_web, RateLimit, limits: %{unsubscribe_link: {1, Samen.WebTest.OpenWindow.ms()}})
     assert press(ctx.path).status == 200
     assert press(ctx.path).status == 429
-    {:ok, link} = Unsubscribe.link(Samen.WebTest.Marketing, %{ctx.claims | send_id: Ash.UUID.generate()})
+    {:ok, link} = Unsubscribe.link(Samen.Scopes.Marketing, %{ctx.claims | send_id: Ash.UUID.generate()})
     assert press(URI.parse(link).path).status == 200
   end
 end

@@ -4,12 +4,13 @@ defmodule Samen.Gen.Workflows do
 
   `plan!/2` reads the app and returns every file without writing; `reserve_abbrevs!/2` and `apply!/1` write. An app that has
   Automation already, has no web layer or no people, or was edited so far that a line has no place to go is refused before anything is
-  written, with what is missing. What it writes:
+  written, with what is missing. The resources are the framework's (`Samen.Scopes.Automation`, ADR-058), so the app gets no module. What
+  it writes:
 
-    * `lib/<app>/automation.ex`, the domain with the five resources, whose prefixes `Samen.Abbrev.Allocator` picks;
-    * in `config/config.exs` the domain in both lists, and the resources the engine writes to. `<App>.Vertical.Record`, where there
-      is one, sends its changes to the workflows. Where the memberships are, when the app does not say it yet;
-    * one migration, which calls `Samen.Automation.Migration.create_all/2`;
+    * in `config/config.exs` the domain in both lists, and the resources whose changes the workflows see. `<App>.Vertical.Record`, where
+      there is one, is the first. Where the memberships are, when the app does not say it yet. Another name for a table whose own name
+      the app has given to a resource of its own, picked and reserved by `Samen.Abbrev.Allocator`;
+    * one migration, which calls `Samen.Schema.up/2`;
     * one line in the router, for the pages under `/automation`;
     * `test/workflows_test.exs`, in which a workflow runs to its decision and to its end, and the guard over the tenant mounts that
       every `mix samen.gen.scope` leaves in an app (`test/tenant_authn_coverage_test.exs`), when it is not there.
@@ -19,7 +20,7 @@ defmodule Samen.Gen.Workflows do
   alias Samen.AbbrevRegistry
   alias Samen.Gen.{App, AppSource, Post}
 
-  @resources [workflow: "Workflow", reminder: "Reminder", escalation: "Escalation", run: "Run", transition: "Transition"]
+  @suite Samen.Scopes.Automation
   @scope_open ~r/scope "\/" do\n[ \t]*pipe_through\(:browser\)\n/
 
   @type plan :: %{app: struct(), abbrevs: keyword(String.t()), writes: [{Path.t(), String.t()}]}
@@ -36,13 +37,12 @@ defmodule Samen.Gen.Workflows do
     identity =
       AppSource.identity(app.app_dir, app.app_module) || refuse!("the app has no Identity: a workflow acts for a person, and people decide in it")
 
-    abbrevs = propose!(app, registry)
-    b = bindings(app, abbrevs, identity, config)
+    abbrevs = renamed!(app, registry)
+    b = app |> bindings(abbrevs, identity, config) |> Map.merge(versions!(app))
     render = &App.render(&1, b)
 
     writes = [
-      {"lib/#{app.otp_app}/automation.ex", render.(domain())},
-      {"config/config.exs", config |> Post.list_domain(path(app, "config/config.exs"), app.scope_module) |> add_config(render.(settings()))},
+      {"config/config.exs", config |> Post.list_domain(path(app, "config/config.exs"), inspect(@suite)) |> add_config(render.(settings()))},
       {"priv/repo/migrations/#{Post.next_migration_ts(app.app_dir)}_add_automation.exs", render.(migration())},
       {"lib/#{app.otp_app}_web/router.ex", mount(router, render.(route()))},
       {"test/workflows_test.exs", render.(test())}
@@ -52,11 +52,11 @@ defmodule Samen.Gen.Workflows do
     %{app: app, abbrevs: abbrevs, writes: for({rel, source} <- writes, do: {path(app, rel), source})}
   end
 
-  @doc "Reserve the five prefixes of a plan (ADR-023), before its files are written."
+  @doc "Reserve the names a plan had to pick (ADR-023), before its files are written."
   @spec reserve_abbrevs!(plan(), Path.t() | nil) :: :ok
   def reserve_abbrevs!(plan, registry \\ nil) do
     registry = registry || AbbrevRegistry.path_for(plan.app.app_dir)
-    for {key, abbrev} <- plan.abbrevs, do: Allocator.reserve!(to_string(plan.app.otp_app), abbrev, owner(plan.app, key), registry)
+    for {role, abbrev} <- plan.abbrevs, do: Allocator.reserve!(to_string(plan.app.otp_app), abbrev, owner(role), registry)
     :ok
   end
 
@@ -79,7 +79,7 @@ defmodule Samen.Gen.Workflows do
 
     cond do
       mounted != [] -> refuse!("#{hd(mounted)} mounts Automation already")
-      File.exists?(path(app, "lib/#{app.otp_app}/automation.ex")) -> refuse!("#{path(app, "lib/#{app.otp_app}/automation.ex")} is there already")
+      config =~ ~r/^[^#\n]*\bSamen\.Scopes\.Automation\b/m -> refuse!("config/config.exs lists Samen.Scopes.Automation already")
       config =~ ~r/^\s*config\s*\(?\s*:samen_core,\s*Samen\.Automation\b/m -> refuse!("config/config.exs has a `Samen.Automation` entry already")
       true -> :ok
     end
@@ -92,20 +92,30 @@ defmodule Samen.Gen.Workflows do
     end
   end
 
-  defp propose!(app, registry) do
+  # The tables have the framework's names. One that the app gave to a resource of its own stays the app's, and the framework's table gets
+  # another (`Samen.Suite.Names.clash/3`).
+  defp renamed!(app, registry) do
     names = AbbrevRegistry.load_namespaced(registry)
+    host = to_string(app.otp_app)
+    rows = if is_map_key(names, :app), do: names.global, else: Map.get(names.hosts, host, %{})
 
-    {abbrevs, _names} =
-      Enum.map_reduce(@resources, names, fn {key, _}, names ->
-        rows = if is_map_key(names, :app), do: [:global], else: [:hosts, Access.key(to_string(app.otp_app), %{})]
+    for {role, abbrev} <- @suite.__samen_suite__().defaults, owner = rows[abbrev], owner not in [nil, owner(role)] do
+      case is_map_key(names, :app) && Allocator.propose(host, owner(role), names) do
+        {:ok, other} -> {role, other}
+        {:error, reason} -> refuse!(reason)
+        false -> refuse!("#{owner} of this app has the name #{abbrev} of a table of the workflows. Give the app a registry of its own first (`mix samen.abbrev.extract`)")
+      end
+    end
+  end
 
-        case Allocator.propose(to_string(app.otp_app), owner(app, key), names) do
-          {:ok, abbrev} -> {{key, abbrev}, put_in(names, rows ++ [abbrev], owner(app, key))}
-          {:error, reason} -> refuse!(reason)
-        end
-      end)
+  # What the new migration goes up to, and the version the last one before it left.
+  defp versions!(app) do
+    sources = app |> path("priv/repo/migrations/*.exs") |> Path.wildcard() |> Enum.map(&File.read!/1)
 
-    abbrevs
+    case for(source <- sources, [_, n] <- Regex.scan(~r/Samen\.Schema\.up\(\s*__MODULE__,\s*version:\s*(\d+)/, source), do: String.to_integer(n)) do
+      [] -> refuse!("no migration of the app calls `Samen.Schema.up`, so the framework's tables are not there. The upgrade guide says how they come, in steps C2 and D33")
+      before -> %{"up" => to_string(Samen.Schema.latest_version()), "down" => to_string(Enum.max(before))}
+    end
   end
 
   defp parses!(rel, source) do
@@ -144,9 +154,9 @@ defmodule Samen.Gen.Workflows do
     %{
       "module" => app.app_module,
       "otp_app" => to_string(app.otp_app),
-      "abbrevs" => Enum.map_join(abbrevs, ", ", fn {key, abbrev} -> "#{key}: #{inspect(abbrev)}" end),
+      "prefixes" => if(abbrevs == [], do: "", else: "\nconfig :samen_core, Samen.Scopes.Automation, prefixes: [#{Enum.map_join(abbrevs, ", ", fn {role, abbrev} -> "#{role}: #{inspect(abbrev)}" end)}]"),
       "identity" => identity,
-      "membership" => if(membership?(config), do: "", else: "config :samen_core, Samen.Identity.ActiveMember, membership: #{identity}.Membership\n"),
+      "membership" => if(membership?(config), do: "", else: "\nconfig :samen_core, Samen.Identity.ActiveMember, membership: #{identity}.Membership"),
       "events" => if(record?, do: "event_resources: [#{record}]", else: "event_resources: []"),
       "trigger" => if(record?, do: ~s|trigger_kind: :resource_event, resource_key: "#{record}", event: "created"|, else: "trigger_kind: :manual"),
       "start" =>
@@ -161,53 +171,27 @@ defmodule Samen.Gen.Workflows do
   # Whose rights a workflow acts with, and who may decide in it: an app made by an earlier release may not say it yet.
   defp membership?(config), do: config =~ ~r/^[^#\n]*(?:Samen\.Identity\.ActiveMember,\s*membership:|\bapprover_membership:)/m
 
-  defp owner(app, key), do: "#{app.scope_module}.#{@resources[key]}"
+  defp owner(role), do: @suite |> Samen.Suite.Names.resource_module(role) |> inspect()
   defp path(app, rel), do: Path.join(app.app_dir, rel)
 
   # --- the files ----------------------------------------------------------------------------
-
-  defp domain do
-    """
-    defmodule <%= module %>.Automation do
-      @moduledoc \"\"\"
-      The workflows of <%= module %> (written by `mix samen.gen.scope --workflows`): the workflow, its runs with their history, reminders and
-      escalations. The framework brings the resources and the pages under `/automation`; the tables are this app's.
-      \"\"\"
-      use Ash.Domain, validate_config_inclusion?: false
-
-      use Samen.Scopes.Automation,
-        otp_app: :<%= otp_app %>,
-        repo: <%= module %>.Repo,
-        namespace: <%= module %>.Automation,
-        abbrevs: %{<%= abbrevs %>}
-    end
-    """
-  end
 
   defp settings do
     """
     # Workflows (written by `mix samen.gen.scope --workflows`). The changes of the `event_resources` start workflows and end their waits:
     # list each resource a workflow is about. Each one adds a query to its writes. The list is read when the resource compiles.
-    config :samen_core, Samen.Automation,
-      workflow_module: <%= module %>.Automation.Workflow,
-      run_module: <%= module %>.Automation.Run,
-      transition_module: <%= module %>.Automation.Transition,
-      repo: <%= module %>.Repo,
-      <%= events %>
-
-    <%= membership %>config :samen_core, Samen.Automation.Remind, reminder_module: <%= module %>.Automation.Reminder, repo: <%= module %>.Repo
-    config :samen_core, Samen.Automation.Escalate, escalation_module: <%= module %>.Automation.Escalation, repo: <%= module %>.Repo
+    config :samen_core, Samen.Automation, <%= events %><%= membership %><%= prefixes %>
     """
   end
 
   defp migration do
     """
     defmodule <%= module %>.Repo.Migrations.AddAutomation do
-      @moduledoc "The tables of `<%= module %>.Automation`; the columns, the indexes and the catalog rows live in `Samen.Automation.Migration`."
-      use Samen.Migration
+      @moduledoc "The tables of the workflows (`Samen.Scopes.Automation`), at version <%= up %> of the framework's schema."
+      use Ecto.Migration
 
-      def up, do: Samen.Automation.Migration.create_all(__MODULE__, <%= module %>.Automation)
-      def down, do: Samen.Automation.Migration.drop_all(<%= module %>.Automation)
+      def up, do: Samen.Schema.up(__MODULE__, version: <%= up %>, otp_app: :<%= otp_app %>, repo: <%= module %>.Repo)
+      def down, do: Samen.Schema.down(__MODULE__, version: <%= down %>, otp_app: :<%= otp_app %>, repo: <%= module %>.Repo)
     end
     """
   end
@@ -216,7 +200,7 @@ defmodule Samen.Gen.Workflows do
     """
 
         # Workflows (ADR-061): the list, the editor, the runs and the decisions, under `/automation`.
-        samen_automation_routes(:automation, <%= module %>.Automation, repo: <%= module %>.Repo, labels: @current_org_labels)
+        samen_automation_routes(:automation, Samen.Scopes.Automation, repo: <%= module %>.Repo, labels: @current_org_labels)
     """
   end
 
@@ -226,9 +210,9 @@ defmodule Samen.Gen.Workflows do
       @moduledoc "The workflows of this app work: one starts, asks an admin, and the answer takes it to its end."
       use <%= module %>.DataCase, async: false
 
-      alias <%= module %>.Automation.{Run, Workflow}
-      alias Samen.Automation.Decide
       alias <%= identity %>.{Membership, User}
+      alias Samen.Automation.Decide
+      alias Samen.Scopes.Automation.{Run, Workflow}
 
       setup do
         start_supervised!({Oban, Samen.Jobs.install_defaults(Application.fetch_env!(:samen_core, Oban))})

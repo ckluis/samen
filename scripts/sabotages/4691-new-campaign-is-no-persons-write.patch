@@ -1,0 +1,19 @@
+# SABOTAGE: the form for a new campaign lets a person write a field that is the operator's
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_sales_test.exs
+# MUST_FAIL: the new-campaign form has the inputs an admin may fill in, and saves them
+diff --git a/samen_web/lib/samen/web/marketing/campaigns_live.ex b/samen_web/lib/samen/web/marketing/campaigns_live.ex
+index ba0eee379..08b7eb812 100644
+--- a/samen_web/lib/samen/web/marketing/campaigns_live.ex
++++ b/samen_web/lib/samen/web/marketing/campaigns_live.ex
+@@ -184,7 +184,7 @@ defmodule Samen.Web.Marketing.CampaignsLive do
+   # scope is the acting person's own (`TenantActor.write_scope/3`).
+   defp new_campaign_form(mount, org_id, acting) do
+     Mount.resource(mount, Campaign)
+-    |> AshPhoenix.Form.for_create(:create, scope: TenantActor.write_scope(mount, org_id, acting), context: Samen.OperatorFields.person_context())
++    |> AshPhoenix.Form.for_create(:create, scope: TenantActor.write_scope(mount, org_id, acting))
+     |> to_form()
+   end
+ 

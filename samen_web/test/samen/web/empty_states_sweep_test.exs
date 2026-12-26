@@ -84,7 +84,7 @@ defmodule Samen.Web.EmptyStatesSweepTest do
   end
 
   test "Chat ThreadsLive with no threads renders the kit empty_state (was a zero-row table)" do
-    mount = Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo)
+    mount = Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo)
     html = render_live(Samen.Web.Chat.ThreadsLive, mount, [Ash.UUID.generate()])
 
     assert html =~ "threads-empty"

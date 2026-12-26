@@ -1,0 +1,19 @@
+# SABOTAGE: A step is listed for an app that has nothing of what it is about
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_test.exs
+# MUST_FAIL: a step is listed for the app that has what it is about, with the line, and not for one without
+diff --git a/samen_core/lib/samen/upgrade/guide.ex b/samen_core/lib/samen/upgrade/guide.ex
+index dde6181c9..193b5073e 100644
+--- a/samen_core/lib/samen/upgrade/guide.ex
++++ b/samen_core/lib/samen/upgrade/guide.ex
+@@ -116,7 +116,7 @@ defmodule Samen.Upgrade.Guide do
+     found = Enum.find_value(paths, &find(Path.join(app_dir, &1), compiled, app_dir))
+ 
+     case {kind, found} do
+-      {:some, nil} -> {false, "no `#{regex}` in #{Enum.join(paths, ", ")}"}
++      {:some, nil} -> {true, "no `#{regex}` in #{Enum.join(paths, ", ")}"}
+       {:some, at} -> {true, at}
+       {:none, nil} -> {true, nil}
+       {:none, at} -> {false, at}

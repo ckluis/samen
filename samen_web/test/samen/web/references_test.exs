@@ -3,7 +3,7 @@ defmodule Samen.Web.ReferencesTest do
   use Samen.WebTest.DataCase, async: false
 
   alias Samen.Web.References
-  alias Samen.WebTest.Crm.{Company, Person}
+  alias Samen.Scopes.Crm.{Company, Person}
 
   defp scope(org_id), do: %Samen.Scope{actor: %{id: Ash.UUID.generate(), org_id: org_id, role: :admin, plane: :tenant}}
   defp company!(org_id, name), do: Samen.Factory.create!(Company, %{org_id: org_id, name: name}, authorize?: false)

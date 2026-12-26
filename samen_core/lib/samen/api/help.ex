@@ -58,12 +58,13 @@ defmodule Samen.Api.Help do
 
   @doc """
   Every route the router serves, in the shape of `allowed/2`, with nobody asked: the published contract
-  (`Samen.Api.OpenApi`), not what a caller may use.
+  (`Samen.Api.OpenApi`), not what a caller may use. The routes of a suite that is off (`Samen.Suites`) are not part of it.
   """
   @spec declared(module()) :: [%{resource: module(), domain: module(), type: String.t(), allowed: [allowed()]}]
   def declared(router) do
     entries(router, nil, fn resource, _domain ->
-      for route <- routes(resource), is_atom(route.action), action = Ash.Resource.Info.action(resource, route.action), action != nil do
+      for route <- routes(resource), is_atom(route.action), action = Ash.Resource.Info.action(resource, route.action), action != nil,
+          Enum.all?(Samen.Api.SuiteGate.resources(resource, route), &Samen.Suites.on?/1) do
         entry(route, action, :yes, [])
       end
     end)

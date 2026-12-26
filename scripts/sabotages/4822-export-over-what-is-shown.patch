@@ -1,0 +1,19 @@
+# SABOTAGE: the export goes over what the app shows, not over what it holds
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/suites_off_test.exs
+# MUST_FAIL: a person's record is exported while Billing is off, and the bundle names the suite; CONTROL: on, it names none
+diff --git a/samen_core/lib/samen/dsar/records.ex b/samen_core/lib/samen/dsar/records.ex
+index 182d1707b..de3f9060f 100644
+--- a/samen_core/lib/samen/dsar/records.ex
++++ b/samen_core/lib/samen/dsar/records.ex
+@@ -41,7 +41,7 @@ defmodule Samen.Dsar.Records do
+   @doc "Every Ash resource of `domains` (default: the app's registered domains)."
+   @spec resources([module()] | nil) :: [module()]
+   def resources(domains) do
+-    (domains || Samen.HostDomains.registry())
++    (domains || Samen.Suites.on_domains())
+     |> Enum.flat_map(&Ash.Domain.Info.resources/1)
+     |> Enum.uniq()
+   end

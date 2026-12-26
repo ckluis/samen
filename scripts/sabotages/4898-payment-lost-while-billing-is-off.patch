@@ -1,0 +1,18 @@
+# SABOTAGE: a payment that is reported while Billing is off is lost
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/suites_off_test.exs
+# MUST_FAIL: a payment the provider reports while Billing is off is recorded like any other
+diff --git a/samen_core/lib/samen/billing/webhook_dispatch.ex b/samen_core/lib/samen/billing/webhook_dispatch.ex
+index d853c6ccf..563be6a8f 100644
+--- a/samen_core/lib/samen/billing/webhook_dispatch.ex
++++ b/samen_core/lib/samen/billing/webhook_dispatch.ex
+@@ -172,6 +172,7 @@ defmodule Samen.Billing.WebhookDispatch do
+   # invoices get their own port).
+   defp dispatch_invoice(provider_event) do
+     with {:ok, provider, provider_config} <- billing_provider(),
++         true <- Samen.Suites.on?(:billing) || :not_configured,
+          {:ok, mirror, mirror_ref} <- billing_invoice_mirror() do
+       result =
+         case Invoice.reconcile(provider_event,

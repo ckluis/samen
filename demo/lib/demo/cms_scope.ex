@@ -1,53 +1,4 @@
 # authz-scope-file: the seed and smoke helpers below create sample rows for the one org they are given, before any user exists
-defmodule Demo.CmsScope do
-  @moduledoc """
-  The Demo host's CMS domain — mounted from the `samen_core` CMS scope
-  blueprint (ADR-004; T3.5).
-
-  One `use Samen.Scopes.Cms` expands into six host-owned resources
-  (`Demo.CmsScope.{Page,Post,Block,Media,Navigation,SeoMeta}`) plus the three
-  generated E7 `<Resource>.Version` resources for Page/Post/Block (ADR-040 §6.5),
-  each a normal `use Samen.Resource` in the DEMO's `otp_app`/`repo`, so:
-
-    * their columns are catalogued in the DEMO's `tam_table`/`fld_field`
-      (the `AddCmsScope` migration's `catalog_sync/1`);
-    * the DEMO's unchanged verifiers scan them;
-    * no PII is vault-routed (the CMS scope has no 🔒 objects);
-    * org-scope + RBAC policies are inherited, not re-authored;
-    * the draft→publish workflow (page/post status) is enforced at the policy level.
-
-  ## Non-PII classification (mask-unknown-by-default proof)
-
-  The CMS scope's free-text fields (`title`, `body`, `slug`, `description`,
-  `alt_text`, `label`) are deliberately classified as non-PII. `csm_seo_meta`'s
-  `description` field is the load-bearing registration: free-text "description"
-  fields could be questioned by an auditor. The explicit `non_pii!` registration
-  with distinct-reviewer sign-off (see `Demo.CmsScope.NonPiiSetup`) proves the
-  mask-unknown-by-default discipline was applied — the field was consciously
-  evaluated and cleared, not silently assumed safe.
-
-  ## Content versioning (E7 audit-on-write, ADR-040 §6.5, T119)
-
-  Page/Post/Block are `versioned: :snapshot`: every tracked write records a full-row
-  `<Resource>.Version` snapshot automatically (ash_paper_trail). The bespoke
-  `ContentVersion` ledger was RETIRED — history is read from `Demo.CmsScope.Page.Version`
-  et al. No caller records versions explicitly; versioning is by construction.
-
-  ## Smoke usage (T3.5 acceptance: "thin smoke usage per scope proves host-mounting works")
-
-  The `Demo.CmsScope.Smoke` module (below) exercises one round-trip per resource —
-  a page, a post, a block, a media asset, a navigation item, and seo_meta — confirming
-  the host-mount and (for the versioned resources) the automatic-history mechanism work
-  end-to-end against a real Postgres DB.
-  """
-  use Ash.Domain, validate_config_inclusion?: false
-
-  use Samen.Scopes.Cms,
-    otp_app: :demo,
-    repo: Demo.Repo,
-    namespace: Demo.CmsScope
-end
-
 defmodule Demo.CmsScope.NonPiiSetup do
   @moduledoc """
   Runtime registration of deliberate non-PII columns in the CMS scope.
@@ -121,7 +72,7 @@ defmodule Demo.CmsScope.Smoke do
     * non-PII classification is registered (csm_description)
   """
 
-  alias Demo.CmsScope.{Page, Post, Block, Media, Navigation, SeoMeta}
+  alias Samen.Scopes.Cms.{Page, Post, Block, Media, Navigation, SeoMeta}
 
   @doc "Create a page in the given org. authorize?: false for seeding."
   def mk_page(org_id, title \\ "Test Page") do

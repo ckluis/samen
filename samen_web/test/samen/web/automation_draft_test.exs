@@ -3,14 +3,14 @@ defmodule Samen.Web.AutomationDraftTest do
   The draft of the workflow editor (ADR-061 §6): what was opened comes back as it is stored, a change changes that and nothing
   else, the steps are built, changed and removed, and every refusal is worded at its step.
   """
-  use Samen.WebTest.DataCase, async: true
+  use Samen.WebTest.DataCase, async: false
   use ExUnitProperties
 
   alias Samen.Automation.Steps
   alias Samen.Web.Automation.{ActionForm, Draft, Problems}
   alias Samen.WebTest.Automation.Workflow
 
-  @person "Samen.WebTest.Crm.Person"
+  @person "Samen.Scopes.Crm.Person"
 
   defp out(key, to, more \\ %{}), do: Map.merge(%{"key" => key, "label" => nil, "to" => to}, more)
   defp step(key, kind, config, outcomes, title \\ nil), do: %{"key" => key, "kind" => kind, "title" => title, "config" => config, "outcomes" => outcomes}

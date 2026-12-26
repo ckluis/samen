@@ -60,7 +60,7 @@ defmodule Driftwood.DataCase do
     # Leads lens can derive a CRM-kind mount and read contacts by lifecycle_stage.
     labels =
       case scope_kind do
-        :marketing -> %{crm_namespace: Driftwood.Crm}
+        :marketing -> %{crm_namespace: Samen.Scopes.Crm}
         _ -> nil
       end
 
@@ -88,14 +88,14 @@ defmodule Driftwood.DataCase do
     |> IO.iodata_to_binary()
   end
 
-  defp driftwood_namespace(:crm), do: Driftwood.Crm
+  defp driftwood_namespace(:crm), do: Samen.Scopes.Crm
   defp driftwood_namespace(:billing), do: Driftwood.Billing
   defp driftwood_namespace(:support), do: Driftwood.Support
-  defp driftwood_namespace(:marketing), do: Driftwood.Marketing
+  defp driftwood_namespace(:marketing), do: Samen.Scopes.Marketing
   defp driftwood_namespace(:notifications), do: Driftwood.Primitives
   defp driftwood_namespace(:files), do: Driftwood.Primitives
-  defp driftwood_namespace(:csv), do: Driftwood.Crm
-  # ADR-047 A6 — the tenant AI-kit mount (`samen_ai_routes(:ai, Driftwood.Crm, …)` in the
+  defp driftwood_namespace(:csv), do: Samen.Scopes.Crm
+  # ADR-047 A6 — the tenant AI-kit mount (`samen_ai_routes(:ai, Samen.Scopes.Crm, …)` in the
   # real router); the agent surfaces read the framework's own Run/Turn rows through it.
-  defp driftwood_namespace(:ai), do: Driftwood.Crm
+  defp driftwood_namespace(:ai), do: Samen.Scopes.Crm
 end

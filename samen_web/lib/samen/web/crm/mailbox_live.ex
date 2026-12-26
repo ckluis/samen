@@ -193,7 +193,7 @@ defmodule Samen.Web.CRM.MailboxLive do
                   <tr :for={c <- @connections} class="mailbox-row" id={"mailbox-#{c.id}"}>
                     <td class="mailbox-address" style="font-weight:500;color:var(--ink)">{c.address}</td>
                     <td style="font-size:12px;color:var(--muted)">{c.provider}</td>
-                    <td><.pill variant={status_variant(c.status)}>{c.status}</.pill></td>
+                    <td><.pill variant={status_variant(c.status)}>{c.status}</.pill><span :if={c.last_error} class="mailbox-error" style="font-size:12px;color:var(--muted)"> {error_text(c.last_error)}</span></td>
                     <td style="font-size:12px;color:var(--muted)">{synced_at(c.last_synced_at)}</td>
                   </tr>
                 </.data_table>
@@ -241,6 +241,10 @@ defmodule Samen.Web.CRM.MailboxLive do
     do:
       "This host has not mounted the Mailbox scope and no mailbox provider is wired. " <>
         "Mount Samen.Scopes.Mailbox and wire a provider to enable two-way email sync."
+
+  defp error_text(:auth_failed), do: "the mail provider did not accept the sign-in"
+  defp error_text(:unreachable), do: "the mail provider could not be reached"
+  defp error_text(_not_set_up), do: "the mail provider is not set up"
 
   defp status_variant(:connected), do: "ok"
   defp status_variant(:error), do: "bad"

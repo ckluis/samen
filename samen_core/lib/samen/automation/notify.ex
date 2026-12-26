@@ -33,6 +33,9 @@ defmodule Samen.Automation.Notify do
   def kind, do: :notify
 
   @impl true
+  def suite, do: :kernel
+
+  @impl true
   def validate(config, _resource_key) when is_map(config) do
     recipient = config["recipient"] || config[:recipient] || "owner"
     event_type = config["event_type"] || config[:event_type] || "workflow.fired"

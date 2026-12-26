@@ -202,10 +202,10 @@ defmodule AcmeWeb.Router do
       spine_sessions: true
     )
     samen_module_routes(:billing, Samen.Scopes.Billing, repo: Acme.Repo, labels: @current_org_labels)
-    # chat requested but NOT auto-mounted (≈0-LOC adoption not possible): it needs a
-    # materialized Samen.Scopes.Chat mount + {Samen.Web.Chat.Presence, pubsub_server:
-    # Acme.PubSub} in the supervision tree. After authoring those, mount it with
-    #   samen_chat_routes(:chat, Acme.Chat, repo: Acme.Repo, labels: %{pubsub: Acme.PubSub})
+    # chat requested but NOT auto-mounted: it needs Samen.Scopes.Chat in both domain lists of the config,
+    # a migration to the version of the framework's schema that has its tables, and {Samen.Web.Chat.Presence,
+    # pubsub_server: Acme.PubSub} in the supervision tree. After those, mount it with
+    #   samen_chat_routes(:chat, Samen.Scopes.Chat, repo: Acme.Repo, labels: %{pubsub: Acme.PubSub})
     # See docs/guides/generators.md → "Mountable surfaces".
   end
 

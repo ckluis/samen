@@ -1,0 +1,19 @@
+# SABOTAGE: the search finds a record of a suite that is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/former_names_test.exs
+# MUST_FAIL: the search finds none of its records
+diff --git a/samen_core/lib/samen/search.ex b/samen_core/lib/samen/search.ex
+index f7222a391..1a4eb69b4 100644
+--- a/samen_core/lib/samen/search.ex
++++ b/samen_core/lib/samen/search.ex
+@@ -127,7 +127,7 @@ defmodule Samen.Search do
+ 
+     # nothing of a suite that is off for the person is found (`Samen.Suites`)
+     resources
+-    |> Enum.filter(&(Samen.Suites.on?(&1) or Samen.Suites.on_for?(&1, person(scope), repo)))
++    |> Enum.filter(&(is_atom(&1) or Samen.Suites.on_for?(&1, person(scope), repo)))
+     |> Enum.flat_map(fn resource ->
+       entries = Map.get(by_resource, resource_key(resource), [])
+       search_one(resource, entries, normalized, scope, repo, per)

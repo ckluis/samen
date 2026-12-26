@@ -1,0 +1,19 @@
+# SABOTAGE: the form of a contact lets a person write a field that is the operator's
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_sales_test.exs
+# MUST_FAIL: the edit form has the inputs a person may fill in, saves them, and refuses the operator's own
+diff --git a/samen_web/lib/samen/web/crm/contact_live.ex b/samen_web/lib/samen/web/crm/contact_live.ex
+index 8df564975..57ac6da13 100644
+--- a/samen_web/lib/samen/web/crm/contact_live.ex
++++ b/samen_web/lib/samen/web/crm/contact_live.ex
+@@ -363,7 +363,7 @@ defmodule Samen.Web.CRM.ContactLive do
+   # the vault.
+   defp edit_form(contact, scope) do
+     contact
+-    |> AshPhoenix.Form.for_update(:update, scope: scope, context: Samen.OperatorFields.person_context())
++    |> AshPhoenix.Form.for_update(:update, scope: scope)
+     |> to_form()
+   end
+ 

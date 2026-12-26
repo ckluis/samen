@@ -1,0 +1,19 @@
+# SABOTAGE: the app starts with a line that cannot be followed
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/suites_test.exs
+# MUST_FAIL: by the start of the app and by the building of the schedules
+diff --git a/samen_core/lib/samen/schema/status.ex b/samen_core/lib/samen/schema/status.ex
+index 9d1700404..257e1496e 100644
+--- a/samen_core/lib/samen/schema/status.ex
++++ b/samen_core/lib/samen/schema/status.ex
+@@ -133,7 +133,7 @@ defmodule Samen.Schema.Status do
+   def checked(started, repo, repo_started? \\ true, opts \\ [])
+ 
+   def checked({:ok, supervisor} = started, repo, true, opts) do
+-    Samen.Suites.boot_check!()
++    Samen.Suites.off()
+     boot_check!(repo)
+     # a production node whose key directory is the store of another database does not start (`Samen.Kms.Binding`)
+     Samen.Kms.Binding.boot_check!(repo, Keyword.take(opts, [:env_reader]))

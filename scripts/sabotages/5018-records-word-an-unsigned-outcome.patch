@@ -1,0 +1,19 @@
+# SABOTAGE: The records page words a code from any address
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/outcome_test.exs
+# MUST_FAIL: each page that words an outcome does it for a signed code only
+diff --git a/samen_web/lib/samen/web/records/index_live.ex b/samen_web/lib/samen/web/records/index_live.ex
+index 53ee64e59..c4abf9861 100644
+--- a/samen_web/lib/samen/web/records/index_live.ex
++++ b/samen_web/lib/samen/web/records/index_live.ex
+@@ -50,7 +50,7 @@ defmodule Samen.Web.Records.IndexLive do
+   @impl true
+   def handle_params(params, uri, socket) do
+     org_id = CurrentOrg.reresolve(socket, params)
+-    {:noreply, load(assign(socket, org_id: org_id, return_to: return_path(uri), focus_id: focus_id(params)) |> status_notice(Samen.Web.Outcome.code(socket, :records, org_id, params)), org_id)}
++    {:noreply, load(assign(socket, org_id: org_id, return_to: return_path(uri), focus_id: focus_id(params)) |> status_notice(params["status"]), org_id)}
+   end
+ 
+   # The outcome code the POST fallback redirects with (`RecordsController`).

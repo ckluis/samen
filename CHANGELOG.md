@@ -27,11 +27,202 @@ All notable changes to Samen are recorded here. The format follows
 - The page of a conversation has a button that closes it, after a confirm, and one that reopens it, both for members. Each change of the status is a record in the audit
   chain, and the other pages that show the conversation learn of it.
 - Upgrade: step D65 of `docs/upgrade/from-v0.1.0.md`.
+
+### Added: an address that unsubscribed gets no more emails, whichever record holds it
+
+- Somebody who unsubscribes stops the address in that organization: no campaign, sequence or workflow writes to it, also when a second subscriber or a contact has it. So do a complaint and a bounce
+  the mail provider calls permanent; any other bounce stops the one record. The list (`dlv_stopped_address`, `Samen.Delivery.StoppedAddress`) holds a keyed fingerprint and never the address.
+- When the address cannot be read at that moment, the person is unsubscribed all the same. The operator's page Deliverability counts who is not finished, a job tries again, and its failures show
+  among those of the other jobs.
+- An address is written to again after `Samen.Delivery.StoppedAddress.opted_in/3`, which an app calls after a new, confirmed permission, after an operator lifts the suppression of the person, and after the person
+  is erased. An import, an edit or a new record does not lift it.
+- An app with Marketing or Outreach needs version 9 of the `samen` schema and runs `Samen.Delivery.StoppedAddress.backfill/0` once (upgrade step D98).
+- `Samen.Delivery.ProviderEvent` has `bounce`, `:hard` or `:soft`, which the adapters for Postmark, Resend and Amazon SES set. A stored event of a mail provider keeps the provider's id of the email for
+  every adapter, so an event is matched to its email whatever the adapter's redaction removes.
+
+### Added: tokens written to the prompt cache are priced at their own rate
+
+- A recorded model call says how many of its input tokens were written to the provider's prompt cache (`cache_write_input_tokens`), when the provider reports it; the adapter for Anthropic does. A price
+  entry may have a rate for them (`cache_write:`), and an entry without one prices them as input. The most an eval may cost takes the dearer of the two rates.
+- A call from before the column stays empty and is priced as input. The operator's page of what the AI calls cost says how many such calls it has when the price has the rate.
+- An app with `Samen.AI.Domain` needs version 9 of the `samen` schema (upgrade step D98).
+
+### Added: indexes for an app with much data
+
+- Thirteen indexes that the pages, the scans and the jobs of the framework read by, on the tables of Crm, Billing, Support, Marketing, Analytics and Automation: the contacts
+  and deals of a company, a stage of the pipeline, the leads, what is past due, the conversations of a ticket and their newest messages, what happened to an email, when an
+  organisation was last active, and the runs that may be lost. They are version 10 of the framework's schema (`Samen.Schema.V10`).
+- The migration builds them on tables of up to a million rows (`config :samen_core, :schema_index_row_limit`). For a larger table it changes nothing and prints the
+  `CREATE INDEX CONCURRENTLY` to run first, while the app runs; `mix samen.schema.status` prints the same for every index that is missing.
+- **Upgrade:** step D99 of `docs/upgrade/from-v0.1.0.md`. An app that lists one of these suites does not start before its migration ran. The step says what each index costs.
+
+### Changed: the operator's pages read a page and count in the database
+
+- The numbers above the accounts come from one SQL statement that groups the book by what the health score depends on. They are those of the accounts one by one, and as
+  exact and as fresh as before.
+- A page of the accounts reads the customers, subscriptions, invoices, tickets and contacts of the accounts on it. The page of an account reads that account, shows its newest
+  200 tickets, invoices and movements, and says when there are older ones. The desk reads the people and the answers of its own tickets.
+- Platform billing shows its subscriptions and its invoices as two lists with pages, the newest first, 50 at a time. Its header covers the whole book.
+- **Upgrade:** for code of your own that calls these reads. `Samen.Web.Operator.Reads.platform_billing/2` returns numbers; the lists are `billing_subscriptions_page/3` and
+  `billing_invoices_page/3`. `account_detail/4` has `more:`.
+
+### Changed: a page and a job do the same work when an organisation is large
+
+- Boards, calendars, charts and the list of campaigns count all their groups in one SQL statement, and an empty column or day costs no read. `Samen.Web.Reads.Grouped`
+  adds up money of one currency as a `%Money{}` with `{:money, field}`.
+- The workspace switcher lists the first 50 workspaces by name, and says where to find another when there are more. A page reads the names it shows: the function an app names
+  as `org_directory:` is called with one more argument, a list of options (`limit:` or `ids:`), when it takes one. `Samen.Identity.AccountRef.asked/2` puts them into a query.
+- The scan of the ticket deadlines (`Samen.Scopes.Support.SlaBreachWorker`) takes the 500 tickets that are due the longest and queues the next 500 at once
+  (`config :samen_core, :support_sla_batch`).
+- The operator's list of webhook envelopes reads the newest of each state by the index, and its header counts all that are dead (`Samen.Webhook.Event.count_dead/1`).
+- Driftwood keeps the totals in cents of its summaries as `BIGINT`.
+- `scripts/scale_report.sh` fills a scratch database with one large organisation, 200 small ones and 2,000 accounts, opens every page and runs every scan and job once, and
+  prints for each the time, the statements and the rows read.
+- **Upgrade:** point 4 of step D99, for a function named as `org_directory:`.
+
+### Fixed: a page answers about all rows, not about the first ones it read
+
+- Dunning, the health of a customer, the plans, the campaigns, the sequences and the operator's revenue count and add up in SQL, over every row the reader may see
+  (`Samen.Web.Reads.Grouped`: one `GROUP BY` statement with the policies of the reader). Dunning lists the 200 customers who are longest behind and says when there
+  are more; its header covers all.
+- The names beside a row, such as the customer of an invoice, the plan of a subscription, the agent of a message or the owner of a deal, are read for the rows on the
+  page (`Samen.Web.Reads.by_ids!/3`).
+- A search or a filter on the load board of Driftwood and on the pets of an owner in PawChart is part of the query.
+- "Answered by" on the list of tickets is the first agent who answered.
+- A form that offers customers, subscriptions, companies or granted entitlements says when there are more than it lists.
+- **Upgrade:** for code of your own that calls the reads of the pages. `Samen.Web.Billing.Reads.prices_by_plan/3`, `Samen.Web.Support.Reads.agents_by_id/3` and
+  `Samen.Web.CRM.SequencesReads.step_sends_by_enrollment/3` take the ids they are asked about. `Samen.Web.Tags.names_by_subject/4` replaces
+  `names_by_subject_key/4`, and `Samen.Web.Billing.Dunning.metrics_from_rows` is gone.
+
+### Changed: what a form did is said by the form
+
+- After a plain form post, the pages of records, reveal approvals, members, privacy and the password say what happened when the address carries the code together
+  with a signature of the controller, which holds for a minute, that page and that organisation. A code alone says nothing. A test of an app that opens such a page
+  with `?status=` follows the redirect instead.
+- pawchart counts its table of animals by species every ten minutes (`PawChart.Jobs.AggregateWorker`), by a fixed list of species.
+
+### Changed: a field nothing fills is not offered
+
+- A mailbox that the provider cannot reach has the status `error` and the reason in `last_error`, and the Mailbox page says it. The next sync that reaches it sets
+  `connected` again. The caller of `Samen.Mailbox.sync/2` gets the error as before.
+- `online_at` of a chat participant, `custom` of an email of a sequence and `idempotency_key` of a campaign email are filled by nothing. They are no longer public
+  fields: no action takes them, no page or form shows them, and the catalogue a model reads leaves them out. The columns stay. Upgrade step D94 is for an app that passes one.
+- `field(:name, unused: true)` in the `meaning` section says the same of a field of an app. It is refused for a public field.
+
+### Changed: what a service level and a segment show is measured
+
+- The page of a ticket shows after how many minutes its first answer came, beside the target of its service level (`first_response_minutes`). The first answer is the
+  first message of an agent, in any conversation of the ticket, that is not a note.
+- The deadline of a ticket follows its service level: when the ticket gets another level, and when `resolve_minutes` of the level changes. A deadline that somebody
+  set, one that was missed, and that of a resolved or closed ticket stay.
+- The number of subscribers beside a segment is counted when the page is read, by the rule a send uses. `subscriber_count` of a segment is no longer a public field:
+  an action does not accept it, and an app that wrote it drops it from its call. The column stays.
+
+### Added: Automation, Chat and Cms as domains of the framework
+
+- An app may list `Samen.Scopes.Automation`, `.Chat` and `.Cms` instead of mounting them under its own names. Its tables, their names and their rows stay
+  (`adopted_from:` and `prefixes:`, ADR-058), and the release before runs on them. The next version of the framework's schema takes them over and builds the
+  lookup indexes they lack. Mounting the scopes with `use` works as before.
+- The engine of the workflows finds the resources of the listed suite by itself: `workflow_module:`, `run_module:`, `transition_module:`, `reminder_module:` and
+  `escalation_module:` are for an app with a mount of its own. The scans of an adopted suite keep the names of the app's own workers in the queue, so either release
+  runs what the other queued.
+- The resources of Chat are part of `samen_core`; the pages, the search and the cards stay in `samen_web`.
+- `mix samen.gen.scope --workflows` lists `Samen.Scopes.Automation` in the app's config and writes a migration that calls `Samen.Schema.up/2`: the app gets no module
+  and no prefixes of its own for the workflows. A table whose name the app gave to a resource of its own gets another one.
+- The history of a page, a post and a block goes with the suite, under names of its own in the map (`page_version`, `post_version`, `block_version`).
+- The editor of a workflow, the page of a run, the page of a conversation and an article of the knowledge base show the operator's own fields
+  (`Samen.OperatorFields`), masked per plane. The editor and the forms for a conversation and an article have inputs for those the organisation fills in.
+- `Samen.OperatorFields` takes no vaulted field on a resource that is written with an upsert, such as the run of a workflow, and says so when the app compiles.
+- A versioned record that a page read, with its protected fields resolved, can be updated as it is: the version holds the tokens.
+- **Upgrade:** nothing to do for an app that keeps its mounts. Step D92 of `docs/upgrade/from-v0.1.0.md` moves them, and step D93 adds a suite to an app that has
+  none of it.
+
+### Fixed: a lead whose addresses have no label converts
+
+- `convert` on a lead reads an email address or a phone number that was stored as text alone, `["ada@example.com"]`, as an entry without a label. The contact gets it
+  in the form with a label, beside the others.
+
+### Added: `mix samen.upgrade` lists the steps of an upgrade for the app it runs in
+
+- `mix samen.upgrade --to vX.Y.Z` shows what taking a release changes in `mix.exs`, and with `--apply` writes the tag. An app older than 0.9.0 is told to take
+  0.9.0 before 1.0.0.
+- `mix samen.upgrade --from vX.Y.Z`, with the new release in the app, lists the steps of the upgrade guide that are about this app, each with the line of the app it is
+  there for, and apart from them the steps of which a person does a part on the running deployment. It names the abbrevs the framework has too, and
+  the migrations of the framework's tables that are missing; with `--apply` it writes those.
+- With `--app <directory>` it runs in a checkout of the new release on an app that does not have the command, such as one built on `v0.1.0`, and reads its files only.
+- It connects to no database, asks no git remote and commits nothing (ADR-062 section 5, `docs/upgrade/README.md`).
+- Every step of an upgrade guide says for which app it is, in a line `<!-- applies: … -->`, and `scripts/docs_check` refuses a step without one.
+
+### Added: Crm, SalesOps, Marketing, Outreach and Mailbox as domains of the framework
+
+- An app may list `Samen.Scopes.Crm`, `.SalesOps`, `.Marketing`, `.Outreach` and `.Mailbox` instead of mounting them under its own names. Its tables, their names
+  and their rows stay (`adopted_from:` and `prefixes:`, ADR-058), and the release before runs on them. The next version of the framework's schema takes them over and
+  builds the lookup indexes they lack. Mounting the scopes with `use` works as before.
+- A suite whose rows refer to another suite says so (`linked:` of `Samen.Suite`): SalesOps and Outreach refer to contacts of Crm. An app that lists the first
+  without the second does not start, and the migration refuses; both name the suite to add.
+- A job in the queue and an unsubscribe link carry the name the app's own mount had for as long as the suite is adopted, so either release reads what the other wrote.
+- The page of a contact and the page of a campaign show the operator's own fields (`Samen.OperatorFields`), masked per plane, and the forms for a contact, a
+  campaign and a segment have inputs for those the organisation fills in.
+- The health of a customer on a CRM page finds the app's Billing and Support by the same rule as every other scope (`Samen.Suite.Names.sibling/3`).
+- **Upgrade:** nothing to do for an app that keeps its mounts. Step D91 of `docs/upgrade/from-v0.1.0.md` moves them.
+
+### Added: Work, Calendar, Docs, Tags, Locations, Analytics and Views as domains of the framework
+
+- An app may list `Samen.Scopes.Work`, `.Calendar`, `.Docs`, `.Tags`, `.Locations`, `.Analytics` and `.Views` instead of mounting them under its own names. Its
+  tables, their names and their rows stay (`adopted_from:` and `prefixes:`, ADR-058), and the release before runs on them. The next version of the framework's schema
+  takes them over and builds the lookup indexes they lack. Mounting the scopes with `use` works as before.
+- One scope finds another in one way (`Samen.Suite.Names.sibling/3`): the tasks on a CRM page, the record a tag goes on, the membership of a record's
+  owner. It is the app's own module, the suite the app moved it into, or the suite a new app lists.
+- An app that lists a suite and still mounts the scope under its former name does not start; the message names the module.
+- `Samen.Analytics` writes to the listed suite's ledger when the config names no `product_event_resource`.
+- The page of a task shows the operator's own fields (`Samen.OperatorFields`), masked per plane, and the forms for a new task and a new project have
+  inputs for those the organisation fills in.
+- `mix samen.gen.operator_fields` gives the migration of a later declaration a name of its own (`operator_fields_2`), as Ecto wants it.
+- **Upgrade:** nothing to do for an app that keeps its mounts. Step D90 of `docs/upgrade/from-v0.1.0.md` moves them.
+
+### Added: an app takes a release of Samen by its git tag
+
+- An app can name a release by its git tag (ADR-062 section 5). It then lives anywhere, `mix.lock` records the commit, and its image is built from the app alone.
+  `mix samen.gen.app --tag vX.Y.Z` writes such an app, `--repo` names a fork or a mirror. The first such release is `v0.9.0-rc.1`; without `--tag` an app names Samen by path, as before.
+- All packages of a release have one version number.
+- The packages take Ash, AshPostgres, Spark, Ecto SQL, Postgrex, Oban and StreamData in a range from the tested version on, not in one exact version, so an app can
+  take a security fix without a release of Samen. The lock files keep the tested versions. New apps have the same ranges.
+- `scripts/vendor_report <copy>` lists what an app added to, changed in or took out of its own copy of Samen.
+- `scripts/release_check X.Y.Z` says whether a commit is ready to be tagged as a release. It makes no tag.
+- **Upgrade:** steps D86 (Samen by its git tag, when you want it) and D87 (the image). The database does not change.
+
+### Added: a suite can be switched off
+
+- `config :samen_core, Samen.Suites, off: [:billing, :chat]` switches suites of the framework off for the whole app (ADR-059). Without the line nothing changes. The app reads it at
+  its start, and does not start with an unknown id, a suite that another one needs, or one it still mounts in a module of its own.
+- Every authorized call to a resource of such a suite is refused, its scans are not scheduled, and a job of a scan that was waiting ends without doing anything. Tables, rows, export,
+  erasure and retention stay as they are, and an export names the suite. The operator organisation goes on with its own Billing and Support.
+- A page that shows something of another suite, such as the tasks of a contact, has no such section while that suite is off (`Samen.Suite.Names.sibling/3`).
+- `mix samen.suites` lists the suites; `--plan off <id>` says what would stop and changes nothing.
+- The pages of such a suite answer 404, signed in or not, and menus, the home page, the AI and operator menus, the search, CSV files, the calendar feed and the links in chats leave it out. A page of an app follows
+  with `on_mount {Samen.Web.SuiteGate, :crm}` or `plug Samen.Web.SuiteGate, :crm`.
+- The API answers 404 for its paths and its published description leaves them out, with one plug in the app's endpoint (`Samen.Api.SuiteGate`), which a new app has. A new API key cannot name its scopes; an old one keeps them.
+- No work goes out for it: a campaign that is being sent stops and a person continues it later; a single marketing email ends as failed with the reason `suite_off`; an email of a sequence waits for the next scan;
+  mailboxes are not read; a message or a chat that comes in makes no ticket; the AI helpers of CRM and Support call no provider, and approving a drafted reply sends nothing. Unsubscribe links, bounces, usage and what an
+  organisation pays the app's company go on.
+- Automation holds the runs that are under way until a person lets them go on, and an event or a schedule starts none. A workflow waits at an email step while Outreach is off. An action of a suite that is off is not offered, and a
+  step that has it fails with `suite_off`. Agents, MCP clients and the catalogue a model reads do without its tools and tables. An action of an app says whose it is with `suite/0`.
+- `mix samen.verify.suite_gates` fails on a page, an API path, a resource, a job or an action of a suite that does not ask whether the suite is on. It runs in the gates of the example apps and of a new app.
+- A new app starts with `config :samen_core, Samen.Suites, off: [:billing]`: the pages for an organisation that bills its own customers are in its router and answer 404 until the word is taken out. `mix samen.gen.app --modules billing` starts with
+  them. `/plan` and the operator's console do not need it.
+- `Samen.Automation.trigger_manual/2`, `Samen.Automation.Escalate.open/2`, `Samen.Automation.Remind.schedule/2` and `Samen.Automation.Health` answer `{:error, :suite_off}` while Automation is off.
+- **Upgrade:** step D95 of the upgrade guide adds the plug to an API endpoint, step D96 switches a suite off and on, and step D97 lets the app's own pages, jobs and tools follow.
+
+### Fixed: an operator's page of a module without organisations
+
+- `samen_chat_routes(:chat, MyApp.Chat, plane: :operator, …)` has no organisations of its own to list. It lists those of the `org_directory:` label of the mount, and without the label none; it no longer tries to
+  read them and reports a failure. Driftwood names its directory on `/operator/desk-chat`.
+
 ### Added: what a version of Samen promises
 
 - `docs/compatibility.md` says what keeps working within 1.x and what does not. Nothing is promised before 1.0 is released.
 - Each package has a list of the names the promise covers, `priv/samen/public_surface.txt`: modules, functions, route macros, callbacks, Mix tasks and options, config keys, the resource DSL, tables, columns, suites and abbrevs. It is open until 1.0 freezes it; then the package's tests refuse a release that drops one (ADR-062).
-- 297 modules no app calls are internal (`@moduledoc false`) and not in the list: pages and controllers behind the route macros, jobs, changes and checks
+- 356 modules no app calls are internal (`@moduledoc false`) and not in the list: pages and controllers behind the route macros, jobs, changes and checks
   the framework's own resources use, transformers and verifiers. They work as before. What a guide, a generator, a host app or an adapter uses stays public.
 
 ### Changed: each app keeps its abbrevs in a file of its own
@@ -42,6 +233,8 @@ All notable changes to Samen are recorded here. The format follows
 - A suite's `prefixes:` works without `adopted_from:`: it gives a resource of the framework another abbrev where the app has the default one for a table of its own.
 - `mix samen.abbrev.reserve` takes `--app-dir`, needs no `--host` for an app's own file, and writes nothing below `deps/`.
 - A table of the app with a prefix of the framework gets another abbrev: `--leave-out` leaves its row out, and step D85 has the migration.
+- `mix samen.gen.app` writes the file of the new app and its config line, and nothing outside the new app. `--no-reserve-abbrevs` writes the file without a row.
+- No environment variable moves a registry. The generator probes of this repository write only into the app they generate.
 - **Upgrade:** step D85 of the upgrade guide, done as step A4. The database changes only for such a table.
 
 ### Changed: a new app has no Billing, Support or operator module of its own
@@ -50,6 +243,14 @@ All notable changes to Samen are recorded here. The format follows
 - What the app's own company sells and answers for is in the rows of the operator organisation. The pages with which an organisation bills its own customers are off, and `--modules billing` or one line in the router turns them on.
 - The health panel of a CRM page finds the framework's Billing and Support in an app that has no module of its own for them.
 - An app generated earlier does not change.
+
+### Added: what the scopes of API keys open is listed
+
+- `mix samen.api_keys.reach`, and `Samen.Scope.ApiKeyReach.command/1` on a release, list the live API keys whose scopes name the second former domain of Billing or Support, or nothing the app publishes, with
+  what each scope opens. A key is named by its id and its organisation. Nothing is changed: every key keeps its scopes.
+- `mix samen.gen.api_key_digest_unique` and `mix samen.gen.csat_token_digest_unique` leave out the tables of the framework's Identity and Support, whose schema has the unique index, and say there is nothing to do when no other is left.
+- The rehearsal of the upgrade guide makes Billing and Support one in both of its apps, on a day of its own, with the way back and forward again.
+- **Upgrade:** step D83 of the upgrade guide, after step D82.
 
 ### Added: Support as a domain of the framework, and once in an app
 

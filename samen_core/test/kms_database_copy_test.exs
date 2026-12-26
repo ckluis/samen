@@ -47,7 +47,7 @@ defmodule Samen.KmsDatabaseCopyTest do
     start_repo!(LiveRepo, config, live)
     start_supervised!({FakeWrapper, ["k1"]})
 
-    saved = Map.new([:vault_repo, :kms_adapter, :kms_wrapper], &{&1, Application.get_env(:samen_core, &1)})
+    saved = Map.new([:vault_repo, :marketing_repo, :kms_adapter, :kms_wrapper], &{&1, Application.get_env(:samen_core, &1)})
     use_managed(LiveRepo)
     Fingerprint.hold(nil)
 
@@ -65,6 +65,7 @@ defmodule Samen.KmsDatabaseCopyTest do
 
   defp use_managed(repo) do
     Application.put_env(:samen_core, :vault_repo, repo)
+    Application.put_env(:samen_core, :marketing_repo, repo)
     Application.put_env(:samen_core, :kms_adapter, DatabaseBacked)
     Application.put_env(:samen_core, :kms_wrapper, FakeWrapper)
   end

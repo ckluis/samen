@@ -22,7 +22,7 @@ defmodule Samen.Web.ContactsGalleryTest do
 
   defp seed_contacts(org_id, n) do
     for i <- 1..n do
-      Samen.WebTest.Crm.Person
+      Samen.Scopes.Crm.Person
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -114,7 +114,7 @@ defmodule Samen.Web.ContactsGalleryTest do
 
     # Refutation setup: org B genuinely holds 6 contacts (a live, non-empty set).
     b_ids =
-      Samen.WebTest.Crm.Person
+      Samen.Scopes.Crm.Person
       |> Ash.Query.filter(org_id == ^org_b)
       |> Ash.read!(scope: Mount.scope(mount, org_b))
       |> MapSet.new(& &1.id)

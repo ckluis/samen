@@ -112,6 +112,11 @@ defmodule Samen.SalesOpsScopeTest do
     |> Ash.update!()
   end
 
+  defp vaulted(masked, subject_id) do
+    {:ok, text} = Samen.Vault.reveal(masked, @repo, subject_id: subject_id)
+    Jason.decode!(text)
+  end
+
   defp new_company(scope, org) do
     CrmScopeFixture.Company
     |> Ash.Changeset.for_create(:create, %{org_id: org, name: "Foreign Co"}, scope: scope)
@@ -471,6 +476,24 @@ defmodule Samen.SalesOpsScopeTest do
       assert_plane_masked!(masked, nil)
       refute to_string(masked) =~ "Grace"
       refute_vault_token(to_string(masked))
+    end
+
+    test "addresses and numbers stored without a label convert too; RED: an entry that is neither text nor an address refuses and changes nothing",
+         %{org: org, scope: scope} do
+      bare = new_lead(scope, org, %{emails: ["ada@example.com", %{label: "home", address: "ada@home.example"}], phones: ["+15550100101"]})
+      converted = convert!(bare, scope)
+      person = Ash.get!(CrmScopeFixture.Person, converted.converted_person_id, scope: scope, load: [:emails, :phones])
+
+      assert vaulted(person.emails, person.id) == %{"entries" => [%{"label" => nil, "address" => "ada@example.com"}, %{"label" => "home", "address" => "ada@home.example"}]}
+      assert vaulted(person.phones, person.id) == %{"entries" => [%{"label" => nil, "number" => "+15550100101"}]}
+
+      for wrong <- [%{emails: [7]}, %{phones: [%{label: "work"}]}] do
+        lead = new_lead(scope, org, wrong)
+        assert {:error, _} = lead |> Ash.Changeset.for_update(:convert, %{}, scope: scope) |> Ash.update()
+        assert %{status: :new, converted_person_id: nil} = Ash.get!(Lead, lead.id, scope: scope)
+      end
+
+      assert [_only] = Ash.read!(CrmScopeFixture.Person, scope: scope)
     end
 
     test "double-convert is REFUSED (RED); the first convert succeeds (CONTROL) — no duplicate " <>

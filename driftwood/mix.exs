@@ -68,7 +68,7 @@ defmodule Driftwood.MixProject do
       {:hpax, "~> 1.0 and >= 1.1.1"},
       {:phoenix_pubsub, "~> 2.1"},
       {:jason, "~> 1.4"},
-      {:stream_data, "== 1.3.0"},
+      {:stream_data, "~> 1.3"},
       {:simple_sat, "~> 0.1"},
       {:ash_json_api, "~> 1.7"}
     ]

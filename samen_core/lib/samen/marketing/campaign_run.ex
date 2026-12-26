@@ -1,19 +1,18 @@
 defmodule Samen.Marketing.CampaignRun do
-  @moduledoc """
-  What a campaign's job does (ADR-014 §7). `Samen.Marketing.CampaignWorker` calls `step/1` until nothing is queued.
-
-  First the audience: the subscribers of the segment, in the order of their ids, become queued `Send` rows, one batch in each
-  step. The rows and the place reached are written together, and the database refuses a second row for the same person.
-
-  Then the sending. For each row, `take/2` does in one transaction what decides whether an email goes: the campaign is still sending
-  in this run (its row is held, so a pause waits for the transaction and comes before the next email), the row is still queued, and
-  the person may be mailed now (`Samen.Marketing.Email`). Only after the commit is the provider called. A row that was taken is never
-  taken again: when the job dies in between, nobody knows whether the email left, and it ends as `:interrupted` instead of leaving
-  twice (`Samen.Delivery.Claim`).
-
-  A provider's error ends the row as failed for the same reason: a time-out may have been an accepted email. Two answers say that
-  nothing left, and put the row back: the provider asks to wait, or no provider is configured.
-  """
+  @moduledoc false
+  # What a campaign's job does (ADR-014 §7). `Samen.Marketing.CampaignWorker` calls `step/1` until nothing is queued.
+  #
+  # First the audience: the subscribers of the segment, in the order of their ids, become queued `Send` rows, one batch in each
+  # step. The rows and the place reached are written together, and the database refuses a second row for the same person.
+  #
+  # Then the sending. For each row, `take/2` does in one transaction what decides whether an email goes: the campaign is still sending
+  # in this run (its row is held, so a pause waits for the transaction and comes before the next email), the row is still queued, and
+  # the person may be mailed now (`Samen.Marketing.Email`). Only after the commit is the provider called. A row that was taken is never
+  # taken again: when the job dies in between, nobody knows whether the email left, and it ends as `:interrupted` instead of leaving
+  # twice (`Samen.Delivery.Claim`).
+  #
+  # A provider's error ends the row as failed for the same reason: a time-out may have been an accepted email. Two answers say that
+  # nothing left, and put the row back: the provider asks to wait, or no provider is configured.
 
   import Ecto.Query, only: [from: 2]
   require Ash.Query

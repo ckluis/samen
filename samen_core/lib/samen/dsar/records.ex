@@ -23,7 +23,7 @@ defmodule Samen.Dsar.Records do
         }
 
   @type located :: %{
-          records: [%{resource: String.t(), org_id: String.t() | nil, archived_at: DateTime.t() | nil}],
+          records: [%{resource: String.t(), org_id: String.t() | nil, archived_at: DateTime.t() | nil, suite_off: Samen.Suites.id() | nil}],
           organization: organization(),
           modules: [module()],
           tokens: MapSet.t(String.t()) | nil
@@ -68,9 +68,12 @@ defmodule Samen.Dsar.Records do
     end
   end
 
+  # the reader of the export sees rows the app shows nowhere
+  defp suite_off(resource), do: if(Samen.Suites.on?(resource), do: nil, else: Samen.Suites.id_of(resource))
+
   defp located(found, reason) do
     %{
-      records: Enum.map(found, &%{resource: inspect(&1.resource), org_id: &1.org_id, archived_at: &1.archived_at}),
+      records: Enum.map(found, &%{resource: inspect(&1.resource), org_id: &1.org_id, archived_at: &1.archived_at, suite_off: suite_off(&1.resource)}),
       organization: %{checked: reason == nil, reason: reason, note: Map.fetch!(@notes, reason)},
       modules: Enum.map(found, & &1.resource),
       # with no record there is nothing to compare a vault row with

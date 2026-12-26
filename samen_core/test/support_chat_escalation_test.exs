@@ -174,6 +174,13 @@ defmodule Samen.Support.ChatEscalationTest do
       assert Escalation.open_escalation_record(cfg([]), "thread-x", :no_agent_online) == :skipped
     end
 
+    test "Automation is off ⇒ :skipped, without a word in the log" do
+      SamenCore.Support.SuiteSwitch.off!([:automation])
+      config = cfg(escalation_module: EscalationRes, escalation_repo: TestRepo)
+      log = ExUnit.CaptureLog.capture_log([level: :warning], fn -> assert Escalation.open_escalation_record(config, "thread-off", :no_agent_online) == :skipped end)
+      assert log == ""
+    end
+
     test "wired ⇒ opens a real Escalation row via the primitive; idempotent-by-dedupe" do
       config = cfg(escalation_module: EscalationRes, escalation_repo: TestRepo)
       ref = "thread-#{System.unique_integer([:positive])}"

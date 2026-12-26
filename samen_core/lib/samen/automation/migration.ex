@@ -3,8 +3,8 @@ defmodule Samen.Automation.Migration do
   The tables of the automation resources, and the columns they gain after an app has mounted them. The tables belong to the app and
   carry its prefixes, so the names are derived from the resource; the app adds one migration that calls the function.
 
-  An app that mounts Automation now needs one: `create_all/2`, which lays every table as it is today (`mix samen.gen.scope --workflows`
-  writes it). An app that mounted it earlier has the tables and adds what is new.
+  An app that mounts Automation itself now needs one: `create_all/2`, which lays every table as it is today. An app that lists the framework's
+  domain has the tables from `Samen.Schema` (`mix samen.gen.scope --workflows` writes that). An app that mounted it earlier has the tables and adds what is new.
 
       defmodule MyApp.Repo.Migrations.AutomationWorkflowSteps do
         use Samen.Migration
@@ -12,9 +12,14 @@ defmodule Samen.Automation.Migration do
         def up, do: Samen.Automation.Migration.add_steps(__MODULE__, MyApp.Automation.Workflow)
         def down, do: Samen.Automation.Migration.remove_steps(MyApp.Automation.Workflow)
       end
+
+  Such a migration stays as it is when the app moves Automation into the framework's suite (ADR-058): the names of its own modules mean
+  the suite's resources from then on.
   """
 
   import Ecto.Migration
+
+  alias Samen.Suite.Names
 
   @steps [:steps, :steps_from_digest]
   @resources [:Workflow, :Reminder, :Escalation, :Run, :Transition]
@@ -138,6 +143,7 @@ defmodule Samen.Automation.Migration do
   @doc "Add the workflow's `steps` and `steps_from_digest` columns (both empty) and their catalog rows. `caller` is the migration."
   @spec add_steps(module(), module()) :: :ok
   def add_steps(caller, workflow) do
+    workflow = Names.current(workflow)
     alter table(AshPostgres.DataLayer.Info.table(workflow)) do
       add(column(workflow, :steps), :map)
       add(column(workflow, :steps_from_digest), :text)
@@ -149,6 +155,7 @@ defmodule Samen.Automation.Migration do
   @doc "Remove what `add_steps/2` added."
   @spec remove_steps(module()) :: :ok
   def remove_steps(workflow) do
+    workflow = Names.current(workflow)
     Samen.Migration.__catalog_sync_down__([workflow], only: @steps)
 
     alter table(AshPostgres.DataLayer.Info.table(workflow)) do
@@ -168,6 +175,7 @@ defmodule Samen.Automation.Migration do
   """
   @spec add_run_states(module(), module(), module()) :: :ok
   def add_run_states(caller, run, transition) do
+    [run, transition] = Enum.map([run, transition], &Names.current/1)
     runs = table_of(run)
 
     alter table(runs) do
@@ -195,6 +203,7 @@ defmodule Samen.Automation.Migration do
   @doc "Remove what `add_run_states/3` added. The history of the runs goes with it."
   @spec remove_run_states(module(), module()) :: :ok
   def remove_run_states(run, transition) do
+    [run, transition] = Enum.map([run, transition], &Names.current/1)
     Samen.Migration.__catalog_sync_down__([transition], [])
     Samen.Migration.__catalog_sync_down__([run], only: Keyword.keys(@run))
 
@@ -218,6 +227,7 @@ defmodule Samen.Automation.Migration do
   """
   @spec add_decision_note(module(), module()) :: :ok
   def add_decision_note(caller, transition) do
+    transition = Names.current(transition)
     alter(table(table_of(transition)), do: add(column(transition, :note), :text))
     Samen.Migration.__catalog_sync__(caller, [transition], only: [:note])
   end
@@ -225,6 +235,7 @@ defmodule Samen.Automation.Migration do
   @doc "Remove what `add_decision_note/2` added, and the notes with it."
   @spec remove_decision_note(module()) :: :ok
   def remove_decision_note(transition) do
+    transition = Names.current(transition)
     Samen.Migration.__catalog_sync_down__([transition], only: [:note])
     alter(table(table_of(transition)), do: remove(column(transition, :note)))
     :ok
@@ -262,7 +273,7 @@ defmodule Samen.Automation.Migration do
     execute("CREATE TRIGGER #{moves}_append_only BEFORE UPDATE ON #{moves} FOR EACH ROW EXECUTE FUNCTION #{moves}_refuse_update()")
   end
 
-  defp resources(namespace), do: for(name <- @resources, do: Module.concat(namespace, name))
+  defp resources(namespace), do: for(name <- @resources, do: Names.current(Module.concat(namespace, name)))
 
   defp create_table(resource, columns) do
     create table(table_of(resource), primary_key: false) do

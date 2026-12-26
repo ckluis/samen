@@ -1,30 +1,29 @@
 defmodule Samen.Support.Inbound.LoopGuard do
-  @moduledoc """
-  Mail-loop / autoresponder suppression for inbound email (T59, must-have). Inbound
-  email loops are a real outage & cost hazard: two autoresponders bouncing "out of
-  office" at each other create infinite tickets and infinite auto-replies. RFC 3834
-  (auto-response) and long-standing operational practice define the header signals
-  that mark a message as machine-generated; we refuse to CREATE a ticket or send an
-  auto-reply for any of them.
-
-  `classify/2` returns `:deliver` for genuine human mail, or `{:suppress, reason}` for
-  a loop/auto signal. A suppressed message is NEVER silently dropped — the caller
-  (`Samen.Support.Inbound.Ingest`) records the disposition — it is simply not turned
-  into a ticket and never triggers an auto-reply (which is the loop-breaker).
-
-  ## Signals (each independently tested)
-
-    * `Auto-Submitted:` present and not `no` (RFC 3834 — `auto-generated`/`auto-replied`).
-    * `Precedence:` in `bulk | list | junk | auto_reply` (classic bulk/list mail marker).
-    * `X-Auto-Response-Suppress:` present (Microsoft; the sender itself asks for no auto-reply).
-    * `From:` local-part is a system mailbox (`mailer-daemon`, `postmaster`, `noreply`,
-      `no-reply`, `donotreply`, `bounce…`) — bounce/DSN traffic.
-    * `From:` is OUR OWN sending domain or address (`config.our_domains`/`our_addresses`)
-      — the reflexive case: we must never auto-respond to our own outbound/auto-reply.
-
-  All header lookups are case-insensitive on the header NAME (headers arrive as a map
-  from the adapter) and tolerant of missing/`nil`/non-binary values (no crash).
-  """
+  @moduledoc false
+  # Mail-loop / autoresponder suppression for inbound email (T59, must-have). Inbound
+  # email loops are a real outage & cost hazard: two autoresponders bouncing "out of
+  # office" at each other create infinite tickets and infinite auto-replies. RFC 3834
+  # (auto-response) and long-standing operational practice define the header signals
+  # that mark a message as machine-generated; we refuse to CREATE a ticket or send an
+  # auto-reply for any of them.
+  #
+  # `classify/2` returns `:deliver` for genuine human mail, or `{:suppress, reason}` for
+  # a loop/auto signal. A suppressed message is NEVER silently dropped — the caller
+  # (`Samen.Support.Inbound.Ingest`) records the disposition — it is simply not turned
+  # into a ticket and never triggers an auto-reply (which is the loop-breaker).
+  #
+  # ## Signals (each independently tested)
+  #
+  #   * `Auto-Submitted:` present and not `no` (RFC 3834 — `auto-generated`/`auto-replied`).
+  #   * `Precedence:` in `bulk | list | junk | auto_reply` (classic bulk/list mail marker).
+  #   * `X-Auto-Response-Suppress:` present (Microsoft; the sender itself asks for no auto-reply).
+  #   * `From:` local-part is a system mailbox (`mailer-daemon`, `postmaster`, `noreply`,
+  #     `no-reply`, `donotreply`, `bounce…`) — bounce/DSN traffic.
+  #   * `From:` is OUR OWN sending domain or address (`config.our_domains`/`our_addresses`)
+  #     — the reflexive case: we must never auto-respond to our own outbound/auto-reply.
+  #
+  # All header lookups are case-insensitive on the header NAME (headers arrive as a map
+  # from the adapter) and tolerant of missing/`nil`/non-binary values (no crash).
 
   alias Samen.Support.Inbound.Config
 

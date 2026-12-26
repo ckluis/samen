@@ -19,7 +19,7 @@ defmodule Samen.Web.ReadsGeoTest do
   alias Samen.Web.Reads
   alias Samen.Web.Reads.MaskedCoordinateError
   alias Samen.Web.GeoSet
-  alias Samen.WebTest.Crm.Person
+  alias Samen.Scopes.Crm.Person
 
   # lat/lng carried on the plain, non-PII `job_title` string ("lat,lng") — a plottable,
   # NON-secret facet (the `custom` Tier-1 bag rejects unregistered keys, so it is unsuitable).

@@ -22,7 +22,7 @@ defmodule Samen.Web.ReadsGroupByTest do
   alias Samen.Web.Reads
   alias Samen.Web.Reads.MaskedGroupKeyError
 
-  @person Samen.WebTest.Crm.Person
+  @person Samen.Scopes.Crm.Person
 
   defp create_person(org_id, title, name) do
     @person

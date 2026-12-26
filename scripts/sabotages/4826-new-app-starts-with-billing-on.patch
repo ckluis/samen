@@ -1,0 +1,19 @@
+# SABOTAGE: a new app starts with the Billing suite on
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: a new app has the pages of the Billing suite once and starts with the suite off; --modules billing starts with it on
+diff --git a/samen_core/lib/samen/gen/app.ex b/samen_core/lib/samen/gen/app.ex
+index caf8f5471..b150e64cb 100644
+--- a/samen_core/lib/samen/gen/app.ex
++++ b/samen_core/lib/samen/gen/app.ex
+@@ -641,7 +641,7 @@ defmodule Samen.Gen.App do
+   end
+ 
+   # The `<%= suites_off %>` seam of `config/config.exs`: Billing, unless `--modules billing` asks for its pages.
+-  defp suites_off_binding(%__MODULE__{modules: modules}), do: if(:billing in modules, do: "[]", else: "[:billing]")
++  defp suites_off_binding(%__MODULE__{modules: modules}), do: if(:billing in modules, do: "[]", else: "[]")
+ 
+   defp selected_mounts(%__MODULE__{modules: []}), do: ""
+ 

@@ -1,0 +1,19 @@
+# SABOTAGE: The plain index on the digest of a survey link stays beside the unique one
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/support_move_test.exs
+# MUST_FAIL: RED: a table of survey links with the plain index beside the unique one; CONTROL: without the plain one it moves
+diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
+index 9075b66fe..8245f7c2d 100644
+--- a/samen_core/lib/samen/schema/suite_move.ex
++++ b/samen_core/lib/samen/schema/suite_move.ex
+@@ -170,7 +170,7 @@ defmodule Samen.Schema.SuiteMove do
+ 
+   defp with_names(ctx, group, prefixes, step) do
+     shape = step.shape(group) |> render(prefixes) |> with_other_names(ctx, for(index <- step.indexes(group), index.other_name, do: render_index(index, prefixes)))
+-    %{ctx | snapshot: shape, extras: Application.get_env(:samen_core, :schema_extras, %{})}
++    %{ctx | snapshot: shape, extras: for(index <- step.indexes(group), index.other_name, i = render_index(index, prefixes), into: Application.get_env(:samen_core, :schema_extras, %{}), do: {i.table, [i.other_name]})}
+   end
+ 
+   # the shape as this database names it: an index the table has under its other name, and not under its own, is expected there

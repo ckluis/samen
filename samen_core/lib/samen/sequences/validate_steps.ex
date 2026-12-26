@@ -1,21 +1,20 @@
 defmodule Samen.Sequences.ValidateSteps do
-  @moduledoc """
-  Write-time validation + normalization for `Outreach.Sequence.steps` (spec §I2).
-
-  Each step must be a map carrying a non-negative integer `delay_hours` (hours
-  after the PREVIOUS step, or after enrollment for step 0) plus `subject`/`body`
-  strings (tenant-authored template copy — defaults to `""` when absent, never
-  `nil`, so `Samen.Sequences.SendWorker`'s render step never crashes on a missing
-  key). Normalizes to string keys (`"delay_hours"`/`"subject"`/`"body"`) so a
-  step map written via either atom or string keys reads back identically. Bounded
-  to `@max_steps` entries — an unbounded step list is a resource-exhaustion vector
-  no test author needs.
-
-  A malformed step list (wrong shape, negative delay, oversized) is REFUSED at
-  write time with `Ash.Changeset.add_error/2` — never silently dropped or
-  truncated (the same "refuse the write, don't guess" posture
-  `Samen.Automation.NonPiiPredicates` uses for condition/action configs).
-  """
+  @moduledoc false
+  # Write-time validation + normalization for `Outreach.Sequence.steps` (spec §I2).
+  #
+  # Each step must be a map carrying a non-negative integer `delay_hours` (hours
+  # after the PREVIOUS step, or after enrollment for step 0) plus `subject`/`body`
+  # strings (tenant-authored template copy — defaults to `""` when absent, never
+  # `nil`, so `Samen.Sequences.SendWorker`'s render step never crashes on a missing
+  # key). Normalizes to string keys (`"delay_hours"`/`"subject"`/`"body"`) so a
+  # step map written via either atom or string keys reads back identically. Bounded
+  # to `@max_steps` entries — an unbounded step list is a resource-exhaustion vector
+  # no test author needs.
+  #
+  # A malformed step list (wrong shape, negative delay, oversized) is REFUSED at
+  # write time with `Ash.Changeset.add_error/2` — never silently dropped or
+  # truncated (the same "refuse the write, don't guess" posture
+  # `Samen.Automation.NonPiiPredicates` uses for condition/action configs).
   use Ash.Resource.Change
 
   @max_steps 50

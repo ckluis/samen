@@ -237,6 +237,18 @@ defmodule Samen.Web.NotificationsSourcesTest do
     assert [_one] = sla_escalations(ticket.id)
   end
 
+  test "sla_breach while Automation is off (Samen.Suites): the ticket is marked, and nobody is told, then or later" do
+    on_exit(fn -> Application.delete_env(:samen_core, Samen.Suites) end)
+    Application.put_env(:samen_core, Samen.Suites, off: [:automation])
+    org_id = Ash.UUID.generate()
+    ticket = seed_breachable_ticket!(org_id)
+    run_breach_worker!()
+    assert breached?(ticket.id)
+    Application.delete_env(:samen_core, Samen.Suites)
+    run_breach_worker!()
+    assert sla_escalations(ticket.id) == []
+  end
+
   test "GREEN sla_breach: the healthy path opens exactly one escalation and never a duplicate on later ticks" do
     org_id = Ash.UUID.generate()
     ticket = seed_breachable_ticket!(org_id)
@@ -253,7 +265,7 @@ defmodule Samen.Web.NotificationsSourcesTest do
   # ---------------------------------------------------------------------------
 
   defp chat_mount do
-    Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant())
+    Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant())
   end
 
   defp engine_opts do
@@ -378,7 +390,7 @@ defmodule Samen.Web.NotificationsSourcesTest do
     %{org_id: org_id, marketing: m} = Seeds.seed_all()
 
     send =
-      Samen.WebTest.Marketing.Send
+      Samen.Scopes.Marketing.Send
       |> Ash.Changeset.for_create(:create_checked, %{org_id: org_id, subscriber_id: m.active_subscriber.id, template_id: m.template.id}, authorize?: false)
       |> Ash.create!()
 
@@ -389,7 +401,7 @@ defmodule Samen.Web.NotificationsSourcesTest do
   defp failing_provider do
     Application.put_env(:samen_core, Samen.Scopes.Marketing.SendWorker, adapter: FailingAdapter, adapter_config: %{from: "hello@northwind.example"})
     Application.put_env(:samen_core, Samen.Delivery.AuthMailer, base_url: "https://app.example.test")
-    Application.put_env(:samen_core, Samen.Marketing.Unsubscribe, paths: %{Samen.WebTest.Marketing => "/unsubscribe"})
+    Application.put_env(:samen_core, Samen.Marketing.Unsubscribe, paths: %{Samen.Scopes.Marketing => "/unsubscribe"})
   end
 
   test "GREEN marketing.send.blocked: an unconfigured adapter in a non-test env notifies, once" do

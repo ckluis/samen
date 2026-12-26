@@ -2,7 +2,7 @@ defmodule DriftwoodWeb.BrokerEditDeleteLoadTest do
   @moduledoc """
   T158 — LOADS edit + delete (T148 landed create only). `update_load/3` persists real
   edits through the resource's REAL `:update` action; `delete_load/2` rides the
-  resource's default SOFT destroy (`Driftwood.Crm.Opportunity` is `archivable: true`,
+  resource's default SOFT destroy (`Samen.Scopes.Crm.Opportunity` is `archivable: true`,
   ADR-040 §5.9) — a deleted load disappears from `load_board/1` (the archive
   preparation filters it out), never a raw irreversible DELETE.
 

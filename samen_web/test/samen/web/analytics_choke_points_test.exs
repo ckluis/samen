@@ -5,7 +5,7 @@ defmodule Samen.Web.AnalyticsChokePointsTest do
   real framework surface (the session controller, the shared list-filter search path, the
   CRM create path) and asserts EXACTLY the expected `pae` row(s) LAND in the ledger.
 
-  The ledger here is the samen_web test host's own `Samen.WebTest.Analytics.ProductEvent`
+  The ledger here is the samen_web test host's own `Samen.Scopes.Analytics.ProductEvent`
   (`wan`) — the same `Samen.Scopes.Analytics` blueprint demo mounts, wired as the framework
   emit target for the duration of each test (as a real host does once in config). With that
   config ABSENT `track/1` is inert; wiring it here proves the choke point genuinely reaches
@@ -33,7 +33,7 @@ defmodule Samen.Web.AnalyticsChokePointsTest do
   alias Samen.Web.CRM.ContactsLive
   alias Samen.Web.ListLive
   alias Samen.Web.SessionController
-  alias Samen.WebTest.Analytics.ProductEvent
+  alias Samen.Scopes.Analytics.ProductEvent
   alias Samen.WebTest.ListFixture
 
   setup do
@@ -113,7 +113,7 @@ defmodule Samen.Web.AnalyticsChokePointsTest do
   defp create_person(org_id, display_name) do
     [first, last] = String.split(display_name, " ", parts: 2)
 
-    Samen.WebTest.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Changeset.for_create(
       :create,
       %{
@@ -193,7 +193,7 @@ defmodule Samen.Web.AnalyticsChokePointsTest do
   end
 
   defp person_count(org_id) do
-    Samen.WebTest.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Query.ensure_selected([:org_id])
     |> Ash.read!(authorize?: false)
     |> Enum.count(&(&1.org_id == org_id))

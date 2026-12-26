@@ -1,0 +1,19 @@
+# SABOTAGE: a page of the console about a suite that is off is there
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/suites_off_test.exs
+# MUST_FAIL: RED: a page of the operator's console about Analytics or Automation answers 404 while that suite is off
+diff --git a/samen_web/lib/samen/web/operator/authz.ex b/samen_web/lib/samen/web/operator/authz.ex
+index 1d59ed3cc..c43218d27 100644
+--- a/samen_web/lib/samen/web/operator/authz.ex
++++ b/samen_web/lib/samen/web/operator/authz.ex
+@@ -87,7 +87,7 @@ defmodule Samen.Web.Operator.Authz do
+   def on_mount(:require_operator, _params, session, socket) when is_map(session) do
+     mount = Mount.from_session(session["samen_mount"] || %{})
+     # a page of a suite that is off is not there, whoever asks
+-    Samen.Web.SuiteGate.page!(socket.view, mount)
++    Samen.Web.SuiteGate.page!(nil, mount)
+     {role, principal} = authorize(mount, session)
+ 
+     case role do

@@ -8,7 +8,7 @@ defmodule Driftwood.AutomationWiringTest do
 
   require Ash.Query
 
-  alias Driftwood.Automation.{Escalation, Reminder, Run, Transition, Workflow}
+  alias Samen.Scopes.Automation.{Escalation, Reminder, Run, Transition, Workflow}
   alias Samen.Automation.{Advance, RunRecord, RunWorker}
 
   setup do
@@ -78,9 +78,11 @@ defmodule Driftwood.AutomationWiringTest do
     workers = Enum.map(cron[:crontab], &elem(&1, 1))
 
     for scheduler <- [
-          Workflow.ScheduleScanScheduler,
-          Reminder.ReminderDueScheduler,
-          Escalation.EscalationDueScheduler,
+          # the jobs of the suite keep the names they had in this app's own mount
+          Driftwood.Automation.Workflow.ScheduleScanScheduler,
+          Driftwood.Automation.Reminder.ReminderDueScheduler,
+          Driftwood.Automation.Escalation.EscalationDueScheduler,
+          Driftwood.Automation.Run.StepDueScheduler,
           Samen.AI.Agent.Run.AgentTurnDueScheduler,
           Samen.Automation.RunRecoveryWorker
         ] do

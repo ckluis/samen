@@ -50,7 +50,10 @@ defmodule Samen.Automation.ActionStep do
 
       module ->
         try do
-          case module.run(config(action), %{ctx | action_index: index}) do
+          case Action.in_use?(module) && module.run(config(action), %{ctx | action_index: index}) do
+            false ->
+              {:error, %{index: index, kind: kind, status: :failed, error_kind: :suite_off}}
+
             {:ok, meta} ->
               {:ok, %{index: index, kind: kind, status: :succeeded, meta: bounded(meta)}}
 

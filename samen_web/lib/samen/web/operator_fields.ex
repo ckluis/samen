@@ -10,6 +10,8 @@ defmodule Samen.Web.OperatorFields do
 
   Both render nothing for a resource without such fields.
 
+  A page whose form is no `AshPhoenix.Form` makes the form of these fields with `form/4`, and asks `changes/3` what a save has to write.
+
   ## Masking
 
   The record is resolved on the acting plane by the read behind the page (`Samen.Api.PiiResolution`). A value that is not for this
@@ -117,6 +119,49 @@ defmodule Samen.Web.OperatorFields do
 
   defp given(_field, value) when is_binary(value), do: if(String.trim(value) != "", do: value)
   defp given(_field, value), do: value
+
+  @doc """
+  What of the posted `params` is not what `record` holds, as `attrs/2` gives it: a field that was not touched, or that this viewer sees
+  masked, is not among them. `nil` stands for a record that is not there yet.
+  """
+  @spec changes(module(), struct() | nil, map()) :: %{atom() => term()}
+  def changes(resource, record, params) do
+    given = attrs(resource, params)
+    for %{name: name} = field <- writable(resource), is_map_key(given, name), changed?(field, given[name], record && Map.get(record, name)), into: %{}, do: {name, given[name]}
+  end
+
+  defp changed?(_field, _given, stored) when opaque(stored) or is_struct(stored, Ash.ForbiddenField), do: false
+  defp changed?(%{type: :address}, given, stored), do: parts(given) != parts(stored)
+  defp changed?(field, given, stored), do: given != input_value(field, stored)
+
+  defp parts(value), do: value |> address() |> Map.reject(fn {_part, text} -> text in [nil, ""] end)
+
+  @doc """
+  The form of the fields a person may fill in, for `inputs/1`: what was `typed`, else what `record` holds. Options: `:as` and `:id`, the
+  prefix of the names and of the ids; `:error`, the error of a write that was refused, which each field it names then shows.
+  """
+  @spec form(module(), struct() | nil, map(), keyword()) :: Phoenix.HTML.Form.t()
+  def form(resource, record, typed, opts) do
+    values = for %{name: name} <- writable(resource), key = Atom.to_string(name), into: %{}, do: {key, Map.get(typed, key, record && Map.get(record, name))}
+    to_form(values, as: opts[:as], id: opts[:id], errors: errors(resource, opts[:error]))
+  end
+
+  @doc "What `error` says of the fields of `resource`, in the form a `Phoenix.HTML.Form` keeps its errors; `[]` when it is about something else."
+  @spec errors(module(), term()) :: keyword()
+  def errors(resource, error) do
+    names = for %{name: name} <- fields(resource), do: name
+    for one <- flat(error), Map.get(one, :field) in names, {name, message, vars} <- List.wrap(said(one)), do: {name, {message, vars}}
+  end
+
+  defp flat(%{errors: errors}) when is_list(errors), do: Enum.flat_map(errors, &flat/1)
+  defp flat(%{} = error), do: [error]
+  defp flat(_none), do: []
+
+  defp said(error), do: if(AshPhoenix.FormData.Error.impl_for(error), do: AshPhoenix.FormData.Error.to_form_error(error), else: {error.field, "is invalid", []})
+
+  @doc "Whether `resource` has a field a person may fill in."
+  @spec asks?(module()) :: boolean()
+  def asks?(resource), do: writable(resource) != []
 
   # ---------------------------------------------------------------------------
   # Components

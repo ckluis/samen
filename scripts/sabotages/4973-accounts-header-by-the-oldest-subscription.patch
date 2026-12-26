@@ -1,0 +1,19 @@
+# SABOTAGE: the header of the accounts counts the oldest subscription of a customer
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_book_test.exs
+# MUST_FAIL: is what the accounts add up to, one by one, whatever they have and lack
+diff --git a/samen_web/lib/samen/web/operator/account_stats.ex b/samen_web/lib/samen/web/operator/account_stats.ex
+index fcb6f2d68..9f8f83648 100644
+--- a/samen_web/lib/samen/web/operator/account_stats.ex
++++ b/samen_web/lib/samen/web/operator/account_stats.ex
+@@ -147,7 +147,7 @@ defmodule Samen.Web.Operator.AccountStats do
+ 
+   defp newest_subscription(mount, scope) do
+     rows = mount |> Mount.resource(Subscription) |> authorized([:id, :customer_id, :plan_id, :status, :inserted_at], scope)
+-    from(s in subquery(rows), distinct: s.customer_id, order_by: [asc: s.customer_id, desc: s.inserted_at, desc: s.id])
++    from(s in subquery(rows), distinct: s.customer_id, order_by: [asc: s.customer_id, asc: s.inserted_at, desc: s.id])
+   end
+ 
+   # what a plan costs a month: `Samen.Web.Billing.Reads.monthly_cents_by_plan/3` for every plan

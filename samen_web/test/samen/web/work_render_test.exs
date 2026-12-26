@@ -20,7 +20,7 @@ defmodule Samen.Web.WorkRenderTest do
   """
   use Samen.WebTest.DataCase, async: false
 
-  alias Samen.WebTest.Work.{Project, Task}
+  alias Samen.Scopes.Work.{Project, Task}
 
   setup do
     org_id = Ash.UUID.generate()

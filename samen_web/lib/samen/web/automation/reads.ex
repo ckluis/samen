@@ -54,7 +54,7 @@ defmodule Samen.Web.Automation.Reads do
 
   alias Samen.Automation.{Action, Emails, EventSources, NonPiiPredicates, Steps}
   alias Samen.Web.Automation.RunReads
-  alias Samen.Web.{CurrentOrg, Mount}
+  alias Samen.Web.{CurrentOrg, Mount, OperatorFields}
   alias Samen.Web.Reads.Guard
   alias Samen.Web.Settings.Members
 
@@ -98,7 +98,10 @@ defmodule Samen.Web.Automation.Reads do
     with {:ok, uuid} <- Ecto.UUID.cast(id),
          {:ok, workflow} <-
            Guard.run(:automation_get_workflow, scope, fn ->
-             Mount.resource(mount, Workflow)
+             resource = Mount.resource(mount, Workflow)
+
+             resource
+             |> Ash.Query.ensure_selected(Enum.map(OperatorFields.fields(resource), & &1.name))
              |> Ash.Query.filter(id == ^uuid)
              |> Ash.Query.limit(1)
              |> Ash.read_one!(scope: scope)
@@ -108,6 +111,15 @@ defmodule Samen.Web.Automation.Reads do
       :error -> {:error, :not_found}
       {:error, :forbidden} -> {:error, :not_found}
       {:error, :unavailable} = unavailable -> unavailable
+    end
+  end
+
+  @doc "`workflow` with the protected fields of the operator's own resolved for the plane of `scope`, for a page that shows them."
+  @spec with_more_fields(Mount.t(), Samen.Scope.t(), struct()) :: struct()
+  def with_more_fields(mount, scope, workflow) do
+    case OperatorFields.fields(workflow.__struct__) do
+      [] -> workflow
+      _fields -> [workflow] |> Samen.Api.PiiResolution.resolve(workflow.__struct__, scope.actor, repo: mount.repo) |> hd()
     end
   end
 
@@ -130,13 +142,11 @@ defmodule Samen.Web.Automation.Reads do
   refusal verbatim when the caller forges a non-eligible key). The acting person owns it unless `attrs` names
   somebody else (the moduledoc's "The owner").
   """
-  def create_workflow(mount, scope, attrs) do
-    attrs = attrs |> Map.put_new(:org_id, actor_org_id(scope)) |> owned(nil, scope)
+  def create_workflow(mount, scope, attrs), do: mount |> create(scope, attrs, %{}) |> friendly()
 
-    Mount.resource(mount, Workflow)
-    |> Ash.Changeset.for_create(:create, attrs, scope: scope)
-    |> Ash.create()
-    |> friendly()
+  defp create(mount, scope, attrs, context) do
+    attrs = attrs |> Map.put_new(:org_id, actor_org_id(scope)) |> owned(nil, scope)
+    mount |> Mount.resource(Workflow) |> Ash.Changeset.for_create(:create, attrs, scope: scope, context: context) |> Ash.create()
   end
 
   @doc """
@@ -188,27 +198,36 @@ defmodule Samen.Web.Automation.Reads do
   @doc """
   Save what somebody edited: a new workflow for `id` `nil`, else the changed attributes of one that was opened at the version
   `based_on` (`Samen.Automation.UnchangedSince`). `{:error, :changed}` when somebody else saved it in the meantime and
-  `{:error, :not_found}` when it is not there any more; nothing is written then. Otherwise as `update_workflow/4`.
+  `{:error, :not_found}` when it is not there any more; nothing is written then. `{:error, {:fields, error}}` when `error` is about a field
+  of the operator's own (`Samen.Web.OperatorFields.errors/2`). Otherwise as `update_workflow/4`. A person fills in the form, so a
+  required field of the operator's own has to be there.
   """
-  @spec save(Mount.t(), Samen.Scope.t(), String.t() | nil, map(), String.t() | nil) :: {:ok, struct()} | {:error, :changed | :not_found | String.t()}
-  def save(mount, scope, nil, attrs, _no_version), do: create_workflow(mount, scope, attrs)
+  @spec save(Mount.t(), Samen.Scope.t(), String.t() | nil, map(), String.t() | nil) :: {:ok, struct()} | {:error, :changed | :not_found | {:fields, term()} | String.t()}
+  def save(mount, scope, nil, attrs, _no_version), do: mount |> create(scope, attrs, Samen.OperatorFields.person_context()) |> saved(mount)
 
   def save(mount, scope, id, attrs, based_on) when is_binary(based_on) do
     case get_workflow_result(mount, scope, id) do
       {:ok, workflow} ->
         workflow
-        |> Ash.Changeset.for_update(:update, attrs |> owned(workflow, scope) |> Map.put(:based_on, based_on), scope: scope)
+        |> Ash.Changeset.for_update(:update, attrs |> owned(workflow, scope) |> Map.put(:based_on, based_on), scope: scope, context: Samen.OperatorFields.person_context())
         |> Ash.update()
-        |> case do
-          {:error, error} -> {:error, if(names?(error, :based_on), do: :changed, else: friendly_error(error))}
-          saved -> saved
-        end
+        |> saved(mount)
 
       {:error, :not_found} ->
         {:error, :not_found}
 
       {:error, :unavailable} ->
         {:error, @unavailable_copy}
+    end
+  end
+
+  defp saved({:ok, workflow}, _mount), do: {:ok, workflow}
+
+  defp saved({:error, error}, mount) do
+    cond do
+      names?(error, :based_on) -> {:error, :changed}
+      OperatorFields.errors(Mount.resource(mount, Workflow), error) != [] -> {:error, {:fields, error}}
+      true -> {:error, friendly_error(error)}
     end
   end
 
@@ -306,13 +325,15 @@ defmodule Samen.Web.Automation.Reads do
 
   # Whether the records are contacts a workflow can write to, and whether it can wait for their reply.
   defp emails(key) do
-    contacts? = Emails.mount_of(key) != nil
+    # an email is not offered while the Outreach that would send it is off (`Samen.Suites`)
+    mount = Emails.mount_of(key)
+    contacts? = mount != nil and Samen.Suites.on?(mount.step_send)
     %{emails?: contacts?, replies?: contacts? and Emails.replies?()}
   end
 
   # The resources of the app whose records can start a workflow, by the names a workflow stores.
   defp event_resources do
-    for domain <- Samen.HostDomains.registry(), resource <- Ash.Domain.Info.resources(domain), Enum.any?(["created", "updated", "destroyed"], &EventSources.sends?(resource, &1)), uniq: true, do: inspect(resource)
+    for domain <- Samen.Suites.on_domains(), resource <- Ash.Domain.Info.resources(domain), Enum.any?(["created", "updated", "destroyed"], &EventSources.sends?(resource, &1)), uniq: true, do: inspect(resource)
   end
 
   @doc "The acting scope's own actor id (bounded id, never a PII value)."

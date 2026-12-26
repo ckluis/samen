@@ -69,7 +69,7 @@ defmodule Samen.Web.MarketingLeadsListTest do
   end
 
   defp seed_person(org_id, display_name, stage) do
-    Samen.WebTest.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Changeset.for_create(
       :create,
       %{

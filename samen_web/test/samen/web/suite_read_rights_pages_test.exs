@@ -70,10 +70,10 @@ defmodule Samen.Web.SuiteReadRightsPagesTest do
   describe "the emails on a contact and a company" do
     setup ctx do
       create = fn resource, attrs -> resource |> Ash.Changeset.for_create(:create, Map.put(attrs, :org_id, ctx.org_id), authorize?: false) |> Ash.create!() end
-      company = create.(Samen.WebTest.Crm.Company, %{name: "Acme Freight"})
-      person = create.(Samen.WebTest.Crm.Person, %{display_name: "Ada", company_id: company.id})
+      company = create.(Samen.Scopes.Crm.Company, %{name: "Acme Freight"})
+      person = create.(Samen.Scopes.Crm.Person, %{display_name: "Ada", company_id: company.id})
 
-      create.(Samen.WebTest.Mailbox.MailMessage, %{
+      create.(Samen.Scopes.Mailbox.MailMessage, %{
         subject: "Rate confirmation",
         body: "The revised rate is attached.",
         subject_key: "crm.person",

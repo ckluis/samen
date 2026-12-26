@@ -43,7 +43,7 @@ defmodule Driftwood.CryptoShredGameday do
   `run_oracle_cli/2` shells out to the REAL mix task exactly as an auditor would:
 
       mix samen.verify.no_plaintext_pii --subject <uuid> --tiers all \\
-        --replica none --domain Driftwood.Crm --domain Driftwood.Freight \\
+        --replica none --domain Samen.Scopes.Crm --domain Driftwood.Freight \\
         --domain Driftwood.Aggregate
 
   It returns `{output, exit_code}`. Post-shred a properly-erased driver EXITS 0 with a
@@ -269,7 +269,7 @@ defmodule Driftwood.CryptoShredGameday do
         "--replica",
         "none",
         "--domain",
-        "Driftwood.Crm",
+        "Samen.Scopes.Crm",
         "--domain",
         "Driftwood.Freight",
         "--domain",
@@ -308,7 +308,7 @@ defmodule Driftwood.CryptoShredGameday do
 
   defp seed_pipeline(org_id, actor) do
     Enum.each(Driftwood.Seeds.load_stages(), fn stage ->
-      Driftwood.Crm.Pipeline
+      Samen.Scopes.Crm.Pipeline
       |> Ash.Changeset.for_create(:create, Map.put(stage, :org_id, org_id),
         actor: actor,
         authorize?: false
@@ -320,7 +320,7 @@ defmodule Driftwood.CryptoShredGameday do
   end
 
   defp create_company(org_id, name, custom) do
-    Driftwood.Crm.Company
+    Samen.Scopes.Crm.Company
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, name: name, custom: custom},
       authorize?: false
     )
@@ -330,7 +330,7 @@ defmodule Driftwood.CryptoShredGameday do
   # ADR-036 §4.5(5): value_cents/currency dropped by the H1 Money migration —
   # construct the Money value directly.
   defp create_load(org_id, name, value_cents, lane) do
-    Driftwood.Crm.Opportunity
+    Samen.Scopes.Crm.Opportunity
     |> Ash.Changeset.for_create(
       :create,
       %{

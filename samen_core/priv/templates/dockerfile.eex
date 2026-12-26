@@ -1,11 +1,20 @@
 # <%= module %> — production image (WS-D D10 / ADR-024). Two-stage mix release build.
 #
+# @@samen-path-begin@@
 # NOTE: this app depends on samen_core, samen_web and samen_postmark via `{:_, path: "..."}`, so the
 # Docker BUILD CONTEXT must be the monorepo root that contains samen_core/, samen_web/,
 # samen_postmark/ and <%= otp_app %>/ — not the app dir alone. See docs/runbooks/deploy.md §"Build context".
 # The build of this image and the key store commands of docs/runbooks/deploy.md are run by the Samen repo's
 # container drill (`scripts/kms_container_drill.sh`) on a freshly generated app. That does not imply a live image:
 # the operator builds + pushes it (an OPERATOR-TODO in the runbook).
+# @@samen-path-end@@
+# @@samen-tag-begin@@
+# NOTE: this app takes Samen by its git tag (mix.exs), so the image is built from the app alone: the Docker BUILD CONTEXT
+# is this directory. The build fetches Samen, so it needs the network and git access to the repository. See
+# docs/runbooks/deploy.md §"Build context".
+# The Samen repo runs the COPY and mix lines of this file on a freshly generated app, without Docker. That does not imply a
+# live image: the operator builds + pushes it (an OPERATOR-TODO in the runbook).
+# @@samen-tag-end@@
 
 # The base images are pinned by digest (the tag says what the digest is). The toolchain is the one of the Samen
 # repo's `.tool-versions`: change the tag and the digest together when it moves.
@@ -25,6 +34,7 @@ ENV MIX_ENV="prod"
 
 RUN mix local.hex --force && mix local.rebar --force
 
+# @@samen-path-begin@@
 COPY samen_core/mix.exs samen_core/
 COPY samen_web/mix.exs samen_web/
 COPY samen_postmark/mix.exs samen_postmark/<%= payments_dockerfile_mix %>
@@ -35,12 +45,23 @@ WORKDIR /build/<%= otp_app %>
 
 RUN mix deps.get --only prod
 RUN mix deps.compile --skip-local-deps
+# @@samen-path-end@@
+# @@samen-tag-begin@@
+COPY mix.exs mix.lock* ./
+COPY config/config.exs config/prod.exs config/
+# samen_core reads the app's abbrev registry when it compiles (config/config.exs names it).
+COPY priv/abbrev_registry.json priv/
+
+RUN mix deps.get --only prod
+RUN mix deps.compile
+# @@samen-tag-end@@
 
 # ---- the release ----
 FROM deps AS builder
 
 WORKDIR /build
 
+# @@samen-path-begin@@
 # The path deps must be present in the build context (monorepo root).
 COPY samen_core samen_core
 COPY samen_web samen_web
@@ -50,6 +71,12 @@ COPY <%= otp_app %> <%= otp_app %>
 WORKDIR /build/<%= otp_app %>
 
 RUN mix deps.compile
+# @@samen-path-end@@
+# @@samen-tag-begin@@
+# .dockerignore keeps the local deps/ and _build/ out.
+COPY . .
+
+# @@samen-tag-end@@
 RUN mix compile
 
 # config/runtime.exs is evaluated at BOOT (not build) — it is copied into the release.
@@ -70,7 +97,12 @@ RUN chown nobody /app
 
 ENV MIX_ENV="prod"
 
+# @@samen-path-begin@@
 COPY --from=builder --chown=nobody:root /build/<%= otp_app %>/_build/prod/rel/<%= otp_app %> ./
+# @@samen-path-end@@
+# @@samen-tag-begin@@
+COPY --from=builder --chown=nobody:root /build/_build/prod/rel/<%= otp_app %> ./
+# @@samen-tag-end@@
 
 USER nobody
 

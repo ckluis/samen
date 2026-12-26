@@ -3,7 +3,7 @@ defmodule Demo.AddTagTagsScopeRewireTest do
   T122 — the `add_tag` automation action (`Samen.Automation.Actions.AddTag`)
   rewired onto the generic F4 Tag/Tagging mechanism (`Samen.Scopes.Tags`),
   exercised end-to-end against DEMO's REAL `Samen.Scopes.Support.Ticket` +
-  `Demo.Tags.Tagging` (Postgres-backed), via the `:tags_scope_resources`
+  `Samen.Scopes.Tags.Tagging` (Postgres-backed), via the `:tags_scope_resources`
   config seam wired in `demo/config/config.exs`.
 
   Before T122, `add_tag` against a Ticket honestly returned
@@ -28,7 +28,7 @@ defmodule Demo.AddTagTagsScopeRewireTest do
 
   alias Samen.Scopes.Identity.{Org, User}
   alias Samen.Scopes.Support.Ticket
-  alias Demo.Tags.Tagging
+  alias Samen.Scopes.Tags.Tagging
   alias Samen.Automation.Actions.AddTag
   alias Samen.Automation.Context
 
@@ -119,11 +119,25 @@ defmodule Demo.AddTagTagsScopeRewireTest do
       assert Samen.ObjectKey.key_for(Ticket) == "support_scope.ticket"
     end
 
+    test "a config that names the modules of before the move adds the tag too" do
+      before = Application.get_env(:samen_core, :tags_scope_resources)
+      on_exit(fn -> Application.put_env(:samen_core, :tags_scope_resources, before) end)
+      Application.put_env(:samen_core, :tags_scope_resources, %{Demo.SupportScope.Ticket => Demo.Tags.Tagging})
+
+      org = mk_org("Named Before")
+      actor = mk_actor(org.id)
+      ticket = mk_ticket(org.id)
+      {config, run_ctx} = ctx(org.id, actor, ticket, "urgent")
+
+      assert {:ok, %{kind: :add_tag}} = AddTag.run(config, run_ctx)
+      assert [%{tag: %{name: "urgent"}}] = taggings_for(ticket.id, actor)
+    end
+
     test "a ticket that has the tag under its other key (Samen.ObjectKey.same/1) is not tagged twice; CONTROL: another tag is added" do
       org = mk_org("Acme")
       actor = mk_actor(org.id)
       ticket = mk_ticket(org.id)
-      tag = Ash.create!(Demo.Tags.Tag, %{name: "urgent", org_id: org.id}, authorize?: false)
+      tag = Ash.create!(Samen.Scopes.Tags.Tag, %{name: "urgent", org_id: org.id}, authorize?: false)
       Ash.create!(Tagging, %{tag_id: tag.id, subject_key: "support.ticket", subject_id: ticket.id, org_id: org.id}, authorize?: false)
 
       for {name, filed} <- [{"urgent", 0}, {"vip", 1}] do
@@ -205,7 +219,7 @@ defmodule Demo.AddTagTagsScopeRewireTest do
       assert length(taggings) == 1
 
       tag_ids =
-        Demo.Tags.Tag
+        Samen.Scopes.Tags.Tag
         |> Ash.Query.filter(name == "repeat-me")
         |> Ash.read!(actor: actor)
         |> Enum.map(& &1.id)

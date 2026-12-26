@@ -67,6 +67,7 @@ defmodule Samen.AI.Agent.Tools do
 
     * `{:ok, resolved}` — every declared kind is a registered, opted-in tool, each
       entry carrying its declared `effect` (`:read` executes inline; `:write` proposes);
+    * a declared kind whose suite is off (`Samen.Suites`) is left out, so the agent goes on without that tool;
     * `{:error, :invalid_tools}` — a declared kind is unregistered (arm 1) or not
       opted in (arm 2): the definition is misconfigured, refused honestly.
   """
@@ -86,6 +87,7 @@ defmodule Samen.AI.Agent.Tools do
   def resolve_definition(%{tools: kinds}, surface) when is_list(kinds) do
     kinds
     |> Enum.uniq()
+    |> Enum.reject(&off?/1)
     |> Enum.reduce_while({:ok, []}, fn kind, {:ok, acc} ->
       case resolve_kind(kind, surface) do
         {:ok, entry} -> {:cont, {:ok, acc ++ [entry]}}
@@ -95,6 +97,8 @@ defmodule Samen.AI.Agent.Tools do
   end
 
   def resolve_definition(_definition, _surface), do: {:error, :invalid_tools}
+
+  defp off?(kind), do: with(mod when not is_nil(mod) <- Action.module_for(kind), do: not Action.in_use?(mod), else: (nil -> false))
 
   # Arms 1 + 2 + 5 in ONE membership question (T183): `ToolSurface.registry/1` IS
   # registry ∩ opt-in ∩ surface. A name owned by another surface is refused BY NAME; a name

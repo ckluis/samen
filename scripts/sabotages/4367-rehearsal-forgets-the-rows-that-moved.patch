@@ -1,0 +1,19 @@
+# SABOTAGE: The rehearsal does not count the operator's rows in the organisations' tables
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_rehearsal_test.exs
+# MUST_FAIL: a row, a number or a page that is not as it was is noticed on the day of one set
+diff --git a/scripts/upgrade_rehearsal/books.py b/scripts/upgrade_rehearsal/books.py
+index b4b35f39b..1a74dbe36 100644
+--- a/scripts/upgrade_rehearsal/books.py
++++ b/scripts/upgrade_rehearsal/books.py
+@@ -29,7 +29,7 @@ def joined(counts, sets):
+     """The counts of the tables after the operator's rows moved into the organisations' tables."""
+     after = dict(counts)
+     for role, prefix in sets[1].items():
+-        after["%s_%s" % (sets[0][role], role)] += after.pop("%s_%s" % (prefix, role))
++        after.pop("%s_%s" % (prefix, role))
+     return after
+ 
+ 

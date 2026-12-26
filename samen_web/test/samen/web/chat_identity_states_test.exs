@@ -183,6 +183,6 @@ defmodule Samen.Web.ChatIdentityStatesTest do
           Samen.Web.Plane.tenant()
       end
 
-    Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo, plane: plane)
+    Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo, plane: plane)
   end
 end

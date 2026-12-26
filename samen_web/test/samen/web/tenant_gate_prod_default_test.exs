@@ -260,7 +260,7 @@ defmodule Samen.Web.TenantGateProdDefaultTest do
     setup do
       org_id = Ash.UUID.generate()
 
-      Samen.WebTest.Crm.Person
+      Samen.Scopes.Crm.Person
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -309,7 +309,7 @@ defmodule Samen.Web.TenantGateProdDefaultTest do
 
     test "the resolver agrees: UNSET flag disarmed in :test trusts ?org=; the ARMED gate does not", ctx do
       mount =
-        Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo,
+        Mount.new(:crm, Samen.Scopes.Crm, Samen.WebTest.Repo,
           labels: %{authn: {:app_env, SecurityHost.otp_app(), :auth_required?}}
         )
 

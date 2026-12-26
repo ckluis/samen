@@ -17,6 +17,7 @@ defmodule Samen.Marketing.CampaignRunTest do
   alias Samen.Scope
   alias SamenCore.Support.AnsweringMailProvider, as: Provider
   alias SamenCore.Support.MarketingEmailFixture, as: Fixture
+  alias SamenCore.Support.SuiteSwitch
   alias SamenCore.Support.SuppressionFixture
   alias SamenCore.Support.SuppressionFixture.{Campaign, Segment, Send, Subscriber, Suppression}
   alias SamenCore.TestRepo, as: Repo
@@ -560,6 +561,46 @@ defmodule Samen.Marketing.CampaignRunTest do
       run_jobs()
       assert length(Enum.uniq(Provider.addresses())) == 4 and length(Provider.sent()) == 4
       assert stored(campaign).status == :sent
+    end
+
+    test "a run whose job was cancelled between two steps goes on where it stood, and nobody gets a second email", ctx do
+      people!(ctx.org, 5)
+      campaign = started!(ctx)
+      for _step <- 1..4, do: Oban.drain_queue(queue: :campaigns, with_limit: 1)
+      assert %{sent: 2, queued: 3} = numbers(campaign)
+
+      # what a worker answers whose suite is switched off
+      assert [%{id: id}] = jobs(campaign)
+      Repo.update_all(from(j in Oban.Job, where: j.id == ^id), set: [state: "cancelled"])
+      run_jobs()
+      assert %{sent: 2, queued: 3} = numbers(campaign)
+      assert %{stuck: :no_job, continuable: true} = Campaigns.progress(campaign)
+
+      {:ok, _} = Campaigns.continue(campaign, scope: ctx.admin)
+      run_jobs()
+      assert %{sent: 5, queued: 0} = numbers(campaign)
+      assert stored(campaign).status == :sent
+      assert Provider.sent() |> Enum.map(&elem(&1, 0)) |> Enum.sort() == for(i <- 1..5, do: "p#{i}@example.test")
+    end
+
+    test "while Marketing is off its job ends and mails nobody; on again, a person continues it and everybody gets it once", ctx do
+      people!(ctx.org, 3)
+      campaign = started!(ctx)
+      for _step <- 1..3, do: Oban.drain_queue(queue: :campaigns, with_limit: 1)
+      assert %{sent: 2, queued: 1} = numbers(campaign)
+
+      SuiteSwitch.off!([:marketing])
+      assert %{cancelled: 1} = Oban.drain_queue(queue: :campaigns)
+      assert length(Provider.sent()) == 2
+      assert %{sent: 2, queued: 1} = numbers(campaign)
+
+      SuiteSwitch.on!()
+      run_jobs()
+      assert length(Provider.sent()) == 2
+      assert %{stuck: :no_job, continuable: true} = Campaigns.progress(campaign)
+      {:ok, _} = Campaigns.continue(campaign, scope: ctx.admin)
+      run_jobs()
+      assert Enum.sort(Provider.addresses()) == for(i <- 1..3, do: "p#{i}@example.test")
     end
 
     test "the job of an earlier run stops when the campaign was continued", ctx do

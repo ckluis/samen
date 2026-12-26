@@ -1,0 +1,19 @@
+# SABOTAGE: The way back of a written migration takes every table of the framework, not the new version
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_test.exs
+# MUST_FAIL: the key store's own tables count for an app that uses it
+diff --git a/samen_core/lib/samen/upgrade.ex b/samen_core/lib/samen/upgrade.ex
+index 980c16ee0..afa06e3f7 100644
+--- a/samen_core/lib/samen/upgrade.ex
++++ b/samen_core/lib/samen/upgrade.ex
+@@ -191,7 +191,7 @@ defmodule Samen.Upgrade do
+       use Ecto.Migration
+ 
+       def up, do: #{inspect(component)}.up(__MODULE__, version: #{needed}#{more})
+-      def down, do: #{inspect(component)}.down(__MODULE__, version: #{have}#{more})
++      def down, do: #{inspect(component)}.down(__MODULE__, version: 0#{more})
+     end
+     """
+   end

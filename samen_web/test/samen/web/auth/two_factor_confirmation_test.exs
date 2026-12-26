@@ -161,7 +161,7 @@ defmodule Samen.Web.Auth.TwoFactorConfirmationTest do
 
     typed = %{"password" => %{"current" => SpineAccounts.password(), "new" => "a different sentence", "again" => "a different sentence"}}
     conn = ctx.login |> Browser.open("/protected-settings/security/password") |> Browser.submit("password-form", typed)
-    assert answer(conn) == %{"status" => "rate_limited"}
+    assert %{"status" => "rate_limited"} = answer(conn)
     RateLimit.reset()
     assert answer(enroll(ctx.login, SpineAccounts.password())) == %{"enrolled" => "1"}
   end

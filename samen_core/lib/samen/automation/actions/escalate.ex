@@ -20,6 +20,9 @@ defmodule Samen.Automation.Actions.Escalate do
   def kind, do: :escalate
 
   @impl true
+  def suite, do: :automation
+
+  @impl true
   def validate(config, _resource_key) when is_map(config) do
     minutes = config["deadline_minutes"]
     chain = config["chain"]

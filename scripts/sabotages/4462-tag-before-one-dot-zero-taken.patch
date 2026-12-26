@@ -1,0 +1,19 @@
+# SABOTAGE: An app can name a tag from before 0.9, which has none of what its templates use
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: only the release the generator is of can be named, and none before 0.9
+diff --git a/samen_core/lib/samen/gen/app.ex b/samen_core/lib/samen/gen/app.ex
+index 29d4a0d34..37a3a7029 100644
+--- a/samen_core/lib/samen/gen/app.ex
++++ b/samen_core/lib/samen/gen/app.ex
+@@ -411,7 +411,7 @@ defmodule Samen.Gen.App do
+ 
+   def check_tag(%__MODULE__{tag: tag, repo: repo}, version) do
+     cond do
+-      Version.compare(version, @first_tagged) == :lt -> {:error, "--tag: Samen has no release to depend on before v#{@first_tagged} (this is #{version}). Leave it out: the app names Samen by path"}
++      version == nil -> {:error, "--tag: Samen has no release to depend on before v#{@first_tagged} (this is #{version}). Leave it out: the app names Samen by path"}
+       tag != "v" <> version -> {:error, "--tag must be v#{version}, the release this generator is of (got #{inspect(tag)}). Check out the release you want and run its generator"}
+       repo =~ ~r/["\\\s]|\A-/ -> {:error, "--repo is the address of a git repository, got #{inspect(repo)}"}
+       true -> :ok

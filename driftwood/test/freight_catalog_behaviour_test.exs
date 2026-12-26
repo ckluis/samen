@@ -35,7 +35,7 @@ defmodule Driftwood.FreightCatalogBehaviourTest do
   end
 
   defp dispatch(org, driver) do
-    {:ok, load} = create(Driftwood.Crm.Opportunity, org, %{name: "Chicago to Dallas"})
+    {:ok, load} = create(Samen.Scopes.Crm.Opportunity, org, %{name: "Chicago to Dallas"})
     DispatchEvent |> Ash.Changeset.for_create(:dispatch, %{driver_id: driver.id, load_id: load.id}, actor: actor(org)) |> Ash.create()
   end
 
@@ -144,7 +144,7 @@ defmodule Driftwood.FreightCatalogBehaviourTest do
 
     # a load without a lane
     org = mk_org()
-    {:ok, _} = create(Driftwood.Crm.Opportunity, org, %{name: "Load"})
+    {:ok, _} = create(Samen.Scopes.Crm.Opportunity, org, %{name: "Load"})
     {:ok, _} = Driftwood.Aggregate.Rebuild.run()
     assert %{rows: [["unknown"]]} = Driftwood.Repo.query!("SELECT dag_lane FROM dag_load_volume_by_lane")
 
@@ -152,6 +152,19 @@ defmodule Driftwood.FreightCatalogBehaviourTest do
     Driftwood.Repo.query!("DELETE FROM dag_load_volume_by_lane")
     assert :ok = Driftwood.Jobs.AggregateWorker.perform(%Oban.Job{})
     assert %{rows: [["unknown"]]} = Driftwood.Repo.query!("SELECT dag_lane FROM dag_load_volume_by_lane")
+  end
+
+  test "a lane, a plan tier and a brokerage that add up to more than 21.4 million dollars are counted in full" do
+    org = mk_org()
+    for n <- 1..3, do: {:ok, _} = create(Samen.Scopes.Crm.Opportunity, org, %{name: "Load #{n}", value: Samen.Type.Money.from_cents(2_000_000_000, :USD)})
+    {:ok, company} = create(Samen.Scopes.Crm.Company, org, %{name: "Carrier"})
+    Driftwood.Repo.query!("UPDATE fcm_company SET fcm_custom = $2 WHERE fcm_id = $1", [Ecto.UUID.dump!(company.id), %{"plan_tier" => "large", "mrr_cents" => "3000000000"}])
+
+    {:ok, _} = Driftwood.Aggregate.Rebuild.run()
+    assert %{rows: [[6_000_000_000]]} = Driftwood.Repo.query!("SELECT dag_gross_cents FROM dag_load_volume_by_lane")
+    assert %{rows: [[3_000_000_000]]} = Driftwood.Repo.query!("SELECT dtq_mrr_cents FROM dtq_mrr_by_tier WHERE dtq_tier = 'large'")
+    {:ok, _} = Driftwood.BrokerRollup.run(org)
+    assert %{rows: [[6_000_000_000]]} = Driftwood.Repo.query!("SELECT dbs_gross_cents FROM dbs_broker_summary WHERE dbs_status <> '__settlements__'")
   end
 
   test "the cross-tenant counts are scheduled with the framework's own jobs" do

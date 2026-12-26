@@ -134,6 +134,6 @@ defmodule Samen.Web.ChatRealtimeTest do
           Samen.Web.Plane.tenant()
       end
 
-    Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo, plane: plane, labels: %{pubsub: @pubsub})
+    Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo, plane: plane, labels: %{pubsub: @pubsub})
   end
 end

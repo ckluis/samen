@@ -1,0 +1,19 @@
+# SABOTAGE: a config that names the former ledger loses the events
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/siblings_test.exs
+# MUST_FAIL: a line that names a module the app moved means the suite's
+diff --git a/samen_core/lib/samen/analytics.ex b/samen_core/lib/samen/analytics.ex
+index 702ad6e1..263dde1a 100644
+--- a/samen_core/lib/samen/analytics.ex
++++ b/samen_core/lib/samen/analytics.ex
+@@ -334,7 +334,7 @@ defmodule Samen.Analytics do
+       end
+ 
+     cond do
+-      configured -> Samen.Suite.Names.current(configured)
++      configured -> configured
+       Samen.Scopes.Analytics in Samen.Suite.Names.suites() -> Samen.Scopes.Analytics.ProductEvent
+       true -> nil
+     end

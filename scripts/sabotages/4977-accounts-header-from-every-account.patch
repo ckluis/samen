@@ -1,0 +1,19 @@
+# SABOTAGE: the header of the accounts puts every account together
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_book_test.exs
+# MUST_FAIL: comes from one statement
+diff --git a/samen_web/lib/samen/web/operator/reads.ex b/samen_web/lib/samen/web/operator/reads.ex
+index 77caf9012..3dabdb008 100644
+--- a/samen_web/lib/samen/web/operator/reads.ex
++++ b/samen_web/lib/samen/web/operator/reads.ex
+@@ -637,6 +637,8 @@ defmodule Samen.Web.Operator.Reads do
+   """
+   def account_metrics_result(mount, scope, operator_org_id) do
+     Guard.run(:operator_accounts, scope, fn ->
++      _all = accounts(mount, scope, operator_org_id)
++
+       groups =
+         mount
+         |> account_query(operator_org_id, include_unfiled: true)

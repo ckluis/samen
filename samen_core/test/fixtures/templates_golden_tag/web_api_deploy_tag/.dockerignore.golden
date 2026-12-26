@@ -1,0 +1,9 @@
+# The image fetches and builds its own dependencies; what is here belongs to this machine.
+/.git/
+/_build/
+/deps/
+/cover/
+/doc/
+/priv/dev_keystore/
+/.elixir_ls/
+erl_crash.dump

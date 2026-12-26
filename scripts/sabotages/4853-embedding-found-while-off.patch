@@ -1,0 +1,19 @@
+# SABOTAGE: the search by meaning finds a text of a suite that is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/former_names_test.exs
+# MUST_FAIL: none of its texts goes to a provider, none is found
+diff --git a/samen_core/lib/samen/ai/embeddings.ex b/samen_core/lib/samen/ai/embeddings.ex
+index 31ba764b6..83cf41939 100644
+--- a/samen_core/lib/samen/ai/embeddings.ex
++++ b/samen_core/lib/samen/ai/embeddings.ex
+@@ -570,7 +570,7 @@ defmodule Samen.AI.Embeddings do
+     """
+ 
+     # nothing of a suite that is off for the organisation is found
+-    off = if Samen.Suites.off() == [], do: [], else: Samen.Suites.off_names(org_id, repo)
++    off = if Samen.Suites.on?(:identity), do: [], else: Samen.Suites.off_names(org_id, repo)
+ 
+     case repo.query(sql, [org_id, encode_vector(qvec), limit, off]) do
+       {:ok, %{rows: rows}} ->

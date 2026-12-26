@@ -22,7 +22,7 @@ defmodule PawChart.ApiCase do
   def mk_org, do: Ecto.UUID.generate()
 
   def mk_company(org_id, attrs \\ %{}) do
-    PawChart.Crm.Company
+    Samen.Scopes.Crm.Company
     |> Ash.Changeset.for_create(:create, Map.merge(%{org_id: org_id, name: "Aurora Referral Vets"}, attrs))
     |> Ash.create!(authorize?: false)
   end
@@ -37,7 +37,7 @@ defmodule PawChart.ApiCase do
       phones: ["+15550100"]
     }
 
-    PawChart.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Changeset.for_create(:create, Map.merge(base, attrs))
     |> Ash.create!(authorize?: false)
   end

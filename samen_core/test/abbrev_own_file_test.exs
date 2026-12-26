@@ -140,6 +140,37 @@ defmodule Samen.AbbrevOwnFileTest do
       assert_raise RuntimeError, ~r/is not the file of one app/, fn -> Registry.load(mixed) end
     end
 
+    test "a path that depends on the directory of the build is refused with the line to write; CONTROL: the whole path is taken", %{dir: dir} do
+      path = own!(dir, "acme", %{"aso" => "Acme.Sales.Order"})
+      assert Registry.path() == path
+
+      for relative <- [Path.relative_to_cwd(path), "../priv/abbrev_registry.json", "./abbrev_registry.json", "~/abbrev_registry.json"], Path.type(relative) == :relative do
+        configure(:abbrev_registry, relative)
+        error = assert_raise ArgumentError, fn -> Registry.path() end
+        assert error.message =~ inspect(relative) and error.message =~ ~s|config :samen_core, :abbrev_registry, Path.expand("../priv/abbrev_registry.json", __DIR__)|
+      end
+    end
+
+    test "no environment variable moves the registry", %{dir: dir} do
+      own!(dir, "stray", %{"zqx" => "Stray.Owner"})
+      stray = Registry.path()
+      path = own!(dir, "acme", %{"aso" => "Acme.Sales.Order"})
+
+      for var <- ["SAMEN_ABBREV_REGISTRY", "SAMEN_ABBREV_REGISTRY_GUARD"] do
+        prior = System.get_env(var)
+        on_exit(fn -> if prior, do: System.put_env(var, prior), else: System.delete_env(var) end)
+      end
+
+      System.put_env("SAMEN_ABBREV_REGISTRY", stray)
+      System.put_env("SAMEN_ABBREV_REGISTRY_GUARD", "gen_probe_guard")
+      assert Registry.path() == path
+      assert Registry.shared_path() |> String.ends_with?("/samen_core/priv/abbrev_registry.json")
+      assert Registry.path_for(Path.join(dir, "stray")) == stray
+      :ok = Allocator.reserve!("acme", "asq", "Acme.Sales.Quote")
+      assert Registry.load(path)["asq"] == "Acme.Sales.Quote"
+      assert Registry.load(stray) == %{"zqx" => "Stray.Owner"}
+    end
+
     test "an app without one is told so, and from version 1.0 on refused; the framework's packages are not", %{dir: dir} do
       assert {:notice, text} = Registry.without_own_file(:acme, "0.9.0")
       assert text =~ "step D85"
@@ -156,8 +187,8 @@ defmodule Samen.AbbrevOwnFileTest do
   describe "the allocator, in the app's file" do
     test "it proposes by the app's rows alone, and never a name of the framework", %{dir: dir} do
       own!(dir, "acme", %{"aso" => "Acme.Sales.Other"})
-      assert Registry.load(@shared)["cmp"] == "Demo.CrmScope.Company"
-      assert {:ok, "cmp"} = Allocator.propose("acme", "Crm.My.Place")
+      assert Registry.load(@shared)["cnt"] == "Demo.Crm.Contact"
+      assert {:ok, "cnt"} = Allocator.propose("acme", "Cargo.North.Truck")
       assert {:ok, taken} = Allocator.propose("acme", "Acme.Sales.Order")
       assert taken != "aso"
 
@@ -170,7 +201,7 @@ defmodule Samen.AbbrevOwnFileTest do
       path = own!(dir, "acme", %{})
       before = File.read!(path)
 
-      for {abbrev, reason} <- [{"aud", "Samen.AuditEvent"}, {"ido", "Samen.Scopes.Identity.Org"}, {"qab", "starts with q"}] do
+      for {abbrev, reason} <- [{"aud", "Samen.AuditEvent"}, {"ido", "Samen.Scopes.Identity.Org"}, {"qzz", "starts with q"}] do
         assert_raise ArgumentError, ~r/#{reason}/, fn -> Allocator.reserve!("acme", abbrev, "Acme.Sales.Order") end
       end
 
@@ -220,10 +251,10 @@ defmodule Samen.AbbrevOwnFileTest do
       Mix.Task.rerun("samen.abbrev.reserve", ["--app-dir", app_dir, "--abbrev", "asl", "--owner", "Acme.Sales.Line"])
       assert Registry.load(path) == %{"aso" => "Acme.Sales.Order", "asl" => "Acme.Sales.Line"}
 
-      # the app's workflows get their names there as well
+      # a table of the workflows that gets another name has it there as well
       plan = %{app: %{app_dir: app_dir, otp_app: :acme, scope_module: "Acme.Automation"}, abbrevs: [run: "aar"]}
       assert :ok = Samen.Gen.Workflows.reserve_abbrevs!(plan)
-      assert Registry.load(path)["aar"] == "Acme.Automation.Run"
+      assert Registry.load(path)["aar"] == "Samen.Scopes.Automation.Run"
 
       # and so does a resource of `mix samen.gen.resource`
       spec = struct(Samen.Gen.Post.ResourceSpec, app_dir: app_dir, otp_app: :acme, abbrev: "awi", resource_module: "Acme.Sales.Widget")

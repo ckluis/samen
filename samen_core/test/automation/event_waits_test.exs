@@ -9,7 +9,7 @@ defmodule Samen.Automation.EventWaitsTest do
 
   alias Samen.Automation.{EventSources, EventWorker, Runs, Steps}
   alias Samen.Jobs.Triggers
-  alias SamenCore.Support.{AgentMembershipFixture, AutomationCorpus, AutomationDrain, AutomationFixture}
+  alias SamenCore.Support.{AgentMembershipFixture, AutomationCorpus, AutomationDrain, AutomationFixture, MovedSuites}
   alias SamenCore.Support.AutomationCorpus.Trace
   alias SamenCore.Support.AutomationFixture.{Run, Subject, Target, Transition, Workflow}
   alias SamenCore.Support.SuiteFixture.Article
@@ -206,7 +206,7 @@ defmodule Samen.Automation.EventWaitsTest do
       update!(target, %{title: "x"})
       [args] = wake_jobs()
       assert {:snooze, _seconds} = EventWorker.perform(%Oban.Job{args: args})
-      AutomationDrain.all()
+      AutomationDrain.all_and_snoozed()
       assert ran() == ["a", "b", "c"]
       assert {"w", "done", "c", :event} in moves(run)
     end
@@ -217,7 +217,7 @@ defmodule Samen.Automation.EventWaitsTest do
       Oban.drain_queue(queue: :automation)
       Oban.drain_queue(queue: :automation_steps, with_limit: 1)
       update!(target, %{title: "x"})
-      AutomationDrain.all()
+      AutomationDrain.all_and_snoozed()
       assert %{state: :waiting, current_step: "v"} = run!(ctx)
     end
 
@@ -227,7 +227,7 @@ defmodule Samen.Automation.EventWaitsTest do
       Oban.drain_queue(queue: :automation)
       Oban.drain_queue(queue: :automation_steps, with_limit: 1)
       update!(target, %{title: "x"})
-      AutomationDrain.all()
+      AutomationDrain.all_and_snoozed()
       assert %{state: :waiting, current_step: "w"} = run!(ctx)
     end
 
@@ -359,6 +359,9 @@ defmodule Samen.Automation.EventWaitsTest do
       refute EventSources.sends?(Article, "destroyed")
       assert EventSources.listed?(Subject, [Target, Subject])
       refute EventSources.listed?(Subject, [Target])
+      # a list that names the app's own module of before means the suite's
+      assert EventSources.listed?(MovedSuites.Crm.Company, [Driftwood.Crm.Company])
+      refute EventSources.listed?(MovedSuites.Crm.Person, [Driftwood.Crm.Company])
       assert_raise ArgumentError, ~r/event_resources/, fn -> EventSources.listed?(Subject, Enum.random([Subject])) end
       assert_raise ArgumentError, ~r/event_resources/, fn -> EventSources.listed?(Subject, ["Subject"]) end
     end

@@ -28,6 +28,7 @@ defmodule Samen.Web.Settings.ApiKeys do
   alias Samen.Scope.ApiKey, as: ApiKeyScope
   alias Samen.Scope.ApiKey.Grammar
   alias Samen.Scope.Role
+  alias Samen.Suites
   alias Samen.Web.Mount
   alias Samen.Web.Reads.Guard
 
@@ -98,7 +99,7 @@ defmodule Samen.Web.Settings.ApiKeys do
     requested = Keyword.get(opts, :scopes, %{})
 
     with false <- requested == %{},
-         :ok <- validate_requested(mount, requested, opts),
+         :ok <- validate_requested(mount, scope, requested, opts),
          false <- effective_scopes(requested, Keyword.fetch!(opts, :minter_role)) == %{} do
       mint_key(mount, scope, opts)
     else
@@ -107,16 +108,17 @@ defmodule Samen.Web.Settings.ApiKeys do
     end
   end
 
-  defp validate_requested(mount, requested, opts) do
+  defp validate_requested(mount, scope, requested, opts) do
     with :ok <- Grammar.validate(requested) do
-      Grammar.validate_membership(requested, Keyword.get_lazy(opts, :known_scopes, fn -> known_scopes(mount) end))
+      Grammar.validate_membership(requested, Keyword.get_lazy(opts, :known_scopes, fn -> known_scopes(mount, scope) end))
     end
   end
 
-  # The families and JSON:API types of the host app's resources (the repo's OTP app `:ash_domains`).
-  defp known_scopes(%{repo: repo}) do
+  # The families and JSON:API types of the host app's resources (the repo's OTP app `:ash_domains`), without those of a suite that is
+  # off for the organisation (`Samen.Suites`). A key made before keeps its scopes, and they open nothing meanwhile.
+  defp known_scopes(%{repo: repo}, scope) do
     otp_app = repo.config()[:otp_app]
-    Grammar.catalogue(Application.get_env(otp_app, :ash_domains, []))
+    otp_app |> Application.get_env(:ash_domains, []) |> Enum.filter(&(Suites.on?(&1) or Suites.on_for?(&1, scope.actor, repo))) |> Grammar.catalogue()
   end
 
   defp mint_key(mount, scope, opts) do

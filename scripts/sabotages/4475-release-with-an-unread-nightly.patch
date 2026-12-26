@@ -1,0 +1,19 @@
+# SABOTAGE: Nightly runs that cannot be read count as a green one
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/release_scripts_test.exs
+# MUST_FAIL: RELEASE only a whole and green full run of this very commit counts; the nightly's is asked when there is none here
+diff --git a/scripts/release_check.py b/scripts/release_check.py
+index ea19eef00..cf29a9d1f 100644
+--- a/scripts/release_check.py
++++ b/scripts/release_check.py
+@@ -107,7 +107,7 @@ def check_full_run(_v):
+     except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError):
+         runs = None
+     if not isinstance(runs, list):
+-        return ["no green `scripts/ci full` of %s here, and the nightly runs cannot be read" % head[:12]]
++        return []
+     if any(r.get("head_sha") == head and r.get("conclusion") == "success" for r in runs if isinstance(r, dict)):
+         return []
+     return ["no green full run of %s, neither here nor in the nightly workflow" % head[:12]]

@@ -1,0 +1,19 @@
+# SABOTAGE: rolling back the workflows takes the schema of the app below the version it had
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_workflows_test.exs
+# MUST_FAIL: the way back of the migration ends at the version the app had
+diff --git a/samen_core/lib/samen/gen/workflows.ex b/samen_core/lib/samen/gen/workflows.ex
+index 420eb4a0a..f1448b805 100644
+--- a/samen_core/lib/samen/gen/workflows.ex
++++ b/samen_core/lib/samen/gen/workflows.ex
+@@ -114,7 +114,7 @@ defmodule Samen.Gen.Workflows do
+ 
+     case for(source <- sources, [_, n] <- Regex.scan(~r/Samen\.Schema\.up\(\s*__MODULE__,\s*version:\s*(\d+)/, source), do: String.to_integer(n)) do
+       [] -> refuse!("no migration of the app calls `Samen.Schema.up`, so the framework's tables are not there. The upgrade guide says how they come, in steps C2 and D33")
+-      before -> %{"up" => to_string(Samen.Schema.latest_version()), "down" => to_string(Enum.max(before))}
++      before -> %{"up" => to_string(Samen.Schema.latest_version()), "down" => to_string(Enum.max(before) - 1)}
+     end
+   end
+ 

@@ -1,0 +1,19 @@
+# SABOTAGE: A new app's abbrevs go into a file outside the app
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: reserve_abbrevs!/1 makes the file with the app's rows and no other, and a second run changes no byte
+diff --git a/samen_core/lib/samen/gen/app.ex b/samen_core/lib/samen/gen/app.ex
+index 33477567c..d7d0eeafa 100644
+--- a/samen_core/lib/samen/gen/app.ex
++++ b/samen_core/lib/samen/gen/app.ex
+@@ -388,7 +388,7 @@ defmodule Samen.Gen.App do
+ 
+   @doc "The app's own abbrev registry (ADR-062), which its `config/config.exs` names."
+   @spec registry_path(%__MODULE__{}) :: String.t()
+-  def registry_path(%__MODULE__{} = s), do: Path.join(s.app_dir, "priv/abbrev_registry.json")
++  def registry_path(%__MODULE__{} = s), do: Path.join(s.target, "abbrev_registry.json")
+ 
+   @doc """
+   Reserve the app's abbrevs in its own registry (`registry_path/1`) through the allocator, which makes the file when it is not there.

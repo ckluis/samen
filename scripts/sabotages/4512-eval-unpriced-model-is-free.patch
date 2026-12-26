@@ -5,13 +5,13 @@
 # TEST_FILES: test/ai/eval_test.exs
 # MUST_FAIL: is refused without a provider, without a key, with a simulated provider and for a model without a price
 diff --git a/samen_core/lib/samen/ai/eval/lane.ex b/samen_core/lib/samen/ai/eval/lane.ex
-index 3130a04f..b863a672 100644
+index 0f85c4d74..0c6b67cd9 100644
 --- a/samen_core/lib/samen/ai/eval/lane.ex
 +++ b/samen_core/lib/samen/ai/eval/lane.ex
 @@ -103,7 +103,7 @@ defmodule Samen.AI.Eval.Lane do
    # The most this call can cost is set aside before it is sent, so calls at the same time cannot pass the cap together.
    defp reserve(%{mode: :live} = lane, entry, most) do
-     case price(lane, entry, most) do
+     case Cost.ceiling(lane.prices, entry.provider, entry.model, Date.utc_today(), most) do
 -      :unpriced -> {:error, :eval_model_has_no_price}
 +      :unpriced -> {:ok, 0}
        {:ok, cost} -> Agent.get_and_update(lane.log, &set_aside(&1, cost, lane.cap))

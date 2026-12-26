@@ -14,7 +14,7 @@ defmodule Demo.OrgIdPinnedGuardTest do
   # builds, so the walk cannot see its pin: it is listed here with the is refused and writes no rowD test that proves a foreign org is
   # refused (the walk fails on an unlisted one, or on a listed one whose test is not in its file).
   @hook_set %{
-    {Demo.MarketingScope.Send, :create_checked} => %{
+    {Samen.Scopes.Marketing.Send, :create_checked} => %{
       reason: "takes the org as an `org_id` argument and copies it into the row in a before_action hook",
       test_file: "test/marketing_scope_policy_matrix_test.exs",
       test_name: "is refused and writes no row"

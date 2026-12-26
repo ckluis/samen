@@ -1,7 +1,7 @@
 defmodule Samen.Web.ReplayRecorderTest do
   @moduledoc """
   ADR-052 §2.2 (P2) — the replay recorder END TO END over a REAL framework tenant LiveView
-  (`Samen.Web.CRM.ContactsLive`) and a REAL vault-routed resource (`Samen.WebTest.Crm.Person`:
+  (`Samen.Web.CRM.ContactsLive`) and a REAL vault-routed resource (`Samen.Scopes.Crm.Person`:
   `email` + `full_name` vaulted, seeded with distinctive plaintext sentinels).
 
   samen_web carries no `lazy_html`, so a connected `Phoenix.LiveViewTest` session cannot run.
@@ -174,7 +174,7 @@ defmodule Samen.Web.ReplayRecorderTest do
 
     # The vault fields of the listed Person are recorded by reference.
     person_id = ctx.seeded.crm.person.id
-    assert all =~ ~s("resource": "Samen.WebTest.Crm.Person")
+    assert all =~ ~s("resource": "Samen.Scopes.Crm.Person")
     assert all =~ ~s("attribute": "emails")
     assert all =~ ~s("attribute": "full_name")
     assert all =~ person_id

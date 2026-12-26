@@ -1,0 +1,19 @@
+# SABOTAGE: the scan of a suite that is off finds its rows
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/scans_while_off_test.exs
+# MUST_FAIL: a job that waited ends with no error and its row as it was; the row is found when the suite is on, for each scan of a suite
+diff --git a/samen_core/lib/samen/suites/no_rows_while_off.ex b/samen_core/lib/samen/suites/no_rows_while_off.ex
+index 45bf2c844..f4102d7cf 100644
+--- a/samen_core/lib/samen/suites/no_rows_while_off.ex
++++ b/samen_core/lib/samen/suites/no_rows_while_off.ex
+@@ -7,7 +7,7 @@ defmodule Samen.Suites.NoRowsWhileOff do
+ 
+   @impl true
+   def prepare(query, _opts, _context) do
+-    if scan?(query) and not Samen.Suites.on?(query.resource), do: Ash.Query.do_filter(query, false), else: query
++    if scan?(query) and is_nil(query.resource), do: Ash.Query.do_filter(query, false), else: query
+   end
+ 
+   defp scan?(%{context: %{private: %{ash_oban?: true}}}), do: true

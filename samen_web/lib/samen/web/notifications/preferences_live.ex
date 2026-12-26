@@ -49,20 +49,21 @@ defmodule Samen.Web.Notifications.PreferencesLive do
   # The framework's WIRED event sources (design §2.3): SLA breach, chat mentions,
   # and the listed system events (blocked/failed sends, invoice state changes).
   # Bounded labels — a host's extra event types join the grid via existing rows.
+  # Each with the suite it is of (`Samen.Suites`): the types of one that is off are not offered.
   @default_event_types [
-    {"sla_breach", "Support SLA breach"},
-    {"chat_mention", "Chat mention"},
-    {"marketing.send.blocked", "Marketing send blocked"},
-    {"marketing.send.failed", "Marketing send failed"},
-    {"invoice.open", "Invoice issued"},
-    {"invoice.paid", "Invoice paid"},
-    {"workflow_decision", "A workflow waits for your decision"},
-    {"workflow.fired", "A workflow has a message for you"},
-    {"escalation_step", "An escalation reached you"}
+    {"sla_breach", "Support SLA breach", :support},
+    {"chat_mention", "Chat mention", :chat},
+    {"marketing.send.blocked", "Marketing send blocked", :marketing},
+    {"marketing.send.failed", "Marketing send failed", :marketing},
+    {"invoice.open", "Invoice issued", :billing},
+    {"invoice.paid", "Invoice paid", :billing},
+    {"workflow_decision", "A workflow waits for your decision", :automation},
+    {"workflow.fired", "A workflow has a message for you", :automation},
+    {"escalation_step", "An escalation reached you", :automation}
   ]
 
   @doc false
-  def default_event_types, do: @default_event_types
+  def default_event_types, do: for({event, label, suite} <- @default_event_types, Samen.Suites.on?(suite), do: {event, label})
 
   @impl true
   def mount(params, session, socket) do
@@ -234,12 +235,12 @@ defmodule Samen.Web.Notifications.PreferencesLive do
   defp grid_rows(prefs) do
     by_event = Map.new(prefs, fn p -> {p.event_type, p} end)
 
-    known = Enum.map(@default_event_types, fn {event, label} -> {event, label} end)
+    known = default_event_types()
 
     extra =
       prefs
       |> Enum.map(& &1.event_type)
-      |> Enum.reject(fn event -> Enum.any?(known, fn {e, _} -> e == event end) end)
+      |> Enum.reject(fn event -> Enum.any?(@default_event_types, fn {e, _, _} -> e == event end) end)
       |> Enum.sort()
       |> Enum.map(fn event -> {event, event} end)
 

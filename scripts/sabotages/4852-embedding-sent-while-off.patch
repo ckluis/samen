@@ -1,0 +1,19 @@
+# SABOTAGE: a text of a suite that is off goes to the embedding provider
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/former_names_test.exs
+# MUST_FAIL: none of its texts goes to a provider, none is found
+diff --git a/samen_core/lib/samen/ai/embeddings.ex b/samen_core/lib/samen/ai/embeddings.ex
+index 31ba764b6..010a4221e 100644
+--- a/samen_core/lib/samen/ai/embeddings.ex
++++ b/samen_core/lib/samen/ai/embeddings.ex
+@@ -131,7 +131,7 @@ defmodule Samen.AI.Embeddings do
+          :ok <- assert_not_cross_run(opts),
+          :ok <- assert_embeddable(resource, field),
+          # a suite that is off has nothing sent to a provider (`Samen.Suites`)
+-         :ok <- in_use(resource, org_id, opts),
++         :ok <- if(is_nil(resource), do: in_use(resource, org_id, opts), else: :ok),
+          {:ok, {embedder, config}} <- embedder_for(opts),
+          {:ok, [vector]} <- Chokepoint.embed(embedder, config, [text], chokepoint_opts(opts, org_id)) do
+       # `text` already passed `assert_embeddable/2` (declared embeddable AND non-vault), so it

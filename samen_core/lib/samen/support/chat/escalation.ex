@@ -108,7 +108,7 @@ defmodule Samen.Support.Chat.Escalation do
     # on the DB constraint, so the sabotage (drop the index) reliably yields 2 tickets.
     case fetch_ref(ctx) do
       nil -> {:error, :missing_thread_ref}
-      ref -> do_escalate(ctx, config, ref)
+      ref -> if(Samen.Suites.on_for?(:support, %{org_id: config.org_id}, config.repo), do: do_escalate(ctx, config, ref), else: {:error, :suite_off})
     end
   end
 
@@ -249,6 +249,10 @@ defmodule Samen.Support.Chat.Escalation do
     case Samen.Automation.Escalate.open(attrs, opts) do
       {:ok, _escalation} ->
         {:opened, reason}
+
+      # Automation is off (`Samen.Suites`): the ticket and the email are the handoff
+      {:error, :suite_off} ->
+        :skipped
 
       {:error, err} ->
         Logger.warning("[Chat.Escalation] automation escalate best-effort failed: #{inspect(err)}")

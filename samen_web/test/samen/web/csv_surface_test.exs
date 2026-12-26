@@ -27,7 +27,7 @@ defmodule Samen.Web.CsvSurfaceTest do
   alias Samen.Web.Csv.Report
   alias Samen.Web.Plane
 
-  alias Samen.WebTest.Crm.Person
+  alias Samen.Scopes.Crm.Person
 
   @secret_first "SurfaceSecretFirst"
   @secret_last "Surface-Export-Secret"

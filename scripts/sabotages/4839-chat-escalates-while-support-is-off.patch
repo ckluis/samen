@@ -1,0 +1,19 @@
+# SABOTAGE: a chat nobody answers makes a ticket and an email while Support is off
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/suites_off_test.exs
+# MUST_FAIL: RED: a chat nobody answers makes no ticket and sends no email
+diff --git a/samen_core/lib/samen/support/chat/escalation.ex b/samen_core/lib/samen/support/chat/escalation.ex
+index 483f37b1e..470c00c48 100644
+--- a/samen_core/lib/samen/support/chat/escalation.ex
++++ b/samen_core/lib/samen/support/chat/escalation.ex
+@@ -108,7 +108,7 @@ defmodule Samen.Support.Chat.Escalation do
+     # on the DB constraint, so the sabotage (drop the index) reliably yields 2 tickets.
+     case fetch_ref(ctx) do
+       nil -> {:error, :missing_thread_ref}
+-      ref -> if(Samen.Suites.on_for?(:support, %{org_id: config.org_id}, config.repo), do: do_escalate(ctx, config, ref), else: {:error, :suite_off})
++      ref -> if(Samen.Suites.on?(:identity), do: do_escalate(ctx, config, ref), else: {:error, :suite_off})
+     end
+   end
+ 

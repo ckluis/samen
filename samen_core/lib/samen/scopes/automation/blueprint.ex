@@ -1,49 +1,49 @@
 defmodule Samen.Scopes.Automation.Blueprint do
-  @moduledoc """
-  Resource-definition macro for the Automation scope (ADR-039 §3.1; ADR-004 blueprint).
-
-  Object: `workflow` — the E1 rule definition. Org-scoped. NO PII by schema: every
-  column is a bounded id / enum / timestamp / name / bounded jsonb of ids+enums+names.
-  A workflow **cannot** store a subject attribute value (conditions/actions/webhook
-  includes all pass the write-time eligibility oracle, `Samen.Automation.NonPiiPredicates`)
-  and the run pipeline carries ids/names only — so automation, the surface class that
-  most easily leaks PII, is governed by construction (INV-1).
-
-  ## Kill-switch columns (ADR-039 §8.4 — carried from day one)
-
-  `disabled_by_operator_at` + `disabled_reason` ship in T39 even though the operator
-  UI is T42: dispatch honors them from the first run, so T42 delivers surfaces without
-  a migration. Two independent switches — tenant pause (`status: :paused`) and operator
-  kill (`disabled_by_operator_at`) — both gate dispatch (`status == :active AND
-  disabled_by_operator_at IS NULL`).
-
-  ## Schedule scan (ADR-039 §4.1(2))
-
-  ONE AshOban trigger on the resource itself (`:schedule_scan`, explicit
-  `scheduler_cron "* * * * *"`): the where-clause selects active schedule workflows
-  whose `next_fire_at <= now()`, runs `:dispatch_due` (enqueue + advance) per record.
-  Tenant cron is runtime data, so this single `next_fire_at` scan is the
-  plain-Oban-compatible shape (not compile-time triggers per rule).
-
-  ## T41 additions — Reminder (E4) + Escalation (E5)
-
-  `define_reminder/5` and `define_escalation/5` (ADR-039 §6/§7) ship the same
-  library-authored-blueprint convention: a host materializes each with one macro
-  call. `Reminder` is a plain-enum lifecycle (`scheduled -> sent | cancelled`);
-  `Escalation` is AshStateMachine-driven (`open -> escalating -> resolved |
-  exhausted | cancelled`) — ADR-037 §5.8's OTHER targeted new-resource use
-  alongside the E8 Run log. Both carry an AshOban due-scan trigger on queue
-  `:automation_timers` (distinct from Workflow's `:automation` queue — timer
-  fan-out is a different load shape than rule dispatch).
-  """
+  @moduledoc false
+  # Resource-definition macro for the Automation scope (ADR-039 §3.1; ADR-004 blueprint).
+  #
+  # Object: `workflow` — the E1 rule definition. Org-scoped. NO PII by schema: every
+  # column is a bounded id / enum / timestamp / name / bounded jsonb of ids+enums+names.
+  # A workflow **cannot** store a subject attribute value (conditions/actions/webhook
+  # includes all pass the write-time eligibility oracle, `Samen.Automation.NonPiiPredicates`)
+  # and the run pipeline carries ids/names only — so automation, the surface class that
+  # most easily leaks PII, is governed by construction (INV-1).
+  #
+  # ## Kill-switch columns (ADR-039 §8.4 — carried from day one)
+  #
+  # `disabled_by_operator_at` + `disabled_reason` ship in T39 even though the operator
+  # UI is T42: dispatch honors them from the first run, so T42 delivers surfaces without
+  # a migration. Two independent switches — tenant pause (`status: :paused`) and operator
+  # kill (`disabled_by_operator_at`) — both gate dispatch (`status == :active AND
+  # disabled_by_operator_at IS NULL`).
+  #
+  # ## Schedule scan (ADR-039 §4.1(2))
+  #
+  # ONE AshOban trigger on the resource itself (`:schedule_scan`, explicit
+  # `scheduler_cron "* * * * *"`): the where-clause selects active schedule workflows
+  # whose `next_fire_at <= now()`, runs `:dispatch_due` (enqueue + advance) per record.
+  # Tenant cron is runtime data, so this single `next_fire_at` scan is the
+  # plain-Oban-compatible shape (not compile-time triggers per rule).
+  #
+  # ## T41 additions — Reminder (E4) + Escalation (E5)
+  #
+  # `define_reminder/5` and `define_escalation/5` (ADR-039 §6/§7) ship the same
+  # library-authored-blueprint convention: a host materializes each with one macro
+  # call. `Reminder` is a plain-enum lifecycle (`scheduled -> sent | cancelled`);
+  # `Escalation` is AshStateMachine-driven (`open -> escalating -> resolved |
+  # exhausted | cancelled`) — ADR-037 §5.8's OTHER targeted new-resource use
+  # alongside the E8 Run log. Both carry an AshOban due-scan trigger on queue
+  # `:automation_timers` (distinct from Workflow's `:automation` queue — timer
+  # fan-out is a different load shape than rule dispatch).
 
   # ---------------------------------------------------------------------------
   # Workflow — the E1 rule definition. Org-scoped. No PII by schema.
   # ---------------------------------------------------------------------------
   defmacro define_workflow(module, otp_app, domain, repo, abbrev) do
     # Stable AshOban worker/scheduler module names derived from the host resource
-    # module (required so renaming the trigger never leaves dangling jobs).
-    resolved = Macro.expand(module, __CALLER__)
+    # module (required so renaming the trigger never leaves dangling jobs). A queued job holds the
+    # name of its worker, so an adopted suite keeps the names of the app's own mount.
+    resolved = module |> Macro.expand(__CALLER__) |> Samen.Suite.Names.stored()
     scheduler_mod = Module.concat(resolved, ScheduleScanScheduler)
     worker_mod = Module.concat(resolved, ScheduleScanWorker)
 
@@ -226,7 +226,10 @@ defmodule Samen.Scopes.Automation.Blueprint do
           # the ordinary edit form, collapsing the two-switch design into one. Tenant
           # pause (`status: :paused`) stays reachable here — that switch IS
           # tenant-owned (§8.4 "Tenant pause — owner-controlled in the builder").
+          # Primary, so that it accepts the operator's own fields (`Samen.OperatorFields`).
           update :update do
+            primary?(true)
+
             accept([
               :name,
               :status,
@@ -403,7 +406,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
   # `breached = false` discipline) so a concurrent duplicate scan is a no-op.
   # ---------------------------------------------------------------------------
   defmacro define_reminder(module, otp_app, domain, repo, abbrev) do
-    resolved = Macro.expand(module, __CALLER__)
+    resolved = module |> Macro.expand(__CALLER__) |> Samen.Suite.Names.stored()
     scheduler_mod = Module.concat(resolved, ReminderDueScheduler)
     worker_mod = Module.concat(resolved, ReminderDueWorker)
 
@@ -586,7 +589,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
   # their domain logic is untouched; only their attention path routes here.
   # ---------------------------------------------------------------------------
   defmacro define_escalation(module, otp_app, domain, repo, abbrev) do
-    resolved = Macro.expand(module, __CALLER__)
+    resolved = module |> Macro.expand(__CALLER__) |> Samen.Suite.Names.stored()
     scheduler_mod = Module.concat(resolved, EscalationDueScheduler)
     worker_mod = Module.concat(resolved, EscalationDueWorker)
 
@@ -835,7 +838,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
   # (tenant: per-workflow run list, T118; operator: the health view, T42).
   # ---------------------------------------------------------------------------
   defmacro define_run(module, otp_app, domain, repo, abbrev) do
-    resolved = Macro.expand(module, __CALLER__)
+    resolved = module |> Macro.expand(__CALLER__) |> Samen.Suite.Names.stored()
     scheduler_mod = Module.concat(resolved, StepDueScheduler)
     worker_mod = Module.concat(resolved, StepDueWorker)
 

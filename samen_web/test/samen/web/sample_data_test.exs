@@ -37,14 +37,14 @@ defmodule Samen.Web.SampleDataTest do
   end
 
   defp person_rows(org_id) do
-    Samen.WebTest.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Query.ensure_selected([:org_id])
     |> Ash.read!(authorize?: false)
     |> Enum.filter(&(&1.org_id == org_id))
   end
 
   defp company_rows(org_id) do
-    Samen.WebTest.Crm.Company
+    Samen.Scopes.Crm.Company
     |> Ash.Query.ensure_selected([:org_id])
     |> Ash.read!(authorize?: false)
     |> Enum.filter(&(&1.org_id == org_id))

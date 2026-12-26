@@ -193,11 +193,14 @@ defmodule Samen.AI.Catalog do
   (`config :samen_core, :host_domains`, set by every host's config.exs — demo /
   driftwood / pawchart already set it for `mix samen.verify.catalog_parity` and
   friends), so a host that has already registered its domains for the shipped
-  verifiers gets grounding for free — no new authored line.
+  verifiers gets grounding for free — no new authored line. The tables of a suite that is off (`Samen.Suites`) are left out.
 
   Override with `:domains` (a list of domain modules) or `:resources` (resource
   modules directly) in `opts`. `exclude_internal: true` leaves out the resources declared
   `internal: true`, for a catalogue whose reader is not an administrator.
+
+  A field declared `unused: true` in the `meaning` section is left out: its column stays and nothing fills it. `dict/1` lists every column,
+  as the dump needs it.
 
   T66-F4 fix-round (delta-verifier finding): degrades to `%{"tables" => []}`
   rather than raising if RESOLVING the resource list itself fails (a malformed
@@ -223,11 +226,16 @@ defmodule Samen.AI.Catalog do
     all = resources(opts)
     # `exclude_internal: true`: leave out the resources declared `internal: true`.
     shown = if Keyword.get(opts, :exclude_internal, false), do: Enum.reject(all, &internal?/1), else: all
-    {:ok, dict(shown, Synonyms.app_names(all))}
+    {:ok, shown |> dict(Synonyms.app_names(all)) |> only_used(shown)}
   rescue
     e ->
       Samen.Observability.Failure.report(:ai_catalog_schema, nil, e)
       {:error, :unavailable}
+  end
+
+  defp only_used(%{"tables" => tables}, resources) do
+    unused = for resource <- resources, Ash.Resource.Info.resource?(resource), into: %{}, do: {inspect(resource), Samen.Catalog.Meaning.unused(resource)}
+    %{"tables" => Enum.map(tables, fn table -> Map.update!(table, "fields", fn fields -> Enum.reject(fields, &(&1["logical_name"] in unused[table["resource"]])) end) end)}
   end
 
   defp resources(opts) do
@@ -243,7 +251,7 @@ defmodule Samen.AI.Catalog do
   defp domains(opts) do
     case Keyword.get(opts, :domains) do
       list when is_list(list) -> list
-      _ -> Samen.HostDomains.registry()
+      _ -> Samen.Suites.on_domains()
     end
   end
 

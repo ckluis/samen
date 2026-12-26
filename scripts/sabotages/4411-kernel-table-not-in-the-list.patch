@@ -5,11 +5,11 @@
 # TEST_FILES: test/abbrev_framework_test.exs
 # MUST_FAIL: it has the prefix of every table the framework lays, and none that no table has
 diff --git a/samen_core/priv/samen/reserved_abbrevs.json b/samen_core/priv/samen/reserved_abbrevs.json
-index 52431997..371eeef6 100644
+index 8ecb7551..64b48a9c 100644
 --- a/samen_core/priv/samen/reserved_abbrevs.json
 +++ b/samen_core/priv/samen/reserved_abbrevs.json
-@@ -20,7 +20,7 @@
-     "usr": "Samen.Scopes.Identity.User"
+@@ -30,7 +30,7 @@
+     "wtk": "Samen.Scopes.Work.Task"
    },
    "kernel": {
 -    "ach": "Samen.AuditChain.Entry",

@@ -24,7 +24,7 @@ defmodule Driftwood.AuthProdPathTest do
   # The mount EXACTLY as `DriftwoodWeb.Router` builds it for a tenant/shared surface: the
   # authn + authorized_orgs seams on the labels, over Driftwood's CRM namespace.
   defp router_mount do
-    Mount.new(:crm, Driftwood.Crm, Driftwood.Repo,
+    Mount.new(:crm, Samen.Scopes.Crm, Driftwood.Repo,
       labels: %{
         default_org_id: @org_a,
         authn: {:app_env, :driftwood, :auth_required?},

@@ -132,7 +132,7 @@ defmodule Samen.Web.ChatThreadSubscribeGateTest do
   defp message_count(thread_id) do
     require Ash.Query
 
-    Samen.WebTest.Chat.ChatMessage
+    Samen.Scopes.Chat.ChatMessage
     |> Ash.Query.filter(thread_id == ^thread_id)
     |> Ash.count!(authorize?: false)
   end
@@ -147,6 +147,6 @@ defmodule Samen.Web.ChatThreadSubscribeGateTest do
           Samen.Web.Plane.tenant()
       end
 
-    Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo, plane: plane, labels: %{title: "Blue Ridge Logistics"})
+    Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo, plane: plane, labels: %{title: "Blue Ridge Logistics"})
   end
 end

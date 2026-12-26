@@ -39,7 +39,7 @@ defmodule PawChart.RepoKeyTest do
 
   test "the support drafts this app never adopted read as empty, not as a failure" do
     Samen.TestSandbox.shared!(PawChart.Repo)
-    mount = Samen.Web.Mount.new(:ai, PawChart.Crm, PawChart.Repo, labels: %{})
+    mount = Samen.Web.Mount.new(:ai, Samen.Scopes.Crm, PawChart.Repo, labels: %{})
 
     log = capture_log(fn -> assert {:ok, []} = Samen.Web.AI.Server.list_drafts_result(mount, Ash.UUID.generate()) end)
     refute log =~ "read failed"

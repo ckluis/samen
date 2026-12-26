@@ -1,0 +1,19 @@
+# SABOTAGE: the crontab is built from a line that cannot be followed
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/suites_test.exs
+# MUST_FAIL: by the start of the app and by the building of the schedules
+diff --git a/samen_core/lib/samen/jobs.ex b/samen_core/lib/samen/jobs.ex
+index be219970f..361cf3a1c 100644
+--- a/samen_core/lib/samen/jobs.ex
++++ b/samen_core/lib/samen/jobs.ex
+@@ -438,7 +438,7 @@ defmodule Samen.Jobs do
+   @spec install_defaults(keyword()) :: keyword()
+   def install_defaults(oban_opts) when is_list(oban_opts) do
+     # the crontab is built here, once: a config that cannot be followed stops the start
+-    Samen.Suites.boot_check!()
++    Samen.Suites.off()
+ 
+     oban_opts
+     |> install_default_queues()

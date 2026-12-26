@@ -67,14 +67,14 @@ defmodule Samen.Web.ObjectRefTest do
 
   describe "Catalog.key_for/1 + resource_for/2" do
     test "key_for/1 is the last two module segments, lowercased + dotted" do
-      assert Catalog.key_for(Samen.WebTest.Crm.Person) == "crm.person"
+      assert Catalog.key_for(Samen.Scopes.Crm.Person) == "crm.person"
       assert Catalog.key_for(Samen.WebTest.Support.Ticket) == "support.ticket"
       assert Catalog.key_for(Samen.WebTest.Billing.Invoice) == "billing.invoice"
     end
 
     test "resource_for/2 derives the host resource from the mount namespace" do
       mount = build_mount(:crm)
-      assert {:ok, Samen.WebTest.Crm.Person} = Catalog.resource_for(mount, "crm.person")
+      assert {:ok, Samen.Scopes.Crm.Person} = Catalog.resource_for(mount, "crm.person")
     end
 
     test "resource_for/2 resolves a DIFFERENT scope's resource from the same host root" do
@@ -120,7 +120,7 @@ defmodule Samen.Web.ObjectRefTest do
 
       # crm.company IS a framework override — assert it via Registry below; here assert the
       # DefaultCard renders a company record directly.
-      default = DefaultCard.card("crm.company", Samen.WebTest.Crm.Company, seeded.crm.company)
+      default = DefaultCard.card("crm.company", Samen.Scopes.Crm.Company, seeded.crm.company)
       assert default.title == "Northwind Freight Co"
       assert default.key == "crm.company"
       # The override card produced by resolve/3 also titles the company.
@@ -138,10 +138,10 @@ defmodule Samen.Web.ObjectRefTest do
       scope = Mount.scope(mount, org_id)
 
       # Load + resolve exactly as resolve/3 does, but build the DEFAULT card (not the override).
-      person = load_resolved(Samen.WebTest.Crm.Person, seeded.crm.person.id, scope, mount)
+      person = load_resolved(Samen.Scopes.Crm.Person, seeded.crm.person.id, scope, mount)
       assert match?(%Samen.Masked{}, person.full_name)
 
-      card = DefaultCard.card("crm.person", Samen.WebTest.Crm.Person, person)
+      card = DefaultCard.card("crm.person", Samen.Scopes.Crm.Person, person)
 
       # The default card's TITLE is the masked full_name → renders •••• (no override needed).
       # This is the framework promise: a VAULTED field is the face of the card and masks on the
@@ -206,7 +206,7 @@ defmodule Samen.Web.ObjectRefTest do
       end
 
       labels = %{object_cards: %{"crm.person" => FakeDriverCard}}
-      mount = Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, labels: labels)
+      mount = Mount.new(:crm, Samen.Scopes.Crm, Samen.WebTest.Repo, labels: labels)
 
       # Host override beats the framework Person card.
       assert Registry.card_module(mount, "crm.person") == FakeDriverCard

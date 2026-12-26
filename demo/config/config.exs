@@ -16,7 +16,7 @@ config :ex_money, auto_start_exchange_rate_service: false
 # It uses samen_core as a path dep and exercises EVERY T1 feature.
 config :demo,
   ecto_repos: [Demo.Repo],
-  ash_domains: [Demo.Crm, Samen.Scopes.Identity, Demo.CrmScope, Samen.Scopes.Billing, Demo.MarketingScope, Demo.CmsScope, Samen.Scopes.Support, Demo.WorkScope, Demo.CalendarScope, Demo.DocsScope, Demo.Tags, Demo.LocationsScope, Demo.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Demo.Analytics, Demo.Aggregate]
+  ash_domains: [Demo.Crm, Samen.Scopes.Identity, Samen.Scopes.Crm, Samen.Scopes.Billing, Samen.Scopes.Marketing, Samen.Scopes.Cms, Samen.Scopes.Support, Samen.Scopes.Work, Samen.Scopes.Calendar, Samen.Scopes.Docs, Samen.Scopes.Tags, Samen.Scopes.Locations, Samen.Scopes.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Samen.Scopes.Analytics, Demo.Aggregate]
 
 # The abbrevs of this app, in a file of its own (ADR-062); `mix samen.abbrev.reserve` writes it.
 config :samen_core, :abbrev_registry, Path.expand("../priv/abbrev_registry.json", __DIR__)
@@ -28,8 +28,8 @@ config :samen_core, :abbrev_registry, Path.expand("../priv/abbrev_registry.json"
 # Marketing scope (T3.4), the CMS scope (T3.5), the Support scope
 # (T3.6), the Primitives scope (T3.7 — resources catalogued in HOST's
 # catalog, scanned by host's UNCHANGED verifiers, per ADR-004), and the
-# SalesOps scope (F6+F7, T48 — Vendor + Lead, converting into Demo.CrmScope).
-config :samen_core, :host_domains, [Demo.Crm, Samen.Scopes.Identity, Demo.CrmScope, Samen.Scopes.Billing, Demo.MarketingScope, Demo.CmsScope, Samen.Scopes.Support, Demo.WorkScope, Demo.CalendarScope, Demo.DocsScope, Demo.Tags, Demo.LocationsScope, Demo.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Demo.Analytics, Demo.Aggregate]
+# SalesOps scope (F6+F7, T48 — Vendor + Lead, converting into Samen.Scopes.Crm).
+config :samen_core, :host_domains, [Demo.Crm, Samen.Scopes.Identity, Samen.Scopes.Crm, Samen.Scopes.Billing, Samen.Scopes.Marketing, Samen.Scopes.Cms, Samen.Scopes.Support, Samen.Scopes.Work, Samen.Scopes.Calendar, Samen.Scopes.Docs, Samen.Scopes.Tags, Samen.Scopes.Locations, Samen.Scopes.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Samen.Scopes.Analytics, Demo.Aggregate]
 
 # ADR-058: the tables of Identity, Billing, Support, Primitives and Approvals came from this app's own mounts, and keep their names. This map says which of the
 # framework's resources has which abbrev; a router or a stored name that says `Demo.PrimitivesScope` still means the suite.
@@ -57,13 +57,43 @@ config :samen_core, Samen.Scopes.Support,
   adopted_from: Demo.SupportScope,
   prefixes: [ticket: "stk", conversation: "scv", message: "smg", agent: "sag", sla: "ssl", macro: "smc", csat: "scs", csat_survey_token: "dsc"]
 
+# The names are the defaults of this suite, but for the histories of a page, a post and a block.
+config :samen_core, Samen.Scopes.Cms,
+  adopted_from: Demo.CmsScope,
+  prefixes: [
+    page: "cpg", post: "cpt", block: "cbl", media: "cmd", navigation: "cnv", seo_meta: "csm",
+    page_version: "cpv", post_version: "cvp", block_version: "cbv"
+  ]
+
+# The records any app keeps: the tables came from mounts of this app too.
+config :samen_core, Samen.Scopes.Work, adopted_from: Demo.WorkScope, prefixes: [project: "wpj", task: "wtk"]
+config :samen_core, Samen.Scopes.Calendar, adopted_from: Demo.CalendarScope, prefixes: [event: "dce"]
+config :samen_core, Samen.Scopes.Docs, adopted_from: Demo.DocsScope, prefixes: [doc: "ddd", note: "ddn"]
+config :samen_core, Samen.Scopes.Tags, adopted_from: Demo.Tags, prefixes: [tag: "dtt", tagging: "tdt"]
+config :samen_core, Samen.Scopes.Locations, adopted_from: Demo.LocationsScope, prefixes: [location: "dll"]
+config :samen_core, Samen.Scopes.Analytics, adopted_from: Demo.Analytics, prefixes: [product_event: "pae"]
+
+# The scopes of sales: contacts and deals, vendors and leads, campaigns.
+config :samen_core, Samen.Scopes.Crm,
+  adopted_from: Demo.CrmScope,
+  prefixes: [company: "cmp", person: "per", pipeline: "pip", opportunity: "opp", attachment: "att"]
+
+config :samen_core, Samen.Scopes.SalesOps, adopted_from: Demo.SalesOps, prefixes: [vendor: "dsv", lead: "dsl"]
+
+config :samen_core, Samen.Scopes.Marketing,
+  adopted_from: Demo.MarketingScope,
+  prefixes: [
+    campaign: "mca", segment: "msg", subscriber: "msu", template: "mtp",
+    send: "msn", email_event: "mee", suppression: "msp", consent_event: "mce"
+  ]
+
 config :samen_core, Samen.Scopes.Approvals, adopted_from: Demo.Approvals, prefixes: [approval: "daa"]
 
 # WS-B / Phase B7 (ADR-021): wire the product-analytics capture seam.
 #   * `Samen.Analytics.track/1` writes into the DEMO's `pae` ledger;
 #   * every feature-flag variant assignment (design §3.4) flows to `track/1` via the
 #     configured emitter — zero call-site changes (B5/B6 seam → B7 sink).
-config :samen_core, Samen.Analytics, product_event_resource: Demo.Analytics.ProductEvent
+config :samen_core, Samen.Analytics, product_event_resource: Samen.Scopes.Analytics.ProductEvent
 config :samen_core, Samen.FeatureFlags, emit: {Samen.Analytics, :track}
 
 # T122: the `add_tag` automation action's generic F4 Tag/Tagging config seam: it says which
@@ -71,7 +101,7 @@ config :samen_core, Samen.FeatureFlags, emit: {Samen.Analytics, :track}
 # host's `Tags.Tagging` module. Without this entry, `add_tag` against a Ticket
 # would fall through to the retired array-attribute seam and honestly no-op
 # with `{:error, :no_tag_surface}` (Ticket dropped its `tags` column, T46).
-config :samen_core, :tags_scope_resources, %{Samen.Scopes.Support.Ticket => Demo.Tags.Tagging}
+config :samen_core, :tags_scope_resources, %{Samen.Scopes.Support.Ticket => Samen.Scopes.Tags.Tagging}
 
 # WS-A A4/A5 / ADR-035 §5 A10 — the kernel notification ENGINE wired to the demo's
 # mounted Primitives resources (the ADR-014 SendWorker config convention: the kernel

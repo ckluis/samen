@@ -42,7 +42,7 @@ defmodule PawChart.ReadsHonestFailureP4Test do
   end
 
   defp mount do
-    Samen.Web.Mount.new(:crm, PawChart.Crm, PawChart.Repo,
+    Samen.Web.Mount.new(:crm, Samen.Scopes.Crm, PawChart.Repo,
       plane: Samen.Web.Plane.tenant(),
       labels: %{title: "Happy Paws Clinic", glyph: "V", org_directory: {PawChart.Directory, :orgs, []}}
     )
@@ -423,7 +423,7 @@ defmodule PawChart.ReadsHonestFailureP4Test do
     end
 
     defp armed_mount do
-      Samen.Web.Mount.new(:crm, PawChart.Crm, PawChart.Repo,
+      Samen.Web.Mount.new(:crm, Samen.Scopes.Crm, PawChart.Repo,
         plane: Samen.Web.Plane.tenant(),
         labels: %{
           authn: {:app_env, :pawchart, :auth_required?},

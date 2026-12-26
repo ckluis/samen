@@ -20,7 +20,7 @@ defmodule Samen.Web.Automation.RunReads do
 
   alias Samen.Automation.{Advance, Decide, Emails, Envelope, Steps}
   alias Samen.Suite.Names
-  alias Samen.Web.{CurrentOrg, Mount, ObjectRef, Page}
+  alias Samen.Web.{CurrentOrg, Mount, ObjectRef, OperatorFields, Page}
   alias Samen.Web.Automation.Reads
   alias Samen.Web.ObjectRef.FieldValue
   alias Samen.Web.Reads.Guard
@@ -105,7 +105,9 @@ defmodule Samen.Web.Automation.RunReads do
     with {:ok, uuid} <- Guard.cast_id(id),
          {:ok, [run]} <-
            Guard.run(:automation_get_run, scope, fn ->
-             mount |> Mount.resource(Run) |> Ash.Query.filter(id == ^uuid) |> Ash.Query.limit(1) |> Ash.Query.ensure_selected(@run_fields) |> Ash.read!(scope: scope)
+             run = Mount.resource(mount, Run)
+             fields = @run_fields ++ Enum.map(OperatorFields.fields(run), & &1.name)
+             run |> Ash.Query.filter(id == ^uuid) |> Ash.Query.limit(1) |> Ash.Query.ensure_selected(fields) |> Ash.read!(scope: scope)
            end),
          {:ok, workflow} <- Reads.get_workflow_result(mount, scope, run.workflow_id) do
       {:ok, %{id: run.id, run: run, workflow: workflow}}

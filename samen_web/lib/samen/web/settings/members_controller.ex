@@ -44,6 +44,6 @@ defmodule Samen.Web.Settings.MembersController do
 
   defp answer(conn, mount, org_id, {_ok_or_error, code}) do
     path = Mount.label(mount, :settings_path, "/settings")
-    redirect(conn, to: "#{path}/members?#{URI.encode_query(org: org_id, status: code)}")
+    redirect(conn, to: "#{path}/members?#{URI.encode_query([org: org_id] ++ Samen.Web.Outcome.query(conn, :members, org_id, code))}")
   end
 end

@@ -5,14 +5,14 @@
 # TEST_FILES: test/abbrev_own_file_test.exs
 # MUST_FAIL: a listed suite does not take the app's abbrev; it gets another name in the config
 diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
-index 22080c69..17f46ead 100644
+index 2d79da5f2..3704d9a5a 100644
 --- a/samen_core/lib/samen/suite/names.ex
 +++ b/samen_core/lib/samen/suite/names.ex
-@@ -192,7 +192,6 @@ defmodule Samen.Suite.Names do
+@@ -217,7 +217,6 @@ defmodule Samen.Suite.Names do
      with owner when is_binary(owner) <- registry[abbrev],
           true <- owner != inspect(module),
           {suite, last} <- split(module),
 -         true <- suite in Samen.HostDomains.registry(),
           config = Application.get_env(:samen_core, suite, []),
           true <- Keyword.keyword?(config) and config[:adopted_from] == nil do
-       role = last |> Macro.underscore()
+       role = last |> Macro.underscore() |> String.replace("/", "_")

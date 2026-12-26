@@ -1,0 +1,19 @@
+# SABOTAGE: an entry by hand goes on while Billing is off
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/suites_off_test.exs
+# MUST_FAIL: RED: a manual entry, which passes no policy, is refused to the organisation; the operator's own goes on
+diff --git a/samen_core/lib/samen/billing/manual_entry.ex b/samen_core/lib/samen/billing/manual_entry.ex
+index 7fa363ddd..c8966bba2 100644
+--- a/samen_core/lib/samen/billing/manual_entry.ex
++++ b/samen_core/lib/samen/billing/manual_entry.ex
+@@ -80,7 +80,7 @@ defmodule Samen.Billing.ManualEntry do
+   defp admin(resource, %{actor: %{org_id: org_id} = actor}) when is_binary(org_id) do
+     allowed? = Role.at_least?(Map.get(actor, :role), :admin) and Map.get(actor, :plane) != :operator
+ 
+-    if allowed? and Samen.Suites.on_for?(resource, actor, AshPostgres.DataLayer.Info.repo(resource, :read)), do: {:ok, actor}, else: {:error, :forbidden}
++    if allowed? and is_atom(resource), do: {:ok, actor}, else: {:error, :forbidden}
+   end
+ 
+   defp admin(_resource, _scope), do: {:error, :forbidden}

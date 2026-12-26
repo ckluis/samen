@@ -1,0 +1,18 @@
+# SABOTAGE: the page of a task leaves out the fields of the operator
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_work_test.exs
+# MUST_FAIL: green: the organisation reads every field, the vaulted one in clear
+diff --git a/samen_web/lib/samen/web/work/task_live.ex b/samen_web/lib/samen/web/work/task_live.ex
+index 9163b90f..67bc57a8 100644
+--- a/samen_web/lib/samen/web/work/task_live.ex
++++ b/samen_web/lib/samen/web/work/task_live.ex
+@@ -201,7 +201,6 @@ defmodule Samen.Web.Work.TaskLive do
+                   </div>
+                 </div>
+ 
+-                <OperatorFields.more_fields resource={Mount.resource(@samen_mount, Task)} record={@task} />
+ 
+                 <h3 id="subtasks-heading" style="font-size:14px;margin-bottom:8px">
+                   Subtasks <span class="n">{length(@subtasks)}</span>

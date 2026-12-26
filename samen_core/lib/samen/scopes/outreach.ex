@@ -6,6 +6,20 @@ defmodule Samen.Scopes.Outreach do
   into three host-owned resources in the host's namespace, each a normal
   `use Samen.Resource` with the host's `otp_app`, `repo`, and `domain`.
 
+  This module is the framework's own domain of the scope, a suite (`Samen.Suite`, ADR-058): it holds
+  `Samen.Scopes.Outreach.{Sequence, Enrollment, StepSend}`, compiled on the app's repo and with the app's table names. They do nothing until the app lists the domain:
+
+      config :samen_core, :host_domains, [MyApp.Records, Samen.Scopes.Outreach]
+
+  and the step of the framework schema that moves its tables (`Samen.Schema.V07`) has run. An app that has the tables from a mount of
+  its own says so:
+
+      config :samen_core, Samen.Scopes.Outreach, adopted_from: MyApp.Outreach, prefixes: [sequence: "abc", enrollment: "abd", step_send: "abe"]
+
+  A mount in an app's own domain, the older form, stays valid and is what the rest of this text describes.
+
+  It writes to the contacts of `Samen.Scopes.Crm`, so an app that lists this domain lists that one too; an app whose contacts are a resource of its own keeps its own mount.
+
   ## Resources
 
     * **`Sequence`** — a tenant-defined multi-step outreach sequence (`steps`:
@@ -60,6 +74,16 @@ defmodule Samen.Scopes.Outreach do
     * `SamenCore.Support.OutreachFixture.Enrollment` → `soe`
     * `SamenCore.Support.OutreachFixture.StepSend`   → `sso`
   """
+
+  use Ash.Domain, validate_config_inclusion?: false
+
+  use Samen.Suite,
+    blueprint: Samen.Scopes.Outreach.Blueprint,
+    resources: [sequence: "qaj", enrollment: "qak", step_send: "qal"],
+    linked: [crm: Samen.Scopes.Crm]
+
+  @doc false
+  def default_abbrevs, do: Map.new(__samen_suite__().defaults)
 
   defmacro __using__(opts) do
     otp_app = Keyword.fetch!(opts, :otp_app) |> Macro.expand(__CALLER__)

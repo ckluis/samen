@@ -1,0 +1,19 @@
+# SABOTAGE: the foot of the menu reads the people of a module that has none, and the read fails
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/suites_off_test.exs
+# MUST_FAIL: the operator's desk chat finds the organisations
+diff --git a/samen_web/lib/samen/ui/nav.ex b/samen_web/lib/samen/ui/nav.ex
+index 4963f8a72..49f9fb50a 100644
+--- a/samen_web/lib/samen/ui/nav.ex
++++ b/samen_web/lib/samen/ui/nav.ex
+@@ -512,7 +512,7 @@ defmodule Samen.UI.Nav do
+ 
+   defp signed_in_account(mount, org_id, principal) do
+     # a mount whose namespace has no people (the operator's desk chat) and that names none (`:identity_namespace`) knows no name
+-    actor = if is_binary(org_id) and people?(mount), do: Samen.Web.CurrentOrg.resolve_actor(mount, principal, org_id)
++    actor = if is_binary(org_id) and (people?(mount) or true), do: Samen.Web.CurrentOrg.resolve_actor(mount, principal, org_id)
+ 
+     {name, org} =
+       if actor do

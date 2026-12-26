@@ -4,10 +4,10 @@
 # APP: samen_web
 # TEST_FILES: test/samen/web/chat_catalog_behaviour_test.exs
 # MUST_FAIL: a closed conversation takes no messages until it is opened again, and the status is open by default
-diff --git a/samen_web/lib/samen/scopes/chat/open_thread.ex b/samen_web/lib/samen/scopes/chat/open_thread.ex
+diff --git a/samen_core/lib/samen/scopes/chat/open_thread.ex b/samen_core/lib/samen/scopes/chat/open_thread.ex
 index 43c0ec16..c79a2d2d 100644
---- a/samen_web/lib/samen/scopes/chat/open_thread.ex
-+++ b/samen_web/lib/samen/scopes/chat/open_thread.ex
+--- a/samen_core/lib/samen/scopes/chat/open_thread.ex
++++ b/samen_core/lib/samen/scopes/chat/open_thread.ex
 @@ -37,7 +37,7 @@ defmodule Samen.Scopes.Chat.OpenThread do
      sql = "SELECT #{column.(:status)} FROM #{AshPostgres.DataLayer.Info.table(thread)} WHERE #{column.(:id)} = $1 FOR SHARE"
  

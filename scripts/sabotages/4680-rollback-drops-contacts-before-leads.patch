@@ -1,0 +1,19 @@
+# SABOTAGE: going back drops the contacts while the leads still refer to them
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v07_test.exs
+# MUST_FAIL: rolling back takes the empty tables and the record away; one that holds a row is not dropped without consent
+diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
+index 5a086a60a..6317a2619 100644
+--- a/samen_core/lib/samen/schema/suite_move.ex
++++ b/samen_core/lib/samen/schema/suite_move.ex
+@@ -289,7 +289,7 @@ defmodule Samen.Schema.SuiteMove do
+     created = Rollback.created!(ctx, for({group, suite} <- moved, do: {group, tables(suite)}))
+ 
+     # in reverse: a later suite of the step may refer to an earlier one
+-    for {group, tables} <- Enum.reverse(created) do
++    for {group, tables} <- created do
+       Samen.Migration.__catalog_sync_down__(modules(moved[group]), [])
+       # in one statement: the tables of a suite refer to each other, in any order
+       Ecto.Migration.execute("DROP TABLE #{Enum.join(tables, ", ")}")

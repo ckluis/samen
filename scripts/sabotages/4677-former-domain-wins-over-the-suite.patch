@@ -1,0 +1,19 @@
+# SABOTAGE: a job finds the former module although the app lists the suite
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/sales_suites_move_test.exs
+# MUST_FAIL: an email queued by the release before is sent by this one, and the other way round
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index b9c5d21b0..e170f587e 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -259,7 +259,7 @@ defmodule Samen.Suite.Names do
+   end
+ 
+   def mounted(domain, function) when is_atom(domain) do
+-    domains = if domain, do: domain |> domains() |> Enum.reverse(), else: []
++    domains = if domain, do: domain |> domains(), else: []
+     Enum.find_value(domains, :error, &if(Code.ensure_loaded?(&1) and function_exported?(&1, function, 0), do: {:ok, &1}))
+   end
+ 

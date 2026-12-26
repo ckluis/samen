@@ -170,7 +170,7 @@ echo "    PASSED"
 #      repo call (Ecto knows nothing of Ash policies). Each needs a written reason, `# authz-scope: <why>` above it or
 #      `# authz-scope-file: <why>` once in a file made of them; the ceilings are the exact counts.
 echo "--- step 13c/17: mix samen.verify.read_scope (writes and raw repo calls)"
-mix samen.verify.read_scope --max-sanctioned-writes 38 --max-sanctioned-raw 0
+mix samen.verify.read_scope --max-sanctioned-writes 38 --max-sanctioned-raw 2
 echo "    PASSED"
 
 # 13d. Every Ash resource of this app is registered, declared with `use Samen.Resource`, narrowed to its tenant by policy,
@@ -189,6 +189,12 @@ echo "    PASSED"
 #      `config :samen_core, :public_routes`.
 echo "--- step 13f/17: mix samen.verify.routes (no open route without a reason)"
 mix samen.verify.routes
+echo "    PASSED"
+
+# 13g. What the app serves of a suite of the framework stops when the suite is switched off (`Samen.Suites`): each resource, page
+#      and API path of it asks first, and each worker and action of the framework names its suite.
+echo "--- step 13g/17: mix samen.verify.suite_gates (whatever belongs to a suite asks for it)"
+mix samen.verify.suite_gates
 echo "    PASSED"
 
 # 14. C7 no_pii_columns (token-blind aggregate plane).

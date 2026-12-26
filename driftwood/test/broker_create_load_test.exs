@@ -1,7 +1,7 @@
 defmodule DriftwoodWeb.BrokerCreateLoadTest do
   @moduledoc """
   T148 — the minimal-but-real "New load" create flow. Proves the wired "New load" CTA's
-  `create_load/2` persists a real `Driftwood.Crm.Opportunity` (the freight `Load` alias)
+  `create_load/2` persists a real `Samen.Scopes.Crm.Opportunity` (the freight `Load` alias)
   through the resource's REAL `:create` action on the tenant broker scope, and that the new
   row then shows on the load board `Driftwood.Reads.load_board/1` reads. The RED twin proves
   the create is genuinely governed by the Ash action (a missing required `name` is refused),

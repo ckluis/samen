@@ -1,0 +1,19 @@
+# SABOTAGE: the generator leaves a table of the workflows the name of one of the app's own
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_workflows_test.exs
+# MUST_FAIL: the tables have the framework's names; one the app gave to a resource of its own stays the app's
+diff --git a/samen_core/lib/samen/gen/workflows.ex b/samen_core/lib/samen/gen/workflows.ex
+index 420eb4a0a..1d632dcdd 100644
+--- a/samen_core/lib/samen/gen/workflows.ex
++++ b/samen_core/lib/samen/gen/workflows.ex
+@@ -99,7 +99,7 @@ defmodule Samen.Gen.Workflows do
+     host = to_string(app.otp_app)
+     rows = if is_map_key(names, :app), do: names.global, else: Map.get(names.hosts, host, %{})
+ 
+-    for {role, abbrev} <- @suite.__samen_suite__().defaults, owner = rows[abbrev], owner not in [nil, owner(role)] do
++    for {role, abbrev} <- @suite.__samen_suite__().defaults, owner = rows[abbrev], owner in [owner(role)] do
+       case is_map_key(names, :app) && Allocator.propose(host, owner(role), names) do
+         {:ok, other} -> {role, other}
+         {:error, reason} -> refuse!(reason)

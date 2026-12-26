@@ -1,0 +1,19 @@
+# SABOTAGE: The outcome signed for one page is worded by another
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/outcome_test.exs
+# MUST_FAIL: a code counts with its signature, for its page and its organisation, and for a minute
+diff --git a/samen_web/lib/samen/web/outcome.ex b/samen_web/lib/samen/web/outcome.ex
+index 2f82dab59..d3e5231aa 100644
+--- a/samen_web/lib/samen/web/outcome.ex
++++ b/samen_web/lib/samen/web/outcome.ex
+@@ -17,7 +17,7 @@ defmodule Samen.Web.Outcome do
+   @spec code(Phoenix.LiveView.Socket.t(), atom(), String.t() | nil, map()) :: String.t() | nil
+   def code(socket, page, org_id, %{"status" => code, "signed" => signed}) when is_binary(code) and is_binary(signed) do
+     case Phoenix.Token.verify(socket, @salt, signed, max_age: @seconds) do
+-      {:ok, {^page, ^org_id, ^code}} -> code
++      {:ok, {_page, ^org_id, ^code}} -> code
+       _not_said -> nil
+     end
+   end

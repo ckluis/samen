@@ -1,0 +1,20 @@
+# SABOTAGE: A probe that wrote the framework's registry is found and the file stays changed
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: GENPROBE the gen probes leave the framework's registry alone and sweep only their own scratch dirs
+diff --git a/scripts/gen_probe_guard.sh b/scripts/gen_probe_guard.sh
+index 8db00fa2a..3fb6db0b6 100755
+--- a/scripts/gen_probe_guard.sh
++++ b/scripts/gen_probe_guard.sh
+@@ -71,9 +71,6 @@ gen_probe_restore() {
+   # nothing to restore, only to prove; a probe that wrote the committed file anyway is repaired here and fails below
+   local post_sha
+   post_sha="$(shasum -a 256 "$GEN_PROBE_REGISTRY" | awk '{print $1}')"
+-  if [[ "$post_sha" != "$GEN_PROBE_PRISTINE_SHA" ]]; then
+-    cp "$GEN_PROBE_SNAP" "$GEN_PROBE_REGISTRY"
+-  fi
+   rm -f "$GEN_PROBE_SNAP"
+ 
+   if [[ -n "$GEN_PROBE_SCRATCH" ]]; then

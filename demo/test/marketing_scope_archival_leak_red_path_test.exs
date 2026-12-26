@@ -52,7 +52,7 @@ defmodule Demo.MarketingScopeArchivalLeakRedPathTest do
   import Samen.MaskingCase,
     only: [resolve_on_plane: 4, assert_plane_masked!: 1, assert_leak_detected!: 2]
 
-  alias Demo.MarketingScope.{Campaign, Segment, Send, Subscriber, Suppression, Template}
+  alias Samen.Scopes.Marketing.{Campaign, Segment, Send, Subscriber, Suppression, Template}
   alias Samen.Delivery.Chokepoint
   alias Samen.Delivery.Suppression, as: DlvSuppression
   alias Samen.Delivery.SuppressionCheck
@@ -159,8 +159,8 @@ defmodule Demo.MarketingScopeArchivalLeakRedPathTest do
     test "send/email_event/suppression/consent_event all report false — suppression's exclusion is absolute" do
       refute Samen.Info.archivable?(Send)
       refute Samen.Info.archivable?(Suppression)
-      refute Samen.Info.archivable?(Demo.MarketingScope.EmailEvent)
-      refute Samen.Info.archivable?(Demo.MarketingScope.ConsentEvent)
+      refute Samen.Info.archivable?(Samen.Scopes.Marketing.EmailEvent)
+      refute Samen.Info.archivable?(Samen.Scopes.Marketing.ConsentEvent)
     end
   end
 

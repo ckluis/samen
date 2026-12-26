@@ -1,0 +1,19 @@
+# SABOTAGE: samen_core takes Ash in one exact version
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/template_dep_pins_test.exs
+# MUST_FAIL: an app can take a fix of a dependency without a release of Samen, and not a version with another promise
+diff --git a/samen_core/mix.exs b/samen_core/mix.exs
+index de8763615..511a0a688 100644
+--- a/samen_core/mix.exs
++++ b/samen_core/mix.exs
+@@ -83,7 +83,7 @@ defmodule SamenCore.MixProject do
+     [
+       # Issue #73: dialyzer runs in the default ./ci.sh (dev/test only, never shipped).
+       {:dialyxir, "== 1.4.8", only: [:dev, :test], runtime: false},
+-      {:ash, "~> 3.42 and >= 3.42.1"},
++      {:ash, "== 3.42.1"},
+       {:ash_postgres, "~> 2.15 and >= 2.15.2"},
+       {:spark, "~> 2.7 and >= 2.7.6"},
+       {:ecto_sql, "~> 3.15"},

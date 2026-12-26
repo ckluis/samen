@@ -6,7 +6,7 @@ defmodule PawChart.SamenWebMountTest do
   This test verifies:
 
     1. The `Samen.Web.Mount` struct builds correctly for all three scope namespaces
-       (PawChart.Crm, PawChart.Billing, PawChart.Support) and derives the right resource
+       (Samen.Scopes.Crm, PawChart.Billing, PawChart.Support) and derives the right resource
        modules via the ADR-004 namespace convention.
 
     2. Reads execute correctly through the mount (companies, contacts, billing overview,
@@ -21,7 +21,7 @@ defmodule PawChart.SamenWebMountTest do
   ## Mount line-count (the thesis measurement)
 
     ROUTER LINES TO MOUNT ALL 3 MODULES:
-      samen_module_routes(:crm,     PawChart.Crm,     repo: PawChart.Repo)  # 1 line → 3 pages
+      samen_module_routes(:crm,     Samen.Scopes.Crm,     repo: PawChart.Repo)  # 1 line → 3 pages
       samen_module_routes(:billing, PawChart.Billing, repo: PawChart.Repo)  # 1 line → 3 pages
       samen_module_routes(:support, PawChart.Support, repo: PawChart.Repo)  # 1 line → 2 pages
     TOTAL: 3 lines mount 8 inherited pages.
@@ -52,18 +52,18 @@ defmodule PawChart.SamenWebMountTest do
 
   describe "Mount struct for PawChart scopes" do
     test "CRM mount derives correct resource modules" do
-      mount = Mount.new(:crm, PawChart.Crm, PawChart.Repo)
+      mount = Mount.new(:crm, Samen.Scopes.Crm, PawChart.Repo)
 
       assert mount.scope_kind == :crm
-      assert mount.namespace == PawChart.Crm
+      assert mount.namespace == Samen.Scopes.Crm
       assert mount.repo == PawChart.Repo
       assert mount.plane == Plane.tenant()
 
       # ADR-004 convention: Module.concat(namespace, Name)
-      assert Mount.resource(mount, Company) == PawChart.Crm.Company
-      assert Mount.resource(mount, Person) == PawChart.Crm.Person
-      assert Mount.resource(mount, Pipeline) == PawChart.Crm.Pipeline
-      assert Mount.resource(mount, Opportunity) == PawChart.Crm.Opportunity
+      assert Mount.resource(mount, Company) == Samen.Scopes.Crm.Company
+      assert Mount.resource(mount, Person) == Samen.Scopes.Crm.Person
+      assert Mount.resource(mount, Pipeline) == Samen.Scopes.Crm.Pipeline
+      assert Mount.resource(mount, Opportunity) == Samen.Scopes.Crm.Opportunity
     end
 
     test "Billing mount derives correct resource modules" do
@@ -84,7 +84,7 @@ defmodule PawChart.SamenWebMountTest do
 
     test "mount labels apply PawChart branding over framework defaults" do
       mount =
-        Mount.new(:crm, PawChart.Crm, PawChart.Repo,
+        Mount.new(:crm, Samen.Scopes.Crm, PawChart.Repo,
           labels: %{title: "Happy Paws Clinic", glyph: "V", crumb_root: "PawChart"}
         )
 
@@ -96,12 +96,12 @@ defmodule PawChart.SamenWebMountTest do
     end
 
     test "mount round-trips through session serialization" do
-      mount = Mount.new(:crm, PawChart.Crm, PawChart.Repo, labels: %{title: "Happy Paws"})
+      mount = Mount.new(:crm, Samen.Scopes.Crm, PawChart.Repo, labels: %{title: "Happy Paws"})
       session = Mount.to_session(mount)
       rebuilt = Mount.from_session(session)
 
       assert rebuilt.scope_kind == :crm
-      assert rebuilt.namespace == PawChart.Crm
+      assert rebuilt.namespace == Samen.Scopes.Crm
       assert rebuilt.repo == PawChart.Repo
       assert Mount.label(rebuilt, :title, "Workspace") == "Happy Paws"
     end
@@ -111,20 +111,20 @@ defmodule PawChart.SamenWebMountTest do
   # 2. Read data through the mount
   # --------------------------------------------------------------------------
 
-  describe "CRM reads through the PawChart.Crm mount" do
+  describe "CRM reads through the Samen.Scopes.Crm mount" do
     setup do
       org = @org
       actor = %{org_id: org, role: :admin}
 
       company =
-        PawChart.Crm.Company
+        Samen.Scopes.Crm.Company
         |> Ash.Changeset.for_create(:create, %{org_id: org, name: "Valley Animal Hospital", industry: "veterinary"},
           authorize?: false
         )
         |> Ash.create!()
 
       person =
-        PawChart.Crm.Person
+        Samen.Scopes.Crm.Person
         |> Ash.Changeset.for_create(
           :create,
           %{
@@ -145,7 +145,7 @@ defmodule PawChart.SamenWebMountTest do
     end
 
     test "companies/2 reads all companies for the org", %{org_id: org_id} do
-      mount = Mount.new(:crm, PawChart.Crm, PawChart.Repo)
+      mount = Mount.new(:crm, Samen.Scopes.Crm, PawChart.Repo)
       scope = Mount.scope(mount, org_id)
 
       companies = CrmReads.companies(mount, scope)
@@ -154,7 +154,7 @@ defmodule PawChart.SamenWebMountTest do
     end
 
     test "contacts/2 reads contacts — tenant plane sees names in the clear", %{org_id: org_id} do
-      mount = Mount.new(:crm, PawChart.Crm, PawChart.Repo)
+      mount = Mount.new(:crm, Samen.Scopes.Crm, PawChart.Repo)
       scope = Mount.scope(mount, org_id)
 
       contacts = CrmReads.contacts(mount, scope)
@@ -169,7 +169,7 @@ defmodule PawChart.SamenWebMountTest do
     test "contacts/2 — operator plane masks PII (•••• by construction)", %{org_id: org_id} do
       # The operator plane: same namespace, same repo, same LiveView — just a different plane.
       mount =
-        Mount.new(:crm, PawChart.Crm, PawChart.Repo,
+        Mount.new(:crm, Samen.Scopes.Crm, PawChart.Repo,
           plane: Plane.operator("pawchart-operator", org_id)
         )
 

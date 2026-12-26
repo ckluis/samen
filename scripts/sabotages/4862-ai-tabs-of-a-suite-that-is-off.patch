@@ -1,0 +1,19 @@
+# SABOTAGE: the AI pages link to the page of a suite that is off
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/suite_gate_test.exs
+# MUST_FAIL: the AI pages of a suite that is off are not in the tabs
+diff --git a/samen_web/lib/samen/web/ai/components.ex b/samen_web/lib/samen/web/ai/components.ex
+index b9e20c0fd..4c4efeb30 100644
+--- a/samen_web/lib/samen/web/ai/components.ex
++++ b/samen_web/lib/samen/web/ai/components.ex
+@@ -66,7 +66,7 @@ defmodule Samen.Web.AI.Components do
+   end
+ 
+   # without the pages of a suite that is off
+-  defp shown, do: Enum.reject(surfaces(), fn {kind, _label, _path} -> kind in [:crm, :support] and not Samen.Suites.on?(kind) end)
++  defp shown, do: Enum.reject(surfaces(), fn {kind, _label, _path} -> kind in [:crm, :support] and not is_atom(kind) end)
+ 
+   @doc "The AI-kit sidebar nav (the five surfaces) — the sidebar inner block for every AI page."
+   attr :active, :atom, required: true

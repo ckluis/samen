@@ -226,7 +226,7 @@ section.("3. Run the destruction oracle CLI — `mix samen.verify.no_plaintext_p
 emit.("Command:")
 emit.("```")
 emit.("mix samen.verify.no_plaintext_pii --subject #{d} --tiers all \\")
-emit.("  --replica none --domain Driftwood.Crm --domain Driftwood.Freight --domain Driftwood.Aggregate")
+emit.("  --replica none --domain Samen.Scopes.Crm --domain Driftwood.Freight --domain Driftwood.Aggregate")
 emit.("```")
 emit.("Exit code: **#{oracle_exit}**")
 emit.("")

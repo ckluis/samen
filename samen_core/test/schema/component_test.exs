@@ -138,7 +138,7 @@ defmodule Samen.Schema.ComponentTest do
 
   test "tables/0 is every table the steps own" do
     assert Good.tables() == ["samen_schema_version", "sch_stub_one", "sch_stub_two"]
-    assert Samen.Schema.tables() == Samen.Schema.V01.tables()
+    assert Samen.Schema.tables() == Samen.Schema.V01.tables() ++ Samen.Schema.V09.tables()
   end
 
   test "up runs every step and stamps the version; installed/1 reads it back" do

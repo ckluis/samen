@@ -37,7 +37,7 @@ defmodule Samen.Web.Support.KbReadsTest do
 
     test "resolves the CMS namespace when :kb_namespace is wired" do
       kb_mount = KbReads.kb_mount(support_mount())
-      assert kb_mount.namespace == Samen.WebTest.Cms
+      assert kb_mount.namespace == Samen.Scopes.Cms
       assert kb_mount.scope_kind == :kb
       # repo + plane carry over from the ORIGINATING mount (the flags_mount precedent).
       assert kb_mount.repo == Samen.WebTest.Repo

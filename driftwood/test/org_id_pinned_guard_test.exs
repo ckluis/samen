@@ -14,7 +14,7 @@ defmodule Driftwood.OrgIdPinnedGuardTest do
   # builds, so the walk cannot see its pin: it is listed here with the an authorized org-A actor cannot file a send under org BD test that proves a foreign org is
   # refused (the walk fails on an unlisted one, or on a listed one whose test is not in its file).
   @hook_set %{
-    {Driftwood.Marketing.Send, :create_checked} => %{
+    {Samen.Scopes.Marketing.Send, :create_checked} => %{
       reason: "takes the org as an `org_id` argument and copies it into the row in a before_action hook",
       test_file: "../samen_core/test/send_pin_hook_order_test.exs",
       test_name: "an authorized org-A actor cannot file a send under org B"

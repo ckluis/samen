@@ -6,6 +6,18 @@ defmodule Samen.Scopes.Views do
   in the host's namespace, a normal `use Samen.Resource` with the host's `otp_app`,
   `repo`, and `domain`.
 
+  This module is the framework's own domain of the scope, a suite (`Samen.Suite`, ADR-058): it holds
+  `Samen.Scopes.Views.SavedView`, compiled on the app's repo and with the app's table names. It does nothing until the app lists the domain:
+
+      config :samen_core, :host_domains, [MyApp.Records, Samen.Scopes.Views]
+
+  and the step of the framework schema that moves its tables (`Samen.Schema.V06`) has run. An app that has the tables from a mount of
+  its own says so:
+
+      config :samen_core, Samen.Scopes.Views, adopted_from: MyApp.Views, prefixes: [saved_view: "abc"]
+
+  A mount in an app's own domain, the older form, stays valid and is what the rest of this text describes.
+
   ## Resource — `saved_view`
 
   - **`SavedView`** — a per-user, org-scoped, NAMED snapshot of a list/view surface's UI
@@ -46,6 +58,12 @@ defmodule Samen.Scopes.Views do
 
     * `Samen.WebTest.Views.SavedView` → `wvs`
   """
+
+  use Ash.Domain, validate_config_inclusion?: false
+  use Samen.Suite, blueprint: Samen.Scopes.Views.Blueprint, resources: [saved_view: "qag"]
+
+  @doc false
+  def default_abbrevs, do: Map.new(__samen_suite__().defaults)
 
   defmacro __using__(opts) do
     otp_app = Keyword.fetch!(opts, :otp_app) |> Macro.expand(__CALLER__)

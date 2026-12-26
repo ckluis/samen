@@ -36,15 +36,15 @@ defmodule Samen.Web.Chat do
   threads. `attrs` carries `subject`, `kind`, optional `context_ref`, and `org_id`. An explicit
   `disclosure_mode` in `attrs` wins (e.g. an initiator choosing `:initiator_opt_in`); otherwise
   the org's `ChatDisclosureSetting.expose_identity_to_support` decides `:tenant_wide` vs
-  `:masked`. `{:ok, thread}` or `{:error, reason}`.
+  `:masked`. `context` is the context of the write. `{:ok, thread}` or `{:error, reason}`.
   """
-  @spec create_thread(Mount.t(), Samen.Scope.t(), map()) :: {:ok, map()} | {:error, term()}
-  def create_thread(%Mount{} = mount, scope, attrs) do
+  @spec create_thread(Mount.t(), Samen.Scope.t(), map(), map()) :: {:ok, map()} | {:error, term()}
+  def create_thread(%Mount{} = mount, scope, attrs, context \\ %{}) do
     mode = Map.get(attrs, :disclosure_mode) || snapshot_disclosure_mode(mount, scope)
     attrs = Map.put(attrs, :disclosure_mode, mode)
 
     Mount.resource(mount, ChatThread)
-    |> Ash.Changeset.for_create(:create, attrs, scope: scope)
+    |> Ash.Changeset.for_create(:create, attrs, scope: scope, context: context)
     |> Ash.create()
   end
 
@@ -70,8 +70,9 @@ defmodule Samen.Web.Chat do
 
   `attrs` carries `org_id`, `subject`, `handle` (the initiator's non-PII label), optional
   `full_name`, optional `principal_id` (the initiator's per-org `Identity.User` id - what an @-mention
-  notification is addressed to; without it the participant cannot be notified), and `share_identity`
-  (the opt-in boolean, default `false`). Returns
+  notification is addressed to; without it the participant cannot be notified), `share_identity`
+  (the opt-in boolean, default `false`), and `more_fields`, the values of the fields the operator of the app
+  added to conversations (`Samen.Web.OperatorFields.attrs/2`). Returns
   `{:ok, thread}` or `{:error, reason}` (the thread create/participant create failing rolls up).
 
   This is the ONE place the 3-state model's WRITE side lives at framework level: the setting
@@ -96,7 +97,10 @@ defmodule Samen.Web.Chat do
     thread_attrs =
       if share?, do: Map.put(thread_attrs, :disclosure_mode, :initiator_opt_in), else: thread_attrs
 
-    with {:ok, thread} <- create_thread(mount, scope, thread_attrs),
+    # A person fills in the operator's own fields (`Samen.Web.OperatorFields`), and a required one has to be there.
+    thread_attrs = Map.merge(thread_attrs, Map.get(attrs, :more_fields, %{}))
+
+    with {:ok, thread} <- create_thread(mount, scope, thread_attrs, Samen.OperatorFields.person_context()),
          {:ok, _participant} <-
            add_participant(mount, scope, %{
              org_id: org_id,

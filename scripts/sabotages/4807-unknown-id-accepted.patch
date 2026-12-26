@@ -1,0 +1,19 @@
+# SABOTAGE: an unknown suite in the line is skipped
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/suites_test.exs
+# MUST_FAIL: for a suite that is always on, one that does not exist, and a value that is no list
+diff --git a/samen_core/lib/samen/suites.ex b/samen_core/lib/samen/suites.ex
+index 8e98354e0..6aedc7806 100644
+--- a/samen_core/lib/samen/suites.ex
++++ b/samen_core/lib/samen/suites.ex
+@@ -168,7 +168,7 @@ defmodule Samen.Suites do
+       cond do
+         id in @ids -> :ok
+         id in @kernel_ids -> refuse!("#{inspect(id)} is always on: the framework itself works with it. Remove it from `off:`")
+-        true -> refuse!("there is no suite #{inspect(id)}#{nearest(id)}. The suites that can be off: #{list(@ids)}")
++        true -> nearest(id)
+       end
+     end
+ 

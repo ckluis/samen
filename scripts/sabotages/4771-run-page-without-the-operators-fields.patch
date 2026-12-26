@@ -1,0 +1,18 @@
+# SABOTAGE: the page of a run leaves out the fields of the operator
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_workflow_test.exs
+# MUST_FAIL: the page of a run shows its field to the organisation and to the operator; no run takes a vaulted one
+diff --git a/samen_web/lib/samen/web/automation/run_live.ex b/samen_web/lib/samen/web/automation/run_live.ex
+index f924bc620..43ab95877 100644
+--- a/samen_web/lib/samen/web/automation/run_live.ex
++++ b/samen_web/lib/samen/web/automation/run_live.ex
+@@ -230,7 +230,6 @@ defmodule Samen.Web.Automation.RunLive do
+                 <div><dt>Workflow</dt><dd><a href={runs_path(@samen_mount, @org_id, @workflow.id)}>All runs of {@workflow.name}</a></dd></div>
+               </dl>
+               <div :if={@card} id="run-record" style="margin-top:10px"><.object_card card={@card} /></div>
+-              <OperatorFields.more_fields resource={Mount.resource(@samen_mount, Run)} record={@run} />
+             </section>
+ 
+             <.decision :if={@question} question={@question} run={@run} steps={@steps} people={@people} me={@acting_scope.actor[:id]} />

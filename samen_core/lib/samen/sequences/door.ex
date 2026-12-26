@@ -61,7 +61,10 @@ defmodule Samen.Sequences.Door do
     end
   end
 
-  defp running(workflow_id, org_id) do
+  # the run is made by Automation, so nobody is enrolled while that suite is off (`Samen.Suites`)
+  defp running(workflow_id, org_id), do: if(Samen.Suites.on?(:automation), do: active(workflow_id, org_id), else: {:error, :stopped})
+
+  defp active(workflow_id, org_id) do
     # authz-scope: the workflow an admin opened to the members, in the organization of the row the person may read
     case Automation.workflow_module() |> Ash.Query.filter(id == ^workflow_id and org_id == ^org_id) |> Ash.read_one(authorize?: false) do
       {:ok, %{status: :active, disabled_by_operator_at: nil} = workflow} -> {:ok, workflow}

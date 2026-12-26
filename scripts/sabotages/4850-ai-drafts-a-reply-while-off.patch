@@ -1,0 +1,18 @@
+# SABOTAGE: the AI provider drafts a reply while Support is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/support_operator_test.exs
+# MUST_FAIL: no provider drafts a reply, and approving one that waits sends nothing
+diff --git a/samen_core/lib/samen/ai/support_operator.ex b/samen_core/lib/samen/ai/support_operator.ex
+index 470918a39..ec2340ac0 100644
+--- a/samen_core/lib/samen/ai/support_operator.ex
++++ b/samen_core/lib/samen/ai/support_operator.ex
+@@ -92,7 +92,6 @@ defmodule Samen.AI.SupportOperator do
+   @spec draft_reply(term(), map(), keyword()) :: {:ok, map()} | {:error, term()}
+   def draft_reply(scope, attrs, opts \\ []) when is_map(attrs) do
+     with {:ok, org} <- org_id(scope),
+-         :ok <- in_use(org),
+          {:ok, {bindings, inbound_ref}} <- resolve_source(org, attrs, opts),
+          {:ok, completion} <- compose(scope, attrs, bindings, opts),
+          {:ok, draft} <- persist_draft(org, attrs, completion, inbound_ref, opts),

@@ -173,7 +173,7 @@ defmodule Samen.Web.PortalKbLiveTest do
       org_id = Ash.UUID.generate()
 
       custom_mount =
-        Mount.new(:kb, Samen.WebTest.Cms, Samen.WebTest.Repo, labels: %{login_path: "/customers/signin"})
+        Mount.new(:kb, Samen.Scopes.Cms, Samen.WebTest.Repo, labels: %{login_path: "/customers/signin"})
 
       socket =
         %Phoenix.LiveView.Socket{}

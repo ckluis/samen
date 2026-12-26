@@ -5,7 +5,7 @@
 # TEST_FILES: test/samen/web/crm_sequences_test.exs
 # MUST_FAIL: the form offers active sequences only, and a page still open is answered with the sentence of the refusal
 diff --git a/samen_web/lib/samen/web/crm/sequences_live.ex b/samen_web/lib/samen/web/crm/sequences_live.ex
-index 1ce674492..dca8aae75 100644
+index 1ce6744..dca8aae 100644
 --- a/samen_web/lib/samen/web/crm/sequences_live.ex
 +++ b/samen_web/lib/samen/web/crm/sequences_live.ex
 @@ -634,7 +634,7 @@ defmodule Samen.Web.CRM.SequencesLive do

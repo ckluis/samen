@@ -16,4 +16,7 @@ defmodule SamenCore.Support.OutreachFixture do
     namespace: SamenCore.Support.OutreachFixture,
     contact: SamenCore.Support.CrmScopeFixture.Person,
     abbrevs: %{sequence: "sos", enrollment: "soe", step_send: "sso"}
+
+  @doc "Stands in for the suite, so that a test can switch it off (`Samen.Suites`)."
+  def __samen_suite_id__, do: :outreach
 end

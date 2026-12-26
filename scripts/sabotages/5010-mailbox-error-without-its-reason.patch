@@ -1,0 +1,19 @@
+# SABOTAGE: A mailbox in error does not say why
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/mailbox_catalog_behaviour_test.exs
+# MUST_FAIL: a sync that cannot reach the mailbox says so on the connection, and one that can clears it
+diff --git a/samen_core/lib/samen/mailbox/sync.ex b/samen_core/lib/samen/mailbox/sync.ex
+index 3ae8f10d6..77e6e2704 100644
+--- a/samen_core/lib/samen/mailbox/sync.ex
++++ b/samen_core/lib/samen/mailbox/sync.ex
+@@ -311,7 +311,7 @@ defmodule Samen.Mailbox.Sync do
+   defp note(connection, reason, config) do
+     case Ash.get!(config.connection_resource, connection.id, authorize?: false) do
+       %{status: :disconnected} -> :ok
+-      row -> row |> Ash.Changeset.for_update(:update, %{status: :error, last_error: reason}) |> Ash.update!(authorize?: false)
++      row -> row |> Ash.Changeset.for_update(:update, %{status: :error}) |> Ash.update!(authorize?: false)
+     end
+   rescue
+     e -> Samen.Observability.Failure.report_write(:mailbox_note_error, config.org_id, e)

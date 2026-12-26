@@ -10,9 +10,9 @@ defmodule Demo.ContentCatalogBehaviourTest do
 
   require Ash.Query
 
-  alias Demo.CmsScope.{Block, Media, Navigation, Page, Post, SeoMeta}
-  alias Demo.DocsScope.{Doc, Note}
-  alias Demo.WorkScope.{Project, Task}
+  alias Samen.Scopes.Cms.{Block, Media, Navigation, Page, Post, SeoMeta}
+  alias Samen.Scopes.Docs.{Doc, Note}
+  alias Samen.Scopes.Work.{Project, Task}
   alias Samen.Archival
   alias Samen.AI.Catalog
 

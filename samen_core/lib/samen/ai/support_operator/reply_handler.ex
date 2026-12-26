@@ -26,6 +26,9 @@ defmodule Samen.AI.SupportOperator.ReplyHandler do
   nothing was sent. A configured provider genuinely dispatched; a suppressed recipient is
   refused at the chokepoint like any other send.
 
+  While Support is off for the organisation (`Samen.Suites`) the answer is `{:error, :suite_off}`: nothing is sent, and the approval stays
+  `pending`. It can be rejected.
+
   ## Options threaded from `approve/3` (`ctx.opts`)
 
     * `:delivery_env` — the delivery env (`:test` enables the honest `LocalSink`; default
@@ -42,7 +45,8 @@ defmodule Samen.AI.SupportOperator.ReplyHandler do
   @impl true
   def on_approve(approval, ctx) do
     with {:ok, draft_id} <- parse_subject_ref(approval.subject_ref),
-         {:ok, draft} <- fetch_draft(draft_id) do
+         {:ok, draft} <- fetch_draft(draft_id),
+         :ok <- Samen.AI.SupportOperator.in_use(draft.org_id) do
       message = %Message{
         send_id: to_string(draft.id),
         org_id: draft.org_id,

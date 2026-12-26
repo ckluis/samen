@@ -16,16 +16,16 @@
 # TEST_FILES: test/automation/observability_test.exs
 # MUST_FAIL: an already-queued run of a killed workflow finalizes :skipped/:killed
 diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
-index 09d20970..c1ba674d 100644
+index 0094d2c42..6bf5663b9 100644
 --- a/samen_core/lib/samen/automation/engine.ex
 +++ b/samen_core/lib/samen/automation/engine.ex
-@@ -256,8 +256,7 @@ defmodule Samen.Automation.Engine do
-   end
+@@ -666,8 +666,7 @@ defmodule Samen.Automation.Engine do
  
-   # ADR-039 §8.4 double-check: active AND not operator-killed.
--  defp kill_switch(%{status: :active, disabled_by_operator_at: nil}), do: :ok
+   # ADR-039 §8.4 double-check: active AND not operator-killed. While Automation is off (`Samen.Suites`) every workflow counts as stopped:
+   # none starts, and a run that is under way is held until a person releases it.
+-  defp kill_switch(%{status: :active, disabled_by_operator_at: nil}), do: if(Samen.Suites.on?(:automation), do: :ok, else: {:skip, :killed})
 -  defp kill_switch(_wf), do: {:skip, :killed}
-+  defp kill_switch(_wf), do: :ok
++  defp kill_switch(_wf), do: if(Samen.Suites.on?(:automation), do: :ok, else: {:skip, :killed})
  
-   defp owner_actor(%{owner_id: nil}), do: {:skip, :owner_unavailable}
- 
+   # An email goes out through the Outreach of its contact, so a run that is at one stops while that is off as well.
+   defp sends?(run_row) do

@@ -26,11 +26,11 @@ defmodule Samen.Web.PrivacyPageTest do
 
   @endpoint Samen.WebTest.SecurityEndpoint
   @path "/protected-settings/privacy"
-  @person "Samen.WebTest.Crm.Person"
+  @person "Samen.Scopes.Crm.Person"
 
   setup do
     before = for key <- [:host_domains, :kms_key_backup_retention_days], do: {key, Application.fetch_env(:samen_core, key)}
-    Application.put_env(:samen_core, :host_domains, [Samen.WebTest.Crm, Identity])
+    Application.put_env(:samen_core, :host_domains, [Samen.Scopes.Crm, Identity])
 
     on_exit(fn ->
       for {key, was} <- before do
@@ -48,7 +48,7 @@ defmodule Samen.Web.PrivacyPageTest do
   # -- harness -----------------------------------------------------------------------------------------------------
 
   defp contact(org_id, first, last) do
-    Samen.WebTest.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, full_name: %{first: first, last: last}, emails: [%{address: "#{String.downcase(first)}@example.test"}]})
     |> Ash.create!(authorize?: false)
   end
@@ -148,7 +148,7 @@ defmodule Samen.Web.PrivacyPageTest do
     answered = login |> page(ctx, "", %{"kind" => @person}) |> html_response(200)
     assert Browser.form(answered, "privacy-search") =~ ~s(method="post")
     conn = crafted(login, "#{@path}/search", %{"org" => ctx.org_id, "q" => "zander"})
-    assert redirected_to(conn) == url(ctx, "", %{"status" => "needs_script"})
+    assert redirected_to(conn) =~ url(ctx, "", %{"status" => "needs_script"}) <> "&signed="
     assert Browser.follow(conn) =~ "Searching needs JavaScript"
 
     empty = H.live_event(PrivacyLive, "search", %{"q" => " "}, found)
@@ -399,7 +399,7 @@ defmodule Samen.Web.PrivacyPageTest do
 
     test "who asked for an erasure is masked for an operator", ctx do
       # an app whose settings name the domain that keeps Billing and Support: its people are in the framework's Identity
-      Application.put_env(:samen_core, :host_domains, [Samen.WebTest.Crm, Samen.WebTest.Operator, Identity])
+      Application.put_env(:samen_core, :host_domains, [Samen.Scopes.Crm, Samen.WebTest.Operator, Identity])
       login = H.log_in(ctx.admin)
       user = SpineAccounts.user_id(ctx.admin, ctx.org_id)
       Identity.User |> Ash.get!(user, authorize?: false) |> Ash.Changeset.for_update(:update, %{full_name: %{first: "Adelheid", last: "Admiral"}}) |> Ash.update!(authorize?: false)

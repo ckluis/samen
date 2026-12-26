@@ -5,15 +5,15 @@
 # TEST_FILES: test/upgrade_rehearsal_test.exs
 # MUST_FAIL: every step of groups A to D is done or left out with a reason
 diff --git a/scripts/upgrade_rehearsal/first.py b/scripts/upgrade_rehearsal/first.py
-index 3b0b1b59..eb6f5e3c 100644
+index aa8ca2389..eb2fd8d3a 100644
 --- a/scripts/upgrade_rehearsal/first.py
 +++ b/scripts/upgrade_rehearsal/first.py
-@@ -27,7 +27,7 @@ NOT_HERE = {
+@@ -29,7 +29,7 @@ NOT_HERE = {
      "D13": "no code of the app's own asks for a role", "D14": "the app calls none of these helpers", "D15": "no code of the app's own reads files", "D16": "no code of the app's own reads notifications",
      "D17": "no code of the app's own makes these writes", "D19": "no filter of the app's own names a protected field", "D20": "the answers are the framework's; no code to change",
      "D21": "the operator mounts come with B20", "D25": "the settings routes come with B27", "D27": "the app has no agent", "D31": "nothing to do before D33", "D32": "the app declares no field of its own",
 -    "D35": "says what a new app has", "D36": "this rehearsal is the step", "D41": "the master key is not changed", "D44": "Amazon's key service is not used", "D45": "the settings routes come with B27",
 +    "D35": "says what a new app has", "D36": "this rehearsal is the step", "D44": "Amazon's key service is not used", "D45": "the settings routes come with B27",
-     "D46": "the app does not mount Marketing", "D47": "no code of the app's own writes the framework's records, and it has no contacts",
+     "D46": "the app does not mount Marketing", "D47": "no code of the app's own writes the framework's records, and its contacts come with C2",
      "D48": "no code of the app's own names another record", "D49": "the app makes no AI calls",
      "D50": "in the second leg", "D51": "in the second leg", "D52": "in the second leg", "D53": "in the second leg", "D54": "in the second leg", "D55": "in the second leg",

@@ -1,7 +1,7 @@
 defmodule Samen.Scopes.CmsKbScopeTest do
   @moduledoc """
   T78 (spec §I5 helpdesk knowledge base + composer suggestion + deflection) —
-  the resource-level proof that `Samen.WebTest.Cms.Post` doubles as the KB
+  the resource-level proof that `Samen.Scopes.Cms.Post` doubles as the KB
   article (no parallel article resource): the `visibility` attribute + the
   `:read_public` action are the ENTIRE delta.
 
@@ -10,7 +10,7 @@ defmodule Samen.Scopes.CmsKbScopeTest do
   """
   use Samen.WebTest.DataCase, async: false
 
-  alias Samen.WebTest.Cms.Post
+  alias Samen.Scopes.Cms.Post
 
   require Ash.Query
 
@@ -43,9 +43,9 @@ defmodule Samen.Scopes.CmsKbScopeTest do
   # ---------------------------------------------------------------------------------------
   describe "CMS reuse probe — the KB article IS Cms.Post, no parallel resource" do
     test "no Article/KnowledgeBase/KbArticle resource exists anywhere in the compiled tree" do
-      refute Code.ensure_loaded?(Samen.WebTest.Cms.Article)
-      refute Code.ensure_loaded?(Samen.WebTest.Cms.KbArticle)
-      refute Code.ensure_loaded?(Samen.WebTest.Cms.KnowledgeBaseArticle)
+      refute Code.ensure_loaded?(Samen.Scopes.Cms.Article)
+      refute Code.ensure_loaded?(Samen.Scopes.Cms.KbArticle)
+      refute Code.ensure_loaded?(Samen.Scopes.Cms.KnowledgeBaseArticle)
     end
 
     test "Post carries the visibility attribute + the read_public action" do

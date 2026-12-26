@@ -5,13 +5,13 @@
 # TEST_FILES: test/samen/web/chat_catalog_behaviour_test.exs
 # MUST_FAIL: disclosure_mode: the setting is copied when a conversation starts, and a later change does not reach it
 diff --git a/samen_web/lib/samen/web/chat.ex b/samen_web/lib/samen/web/chat.ex
-index 8cc95195..2ec87ba3 100644
+index d662630c2..66aea9c4c 100644
 --- a/samen_web/lib/samen/web/chat.ex
 +++ b/samen_web/lib/samen/web/chat.ex
 @@ -40,7 +40,7 @@ defmodule Samen.Web.Chat do
    """
-   @spec create_thread(Mount.t(), Samen.Scope.t(), map()) :: {:ok, map()} | {:error, term()}
-   def create_thread(%Mount{} = mount, scope, attrs) do
+   @spec create_thread(Mount.t(), Samen.Scope.t(), map(), map()) :: {:ok, map()} | {:error, term()}
+   def create_thread(%Mount{} = mount, scope, attrs, context \\ %{}) do
 -    mode = Map.get(attrs, :disclosure_mode) || snapshot_disclosure_mode(mount, scope)
 +    mode = Map.get(attrs, :disclosure_mode) || :masked
      attrs = Map.put(attrs, :disclosure_mode, mode)

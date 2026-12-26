@@ -241,6 +241,45 @@ defmodule Samen.Suite.FormerNamesTest do
     end
   end
 
+  describe "a suite that is off (Samen.Suites)" do
+    alias SamenCore.Support.SuiteSwitch
+
+    test "the search finds none of its records" do
+      SuiteFixture.stand_for!(:cms)
+      org = Ash.UUID.generate()
+      article!(SuiteFixture.Article, org, %{title: "quarterly invoice"})
+      register!(org, @current, "title")
+      assert [_] = search(org, "invoice")
+      SuiteSwitch.off!([:cms])
+      assert search(org, "invoice") == []
+      SuiteSwitch.off!([:chat])
+      assert [_] = search(org, "invoice")
+    end
+
+    test "none of its texts goes to a provider, none is found, and its stale rows wait without a place in the batch" do
+      SuiteFixture.stand_for!(:cms)
+      org = Ash.UUID.generate()
+      article = article!(SuiteFixture.Article, org, %{body: "the quick brown fox"})
+      {:ok, 1} = Embeddings.embed_record(scope(org), article, SuiteFixture.Article, opts("one"))
+      # another row, of the app's own: it is always in use
+      own = %{id: Ash.UUID.generate(), body: "the quick brown hare"}
+
+      TestRepo.query!("INSERT INTO aie_embedding (aie_id, aie_org_id, aie_source_resource, aie_source_id, aie_field, aie_embedding, aie_model, aie_inserted_at, aie_updated_at) SELECT gen_random_uuid(), aie_org_id, 'Own.Page', $1, aie_field, aie_embedding, $2, aie_inserted_at + interval '1 minute', now() FROM aie_embedding WHERE aie_source_id = $3", [own.id, "one", article.id])
+
+      found = fn -> with({:ok, hits} <- Embeddings.search(scope(org), "quick brown", opts("one")), do: hits |> Enum.map(& &1.source_id) |> Enum.sort()) end
+      stale = fn -> TestRepo |> Embeddings.stale_rows("two", limit: 1) |> Enum.map(& &1.source_id) end
+      assert found.() == Enum.sort([article.id, own.id])
+      assert stale.() == [article.id]
+
+      SuiteSwitch.off!([:cms])
+      assert Embeddings.embed_record(scope(org), article, SuiteFixture.Article, opts("one")) == {:error, :suite_off}
+      assert found.() == [own.id]
+      assert stale.() == [own.id]
+      SuiteSwitch.on!()
+      assert found.() == Enum.sort([article.id, own.id])
+    end
+  end
+
   describe "approvals of a gated action" do
     @kind "Elixir.SamenCore.Support.EmbeddingsDomain.Article:update"
     @kind_now "Elixir.SamenCore.Support.SuiteFixture.Article:update"

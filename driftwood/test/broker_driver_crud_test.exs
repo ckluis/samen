@@ -46,7 +46,7 @@ defmodule DriftwoodWeb.BrokerDriverCrudTest do
   end
 
   defp load_for(org) do
-    Driftwood.Crm.Opportunity
+    Samen.Scopes.Crm.Opportunity
     |> Ash.Changeset.for_create(:create, %{org_id: org, name: "test load"}, authorize?: false)
     |> Ash.create!()
   end

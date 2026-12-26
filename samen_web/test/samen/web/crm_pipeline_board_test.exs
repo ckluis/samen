@@ -26,9 +26,9 @@ defmodule Samen.Web.CRMPipelineBoardTest do
   alias Samen.Web.CRM.Reads
   alias Samen.Web.Mount
 
-  @opportunity Samen.WebTest.Crm.Opportunity
-  @pipeline Samen.WebTest.Crm.Pipeline
-  @person Samen.WebTest.Crm.Person
+  @opportunity Samen.Scopes.Crm.Opportunity
+  @pipeline Samen.Scopes.Crm.Pipeline
+  @person Samen.Scopes.Crm.Person
 
   # -- seed helpers ------------------------------------------------------------
 

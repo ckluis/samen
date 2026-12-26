@@ -10,7 +10,7 @@ defmodule Samen.Web.OperatorFieldsCompanyTest do
   import Samen.WebTest.RoleHarness, only: [setup_accounts: 0, log_in: 1, live_socket: 4, live_socket: 5, event: 4]
 
   alias Samen.Web.CRM.{CompaniesLive, CompanyLive}
-  alias Samen.WebTest.Crm.Company
+  alias Samen.Scopes.Crm.Company
 
   @secret "NW-TAX-CANARY-7731"
   @street "7 Canary Quay"

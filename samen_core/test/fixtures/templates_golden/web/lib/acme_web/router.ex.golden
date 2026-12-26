@@ -160,6 +160,10 @@ defmodule AcmeWeb.Router do
     # network) — this is what makes the J5 zero-config probe pass without the
     # generated app knowing what a fleet is.
     samen_fleet_routes(otp_app: :acme)
+
+    # The pages for an organisation that bills its own customers. They answer 404 while Billing is in `off:` of
+    # `config :samen_core, Samen.Suites` (config/config.exs).
+    samen_module_routes(:billing, Samen.Scopes.Billing, repo: Acme.Repo, labels: @current_org_labels)
   end
 
   # ADR-010 — the OPERATOR / SaaS-company workspace, mounted in ONE line over the

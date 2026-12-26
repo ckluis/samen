@@ -1,0 +1,19 @@
+# SABOTAGE: the policy of a suite that is off applies to nobody
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/suites_test.exs
+# MUST_FAIL: RED: while Billing is off nobody of an organisation reads or writes it, whatever the role; CONTROL: on, and another suite
+diff --git a/samen_core/lib/samen/policy/suite_off.ex b/samen_core/lib/samen/policy/suite_off.ex
+index abd7475cf..bbb577d04 100644
+--- a/samen_core/lib/samen/policy/suite_off.ex
++++ b/samen_core/lib/samen/policy/suite_off.ex
+@@ -16,7 +16,7 @@ defmodule Samen.Policy.SuiteOff do
+   def describe(_opts), do: "the suite of this resource is switched off"
+ 
+   @impl true
+-  def match?(actor, %{resource: resource} = context, _opts), do: {:ok, not Suites.on?(resource) and not passes?(actor, resource, context)}
++  def match?(actor, %{resource: resource} = context, _opts), do: {:ok, false and not Suites.on?(resource) and not passes?(actor, resource, context)}
+ 
+   defp passes?(actor, resource, context) do
+     AshOban.Checks.AshObanInteraction.match?(actor, context, []) == true or

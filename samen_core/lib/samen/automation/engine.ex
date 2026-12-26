@@ -223,10 +223,13 @@ defmodule Samen.Automation.Engine do
     end
   end
 
-  @doc "Whether the email of a run may go now: its workflow is neither paused nor stopped, and its owner is an active member."
+  @doc """
+  Whether the email of a run may go now: its workflow is neither paused nor stopped, its owner is an active member, and neither Automation nor
+  the Outreach that sends it is off.
+  """
   @spec may_send(struct()) :: :ok | {:error, :held | :unavailable}
   def may_send(run_row) do
-    with {:ok, wf} <- load_workflow(Automation.workflow_module(), run_row.workflow_id, run_row.org_id), :ok <- kill_switch(wf), {:ok, _owner} <- owner_actor(wf) do
+    with {:ok, wf} <- load_workflow(Automation.workflow_module(), run_row.workflow_id, run_row.org_id), :ok <- kill_switch(wf), :ok <- sends?(run_row), {:ok, _owner} <- owner_actor(wf) do
       :ok
     else
       {:skip, _stopped_or_gone} -> {:error, :held}
@@ -271,7 +274,7 @@ defmodule Samen.Automation.Engine do
       |> Ash.Query.lock(:for_update)
       |> Ash.read_one!(authorize?: false)
 
-    with :ok <- if(wf, do: kill_switch(wf), else: :started_again), {:ok, _owner} <- owner_actor(wf) do
+    with :ok <- if(wf, do: kill_switch(wf), else: :started_again), :ok <- sends?(run_row), {:ok, _owner} <- owner_actor(wf) do
       :started_again
     else
       {:skip, reason} -> {:ok, wf, reason}
@@ -661,9 +664,23 @@ defmodule Samen.Automation.Engine do
     e -> {:error, e}
   end
 
-  # ADR-039 §8.4 double-check: active AND not operator-killed.
-  defp kill_switch(%{status: :active, disabled_by_operator_at: nil}), do: :ok
+  # ADR-039 §8.4 double-check: active AND not operator-killed. While Automation is off (`Samen.Suites`) every workflow counts as stopped:
+  # none starts, and a run that is under way is held until a person releases it.
+  defp kill_switch(%{status: :active, disabled_by_operator_at: nil}), do: if(Samen.Suites.on?(:automation), do: :ok, else: {:skip, :killed})
   defp kill_switch(_wf), do: {:skip, :killed}
+
+  # An email goes out through the Outreach of its contact, so a run that is at one stops while that is off as well.
+  defp sends?(run_row) do
+    definition = Definition.with_steps(run_row.definition || %{})
+
+    with %{"kind" => "email"} <- step(definition, run_row.current_step),
+         %{step_send: step_send} <- Emails.mount_of(Definition.resource_key(definition)),
+         false <- Samen.Suites.on?(step_send) do
+      {:skip, :killed}
+    else
+      _on_or_no_email -> :ok
+    end
+  end
 
   defp owner_actor(%{owner_id: nil}), do: {:skip, :owner_unavailable}
 

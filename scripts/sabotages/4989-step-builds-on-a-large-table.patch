@@ -1,0 +1,19 @@
+# SABOTAGE: the step builds an index on a large table, whose writes wait
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v10_test.exs
+# MUST_FAIL: a table with more rows than the limit, with the statement to run first
+diff --git a/samen_core/lib/samen/schema/v10.ex b/samen_core/lib/samen/schema/v10.ex
+index 807aefa0b..336ca4a2b 100644
+--- a/samen_core/lib/samen/schema/v10.ex
++++ b/samen_core/lib/samen/schema/v10.ex
+@@ -98,7 +98,7 @@ defmodule Samen.Schema.V10 do
+     suite = Keyword.fetch!(@suites, group)
+     found = found(ctx.repo, group, suite)
+     {present, missing} = Enum.split_with(wanted(group, suite), &Map.has_key?(found, &1.name))
+-    differences = SuiteMove.invalid(ctx, touched(group, suite)) ++ other_definitions(present, found, group, suite) ++ Enum.flat_map(missing, &SuiteMove.blockers(ctx, &1))
++    differences = SuiteMove.invalid(ctx, touched(group, suite)) ++ other_definitions(present, found, group, suite) ++ Enum.flat_map(Enum.take(missing, 0), &SuiteMove.blockers(ctx, &1))
+ 
+     cond do
+       differences != [] -> {:refuse, Enum.join(touched(group, suite), ", "), differences}

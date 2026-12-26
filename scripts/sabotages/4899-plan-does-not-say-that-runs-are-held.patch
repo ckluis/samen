@@ -1,0 +1,19 @@
+# SABOTAGE: the plan for Automation does not say that runs are held
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/plan_test.exs
+# MUST_FAIL: names what has to go with it, and the operator's side
+diff --git a/samen_core/lib/samen/suites/plan.ex b/samen_core/lib/samen/suites/plan.ex
+index eabfd12bb..97bdc83a8 100644
+--- a/samen_core/lib/samen/suites/plan.ex
++++ b/samen_core/lib/samen/suites/plan.ex
+@@ -94,7 +94,7 @@ defmodule Samen.Suites.Plan do
+       "its pages answer 404 and leave the menus",
+       if(plan.api_types != [], do: "API types refused: #{Enum.join(plan.api_types, ", ")}"),
+       if(plan.actions != [], do: "no longer offered to workflows and agents: #{Enum.join(plan.actions, ", ")}"),
+-      if(plan.suite == :automation, do: "runs that are under way are held, also after it is on again, until a person lets them go on; a late ticket of Support is marked, and nobody is told")
++      if(plan.suite == :automations, do: "runs that are under way are held, also after it is on again, until a person lets them go on; a late ticket of Support is marked, and nobody is told")
+     ]
+     |> Enum.concat(for scan <- plan.scans, do: "no longer scanned: #{inspect(scan.resource)} #{scan.trigger}, #{scan.due} due now, #{scan.held} held")
+     |> Enum.concat(for {worker, count} <- Enum.sort(plan.jobs), do: "waiting jobs that will do nothing: #{count} of #{worker}")

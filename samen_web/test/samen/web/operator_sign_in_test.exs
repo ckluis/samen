@@ -500,7 +500,7 @@ defmodule Samen.Web.OperatorSignInTest do
   describe "the activity a sign-in and a switch count for" do
     setup do
       previous = Application.get_env(:samen_core, Samen.Analytics)
-      Application.put_env(:samen_core, Samen.Analytics, product_event_resource: Samen.WebTest.Analytics.ProductEvent)
+      Application.put_env(:samen_core, Samen.Analytics, product_event_resource: Samen.Scopes.Analytics.ProductEvent)
 
       on_exit(fn ->
         if previous, do: Application.put_env(:samen_core, Samen.Analytics, previous), else: Application.delete_env(:samen_core, Samen.Analytics)
@@ -508,7 +508,7 @@ defmodule Samen.Web.OperatorSignInTest do
     end
 
     defp activity(org_id) do
-      Samen.WebTest.Analytics.ProductEvent
+      Samen.Scopes.Analytics.ProductEvent
       |> Ash.Query.filter(org_id == ^org_id)
       |> Ash.Query.ensure_selected([:event_name])
       |> Ash.read!(authorize?: false)

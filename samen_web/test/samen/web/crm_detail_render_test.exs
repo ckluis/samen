@@ -244,7 +244,7 @@ defmodule Samen.Web.CRMDetailRenderTest do
     other_org = Ash.UUID.generate()
 
     foreign_person =
-      Samen.WebTest.Crm.Person
+      Samen.Scopes.Crm.Person
       |> Ash.Changeset.for_create(
         :create,
         %{org_id: other_org, display_name: "Someone Else"},

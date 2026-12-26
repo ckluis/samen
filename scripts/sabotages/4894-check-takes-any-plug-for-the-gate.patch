@@ -1,0 +1,19 @@
+# SABOTAGE: the check of the gates takes another plug of the API for the one that asks
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/suite_gates_test.exs
+# MUST_FAIL: RED: an API router that serves a suite behind no plug is named
+diff --git a/samen_core/lib/samen/lint/suite_gates.ex b/samen_core/lib/samen/lint/suite_gates.ex
+index 23bb1179d..f1b926ba9 100644
+--- a/samen_core/lib/samen/lint/suite_gates.ex
++++ b/samen_core/lib/samen/lint/suite_gates.ex
+@@ -122,7 +122,7 @@ defmodule Samen.Lint.SuiteGates do
+   # A compiled plug pipeline does not say what is in it, so the source does.
+   defp gated_routers(module) do
+     with {:ok, source} <- ModuleSource.read(module) do
+-      for {:plug, _, [plug, [{_, _} | _] = opts]} <- ModuleSource.top_level(source.ast), ModuleSource.resolve(plug, source.aliases) == Samen.Api.SuiteGate, do: ModuleSource.resolve(opts[:router], source.aliases)
++      for {:plug, _, [plug, [{_, _} | _] = opts]} <- ModuleSource.top_level(source.ast), is_atom(ModuleSource.resolve(plug, source.aliases)), do: ModuleSource.resolve(opts[:router], source.aliases)
+     else
+       _ -> []
+     end

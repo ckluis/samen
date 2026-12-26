@@ -1,0 +1,19 @@
+# SABOTAGE: an agent with a tool of a suite that is off does not run at all
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/tools_while_off_test.exs
+# MUST_FAIL: an agent goes on without the tool, and a model that names it is refused
+diff --git a/samen_core/lib/samen/ai/agent/tools.ex b/samen_core/lib/samen/ai/agent/tools.ex
+index 6755c20f8..b4df645e6 100644
+--- a/samen_core/lib/samen/ai/agent/tools.ex
++++ b/samen_core/lib/samen/ai/agent/tools.ex
+@@ -87,7 +87,7 @@ defmodule Samen.AI.Agent.Tools do
+   def resolve_definition(%{tools: kinds}, surface) when is_list(kinds) do
+     kinds
+     |> Enum.uniq()
+-    |> Enum.reject(&off?/1)
++    |> Enum.reject(&(off?(&1) and &1 == ""))
+     |> Enum.reduce_while({:ok, []}, fn kind, {:ok, acc} ->
+       case resolve_kind(kind, surface) do
+         {:ok, entry} -> {:cont, {:ok, acc ++ [entry]}}

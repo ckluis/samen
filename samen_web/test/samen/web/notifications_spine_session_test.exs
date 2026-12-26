@@ -434,7 +434,7 @@ defmodule Samen.Web.NotificationsSpineSessionTest do
   # -- B1: chat @-mentions reach the mentioned PERSON ---------------------------------------
 
   defp chat_mount,
-    do: Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo, labels: %{identity_namespace: Samen.WebTest.Operator})
+    do: Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo, labels: %{identity_namespace: Samen.WebTest.Operator})
 
   defp thread_with_participants!(ctx) do
     mount = chat_mount()
@@ -515,7 +515,7 @@ defmodule Samen.Web.NotificationsSpineSessionTest do
     login = log_in(ctx.member)
 
     mount =
-      Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo,
+      Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo,
         labels: %{
           otp_app: SecurityHost.otp_app(),
           authn: {:app_env, SecurityHost.otp_app(), :auth_required?},
@@ -532,7 +532,7 @@ defmodule Samen.Web.NotificationsSpineSessionTest do
     {:noreply, _socket} =
       Samen.Web.Chat.ThreadsLive.handle_event("new_conversation", %{"subject" => "Hello", "handle" => "initiator"}, socket)
 
-    participants = Samen.WebTest.Chat.ChatParticipant |> Ash.read!(authorize?: false)
+    participants = Samen.Scopes.Chat.ChatParticipant |> Ash.read!(authorize?: false)
     member_user = user_id(ctx.member, ctx.org_id)
     assert Enum.any?(participants, &(&1.principal_id == member_user and &1.principal_kind == :user))
   end

@@ -3,8 +3,8 @@ defmodule Driftwood.CrmUiTest do
   CRM UI smoke tests — the inherited CRM module rendered by the FRAMEWORK (ADR-009).
 
   The CRM pages are no longer driftwood-local: they are `Samen.Web.CRM.{Companies,Contacts,
-  Pipeline}Live`, MOUNTED by `DriftwoodWeb.Router` (`samen_module_routes :crm, Driftwood.Crm,
-  repo: Driftwood.Repo`) over Driftwood's materialized `Driftwood.Crm.*` resources. The DEEP
+  Pipeline}Live`, MOUNTED by `DriftwoodWeb.Router` (`samen_module_routes :crm, Samen.Scopes.Crm,
+  repo: Driftwood.Repo`) over Driftwood's materialized `Samen.Scopes.Crm.*` resources. The DEEP
   render/masking coverage now lives in samen_web's own suite (`web/crm_render_test.exs`,
   independent of any vertical). These driftwood-side tests prove Driftwood's OWN MOUNT is
   correct — the framework LiveViews render Driftwood's rows on both planes:
@@ -89,7 +89,7 @@ defmodule Driftwood.CrmUiTest do
   # `/broker`, not a broken-only-in-tests claim.
   test "the mounted /crm/companies ALSO renders the freight Operations nav group (PP-10)", %{org_id: org_id} do
     mount =
-      Samen.Web.Mount.new(:crm, Driftwood.Crm, Driftwood.Repo,
+      Samen.Web.Mount.new(:crm, Samen.Scopes.Crm, Driftwood.Repo,
         plane: Samen.Web.Plane.tenant(),
         labels: %{host_nav_extra: {DriftwoodWeb.BrokerLive, :operations_nav_data, []}}
       )

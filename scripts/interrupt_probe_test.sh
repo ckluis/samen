@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
-# T107 — interrupt-proof harness for the gen_app-probe registry guard.
+# T107 — interrupt-proof harness of the gen probes' guard. Run by hand: it generates a real app.
 #
-# Proves the fix for the recurring Phase-2 failure (T27, T28, T23): killing a gen_app
-# probe mid-run (which mutates samen_core/priv/abbrev_registry.json to reserve the
-# scratch app's abbrevs) used to leave the registry corrupted, requiring a manual
-# `git checkout` to recover. scripts/gen_probe_guard.sh (sourced by both root ci.sh and
-# this harness — same code, not a reimplementation) now snapshots the registry to a
-# `mktemp`'d file before each probe and restores + SHA-256-verifies it in a trap covering
-# SIGINT/SIGTERM/ERR/EXIT.
+# A probe writes only into the app it generates, in a scratch directory. A signal that ends the BEAM runs none of the probe's
+# own cleanup, so scripts/gen_probe_guard.sh (sourced here and by every gen probe step: the same code) has a trap on
+# SIGINT/SIGTERM/ERR/EXIT which removes the scratch directory, the snapshot, the private Hex home and the private temporary
+# directory, and proves the framework's samen_core/priv/abbrev_registry.json byte-identical.
 #
 # Because this environment has no working process-group job control (`set -m` fails: "can't
 # change option: -m"), the harness locates the REAL target process directly — it walks the
@@ -16,36 +13,26 @@
 # surgical: it never touches any other process on the machine, only the one descendant
 # chain this harness itself launched.
 #
-# WRAPPED (positive) case: launches `run_gen_probe` (from gen_probe_guard.sh — the exact
-# code root ci.sh runs) in a background `bash -c`, polls the registry's SHA-256 until it
-# diverges from pristine (the mutation window is open), sends the requested signal
-# directly to the beam.smp descendant, and asserts the registry is restored byte-exact
-# with zero scratch/snapshot residue.
+# WRAPPED (positive) case: `run_gen_probe` in a background `bash -c`; when the generated app has its files, the requested signal
+# goes to the beam.smp descendant. Nothing may be left, and the registry has the bytes it had.
 #
-# UNWRAPPED (negative control) case: launches the SAME probe with the raw pre-T107
-# invocation shape (`mix run priv/gen_post_probe.exs`, no snapshot, no trap,
-# SAMEN_T107_DISABLE_INNER_TRAP=1 to also disable the probe's own inner SIGTERM
-# defense-in-depth) — i.e. exactly what ci.sh did before this task. Killing it mid-
-# mutation MUST leave the registry corrupted. This is the anti-tautology proof: it shows
-# the positive assertions above are not vacuous — they depend on gen_probe_guard.sh
-# actually being wired in, and reproduce the real T27/T28/T23 failure when it isn't.
+# UNWRAPPED (negative control) case: the SAME probe without the wrapper (SAMEN_T107_DISABLE_INNER_TRAP=1 turns off the probe's own
+# SIGTERM cleanup too). Killing it MUST leave its scratch directory behind: the positive assertions above are not vacuous.
 #
 # Usage: scripts/interrupt_probe_test.sh
-# Exit:  0 if all positive assertions pass AND the negative control shows real corruption;
-#        non-zero + a FAIL line otherwise. Never leaves the repo dirty (registry is always
-#        restored from an out-of-band backup before the script exits).
+# Exit:  0 if all positive assertions pass AND the negative control leaves residue;
+#        non-zero + a FAIL line otherwise. The residue of the negative control is removed.
 
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REGISTRY="$REPO_ROOT/samen_core/priv/abbrev_registry.json"
 PROBE_REL="priv/gen_post_probe.exs"
-SCRATCH_PATTERN="$REPO_ROOT/_gen_post_scratch*"
-SNAP_PATTERN="${TMPDIR:-/tmp}/samen_ci_registry_snapshot.*"
-MUTATION_TIMEOUT_S=30
+GENERATE_TIMEOUT_S=60
 
-OUTER_BACKUP="$(mktemp "${TMPDIR:-/tmp}/t107_harness_outer_backup.XXXXXX")"
-cp "$REGISTRY" "$OUTER_BACKUP"
+# a private temporary directory: the guard's own files are counted in it, and another probe's are not
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/t107_harness.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
 PRISTINE_SHA="$(shasum -a 256 "$REGISTRY" | awk '{print $1}')"
 
 pass_count=0
@@ -55,14 +42,9 @@ note() { echo "== $* =="; }
 ok() { echo "PASS: $*"; pass_count=$((pass_count + 1)); }
 bad() { echo "FAIL: $*"; fail_count=$((fail_count + 1)); }
 
-cleanup_residue() {
-  rm -rf $SCRATCH_PATTERN 2>/dev/null || true
-  rm -f $SNAP_PATTERN 2>/dev/null || true
-}
+residue() { ls -d "$REPO_ROOT"/_gen_post_scratch* "$WORK"/samen_ci_* 2>/dev/null || true; }
 
-restore_outer_backup() {
-  cp "$OUTER_BACKUP" "$REGISTRY"
-}
+cleanup_residue() { rm -rf "$REPO_ROOT"/_gen_post_scratch* "$WORK"/samen_ci_*; }
 
 # find_beam_descendant <root-pid>: walks the process tree from <root-pid> down (following
 # the first child at each level — this launcher's chain is strictly linear: bash -c ->
@@ -88,54 +70,39 @@ find_beam_descendant() {
   return 1
 }
 
-# wait_for_mutation <launcher-pid>: polls the registry's SHA-256 until it diverges from
-# pristine (up to MUTATION_TIMEOUT_S), or fails if the launcher exits first.
-wait_for_mutation() {
-  local launcher_pid="$1"
-  local waited_ms=0
+# wait_for_app <launcher-pid>: until the probe's app has its registry (up to GENERATE_TIMEOUT_S), or the launcher exits first.
+wait_for_app() {
+  local launcher_pid="$1" waited_ms=0
   while :; do
-    if ! kill -0 "$launcher_pid" 2>/dev/null; then
-      return 1
-    fi
-    local cur_sha
-    cur_sha="$(shasum -a 256 "$REGISTRY" | awk '{print $1}')"
-    if [[ "$cur_sha" != "$PRISTINE_SHA" ]]; then
-      echo "  (mutation window open after ~${waited_ms}ms — registry sha now $cur_sha)"
+    kill -0 "$launcher_pid" 2>/dev/null || return 1
+    if compgen -G "$REPO_ROOT/_gen_post_scratch*/*/priv/abbrev_registry.json" >/dev/null; then
+      echo "  (the app is being generated after ~${waited_ms}ms)"
       return 0
     fi
     sleep 0.05
     waited_ms=$((waited_ms + 50))
-    if [[ "$waited_ms" -gt $((MUTATION_TIMEOUT_S * 1000)) ]]; then
-      return 1
-    fi
+    if [[ "$waited_ms" -gt $((GENERATE_TIMEOUT_S * 1000)) ]]; then return 1; fi
   done
 }
 
 LAST_FINAL_SHA=""
 LAST_RESIDUE=""
 
-# run_wrapped_and_kill <signal>: the POSITIVE case — via scripts/gen_probe_guard.sh's
-# run_gen_probe, exactly as root ci.sh invokes it.
-run_wrapped_and_kill() {
-  local signal="$1"
-  restore_outer_backup
+# kill_probe <signal> <launcher command>: start it, signal its BEAM while the app is generated, and record what is left.
+kill_probe() {
+  local signal="$1" launch="$2" beam_pid
   cleanup_residue
-
-  # GEN_PROBE_SHARED_REGISTRY=1: this harness proves the T107 trap over the REAL mutation window of the committed
-  # registry; the default (private copy, ADR-053 P5) never opens that window.
-  bash -c "export GEN_PROBE_SHARED_REGISTRY=1; REPO_ROOT='$REPO_ROOT'; source '$REPO_ROOT/scripts/gen_probe_guard.sh'; run_gen_probe '$PROBE_REL' 'T107 interrupt harness (wrapped)'" &
+  TMPDIR="$WORK" bash -c "$launch" &
   local launcher_pid=$!
 
-  if ! wait_for_mutation "$launcher_pid"; then
-    bad "$signal (wrapped): registry never mutated within ${MUTATION_TIMEOUT_S}s, or the launcher exited early"
+  if ! wait_for_app "$launcher_pid"; then
+    bad "$signal: the probe generated no app within ${GENERATE_TIMEOUT_S}s, or the launcher exited early"
     wait "$launcher_pid" 2>/dev/null
     return 1
   fi
 
-  local beam_pid
-  beam_pid="$(find_beam_descendant "$launcher_pid")"
-  if [[ -z "$beam_pid" ]]; then
-    bad "$signal (wrapped): could not locate the beam.smp descendant to signal"
+  if ! beam_pid="$(find_beam_descendant "$launcher_pid")"; then
+    bad "$signal: could not locate the beam.smp descendant to signal"
     kill -SIGKILL "$launcher_pid" 2>/dev/null || true
     wait "$launcher_pid" 2>/dev/null
     return 1
@@ -144,95 +111,30 @@ run_wrapped_and_kill() {
   echo "  (signaling beam.smp pid=$beam_pid with $signal)"
   kill -s "$signal" "$beam_pid"
   wait "$launcher_pid" 2>/dev/null
-  echo "  (launcher exited)"
-
   LAST_FINAL_SHA="$(shasum -a 256 "$REGISTRY" | awk '{print $1}')"
-  LAST_RESIDUE="$(ls -d $SCRATCH_PATTERN 2>/dev/null; ls $SNAP_PATTERN 2>/dev/null)"
+  LAST_RESIDUE="$(residue)"
 }
 
-# run_unwrapped_and_kill <signal>: the NEGATIVE CONTROL — the raw pre-T107 invocation
-# shape (no snapshot, no outer trap, inner SIGTERM defense-in-depth also disabled via
-# SAMEN_T107_DISABLE_INNER_TRAP=1) — proves killing mid-mutation WITHOUT the T107 guard
-# really does corrupt the registry (anti-tautology for the positive results above).
-run_unwrapped_and_kill() {
-  local signal="$1"
-  restore_outer_backup
-  cleanup_residue
+WRAPPED="REPO_ROOT='$REPO_ROOT'; export SAMEN_T107_DISABLE_INNER_TRAP=1; source '$REPO_ROOT/scripts/gen_probe_guard.sh'; run_gen_probe '$PROBE_REL' 'T107 interrupt harness (wrapped)'"
+UNWRAPPED="cd '$REPO_ROOT/samen_core' && SAMEN_T107_DISABLE_INNER_TRAP=1 mix run '$PROBE_REL'"
 
-  bash -c "cd '$REPO_ROOT/samen_core' && SAMEN_T107_DISABLE_INNER_TRAP=1 mix run '$PROBE_REL'" &
-  local launcher_pid=$!
-
-  if ! wait_for_mutation "$launcher_pid"; then
-    bad "$signal (unwrapped negative control): registry never mutated within ${MUTATION_TIMEOUT_S}s, or the launcher exited early"
-    wait "$launcher_pid" 2>/dev/null
-    return 1
-  fi
-
-  local beam_pid
-  beam_pid="$(find_beam_descendant "$launcher_pid")"
-  if [[ -z "$beam_pid" ]]; then
-    bad "$signal (unwrapped negative control): could not locate the beam.smp descendant to signal"
-    kill -SIGKILL "$launcher_pid" 2>/dev/null || true
-    wait "$launcher_pid" 2>/dev/null
-    return 1
-  fi
-
-  echo "  (signaling beam.smp pid=$beam_pid with $signal)"
-  kill -s "$signal" "$beam_pid"
-  wait "$launcher_pid" 2>/dev/null
-  echo "  (launcher exited)"
-
-  LAST_FINAL_SHA="$(shasum -a 256 "$REGISTRY" | awk '{print $1}')"
-  LAST_RESIDUE="$(ls -d $SCRATCH_PATTERN 2>/dev/null; ls $SNAP_PATTERN 2>/dev/null)"
-}
-
-# --- 1/2. Positive proof: SIGINT then SIGTERM, T107 guard ENABLED ----------------------
 for sig in SIGINT SIGTERM; do
-  note "Positive test: kill mid-mutation with $sig (T107 guard ENABLED — run_gen_probe)"
-  run_wrapped_and_kill "$sig"
-  if [[ "$LAST_FINAL_SHA" == "$PRISTINE_SHA" ]]; then
-    ok "$sig (wrapped): registry restored SHA-256 byte-exact ($LAST_FINAL_SHA)"
-  else
-    bad "$sig (wrapped): registry NOT byte-exact (pristine=$PRISTINE_SHA final=$LAST_FINAL_SHA)"
-  fi
-  if [[ -z "$LAST_RESIDUE" ]]; then
-    ok "$sig (wrapped): zero scratch/snapshot residue"
-  else
-    bad "$sig (wrapped): residue left behind: $LAST_RESIDUE"
-  fi
-  if git -C "$REPO_ROOT" diff --stat -- samen_core/priv/abbrev_registry.json | grep -q .; then
-    bad "$sig (wrapped): git diff shows a residual change to abbrev_registry.json"
-  else
-    ok "$sig (wrapped): git diff confirms no residual change to abbrev_registry.json"
-  fi
+  note "Positive test: kill the probe with $sig (run_gen_probe)"
+  kill_probe "$sig" "$WRAPPED" || continue
+  if [[ "$LAST_FINAL_SHA" == "$PRISTINE_SHA" ]]; then ok "$sig (wrapped): the framework's registry is byte-identical"; else bad "$sig (wrapped): the framework's registry changed"; fi
+  if [[ -z "$LAST_RESIDUE" ]]; then ok "$sig (wrapped): nothing left behind"; else bad "$sig (wrapped): left behind: $LAST_RESIDUE"; fi
 done
 
-# --- 3/4. Anti-tautology negative control: SIGINT then SIGTERM, guard DISABLED ---------
 for sig in SIGINT SIGTERM; do
-  note "Negative control: kill mid-mutation with $sig (T107 guard ABSENT — raw pre-T107 invocation)"
-  run_unwrapped_and_kill "$sig"
-  if [[ "$LAST_FINAL_SHA" != "$PRISTINE_SHA" ]]; then
-    ok "$sig (unwrapped): registry IS corrupted without the guard (pristine=$PRISTINE_SHA final=$LAST_FINAL_SHA) — proves the positive results above are not a tautology"
-  else
-    bad "$sig (unwrapped): registry was unexpectedly still byte-exact without the guard — the positive proof above would be vacuous"
-  fi
+  note "Negative control: kill the probe with $sig, without the guard"
+  kill_probe "$sig" "$UNWRAPPED" || continue
+  if [[ "$LAST_FINAL_SHA" == "$PRISTINE_SHA" ]]; then ok "$sig (unwrapped): the framework's registry is byte-identical here too, a probe never writes it"; else bad "$sig (unwrapped): the framework's registry changed"; fi
+  if [[ -n "$LAST_RESIDUE" ]]; then ok "$sig (unwrapped): the scratch app stays behind without the guard"; else bad "$sig (unwrapped): nothing left behind, so the positive proof above would be vacuous"; fi
 done
 
-# Always leave the repo clean, regardless of how the negative control landed.
-restore_outer_backup
 cleanup_residue
-rm -f "$OUTER_BACKUP"
-final_check_sha="$(shasum -a 256 "$REGISTRY" | awk '{print $1}')"
-if [[ "$final_check_sha" == "$PRISTINE_SHA" ]]; then
-  echo "== harness teardown: registry confirmed byte-exact, residue swept =="
-else
-  echo "== harness teardown FATAL: could not restore registry after the negative control — MANUAL RECHECK REQUIRED ==" >&2
-  exit 2
-fi
 
 echo ""
 echo "== T107 interrupt-proof harness: $pass_count passed, $fail_count failed =="
-if [[ "$fail_count" -gt 0 ]]; then
-  exit 1
-fi
-exit 0
+# eight assertions, all run: a harness that skipped one proves less than it says
+[[ "$fail_count" -eq 0 && "$pass_count" -eq 8 ]]

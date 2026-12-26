@@ -185,6 +185,37 @@ defmodule Samen.Crm.SequenceSendTest do
   # 1. Scheduled sends via the C2 chokepoint (time-travel)
 
   describe "scheduled sends route through the C2 chokepoint" do
+    test "while Outreach is off no email leaves; on again, the scan finds the contact and the email leaves once" do
+      org = Ash.UUID.generate()
+      scope = tenant_scope(org)
+      enrollment = enroll(scope, org, new_sequence(scope, org, @two_steps).id)
+      sent = fn -> Enum.count(FakeProvider.calls(), &match?({:deliver, _}, &1)) end
+
+      # the scan wrote the row and its job
+      AshOban.schedule(Enrollment, :sequence_step_due)
+      for _scan_then_row <- 1..2, do: Oban.drain_queue(queue: :automation_timers)
+      assert [%{status: :queued}] = step_sends_for(enrollment.id)
+
+      SamenCore.Support.SuiteSwitch.off!([:outreach])
+      assert %{cancelled: 1} = Oban.drain_queue(queue: :automation_timers)
+      scan_and_drain()
+      assert sent.() == 0
+      assert [%{status: :queued}] = step_sends_for(enrollment.id)
+      assert reload_enrollment(enrollment.id).current_step == 0
+
+      SamenCore.Support.SuiteSwitch.on!()
+      # nothing sends it by itself, except the scan
+      Oban.drain_queue(queue: :automation_timers, with_recursion: true)
+      assert sent.() == 0
+      # the row is due again when its job is late
+      {:ok, _} = Sequences.transition(reload_enrollment(enrollment.id), %{next_send_at: DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)})
+      scan_and_drain()
+      scan_and_drain()
+      assert sent.() == 1
+      assert [%{status: :delivered, step_index: 0}] = step_sends_for(enrollment.id)
+      assert reload_enrollment(enrollment.id).current_step == 1
+    end
+
     test "an enrolled contact receives step 1 then step 2 ON SCHEDULE, both through Chokepoint.send" do
       org = Ash.UUID.generate()
       scope = tenant_scope(org)
@@ -368,6 +399,24 @@ defmodule Samen.Crm.SequenceSendTest do
   # 3. Reply-detection pause (spec I2 done-criterion 2) — the REAL T74 seam
 
   describe "an inbound reply pauses the sequence before the next step ever queues" do
+    test "while Mailbox is off, a reply that was stored still stops the next email to its sender" do
+      org = Ash.UUID.generate()
+      scope = tenant_scope(org)
+      seq = new_sequence(scope, org, @two_steps)
+      [replier, other] = for person <- [contact!(org), contact!(org)], do: enroll(scope, org, seq.id, person)
+      scan_and_drain()
+      inbound_reply!(org, replier.person_id)
+      past = DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
+      for %{id: id} <- [replier, other], do: {:ok, _} = Sequences.transition(reload_enrollment(id), %{next_send_at: past})
+
+      SamenCore.Support.SuiteSwitch.off!([:mailbox])
+      scan_and_drain()
+      assert %{status: :paused, paused_reason: :replied} = reload_enrollment(replier.id)
+      assert length(step_sends_for(replier.id)) == 1
+      # CONTROL
+      assert reload_enrollment(other.id).status == :completed
+    end
+
     test "a reply pauses enrollment A; a no-reply control (same org) proceeds to completion" do
       org = Ash.UUID.generate()
       scope = tenant_scope(org)

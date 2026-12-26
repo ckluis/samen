@@ -2,36 +2,32 @@ defmodule Samen.GenArgsTest do
   @moduledoc """
   DX-7 / AX-8 — the generators and the abbrev allocator refuse unknown or malformed flags BEFORE any side effect.
   A guessed `--dry-run` or a typo (`--modlues`) used to be silently dropped, so the task did a REAL run and
-  permanently reserved abbrevs. Each case runs against a PRIVATE copy of the registry (the gen probes' guarded
-  seam) and proves the registry is byte-identical and nothing was written.
+  permanently reserved abbrevs. Each case runs against an app with a registry of its own in a scratch directory
+  and proves that the registry is byte-identical and nothing was written.
 
-  `async: false`: the registry override is process-global (see `Samen.AbbrevRegistryOverrideTest`).
+  `async: false`: the config key that names the registry is of the whole VM.
   """
   use ExUnit.Case, async: false
 
   alias Samen.Gen.Args
 
-  @env "SAMEN_ABBREV_REGISTRY"
-  @guard "SAMEN_ABBREV_REGISTRY_GUARD"
-
   setup do
-    priors = for var <- [@env, @guard], do: {var, System.get_env(var)}
+    prior = Application.fetch_env(:samen_core, :abbrev_registry)
     dir = Path.join(System.tmp_dir!(), "gen_args_#{System.unique_integer([:positive])}")
-    File.mkdir_p!(dir)
-    registry = Path.join(dir, "registry.json")
-    File.cp!(Samen.AbbrevRegistry.path(), registry)
-    System.put_env(@guard, "gen_probe_guard")
-    System.put_env(@env, registry)
+    app = Path.join(dir, "zapp")
+    registry = Path.join(app, "priv/abbrev_registry.json")
+    :ok = Samen.Abbrev.Allocator.write_own!(registry, "zapp", %{"zap" => "Zapp.Thing"})
+    File.write!(Path.join(app, "mix.exs"), "defmodule Zapp.MixProject do\n  def project, do: [app: :zapp]\nend\n")
+    Application.put_env(:samen_core, :abbrev_registry, registry)
+    shared = sha(Samen.AbbrevRegistry.shared_path())
 
     on_exit(fn ->
-      for {var, prior} <- priors do
-        if prior, do: System.put_env(var, prior), else: System.delete_env(var)
-      end
-
+      with {:ok, was} <- prior, do: Application.put_env(:samen_core, :abbrev_registry, was), else: (_ -> Application.delete_env(:samen_core, :abbrev_registry))
       File.rm_rf(dir)
+      assert sha(Samen.AbbrevRegistry.shared_path()) == shared
     end)
 
-    {:ok, dir: dir, registry: registry, sha: sha(registry)}
+    {:ok, dir: dir, app: app, registry: registry, sha: sha(registry)}
   end
 
   defp sha(path), do: :crypto.hash(:sha256, File.read!(path))
@@ -116,16 +112,9 @@ defmodule Samen.GenArgsTest do
   end
 
   # ADR-043 §8a (A3) ordering: the missing-description refusal comes BEFORE the permanent abbrev reservation (a refused
-  # run must not burn an abbrev). Run WITHOUT `--no-reserve-abbrevs`, against the private registry copy above.
+  # run must not burn an abbrev). Run WITHOUT `--no-reserve-abbrevs`, against the app's own registry above.
   describe "gen.resource: the description refusal precedes the abbrev reservation" do
-    setup ctx do
-      app = Path.join(ctx.dir, "app")
-      File.mkdir_p!(app)
-      File.write!(Path.join(app, "mix.exs"), "defmodule Zapp.MixProject do\n  def project, do: [app: :zapp]\nend\n")
-      {:ok, app: app}
-    end
-
-    test "POSITIVE CONTROL: a reservation through the default path DOES change the private registry", ctx do
+    test "POSITIVE CONTROL: a reservation through the default path DOES change the app's registry", ctx do
       spec = Samen.Gen.Post.build_resource_spec(app_dir: ctx.app, scope: "Crm", resource: "Widget", abbrev: "zqw")
       Samen.Gen.Post.reserve_abbrevs!(spec)
       refute sha(ctx.registry) == ctx.sha
@@ -137,7 +126,7 @@ defmodule Samen.GenArgsTest do
 
       assert sha(ctx.registry) == ctx.sha
       refute File.read!(ctx.registry) =~ "zqw"
-      assert File.ls!(ctx.app) == ["mix.exs"]
+      assert Enum.sort(File.ls!(ctx.app)) == ["mix.exs", "priv"]
     end
 
     test "an empty or rule-breaking --description is refused with the registry byte-identical too", ctx do
@@ -149,7 +138,7 @@ defmodule Samen.GenArgsTest do
         )
 
         assert sha(ctx.registry) == ctx.sha
-        assert File.ls!(ctx.app) == ["mix.exs"]
+        assert Enum.sort(File.ls!(ctx.app)) == ["mix.exs", "priv"]
       end
     end
 
@@ -163,7 +152,7 @@ defmodule Samen.GenArgsTest do
 
       refute err.message =~ "ArgumentError"
       assert sha(ctx.registry) == ctx.sha
-      assert File.ls!(ctx.app) == ["mix.exs"]
+      assert Enum.sort(File.ls!(ctx.app)) == ["mix.exs", "priv"]
     end
 
     test "invalid UTF-8 in --description is a named refusal, not a bare ArgumentError stack trace", ctx do

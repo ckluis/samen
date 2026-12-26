@@ -1,0 +1,19 @@
+# SABOTAGE: The catalogue a model reads lists a field that nothing fills
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/catalog_runtime_test.exs
+# MUST_FAIL: a field nothing fills is left out of the runtime catalogue, stays in the dump, and is no input
+diff --git a/samen_core/lib/samen/ai/catalog.ex b/samen_core/lib/samen/ai/catalog.ex
+index 4261a3887..5fecef706 100644
+--- a/samen_core/lib/samen/ai/catalog.ex
++++ b/samen_core/lib/samen/ai/catalog.ex
+@@ -226,7 +226,7 @@ defmodule Samen.AI.Catalog do
+     all = resources(opts)
+     # `exclude_internal: true`: leave out the resources declared `internal: true`.
+     shown = if Keyword.get(opts, :exclude_internal, false), do: Enum.reject(all, &internal?/1), else: all
+-    {:ok, shown |> dict(Synonyms.app_names(all)) |> only_used(shown)}
++    {:ok, shown |> dict(Synonyms.app_names(all)) |> only_used([])}
+   rescue
+     e ->
+       Samen.Observability.Failure.report(:ai_catalog_schema, nil, e)

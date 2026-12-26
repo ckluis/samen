@@ -1,0 +1,19 @@
+# SABOTAGE: a later declaration of fields writes a migration of the same name, which Ecto refuses
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/schema_test.exs
+# MUST_FAIL: it writes the columns a migration does not have yet, says so, and prints the clearance to register
+diff --git a/samen_core/lib/mix/tasks/samen.gen.operator_fields.ex b/samen_core/lib/mix/tasks/samen.gen.operator_fields.ex
+index 204e7581..a8c3736a 100644
+--- a/samen_core/lib/mix/tasks/samen.gen.operator_fields.ex
++++ b/samen_core/lib/mix/tasks/samen.gen.operator_fields.ex
+@@ -73,7 +73,7 @@ defmodule Mix.Tasks.Samen.Gen.OperatorFields do
+   # Ecto runs no two migrations of one name together, so a later declaration gets `operator_fields_2`, then `_3`
+   defp free_name(out_dir) do
+     taken = for file <- out_dir |> Path.join("*.exs") |> Path.wildcard(), into: MapSet.new(), do: file |> Path.basename(".exs") |> String.replace(~r/^\d+_/, "")
+-    ["operator_fields"] |> Stream.concat(Stream.map(Stream.iterate(2, &(&1 + 1)), &"operator_fields_#{&1}")) |> Enum.find(&(&1 not in taken))
++    ["operator_fields"] |> Stream.concat(Stream.map(Stream.iterate(2, &(&1 + 1)), &"operator_fields_#{&1}")) |> Enum.find(&(&1 not in Enum.take(taken, 0)))
+   end
+ 
+   defp say(clearance) do

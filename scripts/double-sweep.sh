@@ -219,11 +219,25 @@ sed 's|.*/||' "$WORK/prev-input.txt" | LC_ALL=C sort > "$WORK/prev-names.txt"
 sed 's|.*/||' "$WORK/ship-input.txt" | LC_ALL=C sort > "$WORK/ship-names.txt"
 LC_ALL=C comm -13 "$WORK/prev-names.txt" "$WORK/ship-names.txt" > "$WORK/new-patches.txt"
 LC_ALL=C comm -23 "$WORK/prev-names.txt" "$WORK/ship-names.txt" > "$WORK/removed-patches.txt"
+# A patch that only got another name is neither new nor removed: the same bytes were shipped at PREV, and the old name is gone.
+: > "$WORK/renamed-patches.txt"
+while IFS= read -r new_name; do
+  while IFS= read -r old_name; do
+    cmp -s "$REPO/$SAB_REL/$new_name" "$SCRATCH/$SAB_REL/$old_name" || continue
+    echo "$old_name -> $new_name" >> "$WORK/renamed-patches.txt"
+    for list in new:"$new_name" removed:"$old_name"; do
+      grep -vxF -- "${list#*:}" "$WORK/${list%%:*}-patches.txt" > "$WORK/names.tmp"
+      cp "$WORK/names.tmp" "$WORK/${list%%:*}-patches.txt"
+    done
+    break
+  done < <(cat "$WORK/removed-patches.txt")
+done < <(cat "$WORK/new-patches.txt")
 new_count="$(wc -l < "$WORK/new-patches.txt" | tr -d ' ')"
 removed_count="$(wc -l < "$WORK/removed-patches.txt" | tr -d ' ')"
 
 echo ""
 echo "  patch sets : PREV $prev_selected  ->  SHIP $ship_selected   (NEW $new_count, REMOVED $removed_count)"
+[[ -s "$WORK/renamed-patches.txt" ]] && sed 's/^/  renamed    : /' "$WORK/renamed-patches.txt"
 if [[ "$removed_count" -gt 0 ]]; then
   echo "  !! this increment DELETES shipped sabotages — deleting a red is the loudest"
   echo "     possible disarm. Each deletion needs a written reason in the PR body:"

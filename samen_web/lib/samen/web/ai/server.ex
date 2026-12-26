@@ -138,7 +138,10 @@ defmodule Samen.Web.AI.Server do
       when is_nil(org_id) or is_nil(resource) or id == "",
       do: {:error, :not_found}
 
-  def crm_preview(mount, org_id, resource, id) do
+  def crm_preview(mount, org_id, resource, id),
+    do: if(Samen.Suites.on?(:crm), do: preview(mount, org_id, resource, id), else: {:error, :not_found})
+
+  defp preview(mount, org_id, resource, id) do
     # `{:error, :unavailable}` ONLY when the read FAILED (logged by name and cause; the reason term
     # is never returned — it can carry query values); a missing / foreign / denied / malformed
     # record is `:not_found`.

@@ -21,7 +21,7 @@ defmodule Samen.Web.FirstRunTest do
   end
 
   defp create_contact!(org_id, name) do
-    Samen.WebTest.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, display_name: name}, authorize?: false)
     |> Ash.create!()
   end
@@ -67,7 +67,7 @@ defmodule Samen.Web.FirstRunTest do
 
     # A COMPANY row alone (person still zero) already ends first-run — the checklist is
     # "no data yet", not "no contacts yet".
-    Samen.WebTest.Crm.Company
+    Samen.Scopes.Crm.Company
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, name: "Real Co"}, authorize?: false)
     |> Ash.create!()
 

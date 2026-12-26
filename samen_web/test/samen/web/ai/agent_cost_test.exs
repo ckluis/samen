@@ -68,6 +68,25 @@ defmodule Samen.Web.AI.AgentCostTest do
     refute html =~ "No price configured"
   end
 
+  test "calls that do not say what they wrote to the prompt cache are counted beside the amounts, where that has a price of its own", %{org_id: org_id} = context do
+    call!(org_id, agent: "triage", input_tokens: 1_000_000, cache_write_input_tokens: 500_000)
+    prices = Enum.map(@prices, &Map.put(&1, :cache_write, 4_000_000))
+    Application.put_env(:samen_core, Trace, currency: "USD", prices: prices)
+    html = page(context)
+    assert [["triage", "3.5000 USD" | _]] = rows(html, "ai-cost-agent")
+    refute html =~ "ai-cost-cache-unknown"
+
+    call!(org_id, agent: "triage", input_tokens: 1_000_000)
+    html = page(context)
+    assert [["triage", "6.5000 USD" | _]] = rows(html, "ai-cost-agent")
+    assert html =~ "ai-cost-cache-unknown"
+    assert html =~ "1 call did not record how many tokens were written to the prompt cache."
+
+    # CONTROL: without the rate every call is priced alike
+    Application.put_env(:samen_core, Trace, currency: "USD", prices: @prices)
+    refute page(context) =~ "ai-cost-cache-unknown"
+  end
+
   test "a call without a price says so by name, and is never shown as 0", %{org_id: org_id} = context do
     call!(org_id, agent: "triage", model: "model-new", input_tokens: 1_000)
     call!(org_id, agent: "triage", model: "model-new", input_tokens: 1_000)

@@ -2,6 +2,8 @@
 
 - **Status:** Accepted (design; Build phase follows this contract, staged minimal-viable)
 - **Date:** 2026-07-08
+- **Amended by ADR-058 (2026-12-25):** the four resources are `samen_core`'s (`Samen.Scopes.Chat`), a suite an app lists; the pages, the search and the
+  cards stay in `samen_web`.
 - **Task:** Framework-layer DESIGN of the FLAGSHIP feature — realtime chat that spans the
   operator↔tenant plane boundary, with a catalog-driven **object unfurl** (paste any Samen
   object id → a live card that is **masking-aware per viewer**), and a 3-state **participant

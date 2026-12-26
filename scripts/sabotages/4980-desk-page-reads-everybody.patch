@@ -1,0 +1,21 @@
+# SABOTAGE: a page of the desk reads every person of the operator
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_book_test.exs
+# MUST_FAIL: a page of the desk reads the people and the answers of its own tickets
+diff --git a/samen_web/lib/samen/web/operator/reads.ex b/samen_web/lib/samen/web/operator/reads.ex
+index 77caf9012..72d76a9ac 100644
+--- a/samen_web/lib/samen/web/operator/reads.ex
++++ b/samen_web/lib/samen/web/operator/reads.ex
+@@ -859,8 +859,8 @@ defmodule Samen.Web.Operator.Reads do
+   defp users_by_id(mount, scope, ids) do
+     mount
+     |> user_query()
+-    |> Samen.Web.Reads.by_ids!(ids, scope: scope)
+-    |> Map.values()
++    |> Samen.Web.Reads.all!(scope: scope)
++    |> Enum.filter(&(&1.id in ids))
+     |> resolve_pii(mount, User, scope)
+     |> Map.new(&{&1.id, &1})
+   end

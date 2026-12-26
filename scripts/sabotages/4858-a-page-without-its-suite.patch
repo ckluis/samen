@@ -1,0 +1,18 @@
+# SABOTAGE: a page of the framework is missing in the table that says of which suite it is
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/suite_gate_test.exs
+# MUST_FAIL: every page of the framework is of the suites named for it, or of none
+diff --git a/samen_web/lib/samen/web/suite_gate.ex b/samen_web/lib/samen/web/suite_gate.ex
+index 82a6b7b17..42864a8ff 100644
+--- a/samen_web/lib/samen/web/suite_gate.ex
++++ b/samen_web/lib/samen/web/suite_gate.ex
+@@ -59,7 +59,6 @@ defmodule Samen.Web.SuiteGate do
+     Work.TasksLive => [:work],
+     Work.TaskLive => [:work],
+     Work.ProjectsLive => [:work],
+-    Work.TimelineLive => [:work],
+     Work.TaskTreeLive => [:work],
+     Marketing.CampaignsLive => [:marketing],
+     Marketing.CampaignLive => [:marketing],

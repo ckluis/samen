@@ -24,8 +24,8 @@ defmodule Samen.Web.CsvTest do
   alias Samen.Web.Plane
   alias Samen.Web.Reads
 
-  alias Samen.WebTest.Crm.Company
-  alias Samen.WebTest.Crm.Person
+  alias Samen.Scopes.Crm.Company
+  alias Samen.Scopes.Crm.Person
 
   defp tenant_scope(org_id), do: Plane.scope(Plane.tenant(), org_id)
 

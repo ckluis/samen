@@ -5,13 +5,13 @@
 # TEST_FILES: test/automation/waits_test.exs
 # MUST_FAIL: that is started again at the moment a run is held does not leave it held
 diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
-index e8ae9f6e..447551fa 100644
+index 0094d2c42..882f3c7d6 100644
 --- a/samen_core/lib/samen/automation/engine.ex
 +++ b/samen_core/lib/samen/automation/engine.ex
-@@ -199,7 +199,7 @@ defmodule Samen.Automation.Engine do
+@@ -275,7 +275,7 @@ defmodule Samen.Automation.Engine do
        |> Ash.read_one!(authorize?: false)
  
-     with :ok <- if(wf, do: kill_switch(wf), else: :started_again), {:ok, _owner} <- owner_actor(wf) do
+     with :ok <- if(wf, do: kill_switch(wf), else: :started_again), :ok <- sends?(run_row), {:ok, _owner} <- owner_actor(wf) do
 -      :started_again
 +      {:ok, wf, :killed}
      else

@@ -154,26 +154,21 @@ Pure — no creds, no network — and therefore exempt from the `configured?/1` 
 
 ## Mounting the scope (the host side — ≈0 authored LOC)
 
-```elixir
-defmodule MyApp.Mailbox do
-  use Ash.Domain, validate_config_inclusion?: false
+The scope is a domain of the framework (ADR-058). List it, with the CRM whose people its messages are matched to, in `config/config.exs`:
 
-  use Samen.Scopes.Mailbox,
-    otp_app: :my_app,
-    repo: MyApp.Repo,
-    namespace: MyApp.Mailbox,
-    abbrevs: %{connection: "abc", mail_message: "abd"}   # via mix samen.abbrev.reserve (ADR-023)
-end
+```elixir
+config :my_app, ash_domains: [Samen.Scopes.Crm, Samen.Scopes.Mailbox]
+config :samen_core, :host_domains, [Samen.Scopes.Crm, Samen.Scopes.Mailbox]
 ```
 
-Then build a `Samen.Mailbox.Config` naming your own modules and call
-`Samen.Mailbox.{connect,sync,send}`. The CRM detail timelines pick the messages up automatically:
-`Samen.Web.CRM.Reads` derives your `Mailbox.MailMessage` from the CRM mount's host root, and
-returns an honest `[]` when the scope is not mounted. `Samen.WebTest.Mailbox` (samen_web
-`test/support/mailbox.ex`) is the reference adopter — the whole adoption is the `use` block above.
+The tables come from the `samen` schema: the migration `mix samen.gen.app` writes creates them for the domains you list, and an app that lists
+the scope later adds a delegate of the same version. An app that mounted the scope itself (`use Samen.Scopes.Mailbox` in a domain of its own)
+moves with step D91 of the upgrade guide and keeps its tables.
 
-> Abbrevs are allocated ONLY through `mix samen.abbrev.reserve` (ADR-023). Never hand-edit
-> `priv/abbrev_registry.json`.
+Then build a `Samen.Mailbox.Config` naming `Samen.Scopes.Mailbox.Connection` and `Samen.Scopes.Mailbox.MailMessage` and call
+`Samen.Mailbox.{connect,sync,send}`. The CRM detail timelines pick the messages up automatically:
+`Samen.Web.CRM.Reads` finds the messages of the scope that stands beside the CRM, and
+returns an honest `[]` when the scope is not listed. samen_web's test host (`samen_web/config/test.exs`) is the reference adopter.
 
 ---
 

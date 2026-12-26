@@ -1,15 +1,18 @@
 defmodule Samen.Scopes.SalesOps.Blueprint do
-  @moduledoc """
-  Resource-definition macros for the **SalesOps** scope (F6+F7; spec §F6,§F7/§F8).
+  @moduledoc false
+  # Resource-definition macros for the **SalesOps** scope (F6+F7; spec §F6,§F7/§F8).
+  #
+  # Two resources: **`Vendor`** (F6 — companies you buy from) and **`Lead`** (F7 — a
+  # sales lead distinct from marketing `Subscriber`, with a `:convert` action).
+  # See `Samen.Scopes.SalesOps` moduledoc for the full PII map and mounting recipe.
+  #
+  # ## Storage-name discipline
+  #
+  # Every column is `<abbrev>_<name>`, matching every other Samen scope.
 
-  Two resources: **`Vendor`** (F6 — companies you buy from) and **`Lead`** (F7 — a
-  sales lead distinct from marketing `Subscriber`, with a `:convert` action).
-  See `Samen.Scopes.SalesOps` moduledoc for the full PII map and mounting recipe.
-
-  ## Storage-name discipline
-
-  Every column is `<abbrev>_<name>`, matching every other Samen scope.
-  """
+  # a converted lead refers to the contact and the deal made from it
+  @doc false
+  def links, do: [lead: [{:crm, :person}, {:crm, :opportunity}, {:crm, :company}]]
 
   # ---------------------------------------------------------------------------
   # Vendor — a company you buy from (F6). Org-scoped. Archivable.

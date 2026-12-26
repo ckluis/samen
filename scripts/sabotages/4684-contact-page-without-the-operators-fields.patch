@@ -1,0 +1,18 @@
+# SABOTAGE: the page of a contact leaves out the fields of the operator
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_sales_test.exs
+# MUST_FAIL: green: the organisation reads every field of a contact, the vaulted one in clear
+diff --git a/samen_web/lib/samen/web/crm/contact_live.ex b/samen_web/lib/samen/web/crm/contact_live.ex
+index 8df564975..b6d439a50 100644
+--- a/samen_web/lib/samen/web/crm/contact_live.ex
++++ b/samen_web/lib/samen/web/crm/contact_live.ex
+@@ -583,7 +583,6 @@ defmodule Samen.Web.CRM.ContactLive do
+                         <td style="padding:10px 0"><.social_links custom={@contact.custom} /></td>
+                       </tr>
+                     </table>
+-                    <OperatorFields.more_fields resource={Mount.resource(@samen_mount, Person)} record={@contact} />
+                   </div>
+                 </div>
+             <% end %>

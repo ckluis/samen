@@ -1,0 +1,20 @@
+# SABOTAGE: the check of the gates passes a resource whose other policies come before the one of its suite
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/suite_gates_test.exs
+# MUST_FAIL: RED: a resource whose policy for the suite is missing or not the first is named
+diff --git a/samen_core/lib/samen/lint/suite_gates.ex b/samen_core/lib/samen/lint/suite_gates.ex
+index 23bb1179d..093a1df76 100644
+--- a/samen_core/lib/samen/lint/suite_gates.ex
++++ b/samen_core/lib/samen/lint/suite_gates.ex
+@@ -61,8 +61,7 @@ defmodule Samen.Lint.SuiteGates do
+     |> Ash.Policy.Info.policies(resource)
+     |> Enum.map(fn policy -> policy.condition |> List.wrap() |> Enum.map(&elem(&1, 0)) end)
+     |> Enum.reject(&(&1 == [Samen.Policy.ApiKeyScopeRefused]))
+-    |> List.first()
+-    |> Kernel.==([Samen.Policy.SuiteOff])
++    |> Enum.member?([Samen.Policy.SuiteOff])
+   end
+ 
+   @doc "The routes of `routers` to a page of a suite that no gate asks for, and the gates that name no suite."

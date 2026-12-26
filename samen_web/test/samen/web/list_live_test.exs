@@ -72,7 +72,7 @@ defmodule Samen.Web.ListLiveTest do
   defp create_person(org_id, display_name, job_title) do
     [first, last] = String.split(display_name, " ", parts: 2)
 
-    Samen.WebTest.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Changeset.for_create(
       :create,
       %{
@@ -105,7 +105,7 @@ defmodule Samen.Web.ListLiveTest do
   end
 
   test "Samen.Web.Reads.build/3 ALWAYS carries limit page_size + 1 (the bound itself)" do
-    query = Ash.Query.new(Samen.WebTest.Crm.Person)
+    query = Ash.Query.new(Samen.Scopes.Crm.Person)
 
     bounded = Samen.Web.Reads.build(query, %ListState{page_size: 5, sort: {:display_name, :asc}})
     assert bounded.limit == 6

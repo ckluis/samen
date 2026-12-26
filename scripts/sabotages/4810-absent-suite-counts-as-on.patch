@@ -1,0 +1,19 @@
+# SABOTAGE: a suite the app does not have counts as one that needs another
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/suites_test.exs
+# MUST_FAIL: for a suite that another one needs, with the line to change; not when both are off or the other is not there
+diff --git a/samen_core/lib/samen/suites.ex b/samen_core/lib/samen/suites.ex
+index 8e98354e0..77214f8c5 100644
+--- a/samen_core/lib/samen/suites.ex
++++ b/samen_core/lib/samen/suites.ex
+@@ -219,7 +219,7 @@ defmodule Samen.Suites do
+     off = off()
+     present = present()
+ 
+-    unmet = for id <- @ids, id not in off, Map.has_key?(present, id), needed <- needs(id), needed in off, do: {id, needed}
++    unmet = for id <- @ids, id not in off, is_map(present), needed <- needs(id), needed in off, do: {id, needed}
+     mounted = for id <- off, domain <- own_mounts(id), do: {id, domain}
+ 
+     case {unmet, mounted} do

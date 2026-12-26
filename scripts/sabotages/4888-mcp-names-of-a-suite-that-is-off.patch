@@ -1,0 +1,19 @@
+# SABOTAGE: the registry of MCP tools has those of a suite that is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/tools_while_off_test.exs
+# MUST_FAIL: the names of the MCP tools are those of the suites that are on
+diff --git a/samen_core/lib/samen/ai/mcp.ex b/samen_core/lib/samen/ai/mcp.ex
+index 4e1c35471..6b2a3f4ba 100644
+--- a/samen_core/lib/samen/ai/mcp.ex
++++ b/samen_core/lib/samen/ai/mcp.ex
+@@ -74,7 +74,7 @@ defmodule Samen.AI.Mcp do
+   """
+   @spec tool_names() :: [String.t()]
+   def tool_names do
+-    case Tools.vocabulary(Samen.Suites.on_domains()) do
++    case Tools.vocabulary(Samen.HostDomains.registry()) do
+       {:ok, tools} -> Enum.map(tools, & &1.name)
+       {:error, :unavailable} -> []
+     end

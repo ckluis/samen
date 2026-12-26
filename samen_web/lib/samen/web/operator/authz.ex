@@ -86,6 +86,8 @@ defmodule Samen.Web.Operator.Authz do
           {:cont, Phoenix.LiveView.Socket.t()} | {:halt, Phoenix.LiveView.Socket.t()}
   def on_mount(:require_operator, _params, session, socket) when is_map(session) do
     mount = Mount.from_session(session["samen_mount"] || %{})
+    # a page of a suite that is off is not there, whoever asks
+    Samen.Web.SuiteGate.page!(socket.view, mount)
     {role, principal} = authorize(mount, session)
 
     case role do

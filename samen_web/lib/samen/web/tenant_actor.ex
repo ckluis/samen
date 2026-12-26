@@ -155,7 +155,7 @@ defmodule Samen.Web.TenantActor do
 
   @doc """
   Whether the person acting on `socket` holds at least the `:member` role (the plane is not asked): the page-level gate for
-  a write whose resource only checks the org in the kernel (a reply, a customer, an article). `false` when nobody acts.
+  a write by a member (a reply, a customer, an article), which the resource itself refuses to anybody below. `false` when nobody acts.
 
   A RANK check only, deliberately unlike `admin?/1`: on the operator plane the synthetic scope carries `:member`, so this is
   true there, and what stops an operator's write is the kernel's plane guard (`Samen.Pii.WriteGuard` refuses a plaintext PII

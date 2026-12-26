@@ -1,0 +1,19 @@
+# SABOTAGE: an adopted suite looks for its neighbours in the framework and not in the app
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/siblings_test.exs
+# MUST_FAIL: an app's domain stands beside the app's others; a suite where its tables came from; a new app's suite beside none
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index 5f16cc5f..d0fff925 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -301,7 +301,7 @@ defmodule Samen.Suite.Names do
+   """
+   @spec roots(module()) :: [[String.t()]]
+   def roots(namespace) when is_atom(namespace) do
+-    beside = if suite?(namespace), do: former(namespace.__samen_suite__()), else: [namespace]
++    beside = if suite?(namespace), do: [namespace], else: [namespace]
+     for module <- beside, {[_ | _] = root, [_]} <- [module |> Module.split() |> Enum.split(-1)], uniq: true, do: root
+   end
+ 

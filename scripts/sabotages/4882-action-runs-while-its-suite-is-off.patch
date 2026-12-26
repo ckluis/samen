@@ -1,0 +1,19 @@
+# SABOTAGE: a step runs the action of a suite that is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/tools_while_off_test.exs
+# MUST_FAIL: a step is not offered an action of a suite that is off, and one that has it fails without running it
+diff --git a/samen_core/lib/samen/automation/compile.ex b/samen_core/lib/samen/automation/compile.ex
+index 958bfb571..9251f1364 100644
+--- a/samen_core/lib/samen/automation/compile.ex
++++ b/samen_core/lib/samen/automation/compile.ex
+@@ -50,7 +50,7 @@ defmodule Samen.Automation.ActionStep do
+ 
+       module ->
+         try do
+-          case Action.in_use?(module) && module.run(config(action), %{ctx | action_index: index}) do
++          case is_atom(module) && module.run(config(action), %{ctx | action_index: index}) do
+             false ->
+               {:error, %{index: index, kind: kind, status: :failed, error_kind: :suite_off}}
+ 

@@ -14,7 +14,7 @@ defmodule Demo.CrmScopeRbacRedPathTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.CrmScope.{Company, Person, Pipeline, Opportunity}
+  alias Samen.Scopes.Crm.{Company, Person, Pipeline, Opportunity}
   alias Samen.Scopes.Identity.{Org, User}
 
   # --- helpers ---------------------------------------------------------------

@@ -3,6 +3,18 @@ defmodule Samen.Scopes.Cms do
   The **CMS** universal scope (T3.5; doc §"The inherited 80%" scope table:
   `page · post · block · media · navigation · seo_meta`).
 
+  This module is the framework's own domain of the scope, a suite (`Samen.Suite`, ADR-058): it holds
+  the resources below as `Samen.Scopes.Cms.*`, compiled on the app's repo and with the app's table names. They do nothing until the app lists the domain:
+
+      config :samen_core, :host_domains, [MyApp.Records, Samen.Scopes.Cms]
+
+  and the step of the framework schema that moves its tables (`Samen.Schema.V08`) has run. An app that has the tables from a mount of
+  its own says so:
+
+      config :samen_core, Samen.Scopes.Cms, adopted_from: MyApp.Cms, prefixes: [page: "abc", post: "abd", ..., page_version: "abi", post_version: "abj", block_version: "abk"]
+
+  A mount in an app's own domain, the older form, stays valid and is what the rest of this text describes.
+
   Ships as a **library-authored blueprint** (ADR-004): `use`-ing this module
   inside a host's Ash domain expands into six host-owned resources in the host's
   namespace — each a normal `use Samen.Resource` with the host's `otp_app`,
@@ -115,17 +127,25 @@ defmodule Samen.Scopes.Cms do
   recycled (permanence), but owns no live resource.
   """
 
-  @default_abbrevs %{
-    page: "cpg",
-    post: "cpt",
-    block: "cbl",
-    media: "cmd",
-    navigation: "cnv",
-    seo_meta: "csm"
-  }
+  use Ash.Domain, validate_config_inclusion?: false
+
+  # the three histories have no default a mount could take: the versioning asks the registry, or the suite's map (`Samen.Suite.Names.abbrev_of/1`)
+  use Samen.Suite,
+    blueprint: Samen.Scopes.Cms.Blueprint,
+    resources: [
+      page: "cpg",
+      post: "cpt",
+      block: "cbl",
+      media: "cmd",
+      navigation: "cnv",
+      seo_meta: "csm",
+      page_version: "qao",
+      post_version: "qap",
+      block_version: "qaq"
+    ]
 
   @doc false
-  def default_abbrevs, do: @default_abbrevs
+  def default_abbrevs, do: Map.new(__samen_suite__().defaults)
 
   defmacro __using__(opts) do
     otp_app = Keyword.fetch!(opts, :otp_app) |> Macro.expand(__CALLER__)
@@ -199,8 +219,7 @@ defmodule Samen.Scopes.Cms do
         unquote(domain),
         unquote(repo),
         unquote(abbrevs.block),
-        unquote(page_mod),
-        unquote(page_signals)
+        unquote(page_mod)
       )
 
       Samen.Scopes.Cms.Blueprint.define_media(
@@ -233,7 +252,7 @@ defmodule Samen.Scopes.Cms do
 
   # Resolve the abbrev override (an AST map literal or nil) to a plain
   # %{atom => string} map, merged over the defaults.
-  defp resolve_abbrevs(nil, _caller), do: @default_abbrevs
+  defp resolve_abbrevs(nil, _caller), do: default_abbrevs()
 
   defp resolve_abbrevs({:%{}, _, pairs}, caller) do
     override =
@@ -241,7 +260,7 @@ defmodule Samen.Scopes.Cms do
         {Macro.expand(k, caller), Macro.expand(v, caller)}
       end)
 
-    Map.merge(@default_abbrevs, override)
+    Map.merge(default_abbrevs(), override)
   end
 
   defp resolve_abbrevs(other, _caller) do

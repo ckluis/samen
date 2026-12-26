@@ -66,6 +66,7 @@ defmodule Demo.ApiAuthRedPathTest do
   test "a key row with a nil minter_role resolves no actor (never `role: nil` through an OrgScope-only read)", %{org: org} do
     {raw, key} = mk_api_key(org.id, plane: :tenant)
     assert api_get("/contacts", raw).resp_body =~ "Guarded"
+    assert actor_for(raw)
 
     key
     |> Ash.Changeset.for_update(:mark_used, %{}, authorize?: false)
@@ -75,6 +76,8 @@ defmodule Demo.ApiAuthRedPathTest do
     conn = api_get("/contacts", raw)
     assert conn.status in [200, 401, 403]
     refute conn.resp_body =~ "Guarded"
+    # the plug itself refuses the key; that the resource also refuses an actor without a role is not enough
+    assert actor_for(raw) == nil
   end
 
   defp actor_for(raw) do

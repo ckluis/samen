@@ -21,7 +21,7 @@ defmodule Samen.Web.ContactsGalleryMaskingTest do
 
   alias Samen.Factory
   alias Samen.Web.CRM.ContactsGalleryLive
-  alias Samen.WebTest.Crm.Person
+  alias Samen.Scopes.Crm.Person
 
   @secret_first "GalleryVaultedFirst"
   @secret_last "Gallery-Secret-Last"

@@ -1,0 +1,19 @@
+# SABOTAGE: the pager of platform billing does not find the way back
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_book_test.exs
+# MUST_FAIL: each list turns its own pages
+diff --git a/samen_web/lib/samen/web/operator/platform_billing_live.ex b/samen_web/lib/samen/web/operator/platform_billing_live.ex
+index 7aea02d13..929825772 100644
+--- a/samen_web/lib/samen/web/operator/platform_billing_live.ex
++++ b/samen_web/lib/samen/web/operator/platform_billing_live.ex
+@@ -97,7 +97,7 @@ defmodule Samen.Web.Operator.PlatformBillingLive do
+   end
+ 
+   defp turn(state, %Page{has_more: true, next_cursor: next}, "next") when next != nil,
+-    do: {:ok, %{state | cursor: next, cursor_stack: [state.cursor | state.cursor_stack]}}
++    do: {:ok, %{state | cursor: next, cursor_stack: [next | state.cursor_stack]}}
+ 
+   defp turn(%{cursor_stack: [previous | rest]} = state, _page, "prev"), do: {:ok, %{state | cursor: previous, cursor_stack: rest}}
+   defp turn(_state, _page, _dir), do: :error

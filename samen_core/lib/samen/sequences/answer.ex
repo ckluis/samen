@@ -1,13 +1,12 @@
 defmodule Samen.Sequences.Answer do
-  @moduledoc """
-  A person decides about an email whose fate is not known: the provider gave an error that may hide an accepted email, or the worker died
-  after it took the email. The enrollment is paused at that step (`Samen.Sequences.ask/1`).
-
-    * `answer: :go_on` leaves the email as it is and goes on to the next step.
-    * `answer: :send_again` writes a new email for the step. The contact may then get it twice, which is why no machine does this.
-
-  It is refused when there is nothing to decide, and when somebody else decided first. An archived sequence sends nothing again either.
-  """
+  @moduledoc false
+  # A person decides about an email whose fate is not known: the provider gave an error that may hide an accepted email, or the worker died
+  # after it took the email. The enrollment is paused at that step (`Samen.Sequences.ask/1`).
+  #
+  #   * `answer: :go_on` leaves the email as it is and goes on to the next step.
+  #   * `answer: :send_again` writes a new email for the step. The contact may then get it twice, which is why no machine does this.
+  #
+  # It is refused when there is nothing to decide, and when somebody else decided first. An archived sequence sends nothing again either.
   use Ash.Resource.Change
 
   alias Samen.Sequences

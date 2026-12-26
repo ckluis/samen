@@ -55,7 +55,7 @@ defmodule Samen.Web.WsEFlagshipProbeTest do
   alias Samen.Web.Plane
   alias Samen.Web.Settings.Profile
 
-  alias Samen.WebTest.Crm.Person
+  alias Samen.Scopes.Crm.Person
   alias Samen.Scopes.Identity.User
   alias Samen.Scopes.Primitives.File, as: FileResource
   alias Samen.Scopes.Primitives.SearchIndex

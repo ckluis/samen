@@ -1,0 +1,19 @@
+# SABOTAGE: A deadline that somebody set follows the service level
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/support_catalog_behaviour_test.exs
+# MUST_FAIL: Ticket: resolved_at and closed_at follow the status, the deadline follows the service level, and the outside id is unique in the organization
+diff --git a/samen_core/lib/samen/scopes/support/sla_deadline.ex b/samen_core/lib/samen/scopes/support/sla_deadline.ex
+index e25cb6a7d..3c76a82ff 100644
+--- a/samen_core/lib/samen/scopes/support/sla_deadline.ex
++++ b/samen_core/lib/samen/scopes/support/sla_deadline.ex
+@@ -23,7 +23,7 @@ defmodule Samen.Scopes.Support.SlaDeadline do
+   end
+ 
+   @doc "Whether the deadline `at` is the one a level of `minutes` sets for a ticket that started at `start`. The two are taken a moment apart."
+-  def from_level?(at, start, minutes), do: abs(DateTime.diff(at, DateTime.add(start, minutes, :minute))) < 60
++  def from_level?(at, start, minutes), do: abs(DateTime.diff(at, DateTime.add(start, minutes, :minute))) >= 0
+ 
+   defp follow(changeset) do
+     stored = StoredRow.lock(changeset, [:sla_id, :sla_breach_at, :breached])

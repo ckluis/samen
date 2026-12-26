@@ -211,9 +211,10 @@ show have to be typed again before a save. Steps that were not changed are not j
 a later release would refuse.
 
 **D36. A new app has no workflows until it asks.** `mix samen.gen.app` leaves Automation out, so an app that needs none has no table, page or scan of it.
-`mix samen.gen.scope --workflows` (`Samen.Gen.Workflows`) adds the domain, the config, one migration, one route line and a test, to a new app and to
-an old one alike; there is no second way with its own code in `gen.app`. The migration calls `Samen.Automation.Migration.create_all/2`, which lays the tables as
-they are today; a test compares them with those the migrations of several releases gave Driftwood.
+`mix samen.gen.scope --workflows` (`Samen.Gen.Workflows`) adds the framework's domain (`Samen.Scopes.Automation`, ADR-058)
+to the config, one migration, one route line and a test, to a new app and to an old one alike; there is no second way with its own code in `gen.app`. The migration calls
+`Samen.Schema.up/2`. An app with a mount of its own lays its tables with `Samen.Automation.Migration.create_all/2`; a test compares them with those the migrations of
+several releases gave Driftwood.
 
 **D37. An escalation of a tenant's workflow is a wait and a notice.** The `escalate` action opened a case beside the run, which nobody could see or stop. As steps
 (`Samen.Automation.Steps.Unfold`) it is the other actions at once, a wait until the deadline and a `notify` for each person of the chain, so the run shows

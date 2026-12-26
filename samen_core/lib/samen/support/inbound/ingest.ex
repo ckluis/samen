@@ -35,6 +35,8 @@ defmodule Samen.Support.Inbound.Ingest do
       message_id:, contact_id:, auto_reply: :sent | :none}}`
     * `{:ok, %{disposition: :suppressed, reason:}}` — loop signal (recorded, no writes)
     * `{:ok, %{disposition: :rate_capped, ticket_id:}}` — runaway bound hit
+    * `{:ok, %{disposition: :ignored, reason: :suite_off}}` — Support is off for the organisation (`Samen.Suites`): no ticket, no
+      auto-reply. The operator organisation's own desk goes on.
     * `{:error, reason}` — a real failure (never a fabricated success)
 
   ## `ingest_raw/5` — fail-honest adapter seam
@@ -55,6 +57,12 @@ defmodule Samen.Support.Inbound.Ingest do
   """
   @spec ingest(InboundMessage.t(), Config.t()) :: {:ok, map()} | {:error, term()}
   def ingest(%InboundMessage{} = msg, %Config{} = config) do
+    if Samen.Suites.on_for?(:support, %{org_id: config.org_id}, config.repo),
+      do: accept(msg, config),
+      else: {:ok, %{disposition: :ignored, reason: :suite_off}}
+  end
+
+  defp accept(msg, config) do
     parsed = Parse.normalize(msg, config)
 
     case LoopGuard.classify(parsed, config) do

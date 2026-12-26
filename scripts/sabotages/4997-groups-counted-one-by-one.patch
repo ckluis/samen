@@ -1,0 +1,20 @@
+# SABOTAGE: a board and a chart count each group in a statement of its own
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/grouped_reads_cost_test.exs
+# MUST_FAIL: a calendar counts its days in one statement and reads the days that have something
+# MUST_FAIL: a chart reads its total and its slices in two statements, in the values of a sum of each
+diff --git a/samen_web/lib/samen/web/reads.ex b/samen_web/lib/samen/web/reads.ex
+index d877935e6..2620e8777 100644
+--- a/samen_web/lib/samen/web/reads.ex
++++ b/samen_web/lib/samen/web/reads.ex
+@@ -860,7 +860,7 @@ defmodule Samen.Web.Reads do
+     end
+   end
+ 
+-  defp grouped_measure(_resource, :count), do: :count
++  defp grouped_measure(_resource, :count), do: nil
+   defp grouped_measure(_resource, {:avg, _field}), do: nil
+ 
+   defp grouped_measure(resource, {:sum, field} = sum) do

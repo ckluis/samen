@@ -46,7 +46,7 @@ defmodule Samen.Web.CRMCompaniesCrudTest do
   defp names(socket), do: Enum.map(socket.assigns.page.items, & &1.name)
 
   defp company_count(org_id) do
-    Samen.WebTest.Crm.Company
+    Samen.Scopes.Crm.Company
     |> Ash.Query.ensure_selected([:org_id])
     |> Ash.read!(authorize?: false)
     |> Enum.count(&(&1.org_id == org_id))
@@ -56,7 +56,7 @@ defmodule Samen.Web.CRMCompaniesCrudTest do
     org_id = Ash.UUID.generate()
 
     for i <- 1..n do
-      Samen.WebTest.Crm.Company
+      Samen.Scopes.Crm.Company
       |> Ash.Changeset.for_create(
         :create,
         %{

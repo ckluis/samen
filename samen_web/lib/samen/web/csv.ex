@@ -92,7 +92,7 @@ defmodule Samen.Web.Csv do
   (WS-E E3.4): the (camelized) name must resolve — without minting atoms — to a
   module that is a registered resource of the mount's DOMAIN. Anything else is
   `{:error, :unknown_resource}` — the CSV routes can only ever serve what the
-  host explicitly mounted.
+  host explicitly mounted. A resource of a suite that is off (`Samen.Suites`) is unknown too.
   """
   def resolve_resource(%Samen.Web.Mount{} = mount, name) when is_binary(name) do
     resource =
@@ -102,7 +102,7 @@ defmodule Samen.Web.Csv do
         ArgumentError -> nil
       end
 
-    if resource != nil and Samen.Web.Mount.serves?(mount, resource) do
+    if resource != nil and Samen.Web.Mount.serves?(mount, resource) and Samen.Suites.on?(resource) do
       {:ok, resource}
     else
       {:error, :unknown_resource}

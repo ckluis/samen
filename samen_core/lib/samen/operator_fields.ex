@@ -31,8 +31,8 @@ defmodule Samen.OperatorFields do
   ## What a field does
 
   It is optional in the database, and the primary create and update actions accept it. The record screen, the CSV export and
-  the company page of the CRM show it to whoever may read the record, a vaulted one masked per plane. A resource that holds
-  sign-in data takes none (`sign_in?/1`).
+  the pages of the framework show it to whoever may read the record, a vaulted one masked per plane. A resource that holds
+  sign-in data takes none (`sign_in?/1`), and one that is written with an upsert, such as the run of a workflow, no vaulted one.
 
   ## Who writes it
 

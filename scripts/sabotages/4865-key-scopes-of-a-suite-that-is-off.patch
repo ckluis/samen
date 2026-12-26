@@ -1,0 +1,19 @@
+# SABOTAGE: a new API key names the scopes of a suite that is off
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/suites_off_test.exs
+# MUST_FAIL: RED: files, references and the scopes of a new API key do not know a suite that is off
+diff --git a/samen_web/lib/samen/web/settings/api_keys.ex b/samen_web/lib/samen/web/settings/api_keys.ex
+index 5a8a0c78d..bf9c960a9 100644
+--- a/samen_web/lib/samen/web/settings/api_keys.ex
++++ b/samen_web/lib/samen/web/settings/api_keys.ex
+@@ -118,7 +118,7 @@ defmodule Samen.Web.Settings.ApiKeys do
+   # off for the organisation (`Samen.Suites`). A key made before keeps its scopes, and they open nothing meanwhile.
+   defp known_scopes(%{repo: repo}, scope) do
+     otp_app = repo.config()[:otp_app]
+-    otp_app |> Application.get_env(:ash_domains, []) |> Enum.filter(&(Suites.on?(&1) or Suites.on_for?(&1, scope.actor, repo))) |> Grammar.catalogue()
++    otp_app |> Application.get_env(:ash_domains, []) |> Enum.filter(&(is_atom(&1) or Suites.on_for?(&1, scope.actor, repo))) |> Grammar.catalogue()
+   end
+ 
+   defp mint_key(mount, scope, opts) do

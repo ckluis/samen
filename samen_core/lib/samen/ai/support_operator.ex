@@ -84,12 +84,15 @@ defmodule Samen.AI.SupportOperator do
     * `:subject` — an optional reply subject line
     * `:reason` — a bounded approval reason (PII-scanned by the engine)
 
+  `{:error, :suite_off}` while Support is off for the organisation.
+
   `opts` forwards `:provider`/`:env_reader` to the verb and `:approval_resource`/`:repo`/
   `:kinds`/`:domain` to the engine + source read (the host-wired seams).
   """
   @spec draft_reply(term(), map(), keyword()) :: {:ok, map()} | {:error, term()}
   def draft_reply(scope, attrs, opts \\ []) when is_map(attrs) do
     with {:ok, org} <- org_id(scope),
+         :ok <- in_use(org),
          {:ok, {bindings, inbound_ref}} <- resolve_source(org, attrs, opts),
          {:ok, completion} <- compose(scope, attrs, bindings, opts),
          {:ok, draft} <- persist_draft(org, attrs, completion, inbound_ref, opts),
@@ -109,6 +112,14 @@ defmodule Samen.AI.SupportOperator do
          simulated: completion.simulated
        }}
     end
+  end
+
+  @doc false
+  # Support is on for the organisation (`Samen.Suites`): otherwise no provider drafts anything, and no draft is sent.
+  def in_use(org_id) do
+    if Samen.Suites.on?(:support) or Samen.Suites.on_for?(:support, %{org_id: org_id}, AshPostgres.DataLayer.Info.repo(SupportReplyDraft, :read)),
+      do: :ok,
+      else: {:error, :suite_off}
   end
 
   @doc "The object-ref string for a draft (`\"samen:<abbrev>:<id>\"`) — the approval subject."

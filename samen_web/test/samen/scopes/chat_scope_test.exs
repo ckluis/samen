@@ -8,7 +8,7 @@ defmodule Samen.Scopes.ChatScopeTest do
   """
   use Samen.WebTest.DataCase, async: false
 
-  alias Samen.WebTest.Chat.{ChatDisclosureSetting, ChatMessage, ChatParticipant, ChatThread}
+  alias Samen.Scopes.Chat.{ChatDisclosureSetting, ChatMessage, ChatParticipant, ChatThread}
 
   test "the four resources are catalogued Ash resources in the host namespace" do
     for mod <- [ChatThread, ChatParticipant, ChatMessage, ChatDisclosureSetting] do

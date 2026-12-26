@@ -1,0 +1,19 @@
+# SABOTAGE: a call that is not on the list is not said
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/unauthorized_calls_test.exs
+# MUST_FAIL: RED: a call that is missing, one too many, one that is gone and a wrong answer are each said
+diff --git a/samen_core/lib/samen/suites/unauthorized_calls.ex b/samen_core/lib/samen/suites/unauthorized_calls.ex
+index 60c1a13f5..d9bb3be8c 100644
+--- a/samen_core/lib/samen/suites/unauthorized_calls.ex
++++ b/samen_core/lib/samen/suites/unauthorized_calls.ex
+@@ -48,7 +48,7 @@ defmodule Samen.Suites.UnauthorizedCalls do
+     said = Map.new(rows, &{{&1.file, &1.function}, &1.calls})
+ 
+     twice = for {key, [_, _ | _]} <- Enum.group_by(rows, &{&1.file, &1.function}), do: "#{name(key)} is listed twice"
+-    new = for {key, calls} <- found, calls != said[key], do: "#{name(key)} has #{calls} call(s) with `authorize?: false`, the list says #{said[key] || "nothing"}"
++    new = for {key, calls} <- found, calls != Map.get(said, key, calls), do: "#{name(key)} has #{calls} call(s) with `authorize?: false`, the list says #{said[key] || "nothing"}"
+     gone = for {key, _calls} <- said, not is_map_key(found, key), do: "#{name(key)} is listed and has no such call"
+     Enum.sort(twice ++ new ++ gone) ++ Enum.flat_map(rows, &answer(&1, asking))
+   end

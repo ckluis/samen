@@ -60,7 +60,7 @@ defmodule Samen.Web.TenantAuthz do
   """
   use Phoenix.Component
 
-  alias Samen.Web.{CurrentOrg, Mount, Operator, TenantActor}
+  alias Samen.Web.{CurrentOrg, Mount, Operator, SuiteGate, TenantActor}
   alias Samen.Web.Replay.Recorder
 
   @default_login_path "/login"
@@ -79,6 +79,8 @@ defmodule Samen.Web.TenantAuthz do
           {:cont, Phoenix.LiveView.Socket.t()} | {:halt, Phoenix.LiveView.Socket.t()}
   def on_mount(:require_tenant, params, session, socket) when is_map(session) do
     mount = Mount.from_session(session["samen_mount"] || %{})
+    # a page of a suite that is off is not there, whoever asks
+    SuiteGate.page!(socket.view, mount)
     params = if is_map(params), do: params, else: %{}
 
     cond do

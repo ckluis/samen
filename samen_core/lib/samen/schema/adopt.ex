@@ -1,17 +1,16 @@
 defmodule Samen.Schema.Adopt do
-  @moduledoc """
-  The adoption rule (ADR-055). A database whose kernel tables were built by the old copied migrations must be
-  taken over, not recreated:
-
-    * none of a group's tables exist: run the step's DDL (`create`);
-    * all of them exist and match the committed snapshot: change nothing (the caller stamps the version);
-    * all exist and are one of the group's KNOWN VARIANTS (a historical shape a host really deployed): converge them in
-      the migration's transaction, introspect again and require the snapshot exactly;
-    * all exist and differ, or only some exist: raise `Samen.Schema.AdoptionError` listing the differences. The
-      migration's transaction rolls back, so nothing is changed and nothing is stamped.
-
-  A group is the set of tables one body module creates together.
-  """
+  @moduledoc false
+  # The adoption rule (ADR-055). A database whose kernel tables were built by the old copied migrations must be
+  # taken over, not recreated:
+  #
+  #   * none of a group's tables exist: run the step's DDL (`create`);
+  #   * all of them exist and match the committed snapshot: change nothing (the caller stamps the version);
+  #   * all exist and are one of the group's KNOWN VARIANTS (a historical shape a host really deployed): converge them in
+  #     the migration's transaction, introspect again and require the snapshot exactly;
+  #   * all exist and differ, or only some exist: raise `Samen.Schema.AdoptionError` listing the differences. The
+  #     migration's transaction rolls back, so nothing is changed and nothing is stamped.
+  #
+  # A group is the set of tables one body module creates together.
 
   alias Samen.Schema.{AdoptionError, Ctx, Diff, Introspect, Snapshot}
 

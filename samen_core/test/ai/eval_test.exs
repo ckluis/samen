@@ -293,6 +293,29 @@ defmodule Samen.AI.EvalTest do
       refute Jason.encode!(result) =~ "\"delivery\""
     end
 
+    test "prices what is written to the cache at its own rate, sets the dearer rate aside before the call, and a replay costs the same", %{scope: scope} do
+      {:error, {:max_cost_needed, %{cost: plain}}} = Eval.run(triage(), scope, live: true)
+      Application.put_env(:samen_core, Samen.AI.Trace, currency: "USD", prices: [Map.put(price("model-a"), :cache_write, 6_000_000)])
+      {:error, {:max_cost_needed, %{cost: most}}} = Eval.run(triage(), scope, live: true)
+      # the output is the same, and the input at twice the rate
+      assert most - 30_000_000_000 == 2 * (plain - 30_000_000_000)
+
+      provider!(fn text -> if text =~ "parcel", do: "delivery", else: "billing" end, %{usage: %{input_tokens: 100, output_tokens: 10, cache_write_input_tokens: 40}})
+      assert {:ok, %{result: result, recording: file}} = live(triage(), scope, record: true)
+      assert result["cost"]["amount"] == 2 * (60 * 3_000_000 + 40 * 6_000_000 + 10 * 15_000_000)
+      assert result["tokens"] == %{"input" => 200, "cached_input" => 0, "output" => 20}
+      # what is set aside is at the dearer rate too: the plain estimate has no room for the first call
+      assert {:ok, %{result: %{"status" => "incomplete"}} = done} = Eval.run(triage(), scope, live: true, max_cost: div(plain, 2))
+      assert reasons(done) == ["eval_cost_cap", "eval_cost_cap"]
+
+      path = Path.join(System.tmp_dir!(), "samen_eval_#{System.unique_integer([:positive])}.json")
+      on_exit(fn -> File.rm(path) end)
+      File.write!(path, Jason.encode!(file))
+      assert {:ok, file} = Recorded.read(path)
+      assert {:ok, %{result: %{"cost" => cost}}} = Eval.run(triage(), scope, recording: file)
+      assert cost == result["cost"]
+    end
+
     test "says it does not know the cost when a call reports no tokens", %{scope: scope} do
       provider!(fn _ -> "delivery" end, %{usage: %{}})
       assert {:ok, %{result: %{"cost" => nil, "calls" => 2}}} = live(triage(), scope)
@@ -413,7 +436,15 @@ defmodule Samen.AI.EvalTest do
       assert {:error, why} = Recorded.read(path)
       assert why =~ "--record"
 
-      for text <- ["no", "{}", ~s({"format":1,"provider":"A","answers":{"k":{"text":"x"}}})] do
+      answer = &~s({"format":1,"provider":"A","answers":{"k":{"text":"x","tool_calls":[],"day":"2026-01-01","tokens":#{&1}}}})
+
+      # CONTROL: three counts, or four
+      for tokens <- ["[1,2,3]", "[1,2,3,1]"] do
+        File.write!(path, answer.(tokens))
+        assert {:ok, _} = Recorded.read(path)
+      end
+
+      for text <- ["no", "{}", ~s({"format":1,"provider":"A","answers":{"k":{"text":"x"}}}), answer.("[1,2]"), answer.("[1,2,3,1,1]"), answer.(~s([1,2,3,"1"]))] do
         File.write!(path, text)
         assert {:error, why} = Recorded.read(path)
         assert why =~ "is not a file of recorded answers"

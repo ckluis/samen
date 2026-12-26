@@ -1,0 +1,19 @@
+# SABOTAGE: An upgrade guide step that does not say for which app it is passes the docs check
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: DOCS the CI docs cannot name
+diff --git a/scripts/docs_check.py b/scripts/docs_check.py
+index ad0b52e36..15ec11ccd 100644
+--- a/scripts/docs_check.py
++++ b/scripts/docs_check.py
+@@ -211,7 +211,7 @@ def check_upgrade_guide(rel, repo, problems, info):
+         problems.append("%s: does not say once between which releases it lies: `<!-- upgrade: X.Y.Z to X.Y.Z -->`" % rel)
+     marked, optouts = [], []
+     for sid, head, ln, body in steps:
+-        if sum(1 for _, t in body if APPLIES.match(t)) != 1:
++        if sum(1 for _, t in body if APPLIES.match(t)) > 1:
+             problems.append("%s:%d: %s does not say once for which app it is: `<!-- applies: every -->`, or its conditions" % (rel, ln, sid))
+         first = next(((n, t) for n, t in body if t.strip()), None)
+         marks = [(n, MARKER.match(t.strip())) for n, t in body if MARKER.match(t.strip())]

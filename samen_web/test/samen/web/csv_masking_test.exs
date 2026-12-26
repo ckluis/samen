@@ -30,7 +30,7 @@ defmodule Samen.Web.CsvMaskingTest do
   alias Samen.Web.Csv
   alias Samen.Web.Plane
 
-  alias Samen.WebTest.Crm.Person
+  alias Samen.Scopes.Crm.Person
 
   @secret_first "VaultedCsvFirst"
   @secret_last "Csv-Export-Secret"

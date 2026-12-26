@@ -1,0 +1,19 @@
+# SABOTAGE: An app on a tag does not say that all packages use its samen_core
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: every package has the tag and its directory, and samen_core stands for the one the others name
+diff --git a/samen_core/lib/samen/gen/app.ex b/samen_core/lib/samen/gen/app.ex
+index 6253f7334..aa6637c81 100644
+--- a/samen_core/lib/samen/gen/app.ex
++++ b/samen_core/lib/samen/gen/app.ex
+@@ -731,7 +731,7 @@ defmodule Samen.Gen.App do
+   # get the app's one. Git fetches the whole repository for each package, so the paths between them hold.
+   defp dep(%__MODULE__{tag: nil} = s, "samen_core"), do: ~s(path: "#{samen_core_rel_path(s)}")
+   defp dep(%__MODULE__{tag: nil} = s, "samen_web"), do: ~s(path: "#{samen_web_rel_path(s)}")
+-  defp dep(%__MODULE__{} = s, "samen_core"), do: git_dep(s, "samen_core") <> ", override: true"
++  defp dep(%__MODULE__{} = s, "samen_core"), do: git_dep(s, "samen_core")
+   defp dep(%__MODULE__{} = s, package), do: git_dep(s, package)
+ 
+   # Up to the name of the package: the kernel names no vendor, the template that takes an adapter does (ADR-038 §8.3).

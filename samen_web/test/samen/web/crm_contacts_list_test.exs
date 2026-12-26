@@ -49,7 +49,7 @@ defmodule Samen.Web.CRMContactsListTest do
     org_id = Ash.UUID.generate()
 
     for i <- 1..n do
-      Samen.WebTest.Crm.Person
+      Samen.Scopes.Crm.Person
       |> Ash.Changeset.for_create(
         :create,
         %{

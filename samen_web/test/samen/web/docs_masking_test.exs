@@ -27,13 +27,13 @@ defmodule Samen.Web.DocsMaskingTest do
   require Ash.Query
 
   alias Samen.Web.{Docs, Mount, ObjectRef}
-  alias Samen.WebTest.Docs.{Doc, Note}
+  alias Samen.Scopes.Docs.{Doc, Note}
 
   @secret_body "docs.vaulted.subject@sample.invalid"
 
   defp tenant_scope(org_id), do: Mount.scope(docs_mount(:tenant), org_id)
 
-  defp docs_mount(:tenant), do: Mount.new(:docs, Samen.WebTest.Docs, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant())
+  defp docs_mount(:tenant), do: Mount.new(:docs, Samen.Scopes.Docs, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant())
 
   defp seed_doc!(org_id, attrs \\ %{}) do
     Doc

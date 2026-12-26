@@ -1,0 +1,19 @@
+# SABOTAGE: a person starts a workflow while Automation is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/suite_off_test.exs
+# MUST_FAIL: nobody starts one by hand
+diff --git a/samen_core/lib/samen/automation.ex b/samen_core/lib/samen/automation.ex
+index 46af72e19..9e4d44b1b 100644
+--- a/samen_core/lib/samen/automation.ex
++++ b/samen_core/lib/samen/automation.ex
+@@ -77,7 +77,7 @@ defmodule Samen.Automation do
+   """
+   @spec trigger_manual(map(), keyword()) :: {:ok, map()} | {:error, term()}
+   def trigger_manual(%{workflow_id: _, org_id: _} = attrs, opts \\ []) do
+-    with :ok <- if(Samen.Suites.on?(:automation), do: :ok, else: {:error, :suite_off}),
++    with :ok <- if(Samen.Suites.on?(:identity), do: :ok, else: {:error, :suite_off}),
+          {:ok, record} <- if(workflow_module(opts), do: record_to_run_on(attrs, opts), else: {:error, :no_automation_module}) do
+       attrs = Map.merge(attrs, record)
+ 

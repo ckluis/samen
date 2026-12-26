@@ -15,7 +15,7 @@ defmodule Samen.Schema.SuitesV03Test do
   alias Samen.Schema.{Introspect, Snapshot, Status, SuiteMove, V01, V03, Version}
   alias Samen.SchemaScratch, as: Scratch
   alias Samen.Scopes.{Approvals, Identity, Primitives}
-  alias SamenCore.Support.MovedSuites
+  alias SamenCore.Support.{MovedSuites, SuiteSteps}
 
   @v1 20_300_801_000_000
   @v2 20_300_802_000_000
@@ -62,7 +62,7 @@ defmodule Samen.Schema.SuitesV03Test do
   defp to_three, do: migrate([{@v1, One}, {@v2, Two}, {@v3, Three}])
   defp back_to_two, do: Ecto.Migrator.run(repo(), [{@v1, One}, {@v2, Two}, {@v3, Three}], :down, step: 1, log: false, migration_lock: false)
   defp version_row, do: q("SELECT to_jsonb(s) - 'sch_updated_at' FROM samen_schema_version s")
-  defp report, do: Status.dry_run(repo(), app_role: Scratch.role())
+  defp report, do: Status.dry_run(repo(), app_role: Scratch.role(), component: SuiteSteps)
 
   defp file!(name) do
     [[status]] =
@@ -95,13 +95,13 @@ defmodule Samen.Schema.SuitesV03Test do
 
   describe "an app that lists neither Identity nor Primitives" do
     test "does not need the step, also when it lists Approvals: what a delegate of version 3 does is the stamp" do
-      assert Samen.Schema.current_version() == 1
-      assert Samen.Schema.tables() == V01.tables()
+      assert SuiteSteps.current_version() == 1
+      assert SuiteSteps.tables() == V01.tables()
 
       MovedSuites.run!([Approvals])
-      assert Samen.Schema.current_version() == 2
+      assert SuiteSteps.current_version() == 2
       to_two()
-      assert {:ok, %{have: 2, need: 2}} = Status.check(repo())
+      assert {:ok, %{have: 2, need: 2}} = Status.check(repo(), component: SuiteSteps)
       assert %{groups: [], refuses?: false, installed: 2, current: 2} = report()
 
       schema = Scratch.everything()
@@ -109,18 +109,18 @@ defmodule Samen.Schema.SuitesV03Test do
       migrate([{@v3, Three}])
       assert Scratch.everything() == schema
       assert version_row() == [[%{row | "sch_version" => 3}]]
-      assert {:ok, %{have: 3, need: 2}} = Status.check(repo())
+      assert {:ok, %{have: 3, need: 2}} = Status.check(repo(), component: SuiteSteps)
     end
 
     test "POSITIVE CONTROL: once it lists Identity, it needs version 3 and does not start without it" do
       to_two()
       MovedSuites.run!([Identity])
 
-      assert Samen.Schema.current_version() == 3
-      assert Samen.Schema.tables() == V01.tables() ++ SuiteMove.tables(Identity)
-      assert {:error, {:behind, %{have: 2, need: 3}} = reason} = Status.check(repo())
+      assert SuiteSteps.current_version() == 3
+      assert SuiteSteps.tables() == V01.tables() ++ SuiteMove.tables(Identity)
+      assert {:error, {:behind, %{have: 2, need: 3}} = reason} = Status.check(repo(), component: SuiteSteps)
       assert Status.describe(reason) =~ "step D34"
-      assert_raise Samen.Schema.NotReady, fn -> Status.boot_check!(repo()) end
+      assert_raise Samen.Schema.NotReady, fn -> Status.boot_check!(repo(), component: SuiteSteps) end
       assert [%{group: :identity, action: :create}] = report().groups
     end
   end
@@ -187,7 +187,7 @@ defmodule Samen.Schema.SuitesV03Test do
 
       assert %{"identity" => "created"} = Version.groups(repo(), "samen")
       assert %{"adopted_from" => nil, "prefixes" => %{"session" => "ses"}} = Version.names(repo(), "samen")["Samen.Scopes.Identity"]
-      assert {:ok, %{have: 3, need: 3}} = Status.check(repo())
+      assert {:ok, %{have: 3, need: 3}} = Status.check(repo(), component: SuiteSteps)
     end
 
     test "rolling back takes the empty tables and the record away; one that holds a row is not dropped without consent" do
@@ -226,7 +226,7 @@ defmodule Samen.Schema.SuitesV03Test do
 
       # nothing else of the table changed, and nothing is left to do
       assert %{groups: [], installed: 3, current: 3} = report()
-      assert {:ok, %{have: 3, need: 3}} = Status.check(repo())
+      assert {:ok, %{have: 3, need: 3}} = Status.check(repo(), component: SuiteSteps)
     end
 
     test "only the default changes, and rolling back gives it its former value" do
@@ -247,7 +247,7 @@ defmodule Samen.Schema.SuitesV03Test do
       refute MapSet.member?(Introspect.table_names(repo()), "pfl_file")
 
       MovedSuites.run!([Identity, Primitives])
-      assert {:error, {:names, %{problems: [problem]}}} = Status.check(repo())
+      assert {:error, {:names, %{problems: [problem]}}} = Status.check(repo(), component: SuiteSteps)
       assert problem =~ "Samen.Scopes.Primitives: the database has no record of its names"
       report = report()
       assert [%{group: :primitives, action: :create}] = report.groups
@@ -255,7 +255,7 @@ defmodule Samen.Schema.SuitesV03Test do
 
       migrate([{@v3_again, ThreeAgain}])
       assert file!("new.pdf") == "quarantined"
-      assert {:ok, %{have: 3, need: 3}} = Status.check(repo())
+      assert {:ok, %{have: 3, need: 3}} = Status.check(repo(), component: SuiteSteps)
     end
   end
 

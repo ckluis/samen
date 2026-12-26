@@ -1,0 +1,19 @@
+# SABOTAGE: a message that comes in makes a ticket for an organisation without Support
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/suites_off_test.exs
+# MUST_FAIL: RED: a message that comes in makes no ticket and gets no answer
+diff --git a/samen_core/lib/samen/support/inbound/ingest.ex b/samen_core/lib/samen/support/inbound/ingest.ex
+index fa0d8c707..14fadd3d5 100644
+--- a/samen_core/lib/samen/support/inbound/ingest.ex
++++ b/samen_core/lib/samen/support/inbound/ingest.ex
+@@ -57,7 +57,7 @@ defmodule Samen.Support.Inbound.Ingest do
+   """
+   @spec ingest(InboundMessage.t(), Config.t()) :: {:ok, map()} | {:error, term()}
+   def ingest(%InboundMessage{} = msg, %Config{} = config) do
+-    if Samen.Suites.on_for?(:support, %{org_id: config.org_id}, config.repo),
++    if Samen.Suites.on?(:identity),
+       do: accept(msg, config),
+       else: {:ok, %{disposition: :ignored, reason: :suite_off}}
+   end

@@ -7,9 +7,10 @@ defmodule Samen.Web.SuiteRightsTest do
 
   alias Samen.Policy.Rights
 
-  # Mounted by samen_core's fixtures only. Identity, Primitives and Approvals are the framework's own modules here and an app's mounts there.
-  @elsewhere ~w(ApiKey Approval AuthToken Credential FeatureFlag File Invitation Lead Location LoginFailure Membership Notification) ++
-               ~w(NotificationPreference Org Reminder Role SearchIndex Session User UserIdentity Vendor Webhook)
+  # Mounted by samen_core's fixtures only. The suites are the framework's own modules here and an app's mounts there.
+  @elsewhere ~w(ApiKey Approval Attachment AuthToken Block Campaign ChatDisclosureSetting ChatMessage ChatParticipant ChatThread Company Connection ConsentEvent Credential Doc EmailEvent Enrollment Event FeatureFlag File Invitation) ++
+               ~w(Lead Location LoginFailure MailMessage Media Membership Navigation Note Notification NotificationPreference Opportunity Org Page Person Pipeline Post Project Reminder) ++
+               ~w(Role SearchIndex Segment Send SeoMeta Sequence Session StepSend Subscriber Suppression Tag Tagging Task Template User UserIdentity Vendor Webhook)
 
   test "the list says which role each action of a mounted resource needs" do
     listed = Rights.listed()

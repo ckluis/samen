@@ -4,16 +4,16 @@
 # APP: driftwood
 # TEST_FILES: test/identity_suite_test.exs
 # MUST_FAIL: a mount that names the operator domain serves the framework's Identity, Billing and Support
-diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
-index 279ace53..d9a1f897 100644
---- a/samen_core/lib/samen/suite/names.ex
-+++ b/samen_core/lib/samen/suite/names.ex
-@@ -225,7 +225,7 @@ defmodule Samen.Suite.Names do
+diff --git a/samen_web/lib/samen/web/mount.ex b/samen_web/lib/samen/web/mount.ex
+index b22823f09..829e777b2 100644
+--- a/samen_web/lib/samen/web/mount.ex
++++ b/samen_web/lib/samen/web/mount.ex
+@@ -102,7 +102,7 @@ defmodule Samen.Web.Mount do
+   """
+   @spec serves?(t(), module()) :: boolean()
+   def serves?(%__MODULE__{domain: domain, namespace: namespace}, resource),
+-    do: Enum.any?(Names.domains(domain) ++ tl(Names.domains(namespace)), &(resource in Ash.Domain.Info.resources(&1)))
++    do: Enum.any?(Enum.take(Names.domains(domain) ++ tl(Names.domains(namespace)), 1), &(resource in Ash.Domain.Info.resources(&1)))
  
-   @doc "The domains whose resources `domain`, a domain of the app or a suite, had before the app moved some of them: itself and the listed suites whose tables came from it."
-   @spec domains(module()) :: [module()]
--  def domains(domain) when is_atom(domain), do: [domain | Enum.filter(suites(), &(domain in former(&1.__samen_suite__())))]
-+  def domains(domain) when is_atom(domain), do: [domain | Enum.filter([], &(domain in former(&1.__samen_suite__())))]
- 
-   @doc """
-   The resource `name` of the app's `namespace`: what a router, a plug or a command that names a namespace means. It is
+   @doc "The `%Samen.Scope{}` for reading this mount's resources, on this mount's plane."
+   def scope(%__MODULE__{plane: plane}, org_id), do: Samen.Web.Plane.scope(plane, org_id)

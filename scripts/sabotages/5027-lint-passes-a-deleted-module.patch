@@ -1,0 +1,19 @@
+# SABOTAGE: A sabotage that deletes a whole module passes the lint
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: SABNEW sabotage new refuses an unprovable patch and leaves the tree exactly as it was (refusals N2-N7)
+diff --git a/scripts/sabotage_lint.sh b/scripts/sabotage_lint.sh
+index c50c062e5..0f2434765 100755
+--- a/scripts/sabotage_lint.sh
++++ b/scripts/sabotage_lint.sh
+@@ -42,7 +42,7 @@ lint_out="$(find "$SABOTAGE_DIR" -maxdepth 1 -name '*.patch' -print0 | LC_ALL=C
+   function report(   m) { m = ""; if (!app) m = m " APP"; if (!tf) m = m " TEST_FILES"; if (!mf) m = m " MUST_FAIL"
+     if (m != "") printf "SABOTAGE LINT: %s — missing header(s):%s\n", name, m
+     if (empties != "") printf "SABOTAGE LINT: %s — leaves %s empty: a sabotage changes what the code does, it does not take the file away\n", name, empties
+-    else if (gone > 0) printf "SABOTAGE LINT: %s — deletes a whole module: every test of it fails, so the named one proves nothing\n", name }
++    else if (gone > 9) printf "SABOTAGE LINT: %s — deletes a whole module: every test of it fails, so the named one proves nothing\n", name }
+   END { if (name != "") report() }
+ ')"
+ bad=0

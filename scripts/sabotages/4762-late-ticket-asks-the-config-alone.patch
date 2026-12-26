@@ -1,0 +1,19 @@
+# SABOTAGE: an app that lists the suite counts as one without escalations
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/workflow_suites_move_test.exs
+# MUST_FAIL: the engine finds the resources of the listed suite with no line of config, and a line from before the move means them too
+diff --git a/samen_core/lib/samen/automation/escalate.ex b/samen_core/lib/samen/automation/escalate.ex
+index 9246574c6..a7019218f 100644
+--- a/samen_core/lib/samen/automation/escalate.ex
++++ b/samen_core/lib/samen/automation/escalate.ex
+@@ -151,7 +151,7 @@ defmodule Samen.Automation.Escalate do
+ 
+   @doc "Whether this app has a table for escalations: its config names one, or it lists the framework's suite."
+   @spec configured?() :: boolean()
+-  def configured?, do: match?({:ok, _}, wiring([]))
++  def configured?, do: Application.get_env(:samen_core, __MODULE__, [])[:escalation_module] != nil
+ 
+   @spec wiring(keyword()) :: {:ok, {module(), module()}} | {:error, :no_automation_module}
+   defp wiring(opts) do

@@ -21,7 +21,9 @@ defmodule Mix.Tasks.Samen.Gen.ApiKeyDigestUnique do
   writes nothing and says so, so a re-run is harmless. A new run writes a new file whose module name carries its
   timestamp.
 
-  A freshly generated app does not need this: its first migration creates the unique index.
+  An app that lists the framework's own domain (`Samen.Scopes.Identity`, ADR-058) does not need this: the framework's schema has the
+  unique index, so the task leaves that table out and says there is nothing to do. An app that has yet to move its tables into that
+  domain runs this first, while its config still names its own module, because the move refuses a table without the unique index.
 
   The same engine writes the CSAT survey-token retrofit: see `mix samen.gen.csat_token_digest_unique`
   (`run_kind/2`, `kind: :csat`).
@@ -78,15 +80,36 @@ defmodule Mix.Tasks.Samen.Gen.ApiKeyDigestUnique do
     out_dir = Keyword.get(opts, :out) || Ecto.Migrator.migrations_path(repo)
     timestamp = Keyword.get(opts, :timestamp) || Calendar.strftime(DateTime.utc_now(), "%Y%m%d%H%M%S")
 
-    keys =
-      case Keyword.get_values(opts, :key) do
-        [] -> discover(domains(otp_app, Keyword.get_values(opts, :domain)), kind)
-        pairs -> Enum.map(pairs, &parse_key!(&1, k))
-      end
+    case Keyword.get_values(opts, :key) do
+      [] -> write_discovered(repo, domains(otp_app, Keyword.get_values(opts, :domain)), out_dir, timestamp, kind)
+      pairs -> generate(repo, Enum.map(pairs, &parse_key!(&1, k)), out_dir, timestamp, kind)
+    end
+  end
 
-    if keys == [], do: Mix.raise("mix #{k.task}: no #{k.noun} table found; pass --key table:column")
+  @doc """
+  `generate/5` for the tables of `domains`. A table of a domain of the framework is left out: the framework's schema makes its unique
+  index, or refuses to take over a table without it (ADR-058).
+  """
+  @spec write_discovered(module(), [module()], Path.t(), String.t(), kind()) :: Path.t() | nil
+  def write_discovered(repo, domains, out_dir, timestamp, kind) do
+    k = Map.fetch!(@kinds, kind)
+    {suites, own} = Enum.split_with(domains, &(Code.ensure_loaded?(&1) and function_exported?(&1, :__samen_suite__, 0)))
+    framework = discover(suites, kind)
 
-    generate(repo, keys, out_dir, timestamp, kind)
+    for {t, c} <- framework,
+        do: Mix.shell().info("#{k.task}: #{t}.#{c} is a table of the framework, whose schema has the unique index; skipped")
+
+    case discover(own, kind) do
+      [] when framework == [] ->
+        Mix.raise("mix #{k.task}: no #{k.noun} table found; pass --key table:column")
+
+      [] ->
+        Mix.shell().info("#{k.task}: nothing to do")
+        nil
+
+      keys ->
+        generate(repo, keys, out_dir, timestamp, kind)
+    end
   end
 
   @doc """

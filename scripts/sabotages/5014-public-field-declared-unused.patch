@@ -1,0 +1,19 @@
+# SABOTAGE: A public field may be declared unused
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/catalog_meaning_reader_test.exs
+# MUST_FAIL: RED: a public field cannot be unused; CONTROL: one that is not public can, and the reader names it
+diff --git a/samen_core/lib/samen/catalog/transformers/meaning_declarations.ex b/samen_core/lib/samen/catalog/transformers/meaning_declarations.ex
+index 1c94c7b03..c4c58b758 100644
+--- a/samen_core/lib/samen/catalog/transformers/meaning_declarations.ex
++++ b/samen_core/lib/samen/catalog/transformers/meaning_declarations.ex
+@@ -104,7 +104,7 @@ defmodule Samen.Catalog.Transformers.MeaningDeclarations do
+   defp check_unused(module, fields, attributes) do
+     public = for %{name: name, public?: true} <- attributes, do: name
+ 
+-    case Enum.find(fields, &(&1.unused and &1.name in public)) do
++    case Enum.find(fields, &(&1.unused and &1.name in public and public == [])) do
+       nil -> :ok
+       %{name: name} -> error(module, [:meaning, :field, name, :unused], "meaning field #{inspect(name)} is `unused`, but the attribute is public; give it `public?: false`.")
+     end

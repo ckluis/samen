@@ -1,0 +1,19 @@
+# SABOTAGE: going back drops one table of a suite while another refers to it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v07_test.exs
+# MUST_FAIL: rolling back takes the empty tables and the record away; one that holds a row is not dropped without consent
+diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
+index aa09ca31c..3aadc638b 100644
+--- a/samen_core/lib/samen/schema/suite_move.ex
++++ b/samen_core/lib/samen/schema/suite_move.ex
+@@ -297,7 +297,7 @@ defmodule Samen.Schema.SuiteMove do
+     for {group, tables} <- Enum.reverse(created) do
+       Samen.Migration.__catalog_sync_down__(modules(moved[group]), [])
+       # in one statement: the tables of a suite refer to each other, in any order
+-      Ecto.Migration.execute("DROP TABLE #{Enum.join(tables, ", ")}")
++      for table <- Enum.reverse(tables), do: Ecto.Migration.execute("DROP TABLE #{table}")
+       for sql <- if(step, do: step.drop_sql(group), else: []), do: Ecto.Migration.execute(render(sql, Names.prefixes(moved[group])))
+     end
+ 

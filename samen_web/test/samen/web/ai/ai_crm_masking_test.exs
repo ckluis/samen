@@ -21,16 +21,16 @@ defmodule Samen.Web.AI.CrmMaskingTest do
 
   defp ai_mount(_org_id, :tenant),
     do:
-      Mount.new(:ai, Samen.WebTest.Crm, Samen.WebTest.Repo,
+      Mount.new(:ai, Samen.Scopes.Crm, Samen.WebTest.Repo,
         plane: Samen.Web.Plane.tenant(),
-        labels: %{ai_crm_resource: Samen.WebTest.Crm.Person}
+        labels: %{ai_crm_resource: Samen.Scopes.Crm.Person}
       )
 
   defp ai_mount(org_id, :operator),
     do:
-      Mount.new(:ai, Samen.WebTest.Crm, Samen.WebTest.Repo,
+      Mount.new(:ai, Samen.Scopes.Crm, Samen.WebTest.Repo,
         plane: Samen.Web.Plane.operator("op-1", org_id, "test-session"),
-        labels: %{ai_crm_resource: Samen.WebTest.Crm.Person}
+        labels: %{ai_crm_resource: Samen.Scopes.Crm.Person}
       )
 
   test "GREEN — tenant plane grounds on the record's PII in the CLEAR", %{org_id: org_id, person: person} do

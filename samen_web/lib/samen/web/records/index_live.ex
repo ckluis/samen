@@ -50,16 +50,16 @@ defmodule Samen.Web.Records.IndexLive do
   @impl true
   def handle_params(params, uri, socket) do
     org_id = CurrentOrg.reresolve(socket, params)
-    {:noreply, load(assign(socket, org_id: org_id, return_to: return_path(uri), focus_id: focus_id(params)) |> status_notice(params), org_id)}
+    {:noreply, load(assign(socket, org_id: org_id, return_to: return_path(uri), focus_id: focus_id(params)) |> status_notice(Samen.Web.Outcome.code(socket, :records, org_id, params)), org_id)}
   end
 
   # The outcome code the POST fallback redirects with (`RecordsController`).
-  defp status_notice(socket, %{"status" => "saved"}), do: assign(socket, notice: "Record saved.", form_errors: [])
+  defp status_notice(socket, "saved"), do: assign(socket, notice: "Record saved.", form_errors: [])
 
-  defp status_notice(socket, %{"status" => "invalid"}),
+  defp status_notice(socket, "invalid"),
     do: assign(socket, notice: nil, form_errors: ["Some values were not accepted. Check the form and try again."])
 
-  defp status_notice(socket, _params), do: socket
+  defp status_notice(socket, _nothing), do: socket
 
   defp focus_id(%{"focus" => id}) when is_binary(id) and id != "", do: id
   defp focus_id(_params), do: nil

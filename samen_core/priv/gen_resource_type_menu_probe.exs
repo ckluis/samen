@@ -25,8 +25,7 @@
 #   5. Focused-run the ten resources' 40 G26 test files directly (0 failures) — the literal
 #      "passes its generated tests" done-criterion, not just "ci.sh happened to be green."
 #
-# REGISTRY SAFETY (mirrors gen_post_probe.exs): the committed abbrev registry is snapshotted
-# BEFORE any reserve, and restored byte-exact on EVERY exit path (success, failure, crash).
+# The abbrevs are in the registry of the scratch app, which is removed on every exit path.
 #
 # Run:  cd samen_core && mix run priv/gen_resource_type_menu_probe.exs
 # Exit: 0 only if all ten menu-type resources compiled, the app's full ci.sh passed, and the
@@ -42,13 +41,11 @@ alias Samen.Gen.FieldTypeMenu
 # --- unique, COLLISION-CHECKED app identity (the same de-flaked derivation gen_post_probe.exs
 # uses) + NINE additional distinct resource abbrevs (one per remaining menu entry, beyond the
 # one `app_identity/5` already derives for `extra_resource?: true`).
-registry_loaded = Samen.AbbrevRegistry.load()
-
 identity =
   Samen.Gen.ProbeAbbrev.app_identity(
     Samen.Gen.ProbeAbbrev.probe_base("Gentype"),
     [web: true, api: true, target: "."],
-    registry_loaded,
+    %{},
     System.unique_integer([:positive]),
     extra_resource?: true
   )
@@ -66,7 +63,7 @@ menu = FieldTypeMenu.menu()
 {abbrevs_by_type, _taken_final} =
   Enum.map_reduce(
     menu,
-    MapSet.new([app_abbrev | Map.keys(registry_loaded)] ++ Samen.Abbrev.Framework.closed()),
+    MapSet.new([app_abbrev | Samen.Abbrev.Framework.closed()]),
     fn field_type, taken ->
       seed_candidate = Samen.Gen.ProbeAbbrev.next_clear_abbrev(identity.resource_abbrev, taken)
       abbrev = Samen.Gen.ProbeAbbrev.next_clear_abbrev(seed_candidate, taken)
@@ -82,36 +79,8 @@ scratch_parent = Path.join([samen_core_root, "..", "_gen_type_menu_scratch"]) |>
 File.rm_rf!(scratch_parent)
 File.mkdir_p!(scratch_parent)
 
-# --- REGISTRY SAFETY: snapshot the committed registry FIRST ----------------------------
-registry_path = Samen.AbbrevRegistry.path()
-registry_pristine = File.read!(registry_path)
-
-registry_scratch =
-  Path.join(
-    System.tmp_dir!(),
-    "gen_type_menu_registry_pristine_#{System.system_time(:nanosecond)}.json"
-  )
-
-File.write!(registry_scratch, registry_pristine)
-
-restored_clean? = fn ->
-  File.write!(registry_path, File.read!(registry_scratch))
-  File.read!(registry_path) == registry_pristine
-end
-
 cleanup = fn ->
-  ok? = restored_clean?.()
   File.rm_rf!(scratch_parent)
-  File.rm(registry_scratch)
-
-  unless ok? do
-    IO.puts(
-      "FATAL: could not restore the committed abbrev registry byte-exact — MANUAL " <>
-        "RECHECK of #{registry_path} REQUIRED."
-    )
-
-    System.halt(2)
-  end
 end
 
 halt = fn code, msg ->

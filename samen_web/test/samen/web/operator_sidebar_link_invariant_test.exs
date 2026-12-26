@@ -34,7 +34,7 @@ defmodule Samen.Web.OperatorSidebarLinkInvariantTest do
   @tenant_prefixes ~w(/notifications /crm /billing /support /marketing /files /csv /search /chat /settings)
 
   defp operator_mount do
-    Mount.new(:operator, Samen.WebTest.Crm, Samen.WebTest.Repo,
+    Mount.new(:operator, Samen.Scopes.Crm, Samen.WebTest.Repo,
       plane: Samen.Web.Plane.tenant(),
       labels: %{operator_workspace: "Driftwood Ops", org_directory: {__MODULE__, :dir_fixture, []}}
     )

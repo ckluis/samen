@@ -80,6 +80,8 @@ defmodule Samen.Gen.Templates do
   @endpoint_ex File.read!(Path.join(@templates_dir, "endpoint_ex.eex"))
   @external_resource Path.join(@templates_dir, "fly_toml.eex")
   @fly_toml File.read!(Path.join(@templates_dir, "fly_toml.eex"))
+  @external_resource Path.join(@templates_dir, "dockerignore.eex")
+  @dockerignore File.read!(Path.join(@templates_dir, "dockerignore.eex"))
   @external_resource Path.join(@templates_dir, "gitignore_deploy.eex")
   @gitignore_deploy File.read!(Path.join(@templates_dir, "gitignore_deploy.eex"))
   @external_resource Path.join(@templates_dir, "home_live_ex.eex")
@@ -233,9 +235,22 @@ defmodule Samen.Gen.Templates do
   What differs sits in the templates between `@@kms-file@@` and `@@kms-database@@` marker lines; the managed store also has a
   migration of its own.
   """
-  def files(web?, api?, deploy?, key_store) when key_store in [:file, :database] do
-    for {path, template} <- set(web?, api?, deploy?) ++ key_store_files(key_store, web?) do
-      {path, template |> region("kms-file", key_store == :file) |> region("kms-database", key_store == :database)}
+  def files(web?, api?, deploy?, key_store), do: files(web?, api?, deploy?, key_store, :path)
+
+  @doc """
+  As `files/4`, for an app that names Samen by `:path` or by its git `:tag` (ADR-062 section 5). What differs in the image and its runbook
+  sits between `@@samen-path@@` and `@@samen-tag@@` marker lines. An image built from the app alone needs a `.dockerignore`.
+  """
+  def files(web?, api?, deploy?, key_store, source) when key_store in [:file, :database] and source in [:path, :tag] do
+    ignore = if deploy? and source == :tag, do: [{".dockerignore", @dockerignore}], else: []
+
+    for {path, template} <- set(web?, api?, deploy?) ++ key_store_files(key_store, web?) ++ ignore do
+      {path,
+       template
+       |> region("kms-file", key_store == :file)
+       |> region("kms-database", key_store == :database)
+       |> region("samen-path", source == :path)
+       |> region("samen-tag", source == :tag)}
     end
   end
 

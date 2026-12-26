@@ -1,0 +1,19 @@
+# SABOTAGE: the operator organisation loses its own book when Billing is off for the organisations
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/suites_test.exs
+# MUST_FAIL: the operator organisation goes on with Billing; an operator inside a tenant does not, nor anybody without the setting
+diff --git a/samen_core/lib/samen/suites.ex b/samen_core/lib/samen/suites.ex
+index 8e98354e0..095376af8 100644
+--- a/samen_core/lib/samen/suites.ex
++++ b/samen_core/lib/samen/suites.ex
+@@ -37,7 +37,7 @@ defmodule Samen.Suites do
+   # The ids are stored by apps and never change. `mark` is a resource only this scope has: a domain of the app with a framework
+   # resource of that name is the app's own mount of the scope.
+   @switchable [
+-    billing: %{module: Samen.Scopes.Billing, mark: Invoice, operator_side?: true},
++    billing: %{module: Samen.Scopes.Billing, mark: Invoice},
+     support: %{module: Samen.Scopes.Support, mark: Ticket, operator_side?: true},
+     work: %{module: Samen.Scopes.Work, mark: Task},
+     calendar: %{module: Samen.Scopes.Calendar, mark: Event},

@@ -156,10 +156,12 @@ defmodule Samen.Web.MembersPageTest do
     row = row(ctx.member, ctx.org_id)
 
     conn = ctx.owner |> H.log_in() |> page(ctx.org_id) |> submit("member-role-form-#{row.id}", %{"role" => "admin"})
-    assert redirected_to(conn) == "#{@path}?org=#{ctx.org_id}&status=role_changed"
+    assert redirected_to(conn) =~ "#{@path}?org=#{ctx.org_id}&status=role_changed&signed="
     assert row(ctx.member, ctx.org_id).role == :admin
     assert_receive %Phoenix.Socket.Broadcast{event: "disconnect", topic: ^topic}
     assert conn |> recycle() |> get(redirected_to(conn)) |> html_response(200) =~ "The role was changed."
+    # RED: the same code in an address without its signature
+    refute conn |> recycle() |> get("#{@path}?org=#{ctx.org_id}&status=role_changed") |> html_response(200) =~ "The role was changed."
 
     # the same session, asked again: the new role counts
     assert target |> page(ctx.org_id) |> html_response(200) =~ "members-table"

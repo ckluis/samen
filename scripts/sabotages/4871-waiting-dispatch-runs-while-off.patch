@@ -1,0 +1,19 @@
+# SABOTAGE: the waiting job of an event starts a workflow while Automation is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/suite_off_test.exs
+# MUST_FAIL: an event whose job still waits ends without a run, and is not tried again
+diff --git a/samen_core/lib/samen/automation/dispatch_worker.ex b/samen_core/lib/samen/automation/dispatch_worker.ex
+index 373e2d14b..da05374e9 100644
+--- a/samen_core/lib/samen/automation/dispatch_worker.ex
++++ b/samen_core/lib/samen/automation/dispatch_worker.ex
+@@ -47,7 +47,7 @@ defmodule Samen.Automation.DispatchWorker do
+ 
+     cond do
+       # what happened while Automation is off (`Samen.Suites`) starts no workflow, not later either
+-      not Samen.Suites.on?(:automation) -> {:cancel, :suite_off}
++      not Samen.Suites.on?(:identity) -> {:cancel, :suite_off}
+       is_nil(workflow_mod) -> :ok
+       true -> dispatch(workflow_mod, args)
+     end

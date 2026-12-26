@@ -5,15 +5,15 @@
 # TEST_FILES: test/suite/recorded_names_test.exs
 # MUST_FAIL: config and recorded map differ: refuses to boot, names both
 diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
-index f4481e83..162d0661 100644
+index b9c5d21b..59bda414 100644
 --- a/samen_core/lib/samen/suite/names.ex
 +++ b/samen_core/lib/samen/suite/names.ex
-@@ -270,7 +270,7 @@ defmodule Samen.Suite.Names do
+@@ -464,7 +464,7 @@ defmodule Samen.Suite.Names do
          "#{inspect(suite)}: #{role} is compiled with #{inspect(used)} and its domain with #{inspect(prefix)}. Compile samen_core again."
        end
  
--    resources ++ config_problems(suite, compiled, build) ++ recorded_problems(suite, build, recorded)
-+    resources ++ config_problems(suite, compiled, build) ++ recorded_problems(suite, build, recorded && build)
+-    resources ++ unlisted(suite) ++ twice(suite, compiled) ++ config_problems(suite, compiled, build) ++ recorded_problems(suite, build, recorded)
++    resources ++ unlisted(suite) ++ twice(suite, compiled) ++ config_problems(suite, compiled, build) ++ recorded_problems(suite, build, recorded && build)
    end
  
-   defp used_abbrev(suite, role) do
+   defp unlisted(suite) do

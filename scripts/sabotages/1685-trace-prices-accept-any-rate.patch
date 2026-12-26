@@ -5,10 +5,10 @@
 # TEST_FILES: test/ai/model_call_cost_test.exs
 # MUST_FAIL: a malformed price entry refuses at config time
 diff --git a/samen_core/lib/samen/ai/cost.ex b/samen_core/lib/samen/ai/cost.ex
-index 35bb33eb..99ade4aa 100644
+index bb38ed74f..675ec03a3 100644
 --- a/samen_core/lib/samen/ai/cost.ex
 +++ b/samen_core/lib/samen/ai/cost.ex
-@@ -98,7 +98,7 @@ defmodule Samen.AI.Cost do
+@@ -104,7 +104,7 @@ defmodule Samen.AI.Cost do
  
    defp entry(_other), do: :error
  
@@ -18,15 +18,15 @@ index 35bb33eb..99ade4aa 100644
    # The map form: a decimal per million tokens, for every provider (`nil`) and every day (`nil`).
    defp map_entry({model, %{} = rates}) do
 diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
-index 145ea60f..fe4a83fb 100644
+index 2fbf3d9e5..2e720e650 100644
 --- a/samen_core/lib/samen/ai/trace.ex
 +++ b/samen_core/lib/samen/ai/trace.ex
-@@ -317,7 +317,7 @@ defmodule Samen.AI.Trace do
+@@ -319,7 +319,7 @@ defmodule Samen.AI.Trace do
      Enum.each(prices, fn
        {model, %{} = entry} when is_binary(model) and not is_struct(entry) ->
-         unless model_identifier?(model) and Enum.sort(Map.keys(entry)) == Enum.sort(@price_keys) and
+         unless model_identifier?(model) and Enum.sort(Map.keys(entry) -- [@write_key]) == Enum.sort(@price_keys) and
 -                 Enum.all?(Map.values(entry), &(match?(%Decimal{coef: coef} when is_integer(coef), &1) and Decimal.compare(&1, 0) != :lt)) do
 +                 Enum.all?(Map.values(entry), &(match?(%Decimal{coef: coef} when is_integer(coef), &1) and Decimal.compare(&1, 0) != :eq)) do
-           bad_prices!("the entry for #{inspect(model)} must be exactly #{inspect(@price_keys)}, each a non-negative Decimal")
+           bad_prices!("the entry for #{inspect(model)} must be exactly #{inspect(@price_keys)}, with or without #{inspect(@write_key)}, each a non-negative Decimal")
          end
  

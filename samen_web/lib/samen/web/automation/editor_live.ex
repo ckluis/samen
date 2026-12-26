@@ -23,6 +23,12 @@ defmodule Samen.Web.Automation.EditorLive do
   A workflow a person starts, with emails in it, has a switch: whether members may enroll contacts in it (`Samen.Sequences.Door`). It is about
   the workflow as it is stored, and is no part of the form.
 
+  ## The operator's own fields
+
+  A field the operator of the app added to workflows (`Samen.Web.OperatorFields`) is part of the form when a person may fill it in, and
+  "More fields" below the form shows all of them as they are stored. They are not the workflow a run follows, so the version of a
+  workflow does not change with them, and of two people who change the same one the last is kept. A save writes only those that were changed.
+
   ## What the page never shows
 
   The stored address of a webhook, the stored settings of a kind the app registered, and the name of a field a workflow may not use.
@@ -39,7 +45,7 @@ defmodule Samen.Web.Automation.EditorLive do
   alias Samen.Sequences.Door
   alias Samen.Catalog.Meaning
   alias Samen.Web.Automation.{Draft, EditorCard, Problems, Reads}
-  alias Samen.Web.{CurrentOrg, TenantActor}
+  alias Samen.Web.{CurrentOrg, Mount, OperatorFields, TenantActor}
   alias Samen.Web.Reads.Guard
   require TenantActor
 
@@ -83,7 +89,7 @@ defmodule Samen.Web.Automation.EditorLive do
     socket
     |> assign_new(:return_to, fn -> nil end)
     |> assign_new(:turn, fn -> 0 end)
-    |> assign(no_org: false, org_id: org_id, workflow_id: id, found: :ok, workflow: nil, draft: nil, opened: nil, based_on: nil, own: [], dropped: [], lost: false)
+    |> assign(no_org: false, org_id: org_id, workflow_id: id, found: :ok, workflow: nil, draft: nil, opened: nil, based_on: nil, own: [], dropped: [], lost: false, more: %{}, more_error: nil)
     |> assign(said: nil, here: nil, problems: [], checked: false, theirs: nil, open_runs: {:ok, 0}, door: {:ok, :none}, pick: nil)
   end
 
@@ -92,7 +98,7 @@ defmodule Samen.Web.Automation.EditorLive do
 
   defp open(%{assigns: %{samen_mount: mount, acting_scope: scope, workflow_id: id}} = socket, said) do
     case Reads.get_workflow_result(mount, scope, id) do
-      {:ok, workflow} -> begin(socket, workflow, said)
+      {:ok, workflow} -> begin(socket, Reads.with_more_fields(mount, scope, workflow), said)
       {:error, reason} -> assign(socket, found: reason, workflow: nil, draft: nil, opened: nil)
     end
   end
@@ -102,6 +108,7 @@ defmodule Samen.Web.Automation.EditorLive do
 
     socket
     |> assign(found: :ok, workflow: workflow, opened: opened, based_on: opened.version, own: [opened.version | socket.assigns.own])
+    |> assign(more: %{}, more_error: nil)
     |> assign(theirs: nil, lost: false, checked: false, problems: [], open_runs: if(workflow, do: Reads.open_runs(workflow.id), else: {:ok, 0}), door: if(workflow, do: Door.state(workflow), else: {:ok, :none}))
     |> put_draft(draft)
     |> say(said)
@@ -222,12 +229,12 @@ defmodule Samen.Web.Automation.EditorLive do
         socket
 
       base in ["", nil, socket.assigns.based_on | own] ->
-        put_draft(socket, Draft.from_params(draft, form))
+        socket |> put_more(form) |> put_draft(Draft.from_params(draft, form))
 
       is_binary(base) ->
         {blank, _opened} = Draft.open(nil)
         socket = assign(socket, based_on: base, lost: true, theirs: %{version: opened.version, changes: nil})
-        put_draft(socket, blank |> Draft.from_params(form) |> Draft.forget())
+        socket |> put_more(form) |> put_draft(blank |> Draft.from_params(form) |> Draft.forget())
 
       true ->
         socket
@@ -236,8 +243,12 @@ defmodule Samen.Web.Automation.EditorLive do
 
   defp typed(socket, _no_form), do: socket
 
+  defp put_more(socket, %{"more" => %{} = more}), do: assign(socket, more: more, more_error: nil)
+  defp put_more(socket, _no_more), do: socket
+
   defp save(%{assigns: %{draft: draft, opened: opened, org_id: org_id}} = socket) do
-    attrs = Draft.attrs(draft, opened)
+    more = OperatorFields.changes(Mount.resource(socket.assigns.samen_mount, Workflow), socket.assigns.workflow, socket.assigns.more)
+    attrs = draft |> Draft.attrs(opened) |> Map.merge(more)
     problems = problems(draft, opened, org_id)
 
     cond do
@@ -259,6 +270,7 @@ defmodule Samen.Web.Automation.EditorLive do
       {:ok, %{id: new}} -> socket |> assign(workflow_id: new) |> open({:ok, "Saved as a draft. Activate it in the list of workflows when it is ready."}) |> push_patch(to: editor_path(mount, org_id, new))
       {:error, :changed} -> changed(socket)
       {:error, :not_found} -> say(socket, {:error, "This workflow is not there any more, so nothing was saved. What you typed is still on this page."})
+      {:error, {:fields, error}} -> socket |> assign(more_error: error) |> say({:error, "Not saved: something under \"More to fill in\" has to be put right first. It says there what."})
       {:error, message} -> say(socket, {:error, "Not saved: " <> message})
     end
   end
@@ -389,11 +401,25 @@ defmodule Samen.Web.Automation.EditorLive do
                 here={at(@here, card["key"])}
               />
 
+              <section :if={OperatorFields.asks?(Mount.resource(@samen_mount, Workflow))} class="card wf-step" id="workflow-more" aria-labelledby="workflow-more-h">
+                <div class="wf-head"><h3 id="workflow-more-h">More to fill in</h3></div>
+                <div class="wf-fields">
+                  <OperatorFields.inputs
+                    resource={Mount.resource(@samen_mount, Workflow)}
+                    form={OperatorFields.form(Mount.resource(@samen_mount, Workflow), @workflow, @more, as: "w[more]", id: "workflow-more", error: @more_error)}
+                  />
+                </div>
+              </section>
+
               <div class="wf-save">
                 <.button variant="primary" type="submit" id="save-workflow" busy_text="Saving…">{if @workflow_id, do: "Save", else: "Create workflow"}</.button>
                 <span class="wf-hint">Nothing is stored before you save.</span>
               </div>
             </form>
+
+            <div :if={@workflow && OperatorFields.fields(Mount.resource(@samen_mount, Workflow)) != []} class="card" style="padding:0 20px 18px">
+              <OperatorFields.more_fields resource={Mount.resource(@samen_mount, Workflow)} record={@workflow} />
+            </div>
           </div>
         <% end %>
       </.app_shell>

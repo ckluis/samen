@@ -30,6 +30,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
   alias Samen.Marketing.Campaigns
   alias Samen.Web.CurrentOrg
   alias Samen.Web.Mount
+  alias Samen.Web.OperatorFields
   alias Samen.Web.TenantActor
   require TenantActor
   import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
@@ -138,6 +139,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
       templates: [],
       segments: [],
       audience: [],
+      audience_size: 0,
       progress: nil,
       event_counts: %{},
       notice: Map.get(socket.assigns, :notice)
@@ -178,6 +180,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
       templates: [],
       segments: [],
       audience: [],
+      audience_size: 0,
       progress: nil,
       event_counts: %{},
       notice: nil
@@ -205,10 +208,10 @@ defmodule Samen.Web.Marketing.CampaignLive do
     templates_result = Reads.templates_result(mount, scope)
     segments = Guard.value(segments_result, [])
 
-    audience_result =
+    {audience_result, size_result} =
       case segments do
-        [first | _] -> Reads.segment_audience_result(mount, scope, first)
-        [] -> {:ok, []}
+        [first | _] -> {Reads.segment_audience_result(mount, scope, first), Reads.segment_size_result(mount, scope, first)}
+        [] -> {{:ok, []}, {:ok, 0}}
       end
 
     socket
@@ -222,6 +225,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
       templates: Guard.value(templates_result, []),
       segments: segments,
       audience: Guard.value(audience_result, []),
+      audience_size: Guard.value(size_result, 0),
       progress: nil,
       event_counts: %{},
       notice: Map.get(socket.assigns, :notice)
@@ -229,7 +233,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
     |> assign(
       section_errors:
         for(
-          {key, result} <- [templates: templates_result, segments: segments_result, audience: audience_result],
+          {key, result} <- [templates: templates_result, segments: segments_result, audience: if(Guard.unavailable?(size_result), do: size_result, else: audience_result)],
           Guard.unavailable?(result),
           do: key
         )
@@ -301,6 +305,12 @@ defmodule Samen.Web.Marketing.CampaignLive do
               </div>
             </div>
 
+            <div :if={OperatorFields.fields(Mount.resource(@samen_mount, Campaign)) != []} class="wrap" style="margin-bottom:0;padding-top:8px">
+              <div class="card" style="padding:0 20px 18px">
+                <OperatorFields.more_fields resource={Mount.resource(@samen_mount, Campaign)} record={@campaign} />
+              </div>
+            </div>
+
             <div :if={@campaign.status == :failed} class="wrap" id="campaign-failure" style="margin-bottom:0;padding-top:8px">
               <div class="card" style="padding:12px 16px;font-size:13px;color:#2a2b35">{failure_text(@campaign.failure_reason)}</div>
             </div>
@@ -320,7 +330,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
                     <label style="font-size:12px;color:var(--muted)">Segment (audience)
                       <select name="send[segment_id]" style="display:block;margin-top:4px;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;min-width:280px">
                         <option value="">— select a segment —</option>
-                        <option :for={s <- @segments} value={s.id}>{s.name} ({s.subscriber_count} subscribers)</option>
+                        <option :for={s <- @segments} value={s.id}>{s.name} ({s.__audience__} subscribers)</option>
                       </select>
                     </label>
                     <div>
@@ -365,7 +375,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
             </div>
 
             <div class="wrap" id="audience-pane" style="margin-bottom:0;padding-top:8px">
-              <div class="gtitle"><h3>Recipients (first segment)</h3><span class="n">{length(@audience)}</span>
+              <div class="gtitle"><h3>Recipients (first segment)</h3><span class="n">{@audience_size}</span>
                 <span class="lane">· email via PiiResolution · {marketing_plane_note(@samen_mount)}</span>
               </div>
               <%= if :audience in @section_errors or :segments in @section_errors do %>
@@ -379,6 +389,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
                   body="Add subscribers to the campaign's segment and they appear here as recipients."
                 />
               <% else %>
+                <p :if={@audience_size > length(@audience)} class="list-cut" style="font-size:12px;color:var(--muted)">The {length(@audience)} newest of {@audience_size} are listed.</p>
                 <.data_table>
                   <:head>
                     <th style="width:50%">Email</th>
@@ -484,6 +495,7 @@ defmodule Samen.Web.Marketing.CampaignLive do
   def reason_text(:subscriber_removed), do: "removed from the subscribers"
   def reason_text(:provider_error), do: "refused by the mail provider or without an answer from it; not repeated"
   def reason_text(:address_unreadable), do: "with an address that could not be read"
+  def reason_text(:suite_off), do: "not sent: Marketing was switched off"
   def reason_text(:interrupted), do: "interrupted at the mail provider, so nobody knows whether they arrived; not repeated"
   def reason_text(_reason), do: "for another reason"
 

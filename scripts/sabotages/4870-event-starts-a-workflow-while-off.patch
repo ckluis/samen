@@ -1,0 +1,19 @@
+# SABOTAGE: an event that happens while Automation is off starts a workflow
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/suite_off_test.exs
+# MUST_FAIL: what happens while it is off starts no workflow, then or later
+diff --git a/samen_core/lib/samen/automation/event_capture.ex b/samen_core/lib/samen/automation/event_capture.ex
+index 11fcf9831..b0269a54f 100644
+--- a/samen_core/lib/samen/automation/event_capture.ex
++++ b/samen_core/lib/samen/automation/event_capture.ex
+@@ -122,7 +122,7 @@ defmodule Samen.Automation.EventCapture do
+ 
+     # Nothing starts while Automation is off (`Samen.Suites`). A run that waits for this event is told all the same: it goes on
+     # with what really happened when somebody releases it.
+-    if Samen.Suites.on?(:automation) and active_match?(workflow_mod, org_id, resource_key, event) do
++    if Samen.Suites.on?(:identity) and active_match?(workflow_mod, org_id, resource_key, event) do
+       {depth, chain} = provenance(changeset)
+ 
+       envelope =

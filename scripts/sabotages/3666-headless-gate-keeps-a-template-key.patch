@@ -5,12 +5,12 @@
 # TEST_FILES: test/templates_parity_test.exs
 # MUST_FAIL: no generated file keeps an unfilled template key
 diff --git a/samen_core/lib/samen/gen/app.ex b/samen_core/lib/samen/gen/app.ex
-index 429b0d74..480dc70e 100644
+index f42c639c5..cb9e0da07 100644
 --- a/samen_core/lib/samen/gen/app.ex
 +++ b/samen_core/lib/samen/gen/app.ex
-@@ -763,7 +763,6 @@ defmodule Samen.Gen.App do
-       "task_module" => Macro.camelize(to_string(s.otp_app)),
+@@ -538,7 +538,6 @@ defmodule Samen.Gen.App do
        "samen_core_path" => samen_core_rel_path(s),
+       "samen_core_dep" => dep(s, "samen_core"),
        # in the base set: the headless `ci.sh` has the seam too, and renders it as ""
 -      "routes_step" => routes_step_binding(s),
        "prefix" => s.prefix,

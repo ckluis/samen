@@ -5,9 +5,9 @@ defmodule PawChartWeb.Api.Router do
 
   It is generated over the same Ash resources the LiveView UI uses, so the same policies run (organization scope, the
   key's declared scopes, the role). Fields are opt-in per resource: the allowlists are the `Samen.Scopes.Crm` mount's
-  (`json_api: true` in `PawChart.Crm`).
+  (`json_api: true` in `Samen.Scopes.Crm`).
   """
   use AshJsonApi.Router,
-    domains: [PawChart.Crm],
+    domains: [Samen.Scopes.Crm],
     prefix: "/api/v1"
 end

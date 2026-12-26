@@ -16,6 +16,7 @@ defmodule Samen.Web.Chat.ThreadsLive do
   alias Samen.Web.Chat.Reads
   alias Samen.Web.CurrentOrg
   alias Samen.Web.Mount
+  alias Samen.Web.OperatorFields
   alias Samen.Web.Operator.Impersonation
   alias Samen.Web.Reads.Guard
   alias Samen.Web.TenantActor
@@ -72,6 +73,8 @@ defmodule Samen.Web.Chat.ThreadsLive do
       |> assign_new(:actor_state, fn -> :ok end)
       |> assign_new(:can_write, fn -> false end)
       |> assign_new(:can_admin, fn -> false end)
+      |> assign_new(:typed, fn -> %{} end)
+      |> assign_new(:refused, fn -> nil end)
 
     # T153 — the desk-chat inbox lists ONE resolved tenant's threads. On the OPERATOR plane that
     # is a per-tenant drill-in (peering into one tenant's conversation list) → it now requires a
@@ -283,18 +286,23 @@ defmodule Samen.Web.Chat.ThreadsLive do
            handle: default_handle(params),
            full_name: default_full_name(params),
            principal_id: initiator_user_id(socket),
-           share_identity: share?
+           share_identity: share?,
+           more_fields: OperatorFields.attrs(Mount.resource(mount, ChatThread), more(params))
          }) do
       {:ok, _thread} ->
         {:noreply,
          socket
          |> load(socket.assigns.org_id)
-         |> assign(flash_note: new_conversation_note(share?))}
+         |> assign(flash_note: new_conversation_note(share?), typed: %{}, refused: nil)}
 
-      {:error, _} ->
-        {:noreply, assign(socket, flash_note: "Could not start conversation. Nothing was created — try again.")}
+      {:error, error} ->
+        note = if OperatorFields.errors(Mount.resource(mount, ChatThread), error) == [], do: "try again", else: "a field of the form has to be put right first"
+        {:noreply, assign(socket, flash_note: "Could not start conversation. Nothing was created — #{note}.", typed: params, refused: error)}
     end
   end
+
+  defp more(%{"more" => %{} = more}), do: more
+  defp more(_params), do: %{}
 
   # The initiator's per-org `Identity.User` id (what an @-mention is addressed to), derived from the
   # session principal `mount/3` resolved through `Samen.Auth.OrgActor`; nil when no user resolves.
@@ -434,8 +442,12 @@ defmodule Samen.Web.Chat.ThreadsLive do
               <div :if={@can_write} class="card chat-new" id="chat-new-conversation" style="margin-bottom:16px">
                 <div class="gtitle" style="margin-top:0"><h3>New conversation</h3></div>
                 <form phx-submit="new_conversation" id="new-conversation-form">
-                  <input type="text" name="subject" placeholder="Subject…" autocomplete="off" required />
-                  <input type="text" name="handle" placeholder="Your handle (e.g. dispatch)" autocomplete="off" />
+                  <input type="text" name="subject" placeholder="Subject…" value={@typed["subject"]} autocomplete="off" required />
+                  <input type="text" name="handle" placeholder="Your handle (e.g. dispatch)" value={@typed["handle"]} autocomplete="off" />
+                  <OperatorFields.inputs
+                    resource={Mount.resource(@samen_mount, ChatThread)}
+                    form={OperatorFields.form(Mount.resource(@samen_mount, ChatThread), nil, more(@typed), as: "more", id: "new-conversation-more", error: @refused)}
+                  />
                   <label class="chat-switch" style="margin:10px 0">
                     <input type="checkbox" name="share_identity" id="share-identity-optin" />
                     <span>Share MY identity with support for this conversation (initiator opt-in)</span>

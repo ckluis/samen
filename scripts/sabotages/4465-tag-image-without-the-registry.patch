@@ -1,0 +1,18 @@
+# SABOTAGE: The image compiles samen_core before the app's registry is there
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/templates_parity_test.exs
+# MUST_FAIL: an app that takes Samen by its tag names no path, and its image is built from the app alone
+diff --git a/samen_core/priv/templates/dockerfile.eex b/samen_core/priv/templates/dockerfile.eex
+index 71fcb0a87..fb09d019f 100644
+--- a/samen_core/priv/templates/dockerfile.eex
++++ b/samen_core/priv/templates/dockerfile.eex
+@@ -50,7 +50,6 @@ RUN mix deps.compile --skip-local-deps
+ COPY mix.exs mix.lock* ./
+ COPY config/config.exs config/prod.exs config/
+ # samen_core reads the app's abbrev registry when it compiles (config/config.exs names it).
+-COPY priv/abbrev_registry.json priv/
+ 
+ RUN mix deps.get --only prod
+ RUN mix deps.compile

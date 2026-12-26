@@ -1,0 +1,19 @@
+# SABOTAGE: the stale rows of a suite that is off fill the batch that is written again
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/former_names_test.exs
+# MUST_FAIL: its stale rows wait without a place in the batch
+diff --git a/samen_core/lib/samen/ai/embeddings.ex b/samen_core/lib/samen/ai/embeddings.ex
+index 31ba764b6..6b0d67d27 100644
+--- a/samen_core/lib/samen/ai/embeddings.ex
++++ b/samen_core/lib/samen/ai/embeddings.ex
+@@ -236,7 +236,7 @@ defmodule Samen.AI.Embeddings do
+ 
+   # The rows of a suite that is off wait: they would fill the batch and never leave it. The operator organisation's go on where its side does.
+   defp stale_in_use(repo) do
+-    case if(Samen.Suites.off() == [], do: [], else: Samen.Suites.off_names(nil, repo)) do
++    case if(Samen.Suites.on?(:identity), do: [], else: Samen.Suites.off_names(nil, repo)) do
+       [] ->
+         {"", []}
+ 

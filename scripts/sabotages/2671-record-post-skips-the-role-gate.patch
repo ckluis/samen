@@ -5,7 +5,7 @@
 # TEST_FILES: test/samen/web/records_surface_test.exs
 # MUST_FAIL: a viewer's POST is refused and writes nothing; a member's identical POST is served
 diff --git a/samen_web/lib/samen/web/records/records_controller.ex b/samen_web/lib/samen/web/records/records_controller.ex
-index c7435e05..5c9bb5a9 100644
+index f592be0..a90b776 100644
 --- a/samen_web/lib/samen/web/records/records_controller.ex
 +++ b/samen_web/lib/samen/web/records/records_controller.ex
 @@ -39,7 +39,7 @@ defmodule Samen.Web.Records.RecordsController do
@@ -16,4 +16,4 @@ index c7435e05..5c9bb5a9 100644
 +    if is_map(scope) do
        case Records.create(mount, org_id, scope, Map.get(params, "record", %{})) do
          {:ok, _record} ->
-           redirect(conn, to: back(path, org_id, params, "saved"))
+           redirect(conn, to: back(conn, path, org_id, params, "saved"))

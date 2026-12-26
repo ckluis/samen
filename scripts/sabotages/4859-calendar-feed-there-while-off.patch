@@ -1,0 +1,19 @@
+# SABOTAGE: the calendar feed answers while Calendar is off
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/suite_gate_test.exs
+# MUST_FAIL: RED: the calendar feed is 404 while Calendar is off
+diff --git a/samen_web/lib/samen/web/ics/export_controller.ex b/samen_web/lib/samen/web/ics/export_controller.ex
+index 4a0d46b49..a397b633f 100644
+--- a/samen_web/lib/samen/web/ics/export_controller.ex
++++ b/samen_web/lib/samen/web/ics/export_controller.ex
+@@ -26,7 +26,7 @@ defmodule Samen.Web.Ics.ExportController do
+   alias Samen.Web.TenantActor
+ 
+   def export(conn, params) do
+-    Samen.Web.SuiteGate.gate!(:calendar)
++    Samen.Web.SuiteGate.gate!(:identity)
+     mount = conn.assigns[:samen_mount]
+     session = get_session(conn)
+     org_id = CurrentOrg.conn_org(mount, params, session)

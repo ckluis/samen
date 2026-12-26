@@ -1,61 +1,60 @@
 defmodule Samen.Scopes.Docs.Blueprint do
-  @moduledoc """
-  Resource-definition macros for the **Docs** scope (F3; spec §F3/§F8).
-
-  Two resources: **`Doc`** (a titled rich-text document) and **`Note`** (an untitled
-  short annotation) — both attachable to ANY object via the generic `(subject_key,
-  subject_id)` object-ref anchor (the SAME CRM-agnostic pattern `Samen.Scopes.Work.Task`
-  established, ADR-041 §4.1: a plain scalar pair, never a cross-scope `belongs_to`).
-
-  ## Distinct from CMS `Page`/`Post` (spec F3)
-
-  `Doc`/`Note` are NOT CMS content. CMS `Page`/`Post` (`Samen.Scopes.Cms`) are the
-  product's PUBLISHED, draft→publish-workflowed authored output (marketing/site
-  content). `Doc`/`Note` are internal, attachable, per-object documentation/annotation
-  records — no publish workflow, no CMS table, no shared storage (own abbrev-qualified
-  tables: `<abbrev>_doc` / `<abbrev>_note`, never `cpg_page`/`cpt_post`).
-
-  ## PII map (INV-1) — the "vaulted when PII-classified" mechanism
-
-  | Attribute | Classification | Vault? |
-  |---|---|---|
-  | `body` | freeform authored content, default-deny-CDC-excluded, NOT vaulted — but
-    write-guarded: `Samen.Pii.FreeTextScan` (the F3 Unit 6 tenant free-text chokepoint,
-    already shipped on `Marketing.Suppression.notes`) refuses a text with an email/SSN/phone
-    -shaped value at the write boundary (fail-closed, DB unchanged) | no (guarded) |
-  | `secure_body` | PII-classified rich text — the caller who KNOWS a body carries subject
-    PII writes it here instead of `body` | **yes** — `vault: :pii_doc_body` (Doc) /
-    `:pii_note_body` (Note) |
-  | `title` (Doc only), `subject_key`, `custom`, ids/timestamps, `owner_id` | non-PII | no |
-
-  A resource's `body` and `secure_body` are two independently-writable attributes, not a
-  single field with a hidden storage switch — the SAME discipline `Samen.CustomFields`
-  Tier-1 uses for a `pii_declared` custom field (ADR-036 D6): the classification is a
-  DECLARED choice at the write site (which attribute you set), not an automatic runtime
-  reclassification. `FreeTextScan` is the fail-closed belt on the plain path: a caller
-  who tries to smuggle an obviously PII-shaped value into `body` is refused and must use
-  `secure_body` instead. Both paths are governed writes — `body` through `FreeTextScan`,
-  `secure_body` through the standard `Samen.Pii.WriteGuard` + `Samen.Vault.Change`
-  chokepoint every `pii_attribute` gets by construction (never re-implemented here).
-
-  ## Object-ref attachment (F3 "attachable to any object")
-
-  `subject_key`/`subject_id` mirror `Samen.Scopes.Work.Task`'s anchor exactly: plain
-  scalars, never a CRM/host FK. Org-scope enforcement for the anchor is NOT
-  re-implemented at this substrate layer (there is no CRM/host contact here, matching
-  the T43 partition) — it rides the SAME mechanism ADR-041 §6.1 names for Task: a
-  higher (samen_web) write helper resolves the subject ref through the org-scoped
-  `Samen.Web.ObjectRef.resolve/3` BEFORE anchoring, so a cross-org attach is inert by
-  construction (see `Samen.Web.Docs.attach/5`).
-
-  ## Soft-delete (ADR-040 §5.9)
-
-  Both `Doc` and `Note` are `archivable: true` (user-managed nouns, T36 convention).
-
-  ## Storage-name discipline
-
-  Every column is `<abbrev>_<name>`, matching every other Samen scope.
-  """
+  @moduledoc false
+  # Resource-definition macros for the **Docs** scope (F3; spec §F3/§F8).
+  #
+  # Two resources: **`Doc`** (a titled rich-text document) and **`Note`** (an untitled
+  # short annotation) — both attachable to ANY object via the generic `(subject_key,
+  # subject_id)` object-ref anchor (the SAME CRM-agnostic pattern `Samen.Scopes.Work.Task`
+  # established, ADR-041 §4.1: a plain scalar pair, never a cross-scope `belongs_to`).
+  #
+  # ## Distinct from CMS `Page`/`Post` (spec F3)
+  #
+  # `Doc`/`Note` are NOT CMS content. CMS `Page`/`Post` (`Samen.Scopes.Cms`) are the
+  # product's PUBLISHED, draft→publish-workflowed authored output (marketing/site
+  # content). `Doc`/`Note` are internal, attachable, per-object documentation/annotation
+  # records — no publish workflow, no CMS table, no shared storage (own abbrev-qualified
+  # tables: `<abbrev>_doc` / `<abbrev>_note`, never `cpg_page`/`cpt_post`).
+  #
+  # ## PII map (INV-1) — the "vaulted when PII-classified" mechanism
+  #
+  # | Attribute | Classification | Vault? |
+  # |---|---|---|
+  # | `body` | freeform authored content, default-deny-CDC-excluded, NOT vaulted — but
+  #   write-guarded: `Samen.Pii.FreeTextScan` (the F3 Unit 6 tenant free-text chokepoint,
+  #   already shipped on `Marketing.Suppression.notes`) refuses a text with an email/SSN/phone
+  #   -shaped value at the write boundary (fail-closed, DB unchanged) | no (guarded) |
+  # | `secure_body` | PII-classified rich text — the caller who KNOWS a body carries subject
+  #   PII writes it here instead of `body` | **yes** — `vault: :pii_doc_body` (Doc) /
+  #   `:pii_note_body` (Note) |
+  # | `title` (Doc only), `subject_key`, `custom`, ids/timestamps, `owner_id` | non-PII | no |
+  #
+  # A resource's `body` and `secure_body` are two independently-writable attributes, not a
+  # single field with a hidden storage switch — the SAME discipline `Samen.CustomFields`
+  # Tier-1 uses for a `pii_declared` custom field (ADR-036 D6): the classification is a
+  # DECLARED choice at the write site (which attribute you set), not an automatic runtime
+  # reclassification. `FreeTextScan` is the fail-closed belt on the plain path: a caller
+  # who tries to smuggle an obviously PII-shaped value into `body` is refused and must use
+  # `secure_body` instead. Both paths are governed writes — `body` through `FreeTextScan`,
+  # `secure_body` through the standard `Samen.Pii.WriteGuard` + `Samen.Vault.Change`
+  # chokepoint every `pii_attribute` gets by construction (never re-implemented here).
+  #
+  # ## Object-ref attachment (F3 "attachable to any object")
+  #
+  # `subject_key`/`subject_id` mirror `Samen.Scopes.Work.Task`'s anchor exactly: plain
+  # scalars, never a CRM/host FK. Org-scope enforcement for the anchor is NOT
+  # re-implemented at this substrate layer (there is no CRM/host contact here, matching
+  # the T43 partition) — it rides the SAME mechanism ADR-041 §6.1 names for Task: a
+  # higher (samen_web) write helper resolves the subject ref through the org-scoped
+  # `Samen.Web.ObjectRef.resolve/3` BEFORE anchoring, so a cross-org attach is inert by
+  # construction (see `Samen.Web.Docs.attach/5`).
+  #
+  # ## Soft-delete (ADR-040 §5.9)
+  #
+  # Both `Doc` and `Note` are `archivable: true` (user-managed nouns, T36 convention).
+  #
+  # ## Storage-name discipline
+  #
+  # Every column is `<abbrev>_<name>`, matching every other Samen scope.
 
   # ---------------------------------------------------------------------------
   # Doc — a titled rich-text document. Org-scoped. Attachable via object-ref.

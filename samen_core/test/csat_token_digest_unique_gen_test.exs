@@ -165,6 +165,28 @@ defmodule Samen.CsatTokenDigestUniqueGenTest do
       assert src =~ "c_csat_survey_token"
     end
 
+    test "an app that lists the framework's domain has nothing to do, and no file is written; CONTROL: a table of the app's own is", %{dir: dir} do
+      write = fn domains, kind -> ExUnit.CaptureIO.capture_io(fn -> send(self(), {:path, Engine.write_discovered(ScratchRepo, domains, dir, "20261120100000", kind)}) end) end
+
+      for {suite, kind, table} <- [{Samen.Scopes.Support, :csat, "dsc_csat_survey_token"}, {Samen.Scopes.Identity, :api_key, "key_api_key"}] do
+        out = write.([suite], kind)
+        assert_received {:path, nil}
+        assert out =~ "#{table}.", out
+        assert out =~ "is a table of the framework, whose schema has the unique index; skipped"
+        assert out =~ "nothing to do"
+        assert Path.wildcard(Path.join(dir, "*")) == []
+      end
+
+      # POSITIVE CONTROL: beside the framework's domain, a table of the app's own gets its migration, and only that one
+      write.([Samen.Scopes.Support, FixtureDomain], :csat)
+      assert_received {:path, path}
+      assert File.read!(path) =~ @table
+      refute File.read!(path) =~ "dsc_csat_survey_token"
+
+      # no table at all is still an error, not "nothing to do"
+      assert_raise Mix.Error, ~r/no CSAT survey-token table found/, fn -> write.([Samen.Scopes.Approvals], :csat) end
+    end
+
     test "discovers a CSAT survey table and its digest column from a domain; API-key tables belong to the other kind" do
       # the STORED column, not the logical `:token_digest`
       assert Engine.discover([FixtureDomain], :csat) == [{@table, @column}]

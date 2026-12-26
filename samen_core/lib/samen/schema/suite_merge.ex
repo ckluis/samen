@@ -1,33 +1,32 @@
 defmodule Samen.Schema.SuiteMerge do
-  @moduledoc """
-  How a schema step brings the two table sets of one suite together (ADR-058). An app that mounted a scope for its organisations and
-  again for its operator has the same tables twice. The framework has them once: `org_id` says whose a row is, and the operator's rows
-  belong to the operator organisation (`config <otp_app>, :operator_org_id`).
-
-  `Samen.Schema.SuiteMove` calls this for a suite whose config names `merged_from:` (`Samen.Suite.Names`), after it took over the
-  tables of `adopted_from:`. Those stay where they are. The rows of the second set are copied into them, and its tables go, all in the
-  migration's transaction. The app is stopped while it runs.
-
-  ## What is refused, with nothing changed
-
-    * no operator organisation is configured;
-    * a table of the second set differs from the suite's shape, or something else in the database reads it (a view);
-    * the second set has a row, or a custom field, of another organisation than the operator's;
-    * the first set has one of the operator organisation: after the merge nobody could tell it from the operator's own;
-    * a row of each set has the same id, or the same value where an index allows it once;
-    * a column the app added exists in both sets with two types.
-
-  ## What moves
-
-  Rows keep their id. A protected value stays readable, because its token names the row's id, the vault and the field, and no table. A
-  column the app added is copied, and is made on the shared table when it lacks it. The definitions of custom fields and the foreign
-  keys of the app's own tables follow. After each table the copy is compared with the original, row by row.
-
-  ## The way back
-
-  `down/2` makes the second set again: tables, indexes, triggers and privileges as they were (`sch_merges` of the version row has
-  them), then every row the operator organisation has now, those written since the merge too.
-  """
+  @moduledoc false
+  # How a schema step brings the two table sets of one suite together (ADR-058). An app that mounted a scope for its organisations and
+  # again for its operator has the same tables twice. The framework has them once: `org_id` says whose a row is, and the operator's rows
+  # belong to the operator organisation (`config <otp_app>, :operator_org_id`).
+  #
+  # `Samen.Schema.SuiteMove` calls this for a suite whose config names `merged_from:` (`Samen.Suite.Names`), after it took over the
+  # tables of `adopted_from:`. Those stay where they are. The rows of the second set are copied into them, and its tables go, all in the
+  # migration's transaction. The app is stopped while it runs.
+  #
+  # ## What is refused, with nothing changed
+  #
+  #   * no operator organisation is configured;
+  #   * a table of the second set differs from the suite's shape, or something else in the database reads it (a view);
+  #   * the second set has a row, or a custom field, of another organisation than the operator's;
+  #   * the first set has one of the operator organisation: after the merge nobody could tell it from the operator's own;
+  #   * a row of each set has the same id, or the same value where an index allows it once;
+  #   * a column the app added exists in both sets with two types.
+  #
+  # ## What moves
+  #
+  # Rows keep their id. A protected value stays readable, because its token names the row's id, the vault and the field, and no table. A
+  # column the app added is copied, and is made on the shared table when it lacks it. The definitions of custom fields and the foreign
+  # keys of the app's own tables follow. After each table the copy is compared with the original, row by row.
+  #
+  # ## The way back
+  #
+  # `down/2` makes the second set again: tables, indexes, triggers and privileges as they were (`sch_merges` of the version row has
+  # them), then every row the operator organisation has now, those written since the merge too.
 
   alias Samen.Schema.{AdoptionError, Ctx, RollbackRefused, Version}
 

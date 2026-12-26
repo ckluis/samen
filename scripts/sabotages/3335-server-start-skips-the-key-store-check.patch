@@ -5,10 +5,10 @@
 # TEST_FILES: test/kms_start_check_test.exs
 # MUST_FAIL: with a master key that is not the one recorded under its name
 diff --git a/samen_core/lib/samen/schema/status.ex b/samen_core/lib/samen/schema/status.ex
-index 2a1139c5..b0858573 100644
+index 9d17004..7681a2d 100644
 --- a/samen_core/lib/samen/schema/status.ex
 +++ b/samen_core/lib/samen/schema/status.ex
-@@ -109,7 +109,7 @@ defmodule Samen.Schema.Status do
+@@ -138,7 +138,7 @@ defmodule Samen.Schema.Status do
      # a production node whose key directory is the store of another database does not start (`Samen.Kms.Binding`)
      Samen.Kms.Binding.boot_check!(repo, Keyword.take(opts, [:env_reader]))
      # a key store kept in the database says here whether its keys can be opened (`Samen.Kms.start_check!/1`)
@@ -16,4 +16,4 @@ index 2a1139c5..b0858573 100644
 +    _ = opts
      log_append_only_limitation(repo)
      log_recorded_lost_keys(repo)
-     started
+     log_suites_off(repo)

@@ -31,7 +31,7 @@ defmodule Samen.Schema.Status do
   alias Samen.Suite.Names
 
   @guide "docs/upgrade/from-v0.1.0.md step C11"
-  @suites_guide "docs/upgrade/from-v0.1.0.md step D33, step D34 and step D82"
+  @suites_guide "docs/upgrade/from-v0.1.0.md step D33, step D34, step D82, step D90, step D91, step D92, step D98 and step D99"
 
   @type refusal ::
           {:not_installed | :behind, %{component: String.t(), have: non_neg_integer(), need: pos_integer()}}
@@ -42,9 +42,9 @@ defmodule Samen.Schema.Status do
   @spec fix_hint() :: String.t()
   def fix_hint, do: "run `mix samen.schema.status`, then `mix ecto.migrate` with the kernel delegate migration (#{@guide})"
 
-  # what a database at version 1 or later lacks is the move of a suite the app lists
+  # what a database at version 1 or later lacks is the move of a suite the app lists, or a kernel table that came later
   defp fix_hint(0), do: fix_hint()
-  defp fix_hint(_have), do: "run `mix samen.schema.status`, then `mix ecto.migrate` with the delegate migration that moves the suites this app lists (#{@suites_guide})"
+  defp fix_hint(_have), do: "run `mix samen.schema.status`, then `mix ecto.migrate` with the delegate migration of the version this release needs (#{@suites_guide})"
 
   @doc """
   Whether `repo` is at the version this release needs (`opts[:component]`: the component module, default `Samen.Schema`).
@@ -133,6 +133,7 @@ defmodule Samen.Schema.Status do
   def checked(started, repo, repo_started? \\ true, opts \\ [])
 
   def checked({:ok, supervisor} = started, repo, true, opts) do
+    Samen.Suites.boot_check!()
     boot_check!(repo)
     # a production node whose key directory is the store of another database does not start (`Samen.Kms.Binding`)
     Samen.Kms.Binding.boot_check!(repo, Keyword.take(opts, [:env_reader]))
@@ -140,14 +141,26 @@ defmodule Samen.Schema.Status do
     Samen.Kms.start_check!(Keyword.take(opts, [:env_reader]))
     log_append_only_limitation(repo)
     log_recorded_lost_keys(repo)
+    log_suites_off(repo)
     started
   rescue
-    e in [Samen.Schema.NotReady, Samen.Kms.Binding.Refused, Samen.Kms.StartRefused] ->
+    e in [Samen.Suites.Refused, Samen.Schema.NotReady, Samen.Kms.Binding.Refused, Samen.Kms.StartRefused] ->
       Supervisor.stop(supervisor)
       reraise e, __STACKTRACE__
   end
 
   def checked(started, _repo, _repo_started?, _opts), do: started
+
+  # once per boot: what of the app does not work with the suites that are off (`Samen.Suites`). Names only.
+  defp log_suites_off(repo) do
+    for {resource, relationship, id} <- Samen.Suites.linked(),
+        do: Logger.warning("[Samen.Suites] #{inspect(resource)}.#{relationship} leads to the suite #{inspect(id)}, which is off: it cannot be loaded.")
+
+    for %{id: id, present: true, on: false} <- Samen.Suites.status(), Samen.Suites.operator_side?(id), Samen.Suites.operator_org_id(repo) == nil,
+        do: Logger.warning("[Samen.Suites] #{inspect(id)} is off and `config #{inspect(repo.config()[:otp_app])}, :operator_org_id` is not set: the operator's own rows of it are refused too.")
+
+    :ok
+  end
 
   # once per boot, at warning level, in the log only: the limitation names the database role, which no HTTP body carries
   defp log_append_only_limitation(repo) do
@@ -202,17 +215,18 @@ defmodule Samen.Schema.Status do
         }
 
   @doc """
-  The dry run against `repo`. `:app_role` is the app's Postgres role (`Samen.OperatorPlane.Migration.app_role!/2`); without
+  The dry run against `repo` (`:component` as in `check/2`). `:app_role` is the app's Postgres role (`Samen.OperatorPlane.Migration.app_role!/2`); without
   it the grant comparison is skipped and the report says so.
   """
   @spec dry_run(module(), keyword()) :: dry_run()
   def dry_run(repo, opts \\ []) do
-    component = Samen.Schema.id()
+    schema = Keyword.get(opts, :component, Samen.Schema)
+    component = schema.id()
     installed = Version.installed(repo, component)
     app_role = Keyword.get(opts, :app_role)
 
     pending =
-      for {step, version} <- Enum.with_index(Samen.Schema.steps(), 1), group <- pending_groups(step, version > installed, repo, component) do
+      for {step, version} <- Enum.with_index(schema.steps(), 1), group <- pending_groups(step, version > installed, repo, component) do
         {step, version, group}
       end
 
@@ -233,7 +247,7 @@ defmodule Samen.Schema.Status do
     %{
       component: component,
       installed: installed,
-      current: Samen.Schema.current_version(),
+      current: schema.current_version(),
       groups: groups,
       notes: notes,
       suites: Names.states(repo, component),

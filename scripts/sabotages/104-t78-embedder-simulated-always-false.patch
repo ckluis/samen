@@ -16,10 +16,10 @@
 # MUST_FAIL: the keyless :test-only deterministic fallback self-declares simulated
 # MUST_FAIL: an explicit Deterministic override also reports simulated: true (provider self-declares, not env-gated)
 diff --git a/samen_core/lib/samen/ai/embeddings.ex b/samen_core/lib/samen/ai/embeddings.ex
-index 06a397f..cdf0238 100644
+index 31ba764..2cb460a 100644
 --- a/samen_core/lib/samen/ai/embeddings.ex
 +++ b/samen_core/lib/samen/ai/embeddings.ex
-@@ -379,14 +379,7 @@ defmodule Samen.AI.Embeddings do
+@@ -386,14 +386,7 @@ defmodule Samen.AI.Embeddings do
    # raises can never crash the caller; it answers `true` ("not verified real", see the rescue), where the
    # Chokepoint's copy answers `false` on purpose (a completion is never silently marked simulated).
    defp simulated_provider?(provider) do
@@ -34,4 +34,4 @@ index 06a397f..cdf0238 100644
 +    false
    end
  
-   # --- deny-by-default allowlist ------------------------------------------------------------
+   defp in_use(resource, org_id, opts) do

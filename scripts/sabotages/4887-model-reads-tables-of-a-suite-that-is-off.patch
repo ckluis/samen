@@ -1,0 +1,19 @@
+# SABOTAGE: the catalogue of a model has the tables of a suite that is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/tools_while_off_test.exs
+# MUST_FAIL: the catalogue a model gets has no table of the suite
+diff --git a/samen_core/lib/samen/ai/catalog.ex b/samen_core/lib/samen/ai/catalog.ex
+index eb7d35aa4..0fc90614e 100644
+--- a/samen_core/lib/samen/ai/catalog.ex
++++ b/samen_core/lib/samen/ai/catalog.ex
+@@ -243,7 +243,7 @@ defmodule Samen.AI.Catalog do
+   defp domains(opts) do
+     case Keyword.get(opts, :domains) do
+       list when is_list(list) -> list
+-      _ -> Samen.Suites.on_domains()
++      _ -> Samen.HostDomains.registry()
+     end
+   end
+ 

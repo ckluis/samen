@@ -9,7 +9,7 @@ defmodule Samen.Web.ChatCatalogBehaviourTest do
   alias Samen.Web.Chat
   alias Samen.Web.Chat.{Identity, Reads}
   alias Samen.Web.Mount
-  alias Samen.WebTest.Chat.{ChatDisclosureSetting, ChatMessage, ChatParticipant, ChatThread}
+  alias Samen.Scopes.Chat.{ChatDisclosureSetting, ChatMessage, ChatParticipant, ChatThread}
 
   setup do
     %{org: Ash.UUID.generate()}
@@ -18,8 +18,8 @@ defmodule Samen.Web.ChatCatalogBehaviourTest do
   defp said(resource, name), do: Ash.Resource.Info.attribute(resource, name).description
   defp table_said(resource), do: Ash.Resource.Info.description(resource)
   defp actor(org, role), do: %{id: Ash.UUID.generate(), org_id: org, role: role, verified?: true, kind: :tenant, plane: :tenant}
-  defp mount, do: Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant())
-  defp operator_mount(org), do: Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo, plane: Samen.Web.Plane.operator("op-1", org, "s-1"))
+  defp mount, do: Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant())
+  defp operator_mount(org), do: Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo, plane: Samen.Web.Plane.operator("op-1", org, "s-1"))
 
   defp create(resource, org, attrs, role \\ :member),
     do: resource |> Ash.Changeset.for_create(:create, Map.put(attrs, :org_id, org), actor: actor(org, role)) |> Ash.create()

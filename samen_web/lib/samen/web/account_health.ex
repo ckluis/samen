@@ -642,30 +642,9 @@ defmodule Samen.Web.AccountHealth do
   # `Billing.Reads.compute_mrr/2`, scoped to this customer's subscriptions instead of
   # the whole book — zero duplicated FORMULA, just a narrower input set).
   defp customer_mrr_cents(billing_mount, scope, customer_id) do
-    subs =
-      Mount.resource(billing_mount, Subscription)
-      |> Ash.Query.filter(customer_id == ^customer_id and status in [:active, :trialing])
-      |> Ash.Query.ensure_selected([:plan_id])
-      |> Ash.Query.limit(200)
-      |> Ash.read!(scope: scope)
-
-    plan_ids = subs |> Enum.map(& &1.plan_id) |> Enum.uniq()
-
-    if plan_ids == [] do
-      0
-    else
-      prices =
-        Mount.resource(billing_mount, Price)
-        |> Ash.Query.filter(interval == :monthly and active == true and plan_id in ^plan_ids)
-        |> Ash.Query.ensure_selected([:plan_id, :unit_amount])
-        |> Ash.Query.limit(200)
-        |> Ash.read!(scope: scope)
-
-      Enum.reduce(prices, 0, fn price, acc ->
-        count = Enum.count(subs, &(&1.plan_id == price.plan_id))
-        acc + count * Samen.Type.Money.cents(price.unit_amount)
-      end)
-    end
+    Mount.resource(billing_mount, Subscription)
+    |> Ash.Query.filter(customer_id == ^customer_id and status in [:active, :trialing])
+    |> then(&Samen.Web.Billing.Reads.mrr_cents(billing_mount, scope, &1))
   end
 
   # T160 P4 — book-wide DB aggregates for the overdue-invoice summary (count/sum are
@@ -791,33 +770,17 @@ defmodule Samen.Web.AccountHealth do
       nil
   end
 
-  # -- host-root bridge (the SAME derivation `Samen.Web.CRM.Reads.work_task_resource/1`
-  # / `mailbox_message_resource/1` use): drop the caller mount's namespace's LAST
-  # segment to reach the host root, then try each candidate scope-segment name (hosts
-  # vary: "Billing"/"Support" on driftwood/pawchart/samen_web-test, "BillingScope"/
-  # "SupportScope" on demo). `probe_name` is a resource this scope MUST define
-  # (`Customer` / `Ticket`) — used ONLY to confirm the candidate is a live, compiled
-  # Ash resource; never queried for this check. `nil` when no host root exists at all
-  # (the CRM mount's namespace has no dot) or no candidate has it — the honest
-  # "this scope is not mounted for this host" case.
-  defp sibling_mount(%Mount{namespace: ns} = mount, scope_kind, segments, probe_name) do
-    root = ns |> Module.split() |> Enum.drop(-1)
+  # -- the scope beside this one: `Samen.Suite.Names.sibling/3` finds it, whatever the app calls it ("Billing" or "BillingScope") and
+  # whether it is a mount of the app or a suite of the framework. `probe_name` is a resource the scope must define; it is only looked up,
+  # never read. `nil` means that this app has no such scope.
+  defp sibling_mount(%Mount{namespace: namespace} = mount, scope_kind, segments, probe_name) do
+    case Names.sibling(namespace, segments, List.last(Module.split(probe_name))) do
+      nil ->
+        nil
 
-    # an app that has no module of its own for these, or none any more, lists the framework's domain
-    suites = for suite <- Names.suites(), List.last(Module.split(suite)) in segments, do: suite
-
-    Enum.find_value(Enum.map(segments, &Module.concat(root ++ [&1])) ++ suites, fn candidate ->
-      if resource?(Module.concat(candidate, probe_name)) do
-        %{mount | scope_kind: scope_kind, namespace: candidate, domain: candidate}
-      end
-    end)
-  rescue
-    _ -> nil
-  end
-
-  defp resource?(mod) do
-    Code.ensure_loaded?(mod) and function_exported?(mod, :spark_is, 0) and Ash.Resource.Info.resource?(mod)
-  rescue
-    _ -> false
+      resource ->
+        beside = Names.namespace_of(resource)
+        %{mount | scope_kind: scope_kind, namespace: beside, domain: beside}
+    end
   end
 end

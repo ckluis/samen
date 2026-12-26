@@ -11,7 +11,7 @@ defmodule Samen.Web.AutomationStartOnTest do
   alias Samen.Web.Records.IndexLive
   alias Samen.WebTest.AutomationRuns, as: R
   alias Samen.WebTest.Automation.{Run, Workflow}
-  alias Samen.WebTest.Crm.{Company, Person}
+  alias Samen.Scopes.Crm.{Company, Person}
   alias Samen.WebTest.Records.Item
   alias Samen.WebTest.RoleHarness, as: H
   alias Samen.WebTest.SpineAccounts

@@ -18,7 +18,7 @@ defmodule Samen.Web.TenantRoleSampleDataTest do
   end
 
   defp people(org_id) do
-    Samen.WebTest.Crm.Person
+    Samen.Scopes.Crm.Person
     |> Ash.Query.ensure_selected([:org_id])
     |> Ash.read!(authorize?: false)
     |> Enum.filter(&(&1.org_id == org_id))

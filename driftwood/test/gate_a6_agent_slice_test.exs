@@ -49,7 +49,7 @@ defmodule Driftwood.GateA6AgentSliceTest do
   alias Samen.Approvals
   alias Samen.Web.AI.AgentLive
 
-  @task_key "Driftwood.Work.Task"
+  @task_key "Samen.Scopes.Work.Task"
   @agent_key "Driftwood.Support.Agent"
 
   # A PII canary on the read target: `Samen.Scopes.Support.Agent.full_name`/`email` are
@@ -87,13 +87,13 @@ defmodule Driftwood.GateA6AgentSliceTest do
   # ---------------------------------------------------------------------------
 
   defp task!(org_id, title \\ "Follow up: shipment 4471 is late") do
-    Driftwood.Work.Task
+    Samen.Scopes.Work.Task
     |> Ash.Changeset.for_create(:create, %{org_id: org_id, title: title}, authorize?: false)
     |> Ash.create!()
   end
 
   defp reload_task!(id) do
-    Driftwood.Work.Task
+    Samen.Scopes.Work.Task
     |> Ash.Query.filter(id == ^id)
     |> Ash.Query.ensure_selected([:owner_id])
     |> Ash.read!(authorize?: false)
@@ -262,7 +262,7 @@ defmodule Driftwood.GateA6AgentSliceTest do
 
       # The router mount is ONE macro call over the host's own namespace + repo.
       router = File.read!("lib/driftwood_web/router.ex")
-      assert router =~ "samen_ai_routes(:ai, Driftwood.Crm,"
+      assert router =~ "samen_ai_routes(:ai, Samen.Scopes.Crm,"
       assert length(Regex.scan(~r/samen_ai_routes\(/, router)) == 1
     end
   end
@@ -481,7 +481,7 @@ defmodule Driftwood.GateA6AgentSliceTest do
         |> agent_socket(run.id, viewer)
         |> click("approve", approval.id)
 
-      # `Driftwood.Work.Task`'s write policy is `RoleAtLeast :member`; :viewer ranks below
+      # `Samen.Scopes.Work.Task`'s write policy is `RoleAtLeast :member`; :viewer ranks below
       # it, so the handler errors and the WHOLE decision rolls back.
       assert {:error, _} = socket.assigns.outcome
       assert is_nil(reload_task!(task.id).owner_id)

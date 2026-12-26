@@ -1,0 +1,19 @@
+# SABOTAGE: Calls that do not say what they wrote to the cache are not counted
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/cost_test.exs
+# MUST_FAIL: prices what was written to the cache at its own rate, and counts the calls that do not say it
+diff --git a/samen_core/lib/samen/ai/cost.ex b/samen_core/lib/samen/ai/cost.ex
+index bb38ed74f..a42e9d32b 100644
+--- a/samen_core/lib/samen/ai/cost.ex
++++ b/samen_core/lib/samen/ai/cost.ex
+@@ -235,7 +235,7 @@ defmodule Samen.AI.Cost do
+         input_tokens: type(sum(m.input_tokens), :integer),
+         cached_input_tokens: type(sum(m.cached_input_tokens), :integer),
+         cache_write_input_tokens: type(coalesce(sum(m.cache_write_input_tokens), 0), :integer),
+-        cache_write_unknown: filter(count(m.id), is_nil(m.cache_write_input_tokens) and m.input_tokens > 0),
++        cache_write_unknown: filter(count(m.id), is_nil(m.cache_write_input_tokens) and m.input_tokens < 0),
+         output_tokens: type(sum(m.output_tokens), :integer)
+       }
+     )

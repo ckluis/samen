@@ -19,6 +19,8 @@ defmodule PawChart.Aggregate do
       k-anon), `pet_count` (int). Counts and numbers, never a subject. A count-of-one
       clinic on a rare species suppresses (a single clinic's exact caseload is never
       released).
+
+  `PawChart.Aggregate.Rebuild` counts the rows; `PawChart.Jobs.AggregateWorker` runs it every ten minutes.
   """
   use Ash.Domain, validate_config_inclusion?: false
 
@@ -46,7 +48,7 @@ defmodule PawChart.Aggregate.PatientVolumeBySpecies do
 
   resource do
     description(
-      "Animals seen by all clinics, one row for each species. It stays empty until a job of the app counts them. Read by the operator's token-blind aggregate actor only."
+      "Animals seen by all clinics, one row for each species, counted again every ten minutes. Read by the operator's token-blind aggregate actor only."
     )
   end
 

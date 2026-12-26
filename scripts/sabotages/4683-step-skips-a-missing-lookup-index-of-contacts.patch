@@ -1,0 +1,19 @@
+# SABOTAGE: a page of contacts is read without an index after the move
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v07_test.exs
+# MUST_FAIL: an app whose tables lack the lookup index of a page gets it from the step, for every table that is read by page
+diff --git a/samen_core/lib/samen/schema/v07.ex b/samen_core/lib/samen/schema/v07.ex
+index 592bad63f..9ad8fe8b5 100644
+--- a/samen_core/lib/samen/schema/v07.ex
++++ b/samen_core/lib/samen/schema/v07.ex
+@@ -374,7 +374,7 @@ defmodule Samen.Schema.V07 do
+   @indexes [
+     crm: [
+       {:company, ~w(org_id name id), "org_name_id_idx", late: true},
+-      {:person, ~w(org_id display_name id), "org_display_name_id_idx", late: true},
++      {:person, ~w(org_id display_name id), "org_display_name_id_idx", []},
+       {:pipeline, ~w(org_id id), "org_id_idx", late: true},
+       {:opportunity, ~w(org_id id), "org_id_idx", late: true},
+       {:attachment, ~w(org_id id), "org_id_idx", late: true}

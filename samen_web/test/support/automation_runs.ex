@@ -5,7 +5,7 @@ defmodule Samen.WebTest.AutomationRuns do
 
   alias Samen.Automation.{Definition, Engine}
   alias Samen.WebTest.Automation.{Run, Transition, Workflow}
-  alias Samen.WebTest.Crm.Person
+  alias Samen.Scopes.Crm.Person
 
   @doc "Wire the engine to the test host's workflow resources until the test ends."
   def wire! do

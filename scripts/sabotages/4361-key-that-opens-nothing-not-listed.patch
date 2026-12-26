@@ -1,0 +1,19 @@
+# SABOTAGE: A key whose scope opens nothing is not listed
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/scope_api_key_reach_test.exs
+# MUST_FAIL: a revoked key and an expired one are not listed; CONTROL: one that expires later is
+diff --git a/samen_core/lib/samen/scope/api_key_reach.ex b/samen_core/lib/samen/scope/api_key_reach.ex
+index a1c31d98a..d44bada66 100644
+--- a/samen_core/lib/samen/scope/api_key_reach.ex
++++ b/samen_core/lib/samen/scope/api_key_reach.ex
+@@ -34,7 +34,7 @@ defmodule Samen.Scope.ApiKeyReach do
+ 
+     rows =
+       for keys <- key_resources(domains), key <- live(keys, now), scopes = Enum.map(key.scopes || %{}, &name(&1, published, merged)),
+-          Enum.any?(scopes, &(&1.former != nil or &1.reaches == [])),
++          Enum.any?(scopes, &(&1.former != nil)),
+           do: %{id: key.id, org_id: key.org_id, plane: key.plane, scopes: Enum.sort_by(scopes, & &1.name)}
+ 
+     Enum.sort_by(rows, &{&1.org_id, &1.id})

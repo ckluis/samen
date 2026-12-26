@@ -1,59 +1,58 @@
 defmodule Samen.Abbrev.Allocator do
-  @moduledoc """
-  The abbrev **allocator** (ADR-023, WS-D D8) — the single mechanism the generators call
-  to reserve a permanent 3-letter storage abbrev, so a builder never hand-edits
-  `priv/abbrev_registry.json`.
-
-  Two responsibilities, both fail-closed:
-
-    * **`propose/3`** — a *deterministic* candidate abbrev for `owner` in `host`, derived
-      from the owner module's name and collision-checked against the loaded registry
-      **union**: the calling host's namespace, EVERY OTHER host's namespace, AND the
-      legacy global cross-host net. Deterministic so a re-run proposes the same abbrev;
-      collision-checked so it never auto-proposes a prefix already owned by a *different*
-      module anywhere. Returns `{:ok, abbrev}` or `{:error, reason}`.
-
-      > **Why the union check exists (T123).** `propose/3` was host-*blind* through T47:
-      > its `free?` closure looked only at the *calling* host's namespace + the global
-      > map, never at any *other* host's namespace, so it could hand back an abbrev
-      > already owned by a different host for an unrelated resource. This bit four tasks
-      > this run (T44/T45/T46 self-corrected pre-write by luck; **T47** persisted `dll`
-      > for `driftwood`/`Driftwood.Locations.Location` while `demo` already owned it,
-      > and the orphan `hosts.driftwood.dll` tripped `AbbrevRegistry.flatten_conflicts/1`'s
-      > fail-closed "LOSSY FLATTENING" raise — which fires inside every `use
-      > Samen.Resource`, breaking the whole `samen_core` compile). This is a
-      > *forward-looking auto-picker* fix (ADR-023): it only changes what `propose/3`
-      > picks on its next call. The persistence path (`reserve!/5` →
-      > `AbbrevRegistry.validate_host/5`) is hardened with the SAME all-host check (T123
-      > attempt 2) so an **explicit** abbrev that bypasses `propose/3` can no longer
-      > persist an accidental cross-host collision either — a different-owner cross-host
-      > reservation is **refused by default**. A *deliberate* ADR-025 Option-B reuse
-      > stays possible, but only behind the explicit `allow_cross_host_reuse: true`
-      > override (ADR-025 §2's `flatten_conflicts/1` tripwire then fires at load — the
-      > signal to build the verifier host-partition). This fix does NOT retroactively
-      > rewrite any existing row and does NOT implement the ADR-025 partition.
-
-    * **`reserve!/5`** — validates (`Samen.AbbrevRegistry.validate_host/5`) then appends
-      `host → {abbrev → owner}` into the registry file, **append-only + idempotent**
-      (same host+abbrev+owner is a byte no-op) and **fail-closed on cross-owner
-      collision** within the host namespace, the global net, OR (T123) any OTHER host's
-      namespace unless the caller passes `allow_cross_host_reuse: true`. The global
-      `"abbrevs"` net is left byte-untouched — the allocator writes host namespaces, never
-      the legacy global map.
-
-  ## The file of one app
-
-  An app with a registry of its own (`Samen.AbbrevRegistry.app_path/0`, ADR-062) holds only its own rows, so `propose/3` and
-  `reserve!/5` compare with those and with the framework's names, and with no other app. `reserve!/5` writes into the app's
-  `"abbrevs"`. A file below `deps/` is never written.
-
-  ## Never point at the committed registry from a probe
-
-  `reserve!/5` takes the registry path explicitly (defaulting to the committed file only
-  for the real generator path). Probes and tests pass a **scratch copy** — the committed
-  `samen_core/priv/abbrev_registry.json` (the 263-entry legacy global map plus every
-  host's namespace) must stay byte-untouched.
-  """
+  @moduledoc false
+  # The abbrev **allocator** (ADR-023, WS-D D8) — the single mechanism the generators call
+  # to reserve a permanent 3-letter storage abbrev, so a builder never hand-edits
+  # `priv/abbrev_registry.json`.
+  #
+  # Two responsibilities, both fail-closed:
+  #
+  #   * **`propose/3`** — a *deterministic* candidate abbrev for `owner` in `host`, derived
+  #     from the owner module's name and collision-checked against the loaded registry
+  #     **union**: the calling host's namespace, EVERY OTHER host's namespace, AND the
+  #     legacy global cross-host net. Deterministic so a re-run proposes the same abbrev;
+  #     collision-checked so it never auto-proposes a prefix already owned by a *different*
+  #     module anywhere. Returns `{:ok, abbrev}` or `{:error, reason}`.
+  #
+  #     > **Why the union check exists (T123).** `propose/3` was host-*blind* through T47:
+  #     > its `free?` closure looked only at the *calling* host's namespace + the global
+  #     > map, never at any *other* host's namespace, so it could hand back an abbrev
+  #     > already owned by a different host for an unrelated resource. This bit four tasks
+  #     > this run (T44/T45/T46 self-corrected pre-write by luck; **T47** persisted `dll`
+  #     > for `driftwood`/`Driftwood.Locations.Location` while `demo` already owned it,
+  #     > and the orphan `hosts.driftwood.dll` tripped `AbbrevRegistry.flatten_conflicts/1`'s
+  #     > fail-closed "LOSSY FLATTENING" raise — which fires inside every `use
+  #     > Samen.Resource`, breaking the whole `samen_core` compile). This is a
+  #     > *forward-looking auto-picker* fix (ADR-023): it only changes what `propose/3`
+  #     > picks on its next call. The persistence path (`reserve!/5` →
+  #     > `AbbrevRegistry.validate_host/5`) is hardened with the SAME all-host check (T123
+  #     > attempt 2) so an **explicit** abbrev that bypasses `propose/3` can no longer
+  #     > persist an accidental cross-host collision either — a different-owner cross-host
+  #     > reservation is **refused by default**. A *deliberate* ADR-025 Option-B reuse
+  #     > stays possible, but only behind the explicit `allow_cross_host_reuse: true`
+  #     > override (ADR-025 §2's `flatten_conflicts/1` tripwire then fires at load — the
+  #     > signal to build the verifier host-partition). This fix does NOT retroactively
+  #     > rewrite any existing row and does NOT implement the ADR-025 partition.
+  #
+  #   * **`reserve!/5`** — validates (`Samen.AbbrevRegistry.validate_host/5`) then appends
+  #     `host → {abbrev → owner}` into the registry file, **append-only + idempotent**
+  #     (same host+abbrev+owner is a byte no-op) and **fail-closed on cross-owner
+  #     collision** within the host namespace, the global net, OR (T123) any OTHER host's
+  #     namespace unless the caller passes `allow_cross_host_reuse: true`. The global
+  #     `"abbrevs"` net is left byte-untouched — the allocator writes host namespaces, never
+  #     the legacy global map.
+  #
+  # ## The file of one app
+  #
+  # An app with a registry of its own (`Samen.AbbrevRegistry.app_path/0`, ADR-062) holds only its own rows, so `propose/3` and
+  # `reserve!/5` compare with those and with the framework's names, and with no other app. `reserve!/5` writes into the app's
+  # `"abbrevs"`. A file below `deps/` is never written.
+  #
+  # ## Never point at the committed registry from a probe
+  #
+  # `reserve!/5` takes the registry path explicitly (defaulting to the committed file only
+  # for the real generator path). Probes and tests pass a **scratch copy** — the committed
+  # `samen_core/priv/abbrev_registry.json` (the 263-entry legacy global map plus every
+  # host's namespace) must stay byte-untouched.
 
   alias Samen.Abbrev.Framework
   alias Samen.AbbrevRegistry

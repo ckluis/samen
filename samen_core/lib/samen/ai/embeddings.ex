@@ -130,6 +130,8 @@ defmodule Samen.AI.Embeddings do
          # is even resolved, so nothing can land and be cleaned up later.
          :ok <- assert_not_cross_run(opts),
          :ok <- assert_embeddable(resource, field),
+         # a suite that is off has nothing sent to a provider (`Samen.Suites`)
+         :ok <- in_use(resource, org_id, opts),
          {:ok, {embedder, config}} <- embedder_for(opts),
          {:ok, [vector]} <- Chokepoint.embed(embedder, config, [text], chokepoint_opts(opts, org_id)) do
       # `text` already passed `assert_embeddable/2` (declared embeddable AND non-vault), so it
@@ -202,16 +204,17 @@ defmodule Samen.AI.Embeddings do
   @spec stale_rows_result(term(), String.t(), keyword()) :: {:ok, [map()]} | {:error, :unavailable}
   def stale_rows_result(repo, current_model, opts \\ []) when is_binary(current_model) do
     limit = Keyword.get(opts, :limit, 500)
+    {in_use, given} = stale_in_use(repo)
 
     sql = """
     SELECT aie_id::text, aie_org_id::text, aie_source_resource, aie_source_id, aie_field, aie_model
     FROM #{@table}
-    WHERE aie_model IS NULL OR aie_model <> $1
+    WHERE (aie_model IS NULL OR aie_model <> $1)#{in_use}
     ORDER BY aie_inserted_at ASC
     LIMIT $2
     """
 
-    case repo.query(sql, [current_model, limit]) do
+    case repo.query(sql, [current_model, limit | given]) do
       {:ok, %{rows: rows}} ->
         {:ok,
          Enum.map(rows, fn [id, org_id, resource, source_id, field, model] ->
@@ -228,6 +231,18 @@ defmodule Samen.AI.Embeddings do
       {:error, reason} ->
         Samen.Observability.Failure.report(:embeddings_stale_rows, nil, reason)
         {:error, :unavailable}
+    end
+  end
+
+  # The rows of a suite that is off wait: they would fill the batch and never leave it. The operator organisation's go on where its side does.
+  defp stale_in_use(repo) do
+    case if(Samen.Suites.off() == [], do: [], else: Samen.Suites.off_names(nil, repo)) do
+      [] ->
+        {"", []}
+
+      names ->
+        operator = Samen.Suites.operator_org_id(repo)
+        {" AND (aie_source_resource <> ALL($3) OR (aie_org_id::text = $4 AND aie_source_resource <> ALL($5)))", [names, operator, Samen.Suites.off_names(operator, repo)]}
     end
   end
 
@@ -379,6 +394,10 @@ defmodule Samen.AI.Embeddings do
       # raised is reported as not verified real (`true`) rather than silently presented as a real semantic match.
       Samen.Observability.Failure.report(:embeddings_simulated_provider, nil, e)
       true
+  end
+
+  defp in_use(resource, org_id, opts) do
+    if Samen.Suites.on?(resource) or Samen.Suites.on_for?(resource, %{org_id: org_id}, repo_for(opts)), do: :ok, else: {:error, :suite_off}
   end
 
   # --- deny-by-default allowlist ------------------------------------------------------------
@@ -545,12 +564,15 @@ defmodule Samen.AI.Embeddings do
     SELECT aie_source_resource, aie_source_id, aie_field, aie_snippet,
            aie_embedding <-> $2::text::vector AS distance
     FROM #{@table}
-    WHERE aie_org_id = $1::text::uuid
+    WHERE aie_org_id = $1::text::uuid AND aie_source_resource <> ALL($4)
     ORDER BY aie_embedding <-> $2::text::vector
     LIMIT $3
     """
 
-    case repo.query(sql, [org_id, encode_vector(qvec), limit]) do
+    # nothing of a suite that is off for the organisation is found
+    off = if Samen.Suites.off() == [], do: [], else: Samen.Suites.off_names(org_id, repo)
+
+    case repo.query(sql, [org_id, encode_vector(qvec), limit, off]) do
       {:ok, %{rows: rows}} ->
         {:ok,
          Enum.map(rows, fn [res, sid, field, snippet, dist] ->

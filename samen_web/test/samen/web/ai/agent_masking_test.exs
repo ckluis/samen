@@ -57,10 +57,10 @@ defmodule Samen.Web.AI.AgentMaskingTest do
   end
 
   defp agent_mount(_org_id, :tenant),
-    do: Mount.new(:ai, Samen.WebTest.Crm, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant())
+    do: Mount.new(:ai, Samen.Scopes.Crm, Samen.WebTest.Repo, plane: Samen.Web.Plane.tenant())
 
   defp agent_mount(org_id, :operator) do
-    Mount.new(:ai, Samen.WebTest.Crm, Samen.WebTest.Repo,
+    Mount.new(:ai, Samen.Scopes.Crm, Samen.WebTest.Repo,
       plane: Samen.Web.Plane.operator("op-1", org_id, "test-session")
     )
   end

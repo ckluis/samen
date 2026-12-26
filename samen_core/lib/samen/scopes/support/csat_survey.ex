@@ -119,15 +119,28 @@ defmodule Samen.Scopes.Support.CsatSurvey do
   :invalid_token}` — one generic outcome (expired / already-consumed / unknown
   token all collapse together; no distinguishing oracle, mirroring `Samen.
   Identity.Invite`/`Confirm`'s anti-replay-oracle posture). Never consumes the
-  token — `respond/4` does that atomically.
+  token — `respond/4` does that atomically. While Support is off for the organisation
+  (`Samen.Suites`) no token is valid.
   """
   @spec preview(mods(), String.t()) :: {:ok, map()} | {:error, :invalid_token}
   def preview(%{} = mods, raw_token) when is_binary(raw_token) do
-    digest = TokenMint.digest(raw_token)
-    now = DateTime.utc_now()
+    with {:ok, token} <- open_link(mods, TokenMint.digest(raw_token)),
+         true <- is_nil(token.consumed_at) and DateTime.after?(token.expires_at, DateTime.utc_now()) do
+      {:ok, %{token: token}}
+    else
+      _none -> {:error, :invalid_token}
+    end
+  rescue
+    e ->
+      Samen.Observability.Failure.report(:csat_survey_preview, nil, e)
+      {:error, :invalid_token}
+  end
 
+  # The link's row while Support is in use for its organisation. Whether the link was used or is too old is not asked here: `preview/2`
+  # looks at the row, and `respond/4` leaves it to the one UPDATE of `consume_once/2`, which two answers at once cannot both pass.
+  defp open_link(mods, digest) do
     mods.csat_survey_token
-    |> Ash.Query.filter(token_digest == ^digest and is_nil(consumed_at) and expires_at > ^now)
+    |> Ash.Query.filter(token_digest == ^digest)
     |> Ash.Query.ensure_selected([:id, :org_id, :ticket_id, :agent_id, :expires_at, :consumed_at])
     |> Ash.Query.limit(1)
     # authz-scope: pre-auth survey-token preview keyed on the token digest (at most one row: 32 random bytes, and the digest
@@ -136,13 +149,9 @@ defmodule Samen.Scopes.Support.CsatSurvey do
     # the anonymous respondent HAS no actor — the unguessable token is the capability
     |> Ash.read!(authorize?: false)
     |> case do
-      [token] -> {:ok, %{token: token}}
-      [] -> {:error, :invalid_token}
+      [token] -> if(in_use?(token), do: {:ok, token}, else: :off)
+      [] -> :none
     end
-  rescue
-    e ->
-      Samen.Observability.Failure.report(:csat_survey_preview, nil, e)
-      {:error, :invalid_token}
   end
 
   @doc """
@@ -173,11 +182,14 @@ defmodule Samen.Scopes.Support.CsatSurvey do
   def respond(%{} = mods, raw_token, score, comments \\ nil)
       when is_binary(raw_token) and is_integer(score) do
     if score in 1..5 do
+      # read first: while Support is off for the organisation the link is not used up, and works when it is on again
       digest = TokenMint.digest(raw_token)
 
-      case consume_once(mods.csat_survey_token, digest) do
-        {:ok, token_row} -> write_response(mods, token_row, score, comments)
-        :error -> {:error, :invalid_token}
+      with {:ok, _token} <- open_link(mods, digest),
+           {:ok, token_row} <- consume_once(mods.csat_survey_token, digest) do
+        write_response(mods, token_row, score, comments)
+      else
+        _none -> {:error, :invalid_token}
       end
     else
       {:error, :invalid_score}
@@ -195,6 +207,9 @@ defmodule Samen.Scopes.Support.CsatSurvey do
   # ---------------------------------------------------------------------------
   # Private
   # ---------------------------------------------------------------------------
+
+  defp in_use?(%resource{org_id: org_id}),
+    do: Samen.Suites.on?(:support) or Samen.Suites.on_for?(:support, %{org_id: org_id}, AshPostgres.DataLayer.Info.repo(resource, :read))
 
   defp mint_raw_token, do: :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
 

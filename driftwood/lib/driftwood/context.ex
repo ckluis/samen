@@ -11,7 +11,7 @@ defmodule Driftwood.Context do
     * `alias_resource Work.Task, as: CheckCall` — the routine check-call event stream
       (DECISION A). Post ADR-041 (ruling M5) the CRM `Activity` was destructively
       migrated into the canonical Work-scope `Task` and removed, so CheckCall now
-      re-identifies `Driftwood.Work.Task` (the migration destination) — the aliased
+      re-identifies `Samen.Scopes.Work.Task` (the migration destination) — the aliased
       read still runs against the kernel resource, org-scoped, under the anti-corruption
       invariant. Dispatch itself is the vertical DispatchEvent resource.
     * `reshape Settlement do … end` — the carrier-settlement netting math as derived
@@ -33,12 +33,12 @@ defmodule Driftwood.Context do
     domain(Driftwood.Freight)
 
     # --- ubiquitous-language renames (name-only aliases) ---
-    alias_resource(Driftwood.Crm.Company, as: Driftwood.Carrier)
-    alias_resource(Driftwood.Crm.Company, as: Driftwood.Shipper)
-    alias_resource(Driftwood.Crm.Opportunity, as: Driftwood.Load)
+    alias_resource(Samen.Scopes.Crm.Company, as: Driftwood.Carrier)
+    alias_resource(Samen.Scopes.Crm.Company, as: Driftwood.Shipper)
+    alias_resource(Samen.Scopes.Crm.Opportunity, as: Driftwood.Load)
     # ADR-041 (M5): Activity migrated into the canonical Work-scope Task and removed —
-    # CheckCall now re-identifies Driftwood.Work.Task (the migration destination).
-    alias_resource(Driftwood.Work.Task, as: Driftwood.CheckCall)
+    # CheckCall now re-identifies Samen.Scopes.Work.Task (the migration destination).
+    alias_resource(Samen.Scopes.Work.Task, as: Driftwood.CheckCall)
 
     # --- the carrier-settlement netting reshape (derived money) ---
     #

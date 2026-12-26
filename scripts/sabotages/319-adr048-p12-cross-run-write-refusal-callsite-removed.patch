@@ -12,6 +12,7 @@
 # TEST_FILES: test/ai/agent_withdrawal_test.exs
 # MUST_FAIL: P12: RED — a fold summary's embedding write toward pgvector is REJECTED BEFORE IT LANDS with {:error, :cross_run_write_refused}
 diff --git a/samen_core/lib/samen/ai/embeddings.ex b/samen_core/lib/samen/ai/embeddings.ex
+index 31ba764b6..095b1401d 100644
 --- a/samen_core/lib/samen/ai/embeddings.ex
 +++ b/samen_core/lib/samen/ai/embeddings.ex
 @@ -124,11 +124,6 @@ defmodule Samen.AI.Embeddings do
@@ -24,5 +25,5 @@ diff --git a/samen_core/lib/samen/ai/embeddings.ex b/samen_core/lib/samen/ai/emb
 -         # is even resolved, so nothing can land and be cleaned up later.
 -         :ok <- assert_not_cross_run(opts),
           :ok <- assert_embeddable(resource, field),
-          {:ok, {embedder, config}} <- embedder_for(opts),
-          {:ok, [vector]} <- Chokepoint.embed(embedder, config, [text], chokepoint_opts(opts, org_id)) do
+          # a suite that is off has nothing sent to a provider (`Samen.Suites`)
+          :ok <- in_use(resource, org_id, opts),

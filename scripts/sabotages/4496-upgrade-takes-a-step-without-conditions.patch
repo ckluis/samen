@@ -1,0 +1,19 @@
+# SABOTAGE: A guide step that does not say for which app it is passes as one for every app
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_test.exs
+# MUST_FAIL: who does a step, and the conditions, are read from the guide
+diff --git a/samen_core/lib/samen/upgrade/guide.ex b/samen_core/lib/samen/upgrade/guide.ex
+index dde6181c9..d62d38f0c 100644
+--- a/samen_core/lib/samen/upgrade/guide.ex
++++ b/samen_core/lib/samen/upgrade/guide.ex
+@@ -73,7 +73,7 @@ defmodule Samen.Upgrade.Guide do
+     applies =
+       case Regex.scan(~r/^<!-- applies: (.+) -->$/m, body) do
+         [[_, text]] -> conditions!(text, "#{file} #{id}")
+-        [] -> raise ArgumentError, "#{file} #{id} does not say for which app it is: <!-- applies: … --> under its heading"
++        [] -> [:every]
+         _ -> raise ArgumentError, "#{file} #{id} says twice for which app it is"
+       end
+ 

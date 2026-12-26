@@ -60,7 +60,12 @@ defmodule Samen.Analytics do
 
       config :samen_core, Samen.Analytics, product_event_resource: Demo.Analytics.ProductEvent
 
-  Absent config, `track/1` is INERT (`{:ok, :dropped}`) — sources are quiet until the
+  An app that lists the framework's own domain (`Samen.Scopes.Analytics`, ADR-058) needs no such line: its ledger is the suite's, and
+  a line that names the app's former module means the same table.
+
+  While Analytics is off (`Samen.Suites`) `track/1` answers `{:ok, :dropped}` and writes nothing.
+
+  Without either, `track/1` is INERT (`{:ok, :dropped}`) — sources are quiet until the
   host mounts the Analytics scope, by design (the notifications-engine posture). This
   is also the `config :samen_core, Samen.FeatureFlags, emit: {Samen.Analytics, :track}`
   target: every flag-variant assignment flows here at zero call-site changes.
@@ -229,7 +234,10 @@ defmodule Samen.Analytics do
   # ---------------------------------------------------------------------------
 
   defp write(org_id, name, props, entity_ref, request) do
-    case product_event_resource() do
+    case if(Samen.Suites.on?(:analytics), do: product_event_resource(), else: :off) do
+      :off ->
+        {:ok, :dropped}
+
       nil ->
         # Unwired — inert until the host mounts the Analytics scope (by design).
         Logger.debug(
@@ -324,9 +332,16 @@ defmodule Samen.Analytics do
 
   @doc false
   def product_event_resource do
-    case Application.get_env(:samen_core, __MODULE__) do
-      opts when is_list(opts) -> Keyword.get(opts, :product_event_resource)
-      _ -> nil
+    configured =
+      case Application.get_env(:samen_core, __MODULE__) do
+        opts when is_list(opts) -> Keyword.get(opts, :product_event_resource)
+        _ -> nil
+      end
+
+    cond do
+      configured -> Samen.Suite.Names.current(configured)
+      Samen.Scopes.Analytics in Samen.Suite.Names.suites() -> Samen.Scopes.Analytics.ProductEvent
+      true -> nil
     end
   end
 end

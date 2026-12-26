@@ -116,7 +116,7 @@ defmodule Mix.Tasks.Samen.Verify.ToolSurface do
   def mcp_registry_agreement_violations do
     derived = ToolSurface.names(:mcp)
 
-    case Tools.vocabulary(Samen.HostDomains.registry()) do
+    case Tools.vocabulary(Samen.Suites.on_domains()) do
       {:ok, tools} ->
         generated = tools |> Enum.map(& &1.name) |> Enum.sort()
 

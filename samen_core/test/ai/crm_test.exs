@@ -61,6 +61,26 @@ defmodule Samen.AI.CrmTest do
     |> Enum.join(" ")
   end
 
+  test "while CRM is off none of the four calls a provider; CONTROL: on, each does" do
+    org = Ash.UUID.generate()
+    %{id: id} = person!(org)
+
+    all = [
+      fn -> Crm.summarize_timeline(scope(org), Person, id) end,
+      fn -> Crm.classify_inbound(scope(org), "a question about the price") end,
+      fn -> Crm.recommend_next_step(scope(org), Person, id) end,
+      fn -> Crm.draft_sequence(scope(org), Person, id, "write to them") end
+    ]
+
+    SamenCore.Support.SuiteSwitch.off!([:crm, :outreach, :sales_ops])
+    for one <- all, do: assert(one.() == {:error, :suite_off})
+    assert Provider.Fake.sent_payloads() == []
+
+    SamenCore.Support.SuiteSwitch.on!()
+    for one <- all, do: assert({:ok, _} = one.())
+    assert length(Provider.Fake.sent_payloads()) == 4
+  end
+
   # ==========================================================================
   # (a) CRM AI egress is masked — the canary never reaches the provider
   # ==========================================================================

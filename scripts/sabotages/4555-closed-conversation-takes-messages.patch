@@ -4,10 +4,10 @@
 # APP: samen_web
 # TEST_FILES: test/samen/web/chat_catalog_behaviour_test.exs
 # MUST_FAIL: a closed conversation takes no messages until it is opened again, and the status is open by default
-diff --git a/samen_web/lib/samen/scopes/chat/blueprint.ex b/samen_web/lib/samen/scopes/chat/blueprint.ex
+diff --git a/samen_core/lib/samen/scopes/chat/blueprint.ex b/samen_core/lib/samen/scopes/chat/blueprint.ex
 index e71d11a6..ef96ae5b 100644
---- a/samen_web/lib/samen/scopes/chat/blueprint.ex
-+++ b/samen_web/lib/samen/scopes/chat/blueprint.ex
+--- a/samen_core/lib/samen/scopes/chat/blueprint.ex
++++ b/samen_core/lib/samen/scopes/chat/blueprint.ex
 @@ -559,7 +559,6 @@ defmodule Samen.Scopes.Chat.Blueprint do
          # A message may only reference a same-org thread/participant.
          changes do

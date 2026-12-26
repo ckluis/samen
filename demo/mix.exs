@@ -53,7 +53,7 @@ defmodule Demo.MixProject do
       {:phoenix_live_view, "~> 1.2.9 and >= 1.2.17"},
       {:phoenix_html, "~> 4.1 and >= 4.4.0"},
       # Stream-data for property tests (T1.9 acceptance)
-      {:stream_data, "== 1.3.0"},
+      {:stream_data, "~> 1.3"},
       # simple_sat: Ash policy authorizer's SAT solver (pure Elixir; no NIF). Needed
       # by the mounted Identity scope's org-scope + RBAC policies (T3.1).
       {:simple_sat, "~> 0.1"},

@@ -28,7 +28,7 @@ defmodule Samen.Web.GeoMapMaskingTest do
   alias Samen.Factory
   alias Samen.Web.Mount
   alias Samen.Web.Reads
-  alias Samen.WebTest.Crm.Person
+  alias Samen.Scopes.Crm.Person
 
   @secret_first "GeoVaultedFirst"
   @secret_last "Geo-Secret-Last"

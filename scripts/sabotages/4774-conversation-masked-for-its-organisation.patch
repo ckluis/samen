@@ -1,0 +1,19 @@
+# SABOTAGE: the page of a conversation masks a protected value for the organisation it belongs to
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_workflow_test.exs
+# MUST_FAIL: green: the organisation reads every field of a conversation, the vaulted one in clear
+diff --git a/samen_web/lib/samen/web/chat/reads.ex b/samen_web/lib/samen/web/chat/reads.ex
+index 3156c7f74..a493e9640 100644
+--- a/samen_web/lib/samen/web/chat/reads.ex
++++ b/samen_web/lib/samen/web/chat/reads.ex
+@@ -87,7 +87,7 @@ defmodule Samen.Web.Chat.Reads do
+         |> Ash.Query.limit(1)
+         |> Ash.read!(scope: scope)
+ 
+-      if own == [], do: threads, else: resolve_pii(threads, mount, ChatThread, scope)
++      if is_list(own), do: threads, else: resolve_pii(threads, mount, ChatThread, scope)
+     end)
+   end
+ 

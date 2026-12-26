@@ -1,0 +1,18 @@
+# SABOTAGE: The API of a new app answers for a suite that is switched off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/templates_parity_test.exs
+# MUST_FAIL: the API of a new app asks whether a suite is off after the key is read and before the query is looked at
+diff --git a/samen_core/priv/templates/api_endpoint_ex.eex b/samen_core/priv/templates/api_endpoint_ex.eex
+index 37f5765e1..3f9e8a9dd 100644
+--- a/samen_core/priv/templates/api_endpoint_ex.eex
++++ b/samen_core/priv/templates/api_endpoint_ex.eex
+@@ -30,7 +30,6 @@ defmodule <%= module %>Web.Api.Endpoint do
+ 
+   plug(Samen.Api.Help.ErrorHints, router: <%= module %>Web.Api.Router)
+   plug(<%= module %>Web.Api.KeyAuthPlug)
+-  plug(Samen.Api.SuiteGate, router: <%= module %>Web.Api.Router)
+   plug(Samen.Web.Api.PageLimitClamp)
+   plug(Samen.Api.UnsupportedFilter, router: <%= module %>Web.Api.Router)
+   plug(<%= module %>Web.Api.Router)

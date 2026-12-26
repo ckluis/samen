@@ -5,13 +5,13 @@
 # TEST_FILES: test/samen/web/billing_manual_entry_test.exs
 # MUST_FAIL: RED: an entry stays in the person's own organization, whatever the input says
 diff --git a/samen_core/lib/samen/billing/manual_entry.ex b/samen_core/lib/samen/billing/manual_entry.ex
-index aae10e63..cf781cdf 100644
+index 7fa363ddd..6c495f867 100644
 --- a/samen_core/lib/samen/billing/manual_entry.ex
 +++ b/samen_core/lib/samen/billing/manual_entry.ex
 @@ -49,7 +49,7 @@ defmodule Samen.Billing.ManualEntry do
  
    defp create(resource, attrs, scope) do
-     with {:ok, actor} <- admin(scope) do
+     with {:ok, actor} <- admin(resource, scope) do
 -      attrs = attrs |> Map.drop([:org_id, "org_id"]) |> put_org(actor.org_id)
 +      attrs = if Map.has_key?(attrs, :org_id), do: attrs, else: put_org(attrs, actor.org_id)
        resource |> changeset(:create, attrs, actor) |> Ash.create()

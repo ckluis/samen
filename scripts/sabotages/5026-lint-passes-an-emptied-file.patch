@@ -1,0 +1,19 @@
+# SABOTAGE: A sabotage that empties a file passes the lint
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: SABNEW sabotage new refuses an unprovable patch and leaves the tree exactly as it was (refusals N2-N7)
+diff --git a/scripts/sabotage_lint.sh b/scripts/sabotage_lint.sh
+index c50c062e5..a9167bdf0 100755
+--- a/scripts/sabotage_lint.sh
++++ b/scripts/sabotage_lint.sh
+@@ -36,7 +36,7 @@ lint_out="$(find "$SABOTAGE_DIR" -maxdepth 1 -name '*.patch' -print0 | LC_ALL=C
+   /^# TEST_FILES: ./ { tf = 1 }
+   /^# MUST_FAIL: ./ { mf = 1 }
+   /^diff --git / { file = $NF; sub(/^b\//, "", file) }
+-  /^deleted file mode / || /^@@ -[0-9,]+ \+0,0 @@/ { empties = file }
++  /^deleted file mode / || /^@@ -[0-9,]+ \+0,0 @@/ { empties = "" }
+   /^-[ \t]*defmodule / { gone++ }
+   /^\+[ \t]*defmodule / { gone-- }
+   function report(   m) { m = ""; if (!app) m = m " APP"; if (!tf) m = m " TEST_FILES"; if (!mf) m = m " MUST_FAIL"

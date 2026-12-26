@@ -44,7 +44,7 @@ defmodule Samen.Web.Settings.MembersLive do
 
     {:noreply,
      socket
-     |> assign(notice: Members.message(params["status"]), cursor: params["after"], confirm_id: params["confirm"])
+     |> assign(notice: Members.message(Samen.Web.Outcome.code(socket, :members, org_id, params)), cursor: params["after"], confirm_id: params["confirm"])
      |> load(org_id, Reads.reresolve_user(socket, params, org_id))}
   end
 

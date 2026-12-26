@@ -1,7 +1,7 @@
 defmodule Samen.WebTest.ReplayRecording do
   @moduledoc """
   Records a REAL replay session for the player tests (ADR-052 P3) with the REAL P2 recorder:
-  the connected `Samen.Web.CRM.ContactsLive` over the vault-routed `Samen.WebTest.Crm.Person`,
+  the connected `Samen.Web.CRM.ContactsLive` over the vault-routed `Samen.Scopes.Crm.Person`,
   driven through the real `Samen.Web.TenantAuthz` on_mount (which attaches
   `Samen.Web.Replay.Recorder`), LiveView's own `Phoenix.LiveView.Lifecycle` runners and the
   `[:phoenix, :live_view, :handle_event, :start]` telemetry — the same harness as

@@ -70,6 +70,7 @@ defmodule Samen.Marketing.Campaigns do
                   [:provider_error, :address_unreadable, :interrupted] ++
                   [
                     :gave_up,
+                    :suite_off,
                     :provider_without_headers,
                     :template_missing,
                     :template_disabled,

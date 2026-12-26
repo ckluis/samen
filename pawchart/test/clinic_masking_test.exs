@@ -51,8 +51,8 @@ defmodule PawChart.ClinicMaskingTest do
   defp render_on(plane) do
     mount =
       case plane do
-        :tenant -> Samen.Web.Mount.new(:crm, PawChart.Crm, PawChart.Repo, plane: Samen.Web.Plane.tenant())
-        :operator -> Samen.Web.Mount.new(:crm, PawChart.Crm, PawChart.Repo, plane: Samen.Web.Plane.operator("op-1", @org, "sess-1"))
+        :tenant -> Samen.Web.Mount.new(:crm, Samen.Scopes.Crm, PawChart.Repo, plane: Samen.Web.Plane.tenant())
+        :operator -> Samen.Web.Mount.new(:crm, Samen.Scopes.Crm, PawChart.Repo, plane: Samen.Web.Plane.operator("op-1", @org, "sess-1"))
       end
 
     socket =

@@ -5,12 +5,12 @@
 # TEST_FILES: test/support_ticket_breached_not_null_test.exs
 # MUST_FAIL: an explicit nil `breached` is refused by validation
 diff --git a/samen_core/lib/samen/scopes/support/blueprint.ex b/samen_core/lib/samen/scopes/support/blueprint.ex
-index ae03156b..312b7a61 100644
+index d9dbb54..a3297b3 100644
 --- a/samen_core/lib/samen/scopes/support/blueprint.ex
 +++ b/samen_core/lib/samen/scopes/support/blueprint.ex
-@@ -237,7 +237,7 @@ defmodule Samen.Scopes.Support.Blueprint do
+@@ -257,7 +257,7 @@ defmodule Samen.Scopes.Support.Blueprint do
            attribute(:sla_breach_at, :utc_datetime, public?: true,
-             description: "Time by which the ticket has to be resolved. A write that links a service level fills it when it is empty: the start of the ticket plus the resolve_minutes of the level. Empty means that no deadline is watched."
+             description: "Time by which the ticket has to be resolved. The link to a service level fills it: the start of the ticket plus the resolve_minutes of the level. It follows a change of the level, unless somebody set it or it was missed. Empty means that no deadline is watched."
            )
 -          attribute(:breached, :boolean, public?: true, default: false, allow_nil?: false,
 +          attribute(:breached, :boolean, public?: true, default: false,

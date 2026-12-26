@@ -1,0 +1,19 @@
+# SABOTAGE: the step of a run queued before the move names a worker that is gone
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/workflow_suites_move_test.exs
+# MUST_FAIL: of this release carries the names the release before knows
+diff --git a/samen_core/lib/samen/scopes/automation/blueprint.ex b/samen_core/lib/samen/scopes/automation/blueprint.ex
+index 32b81501c..609a43904 100644
+--- a/samen_core/lib/samen/scopes/automation/blueprint.ex
++++ b/samen_core/lib/samen/scopes/automation/blueprint.ex
+@@ -839,7 +839,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
+   # (tenant: per-workflow run list, T118; operator: the health view, T42).
+   # ---------------------------------------------------------------------------
+   defmacro define_run(module, otp_app, domain, repo, abbrev) do
+-    resolved = module |> Macro.expand(__CALLER__) |> Samen.Suite.Names.stored()
++    resolved = module |> Macro.expand(__CALLER__)
+     scheduler_mod = Module.concat(resolved, StepDueScheduler)
+     worker_mod = Module.concat(resolved, StepDueWorker)
+ 

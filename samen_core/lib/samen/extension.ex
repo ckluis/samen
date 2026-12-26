@@ -267,6 +267,8 @@ defmodule Samen.Extension do
       # SuiteReadRights: a read of a framework resource needs at least the viewer role, a reveal the member role; a table of the
       # operator plane is closed to every person of an organization.
       Samen.Transformers.SuiteReadRights,
+      # SuiteRules: a framework resource answers nobody while its suite is off (ADR-059).
+      Samen.Transformers.SuiteRules,
       # ApiKeyScopePolicy: on every resource exposed over JSON:API, an API key's declared scopes are
       # enforced by a policy placed FIRST in the list (so a later `bypass` cannot skip it).
       Samen.Transformers.ApiKeyScopePolicy,

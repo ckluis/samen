@@ -5,15 +5,15 @@
 # TEST_FILES: test/ai/cost_test.exs
 # MUST_FAIL: each day takes the price that held on it
 diff --git a/samen_core/lib/samen/ai/cost.ex b/samen_core/lib/samen/ai/cost.ex
-index 6ec5241a..9fb7245b 100644
+index bb38ed74f..23d6e73aa 100644
 --- a/samen_core/lib/samen/ai/cost.ex
 +++ b/samen_core/lib/samen/ai/cost.ex
-@@ -135,7 +135,7 @@ defmodule Samen.AI.Cost do
-         :unpriced
+@@ -165,7 +165,7 @@ defmodule Samen.AI.Cost do
  
-       held ->
--        entry = Enum.max_by(held, &(&1.from && Date.to_gregorian_days(&1.from)))
-+        entry = Enum.min_by(held, &(&1.from && Date.to_gregorian_days(&1.from)))
-         {:ok, input * entry.input + cached_input * entry.cached_input + output * entry.output}
+     case Enum.filter(entries, &(is_nil(&1.from) or Date.compare(&1.from, day) != :gt)) do
+       [] -> nil
+-      held -> Enum.max_by(held, &(&1.from && Date.to_gregorian_days(&1.from)))
++      held -> Enum.min_by(held, &(&1.from && Date.to_gregorian_days(&1.from)))
      end
    end
+ 

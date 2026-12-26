@@ -1,0 +1,19 @@
+# SABOTAGE: an escalation is opened while Automation is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/suite_off_test.exs
+# MUST_FAIL: by a reminder or an escalation: neither is made
+diff --git a/samen_core/lib/samen/automation/escalate.ex b/samen_core/lib/samen/automation/escalate.ex
+index aefcaad78..bb943e51e 100644
+--- a/samen_core/lib/samen/automation/escalate.ex
++++ b/samen_core/lib/samen/automation/escalate.ex
+@@ -37,7 +37,7 @@ defmodule Samen.Automation.Escalate do
+   """
+   @spec open(map(), keyword()) :: {:ok, struct()} | {:error, term()}
+   def open(attrs, opts \\ []) do
+-    with :ok <- if(Samen.Suites.on?(:automation), do: :ok, else: {:error, :suite_off}), {:ok, {res, _repo}} <- wiring(opts) do
++    with :ok <- if(Samen.Suites.on?(:identity), do: :ok, else: {:error, :suite_off}), {:ok, {res, _repo}} <- wiring(opts) do
+       org_id = fetch(attrs, :org_id)
+       kind = fetch(attrs, :kind)
+       dedupe_key = fetch(attrs, :dedupe_key)

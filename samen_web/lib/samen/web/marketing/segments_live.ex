@@ -1,7 +1,7 @@
 defmodule Samen.Web.Marketing.SegmentsLive do
   @moduledoc """
   Framework Marketing / Segments (`/marketing/segments`) — the prospecting audience view
-  (ADR-011 §8). Lists the host's `<ns>.Segment` rows (name / description / subscriber_count /
+  (ADR-011 §8). Lists the host's `<ns>.Segment` rows (name / description / number of subscribers /
   filter criteria summary) + the org's subscribers (email 🔒 PII-resolved: tenant clear /
   operator ••••) with the per-row suppression flag, so an operator SEES which subscribers
   are opted-out. Non-PII except the subscriber email column, which flows through
@@ -52,6 +52,7 @@ defmodule Samen.Web.Marketing.SegmentsLive do
   alias Samen.Web.CurrentOrg
   alias Samen.Web.Reads.Guard
   alias Samen.Web.Mount
+  alias Samen.Web.OperatorFields
   alias Samen.Web.TenantActor
   require TenantActor
   import Samen.Web.TenantActor.Components, only: [actor_refused: 1]
@@ -61,7 +62,7 @@ defmodule Samen.Web.Marketing.SegmentsLive do
   use Samen.Web.ListLive,
     resource: Segment,
     reads: &Samen.Web.Marketing.Reads.segments_page/3,
-    sortable: [:name, :subscriber_count],
+    sortable: [:name],
     filter_fields: [:name, :description],
     default_sort: {:name, :asc}
 
@@ -209,11 +210,13 @@ defmodule Samen.Web.Marketing.SegmentsLive do
   # scope is the acting person's own (`TenantActor.write_scope/3`).
   defp new_segment_form(mount, org_id, acting) do
     Mount.resource(mount, Segment)
-    |> AshPhoenix.Form.for_create(:create, scope: TenantActor.write_scope(mount, org_id, acting))
+    |> AshPhoenix.Form.for_create(:create, scope: TenantActor.write_scope(mount, org_id, acting), context: Samen.OperatorFields.person_context())
     |> to_form()
   end
 
-  defp with_org(params, socket), do: Map.put(params, "org_id", socket.assigns.org_id)
+  defp with_org(params, socket) do
+    socket.assigns.samen_mount |> Mount.resource(Segment) |> OperatorFields.params(params) |> Map.put("org_id", socket.assigns.org_id)
+  end
 
   defp ensure_return_to(socket) do
     if Map.has_key?(socket.assigns, :return_to), do: socket, else: assign(socket, return_to: nil)
@@ -279,7 +282,7 @@ defmodule Samen.Web.Marketing.SegmentsLive do
                 </:empty_actions>
                 <:head>
                   <.sort_header field={:name} label="Segment" sort={@list_state.sort} width="30%" />
-                  <.sort_header field={:subscriber_count} label="Subscribers" sort={@list_state.sort} width="18%" />
+                  <th scope="col" style="width:18%">Subscribers</th>
                   <th scope="col" style="width:42%">Filter</th>
                   <th :if={@can_admin} scope="col" style="width:10%"><span class="sr-only">Actions</span></th>
                 </:head>
@@ -287,7 +290,7 @@ defmodule Samen.Web.Marketing.SegmentsLive do
                   <td style="font-weight:500">{s.name}
                     <div :if={s.description} style="font-size:12px;color:var(--muted)">{s.description}</div>
                   </td>
-                  <td style="color:var(--muted)">{s.subscriber_count}</td>
+                  <td style="color:var(--muted)">{s.__audience__}</td>
                   <td style="font-size:12px;color:var(--muted)">{filter_summary(s.filter_criteria)}</td>
                   <td :if={@can_admin} class="segment-actions">
                     <.delete_confirm phx-click="delete" phx-value-id={s.id} />
@@ -346,6 +349,7 @@ defmodule Samen.Web.Marketing.SegmentsLive do
             <.simple_form :let={f} for={@new_form} id="new-segment-form" phx-change="validate_new" phx-submit="save_new">
               <.form_field field={f[:name]} label="Name" />
               <.form_field field={f[:description]} label="Description" type="textarea" />
+              <OperatorFields.inputs resource={Mount.resource(@samen_mount, Segment)} form={f} />
               <:actions>
                 <.button variant="primary" type="submit">Save segment</.button>
                 <.button type="button" phx-click="cancel_new">Cancel</.button>

@@ -1,0 +1,19 @@
+# SABOTAGE: the page of a campaign shows the operator a protected value
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_sales_test.exs
+# MUST_FAIL: red: the operator sees the mask for the campaign's vaulted field, never the value or a token
+diff --git a/samen_web/lib/samen/web/marketing/reads.ex b/samen_web/lib/samen/web/marketing/reads.ex
+index 63b277c0c..fd39628c5 100644
+--- a/samen_web/lib/samen/web/marketing/reads.ex
++++ b/samen_web/lib/samen/web/marketing/reads.ex
+@@ -142,7 +142,7 @@ defmodule Samen.Web.Marketing.Reads do
+       |> Ash.Query.filter(id == ^uuid)
+       |> Ash.Query.limit(1)
+       |> Ash.read!(scope: scope)
+-      |> resolve_pii(mount, Campaign, scope)
++      |> resolve_pii(mount, Campaign, %{scope | actor: Map.merge(scope.actor, %{plane: :tenant, kind: :tenant})})
+     end)
+   end
+ 

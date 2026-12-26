@@ -1,0 +1,19 @@
+# SABOTAGE: the tables of a new app take two emails of one campaign for one subscriber
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v07_test.exs
+# MUST_FAIL: the database keeps one email of a campaign for each subscriber
+diff --git a/samen_core/lib/samen/schema/v07.ex b/samen_core/lib/samen/schema/v07.ex
+index 592bad63f..472815426 100644
+--- a/samen_core/lib/samen/schema/v07.ex
++++ b/samen_core/lib/samen/schema/v07.ex
+@@ -390,7 +390,7 @@ defmodule Samen.Schema.V07 do
+       {:subscriber, ~w(org_id id), "org_id_idx", late: true},
+       {:template, ~w(org_id id), "org_id_idx", late: true},
+       {:campaign, ~w(org_id name id), "org_name_id_idx", late: true},
+-      {:send, ~w(campaign_id subscriber_id), "campaign_recipient_index", unique: true},
++      {:send, ~w(campaign_id subscriber_id), "campaign_recipient_index", []},
+       {:send, ~w(campaign_id id), "queued_index", where: "{send}_status = 'queued'"},
+       {:send, ~w(org_id id), "org_id_idx", late: true},
+       {:email_event, ~w(org_id id), "org_id_idx", late: true},

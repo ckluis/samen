@@ -1,0 +1,19 @@
+# SABOTAGE: the newest event of an organisation is found by reading its events
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/indexes_for_much_data_test.exs
+# MUST_FAIL: the newest event of an organisation is one lookup
+diff --git a/samen_web/lib/samen/web/operator/account_stats.ex b/samen_web/lib/samen/web/operator/account_stats.ex
+index fcb6f2d68..a72ce34c1 100644
+--- a/samen_web/lib/samen/web/operator/account_stats.ex
++++ b/samen_web/lib/samen/web/operator/account_stats.ex
+@@ -222,7 +222,7 @@ defmodule Samen.Web.Operator.AccountStats do
+ 
+   # joins the newest event of each `:org`
+   defp newest_event(orgs, events) do
+-    newest = from(e in subquery(events), where: e.org_id == parent_as(:org).id, order_by: [desc: e.occurred_at], limit: 1)
++    newest = from(e in subquery(events), where: e.org_id == parent_as(:org).id, order_by: [desc: fragment("? + interval '0'", e.occurred_at)], limit: 1)
+     from(o in orgs, inner_lateral_join: e in subquery(newest), on: true)
+   end
+ 

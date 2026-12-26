@@ -8,7 +8,7 @@ defmodule Samen.Web.OperatorActivityRecencyTest do
   This is the FIDELITY wire-up's DB-backed proof — the pure banding is covered by
   `Samen.Web.OperatorHealthScoreTest`. Here the seam is exercised end-to-end against the
   standalone operator book + the samen_web test-host `pae` ledger
-  (`Samen.WebTest.Analytics.ProductEvent`, `wan`), wired as the framework product-event
+  (`Samen.Scopes.Analytics.ProductEvent`, `wan`), wired as the framework product-event
   target exactly as a real host does once in config:
 
     * POSITIVE control — an account with a FRESH `pae` event yields an INTEGER
@@ -30,7 +30,7 @@ defmodule Samen.Web.OperatorActivityRecencyTest do
 
   alias Samen.Web.Operator.HealthScore
   alias Samen.Web.Operator.Reads
-  alias Samen.WebTest.Analytics.ProductEvent
+  alias Samen.Scopes.Analytics.ProductEvent
   alias Samen.WebTest.Operator.Seeds, as: OpSeeds
 
   setup do
@@ -144,6 +144,8 @@ defmodule Samen.Web.OperatorActivityRecencyTest do
     # ...but UNWIRE the framework target (the samen_web default; the existing
     # operator/health tests run in exactly this state and expect :unknown).
     wire_product_events(nil)
+    # listing the suite names the ledger too, so the app has neither
+    without_suites!([Samen.Scopes.Analytics])
 
     all = rows(seed)
 

@@ -2,6 +2,8 @@
 
 - **Status:** Accepted.
 - **Date:** 2026-07-23.
+- **Amended by ADR-058 (2026-12-25):** the scope is also a suite, `Samen.Scopes.Automation`, that an app lists; the engine then finds its resources
+  without the module lines of the config (ADR-058 section 7.7).
 - **Task:** T32 (Phase-3 automation ADR). Downstream implementers: **T39** (E1 engine),
   **T40** (E2 actions), **T41** (E4/E5 reminder + escalation), **T42** (E8 observability).
   Their handoffs bind to the contracts here; §12 names what each consumes.

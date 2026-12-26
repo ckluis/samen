@@ -317,7 +317,7 @@ defmodule Samen.Web.ReadsHonestFailureReviewTest do
     @draft Samen.AI.SupportReplyDraft
 
     defp ai_mount do
-      Mount.new(:ai, Samen.WebTest.Crm, Samen.WebTest.Repo, labels: %{ai_crm_resource: Samen.WebTest.Crm.Person})
+      Mount.new(:ai, Samen.Scopes.Crm, Samen.WebTest.Repo, labels: %{ai_crm_resource: Samen.Scopes.Crm.Person})
     end
 
     # The draft resource's repo (`SamenCore.TestRepo`) is NOT started in samen_web: a REAL not-adopted
@@ -555,7 +555,7 @@ defmodule Samen.Web.ReadsHonestFailureReviewTest do
     defp message_count(thread_id) do
       require Ash.Query
 
-      Samen.WebTest.Chat.ChatMessage
+      Samen.Scopes.Chat.ChatMessage
       |> Ash.Query.filter(thread_id == ^thread_id)
       |> Ash.count!(authorize?: false)
     end
@@ -608,7 +608,7 @@ defmodule Samen.Web.ReadsHonestFailureReviewTest do
 
     test "a REAL write outage (the message table is gone) is 'try again', logged as a write failure", %{org_id: org_id, chat: chat} do
       socket = chat_socket(build_mount(:chat), org_id, chat.thread.id)
-      break_table!(Samen.WebTest.Chat.ChatMessage)
+      break_table!(Samen.Scopes.Chat.ChatMessage)
 
       {socket, log} = with_log(fn -> send_body(socket, "will not land") end)
 

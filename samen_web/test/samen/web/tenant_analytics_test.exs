@@ -125,13 +125,13 @@ defmodule Samen.Web.TenantAnalyticsTest do
     # Re-read the person with the vault-routed field SELECTED (not loaded by default) —
     # the same ensure_selected posture the framework Reads run before PiiResolution.
     person =
-      Samen.WebTest.Crm.Person
+      Samen.Scopes.Crm.Person
       |> Ash.Query.filter(id == ^seeded.crm.person.id)
       |> Ash.Query.ensure_selected([:full_name])
       |> Ash.read_one!(authorize?: false)
 
     # (a) DIRECT field read on the operator-without-grant (lower-priv) plane → ••••.
-    operator = resolve_on_plane(person, Samen.WebTest.Crm.Person, :operator, repo: Samen.WebTest.Repo)
+    operator = resolve_on_plane(person, Samen.Scopes.Crm.Person, :operator, repo: Samen.WebTest.Repo)
     assert_plane_masked!(operator.full_name)
 
     # (b) The count-of-one org COHORT for the SAME org, same floor → ⊘.

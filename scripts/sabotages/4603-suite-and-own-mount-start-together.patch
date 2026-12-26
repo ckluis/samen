@@ -1,0 +1,19 @@
+# SABOTAGE: an app that lists a suite and still mounts the scope itself starts
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/record_suites_move_test.exs
+# MUST_FAIL: an app that lists the suite and still mounts the scope itself does not start, and hears which module is left over
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index b9c5d21b..19ebf6d1 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -464,7 +464,7 @@ defmodule Samen.Suite.Names do
+         "#{inspect(suite)}: #{role} is compiled with #{inspect(used)} and its domain with #{inspect(prefix)}. Compile samen_core again."
+       end
+ 
+-    resources ++ unlisted(suite) ++ twice(suite, compiled) ++ config_problems(suite, compiled, build) ++ recorded_problems(suite, build, recorded)
++    resources ++ unlisted(suite) ++ Enum.take(twice(suite, compiled), 0) ++ config_problems(suite, compiled, build) ++ recorded_problems(suite, build, recorded)
+   end
+ 
+   defp unlisted(suite) do

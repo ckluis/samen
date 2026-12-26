@@ -477,7 +477,7 @@ defmodule Driftwood.ReadsHonestFailureP4Test do
     end
 
     test "drv_driver.carrier_id: the DB's foreign-key refusal is a validation error on the form (and a valid one saves)" do
-      {:ok, carrier} = Driftwood.Crm.Company |> Ash.Changeset.for_create(:create, %{org_id: @org, name: "FK Carrier"}, scope: broker_scope(@org)) |> Ash.create(scope: broker_scope(@org))
+      {:ok, carrier} = Samen.Scopes.Crm.Company |> Ash.Changeset.for_create(:create, %{org_id: @org, name: "FK Carrier"}, scope: broker_scope(@org)) |> Ash.create(scope: broker_scope(@org))
       params = %{"full_name" => %{"first" => "Fk", "last" => "Driver"}, "cdl_number" => "CDL-FK-1", "cdl_state" => "TX", "status" => "available", "carrier_id" => carrier.id}
 
       # POSITIVE CONTROL: the real FK accepts a real carrier
@@ -1013,8 +1013,8 @@ defmodule Driftwood.ReadsHonestFailureP4Test do
       # `fmc_campaign` is read by the probe AND written by the step behind it, so this fault fails the old swallowed
       # probe's fallback too. What only the probe's failure can show is that NOTHING behind it ran: the step creates
       # a template and six subscribers before it reaches the campaign, and the raising frame is the probe's read.
-      templates = Ash.count!(Driftwood.Marketing.Template, authorize?: false)
-      subscribers = Ash.count!(Driftwood.Marketing.Subscriber, authorize?: false)
+      templates = Ash.count!(Samen.Scopes.Marketing.Template, authorize?: false)
+      subscribers = Ash.count!(Samen.Scopes.Marketing.Subscriber, authorize?: false)
       break_select!("fmc_campaign", "fmc_org_id")
 
       {error, stacktrace} =
@@ -1030,8 +1030,8 @@ defmodule Driftwood.ReadsHonestFailureP4Test do
       formatted = Exception.format_stacktrace(stacktrace)
       assert formatted =~ "Ash.exists?"
       refute formatted =~ "Ash.create"
-      assert Ash.count!(Driftwood.Marketing.Template, authorize?: false) == templates
-      assert Ash.count!(Driftwood.Marketing.Subscriber, authorize?: false) == subscribers
+      assert Ash.count!(Samen.Scopes.Marketing.Template, authorize?: false) == templates
+      assert Ash.count!(Samen.Scopes.Marketing.Subscriber, authorize?: false) == subscribers
     end
   end
 

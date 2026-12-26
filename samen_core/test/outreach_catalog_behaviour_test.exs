@@ -270,7 +270,8 @@ defmodule Samen.OutreachCatalogBehaviourTest do
     assert [%{step_index: 0} = first, %{step_index: 1}] = emails(enrollment)
     assert %{status: :delivered, reason: nil, queued_at: %DateTime{}, taken_at: %DateTime{}, sent_at: %DateTime{}, provider_message_id: "msg-" <> _, custom: custom} = first
     assert custom == %{}
-    assert said(StepSend, :custom) =~ "the framework neither fills nor reads it"
+    assert said(StepSend, :custom) =~ "Not used and always empty"
+    refute Ash.Resource.Info.attribute(StepSend, :custom).public?
     assert said(StepSend, :run_id) =~ "empty for an email of an enrollment"
     assert said(StepSend, :visit) =~ "empty for an email of an enrollment"
     assert said(StepSend, :person_id) =~ "empty for an email of an enrollment, which names the contact itself"

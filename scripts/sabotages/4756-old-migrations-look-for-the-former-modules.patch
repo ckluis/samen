@@ -1,0 +1,19 @@
+# SABOTAGE: a new database cannot be built from the migrations the app has
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/workflow_suites_move_test.exs
+# MUST_FAIL: a migration that lays every table for a module that is gone makes the tables under the app's names, and they are adopted
+diff --git a/samen_core/lib/samen/automation/migration.ex b/samen_core/lib/samen/automation/migration.ex
+index 24e6a89b7..2d7020ec7 100644
+--- a/samen_core/lib/samen/automation/migration.ex
++++ b/samen_core/lib/samen/automation/migration.ex
+@@ -273,7 +273,7 @@ defmodule Samen.Automation.Migration do
+     execute("CREATE TRIGGER #{moves}_append_only BEFORE UPDATE ON #{moves} FOR EACH ROW EXECUTE FUNCTION #{moves}_refuse_update()")
+   end
+ 
+-  defp resources(namespace), do: for(name <- @resources, do: Names.current(Module.concat(namespace, name)))
++  defp resources(namespace), do: for(name <- @resources, do: Module.concat(namespace, name))
+ 
+   defp create_table(resource, columns) do
+     create table(table_of(resource), primary_key: false) do

@@ -719,6 +719,30 @@ defmodule Samen.Web.ReadsHonestFailureP3Test do
       refute rendered =~ "pill-bad"
     end
 
+    test "a person whose address could not be read is counted as not finished; an unreadable count says so; a finished list says nothing", %{org_id: org_id} do
+      alias Samen.Delivery.StoppedAddress
+      refute html(DeliverabilityLive, deliverability(org_id)) =~ "unfinished-addresses"
+
+      Repo.insert!(%StoppedAddress{org_id: org_id, person_id: Ash.UUID.generate(), fingerprint: String.duplicate("A", 64)})
+      Repo.insert!(%StoppedAddress{org_id: Ash.UUID.generate(), person_id: Ash.UUID.generate()})
+      refute html(DeliverabilityLive, deliverability(org_id)) =~ "unfinished-addresses"
+
+      Repo.insert!(%StoppedAddress{org_id: org_id, person_id: Ash.UUID.generate()})
+      one = html(DeliverabilityLive, deliverability(org_id))
+      assert one =~ "unfinished-addresses"
+      assert one =~ "Not finished: the address of 1 person could not be read"
+      Repo.insert!(%StoppedAddress{org_id: org_id, person_id: Ash.UUID.generate()})
+      assert html(DeliverabilityLive, deliverability(org_id)) =~ "Not finished: the address of 2 people could not be read"
+
+      inject_read_faults([:operator_deliverability_stopped_addresses])
+      socket = failing(fn -> deliverability(org_id) end)
+      assert socket.assigns.detail.failed == [:unfinished_addresses]
+      rendered = html(DeliverabilityLive, socket)
+      assert rendered =~ "Whether every address of these people is stopped couldn't be read."
+      refute rendered =~ "Not finished"
+      refute rendered =~ "error-state"
+    end
+
     test "a failed recipient lookup says 'couldn't load', an unknown recipient says 'unknown' — never the same cell", %{org_id: org_id} do
       subscriber = Ash.UUID.generate()
       seed_event(org_id, subscriber)
@@ -1216,7 +1240,7 @@ defmodule Samen.Web.ReadsHonestFailureP3Test do
 
   describe "CSV import report" do
     alias Samen.Web.Csv
-    alias Samen.WebTest.Crm.{Opportunity, Person}
+    alias Samen.Scopes.Crm.{Opportunity, Person}
 
     # The real leak: `Ash.Error.Changes.InvalidAttribute.message/1` appends "Value: <inspect(value)>". A
     # cast failure (an INTEGER column given text) produces exactly that error; the old
@@ -1297,7 +1321,7 @@ defmodule Samen.Web.ReadsHonestFailureP3Test do
       scope_b = Samen.Web.Plane.scope(Samen.Web.Plane.tenant(), org_b)
 
       foreign =
-        Samen.WebTest.Crm.Company
+        Samen.Scopes.Crm.Company
         |> Ash.Changeset.for_create(:create, %{name: "Foreign Co", org_id: org_b})
         |> Ash.create!(scope: scope_b)
 

@@ -125,7 +125,9 @@ defmodule Samen.Search do
       |> read_registry(scope)
       |> Enum.group_by(&Samen.Suite.Names.current_name(&1.resource_name))
 
+    # nothing of a suite that is off for the person is found (`Samen.Suites`)
     resources
+    |> Enum.filter(&(Samen.Suites.on?(&1) or Samen.Suites.on_for?(&1, person(scope), repo)))
     |> Enum.flat_map(fn resource ->
       entries = Map.get(by_resource, resource_key(resource), [])
       search_one(resource, entries, normalized, scope, repo, per)
@@ -133,6 +135,9 @@ defmodule Samen.Search do
     |> Enum.sort_by(& &1.rank, :desc)
     |> Enum.take(limit)
   end
+
+  defp person(%{actor: actor}), do: actor
+  defp person(_no_scope), do: nil
 
   defp emit_query_telemetry(duration, result_count) do
     :telemetry.execute(

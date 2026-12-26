@@ -475,7 +475,8 @@ but sabotage #15 was REFRESHED, see Unit 7).
    templates (mix format's `import_deps` only resolves direct deps) — pinned to the exact versions the SoT
    already uses. Also single-lined a config line so `mix format --check-formatted` passes on the generated tree.
 
-4. **Upgrade/distribution ADR — DECIDED.** `docs/adr/ADR-033-in-monorepo-distribution-constraint.md`: Samen stays an
+4. **Upgrade/distribution ADR — DECIDED.** *(Superseded by ADR-062 section 5: an app takes a release by its git tag, and the dependencies have ranges.)*
+   `docs/adr/ADR-033-in-monorepo-distribution-constraint.md`: Samen stays an
    explicit in-monorepo path-dep framework (verticals + every generated app resolve `samen_core`/`samen_web`
    via computed relative `path:`; `--target` only chooses WHERE the app dir sits, the dep always climbs back to
    this checkout). Hex + git-subtree REJECTED for now. Named revisit trigger: first external builder needing an

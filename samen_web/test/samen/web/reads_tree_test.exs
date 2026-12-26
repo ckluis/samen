@@ -32,8 +32,8 @@ defmodule Samen.Web.ReadsTreeTest do
   alias Samen.Web.Reads.MaskedGroupKeyError
   alias Samen.Web.Tree
 
-  @task Samen.WebTest.Work.Task
-  @person Samen.WebTest.Crm.Person
+  @task Samen.Scopes.Work.Task
+  @person Samen.Scopes.Crm.Person
 
   defp seed_task(org_id, title, opts \\ []) do
     attrs =

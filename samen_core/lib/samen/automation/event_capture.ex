@@ -120,7 +120,9 @@ defmodule Samen.Automation.EventCapture do
   defp do_capture(workflow_mod, changeset, resource_key, event, org_id, record_id) do
     wake(changeset, resource_key, event, org_id, record_id)
 
-    if active_match?(workflow_mod, org_id, resource_key, event) do
+    # Nothing starts while Automation is off (`Samen.Suites`). A run that waits for this event is told all the same: it goes on
+    # with what really happened when somebody releases it.
+    if Samen.Suites.on?(:automation) and active_match?(workflow_mod, org_id, resource_key, event) do
       {depth, chain} = provenance(changeset)
 
       envelope =

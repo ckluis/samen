@@ -1,0 +1,19 @@
+# SABOTAGE: the health of a customer looks for Billing and Support beside the framework and not in the app
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/crm_account_health_test.exs
+# MUST_FAIL: snapshot/2: seeded subscription -> MRR figure EXACT; open tickets -> support-load count EXACT
+diff --git a/samen_web/lib/samen/web/account_health.ex b/samen_web/lib/samen/web/account_health.ex
+index ce42e01cd..0a40c9c05 100644
+--- a/samen_web/lib/samen/web/account_health.ex
++++ b/samen_web/lib/samen/web/account_health.ex
+@@ -795,7 +795,7 @@ defmodule Samen.Web.AccountHealth do
+   # whether it is a mount of the app or a suite of the framework. `probe_name` is a resource the scope must define; it is only looked up,
+   # never read. `nil` means that this app has no such scope.
+   defp sibling_mount(%Mount{namespace: namespace} = mount, scope_kind, segments, probe_name) do
+-    case Names.sibling(namespace, segments, List.last(Module.split(probe_name))) do
++    case Names.sibling(Module.concat([namespace, Page]), segments, List.last(Module.split(probe_name))) do
+       nil ->
+         nil
+ 

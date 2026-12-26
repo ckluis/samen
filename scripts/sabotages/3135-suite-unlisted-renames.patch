@@ -5,11 +5,11 @@
 # TEST_FILES: test/suite/names_test.exs
 # MUST_FAIL: and a suite the app does not list renames nothing
 diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
-index 279ace53..089c7bff 100644
+index 5f16cc5..8a688e8 100644
 --- a/samen_core/lib/samen/suite/names.ex
 +++ b/samen_core/lib/samen/suite/names.ex
-@@ -289,7 +289,7 @@ defmodule Samen.Suite.Names do
-   end
+@@ -333,7 +333,7 @@ defmodule Samen.Suite.Names do
+   defp resource?(module), do: Code.ensure_loaded?(module) and Spark.Dsl.is?(module, Ash.Resource)
  
    defp renames do
 -    for suite <- suites(), entry = suite.__samen_suite__(), from <- former(entry), {role, _prefix} <- entry.prefixes do

@@ -1,0 +1,19 @@
+# SABOTAGE: a company starts no workflow when the config names the module of before
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/event_waits_test.exs
+# MUST_FAIL: are the ones the app lists and those that name the capture themselves; no other
+diff --git a/samen_core/lib/samen/automation/event_sources.ex b/samen_core/lib/samen/automation/event_sources.ex
+index 19843231e..9804c4401 100644
+--- a/samen_core/lib/samen/automation/event_sources.ex
++++ b/samen_core/lib/samen/automation/event_sources.ex
+@@ -31,7 +31,7 @@ defmodule Samen.Automation.EventSources do
+     unless is_list(list) and Enum.all?(list, &is_atom/1),
+       do: raise(ArgumentError, "config :samen_core, Samen.Automation, event_resources: takes a list of resource modules, got: #{inspect(list)}")
+ 
+-    resource in list or Names.stored(resource) in list
++    resource in list
+   end
+ 
+   @type_of %{"created" => :create, "updated" => :update, "destroyed" => :destroy}

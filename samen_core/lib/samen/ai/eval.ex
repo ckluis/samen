@@ -162,7 +162,7 @@ defmodule Samen.AI.Eval do
   end
 
   defp priced(lane, provider, model, tokens) do
-    case Cost.price(lane.prices, provider, model, Date.utc_today(), tokens) do
+    case Cost.ceiling(lane.prices, provider, model, Date.utc_today(), tokens) do
       {:ok, cost} -> {:ok, cost}
       :unpriced -> {:error, "the model #{model || "(none named; use --model)"} of #{provider} has no price in config :samen_core, Samen.AI.Trace, so its cost cannot be bounded"}
     end

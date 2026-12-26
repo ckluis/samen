@@ -99,7 +99,7 @@ defmodule SamenCore.DoctorTaskTest do
     test "with a repo, a migrated database is ready at its version" do
       rows = Mix.Tasks.Samen.Doctor.report(repo: SamenCore.TestRepo)
       row = Enum.find(rows, &(&1.plane == "kernel_schema"))
-      assert row.status == "ready (version 1)"
+      assert row.status == "ready (version #{Samen.Schema.current_version()})"
     end
 
     test "with a repo whose database lacks the kernel schema the row says NOT READY and names the fix" do

@@ -1,0 +1,19 @@
+# SABOTAGE: a workflow sends its email while Outreach is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/suite_off_test.exs
+# MUST_FAIL: is not sent while Outreach, which sends it, is off; released, it is sent once
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index 0094d2c42..c810febc7 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -675,7 +675,7 @@ defmodule Samen.Automation.Engine do
+ 
+     with %{"kind" => "email"} <- step(definition, run_row.current_step),
+          %{step_send: step_send} <- Emails.mount_of(Definition.resource_key(definition)),
+-         false <- Samen.Suites.on?(step_send) do
++         false <- is_atom(step_send) do
+       {:skip, :killed}
+     else
+       _on_or_no_email -> :ok

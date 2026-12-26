@@ -14,15 +14,15 @@
 # MUST_FAIL: module_nav/1 renders a Settings nav item pointing at the settings route (PP-8)
 # MUST_FAIL: module_nav/1 renders an Automation nav item pointing at the automation route (PP-9)
 diff --git a/samen_web/lib/samen/ui/nav.ex b/samen_web/lib/samen/ui/nav.ex
-index f51ca98..06bd15e 100644
+index 4963f8a72..e7086ac9d 100644
 --- a/samen_web/lib/samen/ui/nav.ex
 +++ b/samen_web/lib/samen/ui/nav.ex
-@@ -258,31 +258,6 @@ defmodule Samen.UI.Nav do
+@@ -274,31 +274,6 @@ defmodule Samen.UI.Nav do
        </.nav_item>
      </.nav_group>
  
 -    <.nav_group
--      :if={surface_mounted?(@surfaces, :settings) or surface_mounted?(@surfaces, :automation)}
+-      :if={surface_mounted?(@surfaces, :settings) or shown?(@surfaces, :automation)}
 -      label="Workspace"
 -    >
 -      <.nav_item
@@ -36,7 +36,7 @@ index f51ca98..06bd15e 100644
 -        </:icon>
 -      </.nav_item>
 -      <.nav_item
--        :if={surface_mounted?(@surfaces, :automation)}
+-        :if={shown?(@surfaces, :automation)}
 -        label="Automation"
 -        href={"#{@automation_path}?org=#{@org_id}"}
 -        active={@active == :automation}

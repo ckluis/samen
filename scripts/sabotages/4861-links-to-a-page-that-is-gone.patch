@@ -1,0 +1,19 @@
+# SABOTAGE: a page links to the page of a suite that is off
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/suite_gate_test.exs
+# MUST_FAIL: with every suite off the other pages are there, and none links to a page that is gone
+diff --git a/samen_web/lib/samen/ui/routes.ex b/samen_web/lib/samen/ui/routes.ex
+index 39888be22..79f43a960 100644
+--- a/samen_web/lib/samen/ui/routes.ex
++++ b/samen_web/lib/samen/ui/routes.ex
+@@ -83,7 +83,7 @@ defmodule Samen.UI.Routes do
+   def shown(%{surfaces: surfaces, records: records}) do
+     Enum.filter(surfaces, fn
+       %{key: :records, path: path} -> Enum.all?(records, &(&1.path != path or Samen.Suites.on?(Samen.Web.Mount.label(Samen.Web.Mount.from_session(&1.mount), :records_resource, nil))))
+-      %{page: page} -> Samen.Web.SuiteGate.on?(page)
++      %{page: page} -> is_atom(page)
+     end)
+   end
+ 

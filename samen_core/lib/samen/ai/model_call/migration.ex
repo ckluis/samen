@@ -18,6 +18,7 @@ defmodule Samen.AI.ModelCall.Migration do
   import Ecto.Migration
 
   @resources [Samen.AI.ModelCall]
+  @written :sam_cache_write_input_tokens
 
   @doc "Create the table, its indexes and its catalog rows. `caller` is the migration module."
   @spec up(module()) :: :ok
@@ -36,6 +37,7 @@ defmodule Samen.AI.ModelCall.Migration do
       add(:sam_outcome, :text, null: false)
       add(:sam_error_kind, :text)
       add(:sam_simulated, :boolean, null: false)
+      add(@written, :bigint)
       add(:sam_inserted_at, :utc_datetime, null: false)
       add(:sam_updated_at, :utc_datetime, null: false)
     end
@@ -46,6 +48,22 @@ defmodule Samen.AI.ModelCall.Migration do
     # ARCH-4: the tenant keyset index (org_id, <keyset sort>, id).
     Samen.Migration.__org_keyset_indexes__(:up, caller, @resources, [])
     Samen.Migration.__catalog_sync__(caller, @resources, [])
+    :ok
+  end
+
+  @doc false
+  # The column of a table that was made without it (`Samen.Schema.V09`), with its catalog row.
+  @spec add_cache_write(module()) :: :ok
+  def add_cache_write(caller) do
+    alter(table(:ai_model_call), do: add(@written, :bigint))
+    Samen.Migration.__catalog_sync__(caller, @resources, only: [:cache_write_input_tokens])
+  end
+
+  @doc false
+  @spec remove_cache_write() :: :ok
+  def remove_cache_write do
+    Samen.Migration.__catalog_sync_down__(@resources, only: [:cache_write_input_tokens])
+    alter(table(:ai_model_call), do: remove(@written))
     :ok
   end
 

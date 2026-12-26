@@ -2,6 +2,10 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
   @moduledoc """
   Oban cron worker that detects and marks SLA breaches on support tickets (T3.6).
 
+  A run takes the 500 tickets that are due the longest. When there may be more it queues the next run at once, which goes on after the
+  last of them (`"after"` in its args), so a morning with thousands of tickets due is done in one go and no run holds the queue for long. A
+  ticket that could not be marked does not keep those after it waiting: the next run of the crontab begins with it.
+
   ## Design
 
   Runs on a configurable cron schedule (default: `"* * * * *"` — every minute).
@@ -28,7 +32,7 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
   audit row and the escalation commit in ONE transaction: an escalation that cannot
   be opened (`{:error, :unavailable}`, a raise) rolls the flip back, is reported as a
   write failure, and the next tick retries -- the attention is never silently lost.
-  An app that configures no escalation (`Samen.Automation.Escalate` has no `escalation_module`)
+  An app that has no escalations (`Samen.Automation.Escalate.configured?/0`)
   gets the flag and its audit row; there is nothing to open.
 
   ## Why SQL rather than Ash actions
@@ -78,6 +82,7 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
   require Logger
 
   @default_abbrev "stk"
+  @batch 500
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: args}) do
@@ -92,10 +97,14 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
         {:error, :no_repo_configured}
 
       repo ->
-        abbrev = resolve_abbrev(args)
-        scan_and_mark_breached(repo, abbrev)
+        with {:ok, last} <- scan_and_mark_breached(repo, resolve_abbrev(args), args["after"]), do: go_on(args, last)
     end
   end
+
+  defp batch, do: Application.get_env(:samen_core, :support_sla_batch, @batch)
+
+  defp go_on(_args, nil), do: :ok
+  defp go_on(args, last), do: with({:ok, _job} <- args |> Map.put("after", last) |> new() |> Oban.insert(), do: :ok)
 
   # Resolve the repo from args["repo"] → config → oban_config repo → nil.
   defp resolve_repo(%{"repo" => repo_str}) when is_binary(repo_str) do
@@ -130,14 +139,27 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
 
   defp suite, do: Enum.find_value(Samen.Suite.Names.suites(), fn suite -> with %{prefixes: %{ticket: _}} = entry <- suite.__samen_suite__(), do: entry, else: (_ -> nil) end)
 
-  # Query the ticket table and mark breached rows.
-  defp scan_and_mark_breached(repo, abbrev) do
+  # Whose tickets count: everybody's, and while Support is off (`Samen.Suites`) the operator organisation's alone. The deadline of
+  # another organisation's ticket stays as it is and is found when Support is on again.
+  defp whose(repo, org_col) do
+    cond do
+      Samen.Suites.on?(:support) -> {"", []}
+      operator = Samen.Suites.operator_org_id(repo) -> {"AND #{org_col} = $2::uuid", [Ecto.UUID.dump!(operator)]}
+      true -> {"AND false", []}
+    end
+  end
+
+  # Mark the tickets of one batch. Answers `{:ok, id}` with the last of them when there may be more, and `{:ok, nil}` at the end.
+  defp scan_and_mark_breached(repo, abbrev, last) do
     table = "#{abbrev}_ticket"
     id_col = "#{abbrev}_id"
     breach_col = "#{abbrev}_sla_breach_at"
     breached_col = "#{abbrev}_breached"
     org_col = "#{abbrev}_org_id"
     now = DateTime.utc_now()
+    {whose, params} = whose(repo, org_col)
+    batch = batch()
+    {later, params} = later(last, table, breach_col, id_col, params)
 
     # Find tickets past their SLA deadline, not yet flagged. breach_col is
     # selected BOTH as text (the log-message form) and natively (untyped —
@@ -153,9 +175,13 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
       AND #{abbrev}_archived_at IS NULL
       AND (#{abbrev}_status NOT IN ('resolved', 'closed')
            OR COALESCE(#{abbrev}_resolved_at, #{abbrev}_closed_at) > #{breach_col})
+      #{whose}
+      #{later}
+    ORDER BY #{table}.#{breach_col}, #{table}.#{id_col}
+    LIMIT #{batch}
     """
 
-    case repo.query(query_sql, [now]) do
+    case repo.query(query_sql, [now | params]) do
       {:ok, %{rows: rows}} ->
         Logger.debug("[SlaBreachWorker] found #{length(rows)} breached tickets in #{table}")
 
@@ -163,12 +189,20 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
           mark_breached(repo, table, id_col, breached_col, id_bin, org_id_bin, breach_at_str, breach_at_native)
         end)
 
-        :ok
+        {:ok, if(length(rows) == batch, do: rows |> List.last() |> hd())}
 
       {:error, reason} ->
         Logger.error("[SlaBreachWorker] query failed on #{table}: #{inspect(reason)}")
         {:error, reason}
     end
+  end
+
+  # the tickets after the one the run before ended with; one that is gone since ends the scan, and the crontab begins again
+  defp later(nil, _table, _breach_col, _id_col, params), do: {"", params}
+
+  defp later(last, table, breach_col, id_col, params) do
+    n = length(params) + 2
+    {"AND (#{breach_col}, #{id_col}) > (SELECT #{breach_col}, #{id_col} FROM #{table} WHERE #{id_col} = $#{n}::uuid)", params ++ [Ecto.UUID.dump!(last)]}
   end
 
   defp mark_breached(repo, table, id_col, breached_col, id_bin, org_id_bin, breach_at_str, breach_at_native) do
@@ -254,15 +288,15 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
            chain: nil
          }) do
       {:ok, _escalation} -> :ok
+      # Automation is off (`Samen.Suites`): nobody is told, and the ticket is marked
+      {:error, :suite_off} -> :ok
       # the app mounts no escalations: the flag is all there is to set
-      {:error, :no_automation_module} -> if escalations?(), do: {:error, :no_automation_module}, else: :ok
+      {:error, :no_automation_module} -> if Samen.Automation.Escalate.configured?(), do: {:error, :no_automation_module}, else: :ok
       {:error, reason} -> {:error, reason}
     end
   rescue
     e -> {:error, e}
   end
-
-  defp escalations?, do: Application.get_env(:samen_core, Samen.Automation.Escalate, [])[:escalation_module] != nil
 
   # The deadline as the database gives it: a DateTime for a column with a time zone, a NaiveDateTime (in UTC) for one without.
   defp to_deadline(%DateTime{} = dt), do: dt

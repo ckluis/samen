@@ -32,8 +32,8 @@ defmodule Samen.Web.ReadsAggregateTest do
   alias Samen.Web.Reads.UnboundedSeriesRangeError
   alias Samen.Web.Series
 
-  @opportunity Samen.WebTest.Crm.Opportunity
-  @person Samen.WebTest.Crm.Person
+  @opportunity Samen.Scopes.Crm.Opportunity
+  @person Samen.Scopes.Crm.Person
 
   # -- seed helpers ------------------------------------------------------------
 

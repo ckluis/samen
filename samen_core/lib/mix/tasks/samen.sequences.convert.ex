@@ -44,7 +44,7 @@ defmodule Mix.Tasks.Samen.Sequences.Convert do
         Enum.map(rows, &line/1) ++ ["#{open} enrollment(s) are open; the sequences finish them"]
     else
       {:error, :unknown_mount} -> Mix.raise("#{inspect(domain)} is no module that says `use Samen.Scopes.Outreach`")
-      {:error, :no_automation_module} -> Mix.raise("no workflow resource: set `config :samen_core, Samen.Automation, workflow_module: ...`")
+      {:error, :no_automation_module} -> Mix.raise("no workflow resource: list Samen.Scopes.Automation in :host_domains, set `config :samen_core, Samen.Automation, workflow_module: ...`")
     end
   end
 

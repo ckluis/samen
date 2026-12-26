@@ -1,0 +1,19 @@
+# SABOTAGE: the step builds the missing unique index of a run in a deployed table
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/workflow_suites_move_test.exs
+# MUST_FAIL: what differs in another way is refused by name, and nothing is changed
+diff --git a/samen_core/lib/samen/schema/v08.ex b/samen_core/lib/samen/schema/v08.ex
+index 86e0e97c6..9770fee95 100644
+--- a/samen_core/lib/samen/schema/v08.ex
++++ b/samen_core/lib/samen/schema/v08.ex
+@@ -358,7 +358,7 @@ defmodule Samen.Schema.V08 do
+       {:escalation, ~w(org_id), "org_idx", late: true},
+       {:escalation, ~w(state next_action_at), "due_scan_idx", late: true},
+       {:escalation, ~w(org_id id), "org_id_idx", late: true},
+-      {:run, ~w(dispatch_key), "dispatch_key_idx", unique: true},
++      {:run, ~w(dispatch_key), "dispatch_key_idx", unique: true, late: true},
+       {:run, ~w(open_key), "unique_open_key_index", unique: true, where: "{run}_open_key IS NOT NULL"},
+       {:run, ~w(org_id workflow_id), "org_workflow_idx", late: true},
+       {:run, ~w(wake_at), "wake_at_index", late: true, where: "{run}_wake_at IS NOT NULL"},

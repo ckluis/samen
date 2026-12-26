@@ -1,0 +1,19 @@
+# SABOTAGE: a person makes a marketing send while Marketing is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_read_rights_test.exs
+# MUST_FAIL: RED: no actor writes a send, an owner included; CONTROL: the engine's function does
+diff --git a/samen_core/lib/samen/scopes/marketing/sends.ex b/samen_core/lib/samen/scopes/marketing/sends.ex
+index 32223cf3c..d05a07863 100644
+--- a/samen_core/lib/samen/scopes/marketing/sends.ex
++++ b/samen_core/lib/samen/scopes/marketing/sends.ex
+@@ -19,7 +19,7 @@ defmodule Samen.Scopes.Marketing.Sends do
+   """
+   @spec create(module(), Samen.Scope.t(), map()) :: {:ok, Ash.Resource.Record.t()} | {:error, term()}
+   def create(send, %Samen.Scope{actor: actor}, %{org_id: org_id} = attrs) do
+-    if Samen.Suites.on?(:marketing) and may_send?(actor, org_id) do
++    if Samen.Suites.on?(:identity) and may_send?(actor, org_id) do
+       send
+       |> Ash.Changeset.for_create(:create_checked, attrs, actor: actor, authorize?: false)
+       |> Ash.create()

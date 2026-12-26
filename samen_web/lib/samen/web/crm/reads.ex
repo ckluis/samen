@@ -27,9 +27,11 @@ defmodule Samen.Web.CRM.Reads do
   require Ash.Query
   import Ash.Expr
 
+  alias Samen.Suite.Names
   alias Samen.Web.Mount
   alias Samen.Web.ObjectRef
   alias Samen.Web.OperatorFields
+  alias Samen.Web.Reads
   alias Samen.Web.Reads.Guard
 
   # A3 read-bounding (WS-A design §1.1 "read! elimination"): every non-page read on the
@@ -60,7 +62,7 @@ defmodule Samen.Web.CRM.Reads do
   ]
 
   # The Mailbox `Connection` fields the CRM mailbox settings surface reads (🔒 address).
-  @connection_fields [:address, :provider, :status, :last_synced_at, :external_account_id]
+  @connection_fields [:address, :provider, :status, :last_error, :last_synced_at, :external_account_id]
 
   @doc """
   Read CRM companies for `scope` — non-PII; org-scoped by policy. BOUNDED to
@@ -159,8 +161,32 @@ defmodule Samen.Web.CRM.Reads do
         ])
         |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:display_name, :job_title])
 
-      %{page | items: resolve_pii(page.items, mount, Person, scope)}
+      # A read of its own: the contacts are on the page also when their companies cannot be read.
+      names = company_names(mount, scope, Enum.map(page.items, & &1.company_id))
+      items = page.items |> resolve_pii(mount, Person, scope) |> Enum.map(&Ash.Resource.put_metadata(&1, :company_name, names[&1.company_id]))
+      %{page | items: items}
     end)
+  end
+
+  @doc "The name of the company of a contact of `contacts_page/3`, or `nil`."
+  def company_name(contact), do: Ash.Resource.get_metadata(contact, :company_name)
+
+  # company_id → name for these ids; `%{}` when the read failed (reported by the guard).
+  defp company_names(mount, scope, ids) do
+    Guard.run(:crm_company_names, scope, fn ->
+      Mount.resource(mount, Company) |> Ash.Query.select([:id, :name]) |> Reads.by_ids!(ids, scope: scope) |> Map.new(fn {id, c} -> {id, c.name} end)
+    end)
+    |> Guard.value(%{})
+  end
+
+  @doc """
+  The companies a form offers: the #{@detail_limit} first by name, and whether there are more (`{:ok, {companies, more?}}`),
+  so that the form can say that its list is not all of them.
+  """
+  def company_choices_result(mount, scope) do
+    with {:ok, companies} <- companies_result(mount, scope) do
+      Guard.run(:crm_companies, scope, fn -> {companies, length(companies) == @detail_limit and Ash.count!(Mount.resource(mount, Company), scope: scope) > @detail_limit} end)
+    end
   end
 
   @doc """
@@ -285,16 +311,10 @@ defmodule Samen.Web.CRM.Reads do
   """
   def get_contact_result(mount, scope, id) do
     single_result(:crm_get_contact, scope, id, fn uuid ->
-      Mount.resource(mount, Person)
-      |> Ash.Query.ensure_selected([
-        :full_name,
-        :emails,
-        :phones,
-        :display_name,
-        :job_title,
-        :company_id,
-        :custom
-      ])
+      resource = Mount.resource(mount, Person)
+
+      resource
+      |> Ash.Query.ensure_selected([:full_name, :emails, :phones, :display_name, :job_title, :company_id, :custom] ++ Enum.map(OperatorFields.fields(resource), & &1.name))
       |> Ash.Query.filter(id == ^uuid)
       |> Ash.Query.limit(1)
       |> Ash.read!(scope: scope)
@@ -494,9 +514,7 @@ defmodule Samen.Web.CRM.Reads do
       stage_by_id =
         Mount.resource(mount, Pipeline)
         |> Ash.Query.ensure_selected([:name, :label, :stage_order])
-        |> Ash.Query.limit(@detail_limit)
-        |> Ash.read!(scope: scope)
-        |> Map.new(fn s -> {s.id, s} end)
+        |> Reads.by_ids!(Enum.map(opps, & &1.pipeline_id), scope: scope)
 
       Enum.map(opps, fn opp -> Map.put(opp, :__stage__, Map.get(stage_by_id, opp.pipeline_id)) end)
     end)
@@ -1225,28 +1243,14 @@ defmodule Samen.Web.CRM.Reads do
   @doc """
   Derive the host's Work `Task` resource module from a CRM `mount` (the CRM timeline is
   a client of the Work scope, ADR-041 §6.1). The Work scope mounts under the SAME host
-  root as the CRM scope; hosts name the domain `<Root>.Work` (driftwood/pawchart/test
-  host) or `<Root>.WorkScope` (demo). Try both segments and pick the one that is a live
-  Ash resource — CRM-agnostic and host-agnostic, no CRM FK, no hardcoded host module.
+  root as the CRM scope; hosts name the domain `<Root>.Work` or `<Root>.WorkScope`, or they
+  have it from the framework (`Samen.Suite.Names.sibling/3` finds each) — CRM-agnostic and
+  host-agnostic, no CRM FK, no hardcoded host module.
   One Postgres + one org/plane per host, so the CRM mount's scope reads/writes Work
   identically. Returns the module, or `nil` if no Work scope is mounted for this host.
   """
   @spec work_task_resource(Mount.t()) :: module() | nil
-  def work_task_resource(%Mount{namespace: ns}) do
-    root = ns |> Module.split() |> Enum.drop(-1)
-
-    Enum.find_value(["Work", "WorkScope"], fn seg ->
-      mod = Module.concat(root ++ [seg, "Task"])
-      if work_resource?(mod), do: mod
-    end)
-  end
-
-  defp work_resource?(mod) do
-    Code.ensure_loaded?(mod) and function_exported?(mod, :spark_is, 0) and
-      Ash.Resource.Info.resource?(mod)
-  rescue
-    _ -> false
-  end
+  def work_task_resource(%Mount{namespace: ns}), do: Names.sibling(ns, ["Work", "WorkScope"], "Task")
 
   # -- Mailbox-scope bridge (spec §I1 CRM two-way email sync, T74) --------------
   #
@@ -1268,14 +1272,7 @@ defmodule Samen.Web.CRM.Reads do
   @spec mailbox_connection_resource(Mount.t()) :: module() | nil
   def mailbox_connection_resource(mount), do: mailbox_resource(mount, "Connection")
 
-  defp mailbox_resource(%Mount{namespace: ns}, name) do
-    root = ns |> Module.split() |> Enum.drop(-1)
-
-    Enum.find_value(["Mailbox", "MailboxScope"], fn seg ->
-      mod = Module.concat(root ++ [seg, name])
-      if work_resource?(mod), do: mod
-    end)
-  end
+  defp mailbox_resource(%Mount{namespace: ns}, name), do: Names.sibling(ns, ["Mailbox", "MailboxScope"], name)
 
   defp mailbox_resource(_mount, _name), do: nil
 

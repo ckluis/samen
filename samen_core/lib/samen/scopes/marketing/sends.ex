@@ -14,11 +14,12 @@ defmodule Samen.Scopes.Marketing.Sends do
 
   @doc """
   Create the send of `attrs` (`:org_id`, `:subscriber_id`, and optional `:campaign_id` and `:template_id`) for the person of
-  `scope`: `{:ok, send}`, or `{:error, error}` (an `Ash.Error.Forbidden` when the person may not send for that organization).
+  `scope`: `{:ok, send}`, or `{:error, error}` (an `Ash.Error.Forbidden` when the person may not send for that organization, or Marketing
+  is off).
   """
   @spec create(module(), Samen.Scope.t(), map()) :: {:ok, Ash.Resource.Record.t()} | {:error, term()}
   def create(send, %Samen.Scope{actor: actor}, %{org_id: org_id} = attrs) do
-    if may_send?(actor, org_id) do
+    if Samen.Suites.on?(:marketing) and may_send?(actor, org_id) do
       send
       |> Ash.Changeset.for_create(:create_checked, attrs, actor: actor, authorize?: false)
       |> Ash.create()

@@ -1,0 +1,19 @@
+# SABOTAGE: the generator lists the workflows a second time
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_workflows_test.exs
+# MUST_FAIL: the app has them already
+diff --git a/samen_core/lib/samen/gen/workflows.ex b/samen_core/lib/samen/gen/workflows.ex
+index 420eb4a0a..45f1fd7fe 100644
+--- a/samen_core/lib/samen/gen/workflows.ex
++++ b/samen_core/lib/samen/gen/workflows.ex
+@@ -79,7 +79,7 @@ defmodule Samen.Gen.Workflows do
+ 
+     cond do
+       mounted != [] -> refuse!("#{hd(mounted)} mounts Automation already")
+-      config =~ ~r/^[^#\n]*\bSamen\.Scopes\.Automation\b/m -> refuse!("config/config.exs lists Samen.Scopes.Automation already")
++      config =~ ~r/^[^#\n]*\bNever\.Listed\b/m -> refuse!("config/config.exs lists Samen.Scopes.Automation already")
+       config =~ ~r/^\s*config\s*\(?\s*:samen_core,\s*Samen\.Automation\b/m -> refuse!("config/config.exs has a `Samen.Automation` entry already")
+       true -> :ok
+     end

@@ -11,7 +11,7 @@ defmodule Samen.Web.Settings.RevealApprovalsController do
   #
   #   * nobody signed in on an armed host, or no organisation: redirect to the login path;
   #   * the operator plane, or a person below admin: 403; a lookup that failed: 503 (nothing decided);
-  #   * every other outcome: redirect to the page with a fixed `status` code the page words
+  #   * every other outcome: redirect to the page with a fixed, signed `status` code the page words
   #     (`Samen.Web.Settings.RevealDecision.message/1`). The answer never carries a value.
   use Phoenix.Controller, formats: [:html]
 
@@ -55,6 +55,6 @@ defmodule Samen.Web.Settings.RevealApprovalsController do
 
   defp back(conn, mount, org_id, code) do
     path = Mount.label(mount, :settings_path, "/settings")
-    redirect(conn, to: "#{path}/reveal-approvals?#{URI.encode_query(org: org_id, status: code)}")
+    redirect(conn, to: "#{path}/reveal-approvals?#{URI.encode_query([org: org_id] ++ Samen.Web.Outcome.query(conn, :reveal_approvals, org_id, code))}")
   end
 end

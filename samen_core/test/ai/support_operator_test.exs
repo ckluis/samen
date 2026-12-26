@@ -180,6 +180,35 @@ defmodule Samen.AI.SupportOperatorTest do
   end
 
   # ==========================================================================
+  # Support is switched off (Samen.Suites)
+  # ==========================================================================
+
+  describe "while Support is off" do
+    test "no provider drafts a reply, and approving one that waits sends nothing and leaves it pending; it can be rejected" do
+      org = Ash.UUID.generate()
+      draft = fn -> SupportOperator.draft_reply(scope(org), %{to_subscriber_id: Ash.UUID.generate(), instruction: "a reply"}, wiring()) end
+      {:ok, waiting} = draft.()
+      {:ok, other} = draft.()
+      calls = length(Provider.Fake.sent_payloads())
+      by_email = wiring() ++ [delivery_env: :test, fallback_adapter: FakeProvider, fallback_config: %{configured: true}]
+      approve = fn -> Approvals.approve(waiting.approval_id, Ash.UUID.generate(), by_email) end
+
+      SamenCore.Support.SuiteSwitch.off!([:support])
+      assert draft.() == {:error, :suite_off}
+      assert length(Provider.Fake.sent_payloads()) == calls
+      assert approve.() == {:error, :suite_off}
+      assert FakeProvider.calls() == []
+      assert {:ok, %{state: :pending}} = Approvals.get(waiting.approval_id, wiring())
+      assert reload(waiting.draft).status == :draft
+      assert {:ok, %{state: :rejected}} = Approvals.reject(other.approval_id, Ash.UUID.generate(), by_email)
+
+      SamenCore.Support.SuiteSwitch.on!()
+      assert {:ok, _, %{sent: true}} = approve.()
+      assert [{:deliver, _}] = FakeProvider.calls()
+    end
+  end
+
+  # ==========================================================================
   # fail-honest send — unconfigured delivery never fakes an :ok
   # ==========================================================================
 

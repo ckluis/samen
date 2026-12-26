@@ -1,19 +1,18 @@
 defmodule Samen.Schema.Introspect do
-  @moduledoc """
-  Reads a table's shape out of Postgres so two databases (or a database and a committed snapshot) can be compared
-  (ADR-055). Everything is plain data (string keys, strings, booleans, integers, `nil`, sorted lists), so a snapshot
-  survives a JSON round trip unchanged.
-
-  Sources: `information_schema.columns` (type, precision, nullability, default), `pg_indexes` (the index definition),
-  `pg_constraint` (primary key, unique, check, foreign key, exclusion; the NOT NULL rows Postgres 18 adds are skipped,
-  the columns already carry nullability), `pg_trigger` (definition, enabled state, and the trigger function: name, language, result type and its body as
-  normalised lines, independent of the schema the function lives in and of whitespace), `relpersistence`, row-level security, and
-  the table's ACL (the app role's privileges; everyone else is only reported, `grant_report/3`).
-
-  Normalization, so a snapshot taken in one database matches another's: the current schema's qualifier is removed
-  from index, constraint and trigger definitions, and a shape's `grants` are the privileges the app's Postgres role (`:app_role`) holds on the table.
-  Reads use the repo's CURRENT connection, so inside a migration they see the migration's own transaction.
-  """
+  @moduledoc false
+  # Reads a table's shape out of Postgres so two databases (or a database and a committed snapshot) can be compared
+  # (ADR-055). Everything is plain data (string keys, strings, booleans, integers, `nil`, sorted lists), so a snapshot
+  # survives a JSON round trip unchanged.
+  #
+  # Sources: `information_schema.columns` (type, precision, nullability, default), `pg_indexes` (the index definition),
+  # `pg_constraint` (primary key, unique, check, foreign key, exclusion; the NOT NULL rows Postgres 18 adds are skipped,
+  # the columns already carry nullability), `pg_trigger` (definition, enabled state, and the trigger function: name, language, result type and its body as
+  # normalised lines, independent of the schema the function lives in and of whitespace), `relpersistence`, row-level security, and
+  # the table's ACL (the app role's privileges; everyone else is only reported, `grant_report/3`).
+  #
+  # Normalization, so a snapshot taken in one database matches another's: the current schema's qualifier is removed
+  # from index, constraint and trigger definitions, and a shape's `grants` are the privileges the app's Postgres role (`:app_role`) holds on the table.
+  # Reads use the repo's CURRENT connection, so inside a migration they see the migration's own transaction.
 
   @type table :: %{String.t() => term()}
 

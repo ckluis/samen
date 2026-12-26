@@ -1,0 +1,19 @@
+# SABOTAGE: the events of a campaign take in those of the other campaigns
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_past_the_list_test.exs
+# MUST_FAIL: the events of a campaign are counted over all of its emails, and of no other campaign
+diff --git a/samen_web/lib/samen/web/marketing/reads.ex b/samen_web/lib/samen/web/marketing/reads.ex
+index 9df96b8ac..22c053a96 100644
+--- a/samen_web/lib/samen/web/marketing/reads.ex
++++ b/samen_web/lib/samen/web/marketing/reads.ex
+@@ -325,7 +325,7 @@ defmodule Samen.Web.Marketing.Reads do
+   def campaign_progress_result(scope, campaign),
+     do: Guard.run(:marketing_campaign_progress, scope, fn -> Samen.Marketing.Campaigns.progress(campaign) end)
+ 
+-  defp campaign_events(mount, campaign_id), do: Mount.resource(mount, EmailEvent) |> Ash.Query.filter(send.campaign_id == ^campaign_id)
++  defp campaign_events(mount, campaign_id), do: Mount.resource(mount, EmailEvent) |> Ash.Query.filter(send.campaign_id == ^campaign_id or not is_nil(send_id))
+ 
+   @doc "Count-by-event_type map over every email event of a campaign (for the events summary pills)."
+   def event_counts(mount, scope, campaign_id),

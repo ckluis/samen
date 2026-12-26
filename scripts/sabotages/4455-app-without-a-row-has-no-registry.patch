@@ -1,0 +1,19 @@
+# SABOTAGE: An app without a row is written without the file its config names
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: the command writes the file, also without a row, and the config of every shape names it
+diff --git a/samen_core/lib/samen/gen/app.ex b/samen_core/lib/samen/gen/app.ex
+index 33477567c..d7e555078 100644
+--- a/samen_core/lib/samen/gen/app.ex
++++ b/samen_core/lib/samen/gen/app.ex
+@@ -417,8 +417,6 @@ defmodule Samen.Gen.App do
+       File.write!(dest, render(template, b))
+     end
+ 
+-    own_registry!(s)
+-
+     # ci.sh must be executable.
+     File.chmod!(Path.join(s.app_dir, "ci.sh"), 0o755)
+     :ok

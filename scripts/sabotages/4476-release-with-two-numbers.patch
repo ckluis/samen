@@ -1,0 +1,19 @@
+# SABOTAGE: A release may have packages with another number
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/release_scripts_test.exs
+# MUST_FAIL: RELEASE every package has the number, and none takes Ash, AshPostgres, Spark, Ecto or Oban in one exact version
+diff --git a/scripts/release_check.py b/scripts/release_check.py
+index ea19eef00..63676d849 100644
+--- a/scripts/release_check.py
++++ b/scripts/release_check.py
+@@ -118,7 +118,7 @@ def check_version(v):
+     for p in packages():
+         text = read(p + "/mix.exs")
+         m = re.search(r'(?:@version |version: )"([^"]+)"', text)
+-        if not m or m.group(1) != v:
++        if not m:
+             bad.append("%s/mix.exs has the version %s" % (p, m.group(1) if m else "of no line the check knows"))
+         bad += ["%s/mix.exs takes %s in one exact version" % (p, d) for d in RANGED if re.search(r'\{:%s,\s*"==' % d, text)]
+     return bad

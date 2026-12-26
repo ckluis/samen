@@ -18,6 +18,7 @@ defmodule Samen.Api.UnsupportedFilter do
   @behaviour Plug
 
   import Plug.Conn
+  import Samen.Api.RouteMatch, only: [match_route: 3]
 
   @impl true
   def init(opts), do: Keyword.fetch!(opts, :router)
@@ -43,28 +44,6 @@ defmodule Samen.Api.UnsupportedFilter do
   defp filter_argument?(action), do: Enum.any?(action.arguments, &(&1.name == :filter and &1.public?))
 
   defp derives_filter?(resource, route), do: route.derive_filter? and json_api_info().derive_filter?(resource)
-
-  # The same search, in the same order, as AshJsonApi's router: a domain's own routes, then its resources'.
-  defp match_route(router, method, path) do
-    Enum.find_value(router.domains(), fn domain ->
-      case domain.json_api_match_route(method, path) do
-        {:ok, resource, route, _params} -> {resource, route}
-        :error -> match_resource_route(domain, method, path)
-      end
-    end)
-  end
-
-  defp match_resource_route(domain, method, path) do
-    domain
-    |> Ash.Domain.Info.resources()
-    |> Enum.filter(&(Module.concat(["AshJsonApi", "Resource"]) in Spark.extensions(&1)))
-    |> Enum.find_value(fn resource ->
-      case resource.json_api_match_route(method, path) do
-        {:ok, route, _params} -> {resource, route}
-        :error -> nil
-      end
-    end)
-  end
 
   # `ash_json_api` is an optional dependency of samen_core: a host that mounts this plug has it.
   defp json_api_info, do: Module.concat(["AshJsonApi", "Resource", "Info"])

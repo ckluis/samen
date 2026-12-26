@@ -16,29 +16,29 @@ defmodule Driftwood.ContextAliasesTest do
 
   test "Carrier and Shipper both alias the ONE kernel Company (DECISION C2)" do
     assert Samen.Context.kernel_resource(Driftwood.Context, Driftwood.Carrier) ==
-             Driftwood.Crm.Company
+             Samen.Scopes.Crm.Company
 
     assert Samen.Context.kernel_resource(Driftwood.Context, Driftwood.Shipper) ==
-             Driftwood.Crm.Company
+             Samen.Scopes.Crm.Company
 
     aliases = Samen.Context.Info.aliases(Driftwood.Context)
     carrier = Enum.find(aliases, &(&1.alias == Driftwood.Carrier))
     shipper = Enum.find(aliases, &(&1.alias == Driftwood.Shipper))
 
-    assert carrier.resource == Driftwood.Crm.Company
-    assert shipper.resource == Driftwood.Crm.Company
+    assert carrier.resource == Samen.Scopes.Crm.Company
+    assert shipper.resource == Samen.Scopes.Crm.Company
     # ONE resource, two aliases — the decisive DECISION-C2 shape.
     assert carrier.resource == shipper.resource
   end
 
   test "Load aliases Opportunity; CheckCall aliases the canonical Work Task (ADR-041 M5)" do
     assert Samen.Context.kernel_resource(Driftwood.Context, Driftwood.Load) ==
-             Driftwood.Crm.Opportunity
+             Samen.Scopes.Crm.Opportunity
 
     # ADR-041 (M5): the CRM Activity was destructively migrated into the canonical
-    # Work-scope Task and removed; CheckCall now re-identifies Driftwood.Work.Task.
+    # Work-scope Task and removed; CheckCall now re-identifies Samen.Scopes.Work.Task.
     assert Samen.Context.kernel_resource(Driftwood.Context, Driftwood.CheckCall) ==
-             Driftwood.Work.Task
+             Samen.Scopes.Work.Task
   end
 
   test "an aliased read runs against the kernel resource and stays org-scoped (anti-corruption)" do
@@ -46,7 +46,7 @@ defmodule Driftwood.ContextAliasesTest do
     org_b = "00000000-0000-0000-0000-00000000e002"
 
     for {org, name} <- [{org_a, "A carrier"}, {org_b, "B carrier"}] do
-      Driftwood.Crm.Company
+      Samen.Scopes.Crm.Company
       |> Ash.Changeset.for_create(:create, %{org_id: org, name: name},
         actor: %{org_id: org, role: :member}
       )

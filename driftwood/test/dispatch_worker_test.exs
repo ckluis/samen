@@ -27,7 +27,7 @@ defmodule Driftwood.DispatchWorkerTest do
   end
 
   defp load do
-    Driftwood.Crm.Opportunity
+    Samen.Scopes.Crm.Opportunity
     |> Ash.Changeset.for_create(:create, %{org_id: @org, name: "Worker load"}, authorize?: false)
     |> Ash.create!()
   end

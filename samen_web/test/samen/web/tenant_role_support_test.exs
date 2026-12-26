@@ -38,7 +38,7 @@ defmodule Samen.Web.TenantRoleSupportTest do
   end
 
   defp article!(org_id, title, visibility \\ :internal) do
-    Samen.WebTest.Cms.Post
+    Samen.Scopes.Cms.Post
     |> Ash.Changeset.for_create(:create, %{title: title, body: "body", visibility: visibility, org_id: org_id}, authorize?: false)
     |> Ash.create!()
   end
@@ -73,7 +73,7 @@ defmodule Samen.Web.TenantRoleSupportTest do
   end
 
   defp posts(org_id) do
-    Samen.WebTest.Cms.Post
+    Samen.Scopes.Cms.Post
     |> Ash.Query.ensure_selected([:org_id, :title, :status])
     |> Ash.read!(authorize?: false)
     |> Enum.filter(&(&1.org_id == org_id))

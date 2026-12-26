@@ -1,0 +1,19 @@
+# SABOTAGE: The fingerprint is made under the key of the sign-in index
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/stopped_address_test.exs
+# MUST_FAIL: is made under a key of its own: no two purposes share one, and none has the key of the sign-in index
+diff --git a/samen_core/lib/samen/auth/blind_index.ex b/samen_core/lib/samen/auth/blind_index.ex
+index f036bdac9..0dbb8b4ae 100644
+--- a/samen_core/lib/samen/auth/blind_index.ex
++++ b/samen_core/lib/samen/auth/blind_index.ex
+@@ -76,7 +76,7 @@ defmodule Samen.Auth.BlindIndex do
+   def derived_key(label) when is_binary(label) do
+     with :ok <- ensure_bidx_key(),
+          {:ok, system} <- Kms.adapter().unwrap(@bidx_subject),
+-         do: {:ok, :crypto.mac(:hmac, :sha256, system, label)}
++         do: {:ok, binary_part(system <> label, 0, byte_size(system))}
+   end
+ 
+   # A key that is not in the store is created only while no registered blind-index column holds a value: an index

@@ -1,10 +1,9 @@
 defmodule Samen.Billing.UsageTally.ForwardOnly do
-  @moduledoc """
-  `:mark_reported` may only move `reported_quantity` FORWARD, and never past the
-  tally's `quantity` (ADR-051 P2). Backwards would re-report usage the provider
-  already has (a double bill under increment semantics); past `quantity` would
-  claim usage was reported that was never captured.
-  """
+  @moduledoc false
+  # `:mark_reported` may only move `reported_quantity` FORWARD, and never past the
+  # tally's `quantity` (ADR-051 P2). Backwards would re-report usage the provider
+  # already has (a double bill under increment semantics); past `quantity` would
+  # claim usage was reported that was never captured.
   use Ash.Resource.Validation
 
   @impl true

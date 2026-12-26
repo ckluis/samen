@@ -4,10 +4,10 @@
 # APP: samen_web
 # TEST_FILES: test/samen/web/chat_catalog_behaviour_test.exs
 # MUST_FAIL: a participant and a message stay in the organization of their conversation
-diff --git a/samen_web/lib/samen/scopes/chat/blueprint.ex b/samen_web/lib/samen/scopes/chat/blueprint.ex
+diff --git a/samen_core/lib/samen/scopes/chat/blueprint.ex b/samen_core/lib/samen/scopes/chat/blueprint.ex
 index e09402cb..d762c8f0 100644
---- a/samen_web/lib/samen/scopes/chat/blueprint.ex
-+++ b/samen_web/lib/samen/scopes/chat/blueprint.ex
+--- a/samen_core/lib/samen/scopes/chat/blueprint.ex
++++ b/samen_core/lib/samen/scopes/chat/blueprint.ex
 @@ -360,7 +360,6 @@ defmodule Samen.Scopes.Chat.Blueprint do
  
          # A participant may only reference a same-org thread.

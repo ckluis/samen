@@ -26,6 +26,8 @@ defmodule Samen.Web.MarketingSegmentsCrudTest do
   import Samen.VaultTokenAssert
   use Samen.WebTest.DataCase, async: false
 
+  require Ash.Query
+
   alias Samen.Web.ListLive
   alias Samen.Web.Marketing.Reads, as: MktReads
   alias Samen.Web.Marketing.SegmentsLive
@@ -58,7 +60,7 @@ defmodule Samen.Web.MarketingSegmentsCrudTest do
   defp names(socket), do: Enum.map(socket.assigns.page.items, & &1.name)
 
   defp segment_count(org_id) do
-    Samen.WebTest.Marketing.Segment
+    Samen.Scopes.Marketing.Segment
     |> Ash.Query.ensure_selected([:org_id])
     |> Ash.read!(authorize?: false)
     |> Enum.count(&(&1.org_id == org_id))
@@ -66,15 +68,14 @@ defmodule Samen.Web.MarketingSegmentsCrudTest do
 
   defp seed_segments(org_id, n) do
     for i <- 1..n//1 do
-      Samen.WebTest.Marketing.Segment
+      Samen.Scopes.Marketing.Segment
       |> Ash.Changeset.for_create(
         :create,
         %{
           org_id: org_id,
           name: "Segment #{String.pad_leading(to_string(i), 2, "0")}",
           description: "Audience #{i}",
-          filter_criteria: %{"status" => "active"},
-          subscriber_count: i
+          filter_criteria: %{"status" => "active"}
         },
         authorize?: false
       )
@@ -86,7 +87,7 @@ defmodule Samen.Web.MarketingSegmentsCrudTest do
 
   defp seed_subscribers(org_id, n) do
     for i <- 1..n//1 do
-      Samen.WebTest.Marketing.Subscriber
+      Samen.Scopes.Marketing.Subscriber
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -106,6 +107,21 @@ defmodule Samen.Web.MarketingSegmentsCrudTest do
   # ---------------------------------------------------------------------------
   # BOUNDED segments list end-to-end
   # ---------------------------------------------------------------------------
+
+  test "a segment shows how many subscribers its rule means now: of this organization, in that state, not archived" do
+    org_id = seed_subscribers(Ash.UUID.generate(), 3)
+    seed_subscribers(Ash.UUID.generate(), 2)
+    seed_segments(org_id, 1)
+    Samen.Scopes.Marketing.Segment |> Ash.Changeset.for_create(:create, %{org_id: org_id, name: "Zz", filter_criteria: %{"status" => "bounced"}}, authorize?: false) |> Ash.create!()
+    counts = fn -> build_mount(:marketing) |> then(&MktReads.segments(&1, Mount.scope(&1, org_id))) |> Map.new(&{&1.name, &1.__audience__}) end
+    assert counts.() == %{"Segment 01" => 3, "Zz" => 0}
+
+    gone = Samen.Scopes.Marketing.Subscriber |> Ash.Query.filter(org_id == ^org_id) |> Ash.read!(authorize?: false) |> hd()
+    {:ok, _} = Samen.Archival.archive(gone, authorize?: false)
+    assert counts.() == %{"Segment 01" => 2, "Zz" => 0}
+    cells = Regex.scan(~r/<td style="color:var\(--muted\)">(\d+)<\/td>/, html(mount_socket(org_id)), capture: :all_but_first)
+    assert cells == [["2"], ["0"]]
+  end
 
   test "a 55-segment org NEVER loads the full set: page one is exactly default_page_size rows, keyset walks the rest" do
     org_id = seed_segments(Ash.UUID.generate(), 55)

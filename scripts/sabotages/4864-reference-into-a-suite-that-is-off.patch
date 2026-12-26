@@ -1,0 +1,19 @@
+# SABOTAGE: a reference in a chat shows a record of a suite that is off
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/suites_off_test.exs
+# MUST_FAIL: RED: files, references and the scopes of a new API key do not know a suite that is off
+diff --git a/samen_web/lib/samen/web/object_ref/catalog.ex b/samen_web/lib/samen/web/object_ref/catalog.ex
+index 33ff104c0..67b91ac27 100644
+--- a/samen_web/lib/samen/web/object_ref/catalog.ex
++++ b/samen_web/lib/samen/web/object_ref/catalog.ex
+@@ -70,7 +70,7 @@ defmodule Samen.Web.ObjectRef.Catalog do
+   end
+ 
+   # a reference into a suite that is off names nothing (`Samen.Suites`)
+-  defp in_use(module), do: if(Samen.Suites.on?(module), do: {:ok, module}, else: {:error, :unknown_key})
++  defp in_use(module), do: if(is_atom(module), do: {:ok, module}, else: {:error, :unknown_key})
+ 
+   # -- private -----------------------------------------------------------------
+ 

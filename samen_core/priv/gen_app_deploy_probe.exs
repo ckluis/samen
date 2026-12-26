@@ -33,25 +33,10 @@
 #      "Operator TODO" block naming ALL FOUR human prerequisites (Fly account, Neon project,
 #      KMS keys, OTLP exporter) and carries no aspirational "just run `fly deploy`".
 #
-# Zero scratch residue: the scratch app is removed and the committed abbrev registry is
-# restored BYTE-EXACT from a scratch/tmp copy on every exit path (success, failure, crash);
-# the restore is ASSERTED byte-equal.
-#
-# REGISTRY SAFETY (the standing carry): this probe NEVER treats the committed
-# samen_core/priv/abbrev_registry.json as its own working copy. Pristine bytes are
-# snapshotted to a scratch/tmp file FIRST; the reserve writes the app's abbrevs into the
-# physical registry (unavoidable — the generated code reads `:code.priv_dir(:samen_core)` at
-# ITS compile time), and the physical file is restored from the scratch copy on exit.
-#
-# T107 (interrupt hardening): both the scratch app dir and the registry snapshot are now
-# created via real OS `mktemp`/`mktemp -d` (unique-per-run, collision-immune by construction
-# — a pre-planted stray file with a colliding-shaped name cannot break the run, unlike the
-# old nanosecond-timestamp naming). A `:sigterm` trap (`System.trap_signal/3`) runs `cleanup.()`
-# for defense-in-depth when this probe is invoked directly (outside ci.sh). NOTE: `:sigint` is
-# NOT trappable inside the BEAM (`System.trap_signal/3` has no :sigint clause) — the
-# AUTHORITATIVE interrupt backstop for both SIGINT and SIGTERM is the OS-level snapshot+trap
-# wrapper in root `ci.sh` (`run_gen_probe`), which restores the registry byte-exact regardless
-# of whether this process gets a chance to run its own cleanup at all.
+# Zero scratch residue: the scratch app is removed on every exit path (success, failure, crash). Its abbrevs are in the app's
+# own registry (ADR-062), so nothing outside the scratch directory is written; `scripts/gen_probe_guard.sh` compares the
+# framework's `samen_core/priv/abbrev_registry.json` before and after, and removes the scratch directory after an interrupt,
+# also after a SIGINT, which cannot be trapped inside the BEAM. The `:sigterm` trap below is for a run outside the guard.
 #
 # Run:  cd samen_core && mix run priv/gen_app_deploy_probe.exs
 # Exit: 0 only if the --deploy app generated with zero hand-edits, passed its full ci.sh
@@ -69,8 +54,7 @@ alias Samen.Gen.App, as: Gen
 # Delegated to `Samen.Gen.ProbeAbbrev.app_identity/4`: it searches the prefix + abbrev space
 # (the seed is NOT fresh per run; per-checkout distinctness comes from `probe_base/2`) for an identity whose ENTIRE derived
 # reserved set — aggregate + the authored resource —
-# is clear of the committed registry (`Samen.AbbrevRegistry.load/0`, the flattened
-# global collision oracle) AND internally distinct, advancing deterministically to the next
+# is clear of the framework's names AND internally distinct, advancing deterministically to the next
 # candidate on ANY collision. This can never clash no matter how the committed registry grows;
 # the old fixed-`j*` derivation + hand-remapped collisions could, and did, flake ci.sh.
 # See Samen.Gen.ProbeAbbrev.
@@ -78,7 +62,7 @@ identity =
   Samen.Gen.ProbeAbbrev.app_identity(
     Samen.Gen.ProbeAbbrev.probe_base("Gendeploy"),
     [web: true, api: true, target: "."],
-    Samen.AbbrevRegistry.load(),
+    %{},
     System.unique_integer([:positive])
   )
 
@@ -100,34 +84,8 @@ scratch_root = Path.expand(Path.join(samen_core_root, ".."))
 
 scratch_parent = String.trim(scratch_parent_out)
 
-# --- REGISTRY SAFETY: snapshot the committed registry FIRST ----------------------------
-registry_path = Samen.AbbrevRegistry.path()
-registry_pristine = File.read!(registry_path)
-
-# T107: real `mktemp` (was a nanosecond-timestamp name) — atomically-created, guaranteed
-# non-colliding even against a pre-planted stray file with the same naming shape.
-{registry_scratch_out, 0} =
-  System.cmd("mktemp", [Path.join(System.tmp_dir!(), "gen_deploy_registry_pristine.XXXXXX")])
-
-registry_scratch = String.trim(registry_scratch_out)
-
-File.write!(registry_scratch, registry_pristine)
-
-restored_clean? = fn ->
-  File.write!(registry_path, File.read!(registry_scratch))
-  File.read!(registry_path) == registry_pristine
-end
-
 cleanup = fn ->
-  ok? = restored_clean?.()
   File.rm_rf!(scratch_parent)
-  File.rm(registry_scratch)
-
-  unless ok? do
-    IO.puts("FATAL: could not restore the committed abbrev registry byte-exact — MANUAL " <>
-              "RECHECK of #{registry_path} REQUIRED.")
-    System.halt(2)
-  end
 end
 
 halt = fn code, msg ->
@@ -137,13 +95,13 @@ halt = fn code, msg ->
 end
 
 # T107: SIGTERM defense-in-depth for standalone invocation (outside ci.sh). `:sigint` has
-# no trap clause inside the BEAM — see the T107 note above the REGISTRY SAFETY section.
+# no trap clause inside the BEAM.
 # SAMEN_T107_DISABLE_INNER_TRAP=1 skips installing this trap — used ONLY by
 # scripts/interrupt_probe_test.sh's negative control, to isolate proof of the OUTER
 # ci.sh-level trap (scripts/gen_probe_guard.sh) without this inner layer masking it.
 if System.get_env("SAMEN_T107_DISABLE_INNER_TRAP") != "1" do
   System.trap_signal(:sigterm, :t107_deploy_probe_sigterm, fn ->
-    IO.puts("\nFATAL: SIGTERM received — restoring registry from snapshot before exit.")
+    IO.puts("\nFATAL: SIGTERM received — removing the scratch app before exit.")
     cleanup.()
     System.halt(143)
   end)

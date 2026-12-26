@@ -2,7 +2,7 @@ defmodule Samen.WebTest.EmailRuns do
   @moduledoc "Workflows that send emails to the contacts of the test host: the wiring of the engine, a provider that records, and the steps."
 
   alias Samen.WebTest.AutomationRuns, as: R
-  alias Samen.WebTest.Outreach
+  alias Samen.Scopes.Outreach
 
   defmodule Provider do
     @moduledoc "Records each email in the process named after it, and answers what the test said."
@@ -54,7 +54,7 @@ defmodule Samen.WebTest.EmailRuns do
 
   defp put(key, value), do: Application.put_env(:samen_core, key, value)
 
-  def resource_key, do: "Samen.WebTest.Crm.Person"
+  def resource_key, do: "Samen.Scopes.Crm.Person"
 
   @doc "An email, a wait that a reply ends, and a second email."
   def steps do

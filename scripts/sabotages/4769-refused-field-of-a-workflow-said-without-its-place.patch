@@ -1,0 +1,19 @@
+# SABOTAGE: a value of a workflow that does not fit is refused without saying where
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_workflow_test.exs
+# MUST_FAIL: a value that does not fit is said at its field, and nothing is saved
+diff --git a/samen_web/lib/samen/web/automation/reads.ex b/samen_web/lib/samen/web/automation/reads.ex
+index 09f948a33..8757a4d41 100644
+--- a/samen_web/lib/samen/web/automation/reads.ex
++++ b/samen_web/lib/samen/web/automation/reads.ex
+@@ -226,7 +226,7 @@ defmodule Samen.Web.Automation.Reads do
+   defp saved({:error, error}, mount) do
+     cond do
+       names?(error, :based_on) -> {:error, :changed}
+-      OperatorFields.errors(Mount.resource(mount, Workflow), error) != [] -> {:error, {:fields, error}}
++      OperatorFields.errors(Mount.resource(mount, Workflow), error) == :none -> {:error, {:fields, error}}
+       true -> {:error, friendly_error(error)}
+     end
+   end

@@ -32,7 +32,7 @@ defmodule Samen.Web.ReadsPageTest do
   alias Samen.Web.Page
   alias Samen.Web.Reads
 
-  @person Samen.WebTest.Crm.Person
+  @person Samen.Scopes.Crm.Person
 
   defp create_person(org_id, name) do
     @person

@@ -1,0 +1,19 @@
+# SABOTAGE: A part of the full run counts for the release
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/release_scripts_test.exs
+# MUST_FAIL: RELEASE only a whole and green full run of this very commit counts; the nightly's is asked when there is none here
+diff --git a/scripts/release_check.py b/scripts/release_check.py
+index ea19eef00..84b623bec 100644
+--- a/scripts/release_check.py
++++ b/scripts/release_check.py
+@@ -95,7 +95,7 @@ def check_full_run(_v):
+     except ValueError:
+         last = None
+     if isinstance(last, dict) and last.get("mode") == "full" and last.get("head") == head and last.get("verdict") == "PASS" \
+-            and not any(last.get(k) for k in ("only", "also", "not_run", "deferred", "interrupted")) and " --" not in str(last.get("final_line")):
++            and not any(last.get(k) for k in ("also", "interrupted")) and " --" not in str(last.get("final_line")):
+         return []
+     m = re.search(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?$", git("remote", "get-url", "origin", ok=(0, 2, 128))[1].strip())
+     if not m:

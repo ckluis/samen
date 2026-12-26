@@ -101,23 +101,13 @@ defmodule Samen.AbbrevRegistry do
   @version Mix.Project.config()[:version]
   @step "docs/upgrade/from-v0.1.0.md step D85"
 
-  # Test seam for the gen probes (ADR-053 P5): `scripts/gen_probe_guard.sh` points a probe at a PRIVATE copy of
-  # the registry so the committed file is never touched and probes can run concurrently. Read at CALL time (the
-  # generated app's compile asks `path()`/`load()` while it compiles), never baked into a module attribute.
-  @registry_env "SAMEN_ABBREV_REGISTRY"
-  # ...honoured ONLY next to this companion, which only `run_gen_probe` sets. A stray `SAMEN_ABBREV_REGISTRY` alone (an
-  # export left in a shell) must never send a real `mix samen.abbrev.reserve` / `mix samen.gen.*` reservation to
-  # some other file while the committed registry silently lacks it (gate P5): it is refused, loudly.
-  @guard_env "SAMEN_ABBREV_REGISTRY_GUARD"
-  @guard_value "gen_probe_guard"
-
   @abbrev_pattern ~r/\A[a-z]{3}\z/
 
   @doc """
   Absolute path to the registry file of this build: the app's own (`app_path/0`), or the shared one of an app that has none.
   """
   @spec path() :: String.t()
-  def path, do: if(override?(), do: shared_path(), else: app_path() || shared_path())
+  def path, do: app_path() || shared_path()
 
   @doc "The app's own file, as `config :samen_core, :abbrev_registry` says, or `nil`."
   @spec app_path() :: String.t() | nil
@@ -147,7 +137,6 @@ defmodule Samen.AbbrevRegistry do
     own = app_dir |> Path.expand() |> Path.join("priv/abbrev_registry.json")
 
     cond do
-      override?() -> shared_path()
       app_path() != nil and Path.expand(app_dir) == File.cwd!() -> app_path()
       own_file?(own) -> own
       true -> shared_path()
@@ -159,48 +148,9 @@ defmodule Samen.AbbrevRegistry do
     with {:ok, text} <- File.read(path), {:ok, %{"app" => app}} <- Jason.decode(text), do: is_binary(app), else: (_ -> false)
   end
 
-  defp override?, do: guarded_override() not in [nil, ""]
-
-  @doc """
-  Absolute path to the shared file: the committed one, unless `SAMEN_ABBREV_REGISTRY` names an
-  absolute path (the gen probes' private copy — never set it in a real build). The override is honoured only
-  together with `SAMEN_ABBREV_REGISTRY_GUARD=gen_probe_guard` (set by `scripts/gen_probe_guard.sh`); without it
-  it raises rather than redirect an allocation away from the committed registry.
-  """
+  @doc "Absolute path to the shared file, the committed one of the framework."
   @spec shared_path() :: String.t()
-  def shared_path do
-    case guarded_override() do
-      nil ->
-        @default_registry_path
-
-      "" ->
-        @default_registry_path
-
-      override ->
-        if Path.type(override) != :absolute do
-          raise "#{@registry_env} must be an absolute path, got #{inspect(override)}"
-        end
-
-        override
-    end
-  end
-
-  # the env override, or nil/"" when unset; set WITHOUT the probe guard's companion it is refused (fail closed)
-  defp guarded_override do
-    case System.get_env(@registry_env) do
-      blank when blank in [nil, ""] ->
-        blank
-
-      override ->
-        if System.get_env(@guard_env) != @guard_value do
-          raise "#{@registry_env}=#{inspect(override)} is set outside the gen-probe guard " <>
-                  "(#{@guard_env} is not #{inspect(@guard_value)}). It is the gen probes' private-registry seam " <>
-                  "only: unset it, or a reservation would land in that file instead of #{@default_registry_path}."
-        end
-
-        override
-    end
-  end
+  def shared_path, do: @default_registry_path
 
   @doc "The 3-letter-lowercase pattern every abbrev must match."
   @spec pattern() :: Regex.t()
@@ -258,8 +208,11 @@ defmodule Samen.AbbrevRegistry do
   def abbrev_for!(module) do
     owner = if is_binary(module), do: module, else: inspect(module)
 
-    case Enum.find(load(), fn {_abbrev, o} -> o == owner end) do
-      {abbrev, _owner} ->
+    # a resource of a suite of the framework has the name the app's map gives it, whoever the registry says it belongs to
+    row = Enum.find_value(load(), fn {abbrev, o} -> if o == owner, do: abbrev end)
+
+    case (is_atom(module) && Samen.Suite.Names.abbrev_of(module)) || row do
+      abbrev when is_binary(abbrev) ->
         abbrev
 
       nil ->
@@ -517,7 +470,7 @@ defmodule Samen.AbbrevRegistry do
   """
   @spec without_own_file(atom(), String.t()) :: nil | {:notice | :refuse, String.t()}
   def without_own_file(app, version \\ @version) do
-    if app != nil and not String.starts_with?(to_string(app), "samen") and app_path() == nil and not override?() do
+    if app != nil and not String.starts_with?(to_string(app), "samen") and app_path() == nil do
       text = "#{app} has no abbrev registry of its own and reads the framework's. Make one: #{@step}."
       if Version.parse!(version).major >= 1, do: {:refuse, text}, else: {:notice, text <> " From version 1.0 of Samen on it has to."}
     end

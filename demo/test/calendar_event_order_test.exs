@@ -5,7 +5,7 @@ defmodule Demo.CalendarEventOrderTest do
   """
   use Demo.DataCase, async: false
 
-  alias Demo.CalendarScope.Event
+  alias Samen.Scopes.Calendar.Event
   alias Samen.Scopes.Identity.{Org, User}
 
   defp mk_org do

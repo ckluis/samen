@@ -195,7 +195,7 @@ defmodule Demo.DestructionOracleTest do
             Demo.Crm.Org,
             Demo.Crm.Membership,
             Demo.Crm.Contact,
-            Demo.Analytics.ProductEvent
+            Samen.Scopes.Analytics.ProductEvent
           ],
           subject_id: subject_id,
           replica: :none

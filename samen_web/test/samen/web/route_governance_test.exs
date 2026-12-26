@@ -55,7 +55,7 @@ defmodule Samen.Web.RouteGovernanceTest do
         live("/gated", BarePage)
       end
 
-      samen_module_routes(:crm, Samen.WebTest.Crm, repo: Samen.WebTest.Repo)
+      samen_module_routes(:crm, Samen.Scopes.Crm, repo: Samen.WebTest.Repo)
     end
 
     scope "/ops" do

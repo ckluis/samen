@@ -5,14 +5,14 @@
 # TEST_FILES: test/gen_app_test.exs
 # MUST_FAIL: the api endpoint pipeline is ErrorHints
 diff --git a/samen_core/priv/templates/api_endpoint_ex.eex b/samen_core/priv/templates/api_endpoint_ex.eex
-index fd332e5..2e82811 100644
+index 37f5765e1..7998d7a83 100644
 --- a/samen_core/priv/templates/api_endpoint_ex.eex
 +++ b/samen_core/priv/templates/api_endpoint_ex.eex
-@@ -27,7 +27,6 @@ defmodule <%= module %>Web.Api.Endpoint do
+@@ -28,7 +28,6 @@ defmodule <%= module %>Web.Api.Endpoint do
    """
    use Plug.Builder
  
 -  plug(Samen.Api.Help.ErrorHints, router: <%= module %>Web.Api.Router)
    plug(<%= module %>Web.Api.KeyAuthPlug)
+   plug(Samen.Api.SuiteGate, router: <%= module %>Web.Api.Router)
    plug(Samen.Web.Api.PageLimitClamp)
-   plug(Samen.Api.UnsupportedFilter, router: <%= module %>Web.Api.Router)

@@ -1,0 +1,19 @@
+# SABOTAGE: the editor offers the events of a suite that is off
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_editor_live_test.exs
+# MUST_FAIL: offers nothing of a suite that is off
+diff --git a/samen_web/lib/samen/web/automation/reads.ex b/samen_web/lib/samen/web/automation/reads.ex
+index c0bd02ab7..23fe50219 100644
+--- a/samen_web/lib/samen/web/automation/reads.ex
++++ b/samen_web/lib/samen/web/automation/reads.ex
+@@ -314,7 +314,7 @@ defmodule Samen.Web.Automation.Reads do
+ 
+   # The resources of the app whose records can start a workflow, by the names a workflow stores.
+   defp event_resources do
+-    for domain <- Samen.Suites.on_domains(), resource <- Ash.Domain.Info.resources(domain), Enum.any?(["created", "updated", "destroyed"], &EventSources.sends?(resource, &1)), uniq: true, do: inspect(resource)
++    for domain <- Samen.HostDomains.registry(), resource <- Ash.Domain.Info.resources(domain), Enum.any?(["created", "updated", "destroyed"], &EventSources.sends?(resource, &1)), uniq: true, do: inspect(resource)
+   end
+ 
+   @doc "The acting scope's own actor id (bounded id, never a PII value)."

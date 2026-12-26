@@ -1,0 +1,19 @@
+# SABOTAGE: The command writes an app on a tag it did not check
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: the command asks it before it writes
+diff --git a/samen_core/lib/samen/gen/app.ex b/samen_core/lib/samen/gen/app.ex
+index f42c639c5..0eda76938 100644
+--- a/samen_core/lib/samen/gen/app.ex
++++ b/samen_core/lib/samen/gen/app.ex
+@@ -278,8 +278,6 @@ defmodule Samen.Gen.App do
+   """
+   def validate_against!(%__MODULE__{} = s, registry, source \\ "the registry")
+       when is_map(registry) and is_binary(source) do
+-    with {:error, reason} <- check_tag(s), do: raise(ArgumentError, reason)
+-
+     # WS-D D3: the JSON:API surface is FORWARDED from the host web router
+     # (`forward "/api/v1", …Web.Api.Endpoint`) — there is no API without the web layer.
+     if s.api? and not s.web? do

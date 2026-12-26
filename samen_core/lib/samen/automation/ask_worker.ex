@@ -12,7 +12,8 @@ defmodule Samen.Automation.AskWorker do
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"run_id" => run_id, "org_id" => org_id, "seq" => seq}}) do
     case RunRecord.fetch(run_id, org_id) do
-      {:ok, %{state: :waiting, step_seq: ^seq} = run} -> Notices.ask(run)
+      # nobody can decide while Automation is off (`Samen.Suites`); "My decisions" has the question when it is on again
+      {:ok, %{state: :waiting, step_seq: ^seq} = run} -> if(Samen.Suites.on?(:automation), do: Notices.ask(run), else: {:cancel, :suite_off})
       {:ok, _moved_on_or_gone} -> :ok
       {:error, :unavailable} = error -> error
     end

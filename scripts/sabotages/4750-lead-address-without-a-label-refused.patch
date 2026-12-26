@@ -1,0 +1,19 @@
+# SABOTAGE: a lead whose addresses are stored as text alone cannot be converted
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/sales_ops_scope_test.exs
+# MUST_FAIL: addresses and numbers stored without a label convert too; RED: an entry that is neither text nor an address refuses and changes nothing
+diff --git a/samen_core/lib/samen/scopes/sales_ops/convert_lead.ex b/samen_core/lib/samen/scopes/sales_ops/convert_lead.ex
+index e787d7259..cff4e3667 100644
+--- a/samen_core/lib/samen/scopes/sales_ops/convert_lead.ex
++++ b/samen_core/lib/samen/scopes/sales_ops/convert_lead.ex
+@@ -113,7 +113,7 @@ defmodule Samen.Scopes.SalesOps.ConvertLead do
+   defp labelled(Samen.Type.Phones, list) when is_list(list), do: Enum.map(list, &entry(&1, "number"))
+   defp labelled(_type, value), do: value
+ 
+-  defp entry(text, key) when is_binary(text), do: %{"label" => nil, key => text}
++  defp entry(text, _key) when is_binary(text), do: text
+   defp entry(other, _key), do: other
+ 
+   defp cast(type, decoded) do

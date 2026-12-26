@@ -67,10 +67,10 @@ defmodule Samen.Web.MailboxTimelineMaskingTest do
       repo: Samen.WebTest.Repo,
       provider: FakeProvider,
       provider_config: %{configured: true},
-      connection_resource: Samen.WebTest.Mailbox.Connection,
-      message_resource: Samen.WebTest.Mailbox.MailMessage,
-      person_resource: Samen.WebTest.Crm.Person,
-      company_resource: Samen.WebTest.Crm.Company
+      connection_resource: Samen.Scopes.Mailbox.Connection,
+      message_resource: Samen.Scopes.Mailbox.MailMessage,
+      person_resource: Samen.Scopes.Crm.Person,
+      company_resource: Samen.Scopes.Crm.Company
     }
   end
 
@@ -199,17 +199,17 @@ defmodule Samen.Web.MailboxTimelineMaskingTest do
     org_id: org_id
   } do
     row =
-      Samen.WebTest.Mailbox.MailMessage
+      Samen.Scopes.Mailbox.MailMessage
       |> Ash.Query.filter(org_id == ^org_id)
       |> Ash.Query.ensure_selected([:subject, :body, :counterparty_address])
       |> Ash.read_one!(authorize?: false)
 
-    clear = resolve_on_plane(row, Samen.WebTest.Mailbox.MailMessage, :tenant, repo: Samen.WebTest.Repo)
+    clear = resolve_on_plane(row, Samen.Scopes.Mailbox.MailMessage, :tenant, repo: Samen.WebTest.Repo)
     assert_plane_clear!(clear.body, @body)
     assert_plane_clear!(clear.subject, @subject)
 
     masked =
-      resolve_on_plane(row, Samen.WebTest.Mailbox.MailMessage, :operator, repo: Samen.WebTest.Repo)
+      resolve_on_plane(row, Samen.Scopes.Mailbox.MailMessage, :operator, repo: Samen.WebTest.Repo)
 
     assert_plane_masked!(masked.body, @body)
     assert_plane_masked!(masked.subject, @subject)

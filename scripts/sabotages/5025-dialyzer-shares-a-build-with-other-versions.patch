@@ -1,0 +1,19 @@
+# SABOTAGE: An adapter with other package versions compiles into the shared build
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: NARROW a step's *_test.exs exclusion drops only test modules, never anything Mix compiles
+diff --git a/scripts/dialyzer_gate.sh b/scripts/dialyzer_gate.sh
+index 3328b735f..60d63c702 100755
+--- a/scripts/dialyzer_gate.sh
++++ b/scripts/dialyzer_gate.sh
+@@ -71,7 +71,7 @@ shared_build() {
+   case "$app" in samen_stripe | samen_postmark | samen_ses | samen_resend | samen_anthropic | samen_kms_aws) ;; *) return 0 ;; esac
+   [[ "$(grep -vE '^ *(#|$)' "$REPO_ROOT/$app/config/config.exs")" == "$SHARED_CONFIG" ]] || return 0
+   apart="$(LC_ALL=C join <(locked "$app") <(locked samen_core) | awk '$2 != $3')"
+-  [[ -z "$apart" ]] && echo "$REPO_ROOT/samen_core/_build/dialyzer_adapters"
++  [[ "$apart" != never ]] && echo "$REPO_ROOT/samen_core/_build/dialyzer_adapters"
+   return 0
+ }
+ 

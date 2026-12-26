@@ -1,0 +1,19 @@
+# SABOTAGE: A stored event of a passing bounce is read as a permanent one
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/stopped_address_test.exs
+# MUST_FAIL: the stored event says it: a permanent bounce stops the address, any other value does not
+diff --git a/samen_core/lib/samen/delivery/webhook_dispatch.ex b/samen_core/lib/samen/delivery/webhook_dispatch.ex
+index a117fa6db..0a4276dfe 100644
+--- a/samen_core/lib/samen/delivery/webhook_dispatch.ex
++++ b/samen_core/lib/samen/delivery/webhook_dispatch.ex
+@@ -67,7 +67,7 @@ defmodule Samen.Delivery.WebhookDispatch do
+ 
+   # The ingress stores it beside what the adapter's redaction leaves.
+   defp bounce(%{"bounce" => "hard"}), do: :hard
+-  defp bounce(%{"bounce" => "soft"}), do: :soft
++  defp bounce(%{"bounce" => "soft"}), do: :hard
+   defp bounce(_payload), do: nil
+ 
+   # Map the stored kind string to the bounded ProviderEvent kind atom; anything

@@ -1,0 +1,19 @@
+# SABOTAGE: a vaulted field of the operator on a run compiles, and then no run starts
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/operator_fields/declaration_test.exs
+# MUST_FAIL: a vaulted field on a resource that is written with an upsert is refused; a clear one, or the same resource without the upsert, compiles
+diff --git a/samen_core/lib/samen/transformers/operator_fields.ex b/samen_core/lib/samen/transformers/operator_fields.ex
+index 6adccdd13..14c35acd5 100644
+--- a/samen_core/lib/samen/transformers/operator_fields.ex
++++ b/samen_core/lib/samen/transformers/operator_fields.ex
+@@ -42,7 +42,7 @@ defmodule Samen.Transformers.OperatorFields do
+       Transformer.get_option(dsl_state, [:postgres], :table) == nil ->
+         refuse(dsl_state, hd(fields).name, "this resource has no table, so an operator field would have no column.")
+ 
+-      vaulted = Enum.any?(Transformer.get_entities(dsl_state, [:actions]), &(Map.get(&1, :upsert?) == true)) && Enum.find(fields, & &1.vault) ->
++      vaulted = Enum.any?(Transformer.get_entities(dsl_state, [:actions]), &(Map.get(&1, :upsert?) == :never)) && Enum.find(fields, & &1.vault) ->
+         refuse(dsl_state, vaulted.name, "this resource is written with an upsert, and an upsert cannot fill the vault (`Samen.Vault.Change`). Give the field `not_personal:`, or declare it on another resource.")
+ 
+       api = Enum.find(fields, & &1.api) ->

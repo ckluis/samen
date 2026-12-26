@@ -1,0 +1,19 @@
+# SABOTAGE: A mailbox that works again keeps the reason of its last error
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/mailbox_catalog_behaviour_test.exs
+# MUST_FAIL: a sync that cannot reach the mailbox says so on the connection, and one that can clears it
+diff --git a/samen_core/lib/samen/mailbox/sync.ex b/samen_core/lib/samen/mailbox/sync.ex
+index 3ae8f10d6..9c9614f2f 100644
+--- a/samen_core/lib/samen/mailbox/sync.ex
++++ b/samen_core/lib/samen/mailbox/sync.ex
+@@ -320,7 +320,7 @@ defmodule Samen.Mailbox.Sync do
+   # A page was read: a connection that was in error works again.
+   defp works_again(connection, config) do
+     case Ash.get!(config.connection_resource, connection.id, authorize?: false) do
+-      %{status: :error} = row -> {row, %{status: :connected, last_error: nil}}
++      %{status: :error} = row -> {row, %{status: :connected}}
+       _ -> {connection, %{}}
+     end
+   end

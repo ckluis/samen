@@ -1,22 +1,21 @@
 defmodule Samen.Support.Inbound.Parse do
-  @moduledoc """
-  Harden an adapter-normalized `Samen.Delivery.InboundMessage` into a bounded, safe
-  internal shape (T59). **Every field of an inbound email is hostile** — this module
-  treats a malformed / missing / oversized / wrong-typed field as expected input and
-  NEVER crashes and NEVER retains unbounded memory:
-
-    * oversized `subject` / bodies / header values are TRUNCATED to the caps in
-      `Samen.Support.Inbound.Config` (no unbounded copy into a ticket);
-    * a `from` that is `Display Name <addr@host>` is split into a normalized bare
-      address + a raw display name (neither is trusted — the display name is
-      sanitized downstream, the address is only ever compared, never rendered raw);
-    * `In-Reply-To` / `References` are parsed into a bounded list of angle-addr
-      message-ids for threading (see `Samen.Support.Inbound.Threading`);
-    * non-binary / nil / non-list fields coerce to safe defaults.
-
-  The output is a plain map (not persisted here) consumed by `LoopGuard`, `Threading`,
-  and `Ingest`.
-  """
+  @moduledoc false
+  # Harden an adapter-normalized `Samen.Delivery.InboundMessage` into a bounded, safe
+  # internal shape (T59). **Every field of an inbound email is hostile** — this module
+  # treats a malformed / missing / oversized / wrong-typed field as expected input and
+  # NEVER crashes and NEVER retains unbounded memory:
+  #
+  #   * oversized `subject` / bodies / header values are TRUNCATED to the caps in
+  #     `Samen.Support.Inbound.Config` (no unbounded copy into a ticket);
+  #   * a `from` that is `Display Name <addr@host>` is split into a normalized bare
+  #     address + a raw display name (neither is trusted — the display name is
+  #     sanitized downstream, the address is only ever compared, never rendered raw);
+  #   * `In-Reply-To` / `References` are parsed into a bounded list of angle-addr
+  #     message-ids for threading (see `Samen.Support.Inbound.Threading`);
+  #   * non-binary / nil / non-list fields coerce to safe defaults.
+  #
+  # The output is a plain map (not persisted here) consumed by `LoopGuard`, `Threading`,
+  # and `Ingest`.
 
   alias Samen.Delivery.InboundMessage
   alias Samen.Support.Inbound.Config

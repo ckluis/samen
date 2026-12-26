@@ -1,0 +1,11 @@
+# Starts driftwood on the scratch database of `scripts/scale_report.sh`, fills it and visits it.
+Code.require_file("seed.exs", __DIR__)
+Logger.configure(level: :error)
+Application.put_env(:samen_core, :kms_key_dir, System.fetch_env!("SCALE_KMS"))
+Application.put_env(:driftwood, :start_repo?, true)
+Application.put_env(:driftwood, Driftwood.Repo, Application.get_env(:driftwood, Driftwood.Repo) |> Keyword.merge(pool: DBConnection.ConnectionPool, timeout: 600_000, log: false))
+Application.put_env(:driftwood, DriftwoodWeb.Endpoint, Application.get_env(:driftwood, DriftwoodWeb.Endpoint) |> Keyword.put(:server, false))
+{:ok, _} = Application.ensure_all_started(:driftwood)
+Code.require_file("visit.exs", __DIR__)
+Scale.Seed.run(String.to_integer(System.fetch_env!("SCALE_SIZE")))
+Scale.Visit.run()

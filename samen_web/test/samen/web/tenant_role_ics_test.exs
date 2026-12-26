@@ -29,7 +29,7 @@ defmodule Samen.Web.TenantRoleIcsTest do
   setup do
     ctx = H.setup_accounts()
 
-    Samen.WebTest.Calendar.Event
+    Samen.Scopes.Calendar.Event
     |> Ash.Changeset.for_create(
       :create,
       %{
@@ -47,7 +47,7 @@ defmodule Samen.Web.TenantRoleIcsTest do
     ctx
   end
 
-  defp mount(labels \\ @labels), do: Mount.new(:calendar, Samen.WebTest.Calendar, Samen.WebTest.Repo, labels: labels)
+  defp mount(labels \\ @labels), do: Mount.new(:calendar, Samen.Scopes.Calendar, Samen.WebTest.Repo, labels: labels)
 
   defp export(login, mount, org_id) do
     build_conn(:get, "/calendar.ics?org=#{org_id}")

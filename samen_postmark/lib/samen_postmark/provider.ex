@@ -260,13 +260,19 @@ defmodule SamenPostmark.Provider do
            kind: Map.get(@kind_map, record_type, :unhandled),
            provider_message_id: body["MessageID"],
            occurred_at: parse_occurred_at(body),
-           payload: redact_payload(body)
+           payload: redact_payload(body),
+           bounce: bounce(body)
          }}
 
       _ ->
         {:error, :malformed}
     end
   end
+
+  # The two types that say the address does not exist. Every other one (a full mailbox, a block, an answering machine) is about one email.
+  defp bounce(%{"RecordType" => "Bounce", "Type" => type}) when type in ["HardBounce", "BadEmailAddress"], do: :hard
+  defp bounce(%{"RecordType" => "Bounce", "Type" => type}) when is_binary(type), do: :soft
+  defp bounce(_body), do: nil
 
   # Postmark provides a stable `ID` for Bounce/SpamComplaint events but NOT for
   # Delivery/Open/Click (no vendor-native unique id there) — fall back to a

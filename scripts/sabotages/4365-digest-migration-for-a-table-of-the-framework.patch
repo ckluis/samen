@@ -1,0 +1,19 @@
+# SABOTAGE: The digest task writes a migration for a table of the framework's own domain
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/csat_token_digest_unique_gen_test.exs
+# MUST_FAIL: an app that lists the framework's domain has nothing to do, and no file is written; CONTROL: a table of the app's own is
+diff --git a/samen_core/lib/mix/tasks/samen.gen.api_key_digest_unique.ex b/samen_core/lib/mix/tasks/samen.gen.api_key_digest_unique.ex
+index 6f2383f61..b5d90f67e 100644
+--- a/samen_core/lib/mix/tasks/samen.gen.api_key_digest_unique.ex
++++ b/samen_core/lib/mix/tasks/samen.gen.api_key_digest_unique.ex
+@@ -93,7 +93,7 @@ defmodule Mix.Tasks.Samen.Gen.ApiKeyDigestUnique do
+   @spec write_discovered(module(), [module()], Path.t(), String.t(), kind()) :: Path.t() | nil
+   def write_discovered(repo, domains, out_dir, timestamp, kind) do
+     k = Map.fetch!(@kinds, kind)
+-    {suites, own} = Enum.split_with(domains, &(Code.ensure_loaded?(&1) and function_exported?(&1, :__samen_suite__, 0)))
++    {suites, own} = Enum.split_with(domains, fn _ -> false end)
+     framework = discover(suites, kind)
+ 
+     for {t, c} <- framework,

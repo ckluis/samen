@@ -1,0 +1,19 @@
+# SABOTAGE: A scope that names a resource the app does not publish is said to open it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/scope_api_key_reach_test.exs
+# MUST_FAIL: a key with the name of the second former domain is listed with what it opens still, one that opens nothing too; CONTROL: `all` is not
+diff --git a/samen_core/lib/samen/scope/api_key_reach.ex b/samen_core/lib/samen/scope/api_key_reach.ex
+index a1c31d98a..749df92d9 100644
+--- a/samen_core/lib/samen/scope/api_key_reach.ex
++++ b/samen_core/lib/samen/scope/api_key_reach.ex
+@@ -60,7 +60,7 @@ defmodule Samen.Scope.ApiKeyReach do
+         name == "all" -> ["all"]
+         type == [] -> for type <- Map.get(published, family, []), do: "#{family}.#{type}"
+         hd(type) in Map.get(published, family, []) -> [name]
+-        true -> []
++        true -> [name]
+       end
+ 
+     %{name: name, actions: actions |> List.wrap() |> Enum.map(&to_string/1), reaches: reaches, former: merged[family]}

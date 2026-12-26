@@ -3,6 +3,18 @@ defmodule Samen.Scopes.Analytics do
   The **Analytics** scope (WS-B / G12; ADR-021) — the governed, token-blind
   product-analytics event ledger.
 
+  This module is the framework's own domain of the scope, a suite (`Samen.Suite`, ADR-058): it holds
+  `Samen.Scopes.Analytics.ProductEvent`, compiled on the app's repo and with the app's table names. It does nothing until the app lists the domain:
+
+      config :samen_core, :host_domains, [MyApp.Records, Samen.Scopes.Analytics]
+
+  and the step of the framework schema that moves its tables (`Samen.Schema.V06`) has run. An app that has the tables from a mount of
+  its own says so:
+
+      config :samen_core, Samen.Scopes.Analytics, adopted_from: MyApp.Analytics, prefixes: [product_event: "abc"]
+
+  A mount in an app's own domain, the older form, stays valid and is what the rest of this text describes.
+
   Ships as a library-authored blueprint (ADR-004): `use`-ing this module inside a
   host's Ash domain expands into one host-owned resource in the host's namespace —
   `<Namespace>.ProductEvent` (`pae`) — a normal `use Samen.Resource` with the host's
@@ -48,10 +60,11 @@ defmodule Samen.Scopes.Analytics do
   tier so the token-blind projection covers `pae` end-to-end.
   """
 
-  @default_abbrevs %{product_event: "pae"}
+  use Ash.Domain, validate_config_inclusion?: false
+  use Samen.Suite, blueprint: Samen.Scopes.Analytics.Blueprint, resources: [product_event: "pae"]
 
   @doc false
-  def default_abbrevs, do: @default_abbrevs
+  def default_abbrevs, do: Map.new(__samen_suite__().defaults)
 
   defmacro __using__(opts) do
     otp_app = Keyword.fetch!(opts, :otp_app) |> Macro.expand(__CALLER__)
@@ -84,7 +97,7 @@ defmodule Samen.Scopes.Analytics do
 
   # Resolve the abbrev overrides to a plain %{atom => string} map AT EXPANSION TIME,
   # so the blueprint macro receives a LITERAL abbrev string (the Primitives pattern).
-  defp resolve_abbrevs(nil, _caller), do: @default_abbrevs
+  defp resolve_abbrevs(nil, _caller), do: default_abbrevs()
 
   defp resolve_abbrevs({:%{}, _, pairs}, caller) do
     overrides =
@@ -92,8 +105,8 @@ defmodule Samen.Scopes.Analytics do
       |> Enum.map(fn {k, v} -> {k, Macro.expand(v, caller)} end)
       |> Map.new()
 
-    Map.merge(@default_abbrevs, overrides)
+    Map.merge(default_abbrevs(), overrides)
   end
 
-  defp resolve_abbrevs(_other, _caller), do: @default_abbrevs
+  defp resolve_abbrevs(_other, _caller), do: default_abbrevs()
 end

@@ -1,0 +1,19 @@
+# SABOTAGE: The image of an app on a tag takes the deps and the build of the machine along
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/templates_parity_test.exs
+# MUST_FAIL: an app that takes Samen by its tag names no path, and its image is built from the app alone
+diff --git a/samen_core/lib/samen/gen/templates.ex b/samen_core/lib/samen/gen/templates.ex
+index 2f28d6114..d2c88c89b 100644
+--- a/samen_core/lib/samen/gen/templates.ex
++++ b/samen_core/lib/samen/gen/templates.ex
+@@ -242,7 +242,7 @@ defmodule Samen.Gen.Templates do
+   sits between `@@samen-path@@` and `@@samen-tag@@` marker lines. An image built from the app alone needs a `.dockerignore`.
+   """
+   def files(web?, api?, deploy?, key_store, source) when key_store in [:file, :database] and source in [:path, :tag] do
+-    ignore = if deploy? and source == :tag, do: [{".dockerignore", @dockerignore}], else: []
++    ignore = if deploy? and source == :none, do: [{".dockerignore", @dockerignore}], else: []
+ 
+     for {path, template} <- set(web?, api?, deploy?) ++ key_store_files(key_store, web?) ++ ignore do
+       {path,

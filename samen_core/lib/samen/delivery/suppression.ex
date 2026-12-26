@@ -128,13 +128,16 @@ defmodule Samen.Delivery.Suppression do
     )
   end
 
-  @doc "Lift a suppression (operator/manual action). Idempotent — a no-op if absent."
+  @doc """
+  Lift a suppression (operator/manual action). Idempotent — a no-op if absent. The addresses that were stopped because of this person
+  (`Samen.Delivery.StoppedAddress`) go with it, or the person would still not be written to.
+  """
   @spec lift(module(), String.t(), String.t()) :: :ok
   def lift(repo, org_id, subscriber_id) when is_atom(repo) do
     {_count, _} =
       repo.delete_all(from(s in __MODULE__, where: s.org_id == ^org_id and s.subscriber_id == ^subscriber_id))
 
-    :ok
+    Samen.Delivery.StoppedAddress.lift(repo, org_id, subscriber_id)
   end
 
   defp normalize(attrs), do: Map.new(attrs, fn {k, v} -> {to_atom(k), v} end)

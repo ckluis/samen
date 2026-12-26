@@ -90,6 +90,22 @@ defmodule Samen.Web.NotificationsPreferencesTest do
     assert preference_rows(org_id, recipient_id, "sla_breach") == []
   end
 
+  test "the event types of a suite that is off are not offered, one that was set included; CONTROL: on, they are" do
+    on_exit(fn -> Application.delete_env(:samen_core, Samen.Suites) end)
+    {org_id, recipient_id} = {Ash.UUID.generate(), Ash.UUID.generate()}
+    offered = fn -> Regex.scan(~r/id="pref-([\w.]+)"/, html(mount_socket(org_id, recipient_id)), capture: :all_but_first) |> List.flatten() end
+    assert "invoice.paid" in offered.() and "workflow_decision" in offered.()
+
+    NotificationPreference
+    |> Ash.Changeset.for_create(:create, %{org_id: org_id, recipient_id: recipient_id, event_type: "invoice.paid", in_app_enabled: false}, authorize?: false)
+    |> Ash.create!(authorize?: false)
+
+    Application.put_env(:samen_core, Samen.Suites, off: [:billing, :automation])
+    assert Enum.sort(offered.()) == ~w(chat_mention marketing.send.blocked marketing.send.failed sla_breach)
+    Application.delete_env(:samen_core, Samen.Suites)
+    assert length(offered.()) == 9
+  end
+
   test "no wired recipient renders the honest seam card (no guessed identity, no grid)" do
     rendered = html(mount_socket(Ash.UUID.generate(), nil))
 

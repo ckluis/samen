@@ -1,32 +1,31 @@
 defmodule Samen.Scopes.Analytics.Blueprint do
-  @moduledoc """
-  Resource-definition macro for the Analytics scope (WS-B / G12; ADR-021).
-
-  Object: `product_event🔓` (`pae`) — the governed, token-blind product-analytics
-  event ledger. One `use Samen.Scopes.Analytics` in a host domain expands into
-  `<Namespace>.ProductEvent` in the host's `otp_app`/`repo`, so its columns catalogue
-  into the host's `tam_table`/`fld_field`, the host verifiers scan it, and it mirrors
-  through the vault-excluded CDC projection for free.
-
-  ## Token-blind by construction (the moat — ADR-021 §3)
-
-  Every column is a bounded id (uuid ref), a bounded enum/string label, a
-  per-subject HMAC pseudonym token, a bounded map, or a timestamp — the same
-  discipline as `mov`/`WideEvent`. There is NO `pii do` block and NO subject
-  identity column: a name/email/freeform value CANNOT enter a `pae` row by
-  construction. `pae_actor_ref` is a per-subject-keyed HMAC pseudonym
-  (`Samen.WideEvent.for_subject/2`), NOT a raw user id — so destroying the subject's
-  KMS DEK on shred renders it unlinkable across live + CDC mirror simultaneously
-  (erasure for free), and there is no subject column to redact.
-
-  ## Append-only
-
-  No `:update` / `:destroy` action is exposed — a captured event is an immutable
-  historical fact. Rows are written ONLY through `Samen.Analytics.track/1` (the
-  best-effort capture API), which validates the event name against the bounded
-  `Samen.Analytics.Catalog` and refuses any PII-bearing payload BEFORE this
-  resource is ever touched (the payload is dropped, never persisted).
-  """
+  @moduledoc false
+  # Resource-definition macro for the Analytics scope (WS-B / G12; ADR-021).
+  #
+  # Object: `product_event🔓` (`pae`) — the governed, token-blind product-analytics
+  # event ledger. One `use Samen.Scopes.Analytics` in a host domain expands into
+  # `<Namespace>.ProductEvent` in the host's `otp_app`/`repo`, so its columns catalogue
+  # into the host's `tam_table`/`fld_field`, the host verifiers scan it, and it mirrors
+  # through the vault-excluded CDC projection for free.
+  #
+  # ## Token-blind by construction (the moat — ADR-021 §3)
+  #
+  # Every column is a bounded id (uuid ref), a bounded enum/string label, a
+  # per-subject HMAC pseudonym token, a bounded map, or a timestamp — the same
+  # discipline as `mov`/`WideEvent`. There is NO `pii do` block and NO subject
+  # identity column: a name/email/freeform value CANNOT enter a `pae` row by
+  # construction. `pae_actor_ref` is a per-subject-keyed HMAC pseudonym
+  # (`Samen.WideEvent.for_subject/2`), NOT a raw user id — so destroying the subject's
+  # KMS DEK on shred renders it unlinkable across live + CDC mirror simultaneously
+  # (erasure for free), and there is no subject column to redact.
+  #
+  # ## Append-only
+  #
+  # No `:update` / `:destroy` action is exposed — a captured event is an immutable
+  # historical fact. Rows are written ONLY through `Samen.Analytics.track/1` (the
+  # best-effort capture API), which validates the event name against the bounded
+  # `Samen.Analytics.Catalog` and refuses any PII-bearing payload BEFORE this
+  # resource is ever touched (the payload is dropped, never persisted).
 
   # ---------------------------------------------------------------------------
   # ProductEvent (`pae`) — the append-only, token-blind product-analytics ledger
