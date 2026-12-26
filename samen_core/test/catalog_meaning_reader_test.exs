@@ -351,6 +351,13 @@ defmodule SamenCore.CatalogMeaningReaderTest do
       end
     end
 
+    test "RED: a public field cannot be unused; CONTROL: one that is not public can, and the reader names it" do
+      source = fn public -> "attributes do\n attribute :old_count, :integer, public?: #{public}, description: \"Not used by anything.\"\nend\nmeaning do\n field :old_count, unused: true\n end" end
+      assert_raise Spark.Error.DslError, ~r/`unused`, but the attribute is public/, fn -> compile!("UnusedPublic", source.(true), "mfg") end
+      mod = compile!("UnusedKept", source.(false), "mfg")
+      assert Meaning.unused(mod) == MapSet.new(["old_count"])
+    end
+
     test "control: authored units on a plain field compile; over-long units fail" do
       compile!("UnitsOk", "attributes do\n attribute :qty, :integer, public?: true\nend\nmeaning do\n field :qty, units: \"pieces\"\n end", "mfg")
 

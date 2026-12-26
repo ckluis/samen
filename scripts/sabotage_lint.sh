@@ -9,6 +9,9 @@
 # any patch is applied, and a single bad patch can never silently swallow the
 # rest of the harness run.
 #
+# It refuses a patch that empties or deletes a file, or deletes a whole module (one that is moved or renamed stays): every test of the
+# module fails then, so the flip of the named one says nothing about the guarantee.
+#
 # It also validates the BUILD_REFUSED.tsv ledger (scripts/sabotages/BUILD_REFUSED.tsv): an entry naming a patch that
 # does not exist, an empty required substring or reason, a malformed row or a patch listed twice fails here, at the
 # start of every replay.
@@ -28,12 +31,18 @@ meta() { # meta <patch> <key> -> values, one per line
 total=0
 for patch in "$SABOTAGE_DIR"/*.patch; do [[ -e "$patch" ]] && total=$((total + 1)); done
 lint_out="$(find "$SABOTAGE_DIR" -maxdepth 1 -name '*.patch' -print0 | LC_ALL=C sort -z | xargs -0 awk '
-  FNR == 1 { if (name != "") report(); n = FILENAME; sub(/.*\//, "", n); name = n; app = tf = mf = 0 }
+  FNR == 1 { if (name != "") report(); n = FILENAME; sub(/.*\//, "", n); name = n; app = tf = mf = gone = 0; empties = "" }
   /^# APP: ./ { app = 1 }
   /^# TEST_FILES: ./ { tf = 1 }
   /^# MUST_FAIL: ./ { mf = 1 }
+  /^diff --git / { file = $NF; sub(/^b\//, "", file) }
+  /^deleted file mode / || /^@@ -[0-9,]+ \+0,0 @@/ { empties = file }
+  /^-[ \t]*defmodule / { gone++ }
+  /^\+[ \t]*defmodule / { gone-- }
   function report(   m) { m = ""; if (!app) m = m " APP"; if (!tf) m = m " TEST_FILES"; if (!mf) m = m " MUST_FAIL"
-    if (m != "") printf "SABOTAGE LINT: %s — missing header(s):%s\n", name, m }
+    if (m != "") printf "SABOTAGE LINT: %s — missing header(s):%s\n", name, m
+    if (empties != "") printf "SABOTAGE LINT: %s — leaves %s empty: a sabotage changes what the code does, it does not take the file away\n", name, empties
+    else if (gone > 0) printf "SABOTAGE LINT: %s — deletes a whole module: every test of it fails, so the named one proves nothing\n", name }
   END { if (name != "") report() }
 ')"
 bad=0
@@ -88,7 +97,7 @@ fi
 
 if [[ $bad -gt 0 ]]; then
   echo ""
-  echo "SABOTAGE LINT: FAILED — $bad of $total patch(es) missing required headers"
+  echo "SABOTAGE LINT: FAILED — $bad of $total problem(s) in $total patch(es) above"
   exit 1
 fi
 

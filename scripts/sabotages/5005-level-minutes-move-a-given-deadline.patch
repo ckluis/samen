@@ -1,0 +1,19 @@
+# SABOTAGE: New minutes of a level move a deadline that somebody set
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/support_catalog_behaviour_test.exs
+# MUST_FAIL: Sla: other minutes move the deadline of its open tickets, and of no other
+diff --git a/samen_core/lib/samen/scopes/support/sla_targets.ex b/samen_core/lib/samen/scopes/support/sla_targets.ex
+index 9137b7603..bd5fa9e8b 100644
+--- a/samen_core/lib/samen/scopes/support/sla_targets.ex
++++ b/samen_core/lib/samen/scopes/support/sla_targets.ex
+@@ -28,7 +28,7 @@ defmodule Samen.Scopes.Support.SlaTargets do
+       from(t in ticket,
+         where: t.org_id == ^org_id and t.sla_id == ^id and t.breached == false,
+         where: fragment("?::text NOT IN ('resolved', 'closed')", t.status),
+-        where: fragment("abs(extract(epoch FROM (? - ?)) - ? * 60) < 60", t.sla_breach_at, t.inserted_at, ^before),
++        where: fragment("abs(extract(epoch FROM (? - ?)) - ? * 60) >= 0", t.sla_breach_at, t.inserted_at, ^before),
+         update: [set: [sla_breach_at: fragment("? + make_interval(mins => ?)", t.sla_breach_at, ^(now - before))]]
+       )
+       |> AshPostgres.DataLayer.Info.repo(ticket, :mutate).update_all([])

@@ -11,6 +11,30 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Changed: what a form did is said by the form
+
+- After a plain form post, the pages of records, reveal approvals, members, privacy and the password say what happened when the address carries the code together
+  with a signature of the controller, which holds for a minute, that page and that organisation. A code alone says nothing. A test of an app that opens such a page
+  with `?status=` follows the redirect instead.
+- pawchart counts its table of animals by species every ten minutes (`PawChart.Jobs.AggregateWorker`), by a fixed list of species.
+
+### Changed: a field nothing fills is not offered
+
+- A mailbox that the provider cannot reach has the status `error` and the reason in `last_error`, and the Mailbox page says it. The next sync that reaches it sets
+  `connected` again. The caller of `Samen.Mailbox.sync/2` gets the error as before.
+- `online_at` of a chat participant, `custom` of an email of a sequence and `idempotency_key` of a campaign email are filled by nothing. They are no longer public
+  fields: no action takes them, no page or form shows them, and the catalogue a model reads leaves them out. The columns stay.
+- `field(:name, unused: true)` in the `meaning` section says the same of a field of an app. It is refused for a public field.
+
+### Changed: what a service level and a segment show is measured
+
+- The page of a ticket shows after how many minutes its first answer came, beside the target of its service level (`first_response_minutes`). The first answer is the
+  first message of an agent, in any conversation of the ticket, that is not a note.
+- The deadline of a ticket follows its service level: when the ticket gets another level, and when `resolve_minutes` of the level changes. A deadline that somebody
+  set, one that was missed, and that of a resolved or closed ticket stay.
+- The number of subscribers beside a segment is counted when the page is read, by the rule a send uses. `subscriber_count` of a segment is no longer a public field:
+  an action does not accept it, and an app that wrote it drops it from its call. The column stays.
+
 ### Added: Automation, Chat and Cms as domains of the framework
 
 - An app may list `Samen.Scopes.Automation`, `.Chat` and `.Cms` instead of mounting them under its own names. Its tables, their names and their rows stay
