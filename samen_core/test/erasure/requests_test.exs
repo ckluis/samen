@@ -267,6 +267,29 @@ defmodule Samen.Erasure.RequestsTest do
       refute Erasure.erased?(id, repo: Repo)
     end
 
+    test "gives up at once when the app says in no valid way which files are kept, and erases once that is corrected", %{org: org, id: id} do
+      was = Application.fetch_env(:samen_core, :file_erasure_specs)
+
+      restore = fn ->
+        case was do
+          {:ok, specs} -> Application.put_env(:samen_core, :file_erasure_specs, specs)
+          :error -> Application.delete_env(:samen_core, :file_erasure_specs)
+        end
+      end
+
+      on_exit(restore)
+      assert :ok = request(id, org)
+      Application.put_env(:samen_core, :file_erasure_specs, [%{file_module: Archivable.Person, subject_field: :id, hold?: true}])
+      assert {:cancel, :file_hold_invalid} = work(id)
+      assert %{state: :refused, reason: "file_hold_invalid"} = state(id, org)
+      assert {:ok, %{state: :active}} = Vault.attest(id)
+      refute Erasure.erased?(id, repo: Repo)
+
+      restore.()
+      assert :ok = request(id, org)
+      assert :ok = work(id)
+    end
+
     test "asks the rules again, unless the erasure has started", %{org: org, id: id} do
       assert :ok = request(id, org)
       Repo.delete_all(from(p in "avf_person", where: p.avf_id == type(^id, :binary_id)))

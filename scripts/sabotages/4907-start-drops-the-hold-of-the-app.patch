@@ -1,0 +1,19 @@
+# SABOTAGE: The start replaces the file spec of the app, with its hold, by the derived one.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/erasure/completeness_test.exs
+# MUST_FAIL: the start keeps the app's own file spec with its hold, and refuses one whose hold is no predicate
+diff --git a/samen_core/lib/samen/files/erasure.ex b/samen_core/lib/samen/files/erasure.ex
+index fdf010250..47fd234f9 100644
+--- a/samen_core/lib/samen/files/erasure.ex
++++ b/samen_core/lib/samen/files/erasure.ex
+@@ -117,7 +117,7 @@ defmodule Samen.Files.Erasure do
+   because it can carry a retention hold and the storage.
+   """
+   @spec with_derived([map()]) :: [map()]
+-  def with_derived(derived), do: Enum.uniq_by(specs([]) ++ derived, &{&1.file_module, &1.subject_field})
++  def with_derived(derived), do: Enum.uniq_by(derived ++ specs([]), &{&1.file_module, &1.subject_field})
+ 
+   @doc """
+   `:ok` when the `:hold?` of every spec is absent or a function of one argument, else

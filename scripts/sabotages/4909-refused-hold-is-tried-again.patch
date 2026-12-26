@@ -1,0 +1,18 @@
+# SABOTAGE: The job of an erasure tries a refused hold again instead of saying why.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/erasure/requests_test.exs
+# MUST_FAIL: gives up at once when the app says in no valid way which files are kept, and erases once that is corrected
+diff --git a/samen_core/lib/samen/erasure/request_worker.ex b/samen_core/lib/samen/erasure/request_worker.ex
+index 8962402fd..83f9f5605 100644
+--- a/samen_core/lib/samen/erasure/request_worker.ex
++++ b/samen_core/lib/samen/erasure/request_worker.ex
+@@ -47,7 +47,6 @@ defmodule Samen.Erasure.RequestWorker do
+   defp failure(:key_store_mismatch), do: {:final, :key_store_mismatch}
+   defp failure({:blind_index_uncovered, _columns}), do: {:final, :index_not_registered}
+   defp failure({:blind_index_no_resources, _options}), do: {:final, :index_not_registered}
+-  defp failure({:file_hold_invalid, _specs}), do: {:final, :file_hold_invalid}
+   defp failure({:shred_reference_lost, _report}), do: {:final, :reference_lost}
+   defp failure(reason) when is_atom(reason), do: {:retry, reason}
+   defp failure(reason) when is_tuple(reason), do: {:retry, elem(reason, 0)}

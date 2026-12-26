@@ -1,0 +1,20 @@
+# SABOTAGE: An erasure destroys the key before it finds that a hold is no function.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/files_delete_test.exs
+# MUST_FAIL: a hold is a function of the row: anything else under hold? is refused and no file is deleted
+diff --git a/samen_core/lib/samen/erasure.ex b/samen_core/lib/samen/erasure.ex
+index b3649a692..be6fda794 100644
+--- a/samen_core/lib/samen/erasure.ex
++++ b/samen_core/lib/samen/erasure.ex
+@@ -259,8 +259,7 @@ defmodule Samen.Erasure do
+     # live and writes nothing, so the operator fixes the registration and retries. Run any later, it would
+     # fail AFTER `Kms.shred/1` had destroyed the key, which is the one step that cannot be taken back.
+     # A file spec whose hold is not a predicate is refused here for the same reason: the deletion of a file is final.
+-    with :ok <- Samen.Files.Erasure.check_specs(Samen.Files.Erasure.specs(opts)),
+-         {:ok, plan} <- Samen.Auth.BlindIndexErasure.plan(opts),
++    with {:ok, plan} <- Samen.Auth.BlindIndexErasure.plan(opts),
+          do: do_shred(subject_id, opts, plan)
+   end
+ 

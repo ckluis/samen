@@ -262,6 +262,7 @@ defmodule Samen.Web.Settings.Privacy do
   defp refused("key_missing"), do: "the key store has no key for this record. The operator of this app has to look into it."
   defp refused("key_store_mismatch"), do: "the app is connected to another key store than its database. The operator has to repair that."
   defp refused("index_not_registered"), do: "a lookup index of the app is not registered for erasure. Its developers have to register it."
+  defp refused("file_hold_invalid"), do: "the app does not say in a valid way which files must be kept. Its developers have to correct it."
   defp refused("reference_lost"), do: "an earlier attempt broke off, and the operator has to review what it left."
   defp refused("attempts_used_up"), do: "every attempt failed. The operator of this app has to look into it."
   defp refused("still_member"), do: "the person is a member of the organisation again. Remove them first."

@@ -335,10 +335,7 @@ defmodule Samen.Kms.AfterRestore do
   # (`Samen.Erasure.install_default_specs/1`), because a server command does not start the application. The app's own entry
   # wins: it can carry a retention hold and the storage. The other erasure arms derive theirs themselves or read the config.
   @doc false
-  def file_specs(derive) do
-    configured = Application.get_env(:samen_core, :file_erasure_specs, [])
-    Enum.uniq_by(configured ++ Erasure.default_specs(derive).file_erasure_specs, &{&1.file_module, &1.subject_field})
-  end
+  def file_specs(derive), do: Samen.Files.Erasure.with_derived(Erasure.default_specs(derive).file_erasure_specs)
 
   # An erasure that raises (its transaction is rolled back) is one more that is not completed: the people before it are erased
   # and must be in the audit event, and the people after it still have their turn. The message can hold data, so only the kind

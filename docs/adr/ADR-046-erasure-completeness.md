@@ -528,6 +528,11 @@ exception, so right-to-be-forgotten reaches documents *about* the subject; keep 
 org-asset scope as-is. **Flagged needs-operator-input** — it is a retention-vs-erasure policy
 call, not a mechanical fix, and the current state is safe (named boundary, no regression).
 
+**Addition (2026-12-26): a hold is a predicate.** The `:hold?` of a file erasure spec is absent or a function of one argument. An
+app with anything else under it does not start, and `Samen.Erasure.shred/2` refuses with `{:error, {:file_hold_invalid, specs}}`
+before it destroys the key, so nothing is deleted. The specs derived at the start are added to those the app registered; the app's
+own entry for a resource and field stays, with its hold and its storage.
+
 ---
 
 ## 8 · Consequences

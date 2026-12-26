@@ -47,6 +47,7 @@ defmodule Samen.Erasure.RequestWorker do
   defp failure(:key_store_mismatch), do: {:final, :key_store_mismatch}
   defp failure({:blind_index_uncovered, _columns}), do: {:final, :index_not_registered}
   defp failure({:blind_index_no_resources, _options}), do: {:final, :index_not_registered}
+  defp failure({:file_hold_invalid, _specs}), do: {:final, :file_hold_invalid}
   defp failure({:shred_reference_lost, _report}), do: {:final, :reference_lost}
   defp failure(reason) when is_atom(reason), do: {:retry, reason}
   defp failure(reason) when is_tuple(reason), do: {:retry, elem(reason, 0)}

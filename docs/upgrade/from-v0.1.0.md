@@ -2766,7 +2766,8 @@ address, file records, counts derived from the person, and the erasure report.
    `:custom_bag_erasure_specs`, `:record_bag_erasure_specs` or `:blind_index_erasure_specs` with `Application.put_env`
    (`rg -n 'erasure_specs' lib config`), move them to `config/config.exs`, or this command does not clear what they name. What
    `Samen.Erasure.install_default_specs/1` derives from your resources needs no step: the command derives it as well, and an
-   entry of yours for the same resource and field wins.
+   entry of yours for the same resource and field wins, there and in the running app. A `hold?:` in an entry is a function of one
+   argument (`&MyApp.Retention.held?/1`); the app does not start with anything else under it, and no erasure begins.
 3. A key store adapter of your own answers `list_shredded_subjects/0` with the ids it holds a tombstone for. Without it the
    command reads only the second source below, and says so.
 4. After a restore, with the app stopped or not reachable, the person runs, against the restored database:
