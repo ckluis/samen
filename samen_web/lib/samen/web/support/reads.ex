@@ -174,7 +174,8 @@ defmodule Samen.Web.Support.Reads do
   defp target(mount, scope, sla_id) do
     case Mount.resource(mount, Sla) |> Ash.Query.filter(id == ^sla_id) |> Ash.Query.limit(1) |> Ash.read!(scope: scope) do
       [%{enabled: true, first_response_minutes: minutes}] -> minutes
-      _ -> nil
+      [_not_in_use] -> nil
+      [] -> nil
     end
   end
 
