@@ -77,23 +77,24 @@ defmodule SamenCore.MixProject do
   defp elixirc_paths(:dev), do: ["lib", "test/support"]
   defp elixirc_paths(_), do: ["lib"]
 
-  # Versions pinned in spikes/s00_smoke/VERSIONS.md (Elixir 1.20.2 / OTP 29).
+  # Ranges, so that an app can take a security fix without a release of Samen (ADR-062 D7). The tested versions are those of mix.lock.
+  # Only dialyxir, which no app gets, is one exact version.
   defp deps do
     [
       # Issue #73: dialyzer runs in the default ./ci.sh (dev/test only, never shipped).
       {:dialyxir, "== 1.4.8", only: [:dev, :test], runtime: false},
-      {:ash, "== 3.42.1"},
-      {:ash_postgres, "== 2.15.2"},
-      {:spark, "== 2.7.6"},
-      {:ecto_sql, "== 3.15.0"},
-      {:postgrex, "== 0.23.1"},
+      {:ash, "~> 3.42 and >= 3.42.1"},
+      {:ash_postgres, "~> 2.15 and >= 2.15.2"},
+      {:spark, "~> 2.7 and >= 2.7.6"},
+      {:ecto_sql, "~> 3.15"},
+      {:postgrex, "~> 0.23.1"},
       {:jason, "~> 1.4"},
-      {:stream_data, "== 1.3.0"},
+      {:stream_data, "~> 1.3"},
       # Oban: durable jobs on the same Postgres. T1.6 enqueues the reveal-grant
       # auto-revoke job IN THE SAME TRANSACTION that writes the grant (same-tx
-      # enqueue), so a grant insert that rolls back leaves no orphan job. Pinned
+      # enqueue), so a grant insert that rolls back leaves no orphan job
       # (T2.1 will layer AshOban conventions on top of this base Oban).
-      {:oban, "== 2.23.0"},
+      {:oban, "~> 2.23"},
       # telemetry_metrics: the standard definition structs for bounded-cardinality
       # metrics (T2.8). Provides Telemetry.Metrics.counter/2, distribution/2, etc.
       # Host apps wire these definitions to a reporter (e.g. TelemetryMetricsPrometheus).
@@ -104,7 +105,7 @@ defmodule SamenCore.MixProject do
       # that render masked values in HEEx need the protocol present.
       {:phoenix_html, "~> 4.1 and >= 4.4.0"},
       # plug: `Samen.Api.Help.Endpoint` and `Samen.Api.Help.ErrorHints` are plugs (`/api/help`, hints on API errors).
-      # Every host already locks it through Phoenix; the floor is the one the hosts lock (ADR-033).
+      # Every host already locks it through Phoenix; the floor is the one the hosts lock.
       {:plug, "~> 1.18 and >= 1.21.0"},
       # ash_json_api (optional): `Samen.Api.QueryErrors` gives a list's refusals their JSON:API answers, as ordinary source guarded
       # by `Code.ensure_loaded?/1`. Mix compiles an optional dependency a host has before samen_core, so the answers are compiled

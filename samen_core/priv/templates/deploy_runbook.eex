@@ -16,7 +16,12 @@ vaulted SaaS half-secure. Everything below the "Operator TODO" line stays human 
 | File | What it is |
 |---|---|
 | `fly.toml` | Fly manifest — `[http_service]` on port `<%= http_port %>`, `/healthz` check, a `release_command` running migrations. |
+# @@samen-path-begin@@
 | `Dockerfile` | Two-stage `mix release` build. **Build context = the monorepo root** (see below). |
+# @@samen-path-end@@
+# @@samen-tag-begin@@
+| `Dockerfile` | Two-stage `mix release` build. **Build context = this directory** (see below). |
+# @@samen-tag-end@@
 | `rel/env.sh.eex` | Release env shim (node name / cookie). |
 # @@kms-file-begin@@
 | `config/runtime.exs` | **Fail-closed** prod config: reads `DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`, `POSTMARK_SERVER_TOKEN` and `MAIL_FROM` (or `MAIL_PROVIDER=none`), raises a named error on any missing one. The key store reads `SAMEN_KMS_KEY_DIR` (the framework's boot guard names it while it is unset or unusable). |
@@ -28,6 +33,7 @@ vaulted SaaS half-secure. Everything below the "Operator TODO" line stays human 
 
 ## Build context
 
+# @@samen-path-begin@@
 <%= module %> depends on `samen_core`, `samen_web` and `samen_postmark` via `{:_, path: "..."}`. The
 Docker build therefore needs the **monorepo root** (the dir containing `samen_core/`,
 `samen_web/`, `samen_postmark/` and `<%= otp_app %>/`) as its build context, not the app dir alone:
@@ -36,6 +42,18 @@ Docker build therefore needs the **monorepo root** (the dir containing `samen_co
 
 run from the monorepo root (`.`). Every `path:` dependency of `mix.exs` has its `COPY` in the Dockerfile; the
 templates test checks that by reading both files, and the Samen repo's container drill builds the image of a freshly generated app.
+# @@samen-path-end@@
+# @@samen-tag-begin@@
+<%= module %> takes the packages of Samen from their git tag, which `mix.exs` names, and `mix.lock` records the commit. The image is
+built from this directory alone:
+
+    fly deploy
+
+The build fetches Samen from its repository, so the machine that builds needs the network and git access to it. Commit `mix.lock`:
+the image then has the versions you tested. `.dockerignore` keeps the local `deps/`, `_build/` and development key store out.
+
+A new release of Samen is a new tag in `mix.exs` and the upgrade guide of that release.
+# @@samen-tag-end@@
 
 ## ONE instance per database (ADR-054)
 

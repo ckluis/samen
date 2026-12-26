@@ -104,13 +104,13 @@ defmodule SamenWeb.MixProject do
       {:ash_rate_limiter, "== 1.0.0"},
       {:hammer, "~> 7.0"},
       # Test-support host deps (materialize the scope blueprints against a scratch repo):
-      {:ash, "== 3.42.1"},
-      {:ash_postgres, "== 2.15.2"},
+      {:ash, "~> 3.42 and >= 3.42.1"},
+      {:ash_postgres, "~> 2.15 and >= 2.15.2"},
       {:simple_sat, "~> 0.1"},
       # StreamData — WS-F4 QA property tests for the RFC-4180 CSV round-trip +
       # formula-injection neutralization (`Samen.Web.Csv`). (samen_core, a path dep,
       # already brings stream_data as a prod dep, so it cannot be :test-only here.)
-      {:stream_data, "== 1.3.0"},
+      {:stream_data, "~> 1.3"},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}
     ]
   end

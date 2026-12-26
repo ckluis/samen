@@ -1,14 +1,14 @@
 # ADR-062 — Names and versions: each app keeps its own names, and Samen is a dependency with a version
 
-- **Status:** **Accepted (2026-12-25); BUILT in part.** Sections 2 to 4 are built, and the list of section 6. Section 5 is
-  decided and not built. All of it can change until version 1.0 is released.
+- **Status:** **Accepted (2026-12-25); BUILT.** Sections 2 to 6. No release has a tag yet, so D9 and the frozen list of D10 begin with 1.0.
+  All of it can change until version 1.0 is released.
 - **Date:** 2026-12-25
 - **Amends:** ADR-023 (what the allocator refuses), ADR-058 §3 (`reserved_abbrevs.json` lists the kernel's names too; `prefixes:` without
-  `adopted_from:`). Supersedes ADR-006 §4 and closes ADR-025. When section 5 is built it supersedes ADR-033.
+  `adopted_from:`). Supersedes ADR-006 §4 and ADR-033, and closes ADR-025.
 - **Governs:** `Samen.Abbrev.Framework`, `Samen.Suite.Reserved.kernel/0`, the `kernel` list of
   `samen_core/priv/samen/reserved_abbrevs.json`, the `:carried_over` option of `Samen.AbbrevRegistry.validate_host/5` and
   `mix samen.abbrev.reserve`; `config :samen_core, :abbrev_registry`, `mix samen.abbrev.extract`; `Samen.Surface`, `mix samen.surface`, `priv/samen/public_surface.txt` of each package and
-  `docs/compatibility.md`.
+  `docs/compatibility.md`; `mix samen.gen.app --tag`, `scripts/release_check`, `scripts/vendor_report`.
 - **Builds on:** ADR-001 (self-qualifying storage), ADR-054 (one instance and one database per app), ADR-055.
 
 ---
@@ -47,6 +47,8 @@ the shared file. The build checks an app's resource against the app's file, and 
 module there. A resource is compiled again when the file changes. Two apps may have the same name: ADR-006 kept one file because two
 apps might share a database, and Samen runs as one app per database (ADR-054).
 
+- **A new app starts with one.** `mix samen.gen.app` writes the file and its config line, and nothing outside the new app. The generator
+  probes of this repository run on that too: no environment variable moves a registry.
 - **The file names its app.** `"app"` beside `"abbrevs"` tells it from the shared file, so a command that runs elsewhere finds and writes
   the right one, and the shared file named by mistake is refused.
 - **The shared file keeps its rows,** and none is edited or removed by hand. The framework's test fixtures use it, and so does an app
@@ -59,13 +61,24 @@ apps might share a database, and Samen runs as one app per database (ADR-054).
   that abbrev as its own, never a `q??`. A kernel prefix has no such way out and is refused by the command, the allocator and the build.
 - **Nothing is written below `deps/`,** where the next `mix deps.get` would lose it.
 
-## 5. The version (decided)
+## 5. The version
 
 **D6. An app takes a release by its git tag.** All packages of a release have one version number. A person makes the tag; no script or
 workflow tags or publishes. Hex can be added later.
 
+- `mix samen.gen.app --tag vX.Y.Z` writes `git:`, `tag:` and `subdir:` for each package. The packages name `samen_core` by path, so the app says
+  `override: true` on it. Git fetches the whole repository for each package, and the paths between them hold. The tag must be the release the
+  generator is of: its templates are written for that one. Without `--tag` an app names Samen by path, as the hosts of this repository do.
+- The image of such an app is built from the app alone. An app by path needs the directory above as its build context.
+- `scripts/release_check X.Y.Z` says whether a commit is a release: the whole run is green on it, one number in every package, a dated section
+  of the changelog with the schema version and the tested versions, the guide from the release before, schema steps and names as they were
+  released, and the list of section 6 frozen. It makes no tag.
+- `scripts/vendor_report <copy>` lists what an app added to or changed in a copy of Samen, which has to go before the copy becomes a tag.
+- The schema version stays a number of its own, and the notes of a release state it.
+
 **D7. Dependencies are ranges**, so an app can take a security fix of Ash without a release of Samen. The lock files of this repository
-are the tested set, and the upgrade guide names it.
+are the tested set, and the notes of a release name it. Two stay exact: `dialyxir`, which no app gets, and `ash_rate_limiter`, whose 2.0.0 was
+withdrawn (ADR-037 section 5.14).
 
 ## 6. What 1.x promises
 

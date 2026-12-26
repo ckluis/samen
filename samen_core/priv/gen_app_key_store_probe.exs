@@ -18,18 +18,13 @@
 #
 # GEN_KEY_STORE_PART=ci|drill runs one half (each is a CI step); unset runs both.
 #
-# Run through the guard, which hands it a private abbrev registry, Hex home and temporary directory:
+# Run through the guard, which hands it a private Hex home and temporary directory:
 #   REPO_ROOT=$PWD; source scripts/gen_probe_guard.sh; run_gen_probe priv/gen_app_key_store_probe.exs "key store drill"
 
 t0 = System.monotonic_time(:millisecond)
 Mix.Task.run("compile")
 
 alias Samen.Gen.App, as: Gen
-
-unless System.get_env("SAMEN_ABBREV_REGISTRY") do
-  IO.puts("FAIL: run this through scripts/gen_probe_guard.sh (no private abbrev registry is set).")
-  System.halt(1)
-end
 
 part = System.get_env("GEN_KEY_STORE_PART", "")
 unless part in ["", "ci", "drill"], do: (IO.puts("FAIL: GEN_KEY_STORE_PART is #{inspect(part)}, not ci or drill."); System.halt(1))
@@ -75,7 +70,7 @@ identity =
   Samen.Gen.ProbeAbbrev.app_identity(
     Samen.Gen.ProbeAbbrev.probe_base("Genkeys" <> part_tag),
     [web: true, api: true, target: "."],
-    Samen.AbbrevRegistry.load(),
+    %{},
     System.unique_integer([:positive])
   )
 
@@ -90,7 +85,7 @@ generate = fn layers ->
     Samen.Gen.ProbeAbbrev.app_identity(
       Samen.Gen.ProbeAbbrev.probe_base("Genkeys" <> part_tag),
       Keyword.take(layers, [:web, :api]) ++ [target: "."],
-      Samen.AbbrevRegistry.load(),
+      %{},
       System.unique_integer([:positive])
     )
 

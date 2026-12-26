@@ -1,0 +1,67 @@
+# Acme — production image (WS-D D10 / ADR-024). Two-stage mix release build.
+#
+# NOTE: this app takes Samen by its git tag (mix.exs), so the image is built from the app alone: the Docker BUILD CONTEXT
+# is this directory. The build fetches Samen, so it needs the network and git access to the repository. See
+# docs/runbooks/deploy.md §"Build context".
+# The Samen repo runs the COPY and mix lines of this file on a freshly generated app, without Docker. That does not imply a
+# live image: the operator builds + pushes it (an OPERATOR-TODO in the runbook).
+
+# The base images are pinned by digest (the tag says what the digest is). The toolchain is the one of the Samen
+# repo's `.tool-versions`: change the tag and the digest together when it moves.
+ARG BUILDER_IMAGE="hexpm/elixir:1.20.4-erlang-29.1.1-debian-bookworm-20261005-slim@sha256:1ae099301985ddf8a723ad50cc25e37dd854497aec12cebf984c195570b0d83e"
+ARG RUNNER_IMAGE="debian:bookworm-20261005-slim@sha256:7c7b2c966bc9ee8cedfeef67e0e279108992c77681fa595db4a9d65c06ccc587"
+
+# ---- hex dependencies (this stage is reused while the mix files and the compile-time config do not change) ----
+FROM ${BUILDER_IMAGE} AS deps
+
+RUN apt-get update -y \
+  && apt-get install -y build-essential git \
+  && apt-get clean && rm -f /var/lib/apt/lists/*_*
+
+WORKDIR /build
+
+ENV MIX_ENV="prod"
+
+RUN mix local.hex --force && mix local.rebar --force
+
+COPY mix.exs mix.lock* ./
+COPY config/config.exs config/prod.exs config/
+# samen_core reads the app's abbrev registry when it compiles (config/config.exs names it).
+COPY priv/abbrev_registry.json priv/
+
+RUN mix deps.get --only prod
+RUN mix deps.compile
+
+# ---- the release ----
+FROM deps AS builder
+
+WORKDIR /build
+
+# .dockerignore keeps the local deps/ and _build/ out.
+COPY . .
+
+RUN mix compile
+
+# config/runtime.exs is evaluated at BOOT (not build) — it is copied into the release.
+RUN mix release
+
+# ---- runtime image ----
+FROM ${RUNNER_IMAGE}
+
+RUN apt-get update -y \
+  && apt-get install -y libstdc++6 openssl libncurses5 locales ca-certificates \
+  && apt-get clean && rm -f /var/lib/apt/lists/*_*
+
+RUN sed -i '/en_US.UTF-8/s/^# //g' /etc/locale.gen && locale-gen
+ENV LANG=en_US.UTF-8 LANGUAGE=en_US:en LC_ALL=en_US.UTF-8
+
+WORKDIR /app
+RUN chown nobody /app
+
+ENV MIX_ENV="prod"
+
+COPY --from=builder --chown=nobody:root /build/_build/prod/rel/acme ./
+
+USER nobody
+
+CMD ["/app/bin/acme", "start"]

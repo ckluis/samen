@@ -31,7 +31,7 @@ mix samen.gen.app --module Widgetco --prefix wg --abbrev wid
 | flag | required | meaning |
 |---|---|---|
 | `--module` | yes | app base module, e.g. `Widgetco` (otp_app = `:widgetco`) |
-| `--prefix` | yes | **2-letter** app prefix; derives the 9 Billing abbrevs (`<p>c/<p>s/<p>l/<p>p/<p>i/<p>y/<p>u/<p>e/<p>v`) + the aggregate abbrev (`<p>a`) + (with `--web`) the Operator abbrevs (`<p1>p?`, `<p1>q?`). The framework's own domains bring theirs |
+| `--prefix` | yes | **2-letter** app prefix; derives the aggregate's abbrev (`<p>a`). The framework's own domains bring theirs |
 | `--abbrev` | yes | **3-letter** abbrev for the authored vertical resource |
 | `--target` | no | parent dir the app is created under (default: parent of the `samen_core` source root, so the app is a sibling and `path:` resolves) |
 | `--web` / `--no-web` | no | emit the web layer — **ON by default** (ADR-022): the `*_web/` tree, the framework's domains and the Operator mount, samen_web/phoenix deps, endpoint config. `--no-web` alone is the same as `--headless`. |
@@ -41,8 +41,10 @@ mix samen.gen.app --module Widgetco --prefix wg --abbrev wid
 | `--modules` | no | comma-separated framework END-USER surfaces to ALSO mount + surface as a menu (WS-E): `files`, `search`, `csv`, `settings`, `billing` (mountable at ≈0 LOC), `chat` (documented-with-prerequisite). See [Mountable surfaces](#mountable-surfaces--the---modules-menu). OFF by default — omitting it leaves the output byte-for-byte unchanged. Requires the web layer. |
 | `--billing` | no | the payment provider organisations pay the app through: `stripe`. Emits the plans (`lib/<app>/plans.ex`), `mix <app>.plans.sync`, the page `/plan`, `POST /webhooks/:provider` and `test/plans_test.exs`. See [Plans and payments](#plans-and-payments--the---billing-option). OFF by default. Requires the web layer. |
 | `--headless` | no | the escape hatch: all product layers off (`--no-web --no-api`), reproducing the original 26-file data-only output exactly. Conflicts with an explicit `--web`/`--api`/`--deploy`/`--modules`/`--billing`. |
+| `--tag` | no | the release of Samen the app depends on, such as `v1.0.0`, instead of a path ([ADR-062](../adr/ADR-062-names-and-versions.md) section 5). It is the release whose generator you run; there is none before 1.0. The app can live anywhere, and with `--deploy` its image is built from the app alone. |
+| `--repo` | no | with `--tag`: the address of the git repository, for a fork or a mirror. Default: `https://github.com/ckluis/samen.git`. |
 | `--port` | no | dev HTTP port wired into the endpoint config (default `4050`) |
-| `--no-reserve-abbrevs` | no | do **not** append the abbrevs to the registry — produces an app that fails compile fail-closed (the red-path fixture) |
+| `--no-reserve-abbrevs` | no | write the app's registry without a row — produces an app that fails compile fail-closed (the red-path fixture) |
 | `--no-compile` | no | emit files only; skip every post-step: the compile, the schema-dict dump, `mix samen.verify.catalog_meaning` and the API contract snapshot. The `ci.sh` of the app runs the same check. |
 
 ## Adding a resource later: `mix samen.gen.resource`
@@ -153,7 +155,7 @@ edited so far that a line has no place to go. It says which.
 ## What it produces
 
 A sibling Mix project depending on `samen_core` via a **computed relative path** (`../samen_core`
-for a direct sibling; deeper `../../samen_core` if nested). By default (`--web --api`, both ON
+for a direct sibling; deeper `../../samen_core` if nested), or on a release of Samen by its git tag with `--tag`. By default (`--web --api`, both ON
 unless overridden — X7 correction: this is the **default** shape, not the headless one) it
 contains:
 
@@ -167,6 +169,7 @@ contains:
   lib/<app>/aggregate.ex     # a token-blind aggregate projection (no pii_ columns)
   lib/<app>_web/             # thin emitted endpoint/router/layouts/page_controller/error_html
   lib/<app>_web/api/         # (--api) AshJsonApi router + endpoint + key_auth_plug
+  priv/abbrev_registry.json  # the app's own storage abbrevs (ADR-062)
   priv/repo/migrations/…     # the substrate tables + a catalog-in-tx resource migration
   priv/ci_bootstrap.exs      # recreate + migrate the test DB for the standalone verifiers
   priv/anti_tautology_probe.exs  # the per-app vault-path flip probe
@@ -192,9 +195,9 @@ the data-only output (AC-G4-10): `mix.exs`, `config/{config,dev,test}.exs`,
 `Samen.Gen.App`'s moduledoc (`samen_core/lib/samen/gen/app.ex`) and `mix help samen.gen.app` for
 the byte-exact file list and flag semantics of each layer.
 
-> This path-dep-in-monorepo model is a stated design decision, not an accident — see
-> [ADR-033](../adr/ADR-033-in-monorepo-distribution-constraint.md) for why Hex publishing and
-> vendoring are deferred, and the trigger that would change it.
+> The path is for an app inside this repository, or beside a checkout of it. An app of its own takes a release by its git tag:
+> [ADR-062](../adr/ADR-062-names-and-versions.md) section 5, which supersedes
+> [ADR-033](../adr/ADR-033-in-monorepo-distribution-constraint.md). Samen is not on Hex.
 
 ### Billing and Support, one authored resource, one aggregate
 
@@ -292,24 +295,17 @@ organisation that has no subscription, does not pay, or whose paid period ended.
 
 ## The abbrev registry
 
-An app has its abbrevs in a file of its own, `priv/abbrev_registry.json`, once its config names it (ADR-062,
-[upgrade step D85](../upgrade/from-v0.1.0.md)). `mix samen.gen.resource` and `mix samen.gen.scope` then write there, also with
-`--app-dir`. `mix samen.gen.app` does not write such a file yet: a new app starts in the shared one, as described here, and the
-step moves its rows.
+Storage abbrevs are **permanent, ticker-like, never recycled**. An app has them in a file of its own, `priv/abbrev_registry.json`,
+which `config :samen_core, :abbrev_registry` names (ADR-062). `mix samen.gen.app` makes the file with the app's two rows (its
+aggregate and its resource) and writes the config line; `mix samen.abbrev.reserve`, `mix samen.gen.resource` and
+`mix samen.gen.scope` write there from then on, also with `--app-dir`. Commit it with the app. Two apps may have the same abbrev,
+and the framework's own names come from the framework's list, so they are never in the app's file. An app from before that has no
+such file gets one with [upgrade step D85](../upgrade/from-v0.1.0.md).
 
-Storage abbrevs are **permanent, ticker-like, never recycled**. Without a file of its own an app has them in one shared file:
-`samen_core/priv/abbrev_registry.json` (`Samen.AbbrevRegistry`). The compile-time verifier
-`Samen.Verifiers.AbbrevRegistry` reads that exact file (`:code.priv_dir(:samen_core)`, which
-symlinks to the source `priv`). A generated app's abbrevs must therefore be reserved **there**,
-not in the app's own tree — this is the global-registry reality the T6.1 extraction retro
-documents. The generator handles it:
-
-- `Samen.Gen.App.reserve_abbrevs!/2` appends the app's 10 abbrevs (8 billing + aggregate +
-  resource) to the registry, **idempotently** (a re-run is a no-op; an abbrev already owned by
-  a different resource is refused), preserving the `$comment` and pretty formatting.
-- `validate!/1` fails closed on: a non-2-letter prefix, a non-3-letter abbrev, an invalid
-  module alias, an **internal** collision (e.g. resource abbrev == derived aggregate abbrev),
-  or an abbrev already owned by a **different** resource in the registry.
+- The compile-time verifier `Samen.Verifiers.AbbrevRegistry` reads the app's file, and a resource without a row does not compile.
+- `Samen.Gen.App.reserve_abbrevs!/1` is **idempotent**: a row that is there is a no-op, and an abbrev of a different resource is refused.
+- `validate!/1` fails closed on: a non-2-letter prefix, a non-3-letter abbrev, an invalid module alias, an **internal** collision
+  (e.g. resource abbrev == derived aggregate abbrev), or an abbrev of the framework.
 
 ## Correct-by-construction: the post-steps
 
@@ -359,7 +355,7 @@ The generator's guarantees each ship a red path, per the repo's hard rules:
    --no-compile` emits an app whose abbrevs are **not** in the registry. Compiling it fails
    closed at the `use Samen.Resource` expansion:
 
-   > `** (CompileError) … abbrev "nbc" for Noabbrevco.Billing.Customer is not in the abbrev
+   > `** (CompileError) … abbrev "nbx" for Noabbrevco.Vertical.Record is not in the abbrev
    > registry … Abbrevs are permanent and must be reserved …`
 
 3. **Anti-tautology probe on the generated-gate-passes assertion.**
@@ -388,15 +384,15 @@ The generator's guarantees each ship a red path, per the repo's hard rules:
    RESULT: PROBE CONFIRMED
    ```
 
-   The probe restores the committed registry and removes the scratch dir on every exit path
+   The probe removes the scratch dir on every exit path
    (including a mid-run crash — the flow is wrapped in `try/rescue`).
 
 ## Unit coverage
 
-`samen_core/test/gen_app_test.exs` covers the pure engine hermetically (temp
-registry file + temp target, never touching the committed registry): spec derivation, the
+`samen_core/test/gen_app_test.exs` covers the pure engine hermetically (a temp
+target; the framework's registry is compared before and after): spec derivation, the
 computed `samen_core` relative path (sibling vs nested), every `validate_against!/2`
-fail-closed rule, idempotent reservation, and `$comment`/formatting preservation.
+fail-closed rule, and idempotent reservation in the app's own file.
 
 ## Operator notes / TODOs
 
@@ -404,8 +400,5 @@ fail-closed rule, idempotent reservation, and `$comment`/formatting preservation
   deliberately kept out of the root gate; the root gate covers the fixed set
   (`samen_core`, `demo`, `driftwood`, `pawchart`). Add a generated vertical to root `ci.sh`
   only once it becomes a maintained, committed vertical.
-- **Registry is append-only + global.** Reserving abbrevs mutates
-  `samen_core/priv/abbrev_registry.json`. Commit that change alongside the new app. The
-  generator refuses to recycle an abbrev owned by another resource.
 - **`mix samen.new` alias.** If the plan's exact spelling is desired as an entry point, add a
   `Mix.Tasks.Samen.New` that delegates to `Mix.Tasks.Samen.Gen.App`.

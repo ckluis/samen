@@ -76,7 +76,7 @@ defmodule PawChart.MixProject do
       {:hpax, "~> 1.0 and >= 1.1.1"},
       {:phoenix_pubsub, "~> 2.1"},
       {:jason, "~> 1.4"},
-      {:stream_data, "== 1.3.0"},
+      {:stream_data, "~> 1.3"},
       # simple_sat: the Ash policy authorizer's pure-Elixir SAT solver.
       {:simple_sat, "~> 0.1"}
     ]

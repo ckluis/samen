@@ -307,7 +307,7 @@ end
 defmodule Samen.Meta.CiDriverGuardTest.GenProbeIsolation do
   use ExUnit.Case, async: true
 
-  test "GENPROBE the gen probes run on a private registry copy and sweep only their own scratch dirs" do
+  test "GENPROBE the gen probes leave the framework's registry alone and sweep only their own scratch dirs" do
     Samen.Meta.CiDriverGuard.run_case!("GENPROBE")
   end
 end

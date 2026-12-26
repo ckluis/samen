@@ -691,6 +691,8 @@ HTTP ranges 4790/4880/4990 + 90 are disjoint — asserted), not a shared databas
 identity), not `_build` (each scratch app has its own; `samen_core`'s dev build is guarded by Mix's own lock).
 `gen_agent_probe` is genuinely shared-tree (it writes a scratch scope INTO `samen_core/lib` + `test` and runs
 `mix test` there), so it stays `serial`.
+*(Since ADR-062 each generated app has a registry file of its own, so a probe writes none of this tree: the environment variable, the private
+copy and the shared mode described here are gone, and the guard only verifies the framework's file.)*
 *Fix:* `Samen.AbbrevRegistry.path/0` honours `SAMEN_ABBREV_REGISTRY` (absolute, read at call time, refused when
 relative or missing); `run_gen_probe` hands each probe a private copy, still snapshots and SHA-verifies the committed
 file in the SIGINT/SIGTERM/ERR/EXIT trap (a probe that writes it anyway is repaired and FAILS), and sweeps only its
@@ -705,6 +707,8 @@ concurrent runs of the real probes (351.2 s and 215.5 s above) plus the closing 
 worktree **215.5 s** [6.2]. The probes are CPU-bound (≈ 62 dependencies compiled per generated app + the app's own
 suite), so concurrency only turns idle cores into wall-clock: no gain on a saturated box, the max of the three
 (≈ 160-210 s) on a quiet one. Not claimed beyond that.
+*Since ADR-062 §4* a generated app has a registry of its own, so the environment override, its companion and the
+shared mode are gone; the guard still proves the committed file byte-identical.
 *Narrowed keys:* the probes and the ten `dialyzer_*` steps now declare `!<app>/test/*_test.exs`. Sound because
 neither runs ExUnit on those apps: dialyzer reads compiled `.ex`; the probes run `mix test` only inside the scratch
 app (gen_agent: its own emitted file). NARROW proves, against the real manifest and tracked files, that the
