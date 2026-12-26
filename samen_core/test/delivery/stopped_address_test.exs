@@ -148,8 +148,10 @@ defmodule Samen.Delivery.StoppedAddressTest do
 
         Application.delete_env(:samen_core, :kms_adapter)
         # without the domains in the registry: the job knows the scope the email came from
+        domains = Application.fetch_env!(:samen_core, :host_domains)
         Application.put_env(:samen_core, :host_domains, [])
         assert Worker.perform(%Oban.Job{args: args}) == :ok
+        Application.put_env(:samen_core, :host_domains, domains)
         assert [{_, <<_::binary>>}] = rows(ctx.org)
         assert StoppedAddress.unfinished(Repo, ctx.org) == 0
         assert "delivery.stopped_address recorded" in details(person)
@@ -280,6 +282,22 @@ defmodule Samen.Delivery.StoppedAddressTest do
     assert BlindIndex.indexed_values(resources) == :none
     {:ok, %{specs: specs}} = BlindIndexErasure.plan(resources)
     assert [%{"rows_tombstoned" => 0}] = BlindIndexErasure.erase_subject(person.id, Repo, bidx_specs: specs)
+  end
+
+  test "an app that writes to nobody keeps no list, and does without the table", ctx do
+    person = %{id: Ash.UUID.generate()}
+    Repo.insert!(%StoppedAddress{org_id: ctx.org, person_id: person.id})
+    # CONTROL: with a scope that writes to people it is counted
+    assert StoppedAddress.unfinished(Repo, ctx.org) == 1
+
+    Application.put_env(:samen_core, :host_domains, [Samen.AI.Domain])
+    Repo.query!("DROP TABLE dlv_stopped_address")
+    assert StoppedAddress.unfinished(Repo, ctx.org) == 0
+    assert StoppedAddress.backfill() == %{recorded: 0, without_address: 0, unfinished: 0}
+    assert report(event(:complaint, nil), ctx.org, person) == :ok
+    assert Suppression.suppressed?(Repo, ctx.org, person.id)
+    assert Suppression.lift(Repo, ctx.org, person.id) == :ok
+    refute Suppression.suppressed?(Repo, ctx.org, person.id)
   end
 
   describe "the backfill" do
