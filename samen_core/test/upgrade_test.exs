@@ -266,6 +266,7 @@ defmodule Samen.UpgradeTest do
       put(dir, "priv/repo/migrations/20300101000001_keys.exs", "Samen.Kms.StoreSchema.up(__MODULE__, version: 1)")
       assert [%{path: "priv/repo/migrations/20300101000002_samen_kms_store_v2.exs", have: 1, text: text}] = Upgrade.missing(dir)
       assert text =~ "def up, do: Samen.Kms.StoreSchema.up(__MODULE__, version: 2)\n"
+      assert text =~ "def down, do: Samen.Kms.StoreSchema.down(__MODULE__, version: 1)\n"
       # a call without a version goes to the newest one
       put(dir, "priv/repo/migrations/20300101000001_keys.exs", "Samen.Kms.StoreSchema.up(__MODULE__)")
       assert Upgrade.missing(dir) == []
