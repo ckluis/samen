@@ -45,6 +45,7 @@ NOT_HERE = {
     "D86": "there is no release with a tag to take; samen_core/priv/gen_app_tag_probe.exs compiles an app from one",
     "D87": "comes with D86; the same probe builds from the lines of the Dockerfile",
     "D96": "a person's choice; the app switches nothing off",
+    "D98": "in the migration of D93; the app writes to nobody",
 }
 
 
@@ -357,15 +358,15 @@ config :samen_core, Samen.Scopes.Identity,
             suites.move(self.a, scope, suites.prefixes(scope))
 
     def D93(self):
-        """Documents, which the app never had. One migration does D90 to D93, as the guide allows."""
+        """Documents, which the app never had. One migration does D90 to D93 and D98, as the guide allows."""
         suites.listed(self.a, "Samen.Scopes.Chat", "Samen.Scopes.Docs")
         call = "Samen.Schema.%s(__MODULE__, version: %d, otp_app: :ledgerly, repo: Ledgerly.Repo)"
-        self.a.migration("20261231120000", "more_suites", call % ("up", 8), call % ("down", 5))
+        self.a.migration("20261231120000", "more_suites", call % ("up", 9), call % ("down", 5))
         said = self.mix("samen.schema.status")
         check("the dry run names each suite that moves, and what its tables are called", all("names of Samen.Scopes.%s: adopted from Ledgerly.%s" % (s, s) in said for s in ("Tags", "Crm", "Cms", "Chat")) and "RESULT: the migration would succeed" in said, said)
         for command in ("ecto.migrate", "ecto.rollback", "ecto.migrate"):
             self.mix(command)
-        check("the schema is at version 8", "installed at version 8" in self.mix("samen.schema.status"))
+        check("the schema is at version 9", "installed at version 9" in self.mix("samen.schema.status"))
         self.mix("samen.catalog.dump", "--output", "schema.dict.json")
 
     def D95(self):

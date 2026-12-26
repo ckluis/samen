@@ -124,6 +124,17 @@ defmodule SamenResend.DeliverabilityTest do
     end
   end
 
+  test "a permanent bounce is hard, a transient one soft, and an undetermined one neither" do
+    for {type, bounce} <- [{"Permanent", :hard}, {"Transient", :soft}, {"Undetermined", nil}] do
+      body = bounce_body() |> Jason.decode!() |> put_in(["data", "bounce", "type"], type) |> Jason.encode!()
+      assert {:ok, %ProviderEvent{kind: :bounce, bounce: ^bounce}} = Provider.verify_and_parse_event(body, sign("msg_type", now_ts(), body), config())
+    end
+
+    # CONTROL: a complaint is no bounce
+    body = complaint_body()
+    assert {:ok, %ProviderEvent{kind: :complaint, bounce: nil}} = Provider.verify_and_parse_event(body, sign("msg_type", now_ts(), body), config())
+  end
+
   describe "complaint fixture -> :complaint ProviderEvent (handoff done-criterion 1+2)" do
     test "kind, provider_message_id, and redaction are all correct" do
       body = complaint_body()

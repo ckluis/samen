@@ -11,6 +11,18 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: an address that unsubscribed gets no more emails, whichever record holds it
+
+- Somebody who unsubscribes stops the address in that organization: no campaign, sequence or workflow writes to it, also when a second subscriber or a contact has it. So do a complaint and a bounce
+  the mail provider calls permanent; any other bounce stops the one record. The list (`dlv_stopped_address`, `Samen.Delivery.StoppedAddress`) holds a keyed fingerprint and never the address.
+- When the address cannot be read at that moment, the person is unsubscribed all the same. The operator's page Deliverability counts who is not finished, a job tries again, and its failures show
+  among those of the other jobs.
+- An address is written to again after `Samen.Delivery.StoppedAddress.opted_in/3`, which an app calls after a new, confirmed permission, after an operator lifts the suppression of the person, and after the person
+  is erased. An import, an edit or a new record does not lift it.
+- An app with Marketing or Outreach needs version 9 of the `samen` schema and runs `Samen.Delivery.StoppedAddress.backfill/0` once (upgrade step D98).
+- `Samen.Delivery.ProviderEvent` has `bounce`, `:hard` or `:soft`, which the adapters for Postmark, Resend and Amazon SES set. A stored event of a mail provider keeps the provider's id of the email for
+  every adapter, so an event is matched to its email whatever the adapter's redaction removes.
+
 ### Changed: what a form did is said by the form
 
 - After a plain form post, the pages of records, reveal approvals, members, privacy and the password say what happened when the address carries the code together

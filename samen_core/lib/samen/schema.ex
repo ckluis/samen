@@ -4,7 +4,7 @@ defmodule Samen.Schema do
   generated app needs beyond the substrate its own migrations lay (see `Samen.Schema.V01`), and the tables of the suites an app
   lists (`Samen.Schema.V02`: Approvals and Primitives; `Samen.Schema.V03`: Identity; `Samen.Schema.V04`: Billing; `Samen.Schema.V05`:
   Support; `Samen.Schema.V06`: Work, Calendar, Docs, Tags, Locations, Analytics and Views; `Samen.Schema.V07`: Crm, SalesOps, Marketing,
-  Outreach and Mailbox; `Samen.Schema.V08`: Automation, Chat and Cms). An app owns one delegate migration per version:
+  Outreach and Mailbox; `Samen.Schema.V08`: Automation, Chat and Cms), and later kernel tables (`Samen.Schema.V09`). An app owns one delegate migration per version:
 
       def up, do: Samen.Schema.up(__MODULE__, version: 1, otp_app: :my_app, repo: MyApp.Repo)
 
@@ -13,5 +13,5 @@ defmodule Samen.Schema do
   """
   use Samen.Schema.Component,
     id: "samen",
-    steps: [Samen.Schema.V01, Samen.Schema.V02, Samen.Schema.V03, Samen.Schema.V04, Samen.Schema.V05, Samen.Schema.V06, Samen.Schema.V07, Samen.Schema.V08]
+    steps: [Samen.Schema.V01, Samen.Schema.V02, Samen.Schema.V03, Samen.Schema.V04, Samen.Schema.V05, Samen.Schema.V06, Samen.Schema.V07, Samen.Schema.V08, Samen.Schema.V09]
 end

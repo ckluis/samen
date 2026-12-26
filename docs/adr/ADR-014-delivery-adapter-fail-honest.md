@@ -119,6 +119,13 @@ key under a label of its own; it never expires, because an old email must still 
 ledger and the suppression entry are one transaction, and what cannot be written is a `503`. The path is config per Marketing domain, because the
 kernel knows no routes.
 
+**The address, not only the record.** An unsubscribe names one record, and another record of the organization can hold the same address. So the address is stopped too
+(`Samen.Delivery.StoppedAddress`, table `dlv_stopped_address`), and the last step before the provider refuses it for every record, of a campaign, a sequence or a workflow. A row holds an HMAC over the
+organization and the normalized address under a key derived from the key store's system key, never the address, and the id of the person it came from. A complaint and a bounce the provider calls permanent
+stop the address as well; another bounce stops the record. The addresses are read before the transaction that unsubscribes. When they cannot be read, the person is unsubscribed all the same, the row says
+that the address is missing, the operator's page counts it, and a job tries again; the audit entry says `address=unfinished`. A list that cannot be read stops the email, as with the others. A new
+permission (`opted_in/3`) or an operator who lifts the person's suppression takes the address off; an import or an edit does not. Erasing the person deletes their rows (ADR-046 §4.1).
+
 **The sender.** `from_address` of a template is used when it is the provider's own or is listed for the organisation
 (`Samen.Delivery.Senders`). The list is the operator's: only they know what the provider has verified. Any other address refuses the email instead of
 falling back to another sender.

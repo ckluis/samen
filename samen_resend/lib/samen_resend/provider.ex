@@ -242,13 +242,19 @@ defmodule SamenResend.Provider do
            kind: Map.get(@kind_map, body["type"], :unhandled),
            provider_message_id: get_in(body, ["data", "email_id"]),
            occurred_at: parse_occurred_at(body),
-           payload: redact_payload(body)
+           payload: redact_payload(body),
+           bounce: bounce(get_in(body, ["data", "bounce", "type"]))
          }}
 
       _ ->
         {:error, :malformed}
     end
   end
+
+  # "Undetermined" is neither.
+  defp bounce("Permanent"), do: :hard
+  defp bounce("Transient"), do: :soft
+  defp bounce(_other), do: nil
 
   # Prefer the real `svix-id` header — the natural, Svix-native replay-dedup
   # key (ADR-038 §5.3): each webhook DELIVERY attempt (not the underlying
