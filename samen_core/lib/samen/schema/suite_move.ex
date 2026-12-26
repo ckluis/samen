@@ -145,7 +145,7 @@ defmodule Samen.Schema.SuiteMove do
     late = for index <- step.indexes(group), index.late?, do: render_index(index, entry.prefixes)
     ctx = with_names(ctx, group, Names.prefixes(suite), step)
 
-    case invalid_indexes(ctx, tables) || Adopt.plan(ctx, tables, [missing_indexes(late)]) do
+    case refuse_invalid(ctx, tables) || Adopt.plan(ctx, tables, [missing_indexes(late)]) do
       :create when entry.adopted_from != nil ->
         {:refuse, "#{inspect(suite)} (the config says its tables came from #{inspect(entry.adopted_from)}, and none is here)", absent(tables)}
 
@@ -160,8 +160,11 @@ defmodule Samen.Schema.SuiteMove do
     end
   end
 
-  # what a `CREATE INDEX CONCURRENTLY` that failed leaves behind: the catalog shows the index, and it enforces and serves nothing
-  defp invalid_indexes(ctx, tables) do
+  defp refuse_invalid(ctx, tables), do: with([_ | _] = invalid <- invalid(ctx, tables), do: {:refuse, Enum.join(tables, ", "), invalid}, else: ([] -> nil))
+
+  @doc "What a `CREATE INDEX CONCURRENTLY` that failed leaves behind on `tables`: the catalog shows the index, and it enforces and serves nothing."
+  @spec invalid(Ctx.t(), [String.t()]) :: [Samen.Schema.Diff.difference()]
+  def invalid(ctx, tables) do
     %{rows: rows} =
       ctx.repo.query!(
         """
@@ -171,10 +174,7 @@ defmodule Samen.Schema.SuiteMove do
         [tables]
       )
 
-    case for([table, name] <- rows, do: %{table: table, kind: :invalid_index, name: name, expected: :valid, actual: :invalid}) do
-      [] -> nil
-      invalid -> {:refuse, Enum.join(tables, ", "), invalid}
-    end
+    for [table, name] <- rows, do: %{table: table, kind: :invalid_index, name: name, expected: :valid, actual: :invalid}
   end
 
   defp with_names(ctx, group, prefixes, step) do
@@ -209,7 +209,9 @@ defmodule Samen.Schema.SuiteMove do
     }
   end
 
-  defp blockers(ctx, index) do
+  @doc "What stops a step from building `index` (rendered) in its transaction: too many rows, or rows that share the columns of a unique one."
+  @spec blockers(Ctx.t(), index()) :: [Samen.Schema.Diff.difference()]
+  def blockers(ctx, index) do
     limit = Application.get_env(:samen_core, :schema_index_row_limit, @row_limit)
     %{rows: [[rows]]} = ctx.repo.query!("SELECT count(*) FROM (SELECT 1 FROM #{index.table} LIMIT #{limit + 1}) counted")
 
@@ -330,14 +332,18 @@ defmodule Samen.Schema.SuiteMove do
     end
   end
 
-  defp render_index(index, prefixes) do
+  @doc "`index` with this app's abbrevs."
+  @spec render_index(index(), %{atom() => String.t()}) :: index()
+  def render_index(index, prefixes) do
     index
     |> Map.take([:name, :other_name, :columns, :where, :table])
     |> render(prefixes)
     |> then(&Map.merge(index, &1))
   end
 
-  defp index_sql(index, option) do
+  @doc "The statement that builds `index` (rendered); `option` stands after `INDEX`."
+  @spec index_sql(index(), String.t()) :: String.t()
+  def index_sql(index, option) do
     unique = if index.unique?, do: "UNIQUE ", else: ""
     where = if index.where, do: " WHERE " <> index.where, else: ""
     "CREATE #{unique}INDEX #{option}#{index.name} ON #{index.table} (#{Enum.join(index.columns, ", ")})#{where}"

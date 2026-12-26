@@ -53,6 +53,10 @@ defmodule Samen.Web.CurrentOrg do
 
   @session_key "samen_current_org"
 
+  # how many workspaces the switcher lists
+  @listed 50
+  defp listed, do: @listed
+
   @doc "The session key under which the switcher/drill-in store the current org."
   def session_key, do: @session_key
 
@@ -607,7 +611,8 @@ defmodule Samen.Web.CurrentOrg do
 
     1. `Mount.label(mount, :org_directory, mfa)` — a `{mod, fun, args}` the host wires (the
        tenant/shared mount can't see the operator namespace itself). The MFA returns
-       `[{org_id, name}, …]`.
+       `[{org_id, name}, …]`. When the function also takes a list as one more argument, a page that shows
+       a few names asks for those: `[limit: n]` or `[ids: ids]`, the options of `Samen.Identity.AccountRef.asked/2`.
     2. A mount carrying `:operator_org_id` (an operator/aggregate mount) reads its accounts
        directly via `Samen.Web.Operator.Reads.accounts/3`.
 
@@ -622,21 +627,33 @@ defmodule Samen.Web.CurrentOrg do
   `no_org_card/1` uses it so an outage is never presented as the seed-state card.
   """
   @spec list_orgs_result(Mount.t() | nil) :: Guard.result([{String.t(), String.t()}])
-  def list_orgs_result(%Mount{} = mount) do
+  def list_orgs_result(mount), do: directory(mount, [])
+
+  # what `opts` asks of the directory: `limit:` the first so many by name, `ids:` these. A directory that takes no options answers with
+  # all it has, and the rest is left out here.
+  defp directory(%Mount{} = mount, opts) do
     case directory_mfa(mount) do
       {mod, fun, args} when is_atom(mod) and is_atom(fun) and is_list(args) ->
         # The org switcher is navigation chrome: a failing host directory hides it, but the failure is
         # reported by name and exception module and is distinguishable from an empty directory.
         Guard.run(:current_org_directory, nil, fn ->
-          apply(mod, fun, args) |> normalize_directory()
+          asks? = opts != [] and Code.ensure_loaded?(mod) and function_exported?(mod, fun, length(args) + 1)
+          mod |> apply(fun, if(asks?, do: args ++ [opts], else: args)) |> normalize_directory() |> asked(opts)
         end)
 
       _ ->
-        Guard.run(:current_org_operator_directory, nil, fn -> operator_directory(mount) end)
+        Guard.run(:current_org_operator_directory, nil, fn -> operator_directory(mount, opts) end)
     end
   end
 
-  def list_orgs_result(_), do: {:ok, []}
+  defp directory(_mount, _opts), do: {:ok, []}
+
+  defp asked(orgs, opts) do
+    orgs = if ids = opts[:ids], do: Enum.filter(orgs, fn {id, _name} -> id in ids end), else: orgs
+    if limit = opts[:limit], do: Enum.take(orgs, limit), else: orgs
+  end
+
+  defp listed?(mount), do: mount |> directory(limit: 1) |> Guard.value([]) != []
 
   defp directory_mfa(%Mount{} = mount), do: Mount.label(mount, :org_directory, nil)
 
@@ -645,7 +662,7 @@ defmodule Samen.Web.CurrentOrg do
   # the host wires `:org_directory` it has no directory, an empty answer decided from the module (a structural
   # fact), not a failed read. An operator or aggregate mount whose namespace lacks `Org` is misconfigured: its
   # read fails and is reported (`{:error, :unavailable}`).
-  defp operator_directory(%Mount{} = mount) do
+  defp operator_directory(%Mount{} = mount, opts) do
     operator_org_id =
       if mount.scope_kind not in [:operator, :aggregate] and not Ash.Resource.Info.resource?(Mount.resource(mount, Org)),
         do: nil,
@@ -659,7 +676,7 @@ defmodule Samen.Web.CurrentOrg do
         # The switcher needs only org NAMES: read the Org rows alone, so a failed billing/desk/activity
         # join (which `accounts/3` assembles for scoring) cannot hide it.
         org_id
-        |> then(&Samen.Web.Operator.Reads.account_names(mount, &1))
+        |> then(&Samen.Web.Operator.Reads.account_names(mount, &1, opts))
         |> normalize_directory()
     end
   end
@@ -679,7 +696,7 @@ defmodule Samen.Web.CurrentOrg do
   defp normalize_directory(_), do: []
 
   defp first_listable_org_id(%Mount{} = mount) do
-    case list_orgs(mount) do
+    case mount |> directory(limit: 1) |> Guard.value([]) do
       [{org_id, _name} | _] -> org_id
       _ -> nil
     end
@@ -694,10 +711,7 @@ defmodule Samen.Web.CurrentOrg do
   """
   @spec name(Mount.t() | nil, String.t() | nil) :: String.t()
   def name(%Mount{} = mount, org_id) when is_binary(org_id) do
-    case List.keyfind(list_orgs(mount), org_id, 0) do
-      {^org_id, display} when is_binary(display) and display != "" -> display
-      _ -> Mount.label(mount, :title, "Workspace")
-    end
+    viewing_tenant_name(mount, org_id) || Mount.label(mount, :title, "Workspace")
   end
 
   def name(%Mount{} = mount, _org_id), do: Mount.label(mount, :title, "Workspace")
@@ -707,8 +721,8 @@ defmodule Samen.Web.CurrentOrg do
   # row, else `nil` (never the mount-title fallback `name/2` uses). Lets the operator-plane
   # badge name the tenant it is viewing and fall back to the operator label otherwise.
   defp viewing_tenant_name(%Mount{} = mount, org_id) when is_binary(org_id) do
-    case List.keyfind(list_orgs(mount), org_id, 0) do
-      {^org_id, display} when is_binary(display) and display != "" -> display
+    case mount |> directory(ids: [org_id]) |> Guard.value([]) do
+      [{^org_id, display} | _] when display != "" -> display
       _ -> nil
     end
   end
@@ -721,7 +735,7 @@ defmodule Samen.Web.CurrentOrg do
   """
   @spec no_org?(Mount.t() | nil, String.t() | nil) :: boolean()
   def no_org?(_mount, org_id) when is_binary(org_id), do: false
-  def no_org?(mount, _org_id), do: list_orgs(mount) == []
+  def no_org?(mount, _org_id), do: not listed?(mount)
 
   # ---------------------------------------------------------------------------
   # Components (framework — every tenant/shared vertical inherits these)
@@ -734,8 +748,8 @@ defmodule Samen.Web.CurrentOrg do
 
   @doc """
   The WORKSPACE SWITCHER (ADR-013 §5.1). Renders the current org's name + a chevron; clicking
-  opens a native `<details>` dropdown listing every tenant org from `list_orgs/1` plus a pinned
-  operator-plane entry (return to the operator plane).
+  opens a native `<details>` dropdown listing the first 50 workspaces by name (`switcher_orgs/2`) and a pinned
+  operator-plane entry (return to the operator plane). When there are more, a line says so and leads to the accounts, which have a search.
 
   The operator-plane entry's LABEL is derived from the mount (`operator_label/1` — the host's
   `:operator_workspace` label, neutral `"Operator"` default), NEVER a hardcoded vertical name
@@ -759,8 +773,8 @@ defmodule Samen.Web.CurrentOrg do
   def switcher(assigns) do
     assigns =
       assigns
-      |> assign(:orgs, switcher_orgs(assigns.mount))
-      |> assign(:current_name, name(assigns.mount, assigns.org_id))
+      |> assign(:orgs, switcher_orgs(assigns.mount, @listed + 1))
+      |> assign(:current_name, if(assigns[:compact], do: nil, else: name(assigns.mount, assigns.org_id)))
       |> assign(:operator_label, operator_label(assigns.mount))
       |> assign_new(:return_to, fn -> nil end)
       |> assign_new(:compact, fn -> false end)
@@ -774,7 +788,7 @@ defmodule Samen.Web.CurrentOrg do
       <div class="ws-switcher-menu" role="menu">
         <div class="ws-switcher-group">Workspaces</div>
         <form
-          :for={{oid, oname} <- @orgs}
+          :for={{oid, oname} <- Enum.take(@orgs, listed())}
           method="post"
           action={switch_href(oid, @return_to)}
           class="ws-switcher-form"
@@ -792,6 +806,9 @@ defmodule Samen.Web.CurrentOrg do
             {oname}
           </button>
         </form>
+        <a :if={length(@orgs) > listed()} class="ws-switcher-item ws-switcher-more" href="/operator/accounts" role="menuitem">
+          The first {listed()} are here. Find another under Accounts
+        </a>
         <div class="ws-switcher-sep"></div>
         <a class="ws-switcher-item ws-switcher-ops" href="/operator/accounts" role="menuitem">
           ← {@operator_label} (operator)
@@ -838,9 +855,11 @@ defmodule Samen.Web.CurrentOrg do
   This is NAME/id VISIBILITY in the list only — layered ON TOP of the T146/T150 act-as gate; it
   never weakens the `/session/org/` act-as authorization the chosen entry still routes through.
   """
-  @spec switcher_orgs(Mount.t() | nil) :: [{String.t(), String.t()}]
-  def switcher_orgs(%Mount{} = mount) do
-    orgs = list_orgs(mount)
+  @spec switcher_orgs(Mount.t() | nil, pos_integer() | nil) :: [{String.t(), String.t()}]
+  def switcher_orgs(mount, limit \\ nil)
+
+  def switcher_orgs(%Mount{} = mount, limit) do
+    first = if limit, do: [limit: limit], else: []
 
     if scope_mask_switcher?(mount) do
       scope =
@@ -849,13 +868,16 @@ defmodule Samen.Web.CurrentOrg do
           switcher_operator_id(mount)
         )
 
+      # the ones in scope are asked for by id, so that the first so many are counted among them
+      asked = if match?({:accounts, _}, scope), do: [ids: scope |> elem(1) |> MapSet.to_list()] ++ first, else: first
+      orgs = mount |> directory(asked) |> Guard.value([])
       Enum.filter(orgs, fn {org_id, _name} -> Samen.Fleet.Resolution.in_scope?(scope, org_id) end)
     else
-      orgs
+      mount |> directory(first) |> Guard.value([])
     end
   end
 
-  def switcher_orgs(_), do: []
+  def switcher_orgs(_mount, _limit), do: []
 
   # Scope-masking engages ONLY on an operator/aggregate mount (the cross-tenant switcher — the
   # residual surface) whose product has a `:fleet_resolution` seam configured. A tenant/shared
@@ -1055,7 +1077,7 @@ defmodule Samen.Web.CurrentOrg do
       assigns
       |> assign(:operator_label, operator_label(assigns[:mount]))
       |> assign(:seed_command, seed_command(assigns[:mount]))
-      |> assign(:directory_down, Guard.unavailable?(list_orgs_result(assigns[:mount])))
+      |> assign(:directory_down, Guard.unavailable?(directory(assigns[:mount], limit: 1)))
       |> assign(:signed_in_tenant, false)
       |> then(&settle_enforcing_tenant(&1, assigns[:mount]))
 

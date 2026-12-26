@@ -1,0 +1,21 @@
+# SABOTAGE: a grouped read returns as many groups as there are
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_grouped_test.exs
+# MUST_FAIL: the number of groups is bounded, and the empty group sorts last
+diff --git a/samen_web/lib/samen/web/reads/grouped.ex b/samen_web/lib/samen/web/reads/grouped.ex
+index de699668d..106f83773 100644
+--- a/samen_web/lib/samen/web/reads/grouped.ex
++++ b/samen_web/lib/samen/web/reads/grouped.ex
+@@ -124,8 +124,8 @@ defmodule Samen.Web.Reads.Grouped do
+   end
+ 
+   defp bound(query, :all), do: query
+-  defp bound(query, n) when is_integer(n) and n >= 1, do: limit(query, ^min(n, @max_groups))
+-  defp bound(query, nil), do: limit(query, ^@max_groups)
++  defp bound(query, n) when is_integer(n) and n >= 1, do: limit(query, ^n)
++  defp bound(query, nil), do: query
+ 
+   defp measure(_resource, name, :count), do: dynamic([r], selected_as(count(), ^name))
+   defp measure(_resource, name, {:min, field}), do: dynamic([r], selected_as(min(field(r, ^field)), ^name))

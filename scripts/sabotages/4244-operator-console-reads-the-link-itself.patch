@@ -5,15 +5,15 @@
 # TEST_FILES: test/billing_account_link_test.exs
 # MUST_FAIL: no other file names the stored link
 diff --git a/samen_web/lib/samen/web/operator/reads.ex b/samen_web/lib/samen/web/operator/reads.ex
-index a05800db..b79279a5 100644
+index 77caf9012..7e57d0f5a 100644
 --- a/samen_web/lib/samen/web/operator/reads.ex
 +++ b/samen_web/lib/samen/web/operator/reads.ex
-@@ -825,7 +825,7 @@ defmodule Samen.Web.Operator.Reads do
-   defp customers_by_account(mount, scope, _operator_org_id) do
-     customers(mount, scope)
-     |> Enum.reduce(%{}, fn cust, acc ->
--      case Platform.tenant_of(cust) do
-+      case get_in(cust.custom || %{}, ["tenant_org_id"]) do
-         nil -> acc
-         tid -> Map.put(acc, AccountRef.key(tid), cust)
-       end
+@@ -179,7 +179,7 @@ defmodule Samen.Web.Operator.Reads do
+     refs = orgs |> Enum.map(&AccountRef.of/1) |> Enum.uniq()
+     customers = customers_of(mount, scope, refs)
+     # the newest customer of an account is the one its row shows
+-    customers_by_account = Map.new(customers, &{AccountRef.key(Platform.tenant_of(&1)), &1})
++    customers_by_account = Map.new(customers, &{AccountRef.key(get_in(&1.custom || %{}, ["tenant_org_id"])), &1})
+ 
+     %{
+       admins_by_account: admins_by_account(mount, scope, refs),

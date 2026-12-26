@@ -1,0 +1,19 @@
+# SABOTAGE: no invoice in the list of platform billing is flagged as past due
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_book_test.exs
+# MUST_FAIL: the header covers the whole book, and the two lists are pages
+diff --git a/samen_web/lib/samen/web/operator/reads.ex b/samen_web/lib/samen/web/operator/reads.ex
+index 77caf9012..acc55bf5f 100644
+--- a/samen_web/lib/samen/web/operator/reads.ex
++++ b/samen_web/lib/samen/web/operator/reads.ex
+@@ -281,7 +281,7 @@ defmodule Samen.Web.Operator.Reads do
+   def billing_invoices_page(mount, scope, state) do
+     now = DateTime.utc_now()
+     page = Billing.invoices_page(mount, scope, state)
+-    %{page | items: Enum.map(page.items, &Map.put(&1, :__past_due__, past_due?(&1, now)))}
++    %{page | items: Enum.map(page.items, &Map.put(&1, :__past_due__, past_due?(&1, now) and false))}
+   end
+ 
+   @doc """

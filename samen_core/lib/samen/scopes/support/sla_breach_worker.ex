@@ -2,6 +2,10 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
   @moduledoc """
   Oban cron worker that detects and marks SLA breaches on support tickets (T3.6).
 
+  A run takes the 500 tickets that are due the longest. When there may be more it queues the next run at once, which goes on after the
+  last of them (`"after"` in its args), so a morning with thousands of tickets due is done in one go and no run holds the queue for long. A
+  ticket that could not be marked does not keep those after it waiting: the next run of the crontab begins with it.
+
   ## Design
 
   Runs on a configurable cron schedule (default: `"* * * * *"` — every minute).
@@ -78,6 +82,7 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
   require Logger
 
   @default_abbrev "stk"
+  @batch 500
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: args}) do
@@ -92,10 +97,14 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
         {:error, :no_repo_configured}
 
       repo ->
-        abbrev = resolve_abbrev(args)
-        scan_and_mark_breached(repo, abbrev)
+        with {:ok, last} <- scan_and_mark_breached(repo, resolve_abbrev(args), args["after"]), do: go_on(args, last)
     end
   end
+
+  defp batch, do: Application.get_env(:samen_core, :support_sla_batch, @batch)
+
+  defp go_on(_args, nil), do: :ok
+  defp go_on(args, last), do: with({:ok, _job} <- args |> Map.put("after", last) |> new() |> Oban.insert(), do: :ok)
 
   # Resolve the repo from args["repo"] → config → oban_config repo → nil.
   defp resolve_repo(%{"repo" => repo_str}) when is_binary(repo_str) do
@@ -140,8 +149,8 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
     end
   end
 
-  # Query the ticket table and mark breached rows.
-  defp scan_and_mark_breached(repo, abbrev) do
+  # Mark the tickets of one batch. Answers `{:ok, id}` with the last of them when there may be more, and `{:ok, nil}` at the end.
+  defp scan_and_mark_breached(repo, abbrev, last) do
     table = "#{abbrev}_ticket"
     id_col = "#{abbrev}_id"
     breach_col = "#{abbrev}_sla_breach_at"
@@ -149,6 +158,8 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
     org_col = "#{abbrev}_org_id"
     now = DateTime.utc_now()
     {whose, params} = whose(repo, org_col)
+    batch = batch()
+    {later, params} = later(last, table, breach_col, id_col, params)
 
     # Find tickets past their SLA deadline, not yet flagged. breach_col is
     # selected BOTH as text (the log-message form) and natively (untyped —
@@ -165,6 +176,9 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
       AND (#{abbrev}_status NOT IN ('resolved', 'closed')
            OR COALESCE(#{abbrev}_resolved_at, #{abbrev}_closed_at) > #{breach_col})
       #{whose}
+      #{later}
+    ORDER BY #{table}.#{breach_col}, #{table}.#{id_col}
+    LIMIT #{batch}
     """
 
     case repo.query(query_sql, [now | params]) do
@@ -175,12 +189,20 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
           mark_breached(repo, table, id_col, breached_col, id_bin, org_id_bin, breach_at_str, breach_at_native)
         end)
 
-        :ok
+        {:ok, if(length(rows) == batch, do: rows |> List.last() |> hd())}
 
       {:error, reason} ->
         Logger.error("[SlaBreachWorker] query failed on #{table}: #{inspect(reason)}")
         {:error, reason}
     end
+  end
+
+  # the tickets after the one the run before ended with; one that is gone since ends the scan, and the crontab begins again
+  defp later(nil, _table, _breach_col, _id_col, params), do: {"", params}
+
+  defp later(last, table, breach_col, id_col, params) do
+    n = length(params) + 2
+    {"AND (#{breach_col}, #{id_col}) > (SELECT #{breach_col}, #{id_col} FROM #{table} WHERE #{id_col} = $#{n}::uuid)", params ++ [Ecto.UUID.dump!(last)]}
   end
 
   defp mark_breached(repo, table, id_col, breached_col, id_bin, org_id_bin, breach_at_str, breach_at_native) do

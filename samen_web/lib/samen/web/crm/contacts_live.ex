@@ -81,7 +81,7 @@ defmodule Samen.Web.CRM.ContactsLive do
     socket
     |> Samen.Web.ListLive.refuse()
     |> default_return_to()
-    |> assign(no_org: no_org?(socket, nil), org_id: nil, company_names: %{})
+    |> assign(no_org: no_org?(socket, nil), org_id: nil, company_options: [], more_companies: false)
     |> assign(acting_scope: nil, actor_state: :ok, can_write: false)
     |> assign(page: %Samen.Web.Page{}, list_state: %Samen.Web.ListState{}, list_error: nil)
     |> assign(show_new: false, new_form: nil, first_run: false)
@@ -112,7 +112,7 @@ defmodule Samen.Web.CRM.ContactsLive do
     socket
     |> Samen.Web.ListLive.refuse()
     |> default_return_to()
-    |> assign(no_org: false, org_id: org_id, company_names: %{})
+    |> assign(no_org: false, org_id: org_id, company_options: [], more_companies: false)
     |> assign(page: %Samen.Web.Page{}, list_state: %Samen.Web.ListState{}, list_error: nil)
     |> assign(show_new: false, new_form: nil, first_run: false)
     |> assign_new(:delete_error, fn -> nil end)
@@ -121,13 +121,15 @@ defmodule Samen.Web.CRM.ContactsLive do
 
   defp load_for(socket, org_id, scope) do
     mount = socket.assigns.samen_mount
+    {companies, more_companies} = Reads.company_choices_result(mount, scope) |> Samen.Web.Reads.Guard.value({[], false})
 
     socket
     |> default_return_to()
     |> assign(
       no_org: false,
       org_id: org_id,
-      company_names: company_name_map(mount, scope),
+      company_options: Enum.map(companies, &{&1.name, &1.id}),
+      more_companies: more_companies,
       # AC-G5-2: the tenant first-run checklist — zero rows across the CRM core
       # resources. FALSE by construction on the operator plane (FirstRun).
       first_run: FirstRun.first_run?(mount, org_id, scope)
@@ -251,10 +253,6 @@ defmodule Samen.Web.CRM.ContactsLive do
       else: assign(socket, return_to: nil)
   end
 
-  defp company_name_map(mount, scope) do
-    Reads.companies(mount, scope) |> Map.new(fn c -> {c.id, c.name} end)
-  end
-
   @impl true
   def render(assigns) do
     ~H"""
@@ -360,7 +358,7 @@ defmodule Samen.Web.CRM.ContactsLive do
                   <td class="p-phone" style="font-size:12px;color:var(--muted)">
                     {render_phone(p.phones)}
                   </td>
-                  <td class="p-company" style="color:var(--muted)">{(p.company_id && Map.get(@company_names, p.company_id)) || "—"}</td>
+                  <td class="p-company" style="color:var(--muted)">{Reads.company_name(p) || "—"}</td>
                   <td class="p-title" style="color:var(--muted);font-size:12px">{p.job_title || "—"}</td>
                   <td :if={@can_write} class="p-actions">
                     <%= if Map.get(p, :archived_at) do %>
@@ -385,8 +383,9 @@ defmodule Samen.Web.CRM.ContactsLive do
                 label="Company"
                 type="select"
                 prompt="No company"
-                options={Enum.map(@company_names, fn {id, name} -> {name, id} end)}
+                options={@company_options}
               />
+              <p :if={@more_companies} class="list-cut" style="font-size:12px;color:var(--muted)">The first {length(@company_options)} companies by name are listed; there are more.</p>
               <OperatorFields.inputs resource={Mount.resource(@samen_mount, Person)} form={f} />
               <:actions>
                 <.button variant="primary" type="submit">Save contact</.button>

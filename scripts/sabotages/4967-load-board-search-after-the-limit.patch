@@ -1,0 +1,21 @@
+# SABOTAGE: the search of the load board looks at the first 200 loads only
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/load_board_filter_test.exs
+# MUST_FAIL: the search looks at every load, also past the 200 that a board shows
+diff --git a/driftwood/lib/driftwood/reads.ex b/driftwood/lib/driftwood/reads.ex
+index d7061b23e..a146c0f53 100644
+--- a/driftwood/lib/driftwood/reads.ex
++++ b/driftwood/lib/driftwood/reads.ex
+@@ -274,9 +274,9 @@ defmodule Driftwood.Reads do
+     |> Ash.Query.ensure_selected([:name, :value, :status, :close_date, :custom])
+     |> Ash.Query.sort(inserted_at: :asc)
+     |> maybe_filter_status(status)
+-    |> filter_by_query(q)
+     |> Ash.Query.limit(@limit)
+     |> Ash.read!(scope: scope)
++    |> Enum.filter(&(q == "" or String.contains?(String.downcase("#{&1.name} #{get_in(&1.custom || %{}, ["lane"])}"), q)))
+     |> Enum.map(fn l ->
+       lane = get_in(l.custom || %{}, ["lane"]) || "unknown"
+       Map.put(l, :__lane__, lane)

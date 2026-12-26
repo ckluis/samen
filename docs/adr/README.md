@@ -170,6 +170,7 @@ reading all <!--count:adrs-->60+<!--/count-->.
 | [ADR-061](ADR-061-workflows.md) | Workflows: one stored shape, made of steps with outcomes, that can branch, wait and ask a person | Accepted; BUILT in part | **Accepted (2026-12-23); BUILT in part.** Built: the step form, its rules, the pure conversion of a list of actions, the dry run and the columns. The engine still runs the list of actions of ADR-039. |
 | [ADR-062](ADR-062-names-and-versions.md) | Names and versions: which abbrevs are the framework's, and Samen as a dependency with a version | Accepted; BUILT | **Accepted (2026-12-25); BUILT.** The list of what 1.x promises, open until 1.0; the framework's list of names with the kernel's table prefixes, `q??` kept for later releases, and an allocator that gives an app none of them; the app's own registry file; a release by its git tag, with one number for all packages and ranges for the dependencies |
 | [ADR-063](ADR-063-evals-of-ai-features.md) | Evals of an app's AI features: datasets, scorers, recorded answers, a bar for CI, comparison | Accepted; BUILT | **Accepted (2026-12-25); BUILT.** A missing score is never a pass; a live run needs a cost cap. |
+| [ADR-064](ADR-064-languages.md) | Languages: Gettext in the framework, and a check on new text | Accepted; the plumbing and the check are BUILT | **Accepted (2026-12-26).** A text for a person goes through Gettext; the texts outside it are counted per file and the counts only go down. |
 
 ---
 

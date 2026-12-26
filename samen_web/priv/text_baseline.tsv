@@ -46,12 +46,12 @@ lib/samen/web/automation/problems.ex	34
 lib/samen/web/automation/run_live.ex	37
 lib/samen/web/automation/runs_live.ex	22
 lib/samen/web/automation/start_on.ex	5
-lib/samen/web/billing/dunning_live.ex	24
-lib/samen/web/billing/invoices_live.ex	41
+lib/samen/web/billing/dunning_live.ex	26
+lib/samen/web/billing/invoices_live.ex	43
 lib/samen/web/billing/live.ex	2
 lib/samen/web/billing/overview_live.ex	35
 lib/samen/web/billing/plan_live.ex	18
-lib/samen/web/billing/plans_live.ex	56
+lib/samen/web/billing/plans_live.ex	60
 lib/samen/web/billing/settings_live.ex	33
 lib/samen/web/billing/usage_live.ex	25
 lib/samen/web/chat/thread_live.ex	50
@@ -61,7 +61,7 @@ lib/samen/web/crm/companies_live.ex	32
 lib/samen/web/crm/company_live.ex	66
 lib/samen/web/crm/contact_live.ex	51
 lib/samen/web/crm/contacts_gallery_live.ex	7
-lib/samen/web/crm/contacts_live.ex	35
+lib/samen/web/crm/contacts_live.ex	37
 lib/samen/web/crm/dashboard_live.ex	28
 lib/samen/web/crm/live.ex	7
 lib/samen/web/crm/mailbox_live.ex	22
@@ -71,7 +71,7 @@ lib/samen/web/crm/sequences_live.ex	60
 lib/samen/web/crm/sequences_reads.ex	1
 lib/samen/web/csv.ex	6
 lib/samen/web/csv/import_live.ex	21
-lib/samen/web/current_org.ex	17
+lib/samen/web/current_org.ex	19
 lib/samen/web/files/live.ex	1
 lib/samen/web/files/preview_live.ex	15
 lib/samen/web/files/upload_live.ex	24
@@ -82,7 +82,7 @@ lib/samen/web/fleet/ingress.ex	1
 lib/samen/web/fleet/public_status.ex	6
 lib/samen/web/home/home_live.ex	12
 lib/samen/web/layouts.ex	1
-lib/samen/web/marketing/campaign_live.ex	74
+lib/samen/web/marketing/campaign_live.ex	77
 lib/samen/web/marketing/campaigns_live.ex	25
 lib/samen/web/marketing/leads_live.ex	15
 lib/samen/web/marketing/live.ex	4
@@ -97,7 +97,7 @@ lib/samen/web/object_ref/cards/person.ex	1
 lib/samen/web/object_ref/cards/ticket.ex	3
 lib/samen/web/object_ref/default_card.ex	1
 lib/samen/web/onboarding/wizard_live.ex	22
-lib/samen/web/operator/account_detail_live.ex	64
+lib/samen/web/operator/account_detail_live.ex	66
 lib/samen/web/operator/accounts.ex	17
 lib/samen/web/operator/accounts_live.ex	44
 lib/samen/web/operator/activity_live.ex	34
@@ -117,7 +117,7 @@ lib/samen/web/operator/fleet_register_live.ex	19
 lib/samen/web/operator/fleet_resolve_live.ex	1
 lib/samen/web/operator/impersonation.ex	2
 lib/samen/web/operator/live.ex	20
-lib/samen/web/operator/platform_billing_live.ex	29
+lib/samen/web/operator/platform_billing_live.ex	33
 lib/samen/web/operator/reads.ex	1
 lib/samen/web/operator/records_live.ex	34
 lib/samen/web/operator/revenue_live.ex	45
@@ -150,7 +150,7 @@ lib/samen/web/support/kb_live.ex	29
 lib/samen/web/support/live.ex	2
 lib/samen/web/support/portal_kb_live.ex	22
 lib/samen/web/support/ticket_live.ex	75
-lib/samen/web/support/tickets_live.ex	39
+lib/samen/web/support/tickets_live.ex	40
 lib/samen/web/tenant/analytics_live.ex	12
 lib/samen/web/tenant_actor/components.ex	9
 lib/samen/web/ui_kit_live.ex	39
@@ -161,4 +161,4 @@ lib/samen/web/work/task_live.ex	11
 lib/samen/web/work/task_tree_live.ex	14
 lib/samen/web/work/tasks_live.ex	30
 lib/samen/web/work/timeline_live.ex	12
-total	3117
+total	3139

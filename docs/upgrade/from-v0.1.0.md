@@ -93,6 +93,7 @@ steps, in order:
 - **D92** Workflows, conversations and content in the framework — The agent changes the config and the code and writes the migration; the person runs the read-only dry run against the production database, settles what it lists, and applies the migration before the new release starts.
 - **D96** Switch a suite off, and on again — The person decides which suites the app does not use, reads the plan against the production database, changes the config line, restarts the app, and releases what was held once a suite is on again.
 - **D98** Version 9 of the schema: addresses that are written to no more, and tokens written to the prompt cache — The agent writes the migration; the person applies it before the new release starts and, in an app with Marketing or Outreach, runs the backfill once in the running app.
+- **D99** The indexes for much data — The agent writes the migration and changes the calls named below; the person reads the dry run against the production database, builds the indexes of the large tables first when it names some, and applies the migration before the new release starts.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -2704,7 +2705,7 @@ Why: a new app gets fixes of these parts with a release. If skipped: nothing cha
    | 3 | stop the release before | A9 | down |
    | 4 | backup of the database | C | down |
    | 5 | the final copy of the key directory into its durable place, with owner and modes | A9 | down |
-   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53, D90, D91, D92, D98 | down |
+   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53, D90, D91, D92, D98, D99 | down |
    | 7 | `kms_bind`: the dry run, then the line it prints | B24 | down |
    | 8 | the `UPDATE` of a field that moved to another vault; the subscriptions that move to your own book | D26, D80 | down |
    | 9 | start the new release; `/readyz` answers 200 | | up again |
@@ -2714,7 +2715,7 @@ Why: a new app gets fixes of these parts with a release. If skipped: nothing cha
    What decides its length is lines 4 to 6: they grow with the database and the number of keys. Everything else is a few seconds.
    An app that also makes Billing and Support one has a second day for it, step D82, with a release of its own.
 4. **What needs the site down, and what does not.** The final copy of the key directory (A9), the migrations of group C that rename or remove a column the
-   release before reads (C2, C3), moving to the managed key store or back (D42, D43), moving subscriptions to your own book (D80), and making Billing and Support one (D82). Nothing else does: the migrations of D32, D33, D34, D46, D52, D53, D90, D91 and D92
+   release before reads (C2, C3), moving to the managed key store or back (D42, D43), moving subscriptions to your own book (D80), and making Billing and Support one (D82). Nothing else does: the migrations of D32, D33, D34, D46, D52, D53, D90, D91, D92 and D99
    run beside the release before, and nobody is signed out. An app that has done group C already takes D30 to D70 in this order, with no
    moment without an answer: backup, migrate, count what is overdue (D51), start the new release, stop the one before, convert the workflows (D54).
    Two releases of one app on one host need two ports and two node names (`RELEASE_NODE` in the release's `env.sh`); on a platform that replaces
@@ -3884,6 +3885,7 @@ The examples are for `MyApp.Billing`, `MyApp.Support` and `MyApp.Operator`. An a
    With step D90 in the same migration, `up` says `version: 6`, with step D91 `version: 7`, and with step D92 `version: 8`. An app that did one of these three before says its version in `up` and `version: 3` in
    `down`; its way back is then to roll back all of these migrations and to start the release from before the first of them. After step D98 `up` says
    `version: 9`; its way back is to roll back this migration and that of step D98, to run `migrate` of the release before, which does step D98 again, and to start it.
+   After step D99 `up` says `version: 10`, and its way back is the same with the migration of step D99 too.
 8. `mix samen.schema.status`, `mix ecto.migrate`, `mix ecto.rollback`, `mix ecto.migrate`, `mix samen.catalog.dump`, then your tests and your gate. When the first lists columns without the
    NOT NULL or the default that the framework's table has, bring them to it in a migration of your own before this one, as
    `pawchart/priv/repo/migrations/20261228100000_billing_columns_as_the_resource_says.exs` does for Billing and `20261229100000_support_columns_as_the_resource_says.exs` for Support. They stop at a NULL and fill none.
@@ -4518,11 +4520,81 @@ The way back drops an empty list and keeps one that has entries. It drops the co
 
 Find it: `rg -n 'Scopes\.(Marketing|Outreach)|Delivery\.ProviderEvent' lib config`
 
-**Check.** `mix samen.schema.status` prints `installed at version 9`. Open the link to unsubscribe of an email you sent to a subscriber, and send to a second record with the same address: the email ends as `suppressed`.
+**Check.** `mix samen.schema.status` prints `installed at version 9`, or 10 after step D99. Open the link to unsubscribe of an email you sent to a subscriber, and send to a second record with the same address: the email ends as `suppressed`.
 
 Why: an address that was unsubscribed under one record is otherwise written to under the other, and a token written to the cache has a price of its own. If skipped: an app with one of the
 scopes or the AI domain does not start.
 (CHANGELOG: "Added: an address that unsubscribed gets no more emails, whichever record holds it"; "Added: tokens written to the prompt cache are priced at their own rate")
+
+### D99. The indexes for much data
+
+**Operator part.** The agent writes the migration and changes the calls named below; the person reads the dry run against the production database, builds the indexes of the large tables first when it names some, and applies the migration before the new release starts.
+
+<!-- applies: `Samen\.Scopes\.(Crm|Billing|Support|Marketing|Analytics|Automation)\b` in lib config -->
+
+**When this applies.** Your app lists one of the framework's Crm, Billing, Support, Marketing, Analytics or Automation in `ash_domains`. It does not start before this migration ran: the
+message names the version. An app that has its own modules for all six has no migration to add; it copies the indexes it wants from the table below, and does point 4.
+
+1. Add a migration with the newest timestamp of the directory:
+
+       defmodule MyApp.Repo.Migrations.IndexesForMuchData do
+         use Ecto.Migration
+
+         def up, do: Samen.Schema.up(__MODULE__, version: 10, otp_app: :my_app, repo: MyApp.Repo)
+         def down, do: Samen.Schema.down(__MODULE__, version: 9, otp_app: :my_app, repo: MyApp.Repo)
+       end
+
+   `down` says the version your last such migration has. One migration may do this step together with D98, and with D90 to D93: `up` then says `version: 10`.
+   A suite you list after this one (steps D90 to D93, with `version: 10` in both lines of its migration) gets its indexes with it.
+2. `mix ecto.migrate`, then your tests and your gate. A test that names all indexes of a table names the new ones too.
+3. **On the deployment, the person** runs, from the new release and against the production database, `mix samen.schema.status`. It changes nothing, and it prints a
+   `CREATE INDEX CONCURRENTLY` for every index that is missing.
+   - A table of up to a million rows: the migration builds its indexes, and writes to that table wait meanwhile. On a laptop all 13 indexes over a million rows together took about a second; a busy server is slower.
+   - A larger table: the migration refuses it and prints the same statements. Run them first, one at a time, outside a transaction, while the app runs: reading and writing go on. A build that was
+     interrupted leaves an index that is not valid, which the migration refuses; `DROP INDEX CONCURRENTLY` it and build it again. The migration then finds the index and builds the rest.
+     Another limit than a million is `config :samen_core, :schema_index_row_limit`.
+
+   The release before runs with these indexes too, so nothing has to stop. To go back, start the release before; `mix ecto.rollback` from the new one removes the indexes, and only them.
+   When it went out in one release with the migration of step D82, that step's way back takes out all migrations of that release from it on: `mix ecto.rollback --step 2`, or `step: 2`, when these two are all.
+4. In your own code, change what the pages' readers give back now:
+
+   | call | now |
+   |---|---|
+   | `Samen.Web.Operator.Reads.platform_billing/2` | the numbers of the whole book. The lists are `billing_subscriptions_page/3` and `billing_invoices_page/3` |
+   | `Samen.Web.Operator.Reads.account_detail/4` | the newest 200 tickets, invoices and movements, and `more:` says which of them has older ones |
+   | `Samen.Web.Billing.Reads.prices_by_plan` | takes the ids of the plans as its third argument |
+   | `Samen.Web.Billing.Dunning.metrics_from_rows` | gone: `Samen.Web.Billing.Dunning.overview_result/3` has the numbers and the list |
+   | `Samen.Web.Support.Reads.agents_by_id` | takes the ids of the agents as its third argument; the functions that read messages take no agents |
+   | `Samen.Web.CRM.SequencesReads.step_sends_by_enrollment` | takes the ids of the enrollments as its third argument |
+   | `Samen.Web.Tags.names_by_subject_key/4` | gone: read the tags of the records on your page |
+   | the function you name as `org_directory:` on a mount | is called with one more argument, a list with `limit:` or `ids:`, when it takes one. Add `opts \\ []` and put `Samen.Identity.AccountRef.asked(query, opts)` before the read, or leave it as it is: then every page reads the whole directory, as before. If your module has a function of that name with one more argument that means something else, name another one |
+
+What each index is for, and what it costs. An index takes room and a little time at each write to its table. On a laptop a new row took between 2 and 5 millionths of a second longer with all the new indexes of its table:
+
+| table | index on | read by | room for 100,000 rows |
+|---|---|---|---|
+| `person` | company, where there is one | the page of a company | 1 MB |
+| `person` | organisation, name, id, for leads only | the leads | 1 MB for 10,000 leads |
+| `opportunity` | company, where there is one | the page of a company | 2 MB |
+| `opportunity` | stage, id | a stage of the pipeline | 5 MB |
+| `opportunity` | organisation, closing date | the forecast and the calendar | 1 MB |
+| `invoice` | organisation, status, due date | what is past due | 1 MB |
+| `invoice` | customer | an account and Dunning | 2 MB |
+| `subscription` | customer | an account and a customer | 3 MB |
+| `conversation` | ticket | the page of a ticket | 3 MB |
+| `message` | conversation, time, id | the newest messages of a conversation | 6 MB |
+| `email_event` | send | the page of a campaign | 3 MB |
+| `product_event` | organisation, time | when an account was last active | 1 MB |
+| `run` | start, for running runs only | the scan for lost runs | next to nothing |
+
+An index of your own on the same columns as one of these is not needed any more: drop it in a migration of your own. The step leaves it alone.
+
+Find it: `rg -n 'platform_billing|account_detail|prices_by_plan|metrics_from_rows|agents_by_id|step_sends_by_enrollment|names_by_subject_key|org_directory' lib test`
+
+**Check.** `mix samen.schema.status` prints `installed at version 10`.
+
+Why: a page then reads the rows it shows and not the table. If skipped: the app does not start.
+(CHANGELOG: "Added: indexes for an app with much data", "Changed: the operator's pages read a page and count in the database")
 
 ## E. Test changes
 
@@ -4930,7 +5002,7 @@ D95 (the API and a suite that is off): demo, driftwood and pawchart have the plu
 rehearsal adds the plug to its first app and reads the plan for Billing.
 
 D94 (fields that are no longer public) and D98 (stopped addresses, tokens written to the cache) come from the build, not from the upgrade test: `samen_core/test/delivery/stopped_address_test.exs` and `samen_core/test/schema/kernel_v09_test.exs`. The rehearsal takes the
-version into the migration that does D90 to D93, on an app that writes to nobody.
+version into the migration of step D99, on an app that writes to nobody.
 
 D96 (a suite off and on) comes from the build, not from the upgrade test: the tests of each suite switch it off and on again, and no upgraded app was. D97 (your own pages, jobs and tools): the rehearsal runs the check of point 1 on its first app;
 demo, driftwood and pawchart have it in their `ci.sh`.

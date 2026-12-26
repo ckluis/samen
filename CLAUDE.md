@@ -37,9 +37,9 @@ Use the driver; never hand-segment `ci.sh`, never background a run and poll it (
   new` — `git add` your fix FIRST, make ONLY the sabotage edit unstaged, then run it. `MUST_FAIL` is a literal test
   name, never interpolated. A patch that stopped applying: `scripts/sabotage reanchor <n>`; never delete it.
   Replay: `scripts/sabotage.sh` (filters) / `scripts/sabotage-lanes.sh` (N lanes). Unfiltered runs need `scripts/ci full`.
-- Counts are generated (`scripts/counts --write`, never by hand; 50 or more is rounded down, `--list` is exact): <!--count:sabotages-->3,800+<!--/count--> sabotages
+- Counts are generated (`scripts/counts --write`, never by hand; 50 or more is rounded down, `--list` is exact): <!--count:sabotages-->3,900+<!--/count--> sabotages
   (driver red paths `scripts/ci_test.sh` <!--count:driver_sabotages-->496–5027<!--/count-->), watch-list <!--count:watchlist_modules-->90+<!--/count-->
-  modules / <!--count:watchlist_mutants-->1,900+<!--/count--> mutants, corpus <!--count:corpus_targets-->870+<!--/count--> targets /
+  modules / <!--count:watchlist_mutants-->1,900+<!--/count--> mutants, corpus <!--count:corpus_targets-->880+<!--/count--> targets /
   <!--count:corpus_mutants-->16,000+<!--/count--> mutants.
 - Toolchain floor `.tool-versions` (Elixir 1.20.4 / OTP 29.1.1); the `toolchain` step fails on older — raise the pin
   when upgrading. Prerequisite: Postgres WITH `pgvector` (`brew install pgvector`; ADR-043 §7.1/M3) — else the
@@ -92,6 +92,7 @@ tests: `samen_web/test/samen/web/file_preview_masking_test.exs` (first consumer)
 - Vault tokens: `Vault.Change` binds every changed `%Masked{}` to the record's subject (its PK), vault and field, and a raw
   string is always plaintext (`VaultField` never reads `vt_…` as a token); `PiiResolution` reveals bound-only (ADR-001 §6.2).
 - Reads: org-scoped (`Samen.Policy.OrgScope`) + keyset-bounded via the Reads helpers.
+- Text: a new page or mail text goes through Gettext (`{gettext("…")}`); `mix samen.verify.text` refuses one that does not, and its baseline only goes down (ADR-064).
 - Test infra ships in lib: `Samen.RedPath`, `Samen.Factory`, `Samen.MaskingCase` — every
   red-path pairs denial with a positive control (anti-tautology; a test that cannot fail is a bug).
 

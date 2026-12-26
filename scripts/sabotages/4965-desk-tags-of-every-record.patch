@@ -1,0 +1,19 @@
+# SABOTAGE: a ticket of the desk is asked for with the wrong ids
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_past_the_list_test.exs
+# MUST_FAIL: a ticket of the desk shows its tags, however many other records are tagged
+diff --git a/samen_web/lib/samen/web/operator/reads.ex b/samen_web/lib/samen/web/operator/reads.ex
+index 70bab63fb..299a9513d 100644
+--- a/samen_web/lib/samen/web/operator/reads.ex
++++ b/samen_web/lib/samen/web/operator/reads.ex
+@@ -311,7 +311,7 @@ defmodule Samen.Web.Operator.Reads do
+   # (matches whatever `MigrateTicketTagsToTagScope` anchored on this host).
+   defp tags_by_ticket(mount, scope, tickets) do
+     subject_key = Samen.Web.ObjectRef.Catalog.key_for(Mount.resource(mount, Ticket))
+-    Samen.Web.Tags.names_by_subject(mount, scope, subject_key, Enum.map(tickets, & &1.id))
++    Samen.Web.Tags.names_by_subject(mount, scope, subject_key, tickets |> Enum.map(& &1.id) |> Enum.drop(1))
+   end
+ 
+   defp desk_row(ticket, joins) do

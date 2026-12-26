@@ -1,0 +1,19 @@
+# SABOTAGE: the customer list of the invoice form does not say that it is cut
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_past_the_list_test.exs
+# MUST_FAIL: a form that offers the newest 200 says that there are more
+diff --git a/samen_web/lib/samen/web/billing/reads.ex b/samen_web/lib/samen/web/billing/reads.ex
+index 25e910969..b97cde3e1 100644
+--- a/samen_web/lib/samen/web/billing/reads.ex
++++ b/samen_web/lib/samen/web/billing/reads.ex
+@@ -75,7 +75,7 @@ defmodule Samen.Web.Billing.Reads do
+   """
+   def customer_choices_result(mount, scope) do
+     Guard.run(:billing_customers, scope, fn ->
+-      {mount |> fetch_customers(scope, :desc), count_resource(Mount.resource(mount, Customer), scope) > @detail_limit}
++      {mount |> fetch_customers(scope, :desc), false}
+     end)
+   end
+ 

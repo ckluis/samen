@@ -242,14 +242,26 @@ defmodule Samen.Web.ReadsHonestFailureTest do
       refute rendered =~ "empty-new-ticket"
       assert socket.assigns.metric_errors == [:breaching_sla]
       assert rendered =~ "metric-error"
-      # The assignee column says so rather than rendering "—" (= "unassigned").
-      assert socket.assigns.agents_by_id == :unavailable
 
       clear_read_faults()
       socket = list_event(socket, "list_retry")
       rendered = html(TicketsLive, socket)
       refute_error_state(rendered)
       assert rendered =~ "ticket-row"
+    end
+
+    test "tickets: the agents cannot be read → the rows stay and the column says so", %{org_id: org_id} do
+      mount = build_mount(:support)
+      inject_read_faults([:support_agents])
+      rendered = html(TicketsLive, failing(fn -> socket_for(TicketsLive, mount, [org_id]) end))
+      assert rendered =~ "ticket-row"
+      # not "—", which is a ticket no agent answered
+      assert rendered =~ "unavailable"
+      refute rendered =~ "tk-agent-handle"
+
+      clear_read_faults()
+      rendered = html(TicketsLive, socket_for(TicketsLive, mount, [org_id]))
+      refute rendered =~ "unavailable"
     end
 
     test "tickets POSITIVE CONTROL: an empty inbox still renders the empty state" do

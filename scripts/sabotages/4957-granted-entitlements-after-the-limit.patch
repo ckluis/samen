@@ -1,0 +1,19 @@
+# SABOTAGE: the granted entitlements are picked out of the newest 200 of all
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_past_the_list_test.exs
+# MUST_FAIL: a granted entitlement is listed among many that were taken back, and named
+diff --git a/samen_web/lib/samen/web/billing/reads.ex b/samen_web/lib/samen/web/billing/reads.ex
+index 25e910969..efa368f5c 100644
+--- a/samen_web/lib/samen/web/billing/reads.ex
++++ b/samen_web/lib/samen/web/billing/reads.ex
+@@ -531,7 +531,7 @@ defmodule Samen.Web.Billing.Reads do
+   """
+   def granted_entitlements_result(mount, scope) do
+     Guard.run(:billing_entitlements, scope, fn ->
+-      granted = Mount.resource(mount, Entitlement) |> Ash.Query.filter(granted == true)
++      granted = Mount.resource(mount, Entitlement)
+ 
+       rows =
+         granted
