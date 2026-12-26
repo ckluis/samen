@@ -1,0 +1,19 @@
+# SABOTAGE: a history with a reserved abbrev ignores the one in the suite's map
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite/names_test.exs
+# MUST_FAIL: the history of a resource has an abbrev of its own: the one the map gives it, else the reserved one
+diff --git a/samen_core/lib/samen/suite/names.ex b/samen_core/lib/samen/suite/names.ex
+index 2d79da5f2..c393403a7 100644
+--- a/samen_core/lib/samen/suite/names.ex
++++ b/samen_core/lib/samen/suite/names.ex
+@@ -172,7 +172,7 @@ defmodule Samen.Suite.Names do
+     with {suite, last} <- split(module) do
+       config = Application.get_env(:samen_core, suite, [])
+       given = if Keyword.keyword?(config), do: Enum.find_value(config[:prefixes] || [], fn {role, prefix} -> if resource_module(suite, role) == module, do: prefix end)
+-      given || Enum.find_value(Samen.Suite.Reserved.load(), fn {prefix, owner} -> if owner == inspect(Module.concat(suite, last)), do: prefix end)
++      Enum.find_value(Samen.Suite.Reserved.load(), fn {prefix, owner} -> if owner == inspect(Module.concat(suite, last)), do: prefix end) || given
+     else
+       _no_suite -> nil
+     end

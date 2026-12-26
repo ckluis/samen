@@ -1,0 +1,21 @@
+# SABOTAGE: the generator writes the workflows into an app whose database has none of the framework's tables
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_workflows_test.exs
+# MUST_FAIL: the framework's tables are not there
+diff --git a/samen_core/lib/samen/gen/workflows.ex b/samen_core/lib/samen/gen/workflows.ex
+index 420eb4a0a..d99bc9c54 100644
+--- a/samen_core/lib/samen/gen/workflows.ex
++++ b/samen_core/lib/samen/gen/workflows.ex
+@@ -113,8 +113,8 @@ defmodule Samen.Gen.Workflows do
+     sources = app |> path("priv/repo/migrations/*.exs") |> Path.wildcard() |> Enum.map(&File.read!/1)
+ 
+     case for(source <- sources, [_, n] <- Regex.scan(~r/Samen\.Schema\.up\(\s*__MODULE__,\s*version:\s*(\d+)/, source), do: String.to_integer(n)) do
+-      [] -> refuse!("no migration of the app calls `Samen.Schema.up`, so the framework's tables are not there. The upgrade guide says how they come, in steps C2 and D33")
+-      before -> %{"up" => to_string(Samen.Schema.latest_version()), "down" => to_string(Enum.max(before))}
++      [:never] -> refuse!("no migration of the app calls `Samen.Schema.up`, so the framework's tables are not there. The upgrade guide says how they come, in steps C2 and D33")
++      before -> %{"up" => to_string(Samen.Schema.latest_version()), "down" => to_string(Enum.max(before, fn -> 0 end))}
+     end
+   end
+ 

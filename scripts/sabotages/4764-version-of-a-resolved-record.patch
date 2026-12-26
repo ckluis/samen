@@ -1,0 +1,19 @@
+# SABOTAGE: a record that a page read with its protected fields cannot be updated
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/versioned_change_log_test.exs
+# MUST_FAIL: an update of a record whose vault fields were resolved for a page writes a version that holds the tokens
+diff --git a/samen_core/lib/samen/versioning/select_for_version.ex b/samen_core/lib/samen/versioning/select_for_version.ex
+index 0aa863a2e..aed3c7d57 100644
+--- a/samen_core/lib/samen/versioning/select_for_version.ex
++++ b/samen_core/lib/samen/versioning/select_for_version.ex
+@@ -109,7 +109,7 @@ defmodule Samen.Versioning.SelectForVersion do
+ 
+     loaded =
+       try do
+-        Ash.load!(as_stored(result), names,
++        Ash.load!(result, names,
+           actor: actor,
+           authorize?: false,
+           tenant: changeset.tenant,
