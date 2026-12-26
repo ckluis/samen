@@ -180,7 +180,9 @@ samen_core/lib/samen/mailbox/sync.ex	connect/2	1	mailbox	asks	Samen.Mailbox.Sync
 samen_core/lib/samen/mailbox/sync.ex	disconnect/2	1	mailbox	asks	Samen.Mailbox.Sync
 samen_core/lib/samen/mailbox/sync.ex	duplicate?/2	1	mailbox	asks	Samen.Mailbox.Sync
 samen_core/lib/samen/mailbox/sync.ex	insert_record/7	1	mailbox	asks	Samen.Mailbox.Sync
+samen_core/lib/samen/mailbox/sync.ex	note/3	2	mailbox	asks	Samen.Mailbox.Sync
 samen_core/lib/samen/mailbox/sync.ex	touch_connection/3	1	mailbox	asks	Samen.Mailbox.Sync
+samen_core/lib/samen/mailbox/sync.ex	works_again/2	1	mailbox	asks	Samen.Mailbox.Sync
 samen_core/lib/samen/marketing/campaign_change.ex	locked/2	1	marketing	closed	Samen.Marketing.CampaignChange
 samen_core/lib/samen/marketing/campaign_change.ex	own/4	1	marketing	closed	Samen.Marketing.CampaignChange
 samen_core/lib/samen/marketing/campaign_run.ex	own/3	1	marketing	asks	Samen.Marketing.CampaignWorker
