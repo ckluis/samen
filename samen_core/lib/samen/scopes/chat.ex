@@ -2,10 +2,20 @@ defmodule Samen.Scopes.Chat do
   @moduledoc """
   The **Chat** universal scope (ADR-012 §2) — the flagship cross-plane realtime chat model.
 
-  Ships as a **library-authored blueprint** (ADR-004 shape), hosted in `samen_web` — the
-  framework-web library — because chat is a framework-web capability (it consumes
-  `Samen.Web.ObjectRef`, `Samen.Web.Plane`, PubSub, Presence) and the hard rule keeps
-  `samen_core` code untouched. `use`-ing this module inside a host's Ash domain expands into
+  This module is the framework's own domain of the scope, a suite (`Samen.Suite`, ADR-058): it holds
+  `Samen.Scopes.Chat.{ChatThread, ChatParticipant, ChatMessage, ChatDisclosureSetting}`, compiled on the app's repo and with the app's table names. They do nothing until the app lists the domain:
+
+      config :samen_core, :host_domains, [MyApp.Records, Samen.Scopes.Chat]
+
+  and the step of the framework schema that moves its tables (`Samen.Schema.V08`) has run. An app that has the tables from a mount of
+  its own says so:
+
+      config :samen_core, Samen.Scopes.Chat, adopted_from: MyApp.Chat, prefixes: [chat_thread: "abc", chat_participant: "abd", chat_message: "abe", chat_disclosure_setting: "abf"]
+
+  A mount in an app's own domain, the older form, stays valid and is what the rest of this text describes.
+
+  Ships as a **library-authored blueprint** (ADR-004 shape). The pages, the search and the cards of a chat are `samen_web`'s
+  (`Samen.Web.Chat`, `Samen.Scopes.Chat.Search`). `use`-ing this module inside a host's Ash domain expands into
   FOUR host-owned resources in the host's namespace — each a normal `use Samen.Resource` (the
   untouched kernel macro) with the host's `otp_app`, `repo`, and `domain`, so every resource
   inherits the SAME vault routing, PII verifiers, `OrgScope`, `SameOrgFk`, and catalog wiring
@@ -52,15 +62,17 @@ defmodule Samen.Scopes.Chat do
   `disclosure_setting` stays excluded (a live per-org config row — delete is delete).
   """
 
-  @default_abbrevs %{
-    thread: "cth",
-    participant: "chp",
-    message: "cmg",
-    disclosure_setting: "cds"
-  }
+  use Ash.Domain, validate_config_inclusion?: false
+
+  use Samen.Suite,
+    blueprint: Samen.Scopes.Chat.Blueprint,
+    resources: [chat_thread: "cth", chat_participant: "chp", chat_message: "cmg", chat_disclosure_setting: "cds"]
 
   @doc false
-  def default_abbrevs, do: @default_abbrevs
+  def default_abbrevs, do: Map.new(__samen_suite__().defaults)
+
+  # what `abbrevs:` of a mount calls them
+  @mount_abbrevs %{thread: "cth", participant: "chp", message: "cmg", disclosure_setting: "cds"}
 
   defmacro __using__(opts) do
     otp_app = Keyword.fetch!(opts, :otp_app) |> Macro.expand(__CALLER__)
@@ -92,7 +104,7 @@ defmodule Samen.Scopes.Chat do
         use Samen.Archival.Signals
       end
 
-      Samen.Scopes.Chat.Blueprint.define_thread(
+      Samen.Scopes.Chat.Blueprint.define_chat_thread(
         unquote(thread_mod),
         unquote(otp_app),
         unquote(domain),
@@ -103,28 +115,26 @@ defmodule Samen.Scopes.Chat do
         unquote(thread_signals)
       )
 
-      Samen.Scopes.Chat.Blueprint.define_participant(
+      Samen.Scopes.Chat.Blueprint.define_chat_participant(
         unquote(participant_mod),
         unquote(otp_app),
         unquote(domain),
         unquote(repo),
         unquote(abbrevs.participant),
-        unquote(thread_mod),
-        unquote(thread_signals)
+        unquote(thread_mod)
       )
 
-      Samen.Scopes.Chat.Blueprint.define_message(
+      Samen.Scopes.Chat.Blueprint.define_chat_message(
         unquote(message_mod),
         unquote(otp_app),
         unquote(domain),
         unquote(repo),
         unquote(abbrevs.message),
         unquote(thread_mod),
-        unquote(participant_mod),
-        unquote(thread_signals)
+        unquote(participant_mod)
       )
 
-      Samen.Scopes.Chat.Blueprint.define_disclosure_setting(
+      Samen.Scopes.Chat.Blueprint.define_chat_disclosure_setting(
         unquote(disclosure_mod),
         unquote(otp_app),
         unquote(domain),
@@ -136,7 +146,7 @@ defmodule Samen.Scopes.Chat do
 
   # Resolve the abbrev override (an AST map literal or nil) to a plain %{atom => string} map,
   # merged over the defaults. Fail closed if a caller passes a non-map or a non-string abbrev.
-  defp resolve_abbrevs(nil, _caller), do: @default_abbrevs
+  defp resolve_abbrevs(nil, _caller), do: @mount_abbrevs
 
   defp resolve_abbrevs({:%{}, _, pairs}, caller) do
     override =
@@ -144,7 +154,7 @@ defmodule Samen.Scopes.Chat do
         {Macro.expand(k, caller), Macro.expand(v, caller)}
       end)
 
-    Map.merge(@default_abbrevs, override)
+    Map.merge(@mount_abbrevs, override)
   end
 
   defp resolve_abbrevs(other, _caller) do

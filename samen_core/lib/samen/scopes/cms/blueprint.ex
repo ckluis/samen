@@ -162,6 +162,17 @@ defmodule Samen.Scopes.Cms.Blueprint do
   storage name.
   """
 
+  # which resources of the scope a definition refers to, after its own five arguments, which one has archival signals, and which ones
+  # the versioning generates (`Samen.Suite`)
+  @doc false
+  def links, do: [page: [:block], block: [:page], seo_meta: [:page, :post]]
+
+  @doc false
+  def signals, do: [:page]
+
+  @doc false
+  def versions, do: [:page_version, :post_version, :block_version]
+
   # ---------------------------------------------------------------------------
   # Page — a published/draft page. Org-scoped. No PII.
   # Draft → publish workflow (status bounded enum). Admin-gated publish.
@@ -573,7 +584,9 @@ defmodule Samen.Scopes.Cms.Blueprint do
   # Block — a reusable content block / component. Org-scoped. No PII.
   # Belongs to a Page (nullable FK).
   # ---------------------------------------------------------------------------
-  defmacro define_block(module, otp_app, domain, repo, abbrev, page_mod, page_signals) do
+  defmacro define_block(module, otp_app, domain, repo, abbrev, page_mod) do
+    page_signals = Module.concat(Macro.expand(page_mod, __CALLER__), Archival)
+
     quote do
       defmodule unquote(module) do
         @moduledoc """

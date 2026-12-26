@@ -1,11 +1,8 @@
 defmodule Samen.Scopes.Chat.Blueprint do
   @moduledoc """
   Resource-definition macros for the **Chat** scope (ADR-012 §2.2) — the flagship
-  cross-plane realtime chat model. A library-authored blueprint (ADR-004 shape), but hosted
-  in `samen_web` (the framework library) rather than `samen_core`: chat is a
-  framework-web capability (it consumes `Samen.Web.ObjectRef` + `Samen.Web.Plane`), and the
-  hard rule keeps `samen_core` code untouched (only the abbrev-registry append is sanctioned).
-  Every resource is still a normal `use Samen.Resource` (from the untouched kernel), so it
+  cross-plane realtime chat model. A library-authored blueprint (ADR-004 shape); the pages of a chat
+  are `samen_web`'s. Every resource is a normal `use Samen.Resource`, so it
   inherits the SAME vault routing, `pii_reads`/`no_plaintext_pii` verifiers, `OrgScope`,
   `SameOrgFk`, and catalog wiring as every other scope — the chat scope is a THIN new
   blueprint, not a fork.
@@ -82,10 +79,17 @@ defmodule Samen.Scopes.Chat.Blueprint do
   preserving `ChatParticipant`'s lock for its own, orthogonal, grant-carrier reason.)
   """
 
+  # which resources of the scope a definition refers to, after its own five arguments, and which one has archival signals (`Samen.Suite`)
+  @doc false
+  def links, do: [chat_thread: [:chat_participant, :chat_message], chat_participant: [:chat_thread], chat_message: [:chat_thread, :chat_participant]]
+
+  @doc false
+  def signals, do: [:chat_thread]
+
   # ---------------------------------------------------------------------------
   # ChatThread — a conversation that may span two planes. Org-scoped. No PII.
   # ---------------------------------------------------------------------------
-  defmacro define_thread(
+  defmacro define_chat_thread(
              module,
              otp_app,
              domain,
@@ -222,7 +226,9 @@ defmodule Samen.Scopes.Chat.Blueprint do
   # ---------------------------------------------------------------------------
   # ChatParticipant — 🔒 PII: full_name (vault :pii_name). The cross-plane grant carrier.
   # ---------------------------------------------------------------------------
-  defmacro define_participant(module, otp_app, domain, repo, abbrev, thread_mod, thread_signals) do
+  defmacro define_chat_participant(module, otp_app, domain, repo, abbrev, thread_mod) do
+    thread_signals = Module.concat(Macro.expand(thread_mod, __CALLER__), Archival)
+
     quote do
       defmodule unquote(module) do
         @moduledoc """
@@ -408,16 +414,9 @@ defmodule Samen.Scopes.Chat.Blueprint do
   # ---------------------------------------------------------------------------
   # ChatMessage — 🔒 PII: body (vault :pii_body). The Support.Message shape, verbatim.
   # ---------------------------------------------------------------------------
-  defmacro define_message(
-             module,
-             otp_app,
-             domain,
-             repo,
-             abbrev,
-             thread_mod,
-             participant_mod,
-             thread_signals
-           ) do
+  defmacro define_chat_message(module, otp_app, domain, repo, abbrev, thread_mod, participant_mod) do
+    thread_signals = Module.concat(Macro.expand(thread_mod, __CALLER__), Archival)
+
     quote do
       defmodule unquote(module) do
         @moduledoc """
@@ -602,7 +601,7 @@ defmodule Samen.Scopes.Chat.Blueprint do
   # ChatDisclosureSetting — Tier-0 per-org config: expose participant identity to support.
   # Org-scoped. Admin-gated. No PII.
   # ---------------------------------------------------------------------------
-  defmacro define_disclosure_setting(module, otp_app, domain, repo, abbrev) do
+  defmacro define_chat_disclosure_setting(module, otp_app, domain, repo, abbrev) do
     quote do
       defmodule unquote(module) do
         @moduledoc """

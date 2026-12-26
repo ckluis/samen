@@ -42,8 +42,9 @@ defmodule Samen.Scopes.Automation.Blueprint do
   # ---------------------------------------------------------------------------
   defmacro define_workflow(module, otp_app, domain, repo, abbrev) do
     # Stable AshOban worker/scheduler module names derived from the host resource
-    # module (required so renaming the trigger never leaves dangling jobs).
-    resolved = Macro.expand(module, __CALLER__)
+    # module (required so renaming the trigger never leaves dangling jobs). A queued job holds the
+    # name of its worker, so an adopted suite keeps the names of the app's own mount.
+    resolved = module |> Macro.expand(__CALLER__) |> Samen.Suite.Names.stored()
     scheduler_mod = Module.concat(resolved, ScheduleScanScheduler)
     worker_mod = Module.concat(resolved, ScheduleScanWorker)
 
@@ -403,7 +404,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
   # `breached = false` discipline) so a concurrent duplicate scan is a no-op.
   # ---------------------------------------------------------------------------
   defmacro define_reminder(module, otp_app, domain, repo, abbrev) do
-    resolved = Macro.expand(module, __CALLER__)
+    resolved = module |> Macro.expand(__CALLER__) |> Samen.Suite.Names.stored()
     scheduler_mod = Module.concat(resolved, ReminderDueScheduler)
     worker_mod = Module.concat(resolved, ReminderDueWorker)
 
@@ -586,7 +587,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
   # their domain logic is untouched; only their attention path routes here.
   # ---------------------------------------------------------------------------
   defmacro define_escalation(module, otp_app, domain, repo, abbrev) do
-    resolved = Macro.expand(module, __CALLER__)
+    resolved = module |> Macro.expand(__CALLER__) |> Samen.Suite.Names.stored()
     scheduler_mod = Module.concat(resolved, EscalationDueScheduler)
     worker_mod = Module.concat(resolved, EscalationDueWorker)
 
@@ -835,7 +836,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
   # (tenant: per-workflow run list, T118; operator: the health view, T42).
   # ---------------------------------------------------------------------------
   defmacro define_run(module, otp_app, domain, repo, abbrev) do
-    resolved = Macro.expand(module, __CALLER__)
+    resolved = module |> Macro.expand(__CALLER__) |> Samen.Suite.Names.stored()
     scheduler_mod = Module.concat(resolved, StepDueScheduler)
     worker_mod = Module.concat(resolved, StepDueWorker)
 
