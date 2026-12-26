@@ -5,10 +5,10 @@
 # TEST_FILES: test/ai/model_call_store_test.exs
 # MUST_FAIL: a provider error still writes one row with outcome error and its token usage
 diff --git a/samen_core/lib/samen/ai/trace.ex b/samen_core/lib/samen/ai/trace.ex
-index cbed4083..510dc15f 100644
+index 2fbf3d9e5..650ba34a9 100644
 --- a/samen_core/lib/samen/ai/trace.ex
 +++ b/samen_core/lib/samen/ai/trace.ex
-@@ -477,7 +477,7 @@ defmodule Samen.AI.Trace do
+@@ -518,7 +518,7 @@ defmodule Samen.AI.Trace do
        agent: ctx.agent,
        provider: provider_name,
        model: meta.model,
@@ -16,4 +16,4 @@ index cbed4083..510dc15f 100644
 +      input_tokens: 0 * m.input_tokens,
        cached_input_tokens: m.cached_input_tokens,
        output_tokens: m.output_tokens,
-       latency_ms: out.latency_ms,
+       cache_write_input_tokens: Map.get(m, :cache_write_input_tokens),

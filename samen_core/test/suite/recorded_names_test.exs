@@ -93,6 +93,8 @@ defmodule Samen.Suite.RecordedNamesTest do
   setup do
     Scratch.reset!()
     SuiteFixture.run!()
+    # the version an app needs is here that of its suites alone
+    Application.put_env(:samen_core, :host_domains, Application.fetch_env!(:samen_core, :host_domains) -- [Samen.AI.Domain])
     Scratch.migrate(repo(), [{@kernel, Kernel1}])
     repo().query!("INSERT INTO tam_table (tam_table_name, tam_resource) VALUES ('emb_article', $1), ('cpy_company', 'SamenCore.Support.Crm.Company')", [@former])
     :ok

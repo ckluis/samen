@@ -1,0 +1,19 @@
+# SABOTAGE: A token written to the prompt cache is priced as input although it has a rate
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/cost_test.exs
+# MUST_FAIL: a token written to the prompt cache has a rate of its own where the entry names one, and is an input token where it does not
+diff --git a/samen_core/lib/samen/ai/cost.ex b/samen_core/lib/samen/ai/cost.ex
+index bb38ed74f..ec0c32ea0 100644
+--- a/samen_core/lib/samen/ai/cost.ex
++++ b/samen_core/lib/samen/ai/cost.ex
+@@ -156,7 +156,7 @@ defmodule Samen.AI.Cost do
+   defp amount(entry, {input, cached_input, output}), do: amount(entry, {input, cached_input, output, 0})
+ 
+   defp amount(entry, {input, cached_input, output, written}) do
+-    (input - written) * entry.input + written * (entry.cache_write || entry.input) + cached_input * entry.cached_input + output * entry.output
++    (input - written) * entry.input + written * entry.input + cached_input * entry.cached_input + output * entry.output
+   end
+ 
+   # The entry that held on `day`.

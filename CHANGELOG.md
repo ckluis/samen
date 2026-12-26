@@ -11,6 +11,25 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: an address that unsubscribed gets no more emails, whichever record holds it
+
+- Somebody who unsubscribes stops the address in that organization: no campaign, sequence or workflow writes to it, also when a second subscriber or a contact has it. So do a complaint and a bounce
+  the mail provider calls permanent; any other bounce stops the one record. The list (`dlv_stopped_address`, `Samen.Delivery.StoppedAddress`) holds a keyed fingerprint and never the address.
+- When the address cannot be read at that moment, the person is unsubscribed all the same. The operator's page Deliverability counts who is not finished, a job tries again, and its failures show
+  among those of the other jobs.
+- An address is written to again after `Samen.Delivery.StoppedAddress.opted_in/3`, which an app calls after a new, confirmed permission, after an operator lifts the suppression of the person, and after the person
+  is erased. An import, an edit or a new record does not lift it.
+- An app with Marketing or Outreach needs version 9 of the `samen` schema and runs `Samen.Delivery.StoppedAddress.backfill/0` once (upgrade step D98).
+- `Samen.Delivery.ProviderEvent` has `bounce`, `:hard` or `:soft`, which the adapters for Postmark, Resend and Amazon SES set. A stored event of a mail provider keeps the provider's id of the email for
+  every adapter, so an event is matched to its email whatever the adapter's redaction removes.
+
+### Added: tokens written to the prompt cache are priced at their own rate
+
+- A recorded model call says how many of its input tokens were written to the provider's prompt cache (`cache_write_input_tokens`), when the provider reports it; the adapter for Anthropic does. A price
+  entry may have a rate for them (`cache_write:`), and an entry without one prices them as input. The most an eval may cost takes the dearer of the two rates.
+- A call from before the column stays empty and is priced as input. The operator's page of what the AI calls cost says how many such calls it has when the price has the rate.
+- An app with `Samen.AI.Domain` needs version 9 of the `samen` schema (upgrade step D98).
+
 ### Added: indexes for an app with much data
 
 - Thirteen indexes that the pages, the scans and the jobs of the framework read by, on the tables of Crm, Billing, Support, Marketing, Analytics and Automation: the contacts
@@ -70,7 +89,7 @@ All notable changes to Samen are recorded here. The format follows
 - A mailbox that the provider cannot reach has the status `error` and the reason in `last_error`, and the Mailbox page says it. The next sync that reaches it sets
   `connected` again. The caller of `Samen.Mailbox.sync/2` gets the error as before.
 - `online_at` of a chat participant, `custom` of an email of a sequence and `idempotency_key` of a campaign email are filled by nothing. They are no longer public
-  fields: no action takes them, no page or form shows them, and the catalogue a model reads leaves them out. The columns stay.
+  fields: no action takes them, no page or form shows them, and the catalogue a model reads leaves them out. The columns stay. Upgrade step D94 is for an app that passes one.
 - `field(:name, unused: true)` in the `meaning` section says the same of a field of an app. It is refused for a public field.
 
 ### Changed: what a service level and a segment show is measured

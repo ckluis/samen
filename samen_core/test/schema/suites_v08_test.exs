@@ -16,7 +16,7 @@ defmodule Samen.Schema.SuitesV08Test do
   alias Samen.SchemaScratch, as: Scratch
   alias Samen.Suite.Names
   alias Samen.Scopes.{Approvals, Automation, Chat, Cms}
-  alias SamenCore.Support.MovedSuites
+  alias SamenCore.Support.{MovedSuites, SuiteSteps}
 
   @version Enum.find_index(Samen.Schema.steps(), &(&1 == V08)) + 1
   @before 20_300_821_000_000
@@ -64,7 +64,7 @@ defmodule Samen.Schema.SuitesV08Test do
   defp to_step, do: migrate([{@before, Before}, {@step, Step}])
   defp back, do: Ecto.Migrator.run(repo(), [{@before, Before}, {@step, Step}], :down, step: 1, log: false, migration_lock: false)
   defp version_row, do: q("SELECT to_jsonb(s) - 'sch_updated_at' FROM samen_schema_version s")
-  defp report, do: Status.dry_run(repo(), app_role: Scratch.role())
+  defp report, do: Status.dry_run(repo(), app_role: Scratch.role(), component: SuiteSteps)
   defp all, do: Keyword.values(V08.suites())
 
   defp functions, do: q("SELECT proname::text FROM pg_proc WHERE proname LIKE '%refuse_update'")
@@ -81,7 +81,7 @@ defmodule Samen.Schema.SuitesV08Test do
   describe "an app that lists none of the suites" do
     test "does not need the step: what a delegate of its version does is the stamp" do
       MovedSuites.run!([Approvals])
-      needed = Samen.Schema.current_version()
+      needed = SuiteSteps.current_version()
       assert needed < @version
       to_before()
 
@@ -90,7 +90,7 @@ defmodule Samen.Schema.SuitesV08Test do
       migrate([{@step, Step}])
       assert Scratch.everything() == schema
       assert version_row() == [[%{row | "sch_version" => @version}]]
-      assert {:ok, %{have: @version, need: ^needed}} = Status.check(repo())
+      assert {:ok, %{have: @version, need: ^needed}} = Status.check(repo(), component: SuiteSteps)
     end
 
     test "POSITIVE CONTROL: once it lists one of them, whichever it is, it needs the version and does not start without it" do
@@ -98,12 +98,11 @@ defmodule Samen.Schema.SuitesV08Test do
 
       for {group, suite} <- V08.suites() do
         MovedSuites.run!([suite])
-        needed = MovedSuites.needed(@version, [suite])
-        assert Samen.Schema.current_version() == needed
-        assert Samen.Schema.tables() == V01.tables() ++ SuiteMove.tables(suite)
-        assert {:error, {:behind, %{need: ^needed}} = reason} = Status.check(repo())
+        assert SuiteSteps.current_version() == @version
+        assert SuiteSteps.tables() == V01.tables() ++ SuiteMove.tables(suite)
+        assert {:error, {:behind, %{need: @version}} = reason} = Status.check(repo(), component: SuiteSteps)
         assert Status.describe(reason) =~ "step D92"
-        assert_raise Samen.Schema.NotReady, fn -> Status.boot_check!(repo()) end
+        assert_raise Samen.Schema.NotReady, fn -> Status.boot_check!(repo(), component: SuiteSteps) end
         assert %{action: :create} = Enum.find(report().groups, &(&1.group == group))
       end
     end
@@ -202,7 +201,7 @@ defmodule Samen.Schema.SuitesV08Test do
       assert %{"adopted_from" => nil, "prefixes" => %{"page" => "cpg", "page_version" => "qao"} = own} = Version.names(repo(), "samen")["Samen.Scopes.Cms"]
       # the history of a page, a post and a block has names of its own
       assert map_size(own) == 9
-      assert Names.check(repo(), "samen") == :ok
+      assert {:ok, %{have: @version, need: @version}} = Status.check(repo(), component: SuiteSteps)
     end
 
     test "a suite listed later is moved by another delegate of the version, and the one already there is left alone" do
@@ -211,12 +210,12 @@ defmodule Samen.Schema.SuitesV08Test do
       page!("Welcome")
 
       MovedSuites.run!([Cms, Automation, Chat])
-      assert {:error, {:names, %{problems: problems}}} = Names.check(repo(), "samen")
+      assert {:error, {:names, %{problems: problems}}} = Status.check(repo(), component: SuiteSteps)
       assert Enum.any?(problems, &(&1 =~ "Samen.Scopes.Automation: the database has no record of its names"))
       assert Enum.any?(problems, &(&1 =~ "Samen.Scopes.Chat: the database has no record of its names"))
 
       migrate([{@step_again, StepAgain}])
-      assert Names.check(repo(), "samen") == :ok
+      assert {:ok, _} = Status.check(repo(), component: SuiteSteps)
       assert [["Welcome"]] = q("SELECT cpg_title FROM cpg_page")
     end
 
@@ -232,12 +231,12 @@ defmodule Samen.Schema.SuitesV08Test do
       assert Scratch.everything() == schema
       assert [["Welcome"]] = q("SELECT cpg_title FROM cpg_page")
       MovedSuites.run!([Automation])
-      assert Names.check(repo(), "samen") == :ok
+      assert {:ok, _} = Status.check(repo(), component: SuiteSteps)
       assert [["Samen.Scopes.Cms.Page"]] = q("SELECT tam_resource FROM tam_table WHERE tam_table_name = 'cpg_page'")
 
       MovedSuites.run!([Automation, Cms])
       migrate([{@step_again, StepSame}])
-      assert Names.check(repo(), "samen") == :ok
+      assert {:ok, _} = Status.check(repo(), component: SuiteSteps)
       assert [["Welcome"]] = q("SELECT cpg_title FROM cpg_page")
     end
 

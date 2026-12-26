@@ -93,6 +93,11 @@ defmodule Samen.Web.OperatorBookTest do
              }
 
       assert metrics.mrr_cents > 0
+
+      # and so are the contacts, up to the limit of the score: a band alone hides a contact too many
+      seats = fn rows, count -> Enum.reduce(rows, %{}, fn row, sum -> Map.update(sum, min(row.__seats__, HealthScore.limits().seats), count.(row), &(&1 + count.(row))) end) end
+      groups = Samen.Scopes.Identity.Org |> Ash.Query.filter(id in ^Enum.map(accounts, & &1.id)) |> AccountStats.groups!(ctx.mount, ctx.scope, DateTime.utc_now())
+      assert seats.(groups, & &1.accounts) == seats.(accounts, fn _account -> 1 end)
     end
 
     test "puts an account whose last event is a whole number of days old in the band of that day", ctx do

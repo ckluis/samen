@@ -14,8 +14,7 @@ defmodule Samen.Schema.SuitesV04Test do
   alias Samen.Schema.{Introspect, Snapshot, Status, SuiteMove, V04, Version}
   alias Samen.SchemaScratch, as: Scratch
   alias Samen.Scopes.{Approvals, Billing}
-  alias Samen.Suite.Names
-  alias SamenCore.Support.MovedSuites
+  alias SamenCore.Support.{MovedSuites, SuiteSteps}
 
   @v3 20_300_803_000_000
   @v4 20_300_804_000_000
@@ -48,7 +47,7 @@ defmodule Samen.Schema.SuitesV04Test do
   defp to_four, do: migrate([{@v3, Three}, {@v4, Four}])
   defp back_to_three, do: Ecto.Migrator.run(repo(), [{@v3, Three}, {@v4, Four}], :down, step: 1, log: false, migration_lock: false)
   defp version_row, do: q("SELECT to_jsonb(s) - 'sch_updated_at' FROM samen_schema_version s")
-  defp report, do: Status.dry_run(repo(), app_role: Scratch.role())
+  defp report, do: Status.dry_run(repo(), app_role: Scratch.role(), component: SuiteSteps)
 
   # the shape by role, the longest names first: `bin` and `ben` are parts of ordinary words
   defp by_role(shape) do
@@ -67,7 +66,7 @@ defmodule Samen.Schema.SuitesV04Test do
 
   test "an app that does not list Billing does not need the step: what a delegate of version 4 does is the stamp" do
     MovedSuites.run!([Approvals])
-    assert Samen.Schema.current_version() == 2
+    assert SuiteSteps.current_version() == 2
     to_three()
     schema = Scratch.everything()
     [[row]] = version_row()
@@ -79,10 +78,8 @@ defmodule Samen.Schema.SuitesV04Test do
     # POSITIVE CONTROL: once it lists Billing, it does not start without the tables
     back_to_three()
     MovedSuites.run!([Approvals, Billing])
-    # a later step adds indexes to the suite, so it needs that one
-    needed = MovedSuites.needed(4, [Billing])
-    assert Samen.Schema.current_version() == needed
-    assert {:error, {:behind, %{have: 3, need: ^needed}} = reason} = Status.check(repo())
+    assert SuiteSteps.current_version() == 4
+    assert {:error, {:behind, %{have: 3, need: 4}} = reason} = Status.check(repo(), component: SuiteSteps)
     assert Status.describe(reason) =~ "step D82"
     assert [%{group: :billing, action: :create}] = report().groups
   end
@@ -137,10 +134,8 @@ defmodule Samen.Schema.SuitesV04Test do
 
       assert %{"billing" => "created"} = Version.groups(repo(), "samen")
       assert %{"adopted_from" => nil, "prefixes" => %{"customer" => "bcu"}} = Version.names(repo(), "samen")["Samen.Scopes.Billing"]
-      assert Names.check(repo(), "samen") == :ok
-      # what is left is the indexes of a later step
-      needed = MovedSuites.needed(4, [Billing])
-      assert %{groups: [%{group: :billing, action: :converge}], installed: 4, current: ^needed} = report()
+      assert {:ok, %{have: 4, need: 4}} = Status.check(repo(), component: SuiteSteps)
+      assert %{groups: [], installed: 4, current: 4} = report()
     end
 
     test "rolling back takes the empty tables and the record away; one that holds a row is not dropped without consent" do

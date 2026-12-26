@@ -53,6 +53,58 @@ defmodule Samen.Delivery.DeliverabilityMigration do
     {"dlv_inserted_at", "inserted_at", "UTCDatetime"}
   ]
 
+  @stopped_address_table "dlv_stopped_address"
+
+  @stopped_address_fields [
+    {"dlv_id", "id", "UUID"},
+    {"dlv_org_id", "org_id", "UUID"},
+    {"dlv_person_id", "person_id", "UUID"},
+    {"dlv_fingerprint", "fingerprint", "String"},
+    {"dlv_inserted_at", "inserted_at", "UTCDatetime"}
+  ]
+
+  @doc """
+  Create `dlv_stopped_address` (`Samen.Delivery.StoppedAddress`) with its indexes and catalog rows: version 9 of the framework's schema
+  (`Samen.Schema`). `up/0` does not, because the version it belongs to is released.
+  """
+  def up_stopped_address do
+    execute("""
+    CREATE TABLE #{@stopped_address_table} (
+      dlv_id           UUID        NOT NULL DEFAULT gen_random_uuid(),
+      dlv_org_id       UUID        NOT NULL,
+      dlv_person_id    UUID        NOT NULL,
+      dlv_fingerprint  TEXT,
+      dlv_inserted_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY (dlv_id)
+    )
+    """)
+
+    execute("CREATE UNIQUE INDEX dlv_stopped_address_org_fingerprint_person_index ON #{@stopped_address_table} (dlv_org_id, dlv_fingerprint, dlv_person_id)")
+    # one row for a person whose addresses are missing
+    execute("CREATE UNIQUE INDEX dlv_stopped_address_missing_index ON #{@stopped_address_table} (dlv_org_id, dlv_person_id) WHERE dlv_fingerprint IS NULL")
+    execute("CREATE INDEX dlv_stopped_address_person_index ON #{@stopped_address_table} (dlv_person_id)")
+
+    execute("INSERT INTO tam_table (tam_table_name, tam_resource) VALUES ('#{@stopped_address_table}', 'Samen.Delivery.StoppedAddress') ON CONFLICT (tam_table_name) DO NOTHING")
+
+    for {column, logical, type} <- @stopped_address_fields do
+      execute("""
+      INSERT INTO fld_field (fld_table_name, fld_column_name, fld_logical_name, fld_type)
+      VALUES ('#{@stopped_address_table}', '#{column}', '#{logical}', '#{type}')
+      ON CONFLICT (fld_table_name, fld_column_name) DO NOTHING
+      """)
+    end
+
+    :ok
+  end
+
+  @doc "Drop what `up_stopped_address/0` made."
+  def down_stopped_address do
+    execute("DELETE FROM fld_field WHERE fld_table_name = '#{@stopped_address_table}'")
+    execute("DELETE FROM tam_table WHERE tam_table_name = '#{@stopped_address_table}'")
+    execute("DROP TABLE #{@stopped_address_table}")
+    :ok
+  end
+
   @doc "Create both tables + indexes + catalog rows (in one transaction)."
   def up do
     execute(

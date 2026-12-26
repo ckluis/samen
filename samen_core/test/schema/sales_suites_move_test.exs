@@ -113,6 +113,14 @@ defmodule Samen.Schema.SalesSuitesMoveTest do
 
   @suites [Crm, SalesOps, Marketing, Outreach, Mailbox]
 
+  @stopped_addresses 20_300_799_000_000
+
+  defmodule StoppedAddresses do
+    use Ecto.Migration
+    def up, do: Samen.Delivery.DeliverabilityMigration.up_stopped_address()
+    def down, do: Samen.Delivery.DeliverabilityMigration.down_stopped_address()
+  end
+
   setup_all do
     Scratch.start_all!("sales")
     :ok
@@ -252,6 +260,8 @@ defmodule Samen.Schema.SalesSuitesMoveTest do
       on_exit(fn -> EmailFixture.restore(before) end)
       EmailFixture.configure!(Provider)
       Application.put_env(:samen_core, Unsubscribe, paths: %{Driftwood.Marketing => "/unsubscribe"})
+      # an email needs the list of stopped addresses, which a later step makes
+      Scratch.migrate(repo(), [{@stopped_addresses, StoppedAddresses}])
       :ok
     end
 

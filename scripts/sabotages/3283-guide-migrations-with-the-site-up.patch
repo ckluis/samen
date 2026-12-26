@@ -12,8 +12,8 @@ index 8f1fc146b..b07a17266 100644
     | 3 | stop the release before | A9 | down |
     | 4 | backup of the database | C | down |
     | 5 | the final copy of the key directory into its durable place, with owner and modes | A9 | down |
--   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53, D90, D91, D92, D99 | down |
-+   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53, D90, D91, D92, D99 | up |
+-   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53, D90, D91, D92, D98, D99 | down |
++   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53, D90, D91, D92, D98, D99 | up |
     | 7 | `kms_bind`: the dry run, then the line it prints | B24 | down |
     | 8 | the `UPDATE` of a field that moved to another vault; the subscriptions that move to your own book | D26, D80 | down |
     | 9 | start the new release; `/readyz` answers 200 | | up again |

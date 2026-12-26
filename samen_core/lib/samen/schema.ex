@@ -4,7 +4,7 @@ defmodule Samen.Schema do
   generated app needs beyond the substrate its own migrations lay (see `Samen.Schema.V01`), and the tables of the suites an app
   lists (`Samen.Schema.V02`: Approvals and Primitives; `Samen.Schema.V03`: Identity; `Samen.Schema.V04`: Billing; `Samen.Schema.V05`:
   Support; `Samen.Schema.V06`: Work, Calendar, Docs, Tags, Locations, Analytics and Views; `Samen.Schema.V07`: Crm, SalesOps, Marketing,
-  Outreach and Mailbox; `Samen.Schema.V08`: Automation, Chat and Cms), and the indexes
+  Outreach and Mailbox; `Samen.Schema.V08`: Automation, Chat and Cms), later kernel tables (`Samen.Schema.V09`), and the indexes
   an app with much data needs (`Samen.Schema.V10`). An app owns one delegate migration per version:
 
       def up, do: Samen.Schema.up(__MODULE__, version: 1, otp_app: :my_app, repo: MyApp.Repo)

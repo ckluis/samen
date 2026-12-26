@@ -8,10 +8,10 @@
 # TEST_FILES: test/ai/error_usage_contract_test.exs
 # MUST_FAIL: Samen.AI.Provider's complete/2 @callback admits a usage-carrying failure
 diff --git a/samen_core/lib/samen/ai/provider.ex b/samen_core/lib/samen/ai/provider.ex
-index 709d240..2b6e1c7 100644
+index 10f115906..41915d2f3 100644
 --- a/samen_core/lib/samen/ai/provider.ex
 +++ b/samen_core/lib/samen/ai/provider.ex
-@@ -55,12 +55,7 @@ defmodule Samen.AI.Provider do
+@@ -77,13 +77,7 @@ defmodule Samen.AI.Provider do
    @callback complete(Samen.AI.MaskedPayload.t(), config :: map()) ::
                {:ok, Samen.AI.Completion.t()}
                | {:error, :not_configured | term()}
@@ -19,7 +19,8 @@ index 709d240..2b6e1c7 100644
 -                 %{
 -                   optional(:input_tokens) => non_neg_integer(),
 -                   optional(:cached_input_tokens) => non_neg_integer(),
--                   optional(:output_tokens) => non_neg_integer()
+-                   optional(:output_tokens) => non_neg_integer(),
+-                   optional(:cache_write_input_tokens) => non_neg_integer()
 -                 }}
 +  # SABOTAGE (#11): the @callback no longer admits a usage-carrying failure.
  

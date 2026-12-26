@@ -448,7 +448,7 @@ defmodule Samen.Crm.SequenceClaimTest do
       ctx = queued!()
       second = queued!(ctx.org, ctx.contact)
       assert {:ok, _} = act(second, :pause)
-      neighbour = queued!(ctx.org)
+      neighbour = queued!(ctx.org, contact!(ctx.org, "bea@example.test"))
       claims = %{org_id: ctx.org, kind: :contact, person_id: ctx.contact.id, send_id: ctx.args["send_id"]}
 
       assert Unsubscribe.confirm(OutreachFixture, claims) == :ok

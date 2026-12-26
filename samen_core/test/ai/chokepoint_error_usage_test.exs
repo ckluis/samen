@@ -10,7 +10,8 @@ defmodule Samen.AI.ChokepointErrorUsageTest do
       becomes the content-free `{:provider_error, provider}`);
     * the usage is REBUILT from an allowlist: exactly `:input_tokens`, `:cached_input_tokens`
       (input served from the prompt cache, issue #74) and `:output_tokens`, each a
-      non-negative integer (anything else is 0), and no other key travels;
+      non-negative integer (anything else is 0), and `:cache_write_input_tokens` when
+      it is one; no other key travels;
     * a non-map or a struct in the usage slot is not usage: the whole return reduces to
       the content-free 2-tuple;
     * only a caller that passes `error_usage: true` sees the 3-tuple. Every other caller
@@ -47,6 +48,13 @@ defmodule Samen.AI.ChokepointErrorUsageTest do
            ) ==
              {:error, :context_overflow,
               %{input_tokens: 5, cached_input_tokens: 70, output_tokens: 2}}
+  end
+
+  test "how much of the input was written to the cache travels when it is a count, and is left out when it is not" do
+    for {written, kept} <- [{3, %{cache_write_input_tokens: 3}}, {0, %{cache_write_input_tokens: 0}}, {-1, %{}}, {@canary, %{}}, {nil, %{}}] do
+      assert complete({:error, :context_overflow, %{input_tokens: 5, output_tokens: 2, cache_write_input_tokens: written}}) ==
+               {:error, :context_overflow, Map.merge(%{input_tokens: 5, cached_input_tokens: 0, output_tokens: 2}, kept)}
+    end
   end
 
   test "EG6: no other key in the usage map travels — the map is rebuilt, never passed through" do

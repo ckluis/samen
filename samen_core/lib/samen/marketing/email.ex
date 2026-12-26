@@ -7,7 +7,7 @@ defmodule Samen.Marketing.Email do
   #     template is there and switched on, the link to unsubscribe works, and the sender is verified. Otherwise the reason.
   #   * `mailable/3` says whether this person may be mailed now: subscribed, on neither suppression list, consent not withdrawn.
   #   * `hand_over/5` reads the address, puts the person's own link into the text, the HTML and the headers `List-Unsubscribe` and
-  #     `List-Unsubscribe-Post` (RFC 8058), and calls the provider.
+  #     `List-Unsubscribe-Post` (RFC 8058), and calls the provider, unless the address is stopped in this organization.
   #
   # A person of the CRM who is no subscriber gets an email in the same way, from the parts these are made of: `ready/4` instead of a template,
   # `may_mail/4`, and `hand_over_to/5` with `kind: :contact` and the address the caller read.
@@ -16,7 +16,7 @@ defmodule Samen.Marketing.Email do
   require Ash.Query
 
   alias Samen.Api.PiiResolution
-  alias Samen.Delivery.{Chokepoint, Message, Senders, Suppression}
+  alias Samen.Delivery.{Chokepoint, Message, Senders, StoppedAddress, Suppression}
   alias Samen.Marketing.{Consent, Mount, Unsubscribe}
   alias Samen.Observability.Failure
   alias Samen.Scopes.Marketing.SendWorker
@@ -141,8 +141,8 @@ defmodule Samen.Marketing.Email do
   # -- the provider ---------------------------------------------------------------------------------------------------
 
   @doc """
-  Send the email `send_id` to `subscriber` with the `content` of `prepare/3`. The provider's answer, `:no_address` for a person whose
-  address is gone, or `:unreadable` when the address or the key of the link could not be read; with these two nothing left.
+  Send the email `send_id` to `subscriber` with the `content` of `prepare/3`. `:no_address` for a person whose address is
+  gone, `:unreadable` when it could not be read, and otherwise what `hand_over_to/5` answers.
   """
   @spec hand_over(Mount.t(), String.t(), String.t(), Ash.Resource.Record.t(), map()) :: {:ok, map()} | {:error, term()} | :no_address | :unreadable
   def hand_over(mount, org_id, send_id, subscriber, content) do
@@ -152,15 +152,24 @@ defmodule Samen.Marketing.Email do
 
   @doc """
   Send one email to `address`, with the link of `domain` for the person that `claims` names. `content` has `:subject`, `:text_body` and
-  `:html_body`, and `:from` when `ready/4` says so. The provider's answer, or `:unreadable` when the key of the link could not be read; then
+  `:html_body`, and `:from` when `ready/4` says so. The provider's answer; `{:error, :suppressed}` when the organization writes nothing to
+  this address (`Samen.Delivery.StoppedAddress`); or `:unreadable` when that list or the key of the link could not be read. With these two
   nothing left. `provider` as in `ready/4`.
   """
   @spec hand_over_to(module(), Unsubscribe.claims(), String.t(), map(), keyword()) :: {:ok, map()} | {:error, term()} | :unreadable
   def hand_over_to(domain, claims, address, content, provider \\ provider_opts()) do
-    case Unsubscribe.link(domain, claims) do
-      {:ok, link} -> call(claims, content |> with_link(link) |> Map.put(:resolve_recipient, fn %Message{} -> {:ok, address} end), provider)
-      {:error, _no_link} -> :unreadable
+    with {:ok, false} <- StoppedAddress.stopped?(repo(domain), claims.org_id, address),
+         {:ok, link} <- Unsubscribe.link(domain, claims) do
+      call(claims, content |> with_link(link) |> Map.put(:resolve_recipient, fn %Message{} -> {:ok, address} end), provider)
+    else
+      {:ok, true} -> {:error, :suppressed}
+      {:error, _no_list_or_no_link} -> :unreadable
     end
+  end
+
+  defp repo(domain) do
+    {:ok, mount} = with {:error, :unknown_mount} <- Mount.fetch(domain), do: Samen.Sequences.Mount.fetch(domain)
+    mount.repo
   end
 
   defp address(mount, subscriber) do

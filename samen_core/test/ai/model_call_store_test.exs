@@ -113,6 +113,14 @@ defmodule Samen.AI.ModelCallStoreTest do
 
   defp usage(i, c, o), do: %{input_tokens: i, cached_input_tokens: c, output_tokens: o}
 
+  test "a row says how much of the input was written to the cache, and stays empty when the provider does not say it", %{org: org} do
+    for usage <- [Map.put(usage(10, 0, 1), :cache_write_input_tokens, 4), Map.put(usage(10, 0, 1), :cache_write_input_tokens, 0), usage(10, 0, 1)] do
+      assert {:ok, _} = Chokepoint.complete(Raw, %{return: {:ok, %Completion{text: "t", model: "m-1", usage: usage}}}, :complete, ["p"], trace(org))
+    end
+
+    assert org |> rows() |> Enum.map(& &1.cache_write_input_tokens) |> Enum.sort() == [0, 4, nil]
+  end
+
   describe "the canary" do
     test "RED: with grant egress ON a plaintext canary in the payload is absent from the row; CONTROL: the Fake provider got it",
          %{org: org, rec: rec, grant_on: grant_on} do
@@ -351,7 +359,7 @@ defmodule Samen.AI.ModelCallStoreTest do
       names = ModelCall |> Ash.Resource.Info.attributes() |> Enum.map(& &1.name) |> Enum.sort()
 
       assert names ==
-               Enum.sort(~w(id org_id kind agent provider model input_tokens cached_input_tokens output_tokens latency_ms outcome error_kind simulated inserted_at updated_at)a)
+               Enum.sort(~w(id org_id kind agent provider model input_tokens cached_input_tokens cache_write_input_tokens output_tokens latency_ms outcome error_kind simulated inserted_at updated_at)a)
     end
   end
 end

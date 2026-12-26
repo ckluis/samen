@@ -189,7 +189,7 @@ defmodule Samen.Schema.SuitesV10Test do
   end
 
   test "the step holds no table name of any app" do
-    texts = [File.read!(Snapshot.path(11)) | for({group, _} <- V10.adds_to(), index <- V10.indexes(group), do: inspect(index))]
+    texts = [File.read!(Snapshot.path(10)) | for({group, _} <- V10.adds_to(), index <- V10.indexes(group), do: inspect(index))]
     abbrevs = all() |> Enum.flat_map(&Map.values(Names.prefixes(&1))) |> Enum.join("|")
     for text <- texts, do: refute(text =~ ~r/(?<![a-z])(#{abbrevs})_/, "a table is named by its abbrev")
   end

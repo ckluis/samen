@@ -63,6 +63,27 @@ defmodule Samen.AI.CostTest do
       assert Cost.price(table, "Acme.Llm", "model-a", day, {2, 3, 4}) == {:ok, 66_900_000}
     end
 
+    test "a token written to the prompt cache has a rate of its own where the entry names one, and is an input token where it does not" do
+      day = ~D[2026-02-01]
+      own = table!([Map.put(@entry, :cache_write, 3_750_000)])
+      assert Cost.price(own, "Acme.Llm", "model-a", day, {10, 1, 1, 4}) == {:ok, 6 * 3_000_000 + 4 * 3_750_000 + 300_000 + 15_000_000}
+      assert Cost.price(own, "Acme.Llm", "model-a", day, {10, 1, 1}) == {:ok, 10 * 3_000_000 + 300_000 + 15_000_000}
+      # a write that costs nothing is a rate too
+      assert Cost.price(table!([Map.put(@entry, :cache_write, 0)]), "Acme.Llm", "model-a", day, {10, 0, 0, 4}) == {:ok, 18_000_000}
+      # CONTROL: without the rate
+      assert Cost.price(table!([@entry]), "Acme.Llm", "model-a", day, {10, 1, 1, 4}) == {:ok, 10 * 3_000_000 + 300_000 + 15_000_000}
+    end
+
+    test "the most a call can cost takes the dearer of the two rates for all of its input" do
+      day = ~D[2026-02-01]
+      dearer = table!([Map.put(@entry, :cache_write, 3_750_000)])
+      cheaper = table!([Map.put(@entry, :cache_write, 1)])
+      assert Cost.ceiling(dearer, "Acme.Llm", "model-a", day, {10, 1, 1}) == {:ok, 10 * 3_750_000 + 300_000 + 15_000_000}
+      assert Cost.ceiling(cheaper, "Acme.Llm", "model-a", day, {10, 1, 1}) == {:ok, 10 * 3_000_000 + 300_000 + 15_000_000}
+      assert Cost.ceiling(table!([@entry]), "Acme.Llm", "model-a", day, {10, 1, 1}) == {:ok, 10 * 3_000_000 + 300_000 + 15_000_000}
+      assert Cost.ceiling(dearer, "Acme.Llm", "model-b", day, {10, 1, 1}) == :unpriced
+    end
+
     test "a price holds from its first day, and a later price leaves the earlier days alone" do
       later = %{@entry | from: ~D[2026-02-10], input: 9_000_000}
       one = table!([@entry])
@@ -114,6 +135,11 @@ defmodule Samen.AI.CostTest do
         [%{@entry | provider: nil}],
         [Map.delete(@entry, :cached_input)],
         [Map.put(@entry, :extra, 1)],
+        [Map.put(@entry, :cache_write, nil)],
+        [Map.put(@entry, :cache_write, -1)],
+        %{"model-a" => Map.put(decimals, :cache_write_per_mtok, 1)},
+        %{"model-a" => Map.put(decimals, :cache_write_per_mtok, Decimal.new(-1))},
+        %{"model-a" => Map.put(decimals, :cache_write_per_mtok, nil)},
         [@entry, @entry],
         [:free],
         "free",
@@ -135,6 +161,11 @@ defmodule Samen.AI.CostTest do
       # CONTROL
       assert %{prices: [@entry]} = Trace.config!(prices: [@entry], currency: "USD")
       assert %{prices: %{"model-a" => ^decimals}} = Trace.config!(prices: %{"model-a" => decimals}, currency: "USD")
+      assert %{prices: [%{cache_write: 0}]} = Trace.config!(prices: [Map.put(@entry, :cache_write, 0)], currency: "USD")
+      written = Map.put(decimals, :cache_write_per_mtok, Decimal.new(2))
+      assert %{prices: %{"model-a" => ^written}} = Trace.config!(prices: %{"model-a" => written}, currency: "USD")
+      assert {:ok, table} = Cost.table(prices: %{"model-a" => written})
+      assert Cost.price(table, "Any.Llm", "model-a", ~D[2026-01-01], {3, 0, 0, 1}) == {:ok, 4_000_000}
     end
   end
 
@@ -149,6 +180,26 @@ defmodule Samen.AI.CostTest do
     assert Trace.cost(%{call | input_tokens: -1}) == {:error, :invalid_tokens}
     assert Trace.cost(%{call | input_tokens: nil, model: "model-b"}) == :unpriced
     assert Trace.cost(call, [:free]) == {:error, :invalid_prices}
+  end
+
+  test "Trace.cost/2 prices what a call wrote to the cache, from a list and from the map form, and refuses a count that cannot be one" do
+    call = %{provider: "Acme.Llm", model: "model-a", inserted_at: ~U[2026-01-01 00:00:00Z], input_tokens: 1_000_000, cached_input_tokens: 0, output_tokens: 0}
+    list = [Map.put(@entry, :cache_write, 4_000_000)]
+    three = %{input_per_mtok: Decimal.new(3), cached_input_per_mtok: Decimal.new(1), output_per_mtok: Decimal.new(1)}
+    map = %{"model-a" => Map.put(three, :cache_write_per_mtok, Decimal.new(4))}
+
+    for prices <- [list, map] do
+      for {written, cost} <- [{500_000, "3.5"}, {1_000_000, "4"}, {0, "3"}, {nil, "3"}] do
+        assert {:ok, amount} = Trace.cost(Map.put(call, :cache_write_input_tokens, written), prices)
+        assert {written, Decimal.equal?(amount, Decimal.new(cost))} == {written, true}
+      end
+
+      for wrong <- [1_000_001, -1, "5"], do: assert(Trace.cost(Map.put(call, :cache_write_input_tokens, wrong), prices) == {:error, :invalid_tokens})
+    end
+
+    # CONTROL: a price without the rate
+    assert {:ok, amount} = Trace.cost(Map.put(call, :cache_write_input_tokens, 500_000), %{"model-a" => three})
+    assert Decimal.equal?(amount, Decimal.new(3))
   end
 
   describe "the roll-up" do
@@ -171,7 +222,9 @@ defmodule Samen.AI.CostTest do
                simulated: 0,
                input_tokens: 1_003,
                cached_input_tokens: 10,
-               output_tokens: 100
+               output_tokens: 100,
+               cache_write_input_tokens: 0,
+               cache_write_unknown: 0
              }
 
       assert [{"triage", 4_503_000_000, 2}, {"writer", 3_000_000, 1}, {nil, 6_000_000, 1}] = Enum.map(rollup.agents, &{&1.agent, &1.cost, &1.calls})
@@ -211,6 +264,31 @@ defmodule Samen.AI.CostTest do
 
       call!(org, model: "model-new", input_tokens: 0, output_tokens: 0)
       assert %{total: %{uncounted: 2, unpriced: 0}, unpriced: []} = rollup!(org)
+    end
+
+    test "prices what was written to the cache at its own rate, and counts the calls that do not say it", %{org: org} do
+      write = Map.put(@entry, :cache_write, 4_000_000)
+      configure([write])
+      call!(org, input_tokens: 10, cache_write_input_tokens: 4, output_tokens: 0)
+      call!(org, input_tokens: 5, cache_write_input_tokens: 0, output_tokens: 0)
+      assert %{cost: 49_000_000, input_tokens: 15, cache_write_input_tokens: 4, cache_write_unknown: 0} = rollup!(org).total
+
+      # a row from before the column, on the same day and on another: priced as input, and counted
+      call!(org, input_tokens: 1, output_tokens: 0)
+      call!(org, input_tokens: 1, output_tokens: 0, at: ~U[2026-03-30 10:00:00Z])
+      assert %{cost: 55_000_000, cache_write_unknown: 2} = rollup!(org).total
+      assert Enum.map(rollup!(org).by_day, & &1.cache_write_unknown) == [1, 1]
+
+      # one that has no input, no tokens at all, or is simulated cannot have cost more
+      call!(org, input_tokens: 0, output_tokens: 1)
+      call!(org, input_tokens: 0, output_tokens: 0)
+      call!(org, input_tokens: 7, cache_write_input_tokens: 3, simulated: true)
+      call!(org, input_tokens: 7, simulated: true)
+      assert %{cache_write_unknown: 2, cache_write_input_tokens: 4} = rollup!(org).total
+
+      # CONTROL: without a rate for it nothing is priced apart, so there is nothing to say
+      configure([@entry])
+      assert %{cost: 66_000_000, cache_write_unknown: 0, cache_write_input_tokens: 4} = rollup!(org).total
     end
 
     test "covers the last days, and no more than the rows are kept for", %{org: org} do

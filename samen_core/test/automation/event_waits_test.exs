@@ -206,7 +206,7 @@ defmodule Samen.Automation.EventWaitsTest do
       update!(target, %{title: "x"})
       [args] = wake_jobs()
       assert {:snooze, _seconds} = EventWorker.perform(%Oban.Job{args: args})
-      AutomationDrain.all()
+      AutomationDrain.all_and_snoozed()
       assert ran() == ["a", "b", "c"]
       assert {"w", "done", "c", :event} in moves(run)
     end
@@ -217,7 +217,7 @@ defmodule Samen.Automation.EventWaitsTest do
       Oban.drain_queue(queue: :automation)
       Oban.drain_queue(queue: :automation_steps, with_limit: 1)
       update!(target, %{title: "x"})
-      AutomationDrain.all()
+      AutomationDrain.all_and_snoozed()
       assert %{state: :waiting, current_step: "v"} = run!(ctx)
     end
 
@@ -227,7 +227,7 @@ defmodule Samen.Automation.EventWaitsTest do
       Oban.drain_queue(queue: :automation)
       Oban.drain_queue(queue: :automation_steps, with_limit: 1)
       update!(target, %{title: "x"})
-      AutomationDrain.all()
+      AutomationDrain.all_and_snoozed()
       assert %{state: :waiting, current_step: "w"} = run!(ctx)
     end
 

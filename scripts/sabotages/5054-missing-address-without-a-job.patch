@@ -1,0 +1,19 @@
+# SABOTAGE: No job tries an address again that could not be read
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/stopped_address_test.exs
+# MUST_FAIL: leaves the subscriber unsubscribed, and says the address is missing until a job stopped it
+diff --git a/samen_core/lib/samen/delivery/stopped_address.ex b/samen_core/lib/samen/delivery/stopped_address.ex
+index d9ed89d70..143fdf52b 100644
+--- a/samen_core/lib/samen/delivery/stopped_address.ex
++++ b/samen_core/lib/samen/delivery/stopped_address.ex
+@@ -134,7 +134,7 @@ defmodule Samen.Delivery.StoppedAddress do
+ 
+   def stop(repo, org_id, person_id, {:error, :unavailable}, mount) do
+     repo.insert!(%__MODULE__{org_id: org_id, person_id: person_id}, on_conflict: :nothing)
+-    repo.insert!(Worker.job(org_id, person_id, mount))
++    if mount == :never, do: repo.insert!(Worker.job(org_id, person_id, mount))
+     :unfinished
+   end
+ 

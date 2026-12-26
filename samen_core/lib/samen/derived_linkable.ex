@@ -52,6 +52,15 @@ defmodule Samen.DerivedLinkable do
   @spec registry() :: %{String.t() => atom()}
   def registry, do: @registry
 
+  @doc """
+  The tables of the framework that hold such a hash and are no resource of the app, as specs of `Samen.Auth.BlindIndexErasure`: the
+  person's rows are deleted with the person.
+  """
+  @spec framework_tables() :: [map()]
+  def framework_tables do
+    [%{table_name: "dlv_stopped_address", bidx_column: "dlv_fingerprint", subject_column: "dlv_person_id", label: "Delivery.StoppedAddress", erase: :rows}]
+  end
+
   @doc "The registered derived-linkable logical column names."
   @spec registered_names() :: [String.t()]
   def registered_names, do: Map.keys(@registry)

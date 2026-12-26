@@ -115,6 +115,16 @@ defmodule SamenPostmark.DeliverabilityTest do
     end
   end
 
+  test "a hard bounce and an address that is none are hard, every other type is soft" do
+    for {type, bounce} <- [{"HardBounce", :hard}, {"BadEmailAddress", :hard}, {"SoftBounce", :soft}, {"Blocked", :soft}] do
+      body = bounce_body() |> Jason.decode!() |> Map.put("Type", type) |> Jason.encode!()
+      assert {:ok, %ProviderEvent{kind: :bounce, bounce: ^bounce}} = Provider.verify_and_parse_event(body, valid_headers(), @config)
+    end
+
+    # CONTROL: a complaint is no bounce
+    assert {:ok, %ProviderEvent{kind: :complaint, bounce: nil}} = Provider.verify_and_parse_event(complaint_body(), valid_headers(), @config)
+  end
+
   describe "complaint fixture -> :complaint ProviderEvent (handoff done-criterion 1)" do
     test "kind, provider_message_id, and redaction are all correct" do
       assert {:ok, %ProviderEvent{} = event} =
