@@ -1,73 +1,72 @@
 defmodule Samen.Scopes.Marketing.Blueprint do
-  @moduledoc """
-  Resource-definition macros for the Marketing scope (T3.4; ADR-004 blueprint).
-
-  Objects: `campaign · segment · subscriber🔒 · template · send · email_event · suppression`
-  (doc §"The inherited 80%" scope table).
-
-  ## PII map (🔒)
-
-  | Resource   | Field | Vault      | Column type                        |
-  |------------|-------|------------|------------------------------------|
-  | subscriber | email | :pii_email | scalar (column: pii_msu_email)     |
-
-  Scalar `pii_attribute`s carry the `pii_` prefix per the scope-authoring guide §5.
-  All other resources carry only opaque IDs and bounded data — no subject PII.
-
-  ## E6 soft-delete adoption (ADR-040 §5.9, T37d)
-
-  `campaign`, `segment`, `subscriber` 🔒, and `template` all carry `archivable: true`
-  — the §5.9 roster row for this scope. `send`, `email_event`, `suppression`, and
-  `consent_event` are explicitly EXCLUDED (all four are (L) append-only ledgers,
-  except `suppression`, whose exclusion is absolute and non-negotiable: "a hidden
-  suppression row is a compliance leak"). No composition cascade is declared for
-  Marketing (§5.4): archiving any of the four adopted resources leaves `send`/
-  `email_event`/`suppression` rows untouched.
-
-  ### The suppression-unaffected duty (§5.9 footnote ‡, binding)
-
-  Archiving a `subscriber` never touches suppression state. Suppression is enforced
-  at TWO independent layers, and archival has zero bearing on either:
-
-    1. **Create-time** — `Send.:create_checked` queries THIS mount's own
-       `Suppression` resource (`<abbrev>_suppression`) directly; it is not archivable
-       and is never touched by a subscriber's archive/restore.
-    2. **Deliver-time (the C2 chokepoint)** — `Samen.Delivery.Chokepoint.suppressed?/2`
-       consults the family-agnostic kernel `dlv_suppression` store
-       (`Samen.Delivery.Suppression`, via `Samen.Delivery.SuppressionCheck`), keyed
-       on `(org_id, subscriber_id)` — a plain Ecto schema with NO relationship to
-       the Ash `Subscriber` resource at all, so an archive/restore on `Subscriber`
-       cannot reach it by construction. Archiving a suppressed subscriber does NOT
-       lift the suppression; restoring one does NOT lift it either (T37d red test).
-
-  ## Suppression enforcement
-
-  The `define_send` macro emits a `:create_checked` action (the only way to create a
-  send row) that:
-
-  1. Looks up the subscriber's org and checks whether an active suppression row
-     exists for `(org_id, subscriber_id)`. The check is an `OrgScope`-inheriting Ash
-     read of THIS mount's own `Suppression` resource (no hardcoded table name), so it
-     is portable across mount abbrevs (ADR-014 §4, Invariant D2).
-  2. If suppressed → returns `{:error, :suppressed}` without writing any row or
-     enqueuing any job.
-  3. If not suppressed → inserts the send row and enqueues an Oban job in the
-     `:webhooks_out` queue via `Samen.Jobs.enqueue_in_tx/3` (same-transaction enqueue).
-
-  The `:create` default action is **removed** from Send to prevent bypassing this check.
-
-  ## Tier-0 config rows
-
-  `Template` is the Tier-0 config-row resource (malleability ladder §7): one row per
-  reusable email template per org. Admin-gated writes.
-
-  ## Storage-name discipline
-
-  Every column is `<abbrev>_<name>` (self-qualifying storage, injected by the Samen
-  base macro). The PII scalar field on Subscriber carries the `pii_` prefix FIRST
-  (`pii_<abbrev>_<name>`, total: `pii_msu_email`) — the canonical shape the
-  `MaterializePii` transformer emits. The public API/catalog only ever sees the logical name.
-  """
+  @moduledoc false
+  # Resource-definition macros for the Marketing scope (T3.4; ADR-004 blueprint).
+  #
+  # Objects: `campaign · segment · subscriber🔒 · template · send · email_event · suppression`
+  # (doc §"The inherited 80%" scope table).
+  #
+  # ## PII map (🔒)
+  #
+  # | Resource   | Field | Vault      | Column type                        |
+  # |------------|-------|------------|------------------------------------|
+  # | subscriber | email | :pii_email | scalar (column: pii_msu_email)     |
+  #
+  # Scalar `pii_attribute`s carry the `pii_` prefix per the scope-authoring guide §5.
+  # All other resources carry only opaque IDs and bounded data — no subject PII.
+  #
+  # ## E6 soft-delete adoption (ADR-040 §5.9, T37d)
+  #
+  # `campaign`, `segment`, `subscriber` 🔒, and `template` all carry `archivable: true`
+  # — the §5.9 roster row for this scope. `send`, `email_event`, `suppression`, and
+  # `consent_event` are explicitly EXCLUDED (all four are (L) append-only ledgers,
+  # except `suppression`, whose exclusion is absolute and non-negotiable: "a hidden
+  # suppression row is a compliance leak"). No composition cascade is declared for
+  # Marketing (§5.4): archiving any of the four adopted resources leaves `send`/
+  # `email_event`/`suppression` rows untouched.
+  #
+  # ### The suppression-unaffected duty (§5.9 footnote ‡, binding)
+  #
+  # Archiving a `subscriber` never touches suppression state. Suppression is enforced
+  # at TWO independent layers, and archival has zero bearing on either:
+  #
+  #   1. **Create-time** — `Send.:create_checked` queries THIS mount's own
+  #      `Suppression` resource (`<abbrev>_suppression`) directly; it is not archivable
+  #      and is never touched by a subscriber's archive/restore.
+  #   2. **Deliver-time (the C2 chokepoint)** — `Samen.Delivery.Chokepoint.suppressed?/2`
+  #      consults the family-agnostic kernel `dlv_suppression` store
+  #      (`Samen.Delivery.Suppression`, via `Samen.Delivery.SuppressionCheck`), keyed
+  #      on `(org_id, subscriber_id)` — a plain Ecto schema with NO relationship to
+  #      the Ash `Subscriber` resource at all, so an archive/restore on `Subscriber`
+  #      cannot reach it by construction. Archiving a suppressed subscriber does NOT
+  #      lift the suppression; restoring one does NOT lift it either (T37d red test).
+  #
+  # ## Suppression enforcement
+  #
+  # The `define_send` macro emits a `:create_checked` action (the only way to create a
+  # send row) that:
+  #
+  # 1. Looks up the subscriber's org and checks whether an active suppression row
+  #    exists for `(org_id, subscriber_id)`. The check is an `OrgScope`-inheriting Ash
+  #    read of THIS mount's own `Suppression` resource (no hardcoded table name), so it
+  #    is portable across mount abbrevs (ADR-014 §4, Invariant D2).
+  # 2. If suppressed → returns `{:error, :suppressed}` without writing any row or
+  #    enqueuing any job.
+  # 3. If not suppressed → inserts the send row and enqueues an Oban job in the
+  #    `:webhooks_out` queue via `Samen.Jobs.enqueue_in_tx/3` (same-transaction enqueue).
+  #
+  # The `:create` default action is **removed** from Send to prevent bypassing this check.
+  #
+  # ## Tier-0 config rows
+  #
+  # `Template` is the Tier-0 config-row resource (malleability ladder §7): one row per
+  # reusable email template per org. Admin-gated writes.
+  #
+  # ## Storage-name discipline
+  #
+  # Every column is `<abbrev>_<name>` (self-qualifying storage, injected by the Samen
+  # base macro). The PII scalar field on Subscriber carries the `pii_` prefix FIRST
+  # (`pii_<abbrev>_<name>`, total: `pii_msu_email`) — the canonical shape the
+  # `MaterializePii` transformer emits. The public API/catalog only ever sees the logical name.
 
   # a call at run time: the app's repo is no module yet while the framework's own suite compiles
   @doc false

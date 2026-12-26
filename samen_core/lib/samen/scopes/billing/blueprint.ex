@@ -1,76 +1,75 @@
 defmodule Samen.Scopes.Billing.Blueprint do
-  @moduledoc """
-  Resource-definition macros for the Billing scope (T3.3; ADR-004 blueprint).
-
-  Objects: `customer🔒 · subscription · plan · price · invoice · payment · usage · entitlement`
-  (doc §"The inherited 80%" scope table).
-
-  ## Shape — provider-mirror
-
-  The Billing scope is modelled as a **provider-mirror shape**: the eight objects map
-  to a hosted billing provider's Customer / Subscription / Plan / Price / Invoice /
-  PaymentIntent / UsageRecord / Entitlement surface. No live provider calls happen in
-  the resources — that is the concern of the `Samen.Billing.Provider` adapter
-  (ADR-038 §3), implemented in a separate, first-party-but-separate adapter package.
-  The mirror shape is the internal, governed representation.
-
-  ## External-reference naming (ADR-038 §3.5 + T106 addendum)
-
-  Each provider-mirror resource carries ONE opaque external-reference attribute in the
-  vendor-neutral `provider_<object>_ref` shape (`provider_customer_ref`,
-  `provider_subscription_ref`, `provider_plan_ref`, `provider_price_ref`,
-  `provider_invoice_ref`, `provider_payment_ref`). These are the sole cross-references
-  to whatever billing provider a host wires; the value is opaque and NOT PII (the
-  provider generates it — it never names or identifies a natural person by itself).
-  The former vendor-branded names were renamed under T106 (INV-4 ratchet 24→0):
-  `samen_core/lib` now carries ZERO vendor strings and the
-  `test/billing_vendor_free_test.exs` probe asserts a strict zero (no carve-out).
-  The `provider_subscription_ref` column carries a DB-unique fence (T106 decision (e);
-  the checkout-seeded + lifecycle mirror idempotency guard) in each host migration.
-
-  ## PII map (🔒)
-
-  | Resource | Field         | Vault      | Column type                        |
-  |----------|---------------|------------|------------------------------------|
-  | customer | billing_name  | :pii_name  | scalar (column: pii_bcu_billing_name)  |
-  | customer | billing_email | :pii_email | scalar (column: pii_bcu_billing_email) |
-
-  Scalar `pii_attribute`s carry the `pii_` prefix per the scope-authoring guide §5.
-  All other resources carry only opaque IDs and bounded data — no subject PII.
-
-  ## Tier-0 config rows
-
-  `Plan` and `Price` are the Tier-0 config-row resources (malleability ladder §7):
-  one row per plan/price per org. Tenants set up their billing catalog without forking
-  the product. Admin-gated writes.
-
-  ## Soft-delete adoption (ADR-040 §5.9, T37a)
-
-  `Plan` and `Price` are the billing scope's `archivable` roster row — `archivable: true`
-  (T36's `use Samen.Resource, archivable: true` convention, backed by ash_archival) gives
-  both `:archive`/`:restore`/`:archived` + a default-read filter that hides archived rows,
-  including through relationship loads and aggregates from `Subscription`/`Entitlement`
-  (§5.5's standing leak-red-test duty; proven in `billing_scope_archival_leak_red_path_test.exs`).
-  `customer`/`subscription`/`invoice`/`payment`/`usage`/`entitlement`/`subscription_event`
-  are excluded per §5.9 (provider mirrors, derived state, or append-only ledgers) and stay
-  hard-delete-only. No cascades declared (§5.4) — archiving `plan` leaves its `price`/
-  `subscription`/`entitlement` rows live. Neither resource carries a vault-routed field, so
-  INV-1 masking-on-archive is not applicable to this scope's adoption.
-
-  ## Storage-name discipline
-
-  Every column is `<abbrev>_<name>` (self-qualifying storage, injected by the Samen
-  base macro). PII scalar fields carry the `pii_` prefix FIRST — the canonical shape
-  `pii_<abbrev>_<name>` the `MaterializePii` transformer emits (e.g. `pii_bcu_billing_name`).
-  The public API/catalog only ever sees the logical name.
-
-  ## Provider seam
-
-  Adapter packages that want to sync with an external billing provider implement
-  the `Samen.Billing.Provider` behaviour (ADR-038 §3). The resource layer here is
-  the governed internal mirror; the provider is a separate, opt-in adapter package
-  — never a dependency of `samen_core` itself (INV-4).
-  """
+  @moduledoc false
+  # Resource-definition macros for the Billing scope (T3.3; ADR-004 blueprint).
+  #
+  # Objects: `customer🔒 · subscription · plan · price · invoice · payment · usage · entitlement`
+  # (doc §"The inherited 80%" scope table).
+  #
+  # ## Shape — provider-mirror
+  #
+  # The Billing scope is modelled as a **provider-mirror shape**: the eight objects map
+  # to a hosted billing provider's Customer / Subscription / Plan / Price / Invoice /
+  # PaymentIntent / UsageRecord / Entitlement surface. No live provider calls happen in
+  # the resources — that is the concern of the `Samen.Billing.Provider` adapter
+  # (ADR-038 §3), implemented in a separate, first-party-but-separate adapter package.
+  # The mirror shape is the internal, governed representation.
+  #
+  # ## External-reference naming (ADR-038 §3.5 + T106 addendum)
+  #
+  # Each provider-mirror resource carries ONE opaque external-reference attribute in the
+  # vendor-neutral `provider_<object>_ref` shape (`provider_customer_ref`,
+  # `provider_subscription_ref`, `provider_plan_ref`, `provider_price_ref`,
+  # `provider_invoice_ref`, `provider_payment_ref`). These are the sole cross-references
+  # to whatever billing provider a host wires; the value is opaque and NOT PII (the
+  # provider generates it — it never names or identifies a natural person by itself).
+  # The former vendor-branded names were renamed under T106 (INV-4 ratchet 24→0):
+  # `samen_core/lib` now carries ZERO vendor strings and the
+  # `test/billing_vendor_free_test.exs` probe asserts a strict zero (no carve-out).
+  # The `provider_subscription_ref` column carries a DB-unique fence (T106 decision (e);
+  # the checkout-seeded + lifecycle mirror idempotency guard) in each host migration.
+  #
+  # ## PII map (🔒)
+  #
+  # | Resource | Field         | Vault      | Column type                        |
+  # |----------|---------------|------------|------------------------------------|
+  # | customer | billing_name  | :pii_name  | scalar (column: pii_bcu_billing_name)  |
+  # | customer | billing_email | :pii_email | scalar (column: pii_bcu_billing_email) |
+  #
+  # Scalar `pii_attribute`s carry the `pii_` prefix per the scope-authoring guide §5.
+  # All other resources carry only opaque IDs and bounded data — no subject PII.
+  #
+  # ## Tier-0 config rows
+  #
+  # `Plan` and `Price` are the Tier-0 config-row resources (malleability ladder §7):
+  # one row per plan/price per org. Tenants set up their billing catalog without forking
+  # the product. Admin-gated writes.
+  #
+  # ## Soft-delete adoption (ADR-040 §5.9, T37a)
+  #
+  # `Plan` and `Price` are the billing scope's `archivable` roster row — `archivable: true`
+  # (T36's `use Samen.Resource, archivable: true` convention, backed by ash_archival) gives
+  # both `:archive`/`:restore`/`:archived` + a default-read filter that hides archived rows,
+  # including through relationship loads and aggregates from `Subscription`/`Entitlement`
+  # (§5.5's standing leak-red-test duty; proven in `billing_scope_archival_leak_red_path_test.exs`).
+  # `customer`/`subscription`/`invoice`/`payment`/`usage`/`entitlement`/`subscription_event`
+  # are excluded per §5.9 (provider mirrors, derived state, or append-only ledgers) and stay
+  # hard-delete-only. No cascades declared (§5.4) — archiving `plan` leaves its `price`/
+  # `subscription`/`entitlement` rows live. Neither resource carries a vault-routed field, so
+  # INV-1 masking-on-archive is not applicable to this scope's adoption.
+  #
+  # ## Storage-name discipline
+  #
+  # Every column is `<abbrev>_<name>` (self-qualifying storage, injected by the Samen
+  # base macro). PII scalar fields carry the `pii_` prefix FIRST — the canonical shape
+  # `pii_<abbrev>_<name>` the `MaterializePii` transformer emits (e.g. `pii_bcu_billing_name`).
+  # The public API/catalog only ever sees the logical name.
+  #
+  # ## Provider seam
+  #
+  # Adapter packages that want to sync with an external billing provider implement
+  # the `Samen.Billing.Provider` behaviour (ADR-038 §3). The resource layer here is
+  # the governed internal mirror; the provider is a separate, opt-in adapter package
+  # — never a dependency of `samen_core` itself (INV-4).
 
   @doc """
   The resources of the scope that a definition takes, by role and in the order of its last arguments (`Samen.Suite`).

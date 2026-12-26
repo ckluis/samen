@@ -1,70 +1,69 @@
 defmodule Samen.Scopes.Outreach.Blueprint do
-  @moduledoc """
-  Resource-definition macros for the **Outreach** scope (spec §I2, T75; ADR-004
-  blueprint) — "CRM sequences actually send". This is a genuinely NEW capability,
-  not a resurfacing: today's Marketing scope (ADR-011) covers single-blast
-  campaigns; Outreach adds tenant-defined MULTI-STEP sequences that enroll a CRM
-  contact and progress them through timed steps, sending through the SAME C2
-  delivery chokepoint the rest of the platform uses (`Samen.Delivery.Chokepoint`,
-  T28) — never a parallel send path.
-
-  Objects: `sequence · enrollment · step_send`. NONE of the three carry PII: a
-  `Sequence`'s `steps` are tenant-AUTHORED template config (subject/body strings a
-  human wrote, not subject data — same non-PII posture as `Marketing.Template`);
-  an `Enrollment.person_id` is an OPAQUE reference to a CRM contact (the same
-  "plain uuid, no FK" posture `Samen.Scopes.Mailbox.MailMessage.company_id` uses),
-  never the identity data itself; a `StepSend` carries only bounded ids/enums.
-
-  ## Independent of CRM (no FK, mirrors the Mailbox precedent)
-
-  `Enrollment.person_id` is a plain `:uuid` attribute, NOT an Ash relationship
-  into the CRM scope's `Person` resource. This scope therefore mounts
-  independently of CRM (exactly like `Samen.Scopes.Mailbox` mounts independently
-  of it) — a host without CRM can still run sequences against whatever contact
-  ids it supplies; a host WITH CRM enrolls real `Person` ids. Org-pinning for
-  every read that touches `person_id` is enforced by explicit `org_id` filters in
-  application code (`Samen.Sequences`), never by relationship traversal.
-
-  ## Sends ONLY through the C2 chokepoint (never a parallel path)
-
-  A due step is queued (`StepSend`, `status: :queued`) and handed to
-  `Samen.Sequences.SendWorker`, which builds a token-only `Samen.Delivery.Message`
-  and calls `Samen.Delivery.Chokepoint.send/2` — the SAME single chokepoint
-  `Samen.Scopes.Marketing.SendWorker` / `Samen.Delivery.Lifecycle.EmailWorker` /
-  `Samen.Delivery.AuthMailer` route through (T28's anti-tautology grep for
-  `.deliver(` outside the chokepoint covers this module too: it never calls an
-  adapter directly). Suppression is therefore enforced by the SAME
-  `Samen.Delivery.Chokepoint.suppressed?/2` net every other send family uses —
-  Outreach does not invent its own suppression list.
-
-  ## Reply-detection pause — reads the EXISTING T74 Mailbox seam, never a third
-  inbound path
-
-  `Samen.Sequences.ReplyCheck` is a host-injectable check
-  (`config :samen_core, Samen.Sequences.ReplyCheck, module: ...`), mirroring the
-  Chokepoint's own `suppression_module` seam: unwired degrades to `{:ok, false}`
-  (never auto-pauses — the honest "no reply source configured" absence), a
-  RAISING check fails CLOSED on the SEND side (the step is retried later rather
-  than fired without knowing whether a reply already arrived).
-  `Samen.Sequences.MailboxReplyCheck` is the real, production implementation:
-  it queries the ALREADY-SHIPPED `Samen.Mailbox.MailMessage`-shaped resource
-  (`subject_key == "crm.person" and subject_id == person_id and direction ==
-  :inbound`, org-pinned) — the SAME generic object-ref anchor the T74 Mailbox
-  sync engine writes. No new inbound ingestion mechanism is introduced anywhere
-  in this scope.
-
-  ## Fail-honest scheduling (mirrors Reminder/Escalation, ADR-039 §5.9)
-
-  `Enrollment` carries an AshOban `:sequence_step_due` trigger (queue
-  `:automation_timers`, `scheduler_cron("* * * * *")`, explicit — mirrors
-  `Automation.Reminder`'s `:reminder_due` trigger line for line). A step that
-  cannot actually be sent (`{:error, :adapter_unconfigured}` — no ESP wired,
-  ADR-014 §3) is recorded `StepSend.status == :blocked` and the enrollment's
-  `current_step` is NEVER advanced past it — a blocked step retries, it is never
-  silently treated as delivered. A suppressed recipient's `StepSend.status ==
-  :suppressed` and the enrollment transitions to `:stopped` PERMANENTLY (spec
-  I2 done-criterion 3).
-  """
+  @moduledoc false
+  # Resource-definition macros for the **Outreach** scope (spec §I2, T75; ADR-004
+  # blueprint) — "CRM sequences actually send". This is a genuinely NEW capability,
+  # not a resurfacing: today's Marketing scope (ADR-011) covers single-blast
+  # campaigns; Outreach adds tenant-defined MULTI-STEP sequences that enroll a CRM
+  # contact and progress them through timed steps, sending through the SAME C2
+  # delivery chokepoint the rest of the platform uses (`Samen.Delivery.Chokepoint`,
+  # T28) — never a parallel send path.
+  #
+  # Objects: `sequence · enrollment · step_send`. NONE of the three carry PII: a
+  # `Sequence`'s `steps` are tenant-AUTHORED template config (subject/body strings a
+  # human wrote, not subject data — same non-PII posture as `Marketing.Template`);
+  # an `Enrollment.person_id` is an OPAQUE reference to a CRM contact (the same
+  # "plain uuid, no FK" posture `Samen.Scopes.Mailbox.MailMessage.company_id` uses),
+  # never the identity data itself; a `StepSend` carries only bounded ids/enums.
+  #
+  # ## Independent of CRM (no FK, mirrors the Mailbox precedent)
+  #
+  # `Enrollment.person_id` is a plain `:uuid` attribute, NOT an Ash relationship
+  # into the CRM scope's `Person` resource. This scope therefore mounts
+  # independently of CRM (exactly like `Samen.Scopes.Mailbox` mounts independently
+  # of it) — a host without CRM can still run sequences against whatever contact
+  # ids it supplies; a host WITH CRM enrolls real `Person` ids. Org-pinning for
+  # every read that touches `person_id` is enforced by explicit `org_id` filters in
+  # application code (`Samen.Sequences`), never by relationship traversal.
+  #
+  # ## Sends ONLY through the C2 chokepoint (never a parallel path)
+  #
+  # A due step is queued (`StepSend`, `status: :queued`) and handed to
+  # `Samen.Sequences.SendWorker`, which builds a token-only `Samen.Delivery.Message`
+  # and calls `Samen.Delivery.Chokepoint.send/2` — the SAME single chokepoint
+  # `Samen.Scopes.Marketing.SendWorker` / `Samen.Delivery.Lifecycle.EmailWorker` /
+  # `Samen.Delivery.AuthMailer` route through (T28's anti-tautology grep for
+  # `.deliver(` outside the chokepoint covers this module too: it never calls an
+  # adapter directly). Suppression is therefore enforced by the SAME
+  # `Samen.Delivery.Chokepoint.suppressed?/2` net every other send family uses —
+  # Outreach does not invent its own suppression list.
+  #
+  # ## Reply-detection pause — reads the EXISTING T74 Mailbox seam, never a third
+  # inbound path
+  #
+  # `Samen.Sequences.ReplyCheck` is a host-injectable check
+  # (`config :samen_core, Samen.Sequences.ReplyCheck, module: ...`), mirroring the
+  # Chokepoint's own `suppression_module` seam: unwired degrades to `{:ok, false}`
+  # (never auto-pauses — the honest "no reply source configured" absence), a
+  # RAISING check fails CLOSED on the SEND side (the step is retried later rather
+  # than fired without knowing whether a reply already arrived).
+  # `Samen.Sequences.MailboxReplyCheck` is the real, production implementation:
+  # it queries the ALREADY-SHIPPED `Samen.Mailbox.MailMessage`-shaped resource
+  # (`subject_key == "crm.person" and subject_id == person_id and direction ==
+  # :inbound`, org-pinned) — the SAME generic object-ref anchor the T74 Mailbox
+  # sync engine writes. No new inbound ingestion mechanism is introduced anywhere
+  # in this scope.
+  #
+  # ## Fail-honest scheduling (mirrors Reminder/Escalation, ADR-039 §5.9)
+  #
+  # `Enrollment` carries an AshOban `:sequence_step_due` trigger (queue
+  # `:automation_timers`, `scheduler_cron("* * * * *")`, explicit — mirrors
+  # `Automation.Reminder`'s `:reminder_due` trigger line for line). A step that
+  # cannot actually be sent (`{:error, :adapter_unconfigured}` — no ESP wired,
+  # ADR-014 §3) is recorded `StepSend.status == :blocked` and the enrollment's
+  # `current_step` is NEVER advanced past it — a blocked step retries, it is never
+  # silently treated as delivered. A suppressed recipient's `StepSend.status ==
+  # :suppressed` and the enrollment transitions to `:stopped` PERMANENTLY (spec
+  # I2 done-criterion 3).
 
   @doc false
   def links, do: [enrollment: [:sequence, :step_send], step_send: [:enrollment]]
