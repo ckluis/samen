@@ -118,7 +118,7 @@ defmodule Samen.Gen.App do
   #   * settings     — over the framework's Identity (`User`/`ApiKey`/`Membership`)
   #   * billing      — over the framework's Billing: an organisation bills ITS customers (what an organisation pays
   #                    the app is `--billing`, another thing)
-  # `chat` is NOT here: it needs a materialized `Samen.Scopes.Chat` mount + a running
+  # `chat` is NOT here: it needs `Samen.Scopes.Chat` in the domain lists, its tables, and a running
   # `Samen.Web.Chat.Presence` — a prerequisite the generated app does not author (documented
   # in docs/guides/generators.md, emitted as a router prerequisite comment, never half-mounted).
   @mountable_modules [:files, :csv, :search, :settings, :billing]

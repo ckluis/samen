@@ -126,7 +126,8 @@ defmodule Samen.VersionedChangeLogTest do
       [shown] = Samen.Api.PiiResolution.resolve([record], resource, scope.actor, repo: @repo)
       assert inspect(shown.full_name) =~ "Lovelace"
 
-      updated = shown |> Ash.Changeset.for_update(:update, %{label: "v2"}, scope: scope) |> Ash.update!()
+      # the page that shows the field selects it for the write too
+      updated = shown |> Ash.Changeset.for_update(:update, %{label: "v2"}, scope: scope) |> Ash.Changeset.ensure_selected([:full_name]) |> Ash.update!()
       assert %Samen.Masked{} = updated.full_name
 
       [first, last] = version_changes(table, org)

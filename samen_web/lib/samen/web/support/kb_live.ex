@@ -249,7 +249,7 @@ defmodule Samen.Web.Support.KbLive do
                 class="kb-not-adopted"
                 icon="📚"
                 title="Knowledge base not set up."
-                body="Wire the host's CMS namespace on the Support mount via the kb_namespace: label (e.g. kb_namespace: Driftwood.Cms) to enable the knowledge base here."
+                body="Wire the host's CMS namespace on the Support mount via the kb_namespace: label (e.g. kb_namespace: Samen.Scopes.Cms) to enable the knowledge base here."
               />
             </div>
           <% else %>

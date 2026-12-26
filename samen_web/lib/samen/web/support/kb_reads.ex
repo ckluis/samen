@@ -17,7 +17,7 @@ defmodule Samen.Web.Support.KbReads do
 
       samen_module_routes :support, Driftwood.Support,
         repo: Driftwood.Repo,
-        labels: %{kb_namespace: Driftwood.Cms}
+        labels: %{kb_namespace: Samen.Scopes.Cms}
 
   ## Two read paths, two authorization postures
 

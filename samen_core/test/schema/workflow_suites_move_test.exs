@@ -67,6 +67,12 @@ defmodule Samen.Schema.WorkflowSuitesMoveTest do
     def down, do: Oban.Migration.down()
   end
 
+  # what the generator of an earlier release wrote, for a module that is gone
+  defmodule AllAtOnce do
+    use Ecto.Migration
+    def up, do: Samen.Automation.Migration.create_all(__MODULE__, Driftwood.Automation)
+  end
+
   # The modules the deployed apps have today. Their Automation is not here: the scans and workers of the suite keep its names, so the two
   # cannot be in one build.
   defmodule Elixir.Driftwood.Chat do
@@ -209,6 +215,22 @@ defmodule Samen.Schema.WorkflowSuitesMoveTest do
     assert Ash.get!(Chat.ChatThread, conversation.id, actor: actor(org)).subject == "Late load"
     assert Ash.get!(Cms.Page, page.id, actor: actor(org)).title == "Welcome"
     assert {:error, _} = Ash.get(Cms.Page, page.id, actor: actor(Ash.UUID.generate()))
+  end
+
+  test "a migration that lays every table for a module that is gone makes the tables under the app's names, and they are adopted" do
+    refute Code.ensure_loaded?(Driftwood.Automation)
+    tables = SuiteMove.tables(Automation)
+    columns = fn -> for {table, shape} <- Scratch.everything(), table in tables, into: %{}, do: {table, shape["columns"]} end
+    before = columns.()
+    assert map_size(before) == 5
+
+    for table <- tables, do: q("DROP TABLE #{table} CASCADE")
+    q("DROP FUNCTION dtr_transition_refuse_update()")
+    Scratch.migrate(repo(), [{20_300_930_000_000, AllAtOnce}])
+    assert columns.() == before
+
+    move()
+    assert Samen.Schema.Version.groups(repo(), "samen")["automation"] == "adopted"
   end
 
   test "what differs in another way is refused by name, and nothing is changed" do

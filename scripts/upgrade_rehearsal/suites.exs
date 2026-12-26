@@ -31,21 +31,21 @@ answer =
       for set <- given["sets"], into: %{} do
         name = set["name"]
         clear = fn scope, resource, id, field, want -> {scope, resource} |> read.(set[id], [field], :tenant) |> Map.fetch!(field) |> inspect() =~ want end
-        masked = fn scope, resource, id, field -> match?(%Samen.Masked{}, {scope, resource} |> read.(set[id], [field], :operator) |> Map.fetch!(field)) end
+        withheld = fn scope, resource, id, field -> match?(%Ash.ForbiddenField{}, {scope, resource} |> read.(set[id], [field], :operator) |> Map.fetch!(field)) end
         history = module.(:Cms, :"Page.Version") |> Ash.Query.do_filter(version_source_id: set["page"]) |> Ash.Query.sort(version_inserted_at: :asc) |> Ash.read!(actor: actor.(:tenant))
 
         seen = [
           contact: clear.(:Crm, :Person, "person", :full_name, "Rivera #{name}"),
-          contact_masked: masked.(:Crm, :Person, "person", :full_name),
+          contact_withheld: withheld.(:Crm, :Person, "person", :full_name),
           label: read.({:Tags, :Tag}, set["tag"], [:name], :tenant).name == "label #{name}",
           labelled: read.({:Tags, :Tagging}, set["tagging"], [:subject_id], :tenant).subject_id == set["person"],
           page: read.({:Cms, :Page}, set["page"], [:title], :tenant).title == "Second #{name}",
           history: Enum.map(history, & &1.changes["title"]) == ["First #{name}", "Second #{name}"],
           conversation: read.({:Chat, :ChatThread}, set["thread"], [:subject], :tenant).subject == "Subject #{name}",
           member: clear.(:Chat, :ChatParticipant, "member", :full_name, "Rosa Lima #{name}"),
-          member_masked: masked.(:Chat, :ChatParticipant, "member", :full_name),
+          member_withheld: withheld.(:Chat, :ChatParticipant, "member", :full_name),
           message: clear.(:Chat, :ChatMessage, "message", :body, "Call me, #{name}"),
-          message_masked: masked.(:Chat, :ChatMessage, "message", :body)
+          message_withheld: withheld.(:Chat, :ChatMessage, "message", :body)
         ]
 
         case for({what, false} <- seen, do: what) do
@@ -57,7 +57,7 @@ answer =
     "document" ->
       doc = create.({:Docs, :Doc}, %{title: "Terms", secure_body: "For Ana Rivera"})
       true = {:Docs, :Doc} |> read.(doc.id, [:secure_body], :tenant) |> Map.fetch!(:secure_body) |> inspect() =~ "Rivera"
-      %Samen.Masked{} = read.({:Docs, :Doc}, doc.id, [:secure_body], :operator).secure_body
+      %Ash.ForbiddenField{} = read.({:Docs, :Doc}, doc.id, [:secure_body], :operator).secure_body
       %{documents: length(Ash.read!(Samen.Scopes.Docs.Doc, actor: actor.(:tenant)))}
   end
 

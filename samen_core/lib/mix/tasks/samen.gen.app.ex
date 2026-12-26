@@ -73,7 +73,7 @@ defmodule Mix.Tasks.Samen.Gen.App do
       has: `files`/`search`/`settings` over the framework's domains, `csv` over the authored
       `Vertical` domain, `billing` (the suite in which
       an organisation bills its OWN customers) over the framework's Billing. `chat` is
-      RECOGNIZED but NOT auto-mounted — it needs a materialized `Samen.Scopes.Chat` mount
+      RECOGNIZED but NOT auto-mounted — it needs `Samen.Scopes.Chat` in the domain lists, with its tables,
       plus a `Samen.Web.Chat.Presence` server in the supervision tree, which is beyond an
       ≈0-LOC adoption; requesting it emits a documented prerequisite comment in the router
       (see the surface→macro table in `docs/guides/generators.md`) rather than half-mounting.

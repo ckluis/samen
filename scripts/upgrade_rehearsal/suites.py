@@ -102,7 +102,7 @@ class Day:
 
     def reads(self, release, who):
         said = self.rpc(release, "read", sets=self.sets)
-        check(who + ": reads the labels, contacts, pages with their history, and conversations, protected values in clear for their organisation and masked for the operator", said == {s["name"]: "as written" for s in self.sets}, said)
+        check(who + ": reads the labels, contacts, pages with their history, and conversations, protected values in clear for their organisation and withheld from the operator", said == {s["name"]: "as written" for s in self.sets}, said)
 
     def back(self, held):
         self.phase("first, suites, back: the release before starts beside the new one", self.one.start)
