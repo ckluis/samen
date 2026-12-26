@@ -30,7 +30,14 @@ defmodule Samen.Schema.SuitesV08Test do
     def down, do: Samen.Schema.down(__MODULE__, version: 0, otp_app: :samen_core, repo: Samen.SchemaScratch.Repo)
   end
 
-  alias __MODULE__.{Step, StepAgain}
+  alias __MODULE__.{Step, StepAgain, StepSame}
+
+  defmodule StepSame do
+    use Ecto.Migration
+    @version Enum.find_index(Samen.Schema.steps(), &(&1 == V08)) + 1
+    def up, do: Samen.Schema.up(__MODULE__, version: @version, otp_app: :samen_core, repo: Samen.SchemaScratch.Repo)
+    def down, do: Samen.Schema.down(__MODULE__, version: @version, otp_app: :samen_core, repo: Samen.SchemaScratch.Repo)
+  end
 
   for name <- [Step, StepAgain] do
     defmodule name do
@@ -189,6 +196,27 @@ defmodule Samen.Schema.SuitesV08Test do
       assert Enum.any?(problems, &(&1 =~ "Samen.Scopes.Chat: the database has no record of its names"))
 
       migrate([{@step_again, StepAgain}])
+      assert {:ok, _} = Status.check(repo())
+      assert [["Welcome"]] = q("SELECT cpg_title FROM cpg_page")
+    end
+
+    test "going back from a suite added at the same version leaves its tables and rows, and listing it again finds them" do
+      MovedSuites.run!([Automation])
+      to_step()
+      MovedSuites.run!([Automation, Cms])
+      migrate([{@step_again, StepSame}])
+      page!("Welcome")
+
+      schema = Scratch.everything()
+      Ecto.Migrator.run(repo(), [{@step_again, StepSame}], :down, step: 1, log: false, migration_lock: false)
+      assert Scratch.everything() == schema
+      assert [["Welcome"]] = q("SELECT cpg_title FROM cpg_page")
+      MovedSuites.run!([Automation])
+      assert {:ok, _} = Status.check(repo())
+      assert [["Samen.Scopes.Cms.Page"]] = q("SELECT tam_resource FROM tam_table WHERE tam_table_name = 'cpg_page'")
+
+      MovedSuites.run!([Automation, Cms])
+      migrate([{@step_again, StepSame}])
       assert {:ok, _} = Status.check(repo())
       assert [["Welcome"]] = q("SELECT cpg_title FROM cpg_page")
     end

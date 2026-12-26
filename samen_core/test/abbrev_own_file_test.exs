@@ -251,10 +251,10 @@ defmodule Samen.AbbrevOwnFileTest do
       Mix.Task.rerun("samen.abbrev.reserve", ["--app-dir", app_dir, "--abbrev", "asl", "--owner", "Acme.Sales.Line"])
       assert Registry.load(path) == %{"aso" => "Acme.Sales.Order", "asl" => "Acme.Sales.Line"}
 
-      # the app's workflows get their names there as well
+      # a table of the workflows that gets another name has it there as well
       plan = %{app: %{app_dir: app_dir, otp_app: :acme, scope_module: "Acme.Automation"}, abbrevs: [run: "aar"]}
       assert :ok = Samen.Gen.Workflows.reserve_abbrevs!(plan)
-      assert Registry.load(path)["aar"] == "Acme.Automation.Run"
+      assert Registry.load(path)["aar"] == "Samen.Scopes.Automation.Run"
 
       # and so does a resource of `mix samen.gen.resource`
       spec = struct(Samen.Gen.Post.ResourceSpec, app_dir: app_dir, otp_app: :acme, abbrev: "awi", resource_module: "Acme.Sales.Widget")

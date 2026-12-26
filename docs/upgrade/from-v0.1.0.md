@@ -3212,21 +3212,21 @@ Why: a role in the organisation is what lets a person read its records. If skipp
 **Operator part.** The agent runs the generator and tests the migration in development; the person decides whether the app gets workflows and applies the migration to the production database before the new release starts.
 
 **When this applies.** Your app has the web layer and does not mount Automation, and you want workflows. Without this step nothing
-changes. An app that mounts Automation has them: its steps are D50 to D55.
+changes. An app that mounts Automation has them: its steps are D50 to D55, and D92 moves them into the framework.
 
-1. Commit your work, then run `mix samen.gen.scope --workflows` in the app. It writes the domain `<App>.Automation`, its config, one
-   migration, one line in the router and `test/workflows_test.exs`. It reserves five prefixes with the allocator.
+1. Commit your work, then run `mix samen.gen.scope --workflows` in the app. It puts the framework's domain `Samen.Scopes.Automation`
+   in the config, and writes one migration, one line in the router and `test/workflows_test.exs`. The app gets no module of its own for them.
 2. When the command names something it does not find, it has written nothing. An app of v0.1.0 needs the labels `@current_org_labels` in its
-   router and Identity in one of its domains; the message says which is missing.
+   router, Identity in one of its domains and the framework's tables (step D33); the message says which is missing.
 3. Read the config it wrote. `event_resources` holds `<App>.Vertical.Record` when the app has that resource. What a resource costs there, and how to
    choose, is in D55.
 4. Run `mix ecto.migrate`, then `mix samen.catalog.dump --output schema.dict.json`, and commit the dictionary with the rest.
 5. An `application.ex` that does not call `Samen.Jobs.install_defaults/1` needs the queues of D54 and the scans of the new resources by hand.
 
-To take them out again before anybody made a workflow, roll the migration back and remove what step 1 wrote. The rollback deletes the
-workflows and the history of their runs.
+To take them out again before anybody made a workflow, roll the migration back and remove what step 1 wrote. What the rollback
+does with the tables depends on the version its `down` names; step D93 says it.
 
-Find it: `rg -n 'Samen.Scopes.Automation|samen_automation_routes' lib`
+Find it: `rg -n 'Samen.Scopes.Automation|samen_automation_routes' config lib`
 
 **Check.** `mix test test/workflows_test.exs` passes: a workflow runs to its decision, and the decision takes it to its end. An admin who
 is signed in finds "Automation" in the navigation.
@@ -4123,7 +4123,9 @@ whose command writes all of this. An app that has its own mount uses the step th
    `Samen.Web.Router` says what else it wants; Chat wants `Samen.Web.Chat.Presence` in the supervision tree.
 4. `mix ecto.migrate`, `mix samen.catalog.dump`, then your tests and your gate. The migration goes to production like every other, before the new release starts.
 
-To take the suite out again, roll the migration back and remove the lines. The rollback drops the tables while they are empty and refuses once they hold a row.
+To take the suite out again, roll the migration back and remove the lines. A `down` that names a version before 8 drops the tables while they are empty
+and refuses once one holds a row. A `down` that names 8, in an app that was at 8 before, drops nothing: the tables stay as they are, with their rows and
+their entries in the catalog, and the suite finds them when you list it again.
 
 Find it: `rg -n 'Samen\.Scopes\.' config lib`
 
@@ -4512,14 +4514,12 @@ D81 to D83 (Billing and Support once): driftwood and pawchart did D81 and D82, a
 build: `samen_core/test/schema/`.
 
 D85 (the app's own registry) is what demo, driftwood and pawchart did, and the rehearsal does it for both of its apps.
-D90 (the records every app keeps) comes from the build, not from the upgrade test: the `samen_core` tests `test/schema/record_suites_move_test.exs` and `test/schema/suites_v06_test.exs`, which run the step on a database built from the migrations of an app of that time, and the three reference apps, which moved. Its `Find it:` command was not run against an upgraded app.
-
-D91 (the scopes of sales) comes from the build, not from the upgrade test: the `samen_core` tests `test/schema/sales_suites_move_test.exs` and
-`test/schema/suites_v07_test.exs`, which run the step on the tables of an app of that time, and the step on driftwood, pawchart, demo and the test
-host of samen_web.
-
-D86 (Samen by its git tag) and D87 (the image) come from the build: `samen_core/priv/gen_app_tag_probe.exs` generates an app outside the repository, compiles it from a tag of a repository of its own, and runs the
-lines of its `Dockerfile` without Docker. `samen_core/test/meta/release_scripts_test.exs` tries `scripts/vendor_report`. No copy of an app of someone's own was moved to a tag.
+D90 to D93 (the other scopes in the framework): the rehearsal gives its first app labels, contacts, content and conversations of its own, on tables the
+migrations of that time made, moves them (D90 to D92) and adds documents, which the app never had (D93). The release before keeps running on the moved
+tables, each release reads what the other wrote, and the way back and forward again is walked. The other scopes of these steps come from the build: the
+`samen_core` tests `test/schema/record_suites_move_test.exs`, `test/schema/sales_suites_move_test.exs` and
+`test/schema/workflow_suites_move_test.exs` run the steps on the tables of an app of that time, and demo, driftwood and pawchart moved theirs. No
+upgraded app was run through the move of its workflows.
 
 D95 (the API and a suite that is off): demo, driftwood and pawchart have the plug, `demo/test/suites_off_test.exs` asks an API for a suite that is off, and the
 rehearsal adds the plug to its first app and reads the plan for Billing.

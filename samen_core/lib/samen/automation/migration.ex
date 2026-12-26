@@ -3,8 +3,8 @@ defmodule Samen.Automation.Migration do
   The tables of the automation resources, and the columns they gain after an app has mounted them. The tables belong to the app and
   carry its prefixes, so the names are derived from the resource; the app adds one migration that calls the function.
 
-  An app that mounts Automation now needs one: `create_all/2`, which lays every table as it is today (`mix samen.gen.scope --workflows`
-  writes it). An app that mounted it earlier has the tables and adds what is new.
+  An app that mounts Automation itself now needs one: `create_all/2`, which lays every table as it is today. An app that lists the framework's
+  domain has the tables from `Samen.Schema` (`mix samen.gen.scope --workflows` writes that). An app that mounted it earlier has the tables and adds what is new.
 
       defmodule MyApp.Repo.Migrations.AutomationWorkflowSteps do
         use Samen.Migration

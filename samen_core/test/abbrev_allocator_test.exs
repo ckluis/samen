@@ -270,7 +270,8 @@ defmodule Samen.Abbrev.AllocatorTest do
       # +1 ADR-063: samen_core host's `aed` (Samen.AI.EvalDataset), allocator-reserved, 21_715 bytes.
       # +7 ADR-058: samen_core host's `qaa` to `qag`, the defaults of the suites Calendar, Docs, Tags, Locations and Views, allocator-reserved, 22_009 bytes.
       # +7 ADR-058: samen_core host's `qah` to `qan`, the defaults of the suites SalesOps, Outreach and Mailbox, allocator-reserved, 22_337 bytes.
-      assert byte_size(committed) == 22337
+      # +7 ADR-058: samen_core host's `qao` to `qaq` and `cth`/`chp`/`cmg`/`cds`, the histories of the suite Cms and the resources of the suite Chat, allocator-reserved, 22_673 bytes.
+      assert byte_size(committed) == 22673
       # +1 ADR-055: samen_core host's `sch` (Samen.Schema.Version, the samen_schema_version table), allocator-reserved = 455.
       # +1 vault-derived fixtures: samen_core host's `vdu` (SamenCore.Support.VaultDerivedFixture.Subject) = 456.
       # +3 ADR-056 record-screen fixtures (`wrr`/`wrl`/`wro`) = 459.
@@ -280,7 +281,8 @@ defmodule Samen.Abbrev.AllocatorTest do
       # +1 ADR-063: samen_core host's `aed` (Samen.AI.EvalDataset) = 465.
       # +7 ADR-058: samen_core host's `qaa` to `qag`, the defaults of the suites Calendar, Docs, Tags, Locations and Views, allocator-reserved = 472.
       # +7 ADR-058: samen_core host's `qah` to `qan`, the defaults of the suites SalesOps, Outreach and Mailbox, allocator-reserved = 479.
-      assert map_size(R.load()) == 479
+      # +7 ADR-058: samen_core host's `qao` to `qaq` and `cth`/`chp`/`cmg`/`cds`, the histories of the suite Cms and the resources of the suite Chat, allocator-reserved = 486.
+      assert map_size(R.load()) == 486
     end
   end
 

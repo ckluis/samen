@@ -688,10 +688,10 @@ defmodule Samen.Gen.App do
     do: "    samen_module_routes(:billing, Samen.Scopes.Billing, repo: #{mod}.Repo, labels: @current_org_labels)"
 
   defp chat_prerequisite_comment(mod) do
-    "    # chat requested but NOT auto-mounted (≈0-LOC adoption not possible): it needs a\n" <>
-      "    # materialized Samen.Scopes.Chat mount + {Samen.Web.Chat.Presence, pubsub_server:\n" <>
-      "    # #{mod}.PubSub} in the supervision tree. After authoring those, mount it with\n" <>
-      "    #   samen_chat_routes(:chat, #{mod}.Chat, repo: #{mod}.Repo, labels: %{pubsub: #{mod}.PubSub})\n" <>
+    "    # chat requested but NOT auto-mounted: it needs Samen.Scopes.Chat in both domain lists of the config,\n" <>
+      "    # a migration to the version of the framework's schema that has its tables, and {Samen.Web.Chat.Presence,\n" <>
+      "    # pubsub_server: #{mod}.PubSub} in the supervision tree. After those, mount it with\n" <>
+      "    #   samen_chat_routes(:chat, Samen.Scopes.Chat, repo: #{mod}.Repo, labels: %{pubsub: #{mod}.PubSub})\n" <>
       "    # See docs/guides/generators.md → \"Mountable surfaces\"."
   end
 

@@ -428,7 +428,7 @@ try do
     paths = for %{path: "/automation" <> _ = path} <- #{module}Web.Router.__routes__(), do: path
     opts = Samen.Jobs.install_defaults(repo: #{module}.Repo, plugins: [Oban.Plugins.Pruner])
     {_, cron} = List.keyfind(opts[:plugins], Oban.Plugins.Cron, 0)
-    scans = for entry <- cron[:crontab], inspect(elem(entry, 1)) =~ "#{module}.Automation.", do: entry
+    scans = for entry <- cron[:crontab], inspect(elem(entry, 1)) =~ "Samen.Scopes.Automation.", do: entry
     IO.puts("WORKFLOWS pages=\#{paths != []} scans=\#{scans != []}")
     """
 
@@ -443,7 +443,7 @@ try do
   IO.puts("workflows: the command added #{app_lines.() - lines_before} lines, #{length(String.split(File.read!(Path.join(app_dir, "test/workflows_test.exs")), "\n")) - 1} of them the test.")
 
   unless mounted!.() =~ "WORKFLOWS pages=true scans=true", do: halt.(1, "FAIL: `mix samen.gen.scope --workflows` did not add the pages and the scans.")
-  refused!.(["samen.gen.scope", "--workflows"], "mounts Automation already", "the workflows were added twice.")
+  refused!.(["samen.gen.scope", "--workflows"], "lists Samen.Scopes.Automation already", "the workflows were added twice.")
 
   # --- 4. re-dump the drift baseline (includes the new table), then run FULL ci.sh -----
   # compile first so catalog.dump sees the new resource; then re-baseline schema.dict.json

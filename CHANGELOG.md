@@ -20,6 +20,8 @@ All notable changes to Samen are recorded here. The format follows
   `escalation_module:` are for an app with a mount of its own. The scans of an adopted suite keep the names of the app's own workers in the queue, so either release
   runs what the other queued.
 - The resources of Chat are part of `samen_core`; the pages, the search and the cards stay in `samen_web`.
+- `mix samen.gen.scope --workflows` lists `Samen.Scopes.Automation` in the app's config and writes a migration that calls `Samen.Schema.up/2`: the app gets no module
+  and no prefixes of its own for the workflows. A table whose name the app gave to a resource of its own gets another one.
 - The history of a page, a post and a block goes with the suite, under names of its own in the map (`page_version`, `post_version`, `block_version`).
 - The editor of a workflow, the page of a run, the page of a conversation and an article of the knowledge base show the operator's own fields
   (`Samen.OperatorFields`), masked per plane. The editor and the forms for a conversation and an article have inputs for those the organisation fills in.
