@@ -124,6 +124,7 @@ defmodule Samen.Web.Reads do
   alias Samen.Web.Page
   alias Samen.Web.Tree
   alias Samen.Web.Reads.Grouped
+  alias Samen.Web.Reads.Guard
   alias Samen.Web.Reads.MaskedCoordinateError
   alias Samen.Web.Reads.MaskedGroupKeyError
   alias Samen.Web.Reads.MaskedMeasureError
@@ -1780,11 +1781,9 @@ defmodule Samen.Web.Reads do
   end
 
   # The exact total of every column, in one statement, without the row limit: each counts the WHOLE column.
-  defp safe_counts(base, field, keys, read_opts) do
-    per_group!(base, field, keys, :count, read_opts)
-  rescue
-    _ -> %{}
-  end
+  # A failed count is reported and shows as no count.
+  defp safe_counts(base, field, keys, read_opts),
+    do: Guard.run(:board_counts, read_opts[:scope], fn -> per_group!(base, field, keys, :count, read_opts) end) |> Guard.value(%{})
 
   defp group_label(nil), do: nil
   defp group_label(key) when is_atom(key), do: Atom.to_string(key)

@@ -271,7 +271,7 @@ samen_web/lib/samen/web/operator/activity_reads.ex	approval_ids_for_org/1	1	none
 samen_web/lib/samen/web/operator/activity_reads.ex	version_rows_for/3	1	any	open	the history of what was changed, for the operator
 samen_web/lib/samen/web/operator/authz.ex	*	1	none
 samen_web/lib/samen/web/operator/deliverability_reads.ex	*	1	none
-samen_web/lib/samen/web/operator/reads.ex	account_names/3	1	none
+samen_web/lib/samen/web/operator/reads.ex	account_names/3	2	none
 samen_web/lib/samen/web/operator/reads.ex	account_orgs/3	1	none
 samen_web/lib/samen/web/operator/reads.ex	find_account_org/3	1	none
 samen_web/lib/samen/web/reads.ex	*	1	none
