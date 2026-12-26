@@ -56,6 +56,15 @@ The entries that follow say it in detail, the newest first. Those from "Security
   with its hold and its storage.
 - **Upgrade:** for an app with a `hold?:` of its own, `rg -n 'hold\?' config lib`: give each a function of the row.
 
+### Changed: a hold on files is a function, checked before an erasure begins
+
+- The `hold?:` of a file erasure spec (`config :samen_core, :file_erasure_specs`) is absent or a function of one argument that answers `true` for a file that must be kept.
+  An app with anything else under it does not start, and `Samen.Erasure.shred/2` answers `{:error, {:file_hold_invalid, specs}}` before the key is destroyed or a file
+  is deleted. `/settings/privacy` says why such a request was not done.
+- The specs that `Samen.Erasure.install_default_specs/1` derives at the start are added to those the app registered. The app's own entry for a resource and field stays,
+  with its hold and its storage.
+- **Upgrade:** for an app with a `hold?:` of its own, `rg -n 'hold\?' config lib`: give each a function of the row.
+
 ### Added: 37 more modules on the mutation watch-list
 
 - The watch-list now has the steps 4 and 5 of the framework schema and the join of two suites, the rules about roles and the list that states them, the checks of a
