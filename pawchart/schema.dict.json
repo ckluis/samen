@@ -90,7 +90,7 @@
       "table_name": "own_patient"
     },
     {
-      "description": "Animals seen by all clinics, one row for each species. It stays empty until a job of the app counts them. Read by the operator's token-blind aggregate actor only.",
+      "description": "Animals seen by all clinics, one row for each species, counted again every ten minutes. Read by the operator's token-blind aggregate actor only.",
       "fields": [
         {
           "column_name": "pag_clinic_count",
