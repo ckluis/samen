@@ -788,7 +788,7 @@ defmodule Samen.Gen.AppTest do
 
   describe "the api emission (WS-D D3 — deny-by-default allowlist + bounded read)" do
     test "mix.exs gains the ash_json_api dep (AC-G4-2)" do
-      assert rendered_api_files()["mix.exs"] =~ ~s({:ash_json_api, "~> 1.7"})
+      assert rendered_api_files()["mix.exs"] =~ ~s({:ash_json_api, "~> 1.9"})
     end
 
     test "the authored resource carries the DENY-BY-DEFAULT json_api allowlist + bounded :api_read (AC-G4-3)" do
