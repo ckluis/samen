@@ -109,7 +109,7 @@ defmodule Samen.Scopes.Outreach.Blueprint do
             public?: true,
             default: :draft,
             constraints: [one_of: [:draft, :active, :archived]],
-            description: "How the sequence is marked: draft, the default, active or archived. It is a note for people: contacts can be enrolled whatever it says."
+            description: "How the sequence is marked: draft, the default; active, the only one contacts can be enrolled in; archived, which sends nothing more. A sequence with a workflow is active while members may enroll."
           )
 
           attribute(:steps, {:array, :map}, public?: true, default: [],
@@ -236,7 +236,7 @@ defmodule Samen.Scopes.Outreach.Blueprint do
             public?: true,
             default: :active,
             constraints: [one_of: [:active, :paused, :completed, :stopped, :blocked]],
-            description: "How it stands: active; paused; blocked while no email can be sent, which is tried again by itself; completed after the last step; stopped for good, by a person or because the contact may not be mailed."
+            description: "How it stands: active; paused, also when its sequence is archived; blocked while no email can be sent, which is tried again by itself; completed after the last step; stopped for good, by a person or because the contact may not be mailed."
           )
 
           attribute(:current_step, :integer, public?: true, default: 0, allow_nil?: false,
@@ -249,7 +249,7 @@ defmodule Samen.Scopes.Outreach.Blueprint do
           attribute(:paused_reason, :atom,
             public?: true,
             constraints: [one_of: [:replied, :suppressed, :manual]],
-            description: "Why it is paused or stopped: replied when the contact answered, manual when a person paused it, suppressed when the address is on the suppression list. A paused one without a reason asks a person whether to go on or send again."
+            description: "Why it is paused or stopped: replied when the contact answered, manual when a person paused it or archived its sequence, suppressed when the address is on the suppression list. A paused one without a reason asks a person whether to go on or send again."
           )
 
           # Microseconds, like `reply_cutoff_at`: both bound the reply check.
@@ -308,15 +308,9 @@ defmodule Samen.Scopes.Outreach.Blueprint do
                   )
 
                 {:ok, sequence} ->
-                  state = Samen.Sequences.initial_state(sequence)
-
-                  changeset
-                  |> Ash.Changeset.change_attribute(:status, state.status)
-                  |> Ash.Changeset.change_attribute(:current_step, state.current_step)
-                  |> Ash.Changeset.change_attribute(:next_send_at, state.next_send_at)
-                  |> Ash.Changeset.change_attribute(:enrolled_at, state.enrolled_at)
-                  |> Ash.Changeset.change_attribute(:completed_at, state.completed_at)
-                  |> Ash.Changeset.change_attribute(:reply_cutoff_at, state.reply_cutoff_at)
+                  if message = Samen.Sequences.not_active(sequence),
+                    do: Ash.Changeset.add_error(changeset, field: :sequence_id, message: message),
+                    else: Ash.Changeset.change_attributes(changeset, Samen.Sequences.initial_state(sequence))
 
                 {:error, _reason} ->
                   Ash.Changeset.add_error(changeset,
@@ -362,6 +356,9 @@ defmodule Samen.Scopes.Outreach.Blueprint do
               |> Ash.Changeset.force_change_attribute(:next_send_at, DateTime.truncate(now, :second))
               |> Ash.Changeset.force_change_attribute(:reply_cutoff_at, now)
             end)
+
+            # An archived sequence sends nothing: its enrollments wait until it is active again.
+            change(fn changeset, _ctx -> Samen.Sequences.unless_archived(changeset, unquote(sequence_mod)) end)
           end
 
           update :stop do

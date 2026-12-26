@@ -1,0 +1,19 @@
+# SABOTAGE: the plan counts jobs that have ended
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/plan_test.exs
+# MUST_FAIL: names the scans with the rows that are due, the jobs that wait and the API types; nothing is changed
+diff --git a/samen_core/lib/samen/suites/plan.ex b/samen_core/lib/samen/suites/plan.ex
+index d0a5cb869..bc6c1bdf6 100644
+--- a/samen_core/lib/samen/suites/plan.ex
++++ b/samen_core/lib/samen/suites/plan.ex
+@@ -72,7 +72,7 @@ defmodule Samen.Suites.Plan do
+   end
+ 
+   defp jobs(repo, workers) do
+-    repo.all(from(j in Oban.Job, where: j.worker in ^workers and j.state in @waiting, group_by: j.worker, select: {j.worker, count(j.id)})) |> Map.new()
++    repo.all(from(j in Oban.Job, where: j.worker in ^workers and j.state not in ^[hd(@waiting)], group_by: j.worker, select: {j.worker, count(j.id)})) |> Map.new()
+   end
+ 
+   @doc "The plan as lines of text: names and counts, no content."

@@ -1,0 +1,19 @@
+# SABOTAGE: the menu shows the group of a suite that is off
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/suite_gate_test.exs
+# MUST_FAIL: the menu shows a page of another suite under its group
+diff --git a/samen_web/lib/samen/ui/nav.ex b/samen_web/lib/samen/ui/nav.ex
+index 4963f8a72..bd56d82ef 100644
+--- a/samen_web/lib/samen/ui/nav.ex
++++ b/samen_web/lib/samen/ui/nav.ex
+@@ -341,7 +341,7 @@ defmodule Samen.UI.Nav do
+     automation: [Samen.Web.Automation.BuilderLive]
+   }
+ 
+-  defp shown?(surfaces, group), do: surface_mounted?(surfaces, group) and Enum.any?(@groups[group], &SuiteGate.on?/1)
++  defp shown?(surfaces, group), do: surface_mounted?(surfaces, group) and Enum.any?(@groups[group], &is_atom/1)
+ 
+   defp strip_suffix(nil, _), do: nil
+   defp strip_suffix(path, suffix), do: String.replace_suffix(path, suffix, "")

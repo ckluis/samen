@@ -60,6 +60,8 @@ defmodule Samen.Web.Settings.RevealTrail do
     |> Enum.reduce(%{}, fn %{path: path, mount: session}, found ->
       screen = Mount.from_session(session)
 
+      ids = if Samen.Suites.on?(Mount.label(screen, :records_resource, nil)), do: ids, else: []
+
       for id <- Records.present(screen, scope, ids), into: found do
         {id, path <> "?" <> URI.encode_query([{"org", org_id}, {"focus", id}])}
       end

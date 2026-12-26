@@ -5,15 +5,15 @@
 # TEST_FILES: test/samen/web/no_dead_links_test.exs
 # MUST_FAIL: names no page that is not mounted and has no search box
 diff --git a/samen_web/lib/samen/ui/routes.ex b/samen_web/lib/samen/ui/routes.ex
-index 3d40eadd..8d137491 100644
+index 39888be22..3b1296ba0 100644
 --- a/samen_web/lib/samen/ui/routes.ex
 +++ b/samen_web/lib/samen/ui/routes.ex
-@@ -82,7 +82,7 @@ defmodule Samen.UI.Routes do
+@@ -104,7 +104,7 @@ defmodule Samen.UI.Routes do
            do: {view, path}
  
      surfaces =
 -      for {key, label, module, nav?} <- @surfaces, {^module, path} <- [List.keyfind(gets, module, 0)] do
 +      for {key, label, module, nav?} <- @surfaces, key != :billing, {^module, path} <- [List.keyfind(gets, module, 0)] do
-         %{key: key, label: label, path: path, nav?: nav?}
+         %{key: key, label: label, page: module, path: path, nav?: nav?}
        end
  

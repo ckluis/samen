@@ -1,0 +1,19 @@
+# SABOTAGE: the operator organisation goes on with every suite that is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suites/suites_test.exs
+# MUST_FAIL: a suite without an operator's side is off for the operator organisation too, a bypass does not skip it
+diff --git a/samen_core/lib/samen/suites.ex b/samen_core/lib/samen/suites.ex
+index 8e98354e0..c6af56a7e 100644
+--- a/samen_core/lib/samen/suites.ex
++++ b/samen_core/lib/samen/suites.ex
+@@ -131,7 +131,7 @@ defmodule Samen.Suites do
+ 
+   defp operator?(id_or_module, %{org_id: org_id}, repo) when is_binary(org_id) do
+     id = if id_or_module in @ids, do: id_or_module, else: id_of(id_or_module)
+-    operator_side?(id) and org_id == operator_org_id(repo)
++    is_atom(id) and org_id == operator_org_id(repo)
+   end
+ 
+   defp operator?(_id_or_module, _actor, _repo), do: false

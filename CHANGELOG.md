@@ -11,6 +11,27 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: a suite can be switched off (first part)
+
+- `config :samen_core, Samen.Suites, off: [:billing, :chat]` switches suites of the framework off for the whole app (ADR-059). Without the line nothing changes. The app reads it at
+  its start, and does not start with an unknown id, a suite that another one needs, or one it still mounts in a module of its own.
+- Every authorized call to a resource of such a suite is refused, its scans are not scheduled, and a job of a scan that was waiting ends without doing anything. Tables, rows, export,
+  erasure and retention stay as they are, and an export names the suite. The operator organisation goes on with its own Billing and Support.
+- `mix samen.suites` lists the suites; `--plan off <id>` says what would stop and changes nothing.
+- The pages of such a suite answer 404, signed in or not, and menus, the home page, the AI and operator menus, the search, CSV files, the calendar feed and the links in chats leave it out. A page of an app follows
+  with `on_mount {Samen.Web.SuiteGate, :crm}` or `plug Samen.Web.SuiteGate, :crm`.
+- The API answers 404 for its paths and its published description leaves them out, with one plug in the app's endpoint (`Samen.Api.SuiteGate`). A new API key cannot name its scopes; an old one keeps them.
+- No work goes out for it: a campaign that is being sent stops and a person continues it later; a single marketing email ends as failed with the reason `suite_off`; an email of a sequence waits for the next scan;
+  mailboxes are not read; a message or a chat that comes in makes no ticket; the AI helpers of CRM and Support call no provider, and approving a drafted reply sends nothing. Unsubscribe links, bounces, usage and what an
+  organisation pays the app's company go on.
+- **Not complete:** Automation's own jobs and the AI tools do not ask yet. Do not switch Automation off in production.
+- **Upgrade:** step D95 of the upgrade guide adds the plug to an API endpoint.
+
+### Fixed: an operator's page of a module without organisations
+
+- `samen_chat_routes(:chat, MyApp.Chat, plane: :operator, …)` has no organisations of its own to list. It lists those of the `org_directory:` label of the mount, and without the label none; it no longer tries to
+  read them and reports a failure. Driftwood names its directory on `/operator/desk-chat`.
+
 ### Added: what a version of Samen promises
 
 - `docs/compatibility.md` says what keeps working within 1.x and what does not. Nothing is promised before 1.0 is released.
@@ -34,6 +55,14 @@ All notable changes to Samen are recorded here. The format follows
 - What the app's own company sells and answers for is in the rows of the operator organisation. The pages with which an organisation bills its own customers are off, and `--modules billing` or one line in the router turns them on.
 - The health panel of a CRM page finds the framework's Billing and Support in an app that has no module of its own for them.
 - An app generated earlier does not change.
+
+### Added: what the scopes of API keys open is listed
+
+- `mix samen.api_keys.reach`, and `Samen.Scope.ApiKeyReach.command/1` on a release, list the live API keys whose scopes name the second former domain of Billing or Support, or nothing the app publishes, with
+  what each scope opens. A key is named by its id and its organisation. Nothing is changed: every key keeps its scopes.
+- `mix samen.gen.api_key_digest_unique` and `mix samen.gen.csat_token_digest_unique` leave out the tables of the framework's Identity and Support, whose schema has the unique index, and say there is nothing to do when no other is left.
+- The rehearsal of the upgrade guide makes Billing and Support one in both of its apps, on a day of its own, with the way back and forward again.
+- **Upgrade:** step D83 of the upgrade guide, after step D82.
 
 ### Added: Support as a domain of the framework, and once in an app
 
@@ -92,6 +121,15 @@ All notable changes to Samen are recorded here. The format follows
 
 - `/crm/sequences` has a search by name or email address above "Enroll contact", and the contact is chosen from what it finds: at most 20, of the organization, without archived ones. The search runs when the person asks. Names are encrypted, so it opens a bounded number of contacts a time and offers to look further.
 - `Samen.Web.CRM.Reads.find_contacts_result/4` is that search. An operator gets masked names and finds nobody by them.
+
+### Changed: a sequence takes contacts while it is active, and a conversation is closed on its page
+
+- A contact is enrolled in an active sequence only. The action refuses a draft or an archived one with a sentence, and `/crm/sequences` offers the active ones.
+- A sequence that is archived sends no more emails. Its enrollments pause at the step they have reached, and the page shows "Paused (sequence archived)". When the
+  sequence is active again, a person resumes them.
+- The page of a conversation has a button that closes it, after a confirm, and one that reopens it, both for members. Each change of the status is a record in the audit
+  chain, and the other pages that show the conversation learn of it.
+- Upgrade: step D65 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Changed: an app's own records ask for a role, and a closed conversation takes no messages
 

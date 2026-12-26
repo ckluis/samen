@@ -119,7 +119,8 @@ defmodule Samen.Scopes.Support.CsatSurvey do
   :invalid_token}` — one generic outcome (expired / already-consumed / unknown
   token all collapse together; no distinguishing oracle, mirroring `Samen.
   Identity.Invite`/`Confirm`'s anti-replay-oracle posture). Never consumes the
-  token — `respond/4` does that atomically.
+  token — `respond/4` does that atomically. While Support is off for the organisation
+  (`Samen.Suites`) no token is valid.
   """
   @spec preview(mods(), String.t()) :: {:ok, map()} | {:error, :invalid_token}
   def preview(%{} = mods, raw_token) when is_binary(raw_token) do
@@ -136,7 +137,7 @@ defmodule Samen.Scopes.Support.CsatSurvey do
     # the anonymous respondent HAS no actor — the unguessable token is the capability
     |> Ash.read!(authorize?: false)
     |> case do
-      [token] -> {:ok, %{token: token}}
+      [token] -> if(in_use?(token), do: {:ok, %{token: token}}, else: {:error, :invalid_token})
       [] -> {:error, :invalid_token}
     end
   rescue
@@ -173,11 +174,12 @@ defmodule Samen.Scopes.Support.CsatSurvey do
   def respond(%{} = mods, raw_token, score, comments \\ nil)
       when is_binary(raw_token) and is_integer(score) do
     if score in 1..5 do
-      digest = TokenMint.digest(raw_token)
-
-      case consume_once(mods.csat_survey_token, digest) do
-        {:ok, token_row} -> write_response(mods, token_row, score, comments)
-        :error -> {:error, :invalid_token}
+      # read first: while Support is off for the organisation the link is not used up, and works when it is on again
+      with {:ok, _pending} <- preview(mods, raw_token),
+           {:ok, token_row} <- consume_once(mods.csat_survey_token, TokenMint.digest(raw_token)) do
+        write_response(mods, token_row, score, comments)
+      else
+        _none -> {:error, :invalid_token}
       end
     else
       {:error, :invalid_score}
@@ -195,6 +197,9 @@ defmodule Samen.Scopes.Support.CsatSurvey do
   # ---------------------------------------------------------------------------
   # Private
   # ---------------------------------------------------------------------------
+
+  defp in_use?(%resource{org_id: org_id}),
+    do: Samen.Suites.on?(:support) or Samen.Suites.on_for?(:support, %{org_id: org_id}, AshPostgres.DataLayer.Info.repo(resource, :read))
 
   defp mint_raw_token, do: :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
 

@@ -21,6 +21,14 @@ defmodule Samen.Sequences do
 
   The worker stores the provider's answer and calls one of these in the same transaction: `advance/2`, `refused/2`, `blocked/1`, `later/2`
   or `ask/1`. An enrollment that was paused or stopped in the meantime stays so.
+
+  ## The status of the sequence
+
+  A contact is enrolled in an active sequence only (`not_active/1`). A sequence that is archived sends nothing more: the scan, or the worker that
+  takes the next email, pauses the enrollment as a person's pause would (`archive_pause/1`), at the step it has reached. An email the provider already
+  has is counted first. When the sequence is active again, a person resumes each enrollment; until then `:resume` and `:send_again` are
+  refused. A sequence that goes back to draft goes on for the contacts it has. The status of a sequence with a workflow says who may start the
+  workflow, so the enrollments it still has end by themselves.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -76,6 +84,34 @@ defmodule Samen.Sequences do
       completed_at: DateTime.truncate(ts, :second),
       reply_cutoff_at: ts
     }
+  end
+
+  @doc "Why `sequence` takes no new contact, as a sentence; `nil` when it takes one."
+  @spec not_active(struct()) :: String.t() | nil
+  def not_active(%{status: :active}), do: nil
+  def not_active(%{status: :archived}), do: "This sequence is archived, so it takes no new contacts. Set it to active first."
+  def not_active(_draft), do: "This sequence is a draft, so it takes no contacts yet. Set it to active first."
+
+  @doc "Does `sequence` send nothing because it is archived? One with a workflow is a door, and its status is about who may start the workflow."
+  @spec archived?(struct()) :: boolean()
+  def archived?(%{status: :archived, workflow_id: nil}), do: true
+  def archived?(_sequence), do: false
+
+  @doc "What a person is told who resumes, or sends again, in an archived sequence."
+  @spec archived_message() :: String.t()
+  def archived_message, do: "This sequence is archived, so it sends no emails. Set it to active first."
+
+  @doc "Refuse a change of an enrollment that would let an archived sequence go on. `sequence_mod` is the resource of the sequence."
+  @spec unless_archived(Ash.Changeset.t(), module()) :: Ash.Changeset.t()
+  def unless_archived(changeset, sequence_mod) do
+    Ash.Changeset.before_action(changeset, fn changeset ->
+      with {:ok, enrollment} <- fetch_by_id(changeset.resource, changeset.data.id),
+           {:ok, sequence} <- fetch(sequence_mod, enrollment.sequence_id, enrollment.org_id) do
+        if archived?(sequence), do: Ash.Changeset.add_error(changeset, field: :status, message: archived_message()), else: changeset
+      else
+        {:error, _reason} -> Ash.Changeset.add_error(changeset, field: :status, message: "The sequence could not be read. Nothing was changed.")
+      end
+    end)
   end
 
   @doc "Fetch a same-org resource row by id, `authorize?: false` (system-context read)."
@@ -182,8 +218,9 @@ defmodule Samen.Sequences do
         is_nil(Enum.at(sequence.steps || [], enrollment.current_step)) -> transition(enrollment, %{status: :completed, next_send_at: nil, completed_at: now()})
         find(rows, [:delivered]) -> advance(enrollment, sequence)
         row = find(rows, [:handed_to_provider]) -> enqueue(enrollment, {:ok, row})
-        row = find(rows, [:queued, :blocked]) -> enqueue(enrollment, requeue_step_send(row))
         undecided?(rows) -> ask(enrollment)
+        archived?(sequence) -> archive_pause(enrollment)
+        row = find(rows, [:queued, :blocked]) -> enqueue(enrollment, requeue_step_send(row))
         true -> enqueue(enrollment, create_step_send(step_send_mod, enrollment))
       end
     else
@@ -315,6 +352,10 @@ defmodule Samen.Sequences do
   @doc "Nothing left; try again in `seconds`."
   @spec later(struct(), pos_integer()) :: struct()
   def later(enrollment, seconds \\ @retry_backoff_seconds), do: if(open?(enrollment), do: transition!(enrollment, %{next_send_at: in_future(seconds, :seconds)}), else: enrollment)
+
+  @doc "The sequence was archived: the enrollment waits, as after a person's pause, and nothing is due."
+  @spec archive_pause(struct()) :: struct()
+  def archive_pause(enrollment), do: transition!(enrollment, %{status: :paused, paused_reason: :manual, next_send_at: nil})
 
   @doc "Whether the email arrived is not known. The enrollment waits for a person: `:go_on` or `:send_again`."
   @spec ask(struct()) :: struct()

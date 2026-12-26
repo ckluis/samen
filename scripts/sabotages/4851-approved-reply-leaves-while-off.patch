@@ -1,0 +1,20 @@
+# SABOTAGE: an approved reply is sent while Support is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/ai/support_operator_test.exs
+# MUST_FAIL: no provider drafts a reply, and approving one that waits sends nothing
+diff --git a/samen_core/lib/samen/ai/support_operator/reply_handler.ex b/samen_core/lib/samen/ai/support_operator/reply_handler.ex
+index b846f9dc6..113a30cc5 100644
+--- a/samen_core/lib/samen/ai/support_operator/reply_handler.ex
++++ b/samen_core/lib/samen/ai/support_operator/reply_handler.ex
+@@ -45,8 +45,7 @@ defmodule Samen.AI.SupportOperator.ReplyHandler do
+   @impl true
+   def on_approve(approval, ctx) do
+     with {:ok, draft_id} <- parse_subject_ref(approval.subject_ref),
+-         {:ok, draft} <- fetch_draft(draft_id),
+-         :ok <- Samen.AI.SupportOperator.in_use(draft.org_id) do
++         {:ok, draft} <- fetch_draft(draft_id) do
+       message = %Message{
+         send_id: to_string(draft.id),
+         org_id: draft.org_id,

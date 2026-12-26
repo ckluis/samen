@@ -11,7 +11,7 @@ defmodule Samen.Billing.ManualEntry do
   Each function asks for a person with at least the admin role, on the tenant's own plane, and works inside that person's
   organization: the `org_id` of the input is not read. The change and its audit event (`billing_manual_entry`: the person, the row
   and the action, no amounts and no names) are written in one transaction, so an entry that cannot be recorded does not take place.
-  A caller who may not write gets `{:error, :forbidden}`; a refused value comes back as the error of the write.
+  A caller who may not write, or whose app has Billing switched off (`Samen.Suites`), gets `{:error, :forbidden}`; a refused value comes back as the error of the write.
   """
 
   require Ash.Query
@@ -38,7 +38,7 @@ defmodule Samen.Billing.ManualEntry do
   """
   @spec set_entitlement(module(), map(), Samen.Scope.t()) :: result()
   def set_entitlement(entitlement, %{subscription_id: subscription_id, feature: feature} = attrs, scope) do
-    with {:ok, actor} <- admin(scope),
+    with {:ok, actor} <- admin(entitlement, scope),
          {:ok, row} <- one(Ash.Query.filter(entitlement, subscription_id == ^subscription_id and feature == ^feature), actor) do
       case row do
         nil -> create(entitlement, attrs, scope)
@@ -48,7 +48,7 @@ defmodule Samen.Billing.ManualEntry do
   end
 
   defp create(resource, attrs, scope) do
-    with {:ok, actor} <- admin(scope) do
+    with {:ok, actor} <- admin(resource, scope) do
       attrs = attrs |> Map.drop([:org_id, "org_id"]) |> put_org(actor.org_id)
       resource |> changeset(:create, attrs, actor) |> Ash.create()
     end
@@ -58,7 +58,7 @@ defmodule Samen.Billing.ManualEntry do
   defp put_org(attrs, org_id), do: Map.put(attrs, if(Enum.any?(Map.keys(attrs), &is_binary/1), do: "org_id", else: :org_id), org_id)
 
   defp delete(resource, id, scope) do
-    with {:ok, actor} <- admin(scope), {:ok, row} <- one(Ash.Query.filter(resource, id == ^id), actor) do
+    with {:ok, actor} <- admin(resource, scope), {:ok, row} <- one(Ash.Query.filter(resource, id == ^id), actor) do
       if row, do: row |> changeset(:destroy, %{}, actor) |> Ash.destroy(), else: {:error, :not_found}
     end
   end
@@ -77,11 +77,13 @@ defmodule Samen.Billing.ManualEntry do
     |> Ash.Changeset.after_action(fn changeset, row -> with :ok <- audit(changeset, row, actor), do: {:ok, row} end)
   end
 
-  defp admin(%{actor: %{org_id: org_id} = actor}) when is_binary(org_id) do
-    if Role.at_least?(Map.get(actor, :role), :admin) and Map.get(actor, :plane) != :operator, do: {:ok, actor}, else: {:error, :forbidden}
+  defp admin(resource, %{actor: %{org_id: org_id} = actor}) when is_binary(org_id) do
+    allowed? = Role.at_least?(Map.get(actor, :role), :admin) and Map.get(actor, :plane) != :operator
+
+    if allowed? and Samen.Suites.on_for?(resource, actor, AshPostgres.DataLayer.Info.repo(resource, :read)), do: {:ok, actor}, else: {:error, :forbidden}
   end
 
-  defp admin(_scope), do: {:error, :forbidden}
+  defp admin(_resource, _scope), do: {:error, :forbidden}
 
   defp audit(changeset, row, actor) do
     repo = AshPostgres.DataLayer.Info.repo(changeset.resource, :mutate)

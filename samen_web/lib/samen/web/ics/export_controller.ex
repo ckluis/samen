@@ -26,6 +26,7 @@ defmodule Samen.Web.Ics.ExportController do
   alias Samen.Web.TenantActor
 
   def export(conn, params) do
+    Samen.Web.SuiteGate.gate!(:calendar)
     mount = conn.assigns[:samen_mount]
     session = get_session(conn)
     org_id = CurrentOrg.conn_org(mount, params, session)

@@ -1,0 +1,279 @@
+defmodule Driftwood.SuitesOffTest do
+  @moduledoc """
+  Billing and Support switched off for the whole app (`config :samen_core, Samen.Suites`, ADR-059 §4), on the real router and the real rows: the operator's
+  console is the same page for page, an organisation is refused its own rows, and the rows stay.
+  """
+  use Driftwood.DataCase, async: false
+
+  import Phoenix.ConnTest
+
+  alias Driftwood.Repo
+  alias Samen.Scopes.{Billing, Support}
+
+  @endpoint DriftwoodWeb.Endpoint
+
+  defmodule StandIn do
+    @moduledoc "Stands in for a suite with an API of its own: its scope family."
+    use Ash.Domain, validate_config_inclusion?: false, extensions: [AshJsonApi.Domain]
+
+    resources do
+      resource(Driftwood.SuitesOffTest.StandIn.Post)
+    end
+
+    def __samen_suite_id__, do: :cms
+    def samen_api_family, do: "standin"
+  end
+
+  defmodule StandIn.Post do
+    @moduledoc "Its one type."
+    use Ash.Resource, domain: Driftwood.SuitesOffTest.StandIn, data_layer: Ash.DataLayer.Ets, authorizers: [Ash.Policy.Authorizer], extensions: [AshJsonApi.Resource]
+
+    json_api do
+      derive_filter?(false)
+      type("standin_post")
+      show_fields([:id])
+
+      routes do
+        base("/standin")
+        index(:read)
+      end
+    end
+
+    attributes do
+      uuid_primary_key(:id)
+    end
+
+    actions do
+      defaults([:read])
+    end
+
+    policies do
+      policy always() do
+        authorize_if(always())
+      end
+    end
+  end
+
+  @operator Application.compile_env!(:driftwood, :operator_org_id)
+  @person "0f000000-0000-4000-8000-0000000000b1"
+
+  setup do
+    start_supervised!(DriftwoodWeb.Endpoint)
+    roster = Application.get_env(:driftwood, :operator_roster)
+    Application.put_env(:driftwood, :operator_roster, %{@person => :operator_admin})
+    Driftwood.OperatorSeeds.seed()
+
+    on_exit(fn ->
+      Application.delete_env(:samen_core, Samen.Suites)
+      if roster, do: Application.put_env(:driftwood, :operator_roster, roster), else: Application.delete_env(:driftwood, :operator_roster)
+    end)
+  end
+
+  defp off!(ids), do: Application.put_env(:samen_core, Samen.Suites, off: ids)
+  defp on!, do: Application.delete_env(:samen_core, Samen.Suites)
+
+  # a page without what differs between two requests for it
+  defp page(path) do
+    conn = build_conn() |> init_test_session(%{"samen_current_user" => @person}) |> get(path)
+    body = html_response(conn, 200)
+    Enum.reduce([~r/(name="csrf-token" content|name="_csrf_token" value|data-phx-session|data-phx-static|id|data-phx-id)="[^"]*"/, ~r/phx-[A-Za-z0-9_-]{12,}/], body, &Regex.replace(&1, &2, ""))
+  end
+
+  defp console do
+    for %{verb: :get, path: "/operator" <> _ = path, metadata: %{phoenix_live_view: _}} <- DriftwoodWeb.Router.__routes__(),
+        not String.contains?(path, ":"), not String.contains?(path, "resolve"),
+        do: path
+  end
+
+  defp actor(org), do: %{id: "u", org_id: org, role: :owner, kind: :tenant, plane: :tenant}
+
+  test "every page of the operator's console is the same, revenue and accounts included" do
+    account = Repo.query!("SELECT doo_id::text FROM doo_org WHERE doo_org_id = $1 AND doo_id <> $1 LIMIT 1", [Ecto.UUID.dump!(@operator)]).rows |> hd() |> hd()
+    pages = console() ++ ["/operator/accounts/#{account}"]
+    for needed <- ~w(/operator/billing /operator/revenue /operator/accounts /operator/desk), do: assert(needed in pages)
+
+    before = Map.new(pages, &{&1, page(&1)})
+    # CONTROL: the comparison sees money, and two requests for one page are equal
+    assert before["/operator/billing"] =~ ~r/\$[1-9]/
+    assert page("/operator/billing") == before["/operator/billing"]
+
+    for ids <- [[:billing], [:support], [:billing, :support]] do
+      off!(ids)
+      for path <- pages, do: assert(page(path) == before[path], "#{path} is another page while #{inspect(ids)} is off")
+    end
+  end
+
+  # the pages of a tenant that need no id in their address, with their view
+  defp tenant_pages do
+    for %{verb: :get, path: path, metadata: %{phoenix_live_view: {view, _, _, _}}} <- DriftwoodWeb.Router.__routes__(),
+        not String.starts_with?(path, "/operator"), not String.contains?(path, ":"), do: {path, view}
+  end
+
+  defp status(conn, path) do
+    get(conn, path).status
+  rescue
+    error -> Plug.Exception.status(error)
+  end
+
+  test "RED: the tenant pages of a suite that is off answer 404, signed in or not; CONTROL: every other page answers as before" do
+    signed_in = fn -> init_test_session(build_conn(), %{"samen_current_user" => @person}) end
+    pages = tenant_pages()
+    answers = fn conn -> Map.new(pages, fn {path, _view} -> {path, status(conn.(), path)} end) end
+    {before, before_out} = {answers.(signed_in), answers.(&build_conn/0)}
+    refute 404 in Map.values(before)
+
+    for {ids, some} <- [{[:billing], "/billing"}, {[:support], "/support"}, {[:billing, :support, :marketing, :chat], "/chat"}] do
+      off!(ids)
+      gone = for {path, view} <- pages, not Samen.Web.SuiteGate.on?(view), do: path
+      assert some in gone
+      for {who, was} <- [{signed_in, before}, {&build_conn/0, before_out}], {path, answer} <- answers.(who), do: assert(answer == if(path in gone, do: 404, else: was[path]), "#{path} answers #{answer}")
+    end
+  end
+
+  test "RED: a page of the operator's console about Analytics or Automation answers 404 while that suite is off; CONTROL: on, and the other one, they are there" do
+    answer = fn path -> build_conn() |> init_test_session(%{"samen_current_user" => @person}) |> status(path) end
+    pages = [analytics: "/operator/analytics", automation: "/operator/automation/#{Ash.UUID.generate()}"]
+    for {id, path} <- pages do
+      off!(Keyword.keys(pages) -- [id])
+      assert answer.(path) == 200
+      off!([id])
+      assert answer.(path) == 404
+    end
+  end
+
+  test "RED: files, references and the scopes of a new API key do not know a suite that is off; CONTROL: on, and another suite, they do" do
+    mount = fn kind, namespace -> Samen.Web.Mount.new(kind, namespace, Repo) end
+    csv = fn namespace, name -> Samen.Web.Csv.resolve_resource(mount.(:csv, namespace), name) end
+    ref = fn resource -> Samen.Web.ObjectRef.Catalog.resource_for(mount.(:chat, Driftwood.Chat), Samen.Web.ObjectRef.Catalog.key_for(resource)) end
+    org = Ash.UUID.generate()
+    before = Application.fetch_env!(:driftwood, :ash_domains)
+    on_exit(fn -> Application.put_env(:driftwood, :ash_domains, before) end)
+    Application.put_env(:driftwood, :ash_domains, [StandIn | before])
+
+    # the scopes are checked before anything else of the key
+    key = fn ->
+      Samen.Web.Settings.ApiKeys.mint(mount.(:settings, Driftwood.Operator), %Samen.Scope{actor: actor(org)}, membership_id: Ash.UUID.generate(), minter_role: :viewer, scopes: %{"standin" => [:write]})
+    end
+
+    assert {:ok, Billing.Invoice} = csv.(Driftwood.Billing, "invoice")
+    assert {:ok, Support.Ticket} = ref.(Support.Ticket)
+    assert key.() == {:error, :no_scopes}
+
+    off!([:billing, :support, :cms])
+    assert csv.(Driftwood.Billing, "invoice") == {:error, :unknown_resource}
+    assert ref.(Support.Ticket) == {:error, :unknown_key}
+    assert {:error, {:invalid_scopes, _}} = key.()
+
+    off!([:chat])
+    assert {:ok, _} = csv.(Driftwood.Billing, "invoice")
+    assert {:ok, _} = ref.(Support.Ticket)
+    assert key.() == {:error, :no_scopes}
+  end
+
+  test "the operator's desk chat finds the organisations and shows none of them without a session, and no read of it fails" do
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        page = page("/operator/desk-chat")
+        assert page =~ "Blue Ridge Logistics"
+        assert page =~ "no active impersonation session for this tenant"
+        refute page =~ "No tenant accounts yet"
+      end)
+
+    refute log =~ "read failed"
+  end
+
+  test "RED: an organisation is refused its own tickets while Support is off, the operator's desk goes on; CONTROL: on again, the ticket is as it was" do
+    org = Ash.UUID.generate()
+    ticket = fn who, subject -> Support.Ticket |> Ash.Changeset.for_create(:create, %{org_id: who, subject: subject}, authorize?: false) |> Ash.create!(authorize?: false) end
+    %{id: id} = ticket.(org, "a tenant's")
+    %{id: desk} = ticket.(@operator, "the operator's")
+    read = fn who, id -> Support.Ticket |> Ash.Query.for_read(:read, %{}, actor: actor(who)) |> Ash.Query.filter_input(%{id: id}) |> Ash.read() end
+    assert {:ok, [%{id: ^id}]} = read.(org, id)
+
+    off!([:support])
+    assert {:error, %Ash.Error.Forbidden{}} = read.(org, id)
+    assert {:error, %Ash.Error.Forbidden{}} = Support.Ticket |> Ash.Changeset.for_create(:create, %{org_id: org, subject: "x"}, actor: actor(org)) |> Ash.create()
+    assert {:ok, [%{id: ^desk}]} = read.(@operator, desk)
+    # an operator who looks into the tenant has the tenant's organisation
+    assert {:error, %Ash.Error.Forbidden{}} = Ash.read(Support.Ticket, actor: %{actor(org) | kind: :operator, plane: :operator})
+
+    on!()
+    assert {:ok, [%{id: ^id}]} = read.(org, id)
+  end
+
+  test "RED: an organisation is refused its own billing; CONTROL: it reads it when Billing is on, and the row was never touched" do
+    org = Ash.UUID.generate()
+    row = Billing.Plan |> Ash.Changeset.for_create(:create, %{org_id: org, name: "Gold"}, authorize?: false) |> Ash.create!(authorize?: false)
+    read = fn who -> Ash.read(Billing.Plan, actor: actor(who)) end
+    assert {:ok, [%{id: id}]} = read.(org)
+    assert id == row.id
+
+    off!([:billing])
+    assert {:error, %Ash.Error.Forbidden{}} = read.(org)
+    assert {:error, %Ash.Error.Forbidden{}} = row |> Ash.Changeset.for_update(:update, %{name: "Silver"}, actor: actor(org)) |> Ash.update()
+    assert {:ok, [_ | _]} = read.(@operator)
+
+    on!()
+    assert {:ok, [%{name: "Gold"}]} = read.(org)
+  end
+
+  test "RED: while Support is off only the operator's tickets are marked late; CONTROL: on again, the organisation's is found" do
+    org = Ash.UUID.generate()
+    ticket = Samen.Scopes.Support.__samen_suite__().prefixes.ticket
+    late = DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second)
+
+    [tenant, desk] =
+      for who <- [org, @operator] do
+        row = Support.Ticket |> Ash.Changeset.for_create(:create, %{org_id: who, subject: "s"}, authorize?: false) |> Ash.create!(authorize?: false)
+        Repo.query!("UPDATE #{ticket}_ticket SET #{ticket}_sla_breach_at = $1 WHERE #{ticket}_id = $2", [late, Ecto.UUID.dump!(row.id)])
+        row
+      end
+
+    late? = fn %{id: id} -> Repo.query!("SELECT #{ticket}_breached FROM #{ticket}_ticket WHERE #{ticket}_id = $1", [Ecto.UUID.dump!(id)]).rows == [[true]] end
+    run = fn -> assert :ok = Support.SlaBreachWorker.perform(%Oban.Job{args: %{"repo" => "Driftwood.Repo"}}) end
+
+    off!([:support])
+    run.()
+    assert {late?.(tenant), late?.(desk)} == {false, true}
+    on!()
+    run.()
+    assert late?.(tenant)
+  end
+
+  test "RED: a manual entry, which passes no policy, is refused to the organisation; the operator's own goes on" do
+    entry = fn who -> Samen.Billing.ManualEntry.delete_invoice(Billing.Invoice, Ash.UUID.generate(), %{actor: actor(who)}) end
+    org = Ash.UUID.generate()
+    assert entry.(org) == {:error, :not_found}
+    off!([:billing])
+    assert entry.(org) == {:error, :forbidden}
+    assert entry.(@operator) == {:error, :not_found}
+  end
+
+  test "a person's record is exported while Billing is off, and the bundle names the suite; CONTROL: on, it names none" do
+    org = Ash.UUID.generate()
+    customer = Billing.Customer |> Ash.Changeset.for_create(:create, %{org_id: org, billing_name: "Alice Anders"}, authorize?: false) |> Ash.create!(authorize?: false)
+
+    export = fn ->
+      {:ok, bundle} = Samen.Dsar.export_subject(customer.id, repo: Repo, plane: :tenant, org_id: org)
+      assert inspect(bundle.personal_data) =~ "Alice"
+      bundle.records
+    end
+
+    assert [%{suite_off: nil}] = export.()
+    off!([:billing])
+    assert [%{resource: "Samen.Scopes.Billing.Customer", suite_off: :billing}] = export.()
+  end
+
+  test "the start says that the operator's own rows are refused when the app names no operator organisation" do
+    started = fn -> ExUnit.CaptureLog.capture_log(fn -> assert {:ok, _} = Samen.Schema.Status.checked({:ok, self()}, Repo) end) end
+    words = ":billing is off and `config :driftwood, :operator_org_id` is not set"
+    on_exit(fn -> Application.put_env(:driftwood, :operator_org_id, @operator) end)
+
+    off!([:billing])
+    refute started.() =~ words
+    Application.delete_env(:driftwood, :operator_org_id)
+    assert started.() =~ words
+    on!()
+    refute started.() =~ words
+  end
+end

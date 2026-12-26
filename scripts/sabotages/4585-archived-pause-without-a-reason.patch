@@ -1,0 +1,19 @@
+# SABOTAGE: An enrollment of an archived sequence asks a person about an email.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/outreach_catalog_behaviour_test.exs
+# MUST_FAIL: a sequence that is archived sends nothing more: its enrollments pause, and a person resumes them when it is active again
+diff --git a/samen_core/lib/samen/sequences.ex b/samen_core/lib/samen/sequences.ex
+index 8b9540923..fa0862252 100644
+--- a/samen_core/lib/samen/sequences.ex
++++ b/samen_core/lib/samen/sequences.ex
+@@ -355,7 +355,7 @@ defmodule Samen.Sequences do
+ 
+   @doc "The sequence was archived: the enrollment waits, as after a person's pause, and nothing is due."
+   @spec archive_pause(struct()) :: struct()
+-  def archive_pause(enrollment), do: transition!(enrollment, %{status: :paused, paused_reason: :manual, next_send_at: nil})
++  def archive_pause(enrollment), do: transition!(enrollment, %{status: :paused, paused_reason: nil, next_send_at: nil})
+ 
+   @doc "Whether the email arrived is not known. The enrollment waits for a person: `:go_on` or `:send_again`."
+   @spec ask(struct()) :: struct()

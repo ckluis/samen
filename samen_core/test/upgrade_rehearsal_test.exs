@@ -21,6 +21,7 @@ defmodule Samen.UpgradeRehearsalTest do
   test "a table that lost a row is noticed", do: passes("rows")
   test "an audit chain that does not verify is noticed", do: passes("chain")
   test "only the line a dry run prints is run", do: passes("dry_run")
+  test "a row, a number or a page that is not as it was is noticed on the day of one set", do: passes("one_set")
   test "a step that finds nothing to change fails", do: passes("edits")
   test "a page that is not the page asked for is a failure", do: passes("browser")
   test "a moment without an answer is noticed", do: passes("visitor")

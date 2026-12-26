@@ -1,0 +1,19 @@
+# SABOTAGE: A draft takes a contact.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/outreach_catalog_behaviour_test.exs
+# MUST_FAIL: a contact is enrolled in an active sequence only, and the refusal is a sentence
+diff --git a/samen_core/lib/samen/sequences.ex b/samen_core/lib/samen/sequences.ex
+index 8b9540923..c5cc66da0 100644
+--- a/samen_core/lib/samen/sequences.ex
++++ b/samen_core/lib/samen/sequences.ex
+@@ -88,7 +88,7 @@ defmodule Samen.Sequences do
+ 
+   @doc "Why `sequence` takes no new contact, as a sentence; `nil` when it takes one."
+   @spec not_active(struct()) :: String.t() | nil
+-  def not_active(%{status: :active}), do: nil
++  def not_active(%{status: status}) when status in [:active, :draft], do: nil
+   def not_active(%{status: :archived}), do: "This sequence is archived, so it takes no new contacts. Set it to active first."
+   def not_active(_draft), do: "This sequence is a draft, so it takes no contacts yet. Set it to active first."
+ 
