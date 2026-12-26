@@ -28,6 +28,7 @@ defmodule Samen.Web.Operator.FleetResolveLive do
   #     T146 gate" is satisfied by construction: T146 already ran, in THIS
   #     mount, before `handle_params/3` even fires).
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Operator.Live, only: [operator_sidebar: 1]
@@ -78,10 +79,10 @@ defmodule Samen.Web.Operator.FleetResolveLive do
         <:sidebar>
           <.operator_sidebar mount={@samen_mount} active={:accounts} />
         </:sidebar>
-        <.topbar title="Unknown fleet handle" crumbs={["Operator plane", "Accounts"]} />
+        <.topbar title={gettext("Unknown fleet handle")} crumbs={[gettext("Operator plane"), gettext("Accounts")]} />
         <div class="wrap">
-          <.empty_state icon="◫" title="Unknown fleet handle" body="This tenant could not be resolved.">
-            <:actions><a href="/operator/accounts">All accounts</a></:actions>
+          <.empty_state icon="◫" title={gettext("Unknown fleet handle")} body={gettext("This tenant could not be resolved.")}>
+            <:actions><a href="/operator/accounts">{gettext("All accounts")}</a></:actions>
           </.empty_state>
         </div>
       </.app_shell>

@@ -114,7 +114,6 @@ lib/samen/web/operator/fleet_detail_live.ex	17
 lib/samen/web/operator/fleet_directives_live.ex	12
 lib/samen/web/operator/fleet_live.ex	26
 lib/samen/web/operator/fleet_register_live.ex	19
-lib/samen/web/operator/fleet_resolve_live.ex	1
 lib/samen/web/operator/impersonation.ex	2
 lib/samen/web/operator/live.ex	20
 lib/samen/web/operator/platform_billing_live.ex	33
@@ -161,4 +160,4 @@ lib/samen/web/work/task_live.ex	11
 lib/samen/web/work/task_tree_live.ex	14
 lib/samen/web/work/tasks_live.ex	30
 lib/samen/web/work/timeline_live.ex	12
-total	3139
+total	3138
