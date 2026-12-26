@@ -1,0 +1,18 @@
+# SABOTAGE: Resuming does not move the time from which replies count.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/outreach_catalog_behaviour_test.exs
+# MUST_FAIL: a reply pauses it, resuming forgets the replies known by then, and a person's pause says manual
+diff --git a/samen_core/lib/samen/scopes/outreach/blueprint.ex b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+index 5ad71ccc..69831c94 100644
+--- a/samen_core/lib/samen/scopes/outreach/blueprint.ex
++++ b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+@@ -360,7 +360,6 @@ defmodule Samen.Scopes.Outreach.Blueprint do
+ 
+               changeset
+               |> Ash.Changeset.force_change_attribute(:next_send_at, DateTime.truncate(now, :second))
+-              |> Ash.Changeset.force_change_attribute(:reply_cutoff_at, now)
+             end)
+           end
+ 

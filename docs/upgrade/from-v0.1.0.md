@@ -3426,24 +3426,63 @@ The migration changes no other table, and the release before runs on with the ta
 Why: a changed prompt or model can make answers worse without a test failing. If skipped: reading or writing a stored dataset fails with an error of the database, and
 `mix samen.verify.agent_install` names the table; everything else runs on. (CHANGELOG: "Added: evals of an app's AI features")
 
+### D64. Your own records ask for a role, and a closed conversation takes no messages
+
+**When this applies.** Your app has a table of its own (`rg -n 'use Samen.Resource' lib`), or mounts Chat (`rg -n 'use Samen.Scopes.Chat' lib`). There is no migration.
+
+1. Run `mix samen.verify.resources`. Lines that contain `role —` name the actions of your own tables that somebody below a viewer may read with, or somebody below a member may
+   write or reveal with. They are printed only; the step stays green.
+2. Put the role first in the policies it names. A generated resource had one policy for all four types; make two of it:
+
+   ```elixir
+   policy action_type(:read) do
+     forbid_unless({Samen.Policy.RoleAtLeast, role: :viewer})
+     authorize_if(Samen.Policy.OrgScope)
+   end
+
+   policy action_type([:create, :update, :destroy]) do
+     forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
+     authorize_if(Samen.Policy.OrgScope)
+   end
+
+   policy action(:reveal_note) do
+     forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
+     authorize_if(actor_present())
+   end
+   ```
+
+   Ask for `:admin` where your page does. An action that is open to a lower role on purpose says why: `samen do open_writes(rate: "a viewer rates an article") end`, or
+   `open_reads(...)` for a read or a generic action.
+3. Every actor your code builds itself has a role now, as in step D56: a job, a test or a seed that passes only an `org_id` is refused. The key of an API carries its role already.
+4. When nothing is printed any more, change the line in `ci.sh` to `mix samen.verify.resources --role-floors`. From then on the step fails on such an action.
+5. Chat: a message in a conversation with the status `:closed` is refused, with the sentence "This conversation is closed, so it takes no new messages. Reopen it first." If your code closes
+   conversations, give people a way to set the status back to `:open` with the `:update` action of the thread.
+
+Find it: `rg -n 'Samen.Policy.OrgScope|actor: %\{org_id' lib test`
+
+**Check.** `mix samen.verify.resources --role-floors` ends with `OK`, and `mix test` passes.
+
+Why: a role in the organisation is what lets a person read or change its records, for your tables as for the framework's. If skipped: your tables keep the policies they have, and the
+step prints what it found. (CHANGELOG: "Changed: an app's own records ask for a role, and a closed conversation takes no messages")
+
 ### D70. The framework describes more of its tables
 
 **When this applies.** Your app has a `schema.dict.json` and mounts Primitives, Tags, Views, Locations, Calendar, Analytics, Billing, Support,
-Marketing, SalesOps, CMS, Docs, Work, Automation, Chat or Mailbox, records replays, or has a versioned resource. Those tables and the rows of a custom object, their fields and relationships now carry descriptions, synonyms and units. No column, migration or behaviour changes; only committed files do.
+Marketing, SalesOps, CMS, Docs, Work, Automation, Chat, Mailbox or Outreach, records replays, or has a versioned resource. Those tables and the rows of a custom object, their fields and relationships now carry descriptions, synonyms and units. No column, migration or behaviour changes; only committed files do.
 
 1. Write the dictionary again: `mix samen.catalog.dump --output schema.dict.json`. Until then the gate answers `schema.dict.json is stale`.
 2. If you have a `catalog_meaning.baseline`, run `mix samen.verify.catalog_meaning --shrink`. It takes out the entries that are described
    now; until then the gate names each of them. When no entry is left it removes the file: commit that too. From then on every table and field
    needs a description, and the file does not come back. A file that is there with `# ceiling: 0` goes the same way. Entries that are left are tables of
-   your own, or those of Outreach: keep the file until they are described.
-3. Run `mix samen.verify.catalog_meaning`. An app that mounts Mailbox or Outreach without a baseline is told of each undescribed table; only those of Outreach are left. A table of your own keeps its names: a framework synonym that is one of them is left out of the
+   your own: keep the file until they are described.
+3. Run `mix samen.verify.catalog_meaning`. A table of your own keeps its names: a framework synonym that is one of them is left out of the
    dictionary by itself. A synonym you wrote has one owner in an app, so the gate names it when it is the name of another table, or when
    a field of yours uses a word the framework has for a table (`supplier` for a vendor). Change your own word.
 4. If you commit `openapi.v1.json` and it shows one of these tables, run `mix samen.verify.openapi` with its `--update`. An app with the API that has no such file
    makes it once, because the `ci.sh` of a new app compares it:
    `mix samen.verify.openapi --router <App>Web.Api.Router --version v1 --update`. Commit the files.
 
-Find it: `rg -n 'Samen.Scopes.(Primitives|Tags|Views|Locations|Calendar|Analytics|Billing|Support|Marketing|SalesOps|Cms|Docs|Work|Automation|Chat|Mailbox)|Samen.Replay|versioned:' lib`
+Find it: `rg -n 'Samen.Scopes.(Primitives|Tags|Views|Locations|Calendar|Analytics|Billing|Support|Marketing|SalesOps|Cms|Docs|Work|Automation|Chat|Mailbox|Outreach)|Samen.Replay|versioned:' lib`
 
 **Check.** `mix samen.verify.catalog_meaning` ends with `OK`, and the dictionary check of `ci.sh` passes.
 
@@ -3990,6 +4029,8 @@ D61 (the emails of a sequence) comes from the build, not from the upgrade test: 
 D62 (sequences become workflows) comes from the build as well: `samen_core/test/automation/emails_test.exs`, `samen_core/test/crm/sequence_migration_test.exs` and `samen_web/test/samen/web/sequence_workflow_test.exs`. The way back was tried with the code of the release before, on one database: it sent nothing and moved no run, and after a pause and a new start every run finished with each email once. Two releases on one database were tried by killing their processes at random while enrollments and runs were sending; after more than 50 kills in 150 seconds no contact had got an email twice, every enrollment had ended or was paused for a person, and every run had ended or was asking a person about an email whose fate nobody knows. The older of the two was a build with the claim of D61; the worker of the release before that claim can repeat an email by itself when it is killed.
 
 D63 (datasets for evals) comes from the build: `samen_core/test/ai/eval_test.exs`, `samen_core/test/ai/eval_task_test.exs` and `samen_core/test/ai/eval_dataset_test.exs`, and its migration ran on driftwood. No live run through a real provider was made.
+
+D64 (roles for your own records) comes from the build, not from the upgrade test: `samen_core/test/wrong_moves_test.exs`, `samen_core/test/suite_write_rights_test.exs`, and the suites of demo, driftwood and pawchart, whose own tables were changed as step 2 says. No upgraded app was run through it.
 
 D70 (more descriptions) comes from the build, not from the upgrade test: steps 1 to 3 ran on demo, driftwood and pawchart, whose lists of undescribed entries are empty now, so step 2 removed the three files. The rehearsal compiles both apps with it.
 

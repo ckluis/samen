@@ -1,0 +1,19 @@
+# SABOTAGE: A rule for the owner alone reads as open to everybody.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_write_rights_test.exs
+# MUST_FAIL: a rule about one role is no floor for the others, and what only the aggregate actor may read is read by no person
+diff --git a/samen_core/lib/samen/policy/rights.ex b/samen_core/lib/samen/policy/rights.ex
+index ac33dd5d..bcf763b2 100644
+--- a/samen_core/lib/samen/policy/rights.ex
++++ b/samen_core/lib/samen/policy/rights.ex
+@@ -133,7 +133,7 @@ defmodule Samen.Policy.Rights do
+   defp true?({Samen.Policy.RoleAtLeast, opts}, _resource, _action, role), do: Role.at_least?(role, opts[:role])
+ 
+   defp true?({Ash.Policy.Check.ActorAttributeEquals, opts}, _resource, _action, role) when is_list(opts),
+-    do: if(opts[:attribute] == :role, do: opts[:value] == role, else: true)
++    do: if(opts[:attribute] == :role, do: opts[:value] != nil or role == nil, else: true)
+ 
+   defp true?({Samen.Policy.BelowWriteFloor, opts}, resource, action, role) do
+     {:ok, result} = Samen.Policy.BelowWriteFloor.match?(%{role: role}, %{resource: resource, action: action}, opts)

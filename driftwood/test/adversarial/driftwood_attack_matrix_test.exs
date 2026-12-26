@@ -84,22 +84,24 @@ defmodule Driftwood.Adversarial.AttackMatrixTest do
     assert Exception.message(err) =~ "cdl_expired" or Exception.message(err) =~ "medical_card_expired"
   end
 
-  test "attack 1b: the GATE is what refuses — the ungated create action would let it through" do
+  test "attack 1b: the GATE is what refuses, and no actor may run the create without it" do
     expired = expired_driver(@org_a)
     l = load(@org_a)
 
     # The gated action refuses.
     assert {:error, _} = dispatch(expired, l, @org_a)
 
-    # The ungated action (never used in the real workflow) would NOT refuse — proving
-    # the FMCSA gate change, not the resource shape, is the load-bearing control.
-    assert {:ok, _} =
-             Driftwood.Freight.DispatchEvent
-             |> Ash.Changeset.for_create(:create_ungated, %{driver_id: expired.id, load_id: l.id},
-               actor: %{org_id: @org_a, role: :member},
-               authorize?: true
-             )
-             |> Ash.create()
+    ungated = fn role, authorize? ->
+      Driftwood.Freight.DispatchEvent
+      |> Ash.Changeset.for_create(:create_ungated, %{driver_id: expired.id, load_id: l.id}, actor: %{org_id: @org_a, role: role}, authorize?: authorize?)
+      |> Ash.create()
+    end
+
+    # Without the FMCSA gate change the same row is written: the gate, not the resource shape, is the load-bearing control.
+    assert {:ok, _} = ungated.(:member, false)
+
+    # That action is for this control only: every actor is refused, the owner too.
+    for role <- [:viewer, :member, :admin, :owner], do: assert({:error, %Ash.Error.Forbidden{}} = ungated.(role, true))
   end
 
   test "attack 2: CDL number never egresses as plaintext (own-org row is a vault token)" do

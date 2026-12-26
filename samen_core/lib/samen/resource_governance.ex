@@ -26,6 +26,21 @@ defmodule Samen.ResourceGovernance do
   Not judged: a `bypass` under a condition on the actor, what a check module does inside, and generic actions
   (`action :name`): they load no rows of the resource by themselves, and the read-scope check judges the calls in their code.
 
+  ## Which role an action needs
+
+  `role_problems/1` asks a second question of each resource with an `org_id` that the app declares itself: is there an action
+  that needs no role, or too low a one? As for the framework's own resources (`Samen.Transformers.SuiteReadRights`,
+  `SuiteWriteRights`), a read needs at least the viewer role, a create, update or destroy the member role, and an action that
+  reveals a protected field the member role. The answer comes from `Samen.Policy.Rights`: a check module of the app's own is no role, so
+  an action it guards alone is named too. An action that is open to a lower role on purpose says so on the resource, with the reason:
+
+      samen do
+        open_writes(mark_read: "a person marks their own row read")
+        open_reads(read_public: "the public pages have no actor")
+      end
+
+  `mix samen.verify.resources` prints these problems, and fails on them with `--role-floors`.
+
   ## Actions that are open on purpose
 
   A policy that lets everybody through says why, where it stands, in a `description` that starts with `open:`:
@@ -46,6 +61,9 @@ defmodule Samen.ResourceGovernance do
   """
 
   alias Ash.Policy.Check.{Action, ActionType, Static}
+  alias Samen.Policy.Rights
+
+  @writes [:create, :update, :destroy]
 
   @tenant_checks [
     Samen.Policy.OrgScope,
@@ -116,6 +134,43 @@ defmodule Samen.ResourceGovernance do
     ])
     |> Enum.reject(&is_nil/1)
   end
+
+  @doc "The actions of `resource` that need no role, or a lower one than the framework's own resources ask for, each with its fix."
+  @spec role_problems(module()) :: [String.t()]
+  def role_problems(resource) do
+    if own?(resource) do
+      excused = open_policies(resource) |> Enum.flat_map(&elem(&1, 1))
+      reads = Samen.Info.open_reads(resource)
+      writes = Samen.Info.open_writes(resource)
+      too_low = for {name, type, floor} <- Rights.table(resource), name not in excused, needs = needed(resource, name, type), below?(floor, needs), do: {name, type, needs}
+
+      for({name, type, needs} <- too_low, not reason?(if(type in @writes, do: writes[name], else: reads[name])), do: {needs, name})
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+      |> Enum.map(fn {needs, names} ->
+        "a lower role than #{needs} may run #{Enum.map_join(names, ", ", &inspect/1)} — put `forbid_unless {Samen.Policy.RoleAtLeast, role: #{inspect(needs)}}` " <>
+          "first in the policy, or say why it is open: `samen do #{if needs == :member, do: "open_writes", else: "open_reads"}(#{hd(names)}: \"<why>\") end`"
+      end)
+      |> Kernel.++(for {name, _} <- reads ++ writes, name not in Enum.map(too_low, &elem(&1, 0)), do: "`open_reads` or `open_writes` names #{inspect(name)}, which is open to no lower role — remove it")
+    else
+      []
+    end
+  end
+
+  # The framework's own resources carry their floors by construction, and a table outside every organisation has no role to ask for.
+  defp own?(resource) do
+    not Samen.Info.framework?(resource) and
+      Ash.Policy.Authorizer in Ash.Resource.Info.authorizers(resource) and Ash.Resource.Info.attribute(resource, :org_id) != nil
+  end
+
+  defp needed(_resource, _name, :read), do: :viewer
+  defp needed(_resource, _name, type) when type in @writes, do: :member
+  defp needed(resource, name, :action), do: if(Samen.Pii.Info.reveal_action?(resource, name), do: :member)
+
+  # `:nobody` is stricter than every role, `:any` lower than every role
+  defp below?(_floor, nil), do: false
+  defp below?(:nobody, _needs), do: false
+  defp below?(:any, _needs), do: true
+  defp below?(floor, needs), do: not Samen.Scope.Role.at_least?(floor, needs)
 
   # The approvals engine finds its table through its own config; the table's domain stays out of `:ash_domains` on purpose.
   defp approvals_table, do: Keyword.get(Application.get_env(:samen_core, Samen.Approvals, []), :approval_resource)

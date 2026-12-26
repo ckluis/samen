@@ -1769,7 +1769,7 @@
             "closed"
           ],
           "column_name": "dct_status",
-          "description": "Whether the conversation is open or closed, open by default. It is a note for people: a closed one still takes messages.",
+          "description": "Whether the conversation is open or closed, open by default. A closed one takes no new messages until it is opened again.",
           "label": "Status",
           "logical_name": "status",
           "pii": false,

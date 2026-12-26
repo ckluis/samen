@@ -89,25 +89,38 @@ defmodule Samen.Scopes.Outreach.Blueprint do
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
 
+        resource do
+          description(
+            "A series of emails sent to a contact one after another, with a wait before each. Creating and changing one needs the admin role, enrolling a contact in it the member role; reads need the viewer role in the actor's own organization."
+          )
+        end
+
         postgres do
           table("#{unquote(abbrev)}_sequence")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:name, :string, public?: true, allow_nil?: false)
+          attribute(:name, :string, public?: true, allow_nil?: false,
+            description: "Name of the sequence, required."
+          )
 
           attribute(:status, :atom,
             public?: true,
             default: :draft,
-            constraints: [one_of: [:draft, :active, :archived]]
+            constraints: [one_of: [:draft, :active, :archived]],
+            description: "How the sequence is marked: draft, the default, active or archived. It is a note for people: contacts can be enrolled whatever it says."
           )
 
-          attribute(:steps, {:array, :map}, public?: true, default: [])
+          attribute(:steps, {:array, :map}, public?: true, default: [],
+            description: "The emails in order, at most 50. Each has a subject, a body, and delay_hours: how long to wait after the email before it, or after the enrollment for the first one."
+          )
 
           # The workflow that sends these emails (ADR-061 §9). A contact who is enrolled then starts a run of it, and no new enrollment is
           # made. Written by `:hand_over` only.
-          attribute(:workflow_id, :uuid, public?: true, writable?: false)
+          attribute(:workflow_id, :uuid, public?: true, writable?: false,
+            description: "Id of the workflow that sends these emails now; empty while the sequence sends them itself. With one, enrolling a contact starts a run of the workflow and makes no enrollment."
+          )
         end
 
         changes do
@@ -194,13 +207,21 @@ defmodule Samen.Scopes.Outreach.Blueprint do
           extensions: [AshOban],
           abbrev: unquote(abbrev)
 
+        resource do
+          description(
+            "One contact going through the emails of a sequence, with the step reached and when the next one is due. Enrolling, pausing and stopping need the member role; reads need the viewer role in the actor's own organization."
+          )
+        end
+
         postgres do
           table("#{unquote(abbrev)}_enrollment")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:person_id, :uuid, public?: true, allow_nil?: false)
+          attribute(:person_id, :uuid, public?: true, allow_nil?: false,
+            description: "Id of the contact who gets the emails, the id of a person row in the app's contacts."
+          )
 
           # T75 fix round MED-5: `:blocked` is a VISIBLE, honest status — a step
           # that could not be sent because no ESP adapter is configured
@@ -214,20 +235,30 @@ defmodule Samen.Scopes.Outreach.Blueprint do
           attribute(:status, :atom,
             public?: true,
             default: :active,
-            constraints: [one_of: [:active, :paused, :completed, :stopped, :blocked]]
+            constraints: [one_of: [:active, :paused, :completed, :stopped, :blocked]],
+            description: "How it stands: active; paused; blocked while no email can be sent, which is tried again by itself; completed after the last step; stopped for good, by a person or because the contact may not be mailed."
           )
 
-          attribute(:current_step, :integer, public?: true, default: 0, allow_nil?: false)
-          attribute(:next_send_at, :utc_datetime, public?: true)
+          attribute(:current_step, :integer, public?: true, default: 0, allow_nil?: false,
+            description: "Position in the sequence of the email that comes next, counted from 0. It goes up when the mail provider took the email or a person says to go on."
+          )
+          attribute(:next_send_at, :utc_datetime, public?: true,
+            description: "When the enrollment is looked at next: the next email is sent then, or a failed attempt made again. Empty when nothing is due."
+          )
 
           attribute(:paused_reason, :atom,
             public?: true,
-            constraints: [one_of: [:replied, :suppressed, :manual]]
+            constraints: [one_of: [:replied, :suppressed, :manual]],
+            description: "Why it is paused or stopped: replied when the contact answered, manual when a person paused it, suppressed when the address is on the suppression list. A paused one without a reason asks a person whether to go on or send again."
           )
 
           # Microseconds, like `reply_cutoff_at`: both bound the reply check.
-          attribute(:enrolled_at, :utc_datetime_usec, public?: true)
-          attribute(:completed_at, :utc_datetime, public?: true)
+          attribute(:enrolled_at, :utc_datetime_usec, public?: true,
+            description: "When the contact was enrolled. It never changes, and an answer sent before it does not count as a reply."
+          )
+          attribute(:completed_at, :utc_datetime, public?: true,
+            description: "When the last step was done; empty before that and for a stopped enrollment."
+          )
 
           # T75 fix round MED-4: the reply-detection cutoff. Distinct from
           # `enrolled_at` (a permanent fact, never updated): `:resume` bumps
@@ -237,11 +268,14 @@ defmodule Samen.Scopes.Outreach.Blueprint do
           # reads THIS field for "ingested after the cutoff" and `enrolled_at` only as
           # the "sent after the enrollment began" floor. Microseconds, so a resume in the
           # same second as the reply it follows does not re-pause on that reply.
-          attribute(:reply_cutoff_at, :utc_datetime_usec, public?: true)
+          attribute(:reply_cutoff_at, :utc_datetime_usec, public?: true,
+            description: "A reply recorded after this time pauses the enrollment. It starts as the time of the enrollment, and resuming sets it to now, so an answer that is already known does not pause it again."
+          )
         end
 
         relationships do
           belongs_to :sequence, unquote(sequence_mod) do
+            description("The sequence whose emails the contact gets; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
             allow_nil?(false)
@@ -496,40 +530,68 @@ defmodule Samen.Scopes.Outreach.Blueprint do
           authorizers: [Ash.Policy.Authorizer],
           abbrev: unquote(abbrev)
 
+        resource do
+          description(
+            "One email of a sequence to one contact, and what became of it. The framework writes it; an admin may only delete it, and reads need the viewer role in the actor's own organization."
+          )
+        end
+
         postgres do
           table("#{unquote(abbrev)}_step_send")
           repo(unquote(repo))
         end
 
         attributes do
-          attribute(:step_index, :integer, public?: true, allow_nil?: false)
+          attribute(:step_index, :integer, public?: true, allow_nil?: false,
+            description: "Position in the sequence of the email, counted from 0; for an email of a workflow, the position of its step there."
+          )
 
           # `:handed_to_provider`: a worker took it, and the provider's answer is not stored yet. The name is on purpose one that a release
           # without the claim does not know: it cannot load the row, and so it does not send the email a second time after a rollback.
           attribute(:status, :atom,
             public?: true,
             default: :queued,
-            constraints: [one_of: [:queued, :handed_to_provider, :delivered, :blocked, :suppressed, :failed, :skipped]]
+            constraints: [one_of: [:queued, :handed_to_provider, :delivered, :blocked, :suppressed, :failed, :skipped]],
+            description: "What became of the email: queued, handed_to_provider while the answer is awaited, delivered once the mail provider accepted it, blocked, suppressed when the contact may not be mailed, skipped when it was no longer due, or failed when its fate is not known."
           )
 
           # Why it is blocked, suppressed or failed.
-          attribute(:reason, :atom, public?: true, constraints: [one_of: Samen.Sequences.reasons()])
-          attribute(:queued_at, :utc_datetime, public?: true)
+          attribute(:reason, :atom, public?: true, constraints: [one_of: Samen.Sequences.reasons()],
+            description: "Why the email is blocked, suppressed or failed; empty otherwise."
+          )
+          attribute(:queued_at, :utc_datetime, public?: true,
+            description: "When the email was last put in line to be sent."
+          )
           # When a worker took it, before it called the provider (`Samen.Delivery.Claim`).
-          attribute(:taken_at, :utc_datetime, public?: true)
-          attribute(:sent_at, :utc_datetime, public?: true)
-          attribute(:provider_message_id, :string, public?: true)
-          attribute(:custom, :map, public?: true)
+          attribute(:taken_at, :utc_datetime, public?: true,
+            description: "When a worker took the email, just before it called the mail provider; empty before that."
+          )
+          attribute(:sent_at, :utc_datetime, public?: true,
+            description: "When the mail provider accepted the email; empty unless it did."
+          )
+          attribute(:provider_message_id, :string, public?: true,
+            description: "The mail provider's own id of the accepted email, empty when it gave none."
+          )
+          attribute(:custom, :map, public?: true,
+            description: "Free space for the app; the framework neither fills nor reads it."
+          )
 
           # An email of a workflow run instead of an enrollment: the run, the number of the move that led to its step, and the contact.
-          attribute(:run_id, :uuid, public?: true)
-          attribute(:visit, :integer, public?: true)
-          attribute(:person_id, :uuid, public?: true)
+          attribute(:run_id, :uuid, public?: true,
+            description: "Id of the workflow run the email belongs to; empty for an email of an enrollment."
+          )
+          attribute(:visit, :integer, public?: true,
+            description: "Number of the move that led the workflow run to this email's step, so that a step reached twice sends twice; empty for an email of an enrollment."
+          )
+          attribute(:person_id, :uuid, public?: true,
+            description: "Id of the contact the email of a workflow run goes to; empty for an email of an enrollment, which names the contact itself."
+          )
         end
 
         relationships do
           # Empty for an email of a workflow run.
           belongs_to :enrollment, unquote(enrollment_mod) do
+            description("The enrollment the email belongs to, empty for an email of a workflow run; a write is refused unless it is in the same organization.")
             public?(true)
             attribute_type(:uuid)
           end
