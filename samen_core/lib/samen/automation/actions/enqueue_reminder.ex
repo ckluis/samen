@@ -19,6 +19,9 @@ defmodule Samen.Automation.Actions.EnqueueReminder do
   def kind, do: :enqueue_reminder
 
   @impl true
+  def suite, do: :automation
+
+  @impl true
   def validate(config, _resource_key) when is_map(config) do
     recipient = config["recipient"] || "owner"
     offset_minutes = config["offset_minutes"]

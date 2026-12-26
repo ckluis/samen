@@ -125,6 +125,7 @@ callback Samen.Approvals.Handler.on_cancel/2
 callback Samen.Approvals.Handler.on_reject/2
 callback Samen.Approvals.Handler.owns_deadline?/0
 callback Samen.Automation.Action.effect/0
+callback Samen.Automation.Action.suite/0
 callback Samen.Automation.Action.tool_schema/0
 callback Samen.Automation.Action.tool_surfaces/0
 callback Samen.Automation.Action.undo/3
@@ -2623,10 +2624,12 @@ function Samen.Auth.TokenMint.generate_code/0
 function Samen.Auth.TokenMint.mint/5
 function Samen.Auth.TokenMint.mint_code/4
 function Samen.Automation.Action.effect_for/1
+function Samen.Automation.Action.in_use?/1
 function Samen.Automation.Action.kinds/0
 function Samen.Automation.Action.module_for/1
 function Samen.Automation.Action.offered_kinds/0
 function Samen.Automation.Action.registry/0
+function Samen.Automation.Action.suite_of/1
 function Samen.Automation.Action.tool_kinds/0
 function Samen.Automation.Action.tool_schema_for/1
 function Samen.Automation.Actions.WebhookHttpAdapter.Test.calls/0
@@ -4747,6 +4750,7 @@ module Mix.Tasks.Samen.Verify.Routes
 module Mix.Tasks.Samen.Verify.SameOrgFk
 module Mix.Tasks.Samen.Verify.SignalsNoPii
 module Mix.Tasks.Samen.Verify.SinkSchema
+module Mix.Tasks.Samen.Verify.SuiteGates
 module Mix.Tasks.Samen.Verify.TntBoundary
 module Mix.Tasks.Samen.Verify.TntCatalog
 module Mix.Tasks.Samen.Verify.ToolActorIdentity
@@ -5682,6 +5686,7 @@ task samen.verify.routes
 task samen.verify.same_org_fk
 task samen.verify.signals_no_pii
 task samen.verify.sink_schema
+task samen.verify.suite_gates
 task samen.verify.tnt_boundary
 task samen.verify.tnt_catalog
 task samen.verify.tool_actor_identity

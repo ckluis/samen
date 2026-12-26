@@ -325,13 +325,15 @@ defmodule Samen.Web.Automation.Reads do
 
   # Whether the records are contacts a workflow can write to, and whether it can wait for their reply.
   defp emails(key) do
-    contacts? = Emails.mount_of(key) != nil
+    # an email is not offered while the Outreach that would send it is off (`Samen.Suites`)
+    mount = Emails.mount_of(key)
+    contacts? = mount != nil and Samen.Suites.on?(mount.step_send)
     %{emails?: contacts?, replies?: contacts? and Emails.replies?()}
   end
 
   # The resources of the app whose records can start a workflow, by the names a workflow stores.
   defp event_resources do
-    for domain <- Samen.HostDomains.registry(), resource <- Ash.Domain.Info.resources(domain), Enum.any?(["created", "updated", "destroyed"], &EventSources.sends?(resource, &1)), uniq: true, do: inspect(resource)
+    for domain <- Samen.Suites.on_domains(), resource <- Ash.Domain.Info.resources(domain), Enum.any?(["created", "updated", "destroyed"], &EventSources.sends?(resource, &1)), uniq: true, do: inspect(resource)
   end
 
   @doc "The acting scope's own actor id (bounded id, never a PII value)."

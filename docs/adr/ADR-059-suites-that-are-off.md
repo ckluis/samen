@@ -1,6 +1,6 @@
 # ADR-059 — A suite of the framework that an app does not use
 
-- **Status:** **ACCEPTED (2026-12-25); BUILT IN PART** (section 9 says what is not).
+- **Status:** **ACCEPTED (2026-12-25); BUILT.**
 - **Date:** 2026-12-25
 - **Governs:** `Samen.Suites` and the modules under it, `Samen.Policy.SuiteOff`, `Samen.Transformers.SuiteRules`, `mix samen.suites`.
 - **Builds on:** ADR-058 (the suites are domains of the framework), ADR-046 (what is kept, exported and erased).
@@ -59,7 +59,7 @@ section, as in an app that never had the suite. This holds for the operator orga
 ## 5. Calls the policy does not see
 
 **D9. A call with `authorize?: false` is on a list** (`samen_core/priv/suites/unauthorized_calls.tsv`), one line for each function, with what it does while the suite is off: `closed` (only reached through
-an action the policy refuses), `asks`, `open` with the reason, or `wire` (nothing stops it yet) with the part of section 9 that adds the question. A test compares the list with the source both ways, so a new call is
+an action the policy refuses), `asks`, or `open` with the reason. A test compares the list with the source both ways, so a new call is
 not left out. Where a wrong answer would send an email, call a provider or bill somebody, a test proves it, with the suite off and on again.
 
 What is open on purpose: leaving a mailing list, bounces and complaints, a stored reply that stops a sequence, what the payment provider reports, what an organisation pays the app's company, retention, and commands of
@@ -82,7 +82,10 @@ Jobs are not kept waiting instead. Oban would wake them again and again, and on 
 | A message or a chat for Support that comes in | no ticket and no answer; the mail provider keeps its copy | nothing is made up for it |
 | A drafted answer of the AI that waits for approval | approving sends nothing and the request stays; it can be rejected | it can be approved |
 | A survey link of Support in somebody's mailbox | the page says that the link is not valid; the link is not used up | it works |
-| A step of a workflow (not built) | the run is held | a person releases it |
+| A step of a workflow | the run is held; an event starts no workflow | a person releases it; the event is not made up for |
+| An email step of a workflow while only Outreach is off | the run is held at that step | a person releases it |
+| A step whose action is of a suite that is off | the step fails with `suite_off`; what ran before it is undone as always | the next run does it |
+| An escalation or a reminder of Automation | none is opened | nothing is made up for it |
 | The deadline of a ticket | only the operator organisation's tickets are marked late; built | the others are found by the next run |
 
 ## 7. What stays
@@ -103,8 +106,15 @@ The published description leaves the routes out. The key of the operator organis
 
 **D16. A menu, a search, a file or a link leaves the suite out** and says nothing about it. The scopes of a key that exists are not changed; a new key cannot name them.
 
-## 9. Not built yet
+**D17. What a workflow, an agent and an MCP client are offered leaves the suite out.** An action says whose it is (`suite/0`: a suite, or `:kernel`). A new step is not offered one of a suite that is off, a saved workflow
+that has one can still be read and saved, and an agent goes on without the tool. The MCP tools and the catalogue a model reads come from `on_domains/0`. A call that names such a tool gets the answer for a tool that does not exist.
 
-- **S5.3**: Automation (its workers, the row of D11 on workflows, event types), the AI tools, agents and MCP, the verifier for the doors, the probe that switches each suite off in one build, and the line in a new app.
+**D18. A check finds what does not ask** (`mix samen.verify.suite_gates`): resources, pages, the API, and the framework's workers and actions, in the gate of every app. It cannot see that code of an app works with a suite and does not say so.
+
+**D19. A new app starts without Billing** (`mix samen.gen.app`): its router has the pages for an organisation that bills its own customers, and its config has `off: [:billing]`. One word turns them on, and
+`--modules billing` leaves it out. What an organisation pays for the app (`/plan`) and the operator's console do not need it. An app that is upgraded gets no such line. An app without a web layer has none either: it has no page to hide.
+
+**D20. Each suite is switched off in turn by tests, in one build.** `samen_web/test/samen/web/suite_gate_test.exs` opens every page of the others with records in place, and `driftwood/test/suites_off_test.exs` opens the pages of an app,
+calls every action, and erases a person while everything is off. Both take the suites from the app's own list, so a new one is included.
 
 Not part of this decision: a switch for one organisation or one plan, a switch without a restart, removing the tables.

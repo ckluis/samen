@@ -5,15 +5,14 @@
 # TEST_FILES: test/suites/unauthorized_calls_test.exs
 # MUST_FAIL: RED: a call that is missing, one too many, one that is gone and a wrong answer are each said
 diff --git a/samen_core/lib/samen/suites/unauthorized_calls.ex b/samen_core/lib/samen/suites/unauthorized_calls.ex
-index 60c1a13f5..3a02936c6 100644
+index 082fb9107..e467808c2 100644
 --- a/samen_core/lib/samen/suites/unauthorized_calls.ex
 +++ b/samen_core/lib/samen/suites/unauthorized_calls.ex
-@@ -74,7 +74,7 @@ defmodule Samen.Suites.UnauthorizedCalls do
-     case {when_off, asking[by]} do
-       {_, nil} -> ["#{here}: there is no module #{by}"]
-       {"asks", false} -> ["#{here}: #{by} does not ask Samen.Suites"]
--      {"wire", true} -> ["#{here}: #{by} asks Samen.Suites now: write `asks`"]
-+
-       _ -> []
+@@ -67,7 +67,6 @@ defmodule Samen.Suites.UnauthorizedCalls do
+ 
+     cond do
+       suites -- ids != [] -> ["#{here}: no suite #{Enum.join(suites -- ids, ", ")} can be off"]
+-      when_off not in @answers -> ["#{here}: `#{when_off}` is none of #{Enum.join(@answers, ", ")}"]
+       when_off == "open" -> if String.length(by) > 15, do: [], else: ["#{here}: it goes on, and the list does not say why"]
+       true -> by |> String.split(",") |> Enum.flat_map(&named(here, when_off, &1, asking))
      end
-   end

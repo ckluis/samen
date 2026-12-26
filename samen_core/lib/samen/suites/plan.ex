@@ -26,6 +26,10 @@ defmodule Samen.Suites.Plan do
     support: [Samen.Scopes.Support.SlaBreachWorker]
   }
 
+  @doc false
+  # Every framework worker of a suite. `Samen.Lint.SuiteGates` holds the ones of no suite.
+  def workers, do: @workers
+
   @waiting ~w(available scheduled retryable)
 
   @type t :: %{
@@ -36,6 +40,7 @@ defmodule Samen.Suites.Plan do
           operator_goes_on: boolean(),
           resources: [module()],
           api_types: [String.t()],
+          actions: [String.t()],
           scans: [%{resource: module(), trigger: atom(), due: non_neg_integer(), held: non_neg_integer()}],
           jobs: %{String.t() => pos_integer()},
           linked: [{module(), atom(), Suites.id()}]
@@ -58,6 +63,7 @@ defmodule Samen.Suites.Plan do
       with: for(%{id: other, on: true} <- Suites.status(), other in state.needed_by, do: other),
       operator_goes_on: Suites.operator_side?(id),
       resources: resources,
+      actions: for({kind, module} <- Enum.sort(Samen.Automation.Action.registry()), Samen.Automation.Action.suite_of(module) == id, do: kind),
       api_types: resources |> Enum.map(&Samen.Scope.ApiKey.json_api_type/1) |> Enum.reject(&is_nil/1) |> Enum.sort(),
       scans: domains |> Triggers.scans() |> Overdue.report(),
       jobs: if(state.present, do: jobs(repo, workers(id, resources)), else: %{}),
@@ -85,7 +91,9 @@ defmodule Samen.Suites.Plan do
       if(plan.operator_goes_on, do: "the operator organisation goes on with it"),
       "refused to everybody else: #{length(plan.resources)} resources",
       "its pages answer 404 and leave the menus",
-      if(plan.api_types != [], do: "API types refused: #{Enum.join(plan.api_types, ", ")}")
+      if(plan.api_types != [], do: "API types refused: #{Enum.join(plan.api_types, ", ")}"),
+      if(plan.actions != [], do: "no longer offered to workflows and agents: #{Enum.join(plan.actions, ", ")}"),
+      if(plan.suite == :automation, do: "runs that are under way are held, also after it is on again, until a person lets them go on; a late ticket of Support is marked, and nobody is told")
     ]
     |> Enum.concat(for scan <- plan.scans, do: "no longer scanned: #{inspect(scan.resource)} #{scan.trigger}, #{scan.due} due now, #{scan.held} held")
     |> Enum.concat(for {worker, count} <- Enum.sort(plan.jobs), do: "waiting jobs that will do nothing: #{count} of #{worker}")

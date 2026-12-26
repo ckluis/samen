@@ -15,7 +15,8 @@ defmodule Samen.Automation.EventWorker do
     before? = args["state"] == "running"
 
     case RunRecord.fetch(run_id, org_id) do
-      {:ok, %{state: :running, step_seq: ^seq}} when before? -> {:snooze, 2}
+      # a held run stays where it is until somebody releases it
+      {:ok, %{state: :running, step_seq: ^seq, held_at: held_at}} when before? -> {:snooze, if(held_at, do: 300, else: 2)}
       {:ok, %{state: :waiting, step_seq: at} = run} when at == seq or (before? and at == seq + 1) -> if waits?(run, args["record_id"], event), do: Engine.event(run, args), else: :ok
       {:ok, _moved_on_or_gone} -> :ok
       {:error, :unavailable} = error -> error

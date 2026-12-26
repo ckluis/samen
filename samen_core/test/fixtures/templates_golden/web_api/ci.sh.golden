@@ -156,6 +156,11 @@ echo "--- step 13f/19: mix samen.verify.routes (no open route without a reason)"
 mix samen.verify.routes
 echo "    PASSED"
 
+# 13g. A page, a job or a tool about a suite of the framework asks whether the suite is in use (`config :samen_core, Samen.Suites`).
+echo "--- step 13g/19: mix samen.verify.suite_gates (what is about a suite follows its switch)"
+mix samen.verify.suite_gates
+echo "    PASSED"
+
 echo "--- step 14/19: mix samen.verify.no_pii_columns"
 mix samen.verify.no_pii_columns
 echo "    PASSED"

@@ -226,8 +226,8 @@ for notifications, files and flags, `Samen.Scopes.Billing` for what an organisat
 
 - **The operator's records are the rows of the operator organisation**, in the same tables as those of the organisations, as after §7.3. A
   new app never has the second set.
-- **The billing pages of an organisation are off.** The tables are there, because the operator workspace needs them; a line in the router
-  mounts the pages for an app whose organisations bill customers of their own.
+- **The billing pages of an organisation are off.** The tables are there, because the operator workspace needs them; the pages are in the
+  router and answer 404 until an app whose organisations bill customers of their own switches the suite on (ADR-059, D19).
 - **One namespace serves a workspace that spans suites** (`Samen.Suite.Names.resource/2`): in a domain the app lists, a name it has no resource
   for is the resource of the listed suite that has one and that is not adopted. The domain's own resource comes first, and a namespace that is
   no listed domain answers for itself. The rule finds a resource by its name; it does not widen what a page or a CSV route on the domain

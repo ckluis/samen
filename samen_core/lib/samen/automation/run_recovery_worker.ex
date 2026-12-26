@@ -12,7 +12,7 @@ defmodule Samen.Automation.RunRecoveryWorker do
     * it moved to a step a day ago, no job has begun it, and it is not held.
 
   Each ended run is reported by name (`run_recovery_interrupted`) with its organisation. A host without a run log has
-  nothing to end.
+  nothing to end, and while Automation is off (`Samen.Suites`) no run is.
   """
   use Oban.Worker, queue: :automation_timers, max_attempts: 3, unique: [period: 60]
 
@@ -25,7 +25,7 @@ defmodule Samen.Automation.RunRecoveryWorker do
 
   @impl Oban.Worker
   def perform(_job) do
-    if run_module = Automation.run_module(), do: Enum.each(lost(run_module), &finish/1)
+    if run_module = Samen.Suites.on?(:automation) && Automation.run_module(), do: Enum.each(lost(run_module), &finish/1)
     :ok
   end
 

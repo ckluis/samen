@@ -1,0 +1,19 @@
+# SABOTAGE: the check of the gates takes any hook of a page for one that asks
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/suite_gate_test.exs
+# MUST_FAIL: RED: mix samen.verify.suite_gates names a page of a suite that nothing asks for
+diff --git a/samen_core/lib/samen/lint/suite_gates.ex b/samen_core/lib/samen/lint/suite_gates.ex
+index 23bb1179d..57c09cf90 100644
+--- a/samen_core/lib/samen/lint/suite_gates.ex
++++ b/samen_core/lib/samen/lint/suite_gates.ex
+@@ -72,7 +72,7 @@ defmodule Samen.Lint.SuiteGates do
+     of_a_suite = for {router, path, page, hooks} <- routes, ids = suites(page), ids != [], do: {router, path, page, ids, hooks}
+ 
+     open =
+-      for {router, path, page, ids, hooks} <- of_a_suite, not Enum.any?(hooks, fn {gate, _} -> gate in @page_gates end) do
++      for {router, path, page, ids, hooks} <- of_a_suite, not Enum.any?(hooks, fn {gate, _} -> is_atom(gate) end) do
+         "#{path} (#{inspect(page)}, #{inspect(router)}) is of #{list(ids)}, and nothing in front of it asks whether that is on: mount it with its " <>
+           "`samen_*_routes` macro, or put `{Samen.Web.SuiteGate, #{inspect(hd(ids))}}` first in the `on_mount` of its `live_session`"
+       end
