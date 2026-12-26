@@ -35,6 +35,11 @@ The first release an app can take by its git tag. It still has what 1.0 takes ou
 
 The entries that follow say it in detail, the newest first. Those from "Security: identity authorization" down to "Generators, docs and agent experience" are grouped by theme.
 
+### Fixed: a sequence that an admin closed takes nobody from a page that is still open
+
+`Outreach.Sequence`'s `:enroll_person` reads the sequence as it is stored now. A page that was opened before the admin closed the sequence answers with
+"an admin has not opened this sequence" and starts no run.
+
 ### Added: the languages an app offers, and a check on text that no language can change
 
 - `config :samen_core, Samen.Languages, default: "en", offered: ["en"]` names the languages of an app. `Samen.Languages.resolve/1` picks the first one the app offers from what is known of a

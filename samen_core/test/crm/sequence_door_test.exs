@@ -74,6 +74,23 @@ defmodule Samen.Crm.SequenceDoorTest do
     assert runs(ctx.workflow) == []
   end
 
+  test "a page that was open when an admin closed the door enrolls nobody", ctx do
+    opened!(ctx)
+    # the row as the page read it
+    held = door(ctx)
+    from_the_page = fn person -> held |> Ash.Changeset.for_update(:enroll_person, %{person_id: person.id}, scope: scope(ctx, :member)) |> Ash.update() end
+    assert held.status == :active
+    assert Door.close(scope(ctx, :admin), ctx.workflow) == :ok
+    assert said(from_the_page.(ctx.contact)) == "an admin has not opened this sequence"
+    assert runs(ctx.workflow) == []
+
+    # the control: the same row, once the door is open again
+    opened!(ctx)
+    assert {:ok, _} = from_the_page.(ctx.contact)
+    AutomationDrain.all()
+    assert length(runs(ctx.workflow)) == 1
+  end
+
   test "while Automation is off nobody is enrolled, and no run is made that would send later", ctx do
     opened!(ctx)
     SamenCore.Support.SuiteSwitch.off!([:automation])
