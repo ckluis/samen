@@ -531,7 +531,8 @@ call, not a mechanical fix, and the current state is safe (named boundary, no re
 **Addition (2026-12-26): a hold is a predicate.** The `:hold?` of a file erasure spec is absent or a function of one argument. An
 app with anything else under it does not start, and `Samen.Erasure.shred/2` refuses with `{:error, {:file_hold_invalid, specs}}`
 before it destroys the key, so nothing is deleted. The specs derived at the start are added to those the app registered; the app's
-own entry for a resource and field stays, with its hold and its storage.
+own entry for a resource and field stays, with its hold and its storage. A file is held when the predicate answers anything but
+`false` or `nil`; one for which it raises is kept, and counted as an error in the report.
 
 ---
 
