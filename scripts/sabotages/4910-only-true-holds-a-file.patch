@@ -1,0 +1,19 @@
+# SABOTAGE: A file whose hold answers a date is deleted.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/files_delete_test.exs
+# MUST_FAIL: a file is held by every answer but false and nil, and by a predicate that fails, which the report counts as an error
+diff --git a/samen_core/lib/samen/files/erasure.ex b/samen_core/lib/samen/files/erasure.ex
+index ce369cc5a..b5b737bac 100644
+--- a/samen_core/lib/samen/files/erasure.ex
++++ b/samen_core/lib/samen/files/erasure.ex
+@@ -216,7 +216,7 @@ defmodule Samen.Files.Erasure do
+   defp hold(nil, _row), do: :free
+ 
+   defp hold(fun, row) do
+-    if fun.(row), do: :held, else: :free
++    if fun.(row) == true, do: :held, else: :free
+   rescue
+     e -> {:failed, inspect(e.__struct__)}
+   catch
