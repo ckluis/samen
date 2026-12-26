@@ -79,7 +79,7 @@ defmodule Samen.Policy.OwnerInOrg do
     with :error <- Names.resolve(Enum.join(name, ".")), :error <- Names.resolve_key("Identity", "Membership") do
       :unknown
     else
-      {:ok, module} -> if Code.ensure_loaded?(module) and Spark.Dsl.is?(module, Ash.Resource), do: {:ok, module}, else: :unknown
+      {:ok, module} -> if Spark.Dsl.is?(module, Ash.Resource), do: {:ok, module}, else: :unknown
     end
   end
 

@@ -264,20 +264,7 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
 
   defp escalations?, do: Application.get_env(:samen_core, Samen.Automation.Escalate, [])[:escalation_module] != nil
 
-  # Normalize whatever the DB handed back for the untyped breach_col select
-  # (a real DateTime for timestamptz, a NaiveDateTime for timestamp-without-tz,
-  # or — defensively — a string) into a UTC DateTime for Escalate.open/2.
+  # The deadline as the database gives it: a DateTime for a column with a time zone, a NaiveDateTime (in UTC) for one without.
   defp to_deadline(%DateTime{} = dt), do: dt
   defp to_deadline(%NaiveDateTime{} = ndt), do: DateTime.from_naive!(ndt, "Etc/UTC")
-
-  defp to_deadline(str) when is_binary(str) do
-    normalized = String.replace(str, " ", "T", global: false)
-
-    case NaiveDateTime.from_iso8601(normalized) do
-      {:ok, ndt} -> DateTime.from_naive!(ndt, "Etc/UTC")
-      _ -> DateTime.utc_now()
-    end
-  end
-
-  defp to_deadline(_other), do: DateTime.utc_now()
 end

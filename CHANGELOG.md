@@ -11,6 +11,14 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: 37 more modules on the mutation watch-list
+
+- The watch-list now has the steps 4 and 5 of the framework schema and the join of two suites, the rules about roles and the list that states them, the checks of a
+  subject, an owner and an entry by hand, the arms of an erasure, the emails of a sequence, the notices of a workflow, the service level of a ticket, the shapes of
+  protected values in text, the wrappers of the key store and the cost of a model call. Every mutant of each is killed by its owning tests; one has a row in the ledger,
+  with its proof.
+- 14 sabotages (4591 to 4599 and 4900 to 4904) hold the new tests.
+
 ### Changed: a sequence takes contacts while it is active, and a conversation is closed on its page
 
 - A contact is enrolled in an active sequence only. The action refuses a draft or an archived one with a sentence, and `/crm/sequences` offers the active ones.

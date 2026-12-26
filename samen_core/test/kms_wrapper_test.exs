@@ -172,6 +172,16 @@ defmodule Samen.KmsWrapperTogetherTest do
     assert {:error, :decrypt_failed} = Wrapper.open_with_copy(Keyring.generate_entry("k1"), "subject-a", "k1", wrapped)
   end
 
+  test "a copy opens what people's master key wrapped, also when a key service now has a version of the same name" do
+    entry = Keyring.generate_entry("k2")
+    keyring([entry])
+    {:ok, "k2", wrapped} = Wrapper.Local.wrap("subject-a", @contract_dek)
+    keyring([Keyring.generate_entry("k1")])
+    # the service holds k2 and takes no copies; the keyring takes copies and no longer holds k2
+    assert {:ok, ["k2", "k1"]} = Wrapper.Together.versions()
+    assert {:ok, @contract_dek} = Wrapper.open_with_copy(entry, "subject-a", "k2", wrapped)
+  end
+
   test "a cause is described in the words of the wrapper that has some" do
     assert Wrapper.describe(:some_cause) == "The master keys of the managed key store could not be used (some_cause)."
     Application.put_env(:samen_core, :kms_wrapper, [FakeWrapper, Speaks])

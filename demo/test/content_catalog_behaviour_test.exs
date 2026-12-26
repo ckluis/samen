@@ -119,7 +119,9 @@ defmodule Demo.ContentCatalogBehaviourTest do
     assert {:error, %Ash.Error.Invalid{}} = upd(shown, %{visibility: :public}, actor(a, :member))
     assert {:error, %Ash.Error.Invalid{}} = upd(post, %{visibility: :public}, actor(a, :member))
     assert {:ok, _} = upd(shown, %{custom: %{}}, actor(a, :member))
-    assert {:ok, %{visibility: :public}} = upd(shown, %{visibility: :public}, actor(a, :admin))
+    assert {:ok, %{visibility: :public} = public} = upd(shown, %{visibility: :public}, actor(a, :admin))
+    # the framework's own write has no person whose role could be asked for
+    assert {:ok, %{visibility: :internal}} = public |> Ash.Changeset.for_update(:update, %{visibility: :internal}, authorize?: false) |> Ash.update()
   end
 
   test "Page and Post: the text of a published record is changed by an admin; a draft's, and one taken back, by its writer" do

@@ -37,6 +37,8 @@ defmodule SamenCore.WrongMovesTest do
     resources do
       resource(SamenCore.WrongMovesTest.Plain)
       resource(SamenCore.WrongMovesTest.Floored)
+      resource(SamenCore.WrongMovesTest.ForbiddenFirst)
+      resource(SamenCore.WrongMovesTest.Global)
       resource(SamenCore.WrongMovesTest.ViewerWrites)
       resource(SamenCore.WrongMovesTest.Served)
       resource(SamenCore.WrongMovesTest.ServedAndScoped)
@@ -204,6 +206,13 @@ defmodule SamenCore.WrongMovesTest do
              authorize_if(Samen.Policy.OrgScope)
            end
          end},
+        {:ForbiddenFirst, [],
+         quote do
+           policy always() do
+             forbid_if(always())
+             authorize_if(always())
+           end
+         end},
         {:ViewerWrites, [],
          quote do
            policy always() do
@@ -251,8 +260,28 @@ defmodule SamenCore.WrongMovesTest do
     Module.create(Module.concat(__MODULE__, name), body, Macro.Env.location(__ENV__))
   end
 
-  alias __MODULE__.{JobOnly, OpenForNothing, OpenOnPurpose, OpenWithoutReason}
+  alias __MODULE__.{ForbiddenFirst, JobOnly, OpenForNothing, OpenOnPurpose, OpenWithoutReason}
   alias __MODULE__.{EitherOr, NoPolicies, OpenBypass, OwnCheck, ReadsOnly, Scoped, Served, ServedAndScoped}
+  # A table outside every organisation, with a policy described as open.
+  defmodule Global do
+    use Ash.Resource, domain: SamenCore.WrongMovesTest.Domain, data_layer: Ash.DataLayer.Ets, authorizers: [Ash.Policy.Authorizer]
+
+    attributes do
+      uuid_primary_key(:id)
+    end
+
+    actions do
+      defaults([:read])
+    end
+
+    policies do
+      policy always() do
+        description("open: the list of countries")
+        authorize_if(always())
+      end
+    end
+  end
+
   alias __MODULE__.{Floored, SometimesScoped, Unscoped, ViewerWrites}
 
   defp report(resources, exceptions \\ %{}),
@@ -442,6 +471,17 @@ defmodule SamenCore.WrongMovesTest do
       assert policy_findings(Scoped) == []
     end
 
+    test "a refusal of everybody that comes first decides, whatever the policy says after it" do
+      assert policy_findings(ForbiddenFirst) == []
+    end
+
+    test "a table outside every organisation opens nothing, so its description is no exception to report" do
+      assert %{open: []} = report(Global)
+      assert policy_findings(Global) == []
+      # CONTROL
+      assert [_] = report(OpenOnPurpose).open
+    end
+
     test "an action only the job runner may run is narrowed, and a generic action is not judged" do
       assert policy_findings(JobOnly) == []
     end
@@ -513,6 +553,12 @@ defmodule SamenCore.WrongMovesTest do
       found = ResourceGovernance.role_problems(SamenCore.Support.RevealDomain.RevealPerson)
       assert Enum.any?(found, &(&1 =~ "lower role than member" and &1 =~ ":reveal_email"))
       refute Enum.any?(ResourceGovernance.role_problems(OwnCheck), &(&1 =~ ":count_all"))
+    end
+
+    test "a generic action that reveals nothing is not named, however low its floor" do
+      assert {:count_all, :action, :any} in Samen.Policy.Rights.table(OwnCheck)
+      assert ResourceGovernance.role_problems(OwnCheck) != []
+      refute Enum.any?(ResourceGovernance.role_problems(OwnCheck), &(&1 =~ "count_all"))
     end
 
     test "the findings about roles are printed, and fail with --role-floors" do

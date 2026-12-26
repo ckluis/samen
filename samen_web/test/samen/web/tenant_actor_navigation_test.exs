@@ -88,6 +88,15 @@ defmodule Samen.Web.TenantActorNavigationTest do
       refute_received {:actor_changed, _}
     end
 
+    test "an event runs actor_changed/1 when the person has another role by now, and not otherwise", ctx do
+      open = H.open_socket(H.log_in(ctx.admin), ProbeLive, "/work", ctx.org_id)
+      assert {:cont, open} = Samen.Web.TenantActor.recheck_event("save", %{}, open)
+      refute_received {:actor_changed, _}
+      SpineAccounts.set_role!(ctx.admin, ctx.org_id, :member)
+      assert {:cont, _open} = Samen.Web.TenantActor.recheck_event("save", %{}, open)
+      assert_received {:actor_changed, :member}
+    end
+
     test "an ?org= switch runs actor_changed/1 even when the role is the same", ctx do
       owner_b = SpineAccounts.register!()
       SpineAccounts.also_accept_into!(owner_b, ctx.admin, :admin)

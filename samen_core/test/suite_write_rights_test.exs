@@ -108,6 +108,17 @@ defmodule Samen.SuiteWriteRightsTest do
       assert {:create, :create, :any} in Rights.table(own)
     end
 
+    test "a resource that says nothing of the framework is an app's own" do
+      own = compile([actions: "defaults([:read, create: :*])", policies: "policy always() do\n authorize_if always()\n end"], false)
+      policies = fn {:ok, state} -> length(Spark.Dsl.Transformer.get_entities(state, [:policies])) end
+      state = Function.capture(own, :spark_dsl_config, 0).()
+      silent = update_in(state, [[:samen], Access.key(:opts)], &Keyword.delete(&1, :framework))
+      marked = Spark.Dsl.Transformer.set_option(state, [:samen], :framework, true)
+      assert policies.(Samen.Transformers.SuiteWriteRights.transform(silent)) == policies.({:ok, state})
+      # CONTROL
+      assert policies.(Samen.Transformers.SuiteWriteRights.transform(marked)) == policies.({:ok, state}) + 1
+    end
+
     test "the gate for an app's own resource takes the reason it gives, and names one that is not needed" do
       own = fn policies, samen, framework? -> compile([actions: "defaults([:read, create: :*])", policies: policies, samen: samen], framework?) end
       open = "policy always() do\n authorize_if always()\n end"
@@ -131,6 +142,41 @@ defmodule Samen.SuiteWriteRightsTest do
       assert {:read, :read, :owner} in Rights.table(own.("authorize_if actor_attribute_equals(:role, :owner)"))
       assert {:read, :read, :any} in Rights.table(own.("authorize_if actor_attribute_equals(:plane, :tenant)"))
       assert {:read, :read, :nobody} in Rights.table(own.("authorize_if Samen.Policy.AggregateActorOnly"))
+    end
+  end
+
+  describe "the reading of a policy list" do
+    test "a bypass that lets a role through ends it, one that does not leaves it to the others, and every other policy has to agree" do
+      floor = fn policies ->
+        {:read, :read, floor} = List.keyfind(Rights.table(compile([actions: "defaults([:read])", policies: policies], false)), :read, 0)
+        floor
+      end
+
+      anybody = "policy always() do\n authorize_if always()\n end\n"
+      nobody = "policy always() do\n forbid_if always()\n end\n"
+      owner = "policy always() do\n authorize_if actor_attribute_equals(:role, :owner)\n end\n"
+      bypass = &"bypass always() do\n authorize_if #{&1}\n end\n"
+
+      assert floor.(bypass.("always()") <> nobody) == :any
+      assert floor.(bypass.("never()") <> anybody) == :any
+      assert floor.(bypass.("never()") <> nobody) == :nobody
+      assert floor.(anybody <> owner) == :owner
+      assert floor.(owner <> anybody) == :owner
+      assert floor.(owner <> bypass.("always()")) == :owner
+    end
+
+    test "the first check that decides wins, and without one the policy refuses" do
+      floor = fn checks ->
+        table = Rights.table(compile([actions: "defaults([:read])", policies: "policy always() do\n #{checks}\n end"], false))
+        {:read, :read, floor} = List.keyfind(table, :read, 0)
+        floor
+      end
+
+      assert floor.("forbid_if always()\n authorize_if always()") == :nobody
+      assert floor.("forbid_if never()\n authorize_if always()") == :any
+      assert floor.("authorize_unless {Samen.Policy.RoleAtLeast, role: :member}") == :any
+      assert floor.("authorize_unless always()\n forbid_unless {Samen.Policy.RoleAtLeast, role: :admin}\n authorize_if always()") == :admin
+      assert floor.("authorize_if never()") == :nobody
     end
   end
 

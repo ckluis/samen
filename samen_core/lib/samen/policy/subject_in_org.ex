@@ -81,7 +81,7 @@ defmodule Samen.Policy.SubjectInOrg do
   end
 
   defp resolve(tagging_resource, key) when is_binary(key) do
-    with [scope, resource] when scope != "" and resource != "" <- String.split(key, "."),
+    with [scope, resource] <- String.split(key, "."),
          [_, _ | _] = segments <- Module.split(tagging_resource),
          {:ok, module} <- safe_module(Enum.drop(segments, -2), Macro.camelize(scope), Macro.camelize(resource)),
          true <- resource?(module) do
@@ -100,15 +100,11 @@ defmodule Samen.Policy.SubjectInOrg do
     with :error <- Names.resolve(Enum.join(root ++ [scope, resource], ".")), do: Names.resolve_key(scope, resource)
   end
 
+  # `module` is loaded: `Names.resolve/1` answers with nothing else
   defp resource?(module) do
-    Code.ensure_loaded?(module) and function_exported?(module, :spark_is, 0) and
-      Ash.Resource.Info.resource?(module) and
+    Ash.Resource.Info.resource?(module) and
       not is_nil(Ash.Resource.Info.attribute(module, :org_id)) and
       Ash.Resource.Info.data_layer(module) == AshPostgres.DataLayer
-  rescue
-    e ->
-      Samen.Observability.Failure.report(:subject_in_org_resource, nil, e)
-      false
   end
 
   defp exists_in_org?(subject, id, org_id) do

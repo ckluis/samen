@@ -9,6 +9,7 @@ defmodule Samen.ClearNamesTest do
   alias Samen.ClearNames
   alias SamenCore.Support.CrmScopeFixture
   alias SamenCore.Support.CrmScopeFixture.Person
+  alias SamenCore.Support.MeaningFixture
 
   @repo SamenCore.TestRepo
   @where [domains: [CrmScopeFixture]]
@@ -40,17 +41,47 @@ defmodule Samen.ClearNamesTest do
     assert ClearNames.resources(resources: [Person, CrmScopeFixture.Company, SamenCore.Support.Archivable.Person]) == [Person]
   end
 
+  test "a resource whose protected field is another one than the name has no name to compare its label with" do
+    labelled = fn pii ->
+      body = """
+      pii do
+        #{pii}
+      end
+
+      attributes do
+        attribute :display_name, :string, public?: true, description: "What the fixture is called."
+      end
+
+      policies do
+        policy always() do
+          authorize_if always()
+        end
+      end
+      """
+
+      MeaningFixture.compile!(body, :scratch, framework: true)
+    end
+
+    on_exit(fn -> MeaningFixture.purge(SamenCore.PiiRedPath.UnclassifiedNonPii) end)
+    born = labelled.("vault :pii_dob\n pii_attribute :dob, :date, vault: :pii_dob")
+    assert Samen.Info.framework?(born)
+    assert ClearNames.resources(resources: [born]) == []
+    # CONTROL: the same resource with the name
+    named = labelled.("vault :pii_name\n pii_attribute :full_name, Samen.Type.FullName, vault: :pii_name")
+    assert ClearNames.resources(resources: [named]) == [named]
+  end
+
   test "a label that repeats the name is replaced; a label of another kind stays" do
-    copies = for label <- ["Grace Hopper", "hopper, GRACE", "Grace Hopper (VP)", "Hopper"], do: person(label)
+    copies = for label <- ["Grace Hopper", "hopper, GRACE", "Grace Hopper (VP)", "Hopper", "Hopper."], do: person(label)
     others = for label <- ["Contact at Hopper Compilers", "Buyer", "Contact"], do: {label, person(label)}
     unnamed = person("Grace Hopper", nil)
 
     # the dry run counts and changes nothing
-    assert run() == %{checked: 8, copies: 4, erased: 0, unreadable: 0, changed: 0}
-    assert Enum.map(copies, &label/1) == ["Grace Hopper", "hopper, GRACE", "Grace Hopper (VP)", "Hopper"]
+    assert run() == %{checked: 9, copies: 5, erased: 0, unreadable: 0, changed: 0}
+    assert Enum.map(copies, &label/1) == ["Grace Hopper", "hopper, GRACE", "Grace Hopper (VP)", "Hopper", "Hopper."]
 
-    assert %{copies: 4, changed: 4} = run(apply: true)
-    assert Enum.map(copies, &label/1) == List.duplicate("Contact", 4)
+    assert %{copies: 5, changed: 5} = run(apply: true)
+    assert Enum.map(copies, &label/1) == List.duplicate("Contact", 5)
     for {label, person} <- others, do: assert(label(person) == label)
     assert label(unnamed) == "Grace Hopper"
     # the name itself is untouched, and there is nothing left to do

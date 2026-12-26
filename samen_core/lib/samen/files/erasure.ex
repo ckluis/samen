@@ -121,7 +121,8 @@ defmodule Samen.Files.Erasure do
         if held?(hold_fun, row) do
           %{file_id: Map.get(row, :id), blob_deleted: false, held: true}
         else
-          scope = %{org_id: org_id || Map.get(row, :org_id), actor_id: actor_id}
+          # without an org_id the audit event names the row's own (`Samen.Files.delete_file/3`)
+          scope = %{org_id: org_id, actor_id: actor_id}
 
           case Samen.Files.delete_file(scope, row,
                  file_module: file_mod,

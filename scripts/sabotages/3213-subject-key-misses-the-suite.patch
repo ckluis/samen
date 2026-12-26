@@ -5,10 +5,10 @@
 # TEST_FILES: test/suite/names_test.exs
 # MUST_FAIL: a listed suite is found by its last segment, and only its own resources
 diff --git a/samen_core/lib/samen/policy/subject_in_org.ex b/samen_core/lib/samen/policy/subject_in_org.ex
-index a682576b..5bc11972 100644
+index faaa234..55c1954 100644
 --- a/samen_core/lib/samen/policy/subject_in_org.ex
 +++ b/samen_core/lib/samen/policy/subject_in_org.ex
-@@ -91,7 +91,7 @@ defmodule Samen.Policy.SubjectInOrg do
+@@ -97,7 +97,7 @@ defmodule Samen.Policy.SubjectInOrg do
    # that already exists (the framework suite's, when it replaced the host's): anything else is an unknown subject key.
    # An app without a module of its own means the suite it lists.
    defp safe_module(root, scope, resource) do
@@ -16,4 +16,4 @@ index a682576b..5bc11972 100644
 +    with :error <- Names.resolve(Enum.join(root ++ [scope, resource], ".")), do: if(scope == nil, do: Names.resolve_key(scope, resource), else: :error)
    end
  
-   defp resource?(module) do
+   # `module` is loaded: `Names.resolve/1` answers with nothing else

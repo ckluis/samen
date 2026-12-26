@@ -1,0 +1,19 @@
+# SABOTAGE: An entry for one feature changes the row of another feature.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/billing_manual_entry_test.exs
+# MUST_FAIL: an entitlement for another feature of the subscription is another row, and leaves the first as it is
+diff --git a/samen_core/lib/samen/billing/manual_entry.ex b/samen_core/lib/samen/billing/manual_entry.ex
+index aae10e632..63e1c7e46 100644
+--- a/samen_core/lib/samen/billing/manual_entry.ex
++++ b/samen_core/lib/samen/billing/manual_entry.ex
+@@ -39,7 +39,7 @@ defmodule Samen.Billing.ManualEntry do
+   @spec set_entitlement(module(), map(), Samen.Scope.t()) :: result()
+   def set_entitlement(entitlement, %{subscription_id: subscription_id, feature: feature} = attrs, scope) do
+     with {:ok, actor} <- admin(scope),
+-         {:ok, row} <- one(Ash.Query.filter(entitlement, subscription_id == ^subscription_id and feature == ^feature), actor) do
++         {:ok, row} <- one(Ash.Query.filter(entitlement, subscription_id == ^subscription_id or feature == ^feature), actor) do
+       case row do
+         nil -> create(entitlement, attrs, scope)
+         row -> row |> changeset(:update, Map.drop(attrs, [:subscription_id, :feature, :org_id]), actor) |> Ash.update()

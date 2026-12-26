@@ -1,0 +1,19 @@
+# SABOTAGE: A ticket that another scan marked gets a second audit event.
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/support_catalog_behaviour_test.exs
+# MUST_FAIL: a ticket that another scan marked in the meantime gets no second audit event
+diff --git a/samen_core/lib/samen/scopes/support/sla_breach_worker.ex b/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
+index 10bbfec10..f5a9c00a4 100644
+--- a/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
++++ b/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
+@@ -195,7 +195,7 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
+     result =
+       repo.transaction(fn ->
+         case repo.query(update_sql, [id_param]) do
+-          {:ok, %{num_rows: n}} when n > 0 ->
++          {:ok, %{num_rows: n}} when n >= 0 ->
+             # Emit the audit event. Build a minimal ticket map for the audit writer.
+             ticket = %{id: id_bin, org_id: org_id_bin, sla_breach_at: breach_at_str}
+             Samen.Scopes.Support.Audit.ticket_breached(repo, ticket, breach_at_str)
