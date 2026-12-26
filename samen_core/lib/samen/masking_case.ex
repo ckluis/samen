@@ -215,30 +215,11 @@ defmodule Samen.MaskingCase do
   end
 
   defp decode_cursor!(cursor) do
-    with {:ok, raw} <- Base.decode64(cursor),
-         {:ok, values} <- decode_json_cursor(raw) || decode_signed_cursor(raw) do
-      [values]
-    else
-      _ -> flunk("a pagination cursor decodes in neither the JSON nor the signed form")
+    case Samen.Api.CursorGuard.decode(cursor) do
+      {:ok, values} -> [values]
+      _ -> flunk("a pagination cursor decodes in none of the formats of Ash")
     end
   end
-
-  defp decode_json_cursor(<<"[", _::binary>> = raw) do
-    case Jason.decode(raw) do
-      {:ok, values} when is_list(values) -> {:ok, values}
-      _ -> nil
-    end
-  end
-
-  defp decode_json_cursor(_raw), do: nil
-
-  defp decode_signed_cursor(<<_mac::binary-size(32), term::binary>>) do
-    {:ok, :erlang.binary_to_term(term, [:safe])}
-  rescue
-    ArgumentError -> :error
-  end
-
-  defp decode_signed_cursor(_raw), do: :error
 
   defp leaves(value) when is_list(value), do: Enum.flat_map(value, &leaves/1)
   defp leaves(value) when is_map(value) and not is_struct(value), do: value |> Map.values() |> Enum.flat_map(&leaves/1)

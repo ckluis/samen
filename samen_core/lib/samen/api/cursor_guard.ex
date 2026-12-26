@@ -13,11 +13,12 @@ defmodule Samen.Api.CursorGuard do
       aggregate, a vault-routed attribute or a field the resource does not know. At a stored attribute or a primary key a
       raw string is plaintext, an ordinary value like any other.
 
-  Both cursor formats are read. With `config :ash, :keyset_signing_secret` set the cursor is base64 of a 32-byte MAC
-  followed by an Erlang term (read here with `:safe`); without it, base64 of a JSON list. The values of a cursor are
-  aligned, by position, with the sort of the query the page was read with, which already ends in the stable primary-key
+  Every cursor format of Ash is read. With `config :ash, :keyset_signing_secret` set the cursor is base64 of an Erlang term
+  (read here with `:safe`), after a 32-byte MAC up to Ash 3.42 and encrypted from Ash 3.43 on; without the secret it is base64
+  of a JSON list. From Ash 3.43 on a cursor can name its record in place of the sort values: it then holds the primary key,
+  which is stored in clear. The values of any other cursor are aligned, by position, with the sort of the query the page was read with, which already ends in the stable primary-key
   tail Ash appends for pagination. A cursor that cannot be aligned (a different number of values than the sort has) or that
-  decodes in neither format cannot be shown clean and is refused.
+  decodes in no format cannot be shown clean and is refused.
 
   A refused page answers `Samen.Api.PageRefused` (a 400 `page_refused` on the API) and is reported through
   `Samen.Observability.Failure`, which records the operation and the error module and never a value.
@@ -28,6 +29,10 @@ defmodule Samen.Api.CursorGuard do
   alias Samen.Masked
 
   @mac_bytes 32
+
+  # The encrypted cursor of Ash 3.43 (`Ash.Page.Keyset`): this prefix, a 12-byte nonce, a 16-byte tag and the encrypted term.
+  @encrypted_prefix "AKE1"
+  @encryption_aad "ash keyset"
 
   @impl true
   def init(opts), do: {:ok, opts}
@@ -74,13 +79,17 @@ defmodule Samen.Api.CursorGuard do
   defp position(_resource, _entry), do: :derived
 
   defp clean?(%{__metadata__: %{keyset: keyset}}, positions) when is_binary(keyset) do
-    with {:ok, values} <- decode(keyset),
-         true <- length(values) == length(positions) do
-      values
-      |> Enum.zip(positions)
-      |> Enum.all?(fn {value, position} -> value_clean?(value, position) end)
-    else
-      _ -> false
+    case decode(keyset) do
+      {:ok, {:ref, primary_key}} ->
+        Enum.all?(primary_key, &value_clean?(&1, :clear))
+
+      {:ok, values} when length(values) == length(positions) ->
+        values
+        |> Enum.zip(positions)
+        |> Enum.all?(fn {value, position} -> value_clean?(value, position) end)
+
+      _ ->
+        false
     end
   end
 
@@ -91,25 +100,46 @@ defmodule Samen.Api.CursorGuard do
     not Enum.any?(leaves, &match?(%Masked{}, &1)) and (position == :clear or not Enum.any?(leaves, &Samen.Vault.token?/1))
   end
 
-  # The values of the cursor in either format, or `{:undecodable, reason}`.
-  defp decode(keyset) do
+  # The values of the cursor, or `{:ref, primary_key}` for one that names its record, or `{:undecodable, reason}`.
+  # `Samen.MaskingCase` reads the cursors of a response with it.
+  @doc false
+  def decode(keyset) do
     with {:ok, raw} <- Base.decode64(keyset),
-         {:ok, values} when is_list(values) <- decode_json(raw) || decode_signed(raw) do
-      {:ok, values}
+         {:ok, cursor} <- decode_json(raw) || decode_encrypted(raw) || decode_signed(raw) do
+      shape(cursor)
     else
       {:undecodable, reason} -> {:undecodable, reason}
       _ -> {:undecodable, :not_a_cursor}
     end
   end
 
-  defp decode_json(<<"[", _::binary>> = raw) do
+  defp shape(values) when is_list(values), do: {:ok, values}
+  defp shape({:ref, primary_key}) when is_list(primary_key), do: {:ok, {:ref, primary_key}}
+  defp shape(_cursor), do: {:undecodable, :not_a_cursor}
+
+  defp decode_json(<<first, _::binary>> = raw) when first in [?[, ?{] do
     case Jason.decode(raw) do
-      {:ok, values} when is_list(values) -> {:ok, values}
+      {:ok, %{"ref" => primary_key} = cursor} when map_size(cursor) == 1 -> {:ok, {:ref, primary_key}}
+      {:ok, values} -> {:ok, values}
       _ -> nil
     end
   end
 
   defp decode_json(_raw), do: nil
+
+  # `nil` when it is not an encrypted cursor made with the secret of this app; it is then read as a signed one.
+  defp decode_encrypted(<<@encrypted_prefix, nonce::binary-size(12), tag::binary-size(16), encrypted::binary>>) do
+    with secret when is_binary(secret) <- Application.get_env(:ash, :keyset_signing_secret),
+         key = :crypto.mac(:hmac, :sha256, secret, "ash keyset encryption"),
+         term when is_binary(term) <-
+           :crypto.crypto_one_time_aead(:aes_256_gcm, key, nonce, encrypted, @encryption_aad, tag, false) do
+      {:ok, :erlang.binary_to_term(term, [:safe])}
+    else
+      _ -> nil
+    end
+  end
+
+  defp decode_encrypted(_raw), do: nil
 
   # A term that cannot be read is not swallowed: the rescue returns the exception as the reason of an undecodable cursor, which
   # `clean?/2` turns into a refusal of the page; `prepare/3` reports that refusal once, as `Samen.Api.PageRefused`.
