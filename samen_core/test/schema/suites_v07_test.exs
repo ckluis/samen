@@ -17,7 +17,7 @@ defmodule Samen.Schema.SuitesV07Test do
   alias Samen.SchemaScratch, as: Scratch
   alias Samen.Suite.Names
   alias Samen.Scopes.{Approvals, Crm, Mailbox, Marketing, Outreach, SalesOps}
-  alias SamenCore.Support.MovedSuites
+  alias SamenCore.Support.{MovedSuites, SuiteSteps}
 
   @version Enum.find_index(Samen.Schema.steps(), &(&1 == V07)) + 1
   @before 20_300_811_000_000
@@ -58,7 +58,7 @@ defmodule Samen.Schema.SuitesV07Test do
   defp to_step, do: migrate([{@before, Before}, {@step, Step}])
   defp back, do: Ecto.Migrator.run(repo(), [{@before, Before}, {@step, Step}], :down, step: 1, log: false, migration_lock: false)
   defp version_row, do: q("SELECT to_jsonb(s) - 'sch_updated_at' FROM samen_schema_version s")
-  defp report, do: Status.dry_run(repo(), app_role: Scratch.role())
+  defp report, do: Status.dry_run(repo(), app_role: Scratch.role(), component: SuiteSteps)
   defp all, do: Keyword.values(V07.suites())
 
   defp by_role(shape, suite) do
@@ -72,7 +72,7 @@ defmodule Samen.Schema.SuitesV07Test do
   describe "an app that lists none of the suites" do
     test "does not need the step: what a delegate of its version does is the stamp" do
       MovedSuites.run!([Approvals])
-      needed = Samen.Schema.current_version()
+      needed = SuiteSteps.current_version()
       assert needed < @version
       to_before()
 
@@ -81,7 +81,7 @@ defmodule Samen.Schema.SuitesV07Test do
       migrate([{@step, Step}])
       assert Scratch.everything() == schema
       assert version_row() == [[%{row | "sch_version" => @version}]]
-      assert {:ok, %{have: @version, need: ^needed}} = Status.check(repo())
+      assert {:ok, %{have: @version, need: ^needed}} = Status.check(repo(), component: SuiteSteps)
     end
 
     test "POSITIVE CONTROL: once it lists one of them, whichever it is, it needs the version and does not start without it" do
@@ -90,11 +90,11 @@ defmodule Samen.Schema.SuitesV07Test do
       for {group, suite} <- V07.suites() do
         linked = suite.__samen_suite__().linked
         MovedSuites.run!(linked ++ [suite])
-        assert Samen.Schema.current_version() == @version
-        assert Samen.Schema.tables() == V01.tables() ++ Enum.flat_map(linked ++ [suite], &SuiteMove.tables/1)
-        assert {:error, {:behind, %{need: @version}} = reason} = Status.check(repo())
+        assert SuiteSteps.current_version() == @version
+        assert SuiteSteps.tables() == V01.tables() ++ Enum.flat_map(linked ++ [suite], &SuiteMove.tables/1)
+        assert {:error, {:behind, %{need: @version}} = reason} = Status.check(repo(), component: SuiteSteps)
         assert Status.describe(reason) =~ "step D91"
-        assert_raise Samen.Schema.NotReady, fn -> Status.boot_check!(repo()) end
+        assert_raise Samen.Schema.NotReady, fn -> Status.boot_check!(repo(), component: SuiteSteps) end
         assert %{action: :create} = Enum.find(report().groups, &(&1.group == group))
       end
     end
@@ -173,7 +173,7 @@ defmodule Samen.Schema.SuitesV07Test do
       assert %{"adopted_from" => nil, "prefixes" => %{"vendor" => "qah", "lead" => "qai"} = own} = Version.names(repo(), "samen")["Samen.Scopes.SalesOps"]
       # the record of a suite holds its own names, not those of the suite it refers to
       assert map_size(own) == 2
-      assert {:ok, %{have: @version, need: @version}} = Status.check(repo())
+      assert {:ok, %{have: @version, need: @version}} = Status.check(repo(), component: SuiteSteps)
     end
 
     test "leads and sequences refer to contacts: without Crm the app does not start, and the step changes nothing" do
@@ -194,7 +194,7 @@ defmodule Samen.Schema.SuitesV07Test do
       # CONTROL: with Crm listed, whatever the order, both are moved
       MovedSuites.run!([Outreach, SalesOps, Crm])
       migrate([{@step, Step}])
-      assert {:ok, _} = Status.check(repo())
+      assert {:ok, _} = Status.check(repo(), component: SuiteSteps)
     end
 
     test "a suite listed later is moved by another delegate of the version, and the one already there is left alone" do
@@ -203,12 +203,12 @@ defmodule Samen.Schema.SuitesV07Test do
       q("INSERT INTO cmp_company (cmp_name, cmp_org_id, cmp_inserted_at, cmp_updated_at) VALUES ('Acme', gen_random_uuid(), now(), now())")
 
       MovedSuites.run!([Crm, SalesOps, Mailbox])
-      assert {:error, {:names, %{problems: problems}}} = Status.check(repo())
+      assert {:error, {:names, %{problems: problems}}} = Status.check(repo(), component: SuiteSteps)
       assert Enum.any?(problems, &(&1 =~ "Samen.Scopes.SalesOps: the database has no record of its names"))
       assert Enum.any?(problems, &(&1 =~ "Samen.Scopes.Mailbox: the database has no record of its names"))
 
       migrate([{@step_again, StepAgain}])
-      assert {:ok, _} = Status.check(repo())
+      assert {:ok, _} = Status.check(repo(), component: SuiteSteps)
       assert [["Acme"]] = q("SELECT cmp_name FROM cmp_company")
     end
 

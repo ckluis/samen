@@ -1,0 +1,19 @@
+# SABOTAGE: An app with the AI domain starts without the step
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/kernel_v09_test.exs
+# MUST_FAIL: an app with a scope that writes to people needs it: without it the app does not start, and is told the step of the guide
+diff --git a/samen_core/lib/samen/schema/v09.ex b/samen_core/lib/samen/schema/v09.ex
+index 217f82d56..cfe667146 100644
+--- a/samen_core/lib/samen/schema/v09.ex
++++ b/samen_core/lib/samen/schema/v09.ex
+@@ -28,7 +28,7 @@ defmodule Samen.Schema.V09 do
+   def meta, do: %{phase: :expand, reversible: true, notes: ["makes the list of the addresses an organization writes to no more, and the column for tokens written to the prompt cache"]}
+ 
+   @impl true
+-  def needed?, do: StoppedAddress.used?() or Samen.AI.Domain in Samen.HostDomains.registry() or Samen.AI.Trace.store_configured?()
++  def needed?, do: StoppedAddress.used?() or Samen.AI.Trace.store_configured?()
+ 
+   @impl true
+   def pending_groups(repo, component) do

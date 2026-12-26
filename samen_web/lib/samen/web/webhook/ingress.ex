@@ -151,6 +151,12 @@ defmodule Samen.Web.Webhook.Ingress do
     end
   end
 
+  # What `Samen.Delivery.WebhookDispatch` reads of a mail event besides its kind: the provider's id of the email, by which it is matched, and
+  # whether a bounce is permanent. An adapter's redaction drops both where the provider nests them beside addresses.
+  defp with_refs(payload, %Samen.Delivery.ProviderEvent{} = event) do
+    for {key, value} <- [{"provider_message_id", event.provider_message_id}, {"bounce", event.bounce}], value != nil, into: payload, do: {key, to_string(value)}
+  end
+
   defp with_refs(payload, _event), do: payload
 
   defp uuid(value) when is_binary(value) and byte_size(value) == 36, do: Ecto.UUID.cast(value)
@@ -176,7 +182,7 @@ defmodule Samen.Web.Webhook.Ingress do
   defp row_org(_), do: nil
 
   # Domain from the normalized event struct — match by module split so we do NOT
-  # compile-depend on Samen.Delivery.ProviderEvent (a later WS-C resource).
+  # compile-depend on the event structs.
   defp domain_of(%{__struct__: mod}) do
     case Module.split(mod) do
       ["Samen", "Billing", "ProviderEvent"] -> "billing"

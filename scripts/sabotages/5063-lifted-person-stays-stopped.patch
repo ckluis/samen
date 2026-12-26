@@ -1,0 +1,19 @@
+# SABOTAGE: The address of a person an operator took off the list stays stopped
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/stopped_address_test.exs
+# MUST_FAIL: after an operator lifted the suppression of the person it came from
+diff --git a/samen_core/lib/samen/delivery/suppression.ex b/samen_core/lib/samen/delivery/suppression.ex
+index dd37966cf..8dae8147d 100644
+--- a/samen_core/lib/samen/delivery/suppression.ex
++++ b/samen_core/lib/samen/delivery/suppression.ex
+@@ -137,7 +137,7 @@ defmodule Samen.Delivery.Suppression do
+     {_count, _} =
+       repo.delete_all(from(s in __MODULE__, where: s.org_id == ^org_id and s.subscriber_id == ^subscriber_id))
+ 
+-    Samen.Delivery.StoppedAddress.lift(repo, org_id, subscriber_id)
++    :ok
+   end
+ 
+   defp normalize(attrs), do: Map.new(attrs, fn {k, v} -> {to_atom(k), v} end)

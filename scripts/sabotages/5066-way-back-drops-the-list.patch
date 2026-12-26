@@ -1,0 +1,19 @@
+# SABOTAGE: The way back drops a list with entries
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/kernel_v09_test.exs
+# MUST_FAIL: the way back keeps a list with entries, and the way forward again goes on with it
+diff --git a/samen_core/lib/samen/schema/v09.ex b/samen_core/lib/samen/schema/v09.ex
+index 217f82d56..c4d81c95b 100644
+--- a/samen_core/lib/samen/schema/v09.ex
++++ b/samen_core/lib/samen/schema/v09.ex
+@@ -60,7 +60,7 @@ defmodule Samen.Schema.V09 do
+ 
+   @impl true
+   def down(%Ctx{} = ctx) do
+-    if ctx.groups["stopped_addresses"] == "created" and empty?(ctx.repo), do: DeliverabilityMigration.down_stopped_address()
++    if ctx.groups["stopped_addresses"] == "created" and is_boolean(empty?(ctx.repo)), do: DeliverabilityMigration.down_stopped_address()
+     # only a column this step made; a table that is gone took it along
+     if ctx.groups["cache_write_tokens"] == "created" and MapSet.member?(ctx.existing, @calls), do: ModelCall.Migration.remove_cache_write()
+     Ecto.Migration.execute(Version.forget_groups_sql(ctx.component, ["stopped_addresses", "cache_write_tokens"]))

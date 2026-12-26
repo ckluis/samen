@@ -31,7 +31,7 @@ defmodule Samen.Schema.Status do
   alias Samen.Suite.Names
 
   @guide "docs/upgrade/from-v0.1.0.md step C11"
-  @suites_guide "docs/upgrade/from-v0.1.0.md step D33, step D34, step D82, step D90, step D91 and step D92"
+  @suites_guide "docs/upgrade/from-v0.1.0.md step D33, step D34, step D82, step D90, step D91, step D92 and step D98"
 
   @type refusal ::
           {:not_installed | :behind, %{component: String.t(), have: non_neg_integer(), need: pos_integer()}}
@@ -42,9 +42,9 @@ defmodule Samen.Schema.Status do
   @spec fix_hint() :: String.t()
   def fix_hint, do: "run `mix samen.schema.status`, then `mix ecto.migrate` with the kernel delegate migration (#{@guide})"
 
-  # what a database at version 1 or later lacks is the move of a suite the app lists
+  # what a database at version 1 or later lacks is the move of a suite the app lists, or a kernel table that came later
   defp fix_hint(0), do: fix_hint()
-  defp fix_hint(_have), do: "run `mix samen.schema.status`, then `mix ecto.migrate` with the delegate migration that moves the suites this app lists (#{@suites_guide})"
+  defp fix_hint(_have), do: "run `mix samen.schema.status`, then `mix ecto.migrate` with the delegate migration of the version this release needs (#{@suites_guide})"
 
   @doc """
   Whether `repo` is at the version this release needs (`opts[:component]`: the component module, default `Samen.Schema`).
@@ -215,17 +215,18 @@ defmodule Samen.Schema.Status do
         }
 
   @doc """
-  The dry run against `repo`. `:app_role` is the app's Postgres role (`Samen.OperatorPlane.Migration.app_role!/2`); without
+  The dry run against `repo` (`:component` as in `check/2`). `:app_role` is the app's Postgres role (`Samen.OperatorPlane.Migration.app_role!/2`); without
   it the grant comparison is skipped and the report says so.
   """
   @spec dry_run(module(), keyword()) :: dry_run()
   def dry_run(repo, opts \\ []) do
-    component = Samen.Schema.id()
+    schema = Keyword.get(opts, :component, Samen.Schema)
+    component = schema.id()
     installed = Version.installed(repo, component)
     app_role = Keyword.get(opts, :app_role)
 
     pending =
-      for {step, version} <- Enum.with_index(Samen.Schema.steps(), 1), group <- pending_groups(step, version > installed, repo, component) do
+      for {step, version} <- Enum.with_index(schema.steps(), 1), group <- pending_groups(step, version > installed, repo, component) do
         {step, version, group}
       end
 
@@ -246,7 +247,7 @@ defmodule Samen.Schema.Status do
     %{
       component: component,
       installed: installed,
-      current: Samen.Schema.current_version(),
+      current: schema.current_version(),
       groups: groups,
       notes: notes,
       suites: Names.states(repo, component),

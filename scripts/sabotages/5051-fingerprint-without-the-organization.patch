@@ -1,0 +1,19 @@
+# SABOTAGE: Two organizations have the same fingerprint for one address
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/stopped_address_test.exs
+# MUST_FAIL: stores no address and no hash another purpose or another organization has
+diff --git a/samen_core/lib/samen/delivery/stopped_address.ex b/samen_core/lib/samen/delivery/stopped_address.ex
+index d9ed89d70..b7d01f215 100644
+--- a/samen_core/lib/samen/delivery/stopped_address.ex
++++ b/samen_core/lib/samen/delivery/stopped_address.ex
+@@ -161,7 +161,7 @@ defmodule Samen.Delivery.StoppedAddress do
+     case BlindIndex.derived_key(@label) do
+       {:ok, key} ->
+         organization = Ecto.UUID.dump!(org_id)
+-        {:ok, addresses |> Enum.map(&Base.encode16(:crypto.mac(:hmac, :sha256, key, [organization, BlindIndex.normalize(&1)]))) |> Enum.uniq()}
++        {:ok, addresses |> Enum.map(&Base.encode16(:crypto.mac(:hmac, :sha256, key, [binary_part(organization, 0, 0), BlindIndex.normalize(&1)]))) |> Enum.uniq()}
+ 
+       {:error, reason} ->
+         Failure.report(:stopped_address_key, org_id, reason)

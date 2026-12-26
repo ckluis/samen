@@ -9,7 +9,7 @@ defmodule Samen.AI.Cost do
         currency: "USD",
         prices: [
           %{provider: MyApp.ModelProvider, model: "model-id", from: ~D[2026-01-01],
-            input: 3_000_000, cached_input: 300_000, output: 15_000_000}
+            input: 3_000_000, cached_input: 300_000, output: 15_000_000, cache_write: 3_750_000}
         ]
 
   A rate is an integer: millionths of the currency per million tokens, so `3_000_000` is 3.00 per million tokens. Tokens times
@@ -19,6 +19,9 @@ defmodule Samen.AI.Cost do
   after its day. A new price is a new entry, which leaves the cost of earlier days alone; editing or removing an entry changes the
   days it covered.
 
+  `cache_write`, the rate of a token written to the provider's prompt cache, may be left out. Such a token is an input token, and without
+  the rate it is priced as one.
+
   The map form `Samen.AI.Trace.cost/2` also reads (`%{"model-id" => %{input_per_mtok: Decimal, …}}`) holds for every provider and day.
 
   ## What is never shown as 0
@@ -26,8 +29,9 @@ defmodule Samen.AI.Cost do
   `rollup/2` counts apart, and leaves out of the amount: calls with no price, calls the provider reported no tokens for, and calls of a
   simulated provider. An amount with no priced call in it is `nil`.
 
-  A token written to the provider's prompt cache is recorded as a fresh input token, and so priced as one. A provider that charges
-  more for the write bills more than is shown.
+  A call that does not say how many of its input tokens were written to the prompt cache (one recorded before the column was there, or one
+  of a provider that does not report it) is priced as if none were. Where the price table has a rate for them, the roll-up counts those
+  calls as `cache_write_unknown`, because the provider may have billed more for them than is shown.
 
   The roll-up reaches back as far as the rows do (`retention_days`), and a call made inside a database transaction has no row.
   """
@@ -39,10 +43,12 @@ defmodule Samen.AI.Cost do
   @entry_keys [:cached_input, :from, :input, :model, :output, :provider]
   @rates [:input, :cached_input, :output]
   @map_rates %{input: :input_per_mtok, cached_input: :cached_input_per_mtok, output: :output_per_mtok}
+  @map_write :cache_write_per_mtok
   @default_days 30
 
   @typedoc "An amount in 10^-12 of the currency."
   @type amount :: non_neg_integer()
+  @type tokens :: {integer(), integer(), integer()} | {integer(), integer(), integer(), integer()}
   @type table :: %{currency: String.t() | nil, prices: map()}
 
   @doc """
@@ -90,9 +96,9 @@ defmodule Samen.AI.Cost do
   defp entry(%{provider: provider, model: model, from: %Date{}} = entry) do
     provider = if is_atom(provider) and provider != nil, do: inspect(provider), else: provider
 
-    if Enum.sort(Map.keys(entry)) == @entry_keys and Trace.identifier?(provider) and Trace.model_identifier?(model) and
-         Enum.all?(@rates, &rate?(entry[&1])),
-       do: {:ok, %{entry | provider: provider}},
+    if Enum.sort(Map.keys(entry) -- [:cache_write]) == @entry_keys and Trace.identifier?(provider) and Trace.model_identifier?(model) and
+         Enum.all?(@rates, &rate?(entry[&1])) and rate?(Map.get(entry, :cache_write, 0)),
+       do: {:ok, Map.merge(%{cache_write: nil}, %{entry | provider: provider})},
        else: :error
   end
 
@@ -102,10 +108,11 @@ defmodule Samen.AI.Cost do
 
   # The map form: a decimal per million tokens, for every provider (`nil`) and every day (`nil`).
   defp map_entry({model, %{} = rates}) do
-    converted = Map.new(@map_rates, fn {rate, key} -> {rate, millionths(Map.get(rates, key))} end)
+    wanted = if Map.has_key?(rates, @map_write), do: Map.put(@map_rates, :cache_write, @map_write), else: @map_rates
+    converted = Map.new(wanted, fn {rate, key} -> {rate, millionths(Map.get(rates, key))} end)
 
-    if Trace.model_identifier?(model) and map_size(rates) == 3 and Enum.all?(Map.values(converted), &rate?/1),
-      do: {:ok, Map.merge(converted, %{provider: nil, model: model, from: nil})},
+    if Trace.model_identifier?(model) and map_size(rates) == map_size(wanted) and Enum.all?(Map.values(converted), &rate?/1),
+      do: {:ok, Map.merge(%{provider: nil, model: model, from: nil, cache_write: nil}, converted)},
       else: :error
   end
 
@@ -126,20 +133,39 @@ defmodule Samen.AI.Cost do
   end
 
   @doc """
-  The cost of `tokens` (`{input, cached_input, output}`) used on `day` with this provider and model: `{:ok, amount}` in 10^-12 of the
-  currency, or `:unpriced` when no entry held on that day.
+  The cost of `tokens` (`{input, cached_input, output}`, or with a fourth number, how many of the input tokens were written to the prompt
+  cache) used on `day` with this provider and model: `{:ok, amount}` in 10^-12 of the currency, or `:unpriced` when no entry held on that day.
   """
-  @spec price(table(), String.t() | nil, String.t() | nil, Date.t(), {integer(), integer(), integer()}) :: {:ok, amount()} | :unpriced
-  def price(%{prices: prices}, provider, model, %Date{} = day, {input, cached_input, output}) do
+  @spec price(table(), String.t() | nil, String.t() | nil, Date.t(), tokens()) :: {:ok, amount()} | :unpriced
+  def price(table, provider, model, %Date{} = day, tokens) do
+    case held(table, provider, model, day) do
+      nil -> :unpriced
+      entry -> {:ok, amount(entry, tokens)}
+    end
+  end
+
+  @doc "The most `tokens` can cost, whatever part of the input the provider writes to its cache; otherwise as `price/5`."
+  @spec ceiling(table(), String.t() | nil, String.t() | nil, Date.t(), {integer(), integer(), integer()}) :: {:ok, amount()} | :unpriced
+  def ceiling(table, provider, model, %Date{} = day, {input, cached_input, output}) do
+    case held(table, provider, model, day) do
+      nil -> :unpriced
+      entry -> {:ok, max(amount(entry, {input, cached_input, output}), amount(entry, {input, cached_input, output, input}))}
+    end
+  end
+
+  defp amount(entry, {input, cached_input, output}), do: amount(entry, {input, cached_input, output, 0})
+
+  defp amount(entry, {input, cached_input, output, written}) do
+    (input - written) * entry.input + written * (entry.cache_write || entry.input) + cached_input * entry.cached_input + output * entry.output
+  end
+
+  # The entry that held on `day`.
+  defp held(%{prices: prices}, provider, model, day) do
     entries = Map.get(prices, {provider, model}, []) ++ Map.get(prices, {nil, model}, [])
 
     case Enum.filter(entries, &(is_nil(&1.from) or Date.compare(&1.from, day) != :gt)) do
-      [] ->
-        :unpriced
-
-      held ->
-        entry = Enum.max_by(held, &(&1.from && Date.to_gregorian_days(&1.from)))
-        {:ok, input * entry.input + cached_input * entry.cached_input + output * entry.output}
+      [] -> nil
+      held -> Enum.max_by(held, &(&1.from && Date.to_gregorian_days(&1.from)))
     end
   end
 
@@ -149,7 +175,8 @@ defmodule Samen.AI.Cost do
   first), and the provider and model of the calls with no price (`unpriced`).
 
   A line has `cost` (an amount, or `nil` when none of its calls is priced), `calls`, `priced`, `unpriced`, `uncounted` (no tokens
-  reported), `simulated`, and the three token counts, which leave simulated calls out.
+  reported), `simulated`, and the three token counts, which leave simulated calls out. `cache_write_input_tokens` is how many of the input
+  tokens were written to the prompt cache, and `cache_write_unknown` how many priced calls do not say.
 
   `{:error, :not_recorded}`: the host stores no model calls. `{:error, :invalid_prices}`: the price table is not valid.
   `{:error, :unavailable}`: the rows could not be read.
@@ -207,6 +234,8 @@ defmodule Samen.AI.Cost do
         uncounted: filter(count(m.id), m.input_tokens + m.cached_input_tokens + m.output_tokens == 0),
         input_tokens: type(sum(m.input_tokens), :integer),
         cached_input_tokens: type(sum(m.cached_input_tokens), :integer),
+        cache_write_input_tokens: type(coalesce(sum(m.cache_write_input_tokens), 0), :integer),
+        cache_write_unknown: filter(count(m.id), is_nil(m.cache_write_input_tokens) and m.input_tokens > 0),
         output_tokens: type(sum(m.output_tokens), :integer)
       }
     )
@@ -215,25 +244,30 @@ defmodule Samen.AI.Cost do
 
   # A price changes only between days, so a whole group has one price.
   defp priced(%{simulated?: true} = group, _table) do
-    Map.merge(group, %{cost: nil, simulated: group.calls, uncounted: 0, priced: 0, unpriced: 0, input_tokens: 0, cached_input_tokens: 0, output_tokens: 0})
+    none = Map.new([:uncounted, :priced, :unpriced, :input_tokens, :cached_input_tokens, :output_tokens, :cache_write_input_tokens, :cache_write_unknown], &{&1, 0})
+    group |> Map.merge(none) |> Map.merge(%{cost: nil, simulated: group.calls})
   end
 
   defp priced(group, table) do
     counted = group.calls - group.uncounted
-    tokens = {group.input_tokens, group.cached_input_tokens, group.output_tokens}
+    entry = held(table, group.provider, group.model, group.day)
+    # Whether a call says it matters only where the write has a price of its own.
+    group = if entry && entry.cache_write, do: group, else: %{group | cache_write_unknown: 0}
 
-    case price(table, group.provider, group.model, group.day, tokens) do
-      {:ok, cost} when counted > 0 -> Map.merge(group, %{cost: cost, simulated: 0, priced: counted, unpriced: 0})
-      {:ok, _nothing_counted} -> Map.merge(group, %{cost: nil, simulated: 0, priced: 0, unpriced: 0})
-      :unpriced -> Map.merge(group, %{cost: nil, simulated: 0, priced: 0, unpriced: counted})
+    cond do
+      entry == nil -> Map.merge(group, %{cost: nil, simulated: 0, priced: 0, unpriced: counted})
+      counted == 0 -> Map.merge(group, %{cost: nil, simulated: 0, priced: 0, unpriced: 0})
+      true -> Map.merge(group, %{cost: amount(entry, tokens(group)), simulated: 0, priced: counted, unpriced: 0})
     end
   end
+
+  defp tokens(group), do: {group.input_tokens, group.cached_input_tokens, group.output_tokens, group.cache_write_input_tokens}
 
   defp lines(groups, key), do: groups |> Enum.group_by(&Map.fetch!(&1, key)) |> Enum.map(fn {value, own} -> own |> line() |> Map.put(key, value) end)
 
   defp line(groups) do
     counts =
-      Map.new([:calls, :priced, :unpriced, :uncounted, :simulated, :input_tokens, :cached_input_tokens, :output_tokens], fn key ->
+      Map.new([:calls, :priced, :unpriced, :uncounted, :simulated, :input_tokens, :cached_input_tokens, :output_tokens, :cache_write_input_tokens, :cache_write_unknown], fn key ->
         {key, groups |> Enum.map(&Map.fetch!(&1, key)) |> Enum.sum()}
       end)
 

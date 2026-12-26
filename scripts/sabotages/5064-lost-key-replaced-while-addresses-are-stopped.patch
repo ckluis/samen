@@ -1,0 +1,19 @@
+# SABOTAGE: A lost key is replaced although addresses are stopped under it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/stopped_address_test.exs
+# MUST_FAIL: a database without the table erases, and a lost key is not replaced while an address is stopped
+diff --git a/samen_core/lib/samen/auth/blind_index.ex b/samen_core/lib/samen/auth/blind_index.ex
+index f036bdac9..4246d095b 100644
+--- a/samen_core/lib/samen/auth/blind_index.ex
++++ b/samen_core/lib/samen/auth/blind_index.ex
+@@ -197,7 +197,7 @@ defmodule Samen.Auth.BlindIndex do
+   defp framework_value(repo, %{table_name: table, bidx_column: column}) do
+     with {:ok, %{rows: [[true]]}} <- repo.query("SELECT to_regclass($1) IS NOT NULL", [table]),
+          {:ok, %{num_rows: rows}} <- repo.query("SELECT 1 FROM #{table} WHERE #{column} IS NOT NULL LIMIT 1", []) do
+-      if rows > 0, do: :values
++      if rows < 0, do: :values
+     else
+       {:ok, %{rows: [[false]]}} -> nil
+       {:error, _} -> {:error, :unavailable}

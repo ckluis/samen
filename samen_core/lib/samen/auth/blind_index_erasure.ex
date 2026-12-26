@@ -73,6 +73,9 @@ defmodule Samen.Auth.BlindIndexErasure do
         label:          "credential"       # optional; for the token-only report
       }
 
+  A spec with `erase: :rows` deletes the person's rows: `Samen.DerivedLinkable.framework_tables/0`, the tables of the framework that are no
+  resource of the app and hold such a hash (`Samen.Delivery.StoppedAddress`).
+
   A `:bidx_specs` option replaces the whole list (tests of one fixture table).
 
   ### Fail-honest
@@ -169,7 +172,7 @@ defmodule Samen.Auth.BlindIndexErasure do
 
           {:ok,
            %{
-             specs: Enum.uniq_by(configured ++ derived_specs(resources), &spec_key/1),
+             specs: Enum.uniq_by(configured ++ derived_specs(resources) ++ Samen.DerivedLinkable.framework_tables(), &spec_key/1),
              login_failures: login_failure_tables(resources)
            }}
         end
@@ -280,6 +283,21 @@ defmodule Samen.Auth.BlindIndexErasure do
   @spec fresh_sentinel() :: String.t()
   def fresh_sentinel do
     Base.encode16(:crypto.strong_rand_bytes(@sentinel_bytes), case: :upper)
+  end
+
+  # A table of the framework whose rows are nothing but the hash of the person's address: the rows go. A database that is not yet at the
+  # version of the framework's schema that makes the table holds none.
+  defp tombstone_one(%{erase: :rows} = spec, subject_id, repo) do
+    table = safe_ident!(spec.table_name)
+    subject_column = safe_ident!(spec.subject_column)
+
+    deleted =
+      case Ecto.Adapters.SQL.query!(repo, "SELECT to_regclass($1) IS NOT NULL", [table]) do
+        %{rows: [[true]]} -> Ecto.Adapters.SQL.query!(repo, "DELETE FROM #{table} WHERE #{subject_column}::text = $1", [subject_id]).num_rows
+        %{rows: [[false]]} -> 0
+      end
+
+    %{"resource" => spec.label, "rows_tombstoned" => deleted, "old_values" => []}
   end
 
   defp tombstone_one(spec, subject_id, repo) do
