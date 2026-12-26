@@ -1,16 +1,15 @@
 defmodule Samen.Schema.V08 do
-  @moduledoc """
-  The step of the `samen` schema that moves the tables of three suites (ADR-058): Automation, Chat and Cms.
-  `Samen.Schema.SuiteMove` says what a step does with a suite.
-
-  Each suite is moved only in an app that lists it in `config :samen_core, :host_domains`. An app that lists none of them does not need
-  this step, and nothing asks it for a migration. A suite an app lists later is moved by a new delegate migration of the same version.
-
-  The history of a page, a post and a block is a table of its own (`{page}_page_versions`), with an abbrev of its own (`page_version`).
-  The history of the runs refuses a change: its trigger, and the function that belongs to it, are part of the step.
-
-  Every name is written by role (`{run}_wake_at`): the app's abbrevs come from its map. The step is frozen once it is released.
-  """
+  @moduledoc false
+  # The step of the `samen` schema that moves the tables of three suites (ADR-058): Automation, Chat and Cms.
+  # `Samen.Schema.SuiteMove` says what a step does with a suite.
+  #
+  # Each suite is moved only in an app that lists it in `config :samen_core, :host_domains`. An app that lists none of them does not need
+  # this step, and nothing asks it for a migration. A suite an app lists later is moved by a new delegate migration of the same version.
+  #
+  # The history of a page, a post and a block is a table of its own (`{page}_page_versions`), with an abbrev of its own (`page_version`).
+  # The history of the runs refuses a change: its trigger, and the function that belongs to it, are part of the step.
+  #
+  # Every name is written by role (`{run}_wake_at`): the app's abbrevs come from its map. The step is frozen once it is released.
   @behaviour Samen.Schema.Step
 
   alias Samen.Schema.SuiteMove

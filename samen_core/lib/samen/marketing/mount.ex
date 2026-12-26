@@ -1,11 +1,10 @@
 defmodule Samen.Marketing.Mount do
-  @moduledoc """
-  The host's Marketing scope as a name a job can carry (ADR-014 §7).
-
-  A job cannot carry modules or a repo. It carries the name of the domain that says `use Samen.Scopes.Marketing`, and
-  `fetch/1` turns the name back into the resources and the repo. A name that is no such domain is an error, so an argument
-  never makes the job read through a module of somebody else's choice.
-  """
+  @moduledoc false
+  # The host's Marketing scope as a name a job can carry (ADR-014 §7).
+  #
+  # A job cannot carry modules or a repo. It carries the name of the domain that says `use Samen.Scopes.Marketing`, and
+  # `fetch/1` turns the name back into the resources and the repo. A name that is no such domain is an error, so an argument
+  # never makes the job read through a module of somebody else's choice.
 
   alias Samen.Suite.Names
 

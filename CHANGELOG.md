@@ -35,6 +35,17 @@ All notable changes to Samen are recorded here. The format follows
 - `convert` on a lead reads an email address or a phone number that was stored as text alone, `["ada@example.com"]`, as an entry without a label. The contact gets it
   in the form with a label, beside the others.
 
+### Added: `mix samen.upgrade` lists the steps of an upgrade for the app it runs in
+
+- `mix samen.upgrade --to vX.Y.Z` shows what taking a release changes in `mix.exs`, and with `--apply` writes the tag. An app older than 0.9.0 is told to take
+  0.9.0 before 1.0.0.
+- `mix samen.upgrade --from vX.Y.Z`, with the new release in the app, lists the steps of the upgrade guide that are about this app, each with the line of the app it is
+  there for, and apart from them the steps of which a person does a part on the running deployment. It names the abbrevs the framework has too, and
+  the migrations of the framework's tables that are missing; with `--apply` it writes those.
+- With `--app <directory>` it runs in a checkout of the new release on an app that does not have the command, such as one built on `v0.1.0`, and reads its files only.
+- It connects to no database, asks no git remote and commits nothing (ADR-062 section 5, `docs/upgrade/README.md`).
+- Every step of an upgrade guide says for which app it is, in a line `<!-- applies: … -->`, and `scripts/docs_check` refuses a step without one.
+
 ### Added: Crm, SalesOps, Marketing, Outreach and Mailbox as domains of the framework
 
 - An app may list `Samen.Scopes.Crm`, `.SalesOps`, `.Marketing`, `.Outreach` and `.Mailbox` instead of mounting them under its own names. Its tables, their names
@@ -65,7 +76,7 @@ All notable changes to Samen are recorded here. The format follows
 ### Added: an app takes a release of Samen by its git tag
 
 - An app can name a release by its git tag (ADR-062 section 5). It then lives anywhere, `mix.lock` records the commit, and its image is built from the app alone.
-  `mix samen.gen.app --tag vX.Y.Z` writes such an app, `--repo` names a fork or a mirror. There is no release with a tag from 1.0 on yet; without `--tag` an app names Samen by path, as before.
+  `mix samen.gen.app --tag vX.Y.Z` writes such an app, `--repo` names a fork or a mirror. The first such release is `v0.9.0-rc.1`; without `--tag` an app names Samen by path, as before.
 - All packages of a release have one version number.
 - The packages take Ash, AshPostgres, Spark, Ecto SQL, Postgrex, Oban and StreamData in a range from the tested version on, not in one exact version, so an app can
   take a security fix without a release of Samen. The lock files keep the tested versions. New apps have the same ranges.
@@ -99,7 +110,7 @@ All notable changes to Samen are recorded here. The format follows
 
 - `docs/compatibility.md` says what keeps working within 1.x and what does not. Nothing is promised before 1.0 is released.
 - Each package has a list of the names the promise covers, `priv/samen/public_surface.txt`: modules, functions, route macros, callbacks, Mix tasks and options, config keys, the resource DSL, tables, columns, suites and abbrevs. It is open until 1.0 freezes it; then the package's tests refuse a release that drops one (ADR-062).
-- 297 modules no app calls are internal (`@moduledoc false`) and not in the list: pages and controllers behind the route macros, jobs, changes and checks
+- 356 modules no app calls are internal (`@moduledoc false`) and not in the list: pages and controllers behind the route macros, jobs, changes and checks
   the framework's own resources use, transformers and verifiers. They work as before. What a guide, a generator, a host app or an adapter uses stays public.
 
 ### Changed: each app keeps its abbrevs in a file of its own

@@ -1,20 +1,19 @@
 defmodule Samen.Billing.Meter.ChokepointGuard do
-  @moduledoc """
-  The **no-ungoverned-usage-row** guard (T163; ADR-051 §2.1, R2): an
-  `Ash.Resource.Change` on the `UsageEvent` ledger's `:record` action that REFUSES
-  the create unless it came through `Samen.Billing.Meter.record/3`.
-
-  Without it, the ledger's one create action would accept a direct `Ash.create`, a
-  row with a hand-picked `idempotency_key` (or a random one), skipping the Meter's
-  `source_ref` requirement and its derived key. That is the double-count the ledger
-  exists to remove, re-opened by a caller who never heard of the Meter.
-
-  Same mechanism as `Samen.Files.ChokepointGuard`: the Meter stamps
-  `context.private` with a marker right before it creates. `context.private` is not
-  reachable through action arguments or attributes, so an ordinary caller cannot
-  forge it. The ledger has no update or destroy action, so create is the only write
-  there is to guard.
-  """
+  @moduledoc false
+  # The **no-ungoverned-usage-row** guard (T163; ADR-051 §2.1, R2): an
+  # `Ash.Resource.Change` on the `UsageEvent` ledger's `:record` action that REFUSES
+  # the create unless it came through `Samen.Billing.Meter.record/3`.
+  #
+  # Without it, the ledger's one create action would accept a direct `Ash.create`, a
+  # row with a hand-picked `idempotency_key` (or a random one), skipping the Meter's
+  # `source_ref` requirement and its derived key. That is the double-count the ledger
+  # exists to remove, re-opened by a caller who never heard of the Meter.
+  #
+  # Same mechanism as `Samen.Files.ChokepointGuard`: the Meter stamps
+  # `context.private` with a marker right before it creates. `context.private` is not
+  # reachable through action arguments or attributes, so an ordinary caller cannot
+  # forge it. The ledger has no update or destroy action, so create is the only write
+  # there is to guard.
   use Ash.Resource.Change
 
   @marker_key :samen_billing_meter_chokepoint

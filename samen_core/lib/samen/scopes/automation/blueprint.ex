@@ -1,41 +1,40 @@
 defmodule Samen.Scopes.Automation.Blueprint do
-  @moduledoc """
-  Resource-definition macro for the Automation scope (ADR-039 §3.1; ADR-004 blueprint).
-
-  Object: `workflow` — the E1 rule definition. Org-scoped. NO PII by schema: every
-  column is a bounded id / enum / timestamp / name / bounded jsonb of ids+enums+names.
-  A workflow **cannot** store a subject attribute value (conditions/actions/webhook
-  includes all pass the write-time eligibility oracle, `Samen.Automation.NonPiiPredicates`)
-  and the run pipeline carries ids/names only — so automation, the surface class that
-  most easily leaks PII, is governed by construction (INV-1).
-
-  ## Kill-switch columns (ADR-039 §8.4 — carried from day one)
-
-  `disabled_by_operator_at` + `disabled_reason` ship in T39 even though the operator
-  UI is T42: dispatch honors them from the first run, so T42 delivers surfaces without
-  a migration. Two independent switches — tenant pause (`status: :paused`) and operator
-  kill (`disabled_by_operator_at`) — both gate dispatch (`status == :active AND
-  disabled_by_operator_at IS NULL`).
-
-  ## Schedule scan (ADR-039 §4.1(2))
-
-  ONE AshOban trigger on the resource itself (`:schedule_scan`, explicit
-  `scheduler_cron "* * * * *"`): the where-clause selects active schedule workflows
-  whose `next_fire_at <= now()`, runs `:dispatch_due` (enqueue + advance) per record.
-  Tenant cron is runtime data, so this single `next_fire_at` scan is the
-  plain-Oban-compatible shape (not compile-time triggers per rule).
-
-  ## T41 additions — Reminder (E4) + Escalation (E5)
-
-  `define_reminder/5` and `define_escalation/5` (ADR-039 §6/§7) ship the same
-  library-authored-blueprint convention: a host materializes each with one macro
-  call. `Reminder` is a plain-enum lifecycle (`scheduled -> sent | cancelled`);
-  `Escalation` is AshStateMachine-driven (`open -> escalating -> resolved |
-  exhausted | cancelled`) — ADR-037 §5.8's OTHER targeted new-resource use
-  alongside the E8 Run log. Both carry an AshOban due-scan trigger on queue
-  `:automation_timers` (distinct from Workflow's `:automation` queue — timer
-  fan-out is a different load shape than rule dispatch).
-  """
+  @moduledoc false
+  # Resource-definition macro for the Automation scope (ADR-039 §3.1; ADR-004 blueprint).
+  #
+  # Object: `workflow` — the E1 rule definition. Org-scoped. NO PII by schema: every
+  # column is a bounded id / enum / timestamp / name / bounded jsonb of ids+enums+names.
+  # A workflow **cannot** store a subject attribute value (conditions/actions/webhook
+  # includes all pass the write-time eligibility oracle, `Samen.Automation.NonPiiPredicates`)
+  # and the run pipeline carries ids/names only — so automation, the surface class that
+  # most easily leaks PII, is governed by construction (INV-1).
+  #
+  # ## Kill-switch columns (ADR-039 §8.4 — carried from day one)
+  #
+  # `disabled_by_operator_at` + `disabled_reason` ship in T39 even though the operator
+  # UI is T42: dispatch honors them from the first run, so T42 delivers surfaces without
+  # a migration. Two independent switches — tenant pause (`status: :paused`) and operator
+  # kill (`disabled_by_operator_at`) — both gate dispatch (`status == :active AND
+  # disabled_by_operator_at IS NULL`).
+  #
+  # ## Schedule scan (ADR-039 §4.1(2))
+  #
+  # ONE AshOban trigger on the resource itself (`:schedule_scan`, explicit
+  # `scheduler_cron "* * * * *"`): the where-clause selects active schedule workflows
+  # whose `next_fire_at <= now()`, runs `:dispatch_due` (enqueue + advance) per record.
+  # Tenant cron is runtime data, so this single `next_fire_at` scan is the
+  # plain-Oban-compatible shape (not compile-time triggers per rule).
+  #
+  # ## T41 additions — Reminder (E4) + Escalation (E5)
+  #
+  # `define_reminder/5` and `define_escalation/5` (ADR-039 §6/§7) ship the same
+  # library-authored-blueprint convention: a host materializes each with one macro
+  # call. `Reminder` is a plain-enum lifecycle (`scheduled -> sent | cancelled`);
+  # `Escalation` is AshStateMachine-driven (`open -> escalating -> resolved |
+  # exhausted | cancelled`) — ADR-037 §5.8's OTHER targeted new-resource use
+  # alongside the E8 Run log. Both carry an AshOban due-scan trigger on queue
+  # `:automation_timers` (distinct from Workflow's `:automation` queue — timer
+  # fan-out is a different load shape than rule dispatch).
 
   # ---------------------------------------------------------------------------
   # Workflow — the E1 rule definition. Org-scoped. No PII by schema.

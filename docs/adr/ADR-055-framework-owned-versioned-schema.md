@@ -177,7 +177,8 @@ never carries it.
 - The substrate tables (vault, reveal grants, erasure, catalog, `aud_event`, `tnt_*`, replay) and every suite table stay in the
   app's own migrations. The generator keeps their templates; the in-repo hosts keep their copied migrations (deleting them is
   a later step that relies on this adoption rule).
-- There is no `mix samen.upgrade` yet; `docs/upgrade/from-v0.1.0.md` C11 is the manual step.
+- An app that has no delegate yet adds the first one by step C11 of `docs/upgrade/from-v0.1.0.md`; a later version's delegate is written by
+  `mix samen.upgrade --apply` (ADR-062 section 5).
 
 ## 10. Consequences
 

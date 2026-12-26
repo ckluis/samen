@@ -1,38 +1,37 @@
 defmodule Samen.Scopes.Support.CsatSurveyDispatch do
-  @moduledoc """
-  I6 (spec §I6, T79) — an Ash change attached to `Ticket`'s `changes do end`
-  block (`Samen.Scopes.Support.Blueprint.define_ticket/9`). When a ticket
-  TRANSITIONS into `:resolved` (from any other status — never on a create at
-  `:resolved`, never on a no-op resolved→resolved update), this:
-
-    1. Sets `resolved_at` (only if not already set) as part of the SAME atomic
-       write — closes a pre-existing substrate gap: no sanctioned write path
-       (`Samen.Web.Support.Reads.update_ticket_status/4` included) ever set
-       `resolved_at` before this task, so the `solved_this_week` metric
-       (`Reads.metrics/2`) silently under-counted every real resolution.
-    2. Best-effort, AFTER the write's transaction COMMITS
-       (`Ash.Changeset.after_transaction/2` — deliberately NOT `after_action`,
-       which runs INSIDE the transaction: holding it open across a real
-       network send is bad practice, and a raised/failed send there would
-       abort the primary status write itself, violating the "never aborts the
-       primary write" contract every other Delivery consumer in this codebase
-       honors — `Samen.Delivery.Lifecycle`, `Samen.Notifications.StatusChange`),
-       mints + dispatches a CSAT survey via
-       `Samen.Scopes.Support.CsatSurvey.send_survey/3`.
-
-  Mirrors `Samen.Notifications.StatusChange`'s `changing_attribute?/2` +
-  allow-listed-target-status shape (generalized here to a real chokepoint send
-  instead of an in-app notification) and the `Samen.Delivery.Lifecycle`
-  "rides alongside a primary write, never aborts it" posture.
-
-  ## opts
-
-    * `:csat_survey_token` — the host's `CsatSurveyToken` resource module
-      (threaded at blueprint-expansion time, `Module.concat(namespace,
-      CsatSurveyToken)` — see `Samen.Scopes.Support.__using__/1`, or
-      the suite's own)
-    * `:csat` — the host's `Csat` resource module (same threading)
-  """
+  @moduledoc false
+  # I6 (spec §I6, T79) — an Ash change attached to `Ticket`'s `changes do end`
+  # block (`Samen.Scopes.Support.Blueprint.define_ticket/9`). When a ticket
+  # TRANSITIONS into `:resolved` (from any other status — never on a create at
+  # `:resolved`, never on a no-op resolved→resolved update), this:
+  #
+  #   1. Sets `resolved_at` (only if not already set) as part of the SAME atomic
+  #      write — closes a pre-existing substrate gap: no sanctioned write path
+  #      (`Samen.Web.Support.Reads.update_ticket_status/4` included) ever set
+  #      `resolved_at` before this task, so the `solved_this_week` metric
+  #      (`Reads.metrics/2`) silently under-counted every real resolution.
+  #   2. Best-effort, AFTER the write's transaction COMMITS
+  #      (`Ash.Changeset.after_transaction/2` — deliberately NOT `after_action`,
+  #      which runs INSIDE the transaction: holding it open across a real
+  #      network send is bad practice, and a raised/failed send there would
+  #      abort the primary status write itself, violating the "never aborts the
+  #      primary write" contract every other Delivery consumer in this codebase
+  #      honors — `Samen.Delivery.Lifecycle`, `Samen.Notifications.StatusChange`),
+  #      mints + dispatches a CSAT survey via
+  #      `Samen.Scopes.Support.CsatSurvey.send_survey/3`.
+  #
+  # Mirrors `Samen.Notifications.StatusChange`'s `changing_attribute?/2` +
+  # allow-listed-target-status shape (generalized here to a real chokepoint send
+  # instead of an in-app notification) and the `Samen.Delivery.Lifecycle`
+  # "rides alongside a primary write, never aborts it" posture.
+  #
+  # ## opts
+  #
+  #   * `:csat_survey_token` — the host's `CsatSurveyToken` resource module
+  #     (threaded at blueprint-expansion time, `Module.concat(namespace,
+  #     CsatSurveyToken)` — see `Samen.Scopes.Support.__using__/1`, or
+  #     the suite's own)
+  #   * `:csat` — the host's `Csat` resource module (same threading)
   use Ash.Resource.Change
 
   require Ash.Query

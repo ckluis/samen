@@ -1,68 +1,67 @@
 defmodule Samen.Scopes.Tags.Blueprint do
-  @moduledoc """
-  Resource-definition macros for the **Tags** scope (F4; spec §F4, spec-questions c7).
-
-  Two resources: **`Tag`** (an org-scoped, colored label) and **`Tagging`** (the
-  polymorphic JOIN attaching a Tag to ANY object via the generic `(subject_key,
-  subject_id)` object-ref anchor — the SAME CRM-agnostic pattern
-  `Samen.Scopes.Work.Task`/`Samen.Scopes.Docs.{Doc,Note}` established, ADR-041 §4.1).
-
-  ## Why two resources, not one
-
-  A Tag is the reusable LABEL (`"vip"`, colored purple) — one row per org per name. A
-  Tagging is one ATTACHMENT of that label to one object (a ticket, a CRM person, …) —
-  many rows per Tag. This mirrors the standard label/assignment split (never duplicate
-  the label string per attachment; a rename touches one Tag row, not N taggings).
-
-  ## `color` — bounded palette (c7: "not free hex")
-
-  `Tag.color` is a bounded atom enum (house convention: every enum in this codebase is
-  declared inline via `constraints: [one_of: [...]]`, e.g. `Ticket.status`/`.priority` —
-  there is no `Samen.Type.Color`; free hex input is explicitly rejected per c7).
-
-  ## Org-scoped uniqueness (done-criterion 1)
-
-  A Tag's `name` is unique PER ORG among LIVE (non-archived) rows — the ADR-040 §5.3
-  partial-index convention (`WHERE <abbrev>_archived_at IS NULL`), declared in the
-  HOST migration (Samen has no Ash identities). Two different orgs may both have a
-  `"vip"` tag; the same org may not have two live `"vip"` Tag rows.
-
-  ## Polymorphic attachment (done-criterion 1: "on ≥2 resource types")
-
-  `Tagging.subject_key`/`subject_id` are plain scalars — never a FK — so ONE `Tagging`
-  table attaches a Tag to a ticket, a CRM person, a Work task, or any future catalogued
-  object, without a schema change. Org-scope enforcement for the anchor is NOT
-  re-implemented at this substrate layer (there is no host contact here, matching the
-  T43/T45 partition) — it rides the SAME mechanism ADR-041 §6.1 names: a higher
-  (samen_web) write helper resolves the subject ref through the org-scoped
-  `Samen.Web.ObjectRef.resolve/3` BEFORE anchoring (see `Samen.Web.Tags.attach/5`).
-  `Tagging.tag_id` IS a real same-scope `belongs_to` (Tag and Tagging are materialized
-  together by the same blueprint call) — guarded by `Samen.Policy.SameOrgFk` so a
-  Tagging can never reference another org's Tag.
-
-  A Tag may attach to the SAME object only once (`unique_index(tag_id, subject_key,
-  subject_id)`, host migration) — re-attaching is a no-op read, not a duplicate row.
-
-  ## INV-1 — a Tagging cannot leak the tagged object's vault fields
-
-  `Tagging` carries ONLY `tag_id` + the opaque `(subject_key, subject_id)` anchor — no
-  copy, snapshot, or denormalization of ANY field from the tagged object. There is
-  structurally no attribute on `Tagging` capable of holding the subject's vaulted data;
-  a leak would require a NEW attribute, not a masking failure. `Tag.name`/`.color` are
-  operator-authored labels, not subject PII (the doc's own words: "Tag names are
-  unlikely PII" — c7 posture, not vault-routed).
-
-  ## Soft-delete (ADR-040 §5.9)
-
-  `Tag` is `archivable: true` (a user-managed noun — archiving/restoring a label).
-  `Tagging` is NOT archivable — it is a pure join row; "removing a tag from an object"
-  is a real destroy (untag), mirroring how `chat.participant`/join-shaped rows are
-  treated elsewhere in this codebase (no independent trash state for a pure edge).
-
-  ## Storage-name discipline
-
-  Every column is `<abbrev>_<name>`, matching every other Samen scope.
-  """
+  @moduledoc false
+  # Resource-definition macros for the **Tags** scope (F4; spec §F4, spec-questions c7).
+  #
+  # Two resources: **`Tag`** (an org-scoped, colored label) and **`Tagging`** (the
+  # polymorphic JOIN attaching a Tag to ANY object via the generic `(subject_key,
+  # subject_id)` object-ref anchor — the SAME CRM-agnostic pattern
+  # `Samen.Scopes.Work.Task`/`Samen.Scopes.Docs.{Doc,Note}` established, ADR-041 §4.1).
+  #
+  # ## Why two resources, not one
+  #
+  # A Tag is the reusable LABEL (`"vip"`, colored purple) — one row per org per name. A
+  # Tagging is one ATTACHMENT of that label to one object (a ticket, a CRM person, …) —
+  # many rows per Tag. This mirrors the standard label/assignment split (never duplicate
+  # the label string per attachment; a rename touches one Tag row, not N taggings).
+  #
+  # ## `color` — bounded palette (c7: "not free hex")
+  #
+  # `Tag.color` is a bounded atom enum (house convention: every enum in this codebase is
+  # declared inline via `constraints: [one_of: [...]]`, e.g. `Ticket.status`/`.priority` —
+  # there is no `Samen.Type.Color`; free hex input is explicitly rejected per c7).
+  #
+  # ## Org-scoped uniqueness (done-criterion 1)
+  #
+  # A Tag's `name` is unique PER ORG among LIVE (non-archived) rows — the ADR-040 §5.3
+  # partial-index convention (`WHERE <abbrev>_archived_at IS NULL`), declared in the
+  # HOST migration (Samen has no Ash identities). Two different orgs may both have a
+  # `"vip"` tag; the same org may not have two live `"vip"` Tag rows.
+  #
+  # ## Polymorphic attachment (done-criterion 1: "on ≥2 resource types")
+  #
+  # `Tagging.subject_key`/`subject_id` are plain scalars — never a FK — so ONE `Tagging`
+  # table attaches a Tag to a ticket, a CRM person, a Work task, or any future catalogued
+  # object, without a schema change. Org-scope enforcement for the anchor is NOT
+  # re-implemented at this substrate layer (there is no host contact here, matching the
+  # T43/T45 partition) — it rides the SAME mechanism ADR-041 §6.1 names: a higher
+  # (samen_web) write helper resolves the subject ref through the org-scoped
+  # `Samen.Web.ObjectRef.resolve/3` BEFORE anchoring (see `Samen.Web.Tags.attach/5`).
+  # `Tagging.tag_id` IS a real same-scope `belongs_to` (Tag and Tagging are materialized
+  # together by the same blueprint call) — guarded by `Samen.Policy.SameOrgFk` so a
+  # Tagging can never reference another org's Tag.
+  #
+  # A Tag may attach to the SAME object only once (`unique_index(tag_id, subject_key,
+  # subject_id)`, host migration) — re-attaching is a no-op read, not a duplicate row.
+  #
+  # ## INV-1 — a Tagging cannot leak the tagged object's vault fields
+  #
+  # `Tagging` carries ONLY `tag_id` + the opaque `(subject_key, subject_id)` anchor — no
+  # copy, snapshot, or denormalization of ANY field from the tagged object. There is
+  # structurally no attribute on `Tagging` capable of holding the subject's vaulted data;
+  # a leak would require a NEW attribute, not a masking failure. `Tag.name`/`.color` are
+  # operator-authored labels, not subject PII (the doc's own words: "Tag names are
+  # unlikely PII" — c7 posture, not vault-routed).
+  #
+  # ## Soft-delete (ADR-040 §5.9)
+  #
+  # `Tag` is `archivable: true` (a user-managed noun — archiving/restoring a label).
+  # `Tagging` is NOT archivable — it is a pure join row; "removing a tag from an object"
+  # is a real destroy (untag), mirroring how `chat.participant`/join-shaped rows are
+  # treated elsewhere in this codebase (no independent trash state for a pure edge).
+  #
+  # ## Storage-name discipline
+  #
+  # Every column is `<abbrev>_<name>`, matching every other Samen scope.
 
   @doc false
   # which resources of the scope a definition refers to, after its own five arguments (`Samen.Suite`)

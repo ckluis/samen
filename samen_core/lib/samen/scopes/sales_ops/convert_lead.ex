@@ -1,43 +1,42 @@
 defmodule Samen.Scopes.SalesOps.ConvertLead do
-  @moduledoc """
-  The F7 lead → contact/opportunity conversion (`Lead.convert`). An
-  `Ash.Resource.Change` scheduled via `Ash.Changeset.after_action` — the SAME
-  cross-row-cascade discipline `Samen.Scopes.Work.CascadeRestore` uses, which runs
-  INSIDE the same database transaction Ash opens for the `:convert` action (per
-  `Samen.Vault.Change`'s own doc: `before_action`/`after_action` hooks share the
-  action's transaction, so a failure anywhere in this hook rolls back EVERYTHING —
-  the Lead's own `status`/`converted_at` change included; the Lead never ends up
-  half-converted).
-
-  ## The steps
-
-  1. Reveal the Lead's vaulted `full_name`/`emails`/`phones` through the SINGLE
-     `Samen.Vault.reveal/3` chokepoint (INV-1 — never a second decrypt path),
-     JSON-decode, and re-cast each through its OWN type's `cast_input/2` (the same
-     round-trip `Samen.Vault.Change` documents: composites are JSON-encoded to
-     ciphertext, `reveal` returns the same binary back).
-  2. Create the host CRM Person (the "Contact") from that PLAINTEXT via a normal
-     governed `Ash.create` — `Samen.Vault.Change` mints a **fresh** `vt_*` token on
-     the Person's OWN vault columns. The Lead's token is never copied, never
-     reused: no PII crosses the conversion as shared ciphertext OR a shared token
-     (the same "re-tokenize, never share" duplicate-safety rule G9 clone will use).
-  3. Create the host CRM Opportunity, carrying the Lead's `value` — a
-     `Samen.Type.Money` value, NON-PII, passed through completely UNCHANGED
-     (Decimal arithmetic under the hood, never a float — INV-2 exactness. No
-     reveal needed: Money was never vaulted).
-  4. Link the Lead back to both new rows (`converted_person_id`,
-     `converted_opportunity_id`) via a second governed update on the SAME Lead
-     row, in the SAME transaction.
-
-  Every cross-resource write runs `authorize?: false` — a system cascade
-  following an already-authorized parent `:convert` action, mirroring
-  `Samen.Scopes.Work.CascadeRestore`'s own posture (a trusted-kernel internal
-  write, not a second policy-gated entry point).
-
-  An optional `company_id` argument (asserted same-org by each created
-  resource's own `Samen.Policy.SameOrgFk` change) links both the new Person and
-  Opportunity to an existing CRM Company, when the caller has one.
-  """
+  @moduledoc false
+  # The F7 lead → contact/opportunity conversion (`Lead.convert`). An
+  # `Ash.Resource.Change` scheduled via `Ash.Changeset.after_action` — the SAME
+  # cross-row-cascade discipline `Samen.Scopes.Work.CascadeRestore` uses, which runs
+  # INSIDE the same database transaction Ash opens for the `:convert` action (per
+  # `Samen.Vault.Change`'s own doc: `before_action`/`after_action` hooks share the
+  # action's transaction, so a failure anywhere in this hook rolls back EVERYTHING —
+  # the Lead's own `status`/`converted_at` change included; the Lead never ends up
+  # half-converted).
+  #
+  # ## The steps
+  #
+  # 1. Reveal the Lead's vaulted `full_name`/`emails`/`phones` through the SINGLE
+  #    `Samen.Vault.reveal/3` chokepoint (INV-1 — never a second decrypt path),
+  #    JSON-decode, and re-cast each through its OWN type's `cast_input/2` (the same
+  #    round-trip `Samen.Vault.Change` documents: composites are JSON-encoded to
+  #    ciphertext, `reveal` returns the same binary back).
+  # 2. Create the host CRM Person (the "Contact") from that PLAINTEXT via a normal
+  #    governed `Ash.create` — `Samen.Vault.Change` mints a **fresh** `vt_*` token on
+  #    the Person's OWN vault columns. The Lead's token is never copied, never
+  #    reused: no PII crosses the conversion as shared ciphertext OR a shared token
+  #    (the same "re-tokenize, never share" duplicate-safety rule G9 clone will use).
+  # 3. Create the host CRM Opportunity, carrying the Lead's `value` — a
+  #    `Samen.Type.Money` value, NON-PII, passed through completely UNCHANGED
+  #    (Decimal arithmetic under the hood, never a float — INV-2 exactness. No
+  #    reveal needed: Money was never vaulted).
+  # 4. Link the Lead back to both new rows (`converted_person_id`,
+  #    `converted_opportunity_id`) via a second governed update on the SAME Lead
+  #    row, in the SAME transaction.
+  #
+  # Every cross-resource write runs `authorize?: false` — a system cascade
+  # following an already-authorized parent `:convert` action, mirroring
+  # `Samen.Scopes.Work.CascadeRestore`'s own posture (a trusted-kernel internal
+  # write, not a second policy-gated entry point).
+  #
+  # An optional `company_id` argument (asserted same-org by each created
+  # resource's own `Samen.Policy.SameOrgFk` change) links both the new Person and
+  # Opportunity to an existing CRM Company, when the caller has one.
   use Ash.Resource.Change
 
   alias Samen.Masked
