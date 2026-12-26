@@ -5,7 +5,7 @@
 # TEST_FILES: test/samen/web/notifications_sources_test.exs
 # MUST_FAIL: sla_breach while Automation is off
 diff --git a/samen_core/lib/samen/scopes/support/sla_breach_worker.ex b/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
-index 2f8d4e219..949ae2f05 100644
+index a917dbb22..fafd978fa 100644
 --- a/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
 +++ b/samen_core/lib/samen/scopes/support/sla_breach_worker.ex
 @@ -267,7 +267,7 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
@@ -15,5 +15,5 @@ index 2f8d4e219..949ae2f05 100644
 -      {:error, :suite_off} -> :ok
 +      {:error, :suite_is_off} -> :ok
        # the app mounts no escalations: the flag is all there is to set
-       {:error, :no_automation_module} -> if escalations?(), do: {:error, :no_automation_module}, else: :ok
+       {:error, :no_automation_module} -> if Samen.Automation.Escalate.configured?(), do: {:error, :no_automation_module}, else: :ok
        {:error, reason} -> {:error, reason}

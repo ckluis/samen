@@ -330,7 +330,7 @@ defmodule Driftwood.SuitesOffTest do
     owner = actor(Ash.UUID.generate())
     allowed = fn id -> for domain <- Samen.HostDomains.registry(), Samen.Suites.id_of(domain) == id, resource <- Ash.Domain.Info.resources(domain), action <- Ash.Resource.Info.actions(resource), Ash.can?({resource, action.name}, owner, run_queries?: false, maybe_is: true), do: {resource, action.name} end
     here = for %{present: true, always_on: false, id: id} <- Samen.Suites.status(), do: id
-    assert here == ~w(billing support work calendar docs tags locations analytics crm sales_ops marketing)a
+    assert here == ~w(billing support work calendar docs tags locations analytics crm sales_ops marketing automation chat)a
 
     for id <- here do
       on!()
