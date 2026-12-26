@@ -1,0 +1,19 @@
+# SABOTAGE: The words of the app for the texts of the framework are not used
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/languages_test.exs
+# MUST_FAIL: is the app's word before the framework's, in English too, and the framework's where the app has none
+diff --git a/samen_core/lib/samen/languages/backend.ex b/samen_core/lib/samen/languages/backend.ex
+index b17ef1c99..b9c20cab6 100644
+--- a/samen_core/lib/samen/languages/backend.ex
++++ b/samen_core/lib/samen/languages/backend.ex
+@@ -76,7 +76,7 @@ defmodule Samen.Languages.Backend do
+ 
+       app_words? ->
+         case Samen.Languages.words() do
+-          nil -> own.()
++          _ when app_words? -> own.()
+           words -> with({:default, _} <- of_app.(words), do: own.())
+         end
+ 

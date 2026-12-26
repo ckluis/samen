@@ -1,0 +1,19 @@
+# SABOTAGE: A text beside a value goes into Gettext as a text of its own
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/text_wrap_test.exs
+# MUST_FAIL: a part of a sentence stays, with a value, with a tag, and inside the tag
+diff --git a/samen_core/lib/samen/lint/text/wrap.ex b/samen_core/lib/samen/lint/text/wrap.ex
+index 2b72b57bc..120a6476b 100644
+--- a/samen_core/lib/samen/lint/text/wrap.ex
++++ b/samen_core/lib/samen/lint/text/wrap.ex
+@@ -170,7 +170,7 @@ defmodule Samen.Lint.Text.Wrap do
+   # Does the neighbour belong to the sentence? The tag around the text does not, and neither does a tag that starts a block of its own.
+   defp part?(nil, _), do: false
+   defp part?({:text, _, _}, _), do: true
+-  defp part?({:body_expr, _, _}, _), do: true
++  defp part?({:body_expr, _, _}, _), do: false
+   defp part?({:eex, kind, _, _}, :before), do: kind not in [:start_expr, :middle_expr]
+   defp part?({:eex, kind, _, _}, :next), do: kind not in [:middle_expr, :end_expr]
+   defp part?({:close, type, name, _}, :before), do: inline?(type, name)

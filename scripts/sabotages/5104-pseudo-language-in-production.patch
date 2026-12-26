@@ -1,0 +1,19 @@
+# SABOTAGE: samen_core starts with the pseudo-language in production
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/languages_test.exs
+# MUST_FAIL: the pseudo-language is refused in production
+diff --git a/samen_core/lib/samen/languages.ex b/samen_core/lib/samen/languages.ex
+index 4b6418ce4..4c594ccee 100644
+--- a/samen_core/lib/samen/languages.ex
++++ b/samen_core/lib/samen/languages.ex
+@@ -109,7 +109,7 @@ defmodule Samen.Languages do
+     unless is_list(offered) and offered != [] and Enum.all?(offered, &locale?/1), do: refuse!("`offered:` is a list of languages such as \"nl\" or \"pt_BR\"")
+     unless offered == Enum.uniq(offered), do: refuse!("`offered:` names a language twice")
+     unless default in offered, do: refuse!("the default #{inspect(default)} is not in `offered:`")
+-    if @pseudo in offered and env == :prod, do: refuse!("#{inspect(@pseudo)} is for development and tests, not for production")
++    if @pseudo in offered and env == :never, do: refuse!("#{inspect(@pseudo)} is for development and tests, not for production")
+ 
+     names = Keyword.get(config, :names, [])
+     unless is_list(names) and Enum.all?(names, &(is_binary(&1) and &1 != "")), do: refuse!("`names:` is a list of names")

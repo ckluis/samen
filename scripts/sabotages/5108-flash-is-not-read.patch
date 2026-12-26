@@ -1,0 +1,19 @@
+# SABOTAGE: The check does not read what a flash says
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/lint/text_test.exs
+# MUST_FAIL: what a flash says, also built from parts
+diff --git a/samen_core/lib/samen/lint/text.ex b/samen_core/lib/samen/lint/text.ex
+index be4cae397..9344ebd49 100644
+--- a/samen_core/lib/samen/lint/text.ex
++++ b/samen_core/lib/samen/lint/text.ex
+@@ -149,7 +149,7 @@ defmodule Samen.Lint.Text do
+   defp elixir_node({call, meta, args} = node, found, _path) when is_list(args) do
+     cond do
+       quiet?(node) -> {nil, found}
+-      name(call) == :put_flash -> {nil, args |> plain() |> literals(:flash, meta[:line]) |> Kernel.++(found)}
++      name(call) == :never_called -> {nil, args |> plain() |> literals(:flash, meta[:line]) |> Kernel.++(found)}
+       name(call) == :assign and match?([_, _], Enum.take(args, -2)) and unwrap(Enum.at(args, -2)) == :page_title -> {nil, literals(plain(List.last(args)), :title, meta[:line]) ++ found}
+       true -> {node, found}
+     end

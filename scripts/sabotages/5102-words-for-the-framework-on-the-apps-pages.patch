@@ -1,0 +1,19 @@
+# SABOTAGE: The words of the app for the framework also replace the texts of its own pages
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/languages_test.exs
+# MUST_FAIL: of the app's own pages does not come from its words for the framework
+diff --git a/samen_core/lib/samen/languages/backend.ex b/samen_core/lib/samen/languages/backend.ex
+index b17ef1c99..7c740d6e0 100644
+--- a/samen_core/lib/samen/languages/backend.ex
++++ b/samen_core/lib/samen/languages/backend.ex
+@@ -74,7 +74,7 @@ defmodule Samen.Languages.Backend do
+           other -> other
+         end
+ 
+-      app_words? ->
++      is_boolean(app_words?) ->
+         case Samen.Languages.words() do
+           nil -> own.()
+           words -> with({:default, _} <- of_app.(words), do: own.())

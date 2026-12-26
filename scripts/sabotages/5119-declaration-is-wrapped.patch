@@ -1,0 +1,19 @@
+# SABOTAGE: The declaration of an HTML page counts as a text
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/text_wrap_test.exs
+# MUST_FAIL: a declaration is no text
+diff --git a/samen_core/lib/samen/lint/text/template.ex b/samen_core/lib/samen/lint/text/template.ex
+index e4763fd45..41abc261e 100644
+--- a/samen_core/lib/samen/lint/text/template.ex
++++ b/samen_core/lib/samen/lint/text/template.ex
+@@ -70,7 +70,7 @@ defmodule Samen.Lint.Text.Template do
+ 
+   @doc false
+   # A word, once a declaration such as `<!DOCTYPE html>` and entities such as `&nbsp;` are out of the text.
+-  def letters?(text), do: text |> String.replace(~r/<![^>]*>|&#?\w+;/, "") |> String.match?(~r/\p{L}{2}/u)
++  def letters?(text), do: text |> String.replace(~r/&#?\w+;/, "") |> String.match?(~r/\p{L}{2}/u)
+ 
+   defp silent?([{_, silent?} | _]), do: silent?
+   defp silent?([]), do: false

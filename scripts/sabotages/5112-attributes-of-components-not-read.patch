@@ -1,0 +1,19 @@
+# SABOTAGE: The check reads only the known attributes of a component
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/text_template_test.exs
+# MUST_FAIL: an attribute a person sees or hears, of a tag and of a component
+diff --git a/samen_core/lib/samen/lint/text/template.ex b/samen_core/lib/samen/lint/text/template.ex
+index e4763fd45..f02dfdfb3 100644
+--- a/samen_core/lib/samen/lint/text/template.ex
++++ b/samen_core/lib/samen/lint/text/template.ex
+@@ -87,7 +87,7 @@ defmodule Samen.Lint.Text.Template do
+   # Whether a person reads the value of this attribute, of a tag (`:tag`) or of a component or a slot.
+   def shown?(_type, name, value) when name in @spoken, do: letters?(value) and not String.match?(value, ~r/\A\S*(:\/\/|@|\/)\S*\z/)
+   def shown?(:tag, _name, _value), do: false
+-  def shown?(_component, name, value), do: not code?(name) and Text.words?(value)
++  def shown?(_component, name, value), do: name == "never" and not code?(name) and Text.words?(value)
+ 
+   defp code?(name), do: name in @code or String.ends_with?(name, ["class", "style"])
+ 
