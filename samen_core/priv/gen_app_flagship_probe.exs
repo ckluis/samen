@@ -502,6 +502,20 @@ try do
   # state (ADR-038 §3.5 B10) — the exact copy, asserted here, not just a 200.
   check.("/billing/settings?org=#{org}", "No billing provider is configured for this workspace")
 
+  # A new app starts with the suite off (this one asked for it with `--modules billing`): its pages are not there, the plan of the organisation is.
+  # Payments and the operator's console go on without it.
+  suites = Application.get_env(:samen_core, Samen.Suites)
+  Application.put_env(:samen_core, Samen.Suites, off: [:billing])
+
+  case get.("/billing?org=#{org}") do
+    {404, _body} -> IO.puts("FLAGSHIP: GET /billing with Billing off → 404 OK")
+    {code, _body} -> IO.puts("FLAGSHIP FAIL: GET /billing with Billing off → \#{code}, want 404") && System.halt(1)
+  end
+
+  check.("/plan?org=#{org}", nil)
+  check.("/operator/accounts", nil)
+  Application.put_env(:samen_core, Samen.Suites, suites)
+
   # What an organisation buys from the app: the plans the app's own list writes, and no way to pay while no provider is set up.
   0 = Samen.Billing.Platform.sync_command(#{module}.Plans.platform(), #{module}.Plans.all())
   check.("/plan?org=#{org}", "Payments are not set up for this app yet")

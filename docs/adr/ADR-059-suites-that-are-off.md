@@ -1,6 +1,6 @@
 # ADR-059 — A suite of the framework that an app does not use
 
-- **Status:** **ACCEPTED (2026-12-25); BUILT IN PART** (section 9 says what is not).
+- **Status:** **ACCEPTED (2026-12-25); BUILT.**
 - **Date:** 2026-12-25
 - **Governs:** `Samen.Suites` and the modules under it, `Samen.Policy.SuiteOff`, `Samen.Transformers.SuiteRules`, `mix samen.suites`.
 - **Builds on:** ADR-058 (the suites are domains of the framework), ADR-046 (what is kept, exported and erased).
@@ -111,8 +111,10 @@ that has one can still be read and saved, and an agent goes on without the tool.
 
 **D18. A check finds what does not ask** (`mix samen.verify.suite_gates`): resources, pages, the API, and the framework's workers and actions, in the gate of every app. It cannot see that code of an app works with a suite and does not say so.
 
-## 9. Not built yet
+**D19. A new app starts without Billing** (`mix samen.gen.app`): its router has the pages for an organisation that bills its own customers, and its config has `off: [:billing]`. One word turns them on, and
+`--modules billing` leaves it out. What an organisation pays for the app (`/plan`) and the operator's console do not need it. An app that is upgraded gets no such line. An app without a web layer has none either: it has no page to hide.
 
-- The line and the check in a new app, and the probe that switches each suite off in one build.
+**D20. Each suite is switched off in turn by tests, in one build.** `samen_web/test/samen/web/suite_gate_test.exs` opens every page of the others with records in place, and `driftwood/test/suites_off_test.exs` opens the pages of an app,
+calls every action, and erases a person while everything is off. Both take the suites from the app's own list, so a new one is included.
 
 Not part of this decision: a switch for one organisation or one plan, a switch without a restart, removing the tables.

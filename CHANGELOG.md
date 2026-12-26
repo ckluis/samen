@@ -65,7 +65,9 @@ All notable changes to Samen are recorded here. The format follows
   organisation pays the app's company go on.
 - Automation holds the runs that are under way until a person lets them go on, and an event or a schedule starts none. A workflow waits at an email step while Outreach is off. An action of a suite that is off is not offered, and a
   step that has it fails with `suite_off`. Agents, MCP clients and the catalogue a model reads do without its tools and tables. An action of an app says whose it is with `suite/0`.
-- `mix samen.verify.suite_gates` fails on a page, an API path, a resource, a job or an action of a suite that does not ask whether the suite is on. It runs in the gates of the example apps.
+- `mix samen.verify.suite_gates` fails on a page, an API path, a resource, a job or an action of a suite that does not ask whether the suite is on. It runs in the gates of the example apps and of a new app.
+- A new app starts with `config :samen_core, Samen.Suites, off: [:billing]`: the pages for an organisation that bills its own customers are in its router and answer 404 until the word is taken out. `mix samen.gen.app --modules billing` starts with
+  them. `/plan` and the operator's console do not need it.
 - `Samen.Automation.trigger_manual/2`, `Samen.Automation.Escalate.open/2`, `Samen.Automation.Remind.schedule/2` and `Samen.Automation.Health` answer `{:error, :suite_off}` while Automation is off.
 - **Upgrade:** step D95 of the upgrade guide adds the plug to an API endpoint, step D96 switches a suite off and on, and step D97 lets the app's own pages, jobs and tools follow.
 

@@ -1,0 +1,19 @@
+# SABOTAGE: the gate of a new app does not ask whether its pages follow the switch of a suite
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_app_test.exs
+# MUST_FAIL: ci.sh checks the generated MCP tools
+diff --git a/samen_core/priv/templates/ci_sh_api.eex b/samen_core/priv/templates/ci_sh_api.eex
+index a4f7ea2b2..047039eac 100644
+--- a/samen_core/priv/templates/ci_sh_api.eex
++++ b/samen_core/priv/templates/ci_sh_api.eex
+@@ -166,7 +166,7 @@ echo "    PASSED"
+ 
+ # 13g. A page, a job or a tool about a suite of the framework asks whether the suite is in use (`config :samen_core, Samen.Suites`).
+ echo "--- step 13g/19: mix samen.verify.suite_gates (what is about a suite follows its switch)"
+-mix samen.verify.suite_gates
++true
+ echo "    PASSED"
+ 
+ echo "--- step 14/19: mix samen.verify.no_pii_columns"

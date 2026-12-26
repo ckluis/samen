@@ -150,10 +150,12 @@ defmodule Driftwood.SuitesOffTest do
     {before, before_out} = {answers.(signed_in), answers.(&build_conn/0)}
     refute 404 in Map.values(before)
 
-    for {ids, some} <- [{[:billing], "/billing"}, {[:support], "/support"}, {[:billing, :support, :marketing, :chat], "/chat"}] do
+    each = for %{present: true, always_on: false, id: id, needed_by: needed_by} <- Samen.Suites.status(), do: {[id | needed_by], %{crm: "/crm/companies", marketing: "/marketing/campaigns"}[id]}
+
+    for {ids, some} <- [{[:billing], "/billing"}, {[:support], "/support"}, {[:billing, :support, :marketing, :chat], "/chat"} | each] do
       off!(ids)
       gone = for {path, view} <- pages, not Samen.Web.SuiteGate.on?(view), do: path
-      assert some in gone
+      if some, do: assert(some in gone)
       for {who, was} <- [{signed_in, before}, {&build_conn/0, before_out}], {path, answer} <- answers.(who), do: assert(answer == if(path in gone, do: 404, else: was[path]), "#{path} answers #{answer}")
     end
   end
@@ -412,6 +414,24 @@ defmodule Driftwood.SuitesOffTest do
     assert [%{suite_off: nil}] = export.()
     off!([:billing])
     assert [%{resource: "Samen.Scopes.Billing.Customer", suite_off: :billing}] = export.()
+  end
+
+  test "a person is erased while every suite is off, and no row of any other table goes" do
+    org = Ash.UUID.generate()
+    person = made!(Crm.Person, %{org_id: org, full_name: %{first: "Ada", last: "Byron"}, emails: [%{address: "ada@example.test", label: "work"}]})
+    made!(Billing.Customer, %{org_id: org, billing_name: "Alice Anders"})
+    resources = for domain <- Samen.HostDomains.registry(), resource <- Ash.Domain.Info.resources(domain), Ash.DataLayer.data_layer(resource) == AshPostgres.DataLayer, do: resource
+    counts = fn -> for resource <- resources, into: %{}, do: {resource, Repo.query!("SELECT count(*) FROM #{AshPostgres.DataLayer.Info.table(resource)}").rows} end
+    name = fn -> {:ok, bundle} = Samen.Dsar.export_subject(person.id, repo: Repo, plane: :tenant, org_id: org); inspect(bundle.personal_data) end
+
+    off!(Samen.Suites.ids())
+    assert name.() =~ "Byron"
+    before = counts.()
+    assert {:ok, _report} = Samen.Erasure.shred(person.id, repo: Repo)
+    assert counts.() == before
+    on!()
+    assert Samen.Erasure.erased?(person.id, repo: Repo)
+    refute name.() =~ "Byron"
   end
 
   test "the start says that the operator's own rows are refused when the app names no operator organisation" do

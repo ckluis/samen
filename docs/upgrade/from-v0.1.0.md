@@ -4070,6 +4070,8 @@ app still mounts in a module of its own has no switch. Do steps D95 and D97 firs
 2. Write the line and restart: `config :samen_core, Samen.Suites, off: [:chat]`, in `config/config.exs` or `config/runtime.exs`. The app does not start with a line it cannot follow, and says what to write.
 3. The tables and rows stay, and so do export, erasure and retention. Nothing is deleted.
 
+An app that is generated now starts with `off: [:billing]`. Yours has Billing on until you write the line, so do not copy that line from a generated app when your organisations bill their own customers.
+
 To switch it on again, take the suite out of the line and restart. Nothing that was missed goes out by itself:
 
 - Runs of workflows that had something to do while Automation was off are held. On the page of the workflow's runs an admin presses "Let held runs go on". An event that happened meanwhile starts no workflow afterwards.

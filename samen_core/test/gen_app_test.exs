@@ -633,10 +633,11 @@ defmodule Samen.Gen.AppTest do
       router = Gen.render(router_t, b)
 
       # The default mount set: the home page, the record screen, notifications and the
-      # operator plane (+ the session write), via Samen.Web.Router macros. The Billing suite, in which an
-      # organisation bills its own customers, is not in it (`--modules billing`).
+      # operator plane (+ the session write), via Samen.Web.Router macros, and the pages of the Billing suite, in which an
+      # organisation bills its own customers (switched off in the config).
       assert router =~ "import Samen.Web.Router"
-      refute router =~ "samen_module_routes("
+      assert [_, _] = String.split(router, "samen_module_routes(")
+      assert router =~ "samen_module_routes(:billing, Samen.Scopes.Billing,"
       assert router =~ "samen_notifications_routes(:notifications, Samen.Scopes.Primitives,"
       assert router =~ "samen_operator_routes(Samen.Scopes.Identity,"
       assert router =~ "samen_session_routes(namespace: Samen.Scopes.Identity, repo: Widgetco.Repo, labels: @current_org_labels)"
@@ -908,6 +909,7 @@ defmodule Samen.Gen.AppTest do
       ci = rendered_api_files()["ci.sh"]
       assert ci =~ "\nmix samen.verify.tool_actor_identity\n"
       assert ci =~ "\nmix samen.verify.tool_surface\n"
+      assert ci =~ "\nmix samen.verify.suite_gates\n"
     end
 
     test "the KeyAuthPlug resolves keys off the framework's Identity, fail closed" do
@@ -1354,7 +1356,7 @@ defmodule Samen.Gen.AppTest do
       assert s.modules == []
 
       b = Gen.bindings(s)
-      assert b["module_mounts"] == ""
+      assert [_before, _after] = String.split(b["module_mounts"], "samen_module_routes(")
       assert b["menu_nav_items"] == ""
       assert b["menu_route"] == ""
 
@@ -1364,7 +1366,8 @@ defmodule Samen.Gen.AppTest do
       # ADR-044 §9.2 (T82 fix round, WS-J J1/J5): the fleet reporting-side
       # routes are now the tail of this scope's ≈0-LOC leverage list — mounted
       # unconditionally (zero config), regardless of --modules.
-      assert router =~ "\n    samen_fleet_routes(otp_app: :widgetco)\n  end\n"
+      assert router =~ "\n    samen_fleet_routes(otp_app: :widgetco)\n\n"
+      assert router =~ "labels: @current_org_labels)\n  end\n"
       refute router =~ "HomeLive"
       refute router =~ "samen_files_routes"
       refute router =~ "--modules"
@@ -1406,10 +1409,14 @@ defmodule Samen.Gen.AppTest do
       assert router =~ ~s{get("/", PageController, :index)}
     end
 
-    test "the Billing suite is mounted by --modules billing only, and the kit's own navigation lists it, not the menu's" do
+    test "a new app has the pages of the Billing suite once and starts with the suite off; --modules billing starts with it on" do
       suite = "samen_module_routes(:billing, Samen.Scopes.Billing, repo: Widgetco.Repo, labels: @current_org_labels)"
-      refute rendered_router(spec(modules: "files")) =~ suite
-      assert rendered_router(spec(modules: "billing")) =~ suite
+
+      for {modules, off} <- [{nil, "[:billing]"}, {"files", "[:billing]"}, {"billing", "[]"}, {"files,billing", "[]"}] do
+        s = spec(modules: modules)
+        assert [_before, _after] = String.split(rendered_router(s), suite)
+        assert rendered(s)["config/config.exs"] =~ "\nconfig :samen_core, Samen.Suites, off: #{off}\n"
+      end
 
       assert Gen.bindings(spec(modules: "billing"))["menu_route"] == ""
       refute Gen.bindings(spec(modules: "billing,files"))["menu_nav_items"] =~ "illing"
@@ -1544,7 +1551,8 @@ defmodule Samen.Gen.AppTest do
     end
 
     test "RED: compile_and_dump! stops at an undescribed table or field and writes no baseline" do
-      target = Path.join(System.tmp_dir!(), "gen_app_own_#{System.unique_integer([:positive])}")
+      target = Path.join(System.tmp_dir!(), "gen_app_own_#{System.os_time()}_#{System.unique_integer([:positive])}")
+      on_exit(fn -> File.rm_rf!(target) end)
       s = Gen.build_spec(module: "Widgetco", prefix: "wg", abbrev: "wid", target: target, web: true, api: true)
       {:ok, log} = Agent.start_link(fn -> [] end)
 

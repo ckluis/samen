@@ -172,6 +172,49 @@ defmodule Samen.Web.SuiteGateTest do
     for {path, _view} <- of_a_suite, do: assert(status(conn, path) == 404)
   end
 
+  # One suite off at a time: a page that shows something of its neighbour says nothing of it, and reads it without an error.
+  test "with any one suite off, every page of the others is there with its records, and no read of it fails" do
+    {conn, org} = signed_in()
+    made = fn resource, attrs -> resource |> Ash.Changeset.for_create(:create, Map.put(attrs, :org_id, org), authorize?: false) |> Ash.create!(authorize?: false) end
+    company = made.(Samen.Scopes.Crm.Company, %{name: "Quillon Works"})
+    person = made.(Samen.Scopes.Crm.Person, %{company_id: company.id, full_name: %{first: "Ada", last: "Quillon"}, emails: [%{address: "ada@example.test", label: "work"}]})
+    task = made.(Samen.Scopes.Work.Task, %{title: "Call Ada"})
+    ids = %{Samen.Web.CRM.CompanyLive => company.id, Samen.Web.CRM.ContactLive => person.id, Samen.Web.Work.TaskLive => task.id}
+
+    pages =
+      for %{verb: :get, path: path, metadata: %{phoenix_live_view: {view, _, _, _}}} <- Phoenix.Router.routes(@router),
+          do: {String.replace(path, ~r/:\w+/, ids[view] || Ash.UUID.generate()) <> "?org=#{org}", view}
+
+    # what a page answers, the errors it shows, and the reads of it that failed
+    visit = fn path ->
+      {answer, log} =
+        ExUnit.CaptureLog.with_log(fn ->
+          page = get(conn, path)
+          {page.status, length(String.split(page.resp_body, ~s(role="alert")))}
+        end)
+
+      {answer, ~r/read failed read=(\S+)/ |> Regex.scan(log, capture: :all_but_first) |> List.flatten() |> Enum.uniq()}
+    end
+
+    before = Map.new(pages, fn {path, _view} -> {path, visit.(path)} end)
+    # the contact has a part that is of Work, and it goes with Work
+    [contact] = for {path, Samen.Web.CRM.ContactLive} <- pages, do: path
+    assert get(conn, contact).resp_body =~ "log-activity-form"
+    off!([:work])
+    refute get(conn, contact).resp_body =~ "log-activity-form"
+    on!()
+
+    # CONTROL: the pages of the records show them
+    for {view, words} <- [{Samen.Web.CRM.CompanyLive, "Quillon Works"}, {Samen.Web.Work.TaskLive, "Call Ada"}], {path, ^view} <- pages, do: assert(get(conn, path).resp_body =~ words)
+
+    wrong =
+      for %{present: true, always_on: false, id: id, needed_by: needed_by} <- Suites.status(), off!([id | needed_by]) == :ok, {path, view} <- pages, SuiteGate.on?(view), now = visit.(path), now != before[path] do
+        {id, path, now}
+      end
+
+    assert wrong == []
+  end
+
   test "the menu shows a page of another suite under its group, and no group that is empty, also when the app names the groups" do
     menu = fn -> render_component(&Samen.UI.module_nav/1, org_id: "o", surfaces: [:crm, :billing, :support, :marketing, :settings, :automation]) end
     on = menu.()

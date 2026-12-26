@@ -26,8 +26,7 @@ config :acme,
 # token-blind aggregate + the framework's own domains (ADR-058: people and sign-in, shared parts, approvals,
 # billing, support; an upgrade of the framework upgrades them). Billing and Support hold what this company
 # sells and answers for in the rows of the operator organisation, and what an organisation sells to its own
-# customers in that organisation's rows; the pages for the latter are one line in the router,
-# `samen_module_routes(:billing, Samen.Scopes.Billing, repo: Acme.Repo, labels: @current_org_labels)`.
+# customers in that organisation's rows.
 config :samen_core, :host_domains, [
   Acme.Vertical,
   Acme.Aggregate,
@@ -38,6 +37,10 @@ config :samen_core, :host_domains, [
   Samen.Scopes.Support,
   Samen.Replay.Domain
 ]
+
+# The suites this app does not use: their pages answer 404 and their data stays (`mix samen.suites`). Take Billing out of the list when
+# an organisation bills its own customers here; what an organisation pays for this app, `/plan`, does not need it.
+config :samen_core, Samen.Suites, off: [:billing]
 
 # The routes anybody may open, each with its reason (`mix samen.verify.routes`; every other route needs a gate).
 config :samen_core, :public_routes, %{
