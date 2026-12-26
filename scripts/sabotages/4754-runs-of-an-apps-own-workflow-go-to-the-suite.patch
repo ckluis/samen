@@ -1,0 +1,19 @@
+# SABOTAGE: the runs of a workflow the app defines itself are written to the tables of the suite
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/workflow_suites_move_test.exs
+# MUST_FAIL: the engine finds the resources of the listed suite with no line of config, and a line from before the move means them too
+diff --git a/samen_core/lib/samen/automation.ex b/samen_core/lib/samen/automation.ex
+index 3a36444a9..b5c238923 100644
+--- a/samen_core/lib/samen/automation.ex
++++ b/samen_core/lib/samen/automation.ex
+@@ -169,7 +169,7 @@ defmodule Samen.Automation do
+     own = config()[:workflow_module]
+ 
+     with {suite, prefixes} when is_map_key(prefixes, role) <- suite(),
+-         true <- own == nil or Names.current(own) == Names.resource_module(suite, :workflow) do
++         _ <- own do
+       Names.resource_module(suite, role)
+     else
+       _ -> nil
