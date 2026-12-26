@@ -78,6 +78,22 @@ config :samen_core, SamenCore.Support.MovedSuites.Outreach,
 
 config :samen_core, SamenCore.Support.MovedSuites.Mailbox, adopted_from: Samen.WebTest.Mailbox, prefixes: [connection: "mwc", mail_message: "wmm"]
 
+# The tables of these come from the migrations in test/fixtures/old_app_workflows: driftwood's, and demo's for the CMS.
+config :samen_core, SamenCore.Support.MovedSuites.Automation,
+  adopted_from: Driftwood.Automation,
+  prefixes: [workflow: "dwf", reminder: "drm", escalation: "des", run: "dru", transition: "dtr"]
+
+config :samen_core, SamenCore.Support.MovedSuites.Chat,
+  adopted_from: Driftwood.Chat,
+  prefixes: [chat_thread: "dct", chat_participant: "dcp", chat_message: "dcm", chat_disclosure_setting: "dcd"]
+
+config :samen_core, SamenCore.Support.MovedSuites.Cms,
+  adopted_from: Demo.CmsScope,
+  prefixes: [
+    page: "cpg", post: "cpt", block: "cbl", media: "cmd", navigation: "cnv", seo_meta: "csm",
+    page_version: "cpv", post_version: "cvp", block_version: "cbv"
+  ]
+
 # Two sets of one suite: the operator's (dp_) move into the organisations' own (fb_).
 config :samen_core, SamenCore.Support.MovedSuites.Book,
   adopted_from: Driftwood.Billing,

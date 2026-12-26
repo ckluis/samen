@@ -173,6 +173,8 @@ defmodule Samen.Suite.Names do
       config = Application.get_env(:samen_core, suite, [])
       given = if Keyword.keyword?(config), do: Enum.find_value(config[:prefixes] || [], fn {role, prefix} -> if resource_module(suite, role) == module, do: prefix end)
       given || Enum.find_value(Samen.Suite.Reserved.load(), fn {prefix, owner} -> if owner == inspect(Module.concat(suite, last)), do: prefix end)
+    else
+      _no_suite -> nil
     end
   end
 
