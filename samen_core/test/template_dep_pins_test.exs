@@ -73,7 +73,8 @@ defmodule Samen.TemplateDepPinsTest do
       assert Version.match?("#{major}.#{minor}.#{patch + 1}", requirement), "#{package} takes #{name} in one exact version"
       refute Version.match?("#{major + 1}.0.0", requirement), "#{package} #{name}"
       # below the tested one nothing was tried, and Ash has releases there with an advisory
-      if name in [:ash, :ash_postgres, :spark], do: refute(Version.match?("#{major}.#{minor}.#{patch - 1}", requirement), "#{package} #{name}")
+      below = if patch > 0, do: "#{major}.#{minor}.#{patch - 1}", else: "#{major}.#{minor - 1}.99"
+      if name in [:ash, :ash_postgres, :spark], do: refute(Version.match?(below, requirement), "#{package} #{name}")
     end
 
     # dialyxir stays exact: no app gets it

@@ -400,7 +400,7 @@ defmodule Samen.Automation.EmailsTest do
       args = %{"org_id" => ctx.org, "workflow_id" => ctx.workflow.id, "event_id" => Ash.UUID.generate(), "trigger_kind" => "manual", "record_id" => contact!(ctx).id, "resource_key" => resource_key()}
       old = %{"v" => 2, "event" => nil, "conditions" => [], "resource_key" => resource_key(), "steps" => two_emails()}
       :ok = Samen.Automation.Engine.start(Map.merge(args, %{"definition" => old, "definition_digest" => "x"}), %Oban.Job{attempt: 1, max_attempts: 3})
-      assert [%{definition: definition, definition_digest: digest, state: :waiting}] = runs(ctx.workflow) -- [now(ctx, ctx.run)]
+      assert [%{definition: definition, definition_digest: digest, state: :waiting}] = Enum.reject(runs(ctx.workflow), &(&1.id == ctx.run.id))
       refute is_map_key(definition, "steps")
       assert digest == Samen.Automation.Definition.digest(definition)
 
