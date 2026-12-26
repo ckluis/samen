@@ -4383,6 +4383,34 @@ Find it: `rg -n 'Samen\.Scopes\.' config lib`
 Why: such a suite has no module of its own to keep up with a release. If skipped: nothing changes.
 (CHANGELOG: "Added: Automation, Chat and Cms as domains of the framework")
 
+### D94. Four fields nothing fills are no longer public
+
+<!-- applies: `\b(online_at|subscriber_count|idempotency_key|custom):` in lib priv test -->
+
+**When this applies.** Your code, a seed or a test passes one of these fields to an action of the framework, or a client of your API reads one:
+
+| Resource | Field | Instead |
+|---|---|---|
+| Chat participant | `online_at` | nothing: `Samen.Web.Chat.Presence` says who is online |
+| the email of a sequence (`StepSend`) | `custom` | nothing: the framework never read it |
+| the email of a campaign (Marketing `Send`) | `idempotency_key` | nothing: the row itself keeps an email from going out twice |
+| Marketing `Segment` | `subscriber_count` | the page counts the subscribers when it is read |
+
+A line the search finds may be about something else: `idempotency_key` of a usage event stays as it is, and so does a field of your own with one of these names.
+
+1. Take the field out of the call. An action that gets one answers `No such input`.
+2. Tell the clients of your API: the four fields are no longer in its answers. Write the committed description again: `mix samen.verify.openapi --router MyAppWeb.Api.Router --version v1 --update`.
+3. `mix samen.catalog.dump`, then your tests and your gate.
+
+The columns stay, with what is in them. There is nothing to migrate.
+
+Find it: `rg -n '\b(online_at|subscriber_count|idempotency_key|custom):' lib priv test`
+
+**Check.** Your tests pass, and `mix samen.verify.openapi` finds no difference.
+
+Why: nothing filled these fields, so a page, a client or a model that reads them learns something that is not so. If skipped: a call that passes one is refused.
+(CHANGELOG: "Changed: a field nothing fills is not offered"; "Changed: what a service level and a segment show is measured")
+
 ### D95. The API answers 404 for a suite you switch off
 
 <!-- applies: `AshJsonApi\.Router` in lib -->
@@ -4901,7 +4929,7 @@ upgraded app was run through the move of its workflows.
 D95 (the API and a suite that is off): demo, driftwood and pawchart have the plug, `demo/test/suites_off_test.exs` asks an API for a suite that is off, and the
 rehearsal adds the plug to its first app and reads the plan for Billing.
 
-D98 (stopped addresses, tokens written to the cache) comes from the build, not from the upgrade test: `samen_core/test/delivery/stopped_address_test.exs` and `samen_core/test/schema/kernel_v09_test.exs`. The rehearsal takes the
+D94 (fields that are no longer public) and D98 (stopped addresses, tokens written to the cache) come from the build, not from the upgrade test: `samen_core/test/delivery/stopped_address_test.exs` and `samen_core/test/schema/kernel_v09_test.exs`. The rehearsal takes the
 version into the migration that does D90 to D93, on an app that writes to nobody.
 
 D96 (a suite off and on) comes from the build, not from the upgrade test: the tests of each suite switch it off and on again, and no upgraded app was. D97 (your own pages, jobs and tools): the rehearsal runs the check of point 1 on its first app;

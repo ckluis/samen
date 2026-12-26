@@ -45,6 +45,7 @@ NOT_HERE = {
     "D86": "there is no release with a tag to take; samen_core/priv/gen_app_tag_probe.exs compiles an app from one",
     "D87": "comes with D86; the same probe builds from the lines of the Dockerfile",
     "D96": "a person's choice; the app switches nothing off",
+    "D94": "no code of the app's own passes one of the fields",
     "D98": "in the migration of D93; the app writes to nobody and has no AI domain",
 }
 

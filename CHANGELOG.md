@@ -42,7 +42,7 @@ All notable changes to Samen are recorded here. The format follows
 - A mailbox that the provider cannot reach has the status `error` and the reason in `last_error`, and the Mailbox page says it. The next sync that reaches it sets
   `connected` again. The caller of `Samen.Mailbox.sync/2` gets the error as before.
 - `online_at` of a chat participant, `custom` of an email of a sequence and `idempotency_key` of a campaign email are filled by nothing. They are no longer public
-  fields: no action takes them, no page or form shows them, and the catalogue a model reads leaves them out. The columns stay.
+  fields: no action takes them, no page or form shows them, and the catalogue a model reads leaves them out. The columns stay. Upgrade step D94 is for an app that passes one.
 - `field(:name, unused: true)` in the `meaning` section says the same of a field of an app. It is refused for a public field.
 
 ### Changed: what a service level and a segment show is measured
