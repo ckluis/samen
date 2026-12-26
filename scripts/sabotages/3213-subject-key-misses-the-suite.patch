@@ -16,4 +16,4 @@ index c1a1a76b..cc6a2ceb 100644
 +    end) || if(scope == nil, do: Names.resolve_key(scope, resource), else: :error)
    end
  
-   defp resource?(module) do
+   # `module` is loaded: `Names.resolve/1` answers with nothing else

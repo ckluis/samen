@@ -180,6 +180,52 @@ defmodule Samen.Crm.SequenceClaimTest do
     end
   end
 
+  # Runs `fun` again when the clock went on to the next second in between, so a test can stand exactly on a limit.
+  defp in_one_second(fun) do
+    second = System.system_time(:second)
+    result = fun.()
+    if System.system_time(:second) == second, do: result, else: in_one_second(fun)
+  end
+
+  test "the ten minutes and the quarter of an hour are over a second after the limit, not on it" do
+    ctx = queued!()
+    Provider.answer(fn _address, _n -> exit(:killed) end)
+    catch_exit(run(ctx))
+    limit = Samen.Marketing.Campaigns.interrupted_after()
+
+    snoozed =
+      in_one_second(fn ->
+        Repo.update_all(from(s in StepSend, where: s.enrollment_id == ^ctx.id), set: [status: :handed_to_provider, reason: nil])
+        taken_ago!(ctx, limit)
+        run(ctx)
+      end)
+
+    assert snoozed == {:snooze, 1}
+    taken_ago!(ctx, limit + 1)
+    assert run(ctx) == :ok
+    assert [{0, :failed, :interrupted}] = states(ctx)
+
+    # ten that failed at the provider, the last one as long ago as the pause lasts
+    org = Ash.UUID.generate()
+    failed = queued!(org)
+    [row] = rows(failed)
+    template = Map.take(row, [:org_id, :enrollment_id, :step_index, :inserted_at, :updated_at])
+    ref = %{repo: Repo, rows: from(s in StepSend, where: s.org_id == ^org)}
+    pause = SendWorker.pause_seconds()
+
+    works = fn seconds ->
+      in_one_second(fn ->
+        Repo.delete_all(ref.rows)
+        at = DateTime.utc_now() |> DateTime.add(-seconds) |> DateTime.truncate(:second)
+        for n <- 0..9, do: Repo.insert!(struct(StepSend, Map.merge(template, %{id: Ash.UUID.generate(), status: :failed, reason: :provider_error, taken_at: DateTime.add(at, -n), idempotency_key: "k#{n}#{System.unique_integer()}"})))
+        SendWorker.provider_works(ref)
+      end)
+    end
+
+    assert works.(pause) == :ok
+    assert works.(pause - 1) == {:stop, :provider_failing}
+  end
+
   describe "a provider that answers after the email ended as interrupted" do
     # The provider takes its time: the email is given up, and `meanwhile` happens, before it answers.
     defp slow!(ctx, answer, meanwhile) do
@@ -214,6 +260,27 @@ defmodule Samen.Crm.SequenceClaimTest do
       again!(again)
       assert emails() == before
       assert %{current_step: 1} = now(again)
+    end
+
+    test "with yes leaves the question about a later email open" do
+      ctx = queued!()
+
+      slow!(ctx, :ok, fn ->
+        {:ok, _} = act(ctx, :go_on)
+        Provider.answer(fn _address, _n -> {:error, :timeout} end)
+        again!(ctx)
+        assert [{0, :failed, :interrupted}, {1, :failed, :provider_error}] = states(ctx)
+      end)
+
+      assert [{0, :delivered, nil}, {1, :failed, :provider_error}] = states(ctx)
+      assert %{status: :paused, current_step: 1} = now(ctx)
+    end
+
+    test "with yes does not move an enrollment that was stopped" do
+      ctx = queued!()
+      slow!(ctx, :ok, fn -> {:ok, _} = act(ctx, :stop) end)
+      assert [{0, :delivered, nil}] = states(ctx)
+      assert %{status: :stopped, current_step: 0} = now(ctx)
     end
 
     test "with an error leaves the question open" do
@@ -283,6 +350,25 @@ defmodule Samen.Crm.SequenceClaimTest do
       assert [{0, :delivered, nil}, {0, :failed, :provider_error}] = Enum.sort(states(ctx))
       assert emails() == 2
       assert %{status: :active, current_step: 1} = now(ctx)
+    end
+
+    test "about the step the page showed: an answer to another one is refused" do
+      ctx = queued!()
+      before = now(ctx)
+      Provider.answer(fn _address, _n -> {:error, :timeout} end)
+      assert run(ctx) == :ok
+      seen = now(ctx)
+      answer = fn record -> record |> Ash.Changeset.for_update(:go_on, %{}, scope: scope(ctx.org, :member)) |> Ash.update() end
+
+      # the page still showed the enrollment as active
+      assert {:error, %Ash.Error.Invalid{}} = answer.(before)
+      assert {:ok, %{current_step: 1}} = answer.(seen)
+
+      # the page still showed the question about the first email, and now there is one about the second
+      again!(ctx)
+      assert %{status: :paused, current_step: 1} = now(ctx)
+      assert {:error, %Ash.Error.Invalid{}} = answer.(seen)
+      assert {:ok, _} = answer.(now(ctx))
     end
 
     test "only where there is something to decide, and not as a viewer or from another organization" do
@@ -415,6 +501,28 @@ defmodule Samen.Crm.SequenceClaimTest do
     end
   end
 
+  test "a second email for a step that has one, as an earlier release could leave it, is skipped" do
+    for {status, sent} <- [handed_to_provider: 0, delivered: 0, failed: 1] do
+      ctx = queued!()
+      before = emails()
+      [row] = rows(ctx)
+      twin = Map.take(row, [:org_id, :enrollment_id, :step_index, :inserted_at, :updated_at])
+      Repo.insert!(struct(StepSend, Map.merge(twin, %{id: Ash.UUID.generate(), status: status, taken_at: DateTime.truncate(DateTime.utc_now(), :second), idempotency_key: "twin#{row.id}"})))
+      assert run(ctx) == :ok
+      assert emails() - before == sent, "beside a #{status} one"
+      assert Repo.get!(StepSend, row.id).status == if(sent == 1, do: :delivered, else: :skipped)
+    end
+  end
+
+  test "an email whose step is gone from the sequence is skipped" do
+    ctx = queued!()
+    sequence = Repo.get!(Sequence, now(ctx).sequence_id)
+    sequence |> Ash.Changeset.for_update(:update, %{}, authorize?: false) |> Ash.Changeset.force_change_attribute(:steps, []) |> Ash.update!()
+    assert run(ctx) == :ok
+    assert [{0, :skipped, nil}] = states(ctx)
+    assert emails() == 0
+  end
+
   test "after ten failures in a row at the provider the organization's next emails wait, and others go on" do
     org = Ash.UUID.generate()
     contact = contact!(org)
@@ -429,6 +537,10 @@ defmodule Samen.Crm.SequenceClaimTest do
     assert run(tenth) == :ok
     assert [{0, :failed, :provider_error}] = states(tenth)
     Provider.answer(fn _address, _n -> :ok end)
+
+    # an email the provider has now says nothing yet
+    being_sent = queued!(org, contact)
+    Repo.update_all(from(s in StepSend, where: s.enrollment_id == ^being_sent.id), set: [status: :handed_to_provider, taken_at: DateTime.utc_now() |> DateTime.add(5) |> DateTime.truncate(:second)])
 
     assert run(waiting) == :ok
     assert emails() == 10

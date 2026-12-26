@@ -161,12 +161,12 @@ defmodule Samen.ResourceGovernance do
       Ash.Policy.Authorizer in Ash.Resource.Info.authorizers(resource) and Ash.Resource.Info.attribute(resource, :org_id) != nil
   end
 
+  # `nil`, for a generic action that reveals nothing, takes the action out of the list above.
   defp needed(_resource, _name, :read), do: :viewer
   defp needed(_resource, _name, type) when type in @writes, do: :member
   defp needed(resource, name, :action), do: if(Samen.Pii.Info.reveal_action?(resource, name), do: :member)
 
   # `:nobody` is stricter than every role, `:any` lower than every role
-  defp below?(_floor, nil), do: false
   defp below?(:nobody, _needs), do: false
   defp below?(:any, _needs), do: true
   defp below?(floor, needs), do: not Samen.Scope.Role.at_least?(floor, needs)

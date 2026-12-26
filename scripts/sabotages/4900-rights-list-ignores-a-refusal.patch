@@ -1,0 +1,19 @@
+# SABOTAGE: The list of rights reads a refusal of everybody as open.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_write_rights_test.exs
+# MUST_FAIL: the first check that decides wins, and without one the policy refuses
+diff --git a/samen_core/lib/samen/policy/rights.ex b/samen_core/lib/samen/policy/rights.ex
+index ac33dd5dc..10ef435b4 100644
+--- a/samen_core/lib/samen/policy/rights.ex
++++ b/samen_core/lib/samen/policy/rights.ex
+@@ -119,7 +119,7 @@ defmodule Samen.Policy.Rights do
+       case {check.type, true?} do
+         {:authorize_if, true} -> {:halt, true}
+         {:authorize_unless, false} -> {:halt, true}
+-        {:forbid_if, true} -> {:halt, false}
++        {:forbid_if, true} -> {:cont, false}
+         {:forbid_unless, false} -> {:halt, false}
+         _undecided -> {:cont, false}
+       end

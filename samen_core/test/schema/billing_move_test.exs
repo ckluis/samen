@@ -296,6 +296,14 @@ defmodule Samen.Schema.BillingMoveTest do
       same!(before)
     end
 
+    test "the column the move makes is the one `mix samen.schema.status` asks for" do
+      move()
+      difference = AccountLink.difference(Suite)
+      column = Introspect.table(repo(), difference.table)["columns"][difference.name]
+      assert Map.take(column, ["type", "null"]) == difference.expected
+      back()
+    end
+
     test "a subscription bought since the move is in the operator's own tables again, and still gives what was bought" do
       move()
       {:ok, _} = PlatformMirror.activate(@suite, %{org_id: @other, snapshot: snapshot("sub_other", "cus_other")})

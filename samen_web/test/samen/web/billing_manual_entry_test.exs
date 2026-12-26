@@ -82,6 +82,16 @@ defmodule Samen.Web.BillingManualEntryTest do
     assert Enum.map(audit(row.id), & &1.detail) == for(action <- ~w(create update), do: "resource=Samen.WebTest.Billing.Entitlement action=#{action}")
   end
 
+  test "an entitlement for another feature of the subscription is another row, and leaves the first as it is", %{org: org, billing: billing} do
+    set = fn feature, granted -> ManualEntry.set_entitlement(Entitlement, %{subscription_id: billing.subscription.id, feature: feature, granted: granted}, scope(org)) end
+    before = count(Entitlement, org)
+    assert {:ok, %{granted: false} = first} = set.(:sso, false)
+    assert {:ok, %{granted: true} = second} = set.(:audit_log, true)
+    assert first.id != second.id
+    assert count(Entitlement, org) == before + 2
+    refute Ash.get!(Entitlement, first.id, authorize?: false).granted
+  end
+
   test "RED: an entry that cannot be recorded does not take place; CONTROL: it does once the record can be written", %{org: org, billing: billing} do
     before = count(Invoice, org)
     Repo.query!("ALTER TABLE aud_chain RENAME TO aud_chain_away")

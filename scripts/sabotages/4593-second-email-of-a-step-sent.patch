@@ -1,0 +1,19 @@
+# SABOTAGE: A second email for a step that already has one is sent.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_claim_test.exs
+# MUST_FAIL: a second email for a step that has one, as an earlier release could leave it, is skipped
+diff --git a/samen_core/lib/samen/sequences/send_worker.ex b/samen_core/lib/samen/sequences/send_worker.ex
+index 562f23158..2c4d05ca4 100644
+--- a/samen_core/lib/samen/sequences/send_worker.ex
++++ b/samen_core/lib/samen/sequences/send_worker.ex
+@@ -162,7 +162,7 @@ defmodule Samen.Sequences.SendWorker do
+   # An earlier release could leave a second row for a step. One of them is enough.
+   defp the_only_one(ref, row) do
+     others = from(s in ref.rows, where: s.enrollment_id == ^ref.enrollment_id and s.step_index == ^row.step_index and s.id != ^row.id and s.status in ^[:handed_to_provider, :delivered])
+-    if ref.repo.exists?(others), do: {:stop, :not_open}, else: :ok
++    if ref.repo.exists?(others), do: :ok, else: :ok
+   end
+ 
+   defp step(ref, enrollment) do

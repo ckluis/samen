@@ -365,6 +365,47 @@ defmodule Samen.SoftDeleteTest do
     end
   end
 
+  # ── which destroy actions become soft ────────────────────────────────────────
+
+  describe "Samen.Transformers.SoftDestroy" do
+    alias Samen.Transformers.SoftDestroy
+    alias Spark.Dsl.Transformer
+
+    # `Widget` as it is before the transformer ran: its plain destroy has no changes yet
+    defp before_soft do
+      state = Widget.spark_dsl_config()
+      destroy = Ash.Resource.Info.action(Widget, :destroy)
+      Transformer.replace_entity(state, [:actions], %{destroy | changes: []}, &(&1.name == :destroy))
+    end
+
+    defp changes_of({:ok, state}), do: Enum.find(Transformer.get_entities(state, [:actions]), &(&1.name == :destroy)).changes
+    defp samen_opts(state, fun), do: update_in(state, [[:samen], Access.key(:opts)], fun)
+
+    test "a plain destroy of an archivable resource gets what :archive does" do
+      archive = Ash.Resource.Info.action(Widget, :archive).changes
+      assert [_ | _] = archive
+      assert changes_of(SoftDestroy.transform(before_soft())) == archive
+    end
+
+    test "a resource that does not say it is archivable keeps its destroy, although it has an action called :archive" do
+      for opts <- [&Keyword.delete(&1, :archivable), &Keyword.put(&1, :archivable, false)] do
+        assert changes_of(SoftDestroy.transform(samen_opts(before_soft(), opts))) == []
+      end
+    end
+
+    test "an archivable resource without an action called :archive keeps its destroy" do
+      state = Transformer.remove_entity(before_soft(), [:actions], &(&1.name == :archive))
+      assert changes_of(SoftDestroy.transform(state)) == []
+    end
+
+    test "it runs after the default actions exist and before ash_archival rewrites the destroys, and asks for no other order" do
+      assert SoftDestroy.after?(Ash.Resource.Transformers.SetPrimaryActions)
+      assert SoftDestroy.before?(AshArchival.Resource.Transformers.SetupArchival)
+      refute SoftDestroy.after?(AshArchival.Resource.Transformers.SetupArchival)
+      refute SoftDestroy.before?(Ash.Resource.Transformers.SetPrimaryActions)
+    end
+  end
+
   # ── introspection: the adopt-me convention is queryable (T37 fixture) ─────────
 
   describe "introspection — Samen.Info.archivable?/1 (T37 catalog probe surface)" do

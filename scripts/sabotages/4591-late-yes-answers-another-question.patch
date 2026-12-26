@@ -1,0 +1,19 @@
+# SABOTAGE: A late answer about one email answers the open question about the next one.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_claim_test.exs
+# MUST_FAIL: with yes leaves the question about a later email open
+diff --git a/samen_core/lib/samen/sequences/send_worker.ex b/samen_core/lib/samen/sequences/send_worker.ex
+index 562f23158..ca8e82ecd 100644
+--- a/samen_core/lib/samen/sequences/send_worker.ex
++++ b/samen_core/lib/samen/sequences/send_worker.ex
+@@ -261,7 +261,7 @@ defmodule Samen.Sequences.SendWorker do
+   # has yet; where a person decided in the meantime the enrollment is not moved a second time.
+   defp late(ref, enrollment, {:ok, _receipt} = accepted) do
+     {:ok, rows} = Sequences.step_sends(ref.mount.step_send, enrollment)
+-    unanswered = Sequences.undecided?(rows) and Enum.any?(rows, &(&1.id == ref.id))
++    unanswered = Sequences.undecided?(rows)
+     Claim.settle(ref, ref.id, accepted)
+     if unanswered and enrollment.status == :paused, do: Sequences.advance_paused(enrollment, ref.mount.sequence)
+   end

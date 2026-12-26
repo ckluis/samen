@@ -47,6 +47,32 @@ The entries that follow say it in detail, the newest first. Those from "Security
 - `mix samen.text.wrap` puts the plain texts of templates into Gettext and names what needs a person: sentences with a value or a tag in them.
 - samen_core and samen_web require Gettext 1.1 (`~> 1.1`). An app that names Gettext in its own `mix.exs` allows that version.
 
+### Changed: a hold on files is a function, checked before an erasure begins
+
+- The `hold?:` of a file erasure spec (`config :samen_core, :file_erasure_specs`) is absent or a function of one argument that answers `true` for a file that must be kept.
+  An app with anything else under it does not start, and `Samen.Erasure.shred/2` answers `{:error, {:file_hold_invalid, specs}}` before the key is destroyed or a file
+  is deleted. `/settings/privacy` says why such a request was not done.
+- The specs that `Samen.Erasure.install_default_specs/1` derives at the start are added to those the app registered. The app's own entry for a resource and field stays,
+  with its hold and its storage.
+- **Upgrade:** for an app with a `hold?:` of its own, `rg -n 'hold\?' config lib`: give each a function of the row.
+
+### Added: 37 more modules on the mutation watch-list
+
+- The watch-list now has the steps 4 and 5 of the framework schema and the join of two suites, the rules about roles and the list that states them, the checks of a
+  subject, an owner and an entry by hand, the arms of an erasure, the emails of a sequence, the notices of a workflow, the service level of a ticket, the shapes of
+  protected values in text, the wrappers of the key store and the cost of a model call. Every mutant of each is killed by its owning tests; one has a row in the ledger,
+  with its proof.
+- 14 sabotages (4591 to 4599 and 4900 to 4904) hold the new tests.
+
+### Changed: a sequence takes contacts while it is active, and a conversation is closed on its page
+
+- A contact is enrolled in an active sequence only. The action refuses a draft or an archived one with a sentence, and `/crm/sequences` offers the active ones.
+- A sequence that is archived sends no more emails. Its enrollments pause at the step they have reached, and the page shows "Paused (sequence archived)". When the
+  sequence is active again, a person resumes them.
+- The page of a conversation has a button that closes it, after a confirm, and one that reopens it, both for members. Each change of the status is a record in the audit
+  chain, and the other pages that show the conversation learn of it.
+- Upgrade: step D65 of `docs/upgrade/from-v0.1.0.md`.
+
 ### Added: an address that unsubscribed gets no more emails, whichever record holds it
 
 - Somebody who unsubscribes stops the address in that organization: no campaign, sequence or workflow writes to it, also when a second subscriber or a contact has it. So do a complaint and a bounce
@@ -340,15 +366,6 @@ The entries that follow say it in detail, the newest first. Those from "Security
 
 - `/crm/sequences` has a search by name or email address above "Enroll contact", and the contact is chosen from what it finds: at most 20, of the organization, without archived ones. The search runs when the person asks. Names are encrypted, so it opens a bounded number of contacts a time and offers to look further.
 - `Samen.Web.CRM.Reads.find_contacts_result/4` is that search. An operator gets masked names and finds nobody by them.
-
-### Changed: a sequence takes contacts while it is active, and a conversation is closed on its page
-
-- A contact is enrolled in an active sequence only. The action refuses a draft or an archived one with a sentence, and `/crm/sequences` offers the active ones.
-- A sequence that is archived sends no more emails. Its enrollments pause at the step they have reached, and the page shows "Paused (sequence archived)". When the
-  sequence is active again, a person resumes them.
-- The page of a conversation has a button that closes it, after a confirm, and one that reopens it, both for members. Each change of the status is a record in the audit
-  chain, and the other pages that show the conversation learn of it.
-- Upgrade: step D65 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Changed: an app's own records ask for a role, and a closed conversation takes no messages
 

@@ -344,5 +344,7 @@ defmodule Samen.AI.CostTest do
     assert Cost.format(100_000_000, "USD") == "0.0001 USD"
     assert Cost.format(99_999_999, "USD") == "less than 0.0001 USD"
     assert Cost.format(0, nil) == "0.0000"
+    # a cost is a whole amount, and never below 0
+    for no_amount <- [-1, 1.5, nil], do: assert_raise(FunctionClauseError, fn -> Cost.format(no_amount, "USD") end)
   end
 end

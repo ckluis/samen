@@ -48,6 +48,10 @@ defmodule Samen.Files.Erasure do
   # resource's attributes are selected), so a host keys the hold on whatever field encodes
   # its retention policy (a `legal_hold` flag, a `retained_until` timestamp, …).
   #
+  # `:hold?` is absent or a function of one argument. A spec that has anything else under it (`true`, `nil`, a function of
+  # another arity) is refused by `check_specs/1`: at the start (`Samen.Erasure.install_default_specs/1`), by
+  # `Samen.Erasure.shred/2` before it destroys the key, and here before the first file is read.
+  #
   # ## Spec-driven, framework-first (the registry)
   #
   # The kernel does not know a host's `File` resource modules, so the arm is expressed as a
@@ -97,11 +101,49 @@ defmodule Samen.Files.Erasure do
   """
   @spec erase_subject(String.t(), module(), keyword()) :: [map()]
   def erase_subject(subject_id, repo, opts \\ []) when is_binary(subject_id) do
-    specs = Keyword.get(opts, :file_specs) || Application.get_env(:samen_core, :file_erasure_specs, [])
+    specs = opts |> specs() |> check_specs!()
     org_id = Keyword.get(opts, :org_id)
     actor_id = Keyword.get(opts, :actor_id)
 
     Enum.map(specs, &erase_one_spec(&1, subject_id, repo, org_id, actor_id))
+  end
+
+  @doc "The specs an erasure with `opts` uses: `:file_specs`, or those the app registered."
+  @spec specs(keyword()) :: [map()]
+  def specs(opts), do: Keyword.get(opts, :file_specs) || Application.get_env(:samen_core, :file_erasure_specs, [])
+
+  @doc """
+  The registered specs, then those of `derived` for a resource and field the app registered none for: the app's own entry wins,
+  because it can carry a retention hold and the storage.
+  """
+  @spec with_derived([map()]) :: [map()]
+  def with_derived(derived), do: Enum.uniq_by(specs([]) ++ derived, &{&1.file_module, &1.subject_field})
+
+  @doc """
+  `:ok` when the `:hold?` of every spec is absent or a function of one argument, else
+  `{:error, {:file_hold_invalid, [{file_module, subject_field}]}}` with the specs to correct.
+  """
+  @spec check_specs([map()]) :: :ok | {:error, {:file_hold_invalid, [{module(), atom()}]}}
+  def check_specs(specs) do
+    case for(%{hold?: hold} = spec <- specs, not is_function(hold, 1), do: {spec.file_module, spec.subject_field}) do
+      [] -> :ok
+      invalid -> {:error, {:file_hold_invalid, invalid}}
+    end
+  end
+
+  @doc "`specs` when `check_specs/1` accepts them; raises an `ArgumentError` that names the others."
+  @spec check_specs!([map()]) :: [map()]
+  def check_specs!(specs) do
+    case check_specs(specs) do
+      :ok ->
+        specs
+
+      {:error, {:file_hold_invalid, invalid}} ->
+        raise ArgumentError,
+              "the file erasure spec of #{Enum.map_join(invalid, ", ", fn {module, field} -> "#{inspect(module)} (#{inspect(field)})" end)} " <>
+                "has a :hold? that is not a function of one argument. Give it a function that takes the row and answers true for a " <>
+                "file that must be kept, or leave :hold? out when no file is held (config :samen_core, :file_erasure_specs)."
+    end
   end
 
   defp erase_one_spec(spec, subject_id, repo, org_id, actor_id) do
@@ -121,7 +163,8 @@ defmodule Samen.Files.Erasure do
         if held?(hold_fun, row) do
           %{file_id: Map.get(row, :id), blob_deleted: false, held: true}
         else
-          scope = %{org_id: org_id || Map.get(row, :org_id), actor_id: actor_id}
+          # without an org_id the audit event names the row's own (`Samen.Files.delete_file/3`)
+          scope = %{org_id: org_id, actor_id: actor_id}
 
           case Samen.Files.delete_file(scope, row,
                  file_module: file_mod,
@@ -162,8 +205,7 @@ defmodule Samen.Files.Erasure do
   # A blob is under a retention hold iff the spec's `:hold?` predicate returns true for it.
   # No predicate => no hold (every matched blob is deleted — erasure reaches it).
   defp held?(nil, _row), do: false
-  defp held?(fun, row) when is_function(fun, 1), do: fun.(row) == true
-  defp held?(_other, _row), do: false
+  defp held?(fun, row), do: fun.(row) == true
 
   # Find ALL the subject's File rows, archive-state-inclusive (an archived file of an
   # erased subject must still have its blob reached). The default read is live-only and

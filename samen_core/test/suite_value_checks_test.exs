@@ -7,7 +7,33 @@ defmodule Samen.SuiteValueChecksTest do
 
   alias SamenCore.Support.Archivable.Widget
   alias SamenCore.Support.{CalendarFixture, DocsFixture, WorkFixture}
-  alias Samen.Policy.Rights
+  alias Samen.Policy.{OwnerInOrg, Rights, SubjectInOrg}
+
+  # Three things a record of the suite cannot be about: a table without an organization, a resource without a table, and no resource.
+  defmodule About.Country do
+    use Ash.Resource, domain: nil, data_layer: AshPostgres.DataLayer
+
+    postgres do
+      table("about_country")
+      repo(SamenCore.TestRepo)
+    end
+
+    attributes do
+      uuid_primary_key(:id)
+    end
+  end
+
+  defmodule About.Draft do
+    use Ash.Resource, domain: nil, data_layer: Ash.DataLayer.Ets
+
+    attributes do
+      uuid_primary_key(:id)
+      attribute(:org_id, :uuid)
+    end
+  end
+
+  defmodule About.Helper do
+  end
 
   @anchored [{DocsFixture.Doc, %{title: "Runbook"}}, {DocsFixture.Note, %{body: "Renewal"}}, {WorkFixture.Task, %{title: "Call"}}]
   @owned [{WorkFixture.Project, %{name: "Move"}}, {CalendarFixture.Event, %{title: "Standup", starts_at: ~U[2027-01-04 09:00:00Z], ends_at: ~U[2027-01-04 09:15:00Z]}} | @anchored]
@@ -76,6 +102,33 @@ defmodule Samen.SuiteValueChecksTest do
     end
   end
 
+  describe "what counts as an object" do
+    test "RED: a table without an organization, a resource without a table, a module that is no resource, half a name; CONTROL: a note", %{org: org, me: me} do
+      about = &SubjectInOrg.subject_in_org(__MODULE__.Tags.Tagging, &1, Ash.UUID.generate(), org)
+      for key <- ["about.country", "about.draft", "about.helper", "about.", ".country", "about", "about.country.name", nil], do: assert(about.(key) == {:error, :unknown_subject_key}, inspect(key))
+
+      note = note!(me)
+      assert SubjectInOrg.subject_in_org(WorkFixture.Task, "docs_fixture.note", note.id, org) == :ok
+      assert SubjectInOrg.subject_in_org(WorkFixture.Task, "docs_fixture.note", Ash.UUID.generate(), org) == {:error, :not_found}
+      for key <- ["docs_fixture.", ".note"], do: assert(SubjectInOrg.subject_in_org(WorkFixture.Task, key, note.id, org) == {:error, :unknown_subject_key})
+    end
+
+    test "a record that is always about something is checked at every write; one that may stand alone only when the object changes", %{me: me} do
+      mine = note!(me)
+      {:ok, task} = create(WorkFixture.Task, Map.merge(%{title: "Call"}, about(mine)), me)
+      :ok = Ash.destroy!(mine, actor: me)
+      written = fn attrs, opts -> task |> Ash.Changeset.new() |> Ash.Changeset.force_change_attributes(attrs) |> SubjectInOrg.change(opts, %{}) |> hooks() end
+
+      assert [%{field: :subject_id, message: "no such subject in this organisation"}] = written.(%{title: "Called"}, []).errors
+      assert [] = written.(%{title: "Called"}, optional: true).errors
+      # half a pair is refused by the fields themselves, which are required
+      assert [] = written.(%{subject_id: nil}, []).errors
+      assert [%{field: :subject_id, message: "is set together with subject_key"}] = written.(%{subject_id: nil}, optional: true).errors
+    end
+  end
+
+  defp hooks(changeset), do: Enum.reduce(changeset.before_action, changeset, & &1.(&2))
+
   describe "the owner" do
     test "RED: somebody who is no member here; CONTROL: a member, the person who writes, or nobody", %{org: org, me: me} do
       colleague = Ash.UUID.generate()
@@ -120,6 +173,12 @@ defmodule Samen.SuiteValueChecksTest do
       Process.put(:seam, :timeout)
       assert {:error, error} = create(WorkFixture.Task, %{title: "Call", owner_id: Ash.UUID.generate()}, me)
       assert Exception.message(error) =~ "could not be checked"
+    end
+
+    test "RED: a writer without an organization owns nothing in a record without one; CONTROL: with one", %{me: me} do
+      owned = fn actor -> WorkFixture.Task |> Ash.Changeset.new() |> Ash.Changeset.force_change_attributes(%{owner_id: actor.id, org_id: actor.org_id}) |> OwnerInOrg.change([], %{actor: actor}) |> hooks() end
+      assert [%{field: :owner_id, message: "could not be checked" <> _}] = owned.(%{me | org_id: nil}).errors
+      assert [] = owned.(me).errors
     end
 
     test "a record whose owner has left can still be edited", %{org: org, me: me} do

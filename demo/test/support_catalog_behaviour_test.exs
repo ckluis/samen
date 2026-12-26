@@ -191,6 +191,93 @@ defmodule Demo.SupportCatalogBehaviourTest do
     assert Enum.map([archived | in_time], written) == [0, 0, 0, 0, 0]
   end
 
+  # A repo that says which table it was asked about, and finds nothing there.
+  defmodule Asked do
+    def query(sql, _params) do
+      send(self(), {__MODULE__, Regex.run(~r/FROM (\w+)/, sql, capture: :all_but_first)})
+      {:ok, %{rows: []}}
+    end
+  end
+
+  defmodule AskedToo do
+    def query(_sql, _params) do
+      send(self(), {__MODULE__, :asked})
+      {:ok, %{rows: []}}
+    end
+  end
+
+  # The real repo, with a scan that found a ticket which another scan has marked since.
+  defmodule Late do
+    def query("SELECT" <> _, _params), do: {:ok, %{rows: [Process.get(__MODULE__)]}}
+    def query(sql, params), do: Demo.Repo.query(sql, params)
+    defdelegate query!(sql, params), to: Demo.Repo
+    defdelegate insert(changeset), to: Demo.Repo
+    defdelegate insert!(changeset), to: Demo.Repo
+    defdelegate insert(changeset, opts), to: Demo.Repo
+    defdelegate one(query), to: Demo.Repo
+    defdelegate all(query), to: Demo.Repo
+    defdelegate update_all(query, set), to: Demo.Repo
+    defdelegate in_transaction?(), to: Demo.Repo
+    defdelegate transaction(fun), to: Demo.Repo
+    defdelegate rollback(reason), to: Demo.Repo
+  end
+
+  defp with_env(settings) do
+    for {key, value} <- settings do
+      before = Application.fetch_env(:samen_core, key)
+      on_exit(fn -> with({:ok, was} <- before, do: Application.put_env(:samen_core, key, was)) == :error and Application.delete_env(:samen_core, key) end)
+      if value == nil, do: Application.delete_env(:samen_core, key), else: Application.put_env(:samen_core, key, value)
+    end
+  end
+
+  defp scanned(args \\ %{}) do
+    assert :ok = SlaBreachWorker.perform(%Oban.Job{args: args})
+
+    receive do
+      {Asked, [table]} -> table
+    after
+      0 -> :another_repo
+    end
+  end
+
+  test "the breach worker asks the repo and the table the job names, else the ones of the config, else the ones of the app" do
+    asked = %{"repo" => inspect(Asked)}
+    ["stk", "_ticket"] = Ticket |> AshPostgres.DataLayer.Info.table() |> String.split_at(3) |> Tuple.to_list()
+
+    assert scanned(asked) == "stk_ticket"
+    assert scanned(Map.put(asked, "ticket_abbrev", "abc")) == "abc_ticket"
+    with_env(support_sla_ticket_abbrev: "env")
+    assert scanned(asked) == "env_ticket"
+    assert scanned(Map.put(asked, "ticket_abbrev", "abc")) == "abc_ticket"
+
+    # an app that lists no suite with tickets
+    with_env(host_domains: [Demo.Crm])
+    assert scanned(asked) == "env_ticket"
+    with_env(support_sla_ticket_abbrev: nil)
+    assert scanned(asked) == "stk_ticket"
+
+    # the repo of the config comes first; the one of the job queue is asked when there is none
+    with_env(support_sla_breach_repo: Asked, "Elixir.Oban": [repo: AskedToo])
+    assert scanned() == "stk_ticket"
+    refute_received {AskedToo, :asked}
+    with_env(support_sla_breach_repo: nil, reveal_grant_repo: nil, non_pii_repo: nil, verify_repo: nil, repo: nil)
+    assert scanned() == :another_repo
+    assert_received {AskedToo, :asked}
+  end
+
+  test "a ticket that another scan marked in the meantime gets no second audit event" do
+    a = org()
+    late = mk!(Ticket, a, %{subject: "Late", sla_breach_at: DateTime.add(DateTime.utc_now(:second), -60, :minute)})
+    Process.put(Late, [late.id, a, to_string(late.sla_breach_at), late.sla_breach_at])
+    written = fn -> Demo.Repo |> Samen.AuditEvent.for_subject(late.id) |> Enum.count(&(&1.detail =~ "support.ticket.breached")) end
+    run = fn -> SlaBreachWorker.perform(%Oban.Job{args: %{"repo" => inspect(Late), "ticket_abbrev" => "stk"}}) end
+    # CONTROL: the first scan marks it
+    assert :ok = run.()
+    assert written.() == 1
+    assert :ok = run.()
+    assert written.() == 1
+  end
+
   test "Ticket: the archive action takes the conversations and messages along, and restoring brings back exactly those" do
     assert resource_text(Ticket) =~ "Archiving it archives its conversations and messages too"
     assert related(Ticket, "conversations") =~ "archived and restored with it"

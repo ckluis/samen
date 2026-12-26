@@ -503,7 +503,7 @@ defmodule Samen.Web.TenantActor do
 
   defp patch_to_self(socket), do: actor_regained(socket)
 
-  defp actor_regained(%{view: view} = socket) when is_atom(view) and not is_nil(view) do
+  defp actor_regained(%{view: view} = socket) do
     if Code.ensure_loaded?(view) and function_exported?(view, :actor_regained, 1),
       do: view.actor_regained(socket),
       else: socket
@@ -526,7 +526,7 @@ defmodule Samen.Web.TenantActor do
     drop_loaded(socket)
   end
 
-  defp drop_loaded(%{view: view} = socket) when is_atom(view) and not is_nil(view) do
+  defp drop_loaded(%{view: view} = socket) do
     if Code.ensure_loaded?(view) and function_exported?(view, :actor_lost, 1),
       do: view.actor_lost(socket),
       else: socket
@@ -552,7 +552,7 @@ defmodule Samen.Web.TenantActor do
 
   defp follow_list_ctx(socket, _fresh), do: socket
 
-  defp actor_changed(%{view: view} = socket) when is_atom(view) and not is_nil(view) do
+  defp actor_changed(%{view: view} = socket) do
     if Code.ensure_loaded?(view) and function_exported?(view, :actor_changed, 1),
       do: view.actor_changed(socket),
       else: socket

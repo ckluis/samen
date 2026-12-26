@@ -126,6 +126,19 @@ defmodule Samen.Web.IdentityErasureTest do
     assert stored(Credential, result.credential.id, :email_bidx) == bidx
   end
 
+  test "an id that clears no blind index is no principal account, and no counter of failed sign-ins goes with it" do
+    {result, email} = register!()
+    {:ok, bidx} = BlindIndex.compute(email)
+    Samen.Identity.LoginFailure.bump!(LoginFailure, :email_bidx, bidx, 900)
+    Samen.Identity.LoginFailure.bump!(LoginFailure, :credential, result.user.id, 900)
+    counters = fn -> LoginFailure |> Ash.read!(authorize?: false) |> Enum.map(&{&1.key_kind, &1.key_value}) |> Enum.sort() end
+    before = counters.()
+    assert {:credential, result.user.id} in before
+
+    assert {:ok, _} = Samen.Erasure.shred(result.user.id, repo: Repo)
+    assert counters.() == before
+  end
+
   describe "an invitation is the inviting org's own record (ADR-046 4.1, 1b)" do
     defp invite_mods,
       do: %{invitation: Invitation, credential: Credential, user: User, membership: Membership, repo: Repo}
@@ -171,6 +184,29 @@ defmodule Samen.Web.IdentityErasureTest do
     assert_raise ArgumentError, ~r/phone_bidx/, fn ->
       Samen.Auth.BlindIndexErasure.erase_subject(Ash.UUID.generate(), Repo, resources: [Uncovered])
     end
+  end
+
+  test "a registered blind index on a resource without the key that owns it is not covered either; CONTROL: with it" do
+    defmodule NoOwner do
+      use Ash.Resource, domain: nil, data_layer: Ash.DataLayer.Ets
+
+      attributes do
+        uuid_primary_key(:key)
+        attribute(:email_bidx, :string)
+      end
+    end
+
+    defmodule WithOwner do
+      use Ash.Resource, domain: nil, data_layer: Ash.DataLayer.Ets
+
+      attributes do
+        uuid_primary_key(:id)
+        attribute(:email_bidx, :string)
+      end
+    end
+
+    assert Samen.Auth.BlindIndexErasure.uncovered([NoOwner, WithOwner]) == [{NoOwner, :email_bidx}]
+    assert Samen.Auth.BlindIndexErasure.derived_specs([NoOwner]) == []
   end
 
   defmodule UncoveredPhone do

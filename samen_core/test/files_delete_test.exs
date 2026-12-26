@@ -384,8 +384,7 @@ defmodule Samen.FilesDeleteTest do
 
       # FAIL-HONEST + VISIBLE: the report records the hold-skip AND the real delete.
       file_tier = report.tiers["file_blobs"]
-      assert Enum.sum(Enum.map(file_tier, &Map.get(&1, "holds_skipped", 0))) >= 1
-      assert Enum.sum(Enum.map(file_tier, &Map.get(&1, "blobs_deleted", 0))) >= 1
+      assert [%{"files_erased" => 2, "blobs_deleted" => 1, "holds_skipped" => 1, "errors" => 0}] = file_tier
     end
   end
 
@@ -499,6 +498,68 @@ defmodule Samen.FilesDeleteTest do
       refute attachment_row_present?(clone.id)
       assert attachment_exists?(source.id)
       assert {:ok, ^bytes} = Local.get(key, cfg)
+    end
+  end
+
+  describe "the report of the erasure" do
+    test "a blob the store could not delete is an error, not a deletion, and its row stays", %{org: org, scope: scope, storage_config: cfg} do
+      person = person!(org)
+      file = attach_about(org, scope, cfg, person.id, "#{org}/stuck-#{uniq()}.bin", "bytes")
+      spec = %{file_module: Attachment, subject_field: :person_id, storage: S3, storage_config: %{}}
+
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert [%{"files_erased" => 1, "blobs_deleted" => 0, "holds_skipped" => 0, "errors" => 1}] = Files.Erasure.erase_subject(person.id, @repo, file_specs: [spec])
+      end)
+
+      assert attachment_exists?(file.id)
+      # control: a store that works
+      spec = %{spec | storage: Local, storage_config: cfg}
+      assert [%{"files_erased" => 1, "blobs_deleted" => 1, "errors" => 0}] = Files.Erasure.erase_subject(person.id, @repo, file_specs: [spec])
+    end
+
+    test "the audit event names the organization of the file when the erasure names none", %{org: org, scope: scope, storage_config: cfg} do
+      person = person!(org)
+      file = attach_about(org, scope, cfg, person.id, "#{org}/whose-#{uniq()}.bin", "bytes")
+      spec = %{file_module: Attachment, subject_field: :person_id, storage: Local, storage_config: cfg}
+      assert [%{"blobs_deleted" => 1}] = Files.Erasure.erase_subject(person.id, @repo, file_specs: [spec])
+      assert [%{correlation_id: ^org}] = for(e <- AuditEvent.for_subject(@repo, to_string(file.id)), e.detail =~ "primitives.file.blob_deleted", do: e)
+    end
+
+    test "a spec that names no field of the resource is logged as a read that failed; CONTROL: the right name is not", %{org: org, storage_config: cfg} do
+      person = person!(org)
+      erase = fn field -> Files.Erasure.erase_subject(person.id, @repo, file_specs: [%{file_module: Attachment, subject_field: field, storage: Local, storage_config: cfg}]) end
+      assert ExUnit.CaptureLog.capture_log(fn -> assert [%{"files_erased" => 0}] = erase.(:persn_id) end) =~ "read of subject files failed"
+      refute ExUnit.CaptureLog.capture_log(fn -> assert [%{"files_erased" => 0}] = erase.(:person_id) end) =~ "read of subject files failed"
+    end
+
+    test "a hold is a function of the row: anything else under hold? is refused and no file is deleted", %{org: org, scope: scope, storage_config: cfg} do
+      person = person!(org)
+      key = "#{org}/held-#{uniq()}.bin"
+      file = attach_about(org, scope, cfg, person.id, key, "bytes")
+      spec = %{file_module: Attachment, subject_field: :person_id, storage: Local, storage_config: cfg}
+      # a second spec without a hold: the refusal comes before its files too
+      specs = &[spec, Map.put(spec, :hold?, &1)]
+
+      for hold <- [true, false, nil, :legal_hold, fn -> true end, fn _row, _more -> true end] do
+        assert {:error, {:file_hold_invalid, [{Attachment, :person_id}]}} = Files.Erasure.check_specs(specs.(hold))
+        assert_raise ArgumentError, ~r/Attachment \(:person_id\) has a :hold\? that is not a function of one argument/, fn ->
+          Files.Erasure.erase_subject(person.id, @repo, file_specs: specs.(hold))
+        end
+
+        # the erasure as a whole: refused with the key, the file and the record as they were
+        assert {:error, {:file_hold_invalid, [{Attachment, :person_id}]}} = Erasure.shred(to_string(person.id), repo: @repo, org_id: org, file_specs: specs.(hold))
+      end
+
+      assert {:ok, %{state: :active}} = Samen.Vault.attest(to_string(person.id))
+      assert Erasure.latest_report(to_string(person.id), repo: @repo) == nil
+      assert {:ok, "bytes"} = Local.get(key, cfg)
+      assert attachment_exists?(file.id)
+
+      # controls: a predicate that holds, one that does not, and no hold at all
+      assert :ok = Files.Erasure.check_specs([spec])
+      assert [%{"holds_skipped" => 1, "blobs_deleted" => 0}] = Files.Erasure.erase_subject(person.id, @repo, file_specs: [Map.put(spec, :hold?, fn _row -> true end)])
+      assert {:ok, %{report: report}} = Erasure.shred(to_string(person.id), repo: @repo, org_id: org, file_specs: [Map.put(spec, :hold?, fn _row -> false end)])
+      assert [%{"holds_skipped" => 0, "blobs_deleted" => 1}] = report.tiers["file_blobs"]
     end
   end
 
