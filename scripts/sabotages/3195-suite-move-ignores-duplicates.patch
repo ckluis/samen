@@ -5,11 +5,11 @@
 # TEST_FILES: test/schema/suite_move_test.exs
 # MUST_FAIL: duplicate flag names: the move refuses and lists them; it deletes nothing
 diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
-index fdaee0c0..a2d7b5ad 100644
+index bf3fa9af4..494dfcd9e 100644
 --- a/samen_core/lib/samen/schema/suite_move.ex
 +++ b/samen_core/lib/samen/schema/suite_move.ex
-@@ -148,7 +148,7 @@ defmodule Samen.Schema.SuiteMove do
-     large ++ duplicates(ctx, index)
+@@ -233,7 +233,7 @@ defmodule Samen.Schema.SuiteMove do
+     rows > limit
    end
  
 -  defp duplicates(_ctx, %{unique?: false}), do: []

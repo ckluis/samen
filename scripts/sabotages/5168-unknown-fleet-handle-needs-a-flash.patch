@@ -1,0 +1,19 @@
+# SABOTAGE: the page for an unknown fleet handle leaves with a flash, which a pipeline may not fetch
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_plane_mount_test.exs
+# MUST_FAIL: a link with an unknown fleet handle is answered by a page that says so, in a pipeline that fetches no flash
+diff --git a/samen_web/lib/samen/web/operator/fleet_resolve_live.ex b/samen_web/lib/samen/web/operator/fleet_resolve_live.ex
+index 59008c489..e71739306 100644
+--- a/samen_web/lib/samen/web/operator/fleet_resolve_live.ex
++++ b/samen_web/lib/samen/web/operator/fleet_resolve_live.ex
+@@ -66,7 +66,7 @@ defmodule Samen.Web.Operator.FleetResolveLive do
+         {:noreply, redirect(socket, to: path)}
+ 
+       :unknown ->
+-        {:noreply, socket}
++        {:noreply, socket |> put_flash(:error, "Unknown fleet handle") |> redirect(to: "/operator/accounts")}
+     end
+   end
+ 

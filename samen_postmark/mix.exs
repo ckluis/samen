@@ -35,7 +35,7 @@ defmodule SamenPostmark.MixProject do
         list_unused_filters: true
       ],
       app: :samen_postmark,
-      version: "0.1.0",
+      version: "0.9.0",
       elixir: ">= 1.20.4",
       start_permanent: Mix.env() == :prod,
       # test/fixtures/conformance.exs is data loaded via Code.eval_file by the

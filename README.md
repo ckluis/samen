@@ -60,10 +60,10 @@ destroyed by crypto-shred. Put personal data in declared fields.
 | **The proof is generative** — `mix samen.gen.app` emits a running product that passes its full <!--count:gate_steps_app_api-->19<!--/count-->-step verifier gate, seeds vault-aware, boots, and serves every mounted route, with zero hand-edits | `samen_core/priv/gen_app_flagship_probe.exs` + `samen_core/priv/gen_post_probe.exs`, permanent steps of the root `ci.sh` (need local Postgres) |
 | **Self-serve identity spine** — registration (Org+User+Membership atomic, credential PII vaulted), email verification, password reset, sessions (remember-me / listing / revocation / deterministic org-cap eviction), team invites, OIDC that **honors TOTP step-up**, TOTP 2FA + vaulted recovery codes, an onboarding wizard, and login-family auth events → notifications/audit — **emitted by the generator with zero hand-edits** | `samen_web/test/samen/web/auth/*_test.exs` (`confirm`/`session`/`invitation`/`oidc`/`oidc_totp_stepup`/`totp`/`onboarding`/`auth_events`/`login_events`); `samen_core/test/auth/*`; the flagship probe's HTTP-probed `/signup /login /onboarding /settings/security/2fa` |
 | **Rich declared types** — Money, Percent, Score, Duration, Priority, URL, Email, Phone, Address (+ `pii_address`/`pii_dob` vault classes); the vault write path re-runs each type's `cast_input` so vaulted values are validated + normalized on input | `samen_core/test/type/*_test.exs`; `samen_core/test/vault/vault_cast_validation_test.exs` |
-| **Stripe billing as a fail-honest, vendor-free adapter** — hosted checkout, subscription lifecycle sync (fetch-on-event, idempotent, out-of-order-safe), invoice + tax mirroring, hosted-only payment methods (no PAN column can even compile), dunning, metered usage, a signature-fail-closed webhook ingress with DLQ, and a billing settings page with an honest `:not_configured` empty state. The `samen_core` kernel names **zero** Stripe strings; the adapter lives in a sibling `samen_stripe/` package | `samen_core/test/billing_*_test.exs`; `samen_stripe/test/*` (standalone); `scripts/sabotages/{25-b9,29-b3}-*.patch`; **kernel stays vendor-free** — with the four adapter packages deleted, `samen_core` + `samen_web` still pass |
+| **Stripe billing as a fail-honest, vendor-free adapter** — hosted checkout, subscription lifecycle sync (fetch-on-event, idempotent, out-of-order-safe), invoice + tax mirroring, hosted-only payment methods (no PAN column can even compile), dunning, metered usage, a signature-fail-closed webhook ingress with DLQ, and a billing settings page with an honest `:not_configured` empty state. The `samen_core` kernel names **zero** Stripe strings; the adapter lives in a sibling `samen_stripe/` package | `samen_core/test/billing_*_test.exs`; `samen_stripe/test/*` (standalone); `scripts/sabotages/{25-b9,29-b3}-*.patch`; **kernel stays vendor-free** — with the adapter packages deleted, `samen_core` + `samen_web` still pass |
 | **ESP email delivery behind one behaviour, three vendors** — a shared, non-vacuous conformance harness satisfied by **Postmark, SES, and Resend** (Basic-Auth / SNS-RSA / Svix-HMAC); a single send chokepoint; PII-safe rendering that resolves through the vault plane with a fail-closed, non-skippable no-leak gate; deliverability (bounce/complaint → suppression) and masked notification digests | `samen_core/lib/samen/delivery/provider_conformance_case.ex`; `samen_core/test/delivery_*` + `test/delivery/*`; `samen_{postmark,ses,resend}/test/conformance_test.exs`; `scripts/sabotages/30-c3-*.patch` |
 | **Auth-surface rate-limiting + bounded `login_failed`** — sign-in / 2FA / registration / reset limited via one shared seam; keys are HMAC-bidx / credential / IP, **never plaintext email**; the brute-force audit signal is a bounded edge row, not O(N) | `samen_web/test/samen/web/auth/rate_limit_test.exs` |
-| **Automation engine** — event/schedule-triggered workflows with conditions keyed **only on non-PII attributes**, an 8-action library (email-via-C1, webhook, reminder, escalate, …), reminder/escalation primitives, and a token-blind operator health view + kill-switch. Authorable end-to-end in a tenant-plane builder LiveView | `samen_core/test/automation/*`; `samen_web/test/samen/web/{automation_builder_live,automation_editor_live,operator_automation_health}_test.exs` (ADR-039) |
+| **Automation engine** — workflows that start on a record, an event or a schedule and run step by step: conditions keyed **only on non-PII attributes**, actions (email, webhook, reminder, records), waits for a time, an event or a person's decision, a history of every run, and a token-blind operator health view + kill-switch. Written in a tenant-plane editor | `samen_core/test/automation/*`; `samen_web/test/samen/web/{automation_builder_live,automation_editor_live,operator_automation_health}_test.exs` (ADR-039) |
 | **Lifecycle substrate** — a generalized approve/reject engine (requester≠approver DB CHECK; reveal grants are a client), blueprint-wide **soft-delete/archival** on `ash_archival` with composition-cascade + microsecond `archived_at`, and **audit-on-write** where impersonation-context writes are the mandatory first client (an impersonated write with no audit row is impossible) plus a `versioned` opt-in on `ash_paper_trail` with token-only vaulted diffs | `samen_core/test/approvals/*`, `samen_core/test/{soft_delete,versioned_change_log,impersonation_write_audit}_test.exs`; sabotages 32–34 (ADR-040) |
 | **Canonical work objects** — a canonical Work Task/Project/Subtask (the CRM `Activity` table was **destructively migrated** into it and removed), Calendar (recurrence + masked ICS), Docs, polymorphic Tags, Location, Vendor, and Sales Lead — all archival + vault-aware from birth | `samen_core/lib/samen/scopes/work/*`; `samen_core/test/{work,calendar,docs,tags,locations,sales_ops}_scope_test.exs` (ADR-041) |
 | **Session replay that never stores plaintext** — tenant LiveView sessions recorded by reference (vault fields as `$ref`, typed input as shape), replayed on the viewer's plane (`••••` / clear with a grant / `[erased]` after shred), watching = impersonating; covered by the `:replay` + post-shred oracle tiers | `samen_core/test/replay/*`; `samen_web/test/samen/web/replay_player_test.exs`; sabotages 421–489 (ADR-052) |
@@ -73,16 +73,16 @@ Full mapping: [docs/claim-evidence.md](docs/claim-evidence.md) (Phase-1 identity
 types are section J; Phase-2 billing + ESP + rate-limiting are section K; Phase-3 automation +
 lifecycle substrate + work objects + the LiveView client are **section L**). **Honest scope:**
 the identity spine, its auth-surface rate-limiting, and the Stripe/ESP adapters are complete and
-verified — **but everything runs on the keyless lane.** Billing/ESP dispatch is proven against
-hermetic fakes + injected-transport cassettes; **no host in this repository wires a live provider**. A generated app ships Postmark wired to the `POSTMARK_SERVER_TOKEN` setting:
-production does not start until mail is set up or declared off. Billing starts unconfigured and says so. Production persistence is
-fake-backed with the Ash-backed mirrors' host-wiring **deferred to T108**, and the live lanes
+verified — **but everything runs without a key.** Billing and email are proven against
+fakes and recorded traffic; **no host in this repository wires a live provider**. A generated app ships Postmark wired to the `POSTMARK_SERVER_TOKEN` setting:
+production does not start until mail is set up or declared off. `mix samen.gen.app --billing stripe` writes an app that sells its own plans; until both
+keys are set its page lists the plans and says that payments are not set up. The live lanes
 (`STRIPE_TEST_KEY`, `SAMEN_POSTMARK_SMOKE`, `SAMEN_ESP_LIVE`) are documented-but-not-CI. The AI layer and the
 agent loop are built (ADR-043, ADR-047); no shipped screen or trigger starts a run yet.
 
 ## Architecture
 
-Two apps are the substrate; three are proof; one command spins up new ones.
+Two packages are the substrate, six are adapters, three apps are proof; one command spins up new ones.
 
 - **`samen_core` — the kernel (web-dependency-free).** The PII vault and crypto-shred
   erasure, field masking and per-plane PII resolution, policies/RBAC and org-scoping, the
@@ -93,19 +93,19 @@ Two apps are the substrate; three are proof; one command spins up new ones.
   operator planes, masked rendering, the **self-serve identity spine** (signup / login /
   email verification / password reset / sessions / team invites / OIDC with TOTP step-up /
   TOTP 2FA enrollment / onboarding wizard), and the mountable product surfaces: CRM, Billing,
-  Support desk, Marketing, Files, CSV import/export, Search (⌘K command palette), Settings,
-  notifications inbox, and cross-plane chat. Verticals inherit these by mounting them; they
+  Support desk, Marketing, workflows, Files, CSV import/export, Search (⌘K command palette), Settings
+  (with pages to export and erase a person's data), notifications inbox, and cross-plane chat. Verticals inherit these by mounting them; they
   do not re-implement them.
 - **Verticals as proof, not product.**
   - `driftwood` — a freight vertical; the deepest reference, with the crypto-shred game-day.
   - `pawchart` — a veterinary vertical demonstrating the mount leverage: people, billing, support
-    and the shared parts are the framework's domains, listed in its config, and its two Ash
-    scope-mount files (`crm.ex`/`marketing.ex`) sum to ~110 authored lines — but
-    pawchart as a whole is a real, hand-built product (~4,150 authored lines across
-    `pawchart/lib`, including its own clinic experience and router; luminary X5 corrected an
-    overclaim here that quoted the mount-file total as if it were pawchart's total size).
+    CRM, marketing and the shared parts are the framework's domains, listed in its config, with no
+    module of its own for any of them. What it adds is a hand-built clinic experience of about
+    3,900 lines in `pawchart/lib`, its router included.
   - `demo` — the API-only dogfood host; the canonical Identity policy-matrix and red-path
     reference.
+- **The adapter packages** — `samen_stripe` for payments, `samen_postmark`, `samen_ses` and `samen_resend` for email,
+  `samen_anthropic` for a model, and `samen_kms_aws` for a master key in AWS KMS. An app takes the ones it uses.
 - **`mix samen.gen.app`** — emits a new vertical (web UI, JSON:API, seeds, observability,
   tests, and a full verifier gate) that passes its own gate on the first run. Framework
   capability lands in `samen_core` / `samen_web`; a vertical adopts it with a router/macro
@@ -220,7 +220,7 @@ cd ../harbor
 MIX_ENV=test bash ci.sh
 ```
 
-That is a running product — a Billing scope mounted as-is, one authored resource with a
+That is a running product — people with sign-in, one authored resource with a
 vaulted PII field, a token-blind aggregate, notifications, feature flags, an operator
 workspace, and a deny-by-default `/api/v1` JSON:API — passing its own <!--count:gate_steps_app_api-->19<!--/count-->-step verifier gate
 on the first run, with zero hand-edits. Boot it:
@@ -256,7 +256,8 @@ command in this README and that tutorial is verified against the CI probes' exec
 | `samen_web/` | The framework web layer: tenant + operator plane mount macros, the UI kit, masked rendering, and the mountable product surfaces (CRM/Billing/Support/Marketing/Files/CSV/Search/Settings/chat) |
 | `demo/` | The API-only dogfood host — canonical Identity policy-matrix / red-path references |
 | `driftwood/` | Reference vertical: freight — the deepest gate, including the crypto-shred game-day |
-| `pawchart/` | Reference vertical: veterinary — the framework's domains, thin scope mounts (~110 lines) plus a real, hand-authored clinic UI on top |
+| `samen_stripe/`, `samen_postmark/`, `samen_ses/`, `samen_resend/`, `samen_anthropic/`, `samen_kms_aws/` | The adapter packages, one for each provider; the kernel names none of them |
+| `pawchart/` | Reference vertical: veterinary — the framework's domains plus a hand-authored clinic UI on top |
 | `spikes/` | The mechanism spikes (s00–s07) that de-risked the kernel; still run by root `ci.sh` |
 | `docs/` | ADRs (`docs/adr/`), guides (`docs/guides/`), the gate reports (`docs/gate-*.md`), the roadmap (`docs/saas-gap-roadmap.md`), and an archived long-form design variant (`docs/archive/samen-foundry.html`) |
 | `scripts/` | `sabotage.sh` + every committed sabotage patch (<!--count:sabotages-->3,900+<!--/count--> today, growing every phase), and the ADR-049 mutation gate (`mutate.sh`, `mutation_lint.sh`, `mutation_selection_test.sh`, `mutation/`) |
@@ -282,8 +283,8 @@ command in this README and that tutorial is verified against the CI probes' exec
 Read this before assuming anything about production-readiness.
 
 - **This is an internal foundry, built by one builder working with AI agents.** It is not a
-  hosted product, not a package on Hex, and carries **no stability or support promises**. It
-  is published so the architecture and the verification discipline are legible.
+  hosted product and not a package on Hex: an app takes a release by its git tag. Until 1.0 it carries **no stability
+  promises** ([what 1.x will promise](docs/compatibility.md)), and it comes without support. The releases are in the [changelog](CHANGELOG.md).
 - **Some infrastructure is locally simulated.** Real Neon PITR drills, real AWS KMS /
   DynamoDB / S3 Object-Lock, ClickHouse ClickPipes, live Stripe keys, and Fly deploys are
   **operator TODOs**, tracked honestly as carries in the gate reports — not claimed as done.

@@ -42,7 +42,7 @@ NOT_HERE = {
     "D63": "the app does not mount the AI domain",
     "D65": "the app does not mount Outreach",
     "D85": "done as A4",
-    "D86": "there is no release with a tag to take; samen_core/priv/gen_app_tag_probe.exs compiles an app from one",
+    "D86": "the rehearsal follows this tree, not a tag; samen_core/priv/gen_app_tag_probe.exs compiles an app from one",
     "D87": "comes with D86; the same probe builds from the lines of the Dockerfile",
     "D96": "a person's choice; the app switches nothing off",
     "D94": "no code of the app's own passes one of the fields",

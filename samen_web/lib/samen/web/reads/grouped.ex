@@ -42,7 +42,7 @@ defmodule Samen.Web.Reads.Grouped do
 
   @doc """
   One map per group: the `keys`, and one value per named measure. `keys: []` gives exactly one map, the totals. A key is
-  a field, `{name, field}`: a field under another name, `{name, {:month, field}}`: the first day of the month (UTC) that the time in `field` falls in, or `{name, {:text_in, field,
+  a field, `{name, field}`: the field under another name, `{name, {:month, field}}`: the first day of the month (UTC) that the time in `field` falls in, or `{name, {:text_in, field,
   key}}`: the text a map field has under `key`.
 
   A sum of nothing is `0`; a sum of money is in minor units (cents), whatever the currency. `{:money, field}` is the sum as a `%Money{}`, or `nil`, and

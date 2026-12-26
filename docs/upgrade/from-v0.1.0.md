@@ -2,8 +2,8 @@
 
 <!-- upgrade: 0.1.0 to 0.9.0 -->
 
-This guide takes an app built on samen `v0.1.0` to the current tree. It consolidates every upgrade note in `CHANGELOG.md`
-since that tag, plus what an upgrade of a generated app showed in practice (the last section says what was run), in the order
+This guide takes an app built on samen `v0.1.0` to Samen 0.9.0, the tag `v0.9.0`. It consolidates every upgrade note in `CHANGELOG.md`
+between the two, plus what an upgrade of a generated app showed in practice (the last section says what was run), in the order
 you should do the work. Read [README.md](README.md) first for how upgrading works today. To hand the work to an AI coding
 agent, give it the prompt in [prompts/from-v0.1.0.md](prompts/from-v0.1.0.md); it tells the agent to read this guide in full.
 
@@ -18,8 +18,8 @@ How to use it.
   or compare with a freshly generated app (step A5).
 - Not every step applies to every app. Skip a step whose scope or code your app does not have, and write down that you skipped it.
 - Do the groups in order: A before you start, B config and what stops the app compiling, C migrations, D code, E tests,
-  F data checks on production, G verify. The generators in C compile your app, so finish B first. Two steps stand out of the order: step
-  B27 comes before B13 in an app that has no sign-in, and step D36, the rehearsal and the day itself, comes last.
+  F data checks on production, G verify. The generators in C compile your app, so finish B first. Four steps stand out of the order: step
+  D85 is done as A4, B27 comes before B13 in an app that has no sign-in, D97 comes before D96, and step D36, the rehearsal and the day itself, comes last.
 - `<app>` is your OTP app name, `<App>` its module. Table and column names below use the prefixes of a generated app; yours
   are in `lib/<app>/operator.ex`, `lib/<app>/billing.ex` and `schema.dict.json`.
 
@@ -93,7 +93,7 @@ steps, in order:
 - **D92** Workflows, conversations and content in the framework — The agent changes the config and the code and writes the migration; the person runs the read-only dry run against the production database, settles what it lists, and applies the migration before the new release starts.
 - **D96** Switch a suite off, and on again — The person decides which suites the app does not use, reads the plan against the production database, changes the config line, restarts the app, and releases what was held once a suite is on again.
 - **D98** Version 9 of the schema: addresses that are written to no more, and tokens written to the prompt cache — The agent writes the migration; the person applies it before the new release starts and, in an app with Marketing or Outreach, runs the backfill once in the running app.
-- **D99** The indexes for much data — The agent writes the migration and changes the calls named below; the person reads the dry run against the production database, builds the indexes of the large tables first when it names some, and applies the migration before the new release starts.
+- **D99** Much data: indexes, and columns that hold large amounts — The agent writes the migration and changes the calls named below; the person reads the dry run against the production database, prepares the large tables first when it names some, and applies the migration before the new release starts.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -147,7 +147,8 @@ version requirement. (CHANGELOG: "Host action required (existing hosts and gener
 <!-- applies: every -->
 
 A generated app depends on samen by path (`{:samen_core, path: "../samen_core"}` and `{:samen_web, path: "../samen_web"}`).
-Update the checkout those paths point at to the tree you are upgrading to, or change the paths, then run `mix deps.get`.
+Take the checkout those paths point at to the release (`git fetch --tags`, then `git checkout v0.9.0`), or make a second checkout and change the paths,
+then run `mix deps.get`. An app that takes samen by its git tag instead of a path does that at the end, in step D86.
 
 Find it: `rg -n 'samen_core|samen_web' mix.exs`
 
@@ -195,7 +196,7 @@ Set Ash to `{:ash, "~> 3.42 and >= 3.42.1"}` and AshPostgres to `{:ash_postgres,
 `stream_data`, if you name it, to `{:stream_data, "~> 1.3"}`. If you list these packages directly, raise their floors, keeping your existing range
 and adding the floor (a generated app of this tree has them): `{:phoenix, "~> 1.7 and >= 1.8.18"}`,
 `{:phoenix_live_view, "~> 1.0 and >= 1.2.17"}`, `{:phoenix_html, "~> 4.1 and >= 4.4.0"}`, `{:bandit, "~> 1.14 and >= 1.14.1"}`,
-`{:hpax, "~> 1.0 and >= 1.1.1"}`, `{:mint, "~> 1.0 and >= 1.12.0"}`, `{:plug, "~> 1.18 and >= 1.21.0"}` `{:assent, "~> 0.3 and >= 0.3.2"}` and, if you use it, `{:ash_phoenix, "~> 2.3 and >= 2.3.27"}`. `samen_core` carries the
+`{:hpax, "~> 1.0 and >= 1.1.1"}`, `{:mint, "~> 1.0 and >= 1.12.0"}`, `{:plug, "~> 1.18 and >= 1.21.0"}`, `{:assent, "~> 0.3 and >= 0.3.2"}` and, if you use it, `{:ash_phoenix, "~> 2.3 and >= 2.3.27"}`. `samen_core` carries the
 floors for `ash_sql`, `db_connection`, `plug_crypto`, `ecto`, `decimal` (`>= 3.2.1`), `ymlr`, `yaml_elixir` and `postgrex` (`~> 0.23.1`), so your lock moves with it. Then move the lock. A
 headless app (no web layer) locks fewer packages than a web or API app, so the command differs:
 
@@ -238,7 +239,7 @@ app), each from a lock that held the older releases or a fresh one; `mix hex.aud
 
 <!-- applies: every -->
 
-With `config :ash, :keyset_signing_secret` set, Ash 3.38 signs keyset cursors (`page[after]` and `page[before]` on every read with
+With `config :ash, :keyset_signing_secret` set, Ash signs keyset cursors (`page[after]` and `page[before]` on every read with
 keyset pagination, which includes the JSON:API index routes) and refuses a cursor that was changed after it was issued. What Samen does:
 `config/dev.exs` and `config/test.exs` carry a fixed development value; a web app takes its value in production from the
 deployment's `SECRET_KEY_BASE` (in `config/runtime.exs`, step A8); a headless app has no `runtime.exs` and its production cursors are
@@ -1021,7 +1022,7 @@ An invitation proves the address it was mailed to: the account goes to the perso
 
 What changes for the people who use the app. The accept page says which of three cases the link is in. An address with no account sets a password and gets a confirmed account. An address whose account is confirmed sees a page that names the organisation and a Join button, and joins with no password when it presses it (opening the link joins nobody, so a mail scanner that fetches it changes nothing); nothing else of the account changes. An address whose account was never confirmed (it has a password or it came from an identity provider) is asked for a NEW password: the accept replaces the old password, retires every identity bound before it and signs out every session and closes the LiveView sockets those sessions hold open, as a password reset does, and then adds the membership; the earlier password never signs in again. An invitation is pending only once its mail was sent: a row whose send was refused or failed is `send_failed`, and one whose send never answered is `sending`; neither can be accepted, and the settings list shows them with a Resend button. A resend revokes the earlier tokens of the address. The inviter is never shown the link. A send whose mail went out but could not be recorded says so (the row stays unacceptable and can be sent again). Two creates for one address in one organisation run one after the other. Each cause of an invitation that was not sent has its own message: no mail service declared, none configured, the provider refused, the rate limit (20 sends an hour per inviter, 50 per organisation, `invite_inviter` and `invite_org` in `config :samen_web, Samen.Web.RateLimit, limits: %{}`), an address that already is a member, a suspended member (an invitation never reactivates a membership: the invitation is refused at send and a token of such a person at accept), an address that already has a pending invitation. The profile an accept writes for an account that already exists lists the registered address, so auth mail reaches the person in the new organisation. Two joins of one credential into one organisation, from an accept and a server command in any mix, write one membership. A deployment that sends no mail (`:mail_declared_none`) shows no invitation form, the posted request does nothing, and the administrator adds people with the command below.
 
-What the person runs, on a deployment that sends no mail (from the app's checkout, with `MIX_ENV=prod`, the production variables and the same key directory the server uses; on a `--deploy` app the key store of Operator TODO 1 must be in place first; the release holds no account command): `mix <app>.member.add <email> --org <slug-or-id> --role <role> [--password-stdin]`. An address with no account gets an account that belongs to that organisation and to no other, with a generated password printed once (or the first line of standard input); an address whose account is confirmed gets the membership and keeps its password, identities and other memberships; an account whose address is not confirmed is refused with one line (set its password with `mix <app>.account.password <email>`, which proves the address, and run the command again); a suspended membership is refused and not changed; an active membership is told so and nothing changes. The role is required. The command grants any role below `owner`; `--role owner` is accepted only when it is given explicitly and the organisation has no active owner (no one in the app can grant owner); the check and the write run under one lock on the organisation. The audit rows say `by=server_command`.
+What the person runs, on a deployment that sends no mail (from the app's checkout, with `MIX_ENV=prod`, the production variables and the same key directory the server uses; on a `--deploy` app the key store of Operator TODO 1 must be in place first; its packaged release has the command as `Release.member_add/1`, step B23): `mix <app>.member.add <email> --org <slug-or-id> --role <role> [--password-stdin]`. An address with no account gets an account that belongs to that organisation and to no other, with a generated password printed once (or the first line of standard input); an address whose account is confirmed gets the membership and keeps its password, identities and other memberships; an account whose address is not confirmed is refused with one line (set its password with `mix <app>.account.password <email>`, which proves the address, and run the command again); a suspended membership is refused and not changed; an active membership is told so and nothing changes. The role is required. The command grants any role below `owner`; `--role owner` is accepted only when it is given explicitly and the organisation has no active owner (no one in the app can grant owner); the check and the write run under one lock on the organisation. The audit rows say `by=server_command`.
 
 Find it: `rg -n 'Invite\.(create|accept|preview)' lib test`
 
@@ -1995,7 +1996,7 @@ filter is made. What changes for your app:
 - In host code, `Ash.Query.sort/2`, `sort_input/2`, `distinct/2`, `Ash.Query.filter/2`, `filter_input/2` and a relationship-path sort or filter
   that name a vault-routed attribute return an error (`invalid_filter` is the name `filter_input` errors carry when
   they are shown through JSON:API). Sort and filter on a field stored in clear instead.
-- An expression sort written in host code (`Ash.Sort.expr_sort/2`) is the host's own: Ash 3.39 checks the sorts a request supplies and
+- An expression sort written in host code (`Ash.Sort.expr_sort/2`) is the host's own: Ash checks the sorts a request supplies and
   the fields a sort names. Write expression sorts over fields stored in clear; a vault-routed field holds an opaque token, so it carries
   no order.
 - API list filters are declared explicitly, per resource. A resource exposed over JSON:API declares `derive_filter?(false)` in its
@@ -2700,23 +2701,24 @@ Why: a new app gets fixes of these parts with a release. If skipped: nothing cha
 
    | | what | step | site |
    |---|---|---|---|
-   | 1 | the read-only checks; the first copy of the key directory, `keys-running` | F, D46, A9 | up |
+   | 1 | the read-only checks; what `mix samen.schema.status` says; the first copy of the key directory, `keys-running` | F, D46, D99, A9 | up |
    | 2 | tell the people | | up |
    | 3 | stop the release before | A9 | down |
    | 4 | backup of the database | C | down |
    | 5 | the final copy of the key directory into its durable place, with owner and modes | A9 | down |
-   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53, D90, D91, D92, D98, D99 | down |
+   | 6 | `bin/<app> eval '<App>.Release.migrate'`, from the new release | C8, C11, D33, D34, D46, D52, D53, D61, D62, D63, D90, D91, D92, D98, D99 | down |
    | 7 | `kms_bind`: the dry run, then the line it prints | B24 | down |
    | 8 | the `UPDATE` of a field that moved to another vault; the subscriptions that move to your own book | D26, D80 | down |
    | 9 | start the new release; `/readyz` answers 200 | | up again |
    | 10 | the first operator, and an account for each person | B23, B27 | up |
-   | 11 | read an old protected value; the overdue timers; the names in plain labels; the stored workflows | A9, D51, D47, D54 | up |
+   | 11 | read an old protected value; the overdue timers; the names in plain labels; the stored workflows and sequences; the addresses that unsubscribed before | A9, D51, D47, D54, D58, D62, D98 | up |
 
    What decides its length is lines 4 to 6: they grow with the database and the number of keys. Everything else is a few seconds.
+   For a table of more than a million rows step D99 prints lines of its own: those that build an index run in line 1, and an `ALTER TABLE` runs before line 6.
    An app that also makes Billing and Support one has a second day for it, step D82, with a release of its own.
 4. **What needs the site down, and what does not.** The final copy of the key directory (A9), the migrations of group C that rename or remove a column the
-   release before reads (C2, C3), moving to the managed key store or back (D42, D43), moving subscriptions to your own book (D80), and making Billing and Support one (D82). Nothing else does: the migrations of D32, D33, D34, D46, D52, D53, D90, D91, D92 and D99
-   run beside the release before, and nobody is signed out. An app that has done group C already takes D30 to D70 in this order, with no
+   release before reads (C2, C3), moving to the managed key store or back (D42, D43), moving subscriptions to your own book (D80), making Billing and Support one (D82), and an `ALTER TABLE` of a table of more than a million rows (D99). Nothing else does: the migrations of D32, D33, D34, D46, D52,
+   D53, D61, D62, D63, D90, D91, D92, D98 and D99 run beside the release before, and nobody is signed out. An app that has done group C already takes D30 to D70 and D90 to D99 in this order, with no
    moment without an answer: backup, migrate, count what is overdue (D51), start the new release, stop the one before, convert the workflows (D54).
    Two releases of one app on one host need two ports and two node names (`RELEASE_NODE` in the release's `env.sh`); on a platform that replaces
    containers they have them.
@@ -2933,6 +2935,7 @@ key of the managed key store. Every other app changes nothing: two people who ke
 Why: the managed key store does what the removed adapter was meant to do, with AWS KMS as one way to hold its master key. If skipped:
 an app that names the removed module does not start in production (`cannot be loaded`) and fails at its first protected value elsewhere.
 (CHANGELOG: "Added: Amazon's key service as an option for the managed key store")
+
 ### D45. The settings have pages to export and erase a person's data
 
 **Operator part.** The agent checks the routes and the queues; before the deploy the person looks at who is an owner or an admin of each organisation, because they can erase data for good from then on, and declares how long backups are kept (step B18).
@@ -2960,6 +2963,7 @@ need, download its export and erase it: `/settings/privacy/erasures` shows it as
 
 Why: exporting and erasing a person's data was a server command. If skipped: there is nothing to skip in the code, but the owners
 and admins have the pages without having been told. (CHANGELOG: "Added: a person's data is exported and erased from the settings")
+
 ### D46. A campaign is sent in the background
 
 **Operator part.** The agent writes the migration, changes the app's own calls and adds the queue; before the deploy the person runs the counting query on the running deployment, decides about repeated emails, and checks the mail provider and the rate.
@@ -3416,6 +3420,7 @@ Find it: `rg -n 'actor: %\{|role: nil|create_checked|EmailEvent|new_version|Mail
 
 Why: a role in the organisation is what lets a person read its records. If skipped: the calls above are refused at run time. (CHANGELOG:
 "Changed: who may read the framework's own records")
+
 ### D57. Workflows in an app that has none
 
 **Operator part.** The agent runs the generator and tests the migration in development; the person decides whether the app gets workflows and applies the migration to the production database before the new release starts.
@@ -3581,6 +3586,7 @@ page ends the enrollment, and the second email does not come.
 Why: a contact gets each email once, can stop them with one click, and an email nobody can account for is shown instead of repeated. If skipped:
 no email of a sequence leaves: without `contact:` or the page every step is blocked, with the reason on `/crm/sequences`; without the migration the
 new release cannot read its emails. (CHANGELOG: "Changed: an email of a sequence is sent at most once")
+
 ### D62. Sequences become workflows
 
 **Operator part.** The agent writes the migration, adds the queue and changes the calls and tests; the person applies the migration to the production database before the new release starts, and converts the sequences when no server runs the earlier release any more.
@@ -3645,7 +3651,7 @@ emails; without the queue a run with an email never starts; without the conversi
          def down, do: Samen.AI.EvalDataset.Migration.down()
        end
 
-2. If your `config/config.exs` names a repo for each part instead of `config :samen_core, :repo` (step D27), add
+2. If your `config/config.exs` names a repo for each part instead of `config :samen_core, :repo` (step D30), add
    `config :samen_core, :samen_ai_eval_dataset_repo, <App>.Repo`.
 3. Run `mix deps.compile samen_core --force`, `mix ecto.migrate` and `mix samen.catalog.dump --output schema.dict.json`, and commit the dictionary.
 4. Optional: write a dataset for an AI feature and add `mix samen.ai.eval <file>` to your CI. "Is the feature still good enough" in `docs/guides/ai-quickstart.md` shows how.
@@ -4088,7 +4094,7 @@ release starts with `down` of this one.
 
 <!-- applies: choice and `samen_\w+, path:` in mix.exs -->
 
-**When this applies.** From the first release with a tag, `v0.9.0-rc.1`, on. It is for an app that holds a copy of Samen or names a checkout beside it, and it is
+**When this applies.** From `v0.9.0`, the first release with a tag that an app can take, on. It is for an app that holds a copy of Samen or names a checkout beside it, and it is
 your choice: an app may stay on the path. Do it after D85, with the app green on the tree of that release.
 
 An app takes Samen by the tag of a release. `mix.lock` records the commit, and the next upgrade is another tag and its guide.
@@ -4109,9 +4115,9 @@ An app takes Samen by the tag of a release. `mix.lock` records the commit, and t
 3. In `mix.exs`, name the tag for each package of Samen the app has, and nothing by `path:`:
 
    ```elixir
-   {:samen_core, git: "https://github.com/ckluis/samen.git", tag: "v0.9.0-rc.1", subdir: "samen_core", override: true},
-   {:samen_web, git: "https://github.com/ckluis/samen.git", tag: "v0.9.0-rc.1", subdir: "samen_web"},
-   {:samen_postmark, git: "https://github.com/ckluis/samen.git", tag: "v0.9.0-rc.1", subdir: "samen_postmark"},
+   {:samen_core, git: "https://github.com/ckluis/samen.git", tag: "v0.9.0", subdir: "samen_core", override: true},
+   {:samen_web, git: "https://github.com/ckluis/samen.git", tag: "v0.9.0", subdir: "samen_web"},
+   {:samen_postmark, git: "https://github.com/ckluis/samen.git", tag: "v0.9.0", subdir: "samen_postmark"},
    ```
 
    All of them have the same tag. `override: true` stands on `samen_core` only: the other packages name it by path, and it says that they all use this one.
@@ -4136,7 +4142,7 @@ If skipped: nothing changes. You go on updating the copy or the checkout by hand
 
 The image was built from the directory that held the app and Samen. Now it is built from the app, and the build fetches Samen by its tag.
 
-1. The files come with D86. Generate an app with the generator of the release (`mix samen.gen.app … --deploy --tag v0.9.0-rc.1 --no-compile`), and take its `Dockerfile` and `.dockerignore`. Keep the
+1. The files come with D86. Generate an app with the generator of the release (`mix samen.gen.app … --deploy --tag v0.9.0 --no-compile`), and take its `Dockerfile` and `.dockerignore`. Keep the
    lines you changed in yours.
 2. Build where git reaches the repository of Samen: `docker build .` in the directory of the app, or `fly deploy` there, without `--dockerfile` and without a directory above it.
 3. Deploy as you always do. The migrations, the environment and the database are the same.
@@ -4526,18 +4532,19 @@ Why: an address that was unsubscribed under one record is otherwise written to u
 scopes or the AI domain does not start.
 (CHANGELOG: "Added: an address that unsubscribed gets no more emails, whichever record holds it"; "Added: tokens written to the prompt cache are priced at their own rate")
 
-### D99. The indexes for much data
+### D99. Much data: indexes, and columns that hold large amounts
 
-**Operator part.** The agent writes the migration and changes the calls named below; the person reads the dry run against the production database, builds the indexes of the large tables first when it names some, and applies the migration before the new release starts.
+**Operator part.** The agent writes the migration and changes the calls named below; the person reads the dry run against the production database, prepares the large tables first when it names some, and applies the migration before the new release starts.
 
-<!-- applies: `Samen\.Scopes\.(Crm|Billing|Support|Marketing|Analytics|Automation)\b` in lib config -->
+<!-- applies: `Samen\.Scopes\.(Crm|Billing|Support|Marketing|Analytics|Automation)\b|_cents\b` in lib config priv -->
 
 **When this applies.** Your app lists one of the framework's Crm, Billing, Support, Marketing, Analytics or Automation in `ash_domains`. It does not start before this migration ran: the
-message names the version. An app that has its own modules for all six has no migration to add; it copies the indexes it wants from the table below, and does point 4.
+message names the version. An app that has its own modules for all six copies the indexes it wants from the table below, and does points 4 and 5. Point 5 is for every app that keeps
+money in cents in a table of its own.
 
 1. Add a migration with the newest timestamp of the directory:
 
-       defmodule MyApp.Repo.Migrations.IndexesForMuchData do
+       defmodule MyApp.Repo.Migrations.MuchData do
          use Ecto.Migration
 
          def up, do: Samen.Schema.up(__MODULE__, version: 10, otp_app: :my_app, repo: MyApp.Repo)
@@ -4546,15 +4553,21 @@ message names the version. An app that has its own modules for all six has no mi
 
    `down` says the version your last such migration has. One migration may do this step together with D98, and with D90 to D93: `up` then says `version: 10`.
    A suite you list after this one (steps D90 to D93, with `version: 10` in both lines of its migration) gets its indexes with it.
+   The migration also makes `BIGINT` of the columns that a large installation outgrows, because an `INTEGER` ends at 2,147,483,647, which is 21.4 million dollars in cents: the money in cents of
+   Billing and of the monthly revenue (`mrr_revenue_rollup`), the metered quantities and their limits, and the milliseconds a workflow run took. The attributes stay as they are.
 2. `mix ecto.migrate`, then your tests and your gate. A test that names all indexes of a table names the new ones too.
 3. **On the deployment, the person** runs, from the new release and against the production database, `mix samen.schema.status`. It changes nothing, and it prints a
-   `CREATE INDEX CONCURRENTLY` for every index that is missing.
-   - A table of up to a million rows: the migration builds its indexes, and writes to that table wait meanwhile. On a laptop all 13 indexes over a million rows together took about a second; a busy server is slower.
+   `CREATE INDEX CONCURRENTLY` for every index that is missing, and names the columns that become `BIGINT`.
+   - A table of up to a million rows: the migration builds its indexes, and writes to that table wait meanwhile. A table with a column that becomes `BIGINT` is written anew, and reading it waits too. On a laptop all 13 indexes over a million rows together took about a second; a busy server is slower.
    - A larger table: the migration refuses it and prints the same statements. Run them first, one at a time, outside a transaction, while the app runs: reading and writing go on. A build that was
      interrupted leaves an index that is not valid, which the migration refuses; `DROP INDEX CONCURRENTLY` it and build it again. The migration then finds the index and builds the rest.
      Another limit than a million is `config :samen_core, :schema_index_row_limit`.
+   - A larger table with a column that becomes `BIGINT`: the migration refuses it too and prints an `ALTER TABLE`. Run it at a quiet hour with the app stopped, or with nobody at work: the table is
+     closed until it is written anew, and that needs free disk space as large as the table with its indexes. Run it before the `CREATE INDEX CONCURRENTLY` of the same table.
+   - A view of your own that reads such a column: Postgres does not change a column under a view, and the migration names the view. Drop it in a migration before this one and make it again after it.
 
-   The release before runs with these indexes too, so nothing has to stop. To go back, start the release before; `mix ecto.rollback` from the new one removes the indexes, and only them.
+   The release before runs with these indexes and columns too, so nothing has to stop but for a table over the limit. To go back, start the release before; `mix ecto.rollback` from the new one
+   removes the indexes, and only them. The columns stay `BIGINT`.
    When it went out in one release with the migration of step D82, that step's way back takes out all migrations of that release from it on: `mix ecto.rollback --step 2`, or `step: 2`, when these two are all.
 4. In your own code, change what the pages' readers give back now:
 
@@ -4568,6 +4581,11 @@ message names the version. An app that has its own modules for all six has no mi
    | `Samen.Web.CRM.SequencesReads.step_sends_by_enrollment` | takes the ids of the enrollments as its third argument |
    | `Samen.Web.Tags.names_by_subject_key/4` | gone: read the tags of the records on your page |
    | the function you name as `org_directory:` on a mount | is called with one more argument, a list with `limit:` or `ids:`, when it takes one. Add `opts \\ []` and put `Samen.Identity.AccountRef.asked(query, opts)` before the read, or leave it as it is: then every page reads the whole directory, as before. If your module has a function of that name with one more argument that means something else, name another one |
+
+5. Money in tables of your own. `mix samen.verify.catalog_parity`, a step of the app's gate, now names every column whose name ends in `_cents` and that is smaller than `BIGINT`, with the
+   `ALTER TABLE` that widens it. That is so for your own resources, and for the tables of a scope you mount under your own names. Put the statements it prints into a migration with `execute/1`, and
+   apply that one as in point 3: the tables are written anew. An app without any of the six suites whose gate names `mrr_revenue_rollup` puts that one in as well. SQL of your own that adds such a
+   column up needs a cast, because `sum` of a `BIGINT` is a `NUMERIC`: `sum(amount_cents)::bigint`.
 
 What each index is for, and what it costs. An index takes room and a little time at each write to its table. On a laptop a new row took between 2 and 5 millionths of a second longer with all the new indexes of its table:
 
@@ -4594,7 +4612,7 @@ Find it: `rg -n 'platform_billing|account_detail|prices_by_plan|metrics_from_row
 **Check.** `mix samen.schema.status` prints `installed at version 10`.
 
 Why: a page then reads the rows it shows and not the table. If skipped: the app does not start.
-(CHANGELOG: "Added: indexes for an app with much data", "Changed: the operator's pages read a page and count in the database")
+(CHANGELOG: "Added: indexes for an app with much data", "Changed: money in cents is stored as `BIGINT`", "Changed: the operator's pages read a page and count in the database")
 
 ## E. Test changes
 
@@ -4889,7 +4907,6 @@ already had scopes was left alone, and a key with no minter role stayed empty.
 
 **Not run by the upgrade test:** B16 (real mail in production) comes from the build, not from the upgrade test: the recipient and adapter tests in `samen_core`, `samen_web` and `samen_postmark`, the runtime-config tests of every generated web shape, the flagship probe (the seven refused mail settings and the two accepted ones on a generated app in production; a production sign-up reaching the adapter's transport with the registered address, subject, code and link), and one request to Postmark under its test token. The `Find it:` command of B16 was not run against an upgraded app, and delivery to a real inbox was not tested. B15 (an identity provider's unverified email) comes from the build, not from the upgrade test: the kernel and controller tests in `samen_web` (a claim without a verified email writes no row, the `trust_email` option, the removal of identities and revocation of sessions on the link, the code and a reset, and the confirm page sentence). The `Find it:` command of B15 was not run against an upgraded app. B14 (the six-digit code before the first sign-in) comes from the build, not from the upgrade test: the kernel, controller and router tests in `samen_web`, and the flagship probe's signed-in journey on a freshly generated app (sign-up goes to the code page, a wrong code is refused, the right code signs in on `/home`, the link of the same mail is then refused). The `Find it:` command of B14 was not run against an upgraded app. A10 comes from the generator's golden files and a test of the templates and the demo config, not from the upgrade test. A9 comes from the build, not from the upgrade test: a generated app was compiled and started in production with `MIX_ENV=prod` and refused to start with no key directory, with a temporary one and with `master.key` deleted, and started on a prepared directory (the flagship probe, section 2b); the copy-and-compare steps against a running release, the systemd private-temp case and the container operations were not run. C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way. D20 (a missing subject key or blind-index key is refused) comes from the build and its tests; the A10 paragraph was checked in a throwaway database (created and dropped for the run) by registering an account under one development key directory, pointing the app at a directory that did not exist, and running the seven steps listed there in that order.
 
-**Not run by the upgrade test:** B15 (an identity provider's unverified email) comes from the build, not from the upgrade test: the kernel and controller tests in `samen_web` (a claim without a verified email writes no row, the `trust_email` option, the removal of identities and revocation of sessions on the link, the code and a reset, and the confirm page sentence). The `Find it:` command of B15 was not run against an upgraded app. B14 (the six-digit code before the first sign-in) comes from the build, not from the upgrade test: the kernel, controller and router tests in `samen_web`, and the flagship probe's signed-in journey on a freshly generated app (sign-up goes to the code page, a wrong code is refused, the right code signs in on `/home`, the link of the same mail is then refused). The `Find it:` command of B14 was not run against an upgraded app. A10 comes from the generator's golden files and a test of the templates and the demo config, not from the upgrade test. A9 comes from the build, not from the upgrade test: a generated app was compiled and started in production with `MIX_ENV=prod` and refused to start with no key directory, with a temporary one and with `master.key` deleted, and started on a prepared directory (the flagship probe, section 2b); the copy-and-compare steps against a running release, the systemd private-temp case and the container operations were not run. C11 (the kernel schema delegate), D18 and D19. C11 comes from the build, not from following this guide against a v0.1.0 app: what ran is the delegate against databases built by the migrations of demo, driftwood, pawchart, the samen_web test host and the samen_core test host (it stamped version 1 and changed nothing where the tables matched, converged the samen_core test host's ledger, created the missing ones, and raised naming the difference for an altered table), and the generated-app flagship probe on a freshly generated app. D18 (mount `/api/help`) comes from the CHANGELOG and the build, not from the upgrade test, which was run before `/api/help` existed. D19 (sort and filter keys) comes from the CHANGELOG and the build in the same way. D20 (a missing subject key or blind-index key is refused) comes from the build and its tests; the A10 paragraph was checked in a throwaway database (created and dropped for the run) by registering an account under one development key directory, pointing the app at a directory that did not exist, and running the seven steps listed there in that order.
 D25 (the members page, the change-password page and the confirmation for two-factor) comes from the build, not from the upgrade test: the `samen_web` tests (`members_core_test.exs`, `members_page_test.exs`, `password_change_test.exs`, `two_factor_confirmation_test.exs`) over a real router with the CSRF pipeline, and the `people` steps of the flagship probe's signed-in journey on a freshly generated app. The `Find it:` commands of D25 were not run against an upgraded app.
 B17 (the account footer, Sign out and router-derived navigation) comes from the build, not from the upgrade test: the `samen_web` tests (`account_footer_test.exs`, `no_dead_links_test.exs`) over a real router with the CSRF pipeline, the generator's golden files, and the flagship probe's signed-in journey on a freshly generated app (the Sign out form on the landing and the wizard, a `POST` without the token refused with 403, the old cookie refused afterwards, the crawl of the owner and the teammate from `/home`). The `Find it:` command of B17 was run on the rendered files of a generated web and API app with `--modules` (the generator's golden files). An app with its own sidebars was not run.
 B18 (the key directory's backup retention) comes from the build, not from the upgrade test: the `samen_core` tests of the store's health, of the retention verdict across its date and of both oracle checks, and the readiness test in `samen_web`. The `Find it:` command of B18 was run in the golden fixture of the generated deploy app (`samen_core/test/fixtures/templates_golden/web_api_deploy`) and printed nothing, as it does for an app that has not declared a retention; it was not run against an upgraded app.
@@ -4978,6 +4995,8 @@ D62 (sequences become workflows) comes from the build as well: `samen_core/test/
 
 D63 (datasets for evals) comes from the build: `samen_core/test/ai/eval_test.exs`, `samen_core/test/ai/eval_task_test.exs` and `samen_core/test/ai/eval_dataset_test.exs`, and its migration ran on driftwood. No live run through a real provider was made.
 
+D57 (workflows in an app that has none) comes from the build: the post-generation probe adds them to a freshly generated app and runs the test that comes with them.
+
 D64 (roles for your own records) comes from the build, not from the upgrade test: `samen_core/test/wrong_moves_test.exs`, `samen_core/test/suite_write_rights_test.exs`, and the suites of demo, driftwood and pawchart, whose own tables were changed as step 2 says. No upgraded app was run through it.
 
 D65 (active sequences) comes from the build, not from the upgrade test: `samen_core/test/outreach_catalog_behaviour_test.exs`, `samen_web/test/samen/web/crm_sequences_test.exs` and `samen_web/test/samen/web/tenant_role_chat_test.exs`. No upgraded app was run through it.
@@ -4991,6 +5010,10 @@ D81 to D83 (Billing and Support once): driftwood and pawchart did D81 and D82, a
 build: `samen_core/test/schema/`.
 
 D85 (the app's own registry) is what demo, driftwood and pawchart did, and the rehearsal does it for both of its apps.
+
+D86 and D87 (Samen by its git tag, and the image) come from the build: `samen_core/priv/gen_app_tag_probe.exs` tags the packages in a repository of its own, generates an app on that tag
+outside this tree, compiles it and builds a release from the lines of its `Dockerfile`. No container was built, and no app of before was moved from a path to a tag.
+
 D90 to D93 (the other scopes in the framework): the rehearsal gives its first app labels, contacts, content and conversations of its own, on tables the
 migrations of that time made, moves them (D90 to D92) and adds documents, which the app never had (D93). The release before keeps running on the moved
 tables, each release reads what the other wrote, and the way back and forward again is walked. The other scopes of these steps come from the build: the
@@ -5003,6 +5026,9 @@ rehearsal adds the plug to its first app and reads the plan for Billing.
 
 D94 (fields that are no longer public) and D98 (stopped addresses, tokens written to the cache) come from the build, not from the upgrade test: `samen_core/test/delivery/stopped_address_test.exs` and `samen_core/test/schema/kernel_v09_test.exs`. The rehearsal takes the
 version into the migration of step D99, on an app that writes to nobody.
+
+D99 (much data): the rehearsal runs its migration on both apps. The tables over the limit, the views and the columns that become `BIGINT` come from the build: `samen_core/test/schema/suites_v10_test.exs`.
+The times and sizes were measured on a laptop with a million rows, and no production database with that much data was upgraded.
 
 D96 (a suite off and on) comes from the build, not from the upgrade test: the tests of each suite switch it off and on again, and no upgraded app was. D97 (your own pages, jobs and tools): the rehearsal runs the check of point 1 on its first app;
 demo, driftwood and pawchart have it in their `ci.sh`.

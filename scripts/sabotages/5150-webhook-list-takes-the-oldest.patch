@@ -1,0 +1,19 @@
+# SABOTAGE: the operator's list of webhook envelopes takes the oldest of each state
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/webhook_event_dlq_sort_test.exs
+# MUST_FAIL: a limited list has the newest of every state, and the count of the dead covers those it leaves out
+diff --git a/samen_core/lib/samen/webhook/event.ex b/samen_core/lib/samen/webhook/event.ex
+index 5868c61ab..2f7162d1c 100644
+--- a/samen_core/lib/samen/webhook/event.ex
++++ b/samen_core/lib/samen/webhook/event.ex
+@@ -240,7 +240,7 @@ defmodule Samen.Webhook.Event do
+   def list_for_operator(repo, opts \\ []) when is_atom(repo) do
+     limit = Keyword.get(opts, :limit, 100)
+ 
+-    newest = from(e in __MODULE__, where: e.status == parent_as(:state).name, order_by: [desc: e.inserted_at], limit: ^limit)
++    newest = from(e in __MODULE__, where: e.status == parent_as(:state).name, order_by: [asc: e.inserted_at], limit: ^limit)
+ 
+     repo.all(
+       from(s in fragment("SELECT unnest(?::text[]) AS name", ^@statuses),

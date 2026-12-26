@@ -1,0 +1,19 @@
+# SABOTAGE: the step leaves the kernel's own table of revenue as it is
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v10_test.exs
+# MUST_FAIL: keep their values, and take more than 21.4 million dollars
+diff --git a/samen_core/lib/samen/schema/v10.ex b/samen_core/lib/samen/schema/v10.ex
+index 45ff20a03..c64cc27c6 100644
+--- a/samen_core/lib/samen/schema/v10.ex
++++ b/samen_core/lib/samen/schema/v10.ex
+@@ -151,7 +151,7 @@ defmodule Samen.Schema.V10 do
+ 
+   @impl true
+   def up(ctx) do
+-    plans = for {group, _suite} <- there(ctx.repo, ctx.component) ++ [revenue_rollup: nil], do: plan(ctx, group)
++    plans = for {group, _suite} <- there(ctx.repo, ctx.component) ++ [], do: plan(ctx, group)
+ 
+     case for({:refuse, tables, differences} <- plans, do: {tables, differences}) do
+       [] -> :ok

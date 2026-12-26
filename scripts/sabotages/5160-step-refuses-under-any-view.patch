@@ -1,0 +1,19 @@
+# SABOTAGE: a view that reads another column of the table stops the step
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v10_test.exs
+# MUST_FAIL: are refused under a view that reads them, and not under one that reads another column
+diff --git a/samen_core/lib/samen/schema/widen.ex b/samen_core/lib/samen/schema/widen.ex
+index 81267ca6d..26cd03425 100644
+--- a/samen_core/lib/samen/schema/widen.ex
++++ b/samen_core/lib/samen/schema/widen.ex
+@@ -70,7 +70,7 @@ defmodule Samen.Schema.Widen do
+         SELECT DISTINCT v.relname::text FROM pg_depend d JOIN pg_rewrite r ON r.oid = d.objid JOIN pg_class v ON v.oid = r.ev_class
+           JOIN pg_attribute a ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid
+         WHERE d.classid = 'pg_rewrite'::regclass AND d.refclassid = 'pg_class'::regclass
+-          AND d.refobjid = (SELECT oid FROM pg_class WHERE relname = $1 AND relnamespace = current_schema()::regnamespace) AND a.attname = ANY($2) ORDER BY 1
++          AND d.refobjid = (SELECT oid FROM pg_class WHERE relname = $1 AND relnamespace = current_schema()::regnamespace) AND $2::text[] IS NOT NULL ORDER BY 1
+         """,
+         [table, columns]
+       )

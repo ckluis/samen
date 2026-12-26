@@ -1,0 +1,18 @@
+# SABOTAGE: the total of a brokerage ends at 21.4 million dollars
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/freight_catalog_behaviour_test.exs
+# MUST_FAIL: a lane, a plan tier and a brokerage that add up to more than 21.4 million dollars are counted in full
+diff --git a/driftwood/priv/repo/migrations/20261231220000_cents_totals_bigint.exs b/driftwood/priv/repo/migrations/20261231220000_cents_totals_bigint.exs
+index dd05d1663..e9ff3ad65 100644
+--- a/driftwood/priv/repo/migrations/20261231220000_cents_totals_bigint.exs
++++ b/driftwood/priv/repo/migrations/20261231220000_cents_totals_bigint.exs
+@@ -9,7 +9,6 @@ defmodule Driftwood.Repo.Migrations.CentsTotalsBigint do
+   @columns [
+     {"dag_load_volume_by_lane", "dag_gross_cents"},
+     {"dtq_mrr_by_tier", "dtq_mrr_cents"},
+-    {"dbs_broker_summary", "dbs_gross_cents"},
+     {"dbs_broker_summary", "dbs_net_payable_cents"},
+     {"stl_settlement", "stl_linehaul_cents"},
+     {"stl_settlement", "stl_advances_cents"},

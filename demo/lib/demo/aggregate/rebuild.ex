@@ -76,7 +76,7 @@ defmodule Demo.Aggregate.Rebuild do
             SELECT
               p.bpl_name                                                AS amr_tier,
               COUNT(DISTINCT s.bsb_org_id)::int                         AS amr_tenant_count,
-              COALESCE(SUM((pr.bpr_unit_amount).amount * 100), 0)::int  AS amr_mrr_cents,
+              COALESCE(SUM((pr.bpr_unit_amount).amount * 100), 0)::bigint AS amr_mrr_cents,
               now()                                                     AS amr_refreshed_at
             FROM bsb_subscription s
             JOIN bpl_plan p ON p.bpl_id = s.bsb_plan_id

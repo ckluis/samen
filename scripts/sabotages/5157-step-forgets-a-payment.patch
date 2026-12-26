@@ -1,0 +1,18 @@
+# SABOTAGE: the step leaves the amount of a payment an INTEGER
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v10_test.exs
+# MUST_FAIL: the step adds the committed indexes (priv/samen/schema/v10.json), widens its columns and changes nothing else
+diff --git a/samen_core/lib/samen/schema/v10.ex b/samen_core/lib/samen/schema/v10.ex
+index 45ff20a03..75d15d5e6 100644
+--- a/samen_core/lib/samen/schema/v10.ex
++++ b/samen_core/lib/samen/schema/v10.ex
+@@ -65,7 +65,6 @@ defmodule Samen.Schema.V10 do
+   @wide [
+     billing: [
+       invoice: ~w(amount_due_cents amount_paid_cents tax_amount_cents),
+-      payment: ~w(amount_cents),
+       subscription_event: ~w(mrr_delta_cents mrr_before_cents mrr_after_cents),
+       entitlement: ~w(limit),
+       usage: ~w(quantity reported_quantity),

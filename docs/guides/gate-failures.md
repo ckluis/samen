@@ -54,6 +54,7 @@ orphan fld_field row: <table>.<column>
 ghost table: <table> (resource <Module> not in tam_table)
 hand-made table: <table> is in the database, but no resource declares it, ...
 config :uncatalogued_tables names "<table>" without a reason — ...
+money in a small column: <table> (<columns>) ends at 21.4 million dollars. ...
 ```
 
 **Meaning:** the physical DB and the `tam_table`/`fld_field` catalog disagree — a migration
@@ -65,6 +66,8 @@ orphan row, remove it via the migration's down/`catalog_sync` pair, not by hand-
 A hand-made table is one a plain `create table` made: no check sees what its columns hold and no erasure reaches them. Make it
 with `mix samen.gen.resource`, or drop it. A table that must stay outside (another library's, an import buffer) takes a written
 reason, `config :samen_core, :uncatalogued_tables, %{"<table>" => "why"}`; the gate prints it, and fails once it excuses nothing.
+Money in a small column is an `INTEGER` whose name ends in `_cents`. Make it `:bigint` in the migration that adds it, or put the printed `ALTER TABLE` into a new one.
+The attribute stays `:integer`.
 
 ---
 

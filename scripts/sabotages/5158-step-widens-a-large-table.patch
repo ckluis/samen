@@ -1,0 +1,19 @@
+# SABOTAGE: the step writes a large table anew while the app waits for it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v10_test.exs
+# MUST_FAIL: are refused on a table over the limit, with the statement to run first; then the step finds nothing left to do
+diff --git a/samen_core/lib/samen/schema/widen.ex b/samen_core/lib/samen/schema/widen.ex
+index 81267ca6d..0954a2417 100644
+--- a/samen_core/lib/samen/schema/widen.ex
++++ b/samen_core/lib/samen/schema/widen.ex
+@@ -52,7 +52,7 @@ defmodule Samen.Schema.Widen do
+   @doc "What stops a step from widening these columns in its transaction."
+   @spec blockers(Ctx.t(), columns()) :: [Diff.difference()]
+   def blockers(ctx, narrow) do
+-    for {table, columns} <- narrow, blocker <- large(ctx, table, columns) ++ views(ctx, table, columns), do: blocker
++    for {table, columns} <- narrow, blocker <- Enum.take(large(ctx, table, columns), 0) ++ views(ctx, table, columns), do: blocker
+   end
+ 
+   defp large(ctx, table, columns) do

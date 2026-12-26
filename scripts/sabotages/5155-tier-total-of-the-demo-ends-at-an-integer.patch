@@ -1,0 +1,19 @@
+# SABOTAGE: the monthly revenue of a plan tier ends at 21.4 million dollars
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/aggregate_plane_test.exs
+# MUST_FAIL: cross-tenant MRR: a tier that adds up to more than 21.4 million dollars is counted in full
+diff --git a/demo/lib/demo/aggregate/rebuild.ex b/demo/lib/demo/aggregate/rebuild.ex
+index b1641beea..a8b33b015 100644
+--- a/demo/lib/demo/aggregate/rebuild.ex
++++ b/demo/lib/demo/aggregate/rebuild.ex
+@@ -76,7 +76,7 @@ defmodule Demo.Aggregate.Rebuild do
+             SELECT
+               p.bpl_name                                                AS amr_tier,
+               COUNT(DISTINCT s.bsb_org_id)::int                         AS amr_tenant_count,
+-              COALESCE(SUM((pr.bpr_unit_amount).amount * 100), 0)::bigint AS amr_mrr_cents,
++              COALESCE(SUM((pr.bpr_unit_amount).amount * 100), 0)::int AS amr_mrr_cents,
+               now()                                                     AS amr_refreshed_at
+             FROM bsb_subscription s
+             JOIN bpl_plan p ON p.bpl_id = s.bsb_plan_id

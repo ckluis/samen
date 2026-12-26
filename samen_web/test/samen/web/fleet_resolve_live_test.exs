@@ -15,7 +15,7 @@ defmodule Samen.Web.FleetResolveLiveTest do
   drill-in's own gate. Instead this module locks:
 
     1. an UNKNOWN handle never reaches a drill-in (fail-honest dead end,
-       flashed, redirected to `/operator/accounts`);
+       said on the page itself, with a link to `/operator/accounts`);
     2. a KNOWN handle redirects to the canonical `:org_id` route (org_id
        appears in the URL, exactly as designed — §5.3 says resolution alone
        grants nothing, so this is not itself a leak);
@@ -46,28 +46,21 @@ defmodule Samen.Web.FleetResolveLiveTest do
         labels: %{otp_app: @otp_app}
       )
 
-    socket =
-      %Phoenix.LiveView.Socket{}
-      |> Phoenix.Component.assign(:samen_mount, mount)
-      |> Phoenix.Component.assign(:live_action, live_action)
-
-    # `:flash` is a LiveView-reserved assign that `Phoenix.Component.assign/3`
-    # refuses to set directly outside the mount lifecycle -- a raw synthetic
-    # socket (never mounted) has no `:flash` key at all, but `put_flash/3`
-    # (the :unknown-handle path) requires one to already exist. Set it via
-    # the plain map underneath, exactly as LiveView's own mount bootstrap does.
-    %{socket | assigns: Map.put(socket.assigns, :flash, %{})}
+    %Phoenix.LiveView.Socket{}
+    |> Phoenix.Component.assign(:samen_mount, mount)
+    |> Phoenix.Component.assign(:live_action, live_action)
   end
 
   describe "handle_params/3 — an UNKNOWN handle never reaches a drill-in" do
-    test "no :fleet_handle_resolver seam wired -> redirects to /operator/accounts with a flash, never to a drill-in" do
+    test "no :fleet_handle_resolver seam wired -> stays here and says so, never a drill-in" do
       socket = socket_for(:deliverability)
 
       {:noreply, socket} =
         FleetResolveLive.handle_params(%{"fleet_handle" => String.duplicate("a", 32)}, "/", socket)
 
-      assert socket.redirected == {:redirect, %{to: "/operator/accounts", status: 302}}
-      assert socket.assigns.flash["error"] =~ "Unknown fleet handle"
+      assert socket.redirected == nil
+      html = Phoenix.LiveViewTest.rendered_to_string(FleetResolveLive.render(socket.assigns))
+      assert html =~ "Unknown fleet handle" and html =~ ~s(href="/operator/accounts")
     end
 
     test "a malformed (not-well-formed) handle -> same honest dead end, never a crash" do
@@ -76,7 +69,7 @@ defmodule Samen.Web.FleetResolveLiveTest do
 
       {:noreply, socket} = FleetResolveLive.handle_params(%{"fleet_handle" => "not-32-hex"}, "/", socket)
 
-      assert socket.redirected == {:redirect, %{to: "/operator/accounts", status: 302}}
+      assert socket.redirected == nil
     end
 
     test "a resolver that errors on this handle -> same honest dead end, never a fabricated org_id" do
@@ -86,7 +79,7 @@ defmodule Samen.Web.FleetResolveLiveTest do
       {:noreply, socket} =
         FleetResolveLive.handle_params(%{"fleet_handle" => String.duplicate("b", 32)}, "/", socket)
 
-      assert socket.redirected == {:redirect, %{to: "/operator/accounts", status: 302}}
+      assert socket.redirected == nil
     end
   end
 

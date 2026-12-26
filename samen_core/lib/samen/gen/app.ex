@@ -105,7 +105,7 @@ defmodule Samen.Gen.App do
   ]
 
   # `v0.1.0` has a tag too, but an app on it needs rows in the framework's own registry
-  @first_tagged "0.9.0-rc.1"
+  @first_tagged "0.9.0"
   @repo "https://github.com/ckluis/samen.git"
   @version Mix.Project.config()[:version]
 
@@ -401,7 +401,7 @@ defmodule Samen.Gen.App do
 
   @doc """
   Whether the app can take Samen by `--tag`: only the release this generator is of, because the templates are written for it. The first
-  one is v0.9.0-rc.1.
+  one is v0.9.0.
   """
   @spec check_tag(%__MODULE__{}, String.t()) :: :ok | {:error, String.t()}
   def check_tag(s, version \\ @version)
