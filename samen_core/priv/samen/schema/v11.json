@@ -1,0 +1,47 @@
+{
+  "tables": {
+    "analytics": {
+      "{product_event}_product_event": {
+        "{product_event}_product_event_org_occurred_at_idx": "CREATE INDEX {product_event}_product_event_org_occurred_at_idx ON {product_event}_product_event USING btree ({product_event}_org_id, {product_event}_occurred_at)"
+      }
+    },
+    "automation": {
+      "{run}_run": {
+        "{run}_run_running_idx": "CREATE INDEX {run}_run_running_idx ON {run}_run USING btree ({run}_started_at) WHERE ({run}_state = 'running'::text)"
+      }
+    },
+    "billing": {
+      "{invoice}_invoice": {
+        "{invoice}_invoice_customer_idx": "CREATE INDEX {invoice}_invoice_customer_idx ON {invoice}_invoice USING btree ({invoice}_customer_id)",
+        "{invoice}_invoice_org_status_due_date_idx": "CREATE INDEX {invoice}_invoice_org_status_due_date_idx ON {invoice}_invoice USING btree ({invoice}_org_id, {invoice}_status, {invoice}_due_date)"
+      },
+      "{subscription}_subscription": {
+        "{subscription}_subscription_customer_idx": "CREATE INDEX {subscription}_subscription_customer_idx ON {subscription}_subscription USING btree ({subscription}_customer_id)"
+      }
+    },
+    "crm": {
+      "{opportunity}_opportunity": {
+        "{opportunity}_opportunity_company_idx": "CREATE INDEX {opportunity}_opportunity_company_idx ON {opportunity}_opportunity USING btree ({opportunity}_company_id) WHERE ({opportunity}_company_id IS NOT NULL)",
+        "{opportunity}_opportunity_org_close_date_idx": "CREATE INDEX {opportunity}_opportunity_org_close_date_idx ON {opportunity}_opportunity USING btree ({opportunity}_org_id, {opportunity}_close_date)",
+        "{opportunity}_opportunity_pipeline_id_idx": "CREATE INDEX {opportunity}_opportunity_pipeline_id_idx ON {opportunity}_opportunity USING btree ({opportunity}_pipeline_id, {opportunity}_id)"
+      },
+      "{person}_person": {
+        "{person}_person_company_idx": "CREATE INDEX {person}_person_company_idx ON {person}_person USING btree ({person}_company_id) WHERE ({person}_company_id IS NOT NULL)",
+        "{person}_person_leads_idx": "CREATE INDEX {person}_person_leads_idx ON {person}_person USING btree ({person}_org_id, {person}_display_name, {person}_id) WHERE (jsonb_extract_path_text({person}_custom, VARIADIC ARRAY['lifecycle_stage'::text]) = ANY (ARRAY['lead'::text, 'mql'::text, 'sql'::text]))"
+      }
+    },
+    "marketing": {
+      "{email_event}_email_event": {
+        "{email_event}_email_event_send_idx": "CREATE INDEX {email_event}_email_event_send_idx ON {email_event}_email_event USING btree ({email_event}_send_id)"
+      }
+    },
+    "support": {
+      "{conversation}_conversation": {
+        "{conversation}_conversation_ticket_idx": "CREATE INDEX {conversation}_conversation_ticket_idx ON {conversation}_conversation USING btree ({conversation}_ticket_id)"
+      },
+      "{message}_message": {
+        "{message}_message_conversation_inserted_at_id_idx": "CREATE INDEX {message}_message_conversation_inserted_at_id_idx ON {message}_message USING btree ({message}_conversation_id, {message}_inserted_at, {message}_id)"
+      }
+    }
+  }
+}

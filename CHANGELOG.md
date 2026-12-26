@@ -11,6 +11,25 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: indexes for an app with much data
+
+- Thirteen indexes that the pages, the scans and the jobs of the framework read by, on the tables of Crm, Billing, Support, Marketing, Analytics and Automation: the contacts
+  and deals of a company, a stage of the pipeline, the leads, what is past due, the conversations of a ticket and their newest messages, what happened to an email, when an
+  organisation was last active, and the runs that may be lost. They are version 11 of the framework's schema (`Samen.Schema.V11`).
+- The migration builds them on tables of up to a million rows (`config :samen_core, :schema_index_row_limit`). For a larger table it changes nothing and prints the
+  `CREATE INDEX CONCURRENTLY` to run first, while the app runs; `mix samen.schema.status` prints the same for every index that is missing.
+- **Upgrade:** step D99 of `docs/upgrade/from-v0.1.0.md`. An app that lists one of these suites does not start before its migration ran. The step says what each index costs.
+
+### Changed: the operator's pages read a page and count in the database
+
+- The numbers above the accounts come from one SQL statement that groups the book by what the health score depends on. They are those of the accounts one by one, and as
+  exact and as fresh as before.
+- A page of the accounts reads the customers, subscriptions, invoices, tickets and contacts of the accounts on it. The page of an account reads that account, shows its newest
+  200 tickets, invoices and movements, and says when there are older ones. The desk reads the people and the answers of its own tickets.
+- Platform billing shows its subscriptions and its invoices as two lists with pages, the newest first, 50 at a time. Its header covers the whole book.
+- **Upgrade:** for code of your own that calls these reads. `Samen.Web.Operator.Reads.platform_billing/2` returns numbers; the lists are `billing_subscriptions_page/3` and
+  `billing_invoices_page/3`. `account_detail/4` has `more:`.
+
 ### Fixed: a page answers about all rows, not about the first ones it read
 
 - Dunning, the health of a customer, the plans, the campaigns, the sequences and the operator's revenue count and add up in SQL, over every row the reader may see

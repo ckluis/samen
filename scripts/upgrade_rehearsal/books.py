@@ -95,6 +95,11 @@ config :samen_core, Samen.Scopes.Support, adopted_from: %s.Operator, prefixes: %
         call = "Samen.Schema.%s(__MODULE__, version: %d, otp_app: :" + self.a.name + ", repo: " + m + ".Repo)"
         self.a.migration(STAMPS["suites"], "billing_and_support_suites", call % ("up", 5), call % ("down", 3))
 
+    def D99(self):
+        """The indexes of the suites the app lists since D81; it does not start without them."""
+        call = "Samen.Schema.%s(__MODULE__, version: %d, otp_app: :" + self.a.name + ", repo: " + self.a.module + ".Repo)"
+        self.a.migration("20261230110000", "indexes_for_much_data", call % ("up", 11), call % ("down", 10))
+
 
 class Day:
     """The day. `one` is the release with step D80, which runs when it starts, and `two` the one with step D81."""
@@ -241,7 +246,7 @@ class Day:
     def back(self, seen, before):
         self.two.rpc('Ash.Seed.seed!(Samen.Scopes.Billing.Plan, %%{org_id: "%s", name: "written after the merge"}); :ok' % OP)
         self.down("back: the new release stops", self.two.stop)
-        self.down("back: the way back of the migration", lambda: self.two.eval("Ecto.Migrator.with_repo(%s.Repo, &Ecto.Migrator.run(&1, :down, step: 1))" % self.two.module))
+        self.down("back: the way back of the migration", lambda: self.two.eval("Ecto.Migrator.with_repo(%s.Repo, &Ecto.Migrator.run(&1, :down, step: 2))" % self.two.module))
         self.down("back: the release before starts", self.one.start)
         self.same(seen, self.one)
         after = self.c.counts(self.db)

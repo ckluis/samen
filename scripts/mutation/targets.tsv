@@ -138,6 +138,7 @@ samen_core/lib/samen/schema/v03.ex	samen_core	test/schema/suites_v03_test.exs te
 samen_core/lib/samen/schema/v06.ex	samen_core	test/schema/suites_v06_test.exs test/schema/record_suites_move_test.exs
 samen_core/lib/samen/schema/v07.ex	samen_core	test/schema/suites_v07_test.exs test/schema/sales_suites_move_test.exs
 samen_core/lib/samen/schema/v08.ex	samen_core	test/schema/suites_v08_test.exs test/schema/workflow_suites_move_test.exs
+samen_core/lib/samen/schema/v11.ex	samen_core	test/schema/suites_v11_test.exs
 samen_core/lib/samen/operator_fields.ex	samen_core	test/operator_fields/declaration_test.exs test/operator_fields/fields_test.exs test/operator_fields/schema_test.exs test/operator_fields/writers_test.exs
 samen_core/lib/samen/transformers/operator_fields.ex	samen_core	test/operator_fields/declaration_test.exs test/operator_fields/fields_test.exs test/operator_fields/schema_test.exs test/operator_fields/writers_test.exs
 samen_core/lib/samen/transformers/operator_fields_accept.ex	samen_core	test/operator_fields/declaration_test.exs test/operator_fields/fields_test.exs test/operator_fields/schema_test.exs test/operator_fields/writers_test.exs

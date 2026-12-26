@@ -13,6 +13,7 @@ defmodule Samen.Schema.SuitesV05Test do
   alias Samen.Schema.{Introspect, Snapshot, Status, SuiteMove, V05, Version}
   alias Samen.SchemaScratch, as: Scratch
   alias Samen.Scopes.{Approvals, Support}
+  alias Samen.Suite.Names
   alias SamenCore.Support.MovedSuites
 
   @v4 20_300_804_000_000
@@ -77,8 +78,10 @@ defmodule Samen.Schema.SuitesV05Test do
     # POSITIVE CONTROL: once it lists Support, it does not start without the tables
     back_to_four()
     MovedSuites.run!([Approvals, Support])
-    assert Samen.Schema.current_version() == 5
-    assert {:error, {:behind, %{have: 4, need: 5}} = reason} = Status.check(repo())
+    # a later step adds indexes to the suite, so it needs that one
+    needed = MovedSuites.needed(5, [Support])
+    assert Samen.Schema.current_version() == needed
+    assert {:error, {:behind, %{have: 4, need: ^needed}} = reason} = Status.check(repo())
     assert Status.describe(reason) =~ "step D82"
     assert [%{group: :support, action: :create}] = report().groups
   end
@@ -147,8 +150,10 @@ defmodule Samen.Schema.SuitesV05Test do
 
       assert %{"support" => "created"} = Version.groups(repo(), "samen")
       assert %{"adopted_from" => nil, "prefixes" => %{"ticket" => "stk"}} = Version.names(repo(), "samen")["Samen.Scopes.Support"]
-      assert {:ok, %{have: 5, need: 5}} = Status.check(repo())
-      assert %{groups: [], installed: 5, current: 5} = report()
+      assert Names.check(repo(), "samen") == :ok
+      # what is left is the indexes of a later step
+      needed = MovedSuites.needed(5, [Support])
+      assert %{groups: [%{group: :support, action: :converge}], installed: 5, current: ^needed} = report()
     end
 
     test "rolling back takes the empty tables and the record away; one that holds a row is not dropped without consent" do

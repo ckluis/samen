@@ -4,7 +4,8 @@ defmodule Samen.Schema.Diff do
   # `compare(expected, actual)` returns `[]` when they match. Each difference is
   # `%{table:, kind:, name:, expected:, actual:}` where `kind` is one of `:table`, `:column`, `:index`, `:constraint`,
   # `:trigger`, `:persistence`, `:rls`, `:grants`, `:rule` (a rewrite rule on a kernel table, found by adoption),
-  # `:invalid_index`, `:duplicates` and `:too_large` (why an index cannot be used or built, found by `Samen.Schema.SuiteMove`), and a missing side is `:absent`. Tables are compared only when they are keys of `expected`:
+  # `:invalid_index`, `:duplicates` and `:too_large` (why an index cannot be used or built, found by `Samen.Schema.SuiteMove`),
+  # `:missing_index` (one that `Samen.Schema.V11` builds), and a missing side is `:absent`. Tables are compared only when they are keys of `expected`:
   # a table the snapshot does not know is not this module's business.
   #
   # `Samen.Schema.SuiteMerge` adds what keeps two table sets from becoming one: `:operator_org`, `:foreign_rows`, `:operator_rows`,
@@ -86,6 +87,11 @@ defmodule Samen.Schema.Diff do
 
   def format(%{table: table, kind: :invalid_index, name: name}),
     do: "#{table}: the index #{name} is INVALID (a `CREATE INDEX CONCURRENTLY` that did not finish). Drop it, build it again, then run the migration again"
+
+  def format(%{table: table, kind: :missing_index, name: name, expected: sql}) do
+    "#{table}: the index #{name} is not there. The migration builds it, and writes to the table wait until it is done. For writes that " <>
+      "must not wait, run this first, outside a transaction:\n      #{sql};"
+  end
 
   def format(%{table: table, kind: :too_large, expected: limit, actual: sql}) do
     "#{table} has more than #{limit} rows, and building an index inside the migration would block its writes. Run this first, outside " <>

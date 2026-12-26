@@ -90,9 +90,10 @@ defmodule Samen.Schema.SuitesV07Test do
       for {group, suite} <- V07.suites() do
         linked = suite.__samen_suite__().linked
         MovedSuites.run!(linked ++ [suite])
-        assert Samen.Schema.current_version() == @version
+        needed = MovedSuites.needed(@version, linked ++ [suite])
+        assert Samen.Schema.current_version() == needed
         assert Samen.Schema.tables() == V01.tables() ++ Enum.flat_map(linked ++ [suite], &SuiteMove.tables/1)
-        assert {:error, {:behind, %{need: @version}} = reason} = Status.check(repo())
+        assert {:error, {:behind, %{need: ^needed}} = reason} = Status.check(repo())
         assert Status.describe(reason) =~ "step D91"
         assert_raise Samen.Schema.NotReady, fn -> Status.boot_check!(repo()) end
         assert %{action: :create} = Enum.find(report().groups, &(&1.group == group))
@@ -173,7 +174,7 @@ defmodule Samen.Schema.SuitesV07Test do
       assert %{"adopted_from" => nil, "prefixes" => %{"vendor" => "qah", "lead" => "qai"} = own} = Version.names(repo(), "samen")["Samen.Scopes.SalesOps"]
       # the record of a suite holds its own names, not those of the suite it refers to
       assert map_size(own) == 2
-      assert {:ok, %{have: @version, need: @version}} = Status.check(repo())
+      assert Names.check(repo(), "samen") == :ok
     end
 
     test "leads and sequences refer to contacts: without Crm the app does not start, and the step changes nothing" do
@@ -194,7 +195,7 @@ defmodule Samen.Schema.SuitesV07Test do
       # CONTROL: with Crm listed, whatever the order, both are moved
       MovedSuites.run!([Outreach, SalesOps, Crm])
       migrate([{@step, Step}])
-      assert {:ok, _} = Status.check(repo())
+      assert Names.check(repo(), "samen") == :ok
     end
 
     test "a suite listed later is moved by another delegate of the version, and the one already there is left alone" do
@@ -203,12 +204,12 @@ defmodule Samen.Schema.SuitesV07Test do
       q("INSERT INTO cmp_company (cmp_name, cmp_org_id, cmp_inserted_at, cmp_updated_at) VALUES ('Acme', gen_random_uuid(), now(), now())")
 
       MovedSuites.run!([Crm, SalesOps, Mailbox])
-      assert {:error, {:names, %{problems: problems}}} = Status.check(repo())
+      assert {:error, {:names, %{problems: problems}}} = Names.check(repo(), "samen")
       assert Enum.any?(problems, &(&1 =~ "Samen.Scopes.SalesOps: the database has no record of its names"))
       assert Enum.any?(problems, &(&1 =~ "Samen.Scopes.Mailbox: the database has no record of its names"))
 
       migrate([{@step_again, StepAgain}])
-      assert {:ok, _} = Status.check(repo())
+      assert Names.check(repo(), "samen") == :ok
       assert [["Acme"]] = q("SELECT cmp_name FROM cmp_company")
     end
 

@@ -1,0 +1,19 @@
+# SABOTAGE: the step takes an index with other columns under its name for its own
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v11_test.exs
+# MUST_FAIL: another index under the name
+diff --git a/samen_core/lib/samen/schema/v11.ex b/samen_core/lib/samen/schema/v11.ex
+index 807aefa0b..b4423824d 100644
+--- a/samen_core/lib/samen/schema/v11.ex
++++ b/samen_core/lib/samen/schema/v11.ex
+@@ -98,7 +98,7 @@ defmodule Samen.Schema.V11 do
+     suite = Keyword.fetch!(@suites, group)
+     found = found(ctx.repo, group, suite)
+     {present, missing} = Enum.split_with(wanted(group, suite), &Map.has_key?(found, &1.name))
+-    differences = SuiteMove.invalid(ctx, touched(group, suite)) ++ other_definitions(present, found, group, suite) ++ Enum.flat_map(missing, &SuiteMove.blockers(ctx, &1))
++    differences = SuiteMove.invalid(ctx, touched(group, suite)) ++ other_definitions(Enum.take(present, 0), found, group, suite) ++ Enum.flat_map(missing, &SuiteMove.blockers(ctx, &1))
+ 
+     cond do
+       differences != [] -> {:refuse, Enum.join(touched(group, suite), ", "), differences}

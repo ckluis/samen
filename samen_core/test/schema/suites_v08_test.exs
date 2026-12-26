@@ -98,9 +98,10 @@ defmodule Samen.Schema.SuitesV08Test do
 
       for {group, suite} <- V08.suites() do
         MovedSuites.run!([suite])
-        assert Samen.Schema.current_version() == @version
+        needed = MovedSuites.needed(@version, [suite])
+        assert Samen.Schema.current_version() == needed
         assert Samen.Schema.tables() == V01.tables() ++ SuiteMove.tables(suite)
-        assert {:error, {:behind, %{need: @version}} = reason} = Status.check(repo())
+        assert {:error, {:behind, %{need: ^needed}} = reason} = Status.check(repo())
         assert Status.describe(reason) =~ "step D92"
         assert_raise Samen.Schema.NotReady, fn -> Status.boot_check!(repo()) end
         assert %{action: :create} = Enum.find(report().groups, &(&1.group == group))
@@ -201,7 +202,7 @@ defmodule Samen.Schema.SuitesV08Test do
       assert %{"adopted_from" => nil, "prefixes" => %{"page" => "cpg", "page_version" => "qao"} = own} = Version.names(repo(), "samen")["Samen.Scopes.Cms"]
       # the history of a page, a post and a block has names of its own
       assert map_size(own) == 9
-      assert {:ok, %{have: @version, need: @version}} = Status.check(repo())
+      assert Names.check(repo(), "samen") == :ok
     end
 
     test "a suite listed later is moved by another delegate of the version, and the one already there is left alone" do
@@ -210,12 +211,12 @@ defmodule Samen.Schema.SuitesV08Test do
       page!("Welcome")
 
       MovedSuites.run!([Cms, Automation, Chat])
-      assert {:error, {:names, %{problems: problems}}} = Status.check(repo())
+      assert {:error, {:names, %{problems: problems}}} = Names.check(repo(), "samen")
       assert Enum.any?(problems, &(&1 =~ "Samen.Scopes.Automation: the database has no record of its names"))
       assert Enum.any?(problems, &(&1 =~ "Samen.Scopes.Chat: the database has no record of its names"))
 
       migrate([{@step_again, StepAgain}])
-      assert {:ok, _} = Status.check(repo())
+      assert Names.check(repo(), "samen") == :ok
       assert [["Welcome"]] = q("SELECT cpg_title FROM cpg_page")
     end
 
@@ -231,12 +232,12 @@ defmodule Samen.Schema.SuitesV08Test do
       assert Scratch.everything() == schema
       assert [["Welcome"]] = q("SELECT cpg_title FROM cpg_page")
       MovedSuites.run!([Automation])
-      assert {:ok, _} = Status.check(repo())
+      assert Names.check(repo(), "samen") == :ok
       assert [["Samen.Scopes.Cms.Page"]] = q("SELECT tam_resource FROM tam_table WHERE tam_table_name = 'cpg_page'")
 
       MovedSuites.run!([Automation, Cms])
       migrate([{@step_again, StepSame}])
-      assert {:ok, _} = Status.check(repo())
+      assert Names.check(repo(), "samen") == :ok
       assert [["Welcome"]] = q("SELECT cpg_title FROM cpg_page")
     end
 

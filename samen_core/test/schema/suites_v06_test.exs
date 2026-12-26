@@ -85,9 +85,10 @@ defmodule Samen.Schema.SuitesV06Test do
 
       for {group, suite} <- V06.suites() do
         MovedSuites.run!([suite])
-        assert Samen.Schema.current_version() == @version
+        needed = MovedSuites.needed(@version, [suite])
+        assert Samen.Schema.current_version() == needed
         assert Samen.Schema.tables() == V01.tables() ++ SuiteMove.tables(suite)
-        assert {:error, {:behind, %{need: @version}} = reason} = Status.check(repo())
+        assert {:error, {:behind, %{need: ^needed}} = reason} = Status.check(repo())
         assert Status.describe(reason) =~ "step D90"
         assert_raise Samen.Schema.NotReady, fn -> Status.boot_check!(repo()) end
         assert [%{group: ^group, action: :create}] = report().groups
