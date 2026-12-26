@@ -16,8 +16,12 @@ defmodule Samen.Automation.RunMove do
   def change(changeset, _opts, _context) do
     seq = Ash.Changeset.get_argument(changeset, :seq)
     to = Ash.Changeset.get_argument(changeset, :to)
-    now = DateTime.utc_now()
 
+    # both are required: without one the action is refused already, and `Ash.can?/3` asks without either
+    if is_nil(seq) or is_nil(to), do: changeset, else: move(changeset, seq, to, DateTime.utc_now())
+  end
+
+  defp move(changeset, seq, to, now) do
     changeset
     |> Ash.Changeset.force_change_attributes(%{step_seq: seq + 1, held_at: nil})
     |> started(Ash.Changeset.get_data(changeset, :started_at), now)

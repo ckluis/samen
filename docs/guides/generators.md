@@ -202,8 +202,8 @@ the byte-exact file list and flag semantics of each layer.
 
 - **Billing and Support:** the framework's, with no code in the app. The rows of the operator organisation are what the app's own
   company sells and the tickets it answers; the operator workspace shows them. Each organisation has rows of its own in the same
-  tables, for its own customers. Those pages are off. One line in the router turns the billing ones on, and `--modules billing`
-  writes it: `samen_module_routes(:billing, Samen.Scopes.Billing, repo: <App>.Repo, labels: @current_org_labels)`.
+  tables, for its own customers. The router has the billing pages, and they answer 404: `config/config.exs` starts with
+  `config :samen_core, Samen.Suites, off: [:billing]`. Take the word out to have them, or generate with `--modules billing`. The operator workspace and `/plan` do not need it (`mix samen.suites`).
 - **Authored resource:** `<Module>.Vertical.Record` (`use Samen.Resource`) carries a scalar
   `pii_<abbrev>_secret` vault field (masked `••••` by default, `:reveal_<abbrev>` chokepoint,
   crypto-shreddable) + plain `name`/`segment` columns + OrgScope policies.
@@ -231,7 +231,7 @@ surfaces in an `:extra` "Product" nav group. Omit `--modules` and none of this a
 | `search` | `samen_search_routes/3` | **Primitives** (`File` + `SearchIndex`) | ✅ `Samen.Scopes.Primitives` | **Yes** — over `Samen.Scopes.Primitives` |
 | `csv` | `samen_csv_routes/3` | a **domain** whose registered resources are servable (deny-by-default `resolve_resource`) | ✅ `<App>.Vertical` (the authored `Record`) | **Yes** — over `<App>.Vertical` |
 | `settings` | `samen_settings_routes/3` | **Identity** (`User` / `ApiKey` / `Membership`) | ✅ `Samen.Scopes.Identity` | **Yes** — over `Samen.Scopes.Identity` |
-| `billing` | `samen_module_routes(:billing, …)` | **Billing**: an organisation bills its OWN customers | ✅ `Samen.Scopes.Billing` | **Yes** — over `Samen.Scopes.Billing`; its links are in the kit's navigation, not in the "Product" group |
+| `billing` | `samen_module_routes(:billing, …)` | **Billing**: an organisation bills its OWN customers | ✅ `Samen.Scopes.Billing` | **Yes** — over `Samen.Scopes.Billing`; always in the router, and switched on by `--modules billing`; its links are in the kit's navigation, not in the "Product" group |
 | `chat` | `samen_chat_routes/3` | **`Samen.Scopes.Chat`** in both domain lists, with its tables, **and** a running `Samen.Web.Chat.Presence` server in the supervision tree (+ PubSub) | ❌ not authored (the config does not list it, no Presence child) | **No** — documented-with-prerequisite (see below) |
 | — notifications | `samen_notifications_routes/3` | Primitives (`Notification`) | ✅ | mounted by DEFAULT (not via `--modules`) |
 | — operator | `samen_operator_routes/2` | Identity, Billing and Support | ✅ | mounted by DEFAULT (not via `--modules`) |
@@ -281,7 +281,7 @@ mix samen.gen.app --module Widgetco --prefix wg --abbrev wid --billing stripe
 
 Two different things are called billing. With `--billing` organisations pay for YOUR app: the plans and subscriptions are rows of
 the operator organisation (`Samen.Billing.Platform`), and an organisation sees and starts its plan at `/plan`. The Billing suite
-(`--modules billing`, `/billing`) is for an organisation that bills its own customers, and it is not mounted by default.
+(`--modules billing`, `/billing`) is for an organisation that bills its own customers, and a new app starts with it switched off.
 
 The app works from the first start. `mix setup` writes the plans of `lib/<app>/plans.ex` (example names and amounts: change them)
 and `/plan` lists them. Until both keys are set (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`) it says that payments are not set up,

@@ -32,6 +32,9 @@ defmodule Samen.Automation.Actions.SendEmail do
   def kind, do: :send_email
 
   @impl true
+  def suite, do: :kernel
+
+  @impl true
   def validate(config, _resource_key) when is_map(config) do
     to = config["to"] || "owner"
     template_key = config["template_key"]

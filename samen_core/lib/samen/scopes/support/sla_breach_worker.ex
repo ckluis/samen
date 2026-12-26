@@ -266,6 +266,8 @@ defmodule Samen.Scopes.Support.SlaBreachWorker do
            chain: nil
          }) do
       {:ok, _escalation} -> :ok
+      # Automation is off (`Samen.Suites`): nobody is told, and the ticket is marked
+      {:error, :suite_off} -> :ok
       # the app mounts no escalations: the flag is all there is to set
       {:error, :no_automation_module} -> if Samen.Automation.Escalate.configured?(), do: {:error, :no_automation_module}, else: :ok
       {:error, reason} -> {:error, reason}

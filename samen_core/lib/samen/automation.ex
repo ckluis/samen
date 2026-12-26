@@ -74,13 +74,15 @@ defmodule Samen.Automation do
     * `:wrong_resource` - `resource_key` is not the workflow's.
     * `:workflow_not_found` - the organisation has no such workflow.
     * `:unavailable` - that could not be read.
+    * `:suite_off` - Automation is off (`Samen.Suites`).
 
   Without `record_id` the run has no record. `subject_ref` is an object ref (`"samen:<key>:<id>"`); that of the record when it
   is not given.
   """
   @spec trigger_manual(map(), keyword()) :: {:ok, map()} | {:error, term()}
   def trigger_manual(%{workflow_id: _, org_id: _} = attrs, opts \\ []) do
-    with {:ok, record} <- if(workflow_module(opts), do: record_to_run_on(attrs, opts), else: {:error, :no_automation_module}) do
+    with :ok <- if(Samen.Suites.on?(:automation), do: :ok, else: {:error, :suite_off}),
+         {:ok, record} <- if(workflow_module(opts), do: record_to_run_on(attrs, opts), else: {:error, :no_automation_module}) do
       attrs = Map.merge(attrs, record)
 
       envelope =

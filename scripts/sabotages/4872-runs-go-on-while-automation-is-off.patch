@@ -1,0 +1,19 @@
+# SABOTAGE: a run goes on while Automation is off
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/suite_off_test.exs
+# MUST_FAIL: is held between two steps, and does the next one when a person releases it
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index 0094d2c42..8b520b89c 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -666,7 +666,7 @@ defmodule Samen.Automation.Engine do
+ 
+   # ADR-039 §8.4 double-check: active AND not operator-killed. While Automation is off (`Samen.Suites`) every workflow counts as stopped:
+   # none starts, and a run that is under way is held until a person releases it.
+-  defp kill_switch(%{status: :active, disabled_by_operator_at: nil}), do: if(Samen.Suites.on?(:automation), do: :ok, else: {:skip, :killed})
++  defp kill_switch(%{status: :active, disabled_by_operator_at: nil}), do: if(Samen.Suites.on?(:identity), do: :ok, else: {:skip, :killed})
+   defp kill_switch(_wf), do: {:skip, :killed}
+ 
+   # An email goes out through the Outreach of its contact, so a run that is at one stops while that is off as well.

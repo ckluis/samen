@@ -64,10 +64,8 @@ defmodule Samen.Automation.Health do
   """
   @spec summary(Actor.t() | term(), String.t(), keyword()) :: {:ok, [map()]} | {:error, term()}
   def summary(operator, org_id, opts \\ []) do
-    if may_view?(operator) do
+    with :ok <- allowed(may_view?(operator)) do
       build_summary(org_id, opts)
-    else
-      {:error, :not_authorized}
     end
   end
 
@@ -78,10 +76,8 @@ defmodule Samen.Automation.Health do
   """
   @spec runs(Actor.t() | term(), String.t(), keyword()) :: {:ok, [map()]} | {:error, term()}
   def runs(operator, org_id, opts \\ []) do
-    if may_view?(operator) do
+    with :ok <- allowed(may_view?(operator)) do
       list_runs(org_id, opts)
-    else
-      {:error, :not_authorized}
     end
   end
 
@@ -102,10 +98,8 @@ defmodule Samen.Automation.Health do
   @spec kill(Actor.t() | term(), String.t(), String.t(), keyword()) ::
           {:ok, struct()} | {:error, term()}
   def kill(operator, org_id, workflow_id, opts \\ []) do
-    if may_manage?(operator) do
+    with :ok <- allowed(may_manage?(operator)) do
       switch(:operator_kill, %{reason: :operator}, operator, org_id, workflow_id, opts)
-    else
-      {:error, :not_authorized}
     end
   end
 
@@ -116,16 +110,17 @@ defmodule Samen.Automation.Health do
   @spec rearm(Actor.t() | term(), String.t(), String.t(), keyword()) ::
           {:ok, struct()} | {:error, term()}
   def rearm(operator, org_id, workflow_id, opts \\ []) do
-    if may_manage?(operator) do
+    with :ok <- allowed(may_manage?(operator)) do
       switch(:operator_rearm, %{}, operator, org_id, workflow_id, opts)
-    else
-      {:error, :not_authorized}
     end
   end
 
   # ---------------------------------------------------------------------------
   # Internal
   # ---------------------------------------------------------------------------
+
+  defp allowed(false), do: {:error, :not_authorized}
+  defp allowed(true), do: if(Samen.Suites.on?(:automation), do: :ok, else: {:error, :suite_off})
 
   defp switch(action, args, operator, org_id, workflow_id, opts) do
     case Automation.workflow_module(opts) do

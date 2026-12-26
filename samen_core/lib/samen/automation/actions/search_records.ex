@@ -68,6 +68,9 @@ defmodule Samen.Automation.Actions.SearchRecords do
   def kind, do: :search_records
 
   @impl true
+  def suite, do: :kernel
+
+  @impl true
   def tool_schema, do: @tool_schema
 
   @impl true

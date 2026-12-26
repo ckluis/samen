@@ -22,7 +22,8 @@ defmodule Samen.Suites do
   answers 404 for its paths when the app's endpoint has `Samen.Api.SuiteGate`. Search, files and the scopes of a new API key leave it out, and
   the framework's workers send nothing for it.
 
-  **Not complete yet.** The AI tools and Automation's own jobs do not ask (`samen_core/priv/suites/unauthorized_calls.tsv`, the lines with `wire`).
+  Automation holds its runs, and starts none. An action of a workflow, a tool of an agent and an MCP tool of the suite are not offered, and a call to one is refused
+  (`c:Samen.Automation.Action.suite/0`). `mix samen.verify.suite_gates` finds what does not ask.
 
   ## Refused at the start
 

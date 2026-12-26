@@ -91,6 +91,7 @@ steps, in order:
 - **D90** Tasks, events, documents, tags, locations, analytics and saved views in the framework — The agent changes the config and the code and writes the migration; the person runs the read-only dry run against the production database, settles what it lists, and applies the migration before the new release starts.
 - **D91** Contacts and deals, vendors and leads, campaigns, sequences and mailboxes in the framework — The agent changes the config and the code and writes the migration; the person runs the read-only dry run against the production database, settles what it lists, and applies the migration before the new release starts.
 - **D92** Workflows, conversations and content in the framework — The agent changes the config and the code and writes the migration; the person runs the read-only dry run against the production database, settles what it lists, and applies the migration before the new release starts.
+- **D96** Switch a suite off, and on again — The person decides which suites the app does not use, reads the plan against the production database, changes the config line, restarts the app, and releases what was held once a suite is on again.
 - **F1** Users with no active membership — The person runs this read-only query on a copy or replica of the production database and decides what happens to each user it lists.
 - **F2** More than one membership for one user in one org — The person runs this read-only query on a copy or replica of the production database and keeps one membership row per user per organisation.
 - **F3** API keys — The person runs these read-only queries on a copy or replica of the production database and re-mints the keys they list.
@@ -4401,6 +4402,46 @@ on the line does nothing. A new app generated with `--api` has the plug.
 Which suites are off is one line, `config :samen_core, Samen.Suites, off: [:chat]`, and `mix samen.suites --plan off chat` says before what stops.
 If skipped: a request for a suite that is off is refused with 403 instead. (CHANGELOG: "Added: a suite can be switched off")
 
+### D96. Switch a suite off, and on again
+
+**Operator step.** The person decides which suites the app does not use, reads the plan against the production database, changes the config line, restarts the app, and releases what was held once a suite is on again.
+
+<!-- applies: choice and `Samen\.Scopes\.` in lib config -->
+
+**When this applies.** Your app lists a suite in `config :samen_core, :host_domains` that nobody uses. It is a choice: without it every listed suite is on, as before. A suite your
+app still mounts in a module of its own has no switch. Do steps D95 and D97 first.
+
+1. Read what stops: `mix samen.suites --plan off chat`, for each suite, against the production database. It changes nothing. In a release without Mix:
+   `bin/my_app eval` or a remote console with `Samen.Suites.Plan.off(:chat, MyApp.Repo) |> Samen.Suites.Plan.lines() |> Enum.each(&IO.puts/1)`.
+2. Write the line and restart: `config :samen_core, Samen.Suites, off: [:chat]`, in `config/config.exs` or `config/runtime.exs`. The app does not start with a line it cannot follow, and says what to write.
+3. The tables and rows stay, and so do export, erasure and retention. Nothing is deleted.
+
+An app that is generated now starts with `off: [:billing]`. Yours has Billing on until you write the line, so do not copy that line from a generated app when your organisations bill their own customers.
+
+To switch it on again, take the suite out of the line and restart. Nothing that was missed goes out by itself:
+
+- Runs of workflows that had something to do while Automation was off are held. On the page of the workflow's runs an admin presses "Let held runs go on". An event that happened meanwhile starts no workflow afterwards.
+- A campaign that stopped goes on when a person presses Continue. A single marketing email that ended with `suite_off` is sent again by hand.
+- What a scan finds more than a day late is held: `mix samen.jobs.overdue` lists it, and step D51 says how to answer.
+
+If skipped: nothing changes. (CHANGELOG: "Added: a suite can be switched off")
+
+### D97. Your own pages, jobs and tools follow a suite
+
+<!-- applies: every -->
+
+**When this applies.** Every app. The framework's pages, jobs, workflow actions and tools ask by themselves whether their suite is on. Yours do when you say which suite they are of.
+
+1. Add the check to your gate (`ci.sh`), after `mix samen.verify.tool_surface`: `mix samen.verify.suite_gates`. It names a page of a suite that you mount without a gate, an API without the plug of step D95, and
+   a suite id that does not exist.
+2. Find what of yours works with a suite: `rg -n 'Samen\.Scopes\.(Billing|Support|Crm|Marketing|Automation|Chat|Cms|Work|Outreach|Mailbox)' lib`.
+   - A page: `on_mount: [{Samen.Web.SuiteGate, :crm}, …]`, first in its `live_session`; a controller: `plug Samen.Web.SuiteGate, :crm`; a link to it: `:if={Samen.Suites.on?(:crm)}`.
+   - A job: ask `Samen.Suites.on?(:crm)` when it starts, and leave the row as it is when the answer is no.
+   - An action for workflows, or a tool of an agent: `def suite, do: :crm`. While the suite is off nobody is offered it, and a step that has it fails with `suite_off`. Without `suite/0` it is always there.
+3. A call with `authorize?: false` meets no policy, so it goes on while the suite is off. That is right for a deletion or an export. Where it sends, bills or shows something, ask first.
+
+If skipped: your code goes on with a suite that is off. Its authorized calls are refused, and a page of yours shows that refusal and not 404. (CHANGELOG: "Added: a suite can be switched off")
+
 ## E. Test changes
 
 ### E1. Fixtures need active memberships
@@ -4805,6 +4846,9 @@ upgraded app was run through the move of its workflows.
 
 D95 (the API and a suite that is off): demo, driftwood and pawchart have the plug, `demo/test/suites_off_test.exs` asks an API for a suite that is off, and the
 rehearsal adds the plug to its first app and reads the plan for Billing.
+
+D96 (a suite off and on) comes from the build, not from the upgrade test: the tests of each suite switch it off and on again, and no upgraded app was. D97 (your own pages, jobs and tools): the rehearsal runs the check of point 1 on its first app;
+demo, driftwood and pawchart have it in their `ci.sh`.
 
 **Not applicable to the test app, so not exercised:** B5, B6, B8, B10, B11, D2, D4, D6, D9 to D12, D14 to D17, E1 to E3, E5 (for E1 and E2 the
 generated test helpers already create a user with an active membership and mint keys with scopes), F5.

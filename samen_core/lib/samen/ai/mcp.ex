@@ -68,13 +68,13 @@ defmodule Samen.AI.Mcp do
   def server_info, do: %{"name" => @server_name, "version" => @server_version}
 
   @doc """
-  The names of the generated tools over the host's domains (`Samen.HostDomains.registry/0`): the `:mcp` registry. `[]`
+  The names of the generated tools over the host's domains that are in use (`Samen.Suites.on_domains/0`): the `:mcp` registry. `[]`
   when they cannot be listed, which `Samen.AI.Mcp.Tools` has then reported (the verifiers read the vocabulary itself and
   fail on that).
   """
   @spec tool_names() :: [String.t()]
   def tool_names do
-    case Tools.vocabulary(Samen.HostDomains.registry()) do
+    case Tools.vocabulary(Samen.Suites.on_domains()) do
       {:ok, tools} -> Enum.map(tools, & &1.name)
       {:error, :unavailable} -> []
     end

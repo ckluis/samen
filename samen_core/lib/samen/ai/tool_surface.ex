@@ -129,7 +129,8 @@ defmodule Samen.AI.ToolSurface do
   def registry(surface) when surface in @action_surfaces do
     Action.registry()
     |> Enum.filter(fn {_kind, mod} ->
-      Action.tool_schema_for(mod) != :not_a_tool and surface in surfaces_for(mod)
+      # a tool of a suite that is off is on no surface (`Samen.Suites`)
+      Action.tool_schema_for(mod) != :not_a_tool and surface in surfaces_for(mod) and Action.in_use?(mod)
     end)
     |> Map.new()
   end
