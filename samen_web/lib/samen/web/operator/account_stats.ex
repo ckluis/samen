@@ -234,8 +234,5 @@ defmodule Samen.Web.Operator.AccountStats do
   defp authorized(query, fields, scope), do: query |> Ash.Query.new() |> Grouped.authorized(fields, scope: scope) |> elem(1)
 
   # authz-scope: the operator's account rows and the times of their events; the caller's query says which, and no field has PII
-  defp unscoped(query, fields) do
-    %{query: rows} = query |> Ash.Query.unset([:sort, :load]) |> Ash.Query.select(fields) |> Ash.data_layer_query!(authorize?: false)
-    {AshPostgres.DataLayer.Info.repo(query.resource, :read), exclude(rows, :order_by)}
-  end
+  defp unscoped(query, fields), do: query |> Ash.Query.unset([:sort, :load]) |> Ash.Query.select(fields) |> Grouped.ecto!(authorize?: false)
 end

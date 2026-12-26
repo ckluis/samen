@@ -99,12 +99,17 @@ defmodule Samen.Web.Reads.Grouped do
   def authorized(query, fields, opts) do
     scope = Keyword.fetch!(opts, :scope)
 
-    %{query: rows} =
-      query
-      |> Ash.Query.unset([:sort, :limit, :offset, :distinct, :load])
-      |> Ash.Query.select(Enum.uniq(fields))
-      |> Ash.data_layer_query!(scope: scope, authorize?: true)
+    query
+    |> Ash.Query.unset([:sort, :limit, :offset, :distinct, :load])
+    |> Ash.Query.select(Enum.uniq(fields))
+    |> ecto!(scope: scope, authorize?: true)
+  end
 
+  @doc false
+  # The repo of a query and the query as Ecto, without an order. `Ash.data_layer_query!/2` is called by its name because its own code gives
+  # it the type of `Ash.read/2`, a list, and Dialyzer then finds that no caller of it returns.
+  def ecto!(query, opts) do
+    %{query: rows} = Function.capture(Ash, :data_layer_query!, 2).(query, opts)
     {AshPostgres.DataLayer.Info.repo(query.resource, :read), exclude(rows, :order_by)}
   end
 

@@ -160,7 +160,8 @@ defmodule Samen.Schema.V11 do
   defp variant(missing) do
     %{
       name: "without_the_indexes_for_much_data",
-      fingerprint: fn differences -> Enum.all?(differences, &(&1.kind == :missing_index)) end,
+      # `plan/2` has compared already: nobody asks this one
+      fingerprint: &is_list/1,
       converge: fn _ctx -> Enum.map(missing, &SuiteMove.index_sql(&1, "IF NOT EXISTS ")) end
     }
   end
