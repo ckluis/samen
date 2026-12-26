@@ -42,7 +42,7 @@ defmodule Mix.Tasks.Samen.Automation.Convert do
         if failed != [], do: Mix.raise("#{length(failed)} could not be changed; run the task again:\n" <> Enum.map_join(failed, "\n", &"#{&1.id} org #{&1.org_id}: #{&1.reason}"))
 
       {:error, :no_automation_module} ->
-        Mix.raise("no workflow resource: set `config :samen_core, Samen.Automation, workflow_module: ...` or pass --workflow-module")
+        Mix.raise("no workflow resource: list Samen.Scopes.Automation in :host_domains, set `config :samen_core, Samen.Automation, workflow_module: ...` or pass --workflow-module")
     end
   end
 

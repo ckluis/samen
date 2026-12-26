@@ -5,6 +5,7 @@
 #   second  an app of 2026-12-23 with people, passwords, sessions and workflows: D28 to D70 with no moment without an answer
 #
 # Both then make Billing and Support one (D80 to D83), a day of its own with the site down, with the way back and forward again.
+# The first then moves its labels, contacts, content and conversations into the framework and adds documents (D90 to D93), with no moment without an answer.
 #
 # Works on copies of the trees in a directory of its own, with a Postgres of its own (the server programs and pgvector are needed) and
 # the clone's history. Leaves nothing behind. SAMEN_REHEARSAL_KEEP=1 keeps the directory and prints it.

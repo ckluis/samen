@@ -35,6 +35,30 @@ All notable changes to Samen are recorded here. The format follows
 - The number of subscribers beside a segment is counted when the page is read, by the rule a send uses. `subscriber_count` of a segment is no longer a public field:
   an action does not accept it, and an app that wrote it drops it from its call. The column stays.
 
+### Added: Automation, Chat and Cms as domains of the framework
+
+- An app may list `Samen.Scopes.Automation`, `.Chat` and `.Cms` instead of mounting them under its own names. Its tables, their names and their rows stay
+  (`adopted_from:` and `prefixes:`, ADR-058), and the release before runs on them. The next version of the framework's schema takes them over and builds the
+  lookup indexes they lack. Mounting the scopes with `use` works as before.
+- The engine of the workflows finds the resources of the listed suite by itself: `workflow_module:`, `run_module:`, `transition_module:`, `reminder_module:` and
+  `escalation_module:` are for an app with a mount of its own. The scans of an adopted suite keep the names of the app's own workers in the queue, so either release
+  runs what the other queued.
+- The resources of Chat are part of `samen_core`; the pages, the search and the cards stay in `samen_web`.
+- `mix samen.gen.scope --workflows` lists `Samen.Scopes.Automation` in the app's config and writes a migration that calls `Samen.Schema.up/2`: the app gets no module
+  and no prefixes of its own for the workflows. A table whose name the app gave to a resource of its own gets another one.
+- The history of a page, a post and a block goes with the suite, under names of its own in the map (`page_version`, `post_version`, `block_version`).
+- The editor of a workflow, the page of a run, the page of a conversation and an article of the knowledge base show the operator's own fields
+  (`Samen.OperatorFields`), masked per plane. The editor and the forms for a conversation and an article have inputs for those the organisation fills in.
+- `Samen.OperatorFields` takes no vaulted field on a resource that is written with an upsert, such as the run of a workflow, and says so when the app compiles.
+- A versioned record that a page read, with its protected fields resolved, can be updated as it is: the version holds the tokens.
+- **Upgrade:** nothing to do for an app that keeps its mounts. Step D92 of `docs/upgrade/from-v0.1.0.md` moves them, and step D93 adds a suite to an app that has
+  none of it.
+
+### Fixed: a lead whose addresses have no label converts
+
+- `convert` on a lead reads an email address or a phone number that was stored as text alone, `["ada@example.com"]`, as an entry without a label. The contact gets it
+  in the form with a label, beside the others.
+
 ### Added: `mix samen.upgrade` lists the steps of an upgrade for the app it runs in
 
 - `mix samen.upgrade --to vX.Y.Z` shows what taking a release changes in `mix.exs`, and with `--apply` writes the tag. An app older than 0.9.0 is told to take

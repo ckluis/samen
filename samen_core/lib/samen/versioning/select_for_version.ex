@@ -25,6 +25,9 @@ defmodule Samen.Versioning.SelectForVersion do
   # the full-row `:snapshot` reconstruction (§6.3(1)). Non-vault attributes load as their
   # values. Added only on `versioned` resources (via `resource.ex`).
   #
+  # A page updates the record it read, whose vault fields may be resolved for its plane. Such a value is read again as it is stored, so
+  # the version holds the token here too.
+  #
   # A destroy that removes the row leaves nothing to load afterwards. Its attributes are read before the delete
   # (`Samen.Policy.StoredRow`), so the last version holds the record as it was.
   use Ash.Resource.Change
@@ -106,7 +109,7 @@ defmodule Samen.Versioning.SelectForVersion do
 
     loaded =
       try do
-        Ash.load!(result, names,
+        Ash.load!(as_stored(result), names,
           actor: actor,
           authorize?: false,
           tenant: changeset.tenant,
@@ -129,6 +132,13 @@ defmodule Samen.Versioning.SelectForVersion do
           acc
       end
     end)
+  end
+
+  # `result` without the vault fields it holds in clear, so that the load reads them
+  defp as_stored(%resource{} = result) do
+    for field <- Samen.Pii.Info.fields(resource), not match?(%Masked{}, Map.get(result, field.name)), reduce: result do
+      result -> Map.put(result, field.name, %Ash.NotLoaded{type: :attribute, field: field.name})
+    end
   end
 
   # For any attribute the in-tx load could not materialize (e.g. a soft-destroy/archive

@@ -1801,7 +1801,7 @@
       "relationships": [
         {
           "description": "The page the block is on, empty for one that is on none; a write is refused unless it is in the same organization.",
-          "destination": "Demo.CmsScope.Page",
+          "destination": "Samen.Scopes.Cms.Page",
           "destination_attribute": "id",
           "destination_table": "cpg_page",
           "name": "page",
@@ -1811,7 +1811,7 @@
         },
         {
           "description": null,
-          "destination": "Demo.CmsScope.Block.Version",
+          "destination": "Samen.Scopes.Cms.Block.Version",
           "destination_attribute": "version_source_id",
           "destination_table": "cbl_block_versions",
           "name": "paper_trail_versions",
@@ -1820,7 +1820,7 @@
           "type": "has_many"
         }
       ],
-      "resource": "Demo.CmsScope.Block",
+      "resource": "Samen.Scopes.Cms.Block",
       "synonyms": [
         "content block"
       ],
@@ -1911,7 +1911,7 @@
       "relationships": [
         {
           "description": "The record whose history this is.",
-          "destination": "Demo.CmsScope.Block",
+          "destination": "Samen.Scopes.Cms.Block",
           "destination_attribute": "id",
           "destination_table": "cbl_block",
           "name": "version_source",
@@ -1920,7 +1920,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.CmsScope.Block.Version",
+      "resource": "Samen.Scopes.Cms.Block.Version",
       "table_name": "cbl_block_versions"
     },
     {
@@ -2024,7 +2024,7 @@
       ],
       "label": "Media",
       "relationships": [],
-      "resource": "Demo.CmsScope.Media",
+      "resource": "Samen.Scopes.Cms.Media",
       "synonyms": [
         "media asset"
       ],
@@ -2363,7 +2363,7 @@
       ],
       "label": "Navigation",
       "relationships": [],
-      "resource": "Demo.CmsScope.Navigation",
+      "resource": "Samen.Scopes.Cms.Navigation",
       "synonyms": [
         "menu item"
       ],
@@ -2470,7 +2470,7 @@
       "relationships": [
         {
           "description": "The blocks of the page; they are archived and restored with it.",
-          "destination": "Demo.CmsScope.Block",
+          "destination": "Samen.Scopes.Cms.Block",
           "destination_attribute": "page_id",
           "destination_table": "cbl_block",
           "name": "blocks",
@@ -2480,7 +2480,7 @@
         },
         {
           "description": null,
-          "destination": "Demo.CmsScope.Page.Version",
+          "destination": "Samen.Scopes.Cms.Page.Version",
           "destination_attribute": "version_source_id",
           "destination_table": "cpg_page_versions",
           "name": "paper_trail_versions",
@@ -2489,7 +2489,7 @@
           "type": "has_many"
         }
       ],
-      "resource": "Demo.CmsScope.Page",
+      "resource": "Samen.Scopes.Cms.Page",
       "synonyms": [
         "web page"
       ],
@@ -2580,7 +2580,7 @@
       "relationships": [
         {
           "description": "The record whose history this is.",
-          "destination": "Demo.CmsScope.Page",
+          "destination": "Samen.Scopes.Cms.Page",
           "destination_attribute": "id",
           "destination_table": "cpg_page",
           "name": "version_source",
@@ -2589,7 +2589,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.CmsScope.Page.Version",
+      "resource": "Samen.Scopes.Cms.Page.Version",
       "table_name": "cpg_page_versions"
     },
     {
@@ -2713,7 +2713,7 @@
       "relationships": [
         {
           "description": null,
-          "destination": "Demo.CmsScope.Post.Version",
+          "destination": "Samen.Scopes.Cms.Post.Version",
           "destination_attribute": "version_source_id",
           "destination_table": "cpt_post_versions",
           "name": "paper_trail_versions",
@@ -2722,7 +2722,7 @@
           "type": "has_many"
         }
       ],
-      "resource": "Demo.CmsScope.Post",
+      "resource": "Samen.Scopes.Cms.Post",
       "synonyms": [
         "article",
         "blog post",
@@ -2815,7 +2815,7 @@
       "relationships": [
         {
           "description": "The record whose history this is.",
-          "destination": "Demo.CmsScope.Post",
+          "destination": "Samen.Scopes.Cms.Post",
           "destination_attribute": "id",
           "destination_table": "cpt_post",
           "name": "version_source",
@@ -2824,7 +2824,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.CmsScope.Post.Version",
+      "resource": "Samen.Scopes.Cms.Post.Version",
       "table_name": "cpt_post_versions"
     },
     {
@@ -3052,7 +3052,7 @@
       "relationships": [
         {
           "description": "The page it is about, empty when it is about an article; a write is refused unless it is in the same organization.",
-          "destination": "Demo.CmsScope.Page",
+          "destination": "Samen.Scopes.Cms.Page",
           "destination_attribute": "id",
           "destination_table": "cpg_page",
           "name": "page",
@@ -3062,7 +3062,7 @@
         },
         {
           "description": "The article it is about, empty when it is about a page; a write is refused unless it is in the same organization.",
-          "destination": "Demo.CmsScope.Post",
+          "destination": "Samen.Scopes.Cms.Post",
           "destination_attribute": "id",
           "destination_table": "cpt_post",
           "name": "post",
@@ -3071,7 +3071,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Demo.CmsScope.SeoMeta",
+      "resource": "Samen.Scopes.Cms.SeoMeta",
       "synonyms": [
         "search engine settings"
       ],

@@ -11,9 +11,11 @@
 # TEST_FILES: test/samen/web/support_csat_test.exs
 # MUST_FAIL: REUSE RED TEST: the SAME token cannot be redeemed twice
 # APPLY: patch -p1 --no-backup-if-mismatch < scripts/sabotages/111-t79-csat-single-use-consume-dropped.patch
+diff --git a/samen_core/lib/samen/scopes/support/csat_survey.ex b/samen_core/lib/samen/scopes/support/csat_survey.ex
+index cfa17e64e..5862df370 100644
 --- a/samen_core/lib/samen/scopes/support/csat_survey.ex
 +++ b/samen_core/lib/samen/scopes/support/csat_survey.ex
-@@ -249,7 +249,7 @@
+@@ -286,7 +286,7 @@ defmodule Samen.Scopes.Support.CsatSurvey do
  
      result =
        csat_survey_token_mod

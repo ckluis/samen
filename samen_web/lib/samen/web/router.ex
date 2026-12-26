@@ -520,17 +520,17 @@ defmodule Samen.Web.Router do
 
   @doc """
   Mount the FLAGSHIP cross-plane realtime CHAT (ADR-012 §6.3) — the `/chat` inbox + `/chat/:id`
-  room — over a host's materialized `Samen.Scopes.Chat` resources. A tenant chat and a
+  room — over the resources of `Samen.Scopes.Chat`, or of a mount of the app's own. A tenant chat and a
   SaaS-desk chat are the SAME LiveViews on different planes.
 
       import Samen.Web.Router
 
       # TENANT plane — the org's own chat console.
-      samen_chat_routes :chat, Driftwood.Chat, repo: Driftwood.Repo
+      samen_chat_routes :chat, Samen.Scopes.Chat, repo: Driftwood.Repo
 
       # SaaS-DESK plane — the operator drills into a tenant's cross-plane threads (masked),
       # reaching them through the impersonation bridge carrying the tenant org_id (§2.3).
-      samen_chat_routes :chat, Driftwood.Chat,
+      samen_chat_routes :chat, Samen.Scopes.Chat,
         repo: Driftwood.Repo,
         plane: :operator,
         target_org_id: tenant_org_id,
@@ -1240,13 +1240,12 @@ defmodule Samen.Web.Router do
   `/automation`, the list of workflows, and the editor of one, `/automation/new` and `/automation/edit/:id`. With them come the pages
   of the runs (ADR-061 §6): `/automation/runs`, `/automation/runs/:id` and `/automation/decisions`, the decisions that wait for the person.
 
-  `namespace` is the host's mounted AUTOMATION namespace (the domain that `use`d
-  `Samen.Scopes.Automation` — it materializes `Workflow`, `Run`, `Transition`,
-  `Reminder` and `Escalation`, e.g. `Driftwood.Automation`).
+  `namespace` is the domain that holds `Workflow`, `Run`, `Transition`, `Reminder` and
+  `Escalation`: `Samen.Scopes.Automation`, or the app's own domain that `use`d it.
 
       import Samen.Web.Router
 
-      samen_automation_routes :automation, Driftwood.Automation, repo: Driftwood.Repo
+      samen_automation_routes :automation, Samen.Scopes.Automation, repo: Driftwood.Repo
 
   ## TENANT PLANE ONLY (INV-2 — no `:plane` option)
 
@@ -2275,7 +2274,7 @@ defmodule Samen.Web.Router do
   #
   #     scope "/", DriftwoodWeb do
   #       pipe_through :browser
-  #       samen_module_routes :kb, Driftwood.Cms, repo: Driftwood.Repo, path: "/portal"
+  #       samen_module_routes :kb, Samen.Scopes.Cms, repo: Driftwood.Repo, path: "/portal"
   #     end
   def __routes__(:kb, path) do
     [

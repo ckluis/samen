@@ -138,18 +138,17 @@ mix test test/workflows_test.exs
 ```
 
 `mix samen.gen.app` leaves workflows (ADR-061) out, and an app without them has no page, no table and no scan of theirs. This command
-adds them to a new app or an old one, in about forty lines and its tests:
+adds them to a new app or an old one, in about twenty lines and its tests. The resources are the framework's, so the app gets no module of its own:
 
-- `lib/<app>/automation.ex`, the domain with the five resources, whose prefixes the allocator picks;
-- the domain in `ash_domains` and `:host_domains`, and the config of the engine;
-- one migration that calls `Samen.Automation.Migration.create_all/2`;
+- `Samen.Scopes.Automation` in `ash_domains` and `:host_domains`, and the resources whose changes start workflows. Where a resource of the app has the name of one of the five tables, the allocator picks another for the table;
+- one migration that calls `Samen.Schema.up/2`;
 - one line in the router, behind the app's sign-in gate: `/automation` with the editor, the runs and the decisions;
 - `test/workflows_test.exs`: a workflow starts, waits for the decision of an admin, and ends. With it comes `test/tenant_authn_coverage_test.exs`, as with every scope, when the app has none.
 
 The changes of `<App>.Vertical.Record` start workflows from the first day. For another resource of yours, add it to `event_resources` in
 `config/config.exs`; each one adds a query to its writes. Queues and scans need no entry: `Samen.Jobs.install_defaults/1` finds them.
 
-The command writes nothing when the app mounts Automation already, has no web layer or no Identity, or when its config or router was
+The command writes nothing when the app has Automation already, has no web layer or no Identity, or when its config or router was
 edited so far that a line has no place to go. It says which.
 
 ## What it produces
@@ -233,7 +232,7 @@ surfaces in an `:extra` "Product" nav group. Omit `--modules` and none of this a
 | `csv` | `samen_csv_routes/3` | a **domain** whose registered resources are servable (deny-by-default `resolve_resource`) | ✅ `<App>.Vertical` (the authored `Record`) | **Yes** — over `<App>.Vertical` |
 | `settings` | `samen_settings_routes/3` | **Identity** (`User` / `ApiKey` / `Membership`) | ✅ `Samen.Scopes.Identity` | **Yes** — over `Samen.Scopes.Identity` |
 | `billing` | `samen_module_routes(:billing, …)` | **Billing**: an organisation bills its OWN customers | ✅ `Samen.Scopes.Billing` | **Yes** — over `Samen.Scopes.Billing`; its links are in the kit's navigation, not in the "Product" group |
-| `chat` | `samen_chat_routes/3` | a materialized **`Samen.Scopes.Chat`** mount **and** a running `Samen.Web.Chat.Presence` server in the supervision tree (+ PubSub) | ❌ not authored (no Chat scope, no Presence child) | **No** — documented-with-prerequisite (see below) |
+| `chat` | `samen_chat_routes/3` | **`Samen.Scopes.Chat`** in both domain lists, with its tables, **and** a running `Samen.Web.Chat.Presence` server in the supervision tree (+ PubSub) | ❌ not authored (the config does not list it, no Presence child) | **No** — documented-with-prerequisite (see below) |
 | — notifications | `samen_notifications_routes/3` | Primitives (`Notification`) | ✅ | mounted by DEFAULT (not via `--modules`) |
 | — operator | `samen_operator_routes/2` | Identity, Billing and Support | ✅ | mounted by DEFAULT (not via `--modules`) |
 
@@ -243,17 +242,17 @@ so they render dead HTML and inherit per-plane masking by construction — no pe
 
 ### Why `chat` is not auto-mounted (the honest gap)
 
-`samen_chat_routes/3` mounts over a host's **materialized `Samen.Scopes.Chat` resources**,
+`samen_chat_routes/3` mounts over the framework's **`Samen.Scopes.Chat`**, which the app has to list,
 and its realtime path REQUIRES a running `{Samen.Web.Chat.Presence, pubsub_server: …}` in the
-supervision tree. The generated app authors neither (it has the framework's
-domains, not a Chat scope, and its `application.ex` starts PubSub but no Presence server).
+supervision tree. The generated app has neither (it does not list the Chat
+suite, and its `application.ex` starts PubSub but no Presence server).
 Auto-mounting chat would therefore be a half-mount that fails to boot — so `--modules chat`
 does **not** emit a `samen_chat_routes` call. Instead it writes a **prerequisite comment**
-into the router naming exactly what to author first (a `Samen.Scopes.Chat` mount + the
+into the router naming exactly what to author first (the suite in the two lists with its migration, step D93 of the upgrade guide, + the
 Presence child) and the one line to add afterward:
 
 ```elixir
-samen_chat_routes(:chat, <App>.Chat, repo: <App>.Repo,
+samen_chat_routes(:chat, Samen.Scopes.Chat, repo: <App>.Repo,
   labels: %{pubsub: <App>.PubSub, identity_namespace: Samen.Scopes.Identity})
 ```
 
@@ -261,7 +260,7 @@ samen_chat_routes(:chat, <App>.Chat, repo: <App>.Repo,
 the chat, inbox and preferences mounts look the login session up under the wrong namespace and report
 "unavailable" on every request, so the label is required, not decorative.
 
-(Driftwood is the reference: it mounts chat because it materializes `Driftwood.Chat` and adds
+(Driftwood is the reference: it mounts chat because it lists `Samen.Scopes.Chat` and adds
 `Samen.Web.Chat.Presence` to its supervision tree — see `driftwood/lib/driftwood_web/router.ex`.)
 
 ### Usage

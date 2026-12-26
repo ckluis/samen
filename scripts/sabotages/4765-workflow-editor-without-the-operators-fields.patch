@@ -1,0 +1,18 @@
+# SABOTAGE: the editor of a workflow leaves out the fields of the operator
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_workflow_test.exs
+# MUST_FAIL: green: an admin reads every field below the form, the vaulted one in clear
+diff --git a/samen_web/lib/samen/web/automation/editor_live.ex b/samen_web/lib/samen/web/automation/editor_live.ex
+index fe65d08d1..f91724d02 100644
+--- a/samen_web/lib/samen/web/automation/editor_live.ex
++++ b/samen_web/lib/samen/web/automation/editor_live.ex
+@@ -418,7 +418,6 @@ defmodule Samen.Web.Automation.EditorLive do
+             </form>
+ 
+             <div :if={@workflow && OperatorFields.fields(Mount.resource(@samen_mount, Workflow)) != []} class="card" style="padding:0 20px 18px">
+-              <OperatorFields.more_fields resource={Mount.resource(@samen_mount, Workflow)} record={@workflow} />
+             </div>
+           </div>
+         <% end %>

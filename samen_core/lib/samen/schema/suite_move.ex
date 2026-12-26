@@ -283,10 +283,11 @@ defmodule Samen.Schema.SuiteMove do
   @doc """
   The reverse, for the suites `component` has recorded: a created group is dropped under the rules of `Samen.Schema.Rollback`, an
   adopted one keeps its tables and the indexes the step built; `tam_resource` names the app's module again, and the record goes. A
-  suite the app had twice gets its second set of tables back, with the operator's rows of now (`Samen.Schema.SuiteMerge`).
+  suite the app had twice gets its second set of tables back, with the operator's rows of now (`Samen.Schema.SuiteMerge`). A `step` with a
+  `drop_sql/1` says what else goes with a created group: a function its triggers call.
   """
-  @spec down(Ctx.t(), suites()) :: :ok
-  def down(%Ctx{} = ctx, suites) do
+  @spec down(Ctx.t(), suites(), module() | nil) :: :ok
+  def down(%Ctx{} = ctx, suites, step \\ nil) do
     moved = suites -- unrecorded(suites, ctx.repo, ctx.component)
     for {_group, suite} <- moved, do: SuiteMerge.down(ctx, suite)
     created = Rollback.created!(ctx, for({group, suite} <- moved, do: {group, tables(suite)}))
@@ -296,6 +297,7 @@ defmodule Samen.Schema.SuiteMove do
       Samen.Migration.__catalog_sync_down__(modules(moved[group]), [])
       # in one statement: the tables of a suite refer to each other, in any order
       Ecto.Migration.execute("DROP TABLE #{Enum.join(tables, ", ")}")
+      for sql <- if(step, do: step.drop_sql(group), else: []), do: Ecto.Migration.execute(render(sql, Names.prefixes(moved[group])))
     end
 
     for {_group, suite} <- moved, sql <- Names.forget_sql(ctx.component, suite), do: Ecto.Migration.execute(sql)
@@ -308,12 +310,12 @@ defmodule Samen.Schema.SuiteMove do
 
   @doc """
   The indexes a step declares as `{role, columns, the end of the index name, options}`, by role. A column that holds a `{role}` is an
-  expression, taken as it is written. `late: true`, `also: suffix`: see `t:index/0`.
+  expression, taken as it is written. `late: true`, `also: suffix`: see `t:index/0`. `table:` names a table that is not called after its role.
   """
   @spec index_list([{atom(), [String.t()], String.t(), keyword()}]) :: [index()]
   def index_list(declared) do
     for {role, columns, suffix, opts} <- declared do
-      table = "{#{role}}_#{role}"
+      table = opts[:table] || "{#{role}}_#{role}"
 
       %{
         role: role,

@@ -8,6 +8,8 @@ defmodule Samen.Automation.Escalate do
         escalation_module: Demo.AutomationScope.Escalation,
         repo: Demo.Repo
 
+  An app that lists the framework's suite (`Samen.Scopes.Automation`) needs no such line (`Samen.Automation.resource/2`).
+
   Unwired ⇒ fail-closed `{:error, :no_automation_module}`.
 
   ## Client adoption (ADR-039 §7.4 — binding for T41)
@@ -147,26 +149,20 @@ defmodule Samen.Automation.Escalate do
 
   defp fetch(map, key), do: Map.get(map, key) || Map.get(map, to_string(key))
 
+  @doc "Whether this app has a table for escalations: its config names one, or it lists the framework's suite."
+  @spec configured?() :: boolean()
+  def configured?, do: match?({:ok, _}, wiring([]))
+
   @spec wiring(keyword()) :: {:ok, {module(), module()}} | {:error, :no_automation_module}
   defp wiring(opts) do
-    res = opt(opts, :escalation_module)
-    repo = opt(opts, :repo) || res_repo(res)
+    res = Samen.Automation.resource(opt(opts, :escalation_module), :escalation)
+    repo = opt(opts, :repo) || Samen.Automation.repo_of(res)
 
     cond do
       is_nil(res) -> {:error, :no_automation_module}
       is_nil(repo) -> {:error, :no_automation_module}
       true -> {:ok, {res, repo}}
     end
-  end
-
-  defp res_repo(nil), do: nil
-
-  defp res_repo(res) do
-    AshPostgres.DataLayer.Info.repo(res)
-  rescue
-    e ->
-      Samen.Observability.Failure.report(:automation_res_repo, nil, e)
-      nil
   end
 
   defp opt(opts, key) do

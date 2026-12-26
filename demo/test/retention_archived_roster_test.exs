@@ -69,12 +69,12 @@ defmodule Demo.RetentionArchivedRosterTest do
       for resource <- [
             Samen.Scopes.Billing.Plan,
             Samen.Scopes.Billing.Price,
-            Demo.CmsScope.Page,
-            Demo.CmsScope.Post,
-            Demo.CmsScope.Block,
-            Demo.CmsScope.Media,
-            Demo.CmsScope.Navigation,
-            Demo.CmsScope.SeoMeta,
+            Samen.Scopes.Cms.Page,
+            Samen.Scopes.Cms.Post,
+            Samen.Scopes.Cms.Block,
+            Samen.Scopes.Cms.Media,
+            Samen.Scopes.Cms.Navigation,
+            Samen.Scopes.Cms.SeoMeta,
             Samen.Scopes.Crm.Company,
             Samen.Scopes.Crm.Person,
             Samen.Scopes.Crm.Pipeline,
@@ -144,24 +144,24 @@ defmodule Demo.RetentionArchivedRosterTest do
       org = Ash.UUID.generate()
 
       page =
-        Demo.CmsScope.Page
+        Samen.Scopes.Cms.Page
         |> Ash.Changeset.for_create(:create, %{org_id: org, title: "Kept title", slug: "kept-#{:rand.uniform(999_999)}"})
         |> Ash.create!(authorize?: false)
 
       {:ok, _} = Samen.Archival.archive(page, authorize?: false)
-      table = AshPostgres.DataLayer.Info.table(Demo.CmsScope.Page)
-      column = &to_string(Ash.Resource.Info.attribute(Demo.CmsScope.Page, &1).source)
+      table = AshPostgres.DataLayer.Info.table(Samen.Scopes.Cms.Page)
+      column = &to_string(Ash.Resource.Info.attribute(Samen.Scopes.Cms.Page, &1).source)
       backdate!(table, column.(:id), column.(:archived_at), page.id, 400, @now)
 
-      spec = %Spec{resource: Demo.CmsScope.Page, ttl_seconds: 365 * 24 * 60 * 60, action: :delete, timestamp_field: :archived_at}
+      spec = %Spec{resource: Samen.Scopes.Cms.Page, ttl_seconds: 365 * 24 * 60 * 60, action: :delete, timestamp_field: :archived_at}
       assert %{swept: 1} = Retention.sweep([spec], now: @now)
 
-      assert Demo.CmsScope.Page |> Ash.Query.for_read(:archived) |> Ash.read!(authorize?: false) == []
+      assert Samen.Scopes.Cms.Page |> Ash.Query.for_read(:archived) |> Ash.read!(authorize?: false) == []
 
       require Ash.Query
 
       versions =
-        Demo.CmsScope.Page.Version
+        Samen.Scopes.Cms.Page.Version
         |> Ash.Query.filter(version_source_id == ^page.id)
         |> Ash.Query.sort(:version_inserted_at)
         |> Ash.read!(authorize?: false)

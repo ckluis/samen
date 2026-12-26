@@ -32,7 +32,7 @@ defmodule Mix.Tasks.Samen.Automation.Check do
         Enum.each(format(report), fn line -> Mix.shell().info(line) end)
 
       {:error, :no_automation_module} ->
-        Mix.raise("no workflow resource: set `config :samen_core, Samen.Automation, workflow_module: ...` or pass --workflow-module")
+        Mix.raise("no workflow resource: list Samen.Scopes.Automation in :host_domains, set `config :samen_core, Samen.Automation, workflow_module: ...` or pass --workflow-module")
     end
   end
 

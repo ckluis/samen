@@ -153,9 +153,29 @@ defmodule Samen.Suite.Names do
     "config :samen_core, #{inspect(suite)},\n  adopted_from: #{inspect(from)},\n  prefixes: [\n#{lines}\n  ]"
   end
 
-  @doc "The module of `role` under `namespace`: `:api_key` is `<namespace>.ApiKey`."
+  @doc """
+  The module of `role` under `namespace`: `:api_key` is `<namespace>.ApiKey`. The history of a resource stands under it, so
+  `:page_version` is `<namespace>.Page.Version`.
+  """
   @spec resource_module(module(), atom()) :: module()
-  def resource_module(namespace, role), do: Module.concat(namespace, Macro.camelize(Atom.to_string(role)))
+  def resource_module(namespace, role), do: Module.concat(namespace, role |> Atom.to_string() |> path() |> Macro.camelize())
+
+  defp path(role), do: if(String.ends_with?(role, "_version"), do: String.replace_suffix(role, "_version", "/version"), else: role)
+
+  @doc """
+  The abbrev the map gives the framework resource `module`: the one in the app's config, or the suite's own default. `nil` for a
+  module of no suite. It reads the config, so a resource the versioning generates may ask while the suite compiles.
+  """
+  @spec abbrev_of(module()) :: String.t() | nil
+  def abbrev_of(module) do
+    with {suite, last} <- split(module) do
+      config = Application.get_env(:samen_core, suite, [])
+      given = if Keyword.keyword?(config), do: Enum.find_value(config[:prefixes] || [], fn {role, prefix} -> if resource_module(suite, role) == module, do: prefix end)
+      given || Enum.find_value(Samen.Suite.Reserved.load(), fn {prefix, owner} -> if owner == inspect(Module.concat(suite, last)), do: prefix end)
+    else
+      _no_suite -> nil
+    end
+  end
 
   # ---------------------------------------------------------------------------
   # Who may use an abbrev
@@ -199,7 +219,7 @@ defmodule Samen.Suite.Names do
          true <- suite in Samen.HostDomains.registry(),
          config = Application.get_env(:samen_core, suite, []),
          true <- Keyword.keyword?(config) and config[:adopted_from] == nil do
-      role = last |> Macro.underscore()
+      role = last |> Macro.underscore() |> String.replace("/", "_")
 
       "abbrev #{inspect(abbrev)} is reserved for #{inspect(module)}, and #{owner} of this app has it. The app keeps it. Give the " <>
         "framework's resource another one before its table exists: `mix samen.abbrev.reserve --owner #{inspect(module)} --propose`, " <>
@@ -211,10 +231,13 @@ defmodule Samen.Suite.Names do
 
   # a framework module only: an app's own module never takes another module's abbrev through a map
   defp split(module) do
-    with ["Samen" <> rest | _] = parts when rest in ["", "Core"] <- Module.split(module) do
-      {parents, [last]} = Enum.split(parts, -1)
-      {Module.concat(parents), last}
-    end
+    with ["Samen" <> rest | _] = parts when rest in ["", "Core"] <- Module.split(module), do: parted(parts)
+  end
+
+  # the domain, and the resource in it: `Page`, or `Page.Version`, its history
+  defp parted(parts) do
+    {parents, last} = Enum.split(parts, if(List.last(parts) == "Version" and length(parts) > 2, do: -2, else: -1))
+    {Module.concat(parents), Enum.join(last, ".")}
   end
 
   # ---------------------------------------------------------------------------
@@ -263,8 +286,8 @@ defmodule Samen.Suite.Names do
     with nil <- adopted_from(module) do
       case Module.split(module) do
         [_, _ | _] = parts ->
-          {suite, [last]} = Enum.split(parts, -1)
-          if from = adopted_from(Module.concat(suite)), do: Module.concat(from, last), else: module
+          {suite, last} = parted(parts)
+          if from = adopted_from(suite), do: Module.concat(from, last), else: module
 
         _ ->
           module

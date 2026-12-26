@@ -146,7 +146,7 @@ defmodule Samen.Web.AI.KitTest do
     {:ok, _} =
       Samen.AI.Embeddings.embed_field(
         scope,
-        Samen.WebTest.Cms.Post,
+        Samen.Scopes.Cms.Post,
         "post-1",
         :title,
         "freight logistics rate quote",

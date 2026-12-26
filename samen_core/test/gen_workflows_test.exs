@@ -49,28 +49,34 @@ defmodule Samen.Gen.WorkflowsTest do
     app!(ctx.app, "web_api")
     before = settings(ctx.app)
     refute Enum.any?(tree(ctx.app), fn {_, source} -> source =~ "samen_automation_routes" or source =~ "Samen.Scopes.Automation" end)
+    modules = Path.wildcard(Path.join(ctx.app, "lib/**/*.ex"))
 
     add!(ctx)
 
     now = settings(ctx.app)
-    assert now[:acme][:ash_domains] == before[:acme][:ash_domains] ++ [Acme.Automation]
-    assert now[:samen_core][:host_domains] == before[:samen_core][:host_domains] ++ [Acme.Automation]
+    assert now[:acme][:ash_domains] == before[:acme][:ash_domains] ++ [Samen.Scopes.Automation]
+    assert now[:samen_core][:host_domains] == before[:samen_core][:host_domains] ++ [Samen.Scopes.Automation]
 
-    assert Enum.sort(now[:samen_core][Samen.Automation]) ==
-             Enum.sort(
-               workflow_module: Acme.Automation.Workflow,
-               run_module: Acme.Automation.Run,
-               transition_module: Acme.Automation.Transition,
-               repo: Acme.Repo,
-               event_resources: [Acme.Vertical.Record]
-             )
-
-    assert now[:samen_core][Samen.Automation.Remind] == [reminder_module: Acme.Automation.Reminder, repo: Acme.Repo]
-    assert now[:samen_core][Samen.Automation.Escalate] == [escalation_module: Acme.Automation.Escalation, repo: Acme.Repo]
+    # the engine finds the framework's resources, so the config names none, and the app gets no module
+    assert now[:samen_core][Samen.Automation] == [event_resources: [Acme.Vertical.Record]]
+    for key <- [Samen.Automation.Remind, Samen.Automation.Escalate, Samen.Scopes.Automation], do: refute(Keyword.has_key?(now[:samen_core], key))
+    assert Path.wildcard(Path.join(ctx.app, "lib/**/*.ex")) == modules
 
     assert [migration] = Path.wildcard(Path.join(ctx.app, "priv/repo/migrations/*_add_automation.exs"))
     assert migration == Path.wildcard(Path.join(ctx.app, "priv/repo/migrations/*.exs")) |> Enum.max()
-    assert File.read!(migration) =~ "Samen.Automation.Migration.create_all(__MODULE__, Acme.Automation)"
+    version = Samen.Schema.latest_version()
+    assert File.read!(migration) =~ "Samen.Schema.up(__MODULE__, version: #{version}, otp_app: :acme, repo: Acme.Repo)"
+    # the migration of the framework's tables in a new app is at that version already
+    assert File.read!(migration) =~ "Samen.Schema.down(__MODULE__, version: #{version}, otp_app: :acme, repo: Acme.Repo)"
+  end
+
+  test "the way back of the migration ends at the version the app had", ctx do
+    app!(ctx.app, "web_api")
+    [kernel] = Path.wildcard(Path.join(ctx.app, "priv/repo/migrations/*_samen_kernel.exs"))
+    File.write!(kernel, kernel |> File.read!() |> String.replace("up(__MODULE__, version: #{Samen.Schema.latest_version()}", "up(__MODULE__, version: 3"))
+    add!(ctx)
+    assert [migration] = Path.wildcard(Path.join(ctx.app, "priv/repo/migrations/*_add_automation.exs"))
+    assert File.read!(migration) =~ "Samen.Schema.down(__MODULE__, version: 3,"
   end
 
   test "the pages are behind the app's sign-in gate", ctx do
@@ -80,7 +86,7 @@ defmodule Samen.Gen.WorkflowsTest do
 
     assert length(String.split(source(ctx.app, "config/config.exs"), "Samen.Identity.ActiveMember, membership:")) == 2
     assert router =~ ~s|scope "/" do\n    pipe_through(:browser)\n\n    # Workflows|
-    assert router =~ "samen_automation_routes(:automation, Acme.Automation, repo: Acme.Repo, labels: @current_org_labels)"
+    assert router =~ "samen_automation_routes(:automation, Samen.Scopes.Automation, repo: Acme.Repo, labels: @current_org_labels)"
     assert source(ctx.app, "test/tenant_authn_coverage_test.exs") =~ "defmodule AcmeWeb.TenantAuthnCoverageTest"
   end
 
@@ -100,21 +106,30 @@ defmodule Samen.Gen.WorkflowsTest do
     end
 
     app_lines = Enum.sum(for {file, source} <- now, not String.starts_with?(file, "test/"), do: lines(source) - lines(before[file] || ""))
-    assert app_lines in 1..45, "it costs #{app_lines} lines outside the tests"
+    assert app_lines in 1..20, "it costs #{app_lines} lines outside the tests"
   end
 
-  test "the five prefixes are different, new, and reserved for the app's own resources", ctx do
+  test "the tables have the framework's names; one the app gave to a resource of its own stays the app's", ctx do
     app!(ctx.app, "web_api")
-    taken = Samen.AbbrevRegistry.load(ctx.registry)
+    registry = Path.join(ctx.app, "priv/abbrev_registry.json")
+    abbrev = Samen.Scopes.Automation.__samen_suite__().defaults[:run]
+    :ok = Samen.Abbrev.Allocator.write_own!(registry, "acme", %{abbrev => "Acme.Vertical.Runner"})
+    ctx = %{ctx | registry: registry}
     plan = add!(ctx)
 
-    abbrevs = Keyword.values(plan.abbrevs)
-    assert length(Enum.uniq(abbrevs)) == 5
-    for abbrev <- abbrevs, do: refute(Map.has_key?(taken, abbrev))
-    reserved = Samen.AbbrevRegistry.load_namespaced(ctx.registry).hosts["acme"]
-    assert reserved[plan.abbrevs[:run]] == "Acme.Automation.Run"
-    assert map_size(reserved) == 5
-    assert source(ctx.app, "lib/acme/automation.ex") =~ ~s(run: "#{plan.abbrevs[:run]}")
+    assert [run: other] = plan.abbrevs
+    assert other != abbrev
+    rows = Samen.AbbrevRegistry.load(registry)
+    assert rows[abbrev] == "Acme.Vertical.Runner"
+    assert rows[other] == "Samen.Scopes.Automation.Run"
+    assert settings(ctx.app)[:samen_core][Samen.Scopes.Automation] == [prefixes: [run: other]]
+  end
+
+  test "CONTROL: without such a resource nothing is reserved", ctx do
+    app!(ctx.app, "web_api")
+    before = File.read!(ctx.registry)
+    assert add!(ctx).abbrevs == []
+    assert File.read!(ctx.registry) == before
   end
 
   test "an app without the generated record starts by hand and lists no resource", ctx do
@@ -142,7 +157,9 @@ defmodule Samen.Gen.WorkflowsTest do
 
   describe "is refused, with nothing written, when" do
     for {name, change, message} <- [
-          {"the app has them already", :twice, "mounts Automation already"},
+          {"the app has them already", :twice, "lists Samen.Scopes.Automation already"},
+          {"the app mounts its own", {"lib/acme/vertical.ex", "defmodule Acme.Vertical do", "defmodule Acme.Own do\n  use Samen.Scopes.Automation, otp_app: :acme\nend\n\ndefmodule Acme.Vertical do"}, "mounts Automation already"},
+          {"the framework's tables are not there", {"priv/repo/migrations/20260705120000_samen_kernel.exs", "Samen.Schema.up(", "Own.up("}, "no migration of the app calls `Samen.Schema.up`"},
           {"the config has an entry", {"config/config.exs", "import Config\n", "import Config\nconfig :samen_core, Samen.Automation, repo: Acme.Repo\n"}, "entry already"},
           {"the router lost its labels", {"lib/acme_web/router.ex", "@current_org_labels", "@other"}, "`@current_org_labels`"},
           {"the router has no such scope", {"lib/acme_web/router.ex", "scope \"/\" do", "scope \"/app\" do"}, "`scope \"/\" do`"},

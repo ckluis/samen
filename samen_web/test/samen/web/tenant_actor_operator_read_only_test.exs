@@ -301,7 +301,7 @@ defmodule Samen.Web.TenantActorOperatorReadOnlyTest do
 
     defp chat_socket(view, plane, load_args) do
       mount =
-        Samen.Web.Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo, plane: plane, labels: %{title: "Blue Ridge Logistics"})
+        Samen.Web.Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo, plane: plane, labels: %{title: "Blue Ridge Logistics"})
 
       %Phoenix.LiveView.Socket{}
       |> Phoenix.Component.assign(:samen_mount, mount)
@@ -311,19 +311,19 @@ defmodule Samen.Web.TenantActorOperatorReadOnlyTest do
     end
 
     defp chat_threads(org_id) do
-      Samen.WebTest.Chat.ChatThread
+      Samen.Scopes.Chat.ChatThread
       |> Ash.Query.ensure_selected([:org_id])
       |> Ash.read!(authorize?: false)
       |> Enum.count(&(&1.org_id == org_id))
     end
 
     defp desk_disclosure(org_id) do
-      mount = Samen.Web.Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo, plane: Plane.tenant(), labels: %{title: "Blue Ridge Logistics"})
+      mount = Samen.Web.Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo, plane: Plane.tenant(), labels: %{title: "Blue Ridge Logistics"})
       Samen.Web.Chat.disclosure_setting?(mount, Samen.Web.Mount.scope(mount, org_id))
     end
 
     defp chat_messages(thread_id) do
-      Samen.WebTest.Chat.ChatMessage
+      Samen.Scopes.Chat.ChatMessage
       |> Ash.Query.ensure_selected([:thread_id])
       |> Ash.read!(authorize?: false)
       |> Enum.count(&(&1.thread_id == thread_id))
@@ -331,12 +331,12 @@ defmodule Samen.Web.TenantActorOperatorReadOnlyTest do
 
     test "Chat.set_disclosure_setting/3 on the operator plane flips nothing; on the tenant plane it does", ctx do
       disclosure = fn plane ->
-        mount = Samen.Web.Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo, plane: plane, labels: %{title: "Blue Ridge Logistics"})
+        mount = Samen.Web.Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo, plane: plane, labels: %{title: "Blue Ridge Logistics"})
         Samen.Web.Chat.disclosure_setting?(mount, Samen.Web.Mount.scope(mount, ctx.org_id))
       end
 
       op_mount =
-        Samen.Web.Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo,
+        Samen.Web.Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo,
           plane: Plane.operator("op-1", ctx.org_id, "sess-1"),
           labels: %{title: "Blue Ridge Logistics"}
         )
@@ -345,7 +345,7 @@ defmodule Samen.Web.TenantActorOperatorReadOnlyTest do
       assert {:error, _} = Samen.Web.Chat.set_disclosure_setting(op_mount, Samen.Web.Mount.scope(op_mount, ctx.org_id), true)
       assert disclosure.(Plane.tenant()) == false, "an operator-plane mount flipped the org-wide disclosure setting"
 
-      tenant_mount = Samen.Web.Mount.new(:chat, Samen.WebTest.Chat, Samen.WebTest.Repo, plane: Plane.tenant(), labels: %{title: "Blue Ridge Logistics"})
+      tenant_mount = Samen.Web.Mount.new(:chat, Samen.Scopes.Chat, Samen.WebTest.Repo, plane: Plane.tenant(), labels: %{title: "Blue Ridge Logistics"})
       assert {:ok, _} = Samen.Web.Chat.set_disclosure_setting(tenant_mount, Samen.Web.Mount.scope(tenant_mount, ctx.org_id), true)
       assert disclosure.(Plane.tenant()) == true, "the tenant plane's flip changes the setting (positive control)"
     end

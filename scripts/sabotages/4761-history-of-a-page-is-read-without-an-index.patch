@@ -1,0 +1,19 @@
+# SABOTAGE: the history of a page is read without an index after the move
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v08_test.exs
+# MUST_FAIL: an app whose tables lack the lookup index of a page gets it from the step, for every table that is read by page
+diff --git a/samen_core/lib/samen/schema/v08.ex b/samen_core/lib/samen/schema/v08.ex
+index 86e0e97c6..43db4e2cb 100644
+--- a/samen_core/lib/samen/schema/v08.ex
++++ b/samen_core/lib/samen/schema/v08.ex
+@@ -383,7 +383,7 @@ defmodule Samen.Schema.V08 do
+       {:media, ~w(org_id id), "org_id_idx", late: true},
+       {:navigation, ~w(org_id id), "org_id_idx", late: true},
+       {:seo_meta, ~w(org_id id), "org_id_idx", late: true},
+-      {:page_version, ~w(org_id id), "org_id_idx", [late: true] ++ @page_versions},
++      {:page_version, ~w(org_id id), "org_id_idx", @page_versions},
+       {:post_version, ~w(org_id id), "org_id_idx", [late: true] ++ @post_versions},
+       {:block_version, ~w(org_id id), "org_id_idx", [late: true] ++ @block_versions}
+     ]

@@ -38,6 +38,9 @@ defmodule Samen.Suite do
   # `suite_roles/0` of a blueprint names the definitions that take, last, whether they are made for a suite: that argument is `true` here,
   # and a mount in an app's own domain leaves it out.
   #
+  # `versions/0` names the roles no definition is written for, because the versioning of another resource generates them (`versioned:` of
+  # `Samen.Resource`): `[:page_version]` is `<suite>.Page.Version`. They are resources of the suite, with an abbrev and a table each.
+  #
   # ## `linked:`
   #
   # A resource may refer to one of another suite: a converted lead to its contact. The suite says which suite that is, and the blueprint's
@@ -135,10 +138,11 @@ defmodule Samen.Suite do
     signalling = of(blueprint, :signals)
     published = of(blueprint, :json_api_roles)
     told = of(blueprint, :suite_roles)
+    generated = of(blueprint, :versions)
     modules = Map.new(roles, &{&1, Samen.Suite.Names.resource_module(suite, &1)})
 
     definitions =
-      for role <- roles do
+      for role <- roles, role not in generated do
         signals = if role in signalling, do: Module.concat(modules[role], Archival)
 
         quote do

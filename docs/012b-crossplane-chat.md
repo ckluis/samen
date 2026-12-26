@@ -33,11 +33,11 @@
 import Samen.Web.Router
 
 # TENANT plane — the org's own chat console (bodies + identities in the clear).
-samen_chat_routes :chat, Driftwood.Chat, repo: Driftwood.Repo
+samen_chat_routes :chat, Samen.Scopes.Chat, repo: Driftwood.Repo
 
 # SaaS-DESK plane — the operator drills into a tenant's cross-plane threads (masked),
 # reaching them through the impersonation bridge carrying the tenant org_id (ADR-012 §2.3).
-samen_chat_routes :chat, Driftwood.Chat,
+samen_chat_routes :chat, Samen.Scopes.Chat,
   repo: Driftwood.Repo,
   plane: :operator,
   path: "/operator/desk-chat",

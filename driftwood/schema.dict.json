@@ -1185,7 +1185,7 @@
       ],
       "label": "Chat disclosure setting",
       "relationships": [],
-      "resource": "Driftwood.Chat.ChatDisclosureSetting",
+      "resource": "Samen.Scopes.Chat.ChatDisclosureSetting",
       "table_name": "dcd_disclosure_setting"
     },
     {
@@ -1302,7 +1302,7 @@
       "relationships": [
         {
           "description": "The participant who wrote it; a write is refused unless they are in the same organization.",
-          "destination": "Driftwood.Chat.ChatParticipant",
+          "destination": "Samen.Scopes.Chat.ChatParticipant",
           "destination_attribute": "id",
           "destination_table": "dcp_participant",
           "name": "participant",
@@ -1312,7 +1312,7 @@
         },
         {
           "description": "The conversation the message belongs to; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Chat.ChatThread",
+          "destination": "Samen.Scopes.Chat.ChatThread",
           "destination_attribute": "id",
           "destination_table": "dct_thread",
           "name": "thread",
@@ -1321,7 +1321,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Chat.ChatMessage",
+      "resource": "Samen.Scopes.Chat.ChatMessage",
       "table_name": "dcm_message"
     },
     {
@@ -1457,7 +1457,7 @@
       "relationships": [
         {
           "description": "The conversation the participant is in; a write is refused unless it is in the same organization.",
-          "destination": "Driftwood.Chat.ChatThread",
+          "destination": "Samen.Scopes.Chat.ChatThread",
           "destination_attribute": "id",
           "destination_table": "dct_thread",
           "name": "thread",
@@ -1466,7 +1466,7 @@
           "type": "belongs_to"
         }
       ],
-      "resource": "Driftwood.Chat.ChatParticipant",
+      "resource": "Samen.Scopes.Chat.ChatParticipant",
       "table_name": "dcp_participant"
     },
     {
@@ -1683,7 +1683,7 @@
       "relationships": [
         {
           "description": null,
-          "destination": "Driftwood.Chat.ChatMessage",
+          "destination": "Samen.Scopes.Chat.ChatMessage",
           "destination_attribute": "thread_id",
           "destination_table": "dcm_message",
           "name": "messages",
@@ -1693,7 +1693,7 @@
         },
         {
           "description": null,
-          "destination": "Driftwood.Chat.ChatParticipant",
+          "destination": "Samen.Scopes.Chat.ChatParticipant",
           "destination_attribute": "thread_id",
           "destination_table": "dcp_participant",
           "name": "participants",
@@ -1702,7 +1702,7 @@
           "type": "has_many"
         }
       ],
-      "resource": "Driftwood.Chat.ChatThread",
+      "resource": "Samen.Scopes.Chat.ChatThread",
       "table_name": "dct_thread"
     },
     {
@@ -1822,7 +1822,7 @@
       ],
       "label": "Escalation",
       "relationships": [],
-      "resource": "Driftwood.Automation.Escalation",
+      "resource": "Samen.Scopes.Automation.Escalation",
       "table_name": "des_escalation"
     },
     {
@@ -3163,7 +3163,7 @@
       ],
       "label": "Reminder",
       "relationships": [],
-      "resource": "Driftwood.Automation.Reminder",
+      "resource": "Samen.Scopes.Automation.Reminder",
       "table_name": "drm_reminder"
     },
     {
@@ -3535,7 +3535,7 @@
       ],
       "label": "Run",
       "relationships": [],
-      "resource": "Driftwood.Automation.Run",
+      "resource": "Samen.Scopes.Automation.Run",
       "table_name": "dru_run"
     },
     {
@@ -4014,7 +4014,7 @@
       ],
       "label": "Transition",
       "relationships": [],
-      "resource": "Driftwood.Automation.Transition",
+      "resource": "Samen.Scopes.Automation.Transition",
       "table_name": "dtr_transition"
     },
     {
@@ -4314,7 +4314,7 @@
       ],
       "label": "Workflow",
       "relationships": [],
-      "resource": "Driftwood.Automation.Workflow",
+      "resource": "Samen.Scopes.Automation.Workflow",
       "table_name": "dwf_workflow"
     },
     {

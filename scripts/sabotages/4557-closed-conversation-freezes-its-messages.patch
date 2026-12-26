@@ -4,10 +4,10 @@
 # APP: samen_web
 # TEST_FILES: test/samen/web/chat_catalog_behaviour_test.exs
 # MUST_FAIL: a closed conversation takes no messages until it is opened again, and the status is open by default
-diff --git a/samen_web/lib/samen/scopes/chat/open_thread.ex b/samen_web/lib/samen/scopes/chat/open_thread.ex
+diff --git a/samen_core/lib/samen/scopes/chat/open_thread.ex b/samen_core/lib/samen/scopes/chat/open_thread.ex
 index 43c0ec16..61290d98 100644
---- a/samen_web/lib/samen/scopes/chat/open_thread.ex
-+++ b/samen_web/lib/samen/scopes/chat/open_thread.ex
+--- a/samen_core/lib/samen/scopes/chat/open_thread.ex
++++ b/samen_core/lib/samen/scopes/chat/open_thread.ex
 @@ -24,7 +24,7 @@ defmodule Samen.Scopes.Chat.OpenThread do
    @impl true
    def change(changeset, _opts, _context) do

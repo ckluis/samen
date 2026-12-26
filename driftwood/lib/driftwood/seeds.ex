@@ -1114,7 +1114,7 @@ defmodule Driftwood.Seeds do
   defp chat_seeded?(org_id) do
     actor = %{org_id: org_id, role: :admin, plane: :tenant, kind: :tenant}
 
-    Driftwood.Chat.ChatThread
+    Samen.Scopes.Chat.ChatThread
     |> Ash.Query.for_read(:read, %{}, actor: actor, authorize?: false)
     |> Ash.Query.filter(org_id == ^org_id)
     |> Ash.exists?(actor: actor, authorize?: false)
@@ -1177,7 +1177,7 @@ defmodule Driftwood.Seeds do
     operator? = Keyword.get(opts, :operator?, true)
 
     thread =
-      Driftwood.Chat.ChatThread
+      Samen.Scopes.Chat.ChatThread
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -1196,7 +1196,7 @@ defmodule Driftwood.Seeds do
     # vault path and the physical-column red-path guard applies.
     tenant_participant =
       Samen.Factory.create!(
-        Driftwood.Chat.ChatParticipant,
+        Samen.Scopes.Chat.ChatParticipant,
         Map.merge(
           %{
             org_id: org_id,
@@ -1212,7 +1212,7 @@ defmodule Driftwood.Seeds do
       )
 
     if operator? do
-      Driftwood.Chat.ChatParticipant
+      Samen.Scopes.Chat.ChatParticipant
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -1228,7 +1228,7 @@ defmodule Driftwood.Seeds do
       |> Ash.create!()
     end
 
-    Driftwood.Chat.ChatMessage
+    Samen.Scopes.Chat.ChatMessage
     |> Ash.Changeset.for_create(
       :create,
       %{
@@ -1348,7 +1348,7 @@ defmodule Driftwood.Seeds do
   # Idempotent (marker = the workflow's name).
   defp seed_workflow(org_id) do
     seeded? =
-      Driftwood.Automation.Workflow
+      Samen.Scopes.Automation.Workflow
       |> Ash.Query.filter(org_id == ^org_id and name == ^@workflow_name)
       |> Ash.exists?(authorize?: false)
 
@@ -1356,7 +1356,7 @@ defmodule Driftwood.Seeds do
       {owner_id, role} = workflow_owner(org_id)
 
       # Written as that person, so the rules of a save judge the example like any other workflow.
-      Driftwood.Automation.Workflow
+      Samen.Scopes.Automation.Workflow
       |> Ash.Changeset.for_create(
         :create,
         %{

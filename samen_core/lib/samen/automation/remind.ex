@@ -8,6 +8,8 @@ defmodule Samen.Automation.Remind do
         reminder_module: Demo.AutomationScope.Reminder,
         repo: Demo.Repo
 
+  An app that lists the framework's suite (`Samen.Scopes.Automation`) needs no such line (`Samen.Automation.resource/2`).
+
   `opts` carries the host module/repo overrides (a test/caller override; opts win
   over config). Unwired ⇒ fail-closed `{:error, :no_automation_module}` — a caller
   that explicitly asks to schedule/snooze/cancel a reminder gets an honest
@@ -80,24 +82,14 @@ defmodule Samen.Automation.Remind do
 
   @spec wiring(keyword()) :: {:ok, {module(), module()}} | {:error, :no_automation_module}
   defp wiring(opts) do
-    res = opt(opts, :reminder_module)
-    repo = opt(opts, :repo) || res_repo(res)
+    res = Samen.Automation.resource(opt(opts, :reminder_module), :reminder)
+    repo = opt(opts, :repo) || Samen.Automation.repo_of(res)
 
     cond do
       is_nil(res) -> {:error, :no_automation_module}
       is_nil(repo) -> {:error, :no_automation_module}
       true -> {:ok, {res, repo}}
     end
-  end
-
-  defp res_repo(nil), do: nil
-
-  defp res_repo(res) do
-    AshPostgres.DataLayer.Info.repo(res)
-  rescue
-    e ->
-      Samen.Observability.Failure.report(:automation_res_repo, nil, e)
-      nil
   end
 
   defp opt(opts, key) do

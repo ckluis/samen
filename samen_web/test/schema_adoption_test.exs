@@ -48,7 +48,7 @@ defmodule Samen.Web.SchemaAdoptionTest do
     File.mkdir_p!(dir)
     on_exit(fn -> File.rm_rf!(dir) end)
 
-    for file <- File.ls!(@migrations), not String.ends_with?(file, ["_samen_kernel.exs", "_samen_suites.exs", "_record_suites.exs", "_sales_suites.exs"]), do: File.cp!(Path.join(@migrations, file), Path.join(dir, file))
+    for file <- File.ls!(@migrations), not String.ends_with?(file, ["_samen_kernel.exs", "_samen_suites.exs", "_record_suites.exs", "_sales_suites.exs", "_workflow_suites.exs"]), do: File.cp!(Path.join(@migrations, file), Path.join(dir, file))
     Ecto.Migrator.run(ScratchRepo, dir, :up, all: true, log: false, migration_lock: false)
     :ok
   end

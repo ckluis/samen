@@ -18,6 +18,7 @@ defmodule Samen.Web.Automation.RunLive do
   #
   # The note of a decision, the names of people and the card of the record come resolved for the plane of the viewer
   # (`Samen.Web.Automation.RunReads`): clear for the organisation, `••••` on the operator plane, where the page has no buttons.
+  # "More fields" (`Samen.Web.OperatorFields`) shows no protected value: a run takes no vaulted field.
   use Phoenix.LiveView
 
   import Samen.UI
@@ -30,7 +31,7 @@ defmodule Samen.Web.Automation.RunLive do
   alias Samen.UI.Value
   alias Samen.Web.Automation.{RunReads, RunsLive, RunText}
   alias Samen.Web.CRM.SequencesLive
-  alias Samen.Web.{CurrentOrg, TenantActor}
+  alias Samen.Web.{CurrentOrg, Mount, OperatorFields, TenantActor}
   alias Samen.Web.Reads.Guard
   require TenantActor
 
@@ -229,6 +230,7 @@ defmodule Samen.Web.Automation.RunLive do
                 <div><dt>Workflow</dt><dd><a href={runs_path(@samen_mount, @org_id, @workflow.id)}>All runs of {@workflow.name}</a></dd></div>
               </dl>
               <div :if={@card} id="run-record" style="margin-top:10px"><.object_card card={@card} /></div>
+              <OperatorFields.more_fields resource={Mount.resource(@samen_mount, Run)} record={@run} />
             </section>
 
             <.decision :if={@question} question={@question} run={@run} steps={@steps} people={@people} me={@acting_scope.actor[:id]} />

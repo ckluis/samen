@@ -16,7 +16,7 @@ config :ex_money, auto_start_exchange_rate_service: false
 # It uses samen_core as a path dep and exercises EVERY T1 feature.
 config :demo,
   ecto_repos: [Demo.Repo],
-  ash_domains: [Demo.Crm, Samen.Scopes.Identity, Samen.Scopes.Crm, Samen.Scopes.Billing, Samen.Scopes.Marketing, Demo.CmsScope, Samen.Scopes.Support, Samen.Scopes.Work, Samen.Scopes.Calendar, Samen.Scopes.Docs, Samen.Scopes.Tags, Samen.Scopes.Locations, Samen.Scopes.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Samen.Scopes.Analytics, Demo.Aggregate]
+  ash_domains: [Demo.Crm, Samen.Scopes.Identity, Samen.Scopes.Crm, Samen.Scopes.Billing, Samen.Scopes.Marketing, Samen.Scopes.Cms, Samen.Scopes.Support, Samen.Scopes.Work, Samen.Scopes.Calendar, Samen.Scopes.Docs, Samen.Scopes.Tags, Samen.Scopes.Locations, Samen.Scopes.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Samen.Scopes.Analytics, Demo.Aggregate]
 
 # The abbrevs of this app, in a file of its own (ADR-062); `mix samen.abbrev.reserve` writes it.
 config :samen_core, :abbrev_registry, Path.expand("../priv/abbrev_registry.json", __DIR__)
@@ -29,7 +29,7 @@ config :samen_core, :abbrev_registry, Path.expand("../priv/abbrev_registry.json"
 # (T3.6), the Primitives scope (T3.7 — resources catalogued in HOST's
 # catalog, scanned by host's UNCHANGED verifiers, per ADR-004), and the
 # SalesOps scope (F6+F7, T48 — Vendor + Lead, converting into Samen.Scopes.Crm).
-config :samen_core, :host_domains, [Demo.Crm, Samen.Scopes.Identity, Samen.Scopes.Crm, Samen.Scopes.Billing, Samen.Scopes.Marketing, Demo.CmsScope, Samen.Scopes.Support, Samen.Scopes.Work, Samen.Scopes.Calendar, Samen.Scopes.Docs, Samen.Scopes.Tags, Samen.Scopes.Locations, Samen.Scopes.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Samen.Scopes.Analytics, Demo.Aggregate]
+config :samen_core, :host_domains, [Demo.Crm, Samen.Scopes.Identity, Samen.Scopes.Crm, Samen.Scopes.Billing, Samen.Scopes.Marketing, Samen.Scopes.Cms, Samen.Scopes.Support, Samen.Scopes.Work, Samen.Scopes.Calendar, Samen.Scopes.Docs, Samen.Scopes.Tags, Samen.Scopes.Locations, Samen.Scopes.SalesOps, Samen.Scopes.Approvals, Samen.Scopes.Primitives, Samen.Scopes.Analytics, Demo.Aggregate]
 
 # ADR-058: the tables of Identity, Billing, Support, Primitives and Approvals came from this app's own mounts, and keep their names. This map says which of the
 # framework's resources has which abbrev; a router or a stored name that says `Demo.PrimitivesScope` still means the suite.
@@ -56,6 +56,14 @@ config :samen_core, Samen.Scopes.Primitives,
 config :samen_core, Samen.Scopes.Support,
   adopted_from: Demo.SupportScope,
   prefixes: [ticket: "stk", conversation: "scv", message: "smg", agent: "sag", sla: "ssl", macro: "smc", csat: "scs", csat_survey_token: "dsc"]
+
+# The names are the defaults of this suite, but for the histories of a page, a post and a block.
+config :samen_core, Samen.Scopes.Cms,
+  adopted_from: Demo.CmsScope,
+  prefixes: [
+    page: "cpg", post: "cpt", block: "cbl", media: "cmd", navigation: "cnv", seo_meta: "csm",
+    page_version: "cpv", post_version: "cvp", block_version: "cbv"
+  ]
 
 # The records any app keeps: the tables came from mounts of this app too.
 config :samen_core, Samen.Scopes.Work, adopted_from: Demo.WorkScope, prefixes: [project: "wpj", task: "wtk"]

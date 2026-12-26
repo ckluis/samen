@@ -1,91 +1,94 @@
 defmodule Samen.Scopes.Chat.Blueprint do
-  @moduledoc """
-  Resource-definition macros for the **Chat** scope (ADR-012 §2.2) — the flagship
-  cross-plane realtime chat model. A library-authored blueprint (ADR-004 shape), but hosted
-  in `samen_web` (the framework library) rather than `samen_core`: chat is a
-  framework-web capability (it consumes `Samen.Web.ObjectRef` + `Samen.Web.Plane`), and the
-  hard rule keeps `samen_core` code untouched (only the abbrev-registry append is sanctioned).
-  Every resource is still a normal `use Samen.Resource` (from the untouched kernel), so it
-  inherits the SAME vault routing, `pii_reads`/`no_plaintext_pii` verifiers, `OrgScope`,
-  `SameOrgFk`, and catalog wiring as every other scope — the chat scope is a THIN new
-  blueprint, not a fork.
+  @moduledoc false
+  # Resource-definition macros for the **Chat** scope (ADR-012 §2.2) — the flagship
+  # cross-plane realtime chat model. A library-authored blueprint (ADR-004 shape); the pages of a chat
+  # are `samen_web`'s. Every resource is a normal `use Samen.Resource`, so it
+  # inherits the SAME vault routing, `pii_reads`/`no_plaintext_pii` verifiers, `OrgScope`,
+  # `SameOrgFk`, and catalog wiring as every other scope — the chat scope is a THIN new
+  # blueprint, not a fork.
+  #
+  # ## The four resources
+  #
+  # | Resource                | Abbrev | PII | Role |
+  # |-------------------------|--------|-----|------|
+  # | `ChatThread`            | `*t`   | no  | a conversation that may span two planes |
+  # | `ChatParticipant`       | `*p`   | 🔒  | membership + the cross-plane grant carrier; `full_name` vaulted |
+  # | `ChatMessage`           | `*m`   | 🔒  | one message; `body` vaulted (Support.Message shape) |
+  # | `ChatDisclosureSetting` | `*d`   | no  | Tier-0 per-org identity-disclosure config |
+  #
+  # ## PII — participant identity + message body (🔒)
+  #
+  # Two resources carry 🔒 PII, and each is vaulted BY CONSTRUCTION so masking falls out of
+  # the kernel resolver per the viewer's plane:
+  #
+  # - `ChatMessage.body` → `pii_attribute :body, :string, vault: :pii_body` +
+  #   `reveal :reveal_message` — copied VERBATIM from `Support.Message` (ADR-012 §2.1: "reuse
+  #   where it's free"). Free-text conversation content; clear to the tenant, `••••` to the
+  #   operator, same as everything else.
+  # - `ChatParticipant.full_name` → `pii_attribute :full_name, Samen.Type.FullName, vault:
+  #   :pii_name` + `reveal :reveal_participant`. This is the participant's REAL identity. The
+  #   3-state identity model (§5) resolves this ONE field on the tenant-plane actor (clear) when
+  #   consent is stored, or the operator-plane actor (`••••`) otherwise — a PLANE CHOICE for one
+  #   subject, never a bespoke masking branch. The non-PII `handle` is always safe to render on
+  #   either plane (the label the unmasked card never leaks a real name through).
+  #
+  # The message body's vault and the participant identity's vault are ORTHOGONAL: the disclosure
+  # setting governs the participant card; the body's vault governs the message text (ADR-012 §5
+  # state 3 — identity disclosure ≠ content disclosure).
+  #
+  # ## Cross-plane grant is DATA, not a live-actor trust (§2.3)
+  #
+  # `ChatParticipant.party` (`:tenant | :operator`) records which plane each participant acts
+  # from. A cross-plane thread is OWNED BY THE TENANT ORG; the operator reaches it through the
+  # existing impersonation bridge carrying the tenant `org_id`, so `OrgScope` is satisfied for
+  # BOTH parties with NO new policy. The grant is checked against the live actor at render.
+  #
+  # ## Soft-delete adoption (ADR-040 §5.9, T37e; reconciled T125) — `thread ▸cascade participant
+  # ## ▸cascade message`
+  #
+  # `ChatThread` is `archivable: true` and is the roster's cascade PARENT: archiving a thread
+  # cascades to archive its `ChatParticipant`s AND `ChatMessage`s at the SAME instant
+  # (`Samen.Scopes.Chat.CascadeArchive`, §5.4 — "neither is meaningful without its thread");
+  # restoring a thread restores exactly the same-instant-archived members
+  # (`Samen.Scopes.Chat.CascadeRestore`) — a participant/message archived independently stays
+  # archived (the same-instant match, T124-microsecond-safe per the CMS `page ▸cascade block`
+  # precedent this mirrors).
+  #
+  # `ChatParticipant` and `ChatMessage` are ALSO `archivable: true` — the archival SUBSTRATE
+  # (the `archived_at` column, the default-read exclusion, the `:archive`/`:restore`/`:archived`
+  # actions the cascade modules invoke) must exist on both for the cascade to have anything to
+  # set/match/restore, exactly as CMS's `Block` carries its own full substrate as the cascade
+  # TARGET of `page ▸cascade block`.
+  #
+  # **POSTURE (T125, ADR-040 §5.4/§5.9 reconciled — INDEPENDENT-ARCHIVABLE CHILDREN
+  # EVERYWHERE):** `ChatMessage` is an ORDINARY independently-archivable composition child, same
+  # as CMS's `Block` — an authorized (org-scoped) actor CAN archive/restore a message directly,
+  # and the thread's cascade still sweeps every still-live message at parent-archive time; a
+  # message archived independently stays archived across a later thread restore (the
+  # same-instant match, §5.4). `ChatParticipant` is the ONE documented exception (§5.9 ¶): it
+  # is the cross-plane grant carrier, so it KEEPS its own, resource-specific
+  # `policy action([:archive, :restore]) do forbid_if(always()) end` (archiving a participant
+  # must retire its grants; only the thread's `authorize?: false` cascade may do that) — the same
+  # "reachable ONLY via the internal cascade call; any actor-based attempt is refused" posture
+  # `Samen.Scopes.Identity.Blueprint`'s pre-actor `:accept`/`:expire` transitions use.
+  # `ChatMessage` carries NO such lock — its policy is the plain `OrgScope`-only default,
+  # matching `ChatThread`/CMS `Block`'s independent-archivability posture. (Pre-T125, this
+  # scope locked BOTH `ChatParticipant` and `ChatMessage`; T125 reconciled the cross-scope
+  # inconsistency the T37f verifier flagged — see `_orch/verify/T37f-verdict.json` finding
+  # F3 and ADR-040 §5.4/§5.9 — by relaxing `ChatMessage` to match CMS's default, while
+  # preserving `ChatParticipant`'s lock for its own, orthogonal, grant-carrier reason.)
 
-  ## The four resources
+  # which resources of the scope a definition refers to, after its own five arguments, and which one has archival signals (`Samen.Suite`)
+  @doc false
+  def links, do: [chat_thread: [:chat_participant, :chat_message], chat_participant: [:chat_thread], chat_message: [:chat_thread, :chat_participant]]
 
-  | Resource                | Abbrev | PII | Role |
-  |-------------------------|--------|-----|------|
-  | `ChatThread`            | `*t`   | no  | a conversation that may span two planes |
-  | `ChatParticipant`       | `*p`   | 🔒  | membership + the cross-plane grant carrier; `full_name` vaulted |
-  | `ChatMessage`           | `*m`   | 🔒  | one message; `body` vaulted (Support.Message shape) |
-  | `ChatDisclosureSetting` | `*d`   | no  | Tier-0 per-org identity-disclosure config |
-
-  ## PII — participant identity + message body (🔒)
-
-  Two resources carry 🔒 PII, and each is vaulted BY CONSTRUCTION so masking falls out of
-  the kernel resolver per the viewer's plane:
-
-  - `ChatMessage.body` → `pii_attribute :body, :string, vault: :pii_body` +
-    `reveal :reveal_message` — copied VERBATIM from `Support.Message` (ADR-012 §2.1: "reuse
-    where it's free"). Free-text conversation content; clear to the tenant, `••••` to the
-    operator, same as everything else.
-  - `ChatParticipant.full_name` → `pii_attribute :full_name, Samen.Type.FullName, vault:
-    :pii_name` + `reveal :reveal_participant`. This is the participant's REAL identity. The
-    3-state identity model (§5) resolves this ONE field on the tenant-plane actor (clear) when
-    consent is stored, or the operator-plane actor (`••••`) otherwise — a PLANE CHOICE for one
-    subject, never a bespoke masking branch. The non-PII `handle` is always safe to render on
-    either plane (the label the unmasked card never leaks a real name through).
-
-  The message body's vault and the participant identity's vault are ORTHOGONAL: the disclosure
-  setting governs the participant card; the body's vault governs the message text (ADR-012 §5
-  state 3 — identity disclosure ≠ content disclosure).
-
-  ## Cross-plane grant is DATA, not a live-actor trust (§2.3)
-
-  `ChatParticipant.party` (`:tenant | :operator`) records which plane each participant acts
-  from. A cross-plane thread is OWNED BY THE TENANT ORG; the operator reaches it through the
-  existing impersonation bridge carrying the tenant `org_id`, so `OrgScope` is satisfied for
-  BOTH parties with NO new policy. The grant is checked against the live actor at render.
-
-  ## Soft-delete adoption (ADR-040 §5.9, T37e; reconciled T125) — `thread ▸cascade participant
-  ## ▸cascade message`
-
-  `ChatThread` is `archivable: true` and is the roster's cascade PARENT: archiving a thread
-  cascades to archive its `ChatParticipant`s AND `ChatMessage`s at the SAME instant
-  (`Samen.Scopes.Chat.CascadeArchive`, §5.4 — "neither is meaningful without its thread");
-  restoring a thread restores exactly the same-instant-archived members
-  (`Samen.Scopes.Chat.CascadeRestore`) — a participant/message archived independently stays
-  archived (the same-instant match, T124-microsecond-safe per the CMS `page ▸cascade block`
-  precedent this mirrors).
-
-  `ChatParticipant` and `ChatMessage` are ALSO `archivable: true` — the archival SUBSTRATE
-  (the `archived_at` column, the default-read exclusion, the `:archive`/`:restore`/`:archived`
-  actions the cascade modules invoke) must exist on both for the cascade to have anything to
-  set/match/restore, exactly as CMS's `Block` carries its own full substrate as the cascade
-  TARGET of `page ▸cascade block`.
-
-  **POSTURE (T125, ADR-040 §5.4/§5.9 reconciled — INDEPENDENT-ARCHIVABLE CHILDREN
-  EVERYWHERE):** `ChatMessage` is an ORDINARY independently-archivable composition child, same
-  as CMS's `Block` — an authorized (org-scoped) actor CAN archive/restore a message directly,
-  and the thread's cascade still sweeps every still-live message at parent-archive time; a
-  message archived independently stays archived across a later thread restore (the
-  same-instant match, §5.4). `ChatParticipant` is the ONE documented exception (§5.9 ¶): it
-  is the cross-plane grant carrier, so it KEEPS its own, resource-specific
-  `policy action([:archive, :restore]) do forbid_if(always()) end` (archiving a participant
-  must retire its grants; only the thread's `authorize?: false` cascade may do that) — the same
-  "reachable ONLY via the internal cascade call; any actor-based attempt is refused" posture
-  `Samen.Scopes.Identity.Blueprint`'s pre-actor `:accept`/`:expire` transitions use.
-  `ChatMessage` carries NO such lock — its policy is the plain `OrgScope`-only default,
-  matching `ChatThread`/CMS `Block`'s independent-archivability posture. (Pre-T125, this
-  scope locked BOTH `ChatParticipant` and `ChatMessage`; T125 reconciled the cross-scope
-  inconsistency the T37f verifier flagged — see `_orch/verify/T37f-verdict.json` finding
-  F3 and ADR-040 §5.4/§5.9 — by relaxing `ChatMessage` to match CMS's default, while
-  preserving `ChatParticipant`'s lock for its own, orthogonal, grant-carrier reason.)
-  """
+  @doc false
+  def signals, do: [:chat_thread]
 
   # ---------------------------------------------------------------------------
   # ChatThread — a conversation that may span two planes. Org-scoped. No PII.
   # ---------------------------------------------------------------------------
-  defmacro define_thread(
+  defmacro define_chat_thread(
              module,
              otp_app,
              domain,
@@ -222,7 +225,9 @@ defmodule Samen.Scopes.Chat.Blueprint do
   # ---------------------------------------------------------------------------
   # ChatParticipant — 🔒 PII: full_name (vault :pii_name). The cross-plane grant carrier.
   # ---------------------------------------------------------------------------
-  defmacro define_participant(module, otp_app, domain, repo, abbrev, thread_mod, thread_signals) do
+  defmacro define_chat_participant(module, otp_app, domain, repo, abbrev, thread_mod) do
+    thread_signals = Module.concat(Macro.expand(thread_mod, __CALLER__), Archival)
+
     quote do
       defmodule unquote(module) do
         @moduledoc """
@@ -412,16 +417,9 @@ defmodule Samen.Scopes.Chat.Blueprint do
   # ---------------------------------------------------------------------------
   # ChatMessage — 🔒 PII: body (vault :pii_body). The Support.Message shape, verbatim.
   # ---------------------------------------------------------------------------
-  defmacro define_message(
-             module,
-             otp_app,
-             domain,
-             repo,
-             abbrev,
-             thread_mod,
-             participant_mod,
-             thread_signals
-           ) do
+  defmacro define_chat_message(module, otp_app, domain, repo, abbrev, thread_mod, participant_mod) do
+    thread_signals = Module.concat(Macro.expand(thread_mod, __CALLER__), Archival)
+
     quote do
       defmodule unquote(module) do
         @moduledoc """
@@ -606,7 +604,7 @@ defmodule Samen.Scopes.Chat.Blueprint do
   # ChatDisclosureSetting — Tier-0 per-org config: expose participant identity to support.
   # Org-scoped. Admin-gated. No PII.
   # ---------------------------------------------------------------------------
-  defmacro define_disclosure_setting(module, otp_app, domain, repo, abbrev) do
+  defmacro define_chat_disclosure_setting(module, otp_app, domain, repo, abbrev) do
     quote do
       defmodule unquote(module) do
         @moduledoc """

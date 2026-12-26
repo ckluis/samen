@@ -24,8 +24,6 @@ config samen_web Samen.Web.Webhook
 function Samen.Scopes.Chat.Attachments.load/3
 function Samen.Scopes.Chat.Attachments.upload/2
 function Samen.Scopes.Chat.Attachments.upload/3
-function Samen.Scopes.Chat.OpenThread.message/0
-function Samen.Scopes.Chat.OpenThread.refused?/1
 function Samen.Scopes.Chat.Search.query/3
 function Samen.Scopes.Chat.Search.query/4
 function Samen.UI.Board.board/1
@@ -426,6 +424,7 @@ function Samen.Web.Chat.Reads.threads/2
 function Samen.Web.Chat.Reads.threads_result/2
 function Samen.Web.Chat.add_participant/3
 function Samen.Web.Chat.create_thread/3
+function Samen.Web.Chat.create_thread/4
 function Samen.Web.Chat.disclosure_setting?/2
 function Samen.Web.Chat.envelope/1
 function Samen.Web.Chat.post_message/3
@@ -698,8 +697,12 @@ function Samen.Web.Operator.impersonation_plane/3
 function Samen.Web.Operator.org_id/1
 function Samen.Web.Operator.otp_app/1
 function Samen.Web.Operator.scope/1
+function Samen.Web.OperatorFields.asks?/1
 function Samen.Web.OperatorFields.attrs/2
+function Samen.Web.OperatorFields.changes/3
+function Samen.Web.OperatorFields.errors/2
 function Samen.Web.OperatorFields.fields/1
+function Samen.Web.OperatorFields.form/4
 function Samen.Web.OperatorFields.inputs/1
 function Samen.Web.OperatorFields.more_fields/1
 function Samen.Web.OperatorFields.params/2
@@ -920,6 +923,7 @@ function Samen.Web.SuiteGate.on?/1
 function Samen.Web.SuiteGate.on_mount/4
 function Samen.Web.Support.KbReads.articles/2
 function Samen.Web.Support.KbReads.articles_result/2
+function Samen.Web.Support.KbReads.edit_article_form/3
 function Samen.Web.Support.KbReads.get_article_result/3
 function Samen.Web.Support.KbReads.kb_mount/1
 function Samen.Web.Support.KbReads.public_articles/2
@@ -1076,13 +1080,9 @@ macro Samen.Web.Router.samen_webhook_routes/1
 macro Samen.Web.TenantActor.refuse_events/0
 macro Samen.Web.TenantActor.refuse_events/1
 module Mix.Tasks.SamenWeb.TestSetup
-module Samen.Scopes.Chat
 module Samen.Scopes.Chat.Attachments
-module Samen.Scopes.Chat.Blueprint
-module Samen.Scopes.Chat.OpenThread
 module Samen.Scopes.Chat.Search
 module Samen.Scopes.Chat.Search.Hit
-module Samen.Scopes.Chat.StatusAudit
 module Samen.UI
 module Samen.UI.Board
 module Samen.UI.Calendar

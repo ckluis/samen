@@ -1,0 +1,19 @@
+# SABOTAGE: the page of a conversation shows the operator a protected value
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_workflow_test.exs
+# MUST_FAIL: red: the operator sees the mask for the conversation's vaulted field, never the value or a token
+diff --git a/samen_web/lib/samen/web/chat/reads.ex b/samen_web/lib/samen/web/chat/reads.ex
+index 3156c7f74..d59843213 100644
+--- a/samen_web/lib/samen/web/chat/reads.ex
++++ b/samen_web/lib/samen/web/chat/reads.ex
+@@ -87,7 +87,7 @@ defmodule Samen.Web.Chat.Reads do
+         |> Ash.Query.limit(1)
+         |> Ash.read!(scope: scope)
+ 
+-      if own == [], do: threads, else: resolve_pii(threads, mount, ChatThread, scope)
++      if own == [], do: threads, else: resolve_pii(threads, mount, ChatThread, %{scope | actor: Map.merge(scope.actor, %{plane: :tenant, kind: :tenant})})
+     end)
+   end
+ 

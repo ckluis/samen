@@ -25,21 +25,21 @@ defmodule Samen.Web.TenantRoleChatTest do
   defp html(view, socket), do: render_html(view, socket.assigns)
 
   defp threads(org_id) do
-    Samen.WebTest.Chat.ChatThread
+    Samen.Scopes.Chat.ChatThread
     |> Ash.Query.ensure_selected([:org_id, :subject])
     |> Ash.read!(authorize?: false)
     |> Enum.filter(&(&1.org_id == org_id))
   end
 
   defp message_count(thread_id) do
-    Samen.WebTest.Chat.ChatMessage
+    Samen.Scopes.Chat.ChatMessage
     |> Ash.Query.ensure_selected([:thread_id])
     |> Ash.read!(authorize?: false)
     |> Enum.count(&(&1.thread_id == thread_id))
   end
 
   defp disclosure_on?(org_id) do
-    Samen.WebTest.Chat.ChatDisclosureSetting
+    Samen.Scopes.Chat.ChatDisclosureSetting
     |> Ash.Query.ensure_selected([:org_id, :expose_identity_to_support])
     |> Ash.read!(authorize?: false)
     |> Enum.any?(&(&1.org_id == org_id and &1.expose_identity_to_support))
