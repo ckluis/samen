@@ -5,12 +5,12 @@
 # TEST_FILES: test/versioned_change_log_test.exs
 # MUST_FAIL: a version holds a field that the person who writes may not read
 diff --git a/samen_core/lib/samen/versioning/select_for_version.ex b/samen_core/lib/samen/versioning/select_for_version.ex
-index 6d744df8c..4c7c067ec 100644
+index 0aa863a..e542ed4 100644
 --- a/samen_core/lib/samen/versioning/select_for_version.ex
 +++ b/samen_core/lib/samen/versioning/select_for_version.ex
-@@ -108,7 +108,7 @@ defmodule Samen.Versioning.SelectForVersion do
+@@ -111,7 +111,7 @@ defmodule Samen.Versioning.SelectForVersion do
        try do
-         Ash.load!(result, names,
+         Ash.load!(as_stored(result), names,
            actor: actor,
 -          authorize?: false,
 +          authorize?: true,
