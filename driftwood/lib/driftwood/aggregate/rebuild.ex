@@ -47,7 +47,7 @@ defmodule Driftwood.Aggregate.Rebuild do
               COALESCE(l.fop_custom->>'lane', 'unknown')        AS dag_lane,
               COUNT(DISTINCT l.fop_org_id)::int                 AS dag_tenant_count,
               COUNT(*)::int                                     AS dag_load_count,
-              COALESCE(SUM((l.fop_value).amount * 100), 0)::int AS dag_gross_cents,
+              COALESCE(SUM((l.fop_value).amount * 100), 0)::bigint AS dag_gross_cents,
               now()                                             AS dag_refreshed_at
             FROM fop_opportunity l
             GROUP BY COALESCE(l.fop_custom->>'lane', 'unknown')
@@ -68,7 +68,7 @@ defmodule Driftwood.Aggregate.Rebuild do
             SELECT
               c.fcm_custom->>'plan_tier'                                          AS dtq_tier,
               COUNT(DISTINCT c.fcm_org_id)::int                                   AS dtq_tenant_count,
-              COALESCE(SUM((c.fcm_custom->>'mrr_cents')::int), 0)::int            AS dtq_mrr_cents,
+              COALESCE(SUM((c.fcm_custom->>'mrr_cents')::bigint), 0)::bigint           AS dtq_mrr_cents,
               now()                                                              AS dtq_refreshed_at
             FROM fcm_company c
             WHERE c.fcm_custom->>'plan_tier' IS NOT NULL

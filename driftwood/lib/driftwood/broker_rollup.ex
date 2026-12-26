@@ -52,7 +52,7 @@ defmodule Driftwood.BrokerRollup do
               l.fop_org_id                               AS dbs_org_id,
               l.fop_status                               AS dbs_status,
               COUNT(*)::int                              AS dbs_load_count,
-              COALESCE(SUM((l.fop_value).amount * 100),0)::int AS dbs_gross_cents,
+              COALESCE(SUM((l.fop_value).amount * 100),0)::bigint AS dbs_gross_cents,
               0                                          AS dbs_settlement_count,
               0                                          AS dbs_net_payable_cents,
               now()                                      AS dbs_refreshed_at
@@ -76,7 +76,7 @@ defmodule Driftwood.BrokerRollup do
             $1::uuid AS dbs_org_id,
             '__settlements__' AS dbs_status,
             0 AS dbs_load_count,
-            COALESCE(SUM(s.stl_linehaul_cents + s.stl_fuel_surcharge_cents + s.stl_accessorial_cents),0)::int AS dbs_gross_cents,
+            COALESCE(SUM(s.stl_linehaul_cents + s.stl_fuel_surcharge_cents + s.stl_accessorial_cents),0)::bigint AS dbs_gross_cents,
             COUNT(*)::int AS dbs_settlement_count,
             COALESCE(SUM(GREATEST(
               (s.stl_linehaul_cents + s.stl_fuel_surcharge_cents + s.stl_accessorial_cents)
@@ -85,7 +85,7 @@ defmodule Driftwood.BrokerRollup do
                   - ((s.stl_linehaul_cents + s.stl_fuel_surcharge_cents + s.stl_accessorial_cents) * s.stl_factoring_rate_bps) % 10000
                 ) / 10000
               - s.stl_claim_deduction_cents,
-              0)),0)::int AS dbs_net_payable_cents,
+              0)),0)::bigint AS dbs_net_payable_cents,
             now() AS dbs_refreshed_at
           FROM stl_settlement s
           WHERE s.stl_org_id = $1
