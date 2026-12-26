@@ -4304,9 +4304,9 @@ If skipped: a request for a suite that is off is refused with 403 instead. (CHAN
 
 ### D96. Switch a suite off, and on again
 
-<!-- applies: choice and `Samen\.Scopes\.` in lib config -->
-
 **Operator step.** The person decides which suites the app does not use, reads the plan against the production database, changes the config line, restarts the app, and releases what was held once a suite is on again.
+
+<!-- applies: choice and `Samen\.Scopes\.` in lib config -->
 
 **When this applies.** Your app lists a suite in `config :samen_core, :host_domains` that nobody uses. It is a choice: without it every listed suite is on, as before. A suite your
 app still mounts in a module of its own has no switch. Do steps D95 and D97 first.
