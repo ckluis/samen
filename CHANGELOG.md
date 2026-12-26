@@ -11,6 +11,41 @@ All notable changes to Samen are recorded here. The format follows
 > There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
 > older entries follow unchanged under "Added" and onward.
 
+### Added: Automation, Chat and Cms as domains of the framework
+
+- An app may list `Samen.Scopes.Automation`, `.Chat` and `.Cms` instead of mounting them under its own names. Its tables, their names and their rows stay
+  (`adopted_from:` and `prefixes:`, ADR-058), and the release before runs on them. The next version of the framework's schema takes them over and builds the
+  lookup indexes they lack. Mounting the scopes with `use` works as before.
+- The engine of the workflows finds the resources of the listed suite by itself: `workflow_module:`, `run_module:`, `transition_module:`, `reminder_module:` and
+  `escalation_module:` are for an app with a mount of its own. The scans of an adopted suite keep the names of the app's own workers in the queue, so either release
+  runs what the other queued.
+- The resources of Chat are part of `samen_core`; the pages, the search and the cards stay in `samen_web`.
+- `mix samen.gen.scope --workflows` lists `Samen.Scopes.Automation` in the app's config and writes a migration that calls `Samen.Schema.up/2`: the app gets no module
+  and no prefixes of its own for the workflows. A table whose name the app gave to a resource of its own gets another one.
+- The history of a page, a post and a block goes with the suite, under names of its own in the map (`page_version`, `post_version`, `block_version`).
+- The editor of a workflow, the page of a run, the page of a conversation and an article of the knowledge base show the operator's own fields
+  (`Samen.OperatorFields`), masked per plane. The editor and the forms for a conversation and an article have inputs for those the organisation fills in.
+- `Samen.OperatorFields` takes no vaulted field on a resource that is written with an upsert, such as the run of a workflow, and says so when the app compiles.
+- A versioned record that a page read, with its protected fields resolved, can be updated as it is: the version holds the tokens.
+- **Upgrade:** nothing to do for an app that keeps its mounts. Step D92 of `docs/upgrade/from-v0.1.0.md` moves them, and step D93 adds a suite to an app that has
+  none of it.
+
+### Fixed: a lead whose addresses have no label converts
+
+- `convert` on a lead reads an email address or a phone number that was stored as text alone, `["ada@example.com"]`, as an entry without a label. The contact gets it
+  in the form with a label, beside the others.
+
+### Added: `mix samen.upgrade` lists the steps of an upgrade for the app it runs in
+
+- `mix samen.upgrade --to vX.Y.Z` shows what taking a release changes in `mix.exs`, and with `--apply` writes the tag. An app older than 0.9.0 is told to take
+  0.9.0 before 1.0.0.
+- `mix samen.upgrade --from vX.Y.Z`, with the new release in the app, lists the steps of the upgrade guide that are about this app, each with the line of the app it is
+  there for, and apart from them the steps of which a person does a part on the running deployment. It names the abbrevs the framework has too, and
+  the migrations of the framework's tables that are missing; with `--apply` it writes those.
+- With `--app <directory>` it runs in a checkout of the new release on an app that does not have the command, such as one built on `v0.1.0`, and reads its files only.
+- It connects to no database, asks no git remote and commits nothing (ADR-062 section 5, `docs/upgrade/README.md`).
+- Every step of an upgrade guide says for which app it is, in a line `<!-- applies: … -->`, and `scripts/docs_check` refuses a step without one.
+
 ### Added: Crm, SalesOps, Marketing, Outreach and Mailbox as domains of the framework
 
 - An app may list `Samen.Scopes.Crm`, `.SalesOps`, `.Marketing`, `.Outreach` and `.Mailbox` instead of mounting them under its own names. Its tables, their names
@@ -41,7 +76,7 @@ All notable changes to Samen are recorded here. The format follows
 ### Added: an app takes a release of Samen by its git tag
 
 - An app can name a release by its git tag (ADR-062 section 5). It then lives anywhere, `mix.lock` records the commit, and its image is built from the app alone.
-  `mix samen.gen.app --tag vX.Y.Z` writes such an app, `--repo` names a fork or a mirror. There is no release with a tag from 1.0 on yet; without `--tag` an app names Samen by path, as before.
+  `mix samen.gen.app --tag vX.Y.Z` writes such an app, `--repo` names a fork or a mirror. The first such release is `v0.9.0-rc.1`; without `--tag` an app names Samen by path, as before.
 - All packages of a release have one version number.
 - The packages take Ash, AshPostgres, Spark, Ecto SQL, Postgrex, Oban and StreamData in a range from the tested version on, not in one exact version, so an app can
   take a security fix without a release of Samen. The lock files keep the tested versions. New apps have the same ranges.
@@ -75,7 +110,7 @@ All notable changes to Samen are recorded here. The format follows
 
 - `docs/compatibility.md` says what keeps working within 1.x and what does not. Nothing is promised before 1.0 is released.
 - Each package has a list of the names the promise covers, `priv/samen/public_surface.txt`: modules, functions, route macros, callbacks, Mix tasks and options, config keys, the resource DSL, tables, columns, suites and abbrevs. It is open until 1.0 freezes it; then the package's tests refuse a release that drops one (ADR-062).
-- 297 modules no app calls are internal (`@moduledoc false`) and not in the list: pages and controllers behind the route macros, jobs, changes and checks
+- 356 modules no app calls are internal (`@moduledoc false`) and not in the list: pages and controllers behind the route macros, jobs, changes and checks
   the framework's own resources use, transformers and verifiers. They work as before. What a guide, a generator, a host app or an adapter uses stays public.
 
 ### Changed: each app keeps its abbrevs in a file of its own

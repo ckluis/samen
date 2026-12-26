@@ -103,6 +103,8 @@ defmodule Samen.Gen.App do
     repo: nil
   ]
 
+  # `v0.1.0` has a tag too, but an app on it needs rows in the framework's own registry
+  @first_tagged "0.9.0-rc.1"
   @repo "https://github.com/ckluis/samen.git"
   @version Mix.Project.config()[:version]
 
@@ -118,7 +120,7 @@ defmodule Samen.Gen.App do
   #   * settings     — over the framework's Identity (`User`/`ApiKey`/`Membership`)
   #   * billing      — over the framework's Billing: an organisation bills ITS customers (what an organisation pays
   #                    the app is `--billing`, another thing)
-  # `chat` is NOT here: it needs a materialized `Samen.Scopes.Chat` mount + a running
+  # `chat` is NOT here: it needs `Samen.Scopes.Chat` in the domain lists, its tables, and a running
   # `Samen.Web.Chat.Presence` — a prerequisite the generated app does not author (documented
   # in docs/guides/generators.md, emitted as a router prerequisite comment, never half-mounted).
   @mountable_modules [:files, :csv, :search, :settings, :billing]
@@ -397,8 +399,8 @@ defmodule Samen.Gen.App do
   end
 
   @doc """
-  Whether the app can take Samen by `--tag`: only the release this generator is of, because the templates are written for it. There is
-  none before 1.0.
+  Whether the app can take Samen by `--tag`: only the release this generator is of, because the templates are written for it. The first
+  one is v0.9.0-rc.1.
   """
   @spec check_tag(%__MODULE__{}, String.t()) :: :ok | {:error, String.t()}
   def check_tag(s, version \\ @version)
@@ -409,7 +411,7 @@ defmodule Samen.Gen.App do
 
   def check_tag(%__MODULE__{tag: tag, repo: repo}, version) do
     cond do
-      Version.parse!(version).major == 0 -> {:error, "--tag: Samen has no release to depend on before 1.0 (this is #{version}). Leave it out: the app names Samen by path"}
+      Version.compare(version, @first_tagged) == :lt -> {:error, "--tag: Samen has no release to depend on before v#{@first_tagged} (this is #{version}). Leave it out: the app names Samen by path"}
       tag != "v" <> version -> {:error, "--tag must be v#{version}, the release this generator is of (got #{inspect(tag)}). Check out the release you want and run its generator"}
       repo =~ ~r/["\\\s]|\A-/ -> {:error, "--repo is the address of a git repository, got #{inspect(repo)}"}
       true -> :ok
@@ -688,10 +690,10 @@ defmodule Samen.Gen.App do
     do: "    samen_module_routes(:billing, Samen.Scopes.Billing, repo: #{mod}.Repo, labels: @current_org_labels)"
 
   defp chat_prerequisite_comment(mod) do
-    "    # chat requested but NOT auto-mounted (≈0-LOC adoption not possible): it needs a\n" <>
-      "    # materialized Samen.Scopes.Chat mount + {Samen.Web.Chat.Presence, pubsub_server:\n" <>
-      "    # #{mod}.PubSub} in the supervision tree. After authoring those, mount it with\n" <>
-      "    #   samen_chat_routes(:chat, #{mod}.Chat, repo: #{mod}.Repo, labels: %{pubsub: #{mod}.PubSub})\n" <>
+    "    # chat requested but NOT auto-mounted: it needs Samen.Scopes.Chat in both domain lists of the config,\n" <>
+      "    # a migration to the version of the framework's schema that has its tables, and {Samen.Web.Chat.Presence,\n" <>
+      "    # pubsub_server: #{mod}.PubSub} in the supervision tree. After those, mount it with\n" <>
+      "    #   samen_chat_routes(:chat, Samen.Scopes.Chat, repo: #{mod}.Repo, labels: %{pubsub: #{mod}.PubSub})\n" <>
       "    # See docs/guides/generators.md → \"Mountable surfaces\"."
   end
 

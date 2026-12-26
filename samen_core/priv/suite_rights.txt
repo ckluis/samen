@@ -391,6 +391,29 @@
   viewer: read
   nobody: approve cancel open reject
 
+== Samen.Scopes.Automation.Escalation
+  viewer: read
+  nobody: advance_step cancel drop_held due_scan open refresh release_held resolve
+
+== Samen.Scopes.Automation.Reminder
+  viewer: read
+  member: cancel destroy reveal_reminder schedule snooze
+  nobody: drop_held due_scan fire release_held
+
+== Samen.Scopes.Automation.Run
+  viewer: read
+  nobody: advance begin_step drop_held due_scan event_seen finalize hold park postpone record release release_held start unpark wake
+
+== Samen.Scopes.Automation.Transition
+  viewer: read
+  member: reveal_transition
+  nobody: record
+
+== Samen.Scopes.Automation.Workflow
+  viewer: read
+  admin: create destroy rearm update
+  nobody: dispatch_due drop_held operator_kill operator_rearm release_held scan_due
+
 == Samen.Scopes.Billing.Customer
   viewer: read
   member: create destroy reveal_customer update
@@ -438,6 +461,68 @@
 == Samen.Scopes.Calendar.Event
   viewer: archived read
   member: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Chat.ChatDisclosureSetting
+  viewer: read
+  admin: create destroy update
+
+== Samen.Scopes.Chat.ChatMessage
+  member: archive archived create destroy read restore reveal_message update
+  nobody: cascade_thread_archived cascade_thread_restored destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Chat.ChatParticipant
+  member: archived create read reveal_participant update
+  nobody: archive cascade_thread_archived cascade_thread_restored destroy destroy_permanently restore
+  archived_at by: the framework
+
+== Samen.Scopes.Chat.ChatThread
+  member: archive archived create destroy read restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Cms.Block
+  viewer: archived read
+  admin: archive create destroy restore update
+  nobody: cascade_page_archived cascade_page_restored destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Cms.Media
+  viewer: archived read
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Cms.Navigation
+  viewer: archived read
+  admin: archive create destroy restore update
+  nobody: destroy_permanently
+  archived_at by: the framework
+
+== Samen.Scopes.Cms.Page
+  viewer: archived read
+  member: archive create destroy restore update
+  admin: mark_archived publish unpublish
+  nobody: destroy_permanently
+  archived_at by: the framework
+  status by: publish unpublish mark_archived
+  published_at by: publish unpublish
+
+== Samen.Scopes.Cms.Post
+  any: read_public
+  viewer: archived read
+  member: archive create destroy restore update
+  admin: mark_archived publish unpublish
+  nobody: destroy_permanently
+  archived_at by: the framework
+  status by: publish unpublish mark_archived
+  published_at by: publish unpublish
+
+== Samen.Scopes.Cms.SeoMeta
+  viewer: archived read
+  admin: archive create destroy restore update
   nobody: destroy_permanently
   archived_at by: the framework
 

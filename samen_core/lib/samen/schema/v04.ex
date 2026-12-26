@@ -1,19 +1,18 @@
 defmodule Samen.Schema.V04 do
-  @moduledoc """
-  Step 4 of the `samen` schema (ADR-058), for an app that lists the suite Billing (`Samen.Scopes.Billing`): customers, subscriptions,
-  plans, prices, invoices, payments, usage, entitlements, and the two ledgers, of subscription changes and of usage.
-
-    * `Samen.Schema.SuiteMove` takes over the tables or makes them. An app that had them twice, for its organisations and for its operator,
-      gets one set: the operator's rows move into the organisations' tables (`Samen.Schema.SuiteMerge`);
-    * a customer gets the column that says which organisation an operator's customer stands for (`Samen.Schema.AccountLink`).
-
-  An app that does not list Billing does not need this step, and nothing asks it for a migration.
-
-  A price is an amount with its currency in one value, so the step makes the database type `money_with_currency` where it is missing.
-  `down/1` leaves the type: columns of the app may use it.
-
-  Every name is written by role (`{customer}_status`): the app's abbrevs come from its map. The step is frozen once it is released.
-  """
+  @moduledoc false
+  # Step 4 of the `samen` schema (ADR-058), for an app that lists the suite Billing (`Samen.Scopes.Billing`): customers, subscriptions,
+  # plans, prices, invoices, payments, usage, entitlements, and the two ledgers, of subscription changes and of usage.
+  #
+  #   * `Samen.Schema.SuiteMove` takes over the tables or makes them. An app that had them twice, for its organisations and for its operator,
+  #     gets one set: the operator's rows move into the organisations' tables (`Samen.Schema.SuiteMerge`);
+  #   * a customer gets the column that says which organisation an operator's customer stands for (`Samen.Schema.AccountLink`).
+  #
+  # An app that does not list Billing does not need this step, and nothing asks it for a migration.
+  #
+  # A price is an amount with its currency in one value, so the step makes the database type `money_with_currency` where it is missing.
+  # `down/1` leaves the type: columns of the app may use it.
+  #
+  # Every name is written by role (`{customer}_status`): the app's abbrevs come from its map. The step is frozen once it is released.
   @behaviour Samen.Schema.Step
 
   alias Samen.Schema.{AccountLink, Ctx, SuiteMove}

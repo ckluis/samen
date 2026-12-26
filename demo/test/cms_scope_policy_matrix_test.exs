@@ -20,7 +20,7 @@ defmodule Demo.CmsScopePolicyMatrixTest do
   use Demo.DataCase, async: false
   use ExUnitProperties
 
-  alias Demo.CmsScope.{Page, Post, Block, Media, Navigation, SeoMeta}
+  alias Samen.Scopes.Cms.{Page, Post, Block, Media, Navigation, SeoMeta}
   alias Samen.Scopes.Identity.{Org, User}
 
   # --- helpers ---------------------------------------------------------------

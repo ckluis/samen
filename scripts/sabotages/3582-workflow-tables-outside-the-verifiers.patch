@@ -5,15 +5,15 @@
 # TEST_FILES: test/gen_workflows_test.exs
 # MUST_FAIL: an app made without them has neither the domain nor the route, and one command adds both
 diff --git a/samen_core/lib/samen/gen/workflows.ex b/samen_core/lib/samen/gen/workflows.ex
-index b13d7015..5bfd7c56 100644
+index 420eb4a0a..ce09e6734 100644
 --- a/samen_core/lib/samen/gen/workflows.ex
 +++ b/samen_core/lib/samen/gen/workflows.ex
-@@ -41,7 +41,7 @@ defmodule Samen.Gen.Workflows do
+@@ -42,7 +42,7 @@ defmodule Samen.Gen.Workflows do
+     render = &App.render(&1, b)
  
      writes = [
-       {"lib/#{app.otp_app}/automation.ex", render.(domain())},
--      {"config/config.exs", config |> Post.list_domain(path(app, "config/config.exs"), app.scope_module) |> add_config(render.(settings()))},
-+      {"config/config.exs", config |> String.replace("Samen.Replay.Domain\n", "Samen.Replay.Domain, #{app.scope_module}\n", global: false) |> add_config(render.(settings()))},
+-      {"config/config.exs", config |> Post.list_domain(path(app, "config/config.exs"), inspect(@suite)) |> add_config(render.(settings()))},
++      {"config/config.exs", config |> String.replace("Samen.Replay.Domain\n", "Samen.Replay.Domain, #{inspect(@suite)}\n", global: false) |> add_config(render.(settings()))},
        {"priv/repo/migrations/#{Post.next_migration_ts(app.app_dir)}_add_automation.exs", render.(migration())},
        {"lib/#{app.otp_app}_web/router.ex", mount(router, render.(route()))},
        {"test/workflows_test.exs", render.(test())}

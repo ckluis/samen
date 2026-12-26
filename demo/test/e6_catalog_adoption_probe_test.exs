@@ -11,7 +11,7 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
 
   This probe walks `Samen.Catalog.resource_modules/1` over the EIGHT domains ADR-040
   §5.9's table actually classifies and demo mounts: `Samen.Scopes.Analytics`,
-  `Samen.Scopes.Billing`, `Demo.CmsScope`, `Samen.Scopes.Crm`, `Samen.Scopes.Identity`,
+  `Samen.Scopes.Billing`, `Samen.Scopes.Cms`, `Samen.Scopes.Crm`, `Samen.Scopes.Identity`,
   `Samen.Scopes.Marketing`, `Samen.Scopes.Primitives`, `Samen.Scopes.Support`. Demo mounts
   several OTHER scopes too (`Demo.Crm` legacy, `Samen.Scopes.Work`, `Samen.Scopes.Calendar`,
   `Samen.Scopes.Docs`, `Samen.Scopes.Tags`, `Samen.Scopes.Locations`, `Samen.Scopes.SalesOps`,
@@ -70,19 +70,19 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
     {Samen.Scopes.Billing, Samen.Scopes.Billing.SubscriptionEvent, {:excluded, :ledger}},
     # T163 (ADR-051): the insert-only usage-capture ledger — immutable by construction.
     {Samen.Scopes.Billing, Samen.Scopes.Billing.UsageEvent, {:excluded, :ledger}},
-    {Demo.CmsScope, Demo.CmsScope.Page, :archivable},
-    {Demo.CmsScope, Demo.CmsScope.Post, :archivable},
-    {Demo.CmsScope, Demo.CmsScope.Block, :archivable},
-    {Demo.CmsScope, Demo.CmsScope.Media, :archivable},
-    {Demo.CmsScope, Demo.CmsScope.Navigation, :archivable},
-    {Demo.CmsScope, Demo.CmsScope.SeoMeta, :archivable},
+    {Samen.Scopes.Cms, Samen.Scopes.Cms.Page, :archivable},
+    {Samen.Scopes.Cms, Samen.Scopes.Cms.Post, :archivable},
+    {Samen.Scopes.Cms, Samen.Scopes.Cms.Block, :archivable},
+    {Samen.Scopes.Cms, Samen.Scopes.Cms.Media, :archivable},
+    {Samen.Scopes.Cms, Samen.Scopes.Cms.Navigation, :archivable},
+    {Samen.Scopes.Cms, Samen.Scopes.Cms.SeoMeta, :archivable},
     # T119 (ADR-040 §6.5): the bespoke ContentVersion ledger was RETIRED and replaced by
     # the E7 `versioned` mechanism. Page/Post/Block generate `<Resource>.Version` audit
     # tables — themselves excluded from E6 soft-delete (a version of history is not a
     # user-archivable noun; it is the audit-on-write ledger, §6).
-    {Demo.CmsScope, Demo.CmsScope.Page.Version, {:excluded, :ledger}},
-    {Demo.CmsScope, Demo.CmsScope.Post.Version, {:excluded, :ledger}},
-    {Demo.CmsScope, Demo.CmsScope.Block.Version, {:excluded, :ledger}},
+    {Samen.Scopes.Cms, Samen.Scopes.Cms.Page.Version, {:excluded, :ledger}},
+    {Samen.Scopes.Cms, Samen.Scopes.Cms.Post.Version, {:excluded, :ledger}},
+    {Samen.Scopes.Cms, Samen.Scopes.Cms.Block.Version, {:excluded, :ledger}},
     {Samen.Scopes.Crm, Samen.Scopes.Crm.Company, :archivable},
     {Samen.Scopes.Crm, Samen.Scopes.Crm.Person, :archivable},
     {Samen.Scopes.Crm, Samen.Scopes.Crm.Pipeline, :archivable},
@@ -137,7 +137,7 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
   @scanned_domains [
     Samen.Scopes.Analytics,
     Samen.Scopes.Billing,
-    Demo.CmsScope,
+    Samen.Scopes.Cms,
     Samen.Scopes.Crm,
     Samen.Scopes.Identity,
     Samen.Scopes.Marketing,

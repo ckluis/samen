@@ -30,12 +30,12 @@ def refuses(fn, needle=""):
 
 
 def steps():
-    guide, done = lib.the_guide(), first.ORDER + first.ONE_SET + first.LATER + flow.DONE
+    guide, done = lib.the_guide(), first.ORDER + first.ONE_SET + first.SUITES + first.LATER + flow.DONE
     assert len(lib.headings(guide)) > 70, "the steps of the guide were not found"
     missing, unknown = lib.uncovered(guide, done, first.NOT_HERE)
     assert not missing, "the guide has steps that the rehearsal neither does nor names with a reason: %s" % missing
     assert not unknown, "the rehearsal names steps that the guide does not have: %s" % unknown
-    assert all(callable(getattr(first.Steps, s, None)) for s in first.ORDER + first.ONE_SET + first.LATER), "a step without its function"
+    assert all(callable(getattr(first.Steps, s, None)) for s in first.ORDER + first.ONE_SET + first.SUITES + first.LATER), "a step without its function"
     assert all(len(reason.split()) > 2 for reason in first.NOT_HERE.values()), "a step is left out without a reason"
     more = guide.replace("\n### D40. ", "\n### D39. A step nobody rehearsed\n\n### D40. ", 1)
     assert lib.uncovered(more, done, first.NOT_HERE) == (["D39"], []), "a new step was not noticed"

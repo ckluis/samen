@@ -208,8 +208,11 @@ defmodule Samen.AbbrevRegistry do
   def abbrev_for!(module) do
     owner = if is_binary(module), do: module, else: inspect(module)
 
-    case Enum.find(load(), fn {_abbrev, o} -> o == owner end) do
-      {abbrev, _owner} ->
+    # a resource of a suite of the framework has the name the app's map gives it, whoever the registry says it belongs to
+    row = Enum.find_value(load(), fn {abbrev, o} -> if o == owner, do: abbrev end)
+
+    case (is_atom(module) && Samen.Suite.Names.abbrev_of(module)) || row do
+      abbrev when is_binary(abbrev) ->
         abbrev
 
       nil ->

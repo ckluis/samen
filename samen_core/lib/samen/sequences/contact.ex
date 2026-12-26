@@ -1,12 +1,11 @@
 defmodule Samen.Sequences.Contact do
-  @moduledoc """
-  The person a sequence writes to: whether they may be mailed now, at which address, and what their link to unsubscribe does.
-
-  A contact is a row of the resource the host names with `contact:`, its CRM `Person`. It has no consent ledger of its own: it may be
-  mailed until it is on the delivery layer's suppression list (`Samen.Delivery.Suppression`), where an unsubscribe, a bounce, a complaint and
-  an operator put it, or the host's own check says no (`Samen.Delivery.Chokepoint`). The list is read here whatever that check is, so an
-  unsubscribe counts in every app. It counts for this contact: the same address on another record is not touched.
-  """
+  @moduledoc false
+  # The person a sequence writes to: whether they may be mailed now, at which address, and what their link to unsubscribe does.
+  #
+  # A contact is a row of the resource the host names with `contact:`, its CRM `Person`. It has no consent ledger of its own: it may be
+  # mailed until it is on the delivery layer's suppression list (`Samen.Delivery.Suppression`), where an unsubscribe, a bounce, a complaint and
+  # an operator put it, or the host's own check says no (`Samen.Delivery.Chokepoint`). The list is read here whatever that check is, so an
+  # unsubscribe counts in every app. It counts for this contact: the same address on another record is not touched.
 
   import Ecto.Query, only: [from: 2]
   require Ash.Query

@@ -1,9 +1,8 @@
 defmodule Samen.Scopes.Support.SlaDeadline do
-  @moduledoc """
-  Fills the deadline of a ticket (`sla_breach_at`) from its service level: the start of the ticket plus the `resolve_minutes` of the
-  level. It runs when a write links a level and the ticket has no deadline; a deadline that is there, or that the write gives, stays.
-  A level that is not in use (`enabled: false`) sets none.
-  """
+  @moduledoc false
+  # Fills the deadline of a ticket (`sla_breach_at`) from its service level: the start of the ticket plus the `resolve_minutes` of the
+  # level. It runs when a write links a level and the ticket has no deadline; a deadline that is there, or that the write gives, stays.
+  # A level that is not in use (`enabled: false`) sets none.
   use Ash.Resource.Change
 
   require Ash.Query

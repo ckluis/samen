@@ -55,7 +55,7 @@ defmodule Samen.WebTest.AccountFooterRouter do
 
     samen_module_routes(:support, Samen.WebTest.Support,
       repo: Samen.WebTest.Repo,
-      labels: Map.put(@current_org_labels, :kb_namespace, Samen.WebTest.Cms)
+      labels: Map.put(@current_org_labels, :kb_namespace, Samen.Scopes.Cms)
     )
 
     samen_module_routes(:marketing, Samen.Scopes.Marketing,
@@ -73,7 +73,7 @@ defmodule Samen.WebTest.AccountFooterRouter do
     samen_csv_routes(:csv, Samen.Scopes.Crm, repo: Samen.WebTest.Repo, labels: @current_org_labels)
     samen_ai_routes(:ai, Samen.Scopes.Crm, repo: Samen.WebTest.Repo, labels: @current_org_labels)
     samen_tenant_analytics_routes(Samen.Scopes.Crm, repo: Samen.WebTest.Repo, labels: @current_org_labels)
-    samen_chat_routes(:chat, Samen.WebTest.Chat, repo: Samen.WebTest.Repo, labels: @current_org_labels)
+    samen_chat_routes(:chat, Samen.Scopes.Chat, repo: Samen.WebTest.Repo, labels: @current_org_labels)
 
     # A generated app's `/menu` (`<App>Web.HomeLive`), rendered from the generator's own template and compiled in
     # `test_helper.exs`: a plain `live` route in the browser scope, as the generated router declares it.

@@ -117,7 +117,7 @@ defmodule Samen.WebTest.Seeds do
     person_id = Keyword.get(opts, :person_id)
 
     thread =
-      Samen.WebTest.Chat.ChatThread
+      Samen.Scopes.Chat.ChatThread
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -132,7 +132,7 @@ defmodule Samen.WebTest.Seeds do
       |> Ash.create!()
 
     tenant_participant =
-      Samen.WebTest.Chat.ChatParticipant
+      Samen.Scopes.Chat.ChatParticipant
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -154,7 +154,7 @@ defmodule Samen.WebTest.Seeds do
       |> Ash.create!()
 
     second_tenant_participant =
-      Samen.WebTest.Chat.ChatParticipant
+      Samen.Scopes.Chat.ChatParticipant
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -173,7 +173,7 @@ defmodule Samen.WebTest.Seeds do
       |> Ash.create!()
 
     operator_participant =
-      Samen.WebTest.Chat.ChatParticipant
+      Samen.Scopes.Chat.ChatParticipant
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -201,7 +201,7 @@ defmodule Samen.WebTest.Seeds do
       end
 
     message =
-      Samen.WebTest.Chat.ChatMessage
+      Samen.Scopes.Chat.ChatMessage
       |> Ash.Changeset.for_create(
         :create,
         %{
@@ -228,7 +228,7 @@ defmodule Samen.WebTest.Seeds do
 
   @doc "Persist one more tenant message on a seeded chat thread (no broadcast) and return it."
   def append_chat_message(chat, org_id, body, inserted_at \\ nil) do
-    Samen.WebTest.Chat.ChatMessage
+    Samen.Scopes.Chat.ChatMessage
     |> Ash.Changeset.for_create(
       :create,
       %{
@@ -246,7 +246,7 @@ defmodule Samen.WebTest.Seeds do
     |> then(fn msg ->
       # `inserted_at` is non-writable and second-resolution; a test that needs a definite
       # order sets the physical column directly.
-      if inserted_at, do: set_inserted_at!(Samen.WebTest.Chat.ChatMessage, msg.id, inserted_at)
+      if inserted_at, do: set_inserted_at!(Samen.Scopes.Chat.ChatMessage, msg.id, inserted_at)
       msg
     end)
   end
@@ -264,7 +264,7 @@ defmodule Samen.WebTest.Seeds do
 
   @doc "Set the org's ChatDisclosureSetting (§5 state 3). `expose` toggles tenant-wide consent."
   def seed_disclosure_setting(org_id, expose) do
-    Samen.WebTest.Chat.ChatDisclosureSetting
+    Samen.Scopes.Chat.ChatDisclosureSetting
     |> Ash.Changeset.for_create(
       :create,
       %{org_id: org_id, expose_identity_to_support: expose},

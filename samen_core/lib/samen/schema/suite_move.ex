@@ -1,43 +1,42 @@
 defmodule Samen.Schema.SuiteMove do
-  @moduledoc """
-  How a schema step moves suites of the framework (`Samen.Suite`, ADR-058) into the `samen` component: it takes over the tables an
-  app already has under its own names, or creates them for an app that has none, and records which names they carry.
-
-  The step (`Samen.Schema.V02`, `Samen.Schema.V03`) says what the tables are, by ROLE and never by name: `{file}_filename` is the column of the
-  resource `file`, whatever abbrev this app gives it. `render/2` puts the app's abbrevs in. The committed shape
-  (`priv/samen/schema/v<NN>.json`) is written the same way.
-
-  ## What `up/3` does, for each suite the app lists and the database has not recorded
-
-    1. The tables are all there and match the shape: nothing is changed.
-    2. They match except for lookup indexes the step can build: it builds them, in the migration's transaction.
-    3. None is there and the app names no former module: it creates them, with their catalog rows.
-    4. A suite the app had twice (`merged_from:`): the rows of the second set move into the first (`Samen.Schema.SuiteMerge`).
-    5. Anything else is refused, with the list. So is a map that names a former module whose tables are not there, and a suite whose rows
-       refer to a suite the app does not list.
-
-  Then it records the origin of the group and the names of the suite, and `tam_resource` names the framework's module.
-
-  ## Building an index on a live table
-
-  A build inside the transaction blocks writes to that one table until it ends. The step waits 5 seconds for each lock and then
-  fails, changing nothing. It refuses a table with more rows than `config :samen_core, :schema_index_row_limit` (one million),
-  and prints the `CREATE INDEX CONCURRENTLY` to run first; the next run finds the index. A unique index is built only when no two
-  rows share its columns: otherwise the step lists them. It deletes no row.
-
-  ## What the app added to these tables itself
-
-  An index, a trigger or a column the framework does not know is a difference, and refused. The app declares the ones it wants:
-
-      config :samen_core, :schema_extras, %{"mfl_file" => ["mfl_file_search_gin_idx", "mfl_file_search_vector_trg"]}
-
-  A declared one is listed and left alone. A unique index, and a column the framework's inserts would have to fill, stay refused.
-
-  ## An index under another name
-
-  A step can say that deployed apps have one of its indexes under a second name (`also:`). The index is then taken as it is, with that
-  name, when everything else of its definition is what the shape says.
-  """
+  @moduledoc false
+  # How a schema step moves suites of the framework (`Samen.Suite`, ADR-058) into the `samen` component: it takes over the tables an
+  # app already has under its own names, or creates them for an app that has none, and records which names they carry.
+  #
+  # The step (`Samen.Schema.V02`, `Samen.Schema.V03`) says what the tables are, by ROLE and never by name: `{file}_filename` is the column of the
+  # resource `file`, whatever abbrev this app gives it. `render/2` puts the app's abbrevs in. The committed shape
+  # (`priv/samen/schema/v<NN>.json`) is written the same way.
+  #
+  # ## What `up/3` does, for each suite the app lists and the database has not recorded
+  #
+  #   1. The tables are all there and match the shape: nothing is changed.
+  #   2. They match except for lookup indexes the step can build: it builds them, in the migration's transaction.
+  #   3. None is there and the app names no former module: it creates them, with their catalog rows.
+  #   4. A suite the app had twice (`merged_from:`): the rows of the second set move into the first (`Samen.Schema.SuiteMerge`).
+  #   5. Anything else is refused, with the list. So is a map that names a former module whose tables are not there, and a suite whose rows
+  #      refer to a suite the app does not list.
+  #
+  # Then it records the origin of the group and the names of the suite, and `tam_resource` names the framework's module.
+  #
+  # ## Building an index on a live table
+  #
+  # A build inside the transaction blocks writes to that one table until it ends. The step waits 5 seconds for each lock and then
+  # fails, changing nothing. It refuses a table with more rows than `config :samen_core, :schema_index_row_limit` (one million),
+  # and prints the `CREATE INDEX CONCURRENTLY` to run first; the next run finds the index. A unique index is built only when no two
+  # rows share its columns: otherwise the step lists them. It deletes no row.
+  #
+  # ## What the app added to these tables itself
+  #
+  # An index, a trigger or a column the framework does not know is a difference, and refused. The app declares the ones it wants:
+  #
+  #     config :samen_core, :schema_extras, %{"mfl_file" => ["mfl_file_search_gin_idx", "mfl_file_search_vector_trg"]}
+  #
+  # A declared one is listed and left alone. A unique index, and a column the framework's inserts would have to fill, stay refused.
+  #
+  # ## An index under another name
+  #
+  # A step can say that deployed apps have one of its indexes under a second name (`also:`). The index is then taken as it is, with that
+  # name, when everything else of its definition is what the shape says.
 
   alias Samen.Schema.{Adopt, Ctx, Rollback, SuiteMerge, Version}
   alias Samen.Suite.Names
@@ -284,10 +283,11 @@ defmodule Samen.Schema.SuiteMove do
   @doc """
   The reverse, for the suites `component` has recorded: a created group is dropped under the rules of `Samen.Schema.Rollback`, an
   adopted one keeps its tables and the indexes the step built; `tam_resource` names the app's module again, and the record goes. A
-  suite the app had twice gets its second set of tables back, with the operator's rows of now (`Samen.Schema.SuiteMerge`).
+  suite the app had twice gets its second set of tables back, with the operator's rows of now (`Samen.Schema.SuiteMerge`). A `step` with a
+  `drop_sql/1` says what else goes with a created group: a function its triggers call.
   """
-  @spec down(Ctx.t(), suites()) :: :ok
-  def down(%Ctx{} = ctx, suites) do
+  @spec down(Ctx.t(), suites(), module() | nil) :: :ok
+  def down(%Ctx{} = ctx, suites, step \\ nil) do
     moved = suites -- unrecorded(suites, ctx.repo, ctx.component)
     for {_group, suite} <- moved, do: SuiteMerge.down(ctx, suite)
     created = Rollback.created!(ctx, for({group, suite} <- moved, do: {group, tables(suite)}))
@@ -297,6 +297,7 @@ defmodule Samen.Schema.SuiteMove do
       Samen.Migration.__catalog_sync_down__(modules(moved[group]), [])
       # in one statement: the tables of a suite refer to each other, in any order
       Ecto.Migration.execute("DROP TABLE #{Enum.join(tables, ", ")}")
+      for sql <- if(step, do: step.drop_sql(group), else: []), do: Ecto.Migration.execute(render(sql, Names.prefixes(moved[group])))
     end
 
     for {_group, suite} <- moved, sql <- Names.forget_sql(ctx.component, suite), do: Ecto.Migration.execute(sql)
@@ -309,12 +310,12 @@ defmodule Samen.Schema.SuiteMove do
 
   @doc """
   The indexes a step declares as `{role, columns, the end of the index name, options}`, by role. A column that holds a `{role}` is an
-  expression, taken as it is written. `late: true`, `also: suffix`: see `t:index/0`.
+  expression, taken as it is written. `late: true`, `also: suffix`: see `t:index/0`. `table:` names a table that is not called after its role.
   """
   @spec index_list([{atom(), [String.t()], String.t(), keyword()}]) :: [index()]
   def index_list(declared) do
     for {role, columns, suffix, opts} <- declared do
-      table = "{#{role}}_#{role}"
+      table = opts[:table] || "{#{role}}_#{role}"
 
       %{
         role: role,

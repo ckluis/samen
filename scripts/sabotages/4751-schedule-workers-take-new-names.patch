@@ -1,0 +1,19 @@
+# SABOTAGE: a schedule queued before the move names a worker that is gone
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/workflow_suites_move_test.exs
+# MUST_FAIL: of this release carries the names the release before knows
+diff --git a/samen_core/lib/samen/scopes/automation/blueprint.ex b/samen_core/lib/samen/scopes/automation/blueprint.ex
+index 32b81501c..6a991a0f7 100644
+--- a/samen_core/lib/samen/scopes/automation/blueprint.ex
++++ b/samen_core/lib/samen/scopes/automation/blueprint.ex
+@@ -44,7 +44,7 @@ defmodule Samen.Scopes.Automation.Blueprint do
+     # Stable AshOban worker/scheduler module names derived from the host resource
+     # module (required so renaming the trigger never leaves dangling jobs). A queued job holds the
+     # name of its worker, so an adopted suite keeps the names of the app's own mount.
+-    resolved = module |> Macro.expand(__CALLER__) |> Samen.Suite.Names.stored()
++    resolved = module |> Macro.expand(__CALLER__)
+     scheduler_mod = Module.concat(resolved, ScheduleScanScheduler)
+     worker_mod = Module.concat(resolved, ScheduleScanWorker)
+ 

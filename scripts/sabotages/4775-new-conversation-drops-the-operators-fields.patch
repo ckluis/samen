@@ -1,0 +1,19 @@
+# SABOTAGE: what a person fills in for a new conversation is not saved
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_workflow_test.exs
+# MUST_FAIL: the form of a new conversation has the inputs a person may fill in, and saves them
+diff --git a/samen_web/lib/samen/web/chat.ex b/samen_web/lib/samen/web/chat.ex
+index d662630c2..a8b118572 100644
+--- a/samen_web/lib/samen/web/chat.ex
++++ b/samen_web/lib/samen/web/chat.ex
+@@ -98,7 +98,7 @@ defmodule Samen.Web.Chat do
+       if share?, do: Map.put(thread_attrs, :disclosure_mode, :initiator_opt_in), else: thread_attrs
+ 
+     # A person fills in the operator's own fields (`Samen.Web.OperatorFields`), and a required one has to be there.
+-    thread_attrs = Map.merge(thread_attrs, Map.get(attrs, :more_fields, %{}))
++    thread_attrs = Map.merge(Map.get(attrs, :no_fields, %{}), thread_attrs)
+ 
+     with {:ok, thread} <- create_thread(mount, scope, thread_attrs, Samen.OperatorFields.person_context()),
+          {:ok, _participant} <-

@@ -32,7 +32,7 @@ defmodule Samen.Web.TenantWriteScopeHelpersTest do
     for {helper, kind, ns} <- [
           {&BillingReads.write_scope/2, :billing, Samen.WebTest.Billing},
           {&MarketingReads.write_scope/2, :marketing, Samen.Scopes.Marketing},
-          {&KbReads.write_scope/2, :kb, Samen.WebTest.Cms}
+          {&KbReads.write_scope/2, :kb, Samen.Scopes.Cms}
         ] do
       assert_read_only(helper.(operator_plane(kind, ns), @org))
       # positive control: the disarmed dev posture keeps its admin on a tenant mount

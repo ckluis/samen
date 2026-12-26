@@ -341,7 +341,7 @@ defmodule Demo.AiGroundingCatalogTest do
 
     # What can run on demo's own resources runs in `Demo.SupportCatalogBehaviourTest`, `Demo.MarketingCatalogBehaviourTest` and
     # `Demo.ContentCatalogBehaviourTest`; the witnesses below pin the suites that prove the pages, the workers and the mail.
-    alias Demo.CmsScope
+    alias Samen.Scopes.Cms
     alias Samen.Scopes.{Docs, Marketing, Support}
     core = "samen_core/test/"
     web = "samen_web/test/samen/web/"
@@ -378,7 +378,7 @@ defmodule Demo.AiGroundingCatalogTest do
     assert_witness!("demo/test/marketing_consent_ledger_test.exs", "a withdrawn verdict + subject_hash survive a subject crypto-shred")
 
     # --- content: the public help pages, and an attachment to an object of the own organization
-    assert text.(CmsScope.Post, "visibility") =~ "only when it is public and published"
+    assert text.(Samen.Scopes.Cms.Post, "visibility") =~ "only when it is public and published"
     assert_witness!(web <> "support/kb_reads_test.exs", "an internal article and a draft public article are both excluded")
     assert text.(Docs.Doc, "subject_id") =~ "a write is refused unless the object exists in the same organization and is not archived"
     assert_witness_prefix!(web <> "docs_masking_test.exs", "RED: a CROSS-ORG subject ref is INERT")

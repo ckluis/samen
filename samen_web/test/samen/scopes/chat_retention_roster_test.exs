@@ -25,7 +25,7 @@ defmodule Samen.Scopes.ChatRetentionRosterTest do
 
   alias Samen.Retention
   alias Samen.Retention.Spec
-  alias Samen.WebTest.Chat.ChatThread
+  alias Samen.Scopes.Chat.ChatThread
 
   @now ~U[2026-07-29 12:00:00Z]
 
@@ -51,10 +51,10 @@ defmodule Samen.Scopes.ChatRetentionRosterTest do
 
   describe "archivable_specs/2 walks the Chat domain's catalog (§5.6)" do
     test "ChatThread/ChatParticipant/ChatMessage each get a spec; ChatDisclosureSetting does not" do
-      specs = Retention.archivable_specs(Samen.WebTest.Chat)
+      specs = Retention.archivable_specs(Samen.Scopes.Chat)
 
       archivable_resources =
-        Samen.WebTest.Chat
+        Samen.Scopes.Chat
         |> Samen.Catalog.resource_modules()
         |> Enum.filter(&Samen.Info.archivable?/1)
         |> MapSet.new()
@@ -64,13 +64,13 @@ defmodule Samen.Scopes.ChatRetentionRosterTest do
       assert spec_resources == archivable_resources
       assert Enum.all?(specs, &(&1.timestamp_field == :archived_at))
 
-      assert MapSet.member?(spec_resources, Samen.WebTest.Chat.ChatThread)
-      assert MapSet.member?(spec_resources, Samen.WebTest.Chat.ChatParticipant)
-      assert MapSet.member?(spec_resources, Samen.WebTest.Chat.ChatMessage)
+      assert MapSet.member?(spec_resources, Samen.Scopes.Chat.ChatThread)
+      assert MapSet.member?(spec_resources, Samen.Scopes.Chat.ChatParticipant)
+      assert MapSet.member?(spec_resources, Samen.Scopes.Chat.ChatMessage)
 
       # ChatDisclosureSetting is the roster's named exclusion (a live per-org config
       # row — delete is delete) — never picked up by the catalog walk.
-      refute MapSet.member?(spec_resources, Samen.WebTest.Chat.ChatDisclosureSetting)
+      refute MapSet.member?(spec_resources, Samen.Scopes.Chat.ChatDisclosureSetting)
     end
   end
 

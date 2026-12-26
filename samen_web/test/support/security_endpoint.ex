@@ -244,7 +244,7 @@ defmodule Samen.WebTest.SecurityRouter do
     # the CMS namespace as its knowledge base.
     samen_module_routes(:support, Samen.WebTest.Support,
       repo: Samen.WebTest.Repo,
-      labels: @labels |> Map.put(:identity_namespace, Samen.WebTest.Operator) |> Map.put(:kb_namespace, Samen.WebTest.Cms)
+      labels: @labels |> Map.put(:identity_namespace, Samen.WebTest.Operator) |> Map.put(:kb_namespace, Samen.Scopes.Cms)
     )
 
     samen_module_routes(:billing, Samen.WebTest.Billing,
@@ -276,7 +276,7 @@ defmodule Samen.WebTest.SecurityRouter do
 
     # The chat inbox and room, with the `:identity_namespace` seam, so a real login resolves the signed-in person's
     # membership role on them (`tenant_role_chat_test.exs`).
-    samen_chat_routes(:chat, Samen.WebTest.Chat,
+    samen_chat_routes(:chat, Samen.Scopes.Chat,
       repo: Samen.WebTest.Repo,
       labels: Map.put(@labels, :identity_namespace, Samen.WebTest.Operator)
     )

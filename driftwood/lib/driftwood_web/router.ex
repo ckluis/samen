@@ -297,13 +297,13 @@ defmodule DriftwoodWeb.Router do
     )
 
     # ADR-039 §12 done-criterion 4 / T118 — the tenant AUTOMATION (workflow)
-    # builder, mounted over Driftwood's Automation domain (`Driftwood.Automation`,
+    # builder, mounted over Driftwood's Automation domain (`Samen.Scopes.Automation`,
     # T39/T118's first vertical adoption) in ONE line. Tenant plane ONLY — the
     # macro accepts no `:plane` option (INV-2; see
     # `Samen.Web.Router.samen_automation_routes/3`'s moduledoc). The operator-plane
     # counterpart (run log + kill-switch) is the separate, already-mounted
     # `Samen.Web.Operator.AutomationHealthLive` above (`samen_operator_routes/2`).
-    samen_automation_routes(:automation, Driftwood.Automation,
+    samen_automation_routes(:automation, Samen.Scopes.Automation,
       repo: Driftwood.Repo,
       labels: @current_org_labels
     )
@@ -364,7 +364,7 @@ defmodule DriftwoodWeb.Router do
     # every OTHER catalogued resource (`crm.person`, `support.ticket`, …) unfurls via the
     # framework default/first-class cards with zero cards written. `:pubsub` names the running
     # PubSub server for the realtime path.
-    samen_chat_routes(:chat, Driftwood.Chat,
+    samen_chat_routes(:chat, Samen.Scopes.Chat,
       repo: Driftwood.Repo,
       labels:
         Map.merge(@current_org_labels, %{
@@ -510,7 +510,7 @@ defmodule DriftwoodWeb.Router do
   scope "/" do
     pipe_through([:browser, :require_authenticated_operator])
 
-    samen_chat_routes(:chat, Driftwood.Chat,
+    samen_chat_routes(:chat, Samen.Scopes.Chat,
       repo: Driftwood.Repo,
       plane: :operator,
       operator_id: "driftwood-operator",

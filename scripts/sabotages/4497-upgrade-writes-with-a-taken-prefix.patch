@@ -1,0 +1,19 @@
+# SABOTAGE: The migrations are written although a table of the app has a prefix of the framework
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_test.exs
+# MUST_FAIL: a prefix of the framework's own tables stops --apply, names both owners, and one of a suite is a note
+diff --git a/samen_core/lib/samen/upgrade.ex b/samen_core/lib/samen/upgrade.ex
+index 980c16ee0..e43ba0088 100644
+--- a/samen_core/lib/samen/upgrade.ex
++++ b/samen_core/lib/samen/upgrade.ex
+@@ -199,7 +199,7 @@ defmodule Samen.Upgrade do
+   @doc "Write the migrations of `missing/1`. Refuses while a name stands in the way, and in an app with changes that are not committed."
+   @spec write!([map()], Path.t()) :: :ok
+   def write!(missing, app_dir) do
+-    case for({:stop, text} <- names(app_dir) || [], do: text) do
++    case for({:never, text} <- names(app_dir) || [], do: text) do
+       [] -> :ok
+       stops -> raise ArgumentError, Enum.join(stops, "\n")
+     end

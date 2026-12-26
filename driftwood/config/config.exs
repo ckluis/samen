@@ -31,12 +31,12 @@ config :driftwood,
     Samen.Scopes.Marketing,
     Driftwood.Freight,
     Driftwood.Aggregate,
-    Driftwood.Chat,
+    Samen.Scopes.Chat,
     Samen.Scopes.Approvals,
     Samen.Scopes.Primitives,
     Samen.Scopes.Identity,
     Samen.Scopes.Analytics,
-    Driftwood.Automation,
+    Samen.Scopes.Automation,
     # T155 (ADR-043 §6.3): adopt the reusable AI-plane domain (Samen.AI.Prompt +
     # Samen.AI.SupportReplyDraft) so AI support-reply drafts PERSIST in a real host
     # (repo overrides + migrations below; the ai_support_reply approval kind registered
@@ -66,12 +66,12 @@ config :samen_core, :host_domains, [
   Samen.Scopes.Marketing,
   Driftwood.Freight,
   Driftwood.Aggregate,
-  Driftwood.Chat,
+  Samen.Scopes.Chat,
   Samen.Scopes.Approvals,
   Samen.Scopes.Primitives,
   Samen.Scopes.Identity,
   Samen.Scopes.Analytics,
-  Driftwood.Automation,
+  Samen.Scopes.Automation,
   # T155 — verifiers must scan the mounted AI-plane resources too.
   Samen.AI.Domain,
   # ADR-052 P2 — and the mounted replay capture resources.
@@ -105,6 +105,15 @@ config :samen_core, Samen.Scopes.Marketing,
     campaign: "fmc", segment: "fmg", subscriber: "fms", template: "fmt",
     send: "fmn", email_event: "fme", suppression: "fmp", consent_event: "fmv"
   ]
+
+# The workflows and the conversations.
+config :samen_core, Samen.Scopes.Automation,
+  adopted_from: Driftwood.Automation,
+  prefixes: [workflow: "dwf", reminder: "drm", escalation: "des", run: "dru", transition: "dtr"]
+
+config :samen_core, Samen.Scopes.Chat,
+  adopted_from: Driftwood.Chat,
+  prefixes: [chat_thread: "dct", chat_participant: "dcp", chat_message: "dcm", chat_disclosure_setting: "dcd"]
 
 # Identity too: its tables came from the mount in `Driftwood.Operator`, a module this app no longer has. The router, the auth gate and the
 # operator's authority go on naming `Driftwood.Operator`: it means the framework's Identity, Billing and Support.
@@ -499,24 +508,10 @@ config :samen_core, Oban,
     {Oban.Plugins.Pruner, max_age: 7 * 24 * 60 * 60}
   ]
 
-# ADR-039 §3.2: the automation engine's resources. `run_module` is the run log every run writes, and what ends a run whose
-# job never came back; the reminder and escalation actions write their own rows. The scans that make schedules, reminders
-# and escalations fall due come with `Samen.Jobs.install_defaults/1`.
-config :samen_core, Samen.Automation,
-  workflow_module: Driftwood.Automation.Workflow,
-  run_module: Driftwood.Automation.Run,
-  transition_module: Driftwood.Automation.Transition,
-  repo: Driftwood.Repo,
-  # The example workflow waits for a change of the company it is about.
-  event_resources: [Samen.Scopes.Crm.Company]
-
-config :samen_core, Samen.Automation.Remind,
-  reminder_module: Driftwood.Automation.Reminder,
-  repo: Driftwood.Repo
-
-config :samen_core, Samen.Automation.Escalate,
-  escalation_module: Driftwood.Automation.Escalation,
-  repo: Driftwood.Repo
+# ADR-039 §3.2: the automation engine uses the resources of the suite Automation, which this app lists; so do the reminder and the
+# escalation actions. The scans that make schedules, reminders and escalations fall due come with `Samen.Jobs.install_defaults/1`.
+# The example workflow waits for a change of the company it is about.
+config :samen_core, Samen.Automation, event_resources: [Samen.Scopes.Crm.Company]
 
 # ADR-052 §2.1 — Logger governance. Phoenix logs request params and every LiveView
 # `handle_event`'s params through this ONE filter. A KEEP-list is default-DENY: every param

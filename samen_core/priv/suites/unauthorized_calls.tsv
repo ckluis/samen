@@ -204,6 +204,8 @@ samen_core/lib/samen/retention.ex	read_expired/1	1	any	open	retention goes on de
 samen_core/lib/samen/retention.ex	sweep/2	1	any	open	retention goes on deleting what has reached its age
 samen_core/lib/samen/retention.ex	terminal_destroy_opts/1	2	any	open	retention goes on deleting what has reached its age
 samen_core/lib/samen/scope/api_key_reach.ex	*	1	none
+samen_core/lib/samen/scopes/chat/cascade_archive.ex	run/3	1	chat	closed	Samen.Scopes.Chat.CascadeArchive
+samen_core/lib/samen/scopes/chat/cascade_restore.ex	run/3	1	chat	closed	Samen.Scopes.Chat.CascadeRestore
 samen_core/lib/samen/scopes/cms/cascade_archive.ex	run/3	1	cms	closed	Samen.Scopes.Cms.CascadeArchive
 samen_core/lib/samen/scopes/cms/cascade_restore.ex	run/3	1	cms	closed	Samen.Scopes.Cms.CascadeRestore
 samen_core/lib/samen/scopes/identity/notify.ex	*	1	none
@@ -251,8 +253,6 @@ samen_core/lib/samen/support/inbound/ingest.ex	thread_message_count/2	1	support	
 samen_core/lib/samen/support/inbound/ingest.ex	upsert_contact/2	1	support	asks	Samen.Support.Inbound.Ingest
 samen_core/lib/samen/support/inbound/threading.ex	read_one/2	1	support	asks	Samen.Support.Inbound.Ingest
 samen_core/lib/samen/versioning/select_for_version.ex	load_all/2	1	any	closed	Samen.Versioning.SelectForVersion
-samen_web/lib/samen/scopes/chat/cascade_archive.ex	run/3	1	chat	closed	Samen.Scopes.Chat.CascadeArchive
-samen_web/lib/samen/scopes/chat/cascade_restore.ex	run/3	1	chat	closed	Samen.Scopes.Chat.CascadeRestore
 samen_web/lib/samen/web/ai/agent_reads.ex	*	4	none
 samen_web/lib/samen/web/ai/server.ex	preview/4	1	crm	asks	Samen.Web.AI.Server
 samen_web/lib/samen/web/ai/server.ex	read_drafts/1	1	none

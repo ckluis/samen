@@ -490,7 +490,7 @@ end
 ```
 
 Driftwood additionally mounts `samen_settings_routes` (over its `Driftwood.Operator` Identity
-namespace) and `samen_chat_routes` (over a materialized `Driftwood.Chat` scope plus a running
+namespace) and `samen_chat_routes` (over the framework's `Samen.Scopes.Chat` plus a running
 `Samen.Web.Chat.Presence` in its supervision tree — the one surface that needs more than a
 mount, per generators.md's "why chat is not auto-mounted" note). Both routers cite the exact
 ADR each surface implements in a comment above the macro call — copy that convention: it's

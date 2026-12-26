@@ -1,13 +1,12 @@
 defmodule Samen.Scopes.Chat.OpenThread do
-  @moduledoc """
-  A closed conversation takes no messages: a message is written into a conversation (created, or moved to it) only while the
-  conversation is not closed. The refusal is a sentence for the person, `message/0`. Setting the status of the conversation back to
-  `:open` lets messages in again.
-
-  The status is read in the transaction of the write and the row is locked against a change until it ends, so a conversation that is
-  closed at the same time either is closed after the message or refuses it. `Samen.Policy.SameOrgFk` answers for a conversation that
-  does not exist.
-  """
+  @moduledoc false
+  # A closed conversation takes no messages: a message is written into a conversation (created, or moved to it) only while the
+  # conversation is not closed. The refusal is a sentence for the person, `message/0`. Setting the status of the conversation back to
+  # `:open` lets messages in again.
+  #
+  # The status is read in the transaction of the write and the row is locked against a change until it ends, so a conversation that is
+  # closed at the same time either is closed after the message or refuses it. `Samen.Policy.SameOrgFk` answers for a conversation that
+  # does not exist.
   use Ash.Resource.Change
 
   @message "This conversation is closed, so it takes no new messages. Reopen it first."

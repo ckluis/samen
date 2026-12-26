@@ -1,0 +1,19 @@
+# SABOTAGE: the form of an article lets a person write a field that is the operator's
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/operator_fields_workflow_test.exs
+# MUST_FAIL: both forms have the inputs a member may fill in, save them, and refuse the operator's own
+diff --git a/samen_web/lib/samen/web/support/kb_reads.ex b/samen_web/lib/samen/web/support/kb_reads.ex
+index 024a32b00..f3ba25570 100644
+--- a/samen_web/lib/samen/web/support/kb_reads.ex
++++ b/samen_web/lib/samen/web/support/kb_reads.ex
+@@ -129,7 +129,7 @@ defmodule Samen.Web.Support.KbReads do
+     [article]
+     |> resolved(kb_mount, scope)
+     |> hd()
+-    |> AshPhoenix.Form.for_update(:update, scope: scope, context: Samen.OperatorFields.person_context())
++    |> AshPhoenix.Form.for_update(:update, scope: scope)
+     |> Phoenix.Component.to_form()
+   end
+ 
