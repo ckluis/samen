@@ -202,16 +202,19 @@ floors for `ash_sql`, `db_connection`, `plug_crypto`, `ecto`, `decimal` (`>= 3.2
 headless app (no web layer) locks fewer packages than a web or API app, so the command differs:
 
     # headless app
+    mix deps.unlock ash ash_postgres ash_sql ash_json_api spark
     mix deps.get
     mix deps.update ash ash_postgres ash_sql spark yaml_elixir db_connection plug phoenix_html decimal postgrex
     mix hex.audit
 
     # app with the web layer (with or without the API)
+    mix deps.unlock ash ash_postgres ash_sql ash_json_api spark
     mix deps.get
     mix deps.update ash ash_postgres ash_sql ash_json_api spark yaml_elixir db_connection plug phoenix_html phoenix phoenix_live_view assent bandit decimal hpax mint postgrex ash_phoenix
     mix hex.audit
 
-`mix hex.audit` must print `No retired or security advisory packages found`. `mix deps.update` refuses a package your app does not
+The first command lets go of the locked versions that no longer fit; without it `mix deps.get` stops with `the lock is incompatible`. It only warns about a
+package your app does not lock. `mix hex.audit` must print `No retired or security advisory packages found`. `mix deps.update` refuses a package your app does not
 lock ("Unknown dependency"), so leave out any name it reports. Run `mix hex.audit` with Hex 2.6.0 or later (`mix local.hex --force`):
 from 2.6.0 it fails when a registry entry cannot be fetched, so a passing audit always rests on fresh registry data. The releases Samen
 itself locks: `ash` 3.43.0, `ash_postgres` 2.16.1, `ash_sql` 0.9.3, `ash_json_api` 1.9.0, `spark` 2.7.12, `yaml_elixir` 2.13.1, `db_connection` 2.10.3, `plug` 1.21.0, `postgrex` 0.23.1, `ash_phoenix` 2.3.27, `phoenix` 1.8.19, `phoenix_html` 4.4.0,
