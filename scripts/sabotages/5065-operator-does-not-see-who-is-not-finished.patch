@@ -1,0 +1,19 @@
+# SABOTAGE: The operator's page does not say whose address is missing
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_honest_failure_p3_test.exs
+# MUST_FAIL: a person whose address could not be read is counted as not finished; an unreadable count says so; a finished list says nothing
+diff --git a/samen_web/lib/samen/web/operator/deliverability_live.ex b/samen_web/lib/samen/web/operator/deliverability_live.ex
+index fde8f7c9d..65e5ceee0 100644
+--- a/samen_web/lib/samen/web/operator/deliverability_live.ex
++++ b/samen_web/lib/samen/web/operator/deliverability_live.ex
+@@ -219,7 +219,7 @@ defmodule Samen.Web.Operator.DeliverabilityLive do
+                 </div>
+ 
+                 <div
+-                  :if={@detail.unfinished_addresses > 0 or :unfinished_addresses in @detail.failed}
++                  :if={@detail.unfinished_addresses < 0 or :unfinished_addresses in @detail.failed}
+                   id="unfinished-addresses"
+                   role="status"
+                   class="card"

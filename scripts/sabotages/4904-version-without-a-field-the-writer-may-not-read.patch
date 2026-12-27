@@ -1,0 +1,19 @@
+# SABOTAGE: A version misses a field that the person who writes may not read.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/versioned_change_log_test.exs
+# MUST_FAIL: a version holds a field that the person who writes may not read
+diff --git a/samen_core/lib/samen/versioning/select_for_version.ex b/samen_core/lib/samen/versioning/select_for_version.ex
+index 0aa863a..e542ed4 100644
+--- a/samen_core/lib/samen/versioning/select_for_version.ex
++++ b/samen_core/lib/samen/versioning/select_for_version.ex
+@@ -111,7 +111,7 @@ defmodule Samen.Versioning.SelectForVersion do
+       try do
+         Ash.load!(as_stored(result), names,
+           actor: actor,
+-          authorize?: false,
++          authorize?: true,
+           tenant: changeset.tenant,
+           domain: changeset.domain,
+           reuse_values?: true

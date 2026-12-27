@@ -27,7 +27,7 @@ defmodule SamenWeb.MixProject do
         list_unused_filters: true
       ],
       app: :samen_web,
-      version: "0.1.0",
+      version: "0.9.0",
       elixir: ">= 1.20.4",
       elixirc_paths: elixirc_paths(Mix.env()),
       # test/fixtures/*.ex are DATA for tests (the swallow lint's positive control), never loaded or compiled.
@@ -39,6 +39,8 @@ defmodule SamenWeb.MixProject do
       compilers: [:ash_signals] ++ Mix.compilers(),
       ash: [consolidate_signals: false],
       start_permanent: Mix.env() == :prod,
+      # A text that only moved to another line leaves the .pot files as they are, so `mix gettext.extract --check-up-to-date` passes.
+      gettext: [write_reference_line_numbers: false],
       deps: deps(),
       aliases: aliases(),
       # ExDoc — moduledoc coverage is ~100%; `mix docs` emits HTML API docs into `doc/`
@@ -77,6 +79,8 @@ defmodule SamenWeb.MixProject do
       # is `AshPhoenix.Form`-backed (create/edit + inline validation errors).
       {:ash_phoenix, "~> 2.3 and >= 2.3.27"},
       {:jason, "~> 1.4"},
+      # The texts of the pages (`Samen.Web.Text`), with the range of samen_core.
+      {:gettext, "~> 1.1"},
       # ADR-035 §5 A6/§7 — the OPTIONAL OIDC module's protocol library (Google the
       # reference IdP). A protocol implementation, NOT a vendor SDK — what
       # ash_authentication itself uses. Its HTTP client (`req`) + JWT (`jose`) deps
@@ -104,8 +108,8 @@ defmodule SamenWeb.MixProject do
       {:ash_rate_limiter, "== 1.0.0"},
       {:hammer, "~> 7.0"},
       # Test-support host deps (materialize the scope blueprints against a scratch repo):
-      {:ash, "~> 3.42 and >= 3.42.1"},
-      {:ash_postgres, "~> 2.15 and >= 2.15.2"},
+      {:ash, "~> 3.43"},
+      {:ash_postgres, "~> 2.16 and >= 2.16.1"},
       {:simple_sat, "~> 0.1"},
       # StreamData — WS-F4 QA property tests for the RFC-4180 CSV round-trip +
       # formula-injection neutralization (`Samen.Web.Csv`). (samen_core, a path dep,

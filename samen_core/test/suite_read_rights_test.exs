@@ -190,6 +190,17 @@ defmodule Samen.SuiteReadRightsTest do
     end
   end
 
+  test "a resource that says nothing of the framework is an app's own, and its reads get no rule" do
+    own = compile(false, actions: "defaults([:read])", policies: "policy always() do\n authorize_if always()\n end")
+    policies = fn {:ok, state} -> length(Spark.Dsl.Transformer.get_entities(state, [:policies])) end
+    state = Function.capture(own, :spark_dsl_config, 0).()
+    silent = update_in(state, [[:samen], Access.key(:opts)], &Keyword.delete(&1, :framework))
+    marked = Spark.Dsl.Transformer.set_option(state, [:samen], :framework, true)
+    assert policies.(Samen.Transformers.SuiteReadRights.transform(silent)) == policies.({:ok, state})
+    # CONTROL
+    assert policies.(Samen.Transformers.SuiteReadRights.transform(marked)) == policies.({:ok, state}) + 1
+  end
+
   defp reveal(person, actor), do: Person |> Ash.ActionInput.for_action(:reveal_person, %{subject_id: person.id}, actor: actor) |> Ash.run_action()
 
   defp compile(framework?, parts) do

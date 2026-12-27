@@ -19,11 +19,12 @@ defmodule Samen.Schema.Adopt do
   @typedoc """
   A known historical shape of a group: `fingerprint` takes the differences from the snapshot and says whether they are
   EXACTLY this variant's (nothing more, nothing less), `converge` returns the SQL that brings the group to the snapshot.
+  A step that has compared by itself, and only reports the variant, gives no `fingerprint`.
   """
   @type variant :: %{
-          name: String.t(),
-          fingerprint: ([Diff.difference()] -> boolean()),
-          converge: (Ctx.t() -> [String.t()])
+          required(:name) => String.t(),
+          optional(:fingerprint) => ([Diff.difference()] -> boolean()),
+          required(:converge) => (Ctx.t() -> [String.t()])
         }
 
   @type plan ::
@@ -124,7 +125,7 @@ defmodule Samen.Schema.Adopt do
   defp expected(ctx, tables), do: Map.take(ctx.snapshot || Snapshot.load!(ctx.version, ctx.component), tables)
 
   defp found_differences(ctx, tables, expected, actual) do
-    Enum.reject(Diff.compare(expected, actual), &declared?(ctx, &1)) ++ effective_rule(ctx, expected) ++ rewrite_rules(ctx, tables)
+    Enum.reject(Diff.compare(expected, actual), &(declared?(ctx, &1) or wider?(&1))) ++ effective_rule(ctx, expected) ++ rewrite_rules(ctx, tables)
   end
 
   # what the app declared as its own on a suite's table (`Samen.Schema.SuiteMove`): something the framework does not know and
@@ -133,6 +134,10 @@ defmodule Samen.Schema.Adopt do
     do: name in Map.get(ctx.extras, table, []) and harmless?(difference)
 
   defp declared?(_ctx, _difference), do: false
+
+  # a later step, or the app itself, made the column `BIGINT` (`Samen.Schema.Widen`): it holds every value the shape allows
+  defp wider?(%{kind: :column, expected: %{"type" => "integer"} = expected, actual: %{"type" => "bigint"} = actual}), do: Map.put(expected, "type", "bigint") == actual
+  defp wider?(_difference), do: false
 
   defp harmless?(%{kind: :index, actual: definition}), do: not String.starts_with?(definition, "CREATE UNIQUE")
   defp harmless?(%{kind: :column, actual: column}), do: column["null"] or column["default"] != nil

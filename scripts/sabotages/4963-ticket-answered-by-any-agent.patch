@@ -1,0 +1,19 @@
+# SABOTAGE: a ticket names the agent who answered it last
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_past_the_list_test.exs
+# MUST_FAIL: a ticket names the agent who answered it first, and no agent when none did
+diff --git a/samen_web/lib/samen/web/support/reads.ex b/samen_web/lib/samen/web/support/reads.ex
+index 34a4e8c2e..c4cfaafd3 100644
+--- a/samen_web/lib/samen/web/support/reads.ex
++++ b/samen_web/lib/samen/web/support/reads.ex
+@@ -292,7 +292,7 @@ defmodule Samen.Web.Support.Reads do
+ 
+     Mount.resource(mount, Message)
+     |> Ash.Query.filter(conversation_id in ^Map.keys(ticket_by_conversation) and not is_nil(agent_id))
+-    |> Grouped.rows!([:conversation_id, :agent_id], [first: {:min, :inserted_at}], scope: scope, sort: [first: :asc], limit: :all)
++    |> Grouped.rows!([:conversation_id, :agent_id], [first: {:max, :inserted_at}], scope: scope, sort: [first: :desc], limit: :all)
+     |> Enum.reduce(%{}, &Map.put_new(&2, ticket_by_conversation[&1.conversation_id], &1.agent_id))
+   end
+ 

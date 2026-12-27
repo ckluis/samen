@@ -290,13 +290,19 @@ defmodule SamenSes.Provider do
            kind: Map.get(@kind_map, inner["eventType"] || inner["notificationType"], :unhandled),
            provider_message_id: get_in(inner, ["mail", "messageId"]),
            occurred_at: parse_inner_occurred_at(inner),
-           payload: redact_payload(inner)
+           payload: redact_payload(inner),
+           bounce: bounce(get_in(inner, ["bounce", "bounceType"]))
          }}
 
       _ ->
         {:error, :malformed}
     end
   end
+
+  # "Undetermined" is neither.
+  defp bounce("Permanent"), do: :hard
+  defp bounce("Transient"), do: :soft
+  defp bounce(_other), do: nil
 
   # The SNS subscription-confirmation handshake (ADR-038 §4.5 adapter split
   # note): once the envelope's OWN signature has verified, confirm the

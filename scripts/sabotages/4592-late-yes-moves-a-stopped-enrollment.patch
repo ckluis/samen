@@ -1,0 +1,19 @@
+# SABOTAGE: A late answer moves an enrollment that a person stopped.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_claim_test.exs
+# MUST_FAIL: with yes does not move an enrollment that was stopped
+diff --git a/samen_core/lib/samen/sequences/send_worker.ex b/samen_core/lib/samen/sequences/send_worker.ex
+index 562f23158..be3161049 100644
+--- a/samen_core/lib/samen/sequences/send_worker.ex
++++ b/samen_core/lib/samen/sequences/send_worker.ex
+@@ -263,7 +263,7 @@ defmodule Samen.Sequences.SendWorker do
+     {:ok, rows} = Sequences.step_sends(ref.mount.step_send, enrollment)
+     unanswered = Sequences.undecided?(rows) and Enum.any?(rows, &(&1.id == ref.id))
+     Claim.settle(ref, ref.id, accepted)
+-    if unanswered and enrollment.status == :paused, do: Sequences.advance_paused(enrollment, ref.mount.sequence)
++    if unanswered, do: Sequences.advance_paused(enrollment, ref.mount.sequence)
+   end
+ 
+   defp late(_ref, _enrollment, _no_news), do: :ok

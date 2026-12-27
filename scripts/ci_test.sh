@@ -2685,6 +2685,21 @@ case_MUTRATE() {
   eq "$RC" 0 "MUTRATE: a rated selection plans"
   eq "$(jsonget "$T/mr1" "$jobs")" "[('alpha', '', 50)]" "MUTRATE: 28 slow-target mutants: limit >= 2 x the measured 1,372 s need (50 min, was 20), one job"
   has "$T/mr1" 'est 1372s by rate' "MUTRATE: ... and the plan states the estimate it sized from"
+  # an app in the selection costs its build once: the runner, which knows the apps, says what one job takes (`SLICE PLAN n=1`)
+  cp "$SAMEN_CI_REPO/ci/rates.tsv" "$T/mr.keep"; cp "$SAMEN_CI_MANIFEST" "$T/mr.man"
+  printf '+app\t140\tnightly run 93: 202 s for one mutant alone\n' >> "$SAMEN_CI_REPO/ci/rates.tsv"
+  cat > "$T/mr.list.sh" <<'SH'
+#!/bin/bash
+printf '  core/vault.ex   28 mutants\nMUTATION SELECTION: 28 of 99 mutants selected\n'
+case "$*" in *"--slice 1/1"*) echo "SLICE PLAN n=1 (estimated): 1652" ;; esac
+SH
+  sed -e "s|^shard_list = .*|shard_list = bash $T/mr.list.sh|" -e 's|^actions_slice_max_s = 1800|&\nshard_slice_cost = 1|' "$T/mr.man" > "$SAMEN_CI_MANIFEST"
+  drive "$T/mr1b" actions plan pr --json --selection
+  eq "$(jsonget "$T/mr1b" "$jobs")" "[('alpha', '', 60)]" "MUTRATE: the build of two apps is in the estimate (1,372 + 2 x 140 s -> 60 min)"
+  cp "$T/mr.keep" "$SAMEN_CI_REPO/ci/rates.tsv"
+  drive "$T/mr1c" actions plan pr --json --selection
+  eq "$(jsonget "$T/mr1c" "$jobs")" "[('alpha', '', 50)]" "MUTRATE: CONTROL - without the row the mutants alone are the estimate"
+  cp "$T/mr.man" "$SAMEN_CI_MANIFEST"
   # a target with no row costs the flat rate; mixed targets add up per target: 10 x 49 + 10 x 20 = 690 s -> 23 min -> 25
   CI_TEST_V=10 CI_TEST_O=10 drive "$T/mr2" actions plan pr --json --selection
   eq "$(jsonget "$T/mr2" "$jobs")" "[('alpha', '', 25)]" "MUTRATE: a mixed selection sums per-target rates (10 x 49 + 10 x 20 = 690 s -> 25 min); no row = the flat rate"
@@ -2732,7 +2747,7 @@ case_MUTRATE() {
   [[ "$RC" -eq 1 ]] || sed 's/^/      | /' "$T/mr9b" | tail -25
   has "$T/mr9b" 'rates: samen_core/lib/samen/vault_renamed.ex is not a row of the targets file' "MUTRATE: ... naming the row"
   # the committed table itself is lint-clean and its slow row is the measured one
-  has "$ROOT/scripts/mutation/rates.tsv" '^samen_core/lib/samen/vault.ex	96	nightly run 83, ' "MUTRATE: the committed table carries the vault.ex measurement"
+  has "$ROOT/scripts/mutation/rates.tsv" '^samen_core/lib/samen/vault.ex	138	nightly run 93, ' "MUTRATE: the committed table carries the vault.ex measurement"
   has "$ROOT/scripts/mutate.sh" 'seconds per mutant: ' "MUTRATE: mutate.sh prints the per-target timing line"
 }
 
@@ -3847,6 +3862,20 @@ case_WLCOST() {
   wl_slice 5 3 "$W/rates.rev" "$W/m.tsv" > "$W/d2"
   eq "$(cmp -s "$W/d1" "$W/d2" && echo same || echo differs)" same "WLCOST: the slice does not depend on the order of the rates file's rows (a pure function of list, rates, n)"
   eq "$([[ -s "$W/d1" ]] && echo yes || echo no)" yes "WLCOST: ... and the compared slice is not empty (anti-tautology)"
+  # (d) the row `+app` is paid once for each app of a slice: core core core web web at 10 s, the first of an app 100 s more
+  : > "$W/a.tsv"; for i in 1 2 3 4 5; do printf 't%d.ex\t1\t1\tEQ\ta\tb\tsha\t%s\ttest\n' "$i" "$([[ $i -le 3 ]] && echo core || echo web)" >> "$W/a.tsv"; done
+  printf '# none\n' > "$W/r0"; printf '+app\t100\tsynthetic cost of an app in a slice\n' > "$W/r1"
+  for i in "1|250" "2|130 120" "3|120 110 120"; do
+    wl_slice "${i%%|*}" 1 "$W/r1" "$W/a.tsv" > /dev/null
+    eq "$(cat "$W/plan")" "${i##*|}" "WLCOST: ${i%%|*} slice(s): each app of a slice costs its build once"
+  done
+  for i in "130|2" "129|3" "40|5"; do
+    awk -F'\t' -v i=1 -v n=1 -v flat=10 -v max="${i%%|*}" -v plan="$W/plan" -v rates="$W/r1" -f "$SA" "$W/a.tsv" > /dev/null
+    eq "$(tr '\n' ' ' < "$W/plan")" "250 ${i##*|} " "WLCOST: at most ${i%%|*} s a slice asks for ${i##*|} slice(s), told with the plan of one"
+  done
+  wl_slice 1 1 "$W/r0" "$W/a.tsv" > /dev/null; eq "$(cat "$W/plan")" 50 "WLCOST: CONTROL - without the row an app costs nothing of its own"
+  for i in 1 2 3; do wl_slice 3 "$i" "$W/r1" "$W/a.tsv"; done > "$W/a.all"
+  eq "$(cmp -s "$W/a.all" "$W/a.tsv" && echo same || echo differs)" same "WLCOST: ... and the slices still hold every mutant once"
   # the real tree: ONE listing, every slice of the manifest's own count
   if [[ -s "$T/to.full" ]]; then cp "$T/to.full" "$W/plan.full" # TIMEOUT built the same plan in this run (~1 min: it lists every mutant)
   else env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan full --json --selection --base HEAD > "$W/plan.full" 2>&1; fi

@@ -1,0 +1,19 @@
+# SABOTAGE: The marker excuses a line without saying why
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/lint/text_test.exs
+# MUST_FAIL: a line with a reason, its own or the one below it; without a reason the line counts
+diff --git a/samen_core/lib/samen/lint/text.ex b/samen_core/lib/samen/lint/text.ex
+index be4cae397..a6d407ada 100644
+--- a/samen_core/lib/samen/lint/text.ex
++++ b/samen_core/lib/samen/lint/text.ex
+@@ -45,7 +45,7 @@ defmodule Samen.Lint.Text do
+   @not_shown ~w(raise reraise strftime)a
+   @docs ~w(moduledoc doc typedoc shortdoc deprecated)a
+ 
+-  @marker ~r/(#|<%!--) text: \S/
++  @marker ~r/(#|<%!--) text:/
+ 
+   @doc "The findings of one file, by line. `path` says whether it is a template (`.heex`) or Elixir; `names` are the names that pass."
+   @spec scan_source(String.t(), String.t(), [String.t()]) :: [finding()]

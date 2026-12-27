@@ -33,6 +33,8 @@ defmodule Samen.Lint.SuiteGates do
     Samen.Billing.UsageReportWorker,
     Samen.BreakGlass.ReconcileWorker,
     Samen.Delivery.Lifecycle.EmailWorker,
+    # an unsubscribe counts whatever is switched off
+    Samen.Delivery.StoppedAddress.Worker,
     Samen.Erasure.RequestWorker,
     Samen.Impersonation.ExpireWorker,
     Samen.Jobs.OverdueReportWorker,

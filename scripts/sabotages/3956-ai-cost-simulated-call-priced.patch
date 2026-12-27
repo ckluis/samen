@@ -5,15 +5,15 @@
 # TEST_FILES: test/ai/cost_test.exs
 # MUST_FAIL: a call without a token count, and a simulated call
 diff --git a/samen_core/lib/samen/ai/cost.ex b/samen_core/lib/samen/ai/cost.ex
-index 6ec5241a..d01e0c07 100644
+index bb38ed74f..eeae3c2f2 100644
 --- a/samen_core/lib/samen/ai/cost.ex
 +++ b/samen_core/lib/samen/ai/cost.ex
-@@ -211,7 +211,7 @@ defmodule Samen.AI.Cost do
+@@ -243,7 +243,7 @@ defmodule Samen.AI.Cost do
    end
  
    # A price changes only between days, so a whole group has one price.
 -  defp priced(%{simulated?: true} = group, _table) do
 +  defp priced(%{simulated?: :never} = group, _table) do
-     Map.merge(group, %{cost: nil, simulated: group.calls, uncounted: 0, priced: 0, unpriced: 0, input_tokens: 0, cached_input_tokens: 0, output_tokens: 0})
+     none = Map.new([:uncounted, :priced, :unpriced, :input_tokens, :cached_input_tokens, :output_tokens, :cache_write_input_tokens, :cache_write_unknown], &{&1, 0})
+     group |> Map.merge(none) |> Map.merge(%{cost: nil, simulated: group.calls})
    end
- 

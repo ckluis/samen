@@ -7,14 +7,14 @@
 # TEST_FILES: test/meta/ci_driver_guard_test.exs
 # MUST_FAIL: the wrappers keep the pre-ADR-053 step list and markers
 diff --git a/ci/steps.conf b/ci/steps.conf
-index bf925399..92f0c404 100644
+index 26486588c..c545b8064 100644
 --- a/ci/steps.conf
 +++ b/ci/steps.conf
-@@ -541,7 +541,6 @@ inputs = app:samen_web
+@@ -708,7 +708,6 @@ inputs = app:samen_web scripts/suite_shard.sh
  # tree-wide lint sweeps in its suite: Authz.ReadScopeLint globs demo/driftwood/pawchart lib/,
  # Reads.Lint globs the verticals' *reads.ex — a vertical lib/ edit can break THIS suite
  # (SwallowLint also scans those three lib/ trees, and its test reads the kernel lint's shared fixture)
--reads = demo/lib/ driftwood/lib/ pawchart/lib/ samen_core/test/fixtures/swallow_fixture.ex
+-reads = demo/lib/ driftwood/lib/ pawchart/lib/ samen_core/test/fixtures/swallow_fixture.ex scripts/sabotage_rewrap.py
  locks = db:samen_web_test
  marker = ==> samen_web gate: PASSED
  exunit_dir = samen_web

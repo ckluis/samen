@@ -1,0 +1,19 @@
+# SABOTAGE: An address that is on the list is written to
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/stopped_address_test.exs
+# MUST_FAIL: holds for the same address on another record, however it is written, and for no other address or organization
+diff --git a/samen_core/lib/samen/marketing/email.ex b/samen_core/lib/samen/marketing/email.ex
+index 2b5af0a5d..cac78cc10 100644
+--- a/samen_core/lib/samen/marketing/email.ex
++++ b/samen_core/lib/samen/marketing/email.ex
+@@ -158,7 +158,7 @@ defmodule Samen.Marketing.Email do
+   """
+   @spec hand_over_to(module(), Unsubscribe.claims(), String.t(), map(), keyword()) :: {:ok, map()} | {:error, term()} | :unreadable
+   def hand_over_to(domain, claims, address, content, provider \\ provider_opts()) do
+-    with {:ok, false} <- StoppedAddress.stopped?(repo(domain), claims.org_id, address),
++    with {:ok, _} <- StoppedAddress.stopped?(repo(domain), claims.org_id, address),
+          {:ok, link} <- Unsubscribe.link(domain, claims) do
+       call(claims, content |> with_link(link) |> Map.put(:resolve_recipient, fn %Message{} -> {:ok, address} end), provider)
+     else

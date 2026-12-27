@@ -6,10 +6,165 @@ All notable changes to Samen are recorded here. The format follows
 
 ## [Unreleased]
 
-> **Catch-up, 2026-11-13.** This file had not been touched since 2026-09-21 (`72717d25`); the entries below,
-> through "Generators, docs and agent experience", are reconstructed from `git log 72717d25..HEAD` and grouped by theme.
-> There is no version or tag for them: nothing here has been released, and no number is invented. The detailed
-> older entries follow unchanged under "Added" and onward.
+## [0.9.0] — 2026-12-26
+
+The first release an app can take by its git tag. It still has what 1.0 takes out, the older engines, and the commands that convert what an app has stored. An app of `v0.1.0` therefore takes 0.9.0 first and runs on it before it takes 1.0.0. Nothing is promised yet; [docs/compatibility.md](docs/compatibility.md) says what 1.x will promise.
+
+**What is new**
+
+- **Sign-in and people.** Sign-up with a code by email, a page for the members, invitations, two-factor, a landing page, and server commands that make the first operator and an account where no mail is sent.
+- **Privacy.** A person's data is exported and erased from the settings. An operator asks for a protected value from the console and another person decides. The keys are in a protected directory, or in
+  the database under a master key two people keep, or under a key of AWS KMS. After a restore one command applies the erasures made since the backup.
+- **Workflows** that run step by step and wait for a time, an event or a person's decision, with an editor and a history of every run. A sequence of emails is one of them.
+- **Marketing** that is sent in the background, with a link to unsubscribe, verified senders, and a list of addresses that get no more emails.
+- **AI.** What the calls of an organisation cost, evals with recorded answers, a dictionary that says what every table and column holds, and the app's own API as MCP tools.
+- **One set of modules and tables.** The suites (people, billing, support, CRM, marketing, workflows, chat, content and the rest) are domains of the framework, listed in the app's config. An app keeps its tables, their
+  names and their rows, adds fields of its own to them, and switches off a suite it does not use.
+- **Upgrades.** One versioned schema, an abbrev registry of the app's own, `mix samen.upgrade`, and a rehearsal of the upgrade on old apps with data, every night.
+- **Much data.** Pages read what they show, the database has the indexes for it, and money in cents is a `BIGINT`.
+
+**What an app must do**
+
+- Follow [the upgrade guide from v0.1.0](docs/upgrade/from-v0.1.0.md). `mix samen.upgrade --from v0.1.0 --app <path>` lists the steps for your app. An app that is deployed rehearses the day on a copy first (step D36).
+- Before the deploy: move the key directory to a durable place (A9), set the endpoint secret (A8) and the mail setting (B16), and copy the database.
+- Give every person an active membership with the right role. A role now decides what somebody reads and writes (steps D13, D56, E1 and F1).
+- Give the API keys scopes, and make those again that have none (step F3).
+- An app that already runs a later tree than `v0.1.0` does the steps it has not done yet, D98 and D99 among them: without the migrations of the newest schema version an app that uses the framework's suites does not start.
+
+**Versions.** Schema version 10. Tested with Ash 3.43.0, AshPostgres 2.16.1, Spark 2.7.12, Ecto 3.15.0 and Oban 2.23.0, on Elixir 1.20.4 and OTP 29.1.1, with Postgres and pgvector.
+
+The entries that follow say it in detail, the newest first. Those from "Security: identity authorization" down to "Generators, docs and agent experience" are grouped by theme.
+
+### Changed: Ash 3.43.0
+
+Every lock file has `ash` 3.43.0, `ash_postgres` 2.16.1, `ash_sql` 0.9.3, `ash_json_api` 1.9.0 and `spark` 2.7.12. Samen asks for `ash ~> 3.43`, `ash_postgres ~> 2.16 and >= 2.16.1` and, in an app with an API,
+`ash_json_api ~> 1.9`: the versions below have published advisories. An app sets its own requirements to the same ranges and moves its lock (step A6 of the guide).
+
+Ash 3.43 encrypts the page cursors of the JSON:API with the secret in `:keyset_signing_secret`; a cursor made before the update is still accepted. The check that a cursor holds only values stored in clear
+(`Samen.Api.CursorGuard`) and `Samen.MaskingCase.refute_token_in_cursors!/1` read the encrypted form too, and a cursor that names its record. A test of an app that compares two reads of a record with `==` compares
+the fields instead: a read puts the cursor in the record's metadata, and an encrypted one differs each time.
+
+### Fixed: a sequence that an admin closed takes nobody from a page that is still open
+
+`Outreach.Sequence`'s `:enroll_person` reads the sequence as it is stored now. A page that was opened before the admin closed the sequence answers with
+"an admin has not opened this sequence" and starts no run.
+
+### Added: the languages an app offers, and a check on text that no language can change
+
+- `config :samen_core, Samen.Languages, default: "en", offered: ["en"]` names the languages of an app. `Samen.Languages.resolve/1` picks the first one the app offers from what is known of a
+  person, or from the languages of a browser. A mistake in the configuration stops the boot. With one language offered nothing changes on the screen.
+- A text of the framework is written with Gettext: `use Gettext, backend: Samen.Web.Gettext` in a page, `Samen.Gettext` in samen_core. An app says it in its own words, in English or another language, from
+  files of its own (`words:`), and keeps the framework as it is (`Samen.Languages.Backend`).
+- The pseudo-language `en_XA` shows each text of Gettext in brackets, for development and tests. samen_core refuses to start with it in production.
+- `mix samen.verify.text` fails when a page or a mail gets a new text outside Gettext. The texts there are now are counted per file in `priv/text_baseline.tsv`, and the counts only go down. An app that begins with the check
+  runs it with `--write-baseline` once.
+- `mix samen.text.wrap` puts the plain texts of templates into Gettext and names what needs a person: sentences with a value or a tag in them.
+- samen_core and samen_web require Gettext 1.1 (`~> 1.1`). An app that names Gettext in its own `mix.exs` allows that version.
+
+### Changed: a hold on files is a function, checked before an erasure begins
+
+- The `hold?:` of a file erasure spec (`config :samen_core, :file_erasure_specs`) is absent or a function of one argument. A file is kept when it
+  answers anything but `false` or `nil`, such as `true` or the date until which the file is held. When it raises for a file, that file is kept and the report counts it as an error.
+  An app with anything else under it does not start, and `Samen.Erasure.shred/2` answers `{:error, {:file_hold_invalid, specs}}` before the key is destroyed or a file
+  is deleted. `/settings/privacy` says why such a request was not done.
+- The specs that `Samen.Erasure.install_default_specs/1` derives at the start are added to those the app registered. The app's own entry for a resource and field stays,
+  with its hold and its storage.
+- **Upgrade:** for an app with a `hold?:` of its own, `rg -n 'hold\?' config lib`: give each a function of the row.
+
+### Added: 37 more modules on the mutation watch-list
+
+- The watch-list now has the steps 4 and 5 of the framework schema and the join of two suites, the rules about roles and the list that states them, the checks of a
+  subject, an owner and an entry by hand, the arms of an erasure, the emails of a sequence, the notices of a workflow, the service level of a ticket, the shapes of
+  protected values in text, the wrappers of the key store and the cost of a model call. Every mutant of each is killed by its owning tests; one has a row in the ledger,
+  with its proof.
+- 14 sabotages (4591 to 4599 and 4900 to 4904) hold the new tests.
+
+### Changed: a sequence takes contacts while it is active, and a conversation is closed on its page
+
+- A contact is enrolled in an active sequence only. The action refuses a draft or an archived one with a sentence, and `/crm/sequences` offers the active ones.
+- A sequence that is archived sends no more emails. Its enrollments pause at the step they have reached, and the page shows "Paused (sequence archived)". When the
+  sequence is active again, a person resumes them.
+- The page of a conversation has a button that closes it, after a confirm, and one that reopens it, both for members. Each change of the status is a record in the audit
+  chain, and the other pages that show the conversation learn of it.
+- Upgrade: step D65 of `docs/upgrade/from-v0.1.0.md`.
+
+### Added: an address that unsubscribed gets no more emails, whichever record holds it
+
+- Somebody who unsubscribes stops the address in that organization: no campaign, sequence or workflow writes to it, also when a second subscriber or a contact has it. So do a complaint and a bounce
+  the mail provider calls permanent; any other bounce stops the one record. The list (`dlv_stopped_address`, `Samen.Delivery.StoppedAddress`) holds a keyed fingerprint and never the address.
+- When the address cannot be read at that moment, the person is unsubscribed all the same. The operator's page Deliverability counts who is not finished, a job tries again, and its failures show
+  among those of the other jobs.
+- An address is written to again after `Samen.Delivery.StoppedAddress.opted_in/3`, which an app calls after a new, confirmed permission, after an operator lifts the suppression of the person, and after the person
+  is erased. An import, an edit or a new record does not lift it.
+- An app with Marketing or Outreach needs version 9 of the `samen` schema and runs `Samen.Delivery.StoppedAddress.backfill/0` once (upgrade step D98).
+- `Samen.Delivery.ProviderEvent` has `bounce`, `:hard` or `:soft`, which the adapters for Postmark, Resend and Amazon SES set. A stored event of a mail provider keeps the provider's id of the email for
+  every adapter, so an event is matched to its email whatever the adapter's redaction removes.
+
+### Added: tokens written to the prompt cache are priced at their own rate
+
+- A recorded model call says how many of its input tokens were written to the provider's prompt cache (`cache_write_input_tokens`), when the provider reports it; the adapter for Anthropic does. A price
+  entry may have a rate for them (`cache_write:`), and an entry without one prices them as input. The most an eval may cost takes the dearer of the two rates.
+- A call from before the column stays empty and is priced as input. The operator's page of what the AI calls cost says how many such calls it has when the price has the rate.
+- An app with `Samen.AI.Domain` needs version 9 of the `samen` schema (upgrade step D98).
+
+### Added: indexes for an app with much data
+
+- Thirteen indexes that the pages, the scans and the jobs of the framework read by, on the tables of Crm, Billing, Support, Marketing, Analytics and Automation: the contacts
+  and deals of a company, a stage of the pipeline, the leads, what is past due, the conversations of a ticket and their newest messages, what happened to an email, when an
+  organisation was last active, and the runs that may be lost. They are version 10 of the framework's schema (`Samen.Schema.V10`).
+- The migration builds them on tables of up to a million rows (`config :samen_core, :schema_index_row_limit`). For a larger table it changes nothing and prints the
+  `CREATE INDEX CONCURRENTLY` to run first, while the app runs; `mix samen.schema.status` prints the same for every index that is missing.
+- **Upgrade:** step D99 of `docs/upgrade/from-v0.1.0.md`. An app that lists one of these suites does not start before its migration ran. The step says what each index costs.
+
+### Changed: money in cents is stored as `BIGINT`
+
+- The columns in cents of Billing and of the monthly revenue, the metered quantities and their limits, and the milliseconds of a workflow run are `BIGINT`. An `INTEGER` ends at 21.4 million
+  dollars in cents. The migration to version 10 of the framework's schema changes them; it refuses a table with more than a million rows and prints the `ALTER TABLE` for a quiet hour.
+- `mix samen.verify.catalog_parity`, a step of the gate of every app, names a column whose name ends in `_cents` and that is smaller than `BIGINT`, with the statement for a migration.
+- **Upgrade:** step D99, and its point 5 for money in tables of your own.
+
+### Fixed: the operator's pages for an unknown handle of the fleet say so
+
+- The three pages `…/resolve` of the operator plane that open an account by its handle in the fleet say "Unknown fleet handle" for one this deployment does not know, and link the accounts. They
+  need no flash in the pipeline of the app.
+
+### Changed: the operator's pages read a page and count in the database
+
+- The numbers above the accounts come from one SQL statement that groups the book by what the health score depends on. They are those of the accounts one by one, and as
+  exact and as fresh as before.
+- A page of the accounts reads the customers, subscriptions, invoices, tickets and contacts of the accounts on it. The page of an account reads that account, shows its newest
+  200 tickets, invoices and movements, and says when there are older ones. The desk reads the people and the answers of its own tickets.
+- Platform billing shows its subscriptions and its invoices as two lists with pages, the newest first, 50 at a time. Its header covers the whole book.
+- **Upgrade:** for code of your own that calls these reads. `Samen.Web.Operator.Reads.platform_billing/2` returns numbers; the lists are `billing_subscriptions_page/3` and
+  `billing_invoices_page/3`. `account_detail/4` has `more:`.
+
+### Changed: a page and a job do the same work when an organisation is large
+
+- Boards, calendars, charts and the list of campaigns count all their groups in one SQL statement, and an empty column or day costs no read. `Samen.Web.Reads.Grouped`
+  adds up money of one currency as a `%Money{}` with `{:money, field}`.
+- The workspace switcher lists the first 50 workspaces by name, and says where to find another when there are more. A page reads the names it shows: the function an app names
+  as `org_directory:` is called with one more argument, a list of options (`limit:` or `ids:`), when it takes one. `Samen.Identity.AccountRef.asked/2` puts them into a query.
+- The scan of the ticket deadlines (`Samen.Scopes.Support.SlaBreachWorker`) takes the 500 tickets that are due the longest and queues the next 500 at once
+  (`config :samen_core, :support_sla_batch`).
+- The operator's list of webhook envelopes reads the newest of each state by the index, and its header counts all that are dead (`Samen.Webhook.Event.count_dead/1`).
+- Driftwood keeps the totals in cents of its summaries as `BIGINT`.
+- `scripts/scale_report.sh` fills a scratch database with one large organisation, 200 small ones and 2,000 accounts, opens every page and runs every scan and job once, and
+  prints for each the time, the statements and the rows read.
+- **Upgrade:** point 4 of step D99, for a function named as `org_directory:`.
+
+### Fixed: a page answers about all rows, not about the first ones it read
+
+- Dunning, the health of a customer, the plans, the campaigns, the sequences and the operator's revenue count and add up in SQL, over every row the reader may see
+  (`Samen.Web.Reads.Grouped`: one `GROUP BY` statement with the policies of the reader). Dunning lists the 200 customers who are longest behind and says when there
+  are more; its header covers all.
+- The names beside a row, such as the customer of an invoice, the plan of a subscription, the agent of a message or the owner of a deal, are read for the rows on the
+  page (`Samen.Web.Reads.by_ids!/3`).
+- A search or a filter on the load board of Driftwood and on the pets of an owner in PawChart is part of the query.
+- "Answered by" on the list of tickets is the first agent who answered.
+- A form that offers customers, subscriptions, companies or granted entitlements says when there are more than it lists.
+- **Upgrade:** for code of your own that calls the reads of the pages. `Samen.Web.Billing.Reads.prices_by_plan/3`, `Samen.Web.Support.Reads.agents_by_id/3` and
+  `Samen.Web.CRM.SequencesReads.step_sends_by_enrollment/3` take the ids they are asked about. `Samen.Web.Tags.names_by_subject/4` replaces
+  `names_by_subject_key/4`, and `Samen.Web.Billing.Dunning.metrics_from_rows` is gone.
 
 ### Changed: what a form did is said by the form
 
@@ -23,7 +178,7 @@ All notable changes to Samen are recorded here. The format follows
 - A mailbox that the provider cannot reach has the status `error` and the reason in `last_error`, and the Mailbox page says it. The next sync that reaches it sets
   `connected` again. The caller of `Samen.Mailbox.sync/2` gets the error as before.
 - `online_at` of a chat participant, `custom` of an email of a sequence and `idempotency_key` of a campaign email are filled by nothing. They are no longer public
-  fields: no action takes them, no page or form shows them, and the catalogue a model reads leaves them out. The columns stay.
+  fields: no action takes them, no page or form shows them, and the catalogue a model reads leaves them out. The columns stay. Upgrade step D94 is for an app that passes one.
 - `field(:name, unused: true)` in the `meaning` section says the same of a field of an app. It is refused for a public field.
 
 ### Changed: what a service level and a segment show is measured
@@ -100,7 +255,7 @@ All notable changes to Samen are recorded here. The format follows
 ### Added: an app takes a release of Samen by its git tag
 
 - An app can name a release by its git tag (ADR-062 section 5). It then lives anywhere, `mix.lock` records the commit, and its image is built from the app alone.
-  `mix samen.gen.app --tag vX.Y.Z` writes such an app, `--repo` names a fork or a mirror. The first such release is `v0.9.0-rc.1`; without `--tag` an app names Samen by path, as before.
+  `mix samen.gen.app --tag vX.Y.Z` writes such an app, `--repo` names a fork or a mirror. The first such release is `v0.9.0`; without `--tag` an app names Samen by path, as before.
 - All packages of a release have one version number.
 - The packages take Ash, AshPostgres, Spark, Ecto SQL, Postgrex, Oban and StreamData in a range from the tested version on, not in one exact version, so an app can
   take a security fix without a release of Samen. The lock files keep the tested versions. New apps have the same ranges.
@@ -226,15 +381,6 @@ All notable changes to Samen are recorded here. The format follows
 
 - `/crm/sequences` has a search by name or email address above "Enroll contact", and the contact is chosen from what it finds: at most 20, of the organization, without archived ones. The search runs when the person asks. Names are encrypted, so it opens a bounded number of contacts a time and offers to look further.
 - `Samen.Web.CRM.Reads.find_contacts_result/4` is that search. An operator gets masked names and finds nobody by them.
-
-### Changed: a sequence takes contacts while it is active, and a conversation is closed on its page
-
-- A contact is enrolled in an active sequence only. The action refuses a draft or an archived one with a sentence, and `/crm/sequences` offers the active ones.
-- A sequence that is archived sends no more emails. Its enrollments pause at the step they have reached, and the page shows "Paused (sequence archived)". When the
-  sequence is active again, a person resumes them.
-- The page of a conversation has a button that closes it, after a confirm, and one that reopens it, both for members. Each change of the status is a record in the audit
-  chain, and the other pages that show the conversation learn of it.
-- Upgrade: step D65 of `docs/upgrade/from-v0.1.0.md`.
 
 ### Changed: an app's own records ask for a role, and a closed conversation takes no messages
 

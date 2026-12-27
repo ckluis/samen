@@ -1,0 +1,19 @@
+# SABOTAGE: a board reads the rows of a column it has just counted as empty
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/grouped_reads_cost_test.exs
+# MUST_FAIL: a calendar counts its days in one statement and reads the days that have something
+diff --git a/samen_web/lib/samen/web/reads.ex b/samen_web/lib/samen/web/reads.ex
+index d877935e6..6c783f40b 100644
+--- a/samen_web/lib/samen/web/reads.ex
++++ b/samen_web/lib/samen/web/reads.ex
+@@ -1748,7 +1748,7 @@ defmodule Samen.Web.Reads do
+ 
+   # One PER-GROUP-BOUNDED column: filter to the key, sort within, probe limit(cap + 1).
+   # An empty column costs no read. `count` is `nil` when nobody asked for it, or it could not be read.
+-  defp read_group(_base, _field, {key, label}, 0, _cap, _sort, _read_opts),
++  defp read_group(_base, _field, {key, label}, :none, _cap, _sort, _read_opts),
+     do: %Board.Group{key: key, label: label, rows: [], count: 0, has_more: false, next_cursor: nil}
+ 
+   defp read_group(base, field, {key, label}, count, cap, sort, read_opts) do

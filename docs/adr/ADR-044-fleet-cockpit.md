@@ -757,7 +757,7 @@ therefore **tier-3 access and takes the full tier-3 gate**, not the tier-2 gate:
 2. **Handle resolution is not access.** `/resolve` maps handle → `org_id` server-side and
    **redirects** to the canonical `/operator/deliverability/:org_id`. Resolution alone
    grants nothing: it is a lookup, and it happens behind the T146 gate. An unknown handle
-   redirects to the product's platform index with a flash, never to a drill-in.
+   stays on `/resolve`, which says so and links to the product's platform index; it never leads to a drill-in.
 3. **T150 second, unchanged.** The canonical drill-in runs
    `Samen.Web.Operator.Impersonation.gate/2` exactly as it does today. With no active
    session for `{this operator, this org}` the surface **denies and renders the

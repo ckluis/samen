@@ -1,0 +1,18 @@
+# SABOTAGE: A mistake in the languages does not stop the boot
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/languages_test.exs
+# MUST_FAIL: samen_core does not start with a wrong configuration
+diff --git a/samen_core/lib/samen_core/application.ex b/samen_core/lib/samen_core/application.ex
+index 90ee3b01c..0eb458e21 100644
+--- a/samen_core/lib/samen_core/application.ex
++++ b/samen_core/lib/samen_core/application.ex
+@@ -52,7 +52,6 @@ defmodule SamenCore.Application do
+     # The MCP server's per-key counters (ETS owner). A configured limit outside its range stops the boot here.
+     _ = Samen.AI.Mcp.RateLimit.validate!()
+     _ = Samen.Marketing.Campaigns.config!()
+-    :ok = Samen.Languages.validate!()
+     mcp_children = [Samen.AI.Mcp.RateLimit]
+ 
+     children =

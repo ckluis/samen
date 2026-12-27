@@ -1,0 +1,19 @@
+# SABOTAGE: A list that cannot be read stops nobody
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/stopped_address_test.exs
+# MUST_FAIL: is not written to while nobody can say whether it is stopped
+diff --git a/samen_core/lib/samen/delivery/stopped_address.ex b/samen_core/lib/samen/delivery/stopped_address.ex
+index d9ed89d70..e5eab0a61 100644
+--- a/samen_core/lib/samen/delivery/stopped_address.ex
++++ b/samen_core/lib/samen/delivery/stopped_address.ex
+@@ -65,7 +65,7 @@ defmodule Samen.Delivery.StoppedAddress do
+   rescue
+     e ->
+       Failure.report(:stopped_address_read, org_id, e)
+-      {:error, :unavailable}
++      {:ok, false}
+   end
+ 
+   @doc """

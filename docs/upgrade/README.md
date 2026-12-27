@@ -3,7 +3,7 @@
 How upgrading works today, stated plainly.
 
 - Samen is not published on Hex. An app depends on `samen_core` and `samen_web` by path (`{:samen_core, path: "../samen_core"}`) or, from
-  the first release with a tag (`v0.9.0-rc.1`) on, by its git tag (step D86 of the guide). Upgrading means moving that dependency to a
+  `v0.9.0` on, by its git tag (step D86 of the guide). Upgrading means moving that dependency to a
   newer tree of this repository and then bringing your app up to what that tree expects.
 - All packages of a release have one version number. The database schema has a version of its own; the notes of a release in
   `CHANGELOG.md` name it, and the versions of Ash, AshPostgres, Spark, Ecto and Oban the release is tested with.
@@ -15,20 +15,20 @@ How upgrading works today, stated plainly.
 - The path is a guide per starting version plus a prompt you can give to an AI coding agent. The guide lists every step in
   order, with how to find the affected code and what you see if you skip it. The prompt tells the agent how to work through
   the guide and when to stop and ask you.
-- Samen has no version number after `v0.1.0` yet. The guide names the tag you start from and upgrades to the tree you point at.
+- The releases are `v0.1.0` and `v0.9.0`. A guide has the name of the release you start from and goes to the newest one.
 
 What a release may change, from 1.0 on, is in [compatibility.md](../compatibility.md).
 
 ## The command
 
-From `v0.9.0-rc.1` on an app has `mix samen.upgrade`:
+From `v0.9.0` on an app has `mix samen.upgrade`:
 
 | When | Command | What you get |
 |---|---|---|
-| before the new release is there | `mix samen.upgrade --to v0.9.0` | what changes in `mix.exs`, and the release that comes first when there is one between |
-| the same, to do it | `mix samen.upgrade --to v0.9.0 --apply` | the tag is written; then you run `mix deps.get` |
-| with the new release | `mix samen.upgrade --from v0.1.0` | the steps of the guide for this app, those a person does on the running deployment, the prefixes the framework has too, and the missing migrations |
-| the same, to do it | `mix samen.upgrade --from v0.1.0 --apply` | the missing migrations are written |
+| before the new release is there | `mix samen.upgrade --to v1.0.0` | what changes in `mix.exs`, and the release that comes first when there is one between |
+| the same, to do it | `mix samen.upgrade --to v1.0.0 --apply` | the tag is written; then you run `mix deps.get` |
+| with the new release | `mix samen.upgrade --from v0.9.0` | the steps of the guide for this app, those a person does on the running deployment, the prefixes the framework has too, and the missing migrations |
+| the same, to do it | `mix samen.upgrade --from v0.9.0 --apply` | the missing migrations are written |
 
 An app built on `v0.1.0` does not have the command. Run it in `samen_core` of a checkout of the new release, on the app's directory:
 `mix samen.upgrade --from v0.1.0 --app <path to the app>`. It reads files only.

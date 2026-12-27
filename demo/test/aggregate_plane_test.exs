@@ -142,6 +142,18 @@ defmodule Demo.AggregatePlaneTest do
   # (c)+(d): the cross-tenant dashboard reads ONLY through the aggregate domain
   # =========================================================================
 
+  test "cross-tenant MRR: a tier that adds up to more than 21.4 million dollars is counted in full" do
+    for name <- ["Acme", "Bolt"] do
+      org = mk_org(name)
+      plan = mk_plan(org.id, "Enterprise")
+      mk_price(org.id, plan.id, 2_000_000_000)
+      mk_subscription(org.id, mk_customer(org.id).id, plan.id)
+    end
+
+    {:ok, _} = Demo.Aggregate.Rebuild.run(Demo.Repo)
+    assert {:ok, %{total_cents: 4_000_000_000}} = OperatorDashboard.mrr()
+  end
+
   test "cross-tenant MRR: the operator dashboard reads MRR by tier across ALL tenants through the aggregate domain" do
     seed_cross_tenant!()
 

@@ -83,6 +83,19 @@ defmodule Samen.PiiTextShapeTest do
     assert {false, nil} = PiiValueShape.classify_text(nil)
   end
 
+  test "an id has the shape of a value or of two words; what is no text has none" do
+    assert PiiValueShape.classify_id_value("Ada Lovelace") == {true, :name}
+    assert PiiValueShape.classify_id_value("ada@example.test") == {true, :email}
+    assert PiiValueShape.classify_id_value("tok_1234") == {false, nil}
+    assert PiiValueShape.name_shaped?("Ada Lovelace")
+
+    for value <- [nil, 12, :ada] do
+      assert PiiValueShape.classify_value(value) == {false, nil}
+      assert PiiValueShape.classify_id_value(value) == {false, nil}
+      refute PiiValueShape.name_shaped?(value)
+    end
+  end
+
   test "the reason a person writes is checked as a sentence; a composed audit detail as a whole value" do
     assert {:error, {:pii_shaped_reason, :phone}} = PiiReasonScan.check("call +31 20 555 0101")
     assert :ok = PiiReasonScan.check("call the customer back")

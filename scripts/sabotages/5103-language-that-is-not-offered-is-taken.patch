@@ -1,0 +1,19 @@
+# SABOTAGE: A stored language that the app does not offer is used
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/languages_test.exs
+# MUST_FAIL: a language that is not offered counts as not set, and the default is last
+diff --git a/samen_core/lib/samen/languages.ex b/samen_core/lib/samen/languages.ex
+index 4b6418ce4..4d4af9a43 100644
+--- a/samen_core/lib/samen/languages.ex
++++ b/samen_core/lib/samen/languages.ex
+@@ -73,7 +73,7 @@ defmodule Samen.Languages do
+   def resolve(candidates) when is_list(candidates) do
+     Enum.find_value(candidates, default(), fn
+       {:accept_language, header} -> accepted(header)
+-      language -> if offered?(language), do: language
++      language -> if is_binary(language), do: language
+     end)
+   end
+ 

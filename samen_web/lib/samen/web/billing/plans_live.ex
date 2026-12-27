@@ -7,8 +7,8 @@ defmodule Samen.Web.Billing.PlansLive do
 
   The list rides the A2 kit contract: `use Samen.Web.ListLive` + the BOUNDED
   `Reads.plans_page/3` buys sort/filter/keyset-pagination/empty-state as kit defaults
-  (no unbounded `read!`, no list `handle_event/3` of its own). Prices are joined from a
-  bounded lookup map AFTER paging. The write side (AC-G1-1/2, the sanctioned "plan
+  (no unbounded `read!`, no list `handle_event/3` of its own). The page read brings the
+  prices of the plans on the page (`Reads.plan_prices/1`). The write side (AC-G1-1/2, the sanctioned "plan
   changes"): "New plan" opens a `modal/1` hosting an `AshPhoenix.Form`-backed
   `simple_form/1` create (`name` is required — the inline-error path is real); each row
   carries an enable/disable toggle (the blueprint's `update: :*`) and a
@@ -65,12 +65,12 @@ defmodule Samen.Web.Billing.PlansLive do
     socket
     |> Samen.Web.ListLive.refuse()
     |> ensure_return_to()
-    |> assign(no_org: CurrentOrg.no_org?(socket.assigns[:samen_mount], nil), org_id: nil, prices_by_plan: %{}, section_errors: [])
+    |> assign(no_org: CurrentOrg.no_org?(socket.assigns[:samen_mount], nil), org_id: nil, section_errors: [])
     |> assign(acting_scope: nil, actor_state: :ok, can_write: false, can_admin: false)
     |> assign(page: %Samen.Web.Page{}, list_state: %Samen.Web.ListState{})
     |> assign(show_new: false, new_form: nil)
     |> assign(show_edit: false, edit_form: nil, edit_plan_id: nil)
-    |> assign(show_ents: false, subscriptions: [], entitlements: [])
+    |> assign(show_ents: false, subscriptions: [], more_subscriptions: false, entitlements: [], more_entitlements: false)
     |> assign_new(:delete_error, fn -> nil end)
   end
 
@@ -112,11 +112,11 @@ defmodule Samen.Web.Billing.PlansLive do
     socket
     |> Samen.Web.ListLive.refuse()
     |> ensure_return_to()
-    |> assign(no_org: false, org_id: org_id, prices_by_plan: %{}, section_errors: [])
+    |> assign(no_org: false, org_id: org_id, section_errors: [])
     |> assign(page: %Samen.Web.Page{}, list_state: %Samen.Web.ListState{})
     |> assign(show_new: false, new_form: nil)
     |> assign(show_edit: false, edit_form: nil, edit_plan_id: nil)
-    |> assign(show_ents: false, subscriptions: [], entitlements: [])
+    |> assign(show_ents: false, subscriptions: [], more_subscriptions: false, entitlements: [], more_entitlements: false)
     |> assign_new(:delete_error, fn -> nil end)
   end
 
@@ -125,17 +125,21 @@ defmodule Samen.Web.Billing.PlansLive do
 
     # Each secondary read fails on its own (`section_errors`): none of them blanks the plan list.
     results = [
-      prices: Reads.prices_by_plan_result(mount, scope),
-      subscriptions: Reads.subscriptions_result(mount, scope),
-      entitlements: Reads.entitlements_result(mount, scope)
+      subscriptions: Reads.subscription_choices_result(mount, scope),
+      entitlements: Reads.granted_entitlements_result(mount, scope)
     ]
+
+    {subscriptions, more_subscriptions} = Guard.value(results[:subscriptions], {[], false})
+    {entitlements, more_entitlements} = Guard.value(results[:entitlements], {[], false})
 
     socket
     |> ensure_return_to()
-    |> assign(no_org: false, org_id: org_id, prices_by_plan: Guard.value(results[:prices], %{}))
+    |> assign(no_org: false, org_id: org_id)
     |> assign(
-      subscriptions: Guard.value(results[:subscriptions], []),
-      entitlements: Guard.value(results[:entitlements], []),
+      subscriptions: subscriptions,
+      more_subscriptions: more_subscriptions,
+      entitlements: entitlements,
+      more_entitlements: more_entitlements,
       section_errors: for({key, result} <- results, Guard.unavailable?(result), do: key)
     )
     |> assign_new(:show_new, fn -> false end)
@@ -390,7 +394,7 @@ defmodule Samen.Web.Billing.PlansLive do
                 <span class="n">{length(@page.items)}</span>
                 <span class="lane">· Tier-0 config rows · admin-gated writes · no PII</span>
               </div>
-              <.error_state :if={:prices in @section_errors} class="prices-error" body={Guard.message()} retry_event="retry_load" />
+              <.error_state :if={Enum.any?(@page.items, &(Reads.plan_prices(&1) == :unavailable))} class="prices-error" body={Guard.message()} retry_event="retry_load" />
               <.list_view
                 id="plans-list"
                 page={@page}
@@ -425,7 +429,7 @@ defmodule Samen.Web.Billing.PlansLive do
                     </div>
                   </td>
                   <td class="plan-price" style="font-weight:500;color:#3a3b45">
-                    {primary_price(Map.get(@prices_by_plan, plan.id, []))}
+                    {primary_price(Reads.plan_prices(plan))}
                   </td>
                   <td class="plan-interval" style="color:var(--muted)">
                     {interval_label(plan.interval)}
@@ -533,6 +537,7 @@ defmodule Samen.Web.Billing.PlansLive do
                   <select name="subscription_id" required>
                     <option :for={sub <- @subscriptions} value={sub.id}>{subscription_label(sub)}</option>
                   </select>
+                  <span :if={@more_subscriptions} class="list-cut" style="color:var(--muted)">The {length(@subscriptions)} newest; there are more.</span>
                 </label>
                 <label style="display:flex;flex-direction:column;gap:3px;font-size:12px">
                   Feature
@@ -549,10 +554,11 @@ defmodule Samen.Web.Billing.PlansLive do
 
               <div id="entitlements-list">
                 <div style="font-size:12px;font-weight:600;margin-bottom:6px">Granted entitlements</div>
-                <p :if={granted_entitlements(@entitlements) == []} style="font-size:12px;color:var(--muted)">None granted yet.</p>
-                <div :for={ent <- granted_entitlements(@entitlements)} class="entitlement-row" style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:12px">
+                <p :if={@entitlements == []} style="font-size:12px;color:var(--muted)">None granted yet.</p>
+                <p :if={@more_entitlements} class="list-cut" style="font-size:12px;color:var(--muted)">The {length(@entitlements)} newest are listed; there are more.</p>
+                <div :for={ent <- @entitlements} class="entitlement-row" style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:12px">
                   <span style="font-weight:600">{humanize_feature(ent.feature)}</span>
-                  <span style="color:var(--muted)">· {subscription_label_for(@subscriptions, ent.subscription_id)}</span>
+                  <span style="color:var(--muted)">· {entitlement_label(ent)}</span>
                   <.button phx-click="revoke_ent" phx-value-subscription_id={ent.subscription_id} phx-value-feature={to_string(ent.feature)} class="revoke-ent">Revoke</.button>
                 </div>
               </div>
@@ -574,7 +580,7 @@ defmodule Samen.Web.Billing.PlansLive do
 
   defp crumbs(mount, org_id, leaf), do: [CurrentOrg.name(mount, org_id), "Billing", leaf]
 
-  defp primary_price([]), do: "—"
+  defp primary_price(none) when none in [[], :unavailable], do: "—"
   defp primary_price([price | _]), do: dollars(price.unit_amount)
 
   defp interval_label(:monthly), do: "monthly"
@@ -584,23 +590,14 @@ defmodule Samen.Web.Billing.PlansLive do
   defp interval_label(:one_time), do: "one-time"
   defp interval_label(other), do: to_string(other)
 
-  defp granted_entitlements(entitlements) when is_list(entitlements),
-    do: Enum.filter(entitlements, & &1.granted)
-
-  defp granted_entitlements(_), do: []
-
   defp subscription_label(sub) do
     plan = Map.get(sub, :__plan__)
     plan_name = (plan && (plan.label || plan.name)) || "plan"
     "#{plan_name} · #{String.slice(sub.id, 0, 8)}"
   end
 
-  defp subscription_label_for(subscriptions, sub_id) do
-    case Enum.find(subscriptions, &(&1.id == sub_id)) do
-      nil -> String.slice(sub_id || "", 0, 8)
-      sub -> subscription_label(sub)
-    end
-  end
+  defp entitlement_label(%{__subscription__: nil, subscription_id: id}), do: String.slice(id || "", 0, 8)
+  defp entitlement_label(%{__subscription__: sub}), do: subscription_label(sub)
 
   defp plan_features(%{features: features}) when is_map(features) and map_size(features) > 0 do
     features |> Map.keys() |> Enum.map(&humanize_feature/1) |> Enum.sort()

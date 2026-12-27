@@ -18,6 +18,7 @@ defmodule Samen.AI.Trace do
   | `model_requested`, `model` | ids matching `model_identifier?/1` (a plain identifier, a `/`-qualified path of at most four segments, an optional `@<8 digits>` or `@latest` pin), else `nil` |
   | `payload` | `Samen.AI.MaskedPayload.summary/1`: counts and bounded labels, never text |
   | `input_tokens`, `cached_input_tokens`, `output_tokens`, `duration` | integers |
+  | `cache_write_input_tokens` | an integer, how many of the input tokens were written to the prompt cache; absent when the provider does not say |
   | `outcome`, `error_kind`, `simulated` | closed sets |
 
   NEVER prompt or completion text, an actor or user id, a vault token. Nothing here reads a
@@ -312,13 +313,14 @@ defmodule Samen.AI.Trace do
   end
 
   @price_keys [:input_per_mtok, :cached_input_per_mtok, :output_per_mtok]
+  @write_key :cache_write_per_mtok
 
   defp validate_prices!(prices) when is_map(prices) and not is_struct(prices) do
     Enum.each(prices, fn
       {model, %{} = entry} when is_binary(model) and not is_struct(entry) ->
-        unless model_identifier?(model) and Enum.sort(Map.keys(entry)) == Enum.sort(@price_keys) and
+        unless model_identifier?(model) and Enum.sort(Map.keys(entry) -- [@write_key]) == Enum.sort(@price_keys) and
                  Enum.all?(Map.values(entry), &(match?(%Decimal{coef: coef} when is_integer(coef), &1) and Decimal.compare(&1, 0) != :lt)) do
-          bad_prices!("the entry for #{inspect(model)} must be exactly #{inspect(@price_keys)}, each a non-negative Decimal")
+          bad_prices!("the entry for #{inspect(model)} must be exactly #{inspect(@price_keys)}, with or without #{inspect(@write_key)}, each a non-negative Decimal")
         end
 
       {model, _entry} ->
@@ -338,6 +340,9 @@ defmodule Samen.AI.Trace do
   `:output_tokens`), such as an `ai_model_call` row. Each bucket is priced by its own per-million rate and
   the three are summed exactly with `Decimal`, never a float. A model with no price entry, or no model at
   all, is `:unpriced`: its tokens are still counted, and no cost is made up.
+
+  `:cache_write_input_tokens`, where the call has it and the price a rate for it (`cache_write_per_mtok`), is the part of the input tokens
+  priced at that rate. A call without it is priced as if nothing was written to the cache.
 
   `{:error, :invalid_prices}`: the price map (configured or handed in) is not the shape `config!/1` accepts, or a
   rate cannot be multiplied. `{:error, :invalid_tokens}`: a priced call whose three counts are not all
@@ -362,14 +367,20 @@ defmodule Samen.AI.Trace do
   end
 
   defp dated_cost(table, provider, model, at, call) do
-    counts = {Map.get(call, :input_tokens), Map.get(call, :cached_input_tokens), Map.get(call, :output_tokens)}
-    counted? = counts |> Tuple.to_list() |> Enum.all?(&(is_integer(&1) and &1 >= 0))
+    counts = counts(call)
 
-    case Samen.AI.Cost.price(table, provider, model, DateTime.to_date(at), if(counted?, do: counts, else: {0, 0, 0})) do
-      {:ok, amount} when counted? -> {:ok, Decimal.new(1, amount, -12)}
+    case Samen.AI.Cost.price(table, provider, model, DateTime.to_date(at), counts || {0, 0, 0}) do
+      {:ok, amount} when counts != nil -> {:ok, Decimal.new(1, amount, -12)}
       {:ok, _amount} -> {:error, :invalid_tokens}
       :unpriced -> :unpriced
     end
+  end
+
+  # `{input, cached input, output, written to the cache}`, or `nil` when one of them is not a count.
+  defp counts(call) do
+    input = Map.get(call, :input_tokens)
+    counts = [input, Map.get(call, :cached_input_tokens), Map.get(call, :output_tokens), Map.get(call, :cache_write_input_tokens) || 0]
+    if Enum.all?(counts, &(is_integer(&1) and &1 >= 0)) and List.last(counts) <= input, do: List.to_tuple(counts)
   end
 
   defp map_cost(call, prices) do
@@ -398,13 +409,12 @@ defmodule Samen.AI.Trace do
   defp priced_entry(prices, %{} = call), do: Map.get(prices, Map.get(call, :model))
   defp priced_entry(_prices, _call), do: nil
 
-  defp price_call(call, %{input_per_mtok: i, cached_input_per_mtok: c, output_per_mtok: o}) do
-    counts = [Map.get(call, :input_tokens), Map.get(call, :cached_input_tokens), Map.get(call, :output_tokens)]
+  defp price_call(call, %{input_per_mtok: i, cached_input_per_mtok: c, output_per_mtok: o} = entry) do
+    if counts = counts(call) do
+      {input, cached, output, written} = counts
 
-    if Enum.all?(counts, &(is_integer(&1) and &1 >= 0)) do
       total =
-        counts
-        |> Enum.zip([i, c, o])
+        [{input - written, i}, {cached, c}, {output, o}, {written, Map.get(entry, @write_key, i)}]
         |> Enum.map(fn {tokens, rate} -> tokens |> Decimal.new() |> Decimal.mult(rate) |> Decimal.div(1_000_000) end)
         |> Enum.reduce(&Decimal.add/2)
 
@@ -511,6 +521,7 @@ defmodule Samen.AI.Trace do
       input_tokens: m.input_tokens,
       cached_input_tokens: m.cached_input_tokens,
       output_tokens: m.output_tokens,
+      cache_write_input_tokens: Map.get(m, :cache_write_input_tokens),
       latency_ms: out.latency_ms,
       outcome: meta.outcome,
       error_kind: meta.error_kind && Atom.to_string(meta.error_kind),
@@ -530,6 +541,7 @@ defmodule Samen.AI.Trace do
       "gen_ai.usage.input_tokens" => m.input_tokens,
       "gen_ai.usage.output_tokens" => m.output_tokens,
       "samen.ai.cached_input_tokens" => m.cached_input_tokens,
+      "samen.ai.cache_write_input_tokens" => Map.get(m, :cache_write_input_tokens),
       "samen.ai.outcome" => Atom.to_string(meta.outcome),
       "samen.ai.error_kind" => meta.error_kind && Atom.to_string(meta.error_kind),
       "samen.ai.simulated" => meta.simulated
@@ -570,11 +582,17 @@ defmodule Samen.AI.Trace do
   defp simulated(provider), do: Samen.AI.Chokepoint.simulated_provider?(provider)
 
   defp usage_counts(usage) when is_map(usage) and not is_struct(usage) do
-    %{
+    counts = %{
       input_tokens: count(usage, :input_tokens),
       cached_input_tokens: count(usage, :cached_input_tokens),
       output_tokens: count(usage, :output_tokens)
     }
+
+    # Part of the input tokens; left out when the provider does not say it, or says more than there are.
+    case usage do
+      %{cache_write_input_tokens: n} when is_integer(n) and n >= 0 and n <= counts.input_tokens -> Map.put(counts, :cache_write_input_tokens, n)
+      _ -> counts
+    end
   end
 
   defp usage_counts(_other), do: %{input_tokens: 0, cached_input_tokens: 0, output_tokens: 0}

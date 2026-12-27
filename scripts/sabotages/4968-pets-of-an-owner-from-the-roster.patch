@@ -1,0 +1,19 @@
+# SABOTAGE: the pets of an owner are picked out of the newest pets of the clinic
+#
+# Flips the named test(s).
+# APP: pawchart
+# TEST_FILES: test/clinic_surface_test.exs
+# MUST_FAIL: the pets of an owner are all there, also when the roster of the clinic is full of newer ones
+diff --git a/pawchart/lib/pawchart_web/clinic_reads.ex b/pawchart/lib/pawchart_web/clinic_reads.ex
+index 0c22e572d..cfe2468de 100644
+--- a/pawchart/lib/pawchart_web/clinic_reads.ex
++++ b/pawchart/lib/pawchart_web/clinic_reads.ex
+@@ -151,7 +151,7 @@ defmodule PawChartWeb.ClinicReads do
+   @spec pets_for_owner_result(term(), term()) :: Guard.result([struct()])
+   def pets_for_owner_result(scope, owner_id) when is_binary(owner_id) do
+     case Guard.cast_id(owner_id) do
+-      {:ok, id} -> Guard.run(:pawchart_pet_roster, scope, fn -> Pet |> Ash.Query.filter(owner_id == ^id) |> read_pets(scope) end)
++      {:ok, id} -> Guard.run(:pawchart_pet_roster, scope, fn -> Pet |> read_pets(scope) |> Enum.filter(&(&1.owner_id == id)) end)
+       {:error, :not_found} -> {:ok, []}
+     end
+   end

@@ -125,7 +125,7 @@ defmodule Demo.IdentitySuiteTest do
   test "the tables keep their names, belong to the framework's step 3, and nothing is left to run" do
     assert Samen.Catalog.table_name(ApiKey) == "key_api_key"
     assert %{adopted_from: Demo.Identity} = Identity.__samen_suite__()
-    assert {:ok, %{have: 8, need: 8}} = Samen.Schema.Status.check(Repo)
+    assert {:ok, %{have: 10, need: 10}} = Samen.Schema.Status.check(Repo)
     refute Code.ensure_loaded?(Demo.Identity)
   end
 end

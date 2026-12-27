@@ -48,8 +48,8 @@ defmodule Acme.MixProject do
       {:samen_postmark, git: "https://example.test/samen.git", tag: "v1.0.0", subdir: "samen_postmark"},
       # `mix format`'s `import_deps` needs a DIRECT dep, in the range samen_core/samen_web declare
       # (see `mix_exs/0`). `mix.lock` holds the version: commit it.
-      {:ash, "~> 3.42 and >= 3.42.1"},
-      {:ash_postgres, "~> 2.15 and >= 2.15.2"},
+      {:ash, "~> 3.43"},
+      {:ash_postgres, "~> 2.16 and >= 2.16.1"},
       {:phoenix, "~> 1.7 and >= 1.8.18"},
       {:phoenix_live_view, "~> 1.0 and >= 1.2.17"},
       {:phoenix_html, "~> 4.1 and >= 4.4.0"},
@@ -59,7 +59,7 @@ defmodule Acme.MixProject do
       {:phoenix_pubsub, "~> 2.1"},
       # The public JSON:API surface (OD-6 — AshJsonApi ONLY): the generated
       # `/api/v1` router + serializer over the SAME Ash resources the UI uses.
-      {:ash_json_api, "~> 1.7"},
+      {:ash_json_api, "~> 1.9"},
       {:jason, "~> 1.4"},
       {:stream_data, "~> 1.3"},
       # simple_sat: the Ash policy authorizer's pure-Elixir SAT solver, needed by the

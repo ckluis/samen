@@ -218,6 +218,21 @@ defmodule Samen.Web.Operator.DeliverabilityLive do
                   <span class="lane">· dlv_suppression · refused BEFORE the provider ever sees the send</span>
                 </div>
 
+                <div
+                  :if={@detail.unfinished_addresses > 0 or :unfinished_addresses in @detail.failed}
+                  id="unfinished-addresses"
+                  role="status"
+                  class="card"
+                  style="padding:10px 14px;margin-bottom:10px;font-size:13px;color:var(--red)"
+                >
+                  <%= if :unfinished_addresses in @detail.failed do %>
+                    Whether every address of these people is stopped couldn't be read.
+                  <% else %>
+                    Not finished: the address of {@detail.unfinished_addresses} {if @detail.unfinished_addresses == 1, do: "person", else: "people"} could not be read,
+                    so another record with the same address can still get an email. The job <span class="mono">Samen.Delivery.StoppedAddress.Worker</span> tries again.
+                  <% end %>
+                </div>
+
                 <.error_state
                   :if={:suppressions in @detail.failed}
                   class="suppressions-error"

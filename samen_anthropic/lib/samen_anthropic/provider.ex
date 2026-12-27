@@ -82,6 +82,9 @@ defmodule SamenAnthropic.Provider do
     * `input_tokens` — input processed FRESH: `input_tokens + cache_creation_input_tokens`;
     * `cached_input_tokens` — input SERVED from the cache: `cache_read_input_tokens`.
 
+  `cache_write_input_tokens` says how much of the first was written to the cache, for a price of its own
+  (`Samen.AI.Cost`). It is there when the API sent the field.
+
   A missing or non-integer field counts as 0.
   """
 
@@ -370,11 +373,16 @@ defmodule SamenAnthropic.Provider do
 
   # All three input fields count toward the window (see the moduledoc).
   defp normalize_usage(usage) when is_map(usage) do
-    %{
+    counts = %{
       input_tokens: count(usage, "input_tokens") + count(usage, "cache_creation_input_tokens"),
       cached_input_tokens: count(usage, "cache_read_input_tokens"),
       output_tokens: count(usage, "output_tokens")
     }
+
+    case usage do
+      %{"cache_creation_input_tokens" => written} when is_integer(written) and written >= 0 -> Map.put(counts, :cache_write_input_tokens, written)
+      _ -> counts
+    end
   end
 
   defp normalize_usage(_usage), do: %{input_tokens: 0, cached_input_tokens: 0, output_tokens: 0}

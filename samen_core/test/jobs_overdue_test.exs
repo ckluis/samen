@@ -218,13 +218,15 @@ defmodule Samen.Jobs.OverdueTest do
   describe "the report" do
     test "counts what will run and what is held, for each scan, and changes nothing", %{org: org} do
       rows = [row!(Reminder, org, @week), row!(Reminder, org, @week), row!(Reminder, org, @minute)]
-      before = Enum.map(rows, &reload/1)
+      # A read puts a page cursor in the metadata, which is another one each time.
+      stored = fn -> Enum.map(rows, &Map.delete(reload(&1), :__metadata__)) end
+      before = stored.()
 
       lines = Task.show(Triggers.scans(), 10)
       assert "#{inspect(Reminder)} reminder_due: 1 due, 2 held" in lines
       assert "#{inspect(Workflow)} schedule_scan: 0 due, 0 held" in lines
       assert Enum.count(lines, &(&1 =~ "held #{inspect(Reminder)} ")) == 2
-      assert Enum.map(rows, &reload/1) == before
+      assert stored.() == before
     end
 
     test "the hourly report warns while something is held, with counts and names only; it is silent otherwise", %{org: org} do

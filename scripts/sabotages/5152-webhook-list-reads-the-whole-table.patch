@@ -1,0 +1,19 @@
+# SABOTAGE: the operator's list of webhook envelopes compares the state in a way no index helps
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/indexes_for_much_data_test.exs
+# MUST_FAIL: the newest webhook envelopes of each state are found by the state and the time
+diff --git a/samen_core/lib/samen/webhook/event.ex b/samen_core/lib/samen/webhook/event.ex
+index 5868c61ab..0b47b1b04 100644
+--- a/samen_core/lib/samen/webhook/event.ex
++++ b/samen_core/lib/samen/webhook/event.ex
+@@ -240,7 +240,7 @@ defmodule Samen.Webhook.Event do
+   def list_for_operator(repo, opts \\ []) when is_atom(repo) do
+     limit = Keyword.get(opts, :limit, 100)
+ 
+-    newest = from(e in __MODULE__, where: e.status == parent_as(:state).name, order_by: [desc: e.inserted_at], limit: ^limit)
++    newest = from(e in __MODULE__, where: fragment("? || ''", e.status) == parent_as(:state).name, order_by: [desc: e.inserted_at], limit: ^limit)
+ 
+     repo.all(
+       from(s in fragment("SELECT unnest(?::text[]) AS name", ^@statuses),

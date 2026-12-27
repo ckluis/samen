@@ -279,8 +279,17 @@ defmodule SamenAnthropic.ProviderTest do
       }
 
       assert {:error, :context_overflow,
-              %{input_tokens: 1_040, cached_input_tokens: 20_000, output_tokens: 7}} =
+              %{input_tokens: 1_040, cached_input_tokens: 20_000, output_tokens: 7, cache_write_input_tokens: 1_000}} =
                complete_with(window_exceeded(usage))
+
+      # nothing written is said as 0; an answer that does not say it has no such key
+      for {written, said} <- [{0, {:ok, 0}}, {"9", :error}, {-1, :error}] do
+        assert {:error, :context_overflow, counts} = complete_with(window_exceeded(%{usage | "cache_creation_input_tokens" => written}))
+        assert Map.fetch(counts, :cache_write_input_tokens) == said
+      end
+
+      assert {:error, :context_overflow, counts} = complete_with(window_exceeded(Map.delete(usage, "cache_creation_input_tokens")))
+      refute Map.has_key?(counts, :cache_write_input_tokens)
     end
 
     test "a missing or malformed count is 0, never a guess" do

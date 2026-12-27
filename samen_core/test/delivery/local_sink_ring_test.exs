@@ -140,8 +140,11 @@ defmodule Samen.Delivery.LocalSinkRingTest do
       assert_receive :registered
 
       on_exit(fn ->
+        # the owner starts again only when the name is free: a restart before that leaves the ring down for the tests after this one
+        ref = Process.monitor(pid)
         Process.exit(pid, :kill)
-        Supervisor.restart_child(SamenCore.Supervisor, Ring)
+        assert_receive {:DOWN, ^ref, :process, ^pid, _}
+        assert {:ok, _} = Supervisor.restart_child(SamenCore.Supervisor, Ring)
       end)
     end
 

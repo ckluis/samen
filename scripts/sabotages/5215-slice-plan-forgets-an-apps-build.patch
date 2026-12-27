@@ -1,0 +1,19 @@
+# SABOTAGE: A slice of the mutation check is priced without the build of the apps in it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: WLCOST the nightly watch-list slices are balanced by measured cost, not mutant count
+diff --git a/scripts/mutation/slice.awk b/scripts/mutation/slice.awk
+index 7f66b629b..dc00977f7 100644
+--- a/scripts/mutation/slice.awk
++++ b/scripts/mutation/slice.awk
+@@ -10,7 +10,7 @@
+ # function of (list, rates, flat, n) - the same on every machine - and a slice stays within one mutant's cost of the optimum bound.
+ BEGIN {
+   while ((getline l < rates) > 0) { if (l ~ /^[ \t]*(#|$)/) continue; split(l, c, "\t"); r[c[1]] = c[2] + 0 }
+-  first = ("+app" in r) ? r["+app"] : 0
++  first = 0
+ }
+ { line[NR] = $0; w[NR] = ($1 in r) ? r[$1] : flat + 0; app[NR] = $8; tot += w[NR]; if (w[NR] > mx) mx = w[NR]; if (!($8 in apps)) { apps[$8]; tot += first } }
+ # what mutant k adds to a run for its app (0 when the run has its app already)

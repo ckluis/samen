@@ -104,6 +104,7 @@
 #                       adds the `SLICE PLAN` line (every slice's estimate). `--shard` stays the plain round-robin for local use.
 #   --rates <file>      the rates table `--slice` prices from (self-tests).
 #   --flat-rate <s>     seconds per mutant for a target with no row in the rates table.
+#   --slice-max <s>     with --list and --slice: adds the `SLICE COUNT` line, the smallest n of which no slice costs more.
 #   --list, --dry-run   print the selected mutants (and per-file counts) and EXIT.
 #                       Applies nothing, runs nothing, needs no DB.
 #   --list-targets      print only the selected MODE's target rows (relpath, app) and EXIT
@@ -272,7 +273,7 @@ TOUCH_DESC=""
 TOUCH_SET="$WORK/touch_set"; : > "$TOUCH_SET"
 SHARD_I=""; SHARD_N=""
 TIER=""; MERGED_SINCE=""
-SLICE_MODE=0; RATES_FILE="$REPO_ROOT/scripts/mutation/rates.tsv"; FLAT_RATE=""
+SLICE_MODE=0; RATES_FILE="$REPO_ROOT/scripts/mutation/rates.tsv"; FLAT_RATE=""; SLICE_MAX=""
 LIST_ONLY=0
 TARGETS_ONLY=0
 EMIT_DIR=""
@@ -367,6 +368,9 @@ while [[ $# -gt 0 ]]; do
     --flat-rate)
       shift; [[ $# -gt 0 && "$1" =~ ^[0-9]+(\.[0-9]+)?$ && "$1" != 0 ]] || arg_err "--flat-rate wants positive seconds per mutant"
       FLAT_RATE="$1"; shift ;;
+    --slice-max)
+      shift; [[ $# -gt 0 && "$1" =~ ^[1-9][0-9]*$ ]] || arg_err "--slice-max wants whole seconds"
+      SLICE_MAX="$1"; shift ;;
     --emit-patches)
       shift; [[ $# -gt 0 ]] || arg_err "--emit-patches requires a directory"
       [[ $SEEN_EMIT -eq 0 ]] || arg_err "--emit-patches given twice: '$EMIT_FIRST' and '$1' — run separate invocations"
@@ -604,10 +608,10 @@ if [[ -n "$SHARD_I" && $SLICE_MODE -eq 1 ]]; then
   # Cost-balanced slices: n contiguous runs of the mutant order, the smallest per-run bound (seconds) at which a greedy fill
   # needs at most n runs. A mutant costs its target's rate in the rates table, `--flat-rate` without a row. Pure function of
   # (mutant list, rates, n): deterministic; every mutant lands in exactly one run. $WORK/slice.plan = each slice's estimate.
-  awk -F'\t' -v i="$SHARD_I" -v n="$SHARD_N" -v flat="$FLAT_RATE" -v plan="$WORK/slice.plan" -v rates="$RATES_FILE" \
+  awk -F'\t' -v i="$SHARD_I" -v n="$SHARD_N" -v flat="$FLAT_RATE" -v max="$SLICE_MAX" -v plan="$WORK/slice.plan" -v rates="$RATES_FILE" \
     -f "$REPO_ROOT/scripts/mutation/slice.awk" "$MUTANTS" > "$WORK/mutants.shard"
   mv "$WORK/mutants.shard" "$MUTANTS"
-  SLICE_PLAN="$(cat "$WORK/slice.plan")"
+  SLICE_PLAN="$(head -1 "$WORK/slice.plan")"; [[ -z "$SLICE_MAX" ]] || SLICE_FITS="$(tail -1 "$WORK/slice.plan")"
 elif [[ -n "$SHARD_I" ]]; then
   awk -F'\t' -v i="$SHARD_I" -v n="$SHARD_N" \
     '{ if ((NR - 1) % n == i - 1) print }' "$MUTANTS" > "$WORK/mutants.shard"
@@ -635,6 +639,7 @@ if [[ $LIST_ONLY -eq 1 ]]; then
   echo ""
   if [[ $SLICE_MODE -eq 1 ]]; then
     echo "SLICE PLAN n=$SHARD_N (estimated seconds per slice, rates $(basename "$RATES_FILE"), flat $FLAT_RATE s for a target with no row): $SLICE_PLAN"
+    [[ -z "$SLICE_MAX" ]] || echo "SLICE COUNT: $SLICE_FITS slice(s) of at most $SLICE_MAX s"
     echo ""
   fi
   awk -F'\t' '{ n[$1]++ } END { for (f in n) printf "  deferred to after the merge: %s (%d mutants)\n", f, n[f] }' "$WORK/mutants_deferred" | sort

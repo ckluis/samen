@@ -51,12 +51,12 @@ defmodule Samen.Web.Operator.WebhookDlqLive do
         |> assign(no_org: true, envelopes: [], dead_count: 0, load_error: false)
 
       _org_id ->
-        {envelopes, load_error} =
+        {{envelopes, dead}, load_error} =
           case list_envelopes(mount) do
-            {:ok, envelopes} -> {envelopes, false}
+            {:ok, found} -> {found, false}
             # A failed read is NOT an empty queue: "No webhook envelopes — nothing has dead-lettered"
             # over an outage would tell the operator there is nothing to replay.
-            {:error, _} -> {[], true}
+            {:error, _} -> {{[], 0}, true}
           end
 
         socket
@@ -65,7 +65,7 @@ defmodule Samen.Web.Operator.WebhookDlqLive do
           no_org: false,
           envelopes: envelopes,
           load_error: load_error,
-          dead_count: Enum.count(envelopes, &(&1.status == "dead"))
+          dead_count: dead
         )
     end
   end
@@ -165,10 +165,10 @@ defmodule Samen.Web.Operator.WebhookDlqLive do
   # ---------------------------------------------------------------------------
 
   defp list_envelopes(%Mount{repo: repo}) when is_atom(repo) and not is_nil(repo) do
-    Guard.run(:operator_dlq_envelopes, nil, fn -> Event.list_for_operator(repo, limit: 100) end)
+    Guard.run(:operator_dlq_envelopes, nil, fn -> {Event.list_for_operator(repo, limit: 100), Event.count_dead(repo)} end)
   end
 
-  defp list_envelopes(_), do: {:ok, []}
+  defp list_envelopes(_), do: {:ok, {[], 0}}
 
   @impl true
   def render(assigns) do

@@ -95,6 +95,16 @@ defmodule Samen.Web.OperatorPlaneMountTest do
     refute_vault_token(html)
   end
 
+  test "a link with an unknown fleet handle is answered by a page that says so, in a pipeline that fetches no flash", ctx do
+    for family <- ~w(deliverability automation activity) do
+      path = "/operator/#{family}/resolve?fleet_handle=#{String.duplicate("a", 32)}"
+      # CONTROL: the role is asked first
+      assert redirected_to(get(as(ctx.visitor), path)) == "/login"
+      html = html_response(get(as(ctx.operator), path), 200)
+      assert html =~ "Unknown fleet handle" and html =~ ~s(href="/operator/accounts")
+    end
+  end
+
   test "a mount that names no operator authority admits nobody", ctx do
     open_impersonation!(ctx.operator, ctx.org)
     assert redirected_to(get(as(ctx.operator), "/unwired/crm/contacts?org=#{ctx.org}")) == "/login"

@@ -1,0 +1,19 @@
+# SABOTAGE: A writer without an organization owns a record without one.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/suite_value_checks_test.exs
+# MUST_FAIL: RED: a writer without an organization owns nothing in a record without one; CONTROL: with one
+diff --git a/samen_core/lib/samen/policy/owner_in_org.ex b/samen_core/lib/samen/policy/owner_in_org.ex
+index 84eed1c74..06b54181f 100644
+--- a/samen_core/lib/samen/policy/owner_in_org.ex
++++ b/samen_core/lib/samen/policy/owner_in_org.ex
+@@ -43,7 +43,7 @@ defmodule Samen.Policy.OwnerInOrg do
+     end
+   end
+ 
+-  defp writes_for_self?(%{id: id, org_id: actor_org}, owner_id, org_id) when is_binary(id) and is_binary(org_id),
++  defp writes_for_self?(%{id: id, org_id: actor_org}, owner_id, org_id) when is_binary(id),
+     do: id == owner_id and actor_org == org_id
+ 
+   defp writes_for_self?(_actor, _owner_id, _org_id), do: false

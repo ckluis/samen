@@ -156,6 +156,108 @@ defmodule Samen.VersionedChangeLogTest do
     end
   end
 
+  # The queries `fun` sends to `table` that begin with `verb`.
+  defp queries(table, verb, fun) do
+    me = self()
+    ref = make_ref()
+    handler = fn _event, _measured, %{query: sql}, _config -> if self() == me and sql =~ table and String.starts_with?(sql, verb), do: send(me, {ref, sql}) end
+    :telemetry.attach(ref, [:samen_core, :test_repo, :query], handler, nil)
+    fun.()
+    :telemetry.detach(ref)
+    collect(ref, [])
+  end
+
+  defp collect(ref, found) do
+    receive do
+      {^ref, sql} -> collect(ref, [sql | found])
+    after
+      0 -> found
+    end
+  end
+
+  test "only a delete reads the row before it writes, and the values of a version are read before anything else happens after the write",
+       %{org: org, scope: scope} do
+    alias Samen.Versioning.SelectForVersion
+    contact = Samen.Factory.create!(Contact, person_attrs(org, "v1", "Ada", "Lovelace", "ada@x.invalid"), scope)
+    other = fn _changeset, result -> {:ok, result} end
+    plain = fn action -> contact |> Ash.Changeset.new() |> Map.put(:action, Ash.Resource.Info.action(Contact, action)) |> Ash.Changeset.after_action(other) end
+    counts = &{length(&1.before_action), length(&1.after_action)}
+
+    update = SelectForVersion.change(plain.(:update), [], %{})
+    destroy = SelectForVersion.change(plain.(:destroy), [], %{})
+    assert counts.(update) == {0, 2}
+    assert counts.(destroy) == {1, 2}
+    assert List.last(update.after_action) == other
+    # a second time on the same changeset adds nothing
+    assert counts.(SelectForVersion.change(update, [], %{})) == {0, 2}
+    assert counts.(SelectForVersion.change(destroy, [], %{})) == {1, 2}
+  end
+
+  # A resource with a field that nobody may read.
+  defmodule Guarded do
+    use Ash.Resource, domain: Samen.VersionedChangeLogTest.GuardedDomain, data_layer: Ash.DataLayer.Ets, authorizers: [Ash.Policy.Authorizer]
+
+    attributes do
+      uuid_primary_key(:id)
+      attribute(:note, :string, public?: true)
+      attribute(:title, :string, public?: true)
+    end
+
+    actions do
+      defaults([:read, :destroy, create: :*, update: :*])
+    end
+
+    policies do
+      policy always() do
+        authorize_if(always())
+      end
+    end
+
+    field_policies do
+      field_policy :title do
+        authorize_if(always())
+      end
+
+      field_policy :note do
+        forbid_if(always())
+      end
+    end
+  end
+
+  defmodule GuardedDomain do
+    use Ash.Domain, validate_config_inclusion?: false
+
+    resources do
+      resource(Samen.VersionedChangeLogTest.Guarded)
+    end
+  end
+
+  test "a version holds a field that the person who writes may not read", %{scope: scope} do
+    row = Guarded |> Ash.Changeset.for_create(:create, %{note: "kept", title: "t"}, authorize?: false) |> Ash.create!()
+    changeset = row |> Ash.Changeset.for_update(:update, %{title: "u"}, actor: scope.actor) |> Samen.Versioning.SelectForVersion.change([], %{})
+    [select] = changeset.after_action
+    bare = Guarded |> Ash.Query.select([:id]) |> Ash.read_one!(authorize?: false)
+    assert %Ash.NotLoaded{} = bare.note
+    assert {:ok, %{note: "kept"}} = select.(changeset, bare)
+    # CONTROL: the person's own read does not show it
+    assert %Ash.ForbiddenField{} = Ash.read_one!(Guarded, actor: scope.actor).note
+  end
+
+  test "a snapshot is whole when the caller held only the id, and what the write already holds is not read again",
+       %{org: org, scope: scope} do
+    snap = Samen.Factory.create!(Snapshot, person_attrs(org, "s1", "Grace", "Hopper", "grace@x.invalid"), scope)
+    bare = Snapshot |> Ash.Query.select([:id, :org_id]) |> Ash.read!(scope: scope) |> Enum.find(&(&1.id == snap.id))
+    assert {:ok, _} = bare |> Ash.Changeset.for_update(:update, %{label: "s2"}, authorize?: false) |> Ash.update(authorize?: false)
+    assert [first, second] = version_changes("svs_snapshot_versions", org)
+    assert second.changes == %{first.changes | "label" => "s2"}
+
+    # a value the write already has is not asked for again
+    read = fn -> snap |> Ash.Changeset.for_update(:update, %{label: "s3"}, scope: scope) |> Ash.update!() end
+    selected = queries("svs_snapshot\"", "SELECT", read)
+    assert Enum.any?(selected, &(&1 =~ "svs_full_name"))
+    refute Enum.any?(selected, &(&1 =~ "svs_label"))
+  end
+
   test "RED: only the version of a delete may name a record that is gone, and none may name another organization's",
        %{org: org, scope: scope} do
     version = fn action, source_id ->

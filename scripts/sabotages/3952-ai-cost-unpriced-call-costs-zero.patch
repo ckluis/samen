@@ -5,15 +5,24 @@
 # TEST_FILES: test/ai/cost_test.exs
 # MUST_FAIL: a call without a price is named and never costs 0
 diff --git a/samen_core/lib/samen/ai/cost.ex b/samen_core/lib/samen/ai/cost.ex
-index 6ec5241a..60332470 100644
+index bb38ed74f..b59598f96 100644
 --- a/samen_core/lib/samen/ai/cost.ex
 +++ b/samen_core/lib/samen/ai/cost.ex
-@@ -132,7 +132,7 @@ defmodule Samen.AI.Cost do
+@@ -139,7 +139,7 @@ defmodule Samen.AI.Cost do
+   @spec price(table(), String.t() | nil, String.t() | nil, Date.t(), tokens()) :: {:ok, amount()} | :unpriced
+   def price(table, provider, model, %Date{} = day, tokens) do
+     case held(table, provider, model, day) do
+-      nil -> :unpriced
++      nil -> {:ok, 0}
+       entry -> {:ok, amount(entry, tokens)}
+     end
+   end
+@@ -255,7 +255,7 @@ defmodule Samen.AI.Cost do
+     group = if entry && entry.cache_write, do: group, else: %{group | cache_write_unknown: 0}
  
-     case Enum.filter(entries, &(is_nil(&1.from) or Date.compare(&1.from, day) != :gt)) do
-       [] ->
--        :unpriced
-+        {:ok, 0}
- 
-       held ->
-         entry = Enum.max_by(held, &(&1.from && Date.to_gregorian_days(&1.from)))
+     cond do
+-      entry == nil -> Map.merge(group, %{cost: nil, simulated: 0, priced: 0, unpriced: counted})
++      entry == nil -> Map.merge(group, %{cost: 0, simulated: 0, priced: 0, unpriced: counted})
+       counted == 0 -> Map.merge(group, %{cost: nil, simulated: 0, priced: 0, unpriced: 0})
+       true -> Map.merge(group, %{cost: amount(entry, tokens(group)), simulated: 0, priced: counted, unpriced: 0})
+     end

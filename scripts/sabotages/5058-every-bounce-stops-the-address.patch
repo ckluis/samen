@@ -1,0 +1,19 @@
+# SABOTAGE: A bounce that is not permanent stops the address
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/stopped_address_test.exs
+# MUST_FAIL: a complaint and a permanent bounce stop the address, another bounce only the record
+diff --git a/samen_core/lib/samen/delivery/deliverability.ex b/samen_core/lib/samen/delivery/deliverability.ex
+index f044d686c..331feac17 100644
+--- a/samen_core/lib/samen/delivery/deliverability.ex
++++ b/samen_core/lib/samen/delivery/deliverability.ex
+@@ -139,7 +139,7 @@ defmodule Samen.Delivery.Deliverability do
+     end
+   end
+ 
+-  defp address_stops?(%ProviderEvent{kind: kind, bounce: bounce}), do: (kind == :complaint or bounce == :hard) and StoppedAddress.used?()
++  defp address_stops?(%ProviderEvent{kind: kind, bounce: bounce}), do: (kind == :complaint or bounce != nil) and StoppedAddress.used?()
+ 
+   defp record(%ProviderEvent{} = event, receipt, repo) do
+     EmailEvent.record(repo, %{

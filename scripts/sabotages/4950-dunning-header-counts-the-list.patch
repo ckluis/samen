@@ -1,0 +1,19 @@
+# SABOTAGE: the header of Dunning counts the customers with an invoice past due only
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_past_the_list_test.exs
+# MUST_FAIL: the header counts every customer behind on payment, the list shows the longest behind and says so
+diff --git a/samen_web/lib/samen/web/billing/dunning.ex b/samen_web/lib/samen/web/billing/dunning.ex
+index ada020aa0..c6dc90b05 100644
+--- a/samen_web/lib/samen/web/billing/dunning.ex
++++ b/samen_web/lib/samen/web/billing/dunning.ex
+@@ -128,7 +128,7 @@ defmodule Samen.Web.Billing.Dunning do
+     [totals] = mount |> past_due(now) |> Grouped.rows!([], @measures, scope: scope)
+ 
+     %{
+-      accounts: Grouped.distinct_count!([{past_due(mount, now), :customer_id}, {unpaid(mount), :customer_id}], scope: scope),
++      accounts: Grouped.distinct_count!([{past_due(mount, now), :customer_id}], scope: scope),
+       overdue_cents: totals.cents,
+       invoices: totals.count,
+       max_days_overdue: days_overdue(totals.oldest, now)

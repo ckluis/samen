@@ -15,7 +15,7 @@ defmodule Samen.Schema.SuitesV06Test do
   alias Samen.Schema.{Introspect, Snapshot, Status, SuiteMove, V01, V06, Version}
   alias Samen.SchemaScratch, as: Scratch
   alias Samen.Scopes.{Analytics, Approvals, Tags, Views, Work}
-  alias SamenCore.Support.MovedSuites
+  alias SamenCore.Support.{MovedSuites, SuiteSteps}
 
   @version Enum.find_index(Samen.Schema.steps(), &(&1 == V06)) + 1
   @before 20_300_801_000_000
@@ -54,7 +54,7 @@ defmodule Samen.Schema.SuitesV06Test do
   defp to_step, do: migrate([{@before, Before}, {@step, Step}])
   defp back, do: Ecto.Migrator.run(repo(), [{@before, Before}, {@step, Step}], :down, step: 1, log: false, migration_lock: false)
   defp version_row, do: q("SELECT to_jsonb(s) - 'sch_updated_at' FROM samen_schema_version s")
-  defp report, do: Status.dry_run(repo(), app_role: Scratch.role())
+  defp report, do: Status.dry_run(repo(), app_role: Scratch.role(), component: SuiteSteps)
   defp all, do: Keyword.values(V06.suites())
 
   defp by_role(shape, suite) do
@@ -68,7 +68,7 @@ defmodule Samen.Schema.SuitesV06Test do
   describe "an app that lists none of the suites" do
     test "does not need the step: what a delegate of its version does is the stamp" do
       MovedSuites.run!([Approvals])
-      needed = Samen.Schema.current_version()
+      needed = SuiteSteps.current_version()
       assert needed < @version
       to_before()
 
@@ -77,7 +77,7 @@ defmodule Samen.Schema.SuitesV06Test do
       migrate([{@step, Step}])
       assert Scratch.everything() == schema
       assert version_row() == [[%{row | "sch_version" => @version}]]
-      assert {:ok, %{have: @version, need: ^needed}} = Status.check(repo())
+      assert {:ok, %{have: @version, need: ^needed}} = Status.check(repo(), component: SuiteSteps)
     end
 
     test "POSITIVE CONTROL: once it lists one of them, whichever it is, it needs the version and does not start without it" do
@@ -85,11 +85,11 @@ defmodule Samen.Schema.SuitesV06Test do
 
       for {group, suite} <- V06.suites() do
         MovedSuites.run!([suite])
-        assert Samen.Schema.current_version() == @version
-        assert Samen.Schema.tables() == V01.tables() ++ SuiteMove.tables(suite)
-        assert {:error, {:behind, %{need: @version}} = reason} = Status.check(repo())
+        assert SuiteSteps.current_version() == @version
+        assert SuiteSteps.tables() == V01.tables() ++ SuiteMove.tables(suite)
+        assert {:error, {:behind, %{need: @version}} = reason} = Status.check(repo(), component: SuiteSteps)
         assert Status.describe(reason) =~ "step D90"
-        assert_raise Samen.Schema.NotReady, fn -> Status.boot_check!(repo()) end
+        assert_raise Samen.Schema.NotReady, fn -> Status.boot_check!(repo(), component: SuiteSteps) end
         assert [%{group: ^group, action: :create}] = report().groups
       end
     end
@@ -166,7 +166,7 @@ defmodule Samen.Schema.SuitesV06Test do
       assert %{"work" => "created", "views" => "created"} = groups = Version.groups(repo(), "samen")
       refute Map.has_key?(groups, "tags")
       assert %{"adopted_from" => nil, "prefixes" => %{"project" => "wpj", "task" => "wtk"}} = Version.names(repo(), "samen")["Samen.Scopes.Work"]
-      assert {:ok, %{have: @version, need: @version}} = Status.check(repo())
+      assert {:ok, %{have: @version, need: @version}} = Status.check(repo(), component: SuiteSteps)
     end
 
     test "a suite listed later is moved by another delegate of the version, and the one already there is left alone" do
@@ -175,12 +175,12 @@ defmodule Samen.Schema.SuitesV06Test do
       q("INSERT INTO wpj_project (wpj_name, wpj_org_id, wpj_inserted_at, wpj_updated_at) VALUES ('Roof', gen_random_uuid(), now(), now())")
 
       MovedSuites.run!([Work, Tags])
-      assert {:error, {:names, %{problems: [problem]}}} = Status.check(repo())
+      assert {:error, {:names, %{problems: [problem]}}} = Status.check(repo(), component: SuiteSteps)
       assert problem =~ "Samen.Scopes.Tags: the database has no record of its names"
       assert [%{group: :tags, action: :create}] = report().groups
 
       migrate([{@step_again, StepAgain}])
-      assert {:ok, _} = Status.check(repo())
+      assert {:ok, _} = Status.check(repo(), component: SuiteSteps)
       assert [["Roof"]] = q("SELECT wpj_name FROM wpj_project")
     end
 

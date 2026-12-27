@@ -20,7 +20,7 @@ defmodule Demo.MixProject do
         list_unused_filters: true
       ],
       app: :demo,
-      version: "0.1.0",
+      version: "0.9.0",
       elixir: ">= 1.20.4",
       elixirc_paths: elixirc_paths(Mix.env()),
       consolidate_protocols: Mix.env() != :test,
@@ -60,7 +60,7 @@ defmodule Demo.MixProject do
       # AshJsonApi: the public /api/v1 surface (T3.11; plan OD-6 — AshJsonApi ONLY).
       # Field exposure is opt-in via the `json_api` DSL (allowlist serialization);
       # the same Ash policy stack (org-scope + RBAC + reveal-grant) gates the API.
-      {:ash_json_api, "~> 1.7"}
+      {:ash_json_api, "~> 1.9"}
     ]
   end
 

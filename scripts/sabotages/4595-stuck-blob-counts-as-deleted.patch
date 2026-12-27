@@ -1,0 +1,19 @@
+# SABOTAGE: A file the store could not delete is reported as deleted.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/files_delete_test.exs
+# MUST_FAIL: a blob the store could not delete is an error, not a deletion, and its row stays
+diff --git a/samen_core/lib/samen/files/erasure.ex b/samen_core/lib/samen/files/erasure.ex
+index ce369cc5a..b4a7f5620 100644
+--- a/samen_core/lib/samen/files/erasure.ex
++++ b/samen_core/lib/samen/files/erasure.ex
+@@ -189,7 +189,7 @@ defmodule Samen.Files.Erasure do
+                     "#{inspect(Map.get(row, :id))} (#{inspect(file_mod)}): #{inspect(reason)}"
+                 )
+ 
+-                %{file_id: Map.get(row, :id), blob_deleted: false, error: reason}
++                %{file_id: Map.get(row, :id), blob_deleted: true, error: reason}
+             end
+         end
+       end)

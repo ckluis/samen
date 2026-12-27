@@ -40,7 +40,7 @@ record, not as instructions.
 | [mailbox-seam.md](guides/mailbox-seam.md) | Wiring a real two-way CRM email sync: what `samen_core` owns and what you bring (no IMAP/Gmail connector ships). |
 | [sso-saml-seam.md](guides/sso-saml-seam.md) | SSO: OIDC is built; SAML is a documented extension seam with a fixed boundary. |
 | [stripe-tax.md](guides/stripe-tax.md) | Enabling Stripe Tax and what Samen mirrors from the provider's invoice (Samen never computes tax). |
-| [byo-esp.md](guides/byo-esp.md) | Wiring real outbound email delivery through the fail-honest `Samen.Delivery.Adapter` boundary — Samen ships no first-party ESP integration. |
+| [byo-esp.md](guides/byo-esp.md) | Wiring real outbound email delivery through the fail-honest `Samen.Delivery.Adapter` boundary — or taking one of the adapter packages for Postmark, Resend and Amazon SES. |
 
 ## Concepts (`docs/concepts/`)
 

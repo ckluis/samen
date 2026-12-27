@@ -1,7 +1,7 @@
 defmodule SamenCore.MixProject do
   use Mix.Project
 
-  @version "0.1.0"
+  @version "0.9.0"
 
   def project do
     [
@@ -50,6 +50,8 @@ defmodule SamenCore.MixProject do
         # a throwaway DB — not ExUnit files — so not treated as tests.
         &String.starts_with?(&1, "test/fixtures/")
       ],
+      # A text that only moved to another line leaves the .pot files as they are, so `mix gettext.extract --check-up-to-date` passes.
+      gettext: [write_reference_line_numbers: false],
       deps: deps(),
       aliases: aliases(),
       description: "Samen foundry kernel: self-qualifying storage, machine catalog, PII vault.",
@@ -83,9 +85,9 @@ defmodule SamenCore.MixProject do
     [
       # Issue #73: dialyzer runs in the default ./ci.sh (dev/test only, never shipped).
       {:dialyxir, "== 1.4.8", only: [:dev, :test], runtime: false},
-      {:ash, "~> 3.42 and >= 3.42.1"},
-      {:ash_postgres, "~> 2.15 and >= 2.15.2"},
-      {:spark, "~> 2.7 and >= 2.7.6"},
+      {:ash, "~> 3.43"},
+      {:ash_postgres, "~> 2.16 and >= 2.16.1"},
+      {:spark, "~> 2.7 and >= 2.7.12"},
       {:ecto_sql, "~> 3.15"},
       {:postgrex, "~> 0.23.1"},
       {:jason, "~> 1.4"},
@@ -112,7 +114,7 @@ defmodule SamenCore.MixProject do
       # and consolidated with the host's protocols; a host without it has no JSON:API surface. The requirement is the range the
       # hosts use. Optional floors: the packages this one brings into samen_core's own lockfile that have carried an advisory
       # (the floors samen_web declares), which `scripts/dep_audit` reads for samen_core's own lock and never for a dependent.
-      {:ash_json_api, "~> 1.7", optional: true},
+      {:ash_json_api, "~> 1.9", optional: true},
       {:phoenix, "~> 1.8.9 and >= 1.8.18", optional: true},
       # Floors for three packages Samen reaches only through AshPostgres, Postgrex/Ecto SQL and Plug: those allow releases that carry a
       # security advisory (db_connection below 2.10.3, plug_crypto below 2.2.1) or are retired (ash_sql 0.8.3 to 0.8.5); ash_sql below 0.9.1 carries EEF-CVE-2026-128360. samen_core is a
@@ -127,6 +129,9 @@ defmodule SamenCore.MixProject do
       {:decimal, "~> 3.0 and >= 3.2.1"},
       {:ymlr, "~> 5.0 and >= 5.1.6"},
       {:yaml_elixir, "~> 2.12 and >= 2.13.0"},
+      # The texts of pages and mail (`Samen.Text`, `Samen.Languages`). Every host already locks Gettext through ex_money (Localize); from
+      # here on it is a requirement of its own. samen_web declares the same range.
+      {:gettext, "~> 1.1"},
       # OTel tracing (T2.6): opentelemetry_api is the compile-time API surface;
       # opentelemetry is the SDK (span processor, exporter, BEAM propagation).
       # opentelemetry_ecto attaches to Ecto telemetry events — REQUIRED config:

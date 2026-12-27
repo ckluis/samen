@@ -17,6 +17,8 @@ defmodule Samen.Delivery.Deliverability do
        `Samen.Delivery.SuppressionCheck` backs for the Chokepoint (ADR-038
        §4.3), so a bounced/complained address is refused on the NEXT send
        through the single chokepoint, not a second parallel enforcement point.
+       A complaint, and a bounce the provider calls permanent, also stop the
+       person's address for the organization (`Samen.Delivery.StoppedAddress`).
     4. **Unmatched events go to the DLQ**: `receipt_lookup` returning
        `:not_found` is an `{:error, :no_matching_receipt}` — the
        `Samen.Webhook.IngestWorker` retries per Oban policy, and on final
@@ -55,7 +57,7 @@ defmodule Samen.Delivery.Deliverability do
         tracking_consent_module: MyApp.DeliveryTrackingConsent  # optional; consented?/2
   """
 
-  alias Samen.Delivery.{EmailEvent, ProviderEvent, Suppression}
+  alias Samen.Delivery.{EmailEvent, ProviderEvent, StoppedAddress, Suppression}
 
   @recordable_kinds ~w(delivered bounce complaint open click)a
   @suppressing_kinds ~w(bounce complaint)a
@@ -94,19 +96,24 @@ defmodule Samen.Delivery.Deliverability do
 
   defp handle_matched(%ProviderEvent{kind: kind} = event, receipt, repo, _opts)
        when kind in @suppressing_kinds do
-    with {:ok, :inserted, _row} <- record(event, receipt, repo) do
-      {:ok, _suppression} =
-        Suppression.suppress(repo, %{
-          org_id: receipt.org_id,
-          subscriber_id: receipt.subscriber_id,
-          reason: Atom.to_string(kind),
-          source_provider: Atom.to_string(event.provider)
-        })
+    # An event that is recorded already is one whose first attempt may have ended before the lists were written.
+    with {:ok, _inserted_or_duplicate, _row} <- record(event, receipt, repo) do
+      addresses = if address_stops?(event), do: StoppedAddress.find(repo, receipt.org_id, receipt.subscriber_id)
+
+      {:ok, _result} =
+        repo.transaction(fn ->
+          {:ok, _suppression} =
+            Suppression.suppress(repo, %{
+              org_id: receipt.org_id,
+              subscriber_id: receipt.subscriber_id,
+              reason: Atom.to_string(kind),
+              source_provider: Atom.to_string(event.provider)
+            })
+
+          if addresses, do: StoppedAddress.stop(repo, receipt.org_id, receipt.subscriber_id, addresses)
+        end)
 
       :ok
-    else
-      {:ok, :duplicate, _row} -> :ok
-      {:error, reason} -> {:error, reason}
     end
   end
 
@@ -131,6 +138,8 @@ defmodule Samen.Delivery.Deliverability do
       :ok
     end
   end
+
+  defp address_stops?(%ProviderEvent{kind: kind, bounce: bounce}), do: (kind == :complaint or bounce == :hard) and StoppedAddress.used?()
 
   defp record(%ProviderEvent{} = event, receipt, repo) do
     EmailEvent.record(repo, %{

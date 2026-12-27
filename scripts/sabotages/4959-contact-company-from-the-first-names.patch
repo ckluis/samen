@@ -1,0 +1,19 @@
+# SABOTAGE: a contact looks for its company among the first companies by name
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_past_the_list_test.exs
+# MUST_FAIL: a contact names its company, however many companies come first
+diff --git a/samen_web/lib/samen/web/crm/reads.ex b/samen_web/lib/samen/web/crm/reads.ex
+index 477b57e1f..7be8cdaef 100644
+--- a/samen_web/lib/samen/web/crm/reads.ex
++++ b/samen_web/lib/samen/web/crm/reads.ex
+@@ -174,7 +174,7 @@ defmodule Samen.Web.CRM.Reads do
+   # company_id → name for these ids; `%{}` when the read failed (reported by the guard).
+   defp company_names(mount, scope, ids) do
+     Guard.run(:crm_company_names, scope, fn ->
+-      Mount.resource(mount, Company) |> Ash.Query.select([:id, :name]) |> Reads.by_ids!(ids, scope: scope) |> Map.new(fn {id, c} -> {id, c.name} end)
++      Mount.resource(mount, Company) |> Ash.Query.select([:id, :name]) |> Ash.Query.sort(name: :asc) |> Ash.Query.limit(@detail_limit) |> Ash.read!(scope: scope) |> Map.new(&{&1.id, &1.name}) |> Map.take(ids)
+     end)
+     |> Guard.value(%{})
+   end

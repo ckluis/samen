@@ -4,7 +4,9 @@ defmodule Samen.Schema.Diff do
   # `compare(expected, actual)` returns `[]` when they match. Each difference is
   # `%{table:, kind:, name:, expected:, actual:}` where `kind` is one of `:table`, `:column`, `:index`, `:constraint`,
   # `:trigger`, `:persistence`, `:rls`, `:grants`, `:rule` (a rewrite rule on a kernel table, found by adoption),
-  # `:invalid_index`, `:duplicates` and `:too_large` (why an index cannot be used or built, found by `Samen.Schema.SuiteMove`), and a missing side is `:absent`. Tables are compared only when they are keys of `expected`:
+  # `:invalid_index`, `:duplicates` and `:too_large` (why an index cannot be used or built, found by `Samen.Schema.SuiteMove`),
+  # `:missing_index` and `:narrow` (an index `Samen.Schema.V10` builds, and columns it makes `BIGINT`), `:too_large_to_widen` and
+  # `:widen_under_view` (why it cannot: `Samen.Schema.Widen`), and a missing side is `:absent`. Tables are compared only when they are keys of `expected`:
   # a table the snapshot does not know is not this module's business.
   #
   # `Samen.Schema.SuiteMerge` adds what keeps two table sets from becoming one: `:operator_org`, `:foreign_rows`, `:operator_rows`,
@@ -86,6 +88,24 @@ defmodule Samen.Schema.Diff do
 
   def format(%{table: table, kind: :invalid_index, name: name}),
     do: "#{table}: the index #{name} is INVALID (a `CREATE INDEX CONCURRENTLY` that did not finish). Drop it, build it again, then run the migration again"
+
+  def format(%{table: table, kind: :missing_index, name: name, expected: sql}) do
+    "#{table}: the index #{name} is not there. The migration builds it, and writes to the table wait until it is done. For writes that " <>
+      "must not wait, run this first, outside a transaction:\n      #{sql};"
+  end
+
+  def format(%{table: table, kind: :narrow, name: columns}) do
+    "#{table}: #{columns} may outgrow INTEGER, which ends at 2,147,483,647. The migration makes it BIGINT: the table is written anew, and " <>
+      "reading and writing it wait until that is done"
+  end
+
+  def format(%{table: table, kind: :too_large_to_widen, name: columns, expected: limit, actual: sql}) do
+    "#{table} has more than #{limit} rows, and making #{columns} BIGINT writes the table anew while nobody can read or write it. Run this " <>
+      "first, at a quiet hour, then the migration again:\n      #{sql};"
+  end
+
+  def format(%{table: table, kind: :widen_under_view, name: view, expected: columns}),
+    do: "the view #{view} reads #{columns} of #{table}, which Postgres does not change under a view: drop the view, run the migration, and make it again"
 
   def format(%{table: table, kind: :too_large, expected: limit, actual: sql}) do
     "#{table} has more than #{limit} rows, and building an index inside the migration would block its writes. Run this first, outside " <>

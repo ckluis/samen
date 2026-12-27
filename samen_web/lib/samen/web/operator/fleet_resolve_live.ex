@@ -17,9 +17,10 @@ defmodule Samen.Web.Operator.FleetResolveLive do
   #     route inherits (this LiveView adds no separate gate — mounting inside
   #     `samen_operator_routes/2`'s `live_session` IS the T146 gate, RP-J-12);
   #   * an UNKNOWN handle (no seam, a non-matching handle, an erroring resolver)
-  #     redirects to the product's platform index (`/operator/accounts`) with a
-  #     flash — NEVER to a drill-in (fail-honest: resolution failure is not
-  #     silently treated as "no tenant", it is a named, flashed dead end);
+  #     stays on this page, which says so and links to the product's platform
+  #     index (`/operator/accounts`) — NEVER to a drill-in (fail-honest: resolution
+  #     failure is not silently treated as "no tenant"). It is no flash: a flash of a
+  #     first request needs a plug the host's pipeline may not have;
   #   * a KNOWN handle redirects to the canonical `:org_id` route, where access
   #     is decided FRESH — arriving via a resolve link confers no session,
   #     shortens no TTL, skips no reason, and requires no re-derivation of
@@ -27,6 +28,10 @@ defmodule Samen.Web.Operator.FleetResolveLive do
   #     T146 gate" is satisfied by construction: T146 already ran, in THIS
   #     mount, before `handle_params/3` even fires).
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
+
+  import Samen.UI
+  import Samen.Web.Operator.Live, only: [operator_sidebar: 1]
 
   alias Samen.Fleet.Handle
   alias Samen.Web.Operator
@@ -62,17 +67,26 @@ defmodule Samen.Web.Operator.FleetResolveLive do
         {:noreply, redirect(socket, to: path)}
 
       :unknown ->
-        {:noreply,
-         socket
-         |> put_flash(:error, "Unknown fleet handle — this tenant could not be resolved.")
-         |> redirect(to: "/operator/accounts")}
+        {:noreply, socket}
     end
   end
 
   @impl true
   def render(assigns) do
     ~H"""
-    <div id="fleet-resolve"></div>
+    <div id="fleet-resolve">
+      <.app_shell>
+        <:sidebar>
+          <.operator_sidebar mount={@samen_mount} active={:accounts} />
+        </:sidebar>
+        <.topbar title={gettext("Unknown fleet handle")} crumbs={[gettext("Operator plane"), gettext("Accounts")]} />
+        <div class="wrap">
+          <.empty_state icon="◫" title={gettext("Unknown fleet handle")} body={gettext("This tenant could not be resolved.")}>
+            <:actions><a href="/operator/accounts">{gettext("All accounts")}</a></:actions>
+          </.empty_state>
+        </div>
+      </.app_shell>
+    </div>
     """
   end
 end

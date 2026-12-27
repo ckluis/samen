@@ -25,7 +25,7 @@ defmodule Driftwood.MixProject do
         list_unused_filters: true
       ],
       app: :driftwood,
-      version: "0.1.0",
+      version: "0.9.0",
       elixir: ">= 1.20.4",
       elixirc_paths: elixirc_paths(Mix.env()),
       consolidate_protocols: Mix.env() != :test,
@@ -70,7 +70,7 @@ defmodule Driftwood.MixProject do
       {:jason, "~> 1.4"},
       {:stream_data, "~> 1.3"},
       {:simple_sat, "~> 0.1"},
-      {:ash_json_api, "~> 1.7"}
+      {:ash_json_api, "~> 1.9"}
     ]
   end
 

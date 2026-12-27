@@ -25,12 +25,12 @@ defmodule S02Transformer.MixProject do
 
   defp deps do
     [
-      {:ash, "== 3.42.1"},
-      {:ash_postgres, "== 2.15.2"},
-      {:spark, "== 2.7.6"},
+      {:ash, "== 3.43.0"},
+      {:ash_postgres, "== 2.16.1"},
+      {:spark, "== 2.7.12"},
       {:ecto_sql, "== 3.15.0"},
       {:postgrex, "== 0.23.1"},
-      {:stream_data, "== 1.3.0"}
+      {:stream_data, "== 1.4.0"}
     ]
   end
 end

@@ -6,15 +6,15 @@
 # TEST_FILES: test/api_cursor_guard_test.exs
 # MUST_FAIL: a cursor with more or fewer values than the sort has cannot be aligned and is refused
 diff --git a/samen_core/lib/samen/api/cursor_guard.ex b/samen_core/lib/samen/api/cursor_guard.ex
-index e40e00c6..65ccdbdc 100644
+index 0299f11ca..e6aea157d 100644
 --- a/samen_core/lib/samen/api/cursor_guard.ex
 +++ b/samen_core/lib/samen/api/cursor_guard.ex
-@@ -75,7 +75,7 @@ defmodule Samen.Api.CursorGuard do
+@@ -83,7 +83,7 @@ defmodule Samen.Api.CursorGuard do
+       {:ok, {:ref, primary_key}} ->
+         Enum.all?(primary_key, &value_clean?(&1, :clear))
  
-   defp clean?(%{__metadata__: %{keyset: keyset}}, positions) when is_binary(keyset) do
-     with {:ok, values} <- decode(keyset),
--         true <- length(values) == length(positions) do
-+         true <- true do
-       values
-       |> Enum.zip(positions)
-       |> Enum.all?(fn {value, position} -> value_clean?(value, position) end)
+-      {:ok, values} when length(values) == length(positions) ->
++      {:ok, values} when is_list(positions) ->
+         values
+         |> Enum.zip(positions)
+         |> Enum.all?(fn {value, position} -> value_clean?(value, position) end)

@@ -158,7 +158,7 @@ defmodule Samen.Schema.VariantsTest do
       assert by.suspension.action == :adopt
       assert by.suspension.line =~ "matches"
       assert report.refuses?
-      assert report.installed == 0 and report.current == 1
+      assert report.installed == 0 and report.current == Samen.Schema.current_version()
       assert Scratch.everything() == before
 
       # POSITIVE CONTROL: put the table right and nothing would refuse

@@ -38,8 +38,8 @@ defmodule Samen.Files.Erasure do
   #
   # A subject's right-to-be-forgotten can be legitimately overridden by a legal/retention
   # obligation (a document the org must retain). So a spec MAY carry an optional
-  # `:hold?` predicate — `(row -> boolean)` — and any blob for which it returns `true` is
-  # **NOT deleted**; instead the arm records the delete was SKIPPED under hold
+  # `:hold?` predicate over the row, and any blob for which it answers anything but `false` or `nil`
+  # (`true`, the date until which a file is kept) is **NOT deleted**; instead the arm records the delete was SKIPPED under hold
   # (`%{blob_deleted: false, held: true}` in the per-file result, tallied as
   # `"holds_skipped"` in the report). This is fail-honest in both directions: a held blob is
   # never silently deleted (the hold is respected + visible in the report/audit), and an
@@ -47,6 +47,11 @@ defmodule Samen.Files.Erasure do
   # deleted). No schema column is required — the predicate reads the row as read (all of the
   # resource's attributes are selected), so a host keys the hold on whatever field encodes
   # its retention policy (a `legal_hold` flag, a `retained_until` timestamp, …).
+  #
+  # `:hold?` is absent or a function of one argument. A spec that has anything else under it (`true`, `nil`, a function of
+  # another arity) is refused by `check_specs/1`: at the start (`Samen.Erasure.install_default_specs/1`), by
+  # `Samen.Erasure.shred/2` before it destroys the key, and here before the first file is read. A predicate that raises for a
+  # file keeps that file: the report counts it under `"errors"`, and the erasure goes on with the others.
   #
   # ## Spec-driven, framework-first (the registry)
   #
@@ -97,11 +102,49 @@ defmodule Samen.Files.Erasure do
   """
   @spec erase_subject(String.t(), module(), keyword()) :: [map()]
   def erase_subject(subject_id, repo, opts \\ []) when is_binary(subject_id) do
-    specs = Keyword.get(opts, :file_specs) || Application.get_env(:samen_core, :file_erasure_specs, [])
+    specs = opts |> specs() |> check_specs!()
     org_id = Keyword.get(opts, :org_id)
     actor_id = Keyword.get(opts, :actor_id)
 
     Enum.map(specs, &erase_one_spec(&1, subject_id, repo, org_id, actor_id))
+  end
+
+  @doc "The specs an erasure with `opts` uses: `:file_specs`, or those the app registered."
+  @spec specs(keyword()) :: [map()]
+  def specs(opts), do: Keyword.get(opts, :file_specs) || Application.get_env(:samen_core, :file_erasure_specs, [])
+
+  @doc """
+  The registered specs, then those of `derived` for a resource and field the app registered none for: the app's own entry wins,
+  because it can carry a retention hold and the storage.
+  """
+  @spec with_derived([map()]) :: [map()]
+  def with_derived(derived), do: Enum.uniq_by(specs([]) ++ derived, &{&1.file_module, &1.subject_field})
+
+  @doc """
+  `:ok` when the `:hold?` of every spec is absent or a function of one argument, else
+  `{:error, {:file_hold_invalid, [{file_module, subject_field}]}}` with the specs to correct.
+  """
+  @spec check_specs([map()]) :: :ok | {:error, {:file_hold_invalid, [{module(), atom()}]}}
+  def check_specs(specs) do
+    case for(%{hold?: hold} = spec <- specs, not is_function(hold, 1), do: {spec.file_module, spec.subject_field}) do
+      [] -> :ok
+      invalid -> {:error, {:file_hold_invalid, invalid}}
+    end
+  end
+
+  @doc "`specs` when `check_specs/1` accepts them; raises an `ArgumentError` that names the others."
+  @spec check_specs!([map()]) :: [map()]
+  def check_specs!(specs) do
+    case check_specs(specs) do
+      :ok ->
+        specs
+
+      {:error, {:file_hold_invalid, invalid}} ->
+        raise ArgumentError,
+              "the file erasure spec of #{Enum.map_join(invalid, ", ", fn {module, field} -> "#{inspect(module)} (#{inspect(field)})" end)} " <>
+                "has a :hold? that is not a function of one argument. Give it a function that takes the row and answers false or nil for a " <>
+                "file that may be deleted, or leave :hold? out when no file is held (config :samen_core, :file_erasure_specs)."
+    end
   end
 
   defp erase_one_spec(spec, subject_id, repo, org_id, actor_id) do
@@ -118,28 +161,36 @@ defmodule Samen.Files.Erasure do
         # RETENTION-HOLD exception (fail-honest): a blob the org has a legitimate legal /
         # retention obligation for is NOT deleted by erasure — the delete is recorded as
         # SKIPPED under hold, never silently dropped and never silently deleted-under-hold.
-        if held?(hold_fun, row) do
-          %{file_id: Map.get(row, :id), blob_deleted: false, held: true}
-        else
-          scope = %{org_id: org_id || Map.get(row, :org_id), actor_id: actor_id}
+        # Where the predicate fails, whether the file must be kept is not known: it stays, as an error.
+        case hold(hold_fun, row) do
+          :held ->
+            %{file_id: Map.get(row, :id), blob_deleted: false, held: true}
 
-          case Samen.Files.delete_file(scope, row,
-                 file_module: file_mod,
-                 repo: repo,
-                 storage: storage,
-                 storage_config: storage_config
-               ) do
-            {:ok, res} ->
-              res
+          {:failed, what} ->
+            Logger.error("[Samen.Files.Erasure] the :hold? of #{inspect(file_mod)} (#{inspect(subject_field)}) failed for file #{inspect(Map.get(row, :id))}: #{what}; the file is kept")
+            %{file_id: Map.get(row, :id), blob_deleted: false, error: :hold_failed}
 
-            {:error, reason} ->
-              Logger.warning(
-                "[Samen.Files.Erasure] blob delete failed for file " <>
-                  "#{inspect(Map.get(row, :id))} (#{inspect(file_mod)}): #{inspect(reason)}"
-              )
+          :free ->
+            # without an org_id the audit event names the row's own (`Samen.Files.delete_file/3`)
+            scope = %{org_id: org_id, actor_id: actor_id}
 
-              %{file_id: Map.get(row, :id), blob_deleted: false, error: reason}
-          end
+            case Samen.Files.delete_file(scope, row,
+                   file_module: file_mod,
+                   repo: repo,
+                   storage: storage,
+                   storage_config: storage_config
+                 ) do
+              {:ok, res} ->
+                res
+
+              {:error, reason} ->
+                Logger.warning(
+                  "[Samen.Files.Erasure] blob delete failed for file " <>
+                    "#{inspect(Map.get(row, :id))} (#{inspect(file_mod)}): #{inspect(reason)}"
+                )
+
+                %{file_id: Map.get(row, :id), blob_deleted: false, error: reason}
+            end
         end
       end)
 
@@ -159,11 +210,18 @@ defmodule Samen.Files.Erasure do
     end
   end
 
-  # A blob is under a retention hold iff the spec's `:hold?` predicate returns true for it.
-  # No predicate => no hold (every matched blob is deleted — erasure reaches it).
-  defp held?(nil, _row), do: false
-  defp held?(fun, row) when is_function(fun, 1), do: fun.(row) == true
-  defp held?(_other, _row), do: false
+  # A blob is under a retention hold unless the spec's `:hold?` predicate answers `false` or `nil` for it: a date, a reason or `true`
+  # holds. No predicate => no hold (every matched blob is deleted — erasure reaches it). Of a failure only the kind is
+  # logged: a message can carry the row.
+  defp hold(nil, _row), do: :free
+
+  defp hold(fun, row) do
+    if fun.(row), do: :held, else: :free
+  rescue
+    e -> {:failed, inspect(e.__struct__)}
+  catch
+    kind, _value -> {:failed, "#{kind}"}
+  end
 
   # Find ALL the subject's File rows, archive-state-inclusive (an archived file of an
   # erased subject must still have its blob reached). The default read is live-only and

@@ -1,0 +1,13 @@
+# Texts for people that do not pass through Gettext, per file (mix samen.verify.text). The numbers only go down:
+# after a text went through Gettext, run `mix samen.verify.text --write-baseline`.
+lib/driftwood/freight.ex	2
+lib/driftwood/operator_aggregate.ex	6
+lib/driftwood/operator_seeds.ex	3
+lib/driftwood/policy/fmcsa_dispatch_gate.ex	1
+lib/driftwood/reads.ex	6
+lib/driftwood/seeds.ex	16
+lib/driftwood_web/broker_live.ex	191
+lib/driftwood_web/chat/driver_card.ex	1
+lib/driftwood_web/operator_impersonation_live.ex	69
+lib/driftwood_web/router.ex	2
+total	297

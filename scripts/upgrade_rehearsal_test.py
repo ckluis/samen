@@ -39,7 +39,7 @@ def steps():
     assert all(len(reason.split()) > 2 for reason in first.NOT_HERE.values()), "a step is left out without a reason"
     more = guide.replace("\n### D40. ", "\n### D39. A step nobody rehearsed\n\n### D40. ", 1)
     assert lib.uncovered(more, done, first.NOT_HERE) == (["D39"], []), "a new step was not noticed"
-    assert lib.uncovered(guide, done + ["D99"], first.NOT_HERE) == ([], ["D99"]), "a step that left the guide was not noticed"
+    assert lib.uncovered(guide, done + ["D999"], first.NOT_HERE) == ([], ["D999"]), "a step that left the guide was not noticed"
 
 
 def order():

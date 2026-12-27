@@ -44,7 +44,8 @@ defmodule Samen.Sequences.Door do
   end
 
   defp enroll(sequence, person_id, actor) do
-    %{org_id: org_id} = sequence = Ash.load!(sequence, [:org_id, :status, :workflow_id], reuse_values?: true, authorize?: false)
+    # as it is stored now: a page that is still open may hold the row from before an admin closed the door
+    %{org_id: org_id} = sequence = Ash.load!(sequence, [:org_id, :status, :workflow_id], reuse_values?: false, authorize?: false)
     mount = Mount.of(sequence.__struct__)
 
     with :ok <- if(sequence.workflow_id, do: :ok, else: {:error, :no_workflow}),

@@ -1,0 +1,19 @@
+# SABOTAGE: a page cursor that names its record is accepted whatever it holds
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/api_cursor_guard_test.exs
+# MUST_FAIL: is refused with a masked value in it, or with anything beside the key
+diff --git a/samen_core/lib/samen/api/cursor_guard.ex b/samen_core/lib/samen/api/cursor_guard.ex
+index 0299f11ca..1f7eaf823 100644
+--- a/samen_core/lib/samen/api/cursor_guard.ex
++++ b/samen_core/lib/samen/api/cursor_guard.ex
+@@ -81,7 +81,7 @@ defmodule Samen.Api.CursorGuard do
+   defp clean?(%{__metadata__: %{keyset: keyset}}, positions) when is_binary(keyset) do
+     case decode(keyset) do
+       {:ok, {:ref, primary_key}} ->
+-        Enum.all?(primary_key, &value_clean?(&1, :clear))
++        is_list(primary_key)
+ 
+       {:ok, values} when length(values) == length(positions) ->
+         values

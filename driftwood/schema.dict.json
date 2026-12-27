@@ -666,6 +666,14 @@
           "type": "String"
         },
         {
+          "column_name": "sam_cache_write_input_tokens",
+          "description": "How many of the input tokens were written to the provider prompt cache; empty when that is not known.",
+          "label": "Cache write input tokens",
+          "logical_name": "cache_write_input_tokens",
+          "pii": false,
+          "type": "Integer"
+        },
+        {
           "column_name": "sam_cached_input_tokens",
           "description": "Input tokens served from the provider prompt cache, zero when none were reported.",
           "label": "Cached input tokens",

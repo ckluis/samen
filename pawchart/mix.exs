@@ -34,7 +34,7 @@ defmodule PawChart.MixProject do
         list_unused_filters: true
       ],
       app: :pawchart,
-      version: "0.1.0",
+      version: "0.9.0",
       elixir: ">= 1.20.4",
       elixirc_paths: elixirc_paths(Mix.env()),
       consolidate_protocols: Mix.env() != :test,
@@ -67,7 +67,7 @@ defmodule PawChart.MixProject do
       # inherited-80% product UI is framework-level, not per-vertical.
       {:samen_web, path: "../samen_web"},
       # The host's versioned JSON:API (`/api/v1`), described by `/api/help` (OD-6: AshJsonApi only).
-      {:ash_json_api, "~> 1.7"},
+      {:ash_json_api, "~> 1.9"},
       {:phoenix, "~> 1.8.9 and >= 1.8.18"},
       {:phoenix_live_view, "~> 1.2.9 and >= 1.2.17"},
       {:phoenix_html, "~> 4.1 and >= 4.4.0"},

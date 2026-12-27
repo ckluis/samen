@@ -170,7 +170,7 @@ can swallow it). The load-bearing steps for an agent-authored change:
 
 | verifier | catches | the agent's mistake it bounds |
 |---|---|---|
-| `catalog_parity` | a physical column with no `fld_field` row (and the reverse; ghost tables) | added a column to the DDL but forgot to catalog it — the "hallucinated field" bug class |
+| `catalog_parity` | a physical column with no `fld_field` row (and the reverse; ghost tables), and money in cents in an `INTEGER` | added a column to the DDL but forgot to catalog it — the "hallucinated field" bug class |
 | `prefixes` | a physical column missing its resource abbrev | hand-wrote a bare column name, breaking self-qualifying storage |
 | `pii_classify` | a NEW plain-typed `:string`/`:date` column that looks like PII | wrote `attribute :ssn, :string` — plaintext PII at rest |
 | `pii_reads` | a vault-routed value reaching a log/span/sink outside `:reveal` | logged a name/CDL/email in the clear |

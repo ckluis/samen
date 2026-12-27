@@ -1,0 +1,19 @@
+# SABOTAGE: the header of the operator's list counts the envelopes of every state as dead
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/webhook_event_dlq_sort_test.exs
+# MUST_FAIL: a limited list has the newest of every state, and the count of the dead covers those it leaves out
+diff --git a/samen_core/lib/samen/webhook/event.ex b/samen_core/lib/samen/webhook/event.ex
+index 5868c61ab..f1c8ea473 100644
+--- a/samen_core/lib/samen/webhook/event.ex
++++ b/samen_core/lib/samen/webhook/event.ex
+@@ -256,7 +256,7 @@ defmodule Samen.Webhook.Event do
+ 
+   @doc "How many envelopes are dead."
+   @spec count_dead(module()) :: non_neg_integer()
+-  def count_dead(repo) when is_atom(repo), do: repo.one(from(e in __MODULE__, where: e.status == "dead", select: count()))
++  def count_dead(repo) when is_atom(repo), do: repo.one(from(e in __MODULE__, where: not is_nil(e.status), select: count()))
+ 
+   @doc "Query (not executed) for prunable `:processed` rows older than `older_than`."
+   @spec prunable_processed(module(), DateTime.t()) :: [t()]

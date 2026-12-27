@@ -102,7 +102,7 @@ defmodule Samen.AI.Eval.Lane do
 
   # The most this call can cost is set aside before it is sent, so calls at the same time cannot pass the cap together.
   defp reserve(%{mode: :live} = lane, entry, most) do
-    case price(lane, entry, most) do
+    case Cost.ceiling(lane.prices, entry.provider, entry.model, Date.utc_today(), most) do
       :unpriced -> {:error, :eval_model_has_no_price}
       {:ok, cost} -> Agent.get_and_update(lane.log, &set_aside(&1, cost, lane.cap))
     end
@@ -136,7 +136,13 @@ defmodule Samen.AI.Eval.Lane do
   defp replayed(entry, %{eval_provider: provider, eval_day: day, eval_schema: schema}), do: Map.merge(entry, %{provider: provider, day: day, recorded_schema: schema})
   defp replayed(entry, _live), do: entry
 
-  defp tokens(%{} = usage), do: {count(usage, :input_tokens), count(usage, :cached_input_tokens), count(usage, :output_tokens)}
+  # With the part of the input that was written to the cache, where the provider says it.
+  defp tokens(%{} = usage) do
+    counts = {count(usage, :input_tokens), count(usage, :cached_input_tokens), count(usage, :output_tokens)}
+    written = min(count(usage, :cache_write_input_tokens), elem(counts, 0))
+    if written > 0, do: Tuple.insert_at(counts, 3, written), else: counts
+  end
+
   defp tokens(_other), do: {0, 0, 0}
   defp count(usage, key), do: with(n when is_integer(n) and n >= 0 <- Map.get(usage, key), do: n, else: (_ -> 0))
 

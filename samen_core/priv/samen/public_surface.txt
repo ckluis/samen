@@ -325,6 +325,7 @@ column ai_eval_dataset.aed_org_id
 column ai_eval_dataset.aed_updated_at
 column ai_eval_dataset.aed_version
 column ai_model_call.sam_agent
+column ai_model_call.sam_cache_write_input_tokens
 column ai_model_call.sam_cached_input_tokens
 column ai_model_call.sam_error_kind
 column ai_model_call.sam_id
@@ -752,6 +753,11 @@ column dlv_email_event.dlv_provider_event_id
 column dlv_email_event.dlv_provider_message_id
 column dlv_email_event.dlv_send_id
 column dlv_email_event.dlv_subscriber_id
+column dlv_stopped_address.dlv_fingerprint
+column dlv_stopped_address.dlv_id
+column dlv_stopped_address.dlv_inserted_at
+column dlv_stopped_address.dlv_org_id
+column dlv_stopped_address.dlv_person_id
 column dlv_suppression.dlv_id
 column dlv_suppression.dlv_inserted_at
 column dlv_suppression.dlv_org_id
@@ -1619,6 +1625,7 @@ config samen_core :samen_replay_repo
 config samen_core :schema_extras
 config samen_core :schema_index_row_limit
 config samen_core :secret_vaults
+config samen_core :support_sla_batch
 config samen_core :support_sla_ticket_abbrev
 config samen_core :tags_scope_resources
 config samen_core :tenant_policy_checks
@@ -1662,6 +1669,7 @@ config samen_core Samen.FeatureFlags.Cache
 config samen_core Samen.Files
 config samen_core Samen.Fleet.SubjectKey
 config samen_core Samen.Identity.ActiveMember
+config samen_core Samen.Languages
 config samen_core Samen.Marketing.Campaigns
 config samen_core Samen.Marketing.Unsubscribe
 config samen_core Samen.Notifications.EmailDispatchWorker
@@ -1857,6 +1865,7 @@ flag samen.sequences.convert --domain
 flag samen.sequences.convert --repo
 flag samen.suites --plan
 flag samen.suites --repo
+flag samen.text.wrap --backend
 flag samen.upgrade --app
 flag samen.upgrade --apply
 flag samen.upgrade --from
@@ -1906,6 +1915,8 @@ flag samen.verify.read_scope --source-dirs
 flag samen.verify.resources --role-floors
 flag samen.verify.same_org_fk --domain
 flag samen.verify.signals_no_pii --domain
+flag samen.verify.text --list
+flag samen.verify.text --write-baseline
 flag samen.verify.tnt_boundary --domain
 flag samen.verify.tnt_boundary --repo
 flag samen.verify.tnt_catalog --repo
@@ -1962,6 +1973,7 @@ function Mix.Tasks.Samen.Verify.CatalogMeaning.shrink/3
 function Mix.Tasks.Samen.Verify.CatalogMeaning.verify/3
 function Mix.Tasks.Samen.Verify.CatalogParity.check/1
 function Mix.Tasks.Samen.Verify.CatalogParity.hand_made/2
+function Mix.Tasks.Samen.Verify.CatalogParity.narrow_money/1
 function Mix.Tasks.Samen.Verify.CatalogParity.unknown_tables/1
 function Mix.Tasks.Samen.Verify.FleetWire.violations/0
 function Mix.Tasks.Samen.Verify.FleetWire.violations/1
@@ -2162,6 +2174,7 @@ function Samen.AI.Chokepoint.embed/3
 function Samen.AI.Chokepoint.embed/4
 function Samen.AI.Chokepoint.seal/2
 function Samen.AI.Chokepoint.seal/3
+function Samen.AI.Cost.ceiling/5
 function Samen.AI.Cost.format/2
 function Samen.AI.Cost.price/5
 function Samen.AI.Cost.rollup/1
@@ -2806,6 +2819,7 @@ function Samen.Billing.Platform.customer_ref/2
 function Samen.Billing.Platform.entitled?/3
 function Samen.Billing.Platform.for_sale?/1
 function Samen.Billing.Platform.link_field/1
+function Samen.Billing.Platform.of_tenants/2
 function Samen.Billing.Platform.operator_org_id/1
 function Samen.Billing.Platform.plans/1
 function Samen.Billing.Platform.stand_for/3
@@ -2815,6 +2829,7 @@ function Samen.Billing.Platform.sync_command/3
 function Samen.Billing.Platform.sync_plans/2
 function Samen.Billing.Platform.tenant_field/0
 function Samen.Billing.Platform.tenant_of/1
+function Samen.Billing.Platform.tenant_text/1
 function Samen.Billing.PlatformRows.command/3
 function Samen.Billing.PlatformRows.command/4
 function Samen.Billing.PlatformRows.list/2
@@ -2988,7 +3003,9 @@ function Samen.Delivery.Chokepoint.suppressed?/2
 function Samen.Delivery.Chokepoint.suppression/2
 function Samen.Delivery.Deliverability.handle_event/2
 function Samen.Delivery.DeliverabilityMigration.down/0
+function Samen.Delivery.DeliverabilityMigration.down_stopped_address/0
 function Samen.Delivery.DeliverabilityMigration.up/0
+function Samen.Delivery.DeliverabilityMigration.up_stopped_address/0
 function Samen.Delivery.EmailEvent.get_by_event/3
 function Samen.Delivery.EmailEvent.kinds/0
 function Samen.Delivery.EmailEvent.list_for_org/2
@@ -3038,6 +3055,10 @@ function Samen.Delivery.Rendering.render/5
 function Samen.Delivery.Rendering.render_for_send/3
 function Samen.Delivery.Rendering.render_for_send/4
 function Samen.Delivery.Senders.sender/3
+function Samen.Delivery.StoppedAddress.backfill/0
+function Samen.Delivery.StoppedAddress.opted_in/3
+function Samen.Delivery.StoppedAddress.stopped?/3
+function Samen.Delivery.StoppedAddress.unfinished/2
 function Samen.Delivery.Suppression.get/3
 function Samen.Delivery.Suppression.lift/3
 function Samen.Delivery.Suppression.list_for_org/2
@@ -3054,6 +3075,7 @@ function Samen.Delivery.Throttle.throttled?/1
 function Samen.Deploy.db_ssl_opts/1
 function Samen.Deploy.db_ssl_opts/2
 function Samen.DerivedLinkable.discover/1
+function Samen.DerivedLinkable.framework_tables/0
 function Samen.DerivedLinkable.registered?/1
 function Samen.DerivedLinkable.registered_names/0
 function Samen.DerivedLinkable.registry/0
@@ -3397,6 +3419,7 @@ function Samen.Identity.AccountCreate.generate_password/0
 function Samen.Identity.AccountCreate.join/4
 function Samen.Identity.AccountCreate.join/5
 function Samen.Identity.AccountCreate.server_created?/2
+function Samen.Identity.AccountRef.asked/2
 function Samen.Identity.AccountRef.directory/1
 function Samen.Identity.AccountRef.key/1
 function Samen.Identity.AccountRef.of/1
@@ -3707,6 +3730,17 @@ function Samen.Kms.store_id/2
 function Samen.Kms.store_status/0
 function Samen.Kms.store_status/1
 function Samen.Kms.valid_subject?/1
+function Samen.Languages.choice?/0
+function Samen.Languages.current/0
+function Samen.Languages.default/0
+function Samen.Languages.names/0
+function Samen.Languages.offered/0
+function Samen.Languages.offered?/1
+function Samen.Languages.pseudo/0
+function Samen.Languages.put/1
+function Samen.Languages.resolve/1
+function Samen.Languages.tag/1
+function Samen.Languages.words/0
 function Samen.Lint.KernelSwallow.check/0
 function Samen.Lint.KernelSwallow.check/1
 function Samen.Lint.KernelSwallow.check/2
@@ -3736,6 +3770,19 @@ function Samen.Lint.Swallow.scan/4
 function Samen.Lint.Swallow.scan_source/1
 function Samen.Lint.Swallow.scan_source/2
 function Samen.Lint.Swallow.scan_source/3
+function Samen.Lint.Text.Baseline.check/2
+function Samen.Lint.Text.Baseline.file_name/0
+function Samen.Lint.Text.Baseline.read/1
+function Samen.Lint.Text.Baseline.write/2
+function Samen.Lint.Text.Template.findings/2
+function Samen.Lint.Text.Template.tokens/2
+function Samen.Lint.Text.Wrap.wrap/3
+function Samen.Lint.Text.files/1
+function Samen.Lint.Text.scan/1
+function Samen.Lint.Text.scan/2
+function Samen.Lint.Text.scan_source/1
+function Samen.Lint.Text.scan_source/2
+function Samen.Lint.Text.scan_source/3
 function Samen.Mailbox.Config.configured?/1
 function Samen.Mailbox.Config.new/1
 function Samen.Mailbox.FakeProvider.calls/0
@@ -4566,6 +4613,7 @@ function Samen.Verifiers.NoPanColumns.violations/2
 function Samen.Webhook.Dispatch.module/0
 function Samen.Webhook.Dispatch.run/1
 function Samen.Webhook.Dispatch.run/2
+function Samen.Webhook.Event.count_dead/1
 function Samen.Webhook.Event.domains/0
 function Samen.Webhook.Event.get/2
 function Samen.Webhook.Event.get_by_event/3
@@ -4719,6 +4767,7 @@ module Mix.Tasks.Samen.Names.ClearCopies
 module Mix.Tasks.Samen.Schema.Status
 module Mix.Tasks.Samen.Sequences.Convert
 module Mix.Tasks.Samen.Suites
+module Mix.Tasks.Samen.Text.Wrap
 module Mix.Tasks.Samen.Upgrade
 module Mix.Tasks.Samen.Verify.Adapters
 module Mix.Tasks.Samen.Verify.AgentCoverage
@@ -4753,6 +4802,7 @@ module Mix.Tasks.Samen.Verify.SameOrgFk
 module Mix.Tasks.Samen.Verify.SignalsNoPii
 module Mix.Tasks.Samen.Verify.SinkSchema
 module Mix.Tasks.Samen.Verify.SuiteGates
+module Mix.Tasks.Samen.Verify.Text
 module Mix.Tasks.Samen.Verify.TntBoundary
 module Mix.Tasks.Samen.Verify.TntCatalog
 module Mix.Tasks.Samen.Verify.ToolActorIdentity
@@ -5013,6 +5063,7 @@ module Samen.Delivery.RenderedEmail
 module Samen.Delivery.Rendering
 module Samen.Delivery.Senders
 module Samen.Delivery.Smtp
+module Samen.Delivery.StoppedAddress
 module Samen.Delivery.Suppression
 module Samen.Delivery.SuppressionCheck
 module Samen.Delivery.Throttle
@@ -5085,6 +5136,7 @@ module Samen.Gen.PostTemplates
 module Samen.Gen.ProbeAbbrev
 module Samen.Gen.Templates
 module Samen.Gen.Workflows
+module Samen.Gettext
 module Samen.HostDomains
 module Samen.Identity.AccountBoot
 module Samen.Identity.AccountCommand
@@ -5138,8 +5190,14 @@ module Samen.Kms.Wrapper
 module Samen.Kms.Wrapper.Local
 module Samen.Kms.Wrapper.Together
 module Samen.Kms.WrapperCase
+module Samen.Languages
+module Samen.Languages.Backend
 module Samen.Lint.KernelSwallow
 module Samen.Lint.Swallow
+module Samen.Lint.Text
+module Samen.Lint.Text.Baseline
+module Samen.Lint.Text.Template
+module Samen.Lint.Text.Wrap
 module Samen.Mailbox
 module Samen.Mailbox.Account
 module Samen.Mailbox.Config
@@ -5544,6 +5602,7 @@ table cth_thread
 table daa_approval
 table dil_login_failure
 table dlv_email_event
+table dlv_stopped_address
 table dlv_suppression
 table dsc_csat_survey_token
 table era_erasure_report
@@ -5655,6 +5714,7 @@ task samen.names.clear_copies
 task samen.schema.status
 task samen.sequences.convert
 task samen.suites
+task samen.text.wrap
 task samen.upgrade
 task samen.verify.adapters
 task samen.verify.agent_coverage
@@ -5689,6 +5749,7 @@ task samen.verify.same_org_fk
 task samen.verify.signals_no_pii
 task samen.verify.sink_schema
 task samen.verify.suite_gates
+task samen.verify.text
 task samen.verify.tnt_boundary
 task samen.verify.tnt_catalog
 task samen.verify.tool_actor_identity

@@ -18,6 +18,7 @@ defmodule Samen.Billing.Platform do
   """
 
   require Ash.Query
+  require Ecto.Query
 
   alias Samen.Observability.Failure
 
@@ -67,6 +68,22 @@ defmodule Samen.Billing.Platform do
   @doc "The field `tenant_of/1` reads, for a query that selects its fields."
   @spec link_field(module()) :: :account_org_id | :custom
   def link_field(customer), do: if(linked?(customer), do: :account_org_id, else: :custom)
+
+  @doc "The customers in `query` that stand for one of the organisations `tenant_org_ids` (UUIDs in lower case): `tenant_of/1` as a filter."
+  @spec of_tenants(Ash.Query.t(), [String.t()]) :: Ash.Query.t()
+  def of_tenants(%Ash.Query{resource: customer} = query, tenant_org_ids) do
+    if linked?(customer),
+      do: Ash.Query.filter(query, ^Ash.Expr.ref(:account_org_id) in ^tenant_org_ids),
+      else: Ash.Query.filter(query, fragment("lower(btrim(?->>?)) = ANY(?)", ^Ash.Expr.ref(:custom), ^tenant_field(), ^tenant_org_ids))
+  end
+
+  @doc "`tenant_of/1` as text in lower case, in an Ecto query whose first source has the customer's `link_field/1`."
+  @spec tenant_text(module()) :: Ecto.Query.dynamic_expr()
+  def tenant_text(customer) do
+    if linked?(customer),
+      do: Ecto.Query.dynamic([c], fragment("?::text", field(c, :account_org_id))),
+      else: Ecto.Query.dynamic([c], fragment("lower(btrim(?->>?))", field(c, :custom), type(^tenant_field(), :string)))
+  end
 
   # the customer of the framework's Billing (`Samen.Schema.AccountLink`)
   defp linked?(customer), do: Ash.Resource.Info.attribute(customer, :account_org_id) != nil

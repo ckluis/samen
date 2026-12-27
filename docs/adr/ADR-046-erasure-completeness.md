@@ -221,6 +221,10 @@ its `email_bidx` no longer equals `HMAC(k_bidx, email)` and the email is no long
 Schema-touch: none expected (sentinel fits the existing column) — **confirm during build; if a link
 column or index is added, the batch regenerates `schema.dict` via the sanctioned task + FULL gate.**
 
+**Addition (2026-12-26): the list of stopped addresses.** `dlv_stopped_address` holds a keyed hash of an address too, under a key derived from the same system key (ADR-014 §7). It is a table of the
+framework and no resource, so the erasure finds it through `Samen.DerivedLinkable.framework_tables/0`, and deletes the person's rows: a row is nothing but the hash. Afterwards the organization may write
+to the address again if another record holds it. That follows from the rule of this section, that no value stays by which an erased person's address could be confirmed.
+
 ### 4.2 · D3 — `pii_declared` bag PII · framework-hardening (latent, per §2)
 
 > **CLOSED — E6 (`740a8de`), verdicts `premerge-e6-pii-declared-bag-verdict.json` +
@@ -523,6 +527,12 @@ subject-detection to domain subject-FKs for *content-bearing* blobs, gated by a 
 exception, so right-to-be-forgotten reaches documents *about* the subject; keep CMS Media's
 org-asset scope as-is. **Flagged needs-operator-input** — it is a retention-vs-erasure policy
 call, not a mechanical fix, and the current state is safe (named boundary, no regression).
+
+**Addition (2026-12-26): a hold is a predicate.** The `:hold?` of a file erasure spec is absent or a function of one argument. An
+app with anything else under it does not start, and `Samen.Erasure.shred/2` refuses with `{:error, {:file_hold_invalid, specs}}`
+before it destroys the key, so nothing is deleted. The specs derived at the start are added to those the app registered; the app's
+own entry for a resource and field stays, with its hold and its storage. A file is held when the predicate answers anything but
+`false` or `nil`; one for which it raises is kept, and counted as an error in the report.
 
 ---
 

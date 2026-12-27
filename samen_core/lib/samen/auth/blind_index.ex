@@ -70,6 +70,15 @@ defmodule Samen.Auth.BlindIndex do
     end
   end
 
+  @doc false
+  # A key of its own for another purpose, derived from the system key, so that no value made for one purpose is ever one of another.
+  @spec derived_key(String.t()) :: {:ok, binary()} | {:error, term}
+  def derived_key(label) when is_binary(label) do
+    with :ok <- ensure_bidx_key(),
+         {:ok, system} <- Kms.adapter().unwrap(@bidx_subject),
+         do: {:ok, :crypto.mac(:hmac, :sha256, system, label)}
+  end
+
   # A key that is not in the store is created only while no registered blind-index column holds a value: an index
   # computed under a new key would never match the stored ones. The check runs only when the key is absent; with the
   # key present `compute/1` makes no query.
@@ -157,7 +166,7 @@ defmodule Samen.Auth.BlindIndex do
 
     unknown? = columns == [] or Enum.any?(columns, &(repo_of(&1) == nil))
 
-    case first_value(columns) do
+    case with(:none <- first_value(columns), do: framework_value()) do
       :values -> :values
       :none -> if unknown? and Samen.Kms.prod?(env_reader), do: :unknown, else: :none
       {:error, :unavailable} = error -> error
@@ -174,6 +183,25 @@ defmodule Samen.Auth.BlindIndex do
         {:error, :unavailable} = error -> {:halt, error}
       end
     end)
+  end
+
+  # The framework's own tables under this key (`Samen.DerivedLinkable.framework_tables/0`), in the app's repo. A database without the
+  # table holds no value.
+  defp framework_value do
+    case Samen.Repo.configured([:marketing_repo, :non_pii_repo, :reveal_grant_repo, :verify_repo]) do
+      nil -> :none
+      repo -> if started?(repo), do: Enum.find_value(Samen.DerivedLinkable.framework_tables(), :none, &framework_value(repo, &1)), else: {:error, :unavailable}
+    end
+  end
+
+  defp framework_value(repo, %{table_name: table, bidx_column: column}) do
+    with {:ok, %{rows: [[true]]}} <- repo.query("SELECT to_regclass($1) IS NOT NULL", [table]),
+         {:ok, %{num_rows: rows}} <- repo.query("SELECT 1 FROM #{table} WHERE #{column} IS NOT NULL LIMIT 1", []) do
+      if rows > 0, do: :values
+    else
+      {:ok, %{rows: [[false]]}} -> nil
+      {:error, _} -> {:error, :unavailable}
+    end
   end
 
   # The repo that takes this resource's writes.

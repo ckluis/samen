@@ -763,6 +763,24 @@ defmodule Samen.Web.TenantRoleSurfacesTest do
       assert {:refused, unavailable} = ExUnit.CaptureLog.with_log(fn -> TenantActor.assign_actor(sock, ctx.org_id) end) |> elem(0)
       assert unavailable.assigns.actor_state == :unavailable
       assert unavailable.assigns.acting_scope == nil
+
+      # a refused page offers no write control
+      for refused <- [denied, refused, unavailable], do: assert({refused.assigns.can_write, refused.assigns.can_admin} == {false, false})
+      assert {ok.assigns.can_write, ok.assigns.can_admin} == {false, false}
+      assert {:ok, owner} = TenantActor.assign_actor(socket.({:credential, ctx.owner.credential.id}), ctx.org_id)
+      assert {owner.assigns.can_write, owner.assigns.can_admin} == {true, true}
+      for nobody <- [nil, %{}], do: refute(TenantActor.administrable?(mount, nobody))
+    end
+
+    test "a page without an address and without a load of its own stays as it is when the person asks again", ctx do
+      mount = Mount.new(:crm, Samen.WebTest.Crm, Samen.WebTest.Repo, labels: @labels)
+      page = %Phoenix.LiveView.Socket{} |> Phoenix.Component.assign(samen_mount: mount, samen_principal_ref: :none)
+      {:refused, page} = TenantActor.assign_actor(page, ctx.org_id)
+      page = Phoenix.Component.assign(page, samen_principal_ref: {:credential, ctx.member.credential.id})
+
+      for view <- [nil, __MODULE__] do
+        assert {:halt, %{assigns: %{actor_state: :denied, acting_scope: nil}}} = TenantActor.recheck_event("retry_actor", %{}, %{page | view: view})
+      end
     end
 
     test "operator plane: the operator's open session acts, nobody without one", ctx do

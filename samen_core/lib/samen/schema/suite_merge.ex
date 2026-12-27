@@ -170,7 +170,7 @@ defmodule Samen.Schema.SuiteMerge do
   defp column_types(ctx, pair) do
     kept = Map.new(columns(ctx, pair.to), &{&1.name, &1.type})
 
-    for column <- columns(ctx, pair.from), name = renamed(column.name, pair.from_prefix, pair.to_prefix), type = kept[name], type != column.type do
+    for column <- columns(ctx, pair.from), name = renamed(column.name, pair.from_prefix, pair.to_prefix), type = kept[name], type != column.type and {type, column.type} != {"bigint", "integer"} do
       difference(pair.to, :column_type, name, type, %{type: column.type, column: "#{pair.from}.#{column.name}"})
     end
   end

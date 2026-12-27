@@ -61,6 +61,27 @@ defmodule Driftwood.LoadBoardFilterTest do
     assert hd(by_lane).name == "BRL-CHI-4805"
   end
 
+  test "the search looks at every load, also past the 200 that a board shows" do
+    scope = broker_scope(@org_a)
+    seed_load(@org_a, "BRL-OLD", "TX->CA", "open")
+
+    Driftwood.Repo.query!("""
+    INSERT INTO fop_opportunity
+    SELECT (jsonb_populate_record(t, jsonb_build_object('fop_id', gen_random_uuid(), 'fop_inserted_at', t.fop_inserted_at - interval '1 day'))).*
+    FROM fop_opportunity t, generate_series(1, 200) WHERE fop_name = 'BRL-OLD'
+    """)
+
+    seed_load(@org_a, "BRL-NEW 100%", "OR->WA", "open")
+
+    refute Enum.any?(Reads.load_board(scope), &(&1.name == "BRL-NEW 100%"))
+    assert [%{name: "BRL-NEW 100%"}] = Reads.load_board(scope, %{q: "brl-new"})
+    assert [%{name: "BRL-NEW 100%"}] = Reads.load_board(scope, %{q: "or->wa", status: "open"})
+
+    # the text is taken as it is written: these are no wildcards
+    assert [%{name: "BRL-NEW 100%"}] = Reads.load_board(scope, %{q: "100%"})
+    assert Reads.load_board(scope, %{q: "br_-new"}) == []
+  end
+
   test "HONEST empty: a filter matching nothing returns [] — never a fabricated row" do
     scope = broker_scope(@org_a)
     seed_load(@org_a, "BRL-REAL-1", "TX->CA", "open")

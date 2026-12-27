@@ -33,7 +33,7 @@ defmodule Samen.Web.Operator.DeliverabilityReads do
 
   require Ash.Query
 
-  alias Samen.Delivery.{EmailEvent, Suppression}
+  alias Samen.Delivery.{EmailEvent, StoppedAddress, Suppression}
   alias Samen.Web.Mount
   alias Samen.Web.Reads.Guard
 
@@ -41,15 +41,16 @@ defmodule Samen.Web.Operator.DeliverabilityReads do
 
   @doc """
   Assemble ONE tenant org's delivery/suppression state. Returns
-  `%{events:, suppressions:, suppressed_subscriber_ids:}` — `events`/`suppressions`
+  `%{events:, suppressions:, suppressed_subscriber_ids:, unfinished_addresses:}` — `events`/`suppressions`
   rows carry a `:__recipient__` key (`%{name:, email:}`, each possibly `%Masked{}`,
   or `nil` when the subscriber_id does not resolve to a known `Identity.User`).
   `suppressed_subscriber_ids` is a `MapSet` of every currently-suppressed
   subscriber, so a delivery-timeline row can flag itself "suppressed" without a
   second read. A pane whose read FAILED is empty in the map but named in the additive `:failed` key
-  (a subset of `[:events, :suppressions]`): the two panes are read — and fail — independently, so the
+  (a subset of `[:events, :suppressions, :unfinished_addresses]`): the two panes are read — and fail — independently, so the
   screen can say "couldn't load" for one without blanking the other, and never prints "No delivery
   events" for an outage. When `:suppressions` failed the per-event "suppressed" flag is unknown.
+  `unfinished_addresses` is how many persons are on a list while their addresses are not stopped yet (`Samen.Delivery.StoppedAddress`).
   """
   @spec deliverability(Mount.t(), map(), String.t(), keyword()) :: map()
   def deliverability(mount, actor, org_id, opts \\ []) do
@@ -67,13 +68,16 @@ defmodule Samen.Web.Operator.DeliverabilityReads do
         |> Enum.map(&with_recipient(&1, mount, actor, opts))
       end)
 
+    unfinished = Guard.run(:operator_deliverability_stopped_addresses, org_id, fn -> StoppedAddress.unfinished(mount.repo, org_id) end)
+
     suppressions_list = Guard.value(suppressions, [])
 
     %{
       events: Guard.value(events, []),
       suppressions: suppressions_list,
       suppressed_subscriber_ids: MapSet.new(suppressions_list, & &1.subscriber_id),
-      failed: for({key, result} <- [events: events, suppressions: suppressions], Guard.unavailable?(result), do: key)
+      unfinished_addresses: Guard.value(unfinished, 0),
+      failed: for({key, result} <- [events: events, suppressions: suppressions, unfinished_addresses: unfinished], Guard.unavailable?(result), do: key)
     }
   end
 

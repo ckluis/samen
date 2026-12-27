@@ -331,14 +331,14 @@ million tokens): `{:ok, Decimal}`, or `:unpriced` for a model with no entry. It 
 only the `prices` key of the configuration is read.
 
 **Cost, dated prices and the roll-up (O2).** `prices:` also takes a list of entries, one per provider, model and first day:
-`%{provider:, model:, from: ~D[…], input:, cached_input:, output:}`, with `currency:` beside it. A rate is an integer, millionths of
+`%{provider:, model:, from: ~D[…], input:, cached_input:, output:}`, optionally with `cache_write:`, and `currency:` beside the list. A rate is an integer, millionths of
 the currency per million tokens, so tokens times rate is a whole number of 10^-12 of the currency and no amount is rounded before it
 is shown. A call takes the entry of its provider and model with the latest `from` that is not after its day (UTC); a new price
 is a new entry, and the days before it keep theirs. The framework ships no prices. A table that is not valid refuses the boot
 wherever the model-call store is configured.
 
 - **Derived when read.** `Samen.AI.Cost.rollup/2` prices the rows of one organisation, in total, per agent definition and per day,
-  over the last 30 days or the retention window, whichever is shorter. Nothing is stored, so there is no column to migrate; the other side of it is that the
+  over the last 30 days or the retention window, whichever is shorter. No amount is stored; the other side of it is that the
   cost of a call goes with its row, and that editing or removing an entry (not adding one) changes the days it covered.
   Rejected: an amount on the row (a column in a table apps have, and a call made before its price was entered would stay without one)
   and a roll-up table (a second store to keep right, not needed for a 30-day view).
@@ -347,7 +347,9 @@ wherever the model-call store is configured.
 - **Who sees it.** The operator, on the agent-health page, after the same role check and impersonation session as the rest of that page
   (`Samen.AI.Agent.Health.costs/3`). It stands there on a host without the agent tables too. An organisation's own admins have no page
   for it: it is what the operator pays its provider, and the usage page of an organisation shows quantities and no price (ADR-051).
-- A token written to the prompt cache is recorded as fresh input, so it is priced as fresh input. A rate of its own needs a fourth count on the row.
+- **Tokens written to the prompt cache.** They are part of `input_tokens`, so budgets and totals count them as fresh input. `cache_write_input_tokens` says how many of them were written, and
+  `cache_write:` in an entry (`cache_write_per_mtok:` in the map form) is their rate; an entry without it prices them as input. The count is empty where it is not known: a row from before the column
+  (`Samen.Schema.V09`), or a provider that does not report it. Such a call is priced as if nothing was written, and where the price has the rate, `cache_write_unknown` counts it and the page says so.
 - It stays a view of the trace. The billing source is the turn log, as before.
 
 ### 3.3 · Why an unmasked prompt cannot reach a provider (the token-blind argument)

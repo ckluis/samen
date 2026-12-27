@@ -298,7 +298,7 @@ if [[ -n "$RATES_FILE" && -f "$RATES_FILE" ]]; then
     fi
     rpath="$(cut -f1 <<<"$row")"; rate="$(cut -f2 <<<"$row")"; src="$(cut -f3 <<<"$row")"
     # a rate for a path that is not (or no longer) a tier-1 target is ignored by the plan's lookup: refuse it loudly
-    grep -qxF "$rpath" "$SEEN_TARGETS" \
+    [[ "$rpath" == "+app" ]] || grep -qxF "$rpath" "$SEEN_TARGETS" \
       || refuse "rates: $rpath is not a row of the targets file — a stale or misspelled rate sizes nothing (the selection falls back to the flat rate): update the row or drop it"
     awk -v r="$rate" 'BEGIN { exit !(r ~ /^[0-9]+(\.[0-9]+)?$/ && r + 0 > 0) }' \
       || refuse "rates: $rpath: '$rate' is not a positive number of seconds per mutant"

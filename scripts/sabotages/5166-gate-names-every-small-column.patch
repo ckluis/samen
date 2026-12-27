@@ -1,0 +1,19 @@
+# SABOTAGE: the gate names every whole number whose name ends like cents
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/verify_catalog_parity_test.exs
+# MUST_FAIL: a column in cents that is no BIGINT is named with its statement, and the statement is all that is needed
+diff --git a/samen_core/lib/samen/schema/widen.ex b/samen_core/lib/samen/schema/widen.ex
+index 81267ca6d..17e77f643 100644
+--- a/samen_core/lib/samen/schema/widen.ex
++++ b/samen_core/lib/samen/schema/widen.ex
+@@ -34,7 +34,7 @@ defmodule Samen.Schema.Widen do
+       repo.query!("""
+       SELECT c.relname::text, a.attname::text FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+       WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind IN ('r', 'p') AND NOT c.relispartition AND a.attnum > 0 AND NOT a.attisdropped
+-        AND a.atttypid IN ('int2'::regtype, 'int4'::regtype) AND a.attname LIKE '%\\_cents'
++        AND a.atttypid IN ('int2'::regtype, 'int4'::regtype) AND a.attname LIKE '%cents'
+       ORDER BY 1, 2
+       """)
+ 

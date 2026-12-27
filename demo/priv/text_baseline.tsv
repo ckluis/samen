@@ -1,0 +1,9 @@
+# Texts for people that do not pass through Gettext, per file (mix samen.verify.text). The numbers only go down:
+# after a text went through Gettext, run `mix samen.verify.text --write-baseline`.
+lib/demo/cms_scope.ex	1
+lib/demo/primitives_scope.ex	2
+lib/demo/support_scope.ex	9
+lib/demo_web/api/key_auth_plug.ex	2
+lib/demo_web/contact_live.ex	6
+lib/demo_web/operator_impersonation_live.ex	12
+total	32

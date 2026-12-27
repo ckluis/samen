@@ -1,48 +1,80 @@
 # scripts/mutation/rates.tsv - MEASURED seconds per mutant, per tier-1 target, on GitHub Actions (ubuntu-24.04).
 #
 # `scripts/ci actions plan pr --selection` sizes the `mutation_changed` job from this table: the estimate is the sum over the
-# selected mutants of their target's rate here (a target with NO row costs the flat `shard_each_s` of ci/steps.conf, 20 s,
+# selected mutants of their target's rate here (a target with NO row costs the flat `shard_each_s` of ci/steps.conf, 30 s,
 # whose own measurement is documented there), the job limit is 2 x the estimate, and a selection estimated above
 # `actions_slice_max_s` runs as matrix slices. One flat rate cannot be right for every target: a target whose owning tests are
 # slow costs a multiple of it, and the job that was sized flat was cancelled at its limit.
 #
 # Columns (tab-separated):  relpath <TAB> seconds per mutant <TAB> measurement source (20+ chars; where the number comes from)
 #
+# The row `+app` is no target: seconds a slice pays once for every app in it, whose build and first test run land on its first mutant.
+#
 # EVIDENCE, NOT FOLKLORE. Every `mutate.sh` run prints `seconds per mutant: <path> <rate> (<n> mutants, <s>s)` per target when
 # the target is done and again in its report - a cancelled or slow job's log carries it. Update a row from that line; never
 # raise a rate to make a job pass without one. `scripts/mutation_lint.sh` refuses a row whose path is not a tier-1 target in
 # targets.tsv (a renamed or dropped target must not leave a stale rate behind that the plan then silently ignores).
-samen_core/lib/samen/vault.ex	96	nightly run 83, 2026-12-24, on Actions: 1,916 s for 20 vault.ex mutants = 95.8 s each in the slowest slice of 5 or more (92.2 s each over all 44)
+samen_core/lib/samen/vault.ex	138	nightly run 93, 2026-12-26, on Actions: 4,989 s for 44 vault.ex mutants = 113.4 s each, 137.4 s in the slowest slice
 samen_core/lib/samen/identity/confirm.ex	84	PR #215 mutation_changed[1/2]: 668.0 s for 8 confirm.ex mutants on Actions = 83.5 s each (the next slice was cancelled at the 15 min limit the flat rate had sized)
 samen_core/lib/samen/identity/account_create.ex	97	nightly run 83, 2026-12-24, on Actions: 2,787 s for 29 account_create.ex mutants = 96.1 s each in the slowest slice of 5 or more (98.0 s each over all 33)
 samen_core/lib/samen/identity/account_command.ex	60	nightly run 83, 2026-12-24, on Actions: 1,380 s for 23 account_command.ex mutants = 60.0 s each in the slowest slice of 5 or more (60.0 s each over all 23)
-samen_core/lib/samen/identity/invite.ex	265	nightly run 83, 2026-12-24, on Actions: 2,119 s for 8 invite.ex mutants = 264.9 s each in the slowest slice of 5 or more (203.5 s each over all 91)
+samen_core/lib/samen/identity/invite.ex	322	nightly run 93, 2026-12-26, on Actions: 16,848 s for 70 invite.ex mutants = 240.7 s each, 321.7 s in the slowest slice
 samen_web/lib/samen/web/records.ex	141	PR #285 mutation_changed[2/3]: 282 s for 2 records.ex mutants on Actions = 141.0 s each (slice [1/3], 8 mutants, was cancelled at the 15 min limit the earlier 49 had sized)
-samen_core/lib/samen/auth/blind_index.ex	103	PR #246 mutation_changed[2/5]: 1,133 s for 11 blind_index.ex mutants on Actions = 103.0 s each
-samen_core/lib/samen/erasure.ex	82	nightly run 83, 2026-12-24, on Actions: 1,639 s for 20 erasure.ex mutants = 82.0 s each in the slowest slice of 5 or more (58.6 s each over all 72)
-samen_core/lib/samen/audit_chain.ex	28	nightly run 83, 2026-12-24, on Actions: 811 s for 29 audit_chain.ex mutants = 28.0 s each in the slowest slice of 5 or more (27.9 s each over all 35)
-samen_core/lib/samen/kms.ex	50	nightly run 83, 2026-12-24, on Actions: 1,043 s for 21 kms.ex mutants = 49.7 s each in the slowest slice of 5 or more (54.7 s each over all 22)
-samen_core/lib/samen/kms/file_backed.ex	101	nightly run 83, 2026-12-24, on Actions: 1,907 s for 19 file_backed.ex mutants = 100.4 s each in the slowest slice of 5 or more (87.8 s each over all 47)
-samen_core/lib/samen/kms/reconcile.ex	67	nightly run 83, 2026-12-24, on Actions: 1,920 s for 29 reconcile.ex mutants = 66.2 s each in the slowest slice of 5 or more (50.9 s each over all 111)
-samen_core/lib/samen/reveal/grants.ex	80	nightly run 83, 2026-12-24, on Actions: 44 grants.ex mutants scored in the 58 min before slice 7 of 38 was cancelled at its 60 min limit = 80 s each (47.6 s each over the 25 of two other slices; 27 had sized the job)
-samen_core/lib/samen/reveal.ex	31	nightly Actions slices of 2026-12: 396 s for 13 reveal.ex mutants = 30.5 s each
-samen_core/lib/samen/kms/recorded_lost.ex	41	nightly run 83, 2026-12-24, on Actions: 488 s for 12 recorded_lost.ex mutants = 40.7 s each in the slowest slice of 5 or more (40.7 s each over all 12)
+samen_core/lib/samen/auth/blind_index.ex	122	nightly run 93, 2026-12-26, on Actions: 1,336 s for 11 blind_index.ex mutants = 121.5 s each, 121.8 s in the slowest slice
+samen_core/lib/samen/erasure.ex	175	nightly run 93, 2026-12-26, on Actions: slices 13 and 14 were cancelled at 60 min with 19 and 20 of their 21 erasure.ex mutants done = about 172 s each, the baseline taken off
+samen_core/lib/samen/audit_chain.ex	40	nightly run 93, 2026-12-26, on Actions: 1,369 s for 35 audit_chain.ex mutants = 39.1 s each, 39.9 s in the slowest slice
+samen_core/lib/samen/kms.ex	95	nightly run 93, 2026-12-26, on Actions: 2,069 s for 22 kms.ex mutants = 94.0 s each, 94.2 s in the slowest slice
+samen_core/lib/samen/kms/file_backed.ex	153	nightly run 93, 2026-12-26, on Actions: 4,088 s for 30 file_backed.ex mutants = 136.3 s each, 153.0 s in the slowest slice
+samen_core/lib/samen/kms/reconcile.ex	80	nightly run 93, 2026-12-26, on Actions: 2,143 s for 27 reconcile.ex mutants = 79.4 s each, 77.8 s in the slowest slice
+samen_core/lib/samen/reveal/grants.ex	111	nightly run 93, 2026-12-26, on Actions: 8,033 s for 90 grants.ex mutants = 89.3 s each, 110.8 s in the slowest slice
+samen_core/lib/samen/reveal.ex	51	nightly run 93, 2026-12-26, on Actions: 651 s for 13 reveal.ex mutants = 50.1 s each, 50.1 s in the slowest slice
+samen_core/lib/samen/kms/recorded_lost.ex	72	nightly run 93, 2026-12-26, on Actions: 862 s for 12 recorded_lost.ex mutants = 71.8 s each, 60.0 s in the slowest slice
 samen_core/lib/samen/identity/mail_recipient.ex	43	nightly run 83, 2026-12-24, on Actions: 424 s for 10 mail_recipient.ex mutants = 42.4 s each in the slowest slice of 5 or more (42.4 s each over all 10)
-samen_core/lib/samen/kms/after_restore.ex	55	nightly run 83, 2026-12-24, on Actions: 935 s for 17 after_restore.ex mutants = 55.0 s each in the slowest slice of 5 or more (38.7 s each over all 47)
-samen_core/lib/samen/kms/erasure_list.ex	28	PR #263 mutation_changed slices 3 and 4 on Actions, 2026-12-23: 386 s for 14 erasure_list.ex mutants = 27.6 s each
+samen_core/lib/samen/kms/after_restore.ex	77	nightly run 93, 2026-12-26, on Actions: 2,692 s for 47 after_restore.ex mutants = 57.3 s each, 76.1 s in the slowest slice
+samen_core/lib/samen/kms/erasure_list.ex	77	nightly run 93, 2026-12-26, on Actions: 1,153 s for 15 erasure_list.ex mutants = 76.9 s each, 76.9 s in the slowest slice
 samen_core/lib/samen/suite/names.ex	177	PR #297 mutation_changed[1/4] on Actions, 2026-12-26: 1,943 s for 11 names.ex mutants = 176.6 s each, the dearest slice of 5 or more (118.5 in slice 2). Before: PR #293 mutation_changed[4/4]: 825 s for 6 names.ex mutants on Actions = 137.5 s each, the dearest slice (its suites start a database each); the other three took 39 to 53 s
-samen_core/lib/samen/schema/suite_move.ex	141	PR #292 mutation_changed[4/4]: 422 s for 3 suite_move.ex mutants on Actions = 140.7 s each
+samen_core/lib/samen/schema/suite_move.ex	309	PR #300 mutation_changed[2/5] on Actions: 928 s for 3 suite_move.ex mutants = 309.3 s each
 samen_core/lib/samen/schema/v03.ex	64	PR #285 mutation_changed[3/3]: at most 320 s for the 5 v03.ex mutants scored before the slice was cancelled at its limit (874 s less the 552 s of the two targets before it) = 64 s each
-samen_core/lib/samen/delivery/chokepoint.ex	26	nightly run 83, 2026-12-24, on Actions: 156 s for 6 chokepoint.ex mutants = 26.0 s each in the slowest slice of 5 or more (26.0 s each over all 6)
+samen_core/lib/samen/delivery/chokepoint.ex	65	nightly run 93, 2026-12-26, on Actions: 513 s for 8 chokepoint.ex mutants = 64.1 s each, 64.1 s in the slowest slice
 samen_core/lib/samen/kms/binding.ex	41	nightly run 83, 2026-12-24, on Actions: 647 s for 16 binding.ex mutants = 40.4 s each in the slowest slice of 5 or more (35.6 s each over all 23)
-samen_core/lib/samen/kms/database_backed.ex	33	nightly run 83, 2026-12-24, on Actions: 956 s for 29 database_backed.ex mutants = 33.0 s each in the slowest slice of 5 or more (33.0 s each over all 29)
+samen_core/lib/samen/kms/database_backed.ex	44	nightly run 93, 2026-12-26, on Actions: 698 s for 16 database_backed.ex mutants = 43.6 s each, 43.6 s in the slowest slice
 samen_core/lib/samen/kms/fingerprint.ex	30	nightly run 83, 2026-12-24, on Actions: 379 s for 13 fingerprint.ex mutants = 29.2 s each in the slowest slice of 5 or more (29.2 s each over all 13)
 samen_core/lib/samen/kms/rotation.ex	39	nightly run 83, 2026-12-24, on Actions: 267 s for 7 rotation.ex mutants = 38.1 s each in the slowest slice of 5 or more (19.1 s each over all 52)
 samen_core/lib/samen/schema/v02.ex	51	nightly run 83, 2026-12-24, on Actions: 952 s for 19 v02.ex mutants = 50.1 s each in the slowest slice of 5 or more (50.1 s each over all 19)
-samen_core/lib/samen/transformers/api_key_scope_policy.ex	26	nightly run 83, 2026-12-24, on Actions: 208 s for 8 api_key_scope_policy.ex mutants = 26.0 s each in the slowest slice of 5 or more (26.0 s each over all 8)
-samen_core/lib/samen/transformers/materialize_pii.ex	25	nightly run 83, 2026-12-24, on Actions: 411 s for 17 materialize_pii.ex mutants = 24.2 s each in the slowest slice of 5 or more (24.2 s each over all 17)
+samen_core/lib/samen/transformers/api_key_scope_policy.ex	34	nightly run 93, 2026-12-26, on Actions: 268 s for 8 api_key_scope_policy.ex mutants = 33.5 s each, 33.5 s in the slowest slice
+samen_core/lib/samen/transformers/materialize_pii.ex	39	nightly run 93, 2026-12-26, on Actions: 648 s for 17 materialize_pii.ex mutants = 38.1 s each, 38.1 s in the slowest slice
 samen_web/lib/samen/web/replay/access.ex	29	nightly run 83, 2026-12-24, on Actions: 285 s for 10 access.ex mutants = 28.5 s each in the slowest slice of 5 or more (30.6 s each over all 11)
 samen_web/lib/samen/web/settings/reveal_decision.ex	37	nightly run 83, 2026-12-24, on Actions: 361 s for 10 reveal_decision.ex mutants = 36.1 s each in the slowest slice of 5 or more (36.3 s each over all 11)
 samen_core/lib/samen/schema/v06.ex	51	PR #297 mutation_changed[4/4] on Actions, 2026-12-26: 252 s for 5 v06.ex mutants = 50.4 s each (39.2 s each over 11 in slice 3)
 samen_core/lib/samen/schema/v07.ex	50	PR #297 mutation_changed[4/4] on Actions, 2026-12-26: 1,286 s for 26 v07.ex mutants = 49.5 s each
 samen_core/lib/samen/schema/v08.ex	54	PR #297 mutation_changed[4/4] on Actions, 2026-12-26: at most 1,757 s for the 33 v08.ex mutants scored before the slice was cancelled at its 55 min limit (3,295 s less the 1,538 s of v06.ex and v07.ex) = 53.2 s each
+samen_core/lib/samen/schema/v09.ex	50	PR #300 mutation_changed[3/5] on Actions: 395 s for 8 v09.ex mutants = 49.4 s each
+samen_core/lib/samen/schema/v10.ex	84	PR #299 mutation_changed[3/4]: 84 s for 1 v10.ex mutant on Actions
+samen_core/lib/samen/delivery/stopped_address.ex	46	PR #300 mutation_changed[3/5] on Actions: 780 s for 17 stopped_address.ex mutants = 45.9 s each
+samen_core/lib/samen/delivery/stopped_address/people.ex	51	PR #300 mutation_changed[3/5] on Actions: 305 s for 6 people.ex mutants = 50.8 s each
+samen_core/lib/samen/marketing/email.ex	66	PR #299 mutation_changed[4/4]: 131 s for 2 email.ex mutants on Actions = 65.5 s each
+samen_core/lib/samen/marketing/unsubscribe.ex	90	PR #299 mutation_changed[4/4] on Actions, cancelled at its limit: 6 unsubscribe.ex mutants and the baseline in the last 520 s or so of 1,474 s = at most 90 s each
+samen_web/lib/samen/web/return_path.ex	33	nightly run 93, 2026-12-26, on Actions: 66 s for 2 return_path.ex mutants = 33.0 s each, 33.0 s in the slowest slice
+samen_web/lib/samen/web/tenant_gate.ex	25	nightly run 93, 2026-12-26, on Actions: 223 s for 9 tenant_gate.ex mutants = 24.8 s each, 24.8 s in the slowest slice
+samen_core/lib/samen/kms/key_dir.ex	50	nightly run 93, 2026-12-26, on Actions: 1,849 s for 37 key_dir.ex mutants = 50.0 s each, 50.0 s in the slowest slice
+samen_core/lib/samen/api/cursor_guard.ex	61	nightly run 93, 2026-12-26, on Actions: 422 s for 9 cursor_guard.ex mutants = 46.9 s each, 60.2 s in the slowest slice
+samen_core/lib/samen/transformers/vault_derived_unsortable.ex	46	nightly run 93, 2026-12-26, on Actions: 136 s for 3 vault_derived_unsortable.ex mutants = 45.3 s each, 45.3 s in the slowest slice
+samen_core/lib/samen/vault_derived.ex	36	nightly run 93, 2026-12-26, on Actions: 497 s for 14 vault_derived.ex mutants = 35.5 s each, 35.5 s in the slowest slice
+samen_core/lib/samen/audit_chain/writer.ex	39	nightly run 93, 2026-12-26, on Actions: 232 s for 6 writer.ex mutants = 38.7 s each, 38.7 s in the slowest slice
+samen_core/lib/samen/audit_chain/canonical.ex	41	nightly run 93, 2026-12-26, on Actions: 121 s for 3 canonical.ex mutants = 40.3 s each, 40.3 s in the slowest slice
+samen_core/lib/samen/kms/crypto.ex	45	nightly run 93, 2026-12-26, on Actions: 539 s for 12 crypto.ex mutants = 44.9 s each, 44.9 s in the slowest slice
+samen_core/lib/samen/kms/keyring.ex	37	nightly run 93, 2026-12-26, on Actions: 472 s for 13 keyring.ex mutants = 36.3 s each, 36.3 s in the slowest slice
+samen_core/lib/samen/pii/classification.ex	41	nightly run 93, 2026-12-26, on Actions: 363 s for 9 classification.ex mutants = 40.3 s each, 40.3 s in the slowest slice
+samen_core/lib/samen/vault/change.ex	47	nightly run 93, 2026-12-26, on Actions: 1,296 s for 28 change.ex mutants = 46.3 s each, 46.3 s in the slowest slice
+samen_core/lib/samen/pii/write_guard.ex	51	nightly run 93, 2026-12-26, on Actions: 353 s for 7 write_guard.ex mutants = 50.4 s each, 50.4 s in the slowest slice
+samen_core/lib/samen/files/chokepoint_guard.ex	55	nightly run 93, 2026-12-26, on Actions: 325 s for 6 chokepoint_guard.ex mutants = 54.2 s each, 54.2 s in the slowest slice
+samen_core/lib/samen/policy/org_scope.ex	42	nightly run 93, 2026-12-26, on Actions: 210 s for 5 org_scope.ex mutants = 42.0 s each, 42.0 s in the slowest slice
+samen_core/lib/samen/api/pii_resolution.ex	46	nightly run 93, 2026-12-26, on Actions: 957 s for 21 pii_resolution.ex mutants = 45.6 s each, 45.6 s in the slowest slice
++app	140	nightly run 93, 2026-12-26, on Actions: 202 s for 1 recorded_lost.ex mutant that came first in its slice, 60.0 s each for the other 11 in the slice before
+samen_core/lib/samen/schema/suite_merge.ex	103	PR #300 mutation_changed[5/5] on Actions, cancelled at its limit of 55 min: 308 s for 3 suite_merge.ex mutants = 102.7 s each
+samen_core/lib/samen/resource_governance.ex	38	PR #300 mutation_changed[5/5] on Actions, cancelled at its limit of 55 min: 76 s for 2 resource_governance.ex mutants = 38.0 s each
+samen_web/lib/samen/web/tenant_actor.ex	370	PR #300 mutation_changed[5/5] on Actions, cancelled at its limit of 55 min: 1,251 s for 3 tenant_actor.ex mutants, the first of their app; without the +app row's 140 s = 370.3 s each
+samen_core/lib/samen/files/erasure.ex	48	PR #300 mutation_changed[5/5] on Actions, cancelled at its limit of 55 min: 426 s for 9 files/erasure.ex mutants = 47.3 s each
+samen_core/lib/samen/sequences/contact.ex	65	PR #300 mutation_changed[5/5] on Actions, cancelled at its limit of 55 min: 258 s for 4 sequences/contact.ex mutants = 64.5 s each
+samen_core/lib/samen/scopes/support/sla_breach_worker.ex	39	PR #300 mutation_changed[5/5] on Actions, cancelled at its limit of 55 min: 179 s for 1 sla_breach_worker.ex mutant, the first of its app; without the +app row's 140 s = 39 s
+samen_core/lib/samen/delivery/stopped_address/backfill.ex	52	PR #300 mutation_changed[3/5] on Actions: 258 s for 5 backfill.ex mutants = 51.6 s each

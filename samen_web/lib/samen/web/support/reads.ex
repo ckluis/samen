@@ -35,7 +35,8 @@ defmodule Samen.Web.Support.Reads do
   require Ash.Query
 
   alias Samen.Web.Mount
-  alias Samen.Web.Reads.Guard
+  alias Samen.Web.Reads
+  alias Samen.Web.Reads.{Grouped, Guard}
 
   # Bounded detail/lookup reads (a ticket's conversations, a conversation's messages,
   # the agent join map). Single-parent fan-outs, not hot lists.
@@ -86,19 +87,34 @@ defmodule Samen.Web.Support.Reads do
   """
   def tickets_page(mount, scope, state) do
     Guard.page(:support_tickets_page, scope, state, fn ->
-      Mount.resource(mount, Ticket)
-      |> Ash.Query.ensure_selected([
-        :subject,
-        :status,
-        :priority,
-        :sla_breach_at,
-        :breached,
-        :resolved_at,
-        :sla_id
-      ])
-      |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:subject])
+      page =
+        Mount.resource(mount, Ticket)
+        |> Ash.Query.ensure_selected([
+          :subject,
+          :status,
+          :priority,
+          :sla_breach_at,
+          :breached,
+          :resolved_at,
+          :sla_id
+        ])
+        |> Samen.Web.Reads.page!(state, scope: scope, filter_fields: [:subject])
+
+      # A read of its own: the tickets are on the page also when the agents cannot be read.
+      agents =
+        Guard.run(:support_agents, scope, fn ->
+          first = first_agent_by_ticket(mount, scope, Enum.map(page.items, & &1.id))
+          agents = agents_by_id(mount, scope, Map.values(first))
+          Map.new(first, fn {ticket_id, agent_id} -> {ticket_id, agents[agent_id]} end)
+        end)
+
+      agent_of = fn ticket -> if Guard.unavailable?(agents), do: :unavailable, else: agents |> Guard.value(%{}) |> Map.get(ticket.id) end
+      %{page | items: Enum.map(page.items, &Ash.Resource.put_metadata(&1, :agent, agent_of.(&1)))}
     end)
   end
+
+  @doc "The agent who answered a ticket of `tickets_page/3` first: the agent, `nil` when no agent did, or `:unavailable`."
+  def answered_by(ticket), do: Ash.Resource.get_metadata(ticket, :agent)
 
   @doc "Read a single ticket by id for `scope`. `{:ok, ticket}` or `:error`."
   def get_ticket(mount, scope, id) do
@@ -216,10 +232,8 @@ defmodule Samen.Web.Support.Reads do
         |> Ash.Query.limit(@detail_limit)
         |> Ash.read!(scope: scope)
 
-      agents_map = Map.new(agents!(mount, scope), &{&1.id, &1})
-
       Enum.map(convs, fn conv ->
-        {msgs, truncated?} = messages_window!(mount, scope, conv.id, agents_map)
+        {msgs, truncated?} = messages_window!(mount, scope, conv.id)
 
         conv
         |> Map.put(:__messages__, msgs)
@@ -232,23 +246,23 @@ defmodule Samen.Web.Support.Reads do
   Read messages for a conversation with body PII-resolved and agent joined. BOUNDED to the
   NEWEST `#{@detail_limit}` messages, returned oldest-first.
   """
-  def messages_for_conversation(mount, scope, conversation_id, agents_map \\ nil),
-    do: elem(messages_window_for_conversation(mount, scope, conversation_id, agents_map), 0)
+  def messages_for_conversation(mount, scope, conversation_id),
+    do: elem(messages_window_for_conversation(mount, scope, conversation_id), 0)
 
-  @doc "Like `messages_for_conversation/4` but `{messages, earlier_hidden?}`."
-  def messages_window_for_conversation(mount, scope, conversation_id, agents_map \\ nil) do
+  @doc "Like `messages_for_conversation/3` but `{messages, earlier_hidden?}`."
+  def messages_window_for_conversation(mount, scope, conversation_id) do
     mount
-    |> messages_window_for_conversation_result(scope, conversation_id, agents_map)
+    |> messages_window_for_conversation_result(scope, conversation_id)
     |> Guard.value({[], false})
   end
 
-  @doc "Tagged sibling of `messages_window_for_conversation/4` (WP6): `{:ok, {messages, earlier_hidden?}}` or `{:error, :unavailable}`."
-  def messages_window_for_conversation_result(mount, scope, conversation_id, agents_map \\ nil) do
-    Guard.run(:support_messages_window, scope, fn -> messages_window!(mount, scope, conversation_id, agents_map) end)
+  @doc "Tagged sibling of `messages_window_for_conversation/3` (WP6): `{:ok, {messages, earlier_hidden?}}` or `{:error, :unavailable}`."
+  def messages_window_for_conversation_result(mount, scope, conversation_id) do
+    Guard.run(:support_messages_window, scope, fn -> messages_window!(mount, scope, conversation_id) end)
   end
 
   # The raising read, for callers already inside a `Guard.run/3`.
-  defp messages_window!(mount, scope, conversation_id, agents_map) do
+  defp messages_window!(mount, scope, conversation_id) do
     {rows, truncated?} =
       Mount.resource(mount, Message)
       |> Ash.Query.ensure_selected([
@@ -264,9 +278,9 @@ defmodule Samen.Web.Support.Reads do
       |> Samen.Web.Reads.newest_window(@detail_limit, scope: scope)
 
     msgs = resolve_pii(rows, mount, Message, scope)
-    agents_map = agents_map || Map.new(agents!(mount, scope), &{&1.id, &1})
+    agents = agents_by_id(mount, scope, Enum.map(msgs, & &1.agent_id))
 
-    {Enum.map(msgs, fn msg -> Map.put(msg, :__agent__, agents_map[msg.agent_id]) end), truncated?}
+    {Enum.map(msgs, fn msg -> Map.put(msg, :__agent__, agents[msg.agent_id]) end), truncated?}
   end
 
   @doc "Read support agents for `scope` with full_name/email PII-resolved. BOUNDED."
@@ -277,20 +291,46 @@ defmodule Samen.Web.Support.Reads do
 
   # The raising read, for callers already inside a `Guard.run/3`.
   defp agents!(mount, scope) do
-    Mount.resource(mount, Agent)
-    |> Ash.Query.ensure_selected([:handle, :status, :role, :full_name, :email, :timezone])
+    mount
+    |> agent_query()
     |> Ash.Query.sort(inserted_at: :asc)
     |> Ash.Query.limit(@detail_limit)
     |> Ash.read!(scope: scope)
     |> resolve_pii(mount, Agent, scope)
   end
 
-  @doc "agent_id → agent (PII-resolved) map for joining agent PII to messages/tickets."
-  def agents_by_id(mount, scope), do: agents(mount, scope) |> Map.new(&{&1.id, &1})
+  defp agent_query(mount),
+    do: Mount.resource(mount, Agent) |> Ash.Query.ensure_selected([:handle, :status, :role, :full_name, :email, :timezone])
 
-  @doc "Tagged sibling of `agents_by_id/2` (WP6)."
-  def agents_by_id_result(mount, scope) do
-    with {:ok, agents} <- agents_result(mount, scope), do: {:ok, Map.new(agents, &{&1.id, &1})}
+  @doc "agent_id → agent (PII-resolved) for these ids, for joining agents to messages and tickets. Raises; for use inside a guarded read."
+  def agents_by_id(mount, scope, ids) do
+    mount
+    |> agent_query()
+    |> Reads.by_ids!(ids, scope: scope)
+    |> Map.values()
+    |> resolve_pii(mount, Agent, scope)
+    |> Map.new(&{&1.id, &1})
+  end
+
+  @doc """
+  ticket_id → the id of the agent who answered it first, for these tickets. A ticket has no agent of its own: who handles it is
+  who wrote the first message of an agent in its conversations. A ticket no agent answered is not in the map. Raises; for
+  use inside a guarded read.
+  """
+  def first_agent_by_ticket(_mount, _scope, []), do: %{}
+
+  def first_agent_by_ticket(mount, scope, ticket_ids) do
+    ticket_by_conversation =
+      Mount.resource(mount, Conversation)
+      |> Ash.Query.select([:id, :ticket_id])
+      |> Ash.Query.filter(ticket_id in ^ticket_ids)
+      |> Reads.all!(scope: scope)
+      |> Map.new(&{&1.id, &1.ticket_id})
+
+    Mount.resource(mount, Message)
+    |> Ash.Query.filter(conversation_id in ^Map.keys(ticket_by_conversation) and not is_nil(agent_id))
+    |> Grouped.rows!([:conversation_id, :agent_id], [first: {:min, :inserted_at}], scope: scope, sort: [first: :asc], limit: :all)
+    |> Enum.reduce(%{}, &Map.put_new(&2, ticket_by_conversation[&1.conversation_id], &1.agent_id))
   end
 
   @doc "Read CSAT responses for `scope`. Non-PII. BOUNDED to #{@detail_limit} rows."

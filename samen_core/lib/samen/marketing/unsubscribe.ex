@@ -20,14 +20,15 @@ defmodule Samen.Marketing.Unsubscribe do
 
   `confirm/2` writes in one transaction: the subscriber becomes `:unsubscribed` through the resource's own update, which appends the
   withdrawal to the consent ledger, and an entry on the suppression list. A contact has no such row: it goes on the list of the delivery
-  layer (`Samen.Delivery.Suppression`), which `Samen.Marketing.Email.may_mail/4` reads. It counts for the record the email was sent to. When
+  layer (`Samen.Delivery.Suppression`), which `Samen.Marketing.Email.may_mail/4` reads. The addresses of the person are stopped for the
+  whole organization (`Samen.Delivery.StoppedAddress`), so another record with the same address is not written to either. When
   one of the writes fails none is made, and the answer is `{:error, :unavailable}`. Doing it again changes nothing.
   """
 
   import Ecto.Query, only: [from: 2]
 
   alias Samen.Auth.BlindIndex
-  alias Samen.Delivery.Suppression
+  alias Samen.Delivery.{StoppedAddress, Suppression}
   alias Samen.Marketing.Mount
   alias Samen.Observability.Failure
   alias Samen.Suite.Names
@@ -99,7 +100,8 @@ defmodule Samen.Marketing.Unsubscribe do
 
   defp from_marketing(domain, claims) do
     {:ok, mount} = Mount.fetch(domain)
-    {:ok, :ok} = mount.repo.transaction(fn -> stop(claims.kind, mount, claims) end)
+    addresses = StoppedAddress.find(mount.repo, claims.org_id, claims.person_id, mount)
+    {:ok, :ok} = mount.repo.transaction(fn -> stop(claims.kind, mount, claims, addresses) end)
     :ok
   rescue
     e ->
@@ -108,27 +110,29 @@ defmodule Samen.Marketing.Unsubscribe do
       {:error, :unavailable}
   end
 
-  defp stop(:subscriber, mount, claims) do
+  defp stop(:subscriber, mount, claims, addresses) do
     # The row is held, so two requests at the same time make one entry. Read from the table: an archived subscriber counts too.
     person = from(s in mount.subscriber, where: s.id == ^claims.person_id and s.org_id == ^claims.org_id, lock: "FOR UPDATE")
 
     case mount.repo.one(person) do
       # deleted since: there is nobody left to mail
       nil -> :ok
-      subscriber -> leave(subscriber, mount, claims)
+      subscriber -> leave(subscriber, mount, claims, StoppedAddress.stop(mount.repo, claims.org_id, claims.person_id, addresses, mount))
     end
   end
 
-  defp stop(:contact, mount, claims) do
+  defp stop(:contact, mount, claims, addresses) do
+    result = StoppedAddress.stop(mount.repo, claims.org_id, claims.person_id, addresses, mount)
+
     unless Suppression.suppressed?(mount.repo, claims.org_id, claims.person_id) do
       {:ok, %Suppression{}} = Suppression.suppress(mount.repo, %{org_id: claims.org_id, subscriber_id: claims.person_id, reason: "manual"})
-      audit(mount, claims)
+      audit(mount, claims, result)
     end
 
     :ok
   end
 
-  defp leave(subscriber, mount, claims) do
+  defp leave(subscriber, mount, claims, result) do
     if subscriber.status not in @gone do
       # authz-scope: the person's own signed link; one row by id and organization
       subscriber |> Ash.Changeset.for_update(:update, %{status: :unsubscribed}, authorize?: false) |> Ash.update!()
@@ -146,33 +150,28 @@ defmodule Samen.Marketing.Unsubscribe do
       )
       |> Ash.create!()
 
-      audit(mount, claims)
+      audit(mount, claims, result)
     end
 
     :ok
   end
 
-  defp audit(mount, claims) do
+  defp audit(mount, claims, result) do
     {:ok, _event} =
       Samen.AuditEvent.insert(mount.repo, %{
         event_type: "system",
         subject_id: claims.person_id,
         correlation_id: claims.org_id,
-        detail: "marketing.unsubscribed #{claims.kind} send=#{claims.send_id}"
+        detail: "marketing.unsubscribed #{claims.kind} send=#{claims.send_id}#{StoppedAddress.note(result)}"
       })
   end
 
   defp mac(key, domain, ids), do: :crypto.mac(:hmac, :sha256, key, [inspect(Names.stored(domain)), 0, ids])
 
-  # A key of its own, so that no value made for another purpose is ever a link.
   defp key do
-    with :ok <- BlindIndex.ensure_bidx_key(),
-         {:ok, system} <- Samen.Kms.adapter().unwrap(BlindIndex.bidx_subject()) do
-      {:ok, :crypto.mac(:hmac, :sha256, system, @label)}
-    else
-      {:error, reason} ->
-        Failure.report(:marketing_unsubscribe_key, nil, reason)
-        {:error, :unavailable}
+    with {:error, reason} <- BlindIndex.derived_key(@label) do
+      Failure.report(:marketing_unsubscribe_key, nil, reason)
+      {:error, :unavailable}
     end
   end
 end

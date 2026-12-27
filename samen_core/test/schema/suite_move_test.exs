@@ -237,8 +237,8 @@ defmodule Samen.Schema.SuiteMoveTest do
   @alterations [
     {"a column that is gone", "ALTER TABLE fwh_webhook RENAME COLUMN fwh_label TO fwh_name", "ALTER TABLE fwh_webhook RENAME COLUMN fwh_name TO fwh_label",
      ["fwh_webhook column fwh_label", ":absent"]},
-    {"another type", "ALTER TABLE ffl_file ALTER COLUMN ffl_size_bytes TYPE bigint", "ALTER TABLE ffl_file ALTER COLUMN ffl_size_bytes TYPE integer",
-     ["ffl_file column ffl_size_bytes", "bigint"]},
+    {"another type", "ALTER TABLE ffl_file ALTER COLUMN ffl_size_bytes TYPE numeric", "ALTER TABLE ffl_file ALTER COLUMN ffl_size_bytes TYPE integer",
+     ["ffl_file column ffl_size_bytes", "numeric"]},
     {"a dropped NOT NULL", "ALTER TABLE fnt_notification ALTER COLUMN fnt_org_id DROP NOT NULL", "ALTER TABLE fnt_notification ALTER COLUMN fnt_org_id SET NOT NULL",
      ["fnt_notification column fnt_org_id"]},
     {"no check of the two parties", "ALTER TABLE fap_approval DROP CONSTRAINT fap_distinct_party",

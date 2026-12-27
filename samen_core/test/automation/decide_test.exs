@@ -434,7 +434,39 @@ defmodule Samen.Automation.DecideTest do
     end
   end
 
-  # The seam of these tests is a function, which cannot be asked for a list; the memberships of a resource are in samen_web
+  # The memberships of an app as a resource, which nobody reads without the framework's own right.
+  defmodule Member do
+    use Ash.Resource, domain: Samen.Automation.DecideTest.Members, data_layer: Ash.DataLayer.Ets, authorizers: [Ash.Policy.Authorizer]
+
+    attributes do
+      uuid_primary_key(:id)
+      attribute(:org_id, :uuid, public?: true)
+      attribute(:user_id, :uuid, public?: true)
+      attribute(:role, :atom, public?: true)
+      attribute(:status, :string, public?: true, default: "active")
+      attribute(:inserted_at, :utc_datetime, public?: true, default: &DateTime.utc_now/0)
+    end
+
+    actions do
+      defaults([:read, create: :*])
+    end
+
+    policies do
+      policy always() do
+        forbid_if(always())
+      end
+    end
+  end
+
+  defmodule Members do
+    use Ash.Domain, validate_config_inclusion?: false
+
+    resources do
+      resource(Samen.Automation.DecideTest.Member)
+    end
+  end
+
+  # The seam of most of these tests is a function, which cannot be asked for a list; more about the memberships of a resource is in samen_web
   # (`Samen.Web.AutomationRunsTest`).
   describe "the notification" do
     alias SamenCore.Support.NotificationFixture.{Notification, NotificationPreference}
@@ -480,6 +512,42 @@ defmodule Samen.Automation.DecideTest do
       low = someone(:member)
       waiting!(low, yes_no())
       assert told(low) == []
+    end
+
+    test "goes to every active member who holds the role, in the organization of the run and nowhere else", ctx do
+      wired = Application.get_env(:samen_core, Samen.Identity.ActiveMember)
+      on_exit(fn -> Application.put_env(:samen_core, Samen.Identity.ActiveMember, wired) end)
+      Application.put_env(:samen_core, Samen.Identity.ActiveMember, membership: Member)
+      member = fn role, more -> Member |> Ash.Changeset.for_create(:create, Map.merge(%{org_id: ctx.org, user_id: Ash.UUID.generate(), role: role}, more), authorize?: false) |> Ash.create!() end
+
+      member.(:owner, %{user_id: ctx.id})
+      admin = member.(:admin, %{})
+      member.(:member, %{})
+      member.(:admin, %{status: "suspended"})
+      member.(:admin, %{org_id: Ash.UUID.generate()})
+
+      waiting!(ctx, yes_no())
+      assert ctx |> told() |> Enum.map(& &1.recipient_id) |> Enum.sort() == Enum.sort([ctx.id, admin.user_id])
+    end
+
+    test "goes to the owner of this workflow, not of another one of the organization", ctx do
+      {:ok, other} = save(%{ctx | id: someone(:admin, ctx.org).id}, yes_no())
+      other |> Ash.Changeset.for_update(:update, %{status: :paused}, authorize?: false) |> Ash.update!()
+      waiting!(ctx, yes_no())
+      assert [%{recipient_id: recipient}] = told(ctx)
+      assert recipient == ctx.id
+    end
+
+    test "is no failure in an app without notifications; one that cannot be written is", ctx do
+      run = waiting!(ctx, yes_no())
+      job = %Oban.Job{args: %{"run_id" => run.id, "org_id" => ctx.org, "seq" => 1}}
+      ask = fn engine ->
+        Application.put_env(:samen_core, Samen.Notifications.Engine, engine)
+        capture_log(fn -> assert :ok = Samen.Automation.AskWorker.perform(job) end)
+      end
+
+      refute ask.([]) =~ "automation_notice"
+      assert ask.(notification_module: __MODULE__.NoTable, repo: TestRepo) =~ "automation_notice"
     end
 
     test "is not sent for a run that has moved on, nor for a wait nobody ends", ctx do

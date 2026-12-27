@@ -63,7 +63,7 @@ defmodule Samen.Web.Billing.InvoicesLive do
     socket
     |> Samen.Web.ListLive.refuse()
     |> ensure_return_to()
-    |> assign(no_org: CurrentOrg.no_org?(socket.assigns[:samen_mount], nil), org_id: nil, metrics: nil, metric_errors: [], customer_options: [], customers_failed: false)
+    |> assign(no_org: CurrentOrg.no_org?(socket.assigns[:samen_mount], nil), org_id: nil, metrics: nil, metric_errors: [], customer_options: [], more_customers: false, customers_failed: false)
     |> assign(acting_scope: nil, actor_state: :ok, can_write: false, can_admin: false)
     |> assign(page: %Samen.Web.Page{}, list_state: %Samen.Web.ListState{})
     |> assign(show_new: false, new_form: nil)
@@ -99,7 +99,7 @@ defmodule Samen.Web.Billing.InvoicesLive do
     socket
     |> Samen.Web.ListLive.refuse()
     |> ensure_return_to()
-    |> assign(no_org: false, org_id: org_id, metrics: nil, metric_errors: [], customer_options: [], customers_failed: false)
+    |> assign(no_org: false, org_id: org_id, metrics: nil, metric_errors: [], customer_options: [], more_customers: false, customers_failed: false)
     |> assign(page: %Samen.Web.Page{}, list_state: %Samen.Web.ListState{})
     |> assign(show_new: false, new_form: nil)
     |> assign_new(:delete_error, fn -> nil end)
@@ -109,7 +109,7 @@ defmodule Samen.Web.Billing.InvoicesLive do
     mount = socket.assigns.samen_mount
 
     {metrics, metric_errors} = Reads.invoice_metrics_status(mount, scope)
-    {customer_options, customers_failed} = customer_options(mount, scope)
+    {customer_options, more_customers, customers_failed} = customer_options(mount, scope)
 
     socket
     |> ensure_return_to()
@@ -119,6 +119,7 @@ defmodule Samen.Web.Billing.InvoicesLive do
       metrics: metrics,
       metric_errors: metric_errors,
       customer_options: customer_options,
+      more_customers: more_customers,
       customers_failed: customers_failed
     )
     |> assign_new(:show_new, fn -> false end)
@@ -191,11 +192,11 @@ defmodule Samen.Web.Billing.InvoicesLive do
   # Option labels are ALREADY-RESOLVED billing names (tenant plane: clear). A
   # %Masked{} customer (operator plane — where this select is never offered) falls
   # back to the opaque id-derived label rather than stringifying the mask.
-  # `{options, failed?}`: a failed customer read is NOT an empty select (the form says so).
+  # `{options, more?, failed?}`: a failed customer read is NOT an empty select, and a cut list is not all of them (the form says so).
   defp customer_options(mount, scope) do
-    case Reads.customers_result(mount, scope) do
-      {:ok, customers} -> {Enum.map(customers, fn c -> {customer_label(c), c.id} end), false}
-      {:error, _} -> {[], true}
+    case Reads.customer_choices_result(mount, scope) do
+      {:ok, {customers, more?}} -> {Enum.map(customers, fn c -> {customer_label(c), c.id} end), more?, false}
+      {:error, _} -> {[], false, true}
     end
   end
 
@@ -364,6 +365,7 @@ defmodule Samen.Web.Billing.InvoicesLive do
             <.simple_form :let={f} for={@new_form} id="new-invoice-form" phx-change="validate_new" phx-submit="save_new">
               <.error_state :if={@customers_failed} body={Samen.Web.Reads.Guard.message()} retry_event="retry_load" />
               <.form_field field={f[:customer_id]} label="Customer" type="select" prompt="Choose a customer" options={@customer_options} />
+              <p :if={@more_customers} class="list-cut" style="font-size:12px;color:var(--muted)">The {length(@customer_options)} newest customers are listed; there are more.</p>
               <.form_field field={f[:amount_due_cents]} label="Amount due (cents)" type="number" />
               <.form_field field={f[:status]} label="Status" type="select" options={[{"draft", "draft"}, {"open", "open"}]} />
               <.form_field field={f[:currency]} label="Currency" />

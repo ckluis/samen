@@ -16,7 +16,7 @@ CONFIG, ROUTER = "config/config.exs", "lib/loadbook_web/router.ex"
 AUTOMATION = {"lwf": "Workflow", "lbm": "Reminder", "les": "Escalation", "lbn": "Run"}
 OURS = {"dwf": "lwf", "drm": "lbm", "des": "les", "dru": "lbn"}
 # the steps of the guide this leg does
-DONE = "D28 D30 D33 D34 D40 D50 D51 D52 D53 D54 D55 D70 D80 D81 D82 D83 D85".split()
+DONE = "D28 D30 D33 D34 D40 D50 D51 D52 D53 D54 D55 D70 D80 D81 D82 D83 D85 D99".split()
 
 SUITES = """
 config :samen_core, :repo, Loadbook.Repo
@@ -128,6 +128,7 @@ class Leg:
         self.phase("second: release of the upgraded app", a.release)
         self.new = Release(a.path + "/_build/prod/rel/loadbook", APP, self.env, self.w + "/second-new-tmp")
         self.edits.D81()
+        self.edits.D99()
         root = self.phase("second: release with Billing and Support once (D81)", lambda: a.release(self.w + "/second-one-set"))
         self.next = Release(root, APP, self.env, self.w + "/second-one-set-tmp")
 

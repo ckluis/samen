@@ -14,7 +14,7 @@ defmodule Samen.Schema.SuitesV02Test do
   alias Samen.Schema.{Introspect, Snapshot, Status, SuiteMove, V01, V02, Version}
   alias Samen.SchemaScratch, as: Scratch
   alias Samen.Scopes.{Approvals, Primitives}
-  alias SamenCore.Support.MovedSuites
+  alias SamenCore.Support.{MovedSuites, SuiteSteps}
 
   @v1 20_300_801_000_000
   @v2 20_300_802_000_000
@@ -40,7 +40,7 @@ defmodule Samen.Schema.SuitesV02Test do
 
   defmodule Unpinned do
     use Ecto.Migration
-    def up, do: Samen.Schema.up(__MODULE__, otp_app: :samen_core, repo: Samen.SchemaScratch.Repo)
+    def up, do: SamenCore.Support.SuiteSteps.up(__MODULE__, otp_app: :samen_core, repo: Samen.SchemaScratch.Repo)
     def down, do: :ok
   end
 
@@ -69,14 +69,14 @@ defmodule Samen.Schema.SuitesV02Test do
 
   describe "an app that lists neither suite" do
     test "needs version 1: the check, the boot, the tables and the dry run are those of version 1" do
-      assert Samen.Schema.current_version() == 1
-      assert Samen.Schema.tables() == V01.tables()
+      assert SuiteSteps.current_version() == 1
+      assert SuiteSteps.tables() == V01.tables()
 
       migrate([{@v1, One}])
-      assert Status.check(repo()) == {:ok, %{component: "samen", have: 1, need: 1}}
-      assert Status.boot_check!(repo()) == :ok
+      assert Status.check(repo(), component: SuiteSteps) == {:ok, %{component: "samen", have: 1, need: 1}}
+      assert Status.boot_check!(repo(), component: SuiteSteps) == :ok
 
-      report = Status.dry_run(repo(), app_role: Scratch.role())
+      report = Status.dry_run(repo(), app_role: Scratch.role(), component: SuiteSteps)
       assert %{groups: [], notes: [], suites: [], refuses?: false, installed: 1, current: 1} = report
 
       assert Status.format(report) == [
@@ -95,24 +95,24 @@ defmodule Samen.Schema.SuitesV02Test do
       migrate([{@v2, Two}])
       assert Scratch.everything() == before
       assert version_row() == [[%{row | "sch_version" => 2}]]
-      assert {:ok, %{have: 2, need: 1}} = Status.check(repo())
+      assert {:ok, %{have: 2, need: 1}} = Status.check(repo(), component: SuiteSteps)
     end
 
     test "POSITIVE CONTROL: once it lists one, it needs its version and does not start without it" do
       migrate([{@v1, One}])
       MovedSuites.run!([Approvals])
-      assert Samen.Schema.current_version() == 2
-      assert {:error, {:behind, %{have: 1, need: 2}}} = Status.check(repo())
+      assert SuiteSteps.current_version() == 2
+      assert {:error, {:behind, %{have: 1, need: 2}}} = Status.check(repo(), component: SuiteSteps)
 
       # Primitives needs version 3 too, for the default of a file's status (`Samen.Schema.V03`)
       MovedSuites.run!([Primitives])
-      assert Samen.Schema.current_version() == 3
-      assert Samen.Schema.tables() == V01.tables() ++ SuiteMove.tables(Primitives)
-      assert {:error, {:behind, %{have: 1, need: 3}} = reason} = Status.check(repo())
+      assert SuiteSteps.current_version() == 3
+      assert SuiteSteps.tables() == V01.tables() ++ SuiteMove.tables(Primitives)
+      assert {:error, {:behind, %{have: 1, need: 3}} = reason} = Status.check(repo(), component: SuiteSteps)
       assert Status.describe(reason) =~ "step D33"
-      assert_raise Samen.Schema.NotReady, fn -> Status.boot_check!(repo()) end
+      assert_raise Samen.Schema.NotReady, fn -> Status.boot_check!(repo(), component: SuiteSteps) end
 
-      report = Status.dry_run(repo(), app_role: Scratch.role())
+      report = Status.dry_run(repo(), app_role: Scratch.role(), component: SuiteSteps)
       assert [%{group: :primitives, action: :create}] = report.groups
       assert hd(Status.format(report)) =~ "would apply version(s) 2..3"
     end
@@ -168,7 +168,7 @@ defmodule Samen.Schema.SuitesV02Test do
 
       assert %{"approvals" => "created", "primitives" => "created"} = Version.groups(repo(), "samen")
       assert %{"adopted_from" => nil, "prefixes" => %{"file" => "pfl"}} = Version.names(repo(), "samen")["Samen.Scopes.Primitives"]
-      assert {:error, {:behind, %{have: 2, need: 3}}} = Status.check(repo())
+      assert {:error, {:behind, %{have: 2, need: 3}}} = Status.check(repo(), component: SuiteSteps)
     end
 
     test "rolling back takes the tables, their catalog rows and the record away, and the row is as version 1 left it" do
@@ -207,8 +207,8 @@ defmodule Samen.Schema.SuitesV02Test do
     q("INSERT INTO daa_approval (daa_kind, daa_subject_ref, daa_requested_by, daa_inserted_at, daa_updated_at) VALUES ('k', 's', 'r', now(), now())")
 
     MovedSuites.run!([Approvals, Primitives])
-    assert {:error, {:behind, %{have: 2, need: 3}}} = Status.check(repo())
-    assert [%{group: :primitives, action: :create}] = Status.dry_run(repo(), app_role: Scratch.role()).groups
+    assert {:error, {:behind, %{have: 2, need: 3}}} = Status.check(repo(), component: SuiteSteps)
+    assert [%{group: :primitives, action: :create}] = Status.dry_run(repo(), app_role: Scratch.role(), component: SuiteSteps).groups
 
     migrate([{@v2_again, TwoAgain}])
     assert MapSet.member?(Introspect.table_names(repo()), "pfl_file")

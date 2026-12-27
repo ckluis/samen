@@ -197,6 +197,10 @@ echo "--- step 13g/17: mix samen.verify.suite_gates (whatever belongs to a suite
 mix samen.verify.suite_gates
 echo "    PASSED"
 
+echo "--- step 13h/17: mix samen.verify.text (no new text for people outside Gettext)"
+mix samen.verify.text
+echo "    PASSED"
+
 # 14. C7 no_pii_columns (token-blind aggregate plane).
 echo "--- step 14/17: mix samen.verify.no_pii_columns"
 mix samen.verify.no_pii_columns

@@ -1,0 +1,19 @@
+# SABOTAGE: the gate does not ask whether money is in a small column
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/verify_catalog_parity_test.exs
+# MUST_FAIL: mix task exits 1 when uncatalogued column is present
+diff --git a/samen_core/lib/mix/tasks/samen.verify.catalog_parity.ex b/samen_core/lib/mix/tasks/samen.verify.catalog_parity.ex
+index 4f98d7600..f80451bea 100644
+--- a/samen_core/lib/mix/tasks/samen.verify.catalog_parity.ex
++++ b/samen_core/lib/mix/tasks/samen.verify.catalog_parity.ex
+@@ -89,7 +89,7 @@ defmodule Mix.Tasks.Samen.Verify.CatalogParity do
+     violations =
+       Enum.flat_map(repos, fn repo ->
+         ensure_repo_started!(repo)
+-        check(repo) ++ narrow_money(repo)
++        check(repo)
+       end)
+ 
+     exceptions = Application.get_env(:samen_core, :uncatalogued_tables, %{})

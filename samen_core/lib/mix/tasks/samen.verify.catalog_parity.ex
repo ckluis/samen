@@ -6,7 +6,7 @@ defmodule Mix.Tasks.Samen.Verify.CatalogParity do
 
   ## What it checks
 
-  Four directions of the column ⇄ catalog invariant:
+  Four directions of the column ⇄ catalog invariant, and the size of money:
 
   1. **Storage → catalog** (no uncatalogued column): for every physical column in
      `information_schema.columns` on Samen-managed tables, there must be a matching
@@ -26,6 +26,9 @@ defmodule Mix.Tasks.Samen.Verify.CatalogParity do
      framework's own migrations lay (`Samen.Schema.TableCoverage.framework_tables/0`), a partition of another table, or part
      of a Postgres extension. The other checks start from the catalog and from the resources, so they never look at the
      columns of a table made with a plain `create table`. Views are not looked at.
+
+  5. **Money fits**: a column whose name ends in `_cents` is `BIGINT`. An `INTEGER` ends at 21.4 million dollars. The violation prints the
+     statement for a migration.
 
   ## Diagnostics
 
@@ -86,7 +89,7 @@ defmodule Mix.Tasks.Samen.Verify.CatalogParity do
     violations =
       Enum.flat_map(repos, fn repo ->
         ensure_repo_started!(repo)
-        check(repo)
+        check(repo) ++ narrow_money(repo)
       end)
 
     exceptions = Application.get_env(:samen_core, :uncatalogued_tables, %{})
@@ -149,6 +152,15 @@ defmodule Mix.Tasks.Samen.Verify.CatalogParity do
 
     known = MapSet.union(managed_table_names(repo), MapSet.new([migration_table(repo) | Samen.Schema.TableCoverage.framework_tables()]))
     for [table] <- rows, table not in known, do: table
+  end
+
+  @doc "Direction 5: the columns in cents of `repo` that are smaller than `BIGINT`."
+  @spec narrow_money(module()) :: [String.t()]
+  def narrow_money(repo) do
+    for {table, columns} <- Samen.Schema.Widen.money(repo) do
+      "money in a small column: #{table} (#{Enum.join(columns, ", ")}) ends at 21.4 million dollars. In a migration, at a quiet hour when the table is large: " <>
+        "`#{Samen.Schema.Widen.sql(table, columns)}`"
+    end
   end
 
   defp migration_table(repo), do: Keyword.get(repo.config(), :migration_source, "schema_migrations")

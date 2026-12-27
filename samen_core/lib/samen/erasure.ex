@@ -174,7 +174,10 @@ defmodule Samen.Erasure do
   A2: the derived transcript `retention_specs` are MERGED into `:samen_core,
   :retention_specs` — appended only for resources the host has not already registered a
   spec for (host entries always win; a host tightening the window is never clobbered
-  back to the default). The `Samen.Retention.SweepWorker` daily cron then enforces them
+  back to the default). The derived `file_erasure_specs` are added in the same way: an entry
+  of the host for the same resource and field stays, with its `:hold?` and its storage. A
+  `:hold?` that is not a function of one argument raises an `ArgumentError`, so such an app
+  does not start. The `Samen.Retention.SweepWorker` daily cron then enforces them
   with zero host wiring.
   """
   @spec install_default_specs(keyword()) :: %{
@@ -183,7 +186,8 @@ defmodule Samen.Erasure do
           retention_specs: [map()]
         }
   def install_default_specs(opts \\ []) do
-    specs = default_specs(opts)
+    derived = default_specs(opts)
+    specs = %{derived | file_erasure_specs: Samen.Files.Erasure.check_specs!(Samen.Files.Erasure.with_derived(derived.file_erasure_specs))}
     Application.put_env(:samen_core, :blind_index_erasure_specs, specs.blind_index_erasure_specs)
     Application.put_env(:samen_core, :file_erasure_specs, specs.file_erasure_specs)
 
@@ -227,6 +231,8 @@ defmodule Samen.Erasure do
   `{:error, :erasure_in_transaction}`, `{:error, {:blind_index_uncovered, [{resource, column}]}}` (a `_bidx`
   column of the live schema that `Samen.DerivedLinkable` does not register, so no arm can clear it) and
   `{:error, {:blind_index_no_resources, lookup_options}}` (the derivation found no resources at all) and
+  `{:error, {:file_hold_invalid, [{file_module, subject_field}]}}` (a file erasure spec whose `:hold?` is not a function of one
+  argument) and
   `{:error, {:kms_key_missing, live_rows}}` (the key store has no key for the subject while the vault holds
   `live_rows` live rows for it: nothing is recorded, sealed or destroyed, and the erasure is not complete; a subject
   with no vaulted data is erased and reported as `absent`).
@@ -252,10 +258,10 @@ defmodule Samen.Erasure do
     # index (and must have derived the schema it clears from at all). A refusal here leaves the subject's key
     # live and writes nothing, so the operator fixes the registration and retries. Run any later, it would
     # fail AFTER `Kms.shred/1` had destroyed the key, which is the one step that cannot be taken back.
-    case Samen.Auth.BlindIndexErasure.plan(opts) do
-      {:ok, plan} -> do_shred(subject_id, opts, plan)
-      {:error, _} = refused -> refused
-    end
+    # A file spec whose hold is not a predicate is refused here for the same reason: the deletion of a file is final.
+    with :ok <- Samen.Files.Erasure.check_specs(Samen.Files.Erasure.specs(opts)),
+         {:ok, plan} <- Samen.Auth.BlindIndexErasure.plan(opts),
+         do: do_shred(subject_id, opts, plan)
   end
 
   defp do_shred(subject_id, opts, bidx_plan) do

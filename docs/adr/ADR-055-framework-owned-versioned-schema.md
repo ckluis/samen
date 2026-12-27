@@ -109,7 +109,7 @@ Catalog rows (`tam_table`, `fld_field`) are written only for the tables a step c
 **A released step is never edited.** A change to the kernel schema is a new step, V02, whose delegate is a new migration. The
 snapshot of a released version is never rewritten (`SAMEN_UPDATE_GOLDEN=1` rewrites it only while the step is unreleased). The
 generated delegate pins its version, and `Samen.Gen.AppTest` fails when `Samen.Schema.current_version/0` moves past it, so a new
-step that every app needs forces the template to be revisited. V02 and V03 move suites (ADR-058 §7) and are needed only by an app that lists one. V01 is unreleased: it was adjusted once, before any release, when the adoption proof
+step that every app needs forces the template to be revisited. V02 and V03 move suites (ADR-058 §7) and are needed only by an app that lists one. V09 makes the list of stopped addresses (ADR-014 §7) and adds the column for tokens written to the prompt cache to a table of model calls made without it (ADR-043 §3.2c); it is needed only by an app with a scope that writes to people or with the AI domain; the generated delegate names it, so a new app has the table before it adds one. V01 is unreleased: it was adjusted once, before any release, when the adoption proof
 showed the shape demo and driftwood deployed for the query ledger (raw SQL, `timestamptz` columns with `now()` defaults, the
 index `aqb_query_ledger_cohort_idx`), which the framework definition follows.
 
@@ -127,6 +127,7 @@ what the migration did, no more:
 - A created table that holds rows is refused (`Samen.Schema.RollbackRefused`, nothing changed) unless consent is given **when
   the rollback runs**: `SAMEN_SCHEMA_ALLOW_DATA_LOSS=1` in the environment of the process that runs it, named in the error.
   Consent is never read from the migration file; the `allow_data_loss:` option is gone and raises if passed.
+- V09 does not ask: a list of stopped addresses with entries stays, whatever the consent, and the next `up` takes it over. It says who asked for no more emails, and a release before the step does not read it.
 - A non-empty `aud_chain` is never dropped, with or without consent; the error says to restore from a backup.
 - The emptiness check locks each table it inspects (`ACCESS EXCLUSIVE`, held to the end of the migration's transaction) and reads
   it with `row_security = off`, so no row arrives between the check and the drop and a policy that would hide rows from the

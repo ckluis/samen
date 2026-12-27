@@ -1,0 +1,19 @@
+# SABOTAGE: A blind index whose owner key is missing counts as covered.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/identity_erasure_test.exs
+# MUST_FAIL: a registered blind index on a resource without the key that owns it is not covered either; CONTROL: with it
+diff --git a/samen_core/lib/samen/auth/blind_index_erasure.ex b/samen_core/lib/samen/auth/blind_index_erasure.ex
+index 18d575326..9542d938c 100644
+--- a/samen_core/lib/samen/auth/blind_index_erasure.ex
++++ b/samen_core/lib/samen/auth/blind_index_erasure.ex
+@@ -217,7 +217,7 @@ defmodule Samen.Auth.BlindIndexErasure do
+   """
+   @spec uncovered([module()]) :: [{module(), atom()}]
+   def uncovered(resources) do
+-    for r <- Samen.DerivedLinkable.discover(resources), not r.registered? or r.subject_column == nil do
++    for r <- Samen.DerivedLinkable.discover(resources), not r.registered? do
+       {r.resource, r.logical}
+     end
+   end
