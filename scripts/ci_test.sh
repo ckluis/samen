@@ -3869,6 +3869,10 @@ case_WLCOST() {
     wl_slice "${i%%|*}" 1 "$W/r1" "$W/a.tsv" > /dev/null
     eq "$(cat "$W/plan")" "${i##*|}" "WLCOST: ${i%%|*} slice(s): each app of a slice costs its build once"
   done
+  for i in "130|2" "129|3" "40|5"; do
+    awk -F'\t' -v i=1 -v n=1 -v flat=10 -v max="${i%%|*}" -v plan="$W/plan" -v rates="$W/r1" -f "$SA" "$W/a.tsv" > /dev/null
+    eq "$(tr '\n' ' ' < "$W/plan")" "250 ${i##*|} " "WLCOST: at most ${i%%|*} s a slice asks for ${i##*|} slice(s), told with the plan of one"
+  done
   wl_slice 1 1 "$W/r0" "$W/a.tsv" > /dev/null; eq "$(cat "$W/plan")" 50 "WLCOST: CONTROL - without the row an app costs nothing of its own"
   for i in 1 2 3; do wl_slice 3 "$i" "$W/r1" "$W/a.tsv"; done > "$W/a.all"
   eq "$(cmp -s "$W/a.all" "$W/a.tsv" && echo same || echo differs)" same "WLCOST: ... and the slices still hold every mutant once"

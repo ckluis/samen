@@ -782,6 +782,17 @@ def slice_plan(step, n, env):
     return [int(x) for x in m.group(1).split()]
 
 
+def slice_whole(step, env):
+    """(estimated seconds of the whole selection in one job, the smallest number of slices under actions_slice_max_s or 0) from ONE
+    listing: the runner counts the slices itself, so the plan does not list every item again for each number it tries."""
+    rc, text = run_capture("%s %s%s" % (step.shard_list, slice_args(step, 1, 1), " --slice-max %d" % step.slice_max if step.slice_max else ""), step.cwd, env)
+    m = re.search(r"^SLICE PLAN n=1 .*: ([0-9]+)$", text, re.M)
+    if rc != 0 or not m:
+        raise UsageError("actions plan --selection: %s: the runner printed no SLICE PLAN for one job (exit %d):\n%s" % (step.id, rc, text[-1500:]))
+    fits = re.search(r"^SLICE COUNT: ([0-9]+) slice", text, re.M)
+    return int(m.group(1)), int(fits.group(1)) if fits else 0
+
+
 def parse_deferred(step, text):
     """-> {"count", "items"} of what the lister left to the after-merge run; ValueError unless its own count is there once and
     the items it names add up to it. A check that is not run here is named, never inferred to be nothing."""
@@ -1951,7 +1962,7 @@ def selection_counts(man, mode, base):
                 counts[s.id + "#deferred"] = parse_deferred(s, text)
             except ValueError as e:
                 raise UsageError("actions plan --selection: %s:\n%s" % (e, text[-1500:]))
-        est = n * s.shard_each
+        est, fits = n * s.shard_each, 0
         if s.shard_rates:
             rates = load_rates(s.shard_rates)
             per = [(m.group(1), int(m.group(2))) for m in re.finditer(s.shard_rate_item, text, re.M)]
@@ -1960,8 +1971,8 @@ def selection_counts(man, mode, base):
                                  "but the lister selected %d — refusing to size the job from a partial listing\n%s"
                                  % (s.id, s.shard_rate_item, sum(c for _p, c in per), n, text[-1500:]))
             est = sum(c * rates.get(p, s.shard_each) for p, c in per)
-            if n and s.shard_slice_cost and "+app" in rates:  # each app of the selection is built once: only the runner knows them
-                est = slice_plan(s, 1, ctx.env(mode, s))[0]
+            if n and s.shard_slice_cost and not s.actions_slices and "+app" in rates:  # each app of the selection is built once: only the runner knows them
+                est, fits = slice_whole(s, ctx.env(mode, s))
         counts[s.id] = (n, est)
         if s.shard_slice_cost:
             # per-slice estimates from the runner's own partition: the fixed nightly slices, or the smallest k whose WORST slice is
@@ -1970,7 +1981,7 @@ def selection_counts(man, mode, base):
             if s.actions_slices:
                 counts[s.id + "#slices"] = slice_plan(s, s.actions_slices, env)
             elif s.slice_max and wanted_slices(s, n, est) >= 2:
-                k = wanted_slices(s, n, est)
+                k = min(n, max(fits, wanted_slices(s, n, est)))
                 while True:
                     plan = slice_plan(s, k, env)
                     if max(plan) <= s.slice_max or k >= n:
