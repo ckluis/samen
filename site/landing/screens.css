@@ -33,6 +33,10 @@ thead th,tbody td{padding-left:12px;padding-right:12px}thead th:first-child,tbod
 .tl-btn{background:none;border:0;padding:0;text-align:left;color:inherit;min-height:24px}
 .mask-bar .chip,.tb-bar .chip{flex:none}
 .lane{color:var(--faint);font-size:12px}
+.run-card{padding:14px 16px;font-size:13px;margin-bottom:14px}.run-card .gtitle{margin:0 0 8px}.run-card ol,.run-card ul{padding-left:18px;margin:0}.run-card li{margin-bottom:5px;line-height:1.45}
+.run-card p{margin:0 0 9px;line-height:1.5}.run-card h4{font-size:12.5px;margin:0 0 4px}.lnk{color:var(--brand)}
+.field-label{font-size:12px;font-weight:600;margin-bottom:4px}.notebox{border:1px solid var(--line2);border-radius:8px;background:#fff;height:48px;max-width:560px}.notebox.one{height:34px;width:180px}
+.picks{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.picks .mu{flex:1 1 220px}
 .hot{animation:hot .5s}@keyframes hot{from{background:var(--brand-wash)}}
 .refs{max-height:238px;overflow:auto}
 @container(max-width:980px){.app{grid-template-columns:200px minmax(0,1fr)}.t2{display:none}.wrap,.top{padding-left:20px;padding-right:20px}.mask-bar,.tb-bar,.plane-badge{margin-left:20px;margin-right:20px}.metrics{padding-left:20px;padding-right:20px}.solo .tb-bar{margin-inline:0}}

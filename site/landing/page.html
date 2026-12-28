@@ -179,6 +179,13 @@ nav a:not(.logo):hover{text-decoration:underline}
 .ratio div+dl>div{all:unset;max-width:36ch}
 .ratio dl>div:last-child{text-align:right}.ratio dl>div:last-child dt{color:#fff}
 
+/* later */
+#later h3+p{margin:6px 0 18px;max-width:52ch}#later .note{margin-top:16px}
+.ms div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:10px 0 12px;border-top:2px solid var(--ink)}
+.ms dt{font-weight:650}.ms dd{font-weight:750}
+.ms i{grid-column:1/-1;height:12px;width:calc(var(--w)*1%);background:var(--cobalt)}
+#later .term pre{line-height:1.75}#later .term mark{background:none;color:var(--pink)}
+
 /* proof */
 .proof{background:var(--red)}
 .big{font-size:clamp(100px,24vw,340px);font-weight:800;font-stretch:118%;letter-spacing:-.065em;line-height:.8;margin:0 0 clamp(26px,3.4vw,48px) -.04em}
@@ -217,7 +224,7 @@ footer p+p{margin-top:12px}
 /* real screens: a stage in the viewer's colour, the product's own stylesheet inside a shadow root */
 .stage{background:var(--pink);padding:clamp(18px,2.6vw,36px) var(--gut) clamp(28px,4vw,56px);transition:background .25s}
 .stage.staff{background:var(--cobalt);color:#fff}
-.tabs{display:grid;grid-template-columns:4fr 3fr;gap:clamp(12px,2vw,28px)}
+.tabs{display:grid;grid-template-columns:5fr 4fr;gap:clamp(12px,2vw,28px)}
 .tabs p{font-weight:700;font-size:15px;margin-bottom:8px}
 .tabs [role=tablist]{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:2px solid var(--ink)}
 .tabs button{min-height:48px;padding:4px 8px;border:0;border-left:2px solid var(--ink);font-weight:650;font-size:16px;line-height:1.15;color:var(--ink);background:var(--pink)}
@@ -267,7 +274,7 @@ footer p+p{margin-top:12px}
 }
 @media(max-width:640px){
   .tabs [role=tablist]{grid-auto-flow:row;grid-template-columns:1fr 1fr}.tabs button{border-left:0;outline:1px solid var(--ink);outline-offset:0;font-size:15px}
-  .tabs>div+div [role=tablist]{grid-template-columns:repeat(3,1fr)}
+  .tabs button:nth-child(5){grid-column:span 2}
   .cells{grid-template-columns:repeat(10,minmax(0,1fr))}.tab{min-height:150px;align-content:start}
   .scr{height:590px}#rp{min-height:0}.eyes button{padding:11px 12px;font-size:16px}.eyes span{font-size:13px}
   .after .sw{width:100%;grid-template-columns:repeat(3,1fr)}.after .sw button{padding:0 6px}.after .btn{margin-left:0;width:100%}
@@ -322,7 +329,7 @@ footer p+p{margin-top:12px}
 
 <section id="software"><div class="band" style="padding-bottom:clamp(28px,3.5vw,48px)"><div class="in"><div class="head" style="margin:0">
     <h2>This is the software.</h2>
-    <p class="lead">Seven of its screens, drawn here with the product’s own stylesheet and made-up data. The driver roster belongs to the freight app. The other six come with the framework.</p>
+    <p class="lead">Nine of its screens, drawn here with the product’s own stylesheet and made-up data. The driver roster belongs to the freight app. The other eight come with the framework.</p>
   </div></div></div>
   <div class="stage" id="stage"><div class="in">
     <div class="tabs" id="tabs">
@@ -383,7 +390,7 @@ footer p+p{margin-top:12px}
   </div></div>
   <div class="disk"><div class="in">
     <div><h3>What the recording holds for Ada’s name</h3>
-<pre>{"$ref": {"resource": "Driftwood.Crm.Person",
+<pre>{"$ref": {"resource": "Samen.Scopes.Crm.Person",
           "pk": "5e1c7a…", "attribute": <mark>"full_name"</mark>}}</pre>
       <p>That is a pointer, not a name, and it is the same for all four viewers. The value is looked up as each frame is drawn, with that viewer’s permissions. What Rosa typed is kept only as a type and a length.</p>
       <p>Recording is off until you turn it on for a customer, and replays are deleted after 14 days by default.</p></div>
@@ -397,7 +404,7 @@ footer p+p{margin-top:12px}
     <p class="lead">Every person’s declared fields are encrypted under a key of their own. Every copy holds the value encrypted, so without the key none of them can be read, including the ones nobody remembered.</p>
   </div>
   <ul class="copies" id="copies"></ul>
-  <div class="under"><button class="btn" id="kill">Destroy Ada’s key</button><p>One exception: a backup that holds the key keeps it until the retention period you set has passed. A separate check then looks for anything readable that was left behind.</p></div>
+  <div class="under"><button class="btn" id="kill">Destroy Ada’s key</button><p>In the product, your customer’s admin does this on a settings page. It also exports what is held about the person, and says how far an erasure is. One exception: a backup that holds the key keeps it until the retention period you set has passed.</p></div>
 </div></section>
 
 <section class="band map" id="map"><div class="in">
@@ -421,10 +428,10 @@ footer p+p{margin-top:12px}
       <div class="hold"><strong>Waiting for a person</strong>The agent proposes <code>assign_record_owner</code>. Nothing has changed yet. If someone approves, it runs once, with that person’s permissions.</div>
     </div>
     <ul class="facts">
-      <li><h3>Every run has a budget</h3><p>Eight turns and twelve tool calls by default, and a proposal nobody answers expires.</p></li>
-      <li><h3>Your coding agent gets instructions</h3><p>Each generated app ships an <code>AGENTS.md</code>: the check to run after every change, what each failure means, and what never to weaken.</p></li>
-      <li><h3>Every table says what it means</h3><p>Descriptions live in the code, and a check fails a table or field without one. Agents read them instead of guessing at column names.</p></li>
-      <li><h3>An API key can ask what it may do</h3><p><code>/api/help</code> lists the actions and fields that key can use, answered from the policies that will judge the request.</p></li>
+      <li><h3>Every run has a budget and a price</h3><p>Eight turns and twelve tool calls by default, and a proposal nobody answers expires. Your staff see what the calls cost, by agent and by day.</p></li>
+      <li><h3>AI answers have a pass mark</h3><p>Write cases with the answers you expect, and record what the model says. Your CI scores the recording without a key. After you change the prompt, it asks for a new one.</p></li>
+      <li><h3>Your coding agent gets instructions</h3><p>Each generated app ships an <code>AGENTS.md</code>: the check to run after every change, and what never to weaken. A check fails any table or field that doesn’t say what it means.</p></li>
+      <li><h3>An API key can ask what it may do</h3><p><code>/api/help</code> lists the actions and fields that key can use. Its reads are MCP tools too, at <code>/mcp</code>, with personal fields always masked.</p></li>
     </ul>
   </div>
 </div></section>
@@ -435,8 +442,8 @@ footer p+p{margin-top:12px}
     <p class="lead">This is real code from Driftwood, a freight brokerage app built on Samen to test it. What it adds on top is mostly freight: loads, carriers, drivers and dispatch.</p>
   </div>
   <div class="snips">
-    <div><h3>Three product areas, three lines</h3><p>Each line mounts a full set of screens. The tables come from a short module of your own, plus its migrations.</p>
-<pre><mark>samen_module_routes(:crm, Driftwood.Crm,</mark>
+    <div><h3>Three product areas, three lines</h3><p>Each line mounts a full set of screens. The tables come with the framework: you name the area in the config and run one migration.</p>
+<pre><mark>samen_module_routes(:crm, Samen.Scopes.Crm,</mark>
   repo: Driftwood.Repo, labels: @current_org_labels)
 <mark>samen_module_routes(:billing, Driftwood.Billing,</mark>
   repo: Driftwood.Repo, labels: @current_org_labels)
@@ -455,6 +462,36 @@ end</pre></div>
   <div class="ratio">
     <div role="img" aria-label="Driftwood is about {{DW_PCT_ROUND}} percent of the combined code"><i></i></div>
     <dl><div><dt>{{DW_LOC}}</dt><dd>lines of code in the freight app</dd></div><div><dt>{{FW_LOC}}</dt><dd>lines of framework it didn’t have to write</dd></div></dl>
+  </div>
+</div></section>
+
+<section class="band" id="later"><div class="in">
+  <div class="head">
+    <h2>Then it has to last.</h2>
+    <p class="lead">One customer gets very large. A new version comes out. Both were tried here first, on apps full of data.</p>
+  </div>
+  <div class="two">
+    <div><h3>One customer with 200,000 contacts</h3><p>And 100,000 tickets, 100,000 invoices and 50,000 deals, beside 200 smaller customers. This is how long the server took to build each page.</p>
+      <dl class="ms">
+        <div><dt>One company, with its deals and invoices</dt><dd>954 ms</dd><i style="--w:100"></i></div>
+        <div><dt>Dashboard</dt><dd>546 ms</dd><i style="--w:57"></i></div>
+        <div><dt>Deals by stage</dt><dd>211 ms</dd><i style="--w:22"></i></div>
+        <div><dt>Ticket list</dt><dd>182 ms</dd><i style="--w:19"></i></div>
+        <div><dt>Contact list</dt><dd>153 ms</dd><i style="--w:16"></i></div>
+      </dl>
+      <p class="note">Measured on 26 December 2026 on an Apple M4 with 16 GB, app and database together, each page opened once. The first two are the slowest in the freight app; every other page took less than half a second. <code>scripts/scale_report.sh</code> repeats it.</p></div>
+    <div><h3>An upgrade is a list, made for your app</h3><p>The command reads your code and names the steps that concern it.</p>
+      <div class="term"><pre tabindex="0" aria-label="Part of what the command prints for the freight app"><mark>mix samen.upgrade --from v0.1.0 \
+    --app ../driftwood</mark>
+  …
+  B4  Reveal actions must have the probe shape
+        lib/driftwood/aggregate.ex:41
+  B7  Oban: install the default queues and cron
+        lib/driftwood/application.ex:38
+  B18  Declare how long the key directory’s
+       backups are kept  [a person has a part]
+  …</pre></div>
+      <p class="note">Every night, two old apps with data in them follow that guide to the newest version, and go back again. Releases are git tags; <code>v0.9.0</code> is the first one an app can take. <a href="https://github.com/ckluis/samen/tree/main/docs/upgrade">How upgrades work</a></p></div>
   </div>
 </div></section>
 
@@ -489,10 +526,9 @@ end</pre></div>
     <div><dt>Only declared fields are protected</dt><dd>Free text in other fields, such as notes and reasons, is stored as written.</dd></div>
     <div><dt>A reveal covers the whole person</dt><dd>Approval opens every protected field on that one record for fifteen minutes. Both the request form and the approval page are in the framework.</dd></div>
     <div><dt>The AI agent needs connecting</dt><dd>The engine, budgets and approvals are built. No shipped screen or trigger starts a run.</dd></div>
-    <div><dt>Payments aren’t connected</dt><dd>Stripe ships as a separate package, tested against fakes and recorded traffic. Email goes out through Postmark once you add a token, and production won’t start until you set it up or turn it off.</dd></div>
+    <div><dt>Payments are untested with a live key</dt><dd><code>--billing stripe</code> writes an app that sells your plans. So far it has only met fakes and recorded traffic. Email goes out through Postmark once you add a token, and production won’t start until you set it up or turn it off.</dd></div>
     <div><dt>Bring your own virus scanner</dt><dd>Uploads stay quarantined until you connect one.</dd></div>
-    <div><dt>Erasure has no screen</dt><dd>Exporting and erasing a person are function calls.</dd></div>
-    <div><dt>It’s a repository, not a package</dt><dd>Your app is generated inside a fork and depends on the framework by path. It isn’t on Hex. Upgrades are a written guide, with a prompt for your coding agent.</dd></div>
+    <div><dt>Version 0.9, not yet 1.0</dt><dd>An app takes a release by its git tag; the first is <code>v0.9.0</code>. Until 1.0, names and functions can still change, and each change is in the upgrade guide. It isn’t on Hex.</dd></div>
   </dl>
 </div></section>
 
@@ -566,7 +602,7 @@ const groups=[
 ["In the app from the start","There when the generator finishes.",[
  ["Sign-up and two-factor","Sessions",T(["Person","Device","Last seen"],[[P("Rosa Medina"),"Mac, Roanoke","Now"],[P("Priya Raman"),"iPhone","12 min ago"],[P("Dana Whitfield"),"Windows","Yesterday"]]),"Passwords, email confirmation, reset, two-factor codes and single sign-on that still asks for the second factor.","samen_auth_routes(…)"],
  ["Roles and invitations","Members",T(["Person","Email","Role"],[[P("Rosa Medina"),mail("rosa"),"Owner"],[P("Priya Raman"),mail("priya"),"Admin"],["Invited",mail("sam"),"Member"]]),"Owner, admin, member and viewer. You can only invite someone to a role you could hold, and a demotion takes effect on the next click.","samen_onboarding_routes(…)"],
- ["Billing and failed payments","Customers",T(["Customer","Plan","Status"],[[P("Lena Hartmann"),"Growth, $190","Past due"],[P("Ada Villanueva"),"Scale, $640","Active"],[P("Priya Raman"),"Starter, $49","Active"]]),"Plans, invoices, failed-payment recovery and a revenue ledger. Card numbers stay on the payment provider’s pages. You connect the provider.","mix samen.gen.app"],
+ ["Billing and failed payments","Customers",T(["Customer","Plan","Status"],[[P("Lena Hartmann"),"Growth, $190","Past due"],[P("Ada Villanueva"),"Scale, $640","Active"],[P("Priya Raman"),"Starter, $49","Active"]]),"Plans, invoices, failed-payment recovery and a revenue ledger. Card numbers stay on the payment provider’s pages. One flag writes the page where your customers pick your plan, and its Stripe webhook.","mix samen.gen.app --billing stripe"],
  ["Notifications","Preferences",T(["Event","In the app","Email"],[["Support deadline missed","On","On"],["Invoice paid","On","Off"],["Marketing send blocked","Off","Off"]]),"An inbox and per-event settings. An event someone switches off is never stored.","samen_notifications_routes(…)"],
  ["Feature flags","Flags",T(["Flag","Rollout","State"],[["ai_reply_drafts","25%","On"],["new_dispatch_board","100%","On"],["bulk_import","0%","Stopped"]]),"Roll out to a share of customers. Raising the percentage only adds customers, and never moves one who already has it.","samen_operator_routes(…)"],
  ["Audit trail","Security",T(["Event","By","Reason"],[["Session opened","op_5c1e","Ticket 7781"],["Reveal approved","Customer admin","Ticket 7781"],["Reveal expired","System","15 minutes"]]),"Customers read their own log on their Security page, without asking you for it.","samen_settings_routes(…)"],
@@ -577,13 +613,13 @@ const groups=[
  ["Search","Results for “reefer”",T(["Type","Result"],[["Ticket","Reefer alarm on load BR-4471"],["Deal","Shenandoah Cold, reefer capacity"],["Article","Reefer alarms: the first 15 minutes"]]),"One search box across every record, limited to the customer’s own organization. Personal fields are never put in the index.","samen_search_routes(:search, …)"],
  ["CSV import and export","contacts.csv",T(["full_name","email","job_title"],[[P("Lena Hartmann"),P("lena@shenandoah.example"),"Head of transport"],[P("Priya Raman"),mail("priya"),"Dispatcher"]]),"The file holds what the person exporting it is allowed to see. Each export is logged before it is sent.","samen_csv_routes(:csv, …)"],
  ["Settings and API keys","API keys",T(["Key","May","Made by"],[["9f3c2a71…","Read, write all","Admin"],["4be0d18c…","Read CRM","Member"]]),"A key is shown once and stored only as a digest. It can never do more than the person who made it.","samen_settings_routes(:settings, …)"]]],
-["A short module each","You add a module, its migrations and one router line.",[
+["A line in the config each","Name it, run one migration, add its routes. <code style=\"white-space:nowrap\">off: [:chat]</code> switches one off again, and its data stays.",[
  ["CRM","Pipeline",`<div class="board">${[["Qualified",["Shenandoah Cold","$64,000"],["Tidewater Paper","$27,900"]],["Proposal",["Blue Ash Foods","$96,000"],["Piedmont Glass","$31,000"]],["Won",["Harlan Ridge","$22,000"],["Overmountain Co-op","$17,000"]]].map(([s,...d],i)=>`<div><b>${s}</b>${d.map(([a,b],j)=>`<div>${a}<br>${P([["Lena Hartmann","Owen Reyes"],["Ada Whitfield","Kofi Mensah"],["Ida Holt","June Park"]][i][j])}<em>${b}</em></div>`).join("")}</div>`).join("")}</div>`,"Companies, contacts, deals, email sequences and a dashboard. A contact’s name, email and phone are encrypted from the first row.","samen_module_routes(:crm, …)"],
  ["Support desk","Tickets",T(["Subject","From","Left"],[["Reefer alarm on BR-4471",P("Ada Whitfield"),"38 min"],["Wrong rate on invoice",P("Lena Hartmann"),"3 h"],["Add a second yard",P("Owen Reyes"),"1 day"]]),"Tickets with response deadlines, a knowledge base, a public help center and a survey when a ticket closes.","samen_module_routes(:support, …)"],
- ["Marketing","Winter capacity update",T(["Subscriber","Result"],[[mail("ada"),"Queued"],[mail("owen"),"Unsubscribed, skipped"],[mail("ida"),"Suppressed, skipped"]]),"Campaigns and segments that check consent before every send. An unsubscribe outlives even the person’s erasure.","samen_module_routes(:marketing, …)"],
+ ["Marketing","Winter capacity update",T(["Subscriber","Result"],[[mail("ada"),"Queued"],[mail("owen"),"Unsubscribed, skipped"],[mail("ida"),"Stopped address, skipped"]]),"Campaigns and segments that check consent before every send. An unsubscribe stops the address, so the same address on another contact gets nothing either. The list holds fingerprints, never addresses.","samen_module_routes(:marketing, …)"],
  ["Tasks and timeline","This week",T(["Task","Kind","Due"],[["Q1 reefer contracts","Project","In 3 days"],["Call about Tidewater","Call","Today"],["Yard audit, Roanoke","Task","Overdue"]]),"Tasks, calls, meetings and milestones are one kind of record, in a list or on a timeline.","samen_module_routes(:work, …)"],
- ["Live chat","Thread",`<div class="msgs"><p><strong>${P("Marcus Vale")}</strong>${P("Who’s the shipper contact for BR-4471?")}</p><p><strong>${P("Rosa Medina")}</strong>${P("Here it is, Ada at the Roanoke yard.")}</p><p><strong>Contact card</strong>${P("Ada Whitfield")}, ${P("555-0142")}</p></div>`,"Live threads for your customer’s team. Paste a record’s reference and it becomes a card. Your staff can follow a thread with names and messages masked, but can’t post in it.","samen_chat_routes(:chat, …)"],
- ["Automations","Escalate urgent tickets",T(["Step","Setting"],[["When","A ticket is updated"],["If","Priority is urgent and the deadline has passed"],["Then","Notify the owner, open an escalation"]]),"Your customers build their own workflows. A condition can’t test a personal field, so a workflow can’t be used to look one up.","samen_automation_routes(:automation, …)"]]]];
+ ["Live chat","Thread",`<div class="msgs"><p><strong>${P("Marcus Vale")}</strong>${P("Who’s the shipper contact for BR-4471?")}</p><p><strong>${P("Rosa Medina")}</strong>${P("Here it is, Ada at the Roanoke yard.")}</p><p><strong>Contact card</strong>${P("Ada Whitfield")}, ${P("555-0142")}</p></div>`,"Live threads for your customer’s team. Paste a record’s reference and it becomes a card. Your staff can follow a thread with names and messages masked, but can’t post in it.","samen_chat_routes(:chat, …), Samen.Web.Chat.Presence"],
+ ["Workflows","Chase a stalled deal",T(["Step","What happens"],[["Tell the owner","A notification"],["Give it three days","Wait"],["Keep chasing this deal?","An admin decides"],["Look again next week","A reminder"]]),"Your customers build their own: steps that act, wait for a time or an event, and ask a person. Every run keeps its history. A condition can’t test a personal field, so a workflow can’t be used to look one up.","samen_automation_routes(:automation, …)"]]]];
 const flat=groups.flatMap(g=>g[2]); let k=0;
 $("list").innerHTML=groups.map(([h,s,a])=>`<section><h3>${h}</h3><p>${s}</p><ul>${a.map(x=>`<li><button id="part-${k}" data-k="${k++}" aria-expanded="false" aria-controls="show">${x[0]}</button></li>`).join("")}</ul></section>`).join("");
 const show=$("show"), shelf=document.querySelector(".shelf"), slim=matchMedia("(max-width:900px)"); let cur=8+4;
