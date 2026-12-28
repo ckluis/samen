@@ -34,7 +34,7 @@ defmodule SamenKmsAws.MixProject do
       # House HTTP client for adapter packages (ADR-038 §8.2), pinned per the ADR.
       {:req, "~> 0.5 and >= 0.6.1"},
       # Transitive HTTP packages with published advisories below these releases; `scripts/dep_audit` requires the floor.
-      {:mint, "~> 1.0 and >= 1.12.0"},
+      {:mint, "~> 1.0 and >= 1.12.2"},
       {:hpax, "~> 1.0 and >= 1.1.1"},
       # AWS signature version 4: pure Erlang without dependencies of its own, as in samen_ses.
       {:aws_signature, "~> 0.4"}

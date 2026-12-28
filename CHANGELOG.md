@@ -6,6 +6,10 @@ All notable changes to Samen are recorded here. The format follows
 
 ## [Unreleased]
 
+### Security: mint 1.12.2
+
+- `mint` moves from 1.12.0 to 1.12.2 in the six adapter packages that lock it (EEF-CVE-2026-155482), and their floor is `mint >= 1.12.2`. An app takes it with `mix deps.update mint`.
+
 ### Added: a person has a time zone, and an organization its default
 
 - The profile page lets a person choose a time zone, and an admin the default of the organization; who chose none has that default, and then the app's (`config :samen_core, Samen.TimeZones, default: …`, UTC unless set).

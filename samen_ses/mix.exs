@@ -68,7 +68,7 @@ defmodule SamenSes.MixProject do
       # House HTTP client for adapter packages (ADR-038 §8.2), pinned per the ADR.
       {:req, "~> 0.5 and >= 0.6.1"},
       # Transitive HTTP packages with published advisories below these releases; `scripts/dep_audit` requires the floor.
-      {:mint, "~> 1.0 and >= 1.12.0"},
+      {:mint, "~> 1.0 and >= 1.12.2"},
       {:hpax, "~> 1.0 and >= 1.1.1"},
       # ADR-038 §8.2: "samen_ses may additionally carry an AWS SigV4 signing dep
       # (its own package, allowed — vendor deps live in adapter packages by

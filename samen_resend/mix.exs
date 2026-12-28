@@ -72,7 +72,7 @@ defmodule SamenResend.MixProject do
       # natively by Erlang/OTP's built-in :crypto module.
       {:req, "~> 0.5 and >= 0.6.1"},
       # Transitive HTTP packages with published advisories below these releases; `scripts/dep_audit` requires the floor.
-      {:mint, "~> 1.0 and >= 1.12.0"},
+      {:mint, "~> 1.0 and >= 1.12.2"},
       {:hpax, "~> 1.0 and >= 1.1.1"}
     ]
   end
