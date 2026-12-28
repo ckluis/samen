@@ -273,9 +273,7 @@ defmodule Samen.Web.Auth.MailRecipientTest do
   end
 
   describe "an invitation's address" do
-    defp invite!(email) do
-      host = SpineAccounts.register!()
-
+    defp invite!(email, host \\ SpineAccounts.register!()) do
       scope = %Samen.Scope{
         actor: %{id: host.user.id, org_id: host.org.id, role: :owner, verified?: true, kind: :tenant, plane: :tenant}
       }
@@ -308,6 +306,41 @@ defmodule Samen.Web.Auth.MailRecipientTest do
       assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:invite, Ecto.UUID.generate()), mods())
       assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:invite, invitation.id), %{})
       assert {:error, :recipient_unresolved} = MailRecipient.resolve(message(:invite, invitation.id), Map.delete(mods(), :invitation))
+    end
+  end
+
+  describe "the language of an auth mail" do
+    setup do
+      before = Application.get_env(:samen_core, Samen.Languages)
+      Application.put_env(:samen_core, Samen.Languages, offered: ["en", "nl"])
+      on_exit(fn -> restore(Samen.Languages, before) end)
+    end
+
+    test "is the one the person chose; the id of a credential is never read as that of an invitation" do
+      [chose, silent] = for _ <- 1..2, do: SpineAccounts.register!()
+      [user] = users_of(chose.credential.id)
+      user |> Ash.Changeset.for_update(:update, %{language: "nl"}, authorize?: false) |> Ash.update!(authorize?: false)
+
+      assert MailRecipient.language(:password_reset, chose.credential.id, mods()) == "nl"
+      assert MailRecipient.language(:invite, chose.credential.id, Map.delete(mods(), :invitation)) == "en"
+      # CONTROL: somebody who chose nothing
+      assert MailRecipient.language(:password_reset, silent.credential.id, mods()) == "en"
+    end
+
+    test "of an invitation is the default of the organization that invites, not that of another; an unknown one gets the app's" do
+      [dutch, silent] = for _ <- 1..2, do: SpineAccounts.register!()
+
+      Identity.Org
+      |> Ash.get!(dutch.org.id, authorize?: false)
+      |> Ash.Changeset.for_update(:update, %{language: "nl"}, authorize?: false)
+      |> Ash.update!(authorize?: false)
+
+      [from_dutch, from_silent] = for host <- [dutch, silent], do: invite!("guest-#{System.unique_integer([:positive])}@example.test", host)
+
+      assert MailRecipient.language(:invite, from_dutch.id, mods()) == "nl"
+      # CONTROL: an organization that chose nothing
+      assert MailRecipient.language(:invite, from_silent.id, mods()) == "en"
+      refute capture_log(fn -> assert MailRecipient.language(:invite, Ash.UUID.generate(), mods()) == "en" end) =~ "mail_recipient_language"
     end
   end
 

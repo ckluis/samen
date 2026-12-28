@@ -90,7 +90,9 @@ defmodule Samen.TimeZonesTest do
   test "a mistake in the configuration stops the boot" do
     assert TimeZones.validate!([]) == :ok
     assert TimeZones.validate!(default: @amsterdam, database: Tz.TimeZoneDatabase) == :ok
-    assert_raise ArgumentError, ~r/keyword list/, fn -> TimeZones.validate!("Europe/Amsterdam") end
+    # the text comes out of a call, as a configuration does, so that the compiler has no type for it
+    text = Jason.decode!(~s("Europe/Amsterdam"))
+    assert_raise ArgumentError, ~r/keyword list/, fn -> TimeZones.validate!(text) end
     assert_raise ArgumentError, ~r/:defualt is not a key/, fn -> TimeZones.validate!(defualt: @amsterdam) end
     assert_raise ArgumentError, ~r/"Mars\/Base" is no zone/, fn -> TimeZones.validate!(default: "Mars/Base") end
     assert_raise ArgumentError, ~r/not a time zone database/, fn -> TimeZones.validate!(database: String) end

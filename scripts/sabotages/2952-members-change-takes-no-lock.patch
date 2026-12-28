@@ -3,7 +3,7 @@
 # Flips the named test(s).
 # APP: samen_web
 # TEST_FILES: test/samen/web/members_core_test.exs
-# MUST_FAIL: an admin who is being demoted cannot act with the role they had
+# MUST_FAIL: two changes of one person: the second sees that the role it was shown is gone
 diff --git a/samen_core/lib/samen/identity/members.ex b/samen_core/lib/samen/identity/members.ex
 index 44496e42..242b1d2d 100644
 --- a/samen_core/lib/samen/identity/members.ex
