@@ -16,7 +16,7 @@ CONFIG, ROUTER = "config/config.exs", "lib/loadbook_web/router.ex"
 AUTOMATION = {"lwf": "Workflow", "lbm": "Reminder", "les": "Escalation", "lbn": "Run"}
 OURS = {"dwf": "lwf", "drm": "lbm", "des": "les", "dru": "lbn"}
 # the steps of the guide this leg does
-DONE = "D28 D30 D33 D34 D40 D50 D51 D52 D53 D54 D55 D70 D80 D81 D82 D83 D85 D99".split()
+DONE = "A6 D28 D30 D33 D34 D40 D50 D51 D52 D53 D54 D55 D70 D80 D81 D82 D83 D85 D99".split()
 
 SUITES = """
 config :samen_core, :repo, Loadbook.Repo
@@ -94,9 +94,22 @@ class Leg:
         self.cookies = w.cookies
         check("the flat workflow runs before", self.fire(self.old, "manual") == "succeeded")
 
+    def A6(self):
+        """The versions of Ash that 0.9.0 asks for, in mix.exs and in the lock."""
+        a, names = self.app, "ash ash_postgres ash_sql ash_json_api spark".split()
+        mix = a.read("mix.exs")
+        for name, version in {"ash": "~> 3.43", "ash_postgres": "~> 2.16 and >= 2.16.1", "ash_json_api": "~> 1.9"}.items():
+            mix = re.sub(r'\{:%s, "[^"]*"' % name, '{:%s, "%s"' % (name, version), mix)
+        a.write("mix.exs", mix)
+        sh(["mix", "deps.unlock", *names], cwd=a.path, env=NO_LANE)
+        sh("mix deps.get", cwd=a.path, env=NO_LANE)
+        locked = a.read("mix.lock")   # the guide: leave out a name the app does not lock
+        sh(["mix", "deps.update", *[d for d in names if '"%s": {' % d in locked]], cwd=a.path, env=NO_LANE)
+
     def upgrade(self):
         shutil.copytree(self.old_app.path, self.app.path, ignore=shutil.ignore_patterns("_build", "deps", ".git"))
         a = self.app
+        self.A6()
         own_registry(self.tree, self.w + "/old2", a)                                                                               # D85
         reserve(self.tree, APP, {"lbh": "Loadbook.Automation.Transition"}, app=a)                                                  # D53
         s = a.read(CONFIG)
