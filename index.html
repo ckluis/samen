@@ -473,14 +473,13 @@ end</pre></div>
   <div class="two">
     <div><h3>One customer with 200,000 contacts</h3><p>And 100,000 tickets, 100,000 invoices and 50,000 deals, beside 200 smaller customers. This is how long the server took to build each page.</p>
       <dl class="ms">
-        <div><dt>Invoices</dt><dd>243 ms</dd><i style="--w:100"></i></div>
-        <div><dt>Dashboard</dt><dd>157 ms</dd><i style="--w:65"></i></div>
-        <div><dt>One company, with its deals and invoices</dt><dd>145 ms</dd><i style="--w:60"></i></div>
-        <div><dt>Deals by stage</dt><dd>107 ms</dd><i style="--w:44"></i></div>
-        <div><dt>Contact list</dt><dd>93 ms</dd><i style="--w:38"></i></div>
-        <div><dt>Ticket list</dt><dd>82 ms</dd><i style="--w:34"></i></div>
+        <div><dt>One company, with its deals and invoices</dt><dd>954 ms</dd><i style="--w:100"></i></div>
+        <div><dt>Dashboard</dt><dd>546 ms</dd><i style="--w:57"></i></div>
+        <div><dt>Deals by stage</dt><dd>211 ms</dd><i style="--w:22"></i></div>
+        <div><dt>Ticket list</dt><dd>182 ms</dd><i style="--w:19"></i></div>
+        <div><dt>Contact list</dt><dd>153 ms</dd><i style="--w:16"></i></div>
       </dl>
-      <p class="note">Measured on 26 December 2026 on an Apple M4 with 16 GB, app and database together, each page opened once. The first one is the slowest page of the freight app. <code>scripts/scale_report.sh</code> repeats it.</p></div>
+      <p class="note">Measured on 26 December 2026 on an Apple M4 with 16 GB, app and database together, each page opened once. The first two are the slowest in the freight app; every other page took less than half a second. <code>scripts/scale_report.sh</code> repeats it.</p></div>
     <div><h3>An upgrade is a list, made for your app</h3><p>The command reads your code and names the steps that concern it.</p>
       <div class="term"><pre tabindex="0" aria-label="Part of what the command prints for the freight app"><mark>mix samen.upgrade --from v0.1.0 \
     --app ../driftwood</mark>
@@ -492,7 +491,7 @@ end</pre></div>
   B18  Declare how long the key directory’s
        backups are kept  [a person has a part]
   …</pre></div>
-      <p class="note">Every night, two old apps with data in them follow that guide to the newest version, and go back again. Releases will be git tags, starting with <code>v0.9.0</code>. <a href="https://github.com/ckluis/samen/tree/main/docs/upgrade">How upgrades work</a></p></div>
+      <p class="note">Every night, two old apps with data in them follow that guide to the newest version, and go back again. Releases are git tags; <code>v0.9.0</code> is the first one an app can take. <a href="https://github.com/ckluis/samen/tree/main/docs/upgrade">How upgrades work</a></p></div>
   </div>
 </div></section>
 
@@ -529,7 +528,7 @@ end</pre></div>
     <div><dt>The AI agent needs connecting</dt><dd>The engine, budgets and approvals are built. No shipped screen or trigger starts a run.</dd></div>
     <div><dt>Payments are untested with a live key</dt><dd><code>--billing stripe</code> writes an app that sells your plans. So far it has only met fakes and recorded traffic. Email goes out through Postmark once you add a token, and production won’t start until you set it up or turn it off.</dd></div>
     <div><dt>Bring your own virus scanner</dt><dd>Uploads stay quarantined until you connect one.</dd></div>
-    <div><dt>No tagged release to install yet</dt><dd>The first one you can take by its git tag will be <code>v0.9.0</code>. Until it is out, your app sits beside a checkout and names the framework by path. It isn’t on Hex.</dd></div>
+    <div><dt>Version 0.9, not yet 1.0</dt><dd>An app takes a release by its git tag; the first is <code>v0.9.0</code>. Until 1.0, names and functions can still change, and each change is in the upgrade guide. It isn’t on Hex.</dd></div>
   </dl>
 </div></section>
 
