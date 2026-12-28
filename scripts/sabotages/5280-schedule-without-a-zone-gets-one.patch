@@ -1,0 +1,19 @@
+# SABOTAGE: A workflow from before leaves UTC when it is saved
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/timers_test.exs
+# MUST_FAIL: a workflow from before has none and stays in UTC, also after a new expression
+diff --git a/samen_core/lib/samen/automation/schedule_arm.ex b/samen_core/lib/samen/automation/schedule_arm.ex
+index e056c7b1a..e149b428d 100644
+--- a/samen_core/lib/samen/automation/schedule_arm.ex
++++ b/samen_core/lib/samen/automation/schedule_arm.ex
+@@ -53,7 +53,7 @@ defmodule Samen.Automation.ScheduleArm do
+   end
+ 
+   defp zoned(changeset) do
+-    if new_schedule?(changeset) and is_nil(Ash.Changeset.get_attribute(changeset, :schedule_time_zone)),
++    if Ash.Changeset.get_attribute(changeset, :trigger_kind) == :schedule and is_nil(Ash.Changeset.get_attribute(changeset, :schedule_time_zone)),
+       do: Ash.Changeset.force_change_attribute(changeset, :schedule_time_zone, TimeZone.of_recipient(Ash.Changeset.get_attribute(changeset, :org_id))),
+       else: changeset
+   end

@@ -34,7 +34,7 @@ defmodule Samen.Web.Reads.SwallowLint do
   # Reviewed-correct swallows, `{file, function} => {pinned clause count, reason}`. They are subtracted from the count.
   @reviewed %{
     {"samen_web/lib/samen/web/reads/guard.ex", :run} =>
-      {2, "9d627d222527f000", "the exit/throw clauses funnel into failed/3, which Guard.report/3s — the lint cannot see through the call"},
+      {2, "3d771a98b0758b9b", "the exit/throw clauses funnel into failed/3, which Guard.report/3s — the lint cannot see through the call"},
     {"samen_web/lib/samen/web/reads/guard.ex", :write} =>
       {2, "37921ac584d0f4d2", "the exit/throw clauses (and the rescue) funnel into write_failed/3 -> log_failure/4, which Logger.errors and emits the write-error event — the lint cannot see through the call"},
     {"samen_web/lib/samen/web/crm/sequences_reads.ex", :sends_configured?} =>
@@ -107,7 +107,6 @@ defmodule Samen.Web.Reads.SwallowLint do
   # The non-rescue form (`{:error, _} -> []/nil/0/false/:ok` in a function that calls an Ash/Ecto/Repo read or
   # write), per file: debt the scan found and the ratchet holds at that count (shrink-only, like `@baseline`).
   @error_arm_baseline %{
-    "samen_web/lib/samen/web/crm/reads.ex" => 1,
     "samen_web/lib/samen/web/onboarding.ex" => 1,
     "samen_web/lib/samen/web/onboarding/wizard_controller.ex" => 1,
     "samen_web/lib/samen/web/onboarding/wizard_live.ex" => 1,
@@ -128,7 +127,7 @@ defmodule Samen.Web.Reads.SwallowLint do
       "pawchart/lib" => 0
     },
     error_arm: %{
-      "samen_web/lib" => 7,
+      "samen_web/lib" => 6,
       "driftwood/lib" => 0,
       "pawchart/lib" => 0
     }

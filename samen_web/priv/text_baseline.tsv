@@ -40,7 +40,7 @@ lib/samen/web/auth/totp_enroll_live.ex	15
 lib/samen/web/automation/builder_live.ex	25
 lib/samen/web/automation/decisions_live.ex	16
 lib/samen/web/automation/editor_card.ex	56
-lib/samen/web/automation/editor_live.ex	47
+lib/samen/web/automation/editor_live.ex	45
 lib/samen/web/automation/live.ex	5
 lib/samen/web/automation/problems.ex	34
 lib/samen/web/automation/run_live.ex	37
@@ -67,8 +67,7 @@ lib/samen/web/crm/live.ex	7
 lib/samen/web/crm/mailbox_live.ex	22
 lib/samen/web/crm/pipeline_live.ex	14
 lib/samen/web/crm/reads.ex	1
-lib/samen/web/crm/sequences_live.ex	60
-lib/samen/web/crm/sequences_reads.ex	1
+lib/samen/web/crm/sequences_live.ex	55
 lib/samen/web/csv.ex	6
 lib/samen/web/csv/import_live.ex	21
 lib/samen/web/current_org.ex	19
@@ -160,4 +159,4 @@ lib/samen/web/work/task_live.ex	11
 lib/samen/web/work/task_tree_live.ex	14
 lib/samen/web/work/tasks_live.ex	30
 lib/samen/web/work/timeline_live.ex	12
-total	3138
+total	3130

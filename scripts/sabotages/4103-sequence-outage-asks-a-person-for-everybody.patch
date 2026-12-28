@@ -2,13 +2,13 @@
 #
 # Flips the named test(s).
 # APP: samen_core
-# TEST_FILES: test/crm/sequence_claim_test.exs
-# MUST_FAIL: after ten failures in a row at the provider the organization's next emails wait
-diff --git a/samen_core/lib/samen/sequences/send_worker.ex b/samen_core/lib/samen/sequences/send_worker.ex
-index 7be2b8b9..7e841617 100644
---- a/samen_core/lib/samen/sequences/send_worker.ex
-+++ b/samen_core/lib/samen/sequences/send_worker.ex
-@@ -188,7 +188,7 @@ defmodule Samen.Sequences.SendWorker do
+# TEST_FILES: test/automation/emails_test.exs
+# MUST_FAIL: waits while the provider fails for everybody
+diff --git a/samen_core/lib/samen/sequences/sending.ex b/samen_core/lib/samen/sequences/sending.ex
+index f5b586284..02f6f644f 100644
+--- a/samen_core/lib/samen/sequences/sending.ex
++++ b/samen_core/lib/samen/sequences/sending.ex
+@@ -36,7 +36,7 @@ defmodule Samen.Sequences.Sending do
    def provider_works(ref) do
      last = ref.repo.all(from(s in ref.rows, where: not is_nil(s.taken_at) and s.status in ^[:delivered, :failed], order_by: [desc: s.taken_at], limit: @streak))
  

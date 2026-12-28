@@ -82,6 +82,10 @@ defmodule Samen.Gen.Templates do
   @fly_toml File.read!(Path.join(@templates_dir, "fly_toml.eex"))
   @external_resource Path.join(@templates_dir, "dockerignore.eex")
   @dockerignore File.read!(Path.join(@templates_dir, "dockerignore.eex"))
+  @external_resource Path.join(@templates_dir, "gettext_ex.eex")
+  @gettext_ex File.read!(Path.join(@templates_dir, "gettext_ex.eex"))
+  @external_resource Path.join(@templates_dir, "samen_words_ex.eex")
+  @samen_words_ex File.read!(Path.join(@templates_dir, "samen_words_ex.eex"))
   @external_resource Path.join(@templates_dir, "gitignore_deploy.eex")
   @gitignore_deploy File.read!(Path.join(@templates_dir, "gitignore_deploy.eex"))
   @external_resource Path.join(@templates_dir, "home_live_ex.eex")
@@ -343,6 +347,11 @@ defmodule Samen.Gen.Templates do
       # `config/config.exs` lists its domains and the kernel migration creates their tables.
       # ADR-052 P2 — the replay capture storage every tenant-LiveView host mounts.
       {"priv/repo/migrations/20261009100000_samen_replay.exs", m_samen_replay()},
+      # The languages of the app (ADR-064): its own texts, its words for the framework's, and a gate step that starts with no text outside Gettext.
+      {"lib/<%= otp_app %>/gettext.ex", gettext_ex()},
+      {"lib/<%= otp_app %>/samen_words.ex", samen_words_ex()},
+      {"priv/text_baseline.tsv", Samen.Lint.Text.Baseline.render([])},
+      {"priv/dates_baseline.tsv", Samen.Lint.Text.Baseline.render([], :dates)},
       # The 5-file `*_web/` tree (the pawchart shape, ADR-022).
       {"lib/<%= otp_app %>_web/endpoint.ex", endpoint_ex()},
       {"lib/<%= otp_app %>_web/router.ex", router_ex()},
@@ -677,6 +686,12 @@ defmodule Samen.Gen.Templates do
   end
 
   defp page_controller_ex, do: @page_controller_ex
+
+  @doc "The Gettext backend of an app. `mix samen.gen.resource --live` writes it too, into an app that has none."
+  @spec gettext_ex() :: String.t()
+  def gettext_ex, do: @gettext_ex
+
+  defp samen_words_ex, do: @samen_words_ex
 
   defp error_html_ex do
     """

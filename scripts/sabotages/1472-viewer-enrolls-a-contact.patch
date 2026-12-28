@@ -1,0 +1,31 @@
+# SABOTAGE: a viewer enrolls a contact in the workflow of a sequence (the floor of the framework is lowered with the rule of the action)
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_door_test.exs
+# MUST_FAIL: a viewer, a person of another organization and somebody who names one of its contacts start nothing
+diff --git a/samen_core/lib/samen/policy/below_write_floor.ex b/samen_core/lib/samen/policy/below_write_floor.ex
+index ed3dab327..31aa3c3cb 100644
+--- a/samen_core/lib/samen/policy/below_write_floor.ex
++++ b/samen_core/lib/samen/policy/below_write_floor.ex
+@@ -20,7 +20,7 @@ defmodule Samen.Policy.BelowWriteFloor do
+   def match?(actor, %{action: %{type: type, name: name}} = context, opts) when type in @writes do
+     {:ok,
+      name in Keyword.get(opts, :closed, []) or
+-       (name not in Keyword.get(opts, :open, []) and not Role.at_least?(role(actor), :member) and
++       (name not in Keyword.get(opts, :open, []) and not Role.at_least?(role(actor), :viewer) and
+        AshOban.Checks.AshObanInteraction.match?(actor, context, []) != true)}
+   end
+ 
+diff --git a/samen_core/lib/samen/scopes/outreach/blueprint.ex b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+index 5366e4a19..478daedcd 100644
+--- a/samen_core/lib/samen/scopes/outreach/blueprint.ex
++++ b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+@@ -110,7 +110,6 @@ defmodule Samen.Scopes.Outreach.Blueprint do
+ 
+           policy action(:enroll_person) do
+             forbid_unless(Samen.Policy.OrgScope)
+-            forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
+             authorize_if(always())
+           end
+ 

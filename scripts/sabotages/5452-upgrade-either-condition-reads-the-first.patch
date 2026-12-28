@@ -1,0 +1,19 @@
+# SABOTAGE: The person's part of a step leaves the list once the app did its own
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_test.exs
+# MUST_FAIL: sign-in: the step is for an app without it, and stays while the person has not given the accounts
+diff --git a/samen_core/lib/samen/upgrade/guide.ex b/samen_core/lib/samen/upgrade/guide.ex
+index ca23a7c07..b8bd33dee 100644
+--- a/samen_core/lib/samen/upgrade/guide.ex
++++ b/samen_core/lib/samen/upgrade/guide.ex
+@@ -124,7 +124,7 @@ defmodule Samen.Upgrade.Guide do
+ 
+   defp check({:any, conditions}, app_dir) do
+     checked = Enum.map(conditions, &check(&1, app_dir))
+-    List.keyfind(checked, true, 0) || hd(checked)
++    hd(checked)
+   end
+ 
+   defp check({kind, regex, paths}, app_dir) do

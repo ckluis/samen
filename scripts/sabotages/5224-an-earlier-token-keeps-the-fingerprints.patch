@@ -1,0 +1,18 @@
+# SABOTAGE: a token that is set again keeps the fingerprints of the address before
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/pii_lookup_test.exs
+# MUST_FAIL: by the address of an earlier token that is set again
+diff --git a/samen_core/lib/samen/pii/lookup.ex b/samen_core/lib/samen/pii/lookup.ex
+index 729d37a01..fdb7dbe2b 100644
+--- a/samen_core/lib/samen/pii/lookup.ex
++++ b/samen_core/lib/samen/pii/lookup.ex
+@@ -170,6 +170,7 @@ defmodule Samen.Pii.Lookup do
+       made =
+         case Map.get(values, name, if(type == :create, do: :cleared)) do
+           nil -> :keep
++          :masked -> :keep
+           :cleared -> {:ok, []}
+           {:plaintext, plaintext} when is_binary(org_id) -> fingerprints(by, org_id, Value.all(by, plaintext))
+           _not_now -> {:ok, :read_again}

@@ -1,0 +1,19 @@
+# SABOTAGE: the backfill ends after a page that is full
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/pii_lookup_test.exs
+# MUST_FAIL: is looked at by the backfill at every border of a page, and a second run changes nothing
+diff --git a/samen_core/lib/samen/pii/lookup/backfill.ex b/samen_core/lib/samen/pii/lookup/backfill.ex
+index f5b216fbc..46711f360 100644
+--- a/samen_core/lib/samen/pii/lookup/backfill.ex
++++ b/samen_core/lib/samen/pii/lookup/backfill.ex
+@@ -22,7 +22,7 @@ defmodule Samen.Pii.Lookup.Backfill do
+     # authz-scope: the framework's own work; every organization, and each value goes to the fingerprints of its own
+     records = from(r in resource, where: not is_nil(r.org_id), order_by: r.id, limit: ^page) |> later(after_id) |> Lookup.repo!(resource).all()
+     counts = records |> Enum.group_by(& &1.org_id) |> Enum.reduce(counts, fn {org_id, of_org}, acc -> look_at(resource, name, org_id, of_org, acc) end)
+-    if length(records) == page, do: pages(lookup, page, List.last(records).id, counts), else: counts
++    if length(records) > page, do: pages(lookup, page, List.last(records).id, counts), else: counts
+   end
+ 
+   defp later(query, nil), do: query

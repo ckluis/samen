@@ -1,0 +1,19 @@
+# SABOTAGE: the step says that it can be rolled back, although the columns are gone
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v11_test.exs
+# MUST_FAIL: there is no way back: the rollback is refused and changes nothing
+diff --git a/samen_core/lib/samen/schema/v11.ex b/samen_core/lib/samen/schema/v11.ex
+index 077cfd14f..07a1191da 100644
+--- a/samen_core/lib/samen/schema/v11.ex
++++ b/samen_core/lib/samen/schema/v11.ex
+@@ -29,7 +29,7 @@ defmodule Samen.Schema.V11 do
+     %{
+       phase: :contract,
+       # in an app without these suites the step does nothing, so there is nothing to bring back
+-      reversible: not needed?(),
++      reversible: true,
+       notes: ["removes the columns only 0.9.0 reads", "refuses while the database holds work only 0.9.0 can finish"]
+     }
+   end

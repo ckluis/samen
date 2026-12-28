@@ -59,6 +59,8 @@ defmodule Samen.Identity.Invite do
   (`Samen.Web.Settings.Invitations`), which owns the limiter.
   """
 
+  use Gettext, backend: Samen.Gettext
+
   alias Samen.Auth.Hasher
   alias Samen.Auth.BlindIndex
   alias Samen.Auth.PasswordPolicy
@@ -920,8 +922,8 @@ defmodule Samen.Identity.Invite do
   # appears in the body (token-blind — INV-1).
   defp notify_accept(mods, invitation, user) do
     mods.membership
-    # a removed person is no longer an admin of the organisation
-    |> Ash.Query.filter(org_id == ^invitation.org_id and role in [:owner, :admin] and (is_nil(status) or status != "removed"))
+    # a suspended or removed person is no admin of the organisation now
+    |> Ash.Query.filter(org_id == ^invitation.org_id and role in [:owner, :admin] and status == "active")
     |> Ash.Query.ensure_selected([:id, :user_id])
     |> Ash.read!(authorize?: false)
     |> Enum.each(fn membership ->
@@ -929,7 +931,7 @@ defmodule Samen.Identity.Invite do
         invitation.org_id,
         membership.user_id,
         "invite_accepted",
-        "A new team member accepted their invitation and joined your org.",
+        fn -> gettext("A new team member accepted their invitation and joined your org.") end,
         %{"user_id" => user.id}
       )
     end)

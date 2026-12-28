@@ -15,6 +15,7 @@ defmodule Samen.Web.Chat.ThreadsLive do
   alias Samen.Web.Chat
   alias Samen.Web.Chat.Reads
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Mount
   alias Samen.Web.OperatorFields
   alias Samen.Web.Operator.Impersonation
@@ -33,7 +34,7 @@ defmodule Samen.Web.Chat.ThreadsLive do
     org_id = CurrentOrg.resolve(socket.assigns[:samen_mount], params, session)
     # The session's principal, org-less: a new conversation's initiator is derived from it per org.
     ref = Samen.Web.Settings.Reads.principal_ref(socket.assigns[:samen_mount], params, session)
-    {:ok, load(assign(socket, org_id: org_id, flash_note: nil, principal_ref: ref), org_id)}
+    {:ok, socket |> assign(org_id: org_id, flash_note: nil, principal_ref: ref) |> LoadOnce.mounted(session, org_id, &load(&1, org_id))}
   end
 
   # T153 — on the OPERATOR desk-chat plane, resolve the acting operator identity the
@@ -50,7 +51,7 @@ defmodule Samen.Web.Chat.ThreadsLive do
   @impl true
   def handle_params(params, uri, socket) do
     org_id = Samen.Web.CurrentOrg.requested_org(socket, params)
-    {:noreply, load(assign(socket, org_id: org_id, return_to: return_path(uri)), org_id)}
+    {:noreply, socket |> assign(org_id: org_id, return_to: return_path(uri)) |> LoadOnce.params(org_id, &load(&1, org_id))}
   end
 
   @doc false

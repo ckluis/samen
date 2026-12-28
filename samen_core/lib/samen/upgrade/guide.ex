@@ -17,12 +17,15 @@ defmodule Samen.Upgrade.Guide do
   #     `<regex>` in <path> …       a line of a file below one of the paths of the app matches
   #     no `<regex>` in <path> …    no line does
   #
+  # Two or more of them joined by "or" are one condition: one is enough ("a and b or c" is a, and one of b and c).
+  #
   # It says whether the step is about this kind of app, not whether it was done. So an operator step has no condition that doing the
-  # step in the app makes false: it would leave the list before the person did it on the deployment.
+  # step in the app makes false: it would leave the list before the person did it on the deployment. Where the step is for an app without
+  # something, "or" with what the step itself adds keeps it.
 
   defstruct [:file, :from, :to, steps: []]
 
-  @type condition :: :every | :choice | {:some | :none, String.t(), [String.t()]}
+  @type condition :: :every | :choice | {:some | :none, String.t(), [String.t()]} | {:any, [condition()]}
   @type step :: %{id: String.t(), title: String.t(), who: :app | :both | :person, person: String.t() | nil, applies: [condition()]}
   @type t :: %__MODULE__{file: String.t(), from: Version.t(), to: Version.t(), steps: [step()]}
 
@@ -81,15 +84,23 @@ defmodule Samen.Upgrade.Guide do
   end
 
   defp conditions!(text, where) do
-    parts = Regex.scan(~r/`[^`]+`|[^`]+/, text) |> List.flatten() |> Enum.map_join(&if(String.starts_with?(&1, "`"), do: String.replace(&1, " and ", "\0"), else: &1))
+    # a space inside a regex joins nothing
+    parts = Regex.scan(~r/`[^`]+`|[^`]+/, text) |> List.flatten() |> Enum.map_join(&if(String.starts_with?(&1, "`"), do: String.replace(&1, " ", "\0"), else: &1))
 
-    for part <- String.split(parts, " and "), part = String.replace(part, "\0", " and ") do
-      case {part, Regex.run(~r/\A(no )?`([^`]+)` in (\S+(?: \S+)*)\z/, part)} do
-        {"every", _} -> :every
-        {"choice", _} -> :choice
-        {_, [_, no, regex, paths]} -> {if(no == "", do: :some, else: :none), tap(regex, &Regex.compile!/1), String.split(paths)}
-        _ -> raise ArgumentError, "#{where}: `applies:` cannot be read at #{inspect(part)}"
+    for part <- String.split(parts, " and ") do
+      case part |> String.split(" or ") |> Enum.map(&condition!(String.replace(&1, "\0", " "), where)) do
+        [one] -> one
+        several -> {:any, several}
       end
+    end
+  end
+
+  defp condition!(part, where) do
+    case {part, Regex.run(~r/\A(no )?`([^`]+)` in (\S+(?: \S+)*)\z/, part)} do
+      {"every", _} -> :every
+      {"choice", _} -> :choice
+      {_, [_, no, regex, paths]} -> {if(no == "", do: :some, else: :none), tap(regex, &Regex.compile!/1), String.split(paths)}
+      _ -> raise ArgumentError, "#{where}: `applies:` cannot be read at #{inspect(part)}"
     end
   end
 
@@ -110,6 +121,11 @@ defmodule Samen.Upgrade.Guide do
   end
 
   defp check(whole, _app_dir) when whole in [:every, :choice], do: {true, nil}
+
+  defp check({:any, conditions}, app_dir) do
+    checked = Enum.map(conditions, &check(&1, app_dir))
+    List.keyfind(checked, true, 0) || hd(checked)
+  end
 
   defp check({kind, regex, paths}, app_dir) do
     compiled = Regex.compile!(regex)

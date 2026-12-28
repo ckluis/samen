@@ -1,0 +1,19 @@
+# SABOTAGE: The page says it is in English, whatever it is in
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/language_test.exs
+# MUST_FAIL: the framework's layout names the language in `lang`
+diff --git a/samen_web/lib/samen/web/layouts.ex b/samen_web/lib/samen/web/layouts.ex
+index 8ef78beae..37515712e 100644
+--- a/samen_web/lib/samen/web/layouts.ex
++++ b/samen_web/lib/samen/web/layouts.ex
+@@ -112,7 +112,7 @@ defmodule Samen.Web.Layouts do
+   def root(assigns) do
+     ~H"""
+     <!DOCTYPE html>
+-    <html lang={Samen.Web.Language.tag()}>
++    <html lang="en">
+       <head>
+         <meta charset="utf-8" />
+         <meta name="viewport" content="width=device-width, initial-scale=1" />

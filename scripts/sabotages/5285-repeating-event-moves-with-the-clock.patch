@@ -1,0 +1,19 @@
+# SABOTAGE: A repeating event moves by an hour when the clock changes
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/calendar_scope_test.exs
+# MUST_FAIL: an event with a time zone stays at the same time on the clock there; one without stays in UTC
+diff --git a/samen_core/lib/samen/scopes/calendar/recurrence.ex b/samen_core/lib/samen/scopes/calendar/recurrence.ex
+index 05fb62b87..abb6de339 100644
+--- a/samen_core/lib/samen/scopes/calendar/recurrence.ex
++++ b/samen_core/lib/samen/scopes/calendar/recurrence.ex
+@@ -164,7 +164,7 @@ defmodule Samen.Scopes.Calendar.Recurrence do
+     until = Map.get(rule, :until)
+ 
+     step_date = date_stepper(freq, interval)
+-    zone = if TimeZones.known?(opts[:time_zone]), do: opts[:time_zone], else: "Etc/UTC"
++    zone = if TimeZones.known?(opts[:time_zone]), do: "Etc/UTC", else: "Etc/UTC"
+     local = TimeZones.shift(starts_at, zone)
+     time = DateTime.to_time(local)
+     date0 = DateTime.to_date(local)

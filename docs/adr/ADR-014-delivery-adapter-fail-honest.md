@@ -138,27 +138,27 @@ Tests: `samen_core/test/marketing/`, `samen_core/test/delivery/senders_test.exs`
 
 ## 8 · Amendment (2026-12-24): an email of a sequence is taken before it is sent
 
-The sequences of the Outreach scope (`Samen.Sequences`) send with the claim and the email of §7. This replaces, for them, "tried again until the
+An email of a sequence is sent by a run of its workflow (ADR-061 §9), with the claim and the email of §7. This replaces, for it, "tried again until the
 provider accepts it": an error may hide an accepted email, and a contact who gets the same email twice cannot be asked to forget one.
 
-**The claim.** The due scan holds the enrollment and writes one `StepSend` row and its job in one transaction. The worker holds the enrollment
-again, then the row, and in that transaction reads whether the enrollment is open and still at this step, whether the contact replied, and whether
-they may be mailed. It commits, calls the provider, and stores the answer together with the enrollment's next step.
+**The claim.** The move that leads to the email writes one `StepSend` row and its job in one transaction. The worker locks the workflow, the run and then the row, and in that
+transaction reads whether the run is open and still at this move, whether the contact replied, and whether they may be mailed. It commits, calls the provider, stores the
+answer, and moves the run by what the row says.
 
-| What happens | The email | The enrollment |
+| What happens | The email | The run |
 |---|---|---|
-| The provider accepts it | `:delivered` | goes to the next step |
-| The server dies before the commit | is still queued, and is sent once | is due again |
-| The server dies after the commit | ends as `:failed`, `:interrupted`, after ten minutes | waits for a person |
-| Any other error, a time-out or an exception | `:failed`, `:provider_error` | waits for a person |
-| The provider asks to wait; a list, the reply check or the address cannot be read | is queued again | is due again after the wait |
-| No provider, one without headers, no page to unsubscribe, no `contact:` | `:blocked` with the reason, tried again every five minutes | `:blocked` |
-| The contact is on the list, is gone or has no address | `:suppressed` with the reason | ends |
-| The contact replied, or a person paused or stopped the enrollment | `:skipped` | stays as it is |
-| An admin archived the sequence | is not written, or `:skipped` | is paused with the reason `:manual` until a person resumes it |
+| The provider accepts it | `:delivered` | takes the way `sent` |
+| The server dies before the commit | is still queued, and is sent once | waits |
+| The server dies after the commit | ends as `:failed`, `:interrupted`, after ten minutes | takes the way `unknown`, to a person |
+| Any other error, a time-out or an exception | `:failed`, `:provider_error` | takes the way `unknown`, to a person |
+| The provider asks to wait; a list, the reply check or the address cannot be read | is queued again | waits |
+| No provider, one without headers, no page to unsubscribe, no `contact:`, the suite is off | `:blocked` with the reason, tried again every five minutes | waits |
+| The contact is on the list, is gone or has no address | `:suppressed` with the reason | takes the way `refused` |
+| The contact replied | `:skipped` | takes the way `replied` |
+| The run ended | `:skipped` | stays as it is |
 
-**A person decides.** `:go_on` leaves the email and goes to the next step; `:send_again` writes a new row, so that each row is still one email. Both need
-the member role, like every write of an enrollment. When the last ten emails of an organisation failed at the provider, the next ones wait a quarter
+**A person decides.** An email of unknown fate is never repeated by itself: the author of the workflow leads `unknown` to a person's step, and a way back from there to the email
+is a new visit with a row of its own, so that each row is still one email. When the last ten emails of an organisation failed at the provider, the next ones wait a quarter
 of an hour, so that an outage does not leave a decision for everybody.
 
 **The state between.** It is `:handed_to_provider`, not `:sending`. A release without the claim treats a row in a state it can load as finished and writes
@@ -166,11 +166,10 @@ another one. This name is one it cannot load, so after a rollback it sends nothi
 
 **The contact.** The scope takes `contact:`, the CRM's `Person`, and reads the vaulted address at the moment of sending. A contact has no consent
 ledger; they may be mailed until they are on the delivery layer's suppression list, which is read whether or not the app names a check for the chokepoint.
-Unsubscribing writes that list and ends the contact's open enrollments in one transaction. It counts for this contact: the same address on another record
+Unsubscribing writes that list. It counts for this contact: the same address on another record
 is another entry, and the page says so.
 
-An email of a workflow (ADR-061 §9) is sent by the same claim: its row names the run and the number of the move instead of an enrollment, and the run takes the place of the
-enrollment in the table above. A stopped enrollment is final; `:resume` takes a paused one only.
+The row names the run and the number of the move. A row that names an enrollment is of an earlier release and is history.
 
-Tests: `samen_core/test/crm/sequence_claim_test.exs`, `samen_core/test/crm/sequence_send_test.exs`, `samen_core/test/crm/sequence_migration_test.exs`,
+Tests: `samen_core/test/crm/sequence_send_test.exs`, `samen_core/test/crm/sequence_migration_test.exs`,
 `samen_web/test/samen/web/crm_sequences_test.exs`.

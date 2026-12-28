@@ -416,7 +416,7 @@ defmodule Samen.Automation.ActionsTest do
       subject_ref: "samen:target:rec-1",
       event: :created,
       event_id: "evt-1",
-      # The RunWorker eligible-only projection — a vaulted `email` field is
+      # The engine's eligible-only projection — a vaulted `email` field is
       # structurally ABSENT here (never merely masked), the read-side twin of
       # NonPiiPredicates' write-side refusal (ADR-039 §4.4).
       subject: %{priority: :high}

@@ -30,9 +30,8 @@ defmodule Samen.PiiReads.Registry do
   `Mix.Project.config()[:app]`. This is the standard Ash convention that C1
   (`catalog_parity`) and C4 (`pii_classify`) already use, so a consumer that
   configures domains the ordinary way (`config :my_app, ash_domains: [...]`) gets
-  a non-empty registry with no extra duplication. The legacy
-  `config :samen_core, :ash_domains` key is honored only (deprecated) as a fallback alias for
-  backwards compatibility. Pass `:domains` to `build/1` to override (tests inject
+  a non-empty registry with no extra duplication. The
+  domains of `config :samen_core, :host_domains` (`Samen.HostDomains`) are added. Pass `:domains` to `build/1` to override (tests inject
   a fixed set). Non-PII resources contribute nothing; resources with no reveal
   actions contribute nothing to the reveal map.
   """
@@ -132,8 +131,8 @@ defmodule Samen.PiiReads.Registry do
 
   # Unified domain discovery: the standard Ash convention (C1/C4 already use it)
   # is `config <otp_app>, ash_domains: [...]` where <otp_app> is the host app.
-  # Plus the samen host registry (`config :samen_core, :host_domains`, `Samen.HostDomains`; the old
-  # `:samen_core, :ash_domains` key is its deprecated fallback). Merged + de-duped.
+  # Plus the samen host registry (`config :samen_core, :host_domains`, `Samen.HostDomains`).
+  # Merged + de-duped.
   defp discover_domains do
     otp_app = Mix.Project.config()[:app]
 

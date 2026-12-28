@@ -1,0 +1,19 @@
+# SABOTAGE: The form for a new entry opens on the list without what its references offer
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_field_test.exs
+# MUST_FAIL: on the list, what a reference offers is read when the form for a new entry opens, and with every load while it is open
+diff --git a/samen_core/lib/samen/gen/field_edit.ex b/samen_core/lib/samen/gen/field_edit.ex
+index 73c611170..1ba8871fa 100644
+--- a/samen_core/lib/samen/gen/field_edit.ex
++++ b/samen_core/lib/samen/gen/field_edit.ex
+@@ -155,7 +155,7 @@ defmodule Samen.Gen.FieldEdit do
+     else
+       source
+       |> replace!(@new_form, @new_form <> " |> assign_choices(scope)")
+-      |> replace!(@opened, @opened <> " |> assign_choices(scope(socket.assigns.org_id, socket.assigns[:samen_principal_ref]))")
++      |> replace!(@opened, @opened)
+       |> before!(&(&1 == "defp create_form(scope) do"), "`defp create_form(scope) do`", [
+         "# What a field that points at another entry offers, read while the form for a new entry is open.",
+         "defp assign_choices(%{assigns: %{show_new: false}} = socket, _scope), do: socket",

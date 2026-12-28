@@ -16,9 +16,9 @@ defmodule Samen.Automation.RunGuaranteesTest do
   import Ash.Query
   import ExUnit.CaptureLog
 
-  alias Samen.Automation.{Context, Definition, Notify, RunRecord, StepWorker}
+  alias Samen.Automation.{Advance, Context, Definition, Notify, RunRecord, StepWorker}
   alias Samen.Automation.Actions.{EnqueueReminder, SendEmail}
-  alias SamenCore.Support.AgentMembershipFixture
+  alias SamenCore.Support.{AgentMembershipFixture, AutomationCorpus}
   alias SamenCore.Support.AutomationFixture.{Reminder, Run, Target, Transition, Workflow}
   alias SamenCore.Support.NotificationFixture.Notification
   alias SamenCore.TestRepo
@@ -109,7 +109,7 @@ defmodule Samen.Automation.RunGuaranteesTest do
     test "a run another job has started is left to it; a queued run is started", %{org: org, owner: owner} do
       wf = workflow!(org, owner)
       started = RunRecord.open!(wf, args(org, wf, "started"))
-      assert {:ok, %{state: :running}} = RunRecord.claim(started)
+      AutomationCorpus.started!(started)
 
       assert :ok = perform(org, wf, "started")
       assert notified(org) == 0
@@ -120,31 +120,32 @@ defmodule Samen.Automation.RunGuaranteesTest do
       assert notified(org) == 1
     end
 
-    test "two jobs that both read the run as queued: one claims it", %{org: org, owner: owner} do
+    test "two jobs that both read the run as queued: one starts it", %{org: org, owner: owner} do
       wf = workflow!(org, owner)
       first = RunRecord.open!(wf, args(org, wf, "event-1"))
       second = RunRecord.open!(wf, args(org, wf, "event-1"))
       assert first.id == second.id and second.state == :queued
 
-      assert {:ok, %{state: :running}} = RunRecord.claim(first)
-      assert {:error, :already_started} = RunRecord.claim(second)
+      assert %{state: :running} = AutomationCorpus.started!(first)
+      assert {:error, :stale_step} = Advance.take(second, 0, Advance.start(), :engine, next_job: fn _ -> nil end)
+      assert length(moves(first)) == 1
     end
 
     test "a job that decided to skip from a stale copy does not change a run that has started", %{org: org, owner: owner} do
       wf = workflow!(org, owner)
       stale = RunRecord.open!(wf, args(org, wf, "event-1"))
-      {:ok, running} = RunRecord.claim(RunRecord.open!(wf, args(org, wf, "event-1")))
+      running = AutomationCorpus.started!(RunRecord.open!(wf, args(org, wf, "event-1")))
 
       capture_log(fn -> RunRecord.skip!(stale, :conditions_unmet) end)
       assert [%{state: :running, error_kind: nil}] = runs(org, wf)
 
-      RunRecord.succeed!(running, [])
+      {:ok, _} = Advance.take(running, 1, "ok", :engine, next_job: fn _ -> nil end)
       assert [%{state: :succeeded}] = runs(org, wf)
     end
 
     test "a retry of a job that stopped part way ends the run failed and repeats no action", %{org: org, owner: owner} do
       wf = workflow!(org, owner)
-      {:ok, _} = RunRecord.claim(RunRecord.open!(wf, args(org, wf, "event-1")))
+      AutomationCorpus.started!(RunRecord.open!(wf, args(org, wf, "event-1")))
 
       log = capture_log(fn -> assert :ok = perform(org, wf, "event-1", attempt: 2) end)
       assert log =~ "run_worker_interrupted"
@@ -265,7 +266,7 @@ defmodule Samen.Automation.RunGuaranteesTest do
       end
 
       assert {:ok, %{status: :paused}} = update(admin, wf, %{status: :paused})
-      assert {:ok, %{actions: [_, _]}} = update(top, wf, %{actions: [@notify, @notify]})
+      assert {:ok, %{steps: [%{"config" => %{"actions" => [_, _]}}]}} = update(top, wf, %{actions: [@notify, @notify]})
     end
 
     test "an owner whose membership cannot be looked up is not accepted", %{org: org} do
@@ -314,7 +315,7 @@ defmodule Samen.Automation.RunGuaranteesTest do
       end
 
       webhook = %{"kind" => "webhook", "url" => "https://hooks.example.test/x"}
-      assert {:ok, %{actions: [_, ^webhook]}} = create(admin, org, %{actions: [@notify, webhook]})
+      assert {:ok, %{steps: [%{"config" => %{"actions" => [_, ^webhook]}}]}} = create(admin, org, %{actions: [@notify, webhook]})
     end
 
     test "a refusal names the kind of problem, never the configured value", %{org: org} do
@@ -332,7 +333,7 @@ defmodule Samen.Automation.RunGuaranteesTest do
       assert {:ok, _} = update(admin, wf, %{status: :paused, name: "renamed"})
       assert {:ok, wf} = update(admin, wf, %{actions: [%{"kind" => "webhook"}]})
       assert {:error, _} = update(admin, wf, %{actions: [%{"kind" => "webhook"}, %{"kind" => "webhook", "url" => 1}]})
-      assert {:ok, %{actions: []}} = update(admin, wf, %{actions: []})
+      assert {:ok, %{steps: [%{"config" => %{"actions" => []}}]}} = update(admin, wf, %{actions: []})
     end
 
     test "SavedCheck lists the stored workflows whose actions a save would refuse, by id and reason only", %{org: org, owner: owner} do
@@ -480,7 +481,8 @@ defmodule Samen.Automation.RunGuaranteesTest do
 
   # What an earlier release may have stored: written past the save check.
   defp store_actions!(wf, actions) do
-    TestRepo.query!("UPDATE awf_workflow SET awf_actions = $1 WHERE awf_id = $2", [actions, Ecto.UUID.dump!(wf.id)])
+    {:ok, step} = Samen.Automation.Steps.from_actions(actions)
+    TestRepo.query!("UPDATE awf_workflow SET awf_steps = $1 WHERE awf_id = $2", [[step], Ecto.UUID.dump!(wf.id)])
   end
 
   defp target!(org, priority) do
@@ -507,6 +509,7 @@ defmodule Samen.Automation.RunGuaranteesTest do
   end
 
   defp runs(org, wf), do: Run |> filter(org_id == ^org and workflow_id == ^wf.id) |> Ash.read!(authorize?: false)
+  defp moves(run), do: Transition |> filter(run_id == ^run.id) |> Ash.read!(authorize?: false)
   defp notified(org), do: Notification |> filter(org_id == ^org) |> Ash.read!(authorize?: false) |> length()
   defp run_jobs(wf) do
     sql = "SELECT count(*) FROM oban_jobs WHERE worker = 'Samen.Automation.StepWorker' AND args->>'workflow_id' = $1"

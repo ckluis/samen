@@ -1,0 +1,19 @@
+# SABOTAGE: a suspended admin is told of an accepted invitation
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/members_core_test.exs
+# MUST_FAIL: a removed and a suspended admin are told of no accepted invitation and that organisation caps no session of theirs
+diff --git a/samen_core/lib/samen/identity/invite.ex b/samen_core/lib/samen/identity/invite.ex
+index 6e7d60885..421ed242e 100644
+--- a/samen_core/lib/samen/identity/invite.ex
++++ b/samen_core/lib/samen/identity/invite.ex
+@@ -921,7 +921,7 @@ defmodule Samen.Identity.Invite do
+   defp notify_accept(mods, invitation, user) do
+     mods.membership
+     # a suspended or removed person is no admin of the organisation now
+-    |> Ash.Query.filter(org_id == ^invitation.org_id and role in [:owner, :admin] and status == "active")
++    |> Ash.Query.filter(org_id == ^invitation.org_id and role in [:owner, :admin] and (is_nil(status) or status != "removed"))
+     |> Ash.Query.ensure_selected([:id, :user_id])
+     |> Ash.read!(authorize?: false)
+     |> Enum.each(fn membership ->

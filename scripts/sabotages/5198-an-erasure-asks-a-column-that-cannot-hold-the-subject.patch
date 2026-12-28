@@ -1,0 +1,20 @@
+# SABOTAGE: a file erasure asks a column for a subject it cannot hold, and the erasure is rolled back
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/files_delete_test.exs
+# MUST_FAIL: the erasure completes: no file can be about that subject
+# MUST_FAIL: that is not a file that could not be read: the erasure does not stay open
+diff --git a/samen_core/lib/samen/files/erasure.ex b/samen_core/lib/samen/files/erasure.ex
+index 5accc9ffe..c3dde8fd6 100644
+--- a/samen_core/lib/samen/files/erasure.ex
++++ b/samen_core/lib/samen/files/erasure.ex
+@@ -168,7 +168,7 @@ defmodule Samen.Files.Erasure do
+   defp holdable?(file_mod, subject_field, subject_id) do
+     case Ash.Resource.Info.attribute(file_mod, subject_field) do
+       nil -> true
+-      attribute -> match?({:ok, _}, Ash.Type.cast_input(attribute.type, subject_id, attribute.constraints))
++      _attribute -> true
+     end
+   end
+ 

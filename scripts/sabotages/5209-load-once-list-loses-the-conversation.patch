@@ -1,0 +1,19 @@
+# SABOTAGE: The list of the pages that load twice no longer names the conversation
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/load_once_test.exs
+# MUST_FAIL: a page that loads in both callbacks uses it, or stands with its reason in the list of its documentation
+diff --git a/samen_web/lib/samen/web/load_once.ex b/samen_web/lib/samen/web/load_once.ex
+index 2c457874e..90dc83f01 100644
+--- a/samen_web/lib/samen/web/load_once.ex
++++ b/samen_web/lib/samen/web/load_once.ex
+@@ -1,7 +1,7 @@
+ defmodule Samen.Web.LoadOnce do
+   # The pages that load in both callbacks without it, each with its reason. `Samen.Web.LoadOnceTest` names a page that is neither here nor uses it.
+   @left_alone [
+-    {"Samen.Web.Chat.ThreadLive", "it may subscribe to its conversation only after the load let the person in, so its second load is what shows a message sent in between"}
++    {"Samen.Web.Chat.ThreadsLive", "it may subscribe to its conversation only after the load let the person in, so its second load is what shows a message sent in between"}
+   ]
+ 
+   @moduledoc """

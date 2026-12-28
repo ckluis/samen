@@ -74,7 +74,8 @@ defmodule Samen.Auth.BlindIndexErasure do
       }
 
   A spec with `erase: :rows` deletes the person's rows: `Samen.DerivedLinkable.framework_tables/0`, the tables of the framework that are no
-  resource of the app and hold such a hash (`Samen.Delivery.StoppedAddress`).
+  resource of the app and hold such a hash (`Samen.Delivery.StoppedAddress`). One with `erase: :values` keeps the rows and empties the column
+  (`Samen.Pii.Lookup`).
 
   A `:bidx_specs` option replaces the whole list (tests of one fixture table).
 
@@ -285,20 +286,22 @@ defmodule Samen.Auth.BlindIndexErasure do
     Base.encode16(:crypto.strong_rand_bytes(@sentinel_bytes), case: :upper)
   end
 
-  # A table of the framework whose rows are nothing but the hash of the person's address: the rows go. A database that is not yet at the
+  # A table of the framework whose rows are nothing but the hash of the person's address: the rows go, or are emptied. A database that is not yet at the
   # version of the framework's schema that makes the table holds none.
-  defp tombstone_one(%{erase: :rows} = spec, subject_id, repo) do
+  defp tombstone_one(%{erase: erase} = spec, subject_id, repo) when erase in [:rows, :values] do
     table = safe_ident!(spec.table_name)
     subject_column = safe_ident!(spec.subject_column)
 
-    %{rows: [[table?]]} = Ecto.Adapters.SQL.query!(repo, "SELECT to_regclass($1) IS NOT NULL", [table])
+    sql =
+      case erase do
+        :rows -> "DELETE FROM #{table} WHERE #{subject_column}::text = $1"
+        :values -> with(column = safe_ident!(spec.bidx_column), do: "UPDATE #{table} SET #{column} = NULL WHERE #{subject_column}::text = $1 AND #{column} IS NOT NULL")
+      end
 
-    deleted =
-      if table?,
-        do: Ecto.Adapters.SQL.query!(repo, "DELETE FROM #{table} WHERE #{subject_column}::text = $1", [subject_id]).num_rows,
-        else: 0
+    there? = Ecto.Adapters.SQL.query!(repo, "SELECT to_regclass($1) IS NOT NULL", [table]).rows == [[true]]
+    erased = if there?, do: Ecto.Adapters.SQL.query!(repo, sql, [subject_id]).num_rows, else: 0
 
-    %{"resource" => spec.label, "rows_tombstoned" => deleted, "old_values" => []}
+    %{"resource" => spec.label, "rows_tombstoned" => erased, "old_values" => []}
   end
 
   defp tombstone_one(spec, subject_id, repo) do

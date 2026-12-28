@@ -19,8 +19,8 @@ defmodule Samen.Mailbox do
       adapter is a documented seam behind an explicit host flag and is NEVER
       exercised in CI.
     * `Samen.Mailbox.Message` / `Samen.Mailbox.Account` — the normalized structs.
-    * `Samen.Mailbox.Match` — vaulted-address → Person/Company matching through
-      `Samen.Api.PiiResolution` (never through the vault directly).
+    * `Samen.Mailbox.Match` — vaulted-address → Person/Company matching by the keyed
+      fingerprint of the address (`Samen.Pii.Lookup`).
     * `Samen.Mailbox.Sync` — connect / sync / send.
     * `Samen.Scopes.Mailbox` — the host-mountable `Connection` + `MailMessage`
       resources (≈0 authored LOC per vertical: one `use` line).
@@ -94,4 +94,17 @@ defmodule Samen.Mailbox do
   @doc "Send AS the mailbox and record it on the timeline (`Samen.Mailbox.Sync.send/3`)."
   @spec send(map(), struct(), Config.t()) :: {:ok, struct()} | {:error, term()}
   defdelegate send(attrs, connection, config), to: Sync
+
+  @doc """
+  Look again for the record of every stored email that is on none, in every organization: a contact may have the address by now, or was
+  not found when the email came in. Emails that are on a record stay there. Running it again is harmless.
+
+  It uses the resources of the framework's suites; an app with its own names them: `match_again(message: …, person: …, company: …)`.
+  `person: nil` or `company: nil` leaves that one out.
+
+  Answers the emails by result: `:put_on_a_record`, `:still_on_none` (nobody has the address, more than one contact has it, or it cannot be
+  read), and `:not_ready`: emails of an organization whose contacts were not all looked at yet (run `Samen.Pii.Lookup.backfill/0` first).
+  """
+  @spec match_again(keyword()) :: Samen.Mailbox.MatchAgain.counts()
+  def match_again(opts \\ []), do: Samen.Mailbox.MatchAgain.run(opts)
 end

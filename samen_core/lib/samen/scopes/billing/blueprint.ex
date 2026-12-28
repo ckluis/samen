@@ -174,6 +174,8 @@ defmodule Samen.Scopes.Billing.Blueprint do
           )
 
           reveal(:reveal_customer)
+          # a company of the CRM finds its customer by it (`Samen.CRM.AccountLink`)
+          lookup(:billing_email, by: :domain)
         end
 
         actions do

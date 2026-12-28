@@ -584,7 +584,7 @@ defmodule Samen.Gen.PostTemplates do
       "          record ->\n" <>
       "            case Samen.Archival.restore(record, scope: scope) do\n" <>
       "              {:ok, _} -> {:noreply, load(assign(socket, delete_error: nil), socket.assigns.org_id)}\n" <>
-      "              {:error, _} -> {:noreply, assign(socket, delete_error: \"Could not restore this #{resource_path}.\")}\n" <>
+      "              {:error, _} -> {:noreply, assign(socket, delete_error: gettext(\"Could not restore this #{resource_path}.\"))}\n" <>
       "            end\n" <>
       "        end\n" <>
       "      end"
@@ -595,7 +595,7 @@ defmodule Samen.Gen.PostTemplates do
 
   def archivable_live_toggle_button(true, resource_path) do
     "<.button :if={not @no_org} phx-click=\"toggle_archived\" id=\"toggle-archived-#{resource_path}\">" <>
-      "{if @show_archived, do: \"Hide archived\", else: \"Show archived\"}</.button>"
+      "{if @show_archived, do: gettext(\"Hide archived\"), else: gettext(\"Show archived\")}</.button>"
   end
 
   @doc false
@@ -604,8 +604,8 @@ defmodule Samen.Gen.PostTemplates do
 
   def archivable_live_row_action(true, resource_path) do
     "<%= if r.archived_at do %>" <>
-      "<.pill variant=\"mut\">archived</.pill> " <>
-      "<.button phx-click=\"restore\" phx-value-id={r.id} class=\"restore-#{resource_path}\">Restore</.button>" <>
+      "<.pill variant=\"mut\">{gettext(\"archived\")}</.pill> " <>
+      "<.button phx-click=\"restore\" phx-value-id={r.id} class=\"restore-#{resource_path}\">{gettext(\"Restore\")}</.button>" <>
       "<% else %><.delete_confirm phx-click=\"delete\" phx-value-id={r.id} /><% end %>"
   end
 
@@ -656,6 +656,7 @@ defmodule Samen.Gen.PostTemplates do
       screen, where the resolved value renders).
       """
       use Phoenix.LiveView
+      use Gettext, backend: <%= module %>.Gettext
 
       import Samen.UI
 
@@ -804,7 +805,7 @@ defmodule Samen.Gen.PostTemplates do
             case Ash.destroy(record, scope: scope) do
               :ok -> {:noreply, load(assign(socket, delete_error: nil), socket.assigns.org_id)}
               {:ok, _} -> {:noreply, load(assign(socket, delete_error: nil), socket.assigns.org_id)}
-              {:error, _} -> {:noreply, assign(socket, delete_error: "Could not delete this <%= resource_path %>.")}
+              {:error, _} -> {:noreply, assign(socket, delete_error: gettext("Could not delete this <%= resource_path %>."))}
             end
         end
       end
@@ -853,34 +854,34 @@ defmodule Samen.Gen.PostTemplates do
         <div id="<%= scope_path %>-<%= resource_path %>-index">
           <.app_shell>
             <:sidebar>
-              <.sidebar title="<%= module %>" subtitle="<%= scope %>">
-                <.nav_group label="<%= scope %>">
-                  <.nav_item label="<%= resource %>" href={"/<%= scope_path %>/<%= resource_path %>?org=#{@org_id}"} active={true} />
+              <.sidebar title="<%= module %>" subtitle={gettext("<%= scope %>")}>
+                <.nav_group label={gettext("<%= scope %>")}>
+                  <.nav_item label={gettext("<%= resource %>")} href={"/<%= scope_path %>/<%= resource_path %>?org=#{@org_id}"} active={true} />
                 </.nav_group>
               </.sidebar>
             </:sidebar>
 
-            <.topbar title="<%= resource %>" crumbs={["<%= module %>", "<%= scope %>", "<%= resource %>"]}>
+            <.topbar title={gettext("<%= resource %>")} crumbs={["<%= module %>", gettext("<%= scope %>"), gettext("<%= resource %>")]}>
               <:actions>
                 <%= archivable_live_toggle_button %>
-                <.button :if={not @no_org and @access == :ok} variant="primary" phx-click="new" id="new-<%= resource_path %>">New <%= resource %></.button>
+                <.button :if={not @no_org and @access == :ok} variant="primary" phx-click="new" id="new-<%= resource_path %>">{gettext("New <%= resource %>")}</.button>
               </:actions>
             </.topbar>
 
             <%= if @no_org or @access != :ok do %>
               <div class="wrap">
                 <div :if={@no_org} class="card" id="no-org" style="padding:22px 20px;color:var(--muted)">
-                  No org selected. Append <code>?org=&lt;uuid&gt;</code> to the URL.
+                  {gettext("No org selected. Append ?org=<uuid> to the URL.")}
                 </div>
                 <div :if={not @no_org and @access == :denied} class="card" id="actor-denied" style="padding:22px 20px;color:var(--muted)">
-                  No access. Your account holds no active membership in this workspace.
+                  {gettext("No access. Your account holds no active membership in this workspace.")}
                 </div>
                 <div :if={not @no_org and @access == :unavailable} class="card" id="actor-unavailable" style="padding:22px 20px;color:var(--muted)">
-                  Unavailable. We couldn't check who you are in this workspace, so nothing is shown.
+                  {gettext("Unavailable. We couldn't check who you are in this workspace, so nothing is shown.")}
                 </div>
               </div>
             <% else %>
-              <span id="org-banner" style="display:none"><%= scope %> org: {@org_id}</span>
+              <span id="org-banner" translate="no" style="display:none"><%= scope %> org: {@org_id}</span>
 
               <div :if={@delete_error} class="wrap" style="margin-bottom:0">
                 <div class="card" id="delete-error" style="padding:10px 14px;color:var(--bad, #b91c1c);font-size:12px">{@delete_error}</div>
@@ -888,40 +889,40 @@ defmodule Samen.Gen.PostTemplates do
 
               <div class="wrap">
                 <%= if @records == [] do %>
-                  <.empty_state icon="▣" title="No <%= resource_path %> yet." body="Create the first <%= resource %> to get started.">
+                  <.empty_state icon="▣" title={gettext("No <%= resource_path %> yet.")} body={gettext("Create the first <%= resource %> to get started.")}>
                     <:actions>
-                      <.button variant="primary" phx-click="new" id="empty-new-<%= resource_path %>">New <%= resource %></.button>
+                      <.button variant="primary" phx-click="new" id="empty-new-<%= resource_path %>">{gettext("New <%= resource %>")}</.button>
                     </:actions>
                   </.empty_state>
                 <% else %>
                   <.data_table>
                     <:head>
-                      <th style="width:40%">Name</th>
-                      <th style="width:24%">Label</th>
-                      <th style="width:20%">Status</th>
-                      <th style="width:16%"><span class="sr-only">Actions</span></th>
+                      <th style="width:40%">{gettext("Name")}</th>
+                      <th style="width:24%">{gettext("Label")}</th>
+                      <th style="width:20%">{gettext("Status")}</th>
+                      <th style="width:16%"><span class="sr-only">{gettext("Actions")}</span></th>
                     </:head>
                     <tr :for={r <- @records} class="<%= resource_path %>-row" id={"<%= resource_path %>-#{r.id}"}>
                       <td>
                         <a href={"/<%= scope_path %>/<%= resource_path %>/#{r.id}?org=#{@org_id}"} style="color:#3B4CCA;font-weight:500;text-decoration:none">{r.name}</a>
                       </td>
                       <td style="color:var(--muted)">{r.label || "—"}</td>
-                      <td><.pill variant={status_variant(r.status)}>{r.status}</.pill></td>
+                      <td><.pill variant={status_variant(r.status)}>{status_label(r.status)}</.pill></td>
                       <td><%= archivable_live_row_action %></td>
                     </tr>
                   </.data_table>
                 <% end %>
               </div>
 
-              <.modal :if={@show_new and @new_form != nil} id="new-<%= resource_path %>-modal" title="New <%= resource %>" on_cancel="cancel_new">
+              <.modal :if={@show_new and @new_form != nil} id="new-<%= resource_path %>-modal" title={gettext("New <%= resource %>")} on_cancel="cancel_new">
                 <.simple_form :let={f} for={@new_form} id="new-<%= resource_path %>-form" phx-change="validate_new" phx-submit="save_new">
-                  <.form_field field={f[:name]} label="Name" />
-                  <.form_field field={f[:label]} label="Label" />
-                  <.form_field field={f[:status]} label="Status" type="select" options={[{"Active", "active"}, {"Paused", "paused"}, {"Archived", "archived"}]} />
-                  <.form_field field={f[:secret]} label="Secret (🔒 vault-routed)" />
+                  <.form_field field={f[:name]} label={gettext("Name")} />
+                  <.form_field field={f[:label]} label={gettext("Label")} />
+                  <.form_field field={f[:status]} label={gettext("Status")} type="select" options={[{gettext("Active"), "active"}, {gettext("Paused"), "paused"}, {gettext("Archived"), "archived"}]} />
+                  <.form_field field={f[:secret]} label={gettext("Secret (🔒 vault-routed)")} />
                   <:actions>
-                    <.button variant="primary" type="submit">Save <%= resource %></.button>
-                    <.button type="button" phx-click="cancel_new">Cancel</.button>
+                    <.button variant="primary" type="submit">{gettext("Save <%= resource %>")}</.button>
+                    <.button type="button" phx-click="cancel_new">{gettext("Cancel")}</.button>
                   </:actions>
                 </.simple_form>
               </.modal>
@@ -930,6 +931,11 @@ defmodule Samen.Gen.PostTemplates do
         </div>
         """
       end
+
+      defp status_label(:active), do: gettext("Active")
+      defp status_label(:paused), do: gettext("Paused")
+      defp status_label(:archived), do: gettext("Archived")
+      defp status_label(other), do: other
 
       defp status_variant(:active), do: "ok"
       defp status_variant(:paused), do: "warn"
@@ -956,6 +962,7 @@ defmodule Samen.Gen.PostTemplates do
       token. Edit routes to the form screen; delete is fail-honest.
       """
       use Phoenix.LiveView
+      use Gettext, backend: <%= module %>.Gettext
 
       import Samen.UI
       require Ash.Query
@@ -1051,13 +1058,13 @@ defmodule Samen.Gen.PostTemplates do
 
         case fetch(socket.assigns.org_id, id, socket.assigns[:samen_principal_ref]) do
           nil ->
-            {:noreply, assign(socket, delete_error: "This <%= resource_path %> no longer exists.")}
+            {:noreply, assign(socket, delete_error: gettext("This <%= resource_path %> no longer exists."))}
 
           record ->
             case Ash.destroy(record, scope: scope) do
               :ok -> {:noreply, push_navigate(socket, to: index_path(socket.assigns.org_id))}
               {:ok, _} -> {:noreply, push_navigate(socket, to: index_path(socket.assigns.org_id))}
-              {:error, _} -> {:noreply, assign(socket, delete_error: "Could not delete this <%= resource_path %>.")}
+              {:error, _} -> {:noreply, assign(socket, delete_error: gettext("Could not delete this <%= resource_path %>."))}
             end
         end
       end
@@ -1109,17 +1116,17 @@ defmodule Samen.Gen.PostTemplates do
         <div id="<%= scope_path %>-<%= resource_path %>-show">
           <.app_shell>
             <:sidebar>
-              <.sidebar title="<%= module %>" subtitle="<%= scope %>">
-                <.nav_group label="<%= scope %>">
-                  <.nav_item label="<%= resource %>" href={index_path(@org_id)} active={true} />
+              <.sidebar title="<%= module %>" subtitle={gettext("<%= scope %>")}>
+                <.nav_group label={gettext("<%= scope %>")}>
+                  <.nav_item label={gettext("<%= resource %>")} href={index_path(@org_id)} active={true} />
                 </.nav_group>
               </.sidebar>
             </:sidebar>
 
-            <.topbar title={@record && @record.name || "<%= resource %>"} crumbs={["<%= module %>", "<%= scope %>", "<%= resource %>"]}>
+            <.topbar title={@record && @record.name || gettext("<%= resource %>")} crumbs={["<%= module %>", gettext("<%= scope %>"), gettext("<%= resource %>")]}>
               <:actions>
-                <a href={index_path(@org_id)} class="btn" style="text-decoration:none">Back</a>
-                <a :if={@record != nil} href={"/<%= scope_path %>/<%= resource_path %>/#{@record.id}/edit?org=#{@org_id}"} class="btn" style="text-decoration:none" id="edit-<%= resource_path %>">Edit</a>
+                <a href={index_path(@org_id)} class="btn" style="text-decoration:none">{gettext("Back")}</a>
+                <a :if={@record != nil} href={"/<%= scope_path %>/<%= resource_path %>/#{@record.id}/edit?org=#{@org_id}"} class="btn" style="text-decoration:none" id="edit-<%= resource_path %>">{gettext("Edit")}</a>
                 <.delete_confirm :if={@record != nil} id="delete-<%= resource_path %>" phx-click="delete" phx-value-id={@record && @record.id} />
               </:actions>
             </.topbar>
@@ -1127,13 +1134,13 @@ defmodule Samen.Gen.PostTemplates do
             <%= if @no_org or @access != :ok do %>
               <div class="wrap">
                 <div :if={@no_org} class="card" id="no-org" style="padding:22px 20px;color:var(--muted)">
-                  No org selected. Append <code>?org=&lt;uuid&gt;</code> to the URL.
+                  {gettext("No org selected. Append ?org=<uuid> to the URL.")}
                 </div>
                 <div :if={not @no_org and @access == :denied} class="card" id="actor-denied" style="padding:22px 20px;color:var(--muted)">
-                  No access. Your account holds no active membership in this workspace.
+                  {gettext("No access. Your account holds no active membership in this workspace.")}
                 </div>
                 <div :if={not @no_org and @access == :unavailable} class="card" id="actor-unavailable" style="padding:22px 20px;color:var(--muted)">
-                  Unavailable. We couldn't check who you are in this workspace, so nothing is shown.
+                  {gettext("Unavailable. We couldn't check who you are in this workspace, so nothing is shown.")}
                 </div>
               </div>
             <% else %>
@@ -1143,27 +1150,27 @@ defmodule Samen.Gen.PostTemplates do
 
               <%= if @record == nil do %>
                 <div class="wrap">
-                  <div class="card" id="not-found" style="padding:22px 20px;color:var(--muted)"><%= resource %> not found.</div>
+                  <div class="card" id="not-found" style="padding:22px 20px;color:var(--muted)">{gettext("<%= resource %> not found.")}</div>
                 </div>
               <% else %>
                 <div class="wrap">
                   <div class="card" id="<%= resource_path %>-detail" style="padding:20px">
-                    <div class="gtitle" style="margin-bottom:16px"><h3><%= resource %> details</h3></div>
+                    <div class="gtitle" style="margin-bottom:16px"><h3>{gettext("<%= resource %> details")}</h3></div>
                     <table style="width:100%;font-size:13px;border-collapse:collapse">
                       <tr style="border-bottom:1px solid var(--border)">
-                        <td style="padding:10px 0;color:var(--muted);width:180px">Name</td>
+                        <td style="padding:10px 0;color:var(--muted);width:180px">{gettext("Name")}</td>
                         <td style="padding:10px 0" class="d-name">{@record.name}</td>
                       </tr>
                       <tr style="border-bottom:1px solid var(--border)">
-                        <td style="padding:10px 0;color:var(--muted)">Label</td>
+                        <td style="padding:10px 0;color:var(--muted)">{gettext("Label")}</td>
                         <td style="padding:10px 0" class="d-label">{@record.label || "—"}</td>
                       </tr>
                       <tr style="border-bottom:1px solid var(--border)">
-                        <td style="padding:10px 0;color:var(--muted)">Status</td>
-                        <td style="padding:10px 0"><.pill variant={status_variant(@record.status)}>{@record.status}</.pill></td>
+                        <td style="padding:10px 0;color:var(--muted)">{gettext("Status")}</td>
+                        <td style="padding:10px 0"><.pill variant={status_variant(@record.status)}>{status_label(@record.status)}</.pill></td>
                       </tr>
                       <tr style="border-bottom:1px solid var(--border)">
-                        <td style="padding:10px 0;color:var(--muted)">Secret <small style="font-weight:400">(🔒 PII — resolved per plane)</small></td>
+                        <td style="padding:10px 0;color:var(--muted)">{gettext("Secret")} <small style="font-weight:400">{gettext("(🔒 PII — resolved per plane)")}</small></td>
                         <td style="padding:10px 0" class="d-secret">{render_secret(@record.secret)}</td>
                       </tr>
                     </table>
@@ -1175,6 +1182,11 @@ defmodule Samen.Gen.PostTemplates do
         </div>
         """
       end
+
+      defp status_label(:active), do: gettext("Active")
+      defp status_label(:paused), do: gettext("Paused")
+      defp status_label(:archived), do: gettext("Archived")
+      defp status_label(other), do: other
 
       defp status_variant(:active), do: "ok"
       defp status_variant(:paused), do: "warn"
@@ -1212,6 +1224,7 @@ defmodule Samen.Gen.PostTemplates do
       vault token); on the tenant plane it is a normal editable field.
       """
       use Phoenix.LiveView
+      use Gettext, backend: <%= module %>.Gettext
 
       import Samen.UI
       require Ash.Query
@@ -1374,47 +1387,47 @@ defmodule Samen.Gen.PostTemplates do
         <div id="<%= scope_path %>-<%= resource_path %>-form">
           <.app_shell>
             <:sidebar>
-              <.sidebar title="<%= module %>" subtitle="<%= scope %>">
-                <.nav_group label="<%= scope %>">
-                  <.nav_item label="<%= resource %>" href={index_path(@org_id)} active={true} />
+              <.sidebar title="<%= module %>" subtitle={gettext("<%= scope %>")}>
+                <.nav_group label={gettext("<%= scope %>")}>
+                  <.nav_item label={gettext("<%= resource %>")} href={index_path(@org_id)} active={true} />
                 </.nav_group>
               </.sidebar>
             </:sidebar>
 
-            <.topbar title={form_title(@action)} crumbs={["<%= module %>", "<%= scope %>", "<%= resource %>", form_title(@action)]}>
+            <.topbar title={form_title(@action)} crumbs={["<%= module %>", gettext("<%= scope %>"), gettext("<%= resource %>"), form_title(@action)]}>
               <:actions>
-                <a href={index_path(@org_id)} class="btn" style="text-decoration:none">Cancel</a>
+                <a href={index_path(@org_id)} class="btn" style="text-decoration:none">{gettext("Cancel")}</a>
               </:actions>
             </.topbar>
 
             <%= if @no_org or @access != :ok do %>
               <div class="wrap">
                 <div :if={@no_org} class="card" id="no-org" style="padding:22px 20px;color:var(--muted)">
-                  No org selected. Append <code>?org=&lt;uuid&gt;</code> to the URL.
+                  {gettext("No org selected. Append ?org=<uuid> to the URL.")}
                 </div>
                 <div :if={not @no_org and @access == :denied} class="card" id="actor-denied" style="padding:22px 20px;color:var(--muted)">
-                  No access. Your account holds no active membership in this workspace.
+                  {gettext("No access. Your account holds no active membership in this workspace.")}
                 </div>
                 <div :if={not @no_org and @access == :unavailable} class="card" id="actor-unavailable" style="padding:22px 20px;color:var(--muted)">
-                  Unavailable. We couldn't check who you are in this workspace, so nothing is shown.
+                  {gettext("Unavailable. We couldn't check who you are in this workspace, so nothing is shown.")}
                 </div>
               </div>
             <% else %>
               <%= if @form == nil do %>
                 <div class="wrap">
-                  <div class="card" id="not-found" style="padding:22px 20px;color:var(--muted)"><%= resource %> not found.</div>
+                  <div class="card" id="not-found" style="padding:22px 20px;color:var(--muted)">{gettext("<%= resource %> not found.")}</div>
                 </div>
               <% else %>
                 <div class="wrap">
                   <div class="card" style="padding:20px">
                     <.simple_form :let={f} for={@form} id="<%= resource_path %>-form" phx-change="validate" phx-submit="save">
-                      <.form_field field={f[:name]} label="Name" />
-                      <.form_field field={f[:label]} label="Label" />
-                      <.form_field field={f[:status]} label="Status" type="select" options={[{"Active", "active"}, {"Paused", "paused"}, {"Archived", "archived"}]} />
-                      <.form_field field={f[:secret]} label="Secret (🔒 vault-routed)" />
+                      <.form_field field={f[:name]} label={gettext("Name")} />
+                      <.form_field field={f[:label]} label={gettext("Label")} />
+                      <.form_field field={f[:status]} label={gettext("Status")} type="select" options={[{gettext("Active"), "active"}, {gettext("Paused"), "paused"}, {gettext("Archived"), "archived"}]} />
+                      <.form_field field={f[:secret]} label={gettext("Secret (🔒 vault-routed)")} />
                       <:actions>
-                        <.button variant="primary" type="submit">Save <%= resource %></.button>
-                        <a href={index_path(@org_id)} class="btn" style="text-decoration:none">Cancel</a>
+                        <.button variant="primary" type="submit">{gettext("Save <%= resource %>")}</.button>
+                        <a href={index_path(@org_id)} class="btn" style="text-decoration:none">{gettext("Cancel")}</a>
                       </:actions>
                     </.simple_form>
                   </div>
@@ -1426,8 +1439,8 @@ defmodule Samen.Gen.PostTemplates do
         """
       end
 
-      defp form_title(:edit), do: "Edit <%= resource %>"
-      defp form_title(_), do: "New <%= resource %>"
+      defp form_title(:edit), do: gettext("Edit <%= resource %>")
+      defp form_title(_), do: gettext("New <%= resource %>")
     end
     '''
   end

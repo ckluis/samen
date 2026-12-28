@@ -29,6 +29,7 @@ defmodule Samen.Web.Records.IndexLive do
 
   alias Samen.Web.Automation.StartOn
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.LoadOnce
   alias Samen.Web.OperatorFields
   alias Samen.Web.Records
   alias Samen.Web.TenantActor
@@ -44,13 +45,13 @@ defmodule Samen.Web.Records.IndexLive do
   def mount(params, session, socket) do
     socket = Samen.Web.Live.assign_mount(socket, session)
     org_id = CurrentOrg.resolve(socket.assigns[:samen_mount], params, session)
-    {:ok, load(assign(socket, org_id: org_id, return_to: nil, form_errors: [], notice: nil, focus_id: focus_id(params)), org_id)}
+    {:ok, socket |> assign(org_id: org_id, return_to: nil, form_errors: [], notice: nil, focus_id: focus_id(params)) |> LoadOnce.mounted(session, {org_id, focus_id(params)}, &load(&1, org_id))}
   end
 
   @impl true
   def handle_params(params, uri, socket) do
     org_id = CurrentOrg.reresolve(socket, params)
-    {:noreply, load(assign(socket, org_id: org_id, return_to: return_path(uri), focus_id: focus_id(params)) |> status_notice(Samen.Web.Outcome.code(socket, :records, org_id, params)), org_id)}
+    {:noreply, socket |> assign(org_id: org_id, return_to: return_path(uri), focus_id: focus_id(params)) |> status_notice(Samen.Web.Outcome.code(socket, :records, org_id, params)) |> LoadOnce.params({org_id, focus_id(params)}, &load(&1, org_id))}
   end
 
   # The outcome code the POST fallback redirects with (`RecordsController`).

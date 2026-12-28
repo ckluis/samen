@@ -4,8 +4,7 @@ defmodule Samen.Automation.ScheduleAdvance do
   # `:schedule_scan` trigger (ADR-039 §4.1(2), §4.3). Per due workflow it:
   #
   #   1. **Advances `next_fire_at`** to the next occurrence of the tenant's
-  #      `schedule_cron`, computed with `Oban.Cron.Expression` (already in the tree — no
-  #      new dep), so the same workflow is not re-scheduled until its next cron minute.
+  #      `schedule_cron` in its `schedule_time_zone` (`Samen.Automation.NextFire`), so the same workflow is not re-scheduled until its next cron minute.
   #   2. **Enqueues one `DispatchWorker`** (trigger_kind `:schedule`) inside the update's
   #      transaction — the same in-txn insert discipline as event capture.
   #
@@ -107,19 +106,19 @@ defmodule Samen.Automation.ScheduleAdvance do
   defp advance(changeset) do
     cron = Ash.Changeset.get_data(changeset, :schedule_cron)
 
-    case next_fire(cron) do
+    case next_fire(cron, Ash.Changeset.get_data(changeset, :schedule_time_zone)) do
       nil -> changeset
       dt -> Ash.Changeset.force_change_attribute(changeset, :next_fire_at, dt)
     end
   end
 
   # A stored expression that cannot be read comes round again in a minute, so its fire time never stands still.
-  defp next_fire(cron) when is_binary(cron) and cron != "" do
-    Samen.Automation.ScheduleArm.next_fire(cron) ||
+  defp next_fire(cron, time_zone) when is_binary(cron) and cron != "" do
+    Samen.Automation.ScheduleArm.next_fire(cron, time_zone) ||
       DateTime.utc_now() |> DateTime.add(60, :second) |> DateTime.truncate(:second)
   end
 
-  defp next_fire(_), do: nil
+  defp next_fire(_cron, _time_zone), do: nil
 
   defp enqueue_dispatch(wf, org_id, fire_at) do
     envelope = %{

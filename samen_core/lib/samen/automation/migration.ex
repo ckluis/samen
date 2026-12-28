@@ -13,15 +13,18 @@ defmodule Samen.Automation.Migration do
         def down, do: Samen.Automation.Migration.remove_steps(MyApp.Automation.Workflow)
       end
 
+  A migration of an app that came through 0.9.0 still adds the columns that release read, and `finish_steps/2` removes them.
+
   Such a migration stays as it is when the app moves Automation into the framework's suite (ADR-058): the names of its own modules mean
   the suite's resources from then on.
   """
 
   import Ecto.Migration
 
+  alias Samen.Schema.{EarlierEngines, OpenWork}
   alias Samen.Suite.Names
 
-  @steps [:steps, :steps_from_digest]
+  @steps [:steps]
   @resources [:Workflow, :Reminder, :Escalation, :Run, :Transition]
 
   # The columns of a run that moves through steps.
@@ -38,8 +41,7 @@ defmodule Samen.Automation.Migration do
     wait_resource: :text,
     wait_record_id: :uuid,
     wait_event: :text,
-    open_key: :text,
-    parked_state: :text
+    open_key: :text
   ]
 
   # The empty list as a column's default.
@@ -63,9 +65,9 @@ defmodule Samen.Automation.Migration do
       resource_key: :text,
       event: :text,
       schedule_cron: :text,
+      schedule_time_zone: :text,
       next_fire_at: :utc_datetime,
       conditions: {:map, default: @json_list},
-      actions: {:map, default: @json_list},
       owner_id: :uuid,
       disabled_by_operator_at: :utc_datetime,
       disabled_reason: :text,
@@ -123,8 +125,9 @@ defmodule Samen.Automation.Migration do
     Samen.Migration.__catalog_sync__(caller, [workflow], only: names(workflow) -- @steps)
     Samen.Migration.__catalog_sync__(caller, [run], only: names(run) -- Keyword.keys(@run))
 
-    add_steps(caller, workflow)
-    add_run_states(caller, run, transition)
+    alter(table(table_of(workflow)), do: add(column(workflow, :steps), :map))
+    Samen.Migration.__catalog_sync__(caller, [workflow], only: @steps)
+    run_states(caller, run, transition)
     add_decision_note(caller, transition)
     Samen.Migration.__org_keyset_indexes__(:up, caller, all -- [transition], [])
     :ok
@@ -140,13 +143,16 @@ defmodule Samen.Automation.Migration do
     :ok
   end
 
-  @doc "Add the workflow's `steps` and `steps_from_digest` columns (both empty) and their catalog rows. `caller` is the migration."
+  @doc """
+  Add the workflow's `steps` column, empty, with its catalog row, and `steps_from_digest`, which `finish_steps/2` removes. `caller` is the
+  migration.
+  """
   @spec add_steps(module(), module()) :: :ok
   def add_steps(caller, workflow) do
     workflow = Names.current(workflow)
     alter table(AshPostgres.DataLayer.Info.table(workflow)) do
       add(column(workflow, :steps), :map)
-      add(column(workflow, :steps_from_digest), :text)
+      add(earlier(workflow, "steps_from_digest"), :text)
     end
 
     Samen.Migration.__catalog_sync__(caller, [workflow], only: @steps)
@@ -159,7 +165,55 @@ defmodule Samen.Automation.Migration do
     Samen.Migration.__catalog_sync_down__([workflow], only: @steps)
 
     alter table(AshPostgres.DataLayer.Info.table(workflow)) do
-      for name <- @steps, do: remove(column(workflow, name))
+      remove(column(workflow, :steps))
+      remove_if_exists(earlier(workflow, "steps_from_digest"), :text)
+    end
+
+    :ok
+  end
+
+  @doc """
+  Add the workflow's `schedule_time_zone`, empty, with its catalog row: the time zone its schedule is read in, and UTC while it is empty.
+  `caller` is the migration. An app that lists the framework's domain has this from `Samen.Schema` and does not call it.
+
+      def up, do: Samen.Automation.Migration.add_schedule_time_zone(__MODULE__, MyApp.Automation.Workflow)
+      def down, do: Samen.Automation.Migration.remove_schedule_time_zone(MyApp.Automation.Workflow)
+  """
+  @spec add_schedule_time_zone(module(), module()) :: :ok
+  def add_schedule_time_zone(caller, workflow) do
+    workflow = Names.current(workflow)
+    # `create_all/2` lays the column too, also in the migration of an app that is older than it
+    alter(table(table_of(workflow)), do: add_if_not_exists(column(workflow, :schedule_time_zone), :text))
+    Samen.Migration.__catalog_sync__(caller, [workflow], only: [:schedule_time_zone])
+  end
+
+  @doc "Remove what `add_schedule_time_zone/2` added, with the zones people chose."
+  @spec remove_schedule_time_zone(module()) :: :ok
+  def remove_schedule_time_zone(workflow) do
+    workflow = Names.current(workflow)
+    Samen.Migration.__catalog_sync_down__([workflow], only: [:schedule_time_zone])
+    alter(table(table_of(workflow)), do: remove(column(workflow, :schedule_time_zone)))
+    :ok
+  end
+
+  @doc """
+  Remove the columns that only release 0.9.0 reads, with their catalog rows, from the tables of the Automation scope mounted as `namespace`.
+  An app that lists the framework's domain has this from `Samen.Schema` and does not call it.
+
+      def up, do: Samen.Automation.Migration.finish_steps(repo(), MyApp.Automation)
+
+  Raises `Samen.Schema.OpenWork`, changing nothing, while the database holds work that only 0.9.0 can finish; the message says what and what
+  to do. There is no way back but a restore, so the migration is a `phase: :contract` one without `down/0`.
+  """
+  @spec finish_steps(module(), module()) :: :ok
+  def finish_steps(repo, namespace) do
+    flush()
+    [workflow, _, _, run, _] = resources(namespace)
+    prefixes = %{workflow: prefix(workflow), run: prefix(run)}
+
+    case EarlierEngines.work(repo, :automation, prefixes) do
+      [] -> for(sql <- EarlierEngines.drop_sql(prefixes), do: execute(sql))
+      open -> raise OpenWork, work: open
     end
 
     :ok
@@ -176,6 +230,11 @@ defmodule Samen.Automation.Migration do
   @spec add_run_states(module(), module(), module()) :: :ok
   def add_run_states(caller, run, transition) do
     [run, transition] = Enum.map([run, transition], &Names.current/1)
+    alter(table(table_of(run)), do: add(earlier(run, "parked_state"), :text))
+    run_states(caller, run, transition)
+  end
+
+  defp run_states(caller, run, transition) do
     runs = table_of(run)
 
     alter table(runs) do
@@ -214,6 +273,7 @@ defmodule Samen.Automation.Migration do
     # Dropping a column drops its indexes.
     alter table(table_of(run)) do
       for {name, _type} <- @run, do: remove(column(run, name))
+      remove_if_exists(earlier(run, "parked_state"), :text)
     end
 
     :ok
@@ -298,4 +358,8 @@ defmodule Samen.Automation.Migration do
   defp present(resource, name), do: "#{column(resource, name)} IS NOT NULL"
 
   defp column(resource, name), do: Ash.Resource.Info.attribute(resource, name).source
+
+  # A column that no attribute has any more.
+  defp earlier(resource, name), do: String.to_atom("#{prefix(resource)}_#{name}")
+  defp prefix(resource), do: resource |> column(:id) |> to_string() |> String.replace_suffix("_id", "")
 end

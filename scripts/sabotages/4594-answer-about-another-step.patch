@@ -1,19 +1,20 @@
-# SABOTAGE: An answer given on a page that showed another step is taken.
+# SABOTAGE: an answer given on a page that showed another visit of the step is taken
 #
 # Flips the named test(s).
 # APP: samen_core
-# TEST_FILES: test/crm/sequence_claim_test.exs
-# MUST_FAIL: about the step the page showed: an answer to another one is refused
-diff --git a/samen_core/lib/samen/sequences/answer.ex b/samen_core/lib/samen/sequences/answer.ex
-index bff59179c..c552b5886 100644
---- a/samen_core/lib/samen/sequences/answer.ex
-+++ b/samen_core/lib/samen/sequences/answer.ex
-@@ -22,7 +22,7 @@ defmodule Samen.Sequences.Answer do
+# TEST_FILES: test/automation/decide_test.exs
+# MUST_FAIL: is for the visit the person saw
+# MUST_FAIL: for a visit the run has not come to yet is refused
+diff --git a/samen_core/lib/samen/automation/decide.ex b/samen_core/lib/samen/automation/decide.ex
+index 3c68cdd6d..caf38e9a2 100644
+--- a/samen_core/lib/samen/automation/decide.ex
++++ b/samen_core/lib/samen/automation/decide.ex
+@@ -166,7 +166,7 @@ defmodule Samen.Automation.Decide do
  
-       with %{status: :paused} <- enrollment,
-            # the answer is about the step the person saw
--           true <- seen.status == :paused and seen.current_step == enrollment.current_step,
-+           true <- seen.status == :paused or seen.current_step == enrollment.current_step,
-            {:ok, rows} <- Sequences.step_sends(mount.step_send, enrollment),
-            true <- Sequences.undecided?(rows),
-            {:ok, sequence} <- Sequences.fetch(mount.sequence, enrollment.sequence_id, enrollment.org_id),
+   # The step the run waits at, when a person can still decide there.
+   defp open_step(run, seq) do
+-    with :ok <- if(run.state == :waiting and run.step_seq == seq, do: :ok, else: {:error, :already_decided}),
++    with :ok <- if(run.state == :waiting or run.step_seq == seq, do: :ok, else: {:error, :already_decided}),
+          {:ok, steps} <- steps(run),
+          %{"kind" => "person"} = step <- Enum.find(steps, &(&1["key"] == run.current_step)),
+          :ok <- if(run.held_at, do: {:error, :held}, else: Engine.may_go_on(run)) do

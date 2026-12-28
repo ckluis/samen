@@ -3,24 +3,17 @@
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/automation/engine_steps_test.exs
-# MUST_FAIL: of several steps stores the action the release before does not know, and refuses a change of the list
+# MUST_FAIL: of several steps refuses a list of actions, and takes other steps
 diff --git a/samen_core/lib/samen/automation/steps/save.ex b/samen_core/lib/samen/automation/steps/save.ex
-index d0df111e..7e4d404f 100644
+index a763adc09..35a19a2df 100644
 --- a/samen_core/lib/samen/automation/steps/save.ex
 +++ b/samen_core/lib/samen/automation/steps/save.ex
-@@ -54,13 +54,13 @@ defmodule Samen.Automation.Steps.Save do
-     cond do
-       # The conditions or the resource changed, or a list an earlier release added to is the mirror again.
-       several? and actions == [Steps.mirror_of_steps()] -> stamp(changeset)
--      several? and still_stands?(changeset.data) -> Ash.Changeset.add_error(changeset, field: :actions, message: @several)
-+      several? and is_nil(changeset.data.id) -> Ash.Changeset.add_error(changeset, field: :actions, message: @several)
-       true -> store(changeset, steps_for(actions, stored))
-     end
-   end
- 
-   # An earlier release may have replaced the whole list; then the steps are the older version and the list counts.
--  defp still_stands?(workflow), do: Steps.mirror_of_steps() in List.wrap(workflow.actions)
-+  def still_stands?(workflow), do: Steps.mirror_of_steps() in List.wrap(workflow.actions)
- 
-   @doc false
-   # The step form of a list of actions, with the key and the title of the one step it stood for; `nil` when it has none. An
+@@ -44,7 +44,7 @@ defmodule Samen.Automation.Steps.Save do
+         Steps.Unfold.of_list?(stored, actions) -> {:ok, stored}
+         match?([%{"kind" => "actions"}], stored) -> {:ok, stored |> hd() |> Map.merge(Map.take(step, ["config", "outcomes"])) |> unfolded()}
+         stored in [nil, []] -> {:ok, unfolded(step)}
+-        true -> {:error, @several}
++        true -> if(is_nil(actions), do: {:error, @several}, else: {:ok, unfolded(step)})
+       end
+     else
+       {:error, [%{reason: :too_many_actions} | _]} -> {:error, "a step has at most 10 actions; give the others in a step of their own (`steps`)"}

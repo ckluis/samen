@@ -1,0 +1,19 @@
+# SABOTAGE: an address is said to be nobody's while some records were not looked at
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/pii_lookup_test.exs
+# MUST_FAIL: makes the organization not ready, and no other
+diff --git a/samen_core/lib/samen/pii/lookup.ex b/samen_core/lib/samen/pii/lookup.ex
+index 729d37a01..33d5f0644 100644
+--- a/samen_core/lib/samen/pii/lookup.ex
++++ b/samen_core/lib/samen/pii/lookup.ex
+@@ -71,7 +71,7 @@ defmodule Samen.Pii.Lookup do
+   """
+   @spec find(module(), atom(), String.t(), term()) :: {:ok, [String.t()]} | {:error, :not_ready | :unavailable}
+   def find(resource, field, org_id, value) do
+-    if ready?(resource, field, org_id), do: find_ready(resource, field, org_id, value), else: {:error, :not_ready}
++    find_ready(resource, field, org_id, value)
+   end
+ 
+   @doc false

@@ -12,7 +12,7 @@ defmodule Samen.Schema.SuitesV08Test do
   """
   use ExUnit.Case, async: false
 
-  alias Samen.Schema.{Introspect, Snapshot, Status, SuiteMove, V01, V08, Version}
+  alias Samen.Schema.{EarlierEngines, Introspect, Snapshot, Status, SuiteMove, V01, V08, Version}
   alias Samen.SchemaScratch, as: Scratch
   alias Samen.Suite.Names
   alias Samen.Scopes.{Approvals, Automation, Chat, Cms}
@@ -134,10 +134,17 @@ defmodule Samen.Schema.SuitesV08Test do
     test "each resource's columns are there, its reads are indexed, and every index name is as long as Postgres keeps it" do
       MovedSuites.run!(all())
       to_step()
+      removed = EarlierEngines.columns(Names.prefixes(Automation))
+      assert length(removed) == 3
 
       for suite <- all(), module <- Ash.Domain.Info.resources(suite) do
         table = Introspect.table(repo(), Samen.Catalog.table_name(module))
-        assert table["columns"] |> Map.keys() |> Enum.sort() == module |> Samen.Catalog.fields() |> Enum.map(& &1.column_name) |> Enum.sort()
+        fields = module |> Samen.Catalog.fields() |> Enum.map(& &1.column_name)
+        columns = Map.keys(table["columns"])
+        # step 14 adds the time zone of a schedule
+        assert fields -- columns == if(module == Samen.Scopes.Automation.Workflow, do: ["awf_schedule_time_zone"], else: [])
+        # what is there besides is what V11 removes
+        assert Enum.all?(columns -- fields, &({Samen.Catalog.table_name(module), &1} in removed)), inspect(columns -- fields)
 
         if Samen.Indexing.classify(module) == :org_scoped do
           assert {:ok, spec} = Samen.Indexing.spec(module)

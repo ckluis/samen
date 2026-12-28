@@ -34,6 +34,8 @@ defmodule Samen.Identity.Confirm do
   set unconditionally regardless of whether a `User` mod was supplied).
   """
 
+  use Gettext, backend: Samen.Gettext
+
   alias Samen.Auth.BlindIndex
   alias Samen.Auth.SessionRevoke
   alias Samen.Auth.TokenConsume
@@ -526,7 +528,7 @@ defmodule Samen.Identity.Confirm do
       user_mod,
       credential_id,
       "email_verified",
-      "Your email address has been verified."
+      fn -> gettext("Your email address has been verified.") end
     )
   end
 

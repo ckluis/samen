@@ -1,0 +1,19 @@
+# SABOTAGE: the steps of a run are in the queue of the dispatch, so a workflow at work holds up the start of the others
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/engine_steps_test.exs
+# MUST_FAIL: the dispatch and the steps of a run have queues of their own, and an app has both
+diff --git a/samen_core/lib/samen/automation/steps.ex b/samen_core/lib/samen/automation/steps.ex
+index 955f3d884..d4124b7af 100644
+--- a/samen_core/lib/samen/automation/steps.ex
++++ b/samen_core/lib/samen/automation/steps.ex
+@@ -76,7 +76,7 @@ defmodule Samen.Automation.Steps do
+ 
+   @doc "The queue of the jobs that run these steps: those that send emails have one of their own."
+   @spec queue(term()) :: :automation_steps | :automation_emails
+-  def queue(steps), do: if(sends_email?(steps), do: :automation_emails, else: :automation_steps)
++  def queue(steps), do: if(sends_email?(steps), do: :automation_emails, else: :automation)
+ 
+   @doc """
+   The steps a run follows, from the definition it is pinned to (`Samen.Automation.Definition`): its `steps`.

@@ -1,0 +1,19 @@
+# SABOTAGE: A calendar file writes a repeating event in UTC
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/ics_time_zone_test.exs
+# MUST_FAIL: an event that repeats names its zone, and the file describes the zone
+diff --git a/samen_web/lib/samen/web/ics.ex b/samen_web/lib/samen/web/ics.ex
+index 17437172e..81cbf6e61 100644
+--- a/samen_web/lib/samen/web/ics.ex
++++ b/samen_web/lib/samen/web/ics.ex
+@@ -156,7 +156,7 @@ defmodule Samen.Web.Ics do
+ 
+   # The zone the times of an event are written in: its own when it repeats, else UTC.
+   defp zone(%{recurrence: recurrence, timezone: zone}) do
+-    if match?({:ok, %{}}, Recurrence.cast_rule(recurrence)) and TimeZones.known?(zone), do: zone, else: @utc
++    if match?({:ok, %{}}, Recurrence.cast_rule(recurrence)) and TimeZones.known?(zone), do: @utc, else: @utc
+   end
+ 
+   defp time_line(_prop, nil, _zone), do: ""

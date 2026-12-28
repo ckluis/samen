@@ -234,4 +234,17 @@ defmodule Samen.Schema.AdoptionTest do
     assert [[2]] = q("SELECT count(*) FROM pg_trigger WHERE tgrelid = 'aud_chain'::regclass AND NOT tgisinternal")
     assert Map.take(Scratch.everything(), ["whk_event", "imp_impersonation_session"]) == kept
   end
+
+  test "an integer column that was made BIGINT is adopted as it is; one that lost its NOT NULL as well is refused" do
+    q(@deployed_ledger)
+    q("CREATE INDEX aqb_query_ledger_cohort_idx ON aqb_query_ledger (aqb_resource, aqb_cohort_key, aqb_tenant_scope, aqb_read_at)")
+    q("ALTER TABLE aqb_query_ledger ALTER COLUMN aqb_cell_count TYPE BIGINT, ALTER COLUMN aqb_cell_count DROP NOT NULL")
+    error = assert_raise Samen.Schema.AdoptionError, fn -> adopt() end
+    assert error.message =~ "aqb_query_ledger column aqb_cell_count"
+
+    q("ALTER TABLE aqb_query_ledger ALTER COLUMN aqb_cell_count SET NOT NULL")
+    adopt()
+    assert [[1]] = stamps()
+    assert [["bigint"]] = q("SELECT data_type FROM information_schema.columns WHERE table_name = 'aqb_query_ledger' AND column_name = 'aqb_cell_count'")
+  end
 end

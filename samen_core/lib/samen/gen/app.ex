@@ -542,6 +542,7 @@ defmodule Samen.Gen.App do
       "samen_core_dep" => dep(s, "samen_core"),
       # in the base set: the headless `ci.sh` has the seam too, and renders it as ""
       "routes_step" => routes_step_binding(s),
+      "text_step" => text_step_binding(s),
       "prefix" => s.prefix,
       "abbrev" => s.abbrev,
       "resource_module" => s.resource_module,
@@ -607,6 +608,27 @@ defmodule Samen.Gen.App do
     #     `config :samen_core, :public_routes`.
     echo "--- step 13f/18: mix samen.verify.routes (no open route without a reason)"
     mix samen.verify.routes
+    echo "    PASSED"\
+    """
+  end
+
+  # The `<%= text_step %>` seam of `ci.sh`: the texts and the dates of the pages. A headless app has none.
+  defp text_step_binding(%__MODULE__{web?: false}), do: ""
+
+  defp text_step_binding(%__MODULE__{}) do
+    """
+
+
+    # 13h. A text for people passes through Gettext (`{gettext("Save")}`), so the app can say it in another language. The texts that do not are counted
+    #     per file in priv/text_baseline.tsv, which has none in a new app and only goes down.
+    echo "--- step 13h/18: mix samen.verify.text (texts pass through Gettext)"
+    mix samen.verify.text
+    echo "    PASSED"
+
+    # 13i. A date or a time for people is written by Samen.Format, in the reader's language and time zone. The ones written by hand are counted per file in
+    #     priv/dates_baseline.tsv, which has none in a new app and only goes down.
+    echo "--- step 13i/18: mix samen.verify.dates (dates pass through Samen.Format)"
+    mix samen.verify.dates
     echo "    PASSED"\
     """
   end
@@ -734,16 +756,16 @@ defmodule Samen.Gen.App do
   end
 
   defp nav_item_line(:files),
-    do: ~s(                <.nav_item label="Files" href={"/files?org=\#{@org_q}"} />)
+    do: ~s|                <.nav_item label={gettext("Files")} href={"/files?org=\#{@org_q}"} />|
 
   defp nav_item_line(:search),
-    do: ~s(                <.nav_item label="Search" href={"/search?org=\#{@org_q}"} />)
+    do: ~s|                <.nav_item label={gettext("Search")} href={"/search?org=\#{@org_q}"} />|
 
   defp nav_item_line(:csv),
-    do: ~s(                <.nav_item label="CSV import" href={"/csv/import/record?org=\#{@org_q}"} />)
+    do: ~s|                <.nav_item label={gettext("CSV import")} href={"/csv/import/record?org=\#{@org_q}"} />|
 
   defp nav_item_line(:settings),
-    do: ~s(                <.nav_item label="Settings" href={"/settings?org=\#{@org_q}"} />)
+    do: ~s|                <.nav_item label={gettext("Settings")} href={"/settings?org=\#{@org_q}"} />|
 
   # What follows the name of a package of Samen in `deps`. Each package names samen_core by path; `override: true` says that all of them
   # get the app's one. Git fetches the whole repository for each package, so the paths between them hold.

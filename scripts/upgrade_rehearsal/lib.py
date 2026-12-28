@@ -92,8 +92,8 @@ def release_lines(guide, step, name, names):
     return found
 
 
-def the_guide():
-    with open(ROOT + "/docs/upgrade/from-v0.1.0.md", encoding="utf-8") as f:
+def the_guide(start="0.1.0"):
+    with open("%s/docs/upgrade/from-v%s.md" % (ROOT, start), encoding="utf-8") as f:
         return f.read()
 
 
@@ -118,6 +118,15 @@ def archive(rev, to):
         raise Fail("the commit %s is not in this clone; fetch the full history and the tags" % rev)
     os.makedirs(to)
     sh('git -C "%s" archive %s | tar -x -C "%s"' % (ROOT, rev, to))
+
+
+# The first guide ends at 0.9.0. Until that tag is there, its tree is this commit: the last one with the engines and the commands of 0.9.0.
+BEFORE_THE_TAG = "39140b9c6f2cba3acaf06cbddff0b685570338a2"
+
+
+def nine():
+    tag = subprocess.run(["git", "-C", ROOT, "cat-file", "-e", "v0.9.0^{commit}"], capture_output=True).returncode == 0
+    return "v0.9.0" if tag else BEFORE_THE_TAG
 
 
 def working_tree(to):

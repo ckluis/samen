@@ -1,0 +1,19 @@
+# SABOTAGE: the refusal of the step prints what somebody wrote in a workflow
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v11_test.exs
+# MUST_FAIL: is refused while a workflow is not converted, or was saved by an earlier release after it was
+diff --git a/samen_core/lib/samen/schema/earlier_engines.ex b/samen_core/lib/samen/schema/earlier_engines.ex
+index e3725a7d9..4456149b7 100644
+--- a/samen_core/lib/samen/schema/earlier_engines.ex
++++ b/samen_core/lib/samen/schema/earlier_engines.ex
+@@ -69,7 +69,7 @@ defmodule Samen.Schema.EarlierEngines do
+         [last]
+       )
+ 
+-    found = found ++ for([id, no_steps?, digest | flat] <- rows, no_steps? or digest != flat_digest(flat), do: id)
++    found = found ++ for([id, no_steps?, digest | flat] <- rows, no_steps? or digest != flat_digest(flat), do: "#{id} #{inspect(flat)}")
+     if length(rows) < @batch, do: found, else: not_converted(repo, p, rows |> List.last() |> hd(), found)
+   end
+ 

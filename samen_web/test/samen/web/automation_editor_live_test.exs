@@ -37,7 +37,6 @@ defmodule Samen.Web.AutomationEditorLiveTest do
 
   import Samen.VaultTokenAssert
 
-  alias Samen.Automation.Steps
   alias Samen.Web.Automation.{EditorLive, Reads}
   alias Samen.Web.Mount
   alias Samen.WebTest.Automation.Workflow
@@ -63,7 +62,7 @@ defmodule Samen.Web.AutomationEditorLiveTest do
 
   # Steps as an earlier release may have stored them; a save would judge them.
   defp put_steps!(wf, steps) do
-    Samen.WebTest.Repo.query!("UPDATE wwa_workflow SET wwa_steps = $1, wwa_actions = $2 WHERE wwa_id = $3", [steps, Steps.mirror(steps), Ecto.UUID.dump!(wf.id)])
+    Samen.WebTest.Repo.query!("UPDATE wwa_workflow SET wwa_steps = $1 WHERE wwa_id = $2", [steps, Ecto.UUID.dump!(wf.id)])
     wf
   end
 
@@ -167,7 +166,7 @@ defmodule Samen.Web.AutomationEditorLiveTest do
       assert steps == [actions("a", [%{"kind" => "notify"}], "ask"), step("ask", "person", %{"role" => "owner"}, [out("yes", "end", %{"label" => "Yes"})])]
     end
 
-    test "a stored list of actions opens as one step, and goes back as it was", ctx do
+    test "a workflow made with a list of actions opens as one step, and goes back as it was", ctx do
       wf = R.workflow!(ctx.org_id, ctx.ids.admin, nil, %{actions: [%{"kind" => "webhook", "url" => @address, "include" => []}, %{"kind" => "notify", "body" => "s3cret text"}], resource_key: @person})
       page = html(open(ctx, wf))
       assert page =~ "Step 1: Actions" and page =~ "Action 2"
@@ -181,7 +180,7 @@ defmodule Samen.Web.AutomationEditorLiveTest do
       assert said(renamed) == {:ok, "Saved."}
       row = stored(wf)
       assert %{name: "Renamed"} = row
-      assert {row.actions, row.steps} == {wf.actions, wf.steps}
+      assert row.steps == wf.steps
     end
 
     test "a second person is offered for a role only, and only where the app is set up for it", ctx do
@@ -254,6 +253,20 @@ defmodule Samen.Web.AutomationEditorLiveTest do
       assert html(socket) =~ ~s(value="nightly")
       saved = socket |> type(["schedule_cron"], "0 3 * * *") |> save()
       assert %{next_fire_at: %{hour: 3}} = stored(%{id: saved.assigns.workflow_id})
+    end
+
+    test "the times of a schedule are on the clock of the zone that is chosen, and the field is there for a schedule only", ctx do
+      new = open(ctx, nil)
+      refute html(new) =~ "schedule_time_zone"
+      schedule = new |> type(["name"], "Nightly") |> type(["trigger_kind"], "schedule") |> type(["schedule_cron"], "0 3 * * *")
+      assert html(schedule) =~ "The workspace&#39;s time zone"
+
+      # Tokyo has one offset the whole year: 3:00 there is 18:00 UTC
+      saved = schedule |> type(["schedule_time_zone"], "Asia/Tokyo") |> save()
+      assert %{schedule_time_zone: "Asia/Tokyo", next_fire_at: %{hour: 18}} = stored(%{id: saved.assigns.workflow_id})
+
+      forged = schedule |> type(["schedule_time_zone"], "Mars/Olympus") |> save()
+      assert {:error, "Not saved: " <> _} = said(forged)
     end
   end
 

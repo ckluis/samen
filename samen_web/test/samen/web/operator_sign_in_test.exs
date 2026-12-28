@@ -768,7 +768,7 @@ defmodule Samen.Web.OperatorSignInTest do
       assert [%{org_id: @org_id} = org] = account_named(name)
       assert html_response(get(recycle(answer), "/operator/accounts"), 200) =~ name
 
-      assert [[actor, subject, "identity.account_opened" <> _]] = audit_rows("identity.account_opened%") |> Enum.filter(fn [_, s, _] -> s == org.id end)
+      assert [[actor, subject, "identity.auth.account_opened" <> _]] = audit_rows("identity.auth.account_opened%") |> Enum.filter(fn [_, s, _] -> s == org.id end)
       assert actor == credential_id(operator.email)
       assert subject == org.id
     end
@@ -834,7 +834,7 @@ defmodule Samen.Web.OperatorSignInTest do
       assert invitation.role == :owner
       assert invitation.status == "pending"
 
-      rows = audit_rows("identity.invite_sent%") |> Enum.filter(fn [_, s, _] -> s == invitation.id end)
+      rows = audit_rows("identity.auth.invite_sent%") |> Enum.filter(fn [_, s, _] -> s == invitation.id end)
       assert [[actor, _, detail]] = rows
       assert actor == credential_id(operator.email)
       assert detail =~ "operator account=#{org_id} role=owner"

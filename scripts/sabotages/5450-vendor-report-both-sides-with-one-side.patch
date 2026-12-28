@@ -1,0 +1,19 @@
+# SABOTAGE: A file that only the app changed is listed as changed on both sides
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/release_scripts_test.exs
+# MUST_FAIL: VENDOR --to names what the copy and the release both changed, and only that
+diff --git a/scripts/vendor_report.py b/scripts/vendor_report.py
+index ca519949a..5e434fb5f 100644
+--- a/scripts/vendor_report.py
++++ b/scripts/vendor_report.py
+@@ -141,7 +141,7 @@ def where(added, texts):
+ 
+ def both_sides(copy, then, release):
+     """The files that differ from `then` in the copy and in the release, and are not the same in both."""
+-    return sorted(p for p in set(copy) | set(then) | set(release) if copy.get(p) != then.get(p) != release.get(p) != copy.get(p))
++    return sorted(p for p in set(copy) | set(then) | set(release) if copy.get(p) != then.get(p) and release.get(p) != copy.get(p))
+ 
+ 
+ def commit_of(rev):

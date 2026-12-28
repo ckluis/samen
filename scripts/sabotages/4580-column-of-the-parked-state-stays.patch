@@ -1,0 +1,19 @@
+# SABOTAGE: the column of the parked state stays in the table of the runs
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v11_test.exs
+# MUST_FAIL: loses the columns only 0.9.0 reads, with their catalog rows, and keeps every other column and its rows
+diff --git a/samen_core/lib/samen/schema/earlier_engines.ex b/samen_core/lib/samen/schema/earlier_engines.ex
+index e3725a7d9..76d601990 100644
+--- a/samen_core/lib/samen/schema/earlier_engines.ex
++++ b/samen_core/lib/samen/schema/earlier_engines.ex
+@@ -18,7 +18,7 @@ defmodule Samen.Schema.EarlierEngines do
+   @batch 500
+   @unfinished ~w(available scheduled executing retryable suspended)
+ 
+-  @removed [workflow: ["actions", "steps_from_digest"], run: ["parked_state"]]
++  @removed [workflow: ["actions", "steps_from_digest"], run: []]
+ 
+   @doc "The columns only 0.9.0 reads, as `{table, column}`."
+   @spec columns(prefixes()) :: [{String.t(), String.t()}]

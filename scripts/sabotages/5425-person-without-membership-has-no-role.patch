@@ -1,0 +1,19 @@
+# SABOTAGE: A person of the organization acts with the role of a membership they hold now, or with none.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/members_core_test.exs
+# MUST_FAIL: are refused to a person whose membership is gone, whatever role the scope names
+diff --git a/samen_core/lib/samen/identity/membership_write.ex b/samen_core/lib/samen/identity/membership_write.ex
+index ad87b3824..283bc88f5 100644
+--- a/samen_core/lib/samen/identity/membership_write.ex
++++ b/samen_core/lib/samen/identity/membership_write.ex
+@@ -57,7 +57,7 @@ defmodule Samen.Identity.MembershipWrite do
+ 
+   defp role_now(changeset, org_id, []) do
+     actor = acting(changeset)
+-    if person_of?(changeset, uuid(actor[:id]), org_id), do: nil, else: actor[:role]
++    if person_of?(changeset, uuid(actor[:id]), org_id), do: actor[:role], else: actor[:role]
+   end
+ 
+   defp role_now(_changeset, _org_id, own) do

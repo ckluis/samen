@@ -12,7 +12,7 @@ defmodule Samen.HonestKernelReadsFTest do
   Record.defrecordp(:span_ctx, Record.extract(:span_ctx, from_lib: "opentelemetry_api/include/opentelemetry.hrl"))
 
   alias Samen.AI.Agent.Breaker
-  alias Samen.Automation.RunWorker
+  alias Samen.Automation.StepWorker
   alias Samen.Replay.{Buffer, Monitor}
   alias SamenCore.Support.AutomationFixture.Workflow
   alias SamenCore.TestRepo, as: Repo
@@ -80,7 +80,7 @@ defmodule Samen.HonestKernelReadsFTest do
     end
   end
 
-  describe "RunWorker unreadable workflow" do
+  describe "StepWorker unreadable workflow" do
     setup do
       prev = Application.get_env(:samen_core, Samen.Automation)
       Application.put_env(:samen_core, Samen.Automation, workflow_module: Workflow, repo: Repo)
@@ -98,13 +98,13 @@ defmodule Samen.HonestKernelReadsFTest do
 
     test "RED: an unreadable workflow errors the job for a retry (it finished :ok, silently dropped) and reports; a deleted one stays :ok" do
       # POSITIVE CONTROL: the read works and the workflow genuinely does not exist
-      assert :ok = RunWorker.perform(run_job(Ash.UUID.generate()))
+      assert :ok = StepWorker.perform(run_job(Ash.UUID.generate()))
 
       hide_table!("awf_workflow")
       assert raw_message(fn -> Ash.read!(Workflow, authorize?: false) end) =~ "awf_workflow", "the raw error must name the table"
 
       org = Ash.UUID.generate()
-      log = capture_log(fn -> assert {:error, :unavailable} = RunWorker.perform(run_job(Ash.UUID.generate(), org)) end)
+      log = capture_log(fn -> assert {:error, :unavailable} = StepWorker.perform(run_job(Ash.UUID.generate(), org)) end)
 
       assert log =~ "read=run_worker_load_workflow org=#{org} "
       refute log =~ "awf_workflow"
@@ -145,7 +145,7 @@ defmodule Samen.HonestKernelReadsFTest do
 
       org = Ash.UUID.generate()
 
-      # as the RunWorker hands it over: the row read with `org_id` selected
+      # as the StepWorker hands it over: the row read with `org_id` selected
       wf = org |> workflow!() |> reload_with_org!()
 
       opts = [run_module: SamenCore.Support.AutomationFixture.Run, repo: Repo]

@@ -2639,6 +2639,14 @@
           "type": "UtcDatetime"
         },
         {
+          "column_name": "doo_language",
+          "description": "Default language of the organization, one the app offers, such as nl or pt_BR; empty means the default of the app. It counts for a member who chose none, and for mail to people who are no user.",
+          "label": "Language",
+          "logical_name": "language",
+          "pii": false,
+          "type": "String"
+        },
+        {
           "column_name": "doo_max_concurrent_sessions",
           "description": "Optional cap, at least 1, on a credential's live (unrevoked, unexpired) sessions, applied at sign-in: each sign-in revokes the credential's oldest live sessions beyond cap - 1 before creating its own; empty means unlimited. The smallest cap across the organizations it has memberships in applies.",
           "label": "Max concurrent sessions",
@@ -2683,6 +2691,14 @@
           "description": "Optional short text identifier of the organization; no format rule. The create, update and account-opening actions refuse a non-empty slug that matches another organization's slug (trimmed, ignoring case) or id; an empty slug is not checked.",
           "label": "Slug",
           "logical_name": "slug",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "doo_time_zone",
+          "description": "Default time zone of the organization, such as Europe/Amsterdam; empty means the default of the app. It counts for a member who chose none, for mail to people who are no user, and for the days of a report.",
+          "label": "Time zone",
+          "logical_name": "time_zone",
           "pii": false,
           "type": "String"
         },
@@ -3038,6 +3054,14 @@
           "type": "UtcDatetime"
         },
         {
+          "column_name": "dou_language",
+          "description": "Language the person chose for their pages and mail in this organization, one the app offers, such as nl or pt_BR; empty means the default of the organization, then of the app.",
+          "label": "Language",
+          "logical_name": "language",
+          "pii": false,
+          "type": "String"
+        },
+        {
           "column_name": "dou_org_id",
           "description": "Identifier of the organization (tenant) that owns the record.",
           "label": "Org id",
@@ -3050,6 +3074,14 @@
           "description": "Account status as text, active by default; no fixed list of values is enforced. An actor's write cannot change their own status; changing another user's needs an admin role that strictly out-ranks that user's role in the organization.",
           "label": "Status",
           "logical_name": "status",
+          "pii": false,
+          "type": "String"
+        },
+        {
+          "column_name": "dou_time_zone",
+          "description": "Time zone the person chose for the times on their pages and in their mail in this organization, such as Europe/Amsterdam; empty means the default of the organization, then of the app.",
+          "label": "Time zone",
+          "logical_name": "time_zone",
           "pii": false,
           "type": "String"
         },
@@ -3407,23 +3439,6 @@
           "logical_name": "outcome",
           "pii": false,
           "type": "{:array, Ash.Type.Map}"
-        },
-        {
-          "allowed_values": [
-            "queued",
-            "running",
-            "succeeded",
-            "failed",
-            "skipped",
-            "waiting",
-            "cancelled"
-          ],
-          "column_name": "dru_parked_state",
-          "description": "The state of the run before it was parked for an earlier release.",
-          "label": "Parked state",
-          "logical_name": "parked_state",
-          "pii": false,
-          "type": "Atom"
         },
         {
           "column_name": "dru_started_at",
@@ -4149,14 +4164,6 @@
       "description": "A workflow of the organization: what starts it, the conditions it checks and the steps it takes. Its runs act with the rights of its owner.",
       "fields": [
         {
-          "column_name": "dwf_actions",
-          "description": "The actions in the older flat form, in order. A release that does not know steps reads these; saving steps writes both.",
-          "label": "Actions",
-          "logical_name": "actions",
-          "pii": false,
-          "type": "{:array, Ash.Type.Map}"
-        },
-        {
           "column_name": "dwf_conditions",
           "description": "What must all be true of the record before the workflow acts: field names, comparisons and plain values, never protected data.",
           "label": "Conditions",
@@ -4262,6 +4269,14 @@
           "type": "String"
         },
         {
+          "column_name": "dwf_schedule_time_zone",
+          "description": "The time zone the schedule is read in, such as Europe/Amsterdam; empty means UTC. A new schedule gets the zone of the organization, and a later change of that zone does not move it.",
+          "label": "Schedule time zone",
+          "logical_name": "schedule_time_zone",
+          "pii": false,
+          "type": "String"
+        },
+        {
           "allowed_values": [
             "draft",
             "active",
@@ -4276,19 +4291,11 @@
         },
         {
           "column_name": "dwf_steps",
-          "description": "The steps of the workflow, each with its outcomes and where they lead; empty while it has no step form.",
+          "description": "The steps of the workflow, each with its outcomes and where they lead.",
           "label": "Steps",
           "logical_name": "steps",
           "pii": false,
           "type": "{:array, Ash.Type.Map}"
-        },
-        {
-          "column_name": "dwf_steps_from_digest",
-          "description": "The digest of the actions, conditions and resource that stood beside the steps when they were written.",
-          "label": "Steps from digest",
-          "logical_name": "steps_from_digest",
-          "pii": false,
-          "type": "String"
         },
         {
           "allowed_values": [
@@ -6499,7 +6506,7 @@
         },
         {
           "column_name": "fce_timezone",
-          "description": "IANA time zone name the event is meant to be shown in, Etc/UTC by default. Display information only: stored times are UTC and recurrence expansion never reads it.",
+          "description": "Time zone of the event, such as Europe/Amsterdam; Etc/UTC by default. A repeating event stays at the same local time in it, in summer and in winter. The stored times are UTC.",
           "label": "Timezone",
           "logical_name": "timezone",
           "pii": false,
@@ -8222,7 +8229,7 @@
         },
         {
           "column_name": "fnp_digest_timezone",
-          "description": "IANA time zone name used for the digest's send hour, Etc/UTC by default. The digest converts only a short built-in list of zones, at a fixed offset, and treats any other name as UTC.",
+          "description": "Time zone of the digest alone, such as Europe/Amsterdam: its send hour and its days are counted in it. Etc/UTC, the default, means the time zone the person chose, then the default of the organization.",
           "label": "Digest timezone",
           "logical_name": "digest_timezone",
           "pii": false,

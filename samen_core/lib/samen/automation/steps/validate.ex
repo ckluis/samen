@@ -21,8 +21,7 @@ defmodule Samen.Automation.Steps.Validate do
   # A save also refuses a step for a named person who is not an active member of the workflow's organisation
   # (`Samen.Identity.ActiveMember`). Somebody who leaves later is refused when they decide.
   #
-  # `shape/1` judges the first four only. The conversion of stored workflows uses it: an action that a save would refuse
-  # today is kept and reported there, not refused.
+  # `shape/1` judges the first four only.
   #
   # A problem names the step by its position and says what is wrong; it repeats no configured value.
   use Ash.Resource.Validation

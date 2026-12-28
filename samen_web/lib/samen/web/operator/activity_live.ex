@@ -54,6 +54,7 @@ defmodule Samen.Web.Operator.ActivityLive do
   import Samen.UI
   import Samen.Web.Operator.Live
 
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Operator.ActivityReads
   alias Samen.Web.Operator.Impersonation
 
@@ -64,13 +65,15 @@ defmodule Samen.Web.Operator.ActivityLive do
       |> assign_mount(session)
       |> Impersonation.assign_identity(session, params)
 
-    {:ok, load(socket, Map.get(params, "org_id"), window_hours_param(params))}
+    {org_id, hours} = {Map.get(params, "org_id"), window_hours_param(params)}
+    {:ok, LoadOnce.mounted(socket, session, {org_id, hours}, &load(&1, org_id, hours))}
   end
 
   @impl true
   def handle_params(params, _uri, socket) do
     org_id = Map.get(params, "org_id") || socket.assigns[:org_id]
-    {:noreply, load(socket, org_id, window_hours_param(params))}
+    hours = window_hours_param(params)
+    {:noreply, LoadOnce.params(socket, {org_id, hours}, &load(&1, org_id, hours))}
   end
 
   @impl true

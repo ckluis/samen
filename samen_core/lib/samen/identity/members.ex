@@ -33,12 +33,15 @@ defmodule Samen.Identity.Members do
   the membership, so the two run one after the other.
   """
 
+  use Gettext, backend: Samen.Gettext
+
   require Ash.Query
 
   alias Samen.Auth.OrgActor
   alias Samen.Auth.SessionRevoke
   alias Samen.Identity.Confirm
   alias Samen.Identity.Invite
+  alias Samen.Identity.MembershipWrite
   alias Samen.Scope.Role
   alias Samen.Scopes.Identity.Audit
   alias Samen.Scopes.Identity.Notify
@@ -99,6 +102,7 @@ defmodule Samen.Identity.Members do
   @spec reactivate(map(), atom()) :: {:ok, map()} | {:error, term()}
   def reactivate(%{status: @removed} = membership, role) do
     membership
+    |> MembershipWrite.by_members()
     |> Ash.Changeset.for_update(:update, %{role: role, status: "active"}, authorize?: false)
     |> Ash.Changeset.select([:id, :org_id, :role, :status, :user_id])
     |> Ash.update()
@@ -296,7 +300,7 @@ defmodule Samen.Identity.Members do
     end
   end
 
-  defp update(row, attrs, scope), do: row |> Ash.Changeset.for_update(:update, attrs, scope: scope) |> Ash.update(scope: scope)
+  defp update(row, attrs, scope), do: row |> MembershipWrite.by_members() |> Ash.Changeset.for_update(:update, attrs, scope: scope) |> Ash.update(scope: scope)
 
   defp each(rows, fun) do
     Enum.reduce_while(rows, :ok, fn row, :ok ->
@@ -368,7 +372,7 @@ defmodule Samen.Identity.Members do
 
       # a removed person can no longer open this organisation's notices, so only a role change writes one
       unless ctx.removal?,
-        do: Notify.security_notice(ctx.org_id, done.user_id, "role_changed", "Your role in this organisation is now #{done.to}.")
+        do: Notify.security_notice(ctx.org_id, done.user_id, "role_changed", fn -> gettext("Your role in this organisation is now %{role}.", role: done.to) end)
     rescue
       e -> Samen.Observability.Failure.report_write(:member_change_notice, nil, e)
     end

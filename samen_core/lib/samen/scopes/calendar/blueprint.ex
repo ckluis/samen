@@ -55,10 +55,8 @@ defmodule Samen.Scopes.Calendar.Blueprint do
         occurrence list — a single row IS the series). Org-scoped. Archivable
         (ADR-040 §5.9).
 
-        `timezone` is DISPLAY metadata only (IANA zone name, default `"Etc/UTC"`)
-        — recurrence expansion arithmetic never reads it (see the Recurrence
-        moduledoc's DST-safety design: no fixed-offset "local hour" step exists
-        to get wrong).
+        `timezone` is an IANA zone name, `"Etc/UTC"` by default. An event that repeats stays at the same time on the clock of
+        that zone: pass it to the expansion as `time_zone:`. The calendar file names it for such an event.
         """
         use Samen.Resource,
           framework: true,
@@ -120,11 +118,11 @@ defmodule Samen.Scopes.Calendar.Blueprint do
             description: "Where the event happens, as free text such as a room, building or meeting link, exported as the calendar LOCATION; not a link to a Location record."
           )
 
-          # Display-only IANA zone name — never read by Recurrence.expand/4,5.
+          # The zone a repeating event stays at the same local time in (`time_zone:` of Recurrence.expand/5).
           attribute(:timezone, :string,
             public?: true,
             default: "Etc/UTC",
-            description: "IANA time zone name the event is meant to be shown in, Etc/UTC by default. Display information only: stored times are UTC and recurrence expansion never reads it."
+            description: "Time zone of the event, such as Europe/Amsterdam; Etc/UTC by default. A repeating event stays at the same local time in it, in summer and in winter. The stored times are UTC."
           )
 
           # Samen.Scopes.Calendar.Recurrence.rule() shape once cast, or nil

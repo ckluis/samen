@@ -24,7 +24,12 @@ defmodule Samen.Schema.SuitesV10Test do
   @step 20_300_872_000_000
   @step_again 20_300_873_000_000
 
-  alias __MODULE__.{Before, Step, StepAgain}
+  alias __MODULE__.{Before, Step, StepAgain, UpToTheStep}
+
+  # The schema up to this step: which version an app needs is asked of it, whatever a later step adds.
+  defmodule UpToTheStep do
+    use Samen.Schema.Component, id: "samen", steps: Enum.take_while(Samen.Schema.steps(), &(&1 != V10)) ++ [V10]
+  end
 
   defmodule Before do
     use Ecto.Migration
@@ -57,7 +62,7 @@ defmodule Samen.Schema.SuitesV10Test do
   defp to_before, do: migrate([{@before, Before}])
   defp to_step, do: migrate([{@before, Before}, {@step, Step}])
   defp back, do: Ecto.Migrator.run(repo(), [{@before, Before}, {@step, Step}], :down, step: 1, log: false, migration_lock: false)
-  defp report, do: Status.dry_run(repo(), app_role: Scratch.role())
+  defp report, do: Status.dry_run(repo(), app_role: Scratch.role(), component: UpToTheStep)
   defp all, do: Keyword.values(V10.adds_to())
 
   # what the suites' rows refer to is listed with them
@@ -79,7 +84,7 @@ defmodule Samen.Schema.SuitesV10Test do
 
   test "an app that lists none of the suites it adds to does not need the step; one that lists any of them does" do
     MovedSuites.run!([Approvals])
-    assert Samen.Schema.current_version() < @version
+    assert UpToTheStep.current_version() < @version
     to_before()
     before = indexes()
     assert type("mrr_revenue_rollup", "mrr_delta_cents") == "integer"
@@ -90,7 +95,7 @@ defmodule Samen.Schema.SuitesV10Test do
 
     for {_group, suite} <- V10.adds_to() do
       MovedSuites.run!([suite])
-      assert Samen.Schema.current_version() == @version
+      assert UpToTheStep.current_version() == @version
     end
   end
 
@@ -118,7 +123,7 @@ defmodule Samen.Schema.SuitesV10Test do
     # a new column in cents of any suite is BIGINT from the start, or named in this step or a later one
     assert Widen.money(repo()) == []
     assert report().groups == []
-    assert {:ok, %{have: @version, need: @version}} = Status.check(repo())
+    assert {:ok, %{have: @version, need: @version}} = Status.check(repo(), component: UpToTheStep)
   end
 
   test "a suite listed later gets its indexes from another delegate of the same version" do
@@ -266,6 +271,26 @@ defmodule Samen.Schema.SuitesV10Test do
       migrate([{@step_again, StepAgain}])
       assert report().groups == []
     end
+  end
+
+  test "the steps before take a table that has the indexes already, and refuse another index under the name of one" do
+    MovedSuites.run!([Support, Samen.Scopes.Automation])
+    to_step()
+    before = indexes()
+    [index | _] = for index <- V10.indexes(:automation), do: SuiteMove.render_index(index, Names.prefixes(Samen.Scopes.Automation))
+    # what an app has that made its tables with these indexes itself: no record of the schema
+    q("DELETE FROM samen_schema_version")
+
+    # CONTROL: another definition is refused by the step that made the table
+    q("DROP INDEX #{index.name}")
+    q("CREATE INDEX #{index.name} ON #{index.table} (#{hd(index.columns)} DESC)")
+    assert_raise AdoptionError, ~r/#{index.name}/, fn -> migrate([{@step_again + 1, Before}]) end
+
+    q("DROP INDEX #{index.name}")
+    q(SuiteMove.index_sql(index, ""))
+    migrate([{@step_again, StepAgain}])
+    assert indexes() == before
+    assert report().groups == []
   end
 
   test "the step holds no table name of any app" do

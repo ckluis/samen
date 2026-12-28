@@ -1,19 +1,19 @@
-# SABOTAGE: the worker takes an email although a person paused the enrollment
+# SABOTAGE: the email of a workflow goes although its owner is no member any more
 #
 # Flips the named test(s).
 # APP: samen_core
-# TEST_FILES: test/crm/sequence_send_test.exs
-# MUST_FAIL: SendWorker's status guard skips delivery
-diff --git a/samen_core/lib/samen/sequences/send_worker.ex b/samen_core/lib/samen/sequences/send_worker.ex
-index 9edf2f2e..0a429f2c 100644
---- a/samen_core/lib/samen/sequences/send_worker.ex
-+++ b/samen_core/lib/samen/sequences/send_worker.ex
-@@ -156,7 +156,7 @@ defmodule Samen.Sequences.SendWorker do
-     end
-   end
- 
--  defp at_this_step(%{status: status, current_step: step}, %{step_index: step}) when status in [:active, :blocked], do: :ok
-+  defp at_this_step(%{status: status, current_step: step}, %{step_index: step}) when status in [:active, :blocked, :paused], do: :ok
-   defp at_this_step(_enrollment, _row), do: {:stop, :not_open}
- 
-   # An earlier release could leave a second row for a step. One of them is enough.
+# TEST_FILES: test/automation/emails_test.exs
+# MUST_FAIL: is one whose owner has left
+diff --git a/samen_core/lib/samen/automation/engine.ex b/samen_core/lib/samen/automation/engine.ex
+index 77f46686f..06598a685 100644
+--- a/samen_core/lib/samen/automation/engine.ex
++++ b/samen_core/lib/samen/automation/engine.ex
+@@ -229,7 +229,7 @@ defmodule Samen.Automation.Engine do
+   """
+   @spec may_send(struct()) :: :ok | {:error, :held | :unavailable}
+   def may_send(run_row) do
+-    with {:ok, wf} <- load_workflow(Automation.workflow_module(), run_row.workflow_id, run_row.org_id), :ok <- kill_switch(wf), :ok <- sends?(run_row), {:ok, _owner} <- owner_actor(wf) do
++    with {:ok, wf} <- load_workflow(Automation.workflow_module(), run_row.workflow_id, run_row.org_id), :ok <- kill_switch(wf), :ok <- sends?(run_row), _owner <- owner_actor(wf) do
+       :ok
+     else
+       {:skip, _stopped_or_gone} -> {:error, :held}

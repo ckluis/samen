@@ -10,7 +10,7 @@ defmodule Samen.Web.OperatorAutomationHealthTest do
       real content from it (read affordances survive without JS).
     * **The kill-switch round-trip** — `handle_event("kill", ...)` writes
       through `Samen.Automation.Health.kill/4` (the SAME columns/action T39's
-      dispatch/RunWorker honor — asserted via a direct resource read, not just
+      dispatch and the engine honor — asserted via a direct resource read, not just
       UI state) and is idempotent + audited; `"rearm"` clears it.
     * **INV-1 no-leak DOM scan** — a run whose outcome carries a subject value/
       secret (modeled) never renders in the page; a sabotage twin proves the
@@ -98,7 +98,7 @@ defmodule Samen.Web.OperatorAutomationHealthTest do
     socket = event(socket, "kill", %{"id" => to_string(wf.id)})
     assert html(socket) =~ "killed ("
 
-    # Direct read — the SAME kill columns T39's dispatch/RunWorker honor.
+    # Direct read — the SAME kill columns T39's dispatch and the engine honor.
     reloaded = reload_workflow!(wf.id)
     assert reloaded.disabled_by_operator_at
     assert reloaded.disabled_reason == :operator
@@ -288,10 +288,10 @@ defmodule Samen.Web.OperatorAutomationHealthTest do
     }
 
     run = RunRecord.open!(wf, args)
-    {:ok, run} = RunRecord.claim(run)
+    run = run |> Ash.Changeset.for_update(:advance, %{to: :running, seq: 0}, authorize?: false) |> Ash.update!()
 
     case to do
-      :succeeded -> RunRecord.succeed!(run, [%{index: 0, kind: "notify", status: "succeeded"}])
+      :succeeded -> run |> Ash.Changeset.for_update(:advance, %{to: :succeeded, seq: 1, outcome: [%{index: 0, kind: "notify", status: "succeeded"}]}, authorize?: false) |> Ash.update!()
       :failed -> RunRecord.fail!(run, [%{index: 0, kind: "send_email", status: "failed", error_kind: error_kind}], error_kind)
     end
 

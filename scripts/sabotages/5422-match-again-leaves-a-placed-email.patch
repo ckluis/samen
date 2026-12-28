@@ -1,0 +1,19 @@
+# SABOTAGE: An email that is on a record stays there, also when it was put there while its page was read.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/mailbox_sync_test.exs
+# MUST_FAIL: leaves an email where somebody put it while the page was read
+diff --git a/samen_core/lib/samen/mailbox/match_again.ex b/samen_core/lib/samen/mailbox/match_again.ex
+index 274defdcc..e02c0f303 100644
+--- a/samen_core/lib/samen/mailbox/match_again.ex
++++ b/samen_core/lib/samen/mailbox/match_again.ex
+@@ -81,7 +81,7 @@ defmodule Samen.Mailbox.MatchAgain do
+         row
+         |> Ash.Changeset.for_update(:update, %{subject_key: key, subject_id: id, company_id: company && company.id}, authorize?: false)
+         # the page was read a while ago: only while the email is still on no record
+-        |> Ash.Changeset.filter(expr(is_nil(subject_id)))
++        |> Ash.Changeset.filter(expr(not is_nil(id)))
+         |> Ash.update(authorize?: false)
+         |> case do
+           {:ok, _row} -> :put_on_a_record

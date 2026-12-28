@@ -13,7 +13,7 @@ defmodule SamenCore.Support.EmailRunFixture do
   alias SamenCore.Support.AutomationFixture.{Run, Transition, Workflow}
   alias SamenCore.TestRepo, as: Repo
 
-  @keys [:delivery_provider, :delivery_env, :host_domains, Samen.Sequences.SendWorker, Samen.Sequences.ReplyCheck, Samen.Sequences.MailboxReplyCheck] ++
+  @keys [:delivery_provider, :delivery_env, :host_domains, Samen.Sequences.ReplyCheck, Samen.Sequences.MailboxReplyCheck] ++
           [Samen.Delivery.Chokepoint, Samen.Delivery.AuthMailer, Samen.Marketing.Unsubscribe, Samen.Delivery.Senders]
 
   def resource_key, do: inspect(CrmScopeFixture.Person)

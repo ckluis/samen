@@ -222,7 +222,7 @@ defmodule Samen.Scopes.Support.CsatSurvey do
     }
 
     {subject, text_body, html_body} =
-      Rendering.csat_survey_content(raw_token, base_url: Keyword.get(opts, :base_url))
+      Rendering.csat_survey_content(raw_token, Samen.Identity.Language.of_recipient(ticket.org_id), base_url: Keyword.get(opts, :base_url))
 
     case Chokepoint.send(message,
            fallback_adapter: EmailWorker.resolve_adapter(),

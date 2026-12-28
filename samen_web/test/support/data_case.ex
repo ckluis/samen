@@ -100,11 +100,12 @@ defmodule Samen.WebTest.DataCase do
   the module's `load/*` takes AFTER the socket (e.g. `[org_id]` for most pages,
   `[org_id, ticket_id]` for the ticket detail).
   """
-  def render_live(module, mount, load_args) do
+  def render_live(module, mount, load_args, assigns \\ []) do
     socket =
       %Phoenix.LiveView.Socket{}
       |> Phoenix.Component.assign(:samen_mount, mount)
       |> Phoenix.Component.assign(:samen_acting_as, false)
+      |> Phoenix.Component.assign(assigns)
       |> then(&apply(module, :load, [&1 | load_args]))
 
     render_html(module, socket.assigns)

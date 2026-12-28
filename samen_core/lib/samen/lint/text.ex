@@ -8,9 +8,9 @@ defmodule Samen.Lint.Text do
     * **Templates** (`~H` and `.heex` files, read by `Samen.Lint.Text.Template`): text between tags; attributes a person sees or hears, such as
       `title`, `label`, `placeholder` and `aria-label`, and any attribute of a component that looks like words; strings in an expression that do. What stands in `<code>`, `<pre>`,
       `<style>`, `<script>`, or under `translate="no"`, passes.
-    * **Code beside the templates**: the texts of `put_flash/3`; of `subject:`, `text_body:` and `html_body:`; of `message:`; of `label:`,
+    * **Code beside the templates**: the texts of `put_flash/3`; of `subject:`, `text_body:`, `html_body:` and `rendered_body:` (a notice); of `message:`; of `label:`,
       `title:` and the other keys a page shows; the page title; a default of a component's attribute; and what a function or a variable words whose name says so, such as `status_label/1`,
-      `auth_content/3` or `subject = …`.
+      `auth_content/4` or `subject = …`.
     * **`gettext(…)` where it runs at compile time**, in a module attribute or in the default of a component's attribute. The language is not known
       then, so everybody would get the default one. `gettext_noop/1` marks the text there, and the page looks it up.
 
@@ -36,9 +36,9 @@ defmodule Samen.Lint.Text do
   @wrapped @gettext ++ @noop
 
   # The keys of a keyword list or a map whose value a page or a mail shows.
-  @shown ~w(label title subtitle heading page_title placeholder prompt hint help caption confirm empty subject text_body html_body message)a
+  @shown ~w(label title subtitle heading page_title placeholder prompt hint help caption confirm empty subject text_body html_body message rendered_body)a
 
-  # A function or a variable with such a name, or one that ends in it (`status_label/1`, `auth_content/3`), words something for a person.
+  # A function or a variable with such a name, or one that ends in it (`status_label/1`, `auth_content/4`), words something for a person.
   @worded ~w(label title subject body text message note hint caption heading sentence content)
 
   # What a developer or an operator at a shell reads, and formats of a date.
@@ -51,7 +51,7 @@ defmodule Samen.Lint.Text do
   @spec scan_source(String.t(), String.t(), [String.t()]) :: [finding()]
   def scan_source(source, path \\ "nofile.ex", names \\ []) do
     found = if String.ends_with?(path, ".heex"), do: Template.findings(source, path), else: elixir(source, path)
-    excused = excused(source)
+    excused = excused(source, @marker)
 
     found
     |> Enum.reject(&(&1.kind != :compile_time and (MapSet.member?(excused, &1.line) or passes?(&1.text, names))))
@@ -191,7 +191,7 @@ defmodule Samen.Lint.Text do
     end
   end
 
-  defp kind(key) when key in [:subject, :text_body, :html_body], do: :mail
+  defp kind(key) when key in [:subject, :text_body, :html_body, :rendered_body], do: :mail
   defp kind(:message), do: :message
   defp kind(_), do: :label
 
@@ -233,8 +233,9 @@ defmodule Samen.Lint.Text do
     not String.match?(rest, ~r/\p{L}{2}/u)
   end
 
-  # The lines a reason covers: its own and the next.
-  defp excused(source) do
-    for {line, number} <- source |> String.split("\n") |> Enum.with_index(1), String.match?(line, @marker), covered <- [number, number + 1], into: MapSet.new(), do: covered
+  @doc false
+  # The lines a reason covers, which `marker` finds: its own and the next.
+  def excused(source, marker) do
+    for {line, number} <- source |> String.split("\n") |> Enum.with_index(1), String.match?(line, marker), covered <- [number, number + 1], into: MapSet.new(), do: covered
   end
 end

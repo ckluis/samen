@@ -1,0 +1,19 @@
+# SABOTAGE: a step takes another index under the name of one that a later step adds
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v10_test.exs
+# MUST_FAIL: the steps before take a table that has the indexes already, and refuse another index under the name of one
+diff --git a/samen_core/lib/samen/schema/v10.ex b/samen_core/lib/samen/schema/v10.ex
+index de72c34cb..e28e21c6f 100644
+--- a/samen_core/lib/samen/schema/v10.ex
++++ b/samen_core/lib/samen/schema/v10.ex
+@@ -101,7 +101,7 @@ defmodule Samen.Schema.V10 do
+   @doc "Whether `definition` is that of an index this step adds, under this app's names: a step before it takes a table that has it already."
+   @spec adds?(String.t(), String.t(), String.t()) :: boolean()
+   def adds?(table, name, definition),
+-    do: Enum.any?(@suites, fn {group, suite} -> (group |> shape() |> SuiteMove.render(Names.prefixes(suite)))[table][name] == definition end)
++    do: Enum.any?(@suites, fn {group, suite} -> (group |> shape() |> SuiteMove.render(Names.prefixes(suite)))[table][name] != nil and is_binary(definition) end)
+ 
+   # the tables belong to the steps that made them
+   @impl true

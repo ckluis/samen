@@ -105,6 +105,7 @@ defmodule Samen.Schema.BillingMoveTest do
     entry = Suite.__samen_suite__()
     Step.build!(entry.prefixes, repo())
     Step.build!(entry.merged_prefixes, repo())
+    Scratch.fingerprints!()
     books()
   end
 

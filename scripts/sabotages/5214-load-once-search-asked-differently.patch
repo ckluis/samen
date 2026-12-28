@@ -1,0 +1,19 @@
+# SABOTAGE: The search says in its two callbacks different things about what it loads
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/load_once_test.exs
+# MUST_FAIL: load once for the request, and the connection shows the same
+diff --git a/samen_web/lib/samen/web/search/search_live.ex b/samen_web/lib/samen/web/search/search_live.ex
+index 5ad516d61..976bb3de2 100644
+--- a/samen_web/lib/samen/web/search/search_live.ex
++++ b/samen_web/lib/samen/web/search/search_live.ex
+@@ -63,7 +63,7 @@ defmodule Samen.Web.Search.SearchLive do
+     org_id = CurrentOrg.reresolve(socket, params)
+     socket = assign(socket, :return_to, CurrentOrg.return_path(uri))
+     q = params["q"] || socket.assigns[:q] || ""
+-    {:noreply, LoadOnce.params(socket, {org_id, q}, &load(&1, org_id, q))}
++    {:noreply, LoadOnce.params(socket, {q, org_id}, &load(&1, org_id, q))}
+   end
+ 
+   @doc """

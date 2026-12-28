@@ -1,21 +1,20 @@
 defmodule Samen.Automation.EngineStepsTest do
   @moduledoc """
   The engine that runs steps (ADR-061 §5): a run of several steps, what a step job may do when it is delivered again, what a
-  save stores, and what each release does with the other's rows and jobs while an upgrade replaces one with the other.
+  save stores, and a definition that an earlier release pinned.
   """
   use ExUnit.Case, async: false
 
   require Ash.Query
   import ExUnit.CaptureLog
 
-  alias Samen.Automation.{Advance, Definition, DispatchWorker, RunRecord, RunRecoveryWorker, SavedCheck, StepWorker, Steps}
-  alias SamenCore.Support.{AgentMembershipFixture, AutomationCorpus, AutomationDrain, AutomationReleaseBefore}
+  alias Samen.Automation.{Advance, Definition, DispatchWorker, RunRecord, RunRecoveryWorker, SavedCheck, StepWorker}
+  alias SamenCore.Support.{AgentMembershipFixture, AutomationCorpus, AutomationDrain}
   alias SamenCore.Support.AutomationCorpus.Trace
   alias SamenCore.Support.AutomationFixture.{Run, Target, Transition, Workflow}
   alias SamenCore.TestRepo
 
   @target_key "SamenCore.Support.AutomationFixture.Target"
-  @mirror [%{"kind" => "steps"}]
 
   setup do
     Samen.TestSandbox.shared!(TestRepo)
@@ -46,10 +45,6 @@ defmodule Samen.Automation.EngineStepsTest do
   defp reload(%{id: id}), do: Workflow |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:org_id]) |> Ash.read_one!(authorize?: false)
   defp update(workflow, attrs), do: workflow |> reload() |> Ash.Changeset.for_update(:update, attrs, authorize?: false) |> Ash.update()
   defp update!(workflow, attrs), do: workflow |> update(attrs) |> elem(1) |> reload()
-
-  # What a node of the release before writes: the flat fields, and nothing beside them.
-  defp saved_by_the_release_before!(workflow, column, value),
-    do: TestRepo.query!("UPDATE awf_workflow SET #{column} = $1 WHERE awf_id = $2", [value, Ecto.UUID.dump!(workflow.id)])
 
   defp fire!(ctx, priority \\ :high) do
     Target |> Ash.Changeset.for_create(:create, %{org_id: ctx.org, title: "t", priority: priority}, authorize?: false) |> Ash.create!()
@@ -171,7 +166,7 @@ defmodule Samen.Automation.EngineStepsTest do
       %{run: run} = between_steps!(ctx, [actions("a", [probe("a")], "b"), actions("b", [%{"kind" => "webhook", "url" => url}], "end")])
       definition = put_in(run.definition || run!(ctx).definition, ["steps", Access.at(1), "config", "actions"], [%{"kind" => "webhook", "url" => url}])
       TestRepo.query!("UPDATE sar_run SET sar_definition = $1", [definition])
-      TestRepo.query!("UPDATE awf_workflow SET awf_steps = NULL, awf_actions = '[]'")
+      TestRepo.query!("UPDATE awf_workflow SET awf_steps = NULL")
       AutomationDrain.all()
       assert [{^url, _body, _headers}] = Samen.Automation.Actions.WebhookHttpAdapter.Test.calls()
     end
@@ -426,34 +421,32 @@ defmodule Samen.Automation.EngineStepsTest do
   end
 
   describe "a save" do
-    test "of a list of actions stores the step it is, and a change of either keeps both the same", ctx do
+    test "of a list of actions stores the step it is, and a change of the list changes that step", ctx do
       workflow = create!(ctx, %{actions: [probe("a")]})
       assert [%{"key" => "s1", "config" => %{"actions" => [%{"name" => "a"}]}}] = workflow.steps
-      assert workflow.steps_from_digest == Steps.flat_digest(workflow)
 
       workflow = update!(workflow, %{actions: [probe("a"), probe("b")], conditions: priority("high")})
-      assert [%{"config" => %{"actions" => [%{"name" => "a"}, %{"name" => "b"}]}}] = workflow.steps
-      assert workflow.steps_from_digest == Steps.flat_digest(workflow)
+      assert [%{"key" => "s1", "config" => %{"actions" => [%{"name" => "a"}, %{"name" => "b"}]}}] = workflow.steps
+      # A list without an action is a step that does nothing, as is a workflow that is made with neither.
+      assert [%{"config" => %{"actions" => []}}] = update!(workflow, %{actions: []}).steps
+      assert [%{"key" => "s1", "config" => %{"actions" => []}}] = create!(ctx, %{}).steps
     end
 
-    test "of one step stores its actions, and a later change of them keeps its key and title", ctx do
-      step = %{actions("greet", [probe("a")], "end") | "title" => "Say hello"}
-      workflow = create!(ctx, %{steps: [step]})
-      assert workflow.actions == [probe("a")]
+    test "of one step keeps its key and title when a later save gives the list of its actions", ctx do
+      workflow = create!(ctx, %{steps: [%{actions("greet", [probe("a")], "end") | "title" => "Say hello"}]})
       assert [%{"key" => "greet", "title" => "Say hello", "config" => %{"actions" => [%{"name" => "b"}]}}] = update!(workflow, %{actions: [probe("b")]}).steps
     end
 
-    test "of several steps stores the action the release before does not know, and refuses a change of the list", ctx do
+    test "of several steps refuses a list of actions, and takes other steps", ctx do
       steps = [actions("a", [probe("a")], "b"), actions("b", [probe("b")], "end")]
       workflow = create!(ctx, %{steps: steps})
-      assert %{steps: ^steps, actions: @mirror} = workflow
+      assert workflow.steps == steps
 
       assert {:error, error} = update(workflow, %{actions: [probe("c")]})
       assert Exception.message(error) =~ "several steps"
-      # Its trigger and its conditions can be changed, and its steps.
-      assert %{steps: ^steps, actions: @mirror} = changed = update!(workflow, %{name: "renamed", conditions: priority("high")})
-      assert changed.steps_from_digest == Steps.flat_digest(changed)
-      assert %{actions: [%{"name" => "a"}]} = update!(workflow, %{steps: [actions("a", [probe("a")], "end")]})
+      assert reload(workflow).steps == steps
+      assert %{steps: ^steps, name: "renamed"} = update!(workflow, %{name: "renamed", conditions: priority("high")})
+      assert [%{"key" => "a"}] = update!(workflow, %{steps: [actions("a", [probe("a")], "end")]}).steps
     end
 
     test "refuses steps no run could follow; steps of every kind are saved", ctx do
@@ -477,7 +470,7 @@ defmodule Samen.Automation.EngineStepsTest do
       assert {:ok, _} = ctx |> changeset(%{actions: actions}) |> Ash.create()
     end
 
-    test "is judged again by the operator's check in every step, and the list that stands for the steps is not", ctx do
+    test "is judged again by the operator's check in every step", ctx do
       steps = [actions("a", [probe("a")], "b"), actions("b", [probe("b")], "end")]
       %{id: id} = workflow = create!(ctx, %{steps: steps})
       assert {:ok, %{checked: 1, refused: []}} = SavedCheck.run()
@@ -486,95 +479,58 @@ defmodule Samen.Automation.EngineStepsTest do
       assert {:ok, %{refused: [%{id: ^id, position: 2, reason: :unknown_action_kind}]}} = SavedCheck.run()
     end
 
-    test "of more actions than a step may hold keeps the list, and it runs", ctx do
-      workflow = create!(ctx, %{actions: for(i <- 1..11, do: probe("p#{i}"))})
-      assert %{steps: nil, steps_from_digest: nil} = workflow
+    test "of more actions than a step may hold is refused; one of as many as it may is saved and runs", ctx do
+      list = fn count -> for(i <- 1..count, do: probe("p#{i}")) end
+      assert {:error, error} = ctx |> changeset(%{actions: list.(11)}) |> Ash.create()
+      assert Exception.message(error) =~ "at most 10 actions"
+      create!(ctx, %{actions: list.(10)})
       fire!(ctx)
       AutomationDrain.all()
-      assert length(ran()) == 11
+      assert length(ran()) == 10
     end
 
-    test "of the name alone touches neither form", ctx do
+    test "of a list that holds something else than actions is refused", ctx do
+      assert {:error, _refused} = ctx |> changeset(%{actions: ["ring the bell"]}) |> Ash.create()
+    end
+
+    test "of the name alone does not touch the steps", ctx do
       workflow = create!(ctx, %{actions: [probe("a")]})
-      saved_by_the_release_before!(workflow, "awf_actions", [probe("b")])
-      assert %{steps: steps, actions: [%{"name" => "b"}]} = update!(workflow, %{name: "renamed"})
-      assert steps == workflow.steps
+      assert update!(workflow, %{name: "renamed"}).steps == workflow.steps
     end
   end
 
-  describe "while both releases run" do
-    test "a run of this release is in a queue the other does not have; the dispatch is in one it has", ctx do
-      before = [:default, :rollups, :webhooks_out, :webhooks_in, :erasure, :maintenance, :audit_verify, :reveal, :automation, :automation_timers]
-      create!(ctx, %{actions: [probe("a")]})
-      fire!(ctx)
-      AutomationDrain.once()
-      queue = fn worker -> TestRepo.query!("SELECT DISTINCT queue FROM oban_jobs WHERE worker = $1", [worker]).rows end
-      assert [["automation_steps"]] = queue.("Samen.Automation.StepWorker")
-      refute :automation_steps in before
-      assert [["automation"]] = queue.(inspect(DispatchWorker))
-      assert :automation_steps in Keyword.keys(Samen.Jobs.default_queue_config())
-    end
+  test "the dispatch and the steps of a run have queues of their own, and an app has both", ctx do
+    create!(ctx, %{actions: [probe("a")]})
+    fire!(ctx)
+    AutomationDrain.once()
+    queue = fn worker -> TestRepo.query!("SELECT DISTINCT queue FROM oban_jobs WHERE worker = $1", [worker]).rows end
+    assert [["automation_steps"]] = queue.("Samen.Automation.StepWorker")
+    assert [["automation"]] = queue.(inspect(DispatchWorker))
+    assert [] = [:automation, :automation_steps] -- Keyword.keys(Samen.Jobs.default_queue_config())
+  end
 
-    test "the other reads every row this one stores as the same actions, or fails its run", ctx do
-      known = ["corpus_probe"]
-
-      for %{actions: actions, conditions: conditions} <- AutomationCorpus.cases(), ctx |> changeset(%{actions: actions, conditions: conditions}) |> Map.fetch!(:valid?) do
-        workflow = create!(ctx, %{actions: actions, conditions: conditions})
-        named = for %{"kind" => kind} = action <- Definition.flat(%{actions: actions})["actions"], kind != "", do: action
-        if not Enum.any?(actions, &(&1["kind"] == "escalate")), do: assert({:ok, [%{"config" => %{"actions" => ^named}}]} = Steps.of_workflow(workflow))
-        assert AutomationReleaseBefore.reads(workflow, known) == {:runs, named, Definition.snapshot(workflow)["conditions"]}
-      end
-
-      several = create!(ctx, %{steps: [actions("a", [probe("a")], "b"), actions("b", [probe("b")], "end")]})
-      assert AutomationReleaseBefore.reads(several, known) == {:fails, :unknown_action_kind}
-      branch = create!(ctx, %{steps: [actions("a", [probe("a")], "end", "end")]})
-      assert AutomationReleaseBefore.reads(branch, known) == {:fails, :unknown_action_kind}
-    end
-
-    test "a list the other saved after the steps is the newer one; an untouched row runs its steps", ctx do
-      edited = create!(ctx, %{actions: [probe("old")]})
-      create!(ctx, %{actions: [probe("untouched")]})
-      saved_by_the_release_before!(edited, "awf_actions", [probe("new")])
-      fire!(ctx)
-      AutomationDrain.all()
-      assert Enum.sort(ran()) == ["new", "untouched"]
-    end
-
-    test "conditions the other saved count, and leave the steps standing", ctx do
-      workflow = create!(ctx, %{steps: [actions("a", [probe("a")], "b"), actions("b", [probe("b")], "end")]})
-      saved_by_the_release_before!(workflow, "awf_conditions", priority("high"))
-      fire!(ctx, :low)
-      AutomationDrain.all()
-      assert ran() == []
-      fire!(ctx, :high)
-      AutomationDrain.all()
-      assert ran() == ["a", "b"]
-    end
-
-    test "a row that was never converted runs", ctx do
-      workflow = create!(ctx, %{actions: [probe("a")]})
-      TestRepo.query!("UPDATE awf_workflow SET awf_steps = NULL, awf_steps_from_digest = NULL WHERE awf_id = $1", [Ecto.UUID.dump!(workflow.id)])
-      fire!(ctx)
-      AutomationDrain.all()
-      assert ran() == ["a"]
-    end
-
-    test "an action the other added beside several steps runs neither version, and the steps come back with its removal", ctx do
+  describe "a run an earlier release started" do
+    test "goes on by the steps it was pinned with, under the name they had there", ctx do
       steps = [actions("a", [probe("a")], "b"), actions("b", [probe("b")], "end")]
-      workflow = create!(ctx, %{steps: steps})
-      id = workflow.id
-      assert {:ok, %{converts: 1, refused: [], unknown: []}} = Samen.Automation.Convert.dry_run()
-      saved_by_the_release_before!(workflow, "awf_actions", @mirror ++ [probe("added")])
-      assert {:ok, %{converts: 0, refused: [%{id: ^id, reason: "two_versions"}]}} = Samen.Automation.Convert.dry_run()
-      fire!(ctx)
-      AutomationDrain.all()
-      assert ran() == []
-      assert %{state: :skipped, error_kind: :invalid_definition} = run!(ctx)
+      for pinned <- [&%{"v" => 3, "steps_v3" => &1}, &%{"v" => 2, "steps" => &1}] do
+        ctx = %{ctx | org: Ash.UUID.generate()}
+        AgentMembershipFixture.register(ctx.owner, ctx.org, :admin)
+        TestRepo.query!("DELETE FROM oban_jobs")
+        %{run: run} = between_steps!(ctx, steps)
+        TestRepo.query!("UPDATE sar_run SET sar_definition = $1 WHERE sar_id = $2", [Map.merge(pinned.(steps), %{"conditions" => [], "resource_key" => @target_key}), Ecto.UUID.dump!(run.id)])
+        AutomationDrain.all()
+        assert ran() == ["a", "b"]
+        assert run!(ctx).state == :succeeded
+        Agent.update(Trace, fn _ -> [] end)
+      end
+    end
 
-      assert %{steps: ^steps, actions: @mirror} = update!(workflow, %{actions: @mirror})
-      fire!(ctx)
-      AutomationDrain.all()
-      assert ran() == ["a", "b"]
+    test "is not followed by a definition that says nothing it knows", ctx do
+      %{run: run} = between_steps!(ctx)
+      TestRepo.query!("UPDATE sar_run SET sar_definition = $1 WHERE sar_id = $2", [%{"v" => 9, "steps_v9" => []}, Ecto.UUID.dump!(run.id)])
+      capture_log(fn -> AutomationDrain.all() end)
+      assert ran() == ["a"]
+      assert %{state: :failed} = run!(ctx)
     end
   end
 end

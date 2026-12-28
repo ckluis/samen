@@ -51,9 +51,9 @@ SABOTAGE="$REPO_ROOT/scripts/sabotage.sh"
 
 PROBE_SRC_REL="samen_core/lib/samen/__sabotage_selection_probe.ex"
 PROBE_SRC="$REPO_ROOT/$PROBE_SRC_REL"
-# 999 keeps the probe out of every real --range window a gate would use.
-PROBE_PATCH="$REPO_ROOT/scripts/sabotages/999-sabotage-selection-probe.patch"
-ABSENT_PATCH="$REPO_ROOT/scripts/sabotages/998-sabotage-selection-absent-probe.patch"
+# Six digits keep the probes out of every real --range window and off every number a patch has (the lint refuses a shared one).
+PROBE_PATCH="$REPO_ROOT/scripts/sabotages/999999-sabotage-selection-probe.patch"
+ABSENT_PATCH="$REPO_ROOT/scripts/sabotages/999998-sabotage-selection-absent-probe.patch"
 ABSENT_REL="samen_core/lib/samen/__sabotage_selection_absent.ex"
 
 pass_count=0
@@ -119,7 +119,7 @@ else
 fi
 
 # 1. POSITIVE: the untracked-file patch is selected.
-if grep -qF "999-sabotage-selection-probe.patch" <<<"$listing"; then
+if grep -qF "999999-sabotage-selection-probe.patch" <<<"$listing"; then
   ok "--changed HEAD SELECTS a patch whose only touched file is UNTRACKED (the A3 247/248/249 miss, closed)"
 else
   echo "$listing"
@@ -128,7 +128,7 @@ fi
 
 # 3. NEGATIVE CONTROL: a patch touching a neither-changed-nor-untracked path is NOT
 #    selected. Without this, a selector that returned every patch would pass above.
-if grep -qF "998-sabotage-selection-absent-probe.patch" <<<"$listing"; then
+if grep -qF "999998-sabotage-selection-absent-probe.patch" <<<"$listing"; then
   echo "$listing"
   bad "--changed HEAD selected a patch touching an UNCHANGED, UNTRACKED-ABSENT path — the filter is vacuous"
 else
@@ -146,7 +146,7 @@ fi
 # 5. FILTERS STILL COMPOSE AS AN INTERSECTION (the union widened the touched set, it did
 #    not turn --changed into a union WITH the other filters).
 narrowed="$(cd "$REPO_ROOT" && bash "$SABOTAGE" --changed HEAD --range 1-2 --list 2>&1)"
-if grep -qF "999-sabotage-selection-probe.patch" <<<"$narrowed"; then
+if grep -qF "999999-sabotage-selection-probe.patch" <<<"$narrowed"; then
   echo "$narrowed"
   bad "--changed + --range did not intersect: the out-of-range probe survived"
 else

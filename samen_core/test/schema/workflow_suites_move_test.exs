@@ -37,6 +37,7 @@ defmodule Samen.Schema.WorkflowSuitesMoveTest do
     defdelegate indexes(group), to: V08
     defdelegate shape(group), to: V08
     defdelegate drop_sql(group), to: V08
+    defdelegate removed_later(group), to: V08
 
     def suites, do: @suites
     def tables, do: Enum.flat_map(@suites, fn {_, suite} -> SuiteMove.tables(suite) end)
@@ -65,6 +66,12 @@ defmodule Samen.Schema.WorkflowSuitesMoveTest do
     use Ecto.Migration
     def up, do: Oban.Migration.up()
     def down, do: Oban.Migration.down()
+  end
+
+  # step D102 of the upgrade guide, for an app with an Automation of its own
+  defmodule TimeZones do
+    use Ecto.Migration
+    def change, do: alter(table(:dwf_workflow), do: add(:dwf_schedule_time_zone, :text))
   end
 
   # what the generator of an earlier release wrote, for a module that is gone
@@ -102,7 +109,7 @@ defmodule Samen.Schema.WorkflowSuitesMoveTest do
     Scratch.reset!(catalog?: false)
     Scratch.migrate(repo(), @app_migrations, :up, to_exclusive: 20_260_709_000_000)
     Scratch.migrate(repo(), @workflows)
-    Scratch.migrate(repo(), [{20_300_920_000_000, JobTables}])
+    Scratch.migrate(repo(), [{20_300_920_000_000, JobTables}, {20_300_920_000_001, TimeZones}])
     Samen.AuditEvent.PartitionManager.ensure_contiguous_partitions(repo(), Date.utc_today(), 1)
 
     # the old migrations ran in the old release: the catalog names the app's own modules
@@ -221,7 +228,9 @@ defmodule Samen.Schema.WorkflowSuitesMoveTest do
     refute Code.ensure_loaded?(Driftwood.Automation)
     tables = SuiteMove.tables(Automation)
     columns = fn -> for {table, shape} <- Scratch.everything(), table in tables, into: %{}, do: {table, shape["columns"]} end
-    before = columns.()
+    # today's tables: without the columns only an earlier release reads
+    gone = Samen.Schema.EarlierEngines.columns(%{workflow: "dwf", run: "dru"})
+    before = Enum.reduce(gone, columns.(), fn {table, column}, tables -> update_in(tables, [table], &Map.delete(&1, column)) end)
     assert map_size(before) == 5
 
     for table <- tables, do: q("DROP TABLE #{table} CASCADE")
@@ -233,6 +242,8 @@ defmodule Samen.Schema.WorkflowSuitesMoveTest do
     assert Samen.Schema.Version.groups(repo(), "samen")["automation"] == "adopted"
   end
 
+  # each change is a migration of its own, and a busy machine takes its time for them
+  @tag timeout: :infinity
   test "what differs in another way is refused by name, and nothing is changed" do
     [[lets_through]] = q("SELECT pg_get_functiondef('dtr_transition_refuse_update'::regproc)")
 

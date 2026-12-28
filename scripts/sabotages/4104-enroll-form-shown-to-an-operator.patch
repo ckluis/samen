@@ -1,0 +1,19 @@
+# SABOTAGE: an operator who looks at a tenant gets the form to enroll a contact
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/crm_sequences_test.exs
+# MUST_FAIL: OPERATOR plane hides the enroll affordance (an operator does not author into tenant data)
+diff --git a/samen_web/lib/samen/web/crm/sequences_live.ex b/samen_web/lib/samen/web/crm/sequences_live.ex
+index f1c357127..5981f5b96 100644
+--- a/samen_web/lib/samen/web/crm/sequences_live.ex
++++ b/samen_web/lib/samen/web/crm/sequences_live.ex
+@@ -302,7 +302,7 @@ defmodule Samen.Web.CRM.SequencesLive do
+               </div>
+ 
+               <%!-- Enroll flow — tenant plane only (writable?). It starts a run of the sequence's workflow. --%>
+-              <div :if={@can_write} id="sequences-enroll">
++              <div id="sequences-enroll">
+                 <%= cond do %>
+                 <% :sequences in @read_errors -> %>
+                   <%!-- the sequences list below shows the error; no "create one first" advice here --%>

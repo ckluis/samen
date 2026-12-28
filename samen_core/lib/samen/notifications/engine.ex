@@ -63,6 +63,7 @@ defmodule Samen.Notifications.Engine do
 
   require Logger
 
+  alias Samen.Identity.Reader
   alias Samen.Scopes.Primitives.Audit
 
   @doc """
@@ -75,7 +76,9 @@ defmodule Samen.Notifications.Engine do
     * `:event_type`    — bounded namespaced label, e.g. `"invoice.created"` (required)
     * `:channel`       — `:in_app` (default) | `:email` | `:sms` | `:push` | `:webhook`
     * `:rendered_body` — free-text body; vault-routed into `Notification.rendered_body`
-      (may contain PII — stored encrypted, never plaintext in the domain row)
+      (may contain PII — stored encrypted, never plaintext in the domain row). A function of no
+      arguments is called in the language and the time zone of the recipient (`Samen.Identity.Reader.of_recipient/2`):
+      `fn -> gettext("Your trial ends soon.") end`. A notice keeps the language it was written in.
     * `:subject_ref`   — optional object ref (`"samen:crm.person:<id>"`) stored in
       `metadata["subject_ref"]` (a bounded reference, NOT denormalized subject PII)
     * `:actor_id`      — optional opaque id of the actor causing the notification
@@ -247,7 +250,7 @@ defmodule Samen.Notifications.Engine do
         event_type: event_type,
         channel: channel,
         status: status,
-        rendered_body: Map.get(request, :rendered_body),
+        rendered_body: worded(Map.get(request, :rendered_body), org_id, recipient_id),
         sent_at: Map.get(request, :sent_at, DateTime.utc_now()),
         metadata: build_metadata(request)
       }
@@ -269,6 +272,11 @@ defmodule Samen.Notifications.Engine do
         {:error, reason}
     end
   end
+
+  defp worded(words, org_id, recipient_id) when is_function(words, 0),
+    do: Reader.as(Reader.of_recipient(org_id, recipient_id), words)
+
+  defp worded(text, _org_id, _recipient_id), do: text
 
   # In-app notifications are delivered on write (they land in the inbox). Email/other
   # channels start :pending and are handed to Samen.Delivery.Provider downstream.

@@ -293,6 +293,16 @@ V10 adds indexes to tables that another step made or took over: those that a pag
 role, as the other steps do, and has no table of its own, so it is pending for a suite the app lists later too. It builds an index inside the migration on a table of up to
 `:schema_index_row_limit` rows, and refuses a larger one with the statement that builds it beside the running app.
 
+### 7.9 A column that the framework needs on a suite's table
+
+V12 gives `org` and `user` a `language`. It takes a column of that name that is there already when it is nullable text, records per role whether it made the column, and its way back drops
+only what it made. It goes back to version 10 when version 11 was not applied by itself.
+
+### 7.10 A table that a resource asks for
+
+V13 makes `pii_lookup`, the fingerprints a vaulted value is found by (ADR-046 §4.8). An app needs it when one of its resources says `lookup` in its `pii` section, which Person of CRM and Customer of
+Billing do. It goes back to version 12.
+
 ## 8. Consequences
 
 - A suite is inert until the app lists its domain, so an app can take a release and move later, one suite at a time.

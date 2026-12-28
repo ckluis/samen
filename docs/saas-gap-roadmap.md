@@ -301,7 +301,7 @@ where the brief mandates, a committed sabotage patch replayed by `scripts/sabota
 - **UNIT 1 — Append-only ConsentEvent ledger — CLOSED (F3b).** Shipped as a NEW append-only kernel resource on
   the Marketing scope (`Samen.Scopes.Marketing.Blueprint.define_consent_event`, modeled line-for-line on the
   `mov` ledger `define_subscription_event`): events `granted`/`withdrawn` + `source` + bounded `purpose`, no
-  update/destroy action, no PII column. Consent state is DERIVED from the ledger (`Samen.Marketing.Consent.state/3`,
+  update/destroy action, no PII column. Consent state is DERIVED from the ledger (`Samen.Marketing.Consent.state_result/3`,
   latest-event-wins, `occurred_at` at microsecond precision for a deterministic tiebreak) and is now the SOURCE
   OF TRUTH; the mutable `consent_at`/`msu_consent_at` column is kept only as a documented cache (Subscriber
   blueprint moduledoc). The erasure-surviving suppression HASH is `subject_hash` — the trace-sink pseudonym
@@ -565,7 +565,7 @@ Workstream gate: **GO** — `docs/gate-burndown.md` (AC-mapped, F1–F7). All un
    a bounded lifecycle `event` enum; recipient email revealed from the vault at deliver time). Stateless
    (no persisted resource → zero abbrev/migration surface). Trigger seam `Lifecycle.deliver/2` (best-effort,
    fail-closed on unknown event/missing refs); the representative Subscription→`:cancelled` trigger is a
-   documented host opt-in. `delivery_lifecycle_test.exs` (23). Sabotage `25-f7-lifecycle-delivery-fail-honest`
+   documented host opt-in. `delivery_lifecycle_test.exs` (23). Sabotage `5340-f7-lifecycle-delivery-fail-honest`
    (fakes `:deliver` for a nil adapter in non-test env) flips 4 named RED tests.
 
 3. **G13 — Plan / entitlement editor.** Governed CRUD in `Billing.Reads` (`create_plan`/`update_plan`

@@ -1,0 +1,19 @@
+# SABOTAGE: A column that may not be empty is taken for the time zone
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v14_test.exs
+# MUST_FAIL: a column of another kind under the name is refused, and nothing changes
+diff --git a/samen_core/lib/samen/schema/v14.ex b/samen_core/lib/samen/schema/v14.ex
+index 565bdba6d..3f9bceedc 100644
+--- a/samen_core/lib/samen/schema/v14.ex
++++ b/samen_core/lib/samen/schema/v14.ex
+@@ -59,7 +59,7 @@ defmodule Samen.Schema.V14 do
+ 
+     case Introspect.table(ctx.repo, table)["columns"][column] do
+       nil -> {:converge, %{name: "without_the_time_zone", fingerprint: &is_list/1, converge: fn _ctx -> [add_sql(place)] end}, [difference.(:absent)], []}
+-      %{"type" => "text", "null" => true} -> {:adopt, []}
++      %{"type" => _any} -> {:adopt, []}
+       other -> {:refuse, table, [difference.(other)]}
+     end
+   end

@@ -759,8 +759,36 @@ defmodule Samen.Web.CRMAccountHealthTest do
     snap = AccountHealth.snapshot_for_company(mount, scope, company)
 
     assert snap.link_status == :unlinked
+    assert snap.link_problem == :shared_domain
     refute snap.mrr_cents == 10_000
     refute snap.mrr_cents == 20_000
+    assert render_live(CompanyLive, mount, [org_id, company.id]) =~ "more than one billing customer has this domain"
+  end
+
+  test "a domain is matched only when every customer was looked at: until then the page says so, and an anchor still links" do
+    mount = build_mount(:crm)
+    org_id = Ash.UUID.generate()
+    company = seed_company(org_id, "One Of Many Co", %{domain: "One-Of-Many.example"})
+    %{customer: customer} = seed_subscription(org_id, billing_email: "AP@one-of-many.example")
+    %{customer: other} = seed_subscription(org_id, [])
+    scope = Samen.Web.Mount.scope(mount, org_id)
+    snapshot = fn -> AccountHealth.snapshot_for_company(mount, scope, company) end
+
+    assert %{link_status: :domain, link_problem: nil, billing_customer_id: id} = snapshot.()
+    assert id == customer.id
+
+    # a customer the release before wrote: it could have the domain too
+    Samen.WebTest.Repo.query!("DELETE FROM pii_lookup WHERE subject_id = $1", [Ecto.UUID.dump!(other.id)])
+    assert %{link_status: :unlinked, link_problem: :not_ready, mrr_cents: nil} = snapshot.()
+    html = render_live(CompanyLive, mount, [org_id, company.id])
+    assert html =~ "the billing customers cannot be found by domain yet"
+    refute html =~ "not linked to a billing account yet"
+
+    anchored = anchor_company!(org_id, company, customer.id)
+    assert %{link_status: :anchor} = AccountHealth.snapshot_for_company(mount, scope, anchored)
+
+    assert %{unfinished: 0} = Samen.Pii.Lookup.Backfill.run([Samen.WebTest.Billing.Customer])
+    assert %{link_status: :domain} = snapshot.()
   end
 
   test "T160 FAIL-CLOSED NO-CROSS-ORG (the T74 lesson): a company's domain matches a DIFFERENT org's billing customer -> NEVER links across orgs" do
@@ -969,6 +997,27 @@ defmodule Samen.Web.CRMAccountHealthTest do
 
     billing = Enum.find(snap.health.factors, &(&1.name == :billing))
     refute billing.explanation =~ "no past-due invoices anywhere in the book"
+  end
+
+  test "the figures of the whole book are one statement a table, and every status counts" do
+    mount = build_mount(:crm)
+    org_id = Ash.UUID.generate()
+    scope = Samen.Web.Mount.scope(mount, org_id)
+    late = [due_date: DateTime.add(DateTime.utc_now(), -10 * 86_400 - 60, :second)]
+
+    for {status, worst} <- [active: :active, inactive: :inactive, past_due: :past_due, unpaid: :unpaid, trialing: :unpaid] do
+      %{customer: customer, subscription: subscription} = seed_subscription(org_id, status: status)
+      seed_invoice(org_id, customer.id, subscription.id, late)
+      assert AccountHealth.snapshot(mount, scope).subscription_status == worst
+    end
+
+    {snapshot, statements} = Samen.WebTest.Crowd.statements(fn -> AccountHealth.snapshot(mount, scope) end)
+    assert snapshot.past_due == %{count: 5, amount_cents: 25_000, max_days_overdue: 10}
+    reads = fn resource -> Enum.count(statements, &(&1 =~ ~s("#{AshPostgres.DataLayer.Info.table(resource)}"))) end
+    # the invoices are summed once; the subscriptions are counted by status, by plan and for the active ones
+    assert {reads.(Samen.WebTest.Billing.Invoice), reads.(Samen.WebTest.Billing.Subscription)} == {1, 3}
+    # is there a ticket at all, and the three figures
+    assert reads.(Samen.WebTest.Support.Ticket) == 2
   end
 
   test "T160 P5: :inactive is a recognized, neutral status — never rendered as 'unrecognized'" do

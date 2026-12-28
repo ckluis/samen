@@ -82,6 +82,7 @@ defmodule Samen.Web.AutomationBuilderLiveTest do
     test "is refused at the save in a condition and in the text of an action, and one it may use is stored", %{org_id: org_id} do
       wf = create_workflow!(org_id, %{resource_key: @person_resource_key})
       {_person, scope} = person_socket(org_id)
+      before = reload!(wf.id).steps
       condition = fn name -> %{conditions: [%{"attribute" => name, "op" => "eq", "values" => ["x"]}]} end
 
       for attrs <- [condition.("full_name"), %{actions: [%{"kind" => "notify", "body" => "hi {{subject.emails}}"}]}] do
@@ -89,7 +90,7 @@ defmodule Samen.Web.AutomationBuilderLiveTest do
         assert message =~ "refused"
       end
 
-      assert %{conditions: [], actions: []} = reload!(wf.id)
+      assert %{conditions: [], steps: ^before} = reload!(wf.id)
       assert {:ok, _} = Reads.update_workflow(mount(), scope, wf.id, condition.("company_id"))
       assert [%{"attribute" => "company_id"}] = reload!(wf.id).conditions
     end

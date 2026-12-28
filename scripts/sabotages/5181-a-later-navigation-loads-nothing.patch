@@ -1,0 +1,19 @@
+# SABOTAGE: every navigation to the same record is taken for the call after mount and shows old data
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/load_once_test.exs
+# MUST_FAIL: loads nothing for the same question, and every call after it loads
+diff --git a/samen_web/lib/samen/web/load_once.ex b/samen_web/lib/samen/web/load_once.ex
+index 2037da155..3bd7fe952 100644
+--- a/samen_web/lib/samen/web/load_once.ex
++++ b/samen_web/lib/samen/web/load_once.ex
+@@ -56,7 +56,7 @@ defmodule Samen.Web.LoadOnce do
+   @spec params(Phoenix.LiveView.Socket.t(), term(), (Phoenix.LiveView.Socket.t() -> Phoenix.LiveView.Socket.t())) :: Phoenix.LiveView.Socket.t()
+   def params(socket, asked, load) do
+     loaded = socket.private[:samen_loaded]
+-    socket = put_private(socket, :samen_loaded, nil)
++    socket = put_private(socket, :samen_loaded, loaded)
+     if loaded == {:asked, asked}, do: socket, else: load.(socket)
+   end
+ 

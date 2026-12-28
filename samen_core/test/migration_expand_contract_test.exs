@@ -33,6 +33,7 @@ defmodule Samen.MigrationExpandContractTest do
   @good_migrations Path.expand("fixtures/downcheck_good", __DIR__)
   @broken_migrations Path.expand("fixtures/downcheck_broken", __DIR__)
   @layered_migrations Path.expand("fixtures/downcheck_layered", __DIR__)
+  @no_way_back_migrations Path.expand("fixtures/downcheck_no_way_back", __DIR__)
   @none_migrations Path.expand("fixtures/downcheck_none", __DIR__)
   @carveout_migrations Path.expand("fixtures/carveouts", __DIR__)
 
@@ -340,6 +341,37 @@ defmodule Samen.MigrationExpandContractTest do
         Path.join(@good_migrations, "20260101000000_create_base.exs")
 
       assert Samen.Migration.DownCheck.phase_of_file(base_file) == nil
+    end
+
+    test "a contract without a way back: the expands before it are exercised at the schema of their own day, those after it as ever" do
+      {repo, config} = start_scratch_repo("dcnoback")
+
+      try do
+        assert {:ok, [20_260_102_000_000, 20_260_104_000_000]} = Samen.Migration.DownCheck.run(repo, @no_way_back_migrations, log: false)
+        # it leaves the whole stack applied
+        assert Ecto.Migrator.migrated_versions(repo) |> Enum.sort() == [20_260_101_000_000, 20_260_102_000_000, 20_260_103_000_000, 20_260_104_000_000]
+      after
+        stop_scratch_repo(repo, config)
+      end
+    end
+
+    test "RED PATH: an expand from before such a contract whose down/0 is broken is flagged, and so is one from after it" do
+      for {file, name} <- [{"20260102000000_expand_add_color.exs", "dcn_color"}, {"20260104000000_expand_add_size.exs", "dcn_size"}] do
+        {repo, config} = start_scratch_repo("dcnoback")
+        dir = Path.join(System.tmp_dir!(), "downcheck_#{System.unique_integer([:positive])}")
+        File.cp_r!(@no_way_back_migrations, dir)
+        path = Path.join(dir, file)
+        File.write!(path, String.replace(File.read!(path), "remove(:#{name})", "remove(:dcn_other)"))
+
+        try do
+          assert {:error, [violation]} = Samen.Migration.DownCheck.run(repo, dir, log: false)
+          assert violation =~ file
+          assert violation =~ "down/0 FAILED"
+        after
+          stop_scratch_repo(repo, config)
+          File.rm_rf!(dir)
+        end
+      end
     end
 
     # REGRESSION (T3.1): a NON-expand migration layered on TOP of an expand (a

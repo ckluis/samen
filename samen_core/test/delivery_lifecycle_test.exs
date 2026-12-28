@@ -310,12 +310,12 @@ defmodule Samen.Delivery.LifecycleTest do
       refute failed.subject == recovered.subject
     end
 
-    test "Rendering.lifecycle_content/1 is the per-event seam (string or atom), all six distinct" do
-      contents = Enum.map(EmailWorker.events(), &Rendering.lifecycle_content/1)
+    test "Rendering.lifecycle_content/2 is the per-event seam (string or atom), all six distinct" do
+      contents = Enum.map(EmailWorker.events(), &Rendering.lifecycle_content(&1, "en"))
       assert length(Enum.uniq(contents)) == 6
 
       # Atom and string forms agree (the worker passes a string; a caller may pass an atom).
-      assert Rendering.lifecycle_content(:welcome) == Rendering.lifecycle_content("welcome")
+      assert Rendering.lifecycle_content(:welcome, "en") == Rendering.lifecycle_content("welcome", "en")
     end
   end
 

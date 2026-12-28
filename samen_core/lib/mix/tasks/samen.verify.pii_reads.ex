@@ -44,8 +44,8 @@ defmodule Mix.Tasks.Samen.Verify.PiiReads do
   taint set is empty and EVERY leak would pass. That is a fail-OPEN safety defect,
   so the task **exits 1 with a config diagnostic** rather than printing a
   misleading "OK". A vacuous check must never pass. Domains are discovered from
-  the host app's `ash_domains` (the standard Ash convention C1/C4 use), with the
-  legacy `:samen_core, :ash_domains` key honored only as a fallback alias.
+  the host app's `ash_domains` (the standard Ash convention C1/C4 use) and
+  from `config :samen_core, :host_domains`.
 
   ## Usage
 

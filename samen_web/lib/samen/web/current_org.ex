@@ -942,15 +942,18 @@ defmodule Samen.Web.CurrentOrg do
     mount = assigns[:mount]
     plane = badge_plane(mount)
 
+    viewing_tenant = viewing_tenant_name(mount, assigns[:org_id])
+
     assigns =
       assigns
       |> assign(:plane, plane)
-      |> assign(:org_name, name(mount, assigns[:org_id]))
+      # what `name/2` answers, from the one read of the directory
+      |> assign(:org_name, viewing_tenant || name(mount, nil))
       # T150 F3 — the tenant DISPLAY name resolved from the directory, or nil when the
       # target org does not resolve to a real tenant. Distinct from `org_name` (which falls
       # back to the mount title) so the operator badge can name the tenant it is VIEWING and
       # fall back to the operator label only when no tenant is genuinely resolved.
-      |> assign(:viewing_tenant, viewing_tenant_name(mount, assigns[:org_id]))
+      |> assign(:viewing_tenant, viewing_tenant)
       |> assign(:operator_label, operator_label(mount))
       |> assign(:crossing?, crossing?(assigns, plane))
 

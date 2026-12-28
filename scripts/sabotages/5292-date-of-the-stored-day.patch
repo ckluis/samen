@@ -1,0 +1,19 @@
+# SABOTAGE: A moment is shown on its day in UTC
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/format_test.exs
+# MUST_FAIL: the zone of the process moves a moment to its own day; a date without a time stays
+diff --git a/samen_core/lib/samen/format.ex b/samen_core/lib/samen/format.ex
+index ce90c13d6..f89e081af 100644
+--- a/samen_core/lib/samen/format.ex
++++ b/samen_core/lib/samen/format.ex
+@@ -75,7 +75,7 @@ defmodule Samen.Format do
+   end
+ 
+   defp day(%Date{} = day, _opts), do: day
+-  defp day(at, opts), do: at |> shift(opts) |> DateTime.to_date()
++  defp day(at, _opts), do: at |> shift(zone: "Etc/UTC") |> DateTime.to_date()
+ 
+   defp shift(at, opts), do: TimeZones.shift(at, opts[:zone] || TimeZones.current())
+   defp form(opts), do: formats(opts[:language] || Languages.current())

@@ -89,7 +89,7 @@ defmodule Samen.Automation.EditTest do
       row = stored(ctx.workflow)
       version = Definition.version(row)
 
-      shown = [name: "x", trigger_kind: :schedule, resource_key: nil, event: :updated, schedule_cron: "0 3 * * *", conditions: [%{"attribute" => "priority"}], actions: [], steps: two("x")]
+      shown = [name: "x", trigger_kind: :schedule, resource_key: nil, event: :updated, schedule_cron: "0 3 * * *", conditions: [%{"attribute" => "priority"}], steps: two("x")]
       for {field, value} <- shown, do: assert(Definition.version(Map.put(row, field, value)) != version, "#{field}")
       for {field, value} <- [status: :draft, owner_id: nil, next_fire_at: DateTime.utc_now()], do: assert(Definition.version(Map.put(row, field, value)) == version, "#{field}")
     end

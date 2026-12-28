@@ -1,0 +1,19 @@
+# SABOTAGE: the columns go although a job of the earlier engine is still to be tried again
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v11_test.exs
+# MUST_FAIL: is refused while a job of the earlier engine is not finished, in whichever state it is
+diff --git a/samen_core/lib/samen/schema/earlier_engines.ex b/samen_core/lib/samen/schema/earlier_engines.ex
+index e3725a7d9..13bfb0ec2 100644
+--- a/samen_core/lib/samen/schema/earlier_engines.ex
++++ b/samen_core/lib/samen/schema/earlier_engines.ex
+@@ -16,7 +16,7 @@ defmodule Samen.Schema.EarlierEngines do
+   # ids in a sentence; the count says how many there are
+   @named 20
+   @batch 500
+-  @unfinished ~w(available scheduled executing retryable suspended)
++  @unfinished ~w(available scheduled executing suspended)
+ 
+   @removed [workflow: ["actions", "steps_from_digest"], run: ["parked_state"]]
+ 

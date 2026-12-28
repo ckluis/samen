@@ -67,6 +67,15 @@ defmodule Samen.Automation.AdvanceTest do
       assert {:ok, %{step_seq: 1}} = Advance.take(run, 0, "start", :engine, next_job: fn _ -> nil end)
     end
 
+    test "without the number of moves or without the new state is no valid change, and both are named", %{org: org} do
+      run = run!(org)
+      missing = fn args -> for %{field: field} <- Ash.Changeset.for_update(run, :advance, args, authorize?: false).errors, do: field end
+      assert missing.(%{to: :running}) == [:seq]
+      assert missing.(%{seq: 0}) == [:to]
+      # CONTROL
+      assert missing.(%{seq: 0, to: :running}) == []
+    end
+
     test "reads the organisation and the definition when the caller's copy of the run does not have them", %{org: org} do
       %{id: id} = run!(org)
       run = Run |> filter(id == ^id) |> select([:state, :step_seq, :current_step, :workflow_id, :outcome, :started_at]) |> Ash.read_one!(authorize?: false)
@@ -180,12 +189,26 @@ defmodule Samen.Automation.AdvanceTest do
       assert {:ok, _} = take(last, 5, "ok", :engine)
     end
 
-    test "a run the list engine has ended is not moved by a copy read before", %{org: org} do
+    test "a run whose step another job has begun is not moved by a copy read before", %{org: org} do
       run = run!(org)
-      {:ok, _} = RunRecord.claim(run)
+      SamenCore.Support.AutomationCorpus.started!(run)
 
       assert {:error, :stale_step} = take(run, 0, "start", :engine)
-      assert reload(run).state == :running and moves(run) == []
+      assert reload(run).state == :running and length(moves(run)) == 1
+    end
+
+    test "a run that ended without a move is not moved by a copy read before", %{org: org} do
+      run = run!(org)
+      other = run!(org)
+      RunRecord.skip!(run, :workflow_paused)
+      assert %{state: :skipped, step_seq: 0} = reload(run)
+
+      assert {:error, :stale_step} = take(run, 0, "start", :engine)
+      assert %{state: :skipped, step_seq: 0} = reload(run)
+      assert moves(run) == [] and jobs(run) == []
+
+      # the positive control: a copy of a run that is still where it was moves it
+      assert {:ok, %{state: :running}} = take(other, 0, "start", :engine)
     end
   end
 

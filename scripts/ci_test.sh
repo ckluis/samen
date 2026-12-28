@@ -183,6 +183,9 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 # The marker that lets the driver honour its SAMEN_CI_TEST_* seams at all (docs/ci.md): only this script sets it.
 export SAMEN_CI_SELFTEST=ci_test.sh
+# A directory that runs of single cases share for as long as one test run lasts (ci_driver_guard_test.exs); a run on its own uses $T.
+SHARED="${SAMEN_CI_TEST_SHARED:-$T}"; unset SAMEN_CI_TEST_SHARED
+[[ -d "$SHARED" ]] || SHARED="$T"
 
 pass=0
 fail=0
@@ -194,6 +197,22 @@ hasnt() { if grep -qE -- "$2" "$1"; then bad "$3 — unexpected /$2/:"; grep -E 
 eq()    { if [[ "$1" == "$2" ]]; then ok; else bad "$3 — got [$1], want [$2]"; fi; }
 count() { grep -cxF -- "$2" "$1" 2>/dev/null || true; }
 jsonget() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(eval(sys.argv[2], {"d": d}))' "$@"; }
+
+# full_plan <file> — the real nightly plan with its selection. It lists every mutant (about a minute), so the cases that need it build it
+# once in $SHARED: the first one builds, the others wait for it, and build their own when that one is gone without a plan.
+full_plan() {
+  local d="$SHARED/full_plan" rc=0 pid
+  if mkdir "$d" 2>/dev/null; then
+    echo $$ > "$d/pid"
+    env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan full --json --selection --base HEAD > "$d/plan" 2>&1 || rc=$?
+    echo "$rc" > "$d/rc.new" && mv "$d/rc.new" "$d/rc"
+  fi
+  for _ in 1 2 3 4 5; do [[ -s "$d/pid" ]] && break; sleep 1; done
+  pid="$(cat "$d/pid" 2>/dev/null || true)"
+  while [[ ! -s "$d/rc" ]] && [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; do sleep 1; done
+  if [[ -s "$d/rc" ]]; then cp "$d/plan" "$1"; return "$(cat "$d/rc")"; fi
+  env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan full --json --selection --base HEAD > "$1" 2>&1
+}
 
 # mkrepo <name> — a git repo with an explicit app graph: core ← web ← vert_a / vert_b (the verticals
 # name ONLY web, so reaching core proves the expansion is transitive); docs/.
@@ -1324,6 +1343,18 @@ case_C8() {
   hasnt "$T/c8" '^FAIL: ' "C8: no assertion failed"
 }
 
+# REAUTHOR: `scripts/sabotage reauthor` verifies a hand re-authored patch — header byte-identical to the committed one,
+# applies, flips its named test, tree restored byte-exact — and never edits the patch.
+case_REAUTHOR() {
+  bash "$ROOT/scripts/sabotage_tooling_test.sh" reauthor > "$T/reauthor" 2>&1
+  eq "$?" 0 "REAUTHOR: scripts/sabotage_tooling_test.sh reauthor passes"
+  has "$T/reauthor" '^PASS: A1: a valid re-authored patch passes' "REAUTHOR: positive control — a valid re-author passes"
+  has "$T/reauthor" '^PASS: A2: a header changed by one byte is refused' "REAUTHOR: a changed header is refused"
+  has "$T/reauthor" '^PASS: A3: a mutation that no longer flips its named test is refused' "REAUTHOR: a mutation that no longer flips is refused"
+  has "$T/reauthor" '^PASS: A1: \.\.\. the command never edits the patch' "REAUTHOR: ... and it never edits the patch"
+  hasnt "$T/reauthor" '^FAIL: ' "REAUTHOR: no assertion failed"
+}
+
 # SABNEW (ADR-053 P3): `scripts/sabotage new` — every refusal (interpolated MUST_FAIL, MUST_FAIL absent from the
 # source, compile/migration breaker, captured UNSTAGED fix, no anchor against origin/main, no flip) deletes the
 # patch and leaves the tree exactly as it was; the staged-fix workflow succeeds without capturing or losing the fix.
@@ -1352,6 +1383,7 @@ case_SABNEWREFUSE() {
   has "$T/sabnew2" '^PASS: N4: \.\.\. tree exactly as it was' "SABNEW: a refusal after the counts were written puts CLAUDE.md and the docs back byte-identical"
   has "$T/sabnew2" '^PASS: N15: a sabotage that empties the file is refused' "SABNEW: a sabotage that empties a file is refused"
   has "$T/sabnew2" '^PASS: N15: a sabotage that deletes a whole module is refused' "SABNEW: a sabotage that deletes a whole module is refused"
+  has "$T/sabnew2" '^PASS: N16: a sabotage that deletes 81 lines is refused' "SABNEW: a sabotage that deletes more lines than the limit is refused"
   hasnt "$T/sabnew2" '^FAIL: ' "SABNEWREFUSE: no assertion failed"
   "$ROOT/scripts/sabotage" > "$T/sabnone" 2>&1; eq "$?" 2 "SABNEWREFUSE: scripts/sabotage without a subcommand is refused"
   has "$T/sabnone" 'scripts/sabotage new <slug>' "SABNEWREFUSE: ... and prints its usage"
@@ -1363,6 +1395,7 @@ case_SABNEWKEPT() {
   eq "$?" 0 "SABNEWKEPT: scripts/sabotage_tooling_test.sh new-refusals-b passes"
   has "$T/sabnew4" '^PASS: N12: \.\.\. and the pre-command file \(WIP included\) is KEPT' "SABNEW: unstaged WIP captured beside the sabotage is never lost (kept copy)"
   has "$T/sabnew4" '^PASS: N13: \.\.\. quoting the sweep.s own reason' "SABNEW: a double sweep that cannot run is reported as that, with its reason"
+  has "$T/sabnew4" '^PASS: N11: a second patch with a number that is taken stops the run' "SABNEW: two patches with one number stop the run"
   hasnt "$T/sabnew4" '^FAIL: ' "SABNEWKEPT: no assertion failed"
 }
 
@@ -1578,7 +1611,7 @@ open(sys.argv[4], "w").write(s.replace(sys.argv[2], sys.argv[3]))' "$P" "$1" "$2
   has "$T/p5" 'prompts/from-v1.md: missing' "DOCS upgrade: ... naming the prompt"
   cp "$P" "$U/docs/upgrade/prompts/from-v1.md"
   # the REAL guide and prompt pass, and the upgrade check runs on a default `scripts/docs_check` (named files skip it)
-  has "$T/d15" '^DOCS_CHECK: upgrade OK \(1 guide' "DOCS upgrade: the real guide and prompt pass"
+  has "$T/d15" '^DOCS_CHECK: upgrade OK \(2 guide' "DOCS upgrade: the real guides and prompts pass"
 }
 
 # LOCALPATHS: no tracked file names a path on someone's machine. The fixture is a tiny git repo; each defect is ONE
@@ -2102,6 +2135,54 @@ STUB
   has "$T/gh.log" " hex $hx " "GENHEX: positive control — with GEN_PROBE_SHARED_HEX=1 the probe sees the shared home"
 }
 
+# GENGET: a probe's `mix deps.get` is asked again when Hex could not be reached (scripts/gen_probe_bin/mix), and only then: a
+# resolution that fails and a package the registry does not have are answers, judged once. The stub `mix` prints what Hex 2.5 prints.
+case_GENGET() {
+  local F="$T/gg" B="$T/ggbin"
+  rm -rf "$F" "$B" "$T/gg.tmp"; mkdir -p "$F/samen_core/priv" "$B" "$T/gg.tmp"
+  printf '{"abbrevs": {}}\n' > "$F/samen_core/priv/abbrev_registry.json"
+  cat > "$B/mix" <<'STUB'
+#!/usr/bin/env bash
+# `mix run <probe>` is the probe: it fetches, by the name `mix` as the generator does. `mix deps.get` fails GG_FAILS times as GG_KIND.
+case "$1" in
+  run) mix deps.get --only prod; rc=$?; mix other; exit $rc ;;
+  deps.get)
+    echo "get $*" >> "$GG_LOG"
+    [[ $(grep -c '^get ' "$GG_LOG") -gt ${GG_FAILS:-0} ]] && { echo "all fetched"; exit 0; }
+    case "$GG_KIND" in
+      record) printf 'Failed to fetch record for jason from registry (using cache instead)\n{:failed_connect, []}\n** (Mix) No package with name jason (from: mix.exs) in registry\n' ;;
+      tarball) printf 'Request failed (503)\n** (Mix) Package fetch failed and no cached copy available (https://repo.hex.pm/tarballs/jason-1.4.5.tar)\n' ;;
+      missing) printf 'Failed to fetch record for jasn from registry (using cache instead)\nThis could be because the package does not exist, it was spelled incorrectly or you don'"'"'t have permissions to it\n** (Mix) No package with name jasn (from: mix.exs) in registry\n' ;;
+      gone) printf 'Request failed (404)\n** (Mix) Package fetch failed and no cached copy available (https://repo.hex.pm/tarballs/jason-9.tar)\n' ;;
+      resolution) printf 'Failed to fetch record for plug from registry (using cache instead)\nBecause "your app" depends on "jason ~> 99.0" which doesn'"'"'t match any versions, version solving failed.\n** (Mix) Hex dependency resolution failed\n' ;;
+      other) echo '** (Mix) Could not start Hex' ;;
+    esac
+    exit 3 ;;
+  other) echo "other" >> "$GG_LOG"; exit 0 ;;
+esac
+exit 0
+STUB
+  chmod +x "$B/mix"
+  gg() { # gg <failures> <kind> -> RC, the number of `mix deps.get` in N
+    : > "$T/gg.log"
+    env PATH="$B:$PATH" REPO_ROOT="$F" GG_LOG="$T/gg.log" TMPDIR="$T/gg.tmp" HEX_HOME="$T/gg.hex" GEN_PROBE_GET_PAUSES="0 0 0" GG_FAILS="$1" GG_KIND="$2" \
+      bash -c 'set -euo pipefail; source "'"$ROOT"'/scripts/gen_probe_guard.sh"; run_gen_probe priv/gen_post_probe.exs "stub probe"' > "$T/gg.out" 2>&1
+    RC=$?; N="$(grep -c '^get ' "$T/gg.log")"
+  }
+  gg 0 record; eq "$RC,$N" "0,1" "GENGET: control — a fetch that works is asked once"
+  has "$T/gg.log" '^get deps.get --only prod$' "GENGET: ... with its arguments"
+  has "$T/gg.log" '^other$' "GENGET: ... and every other mix command goes to the real mix"
+  gg 2 record; eq "$RC,$N" "0,3" "GENGET: a registry that could not be reached twice is asked a third time, and the probe passes"
+  has "$T/gg.out" 'Hex could not be reached \(try 2\); again in 0 s' "GENGET: ... saying so"
+  gg 1 tarball; eq "$RC,$N" "0,2" "GENGET: a package that could not be downloaded is asked again"
+  gg 9 record; eq "$RC,$N" "3,4" "GENGET: a registry that stays away fails the probe after four tries, with the exit code of mix"
+  gg 9 resolution; eq "$RC,$N" "3,1" "GENGET: a resolution that fails is judged once, also when a record came from the cache"
+  gg 9 missing; eq "$RC,$N" "3,1" "GENGET: a package the registry does not have is judged once"
+  gg 9 gone; eq "$RC,$N" "3,1" "GENGET: ... and so is a version it does not have"
+  gg 9 other; eq "$RC,$N" "3,1" "GENGET: any other failure is passed on at once"
+  eq "$(ls "$T/gg.tmp" | wc -l | tr -d ' ')" 0 "GENGET: nothing is left in the temporary directory"
+}
+
 # GENHEXRO: the registry verify/repair is the HANDS-OFF invariant (CLAUDE.md); the private HEX_HOME is only a temp dir. The
 # driver runs every step under `set -euo pipefail`, so a `rm -rf` of the home that FAILS (a read-only directory copied from
 # the shared Hex home, or any other refusal) used to end the EXIT trap before the committed registry was ever compared:
@@ -2525,7 +2606,8 @@ print(all(d <= m * (a + b * w) + 1e-9 for w, d in obs), m > 1.0, c.cost_model([[
 case_TIMEOUT() {
   local W="$ROOT/.github/workflows" tsv="$ROOT/ci/actions_timeouts.tsv" mode
   for mode in pr full; do
-    env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan "$mode" --json $([[ $mode == full ]] && echo "--selection --base HEAD") > "$T/to.$mode" 2>&1
+    if [[ $mode == full ]]; then full_plan "$T/to.full"
+    else env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan "$mode" --json > "$T/to.$mode" 2>&1; fi
     eq "$?" 0 "TIMEOUT: the real $mode plan builds"
     eq "$(jsonget "$T/to.$mode" 'all(isinstance(j["timeout_min"], int) and 15 <= j["timeout_min"] <= 360 for j in d["jobs"])')" True "TIMEOUT: every $mode job has a timeout_min in [15, 360]"
   done
@@ -2865,6 +2947,12 @@ PY
   printf "$hdr"'+++ /dev/null\n@@ -1,1 +0,0 @@\n-x = 1\n' > "$L/scripts/sabotages/3-z.patch"
   bash "$L/scripts/sabotage_lint.sh" > "$T/sr8b" 2>&1; eq "$?" 1 "SABRATE: a patch that empties a file FAILS the lint"
   has "$T/sr8b" '3-z.patch — leaves lib/z.ex empty' "SABRATE: ... naming the patch and the file"
+  # one number, one patch: `--range N-N` and `reanchor N` name exactly one (the control sr5a/sr8: other numbers pass)
+  rm -f "$L/scripts/sabotages/3-z.patch"; cp "$L/scripts/sabotages/1-x.patch" "$L/scripts/sabotages/11-x.patch"
+  bash "$L/scripts/sabotage_lint.sh" > "$T/sr9" 2>&1; eq "$?" 0 "SABRATE: positive control — patches 1 and 11 pass the lint"
+  mv "$L/scripts/sabotages/11-x.patch" "$L/scripts/sabotages/01-other.patch"
+  bash "$L/scripts/sabotage_lint.sh" > "$T/sr9a" 2>&1; eq "$?" 1 "SABRATE: a second patch with number 1 FAILS the lint, with a leading zero too"
+  has "$T/sr9a" 'x.patch|01-other.patch' "SABRATE: ... naming both"; has "$T/sr9a" 'its number 1 is taken by' "SABRATE: ... and the number"
   ( cd "$ROOT" && bash scripts/sabotage.sh --range 506-507 --list ) > "$T/sr7" 2>&1
   has "$T/sr7" '^  506-adr053-ci-signalled-step-exit-0-passes\.patch +app=samen_core kind=samen_core:test/meta/ci_driver_guard_test\.exs$' "SABRATE: the one-pass listing prints each patch with its APP and kind (a TEST_FILES offset slip would print est/meta/...)"
 }
@@ -3877,8 +3965,13 @@ case_WLCOST() {
   for i in 1 2 3; do wl_slice 3 "$i" "$W/r1" "$W/a.tsv"; done > "$W/a.all"
   eq "$(cmp -s "$W/a.all" "$W/a.tsv" && echo same || echo differs)" same "WLCOST: ... and the slices still hold every mutant once"
   # the real tree: ONE listing, every slice of the manifest's own count
-  if [[ -s "$T/to.full" ]]; then cp "$T/to.full" "$W/plan.full" # TIMEOUT built the same plan in this run (~1 min: it lists every mutant)
-  else env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME "$CI" actions plan full --json --selection --base HEAD > "$W/plan.full" 2>&1; fi
+  full_plan "$W/plan.full"
+  # two cases at once build it once and read the same; one that was ended while it built holds nobody up
+  mkdir -p "$W/sh" "$W/gone/full_plan"; ( exit 0 ) & i=$!; wait "$i"; echo "$i" > "$W/gone/full_plan/pid"
+  printf '#!/bin/sh\necho x >> "%s/built"; sleep 1; echo plan; exit 3\n' "$W" > "$W/ci"; chmod +x "$W/ci"
+  ( CI="$W/ci" SHARED="$W/sh"; full_plan "$W/p1"; echo $? > "$W/p1.rc" ) & ( CI="$W/ci" SHARED="$W/sh"; full_plan "$W/p2"; echo $? > "$W/p2.rc" ) & wait
+  eq "$(cat "$W/built" "$W/p1" "$W/p1.rc" "$W/p2" "$W/p2.rc" | tr '\n' ' ')" "x plan 3 plan 3 " "WLCOST: two cases at once build the nightly plan once, and both get it with its exit"
+  ( CI="$W/ci" SHARED="$W/gone"; full_plan "$W/p3" ); eq "$?/$(cat "$W/p3")" "3/plan" "WLCOST: ... and a case that ended while it built it holds up no other"
   ( cd "$ROOT" && bash scripts/mutate.sh --list ) > "$W/real.list" 2>&1
   env -u SAMEN_CI_MANIFEST -u SAMEN_CI_REPO -u SAMEN_CI_HOME python3 -I - "$ROOT/scripts/ci_driver.py" "$W/plan.full" "$W/real.list" "$SA" "$ROOT" "$W" > "$W/real.out" 2>&1 <<'PYEOF'
 import importlib.util, json, os, re, subprocess, sys
@@ -4482,7 +4575,7 @@ PY
   has "$T/cs.out" '^NOT ON MAIN sabotage_changed' "CACHESHARE: a cache name that no run on main saves is refused"
 }
 
-ALL=(C1 C1INT C1ORPH C2 C2DEF C2MISC C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C7B C7DB C8 SABNEW SABNEWREFUSE SABNEWKEPT SABNEWTREE LEDGER SABGOON DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENHEXRO NARROW RECHUNK RECHUNKMOD RECHUNKEMPTY COSTW TIMEOUT SELTMO MUTRATE SABRATE SPAWN MUTOVH GENDEPS GENDEPSKEY GENDEPSSTORE GENDEPSCORRUPT GENDEPSCORRUPT2 GENDEPSRACE ESCAPE MUTLINT MUTAPPS MUTLOCK MUTSTOP LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL GROUPKILLRERUN KILLWAIT KILLWAITLOUD SEAMGUARD JAUTO WLCOST FLAGPARTS SUITESPLIT SLICETGT TIERREGION TIERSEL TIERTEST TIERDEFER MAINGATE MERGEDRANGE CACHESHARE)
+ALL=(C1 C1INT C1ORPH C2 C2DEF C2MISC C3 C4 C5 C6 C9 LOCKS EQUIV A1 A2 A3 WAE EST C10 C7 C7B C7DB C8 REAUTHOR SABNEW SABNEWREFUSE SABNEWKEPT SABNEWTREE LEDGER SABGOON DOCS LOCALPATHS DEPAUDIT DEPAUDITLOCKS DEPAUDITFLOORS GENPROBE GENHEX GENGET GENHEXRO NARROW RECHUNK RECHUNKMOD RECHUNKEMPTY COSTW TIMEOUT SELTMO MUTRATE SABRATE SPAWN MUTOVH GENDEPS GENDEPSKEY GENDEPSSTORE GENDEPSCORRUPT GENDEPSCORRUPT2 GENDEPSRACE ESCAPE MUTLINT MUTAPPS MUTLOCK MUTSTOP LAUNCHREC LAUNCHSEAM RERUNREC GROUPKILL GROUPKILLRERUN KILLWAIT KILLWAITLOUD SEAMGUARD JAUTO WLCOST FLAGPARTS SUITESPLIT SLICETGT TIERREGION TIERSEL TIERTEST TIERDEFER MAINGATE MERGEDRANGE CACHESHARE)
 CASES=("$@")
 [[ ${#CASES[@]} -gt 0 ]] || CASES=("${ALL[@]}")
 for c in "${CASES[@]}"; do

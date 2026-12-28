@@ -1,13 +1,12 @@
-# SABOTAGE: reply detection compares the provider's occurred_at with our cutoff again, so a reply synced 
-#   after a resume is missed and a provider clock ahead of ours re-pauses
+# SABOTAGE: whether a reply came after the cutoff is judged by the clock of the provider, so one that is synced late is missed and a clock ahead of ours counts one twice
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/crm/sequence_send_test.exs
-# MUST_FAIL: delayed sync: a reply synced after a resume pauses, though it was sent before the resume
-# MUST_FAIL: a provider clock ahead of ours does not re-pause a resumed enrollment
+# MUST_FAIL: delayed sync: a reply that is synced after the cutoff counts, though it was sent before it
+# MUST_FAIL: a provider clock ahead of ours does not make a reply count again after the cutoff
 diff --git a/samen_core/lib/samen/sequences/mailbox_reply_check.ex b/samen_core/lib/samen/sequences/mailbox_reply_check.ex
-index 9d5eeec8..6936fc6c 100644
+index 6e15351e1..d2deaabe7 100644
 --- a/samen_core/lib/samen/sequences/mailbox_reply_check.ex
 +++ b/samen_core/lib/samen/sequences/mailbox_reply_check.ex
 @@ -61,7 +61,7 @@ defmodule Samen.Sequences.MailboxReplyCheck do

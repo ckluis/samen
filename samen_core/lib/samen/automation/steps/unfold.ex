@@ -7,7 +7,7 @@ defmodule Samen.Automation.Steps.Unfold do
   # comes later. So they come first here. A notice that cannot be delivered does not keep the next person of the chain from hearing.
   # Two escalations of one step are one, as they always were: the people of the first, at the deadline of the last.
   #
-  # A list of actions keeps its escalation, which the release before runs. `of_list?/2` says whether steps are what such a list stands for.
+  # `of_list?/2` says whether steps are what a list with an escalation stands for.
 
   alias Samen.Automation.Steps
 
@@ -38,7 +38,7 @@ defmodule Samen.Automation.Steps.Unfold do
   @doc "Whether `steps` are what the list `actions` stands for once its escalation is unfolded. Titles are the author's own and do not count."
   @spec of_list?(term(), term()) :: boolean()
   def of_list?([%{"key" => key} | _] = steps, actions) when is_list(actions) do
-    with {:ok, %{steps: [step]}} <- Steps.from_flat(%{actions: actions}), true <- escalates?(step), {:ok, unfolded} <- steps([%{step | "key" => key}]) do
+    with {:ok, step} <- Steps.from_actions(actions), true <- escalates?(step), {:ok, unfolded} <- steps([%{step | "key" => key}]) do
       Enum.map(unfolded, &Map.delete(&1, "title")) == Enum.map(steps, &Map.delete(&1, "title"))
     else
       _another_list -> false

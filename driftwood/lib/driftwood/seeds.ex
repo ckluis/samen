@@ -1294,6 +1294,7 @@ defmodule Driftwood.Seeds do
           event_type: "sla.breach",
           channel: :in_app,
           rendered_body:
+            # text: sample data
             "SLA breached on \"Detention charge dispute — #{spec.prefix}-#{base + 2}\": " <>
               "first response exceeded the 4h target."
         },
@@ -1308,6 +1309,7 @@ defmodule Driftwood.Seeds do
           event_type: "invoice.past_due",
           channel: :in_app,
           rendered_body:
+            # text: sample data
             "Invoice for the #{spec.lane} lane subscription is past due — " <>
               "please review Billing → Invoices."
         },
@@ -1322,6 +1324,7 @@ defmodule Driftwood.Seeds do
           event_type: "chat.mention",
           channel: :in_app,
           rendered_body:
+            # text: sample data
             "You were mentioned in \"Rate confirmation for load #{spec.prefix}-#{base + 1}\".",
           subject_ref: person && "samen:crm.person:#{person.id}"
         },

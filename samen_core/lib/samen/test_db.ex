@@ -22,6 +22,7 @@ defmodule Samen.TestDb do
   ## What this does
 
       Samen.TestDb.reset!(Repo.config())   # drop (if present) + create, or raise
+      Samen.TestDb.copy!(config, "a_test") # the same, as a copy of another test database
       Samen.TestDb.drop!(config)           # cleanup of a scratch database, or raise
 
   The drop is a plain `DROP DATABASE IF EXISTS "<db>"` over the maintenance database (`:maintenance_database`,
@@ -63,7 +64,7 @@ defmodule Samen.TestDb do
 
   ## Safety
 
-  Both functions REFUSE (`ArgumentError`, before any connection is made):
+  All of them REFUSE (`ArgumentError`, before any connection is made):
 
     * a database whose name is not a test/scratch name: `<words>_test` or `<words>_test<N>` (`demo_test`,
       `demo_test2` for `MIX_TEST_PARTITION`), optionally followed by `_lane<N>` suffixes and scratch tags
@@ -94,6 +95,21 @@ defmodule Samen.TestDb do
 
       {:error, reason} ->
         raise "Samen.TestDb: could not create database #{inspect(db!(config))} after dropping it: #{format(reason)}"
+    end
+  end
+
+  @doc """
+  Make the database of `config` anew as a copy of the test database `from`. Nobody may be connected to `from`: Postgres refuses the copy, and
+  this raises. For a test that needs a migrated database of its own: migrate one in `setup_all`, copy it in `setup`.
+  """
+  @spec copy!(keyword(), String.t()) :: :ok
+  def copy!(config, from) do
+    guard!(from)
+    drop!(config)
+
+    case run(config, "CREATE DATABASE #{quote_ident(db!(config))} TEMPLATE #{quote_ident(from)}", :infinity) do
+      {:ok, _} -> :ok
+      {:error, reason} -> raise "Samen.TestDb: could not copy database #{inspect(from)} to #{inspect(db!(config))}: #{format(reason)}"
     end
   end
 

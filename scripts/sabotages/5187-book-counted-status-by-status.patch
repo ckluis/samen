@@ -1,0 +1,19 @@
+# SABOTAGE: the subscriptions of the whole book are read once more for each figure
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/crm_account_health_test.exs
+# MUST_FAIL: the figures of the whole book are one statement a table, and every status counts
+diff --git a/samen_web/lib/samen/web/account_health.ex b/samen_web/lib/samen/web/account_health.ex
+index 017c40d40..a5a8177d0 100644
+--- a/samen_web/lib/samen/web/account_health.ex
++++ b/samen_web/lib/samen/web/account_health.ex
+@@ -580,7 +580,7 @@ defmodule Samen.Web.AccountHealth do
+       scoring_status: by_status |> Map.drop(@severity_tiers[:cancelled]) |> worst_status(),
+       # T160 P4 — a book-WIDE DB aggregate, not a 200-row-bounded read.
+       past_due: past_due_aggregate(Mount.resource(billing_mount, Invoice), scope, DateTime.utc_now()),
+-      share: share_counts(by_status)
++      share: share_counts(count_by_status(Mount.resource(billing_mount, Subscription), scope))
+     }
+   rescue
+     e ->

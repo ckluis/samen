@@ -42,6 +42,14 @@ config :samen_core, :host_domains, [
 # an organisation bills its own customers here; what an organisation pays for this app, `/plan`, does not need it.
 config :samen_core, Samen.Suites, off: [:billing]
 
+# The languages people can choose, on their profile and for their organisation. `mix samen.text.language nl` writes the files of one more; then
+# add it to `offered:`. "en_XA" is English in brackets: offered in config/dev.exs, it shows which words of a page do not pass through Gettext.
+config :samen_core, Samen.Languages,
+  default: "en",
+  offered: ["en"],
+  words: Acme.SamenWords,
+  names: ["Acme"]
+
 # The routes anybody may open, each with its reason (`mix samen.verify.routes`; every other route needs a gate).
 config :samen_core, :public_routes, %{
   "GET /" => "the signed-out page: the app's name and the sign-in links",

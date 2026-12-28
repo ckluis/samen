@@ -1,0 +1,19 @@
+# SABOTAGE: The time zone a person chooses is dropped
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/time_zone_test.exs
+# MUST_FAIL: a person chooses on the profile, with one language too, and goes back to the default of the organization
+diff --git a/samen_web/lib/samen/web/settings/profile.ex b/samen_web/lib/samen/web/settings/profile.ex
+index 91cde295d..efbb0e40d 100644
+--- a/samen_web/lib/samen/web/settings/profile.ex
++++ b/samen_web/lib/samen/web/settings/profile.ex
+@@ -165,7 +165,7 @@ defmodule Samen.Web.Settings.Profile do
+   # Keep ONLY the editable profile attributes — a profile self-edit can never
+   # set org_id/id/status or any other column (deny-by-default; the same posture as the
+   # CSV import mapping allowlist).
+-  @editable [:handle, :full_name, :emails, :language, :time_zone]
++  @editable [:handle, :full_name, :emails, :language]
+   defp sanitize(attrs) do
+     attrs
+     |> Map.new(fn {k, v} -> {atomize(k), v} end)

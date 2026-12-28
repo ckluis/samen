@@ -1,14 +1,14 @@
-# SABOTAGE: an address the vault cannot read now ends the enrollment
+# SABOTAGE: an address the vault cannot read now counts as none, and the email is refused for good
 #
 # Flips the named test(s).
 # APP: samen_core
-# TEST_FILES: test/crm/sequence_claim_test.exs
-# MUST_FAIL: an address that cannot be read now is tried again
+# TEST_FILES: test/crm/sequence_send_test.exs
+# MUST_FAIL: whose address cannot be read now is mailed when it can
 diff --git a/samen_core/lib/samen/sequences/contact.ex b/samen_core/lib/samen/sequences/contact.ex
-index bd11cde7..724484b2 100644
+index 7b3da5d08..ea5391df3 100644
 --- a/samen_core/lib/samen/sequences/contact.ex
 +++ b/samen_core/lib/samen/sequences/contact.ex
-@@ -47,7 +47,7 @@ defmodule Samen.Sequences.Contact do
+@@ -43,7 +43,7 @@ defmodule Samen.Sequences.Contact do
  
      case resolved.emails do
        %Samen.Masked{} ->

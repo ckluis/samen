@@ -57,7 +57,8 @@ defmodule Samen.Scopes.Identity.Audit do
   """
   @spec auth_event(module(), keyword()) :: {:ok, term()} | {:error, term()}
   def auth_event(repo, opts) do
-    event = Keyword.fetch!(opts, :event)
+    # one name for every event of the taxonomy, whether the caller wrote the prefix or not
+    event = "auth." <> (opts |> Keyword.fetch!(:event) |> to_string() |> String.replace_prefix("auth.", ""))
     extra = Keyword.get(opts, :detail)
 
     detail =

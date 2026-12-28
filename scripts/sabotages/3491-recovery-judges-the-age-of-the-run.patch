@@ -5,15 +5,15 @@
 # TEST_FILES: test/automation/engine_steps_test.exs
 # MUST_FAIL: judges the step, not the age of the run
 diff --git a/samen_core/lib/samen/automation/run_recovery_worker.ex b/samen_core/lib/samen/automation/run_recovery_worker.ex
-index 44e9fda3..eebb348a 100644
+index 7a9c9ea5d..25562d869 100644
 --- a/samen_core/lib/samen/automation/run_recovery_worker.ex
 +++ b/samen_core/lib/samen/automation/run_recovery_worker.ex
-@@ -37,7 +37,7 @@ defmodule Samen.Automation.RunRecoveryWorker do
+@@ -35,7 +35,7 @@ defmodule Samen.Automation.RunRecoveryWorker do
      run_module
      |> Ash.Query.filter(
        state == :running and
--        (lease_until < ^now or (is_nil(current_step) and started_at < ^cutoff) or
-+        (lease_until < ^now or (started_at < ^cutoff) or
-            (not is_nil(current_step) and is_nil(lease_until) and is_nil(held_at) and updated_at < ^never_begun))
+-        (lease_until < ^now or (is_nil(lease_until) and is_nil(held_at) and updated_at < ^never_begun))
++        (lease_until < ^now or started_at < ^never_begun or (is_nil(lease_until) and is_nil(held_at) and updated_at < ^never_begun))
      )
      |> Ash.Query.ensure_selected([:org_id, :started_at, :state, :outcome])
+     |> Ash.Query.sort(started_at: :asc)

@@ -22,26 +22,14 @@ defmodule Samen.Scopes.Outreach do
 
   ## Resources
 
-    * **`Sequence`** — a tenant-defined multi-step outreach sequence (`steps`:
-      bounded ordered jsonb, tenant-authored template config, no PII).
-    * **`Enrollment`** — one CRM contact's (`person_id`, opaque uuid, no FK)
-      membership in a `Sequence`; carries the AshOban `:sequence_step_due`
-      schedule trigger.
-    * **`StepSend`** — one step's honest send outcome
+    * **`Sequence`** — a workflow that members may enroll contacts in (`Samen.Sequences.Door`).
+    * **`StepSend`** — one email to a contact and what became of it
       (`:queued | :handed_to_provider | :delivered | :blocked | :suppressed | :failed | :skipped`).
+    * **`Enrollment`** — a contact who went through a sequence before workflows sent its emails. A record of the past; nothing makes one now.
 
-  See `Samen.Scopes.Outreach.Blueprint` for the full field map and the C2/reply-
-  detection wiring this scope depends on (`Samen.Sequences`).
-
-  ## Framework-first, ≈0-LOC adoption
-
-  A vertical adopts sequences with ONE `use` line — no per-vertical resource,
-  migration, policy, or send-path code is re-authored. Sends route through the
-  SAME `Samen.Delivery.Chokepoint` (C2) every other send family uses; reply
-  detection reads the SAME `Samen.Mailbox` seam (T74) a host that has already
-  adopted two-way email sync gets for free by wiring
-  `Samen.Sequences.MailboxReplyCheck` (`config :samen_core,
-  Samen.Sequences.ReplyCheck, module: Samen.Sequences.MailboxReplyCheck`).
+  The emails are steps of a workflow (`Samen.Automation.Steps`), so the app lists the Automation scope too. They go through the same
+  `Samen.Delivery.Chokepoint` as every other email, and the workflow knows of a reply when the app reads replies: `config :samen_core,
+  Samen.Sequences.ReplyCheck, module: Samen.Sequences.MailboxReplyCheck`, which reads the messages of the Mailbox scope.
 
   ## Mounting the Outreach scope (the host side)
 
@@ -57,7 +45,7 @@ defmodule Samen.Scopes.Outreach do
       end
 
   `contact:` is the resource of the people the emails go to, with the vaulted field `emails`: the CRM scope's `Person`. An email is sent to
-  the address it holds at that moment (`Samen.Sequences.Contact`). Without `contact:` every step is blocked, `:no_contact_resource`.
+  the address it holds at that moment (`Samen.Sequences.Contact`). Without `contact:` no workflow can have an `email` step.
 
   Each email carries a link to unsubscribe, so the app also mounts its page and names the path (ADR-014 §8):
 
@@ -134,8 +122,7 @@ defmodule Samen.Scopes.Outreach do
         unquote(domain),
         unquote(repo),
         unquote(abbrevs.enrollment),
-        unquote(sequence_mod),
-        unquote(step_send_mod)
+        unquote(sequence_mod)
       )
 
       Samen.Scopes.Outreach.Blueprint.define_step_send(

@@ -1,0 +1,122 @@
+## This file is a PO Template file.
+##
+## "msgid"s here are often extracted from source code.
+## Add new messages manually only if they're dynamic
+## messages that can't be statically extracted.
+##
+## Run "mix gettext.extract" to bring this file up to
+## date. Leave "msgstr"s empty as changing them here has no
+## effect: edit them in PO (.po) files instead.
+#
+msgid ""
+msgstr ""
+
+#: lib/samen/identity/offered_language.ex
+#, elixir-autogen, elixir-format
+msgid "is not a language this app offers"
+msgstr ""
+
+#: lib/samen/notifications/status_change.ex
+#, elixir-autogen, elixir-format
+msgid "%{record} status changed to %{status}."
+msgstr ""
+
+#: lib/samen/delivery/lifecycle/email_worker.ex
+#, elixir-autogen, elixir-format
+msgid "A lifecycle email was blocked: no delivery adapter is configured."
+msgstr ""
+
+#: lib/samen/delivery/lifecycle/email_worker.ex
+#, elixir-autogen, elixir-format
+msgid "A lifecycle email was refused: recipient is suppressed."
+msgstr ""
+
+#: lib/samen/scopes/marketing/send_worker.ex
+#, elixir-autogen, elixir-format
+msgid "A marketing email is waiting: no mail provider is configured."
+msgstr ""
+
+#: lib/samen/identity/invite.ex
+#, elixir-autogen, elixir-format
+msgid "A new team member accepted their invitation and joined your org."
+msgstr ""
+
+#: lib/samen/automation/notify.ex
+#, elixir-autogen, elixir-format
+msgid "A workflow has a message for you."
+msgstr ""
+
+#: lib/samen/automation/notify.ex
+#, elixir-autogen, elixir-format
+msgid "A workflow reached the step \"%{step}\"."
+msgstr ""
+
+#: lib/samen/automation/notices.ex
+#, elixir-autogen, elixir-format
+msgid "A workflow waits for a decision that you can take."
+msgstr ""
+
+#: lib/samen/automation/notices.ex
+#, elixir-autogen, elixir-format
+msgid "A workflow was stopped because it started too many runs in a minute. An admin can start it again."
+msgstr ""
+
+#: lib/samen/automation/escalation_advance.ex
+#, elixir-autogen, elixir-format
+msgid "Escalation step %{step} fired for %{record}."
+msgstr ""
+
+#: lib/samen/automation/notices.ex
+#, elixir-autogen, elixir-format
+msgid "Runs of a workflow are held because its owner is no longer an active member. An admin can take it over."
+msgstr ""
+
+#: lib/samen/marketing/campaign_run.ex
+#, elixir-autogen, elixir-format
+msgid "The sending of a campaign stopped. The campaign's page says why."
+msgstr ""
+
+#: lib/samen/automation/notify.ex
+#, elixir-autogen, elixir-format
+msgid "The workflow \"%{workflow}\" has a message for you."
+msgstr ""
+
+#: lib/samen/automation/notify.ex
+#, elixir-autogen, elixir-format
+msgid "The workflow \"%{workflow}\" reached the step \"%{step}\"."
+msgstr ""
+
+#: lib/samen/identity/register.ex
+#, elixir-autogen, elixir-format
+msgid "Welcome to Samen. Check your inbox to verify your email address."
+msgstr ""
+
+#: lib/samen/automation/reminder_fire.ex
+#, elixir-autogen, elixir-format
+msgid "You have a reminder due for %{record}."
+msgstr ""
+
+#: lib/samen/identity/confirm.ex
+#, elixir-autogen, elixir-format
+msgid "Your email address has been verified."
+msgstr ""
+
+#: lib/samen/identity/reset.ex
+#, elixir-autogen, elixir-format
+msgid "Your password was changed and every other session was signed out. If this wasn't you, contact support immediately."
+msgstr ""
+
+#: lib/samen/identity/password_change.ex
+#, elixir-autogen, elixir-format
+msgid "Your password was changed and every other session was signed out. If this wasn't you, reset your password from the sign-in page."
+msgstr ""
+
+#: lib/samen/identity/members.ex
+#, elixir-autogen, elixir-format
+msgid "Your role in this organisation is now %{role}."
+msgstr ""
+
+#: lib/samen/identity/known_time_zone.ex
+#, elixir-autogen, elixir-format
+msgid "is not a time zone, such as Europe/Amsterdam"
+msgstr ""

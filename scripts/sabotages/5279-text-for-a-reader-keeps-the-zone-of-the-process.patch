@@ -1,0 +1,19 @@
+# SABOTAGE: A notice shows the times of whoever caused it
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/time_zone_test.exs
+# MUST_FAIL: a notice is worded in the zone of who gets it, whatever that of the process is
+diff --git a/samen_core/lib/samen/identity/reader.ex b/samen_core/lib/samen/identity/reader.ex
+index 82cc4a014..6a0c16eae 100644
+--- a/samen_core/lib/samen/identity/reader.ex
++++ b/samen_core/lib/samen/identity/reader.ex
+@@ -68,7 +68,7 @@ defmodule Samen.Identity.Reader do
+   @doc "Run `fun` in the language and the time zone of `reader`, and go back to those before."
+   @spec as(t(), (-> result)) :: result when result: term()
+   def as(%{language: language, time_zone: time_zone}, fun) when is_function(fun, 0),
+-    do: Languages.with_language(language, fn -> TimeZones.with_zone(time_zone, fun) end)
++    do: Languages.with_language(language, fn -> TimeZones.with_zone(TimeZones.current() || time_zone, fun) end)
+ 
+   defp resolve(org_id, stored) do
+     rows = read(org_id, stored)

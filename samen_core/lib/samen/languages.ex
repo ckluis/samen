@@ -34,6 +34,12 @@ defmodule Samen.Languages do
 
   @pseudo "en_XA"
   @keys [:default, :offered, :words, :names]
+  # each in its own language
+  @own_names %{
+    "cs" => "Čeština", "da" => "Dansk", "de" => "Deutsch", "en" => "English", "es" => "Español", "fi" => "Suomi", "fr" => "Français",
+    "it" => "Italiano", "ja" => "日本語", "ko" => "한국어", "nb" => "Norsk bokmål", "nl" => "Nederlands", "pl" => "Polski", "pt" => "Português",
+    "ro" => "Română", "sv" => "Svenska", "tr" => "Türkçe", "uk" => "Українська", "zh" => "中文"
+  }
   # A browser sends a handful of languages; what comes after these is not read.
   @header_entries 20
 
@@ -85,9 +91,24 @@ defmodule Samen.Languages do
     language
   end
 
+  @doc "Run `fun` in `language` and go back to the language before. A language that is not offered is the default. For a text to somebody else, such as a mail."
+  @spec with_language(candidate(), (-> result)) :: result when result: term()
+  def with_language(language, fun) when is_function(fun, 0), do: Gettext.with_locale(resolve([language]), fun)
+
   @doc "The language of the calling process."
   @spec current() :: language()
   def current, do: Gettext.get_locale()
+
+  @doc "What a person reads in a list of languages: its own name, else the code."
+  @spec name(language()) :: String.t()
+  def name(language) do
+    case language |> String.split("_") |> Enum.map(&Map.get(@own_names, &1)) do
+      _ when language == @pseudo -> "[English]"
+      [nil | _] -> language
+      [name] -> name
+      [name | _region] -> name <> " (" <> (language |> String.split("_") |> List.last()) <> ")"
+    end
+  end
 
   @doc "The language as HTML and HTTP write it: `\"pt_BR\"` is `\"pt-BR\"`."
   @spec tag(language()) :: String.t()
@@ -119,7 +140,9 @@ defmodule Samen.Languages do
 
   defp refuse!(why), do: raise(ArgumentError, "config :samen_core, Samen.Languages: " <> why)
 
-  defp locale?(language), do: is_binary(language) and String.match?(language, ~r/\A[a-z]{2,3}(_[A-Z][A-Za-z]{1,3})?\z/)
+  @doc "Whether this is written as a language: `\"nl\"`, `\"pt_BR\"`."
+  @spec locale?(term()) :: boolean()
+  def locale?(language), do: is_binary(language) and String.match?(language, ~r/\A[a-z]{2,3}(_[A-Z][A-Za-z]{1,3})?\z/)
 
   defp backend?(nil), do: true
   defp backend?(module), do: is_atom(module) and Code.ensure_loaded?(module) and function_exported?(module, :lgettext, 5)

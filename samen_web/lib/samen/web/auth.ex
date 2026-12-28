@@ -312,6 +312,8 @@ defmodule Samen.Web.Auth do
 
     case resolve_principal(session, mods) do
       {:ok, %{credential_id: credential_id, session_id: session_id}} ->
+        Samen.Web.Language.put_person(mount, {:credential, credential_id})
+
         {:cont,
          Phoenix.Component.assign(socket,
            samen_credential_id: credential_id,
@@ -319,6 +321,7 @@ defmodule Samen.Web.Auth do
          )}
 
       {:ok, %{user_id: user_id}} ->
+        Samen.Web.Language.put_person(mount, {:user, user_id})
         {:cont, Phoenix.Component.assign(socket, samen_current_user_id: user_id)}
 
       :error ->

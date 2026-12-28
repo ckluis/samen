@@ -1,0 +1,19 @@
+# SABOTAGE: the columns go although a run is parked, and the state it stood in goes with them
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v11_test.exs
+# MUST_FAIL: is refused while a run is parked for an earlier release
+diff --git a/samen_core/lib/samen/schema/earlier_engines.ex b/samen_core/lib/samen/schema/earlier_engines.ex
+index e3725a7d9..f05ffb611 100644
+--- a/samen_core/lib/samen/schema/earlier_engines.ex
++++ b/samen_core/lib/samen/schema/earlier_engines.ex
+@@ -77,7 +77,7 @@ defmodule Samen.Schema.EarlierEngines do
+ 
+   defp parked(repo, %{run: p} = prefixes) do
+     if {table(prefixes, :run), "#{p}_parked_state"} in present(repo, prefixes) do
+-      repo |> ids("SELECT #{p}_id::text FROM #{p}_run WHERE #{p}_parked_state IS NOT NULL ORDER BY 1") |> sentence("run(s) are parked for an earlier release", "run `mix samen.automation.convert --apply`, which takes them out again")
++      repo |> ids("SELECT #{p}_id::text FROM #{p}_run WHERE #{p}_parked_state IS NULL AND false ORDER BY 1") |> sentence("run(s) are parked for an earlier release", "run `mix samen.automation.convert --apply`, which takes them out again")
+     else
+       []
+     end

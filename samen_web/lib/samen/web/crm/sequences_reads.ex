@@ -2,9 +2,8 @@ defmodule Samen.Web.CRM.SequencesReads do
   @moduledoc """
   The framework read/write layer for the tenant-plane CRM **Sequences** surface
   (`/crm/sequences`, spec §I2 CRM sequences actually send, T75). It SURFACES the
-  EXISTING Outreach scope (`Samen.Scopes.Outreach` — `Sequence`/`Enrollment`/`StepSend`,
-  materialized per host) in a tenant UI; it re-implements NONE of the send/enroll/due-scan
-  mechanism (that all lives in `Samen.Sequences` + the blueprint's own actions).
+  Outreach scope (`Samen.Scopes.Outreach` — `Sequence`/`Enrollment`/`StepSend`) in a tenant UI; it
+  re-implements NONE of the send and enroll mechanism (`Samen.Sequences.Door`, `Samen.Automation.EmailWorker`).
 
   ## Host-agnostic resource derivation (the Mailbox/Work bridge idiom)
 
@@ -28,7 +27,7 @@ defmodule Samen.Web.CRM.SequencesReads do
 
   NONE of the three Outreach resources carry a vaulted (🔒) attribute — there is no `pii_`
   column anywhere on the scope (see the mount migration's INV-1 note). `Enrollment.person_id`
-  is an OPAQUE uuid, never identity data; `Sequence.steps` is tenant-AUTHORED template config
+  is an OPAQUE uuid, never identity data; `Sequence.steps` is tenant-AUTHORED template text
   (not subject data); `StepSend` carries only bounded ids/enums/timestamps. This surface
   therefore renders the person id directly (a short, non-secret chip — the SAME posture the
   CRM dashboard's activity leaderboard renders `Task.owner_id`) and NEVER calls
@@ -39,10 +38,9 @@ defmodule Samen.Web.CRM.SequencesReads do
   ## Honest send state (never a fabricated "delivered")
 
   Sends route through the SAME `Samen.Delivery.Chokepoint` (C2) every send family uses; a
-  keyless host (no ESP adapter) records the step `StepSend.status == :blocked` and NEVER
-  advances the enrollment past it (`Samen.Sequences.advance/2`, Invariant D1). This
-  surface renders that honest status verbatim — a `:queued | :blocked | :failed | :suppressed`
-  step is NEVER labelled "Delivered"/"Sent" (pinned by the honesty test + sabotage patch 168).
+  keyless host (no ESP adapter) records the email `StepSend.status == :blocked`, and its run does not
+  pass the step. This surface renders that honest status verbatim — a `:queued | :blocked | :failed | :suppressed`
+  email is NEVER labelled "Delivered"/"Sent" (pinned by the honesty test + sabotage patch 168).
   `sends_configured?/1` reads the delivery provider seam (`ProviderSelection`) so the surface
   can say, honestly and up front, when no sender is wired — the SAME fail-honest posture the
   Mailbox settings surface uses for its "not configured" state.
@@ -104,7 +102,7 @@ defmodule Samen.Web.CRM.SequencesReads do
         resource ->
           resource
           |> Ash.Query.new()
-          |> Ash.Query.ensure_selected([:name, :status, :steps, :workflow_id])
+          |> Ash.Query.ensure_selected([:name, :status, :workflow_id])
           |> Ash.Query.sort(inserted_at: :desc)
           |> Ash.Query.limit(@limit)
           |> Ash.read!(scope: scope)
@@ -123,7 +121,7 @@ defmodule Samen.Web.CRM.SequencesReads do
   end
 
   @doc """
-  The workflows that `sequences` became, or that an admin opened to the members, by id. A workflow this person cannot read is not there. The
+  The workflows that `sequences` open to the members, by id. A workflow this person cannot read is not there. The
   rows say what the page shows of a sequence with a workflow: its name, whether it is active, and its steps.
   """
   @spec workflows_result(Samen.Scope.t(), [struct()]) :: Guard.result(%{optional(String.t()) => struct()})
@@ -137,7 +135,7 @@ defmodule Samen.Web.CRM.SequencesReads do
       workflow ->
         Guard.run(:crm_sequence_workflows, scope, fn ->
           workflow
-          |> Ash.Query.ensure_selected([:name, :status, :steps, :actions, :resource_key, :disabled_by_operator_at])
+          |> Ash.Query.ensure_selected([:name, :status, :steps, :disabled_by_operator_at])
           |> Reads.by_ids!(ids, scope: scope)
         end)
     end
@@ -166,9 +164,7 @@ defmodule Samen.Web.CRM.SequencesReads do
             :status,
             :current_step,
             :sequence_id,
-            :next_send_at,
-            :paused_reason,
-            :enrolled_at
+            :paused_reason
           ])
           |> Ash.Query.sort(inserted_at: :desc)
           |> Ash.Query.limit(@limit)
@@ -206,40 +202,7 @@ defmodule Samen.Web.CRM.SequencesReads do
   end
 
   @doc """
-  Enroll a contact (`person_id`) into a `sequence_id` via the EXISTING blueprint `:enroll`
-  action (`Samen.Scopes.Outreach.Blueprint` — computes initial step/status from the
-  sequence's own steps; a zero-step sequence enrolls straight to `:completed`, honest). The
-  write rides the action's OWN org-scope policy (`Samen.Policy.OrgScope` + a same-org
-  sequence check inside the action itself — a cross-org `sequence_id` is REFUSED). This
-  module invents no new action. `{:ok, enrollment}` or `{:error, reason}`.
-  """
-  def enroll(mount, scope, sequence_id, person_id) do
-    with resource when not is_nil(resource) <- enrollment_resource(mount),
-         org_id when is_binary(org_id) <- scope_org_id(scope) do
-      resource
-      |> Ash.Changeset.for_create(
-        :enroll,
-        %{org_id: org_id, sequence_id: sequence_id, person_id: person_id},
-        scope: scope
-      )
-      |> Ash.create()
-    else
-      nil -> {:error, :scope_not_mounted}
-      _ -> {:error, :no_org}
-    end
-  rescue
-    e -> {:error, e}
-  end
-
-  @doc "The sentence of a refusal by the sequence itself (`Samen.Sequences.not_active/1`, `archived_message/0`); `nil` for any other error."
-  @spec refusal(term()) :: String.t() | nil
-  def refusal(%Ash.Error.Invalid{errors: errors}),
-    do: Enum.find_value(errors, fn error -> with(%{message: "This sequence is " <> _ = message} <- error, do: message, else: (_ -> nil)) end)
-
-  def refusal(_error), do: nil
-
-  @doc """
-  Enroll a contact in the workflow a sequence became: the `:enroll_person` action of the sequence starts a run, as the person of `scope`
+  Enroll a contact in the workflow of a sequence: the `:enroll_person` action of the sequence starts a run, as the person of `scope`
   (`Samen.Sequences.Door`), and says in plain words why it did not.
   """
   @spec enroll_person(Samen.Scope.t(), struct(), String.t()) :: :ok | {:error, String.t() | nil}
@@ -252,30 +215,11 @@ defmodule Samen.Web.CRM.SequencesReads do
   end
 
   @doc """
-  A person's answer for an enrollment that waits because it is not known whether its email arrived: `:go_on` to the next step, or
-  `:send_again`. Both are actions of the resource, which refuses them where nothing waits, and by the role of the person.
-  """
-  @spec answer(Mount.t(), Samen.Scope.t(), String.t(), :go_on | :send_again) :: {:ok, struct()} | {:error, term()}
-  def answer(mount, scope, enrollment_id, answer) when answer in [:go_on, :send_again] do
-    with resource when not is_nil(resource) <- enrollment_resource(mount),
-         {:ok, enrollment} <- Ash.get(resource, enrollment_id, scope: scope, load: [], not_found_error?: true),
-         {:ok, enrollment} <- Ash.load(enrollment, [:org_id], scope: scope) do
-      enrollment |> Ash.Changeset.for_update(answer, %{}, scope: scope) |> Ash.update()
-    else
-      nil -> {:error, :scope_not_mounted}
-      {:error, _reason} = error -> error
-    end
-  end
-
-  defp scope_org_id(%Samen.Scope{actor: %{org_id: org_id}}), do: org_id
-  defp scope_org_id(_), do: nil
-
-  @doc """
   Whether a real delivery provider is wired for `org_id` — the fail-honest predicate the
   surface reads (never assumed) to decide between its "sends are live" and its honest
   "no sender is configured" states. Reads the SAME `Samen.Delivery.ProviderSelection` seam
   the C2 chokepoint resolves through: a `{module, config}` pair means a sender exists; `nil`
-  means none is wired (a step that comes due is recorded `:blocked`, never faked delivered).
+  means none is wired (an email that comes due is recorded `:blocked`, never faked delivered).
   """
   @spec sends_configured?(String.t() | nil) :: boolean()
   def sends_configured?(org_id) do

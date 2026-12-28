@@ -46,6 +46,16 @@ defmodule Samen.Pii.Info do
   end
 
   @doc """
+  The fields a record of the resource is found by without decrypting any (`lookup :field, by: …`; `Samen.Pii.Lookup`).
+  """
+  @spec lookups(Spark.Dsl.t() | module()) :: [Samen.Pii.LookupField.t()]
+  def lookups(resource) do
+    resource
+    |> Extension.get_entities([:pii])
+    |> Enum.filter(&match?(%Samen.Pii.LookupField{}, &1))
+  end
+
+  @doc """
   All declared vault names for a resource (from `vault :name` entities).
   """
   @spec vaults(Spark.Dsl.t() | module()) :: [atom()]

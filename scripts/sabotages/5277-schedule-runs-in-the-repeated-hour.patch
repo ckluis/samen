@@ -1,0 +1,19 @@
+# SABOTAGE: A time that comes twice runs at the second one
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/next_fire_test.exs
+# MUST_FAIL: a time that exists twice runs once, the first time
+diff --git a/samen_core/lib/samen/automation/next_fire.ex b/samen_core/lib/samen/automation/next_fire.ex
+index 10bc6a254..06ba6834c 100644
+--- a/samen_core/lib/samen/automation/next_fire.ex
++++ b/samen_core/lib/samen/automation/next_fire.ex
+@@ -40,7 +40,7 @@ defmodule Samen.Automation.NextFire do
+       at =
+         case on_the_clock(wall, zone) do
+           {:ok, at} -> at
+-          {:ambiguous, first, _second} -> first
++          {:ambiguous, _first, second} -> second
+           {:gap, _before, first_after} -> first_after
+         end
+ 

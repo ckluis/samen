@@ -1,0 +1,19 @@
+# SABOTAGE: an erasure goes on as if the person had no files when they cannot be read
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/files_delete_test.exs
+# MUST_FAIL: stop the erasure before the first blob goes, and the same erasure run again finishes it
+diff --git a/samen_core/lib/samen/files/erasure.ex b/samen_core/lib/samen/files/erasure.ex
+index 5accc9ffe..73f9ec5e4 100644
+--- a/samen_core/lib/samen/files/erasure.ex
++++ b/samen_core/lib/samen/files/erasure.ex
+@@ -229,6 +229,7 @@ defmodule Samen.Files.Erasure do
+ 
+   defp unreadable(resource, reason) do
+     Samen.Observability.Failure.report(:file_erasure, nil, reason)
+-    {:error, {:files_unreadable, inspect(resource)}}
++    _ = resource
++    {:ok, []}
+   end
+ end

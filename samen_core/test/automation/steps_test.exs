@@ -1,14 +1,12 @@
 defmodule Samen.Automation.StepsTest do
   @moduledoc """
-  The step form of a workflow (ADR-061): what is a definition (`Samen.Automation.Steps.Validate`), how a workflow with a list
-  of actions becomes one (`Samen.Automation.Steps.from_flat/1`), and the dry run over the stored ones
-  (`mix samen.automation.convert`). Every refusal has a control beside it.
+  The step form of a workflow (ADR-061): what is a definition (`Samen.Automation.Steps.Validate`), and the step that
+  a list of actions is (`Samen.Automation.Steps.from_actions/1`). Every refusal has a control beside it.
   """
   use ExUnit.Case, async: false
   use ExUnitProperties
 
-  alias Mix.Tasks.Samen.Automation.Convert, as: Task
-  alias Samen.Automation.{Action, Convert, Definition, NonPiiPredicates, Steps}
+  alias Samen.Automation.{Action, Definition, NonPiiPredicates, Steps}
   alias Samen.Automation.Steps.Validate
   alias SamenCore.Support.AutomationFixture.Workflow
   alias SamenCore.TestRepo
@@ -208,26 +206,27 @@ defmodule Samen.Automation.StepsTest do
     end
   end
 
-  # ── the conversion ──────────────────────────────────────────────────────────────────────────────────────────────
+  # ── a list of actions ───────────────────────────────────────────────────────
 
-  describe "the conversion of a workflow with a list of actions" do
-    test "is one step with the same actions, that ends the run as today" do
-      assert {:ok, %{steps: [step], unknown: []}} = Steps.from_flat(%{actions: [@notify], conditions: [], resource_key: nil})
+  describe "the step that a list of actions is" do
+    test "has the same actions and ends the run with them" do
+      assert {:ok, step} = Steps.from_actions([@notify])
       assert %{"key" => "s1", "kind" => "actions", "config" => %{"actions" => [@notify]}} = step
       assert Enum.map(step["outcomes"], &{&1["key"], &1["to"]}) == [{"ok", "end"}, {"failed", "end_failed"}]
+      assert Steps.from_actions([%{kind: :notify, recipient: "owner"}]) == {:ok, step}
     end
 
-    test "an action of an unknown kind survives and is reported; a known one converts silently" do
-      launch = %{"kind" => "launch", "target" => "moon"}
-      assert {:ok, %{steps: [step], unknown: [%{position: 2, kind: "launch"}]}} = Steps.from_flat(%{actions: [@notify, launch]})
-      assert step["config"]["actions"] == [@notify, launch]
-      assert {:ok, %{unknown: []}} = Steps.from_flat(%{actions: [@notify]})
-      assert {:ok, %{unknown: [%{position: 1, kind: nil}]}} = Steps.from_flat(%{actions: [%{"to" => "x"}]})
+    test "is none for a value that is no list of actions, and one without actions for an empty list" do
+      for actions <- ["notify", [@notify, "x"], %{"kind" => "notify"}, nil], do: assert(Steps.from_actions(actions) == {:error, :invalid_actions})
+      assert {:ok, %{"config" => %{"actions" => []}}} = Steps.from_actions([])
     end
 
-    test "a stored value that is no list of actions is refused, never converted to no actions" do
-      for actions <- ["notify", [@notify, "x"], %{"kind" => "notify"}], do: assert(Steps.from_flat(%{actions: actions}) == {:error, :invalid_actions})
-      assert {:ok, %{steps: [%{"config" => %{"actions" => []}}]}} = Steps.from_flat(%{actions: []})
+    test "a run pinned to a list of actions is followed as that one step, with every action in its order" do
+      actions = [%{"kind" => "notify"}, %{"kind" => "add_tag", "tag" => "late"}]
+      {:ok, step} = Steps.from_actions(actions)
+      assert step["config"]["actions"] == actions
+      assert Steps.of_definition(%{"actions" => actions, "conditions" => [], "resource_key" => nil}) == {:ok, [step]}
+      assert Steps.of_definition(%{"actions" => ["notify"]}) == {:error, :invalid_definition}
     end
 
     property "yields the same actions in the same order, leaves the conditions alone, and is a definition" do
@@ -246,21 +245,11 @@ defmodule Samen.Automation.StepsTest do
         end
 
       check all actions <- list_of(action, max_length: 10), conditions <- list_of(condition, max_length: 3) do
-        workflow = %{actions: actions, conditions: conditions, resource_key: @target_key}
-        before = Definition.flat(workflow)
-
-        assert {:ok, %{steps: [step] = steps, unknown: unknown}} = Steps.from_flat(workflow)
-        assert step["config"]["actions"] == before["actions"]
-        assert %{"conditions" => ^conditions, "steps" => ^steps} = Definition.snapshot(workflow)
-        assert Validate.shape(steps) == :ok
-        assert Enum.map(unknown, & &1.position) == for({a, i} <- Enum.with_index(actions, 1), a["kind"] not in Action.kinds(), do: i)
+        assert {:ok, step} = Steps.from_actions(actions)
+        assert step["config"]["actions"] == Definition.normalize(actions)
+        assert %{"conditions" => ^conditions, "steps" => [_step]} = Definition.snapshot(%{steps: [step], conditions: conditions, resource_key: @target_key})
+        assert Validate.shape([step]) == :ok
       end
-    end
-
-    test "the digest of the flat fields tells a later edit from the version that was converted" do
-      workflow = %{actions: [@notify], conditions: [], resource_key: nil}
-      assert Steps.flat_digest(workflow) == Steps.flat_digest(%{workflow | actions: [%{kind: :notify, recipient: "owner"}]})
-      refute Steps.flat_digest(workflow) == Steps.flat_digest(%{workflow | actions: []})
     end
   end
 
@@ -278,17 +267,14 @@ defmodule Samen.Automation.StepsTest do
       )
     end
 
-    defp store_actions!(workflow, actions) do
-      TestRepo.query!("UPDATE awf_workflow SET awf_actions = $1 WHERE awf_id = $2", [actions, Ecto.UUID.dump!(workflow.id)])
-    end
-
-    test "the two actions a person saves with accept steps; none accepts the digest, which is the engine's own", %{org: org} do
-      accepting = fn name -> for %{accept: accept} = action <- Ash.Resource.Info.actions(Workflow), is_list(accept), name in accept, do: action.name end
-      assert Enum.sort(accepting.(:steps)) == [:create, :update]
-      assert accepting.(:steps_from_digest) == []
+    test "the two actions a person saves with accept steps, and take a list of actions in their place", %{org: org} do
+      actions = Ash.Resource.Info.actions(Workflow)
+      assert Enum.sort(for %{accept: accept} = action <- actions, is_list(accept), :steps in accept, do: action.name) == [:create, :update]
+      assert Enum.sort(for action <- actions, Enum.any?(action.arguments, &(&1.name == :actions)), do: action.name) == [:create, :update]
+      refute Ash.Resource.Info.attribute(Workflow, :actions)
 
       assert {:ok, %{steps: [%{"key" => "a"}]}} = create(org, %{steps: [actions("a", "end")]})
-      assert {:error, _} = create(org, %{steps_from_digest: "x"})
+      assert {:ok, %{steps: [%{"key" => "s1"}]}} = create(org, %{actions: [@notify]})
     end
 
     test "the resource checks steps on every write, and stores them as they were given", %{org: org} do
@@ -303,30 +289,6 @@ defmodule Samen.Automation.StepsTest do
 
       workflow = Ash.create!(write.(steps))
       assert %{steps: ^steps} = Ash.get!(Workflow, workflow.id, authorize?: false)
-    end
-
-    test "the dry run counts, names what does not convert by id and reason, and changes nothing", %{org: org} do
-      {:ok, plain} = create(org, %{actions: [@notify]})
-      {:ok, unknown} = create(org, %{})
-      {:ok, long} = create(org, %{actions: List.duplicate(@notify, 11)})
-      store_actions!(unknown, [@notify, %{"kind" => "launch", "target" => "moon"}])
-      before = TestRepo.query!("SELECT * FROM awf_workflow ORDER BY awf_id").rows
-
-      assert {:ok, report} = Convert.dry_run(workflow_module: Workflow)
-      assert %{checked: 3, converts: 2} = report
-      assert [%{id: id, org_id: ^org}] = report.unknown
-      assert id == unknown.id
-      assert Enum.map(report.refused, & &1.id) == [long.id]
-
-      text = Enum.join(Task.format(report), "\n")
-      assert text =~ "3 workflow(s) checked, 2 convert, 1 refused; nothing was changed"
-      assert text =~ "refused workflow #{long.id} org #{org}: step 1 is refused: too_many_actions"
-      assert text =~ "reported workflow #{unknown.id} org #{org}: action 2 is of a kind this app does not register; it is kept"
-      refute text =~ plain.id
-      for hidden <- ["secret plan", "launch", "moon"], do: refute(text =~ hidden)
-
-      assert TestRepo.query!("SELECT * FROM awf_workflow ORDER BY awf_id").rows == before
-      assert Convert.dry_run(workflow_module: nil) == {:error, :no_automation_module}
     end
 
     test "the field check walks every step, as it does for the list of actions" do

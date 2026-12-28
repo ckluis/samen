@@ -29,7 +29,7 @@ defmodule Samen.Suites.PlanTest do
     |> Ash.create!(authorize?: false)
 
     for state <- ~w(available scheduled completed cancelled), do: job!("Samen.Automation.StepWorker", state)
-    job!("Samen.Sequences.SendWorker", "available")
+    job!("Samen.Notifications.EmailDispatchWorker", "available")
     [%{worker: scan} | _] = AshOban.Info.oban_triggers(AutomationFixture.Reminder)
     job!(Oban.Worker.to_string(scan), "retryable")
     before = Repo.aggregate(Oban.Job, :count)

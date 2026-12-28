@@ -1,0 +1,19 @@
+# SABOTAGE: what a page read for a request is handed out more than once
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/load_once_test.exs
+# MUST_FAIL: asks the database for nothing the request read, on five pages, and shows the same
+diff --git a/samen_web/lib/samen/web/load_once/kept.ex b/samen_web/lib/samen/web/load_once/kept.ex
+index 7bd41e5ed..4cfa97d74 100644
+--- a/samen_web/lib/samen/web/load_once/kept.ex
++++ b/samen_web/lib/samen/web/load_once/kept.ex
+@@ -47,7 +47,7 @@ defmodule Samen.Web.LoadOnce.Kept do
+ 
+   @impl true
+   def handle_call({:take, key}, _from, state) do
+-    {found, kept} = Map.pop(state.kept, key)
++    {found, kept} = {state.kept[key], state.kept}
+     if found, do: send(self(), :clear)
+     {:reply, if(found, do: elem(found, 1), else: []), %{state | kept: kept}}
+   end

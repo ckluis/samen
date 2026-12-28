@@ -41,18 +41,21 @@ defmodule Samen.Web.Support.PortalKbLive do
   import Samen.UI
 
   alias Samen.Web.Live, as: SamenLive
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Mount
   alias Samen.Web.Support.KbReads
 
   @impl true
   def mount(params, session, socket) do
     socket = SamenLive.assign_mount(socket, session)
-    {:ok, load(socket, Map.get(params, "org"))}
+    org_id = Map.get(params, "org")
+    {:ok, LoadOnce.mounted(socket, session, org_id, &load(&1, org_id))}
   end
 
   @impl true
   def handle_params(params, _uri, socket) do
-    {:noreply, load(socket, Map.get(params, "org") || socket.assigns[:org_id])}
+    org_id = Map.get(params, "org") || socket.assigns[:org_id]
+    {:noreply, LoadOnce.params(socket, org_id, &load(&1, org_id))}
   end
 
   @doc false

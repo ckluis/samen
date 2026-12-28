@@ -12,11 +12,15 @@ defmodule Samen.Marketing.Email do
   # A person of the CRM who is no subscriber gets an email in the same way, from the parts these are made of: `ready/4` instead of a template,
   # `may_mail/4`, and `hand_over_to/5` with `kind: :contact` and the address the caller read.
 
+  use Gettext, backend: Samen.Gettext
+
   import Ecto.Query, only: [from: 2]
   require Ash.Query
 
   alias Samen.Api.PiiResolution
-  alias Samen.Delivery.{Chokepoint, Message, Senders, StoppedAddress, Suppression}
+  alias Samen.Delivery.{Chokepoint, Message, Rendering, Senders, StoppedAddress, Suppression}
+  alias Samen.Identity.Language
+  alias Samen.Languages
   alias Samen.Marketing.{Consent, Mount, Unsubscribe}
   alias Samen.Observability.Failure
   alias Samen.Scopes.Marketing.SendWorker
@@ -160,7 +164,7 @@ defmodule Samen.Marketing.Email do
   def hand_over_to(domain, claims, address, content, provider \\ provider_opts()) do
     with {:ok, false} <- StoppedAddress.stopped?(repo(domain), claims.org_id, address),
          {:ok, link} <- Unsubscribe.link(domain, claims) do
-      call(claims, content |> with_link(link) |> Map.put(:resolve_recipient, fn %Message{} -> {:ok, address} end), provider)
+      call(claims, content |> with_link(link, claims.org_id) |> Map.put(:resolve_recipient, fn %Message{} -> {:ok, address} end), provider)
     else
       {:ok, true} -> {:error, :suppressed}
       {:error, _no_list_or_no_link} -> :unreadable
@@ -182,21 +186,27 @@ defmodule Samen.Marketing.Email do
     end
   end
 
-  defp with_link(content, link) do
+  # The line with the link is in the default language of the organization that writes: its reader has no account.
+  defp with_link(content, link, org_id) do
+    {text_line, html_line} =
+      Languages.with_language(Language.of_recipient(org_id), fn ->
+        {dgettext("mail", "Unsubscribe: %{link}", link: link), dgettext("mail", "Unsubscribe")}
+      end)
+
     content
     |> Map.merge(%{
-      text_body: text_link(content.text_body || "", link),
-      html_body: html_link(content.html_body, link),
+      text_body: text_link(content.text_body || "", link, text_line),
+      html_body: html_link(content.html_body, link, html_line),
       headers: [{"List-Unsubscribe", "<#{link}>"}, {"List-Unsubscribe-Post", "List-Unsubscribe=One-Click"}]
     })
   end
 
-  defp text_link(text, link) do
-    if String.contains?(text, @placeholder), do: String.replace(text, @placeholder, link), else: text <> "\n\n--\nUnsubscribe: #{link}\n"
+  defp text_link(text, link, line) do
+    if String.contains?(text, @placeholder), do: String.replace(text, @placeholder, link), else: text <> "\n\n--\n#{line}\n"
   end
 
-  defp html_link(html, link) when is_binary(html) and html != "" do
-    line = ~s(<p style="font-size:12px"><a href="#{link}">Unsubscribe</a></p>)
+  defp html_link(html, link, words) when is_binary(html) and html != "" do
+    line = ~s(<p style="font-size:12px"><a href="#{link}">#{Rendering.html_safe(words)}</a></p>)
 
     cond do
       String.contains?(html, @placeholder) -> String.replace(html, @placeholder, link)
@@ -206,7 +216,7 @@ defmodule Samen.Marketing.Email do
     end
   end
 
-  defp html_link(no_html, _link), do: no_html
+  defp html_link(no_html, _link, _words), do: no_html
 
   defp at(html, position, line), do: binary_part(html, 0, position) <> line <> binary_part(html, position, byte_size(html) - position)
 

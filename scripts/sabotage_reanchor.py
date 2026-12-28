@@ -20,6 +20,14 @@ compile instead of a test.
 
 usage: scripts/sabotage reanchor <number|patch-file>…
 exit:  0 every named patch is re-anchored (or already applies)  ·  1 at least one was refused  ·  2 usage
+
+`scripts/sabotage reauthor <n…>` (same file, `--reauthor`) is the other half of CLAUDE.md's rule 2: the developer has
+ALREADY edited the patch in the working tree (re-written its mutation onto the new code) and this only VERIFIES it —
+it never edits the patch. It FAILS unless (1) the header (everything before the first `diff --git`) is byte-identical
+to `git show HEAD:<patch>` (and to the merge-base with origin/main's copy when it has one; a patch new on this branch
+has nothing to compare, which it says), (2) the patch applies cleanly, and (3) the filtered replay
+(`scripts/sabotage.sh --range N-N`) turns the named MUST_FAIL test red and restores the tree byte-exact. One
+PASS/FAIL line per patch. exit: 0 every patch passes · 1 at least one failed · 2 usage
 """
 import hashlib
 import os
@@ -257,7 +265,99 @@ def reanchor(patch):
         shutil.rmtree(scratch, ignore_errors=True)
 
 
+def committed_copy(ref, patch):
+    """-> the bytes of `patch` at `ref`, or None when `ref` does not have it (or does not exist)."""
+    rel = os.path.relpath(patch, REPO)
+    rc, out = run(["git", "show", "%s:%s" % (ref, rel)])
+    return out if rc == 0 else None
+
+
+def tree_fingerprint():
+    """The whole working tree as git sees it (status + unstaged + staged diff): equal before and after a replay."""
+    h = hashlib.sha256()
+    for cmd in (["git", "status", "--porcelain", "--untracked-files=all"], ["git", "diff", "--binary"],
+                ["git", "diff", "--cached", "--binary"]):
+        h.update(run(cmd)[1])
+    return h.hexdigest()
+
+
+def reauthor(patch):
+    name = os.path.basename(patch)
+    with open(patch, "rb") as f:
+        current = f.read()
+    header, _ = split_patch(current.decode())
+    notes = []
+    # 1. the header is the contract: byte-identical to the committed one (HEAD), and to origin/main's merge-base copy
+    refs = [("HEAD", "HEAD")]
+    rc, mb = run(["git", "merge-base", "HEAD", "origin/main"])
+    if rc == 0 and mb.strip():
+        refs.append(("the merge-base with origin/main", mb.decode().strip()))
+    compared = 0
+    for label, ref in refs:
+        old = committed_copy(ref, patch)
+        if old is None:
+            continue
+        compared += 1
+        old_header, _ = split_patch(old.decode())
+        if old_header != header:
+            raise Refuse("%s: the header differs from the one at %s (APP / TEST_FILES / MUST_FAIL and the prose before the "
+                         "first `diff --git` must be byte-identical): re-author the mutation, never the header" % (name, label))
+    if not compared:
+        notes.append("new on this branch: no committed header to compare, nothing to hold it to")
+    hd = headers(header)
+    if not (hd["APP"] and hd["TEST_FILES"] and hd["MUST_FAIL"]):
+        raise Refuse("%s: missing APP / TEST_FILES / MUST_FAIL header" % name)
+    app, tfs = hd["APP"][0], hd["TEST_FILES"][0].split()
+    for mf in hd["MUST_FAIL"]:
+        if not test_dir_has(app, tfs, mf):
+            raise Refuse("%s: the named test no longer exists: MUST_FAIL \"%s\" is not in %s/{%s}" % (name, mf, app, ",".join(tfs)))
+    # 2. it applies cleanly
+    rc, out = run(["git", "apply", "--check", patch])
+    if rc != 0:
+        raise Refuse("%s: does not apply to the working tree: %s" % (name, out.decode(errors="replace").strip()[:200]))
+    # 3. the filtered replay: the named test goes red, the tree comes back byte-exact
+    num = int(re.match(r"(\d+)-", name).group(1))
+    before = tree_fingerprint()
+    rc, out = run(["bash", os.path.join(REPO, "scripts", "sabotage.sh"), "--range", "%d-%d" % (num, num)])
+    why = classify_flip(rc, out)
+    if why:
+        raise Refuse("%s: %s" % (name, why.replace("the re-anchored patch", "the re-authored patch")))
+    if tree_fingerprint() != before:
+        raise Refuse("%s: the replay did not leave the working tree exactly as it found it" % name)
+    with open(patch, "rb") as f:
+        if f.read() != current:
+            raise Refuse("%s: the patch file changed during the replay" % name)
+    flipped = [l.strip() for l in out.decode(errors="replace").splitlines() if "flip confirmed" in l or "KILLED (build refused" in l]
+    return "; ".join(notes + ["header byte-identical" if compared else "header not compared", "applies cleanly",
+                              "; ".join(flipped[:2]) or "flip confirmed", "restore byte-exact"])
+
+
+def main_reauthor(argv):
+    bad = 0
+    for arg in argv:
+        name = arg
+        try:
+            patch = find_patch(arg)
+            name = os.path.basename(patch)
+            print("REAUTHOR %s: PASS — %s" % (name, reauthor(patch)))
+        except Refuse as e:
+            bad += 1
+            print("REAUTHOR %s: FAIL — %s" % (name, e))
+    if bad:
+        print("SABOTAGE REAUTHOR: FAILED — %d of %d; the patch file was not edited by this command" % (bad, len(argv)))
+        return 1
+    print("SABOTAGE REAUTHOR: ALL PASS (%d)" % len(argv))
+    return 0
+
+
 def main(argv):
+    if argv and argv[0] == "--reauthor":
+        argv = argv[1:]
+        if not argv:
+            print("usage: scripts/sabotage reauthor <number|patch-file>…")
+            return 2
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+        return main_reauthor(argv)
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__)
         return 0 if argv else 2

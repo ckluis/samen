@@ -21,6 +21,7 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
   alias Samen.Mailbox.{Config, FakeProvider}
   alias Samen.Web.CRM.{CalendarLive, CompanyLive, ContactsGalleryLive, DashboardLive, MailboxLive, PipelineLive, SequencesLive}
   alias Samen.Web.Work.{ProjectsLive, TaskLive, TaskTreeLive, TasksLive, TimelineLive}
+  alias Samen.WebTest.EmailRuns
   alias Samen.WebTest.SecurityHost
   alias Samen.WebTest.SpineAccounts
 
@@ -155,21 +156,7 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
     |> Ash.create!()
   end
 
-  defp sequence!(org_id, name) do
-    Samen.Scopes.Outreach.Sequence
-    |> Ash.Changeset.for_create(
-      :create,
-      %{org_id: org_id, name: name, status: :active, steps: [%{"delay_hours" => 0, "subject" => "Hello", "body" => "First"}]},
-      authorize?: false
-    )
-    |> Ash.create!()
-  end
-
-  defp enrollment!(org_id, sequence, person) do
-    Samen.Scopes.Outreach.Enrollment
-    |> Ash.Changeset.for_create(:enroll, %{org_id: org_id, sequence_id: sequence.id, person_id: person.id}, authorize?: false)
-    |> Ash.create!()
-  end
+  defp sequence!(org_id, name), do: EmailRuns.opened!(org_id, %{name: name})
 
   defp connection!(org_id) do
     FakeProvider.set_capabilities([:inbound_sync, :outbound_send])
@@ -212,7 +199,11 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
 
   defp tasks(org_id), do: all(Samen.Scopes.Work.Task, org_id, [:title, :status, :archived_at])
   defp projects(org_id), do: all(Samen.Scopes.Work.Project, org_id, [:name, :archived_at])
-  defp enrollments(org_id), do: all(Samen.Scopes.Outreach.Enrollment, org_id, [:status, :person_id])
+  # who is enrolled: the open runs of the workflows
+  defp enrollments(org_id) do
+    Samen.WebTest.AutomationRuns.drain()
+    all(Samen.WebTest.Automation.Run, org_id, [:state])
+  end
 
   defp archived?(resource, org_id, field, value) do
     archived =
@@ -431,6 +422,7 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
     # What a page SHOWS follows what the person may DO: a viewer's render has no create / edit / delete / enroll control,
     # a member's has them. (The kernel policy is what refuses; the controls only stop offering a button that will refuse.)
     test "a viewer's render carries no write control on the Work and CRM pages; a member's does", ctx do
+      EmailRuns.wire!()
       company = company!(ctx.org_id, "Controls Co")
       person = person!(ctx.org_id, "Controls Person")
       task = task!(ctx.org_id, "Controls Task")
@@ -598,6 +590,8 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
   end
 
   describe "SequencesLive enroll" do
+    setup do: EmailRuns.wire!()
+
     test "a VIEWER cannot enroll a contact into a sequence; a member and an owner can", ctx do
       sequence = sequence!(ctx.org_id, "Drip")
       contact = person!(ctx.org_id, "Enrollable")
@@ -622,7 +616,7 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
     test "a suspended member's open sequences page enrolls nothing", ctx do
       sequence = sequence!(ctx.org_id, "Drip")
       contact = person!(ctx.org_id, "Enrollable")
-      enrollment!(ctx.org_id, sequence, person!(ctx.org_id, "Already"))
+      EmailRuns.past_enrollment!(ctx.org_id, sequence, Ash.UUID.generate())
       socket = live_socket(log_in(ctx.member), SequencesLive, "/crm/sequences", ctx.org_id)
       assert length(socket.assigns.sequences) == 1 and length(socket.assigns.enrollments) == 1
 
@@ -632,7 +626,7 @@ defmodule Samen.Web.TenantRoleCrmWorkTest do
       assert socket.assigns.sequences == [] and socket.assigns.enrollments == []
 
       socket = event(SequencesLive, "enroll", %{"sequence_id" => sequence.id, "person_id" => contact.id}, socket)
-      assert length(enrollments(ctx.org_id)) == 1
+      assert enrollments(ctx.org_id) == []
       assert socket.assigns.enroll_notice == nil
     end
   end

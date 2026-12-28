@@ -37,6 +37,7 @@ defmodule Samen.Web.Onboarding.WizardLive do
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Mount
   alias Samen.Web.Onboarding
   alias Samen.Web.Settings.Invitations
@@ -56,7 +57,7 @@ defmodule Samen.Web.Onboarding.WizardLive do
     {:ok,
      socket
      |> assign(step: :org, org_error: nil, invite_error: nil, invited?: false, samen_session: session)
-     |> load(org_id, user_id)}
+     |> LoadOnce.mounted(session, {org_id, user_id}, &load(&1, org_id, user_id))}
   end
 
   @impl true
@@ -72,7 +73,7 @@ defmodule Samen.Web.Onboarding.WizardLive do
       # in-place) the existing socket step stands — both postures coexist.
       |> assign(onboarding_path: onboarding_path(uri))
       |> assign(return_to: return_path(uri))
-      |> load(org_id, user_id)
+      |> LoadOnce.params({org_id, user_id}, &load(&1, org_id, user_id))
       |> maybe_put_step(params)
       |> maybe_put_flags(params)
 

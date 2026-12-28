@@ -24,6 +24,7 @@
 #      server:true on a scratch port) and assert over real HTTP:
 #        * /healthz              → 200 "ok"          (liveness)
 #        * /                     → 200                (the emitted landing page)
+#        * /home?org=…           → 200                (the framework's landing page of an organisation)
 #        * /plan?org=…           → 200                (`--billing stripe`: the plans, and "payments are not set up")
 #        * /billing?org=…        → 200                (the Billing suite, `--modules billing`)
 #        * /notifications?org=…  → 200                (the WS-A inbox)
@@ -307,6 +308,42 @@ try do
     end
   end
 
+  # ADR-064: a second language. The command writes the files for the app's texts and for the framework's; a translation in each is what
+  # a reader of that language gets, and a text without one is in English. The files are removed again.
+  {lang_out, lang_code} = System.cmd("mix", ["samen.text.language", "nl"], cd: app_dir, env: [{"MIX_ENV", "test"}], stderr_to_stdout: true)
+  own_po = Path.join(app_dir, "priv/gettext/nl/LC_MESSAGES/default.po")
+  samen_po = Path.join(app_dir, "priv/samen_gettext/nl/LC_MESSAGES/default.po")
+
+  unless lang_code == 0 and File.exists?(own_po) and File.exists?(samen_po) and lang_out =~ ~s(add "nl" to `offered:`) do
+    IO.puts(lang_out)
+    halt.(1, "FAIL (languages): `mix samen.text.language nl` did not write the files of the app and of the framework.")
+  end
+
+  for {po, msgid, msgstr} <- [{own_po, "Product", "Producten"}, {samen_po, "Language", "Taal"}] do
+    before = File.read!(po)
+    translated = String.replace(before, ~s(msgid "#{msgid}"\nmsgstr ""), ~s(msgid "#{msgid}"\nmsgstr "#{msgstr}"))
+    if translated == before, do: halt.(1, "FAIL (languages): #{po} has no empty entry #{inspect(msgid)}.")
+    File.write!(po, translated)
+  end
+
+  say = """
+  Application.put_env(:samen_core, Samen.Languages, Keyword.put(Application.fetch_env!(:samen_core, Samen.Languages), :offered, ["en", "nl"]))
+  texts = Samen.Languages.with_language("nl", fn ->
+    [Gettext.gettext(#{spec.module}.Gettext, "Product"), Gettext.gettext(Samen.Web.Gettext, "Language"), Gettext.gettext(#{spec.module}.Gettext, "Home")]
+  end)
+  IO.puts("IN DUTCH: " <> Enum.join(texts, ", "))
+  """
+
+  {say_out, _} = System.cmd("mix", ["run", "--no-start", "-e", say], cd: app_dir, env: [{"MIX_ENV", "test"}], stderr_to_stdout: true)
+
+  unless say_out =~ "IN DUTCH: Producten, Taal, Home" do
+    IO.puts(say_out)
+    halt.(1, "FAIL (languages): the translations are not what a reader of the language gets.")
+  end
+
+  for dir <- ["priv/gettext", "priv/samen_gettext"], do: File.rm_rf!(Path.join(app_dir, dir))
+  IO.puts("FLAGSHIP: a second language — its files are written, a translation of the app and one of the framework are used, the rest is English.")
+
   IO.puts("FLAGSHIP: full ci.sh green — verifier gate (19 steps incl. api_contract + ai_prompt_masking) + gen'd")
   IO.puts("          test suite (record_vault, API bounded/clamp/allowlist, seeds vault) + probe.")
 
@@ -493,6 +530,7 @@ try do
 
   check.("/healthz", "ok")
   check.("/", "#{module}")
+  check.("/home?org=#{org}", nil)
   check.("/billing?org=#{org}", nil)
 
   # B10/T26 — the billing SETTINGS page, EMITTED by gen.app with zero hand-edits (the

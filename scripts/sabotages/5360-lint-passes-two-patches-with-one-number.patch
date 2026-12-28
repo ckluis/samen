@@ -1,0 +1,19 @@
+# SABOTAGE: Two patches with one number pass the lint
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: SABNEW sabotage new refuses an unprovable patch and leaves the tree exactly as it was (refusals N8-N13)
+diff --git a/scripts/sabotage_lint.sh b/scripts/sabotage_lint.sh
+index d384677ee..c43571290 100755
+--- a/scripts/sabotage_lint.sh
++++ b/scripts/sabotage_lint.sh
+@@ -55,7 +55,7 @@ fi
+ 
+ # One number, one patch (a leading zero makes no other number). Read from the names in one list: xargs may split the pass above.
+ taken="$(ls "$SABOTAGE_DIR" | sed -n 's/^0*\([0-9][0-9]*\)-.*\.patch$/\1 &/p' | sort -n | awk '
+-  $1 == n { printf "SABOTAGE LINT: %s — its number %s is taken by %s; give it a free one (git mv keeps its content)\n", $2, $1, first; next }
++  $1 == n && n == "" { printf "SABOTAGE LINT: %s — its number %s is taken by %s; give it a free one (git mv keeps its content)\n", $2, $1, first; next }
+   { n = $1; first = $2 }')"
+ if [[ -n "$taken" ]]; then
+   printf '%s\n' "$taken"

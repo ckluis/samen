@@ -446,6 +446,35 @@ defmodule Samen.TestDbTest do
     assert TestDb.drop!(config) == :ok
   end
 
+  test "copy! makes a database with what another has, and raises while somebody is connected to that one", %{config: config} do
+    copy = Keyword.update!(config, :database, &(&1 <> "_scratch_copy_1"))
+    on_exit(fn -> Samen.TestDb.drop!(copy) end)
+    query! = fn config, sql ->
+      {:ok, conn} = Postgrex.start_link(Keyword.drop(config, [:pool, :name]))
+      result = Postgrex.query!(conn, sql, [])
+      GenServer.stop(conn)
+      result.rows
+    end
+
+    :ok = Samen.TestDb.reset!(config)
+    query!.(config, "CREATE TABLE kept (n int)")
+    query!.(config, "INSERT INTO kept VALUES (7)")
+
+    for _again <- 1..2 do
+      assert :ok = Samen.TestDb.copy!(copy, config[:database])
+      assert [[7]] = query!.(copy, "SELECT n FROM kept")
+      query!.(copy, "UPDATE kept SET n = 8")
+    end
+
+    assert [[7]] = query!.(config, "SELECT n FROM kept")
+
+    {:ok, conn} = Postgrex.start_link(Keyword.drop(config, [:pool, :name]))
+    Postgrex.query!(conn, "SELECT 1", [])
+    assert_raise RuntimeError, ~r/could not copy database/, fn -> Samen.TestDb.copy!(copy, config[:database]) end
+    GenServer.stop(conn)
+    assert_raise ArgumentError, ~r/refuses/, fn -> Samen.TestDb.copy!(copy, "postgres") end
+  end
+
   describe "safety" do
     @bad_port [username: "nobody", hostname: "127.0.0.1", port: 1]
 

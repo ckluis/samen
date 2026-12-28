@@ -16,10 +16,7 @@ defmodule Samen.Identity.ActiveMember do
   keep the former name: it means the suite's resource (`Samen.Suite.Names`). An app with another shape names a function of
   arity 2 instead, `membership: {MyApp.People, :resolve}`, which gets the person's and the organisation's id.
 
-  This release also reads the earlier spelling, `config :samen_core, Samen.AI.Agent, approver_membership:`, when the one above is
-  not there.
-
-  Without either the answer is `{:error, :approver_unresolvable}`: an agent's write cannot be approved and a workflow does not
+  Without it the answer is `{:error, :approver_unresolvable}`: an agent's write cannot be approved and a workflow does not
   run, and nothing happens under a role nobody verified (ADR-014, ADR-024, ADR-026).
 
   ## The resource path
@@ -100,7 +97,7 @@ defmodule Samen.Identity.ActiveMember do
   @doc "Where the app keeps its memberships: a resource, under its current name, or a function; `nil` when it has not said."
   @spec seam() :: module() | {module(), atom()} | nil
   def seam do
-    case Application.get_env(:samen_core, __MODULE__, [])[:membership] || Application.get_env(:samen_core, Samen.AI.Agent, [])[:approver_membership] do
+    case Application.get_env(:samen_core, __MODULE__, [])[:membership] do
       {mod, fun} when is_atom(mod) and is_atom(fun) -> {mod, fun}
       mod when is_atom(mod) and not is_nil(mod) -> Samen.Suite.Names.current(mod)
       _ -> nil

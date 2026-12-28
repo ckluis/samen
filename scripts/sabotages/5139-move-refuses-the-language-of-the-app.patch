@@ -1,0 +1,19 @@
+# SABOTAGE: An app that has the column cannot move its Identity
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/identity_move_test.exs
+# MUST_FAIL: the columns for a language and a time zone, which the app added itself, are no difference; any other column is, and so is a language every row must have
+diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
+index 1b4edbdf2..6cf663864 100644
+--- a/samen_core/lib/samen/schema/suite_move.ex
++++ b/samen_core/lib/samen/schema/suite_move.ex
+@@ -185,7 +185,7 @@ defmodule Samen.Schema.SuiteMove do
+ 
+   defp with_names(ctx, group, prefixes, step) do
+     shape = step.shape(group) |> render(prefixes) |> without_removed(ctx, render_pairs(step, group, prefixes)) |> with_other_names(ctx, for(index <- step.indexes(group), index.other_name, do: render_index(index, prefixes)))
+-    later = @later |> Map.get(group, %{}) |> render(prefixes)
++    later = @later |> Map.get({:never, group}, %{}) |> render(prefixes)
+     %{ctx | snapshot: shape, extras: Map.merge(later, Application.get_env(:samen_core, :schema_extras, %{}), fn _table, a, b -> a ++ b end)}
+   end
+ 

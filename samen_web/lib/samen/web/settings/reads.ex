@@ -45,7 +45,7 @@ defmodule Samen.Web.Settings.Reads do
 
   @session_key "samen_current_user"
 
-  @user_select [:handle, :status, :full_name, :emails, :org_id, :id]
+  @user_select [:handle, :status, :full_name, :emails, :org_id, :id, :language, :time_zone]
 
   @doc "The session key under which a host stores the current user id."
   def session_key, do: @session_key

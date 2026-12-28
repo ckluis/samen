@@ -1,0 +1,19 @@
+# SABOTAGE: After its first run a schedule goes on in UTC
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/timers_test.exs
+# MUST_FAIL: the scan goes on in it
+diff --git a/samen_core/lib/samen/automation/schedule_advance.ex b/samen_core/lib/samen/automation/schedule_advance.ex
+index 4a446d5b1..b1bdc15c0 100644
+--- a/samen_core/lib/samen/automation/schedule_advance.ex
++++ b/samen_core/lib/samen/automation/schedule_advance.ex
+@@ -106,7 +106,7 @@ defmodule Samen.Automation.ScheduleAdvance do
+   defp advance(changeset) do
+     cron = Ash.Changeset.get_data(changeset, :schedule_cron)
+ 
+-    case next_fire(cron, Ash.Changeset.get_data(changeset, :schedule_time_zone)) do
++    case next_fire(cron, nil) do
+       nil -> changeset
+       dt -> Ash.Changeset.force_change_attribute(changeset, :next_fire_at, dt)
+     end

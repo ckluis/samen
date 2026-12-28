@@ -1,0 +1,19 @@
+# SABOTAGE: sabotage reauthor compares only the three fields of the header, not its text
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/ci_driver_guard_test.exs
+# MUST_FAIL: REAUTHOR a sabotage written again by hand passes only with its committed header and its named test red
+diff --git a/scripts/sabotage_reanchor.py b/scripts/sabotage_reanchor.py
+index 2d7667320..83d147d9f 100644
+--- a/scripts/sabotage_reanchor.py
++++ b/scripts/sabotage_reanchor.py
+@@ -299,7 +299,7 @@ def reauthor(patch):
+             continue
+         compared += 1
+         old_header, _ = split_patch(old.decode())
+-        if old_header != header:
++        if headers(old_header) != headers(header):
+             raise Refuse("%s: the header differs from the one at %s (APP / TEST_FILES / MUST_FAIL and the prose before the "
+                          "first `diff --git` must be byte-identical): re-author the mutation, never the header" % (name, label))
+     if not compared:

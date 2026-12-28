@@ -1,12 +1,11 @@
 # ADR-061 — Workflows: one stored shape, made of steps
 
-- **Status:** **ACCEPTED (2026-12-23); BUILT in part.** Built: the step form, its rules, the pure conversion, the dry run over stored
-  workflows, the two columns, the move of a run from step to step with its history (§6), and the engine that runs `actions` and
-  `condition` steps (§5), the conversion of stored rows with the way back (§4), waits for a time and for an event, and decisions by a person (§6). Not built: the page on
+- **Status:** **ACCEPTED (2026-12-23); BUILT in part.** Built: the step form, its rules, the column, the move of a run from step to step with its history (§6), and the engine that runs `actions` and
+  `condition` steps (§5), the conversion of stored rows in 0.9.0 and the end of the earlier form (§4), waits for a time and for an event, and decisions by a person (§6). Not built: the page on
   which a person decides, and the editor for steps.
 - **Date:** 2026-12-23
-- **Governs:** `Samen.Automation.Engine`, `Samen.Automation.StepWorker`, `Samen.Automation.Steps`, `Samen.Automation.Steps.Save`, `Samen.Automation.Steps.Validate`, `Samen.Automation.Convert` (`mix samen.automation.convert`),
-  `Samen.Automation.Advance`, `Samen.Automation.Decide`, `Samen.Automation.Migration`, the columns `steps` and `steps_from_digest` of the Automation scope's
+- **Governs:** `Samen.Automation.Engine`, `Samen.Automation.StepWorker`, `Samen.Automation.Steps`, `Samen.Automation.Steps.Save`, `Samen.Automation.Steps.Validate`, `Samen.Schema.EarlierEngines`,
+  `Samen.Automation.Advance`, `Samen.Automation.Decide`, `Samen.Automation.Migration`, the column `steps` of the Automation scope's
   Workflow, the step columns of its Run, and its Transition.
 - **Builds on:** ADR-039 (the automation engine; its triggers, conditions, actions, owner rule and run log stay), ADR-040 §4 (the
   approvals engine), ADR-054 (one application instance per database).
@@ -58,19 +57,19 @@ A refusal names the step by position and a fixed reason. It repeats no configure
 or `end_failed`; `conditions` stay where they are. It drops nothing: an action of a kind the app does not register is kept and
 reported. A stored value that is no list of actions is refused, and never becomes a workflow that does nothing.
 
-**D6. A dry run comes first.** `mix samen.automation.convert` reads every stored workflow, prints counts, and lists by id and reason what
+**D6. A dry run comes first.** In 0.9.0 `mix samen.automation.convert` reads every stored workflow, prints counts, and lists by id and reason what
 would not convert and what would be reported. Without `--apply` or `--back` it changes nothing.
 
-**D17. The conversion writes two columns.** `--apply` stores `steps` and `steps_from_digest` and touches nothing the release before reads, so a
-converted workflow of one step runs there as it did. It writes a row only while its digest is the one it read. No run depends on it (D5, D7).
+**D17. The conversion belongs to 0.9.0.** That release runs both forms, writes the steps beside the list of actions, and has the command that converts what is
+stored and the way back from it. 1.0.0 has the steps only, and no command. An app goes from the one to the other in this order: 0.9.0 converts, finishes its
+open enrollments and jobs, and then the columns of the list go (D46).
 
-**D18. The way back is a command too.** `--back` pauses the active workflows whose list of actions only stands for their steps (D15), since the
-release before would fail every run of them. It parks the runs that release cannot read: a run that waits or is held as `skipped / :killed`, and an error
-kind it has no name for as `:action_failed`. `parked_state` and the outcome keep what stood there. `--apply` restores both; a run that waited comes back held, because its time may have passed.
-
-**D7. A later edit of the old fields wins.** A row's list of actions is the mirror of its steps (§5). When it is not, the release before
-wrote it afterwards, and its step form is what runs. `steps_from_digest` holds the digest of the flat fields as they stood when the
-steps were written.
+**D46. The migration of 1.0.0 refuses a database with open work.** `Samen.Schema.V11`, or `Samen.Automation.Migration.finish_steps/2` and
+`Samen.Sequences.Migration.finish_sequences/2` in an app with mounts of its own, remove `actions` and `steps_from_digest` of the workflow and `parked_state` of the
+run. First `Samen.Schema.EarlierEngines` counts what only 0.9.0 can finish: workflows without steps or whose steps are not those of their list, parked runs, open
+enrollments, sequences with emails and no workflow, and unfinished jobs of the two workers. When there is any, `Samen.Schema.OpenWork` says how many, their
+ids and what to do, and nothing is changed. The step is a contract step (ADR-055) without a way back: the app is stopped while it runs, and only a restore of the
+backup undoes it. An enrollment that a reply paused has ended, as the run of a workflow does, and is not counted.
 
 ## 5. One engine, one stored form
 
@@ -83,14 +82,11 @@ the first step. A definition the engine cannot follow ends the run `skipped / :i
 step that had begun ends the run as failed, `:internal_error`, and repeats nothing. `Samen.Automation.RunRecoveryWorker` ends a run
 whose lease has passed.
 
-**D15. A save writes both forms.** `Samen.Automation.Steps.Save` stores the steps and the list of actions that mirrors them, whichever of
-the two was given. One `actions` step is mirrored by its actions. Any other workflow is mirrored by the one action
-`{"kind": "steps"}`, which the release before does not know, so it ends such a run as failed and runs none of it. An action that
-release adds beside the mirror leaves two versions; neither runs until the list is the mirror again or the steps are written anew. A
-list of more than ten actions has no stored step form and runs as the list it is.
+**D15. A save writes the steps.** A list of actions is still taken as the argument `actions` of a save, and `Samen.Automation.Steps.Save` stores the one step it is; it is not
+stored beside them. A list of more than ten actions has no stored step form and is refused.
 
-**D16. Runs have a queue of their own,** `automation_steps`. The release before does not have it, so it never takes a job whose steps it
-would not understand. The jobs it left in `automation` are run by the same engine, on the list they pinned.
+**D16. Runs have a queue of their own,** `automation_steps`. The jobs in `automation` start runs. One that an earlier release left there is run by the same engine, on the
+list it pinned.
 
 ## 6. A run and its moves
 
@@ -218,8 +214,7 @@ several releases gave Driftwood.
 
 **D37. An escalation of a tenant's workflow is a wait and a notice.** The `escalate` action opened a case beside the run, which nobody could see or stop. As steps
 (`Samen.Automation.Steps.Unfold`) it is the other actions at once, a wait until the deadline and a `notify` for each person of the chain, so the run shows
-where it is and can be cancelled. A save of a list of actions and `mix samen.automation.convert` store these steps and leave the list alone: the release
-before runs it as it did, and a way back pauses nothing. `of_workflow/1` knows the two for the same. A workflow that is not converted, and a run pinned to a list, open the escalation
+where it is and can be cancelled. A save of a list of actions stores these steps, as the conversion of 0.9.0 does. A run pinned to a list opens the escalation
 as before. An author is not offered the kind, and a save of steps refuses it. Three things differ, and the conversion lists the workflows they touch: a
 workflow that waits has one open run for a record, so another start in the meantime is skipped instead of moving the deadline; a run without a
 record tells for each start; and a stopped workflow holds its waits. An escalation in a step with more steps after it is not converted, because a wait in its
@@ -236,10 +231,9 @@ organisation (`skipped / :too_many_open_runs`).
 
 - An app that mounts Automation adds two columns with one migration (`Samen.Automation.Migration.add_steps/2`, which derives the names
   from the app's resource), and the step columns of the run and the table of its moves with a second one
-  (`add_run_states/3`), and the column of the note with a third (`add_decision_note/2`). The release before runs on them unchanged: every new column is empty or has a default.
-- A workflow with more than 10 actions has no step form and is listed by the dry run. Its author splits it or shortens it.
-- One stored form means the list of actions goes away once the conversion has run everywhere. That is a later decision with its own
-  upgrade step.
+  (`add_run_states/3`), the column of the note with a third (`add_decision_note/2`), and takes 1.0.0 with a last one (`finish_steps/2`).
+- A workflow with more than 10 actions has no step form and is listed by the dry run. Its author splits it, shortens it or deletes it before 1.0.0.
+- A definition that a run pinned under an earlier release is kept as it is and read (`Samen.Automation.Definition`), because the history of a run is not rewritten.
 
 ## 8. Rejected
 
@@ -263,7 +257,7 @@ does what is left.
 |---|---|
 | The provider accepted it | `sent` |
 | The contact replied since the run began, or since a reply was last followed | `replied`, and nothing is sent |
-| The contact is on the suppression list, is gone, has no address, or is still enrolled in the sequence | `refused` |
+| The contact is on the suppression list, is gone or has no address | `refused` |
 | An error of the provider, or the server stopped while it was being sent | `unknown` |
 
 `unknown` is never repeated by itself. An author leads it to a person, and a way back from there to the step is a new visit with a row of its own. An email that cannot
@@ -275,13 +269,12 @@ which it takes the row. A held run keeps its row; when the workflow is started a
 **D41. A wait can end with a reply.** `replied` is an event of a wait beside `updated` and `destroyed`. The mailbox tells the runs of a contact as it stores their
 message, and the run asks the reply check (`Samen.Sequences.ReplyCheck`) once more when its time is up. An app that reads no replies cannot save such a wait.
 
-**D42. Such a run has a queue and a form of its own.** Its jobs are in `automation_emails`, and its steps are pinned under the name `steps_v3`. The release before has neither: it
-finds no step it could follow, moves nothing and sends nothing. A run without an email or a wait for a reply is pinned as before. While both releases run, the earlier one can dispatch
-such a workflow and pins the steps under the name it knows; the release that starts the run gives them the new name before it writes the row.
+**D42. Such a run has a queue and a form of its own.** Its jobs are in `automation_emails`, and its steps are pinned under the name `steps_v3`. A run without an email or a wait for a
+reply is pinned as `steps`.
 
-**D43. The definition of a sequence is converted; its enrollments are not.** `mix samen.sequences.convert` makes a workflow of each sequence, owned by the longest-standing
-active owner of the organisation, with a person's step after every email. Enrollments that are open get the rest of their emails from the sequence, and
-`Samen.Sequences.Convert.open/1` counts them. A contact in one of them starts no run of the workflow until it ends. The sequence engine stays while one is open.
+**D43. The definition of a sequence is converted; its enrollments are not.** In 0.9.0 `mix samen.sequences.convert` makes a workflow of each sequence, owned by the longest-standing
+active owner of the organisation, with a person's step after every email, and the engine of the sequences sends the rest of the emails of the enrollments that are open. 1.0.0 has no such
+engine. The enrollments and the emails they sent stay readable as history, and nothing changes them.
 
 **D44. A member may start what an admin opened to them.** An admin starts any workflow by hand. A row of `Outreach.Sequence` that names a workflow is
 the door for everybody else who may write (`Samen.Sequences.Door`): its action `:enroll_person` starts a run in the name of the person who asked. A converted
@@ -289,8 +282,8 @@ sequence is such a row, and an admin opens or closes the door of any workflow wi
 
 **D45. A workflow has at most 75 steps,** so that a sequence of 25 emails, each with its wait and its person, is one workflow.
 
-Unsubscribing puts the contact on the suppression list and ends their enrollments. It does not end a run: the next email takes the way `refused`, and what the author
+Unsubscribing puts the contact on the suppression list. It does not end a run: the next email takes the way `refused`, and what the author
 put there still happens.
 
 Tests: `samen_core/test/automation/emails_test.exs`, `samen_core/test/crm/sequence_door_test.exs`, `samen_core/test/crm/sequence_migration_test.exs`,
-`samen_web/test/samen/web/sequence_workflow_test.exs`.
+`samen_core/test/schema/suites_v11_test.exs`, `samen_web/test/samen/web/sequence_workflow_test.exs`.

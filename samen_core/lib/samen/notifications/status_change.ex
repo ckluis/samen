@@ -36,6 +36,8 @@ defmodule Samen.Notifications.StatusChange do
   """
   use Ash.Resource.Change
 
+  use Gettext, backend: Samen.Gettext
+
   require Ash.Query
 
   @impl true
@@ -60,7 +62,7 @@ defmodule Samen.Notifications.StatusChange do
           recipient_id: org_id,
           event_type: "#{prefix}.#{new_status}",
           channel: :in_app,
-          rendered_body: "#{String.capitalize(prefix)} status changed to #{new_status}.",
+          rendered_body: fn -> gettext("%{record} status changed to %{status}.", record: String.capitalize(prefix), status: new_status) end,
           subject_ref: subject_ref(opts, record),
           metadata: %{"status" => to_string(new_status)}
         })

@@ -179,6 +179,13 @@ nav a:not(.logo):hover{text-decoration:underline}
 .ratio div+dl>div{all:unset;max-width:36ch}
 .ratio dl>div:last-child{text-align:right}.ratio dl>div:last-child dt{color:#fff}
 
+/* later */
+#later h3+p{margin:6px 0 18px;max-width:52ch}#later .note{margin-top:16px}
+.ms div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:10px 0 12px;border-top:2px solid var(--ink)}
+.ms dt{font-weight:650}.ms dd{font-weight:750}
+.ms i{grid-column:1/-1;height:12px;width:calc(var(--w)*1%);background:var(--cobalt)}
+#later .term pre{line-height:1.75}#later .term mark{background:none;color:var(--pink)}
+
 /* proof */
 .proof{background:var(--red)}
 .big{font-size:clamp(100px,24vw,340px);font-weight:800;font-stretch:118%;letter-spacing:-.065em;line-height:.8;margin:0 0 clamp(26px,3.4vw,48px) -.04em}
@@ -217,7 +224,7 @@ footer p+p{margin-top:12px}
 /* real screens: a stage in the viewer's colour, the product's own stylesheet inside a shadow root */
 .stage{background:var(--pink);padding:clamp(18px,2.6vw,36px) var(--gut) clamp(28px,4vw,56px);transition:background .25s}
 .stage.staff{background:var(--cobalt);color:#fff}
-.tabs{display:grid;grid-template-columns:4fr 3fr;gap:clamp(12px,2vw,28px)}
+.tabs{display:grid;grid-template-columns:5fr 4fr;gap:clamp(12px,2vw,28px)}
 .tabs p{font-weight:700;font-size:15px;margin-bottom:8px}
 .tabs [role=tablist]{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:2px solid var(--ink)}
 .tabs button{min-height:48px;padding:4px 8px;border:0;border-left:2px solid var(--ink);font-weight:650;font-size:16px;line-height:1.15;color:var(--ink);background:var(--pink)}
@@ -267,7 +274,7 @@ footer p+p{margin-top:12px}
 }
 @media(max-width:640px){
   .tabs [role=tablist]{grid-auto-flow:row;grid-template-columns:1fr 1fr}.tabs button{border-left:0;outline:1px solid var(--ink);outline-offset:0;font-size:15px}
-  .tabs>div+div [role=tablist]{grid-template-columns:repeat(3,1fr)}
+  .tabs button:nth-child(5){grid-column:span 2}
   .cells{grid-template-columns:repeat(10,minmax(0,1fr))}.tab{min-height:150px;align-content:start}
   .scr{height:590px}#rp{min-height:0}.eyes button{padding:11px 12px;font-size:16px}.eyes span{font-size:13px}
   .after .sw{width:100%;grid-template-columns:repeat(3,1fr)}.after .sw button{padding:0 6px}.after .btn{margin-left:0;width:100%}
@@ -322,7 +329,7 @@ footer p+p{margin-top:12px}
 
 <section id="software"><div class="band" style="padding-bottom:clamp(28px,3.5vw,48px)"><div class="in"><div class="head" style="margin:0">
     <h2>This is the software.</h2>
-    <p class="lead">Seven of its screens, drawn here with the product’s own stylesheet and made-up data. The driver roster belongs to the freight app. The other six come with the framework.</p>
+    <p class="lead">Nine of its screens, drawn here with the product’s own stylesheet and made-up data. The driver roster belongs to the freight app. The other eight come with the framework.</p>
   </div></div></div>
   <div class="stage" id="stage"><div class="in">
     <div class="tabs" id="tabs">
@@ -383,7 +390,7 @@ footer p+p{margin-top:12px}
   </div></div>
   <div class="disk"><div class="in">
     <div><h3>What the recording holds for Ada’s name</h3>
-<pre>{"$ref": {"resource": "Driftwood.Crm.Person",
+<pre>{"$ref": {"resource": "Samen.Scopes.Crm.Person",
           "pk": "5e1c7a…", "attribute": <mark>"full_name"</mark>}}</pre>
       <p>That is a pointer, not a name, and it is the same for all four viewers. The value is looked up as each frame is drawn, with that viewer’s permissions. What Rosa typed is kept only as a type and a length.</p>
       <p>Recording is off until you turn it on for a customer, and replays are deleted after 14 days by default.</p></div>
@@ -397,7 +404,7 @@ footer p+p{margin-top:12px}
     <p class="lead">Every person’s declared fields are encrypted under a key of their own. Every copy holds the value encrypted, so without the key none of them can be read, including the ones nobody remembered.</p>
   </div>
   <ul class="copies" id="copies"></ul>
-  <div class="under"><button class="btn" id="kill">Destroy Ada’s key</button><p>One exception: a backup that holds the key keeps it until the retention period you set has passed. A separate check then looks for anything readable that was left behind.</p></div>
+  <div class="under"><button class="btn" id="kill">Destroy Ada’s key</button><p>In the product, your customer’s admin does this on a settings page. It also exports what is held about the person, and says how far an erasure is. One exception: a backup that holds the key keeps it until the retention period you set has passed.</p></div>
 </div></section>
 
 <section class="band map" id="map"><div class="in">
@@ -421,10 +428,10 @@ footer p+p{margin-top:12px}
       <div class="hold"><strong>Waiting for a person</strong>The agent proposes <code>assign_record_owner</code>. Nothing has changed yet. If someone approves, it runs once, with that person’s permissions.</div>
     </div>
     <ul class="facts">
-      <li><h3>Every run has a budget</h3><p>Eight turns and twelve tool calls by default, and a proposal nobody answers expires.</p></li>
-      <li><h3>Your coding agent gets instructions</h3><p>Each generated app ships an <code>AGENTS.md</code>: the check to run after every change, what each failure means, and what never to weaken.</p></li>
-      <li><h3>Every table says what it means</h3><p>Descriptions live in the code, and a check fails a table or field without one. Agents read them instead of guessing at column names.</p></li>
-      <li><h3>An API key can ask what it may do</h3><p><code>/api/help</code> lists the actions and fields that key can use, answered from the policies that will judge the request.</p></li>
+      <li><h3>Every run has a budget and a price</h3><p>Eight turns and twelve tool calls by default, and a proposal nobody answers expires. Your staff see what the calls cost, by agent and by day.</p></li>
+      <li><h3>AI answers have a pass mark</h3><p>Write cases with the answers you expect, and record what the model says. Your CI scores the recording without a key. After you change the prompt, it asks for a new one.</p></li>
+      <li><h3>Your coding agent gets instructions</h3><p>Each generated app ships an <code>AGENTS.md</code>: the check to run after every change, and what never to weaken. A check fails any table or field that doesn’t say what it means.</p></li>
+      <li><h3>An API key can ask what it may do</h3><p><code>/api/help</code> lists the actions and fields that key can use. Its reads are MCP tools too, at <code>/mcp</code>, with personal fields always masked.</p></li>
     </ul>
   </div>
 </div></section>
@@ -435,8 +442,8 @@ footer p+p{margin-top:12px}
     <p class="lead">This is real code from Driftwood, a freight brokerage app built on Samen to test it. What it adds on top is mostly freight: loads, carriers, drivers and dispatch.</p>
   </div>
   <div class="snips">
-    <div><h3>Three product areas, three lines</h3><p>Each line mounts a full set of screens. The tables come from a short module of your own, plus its migrations.</p>
-<pre><mark>samen_module_routes(:crm, Driftwood.Crm,</mark>
+    <div><h3>Three product areas, three lines</h3><p>Each line mounts a full set of screens. The tables come with the framework: you name the area in the config and run one migration.</p>
+<pre><mark>samen_module_routes(:crm, Samen.Scopes.Crm,</mark>
   repo: Driftwood.Repo, labels: @current_org_labels)
 <mark>samen_module_routes(:billing, Driftwood.Billing,</mark>
   repo: Driftwood.Repo, labels: @current_org_labels)
@@ -458,8 +465,39 @@ end</pre></div>
   </div>
 </div></section>
 
+<section class="band" id="later"><div class="in">
+  <div class="head">
+    <h2>Then it has to last.</h2>
+    <p class="lead">One customer gets very large. A new version comes out. Both were tried here first, on apps full of data.</p>
+  </div>
+  <div class="two">
+    <div><h3>One customer with 200,000 contacts</h3><p>And 100,000 tickets, 100,000 invoices and 50,000 deals, beside 200 smaller customers. This is how long the server took to build each page.</p>
+      <dl class="ms">
+        <div><dt>Invoices</dt><dd>243 ms</dd><i style="--w:100"></i></div>
+        <div><dt>Dashboard</dt><dd>157 ms</dd><i style="--w:65"></i></div>
+        <div><dt>One company, with its deals and invoices</dt><dd>145 ms</dd><i style="--w:60"></i></div>
+        <div><dt>Deals by stage</dt><dd>107 ms</dd><i style="--w:44"></i></div>
+        <div><dt>Contact list</dt><dd>93 ms</dd><i style="--w:38"></i></div>
+        <div><dt>Ticket list</dt><dd>82 ms</dd><i style="--w:34"></i></div>
+      </dl>
+      <p class="note">Measured on 26 December 2026 on an Apple M4 with 16 GB, app and database together, each page opened once. The first one is the slowest page of the freight app. <code>scripts/scale_report.sh</code> repeats it.</p></div>
+    <div><h3>An upgrade is a list, made for your app</h3><p>The command reads your code and names the steps that concern it.</p>
+      <div class="term"><pre tabindex="0" aria-label="Part of what the command prints for the freight app"><mark>mix samen.upgrade --from v0.1.0 \
+    --app ../driftwood</mark>
+  …
+  B4  Reveal actions must have the probe shape
+        lib/driftwood/aggregate.ex:41
+  B7  Oban: install the default queues and cron
+        lib/driftwood/application.ex:38
+  B18  Declare how long the key directory’s
+       backups are kept  [a person has a part]
+  …</pre></div>
+      <p class="note">Every night, two old apps with data in them follow that guide to the newest version, and go back again. Releases will be git tags, starting with <code>v0.9.0</code>. <a href="https://github.com/ckluis/samen/tree/main/docs/upgrade">How upgrades work</a></p></div>
+  </div>
+</div></section>
+
 <section class="band proof" id="proof"><div class="in">
-  <p class="big" aria-label="3,900+">3,900+</p>
+  <p class="big" aria-label="4,100+">4,100+</p>
   <div class="two">
     <div><h2>ways we break it on purpose.</h2>
       <p class="lead" style="margin-top:22px">Each one is a small patch that removes a guarantee. The named test has to fail, then the code is restored byte for byte. Pull requests replay the ones a change touches, and the full set runs nightly. A test that can’t fail doesn’t count.</p></div>
@@ -474,9 +512,9 @@ end</pre></div>
   </div>
   <dl class="nums">
     <div><dt>1,200+</dt><dd>test files</dd></div>
-    <div><dt>40</dt><dd>verifiers, for rules a test can’t express</dd></div>
-    <div><dt>16,000+</dt><dd>small automatic code changes for the tests to catch, across 880+ targets</dd></div>
-    <div><dt>64</dt><dd>decision records, with the options that were rejected</dd></div>
+    <div><dt>41</dt><dd>verifiers, for rules a test can’t express</dd></div>
+    <div><dt>16,000+</dt><dd>small automatic code changes for the tests to catch, across 920+ targets</dd></div>
+    <div><dt>65</dt><dd>decision records, with the options that were rejected</dd></div>
   </dl>
 </div></section>
 
@@ -489,10 +527,9 @@ end</pre></div>
     <div><dt>Only declared fields are protected</dt><dd>Free text in other fields, such as notes and reasons, is stored as written.</dd></div>
     <div><dt>A reveal covers the whole person</dt><dd>Approval opens every protected field on that one record for fifteen minutes. Both the request form and the approval page are in the framework.</dd></div>
     <div><dt>The AI agent needs connecting</dt><dd>The engine, budgets and approvals are built. No shipped screen or trigger starts a run.</dd></div>
-    <div><dt>Payments aren’t connected</dt><dd>Stripe ships as a separate package, tested against fakes and recorded traffic. Email goes out through Postmark once you add a token, and production won’t start until you set it up or turn it off.</dd></div>
+    <div><dt>Payments are untested with a live key</dt><dd><code>--billing stripe</code> writes an app that sells your plans. So far it has only met fakes and recorded traffic. Email goes out through Postmark once you add a token, and production won’t start until you set it up or turn it off.</dd></div>
     <div><dt>Bring your own virus scanner</dt><dd>Uploads stay quarantined until you connect one.</dd></div>
-    <div><dt>Erasure has no screen</dt><dd>Exporting and erasing a person are function calls.</dd></div>
-    <div><dt>It’s a repository, not a package</dt><dd>Your app is generated inside a fork and depends on the framework by path. It isn’t on Hex. Upgrades are a written guide, with a prompt for your coding agent.</dd></div>
+    <div><dt>No tagged release to install yet</dt><dd>The first one you can take by its git tag will be <code>v0.9.0</code>. Until it is out, your app sits beside a checkout and names the framework by path. It isn’t on Hex.</dd></div>
   </dl>
 </div></section>
 
@@ -509,7 +546,7 @@ MIX_ENV=test bash ci.sh</pre><p class="done">Then all 19 checks pass, before you
     <ul class="go">
       <li><a href="https://github.com/ckluis/samen/blob/main/docs/guides/getting-started.md"><span>From zero to a first feature</span><span aria-hidden="true">↗</span></a></li>
       <li><a href="https://github.com/ckluis/samen/tree/main/docs/adr"><span>The decisions and what they rejected</span><span aria-hidden="true">↗</span></a></li>
-      <li><a href="https://github.com/ckluis/samen/tree/main/scripts/sabotages"><span>All 3,900+ sabotage patches</span><span aria-hidden="true">↗</span></a></li>
+      <li><a href="https://github.com/ckluis/samen/tree/main/scripts/sabotages"><span>All 4,100+ sabotage patches</span><span aria-hidden="true">↗</span></a></li>
       <li><a href="https://github.com/ckluis/samen/blob/main/docs/guides/generators.md"><span>What the generators write</span><span aria-hidden="true">↗</span></a></li>
       <li><a href="https://github.com/ckluis/samen/blob/main/SECURITY.md"><span>Report a security problem</span><span aria-hidden="true">↗</span></a></li>
     </ul>
@@ -645,6 +682,9 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline: 2px sol
 .btn.\70 hx-click-loading,.btn.\70 hx-submit-loading,.\70 hx-submit-loading .btn[type="submit"]{opacity: .6; cursor: progress; pointer-events: none;}
 form.\70 hx-submit-loading{cursor: progress;}
 .\70 hx-client-error .main,.\70 hx-server-error .main{cursor: progress;}
+.run-facts{display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 18px; margin: 0;}
+.run-facts dt{font-size: 12px; color: var(--muted);}
+.run-facts dd{margin: 0; overflow-wrap: anywhere;}
 :host{color-scheme:light;container-type:inline-size;text-align:left}
 .p i{display:none;font-style:normal;letter-spacing:.12em;color:#8C8D99}.p b{font-weight:inherit}
 .staff .p i{display:inline}.staff .p b{display:none}
@@ -680,6 +720,10 @@ thead th,tbody td{padding-left:12px;padding-right:12px}thead th:first-child,tbod
 .tl-btn{background:none;border:0;padding:0;text-align:left;color:inherit;min-height:24px}
 .mask-bar .chip,.tb-bar .chip{flex:none}
 .lane{color:var(--faint);font-size:12px}
+.run-card{padding:14px 16px;font-size:13px;margin-bottom:14px}.run-card .gtitle{margin:0 0 8px}.run-card ol,.run-card ul{padding-left:18px;margin:0}.run-card li{margin-bottom:5px;line-height:1.45}
+.run-card p{margin:0 0 9px;line-height:1.5}.run-card h4{font-size:12.5px;margin:0 0 4px}.lnk{color:var(--brand)}
+.field-label{font-size:12px;font-weight:600;margin-bottom:4px}.notebox{border:1px solid var(--line2);border-radius:8px;background:#fff;height:48px;max-width:560px}.notebox.one{height:34px;width:180px}
+.picks{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.picks .mu{flex:1 1 220px}
 .hot{animation:hot .5s}@keyframes hot{from{background:var(--brand-wash)}}
 .refs{max-height:238px;overflow:auto}
 @container(max-width:980px){.app{grid-template-columns:200px minmax(0,1fr)}.t2{display:none}.wrap,.top{padding-left:20px;padding-right:20px}.mask-bar,.tb-bar,.plane-badge{margin-left:20px;margin-right:20px}.metrics{padding-left:20px;padding-right:20px}.solo .tb-bar{margin-inline:0}}
@@ -735,7 +779,7 @@ const groups=[
 ["In the app from the start","There when the generator finishes.",[
  ["Sign-up and two-factor","Sessions",T(["Person","Device","Last seen"],[[P("Rosa Medina"),"Mac, Roanoke","Now"],[P("Priya Raman"),"iPhone","12 min ago"],[P("Dana Whitfield"),"Windows","Yesterday"]]),"Passwords, email confirmation, reset, two-factor codes and single sign-on that still asks for the second factor.","samen_auth_routes(…)"],
  ["Roles and invitations","Members",T(["Person","Email","Role"],[[P("Rosa Medina"),mail("rosa"),"Owner"],[P("Priya Raman"),mail("priya"),"Admin"],["Invited",mail("sam"),"Member"]]),"Owner, admin, member and viewer. You can only invite someone to a role you could hold, and a demotion takes effect on the next click.","samen_onboarding_routes(…)"],
- ["Billing and failed payments","Customers",T(["Customer","Plan","Status"],[[P("Lena Hartmann"),"Growth, $190","Past due"],[P("Ada Villanueva"),"Scale, $640","Active"],[P("Priya Raman"),"Starter, $49","Active"]]),"Plans, invoices, failed-payment recovery and a revenue ledger. Card numbers stay on the payment provider’s pages. You connect the provider.","mix samen.gen.app"],
+ ["Billing and failed payments","Customers",T(["Customer","Plan","Status"],[[P("Lena Hartmann"),"Growth, $190","Past due"],[P("Ada Villanueva"),"Scale, $640","Active"],[P("Priya Raman"),"Starter, $49","Active"]]),"Plans, invoices, failed-payment recovery and a revenue ledger. Card numbers stay on the payment provider’s pages. One flag writes the page where your customers pick your plan, and its Stripe webhook.","mix samen.gen.app --billing stripe"],
  ["Notifications","Preferences",T(["Event","In the app","Email"],[["Support deadline missed","On","On"],["Invoice paid","On","Off"],["Marketing send blocked","Off","Off"]]),"An inbox and per-event settings. An event someone switches off is never stored.","samen_notifications_routes(…)"],
  ["Feature flags","Flags",T(["Flag","Rollout","State"],[["ai_reply_drafts","25%","On"],["new_dispatch_board","100%","On"],["bulk_import","0%","Stopped"]]),"Roll out to a share of customers. Raising the percentage only adds customers, and never moves one who already has it.","samen_operator_routes(…)"],
  ["Audit trail","Security",T(["Event","By","Reason"],[["Session opened","op_5c1e","Ticket 7781"],["Reveal approved","Customer admin","Ticket 7781"],["Reveal expired","System","15 minutes"]]),"Customers read their own log on their Security page, without asking you for it.","samen_settings_routes(…)"],
@@ -746,13 +790,13 @@ const groups=[
  ["Search","Results for “reefer”",T(["Type","Result"],[["Ticket","Reefer alarm on load BR-4471"],["Deal","Shenandoah Cold, reefer capacity"],["Article","Reefer alarms: the first 15 minutes"]]),"One search box across every record, limited to the customer’s own organization. Personal fields are never put in the index.","samen_search_routes(:search, …)"],
  ["CSV import and export","contacts.csv",T(["full_name","email","job_title"],[[P("Lena Hartmann"),P("lena@shenandoah.example"),"Head of transport"],[P("Priya Raman"),mail("priya"),"Dispatcher"]]),"The file holds what the person exporting it is allowed to see. Each export is logged before it is sent.","samen_csv_routes(:csv, …)"],
  ["Settings and API keys","API keys",T(["Key","May","Made by"],[["9f3c2a71…","Read, write all","Admin"],["4be0d18c…","Read CRM","Member"]]),"A key is shown once and stored only as a digest. It can never do more than the person who made it.","samen_settings_routes(:settings, …)"]]],
-["A short module each","You add a module, its migrations and one router line.",[
+["A line in the config each","Name it, run one migration, add its routes. <code style=\"white-space:nowrap\">off: [:chat]</code> switches one off again, and its data stays.",[
  ["CRM","Pipeline",`<div class="board">${[["Qualified",["Shenandoah Cold","$64,000"],["Tidewater Paper","$27,900"]],["Proposal",["Blue Ash Foods","$96,000"],["Piedmont Glass","$31,000"]],["Won",["Harlan Ridge","$22,000"],["Overmountain Co-op","$17,000"]]].map(([s,...d],i)=>`<div><b>${s}</b>${d.map(([a,b],j)=>`<div>${a}<br>${P([["Lena Hartmann","Owen Reyes"],["Ada Whitfield","Kofi Mensah"],["Ida Holt","June Park"]][i][j])}<em>${b}</em></div>`).join("")}</div>`).join("")}</div>`,"Companies, contacts, deals, email sequences and a dashboard. A contact’s name, email and phone are encrypted from the first row.","samen_module_routes(:crm, …)"],
  ["Support desk","Tickets",T(["Subject","From","Left"],[["Reefer alarm on BR-4471",P("Ada Whitfield"),"38 min"],["Wrong rate on invoice",P("Lena Hartmann"),"3 h"],["Add a second yard",P("Owen Reyes"),"1 day"]]),"Tickets with response deadlines, a knowledge base, a public help center and a survey when a ticket closes.","samen_module_routes(:support, …)"],
- ["Marketing","Winter capacity update",T(["Subscriber","Result"],[[mail("ada"),"Queued"],[mail("owen"),"Unsubscribed, skipped"],[mail("ida"),"Suppressed, skipped"]]),"Campaigns and segments that check consent before every send. An unsubscribe outlives even the person’s erasure.","samen_module_routes(:marketing, …)"],
+ ["Marketing","Winter capacity update",T(["Subscriber","Result"],[[mail("ada"),"Queued"],[mail("owen"),"Unsubscribed, skipped"],[mail("ida"),"Stopped address, skipped"]]),"Campaigns and segments that check consent before every send. An unsubscribe stops the address, so the same address on another contact gets nothing either. The list holds fingerprints, never addresses.","samen_module_routes(:marketing, …)"],
  ["Tasks and timeline","This week",T(["Task","Kind","Due"],[["Q1 reefer contracts","Project","In 3 days"],["Call about Tidewater","Call","Today"],["Yard audit, Roanoke","Task","Overdue"]]),"Tasks, calls, meetings and milestones are one kind of record, in a list or on a timeline.","samen_module_routes(:work, …)"],
- ["Live chat","Thread",`<div class="msgs"><p><strong>${P("Marcus Vale")}</strong>${P("Who’s the shipper contact for BR-4471?")}</p><p><strong>${P("Rosa Medina")}</strong>${P("Here it is, Ada at the Roanoke yard.")}</p><p><strong>Contact card</strong>${P("Ada Whitfield")}, ${P("555-0142")}</p></div>`,"Live threads for your customer’s team. Paste a record’s reference and it becomes a card. Your staff can follow a thread with names and messages masked, but can’t post in it.","samen_chat_routes(:chat, …)"],
- ["Automations","Escalate urgent tickets",T(["Step","Setting"],[["When","A ticket is updated"],["If","Priority is urgent and the deadline has passed"],["Then","Notify the owner, open an escalation"]]),"Your customers build their own workflows. A condition can’t test a personal field, so a workflow can’t be used to look one up.","samen_automation_routes(:automation, …)"]]]];
+ ["Live chat","Thread",`<div class="msgs"><p><strong>${P("Marcus Vale")}</strong>${P("Who’s the shipper contact for BR-4471?")}</p><p><strong>${P("Rosa Medina")}</strong>${P("Here it is, Ada at the Roanoke yard.")}</p><p><strong>Contact card</strong>${P("Ada Whitfield")}, ${P("555-0142")}</p></div>`,"Live threads for your customer’s team. Paste a record’s reference and it becomes a card. Your staff can follow a thread with names and messages masked, but can’t post in it.","samen_chat_routes(:chat, …), Samen.Web.Chat.Presence"],
+ ["Workflows","Chase a stalled deal",T(["Step","What happens"],[["Tell the owner","A notification"],["Give it three days","Wait"],["Keep chasing this deal?","An admin decides"],["Look again next week","A reminder"]]),"Your customers build their own: steps that act, wait for a time or an event, and ask a person. Every run keeps its history. A condition can’t test a personal field, so a workflow can’t be used to look one up.","samen_automation_routes(:automation, …)"]]]];
 const flat=groups.flatMap(g=>g[2]); let k=0;
 $("list").innerHTML=groups.map(([h,s,a])=>`<section><h3>${h}</h3><p>${s}</p><ul>${a.map(x=>`<li><button id="part-${k}" data-k="${k++}" aria-expanded="false" aria-controls="show">${x[0]}</button></li>`).join("")}</ul></section>`).join("");
 const show=$("show"), shelf=document.querySelector(".shelf"), slim=matchMedia("(max-width:900px)"); let cur=8+4;
@@ -793,7 +837,7 @@ $("copy").onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText(
 /* ---- real screens. The kit stylesheet lives in shadow roots so it can't meet the page's own ---- */
 {
 const mountUi=h=>{const r=h.attachShadow({mode:"open"});r.innerHTML=`<style>${$("kit").content.textContent}</style><div></div>`;return r.lastElementChild};
-const I={truck:'<path d="M3 7h13l5 5v5H3z"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="17.5" cy="17.5" r="1.5"/>',person:'<circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6"/>',money:'<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',box:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>',cols:'<path d="M5 3v18M12 6v15M19 9v12"/>',msg:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',bolt:'<path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/>',bars:'<path d="M4 19V9m6 10V5m6 14v-7"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',flag:'<path d="M5 21V4h13l-3 5 3 5H5"/>',shield:'<path d="M12 3l7 3v5c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/>',home:'<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M8 7h3M13 7h3M8 11h3M13 11h3M8 15h3M13 15h3"/>',plus:'<path d="M12 3v18M3 12h18"/>'};
+const I={truck:'<path d="M3 7h13l5 5v5H3z"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="17.5" cy="17.5" r="1.5"/>',person:'<circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6"/>',money:'<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',box:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>',cols:'<path d="M5 3v18M12 6v15M19 9v12"/>',msg:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',bolt:'<path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/>',bars:'<path d="M4 19V9m6 10V5m6 14v-7"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',flag:'<path d="M5 21V4h13l-3 5 3 5H5"/>',shield:'<path d="M12 3l7 3v5c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/>',lines:'<path d="M5 6h14M5 12h14M5 18h9"/>',tick:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',home:'<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M8 7h3M13 7h3M8 11h3M13 11h3M8 15h3M13 15h3"/>',plus:'<path d="M12 3v18M3 12h18"/>'};
 const ic=(n,c="i")=>`<svg class="${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">${I[n]}</svg>`;
 const pill=(v,t,d)=>`<span class="pill ${v}">${d?'<span class="d"></span>':""}${t}</span>`;
 const ini=n=>n.split(" ").map(x=>x[0]).join("");
@@ -820,13 +864,33 @@ const pipeline=()=>[cside("Pipeline"),top("Pipeline",[org,"CRM","Pipeline"])+bad
 const msgs=[["Ada Whitfield","contact","reply","Hi, the reefer on BR-4471 has been alarming since Roanoke. It reads 41°F and the load is dairy. My cell is 555-0142."],["Priya Raman","agent","reply","Thanks Ada. Dana is pulling into the Christiansburg yard now, and we have a second unit on the way."],["Priya Raman","agent","internal note","If it holds above 40 for another hour we have to call the shipper."]];
 const ticket=s=>[cside("Tickets",s),top("Reefer alarm on load BR-4471",[org,"Support","Tickets"])+badge(s)+`<div class="wrap" style="padding-bottom:0"><div class="card" style="padding:14px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0"><div style="flex:1 1 180px"><div class="mu" style="font-size:11px">Ticket</div><div style="font-weight:600;font-size:15px;color:#2a2b35">Reefer alarm on load BR-4471</div></div>${pill("info","open")}${pill("bad","urgent")}${pill("warn","SLA 38 min left")}</div></div><div class="tabs" style="margin-top:0;padding-top:8px"><a class="on">Conversation</a><a>Details</a></div><div class="wrap" style="padding-top:14px"><div class="card" style="margin-bottom:12px"><div class="mu" style="padding:10px 18px;border-bottom:1px solid var(--line);font-size:11px">Channel: email &nbsp;·&nbsp; Status: open</div><div style="padding:0 20px">${msgs.map(([n,r,t,b])=>`<div class="msg"><div class="av2">${P(ini(n)).replace("••••","•")}</div><div><header>${P(n)}<span>${r}</span><em>${t}</em></header><p>${P(b)}</p></div></div>`).join("")}</div></div></div>`];
 
-const wf=[["Escalate urgent tickets","event","Support.Ticket","active",2,2],["Nudge stale proposals","schedule","Crm.Opportunity","active",3,1],["Welcome new shippers","event","Crm.Company","active",1,3],["Flag loads with no driver","schedule","Freight.DispatchEvent","paused",2,1]];
-const automation=()=>[cside("Automation"),top("Automation",[org,"Workspace","Automation"],`<span class="btn primary">New workflow</span>`)+badge(0)+`<div class="wrap">`+gt("Workflows",4,"· trigger → conditions → actions · condition keys are non-PII by construction")+tbl([["Workflow"],["Trigger","t3"],["Resource","t2 t3"],["Status"],["Conditions","t3"],["Actions"]],wf.map(w=>[`<b style="font-weight:600;color:#3a3b45">${w[0]}</b>`,pill("info",w[1]),`<span class="mu">${w[2]}</span>`,pill(w[3]=="active"?"ok":"mut",w[3]),w[4],w[5]]))+gt("Conditions",2,"· Escalate urgent tickets · non-PII attributes only (write-time refused otherwise)")+tbl([["Attribute"],["Op"],["Values"]],[["priority","in","urgent"],["breached","eq","true"]].map(a=>[`<b style="font-weight:500">${a[0]}</b>`,`<span class="mu">${a[1]}</span>`,a[2]]))+`</div>`];
+const wside=()=>side(org,"Settings","B","linear-gradient(150deg,#0E7C5A,#17A06E)",[["Settings",[["Automation","bolt"],["Runs","lines"],["My decisions","tick"]]]],"Runs",["RM","Rosa Medina","Owner"]);
+const cd=(h,b,p)=>`<section class="card run-card"><div class="gtitle"><h3>${h}</h3>${p||""}</div>${b}</section>`, facts=a=>`<dl class="run-facts">${a.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
+const ask="Keep chasing this deal?", moves=[["Started","2026-12-21 09:00 UTC","Tell the owner"],["Tell the owner: Done","2026-12-21 09:00 UTC","Give it three days"],["Give it three days: Done","2026-12-24 09:00 UTC",ask]];
+let said="";
+const workflow=()=>{const done=[...moves,[`${ask} ${said}`,"2026-12-24 10:12 UTC · Rosa Medina",said=="Yes"?"Look again next week":"The end"]].concat(said=="Yes"?[["Look again next week: Done","2026-12-24 10:12 UTC","The end"]]:[]);
+  return[wside(),top("Chase a stalled deal",[org,"Automation","Runs"],`<span class="btn">All runs</span>${said?"":`<span class="btn t3">Cancel run</span>`}`)+(said?`<div class="wrap" style="padding-bottom:0"><div class="card" role="status" tabindex="-1" style="padding:10px 14px;font-size:12px;color:#0a7a3d;margin:0">Your decision was recorded.</div></div>`:"")+`<div class="wrap">`
+  +cd("This run",facts([["Started","2026-12-21 09:00 UTC by an event"],...(said?[["Ended","2026-12-24 10:12 UTC"]]:[["Step",ask],["Time limit","2026-12-29 09:00 UTC"]]),["Workflow",`<a class="lnk">All runs of Chase a stalled deal</a>`]]),said?pill("ok","Finished"):pill("warn","Waiting"))
+  +(said?"":cd("Your decision: "+ask,`<div class="field-label">Note (optional)</div><div class="notebox"></div><div class="picks"><button class="btn" data-say="Yes">Yes</button><button class="btn" data-say="No">No</button></div>`))
+  +cd("History",`<ol>${(said?done:moves).map(([a,b,c])=>`<li><b>${a}</b><div class="mu">${b} · then ${c}</div></li>`).join("")}</ol>`)
+  +cd("The steps it follows",`<ol>${[["Tell the owner",": Notify"],["Give it three days",""],[ask,""],["Look again next week",": Enqueue reminder"]].map(([a,b])=>`<li><b>${a}</b>${b}</li>`).join("")}</ol>`)+`</div>`]};
+
+const pside=()=>side(org,"Settings","B","linear-gradient(150deg,#0E7C5A,#17A06E)",[["Settings",[["Profile","person"],["API keys","box"],["Security","shield"],["Members","person"],["Invitations","msg"],["Personal data","eye"],["Reveal approvals","tick"],["Session replays","clock"]]]],"Personal data",["RM","Rosa Medina","Owner"]);
+const privacy=()=>[pside(),top("Personal data of one record",[org,"Settings","Personal data"])+`<div class="wrap">`
+  +cd("Person (Crm)",facts([["Name","Ada Whitfield"],["Address","ada@shencold.example"],["Record",`<span class="mono" style="font-size:12px">5e1c7a…40b2d917</span>`]]))
+  +cd("Export",`<h4>It holds</h4><ul><li>Emails<span class="mu"> (and 1 earlier)</span></li><li>Full name</li><li>Phones</li><li>What the audit trail says about this record: who did what and when, without values.</li></ul><div class="picks"><span class="btn">Download the export</span><span class="mu">The file (JSON) comes at once and is not kept here. The download is on the audit trail.</span></div>`)
+  +cd("Erasure",`<p>An erasure destroys the key of this record. Nobody can then read its protected fields again, in this app or in its copies. <b>It cannot be undone.</b></p><p>What stays: the record itself with the columns stored in clear, other records about the same person, and what others wrote about them. Backups made earlier may hold the key until they expire.</p><p>Type <code>ERASE 40b2d917</code> to erase this record.</p><div class="picks"><span class="notebox one"></span><span class="btn">Erase for good</span></div>`)+`</div>`];
 
 const acc=[["Blue Ridge Logistics","Rosa Medina","rosa@brl.example","Growth","info","watch · 71",24,"$190"],["Laurel Fork Freight","Ben Adair","ben@laurelfork.example","Scale","ok","healthy · 93",61,"$640"],["Cedar Hollow Haulage","Mina Sato","mina@cedarhollow.example","Starter","ok","healthy · 88",6,"$49"],[0,0,0,"Scale","warn","at risk · 48",40,"$640"],["Copper Creek Brokers","Luis Ortega","luis@coppercreek.example","Growth","bad","critical · 22",19,"$190"]];
 const accounts=()=>[oside("Accounts"),top("Accounts",["Operator plane","Accounts"],`<span class="btn primary">New account</span>`)+met([["Accounts","box",5,"tenant orgs"],["Healthy","clock",2,"healthy band"],["At risk","bolt",2,"at-risk + critical bands"],["Platform MRR","money","$1,709","across accounts"]])+`<div class="wrap">`+gt("Accounts",5,"· each account is a tenant org")+tbl([["Account"],["Primary contact","t3"],["Email","t2 t3"],["Plan","t3"],["Health"],["Seats","t3"],["MRR"]],acc.map(a=>a[0]?[`<div class="nm2" style="color:#3a3b45"><span class="av2" style="border-radius:6px">${ini(a[0]).slice(0,2)}</span>${a[0]}</div>`,a[1],`<span class="mu">${a[2]}</span>`,`<span class="mu">${a[3]}</span>`,pill(a[4],a[5]),a[6],a[7]]:[`<div class="nm2 mu"><span class="av2" style="border-radius:6px;background:#ECECF2;color:#9aa0b5">•</span>not in your scope</div>`,"—","—",`<span class="mu">${a[3]}</span>`,pill(a[4],a[5]),a[6],a[7]]))+`</div>`];
 
 const analytics=()=>[oside("Analytics"),top("Product analytics",["Operator plane","Analytics"])+`<div class="tb-bar"><div class="ic">${ic("bars","")}</div><div class="tx"><b>Cross-tenant floored aggregate.</b> Counts summarize pseudonymous actors across tenant orgs. A stage or cohort below the k-anonymity floor is suppressed (⊘).</div><div class="chip">no reveal path · k-anon suppressed</div></div><div class="wrap">`+gt("Activation funnel",3,"· signup → first-run → first-record")+tbl([["Stage"],["Orgs reached"],["Actors"]],[["Signed in",42,318],["First run completed",36,241],["First record created",31,197]])+gt("Retention · 4-week curve",3,"· weekly signup cohorts")+tbl([["Cohort week"],["Size"],["W0"],["W1"],["W2","t3"],["W3","t3"],["W4"]],[["2026-11-02",48,"100.0%","77.1%","68.8%","64.6%","62.5%"],["2026-11-09","⊘","⊘","⊘","⊘","⊘","⊘"],["2026-11-16",39,"100.0%","82.1%","74.4%","69.2%","66.7%"]])+`<div class="supp" style="padding:0 4px">1 cohort below the k-anonymity floor — suppressed to prevent re-identification.</div></div>`];
+
+const costs=()=>[oside(""),top("Agent health",["Operator plane","Agents"],`<span class="btn">← Accounts</span>`)+`<div class="tb-bar"><div class="ic">${ic("bars","")}</div><div class="tx"><b>Token-blind observability — and no transcript.</b> The operator plane sees ids, enums, counts, durations, bounded error kinds and tool-arg key NAMES. A run’s transcript is not projected to this plane at all.</div><div class="chip">no transcript, no vault token</div></div><div class="wrap">`
+  +gt("Agent definitions",1)+tbl([["Agent"],["Kill switch"],["Runs"],["Awaiting approval","t3"],["Tool calls","t2 t3"],["","t3"]],[[`<b style="font-weight:550">driftwood.support_triage</b>`,"active",96,3,214,`<span class="btn">Kill</span>`]])
+  +gt("Cost of AI calls",550)+`<p class="mu" style="margin:0 0 8px">2026-11-25 to 2026-12-24, days in UTC, from the recorded calls and the configured prices.</p>`
+  +tbl([["Agent"],["Cost"],["Not in the cost","t3"],["Calls"],["Tokens in/out","t2 t3"]],[["driftwood.support_triage","5.1771 USD","—",412,"1204310/96240 +402000 cached"],["Outside an agent","1.1073 USD","2 calls without a token count",138,"214600/30900"],["<b>Total</b>","<b>6.2844 USD</b>","2 calls without a token count",550,"1418910/127140 +402000 cached"]].map(x=>[x[0],`<span class="nw">${x[1]}</span>`,`<span class="mu">${x[2]}</span>`,x[3],`<span class="mu">${x[4]}</span>`]))
+  +tbl([["Day"],["Cost"],["Not in the cost","t3"],["Calls"],["Tokens in/out","t2 t3"]],[["2026-12-24","0.3127 USD",27,"70100/6820"],["2026-12-23","0.2874 USD",24,"63900/6380"],["2026-12-22","0.2551 USD",22,"58200/5370"]].map(x=>[x[0],`<span class="nw">${x[1]}</span>`,"—",x[2],`<span class="mu">${x[3]}</span>`]))+`</div>`];
 
 const flt=[["Driftwood","driftwood · heartbeat","ok","active","healthy · 91","$18,240",97],["Pawchart","pawchart · heartbeat","ok","active","watch · 74","$6,310",92],["Harbor","harbor · heartbeat","warn","stale","—","—","—"]];
 const fleet=()=>[oside("Fleet"),top("Fleet",["Operator plane","Fleet"])+`<div class="wrap">`+gt("3 products",null,"· across 2 of 3 products reporting")+tbl([["Product"],["Status"],["Health"],["MRR"],["Deliverability","t3"],["vs fleet","t2 t3"]],flt.map(f=>[`<b style="font-weight:550">${f[0]}</b><div class="mu" style="font-size:11px">${f[1]}</div>`,pill(f[2],f[3],1),f[4],f[5],f[6],`<span class="mu">vs 2 other products in the fleet</span>`]))+gt("Platform health",null,"· cross-tenant, token-blind by construction")+`<div class="card" style="padding:16px 20px;line-height:1.9;font-size:13.5px">Deliverability health index (avg across reporting products): 94.5<br>Automation kill-switches engaged (fleet-wide): 0<br>Automation rules tripped, 24h (fleet-wide): 3</div>`+gt("Attention",1)+`<div class="card" style="padding:14px 20px;font-size:13.5px"><b>staleness</b> · Harbor</div></div>`];
@@ -834,19 +898,22 @@ const fleet=()=>[oside("Fleet"),top("Fleet",["Operator plane","Fleet"])+`<div cl
 const scr=[["Drivers",drivers,"One driver can’t be dispatched because a medical card ran out. Your support person can see that, and the reason, without learning who the driver is.",2],
  ["Pipeline",pipeline,"Every deal by stage, with its value and close date. This board comes with the CRM.",0],
  ["Support ticket",ticket,"Your customer’s own help desk. Your staff can read the deadline, status and priority. The names and messages stay masked.",2],
- ["Automations",automation,"Your customers build their own workflows. A condition on a personal field is refused, so nobody can use a workflow to find out who someone is.",0],
+ ["Workflows",workflow,"Your customers build these themselves. This one told the deal’s owner, waited three days and now asks a person. Decide for Rosa, and read what the run did.",0],
+ ["Personal data",privacy,"Where your customer’s admin exports or erases one person. The page says what an erasure destroys and what it leaves.",0],
  ["Accounts",accounts,"Your own customer list, with a health score. An account outside a staff member’s scope keeps its numbers and loses its name.",1],
  ["Analytics",analytics,"Usage across every customer, with no way back to a person. When a group is small enough to identify someone, the numbers become ⊘.",1],
+ ["AI costs",costs,"What one customer’s AI calls cost, from the prices you enter. A call that can’t be priced is counted apart, never as free.",1],
  ["Fleet",fleet,"One screen for all the products you run on Samen: health, revenue, email and which one has gone quiet.",1]];
 const ui=mountUi($("scr")), stage=$("stage"); let at=0, staffed=false;
 const lists=$("tabs").querySelectorAll("[role=tablist]");
-scr.forEach((x,i)=>{const b=document.createElement("button");b.textContent=x[0];b.setAttribute("role","tab");b.setAttribute("aria-controls","scr");b.onclick=()=>{at=i;paint()};lists[i>3?1:0].append(b)});
+scr.forEach((x,i)=>{const b=document.createElement("button");b.textContent=x[0];b.setAttribute("role","tab");b.setAttribute("aria-controls","scr");b.onclick=()=>{at=i;paint()};lists[i>4?1:0].append(b)});
 const tabs=[...$("tabs").querySelectorAll("[role=tab]")];
 $("tabs").addEventListener("keydown",e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!d)return;at=(at+d+scr.length)%scr.length;paint();tabs[at].focus()});
 const paint=()=>{const x=scr[at],s=x[3]==1||(x[3]==2&&staffed),[a,b]=x[1](s);
   ui.className="app"+(s?" staff":"");ui.innerHTML=a+`<div class="main">${b}</div>`;stage.classList.toggle("staff",s);$("cap").textContent=x[2];$("ssw").hidden=x[3]!=2;
   $("ssw").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",!!b.dataset.v==s));
   tabs.forEach((t,i)=>{t.setAttribute("aria-selected",i==at);t.tabIndex=i==at?0:-1})};
+ui.addEventListener("click",e=>{const b=e.target.closest("[data-say]");if(b){said=b.dataset.say;paint();ui.querySelector("[role=status]").focus({preventScroll:true})}});
 $("ssw").onclick=e=>{const b=e.target.closest("button");if(b){staffed=!!b.dataset.v;paint()}};paint();
 
 /* ---- replay: ten recorded frames, resolved again for whoever is watching ---- */

@@ -58,5 +58,10 @@ defmodule Samen.Suites.UnauthorizedCallsTest do
       assert [problem] = said.(Map.merge(closed, wrong))
       assert problem =~ words
     end
+
+    # a reason has more than fifteen characters
+    assert [short] = said.(Map.merge(closed, %{when_off: "open", by: String.duplicate("x", 15)}))
+    assert short =~ "does not say why"
+    assert said.(Map.merge(closed, %{when_off: "open", by: String.duplicate("x", 16)})) == []
   end
 end

@@ -1,0 +1,17 @@
+# SABOTAGE: a report of the process shows what pages read
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/load_once_test.exs
+# MUST_FAIL: are at most five hundred pages, and in no report of the process
+diff --git a/samen_web/lib/samen/web/load_once/kept.ex b/samen_web/lib/samen/web/load_once/kept.ex
+index 7bd41e5ed..2eb613734 100644
+--- a/samen_web/lib/samen/web/load_once/kept.ex
++++ b/samen_web/lib/samen/web/load_once/kept.ex
+@@ -61,5 +61,5 @@ defmodule Samen.Web.LoadOnce.Kept do
+   def handle_info(:clear, state), do: {:noreply, state, :hibernate}
+ 
+   @impl true
+-  def format_status(status), do: Map.new(status, fn {part, value} -> {part, if(part in [:state, :message, :log, :reason], do: :not_shown, else: value)} end)
++  def format_status(status), do: Map.new(status, fn {part, value} -> {part, if(part in [:message, :log, :reason], do: :not_shown, else: value)} end)
+ end

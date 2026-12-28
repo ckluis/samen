@@ -1,0 +1,19 @@
+# SABOTAGE: A name that is no time zone is stored
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/timers_test.exs
+# MUST_FAIL: a name that is no zone is refused; one the database dropped can be saved, is read as UTC and is reported
+diff --git a/samen_core/lib/samen/identity/known_time_zone.ex b/samen_core/lib/samen/identity/known_time_zone.ex
+index 9c838298d..5a9de13c5 100644
+--- a/samen_core/lib/samen/identity/known_time_zone.ex
++++ b/samen_core/lib/samen/identity/known_time_zone.ex
+@@ -12,7 +12,7 @@ defmodule Samen.Identity.KnownTimeZone do
+   def validate(changeset, [attribute: attribute], _context) do
+     zone = Ash.Changeset.get_attribute(changeset, attribute)
+ 
+-    if not Ash.Changeset.changing_attribute?(changeset, attribute) or is_nil(zone) or Samen.TimeZones.known?(zone),
++    if not Ash.Changeset.changing_attribute?(changeset, attribute) or is_nil(zone) or is_binary(zone),
+       do: :ok,
+       else: {:error, field: attribute, message: gettext("is not a time zone, such as Europe/Amsterdam")}
+   end

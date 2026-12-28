@@ -92,6 +92,9 @@ defmodule Samen.Web.Operator.Authz do
 
     case role do
       role when role in @roles ->
+        # the operator's own language, on a customer's page too
+        Samen.Web.Language.put_operator(mount, session)
+
         {:cont,
          socket
          |> assign(:samen_operator_role, role)

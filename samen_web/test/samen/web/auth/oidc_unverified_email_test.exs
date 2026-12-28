@@ -743,23 +743,23 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
       assert {:ok, _} = Confirm.consume(raw, confirm_mods())
 
       details = Enum.map(Samen.AuditEvent.for_subject(Repo, a.credential.id), & &1.detail)
-      assert Enum.count(details, &(&1 =~ "identity.address_proof_retired")) == 1
+      assert Enum.count(details, &(&1 =~ "identity.auth.address_proof_retired")) == 1
 
       plain = register_only!()
       {:ok, _} = Confirm.consume(plain.raw_verify_token, confirm_mods())
       details = Enum.map(Samen.AuditEvent.for_subject(Repo, plain.credential.id), & &1.detail)
-      refute Enum.any?(details, &(&1 =~ "identity.address_proof_retired"))
+      refute Enum.any?(details, &(&1 =~ "identity.auth.address_proof_retired"))
     end
 
     test "a reset of an account that was already confirmed writes no confirmation row and sends no welcome" do
       account = confirmed_account!()
-      before = Samen.AuditEvent.for_subject(Repo, account.credential.id) |> Enum.count(&(&1.detail =~ "identity.email_verified"))
+      before = Samen.AuditEvent.for_subject(Repo, account.credential.id) |> Enum.count(&(&1.detail =~ "identity.auth.email_verified"))
       {:ok, bidx} = BlindIndex.compute(account.email)
       {:ok, _row, raw} = TokenMint.mint(Identity.AuthToken, account.credential.id, :password_reset, bidx, 3600)
 
       assert {:ok, _} = Reset.consume(raw, @new_password, reset_mods())
 
-      after_count = Samen.AuditEvent.for_subject(Repo, account.credential.id) |> Enum.count(&(&1.detail =~ "identity.email_verified"))
+      after_count = Samen.AuditEvent.for_subject(Repo, account.credential.id) |> Enum.count(&(&1.detail =~ "identity.auth.email_verified"))
       assert after_count == before
     end
 
@@ -1147,7 +1147,7 @@ defmodule Samen.Web.Auth.OidcUnverifiedEmailTest do
       parent = self()
 
       hook = fn _digests ->
-        rows = Samen.AuditEvent.for_subject(Repo, a.credential.id) |> Enum.count(&(&1.detail =~ "identity.email_verified"))
+        rows = Samen.AuditEvent.for_subject(Repo, a.credential.id) |> Enum.count(&(&1.detail =~ "identity.auth.email_verified"))
         send(parent, {:audit_rows_at_notice, rows})
       end
 

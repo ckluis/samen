@@ -1,7 +1,7 @@
 defmodule Samen.Automation.RunFinalize do
   @moduledoc false
   # The body of `Automation.Run`'s `:finalize` update action (ADR-039 §8.1; T42).
-  # The target state (`:succeeded | :failed | :skipped`) is data-dependent (chosen
+  # The target state (`:failed | :skipped`) is data-dependent (chosen
   # by the caller via the `:to` argument), so — exactly like
   # `Samen.Automation.EscalationAdvance`'s `:advance_step` — this uses the RUNTIME
   # `AshStateMachine.transition_state/2` function rather than the compile-time

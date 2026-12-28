@@ -1,0 +1,19 @@
+# SABOTAGE: SES is sent an empty HTML part
+#
+# Flips the named test(s).
+# APP: samen_ses
+# TEST_FILES: test/transport_test.exs
+# MUST_FAIL: an empty HTML part and an empty list of headers are left out
+diff --git a/samen_ses/lib/samen_ses/transport.ex b/samen_ses/lib/samen_ses/transport.ex
+index f0760c45e..ac0cadbf3 100644
+--- a/samen_ses/lib/samen_ses/transport.ex
++++ b/samen_ses/lib/samen_ses/transport.ex
+@@ -78,7 +78,7 @@ defmodule SamenSes.Transport do
+ 
+     simple = %{
+       "Subject" => %{"Data" => subject},
+-      "Body" => if(html in [nil, ""], do: text, else: Map.put(text, "Html", %{"Data" => html}))
++      "Body" => if(html in [nil], do: text, else: Map.put(text, "Html", %{"Data" => html}))
+     }
+ 
+     %{

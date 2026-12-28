@@ -1,0 +1,19 @@
+# SABOTAGE: a count of what happened since a time counts every row
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_grouped_test.exs
+# MUST_FAIL: how many rows have a time that is no earlier
+diff --git a/samen_web/lib/samen/web/reads/grouped.ex b/samen_web/lib/samen/web/reads/grouped.ex
+index 468b04077..f298b4f36 100644
+--- a/samen_web/lib/samen/web/reads/grouped.ex
++++ b/samen_web/lib/samen/web/reads/grouped.ex
+@@ -191,7 +191,7 @@ defmodule Samen.Web.Reads.Grouped do
+   defp measure(_resource, name, {:min, field}), do: dynamic([r], selected_as(min(field(r, ^field)), ^name))
+   defp measure(_resource, name, {:max, field}), do: dynamic([r], selected_as(max(field(r, ^field)), ^name))
+ 
+-  defp measure(_resource, name, {:since, field, at}), do: dynamic([r], selected_as(filter(count(), field(r, ^field) >= ^at), ^name))
++  defp measure(_resource, name, {:since, field, at}), do: dynamic([r], selected_as(filter(count(), field(r, ^field) >= ^at or true), ^name))
+ 
+   # The amount and the first and last currency, as text (`money!/3`). Postgres adds the amounts much faster than whole money values.
+   defp measure(_resource, name, {:money, field}) do

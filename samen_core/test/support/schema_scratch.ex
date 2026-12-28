@@ -80,6 +80,12 @@ defmodule Samen.SchemaScratch do
     end
   end
 
+  @doc "The table of a later step (V13) that writing a contact or a billing customer needs, for a test that writes them into an older database."
+  def fingerprints! do
+    Repo.query!("CREATE TABLE pii_lookup (subject_id UUID, field TEXT, org_id UUID NOT NULL, fingerprints TEXT[], updated_at TIMESTAMPTZ NOT NULL, PRIMARY KEY (subject_id, field))")
+    :ok
+  end
+
   @doc "Every base table of the scratch database's schema, as `Samen.Schema.Introspect` shapes (the whole database at a glance)."
   def everything(repo \\ Repo) do
     names = Samen.Schema.Introspect.table_names(repo) |> MapSet.to_list()

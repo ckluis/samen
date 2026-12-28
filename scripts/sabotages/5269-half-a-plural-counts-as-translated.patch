@@ -1,0 +1,19 @@
+# SABOTAGE: A text with one of its forms counts as translated
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/languages_files_test.exs
+# MUST_FAIL: a text with several forms is translated when each of them is
+diff --git a/samen_core/lib/samen/languages/files.ex b/samen_core/lib/samen/languages/files.ex
+index 01462d423..c33df07f1 100644
+--- a/samen_core/lib/samen/languages/files.ex
++++ b/samen_core/lib/samen/languages/files.ex
+@@ -129,7 +129,7 @@ defmodule Samen.Languages.Files do
+       path = po(set, language, domain)
+       written = if File.regular?(path), do: Enum.reject(PO.parse_file!(path).messages, & &1.obsolete), else: []
+       wanted = MapSet.new(pot.messages, &Message.key/1)
+-      done = for message <- written, Enum.all?(texts(message), &(&1 != "")), into: MapSet.new(), do: Message.key(message)
++      done = for message <- written, Enum.any?(texts(message), &(&1 != "")), into: MapSet.new(), do: Message.key(message)
+ 
+       %{
+         language: language,

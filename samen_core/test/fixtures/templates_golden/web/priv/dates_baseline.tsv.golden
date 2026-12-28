@@ -1,0 +1,3 @@
+# Dates and times that a page or a mail writes without Samen.Format, per file (mix samen.verify.dates). The numbers only go down:
+# after a date went through Samen.Format, run `mix samen.verify.dates --write-baseline`.
+total	0

@@ -1,0 +1,19 @@
+# SABOTAGE: One pipeline with the plug clears every page of the router
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/route_governance_test.exs
+# MUST_FAIL: a page that does not set the language of who reads it is named; what a program asks, and what is posted, are not
+diff --git a/samen_core/lib/samen/lint/route_governance.ex b/samen_core/lib/samen/lint/route_governance.ex
+index 1a4b7a876..789e704f7 100644
+--- a/samen_core/lib/samen/lint/route_governance.ex
++++ b/samen_core/lib/samen/lint/route_governance.ex
+@@ -100,7 +100,7 @@ defmodule Samen.Lint.RouteGovernance do
+     hooked?(session |> Map.get(:extra, %{}) |> Map.get(:on_mount, []), hooks) or hooked?(page_hooks(page), hooks)
+   end
+ 
+-  defp language?(route, router, set), do: piped?(route, router, set)
++  defp language?(_route, _router, set), do: set != []
+ 
+   defp html_plug?({:plug, _, [:accepts, formats]}, _aliases), do: is_list(formats) and "html" in formats
+   defp html_plug?(_, _), do: false

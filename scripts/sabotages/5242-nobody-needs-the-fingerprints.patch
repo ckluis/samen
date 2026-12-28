@@ -1,0 +1,19 @@
+# SABOTAGE: an app with contacts starts on a database without the table of fingerprints
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/kernel_v13_test.exs
+# MUST_FAIL: an app whose contacts are found by address needs it: without it the app does not start, and is told the step of the guide
+diff --git a/samen_core/lib/samen/schema/v13.ex b/samen_core/lib/samen/schema/v13.ex
+index 741b3164f..ed639daad 100644
+--- a/samen_core/lib/samen/schema/v13.ex
++++ b/samen_core/lib/samen/schema/v13.ex
+@@ -22,7 +22,7 @@ defmodule Samen.Schema.V13 do
+   def meta, do: %{phase: :expand, reversible: true, notes: ["makes the table of the fingerprints a contact and a billing customer are found by; the way back drops it"]}
+ 
+   @impl true
+-  def needed?, do: Lookup.used?()
++  def needed?, do: Lookup.used?() and false
+ 
+   @impl true
+   def pending_groups(repo, component), do: if(needed?() and not Map.has_key?(Version.groups(repo, component), @group), do: [lookup_fingerprints: @tables], else: [])

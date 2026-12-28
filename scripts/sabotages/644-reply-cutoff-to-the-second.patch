@@ -1,20 +1,19 @@
-# SABOTAGE: the reply cutoff is stored to the second again, so a resume in the same second as the reply it 
-#   follows re-pauses on that reply
+# SABOTAGE: the time from which a reply counts is read to the second, so a reply that was followed counts again within it
 #
 # Flips the named test(s).
 # APP: samen_core
 # TEST_FILES: test/crm/sequence_send_test.exs
-# MUST_FAIL: same second: a cutoff a microsecond after the reply's ingestion does not re-pause on it
-diff --git a/samen_core/lib/samen/scopes/outreach/blueprint.ex b/samen_core/lib/samen/scopes/outreach/blueprint.ex
-index 5ad71ccc..a9b1956c 100644
---- a/samen_core/lib/samen/scopes/outreach/blueprint.ex
-+++ b/samen_core/lib/samen/scopes/outreach/blueprint.ex
-@@ -268,7 +268,7 @@ defmodule Samen.Scopes.Outreach.Blueprint do
-           # reads THIS field for "ingested after the cutoff" and `enrolled_at` only as
-           # the "sent after the enrollment began" floor. Microseconds, so a resume in the
-           # same second as the reply it follows does not re-pause on that reply.
--          attribute(:reply_cutoff_at, :utc_datetime_usec, public?: true,
-+          attribute(:reply_cutoff_at, :utc_datetime, public?: true,
-             description: "A reply recorded after this time pauses the enrollment. It starts as the time of the enrollment, and resuming sets it to now, so an answer that is already known does not pause it again."
-           )
-         end
+# MUST_FAIL: same second: at the instant it was ingested it counts, and a microsecond later it does not
+diff --git a/samen_core/lib/samen/sequences/mailbox_reply_check.ex b/samen_core/lib/samen/sequences/mailbox_reply_check.ex
+index 6e15351e1..2a6e68283 100644
+--- a/samen_core/lib/samen/sequences/mailbox_reply_check.ex
++++ b/samen_core/lib/samen/sequences/mailbox_reply_check.ex
+@@ -61,7 +61,7 @@ defmodule Samen.Sequences.MailboxReplyCheck do
+         |> Ash.Query.new()
+         |> Ash.Query.filter(
+           org_id == ^org_id and subject_key == "crm.person" and subject_id == ^person_id and
+-            direction == :inbound and ingested_at >= ^cutoff and occurred_at >= ^sent_floor
++            direction == :inbound and ingested_at >= ^DateTime.truncate(cutoff, :second) and occurred_at >= ^sent_floor
+         )
+         |> Ash.Query.limit(1)
+         |> Ash.read!(authorize?: false)

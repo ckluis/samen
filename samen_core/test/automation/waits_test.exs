@@ -8,7 +8,7 @@ defmodule Samen.Automation.WaitsTest do
   require Ash.Query
   import ExUnit.CaptureLog
 
-  alias Samen.Automation.{Advance, Breaker, Convert, Engine, Health, RunRecoveryWorker, Runs}
+  alias Samen.Automation.{Advance, Breaker, Engine, Health, RunRecoveryWorker, Runs}
   alias Samen.Jobs.{Overdue, Triggers}
   alias SamenCore.Support.{AgentMembershipFixture, AutomationCorpus, AutomationDrain, AutomationFixture}
   alias SamenCore.Support.AutomationCorpus.Trace
@@ -520,36 +520,6 @@ defmodule Samen.Automation.WaitsTest do
       assert %{state: :cancelled, open_key: nil} = reload(second)
       assert {"w", "cancel", nil, :click} = List.last(moves(second))
     end
-  end
-
-  test "a run parked for the release before is held after the way forward, and starting its workflow lets it go", ctx do
-    %{run: run, workflow: workflow} = waiting!(ctx)
-    {:ok, %{pauses: [_], parks: 1}} = Convert.back()
-    {:ok, %{restored: 1}} = Convert.convert()
-    due!(run)
-    minute()
-    assert ran() == ["a"]
-    update!(workflow, %{status: :active})
-    minute()
-    assert ran() == ["a", "b"]
-  end
-
-  test "so is a run that was held between two steps, and the release before finds none that it would end as lost", ctx do
-    workflow = create!(ctx, %{steps: [actions("a", "b"), actions("b", "end")]})
-    target!(ctx)
-    AutomationDrain.once()
-    AutomationDrain.once()
-    update!(workflow, %{status: :paused})
-    AutomationDrain.all()
-
-    assert {:ok, %{parks: 1, at_work: 0}} = Convert.back()
-    assert %{state: :skipped, parked_state: :running, current_step: "b"} = run!(ctx)
-    assert {:ok, 1} = Runs.count_open(workflow.id)
-    assert {:ok, %{restored: 1}} = Convert.convert()
-    assert %{state: :running, held_at: %DateTime{}} = run!(ctx)
-    update!(workflow, %{status: :active})
-    AutomationDrain.all()
-    assert ran() == ["a", "b"]
   end
 
   describe "the rate breaker" do

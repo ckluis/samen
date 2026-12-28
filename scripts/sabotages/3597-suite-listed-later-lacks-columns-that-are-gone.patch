@@ -1,0 +1,19 @@
+# SABOTAGE: an app whose tables have lost the columns of the earlier engines is told that columns are missing
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v11_test.exs
+# MUST_FAIL: a suite whose tables never had the columns is taken over as it is
+diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
+index 1b4edbdf2..b221fce04 100644
+--- a/samen_core/lib/samen/schema/suite_move.ex
++++ b/samen_core/lib/samen/schema/suite_move.ex
+@@ -184,7 +184,7 @@ defmodule Samen.Schema.SuiteMove do
+   end
+ 
+   defp with_names(ctx, group, prefixes, step) do
+-    shape = step.shape(group) |> render(prefixes) |> without_removed(ctx, render_pairs(step, group, prefixes)) |> with_other_names(ctx, for(index <- step.indexes(group), index.other_name, do: render_index(index, prefixes)))
++    shape = step.shape(group) |> render(prefixes) |> with_other_names(ctx, for(index <- step.indexes(group), index.other_name, do: render_index(index, prefixes)))
+     later = @later |> Map.get(group, %{}) |> render(prefixes)
+     %{ctx | snapshot: shape, extras: Map.merge(later, Application.get_env(:samen_core, :schema_extras, %{}), fn _table, a, b -> a ++ b end)}
+   end

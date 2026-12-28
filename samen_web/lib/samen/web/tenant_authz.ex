@@ -60,7 +60,7 @@ defmodule Samen.Web.TenantAuthz do
   """
   use Phoenix.Component
 
-  alias Samen.Web.{CurrentOrg, Mount, Operator, SuiteGate, TenantActor}
+  alias Samen.Web.{CurrentOrg, Language, Mount, Operator, SuiteGate, TenantActor}
   alias Samen.Web.Replay.Recorder
 
   @default_login_path "/login"
@@ -90,12 +90,13 @@ defmodule Samen.Web.TenantAuthz do
         operator_leg(mount, params, session, socket)
 
       operator_plane?(mount) ->
+        Language.put_operator(mount, session)
         {:cont, unconstrained(socket, mount, session)}
 
       # The explicitly DISARMED dev/dogfood posture — the sanctioned ADR-031 `?org=` convenience.
       # A TENANT leg: the replay recorder attaches here (a no-op unless capture is running).
       not CurrentOrg.tenant_gate_armed?(mount) ->
-        {:cont, socket |> unconstrained(mount, session) |> Recorder.attach(mount)}
+        {:cont, socket |> unconstrained(mount, session) |> Language.put_tenant(mount, params, session) |> Recorder.attach(mount)}
 
       # ARMED + no authenticated principal → render NOTHING. This is the halt that closes the
       # `handle_params`-on-dead-render bypass.
@@ -115,6 +116,8 @@ defmodule Samen.Web.TenantAuthz do
          # The principal REFERENCE (org-less) the shared role resolver (`Samen.Web.TenantActor`)
          # turns into the per-org user + membership role for the org the surface acts in.
          |> assign(:samen_principal_ref, Samen.Web.Settings.Reads.principal_ref(mount, params, session))
+         # the page is in the language of the person who looks at it
+         |> Language.put_tenant(mount, params, session)
          # ADR-052 P2 — the replay recorder rides the TENANT legs only (never the operator leg
          # above). A no-op unless the capture plane is running AND the org's flag is on.
          |> Recorder.attach(mount)}

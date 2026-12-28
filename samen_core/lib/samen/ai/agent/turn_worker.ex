@@ -11,7 +11,7 @@ defmodule Samen.AI.Agent.TurnWorker do
   budgets, and transcript are all loaded from the durable row, never serialized into
   `oban_jobs.args` (the ADR-037 §5.9 sink rule).
 
-  ## Single retry authority (the `Samen.Sequences.SendWorker` rule)
+  ## Single retry authority
 
   EVERY business outcome — goal met, budget exhausted, cancel, kill, provider failure,
   refusal — returns `:ok` to Oban: it is a successfully RECORDED result, not a crashed

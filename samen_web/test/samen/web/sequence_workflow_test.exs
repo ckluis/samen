@@ -1,17 +1,15 @@
 defmodule Samen.Web.SequenceWorkflowTest do
   @moduledoc """
-  A sequence that is a workflow (ADR-061 §9): the command that makes one of each stored sequence, against real memberships, and the pages on which
-  an admin writes the emails and lets members enroll contacts, a member enrolls one, and everybody sees what became of each email.
+  A sequence that is a workflow (ADR-061 §9): against real memberships: the pages on which an admin writes the emails and lets members enroll contacts, a member enrolls one, and everybody sees what became of each email.
   """
   use Samen.WebTest.DataCase, async: false
 
   import Samen.VaultTokenAssert
   import Samen.WebTest.AutomationRuns, only: [form: 1]
-  import Samen.WebTest.EmailRuns, only: [enroll!: 3, resource_key: 0, sequence!: 1, sequence!: 2, steps: 0]
+  import Samen.WebTest.EmailRuns, only: [resource_key: 0, steps: 0]
 
-  alias Mix.Tasks.Samen.Sequences.Convert, as: Task
   alias Samen.Automation.Runs
-  alias Samen.Sequences.{Convert, Door}
+  alias Samen.Sequences.Door
   alias Samen.Web.Automation.{EditorLive, RunLive}
   alias Samen.Web.CRM.SequencesLive
   alias Samen.Scopes.Outreach
@@ -29,134 +27,7 @@ defmodule Samen.Web.SequenceWorkflowTest do
 
   defp sequence(id), do: Repo.get!(Outreach.Sequence, id)
   defp workflows, do: Workflow |> Ash.Query.ensure_selected([:org_id, :owner_id, :steps]) |> Ash.read!(authorize?: false)
-  defp row(rows, sequence), do: Enum.find(rows, &(&1.id == sequence.id))
   defp runs, do: Ash.read!(Run, authorize?: false)
-
-  describe "the command" do
-    test "without --apply says what it would do, and changes nothing", ctx do
-      sequence = sequence!(ctx.org_id)
-      enroll!(ctx.org_id, sequence, R.person!(ctx.org_id))
-      assert {:ok, [%{state: :converts, emails: 2, open: 1, owner_id: owner}]} = Convert.dry_run(Outreach)
-      assert owner == ctx.ids.owner
-
-      assert ["1 sequence(s): 1 would be converted; nothing was changed; 0 are workflows already, 0 stay", line, "1 enrollment(s) are open; the sequences finish them"] = Task.lines(Outreach, false)
-      assert line == "converts sequence #{sequence.id} org #{ctx.org_id}, 2 email(s), 1 open, owner #{owner}"
-      assert workflows() == []
-      assert %{workflow_id: nil} = sequence(sequence.id)
-    end
-
-    test "makes one workflow of a sequence, which a member can enroll a contact in at once; a second time it makes none", ctx do
-      sequence = sequence!(ctx.org_id)
-      assert ["1 sequence(s): 1 converted; 0 are workflows already, 0 stay" | _] = Task.lines(Outreach, true)
-      assert [%{name: "Onboarding drip", status: :active, trigger_kind: :manual} = workflow] = workflows()
-      assert workflow.owner_id == ctx.ids.owner
-      assert workflow.resource_key == resource_key()
-      assert %{workflow_id: id, status: :active} = sequence(sequence.id)
-      assert id == workflow.id
-
-      assert Enum.map(workflow.steps, &{&1["key"], &1["kind"], Map.new(&1["outcomes"], fn way -> {way["key"], way["to"]} end)}) == [
-               {"email_1", "email", %{"sent" => "before_2", "replied" => "end", "refused" => "end", "unknown" => "ask_1"}},
-               {"ask_1", "person", %{"go_on" => "before_2", "again" => "email_1"}},
-               {"before_2", "wait", %{"done" => "end", "timeout" => "email_2"}},
-               {"email_2", "email", %{"sent" => "end", "replied" => "end", "refused" => "end", "unknown" => "ask_2"}},
-               {"ask_2", "person", %{"go_on" => "end", "again" => "email_2"}}
-             ]
-
-      assert %{"mode" => "event", "event" => "replied", "timeout_minutes" => 1440} = Enum.at(workflow.steps, 2)["config"]
-
-      assert ["1 sequence(s): 0 converted; 1 are workflows already, 0 stay" | _] = Task.lines(Outreach, true)
-      assert length(workflows()) == 1
-
-      person = R.person!(ctx.org_id)
-      scope = Samen.Scope.new(%{id: ctx.ids.member, org_id: ctx.org_id, role: :member})
-      assert :ok = Samen.Web.CRM.SequencesReads.enroll_person(scope, sequence(sequence.id), person.id)
-      R.drain()
-      assert Provider.sent() == [{"quillon@example.test", "Hello"}]
-    end
-
-    test "RED: while Outreach is off nobody is enrolled in it, by the sequence or its workflow; CONTROL: on, they are", ctx do
-      on_exit(fn -> Application.delete_env(:samen_core, Samen.Suites) end)
-      sequence = sequence!(ctx.org_id)
-      Task.lines(Outreach, true)
-      sequence = sequence(sequence.id)
-      person = R.person!(ctx.org_id)
-      scope = Samen.Scope.new(%{id: ctx.ids.member, org_id: ctx.org_id, role: :member})
-
-      Application.put_env(:samen_core, Samen.Suites, off: [:outreach])
-      assert {:error, _refused} = Samen.Web.CRM.SequencesReads.enroll_person(scope, sequence, person.id)
-      R.drain()
-      assert {runs(), Provider.sent()} == {[], []}
-      Application.delete_env(:samen_core, Samen.Suites)
-      assert :ok = Samen.Web.CRM.SequencesReads.enroll_person(scope, sequence, person.id)
-      R.drain()
-      assert [_run] = runs()
-      assert Provider.sent() == [{"quillon@example.test", "Hello"}]
-    end
-
-    test "leaves open enrollments to the sequence, and enrolls nobody twice", ctx do
-      sequence = sequence!(ctx.org_id)
-      {old, new} = {R.person!(ctx.org_id), R.person!(ctx.org_id)}
-      enrollment = enroll!(ctx.org_id, sequence, old)
-      before = Repo.get!(Outreach.Enrollment, enrollment.id)
-      Task.lines(Outreach, true)
-      assert Repo.get!(Outreach.Enrollment, enrollment.id) == before
-      assert Convert.open(Outreach) == {:ok, 1}
-      assert runs() == []
-
-      scope = Samen.Scope.new(%{id: ctx.ids.member, org_id: ctx.org_id, role: :member})
-      assert {:error, "this contact is enrolled already"} = Samen.Web.CRM.SequencesReads.enroll_person(scope, sequence(sequence.id), old.id)
-      assert :ok = Samen.Web.CRM.SequencesReads.enroll_person(scope, sequence(sequence.id), new.id)
-      assert_raise Ash.Error.Invalid, fn -> enroll!(ctx.org_id, sequence, R.person!(ctx.org_id)) end
-
-      # the sequence goes on with the one it has
-      AshOban.Test.schedule_and_run_triggers(Outreach.Enrollment, repo: Repo)
-      Oban.drain_queue(queue: :automation_timers, with_recursion: true)
-      assert [%{enrollment_id: id, run_id: nil}] = Repo.all(Outreach.StepSend)
-      assert id == enrollment.id
-    end
-
-    test "gives the workflow to the owner who has been there longest and is still active", ctx do
-      second = ctx.admin
-      SpineAccounts.set_role!(second, ctx.org_id, :owner)
-      SpineAccounts.stamp_membership!(ctx.owner, ctx.org_id, 100)
-      SpineAccounts.stamp_membership!(second, ctx.org_id, 50)
-      sequence!(ctx.org_id)
-      assert {:ok, [%{owner_id: first}]} = Convert.dry_run(Outreach)
-      assert first == ctx.ids.owner
-
-      SpineAccounts.suspend!(ctx.owner, ctx.org_id)
-      assert {:ok, [%{owner_id: next}]} = Convert.dry_run(Outreach)
-      assert next == SpineAccounts.user_id(second, ctx.org_id)
-    end
-
-    test "says why a sequence stays as it is, and converts the others", ctx do
-      email = %{"delay_hours" => 0, "subject" => "S", "body" => "B"}
-      many = List.duplicate(%{email | "delay_hours" => 1}, 26)
-
-      stays = [
-        {sequence!(ctx.org_id, %{status: :archived}), "it is archived"},
-        {sequence!(ctx.org_id, %{steps: []}), "it has no emails"},
-        {sequence!(ctx.org_id, %{steps: [email, %{email | "subject" => " "}]}), "email 2: the subject is empty or has a line break"},
-        {sequence!(ctx.org_id, %{steps: [%{email | "body" => ""}]}), "email 1: the text is empty"},
-        {sequence!(ctx.org_id, %{steps: many}), "it has more emails than a workflow can hold (25)"},
-        {sequence!(Ash.UUID.generate()), "its organization has no active owner"}
-      ]
-
-      fits = [sequence!(ctx.org_id), sequence!(ctx.org_id, %{status: :draft}), sequence!(ctx.org_id, %{steps: Enum.take(many, 25)})]
-      {:ok, rows} = Convert.apply(Outreach)
-      for {sequence, reason} <- stays, do: assert(%{state: :stays, reason: ^reason} = row(rows, sequence))
-      for sequence <- fits, do: assert(%{state: :converts, reason: nil} = row(rows, sequence))
-      assert Enum.sort(Enum.map(workflows(), & &1.status)) == [:active, :active, :draft]
-    end
-
-    test "waits a plain time where the app reads no replies", ctx do
-      Application.delete_env(:samen_core, Samen.Sequences.ReplyCheck)
-      sequence!(ctx.org_id)
-      {:ok, _rows} = Convert.apply(Outreach)
-      assert [%{steps: steps}] = workflows()
-      assert %{"config" => %{"mode" => "for", "minutes" => 1440}} = Enum.find(steps, &(&1["key"] == "before_2"))
-    end
-  end
 
   # ── the pages ───────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -279,6 +150,24 @@ defmodule Samen.Web.SequenceWorkflowTest do
       viewer = Samen.Scope.new(%{id: ctx.ids.viewer, org_id: ctx.org_id, role: :viewer})
       assert {:error, _} = Samen.Web.CRM.SequencesReads.enroll_person(viewer, sequence(sequence_id), person.id)
       assert length(runs()) == 1
+    end
+
+    test "RED: while Outreach is off nobody is enrolled in it; CONTROL: on, they are", ctx do
+      on_exit(fn -> Application.delete_env(:samen_core, Samen.Suites) end)
+      :ok = opened!(ctx, workflow!(ctx))
+      [sequence] = Repo.all(Outreach.Sequence)
+      person = R.person!(ctx.org_id)
+      scope = Samen.Scope.new(%{id: ctx.ids.member, org_id: ctx.org_id, role: :member})
+
+      Application.put_env(:samen_core, Samen.Suites, off: [:outreach])
+      assert {:error, _refused} = Samen.Web.CRM.SequencesReads.enroll_person(scope, sequence, person.id)
+      R.drain()
+      assert {runs(), Provider.sent()} == {[], []}
+      Application.delete_env(:samen_core, Samen.Suites)
+      assert :ok = Samen.Web.CRM.SequencesReads.enroll_person(scope, sequence, person.id)
+      R.drain()
+      assert [_run] = runs()
+      assert [{"quillon@example.test", _subject}] = Provider.sent()
     end
 
     test "names the workflow as it is called now, and says when it is stopped or closed", ctx do

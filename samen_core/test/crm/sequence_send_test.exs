@@ -1,1245 +1,317 @@
 defmodule Samen.Crm.SequenceSendTest do
   @moduledoc """
-  T75 (spec §I2) — CRM sequences actually send, via the C2 delivery chokepoint
-  (T28), with reply-detection pause wired to the REAL T74 Mailbox seam.
-
-  Mounted via `test/support/outreach_fixture.ex` (the new `Samen.Scopes.Outreach`
-  blueprint) and `test/support/mailbox_fixture.ex` (a SECOND materialization of
-  the existing T74 `Samen.Scopes.Mailbox` blueprint — proves reply-detection
-  reads REAL `MailMessage` rows, never a third inbound path).
-
-  Every guarantee has a green path AND a discriminating/red twin
-  (`Samen.RedPath` anti-tautology discipline — CLAUDE.md):
-
-    1. **Scheduled sends via C2** — an enrolled contact receives step 1 then step
-       2 ON SCHEDULE (time-travel: `next_send_at` is genuinely in the future
-       after step 1, a same-instant re-scan is a negative control, backdating it
-       is what makes step 2 fire) — every delivery attempt goes through
-       `Samen.Delivery.Chokepoint.send/2`, proven via the SAME
-       `Samen.Delivery.FakeProvider` double the C2 suite uses.
-    2. **Suppression is honored — PERMANENTLY** — a suppressed recipient's step
-       NEVER reaches the provider (`FakeProvider.calls() == []` for that org);
-       the enrollment stops `:stopped`/`:suppressed` and a SECOND due-scan
-       proves it never resumes. An unsuppressed contact in the SAME org (the
-       positive control) still delivers.
-    3. **Reply-detection pause** — an inbound `MailMessage` (T74 Mailbox seam)
-       pauses the enrollment before the next step is ever queued; a no-reply
-       control in the same org proceeds and completes. Org-pinned: a
-       same-`person_id` reply recorded under a DIFFERENT org is invisible.
-    4. **Fail-honest keyless send** — with no adapter configured in a non-`:test`
-       delivery env, the step outcome is `:blocked` (never `:delivered`) and
-       `current_step` never advances past it.
-    5. **Org-scope pins** — Sequence/Enrollment/StepSend reads are invisible
-       across a two-org boundary (a positive control same-org read still works).
+  What stands between an email of a workflow and the contact it is for (`Samen.Scopes.Outreach`): a reply in the mailbox, the suppression list,
+  the contact's address and the mail provider. Then what the tables of the scope show, and to whom. The run that the emails
+  belong to is the matter of `Samen.Automation.EmailsTest`.
   """
   use ExUnit.Case, async: false
 
+  import ExUnit.CaptureLog
+  import SamenCore.Support.EmailRunFixture
+
   require Ash.Query
 
-  alias Samen.Delivery.{Chokepoint, Deliverability, FakeProvider, ProviderEvent, Suppression, SuppressionCheck}
-  alias Samen.Sequences
-  alias Samen.Sequences.{MailboxReplyCheck, ReceiptLookup}
-  alias SamenCore.Support.{AnsweringMailProvider, CrmScopeFixture, MailboxFixture, OutreachFixture}
+  alias Samen.Delivery.{Deliverability, ProviderEvent, Suppression}
+  alias Samen.Marketing.Unsubscribe
+  alias Samen.Sequences.{MailboxReplyCheck, Mount, ReceiptLookup, Sending}
+  alias SamenCore.Support.AnsweringMailProvider, as: Provider
+  alias SamenCore.Support.{MailboxFixture, OutreachFixture}
   alias SamenCore.Support.OutreachFixture.{Enrollment, Sequence, StepSend}
-  alias SamenCore.TestRepo
+  alias SamenCore.TestRepo, as: Repo
 
   setup do
-    Samen.TestSandbox.shared!(TestRepo)
+    Samen.TestSandbox.shared!(Repo)
+    setup!()
+    {:ok, org!()}
+  end
 
-    prev_send_worker = Application.get_env(:samen_core, Samen.Sequences.SendWorker)
-    prev_reply_check = Application.get_env(:samen_core, Samen.Sequences.ReplyCheck)
-    prev_mailbox_reply_check = Application.get_env(:samen_core, Samen.Sequences.MailboxReplyCheck)
-    prev_chokepoint = Application.get_env(:samen_core, Chokepoint)
-    prev_suppression_check = Application.get_env(:samen_core, SuppressionCheck)
-    prev_delivery_env = Application.get_env(:samen_core, :delivery_env)
-    prev_auth_mailer = Application.get_env(:samen_core, Samen.Delivery.AuthMailer)
-    prev_unsubscribe = Application.get_env(:samen_core, Samen.Marketing.Unsubscribe)
+  defp put(key, value), do: Application.put_env(:samen_core, key, value)
 
-    Application.put_env(:samen_core, Samen.Sequences.SendWorker,
-      sequence_resource: Sequence,
-      enrollment_resource: Enrollment,
-      step_send_resource: StepSend,
-      adapter: FakeProvider,
-      adapter_config: %{configured: true}
+  # A run whose first email waits for its worker, which the test is.
+  defp queued!(ctx, contact \\ nil, steps \\ two_emails()) do
+    contact = contact || contact!(ctx)
+    workflow = workflow!(ctx, steps)
+    run = start!(workflow, contact)
+    Repo.query!("DELETE FROM oban_jobs WHERE worker = 'Samen.Automation.EmailWorker'")
+    Map.merge(ctx, %{contact: contact, workflow: workflow, run: run})
+  end
+
+  # What the release before left: a sequence of its own and a contact in it.
+  defp enrollment!(ctx, status \\ "completed") do
+    [sequence, id] = [create!(Sequence, %{org_id: ctx.org, name: "Old", status: :active}), Ash.UUID.generate()]
+
+    Repo.query!(
+      "INSERT INTO soe_enrollment (soe_id, soe_org_id, soe_sequence_id, soe_person_id, soe_status, soe_enrolled_at, soe_inserted_at, soe_updated_at) VALUES ($1, $2, $3, $4, $5, now(), now(), now())",
+      Enum.map([id, ctx.org, sequence.id, contact!(ctx).id], &Ecto.UUID.dump!/1) ++ [status]
     )
 
-    Application.put_env(:samen_core, Samen.Sequences.ReplyCheck, module: Samen.Sequences.MailboxReplyCheck)
-
-    Application.put_env(:samen_core, Samen.Sequences.MailboxReplyCheck,
-      message_resource: MailboxFixture.MailMessage
-    )
-
-    Application.delete_env(:samen_core, Chokepoint)
-    Application.delete_env(:samen_core, :delivery_env)
-    Application.put_env(:samen_core, Samen.Delivery.AuthMailer, base_url: "https://app.example.test")
-    Application.put_env(:samen_core, Samen.Marketing.Unsubscribe, paths: %{OutreachFixture => "/unsubscribe/contact"})
-    FakeProvider.reset()
-    FakeProvider.set_capabilities([:headers])
-
-    on_exit(fn ->
-      restore(Samen.Delivery.AuthMailer, prev_auth_mailer)
-      restore(Samen.Marketing.Unsubscribe, prev_unsubscribe)
-      restore(Samen.Sequences.SendWorker, prev_send_worker)
-      restore(Samen.Sequences.ReplyCheck, prev_reply_check)
-      restore(Samen.Sequences.MailboxReplyCheck, prev_mailbox_reply_check)
-      restore(Chokepoint, prev_chokepoint)
-      restore(SuppressionCheck, prev_suppression_check)
-      restore(:delivery_env, prev_delivery_env)
-    end)
-
-    :ok
+    Ash.get!(Enrollment, id, authorize?: false)
   end
 
-  defp restore(key, nil), do: Application.delete_env(:samen_core, key)
-  defp restore(key, val), do: Application.put_env(:samen_core, key, val)
-
-  # ── helpers ──────────────────────────────────────────────────────────────
-
-  defp tenant_scope(org_id, role \\ :admin) do
-    %Samen.Scope{actor: %{id: "u:#{org_id}", org_id: org_id, role: role, kind: :tenant, plane: :tenant}}
+  defp message!(ctx, person_id, attrs) do
+    base = %{org_id: ctx.org, direction: :inbound, external_id: "msg-#{Ash.UUID.generate()}", subject_key: "crm.person", subject_id: person_id, occurred_at: DateTime.utc_now()}
+    text = %{subject: "Re: intro", body: "Yes", counterparty_address: "ada@example.test"}
+    create!(MailboxFixture.MailMessage, base |> Map.merge(text) |> Map.merge(attrs) |> Map.update!(:occurred_at, &DateTime.truncate(&1, :second)))
   end
 
-  defp new_sequence(scope, org, steps, attrs \\ %{}) do
-    Sequence
-    |> Ash.Changeset.for_create(
-      :create,
-      Map.merge(%{org_id: org, name: "Outbound intro", status: :active, steps: steps}, attrs),
-      scope: scope
-    )
-    |> Ash.create!()
+  defp ago(seconds), do: DateTime.add(DateTime.utc_now(), -seconds)
+
+  test "an email that was blocked because Outreach was off leaves once when its run is looked at again", ctx do
+    ctx = queued!(ctx)
+    Repo.update_all(StepSend, set: [status: :blocked, reason: :suite_off])
+    assert states(ctx.run) == [{1, :blocked, :suite_off}]
+
+    for _ <- 1..2, do: assert(perform(ctx.run) == :ok)
+    assert states(ctx.run) == [{1, :delivered, nil}]
+    assert length(sent()) == 1
   end
 
-  # The person of the CRM the emails go to.
-  defp contact!(org) do
-    CrmScopeFixture.Person
-    |> Ash.Changeset.for_create(
-      :create,
-      %{org_id: org, full_name: %{first: "Ada", last: "Contact"}, emails: [%{label: "work", address: "contact@example.test"}]},
-      authorize?: false
-    )
-    |> Ash.create!()
-    |> Map.fetch!(:id)
-  end
+  describe "a mail provider that is not set up" do
+    test "blocks the email with the reason in any build but a test one, and it is never called delivered", ctx do
+      ctx = queued!(ctx)
+      Application.delete_env(:samen_core, :delivery_provider)
+      assert perform(ctx.run) == {:snooze, 300}
+      assert states(ctx.run) == [{1, :blocked, :mail_not_configured}]
+      assert %{current_step: "one", state: :waiting} = run!(ctx.workflow)
 
-  defp enroll(scope, org, sequence_id, person_id \\ nil) do
-    Enrollment
-    |> Ash.Changeset.for_create(
-      :enroll,
-      %{org_id: org, sequence_id: sequence_id, person_id: person_id || contact!(org)},
-      scope: scope
-    )
-    |> Ash.create!()
-  end
-
-  defp reload_enrollment(id), do: Ash.get!(Enrollment, id, authorize?: false)
-
-  defp step_sends_for(enrollment_id) do
-    StepSend
-    |> Ash.Query.filter(enrollment_id == ^enrollment_id)
-    |> Ash.Query.sort(step_index: :asc)
-    |> Ash.read!(authorize?: false)
-  end
-
-  defp scan_and_drain do
-    AshOban.Test.schedule_and_run_triggers(Enrollment)
-    Oban.drain_queue(queue: :automation_timers, with_recursion: true)
-  end
-
-  defp inbound_reply!(org, person_id, occurred_at \\ DateTime.utc_now()) do
-    mail_message!(org, person_id, direction: :inbound, occurred_at: occurred_at)
-  end
-
-  # MED-1 (T75 fix round): a generic mail-message writer so the direction and
-  # subject_key conjuncts can each be pinned independently — `inbound_reply!/3`
-  # stays the (unchanged) happy-path helper above.
-  defp mail_message!(org, person_id, opts) do
-    direction = Keyword.get(opts, :direction, :inbound)
-    subject_key = Keyword.get(opts, :subject_key, "crm.person")
-    occurred_at = Keyword.get(opts, :occurred_at, DateTime.utc_now())
-
-    MailboxFixture.MailMessage
-    |> Ash.Changeset.for_create(
-      :create,
-      %{
-        org_id: org,
-        direction: direction,
-        external_id: "msg-#{Ash.UUID.generate()}",
-        subject_key: subject_key,
-        subject_id: person_id,
-        occurred_at: DateTime.truncate(occurred_at, :second),
-        subject: "Re: intro",
-        body: "Thanks, I'm interested — let's talk.",
-        counterparty_address: "contact@example.com"
-      },
-      authorize?: false
-    )
-    |> Ash.create!()
-  end
-
-  @two_steps [
-    %{"delay_hours" => 0, "subject" => "Step 1", "body" => "First touch"},
-    %{"delay_hours" => 24, "subject" => "Step 2", "body" => "Follow-up"}
-  ]
-
-  # ---------------------------------------------------------------------------
-  # 1. Scheduled sends via the C2 chokepoint (time-travel)
-
-  describe "scheduled sends route through the C2 chokepoint" do
-    test "while Outreach is off no email leaves; on again, the scan finds the contact and the email leaves once" do
-      org = Ash.UUID.generate()
-      scope = tenant_scope(org)
-      enrollment = enroll(scope, org, new_sequence(scope, org, @two_steps).id)
-      sent = fn -> Enum.count(FakeProvider.calls(), &match?({:deliver, _}, &1)) end
-
-      # the scan wrote the row and its job
-      AshOban.schedule(Enrollment, :sequence_step_due)
-      for _scan_then_row <- 1..2, do: Oban.drain_queue(queue: :automation_timers)
-      assert [%{status: :queued}] = step_sends_for(enrollment.id)
-
-      SamenCore.Support.SuiteSwitch.off!([:outreach])
-      assert %{cancelled: 1} = Oban.drain_queue(queue: :automation_timers)
-      scan_and_drain()
-      assert sent.() == 0
-      assert [%{status: :queued}] = step_sends_for(enrollment.id)
-      assert reload_enrollment(enrollment.id).current_step == 0
-
-      SamenCore.Support.SuiteSwitch.on!()
-      # nothing sends it by itself, except the scan
-      Oban.drain_queue(queue: :automation_timers, with_recursion: true)
-      assert sent.() == 0
-      # the row is due again when its job is late
-      {:ok, _} = Sequences.transition(reload_enrollment(enrollment.id), %{next_send_at: DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)})
-      scan_and_drain()
-      scan_and_drain()
-      assert sent.() == 1
-      assert [%{status: :delivered, step_index: 0}] = step_sends_for(enrollment.id)
-      assert reload_enrollment(enrollment.id).current_step == 1
+      # CONTROL: a test build has a place of its own for emails
+      put(:delivery_env, :test)
+      assert perform(ctx.run) == :ok
+      assert states(ctx.run) == [{1, :delivered, nil}]
     end
 
-    test "an enrolled contact receives step 1 then step 2 ON SCHEDULE, both through Chokepoint.send" do
-      org = Ash.UUID.generate()
-      scope = tenant_scope(org)
-      seq = new_sequence(scope, org, @two_steps)
-      enrollment = enroll(scope, org, seq.id)
-
-      assert enrollment.status == :active
-      assert enrollment.current_step == 0
-      # Step 1 has delay_hours: 0 — due immediately.
-      assert DateTime.compare(enrollment.next_send_at, DateTime.utc_now()) in [:lt, :eq]
-
-      scan_and_drain()
-
-      [send_1] = step_sends_for(enrollment.id)
-      assert send_1.step_index == 0
-      assert send_1.status == :delivered
-      assert send_1.provider_message_id != nil
-      assert send_1.sent_at != nil
-
-      after_step_1 = reload_enrollment(enrollment.id)
-      assert after_step_1.status == :active
-      assert after_step_1.current_step == 1
-      # Step 2 has delay_hours: 24 — genuinely scheduled in the future.
-      hours_out = DateTime.diff(after_step_1.next_send_at, DateTime.utc_now(), :second) / 3600
-      assert hours_out > 23.0 and hours_out < 25.0
-
-      # Negative control: re-scanning RIGHT NOW must NOT fire step 2 early.
-      scan_and_drain()
-      assert length(step_sends_for(enrollment.id)) == 1
-      assert reload_enrollment(enrollment.id).current_step == 1
-
-      # Time-travel: simulate 24h elapsing by backdating next_send_at directly
-      # (the same "past = DateTime.add(-N)" idiom Samen.Automation.ReminderTest
-      # uses for its own AshOban time-travel proof).
-      past = DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
-      assert {:ok, _} = Sequences.transition(after_step_1, %{next_send_at: past})
-
-      scan_and_drain()
-
-      sends = step_sends_for(enrollment.id)
-      assert length(sends) == 2
-      [_send_1, send_2] = sends
-      assert send_2.step_index == 1
-      assert send_2.status == :delivered
-
-      completed = reload_enrollment(enrollment.id)
-      assert completed.status == :completed
-      assert completed.current_step == 2
-      assert completed.next_send_at == nil
-      assert completed.completed_at != nil
-
-      # Every delivery attempt genuinely reached the chokepoint's configured
-      # adapter (Chokepoint.send/2 is the ONLY caller of adapter.deliver/2 —
-      # T28's anti-tautology grep; this is the runtime witness of that fact).
-      assert length(FakeProvider.calls()) == 2
-    end
-
-    test "a sequence with NO steps enrolls straight to :completed (honest: nothing to send)" do
-      org = Ash.UUID.generate()
-      scope = tenant_scope(org)
-      seq = new_sequence(scope, org, [])
-      enrollment = enroll(scope, org, seq.id)
-
-      assert enrollment.status == :completed
-      assert enrollment.next_send_at == nil
-      assert enrollment.completed_at != nil
-
-      scan_and_drain()
-      assert step_sends_for(enrollment.id) == []
+    test "nor is one that cannot carry the header to unsubscribe, and an Outreach scope without contact: has nobody to send to", ctx do
+      {:ok, mount} = Mount.fetch(OutreachFixture)
+      assert {:ok, %{}} = Sending.ready(mount, ctx.org)
+      assert Sending.ready(%{mount | contact: nil}, ctx.org) == {:stop, :no_contact_resource}
+      put(:delivery_provider, {Samen.Test.RecordingMailProvider, %{notify: self()}})
+      assert Sending.ready(mount, ctx.org) == {:stop, :provider_without_headers}
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # MED-2 (T75 fix round): a stalled in-flight send (the worker never got to
-  # run — crashed, discarded, vanished) is NOT a permanent silent stall. The
-  # watchdog `next_send_at` (never `nil`) + `step_sends/2`'s
-  # REUSE of the SAME unresolved row is what makes recovery possible.
+  test "the text body is the step's text as written; the HTML body is that text escaped, in paragraphs with line breaks", ctx do
+    text = "Hi <b>there</b> & welcome\nsecond line\n\n<script>alert(1)</script>"
+    step = email("one", "end", "S <1>") |> put_in(["config", "text"], text)
+    ctx = queued!(ctx, nil, [step, ask("end", "one")])
+    assert perform(ctx.run) == :ok
 
-  describe "a stalled in-flight send recovers via the watchdog re-scan" do
-    test "the enrollment is NEVER unselectable (next_send_at stays non-nil) and self-heals with NO duplicate StepSend row" do
-      org = Ash.UUID.generate()
-      scope = tenant_scope(org)
-      seq = new_sequence(scope, org, @two_steps)
-      enrollment = enroll(scope, org, seq.id)
-
-      # Simulate "the worker never got to run": queue the step via the
-      # due-scan trigger, but do NOT drain the Oban queue — modeling a
-      # crashed/vanished job with nothing left to show for it.
-      AshOban.Test.schedule_and_run_triggers(Enrollment)
-
-      [in_flight_send] = step_sends_for(enrollment.id)
-      assert in_flight_send.status == :queued
-
-      in_flight = reload_enrollment(enrollment.id)
-      assert in_flight.status == :active
-      # MED-2: NEVER nil — a stalled enrollment is still due-scan-selectable.
-      refute is_nil(in_flight.next_send_at)
-      assert DateTime.compare(in_flight.next_send_at, DateTime.utc_now()) == :gt
-
-      # Time-travel the watchdog window elapsing.
-      past = DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
-      assert {:ok, _} = Sequences.transition(in_flight, %{next_send_at: past})
-
-      # This time, actually drain — the worker (finally) runs.
-      scan_and_drain()
-
-      # Self-healed: exactly ONE StepSend row for step 0 (reused, not
-      # duplicated), now genuinely delivered.
-      sends = step_sends_for(enrollment.id) |> Enum.filter(&(&1.step_index == 0))
-      assert length(sends) == 1
-      [resolved] = sends
-      assert resolved.id == in_flight_send.id
-      assert resolved.status == :delivered
-
-      recovered = reload_enrollment(enrollment.id)
-      assert recovered.status == :active
-      assert recovered.current_step == 1
-    end
+    assert [{"ada@example.test", content}] = Provider.sent()
+    assert content.subject == "S <1>"
+    # the link to unsubscribe comes after the text
+    assert ["", after_text] = String.split(content.text_body, text)
+    assert after_text =~ ~r{\A\n\n--\nUnsubscribe: https://app\.example\.test/unsubscribe/contact/\S+\n\z}
+    assert String.starts_with?(content.html_body, "<p>Hi &lt;b&gt;there&lt;/b&gt; &amp; welcome<br>second line</p><p>&lt;script&gt;alert(1)&lt;/script&gt;</p><p style=")
   end
 
-  # ---------------------------------------------------------------------------
-  # 2. Suppression is honored — PERMANENTLY (spec I2 done-criterion 3)
-
-  describe "suppression at the C2 chokepoint stops the enrollment permanently" do
-    test "a suppressed recipient's step NEVER reaches the provider; the enrollment stops for good" do
-      org = Ash.UUID.generate()
-      scope = tenant_scope(org)
-      seq = new_sequence(scope, org, @two_steps)
-
-      suppressed_person = contact!(org)
-      clean_person = contact!(org)
-
-      Application.put_env(:samen_core, Chokepoint, suppression_module: SuppressionCheck)
-      Application.put_env(:samen_core, SuppressionCheck, repo: TestRepo)
-
-      assert {:ok, _} =
-               Suppression.suppress(TestRepo, %{
-                 org_id: org,
-                 subscriber_id: suppressed_person,
-                 reason: "manual"
-               })
-
-      suppressed_enrollment = enroll(scope, org, seq.id, suppressed_person)
-      clean_enrollment = enroll(scope, org, seq.id, clean_person)
-
-      scan_and_drain()
-
-      # RED: the suppressed contact's step is refused BEFORE the provider is
-      # ever called.
-      [suppressed_send] = step_sends_for(suppressed_enrollment.id)
-      assert suppressed_send.status == :suppressed
-
-      stopped = reload_enrollment(suppressed_enrollment.id)
-      assert stopped.status == :stopped
-      assert stopped.paused_reason == :suppressed
-      assert stopped.next_send_at == nil
-      # current_step untouched — the refused step never counts as sent.
-      assert stopped.current_step == 0
-
-      # ANTI-TAUTOLOGY / positive control: an unsuppressed contact in the SAME
-      # org, same sequence, genuinely delivers.
-      [clean_send] = step_sends_for(clean_enrollment.id)
-      assert clean_send.status == :delivered
-
-      # The FakeProvider recorded exactly ONE deliver call — the clean contact's.
-      # The suppressed contact's send NEVER reached adapter.deliver/2.
-      deliver_calls = Enum.filter(FakeProvider.calls(), fn {cb, _} -> cb == :deliver end)
-      assert length(deliver_calls) == 1
-
-      # PERMANENCE: a second due-scan must NOT resume sending — :stopped is not
-      # :active, so the AshOban where-clause never selects this row again (unlike
-      # the fail-honest :blocked path above, there is no retry backoff here: the
-      # row is inert forever until an operator/tenant explicitly re-enrolls).
-      scan_and_drain()
-      assert reload_enrollment(suppressed_enrollment.id).status == :stopped
-      assert length(step_sends_for(suppressed_enrollment.id)) == 1
-    end
-  end
-
-  # ---------------------------------------------------------------------------
-  # 3. Reply-detection pause (spec I2 done-criterion 2) — the REAL T74 seam
-
-  describe "an inbound reply pauses the sequence before the next step ever queues" do
-    test "while Mailbox is off, a reply that was stored still stops the next email to its sender" do
-      org = Ash.UUID.generate()
-      scope = tenant_scope(org)
-      seq = new_sequence(scope, org, @two_steps)
-      [replier, other] = for person <- [contact!(org), contact!(org)], do: enroll(scope, org, seq.id, person)
-      scan_and_drain()
-      inbound_reply!(org, replier.person_id)
-      past = DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
-      for %{id: id} <- [replier, other], do: {:ok, _} = Sequences.transition(reload_enrollment(id), %{next_send_at: past})
-
-      SamenCore.Support.SuiteSwitch.off!([:mailbox])
-      scan_and_drain()
-      assert %{status: :paused, paused_reason: :replied} = reload_enrollment(replier.id)
-      assert length(step_sends_for(replier.id)) == 1
+  describe "the contact" do
+    test "is not mailed when the suppression list names them, also in an app that names no check of its own", ctx do
+      assert Application.get_env(:samen_core, Samen.Delivery.Chokepoint) == nil
+      ctx = queued!(ctx)
+      {:ok, _} = Suppression.suppress(Repo, %{org_id: ctx.org, subscriber_id: ctx.contact.id, reason: "bounce"})
+      assert perform(ctx.run) == :ok
+      assert states(ctx.run) == [{1, :suppressed, :suppression_list}]
+      assert sent() == []
       # CONTROL
-      assert reload_enrollment(other.id).status == :completed
+      assert perform(queued!(ctx).run) == :ok
+      assert length(sent()) == 1
     end
 
-    test "a reply pauses enrollment A; a no-reply control (same org) proceeds to completion" do
-      org = Ash.UUID.generate()
-      scope = tenant_scope(org)
-      seq = new_sequence(scope, org, @two_steps)
-
-      replier = contact!(org)
-      no_reply = contact!(org)
-
-      replier_enrollment = enroll(scope, org, seq.id, replier)
-      no_reply_enrollment = enroll(scope, org, seq.id, no_reply)
-
-      # Step 1 (delay_hours: 0) fires for both.
-      scan_and_drain()
-      assert reload_enrollment(replier_enrollment.id).current_step == 1
-      assert reload_enrollment(no_reply_enrollment.id).current_step == 1
-
-      # The replier sends a reply — recorded on the REAL Mailbox seam.
-      inbound_reply!(org, replier)
-
-      # Force step 2 due for both (time-travel).
-      past = DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
-      assert {:ok, _} = Sequences.transition(reload_enrollment(replier_enrollment.id), %{next_send_at: past})
-      assert {:ok, _} = Sequences.transition(reload_enrollment(no_reply_enrollment.id), %{next_send_at: past})
-
-      scan_and_drain()
-
-      # RED: the replier's step 2 was NEVER queued — only step 1's StepSend exists.
-      replier_final = reload_enrollment(replier_enrollment.id)
-      assert replier_final.status == :paused
-      assert replier_final.paused_reason == :replied
-      assert length(step_sends_for(replier_enrollment.id)) == 1
-
-      # ANTI-TAUTOLOGY / positive control: the no-reply enrollment proceeds and
-      # completes — proving the pause is caused by the REPLY, not some global
-      # freeze.
-      no_reply_final = reload_enrollment(no_reply_enrollment.id)
-      assert no_reply_final.status == :completed
-      assert length(step_sends_for(no_reply_enrollment.id)) == 2
+    test "who is gone is not mailed", ctx do
+      ctx = queued!(ctx)
+      Repo.query!("DELETE FROM scp_person WHERE scp_id = $1", [Ecto.UUID.dump!(ctx.contact.id)])
+      assert perform(ctx.run) == :ok
+      assert states(ctx.run) == [{1, :suppressed, :contact_removed}]
+      assert sent() == []
     end
 
-    test "CROSS-ORG: a reply recorded for the SAME person_id under a DIFFERENT org never pauses this org's enrollment" do
-      org_a = Ash.UUID.generate()
-      org_b = Ash.UUID.generate()
-      scope_a = tenant_scope(org_a)
-
-      shared_person_id = contact!(org_a)
-
-      seq = new_sequence(scope_a, org_a, @two_steps)
-      enrollment = enroll(scope_a, org_a, seq.id, shared_person_id)
-
-      scan_and_drain()
-      assert reload_enrollment(enrollment.id).current_step == 1
-
-      # A reply for the SAME person_id value, but anchored to org_b — must be
-      # invisible to org_a's reply check (Samen.Sequences.MailboxReplyCheck is
-      # org-pinned).
-      inbound_reply!(org_b, shared_person_id)
-
-      past = DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
-      assert {:ok, _} = Sequences.transition(reload_enrollment(enrollment.id), %{next_send_at: past})
-      scan_and_drain()
-
-      final = reload_enrollment(enrollment.id)
-      # NOT paused — org_b's reply is invisible across the boundary.
-      assert final.status == :completed
-      assert length(step_sends_for(enrollment.id)) == 2
+    test "whose address cannot be read now is mailed when it can", ctx do
+      ctx = queued!(ctx)
+      Samen.Kms.FileBacked.simulate_outage(true)
+      on_exit(fn -> Samen.Kms.FileBacked.simulate_outage(false) end)
+      capture_log(fn -> assert {:snooze, _seconds} = perform(ctx.run) end)
+      Samen.Kms.FileBacked.simulate_outage(false)
+      assert {states(ctx.run), sent()} == {[{1, :queued, nil}], []}
+      assert perform(ctx.run) == :ok
+      assert length(sent()) == 1
     end
 
-    # MED-1 (T75 fix round): the `direction == :inbound` conjunct in
-    # Samen.Sequences.MailboxReplyCheck was UNPINNED — dropping it flips zero
-    # tests, yet with I1 two-way sync the org's OWN sent mail lands as
-    # `:outbound` rows on the SAME `crm.person` anchor. A regression here would
-    # make EVERY sequence self-pause after step 1 (the org's own outbound copy
-    # of that very step landing on the SAME anchor), silently, suite green.
-    test "an OUTBOUND MailMessage on the SAME anchor does NOT pause the sequence (direction conjunct pinned)" do
-      org = Ash.UUID.generate()
-      scope = tenant_scope(org)
-      seq = new_sequence(scope, org, @two_steps)
+    test "who unsubscribes is put on the list, once, and nobody else is", ctx do
+      ctx = queued!(ctx)
+      claims = %{org_id: ctx.org, kind: :contact, person_id: ctx.contact.id, send_id: hd(rows(ctx.run)).id}
+      for _ <- 1..2, do: assert(Unsubscribe.confirm(OutreachFixture, claims) == :ok)
+      details = Repo.query!("SELECT aud_detail FROM aud_event WHERE aud_subject_id = $1 AND aud_detail LIKE 'outreach.%'", [ctx.contact.id]).rows
+      assert details == [["outreach.unsubscribed send=#{claims.send_id}"]]
+      assert Suppression.suppressed?(Repo, ctx.org, ctx.contact.id)
+      refute Suppression.suppressed?(Repo, Ash.UUID.generate(), ctx.contact.id)
 
-      person = contact!(org)
-      enrollment = enroll(scope, org, seq.id, person)
+      assert perform(ctx.run) == :ok
+      assert sent() == []
 
-      scan_and_drain()
-      assert reload_enrollment(enrollment.id).current_step == 1
-
-      # The org's OWN sent mail (e.g. the I1 Mailbox sync recording a copy of
-      # step 1 from the connected mailbox's Sent folder) — direction :outbound,
-      # SAME "crm.person" anchor, SAME person_id.
-      mail_message!(org, person, direction: :outbound)
-
-      past = DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
-      assert {:ok, _} = Sequences.transition(reload_enrollment(enrollment.id), %{next_send_at: past})
-      scan_and_drain()
-
-      final = reload_enrollment(enrollment.id)
-      # NOT paused — only an INBOUND message is a reply.
-      assert final.status == :completed
-      assert length(step_sends_for(enrollment.id)) == 2
+      # the address is stopped with them, on whichever record it is
+      again = queued!(ctx)
+      assert perform(again.run) == :ok
+      assert {[{1, :suppressed, _}], []} = {states(again.run), sent()}
+      # CONTROL: a neighbour with an address of their own
+      assert perform(queued!(ctx, contact!(ctx, "bea@example.test")).run) == :ok
+      assert [{"bea@example.test", _}] = Provider.sent()
     end
 
-    # MED-1 (T75 fix round): the `subject_key == "crm.person"` conjunct was
-    # ALSO unpinned. A message anchored to a DIFFERENT object (e.g. the
-    # company, not this specific contact) must not pause a contact's sequence
-    # just because it happens to carry the same `subject_id` value.
-    test "an INBOUND message under a DIFFERENT subject_key does NOT pause the sequence (subject_key conjunct pinned)" do
-      org = Ash.UUID.generate()
-      scope = tenant_scope(org)
-      seq = new_sequence(scope, org, @two_steps)
-
-      person = contact!(org)
-      enrollment = enroll(scope, org, seq.id, person)
-
-      scan_and_drain()
-      assert reload_enrollment(enrollment.id).current_step == 1
-
-      # Inbound, but anchored to "crm.company" (subject_id coincidentally ==
-      # this person's id) — not a reply from THIS contact.
-      mail_message!(org, person, direction: :inbound, subject_key: "crm.company")
-
-      past = DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
-      assert {:ok, _} = Sequences.transition(reload_enrollment(enrollment.id), %{next_send_at: past})
-      scan_and_drain()
-
-      final = reload_enrollment(enrollment.id)
-      assert final.status == :completed
-      assert length(step_sends_for(enrollment.id)) == 2
+    test "is not told that they unsubscribed when it could not be written whole", ctx do
+      ctx = queued!(ctx)
+      claims = %{org_id: ctx.org, kind: :contact, person_id: ctx.contact.id, send_id: hd(rows(ctx.run)).id}
+      Repo.query!("ALTER TABLE aud_event ADD CONSTRAINT no_unsubscribe CHECK (aud_detail NOT LIKE 'outreach.%') NOT VALID")
+      capture_log(fn -> assert Unsubscribe.confirm(OutreachFixture, claims) == {:error, :unavailable} end)
+      refute Suppression.suppressed?(Repo, ctx.org, ctx.contact.id)
+      # CONTROL
+      Repo.query!("ALTER TABLE aud_event DROP CONSTRAINT no_unsubscribe")
+      assert Unsubscribe.confirm(OutreachFixture, claims) == :ok
+      assert Suppression.suppressed?(Repo, ctx.org, ctx.contact.id)
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # MED-3 (T75 fix round): a bounce/complaint webhook on a sequence step's
-  # provider_message_id writes the SAME production `dlv_suppression` row every
-  # other send family gets (Samen.Sequences.ReceiptLookup, the SAME
-  # Samen.Delivery.Deliverability registration seam
-  # Samen.Delivery.MarketingReceiptLookup uses) — closing the gap where only a
-  # MANUALLY-suppressed person_id was ever protected.
+  # What a mailbox says about a contact, asked as a run asks: since the run began (the floor), or since it went on because of a reply (the cutoff).
+  describe "a reply in the mailbox" do
+    defp replied?(ctx, person_id, cutoff, floor \\ nil), do: MailboxReplyCheck.replied_since?(ctx.org, person_id, cutoff, floor || cutoff)
 
-  defp bounce_event(provider_message_id) do
-    %ProviderEvent{
-      provider: :postmark,
-      event_id: "evt-bounce-#{System.unique_integer([:positive])}",
-      kind: :bounce,
-      provider_message_id: provider_message_id,
-      occurred_at: DateTime.utc_now(),
-      payload: %{"MessageID" => provider_message_id, "Type" => "HardBounce"}
-    }
-  end
-
-  describe "a bounce on a sequence step's provider_message_id suppresses the recipient" do
-    test "bounce -> dlv_suppression row -> the recipient's NEXT step is refused as :suppressed" do
-      org = Ash.UUID.generate()
-      scope = tenant_scope(org)
-      seq = new_sequence(scope, org, @two_steps)
-
-      person = contact!(org)
-      enrollment = enroll(scope, org, seq.id, person)
-
-      # Step 1 genuinely delivers (FakeProvider), minting a real provider_message_id.
-      scan_and_drain()
-      [send_1] = step_sends_for(enrollment.id)
-      assert send_1.status == :delivered
-      assert is_binary(send_1.provider_message_id)
-
-      Application.put_env(:samen_core, Chokepoint, suppression_module: SuppressionCheck)
-      Application.put_env(:samen_core, SuppressionCheck, repo: TestRepo)
-
-      # The bounce webhook arrives — matched via Samen.Sequences.ReceiptLookup,
-      # the SAME Samen.Delivery.Deliverability domain handler every other send
-      # family's bounces flow through.
-      assert :ok =
-               Deliverability.handle_event(bounce_event(send_1.provider_message_id),
-                 repo: TestRepo,
-                 receipt_lookup: ReceiptLookup.build(StepSend, Enrollment)
-               )
-
-      assert Suppression.suppressed?(TestRepo, org, person)
-
-      # RED: step 2 is now refused at the C2 chokepoint — the SAME net every
-      # other send family's suppression flows through.
-      past = DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
-      assert {:ok, _} = Sequences.transition(reload_enrollment(enrollment.id), %{next_send_at: past})
-      scan_and_drain()
-
-      [_send_1, send_2] = step_sends_for(enrollment.id)
-      assert send_2.status == :suppressed
-
-      stopped = reload_enrollment(enrollment.id)
-      assert stopped.status == :stopped
-      assert stopped.paused_reason == :suppressed
+    test "counts for the contact it is anchored to; one of another contact does not", ctx do
+      [person, other] = [contact!(ctx).id, contact!(ctx).id]
+      message!(ctx, person, %{})
+      assert replied?(ctx, person, ago(60))
+      refute replied?(ctx, other, ago(60))
     end
 
-    test "CROSS-ORG: a bounce-derived suppression row for org A never suppresses org B's enrollment of the SAME person_id" do
-      org_a = Ash.UUID.generate()
-      org_b = Ash.UUID.generate()
-      scope_a = tenant_scope(org_a)
-      scope_b = tenant_scope(org_b)
+    test "CROSS-ORG: a reply recorded for the SAME person_id under a DIFFERENT org does not count in this one", ctx do
+      person = contact!(ctx).id
+      elsewhere = org!()
+      message!(elsewhere, person, %{})
+      refute replied?(ctx, person, ago(60))
+      assert replied?(elsewhere, person, ago(60))
+    end
 
-      shared_person = contact!(org_a)
+    test "an OUTBOUND message on the SAME anchor does not count", ctx do
+      person = contact!(ctx).id
+      message!(ctx, person, %{direction: :outbound})
+      refute replied?(ctx, person, ago(60))
+      message!(ctx, person, %{})
+      assert replied?(ctx, person, ago(60))
+    end
 
-      seq_a = new_sequence(scope_a, org_a, @two_steps)
-      enrollment_a = enroll(scope_a, org_a, seq_a.id, shared_person)
+    test "an INBOUND message under a DIFFERENT subject_key does not count", ctx do
+      person = contact!(ctx).id
+      message!(ctx, person, %{subject_key: "crm.opportunity"})
+      refute replied?(ctx, person, ago(60))
+      message!(ctx, person, %{})
+      assert replied?(ctx, person, ago(60))
+    end
 
-      scan_and_drain()
-      [send_a1] = step_sends_for(enrollment_a.id)
-      assert send_a1.status == :delivered
+    test "delayed sync: a reply that is synced after the cutoff counts, though it was sent before it", ctx do
+      person = contact!(ctx).id
+      cutoff = ago(1)
+      reply = message!(ctx, person, %{occurred_at: ago(3600)})
+      assert DateTime.compare(reply.occurred_at, cutoff) == :lt
+      assert replied?(ctx, person, cutoff, ago(7200))
+    end
 
-      Application.put_env(:samen_core, Chokepoint, suppression_module: SuppressionCheck)
-      Application.put_env(:samen_core, SuppressionCheck, repo: TestRepo)
+    test "a provider clock ahead of ours does not make a reply count again after the cutoff", ctx do
+      person = contact!(ctx).id
+      reply = message!(ctx, person, %{occurred_at: ago(-3600)})
+      refute replied?(ctx, person, DateTime.add(reply.ingested_at, 1), ago(7200))
+      assert replied?(ctx, person, ago(60), ago(7200))
+    end
 
-      assert :ok =
-               Deliverability.handle_event(bounce_event(send_a1.provider_message_id),
-                 repo: TestRepo,
-                 receipt_lookup: ReceiptLookup.build(StepSend, Enrollment)
-               )
+    test "same second: at the instant it was ingested it counts, and a microsecond later it does not", ctx do
+      person = contact!(ctx).id
+      reply = message!(ctx, person, %{})
+      assert replied?(ctx, person, reply.ingested_at, ago(60))
+      refute replied?(ctx, person, DateTime.add(reply.ingested_at, 1, :microsecond), ago(60))
+    end
 
-      assert Suppression.suppressed?(TestRepo, org_a, shared_person)
-      # ANTI-TAUTOLOGY / positive control: org_b, same person_id value, is
-      # UNTOUCHED — dlv_suppression's own compound key (org_id, subscriber_id)
-      # scopes the bounce to the org whose step actually bounced.
-      refute Suppression.suppressed?(TestRepo, org_b, shared_person)
+    test "a first sync that brings mail sent before the run began does not count; mail of the run's own second does", ctx do
+      person = contact!(ctx).id
+      began = DateTime.utc_now()
+      message!(ctx, person, %{occurred_at: ago(30 * 86_400)})
+      refute replied?(ctx, person, ago(60), began)
+      message!(ctx, person, %{occurred_at: began})
+      assert replied?(ctx, person, ago(60), began)
+    end
 
-      # The same holds where the entry names a contact of org_b: it is org_a's entry.
-      person_b = contact!(org_b)
-      assert {:ok, _} = Suppression.suppress(TestRepo, %{org_id: org_a, subscriber_id: person_b, reason: "bounce"})
-
-      seq_b = new_sequence(scope_b, org_b, @two_steps)
-      enrollment_b = enroll(scope_b, org_b, seq_b.id, person_b)
-      scan_and_drain()
-
-      [send_b1] = step_sends_for(enrollment_b.id)
-      assert send_b1.status == :delivered
-      assert reload_enrollment(enrollment_b.id).status == :active
+    test "while Mailbox is off, a reply that was stored still stops the next email to its sender", ctx do
+      ctx = queued!(ctx)
+      reply!(ctx, ctx.contact)
+      SamenCore.Support.SuiteSwitch.off!([:mailbox])
+      assert perform(ctx.run) == :ok
+      assert sent() == []
+      assert states(ctx.run) == [{1, :skipped, nil}]
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # MED-4 (T75 fix round): :resume bumps reply_cutoff_at, so a resumed
-  # enrollment is not immediately re-paused by the SAME stale reply that
-  # (correctly) paused it — but a NEW reply after resume DOES pause again.
-
-  @three_steps [
-    %{"delay_hours" => 0, "subject" => "Step 1", "body" => "First touch"},
-    %{"delay_hours" => 0, "subject" => "Step 2", "body" => "Follow-up"},
-    %{"delay_hours" => 0, "subject" => "Step 3", "body" => "Final touch"}
-  ]
-
-  describe ":resume bumps the reply-detection cutoff" do
-    test "resume does NOT re-pause on the OLD reply, but a NEW reply after resume DOES pause" do
-      org = Ash.UUID.generate()
-      scope = tenant_scope(org)
-      seq = new_sequence(scope, org, @three_steps)
-
-      person = contact!(org)
-      enrollment = enroll(scope, org, seq.id, person)
-
-      # Step 1 fires.
-      scan_and_drain()
-      assert reload_enrollment(enrollment.id).current_step == 1
-
-      # A reply pauses it (the SAME mechanism the reply-detection describe
-      # block above already proves).
-      inbound_reply!(org, person)
-      past = DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
-      assert {:ok, _} = Sequences.transition(reload_enrollment(enrollment.id), %{next_send_at: past})
-      scan_and_drain()
-
-      paused = reload_enrollment(enrollment.id)
-      assert paused.status == :paused
-      assert paused.paused_reason == :replied
-      assert paused.current_step == 1
-
-      # Tenant explicitly resumes — no sleep first: `reply_cutoff_at` is microsecond
-      # precise (#116), so a resume in the same second as the reply still lands after it.
-      resumed =
-        paused
-        |> Ash.Changeset.for_update(:resume, %{}, scope: scope)
-        |> Ash.update!()
-
-      assert resumed.status == :active
-      assert resumed.paused_reason == nil
-      # MED-4: reply_cutoff_at is now STRICTLY AFTER the reply that paused it.
-      assert DateTime.compare(resumed.reply_cutoff_at, paused.reply_cutoff_at) == :gt
-
-      # RED (the bug this fix closes): scanning right after resume must NOT
-      # re-pause on the SAME OLD reply — step 2 fires normally.
-      scan_and_drain()
-
-      after_resume = reload_enrollment(enrollment.id)
-      assert after_resume.status == :active
-      assert after_resume.current_step == 2
-      assert length(step_sends_for(enrollment.id)) == 2
-
-      # ANTI-TAUTOLOGY / positive control: a NEW reply, sent AFTER the resume,
-      # DOES pause — proving reply detection is genuinely still live, not
-      # disabled by the fix.
-      inbound_reply!(org, person)
-      assert {:ok, _} = Sequences.transition(reload_enrollment(enrollment.id), %{next_send_at: past})
-      scan_and_drain()
-
-      final = reload_enrollment(enrollment.id)
-      assert final.status == :paused
-      assert final.paused_reason == :replied
-      assert final.current_step == 2
-      # Step 3 was never queued.
-      assert length(step_sends_for(enrollment.id)) == 2
-    end
-  end
-
-  # ---------------------------------------------------------------------------
-  # #116: a reply counts when WE learned of it after the cutoff (ingested_at, our clock)
-  # and it was SENT after the enrollment began (occurred_at, the provider's clock).
-
-  # Moves the enrollment's start and reply cutoff `seconds` into the past (time-travel).
-  defp backdate_enrollment!(id, seconds) do
-    at = DateTime.add(DateTime.utc_now(), -seconds, :second)
-
-    reload_enrollment(id)
-    |> Ash.Changeset.for_update(:system_advance, %{}, authorize?: false)
-    |> Ash.Changeset.force_change_attribute(:enrolled_at, at)
-    |> Ash.Changeset.force_change_attribute(:reply_cutoff_at, at)
-    |> Ash.update!()
-  end
-
-  defp make_due!(enrollment_id) do
-    past = DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
-    assert {:ok, _} = Sequences.transition(reload_enrollment(enrollment_id), %{next_send_at: past})
-  end
-
-  describe "#116: reply detection compares our clock with our clock" do
-    test "delayed sync: a reply synced after a resume pauses, though it was sent before the resume" do
-      org = Ash.UUID.generate()
-      scope = tenant_scope(org)
-      seq = new_sequence(scope, org, @three_steps)
-      person = contact!(org)
-      enrollment = enroll(scope, org, seq.id, person)
-
-      scan_and_drain()
-      assert reload_enrollment(enrollment.id).current_step == 1
-      backdate_enrollment!(enrollment.id, 2 * 3600)
-
-      # The contact replies an hour ago; the tenant, not having seen it, pauses and
-      # resumes now; the mailbox sync only then ingests the reply.
-      sent_at = DateTime.add(DateTime.utc_now(), -3600, :second)
-
-      resumed =
-        reload_enrollment(enrollment.id)
-        |> Ash.Changeset.for_update(:pause, %{}, scope: scope)
-        |> Ash.update!()
-        |> Ash.Changeset.for_update(:resume, %{}, scope: scope)
-        |> Ash.update!()
-
-      reply = inbound_reply!(org, person, sent_at)
-      assert DateTime.compare(reply.occurred_at, resumed.reply_cutoff_at) == :lt
-      assert DateTime.compare(reply.ingested_at, resumed.reply_cutoff_at) == :gt
-
-      make_due!(enrollment.id)
-      scan_and_drain()
-
-      final = reload_enrollment(enrollment.id)
-      assert final.status == :paused
-      assert final.paused_reason == :replied
-      assert length(step_sends_for(enrollment.id)) == 1
+  describe "a bounce" do
+    defp bounce!(message_id) do
+      event = %ProviderEvent{
+        provider: :postmark,
+        event_id: "evt-bounce-#{System.unique_integer([:positive])}",
+        kind: :bounce,
+        provider_message_id: message_id,
+        occurred_at: DateTime.utc_now(),
+        payload: %{"MessageID" => message_id, "Type" => "HardBounce"}
+      }
+      :ok = Deliverability.handle_event(event, repo: Repo, receipt_lookup: ReceiptLookup.build(StepSend, Enrollment))
     end
 
-    test "a provider clock ahead of ours does not re-pause a resumed enrollment" do
-      org = Ash.UUID.generate()
-      scope = tenant_scope(org)
-      seq = new_sequence(scope, org, @three_steps)
-      person = contact!(org)
-      enrollment = enroll(scope, org, seq.id, person)
+    test "of an email of a run puts its contact on the list, and the next email of the run is refused", ctx do
+      ctx = queued!(ctx)
+      assert perform(ctx.run) == :ok
+      [%{provider_message_id: message_id}] = rows(ctx.run)
+      bounce!(message_id)
+      assert Suppression.suppressed?(Repo, ctx.org, ctx.contact.id)
+      refute Suppression.suppressed?(Repo, org!().org, ctx.contact.id)
 
-      scan_and_drain()
-
-      # The reply is stamped an hour ahead of us, and pauses the enrollment.
-      inbound_reply!(org, person, DateTime.add(DateTime.utc_now(), 3600, :second))
-      make_due!(enrollment.id)
-      scan_and_drain()
-      assert reload_enrollment(enrollment.id).paused_reason == :replied
-
-      reload_enrollment(enrollment.id)
-      |> Ash.Changeset.for_update(:resume, %{}, scope: scope)
-      |> Ash.update!()
-
-      scan_and_drain()
-
-      after_resume = reload_enrollment(enrollment.id)
-      assert after_resume.status == :active
-      assert after_resume.current_step == 2
+      due!(run!(ctx.workflow))
+      minute()
+      assert states(ctx.run) == [{1, :delivered, nil}, {3, :suppressed, :suppression_list}]
+      assert length(sent()) == 1
     end
 
-    test "same second: a cutoff a microsecond after the reply's ingestion does not re-pause on it" do
-      org = Ash.UUID.generate()
-      scope = tenant_scope(org)
-      seq = new_sequence(scope, org, @three_steps)
-      person = contact!(org)
-      enrollment = enroll(scope, org, seq.id, person)
-
-      scan_and_drain()
-      reply = inbound_reply!(org, person)
-
-      # A resume that lands one microsecond after the reply was ingested — in the same
-      # second, unless the reply was ingested at .999999. The stored cutoff keeps it.
-      cutoff = DateTime.add(reply.ingested_at, 1, :microsecond)
-
-      reload_enrollment(enrollment.id)
-      |> Ash.Changeset.for_update(:system_advance, %{}, authorize?: false)
-      |> Ash.Changeset.force_change_attribute(:reply_cutoff_at, cutoff)
-      |> Ash.update!()
-
-      assert reload_enrollment(enrollment.id).reply_cutoff_at == cutoff
-
-      make_due!(enrollment.id)
-      scan_and_drain()
-
-      final = reload_enrollment(enrollment.id)
-      assert final.status == :active
-      assert final.current_step == 2
-
-      # Positive control: at the reply's own ingestion instant, it counts.
-      floor = reload_enrollment(enrollment.id).enrolled_at
-      assert MailboxReplyCheck.replied_since?(org, person, reply.ingested_at, floor)
-      refute MailboxReplyCheck.replied_since?(org, person, cutoff, floor)
-    end
-
-    test "a first sync backfilling mail sent before the enrollment began does not pause it" do
-      org = Ash.UUID.generate()
-      scope = tenant_scope(org)
-      seq = new_sequence(scope, org, @three_steps)
-      person = contact!(org)
-      enrollment = enroll(scope, org, seq.id, person)
-
-      # A mailbox connected after enrollment: its first sync ingests last month's mail.
-      inbound_reply!(org, person, DateTime.add(DateTime.utc_now(), -30 * 86_400, :second))
-      scan_and_drain()
-
-      after_backfill = reload_enrollment(enrollment.id)
-      assert after_backfill.status == :active
-      assert after_backfill.current_step == 1
-
-      # Positive control: a reply sent after the enrollment began does pause it.
-      inbound_reply!(org, person)
-      make_due!(enrollment.id)
-      scan_and_drain()
-
-      final = reload_enrollment(enrollment.id)
-      assert final.status == :paused
-      assert final.paused_reason == :replied
-      assert final.current_step == 1
-    end
-  end
-
-  # ---------------------------------------------------------------------------
-  # DELTA-2 (T75 closing round): reply_cutoff_at is a nullable column with no
-  # default — a hand-nulled (or pre-MED-4-vintage) row must not crash the
-  # due-scan. Fall back to enrolled_at, the cutoff's own original value.
-
-  describe "a nil reply_cutoff_at does not crash the due-scan" do
-    test "the due-scan completes normally (fallback to enrolled_at), no reply present" do
-      org = Ash.UUID.generate()
-      scope = tenant_scope(org)
-      seq = new_sequence(scope, org, @two_steps)
-      enrollment = enroll(scope, org, seq.id)
-
-      scan_and_drain()
-      assert reload_enrollment(enrollment.id).current_step == 1
-
-      # Hand-null reply_cutoff_at (bypasses :system_advance's accept list via
-      # force_change_attribute — the same mechanism the internal transitions
-      # already use).
-      reload_enrollment(enrollment.id)
-      |> Ash.Changeset.for_update(:system_advance, %{}, authorize?: false)
-      |> Ash.Changeset.force_change_attribute(:reply_cutoff_at, nil)
-      |> Ash.update!()
-
-      assert reload_enrollment(enrollment.id).reply_cutoff_at == nil
-
-      past = DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
-      assert {:ok, _} = Sequences.transition(reload_enrollment(enrollment.id), %{next_send_at: past})
-
-      # DID NOT RAISE (a FunctionClauseError here would fail this test as a
-      # crash, not an assertion failure) — and, with no reply on record,
-      # proceeds normally to completion.
-      scan_and_drain()
-
-      final = reload_enrollment(enrollment.id)
-      assert final.status == :completed
-      assert final.current_step == 2
-    end
-  end
-
-  # ---------------------------------------------------------------------------
-  # 4. Fail-honest keyless send (ADR-014 §3) — never fakes :delivered
-
-  describe "keyless/fail-honest: no ESP configured => the honest blocked outcome" do
-    test "an unconfigured adapter in a non-:test delivery env yields StepSend.status == :blocked, never :delivered" do
-      org = Ash.UUID.generate()
-      scope = tenant_scope(org)
-      seq = new_sequence(scope, org, @two_steps)
-      enrollment = enroll(scope, org, seq.id)
-
-      Application.put_env(:samen_core, Samen.Sequences.SendWorker,
-        sequence_resource: Sequence,
-        enrollment_resource: Enrollment,
-        step_send_resource: StepSend,
-        adapter: nil,
-        adapter_config: %{}
+    test "of an email of an enrollment puts the enrollment's contact on the list; one that nothing here sent puts nobody", ctx do
+      enrollment = enrollment!(ctx)
+      Repo.query!(
+        "INSERT INTO sso_step_send (sso_id, sso_org_id, sso_enrollment_id, sso_step_index, sso_status, sso_provider_message_id, sso_inserted_at, sso_updated_at) VALUES ($1, $2, $3, 0, 'delivered', 'old-1', now(), now())",
+        Enum.map([Ash.UUID.generate(), ctx.org, enrollment.id], &Ecto.UUID.dump!/1)
       )
 
-      Application.put_env(:samen_core, :delivery_env, :prod)
-
-      scan_and_drain()
-
-      [send_1] = step_sends_for(enrollment.id)
-      assert send_1.status == :blocked
-      refute send_1.status == :delivered
-
-      # MED-5 (T75 fix round): the enrollment surfaces this HONESTLY as
-      # `:blocked` — no longer indistinguishable from a healthy `:active`
-      # enrollment (paused_reason stays nil; :blocked is its own visible fact).
-      blocked = reload_enrollment(enrollment.id)
-      assert blocked.status == :blocked
-      refute blocked.status == :active
-      # current_step NEVER advances past a blocked step (Invariant D1, carried).
-      assert blocked.current_step == 0
-      # Retried later, not abandoned.
-      assert DateTime.compare(blocked.next_send_at, DateTime.utc_now()) == :gt
-
-      # The FakeProvider was never even reachable (adapter nil => Chokepoint
-      # blocks before resolving any adapter).
-      assert FakeProvider.calls() == []
-
-      # MED-5 (no unbounded row flood): simulate THREE more retry cycles while
-      # still unconfigured (backdating next_send_at each time, mirroring the
-      # real watchdog/backoff cadence) — the SAME StepSend row is reused
-      # (status/queued_at updated in place), never duplicated.
-      past = DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
-
-      Enum.each(1..3, fn _ ->
-        assert {:ok, _} = Sequences.transition(reload_enrollment(enrollment.id), %{next_send_at: past})
-        scan_and_drain()
-      end)
-
-      assert length(step_sends_for(enrollment.id)) == 1
-      still_blocked = reload_enrollment(enrollment.id)
-      assert still_blocked.status == :blocked
-      assert still_blocked.current_step == 0
-
-      # MED-5 (self-recovery, "resume-on-configure"): once an operator wires a
-      # real adapter, the VERY NEXT successful send flips the enrollment back
-      # to :active with ZERO manual "unblock" action — advance/2's
-      # success clause sets status unconditionally.
-      Application.put_env(:samen_core, Samen.Sequences.SendWorker,
-        sequence_resource: Sequence,
-        enrollment_resource: Enrollment,
-        step_send_resource: StepSend,
-        adapter: FakeProvider,
-        adapter_config: %{configured: true}
-      )
-
-      Application.delete_env(:samen_core, :delivery_env)
-
-      assert {:ok, _} = Sequences.transition(reload_enrollment(enrollment.id), %{next_send_at: past})
-      scan_and_drain()
-
-      recovered = reload_enrollment(enrollment.id)
-      assert recovered.status == :active
-      assert recovered.current_step == 1
-      # STILL the SAME single row for step 0 — resolved in place, not a fresh one.
-      [resolved_send] = step_sends_for(recovered.id) |> Enum.filter(&(&1.step_index == 0))
-      assert resolved_send.status == :delivered
-      assert resolved_send.id == send_1.id
+      lookup = ReceiptLookup.build(StepSend, Enrollment)
+      assert lookup.("old-2") == :not_found
+      assert {:ok, %{org_id: org, subscriber_id: person}} = lookup.("old-1")
+      assert {org, person} == {ctx.org, enrollment.person_id}
+      bounce!("old-1")
+      assert Suppression.suppressed?(Repo, ctx.org, enrollment.person_id)
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # 5. Org-scope pins — every new read is invisible across a two-org boundary
+  describe "the tables" do
+    test "CROSS-ORG: Sequence/Enrollment/StepSend rows are invisible to a different org's tenant read", ctx do
+      run = queued!(ctx).run
+      enrollment = enrollment!(ctx)
+      elsewhere = org!()
 
-  describe "org-scope pins on the new Outreach reads" do
-    test "CROSS-ORG: Sequence/Enrollment/StepSend rows are invisible to a different org's tenant read" do
-      org_a = Ash.UUID.generate()
-      org_b = Ash.UUID.generate()
-      scope_a = tenant_scope(org_a)
-      scope_b = tenant_scope(org_b)
-
-      seq = new_sequence(scope_a, org_a, @two_steps)
-      enrollment = enroll(scope_a, org_a, seq.id)
-      scan_and_drain()
-      [send_row] = step_sends_for(enrollment.id)
-
-      # RED: org_b's own tenant-scoped read sees NONE of org_a's rows.
-      assert Sequence |> Ash.Query.filter(id == ^seq.id) |> Ash.read!(scope: scope_b) == []
-      assert Enrollment |> Ash.Query.filter(id == ^enrollment.id) |> Ash.read!(scope: scope_b) == []
-      assert StepSend |> Ash.Query.filter(id == ^send_row.id) |> Ash.read!(scope: scope_b) == []
-
-      # ANTI-TAUTOLOGY / positive control: org_a's OWN read finds them.
-      assert [%{id: found_id}] = Sequence |> Ash.Query.filter(id == ^seq.id) |> Ash.read!(scope: scope_a)
-      assert found_id == seq.id
-      assert [_] = Enrollment |> Ash.Query.filter(id == ^enrollment.id) |> Ash.read!(scope: scope_a)
-      assert [_] = StepSend |> Ash.Query.filter(id == ^send_row.id) |> Ash.read!(scope: scope_a)
-    end
-
-    # LOW-6b (T75 fix round): Samen.Sequences.fetch/3's org_id conjunct, pinned
-    # with a real assertion (previously only exercised incidentally).
-    test "CROSS-ORG: enrolling into ANOTHER org's sequence is refused" do
-      org_a = Ash.UUID.generate()
-      org_b = Ash.UUID.generate()
-      scope_a = tenant_scope(org_a)
-      scope_b = tenant_scope(org_b)
-
-      seq_a = new_sequence(scope_a, org_a, @two_steps)
-
-      # RED: org_b cannot enroll a contact into org_a's sequence.
-      assert {:error, _} =
-               Enrollment
-               |> Ash.Changeset.for_create(
-                 :enroll,
-                 %{org_id: org_b, sequence_id: seq_a.id, person_id: Ash.UUID.generate()},
-                 scope: scope_b
-               )
-               |> Ash.create()
-
-      # ANTI-TAUTOLOGY / positive control: org_a enrolling into its OWN
-      # sequence succeeds.
-      assert {:ok, _} =
-               Enrollment
-               |> Ash.Changeset.for_create(
-                 :enroll,
-                 %{org_id: org_a, sequence_id: seq_a.id, person_id: Ash.UUID.generate()},
-                 scope: scope_a
-               )
-               |> Ash.create()
-    end
-  end
-
-  # ---------------------------------------------------------------------------
-  # Authz round 6: enrolling, pausing, resuming and stopping an enrollment are member-or-above writes (they had NO
-  # role rule: a `:viewer` could start a sequence's emails to a contact). Reads stay open to every role.
-  describe "enrollment writes are member-or-above" do
-    test "a VIEWER cannot enroll, pause, resume or stop; a member can, and a viewer still reads" do
-      org = Ash.UUID.generate()
-      admin = tenant_scope(org)
-      viewer = tenant_scope(org, :viewer)
-      member = tenant_scope(org, :member)
-      seq = new_sequence(admin, org, @two_steps)
-
-      attrs = %{org_id: org, sequence_id: seq.id, person_id: Ash.UUID.generate()}
-
-      assert {:error, %Ash.Error.Forbidden{}} =
-               Enrollment |> Ash.Changeset.for_create(:enroll, attrs, scope: viewer) |> Ash.create()
-
-      assert [] = Ash.read!(Enrollment, authorize?: false) |> Enum.filter(&(&1.org_id == org))
-
-      # positive control: a member enrolls, pauses and resumes
-      {:ok, enrollment} = Enrollment |> Ash.Changeset.for_create(:enroll, attrs, scope: member) |> Ash.create()
-
-      for action <- [:pause, :resume, :stop] do
-        before = reload_enrollment(enrollment.id).status
-
-        assert {:error, %Ash.Error.Forbidden{}} =
-                 reload_enrollment(enrollment.id) |> Ash.Changeset.for_update(action, %{}, scope: viewer) |> Ash.update()
-
-        assert reload_enrollment(enrollment.id).status == before, "a viewer's #{action} changed the enrollment"
-      end
-
-      assert {:ok, _} = reload_enrollment(enrollment.id) |> Ash.Changeset.for_update(:pause, %{}, scope: member) |> Ash.update()
-      assert reload_enrollment(enrollment.id).status == :paused
-      assert {:ok, _} = reload_enrollment(enrollment.id) |> Ash.Changeset.for_update(:resume, %{}, scope: member) |> Ash.update()
-      assert {:ok, _} = reload_enrollment(enrollment.id) |> Ash.Changeset.for_update(:stop, %{}, scope: member) |> Ash.update()
-      assert reload_enrollment(enrollment.id).status == :stopped
-
-      # reads are not role-gated
-      assert [_] = Enrollment |> Ash.read!(scope: viewer)
-    end
-  end
-
-  # ---------------------------------------------------------------------------
-  # Authz round 6: the system actions of Outreach were `bypass ... authorize_if(always())` for ANY actor, and `:due_scan`
-  # is a read with no org filter. They belong to the worker (AshOban, no actor) and to Sequences' internal
-  # `authorize?: false` calls: a tenant actor, an owner included, is refused.
-  describe "the system actions are not for an actor" do
-    defp two_orgs_with_an_enrollment_each do
-      for org <- [Ash.UUID.generate(), Ash.UUID.generate()] do
-        seq = new_sequence(tenant_scope(org), org, @two_steps)
-        {org, enroll(tenant_scope(org, :member), org, seq.id)}
+      for {resource, id} <- [{Sequence, enrollment.sequence_id}, {Enrollment, enrollment.id}, {StepSend, hd(rows(run)).id}] do
+        query = Ash.Query.filter(resource, id == ^id)
+        assert Ash.read!(query, scope: scope(elsewhere, :admin)) == []
+        assert [_] = Ash.read!(query, scope: scope(ctx, :viewer))
       end
     end
 
-    test "a tenant actor of ANY role cannot run the cross-org :due_scan; the AshOban scan still does", _ do
-      [{org_a, enrollment_a}, {_org_b, enrollment_b}] = two_orgs_with_an_enrollment_each()
-
-      for role <- [:viewer, :member, :admin, :owner] do
-        assert {:error, %Ash.Error.Forbidden{}} =
-                 Ash.read(Enrollment, action: :due_scan, scope: tenant_scope(org_a, role)),
-               "#{role} read the due scan"
-      end
-
-      # the ordinary read is org-scoped and still open (control: the refusal is the action's, not the resource's)
-      assert [%{id: id}] = Ash.read!(Enrollment, scope: tenant_scope(org_a, :viewer))
-      assert id == enrollment_a.id
-
-      # positive control: the scheduler (no actor, AshOban) still scans every org and sends
-      make_due!(enrollment_b.id)
-      scan_and_drain()
-      assert [%{status: :delivered}] = step_sends_for(enrollment_b.id)
+    test "enrollments are history: no action makes or changes one, and only an admin removes it", ctx do
+      assert Enrollment |> Ash.Resource.Info.actions() |> Enum.map(&{&1.type, &1.name}) |> Enum.sort() == [destroy: :destroy, read: :read]
+      enrollment = enrollment!(ctx)
+      assert {:error, %Ash.Error.Forbidden{}} = Ash.destroy(enrollment, scope: scope(ctx, :member))
+      assert Ash.destroy(enrollment, scope: scope(ctx, :admin)) == :ok
     end
 
-    test "a tenant actor of ANY role cannot run :system_advance or :advance_due on an enrollment", _ do
-      org = Ash.UUID.generate()
-      seq = new_sequence(tenant_scope(org), org, @two_steps)
-      enrollment = enroll(tenant_scope(org, :member), org, seq.id)
-
-      for role <- [:viewer, :member, :admin, :owner], action <- [:system_advance, :advance_due] do
-        attrs = if action == :system_advance, do: %{status: :completed}, else: %{}
-
-        assert {:error, %Ash.Error.Forbidden{}} =
-                 reload_enrollment(enrollment.id)
-                 |> Ash.Changeset.for_update(action, attrs, scope: tenant_scope(org, role))
-                 |> Ash.update(),
-               "#{role} ran #{action}"
-
-        assert reload_enrollment(enrollment.id).status == :active
-      end
-
-      # positive control: the internal call (authorize?: false) is the one that works
-      assert {:ok, %{status: :completed}} = Sequences.transition(reload_enrollment(enrollment.id), %{status: :completed})
-    end
-
-    test "a tenant actor of ANY role cannot queue or requeue a StepSend", _ do
-      org = Ash.UUID.generate()
-      seq = new_sequence(tenant_scope(org), org, @two_steps)
-      enrollment = enroll(tenant_scope(org, :member), org, seq.id)
-
-      row =
-        StepSend
-        |> Ash.Changeset.for_create(:queue, %{org_id: org, enrollment_id: enrollment.id, step_index: 0}, authorize?: false)
-        |> Ash.create!()
-
-      for role <- [:viewer, :member, :admin, :owner] do
-        scope = tenant_scope(org, role)
-
-        assert {:error, %Ash.Error.Forbidden{}} =
-                 StepSend |> Ash.Changeset.for_create(:queue, %{org_id: org, enrollment_id: enrollment.id, step_index: 1}, scope: scope) |> Ash.create(),
-               "#{role} queued"
-
-        assert {:error, %Ash.Error.Forbidden{}} =
-                 row |> Ash.Changeset.for_update(:requeue, %{}, scope: scope) |> Ash.update(),
-               "#{role} requeued"
-      end
-
-      assert [%{step_index: 0, status: :queued}] = step_sends_for(enrollment.id)
-
-      # positive control: the scan's own call (authorize?: false) works
-      assert {:ok, %{status: :queued}} = row |> Ash.Changeset.for_update(:requeue, %{}, authorize?: false) |> Ash.update()
-    end
-  end
-
-  # ---------------------------------------------------------------------------
-  # LOW-6c (T75 fix round): the SendWorker's `status in [:active, :blocked]`
-  # guard, pinned live — the verifier's ATK9 proved this race reachable (a
-  # manual pause landing between "queued" and "the worker actually runs").
-
-  describe "a manual pause landing between queue and delivery is honored" do
-    test "SendWorker's status guard skips delivery — the chokepoint is NEVER called" do
-      org = Ash.UUID.generate()
-      scope = tenant_scope(org)
-      seq = new_sequence(scope, org, @two_steps)
-      enrollment = enroll(scope, org, seq.id)
-
-      # The due-scan queues the StepSend + enqueues SendWorker, WITHOUT
-      # draining yet — the exact window ATK9 raced.
-      AshOban.Test.schedule_and_run_triggers(Enrollment)
-
-      [queued_send] = step_sends_for(enrollment.id)
-      assert queued_send.status == :queued
-
-      # The race: a human pauses the enrollment before the worker runs.
-      reload_enrollment(enrollment.id)
-      |> Ash.Changeset.for_update(:pause, %{}, scope: scope)
-      |> Ash.update!()
-
-      Oban.drain_queue(queue: :automation_timers, with_recursion: true)
-
-      raced_send = step_sends_for(enrollment.id) |> List.first()
-      assert raced_send.status == :skipped
-      # The chokepoint (and therefore the adapter) was NEVER reached.
-      assert FakeProvider.calls() == []
-      # ANTI-TAUTOLOGY: the enrollment stays exactly as the human left it —
-      # the race didn't silently flip it back to :active.
-      assert reload_enrollment(enrollment.id).status == :paused
-    end
-  end
-
-  describe "a plain-text step body is not sent as HTML" do
-    test "the text body is the step's text as written; the HTML body is that text escaped, in paragraphs with line breaks" do
-      Application.put_env(:samen_core, Samen.Sequences.SendWorker,
-        sequence_resource: Sequence,
-        enrollment_resource: Enrollment,
-        step_send_resource: StepSend,
-        adapter: AnsweringMailProvider,
-        adapter_config: %{}
-      )
-
-      start_supervised!(%{id: AnsweringMailProvider, start: {AnsweringMailProvider, :start, []}})
-
-      org = Ash.UUID.generate()
-      scope = tenant_scope(org)
-      body = "Hi <b>there</b> & welcome\nsecond line\n\n<script>alert(1)</script>"
-      seq = new_sequence(scope, org, [%{"delay_hours" => 0, "subject" => "S <1>", "body" => body}])
-      _enrollment = enroll(scope, org, seq.id)
-
-      scan_and_drain()
-
-      assert [{"contact@example.test", config}] = AnsweringMailProvider.sent()
-      # the link to unsubscribe comes after the text
-      assert ["", after_text] = String.split(config.text_body, body)
-      assert after_text =~ ~r{\A\n\n--\nUnsubscribe: https://app\.example\.test/unsubscribe/contact/\S+\n\z}
-      assert config.subject == "S <1>"
-
-      assert String.starts_with?(
-               config.html_body,
-               "<p>Hi &lt;b&gt;there&lt;/b&gt; &amp; welcome<br>second line</p>" <>
-                 "<p>&lt;script&gt;alert(1)&lt;/script&gt;</p><p style="
-             )
+    test "a tenant actor of ANY role cannot queue an email; the engine can", ctx do
+      attrs = %{org_id: ctx.org, run_id: Ash.UUID.generate(), visit: 1, person_id: contact!(ctx).id, step_index: 0}
+      for role <- [:viewer, :member, :admin, :owner], do: assert({:error, %Ash.Error.Forbidden{}} = StepSend |> Ash.Changeset.for_create(:queue_of_run, attrs, scope: scope(ctx, role)) |> Ash.create())
+      assert %{status: :queued} = create!(StepSend, :queue_of_run, attrs)
     end
   end
 end

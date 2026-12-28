@@ -1,5 +1,5 @@
 defmodule Samen.WebTest.EmailRuns do
-  @moduledoc "Workflows that send emails to the contacts of the test host: the wiring of the engine, a provider that records, and the steps."
+  @moduledoc "Workflows that send emails to the contacts of the test host: the wiring of the engine, a provider that records, the steps, and the rows earlier releases left."
 
   alias Samen.WebTest.AutomationRuns, as: R
   alias Samen.Scopes.Outreach
@@ -70,13 +70,39 @@ defmodule Samen.WebTest.EmailRuns do
     %{"key" => key, "kind" => "email", "title" => nil, "config" => %{"subject" => subject, "text" => "Text of #{key}"}, "outcomes" => ways}
   end
 
-  def sequence!(org_id, attrs \\ %{}) do
-    steps = [%{"delay_hours" => 0, "subject" => "Hello", "body" => "First"}, %{"delay_hours" => 24, "subject" => "Follow up", "body" => "Second"}]
-    attrs = Map.merge(%{org_id: org_id, name: "Onboarding drip", status: :active, steps: steps}, attrs)
-    Outreach.Sequence |> Ash.Changeset.for_create(:create, attrs, authorize?: false) |> Ash.create!()
+  @doc "A workflow with these emails that is open to the members of the organization: its sequence. `attrs` of the workflow override."
+  def opened!(org_id, attrs \\ %{}) do
+    workflow = R.workflow!(org_id, Ash.UUID.generate(), steps(), Map.merge(%{name: "Onboarding drip", resource_key: resource_key()}, attrs))
+    {:ok, sequence} = org_id |> sequence!(workflow.name) |> Samen.Sequences.Door.hand_over(workflow.id)
+    sequence
   end
 
-  def enroll!(org_id, sequence, person) do
-    Outreach.Enrollment |> Ash.Changeset.for_create(:enroll, %{org_id: org_id, sequence_id: sequence.id, person_id: person.id}, authorize?: false) |> Ash.create!()
+  @doc "A sequence that no workflow sends the emails of."
+  def sequence!(org_id, name),
+    do: Outreach.Sequence |> Ash.Changeset.for_create(:create, %{org_id: org_id, name: name, status: :active}, authorize?: false) |> Ash.create!()
+
+  @doc "An enrollment as earlier releases stored one. No action makes it, so the row is written as it is."
+  def past_enrollment!(org_id, sequence, person_id, attrs \\ %{}) do
+    now = DateTime.utc_now()
+    row = %Outreach.Enrollment{id: Ash.UUID.generate(), org_id: org_id, sequence_id: sequence.id, person_id: person_id, status: :completed, current_step: 0, enrolled_at: now, inserted_at: DateTime.truncate(now, :second), updated_at: DateTime.truncate(now, :second)}
+    row |> struct!(attrs) |> Samen.WebTest.Repo.insert!()
+  end
+
+  @doc "An email of such an enrollment."
+  def past_send!(enrollment, step_index, status, reason \\ nil) do
+    now = DateTime.utc_now(:second)
+
+    Samen.WebTest.Repo.insert!(%Outreach.StepSend{
+      id: Ash.UUID.generate(),
+      org_id: enrollment.org_id,
+      enrollment_id: enrollment.id,
+      person_id: enrollment.person_id,
+      step_index: step_index,
+      status: status,
+      reason: reason,
+      queued_at: now,
+      inserted_at: now,
+      updated_at: now
+    })
   end
 end

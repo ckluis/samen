@@ -71,12 +71,14 @@ defmodule Samen.WebTest.SecurityRouter do
   pipeline :browser do
     plug(:accepts, ["html"])
     plug(:fetch_session)
+    plug(Samen.Web.Language, namespace: Samen.WebTest.Operator)
   end
 
   # The record screen rides the CSRF-protected pipeline a generated host's `:browser` carries (the others here do not).
   pipeline :browser_csrf do
     plug(:accepts, ["html"])
     plug(:fetch_session)
+    plug(Samen.Web.Language, namespace: Samen.WebTest.Operator)
     plug(:fetch_flash)
     plug(:protect_from_forgery)
   end

@@ -7,13 +7,12 @@ defmodule Samen.CRM.AccountLink.Config do
   """
 
   @enforce_keys [:org_id, :repo, :customer_resource]
-  defstruct [:org_id, :repo, :customer_resource, max_match_candidates: 500]
+  defstruct [:org_id, :repo, :customer_resource]
 
   @type t :: %__MODULE__{
           org_id: String.t(),
           repo: Ecto.Repo.t(),
-          customer_resource: module(),
-          max_match_candidates: pos_integer()
+          customer_resource: module()
         }
 end
 
@@ -39,36 +38,29 @@ defmodule Samen.CRM.AccountLink do
        domain.
 
     2. **The domain-match fallback** (only when no anchor is set) — `Company.domain`
-       (a plain, non-PII column) against each org candidate `Billing.Customer`'s
-       `billing_email` DOMAIN. `billing_email` is vault-routed (`:pii_email`), so
-       comparison runs through the SAME governed read seam every other surface uses:
-       org-pinned bounded candidate read → `Samen.Api.PiiResolution.resolve/4` on the
-       TENANT plane (the org reads its own customers' PII in clear; no reveal grant
-       minted, the vault is never touched directly) → normalized-domain comparison
-       (`Samen.Mailbox.Match.normalize/1`/`domain/1`, reused verbatim — same
-       normalization the T74 mailbox match already uses). FAIL-CLOSED: zero matching
-       candidates is honest absence; TWO OR MORE matching candidates is ALSO honest
-       absence (an ambiguous match is never resolved by guessing) — never a
-       wrong-account link.
-
-  This module NEVER calls the vault's own reveal function and never unwraps a `%Masked{}` — if
-  PII resolution comes back masked (an actor/plane that may not read the org's own
-  customer PII), that candidate simply does not match.
+       (a plain, non-PII column) against the DOMAIN of each `Billing.Customer`'s
+       `billing_email`. That address is vault-routed (`:pii_email`), so the customer is
+       found by a keyed fingerprint of the domain (`Samen.Pii.Lookup`; the customer
+       resource says `lookup :billing_email, by: :domain`), over every customer of the
+       organization and without decrypting one. The normalization is that of the mailbox
+       match (`Samen.Mailbox.Match.normalize/1`/`domain/1`). FAIL-CLOSED: no matching
+       customer is honest absence, and so are two or more, which are told apart
+       (`:shared_domain`) and never resolved by guessing.
 
   ## Org pin (the T74 lesson — never let a domain coincidence cross tenants)
 
-  Every candidate read is filtered `org_id == ^config.org_id`, `authorize?: false`
-  (the org boundary is pinned from the TRUSTED caller-supplied config, exactly as
-  `Samen.Mailbox.Match.candidate_people/1` pins from `config.org_id`, never from
-  untrusted row data) — a Company whose domain happens to match a DIFFERENT org's
+  Every read is filtered `org_id == ^config.org_id`, `authorize?: false` (the org
+  boundary is pinned from the TRUSTED caller-supplied config, exactly as in
+  `Samen.Mailbox.Match`, never from untrusted row data), and the organization is part of
+  each fingerprint — a Company whose domain happens to match a DIFFERENT org's
   billing customer can never resolve to that customer; it is simply not a candidate.
   """
 
   require Ash.Query
 
-  alias Samen.Api.PiiResolution
   alias Samen.CRM.AccountLink.Config
   alias Samen.CustomFields
+  alias Samen.Pii.Lookup
 
   @anchor_field "billing_customer_id"
 
@@ -103,11 +95,13 @@ defmodule Samen.CRM.AccountLink do
 
   @doc """
   Resolve `company` to its linked `Billing.Customer`, per the moduledoc's two-mechanism,
-  fail-closed contract. `{:ok, customer, :anchor | :domain}` or `{:error, :not_linked}` —
-  the ONLY two outcomes; there is no third "maybe" answer, and this function never
-  raises (every read path fails closed to `:not_linked`).
+  fail-closed contract. `{:ok, customer, :anchor | :domain}`, or an error that says why there is none:
+
+    * `{:error, :not_linked}`: no customer, or a read failed (this function never raises);
+    * `{:error, :shared_domain}`: more than one customer has the company's domain;
+    * `{:error, :not_ready}`: the customers of the organization were not all looked at yet (`Samen.Pii.Lookup.backfill/0`).
   """
-  @spec resolve(struct(), Config.t()) :: {:ok, struct(), :anchor | :domain} | {:error, :not_linked}
+  @spec resolve(struct(), Config.t()) :: {:ok, struct(), :anchor | :domain} | {:error, :not_linked | :shared_domain | :not_ready}
   def resolve(company, %Config{} = config) do
     case Samen.Suites.on_for?(:billing, %{org_id: config.org_id}, config.repo) and anchor_id(company) do
       # Billing is off (`Samen.Suites`): its customers are not read
@@ -151,32 +145,25 @@ defmodule Samen.CRM.AccountLink do
   # ---------------------------------------------------------------------------
 
   defp domain_match(%{domain: domain}, %Config{} = config) when is_binary(domain) and domain != "" do
-    norm = Samen.Mailbox.Match.normalize(domain)
-
-    matches =
+    with {:ok, [_ | _] = ids} <- Lookup.find(config.customer_resource, :billing_email, config.org_id, domain) do
       config.customer_resource
       |> Ash.Query.new()
-      |> Ash.Query.ensure_selected([:billing_email])
-      |> Ash.Query.filter(org_id == ^config.org_id)
-      |> Ash.Query.limit(config.max_match_candidates)
+      |> Ash.Query.filter(org_id == ^config.org_id and id in ^ids)
+      |> Ash.Query.limit(2)
       |> Ash.read!(authorize?: false)
-      |> PiiResolution.resolve(config.customer_resource, %{plane: :tenant}, repo: config.repo)
-      |> Enum.filter(fn candidate -> customer_domain(candidate) == norm end)
-
-    # FAIL-CLOSED: exactly one confident candidate resolves; zero OR two-or-more
-    # (ambiguous — never guessed) both resolve to honest absence.
-    case matches do
-      [one] -> {:ok, one, :domain}
-      _ -> {:error, :not_linked}
+      |> case do
+        [one] -> {:ok, one, :domain}
+        [] -> {:error, :not_linked}
+        # never guessed
+        _several -> {:error, :shared_domain}
+      end
+    else
+      {:error, :not_ready} -> {:error, :not_ready}
+      _nobody_or_no_key -> {:error, :not_linked}
     end
   rescue
     _ -> {:error, :not_linked}
   end
 
   defp domain_match(_company, _config), do: {:error, :not_linked}
-
-  # A `%Samen.Masked{}` (an actor/plane that may not resolve this PII) yields NO domain
-  # — it can never match. Never unwrapped.
-  defp customer_domain(%{billing_email: email}) when is_binary(email), do: Samen.Mailbox.Match.domain(email)
-  defp customer_domain(_masked_or_missing), do: nil
 end

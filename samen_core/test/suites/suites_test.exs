@@ -120,6 +120,12 @@ defmodule Samen.SuitesTest do
       assert refused(off: []) == nil
     end
 
+    test "a name is suggested when it is near enough: more than three quarters alike" do
+      assert String.jaro_distance("calendar", "ae") == 0.75
+      assert refused(off: [:ae]) =~ "there is no suite :ae. The suites"
+      assert refused(off: [:calender]) =~ "there is no suite :calender (:calendar?)"
+    end
+
     test "a wrong line never reads as on" do
       SuiteSwitch.put(off: [:biling])
       assert_raise Suites.Refused, fn -> Suites.on?(:billing) end
@@ -172,6 +178,11 @@ defmodule Samen.SuitesTest do
     # one fixture mounts two scopes in one domain, as an operator's domain did; every other is one scope's
     assert Enum.sort(domains -- Enum.uniq(domains)) == [PawChart.Operator]
     assert Enum.sort(for {id, PawChart.Operator} <- found, do: id) == [:billing, :support]
+  end
+
+  test "the operator organisation goes on with Billing and with Support, and with no other suite" do
+    assert Enum.filter(Suites.ids(), &Suites.operator_side?/1) == [:billing, :support]
+    refute Suites.operator_side?(:identity)
   end
 
   describe "the needs" do
@@ -245,6 +256,12 @@ defmodule Samen.SuitesTest do
       Application.delete_env(:samen_core, :operator_org_id)
       refute can?(Scopes.Billing.Customer, :read, actor(@operator, :member))
       refute can?(Scopes.Billing.Customer, :read, actor(nil, :member))
+    end
+
+    test "code that asks without Ash's authorization takes nobody without an organisation for the operator organisation" do
+      off!([:billing])
+      assert Suites.on_for?(:billing, %{org_id: @operator}, SamenCore.TestRepo)
+      for who <- [nil, %{}, %{org_id: nil}], do: refute(Suites.on_for?(:billing, who, SamenCore.TestRepo))
     end
 
     test "a suite without an operator's side is off for the operator organisation too, a bypass does not skip it", %{org: org} do

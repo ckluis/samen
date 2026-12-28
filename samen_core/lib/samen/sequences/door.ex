@@ -3,12 +3,11 @@ defmodule Samen.Sequences.Door do
   How a member enrolls a contact in a workflow that sends emails (ADR-061 §9). An admin starts any workflow by hand; a member starts one that
   an admin has opened to them.
 
-  The door is a row of `Outreach.Sequence` that names the workflow (`workflow_id`). A sequence that was converted has one
-  (`Samen.Sequences.Convert`), and `open/2` makes one for any other workflow about contacts. It is open while the row is `:active`; `close/2`
-  archives it. The row itself sends nothing.
+  The door is a row of `Outreach.Sequence` that names the workflow (`workflow_id`); `open/2` makes it. It is open while the row is
+  `:active`; `close/2` archives it. The row itself sends nothing.
 
   This module is also the body of the row's `:enroll_person` action, which starts the run: the run is of the workflow as it is now, and names
-  the person who enrolled the contact. It is refused while the contact is still in the sequence the workflow was made of, or in an open run of it.
+  the person who enrolled the contact. It is refused while the contact is in an open run of it.
   """
   use Ash.Resource.Change
 
@@ -16,8 +15,7 @@ defmodule Samen.Sequences.Door do
   require Ash.Query
 
   alias Samen.Automation
-  alias Samen.Automation.{Definition, Emails, Runs, Steps}
-  alias Samen.Sequences.Mount
+  alias Samen.Automation.{Emails, Runs, Steps}
 
   @refusals %{
     no_workflow: "no workflow sends the emails of this sequence",
@@ -46,12 +44,10 @@ defmodule Samen.Sequences.Door do
   defp enroll(sequence, person_id, actor) do
     # as it is stored now: a page that is still open may hold the row from before an admin closed the door
     %{org_id: org_id} = sequence = Ash.load!(sequence, [:org_id, :status, :workflow_id], reuse_values?: false, authorize?: false)
-    mount = Mount.of(sequence.__struct__)
 
     with :ok <- if(sequence.workflow_id, do: :ok, else: {:error, :no_workflow}),
          :ok <- if(sequence.status == :active, do: :ok, else: {:error, :closed}),
          {:ok, workflow} <- running(sequence.workflow_id, org_id),
-         {:ok, false} <- Emails.enrolled?(mount, org_id, workflow.id, person_id),
          {:ok, false} <- open_run?(workflow, person_id),
          attrs = %{workflow_id: workflow.id, org_id: org_id, resource_key: workflow.resource_key, record_id: person_id},
          {:ok, _queued} <- Automation.trigger_manual(attrs, scope: actor && %Samen.Scope{actor: actor}) do
@@ -125,7 +121,7 @@ defmodule Samen.Sequences.Door do
   defp write(_scope, _mount, _workflow, nil, :archived), do: {:ok, nil}
 
   defp write(scope, mount, workflow, nil, :active) do
-    attrs = %{org_id: scope.actor.org_id, name: workflow.name, status: :active, steps: []}
+    attrs = %{org_id: scope.actor.org_id, name: workflow.name, status: :active}
     with {:ok, row} <- mount.sequence |> Ash.Changeset.for_create(:create, attrs, scope: scope) |> Ash.create(), do: hand_over(row, workflow.id)
   end
 
@@ -138,7 +134,7 @@ defmodule Samen.Sequences.Door do
 
   # Only a workflow a person starts, with emails in it, is one to enroll somebody in.
   defp mount(%{trigger_kind: :manual} = workflow) do
-    with {:ok, steps} <- Steps.of_workflow(workflow), true <- Steps.sends_email?(steps), do: Emails.mount_of(Definition.flat(workflow)["resource_key"]), else: (_none -> nil)
+    if Steps.sends_email?(workflow.steps), do: Emails.mount_of(workflow.resource_key)
   end
 
   defp mount(_starts_by_itself), do: nil

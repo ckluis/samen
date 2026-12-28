@@ -28,7 +28,7 @@ defmodule Samen.Delivery.AuthMailer do
   token-only `%Message{}` (what gets logged/persisted to a delivery record)
   stays token/PII-free. The raw token lives only on the caller's stack and in
   the transient, non-persisted delivery CONTENT this module renders through
-  `Samen.Delivery.Rendering.auth_content/3` (subject + text/html body + the
+  `Samen.Delivery.Rendering.auth_content/4` (subject + text/html body + the
   actionable `/verify|/reset|/invite` link, F1/T111) and hands to the chokepoint as
   the `:content` of this send — the SAME seam `Samen.Notifications.Digest` uses to
   carry rendered digest content: `LocalSink` captures it in test, a real adapter
@@ -154,17 +154,19 @@ defmodule Samen.Delivery.AuthMailer do
       SAME "reveal at send" discipline every other Delivery consumer uses)
     * `:raw_token` — the freshly-minted raw auth token. When present, this
       module renders real content (subject + text/html body + the actionable
-      `/verify|/reset|/invite` link) via `Samen.Delivery.Rendering.auth_content/3`
+      `/verify|/reset|/invite` link) via `Samen.Delivery.Rendering.auth_content/4`
       and threads it onto the send config. When absent, the send carries no
       rendered content (bare token-only envelope) — never a crash.
     * `:code` — for `:email_verify`, the six-digit confirmation code minted with the link; the mail leads with it
-      (`Samen.Delivery.Rendering.auth_content/3`). It is rendered into the transient content only, like the token.
+      (`Samen.Delivery.Rendering.auth_content/4`). It is rendered into the transient content only, like the token.
     * `:mods` — the identity modules the recipient is resolved through (`:credential`, `:user`, `:invitation`,
       `:repo`; see `Samen.Identity.MailRecipient`). Without them a provider that asks for the address gets
       `{:error, :recipient_unresolved}`.
     * `:base_url` — optional link prefix (falls back to
       `config :samen_core, Samen.Delivery.AuthMailer, base_url:`, then a
       site-relative path).
+
+  The mail is in the language of the person who receives it (`Samen.Identity.MailRecipient.language/3`), whoever asked for it.
 
   Returns `{:ok, receipt}` (a `LocalSink` capture in `:test`, or a genuinely
   configured adapter's receipt) or `{:error, :adapter_unconfigured | reason}`
@@ -245,7 +247,7 @@ defmodule Samen.Delivery.AuthMailer do
 
   defp rendered(:account_exists, opts) do
     link_opts = [base_url: base_url(opts)]
-    {subject, text_body, html_body} = Rendering.account_exists_content(link_opts)
+    {subject, text_body, html_body} = Rendering.account_exists_content(language(:account_exists, opts), link_opts)
     {sign_in, _reset} = Rendering.account_exists_links(link_opts)
 
     %{subject: subject, text_body: text_body, html_body: html_body, action_link: sign_in}
@@ -255,7 +257,7 @@ defmodule Samen.Delivery.AuthMailer do
     case Keyword.get(opts, :raw_token) do
       token when is_binary(token) ->
         link_opts = [base_url: base_url(opts)]
-        {subject, text_body, html_body} = Rendering.auth_content(context, token, [code: Keyword.get(opts, :code)] ++ link_opts)
+        {subject, text_body, html_body} = Rendering.auth_content(context, token, language(context, opts), [code: Keyword.get(opts, :code)] ++ link_opts)
 
         %{
           subject: subject,
@@ -268,6 +270,8 @@ defmodule Samen.Delivery.AuthMailer do
         %{}
     end
   end
+
+  defp language(context, opts), do: MailRecipient.language(context, Keyword.get(opts, :invitation_id) || Keyword.get(opts, :credential_id), Keyword.get(opts, :mods))
 
   defp base_url(opts) do
     Keyword.get(opts, :base_url) ||

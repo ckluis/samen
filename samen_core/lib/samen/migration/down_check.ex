@@ -31,6 +31,10 @@ defmodule Samen.Migration.DownCheck do
           full state for the next (older) expand's turn.
     3. Any raise / missing-down / non-reversible op is a violation.
 
+  A `:contract` migration without a `down/0` ends the way down: nothing below it can be reached from above it. Each expand older than the newest
+  such migration is exercised at the schema of its own day instead: the stack is built up to it and no further, its `down/0` runs, and it is
+  applied again. The newer ones are exercised as above.
+
   A migration whose `up/0` is not reversible (no `down/0`, or a `change/0` with a
   non-reversible op like a raw `execute/1`) makes `Ecto.Migrator.run(:down, ...)`
   raise `Ecto.MigrationError` — which this check catches and reports as a broken
@@ -82,26 +86,36 @@ defmodule Samen.Migration.DownCheck do
   defp do_run(repo, migrations_path, opts) do
     log = Keyword.get(opts, :log, false)
 
-    expands = expand_migrations(migrations_path)
+    barrier = no_way_back(migrations_path)
+    {newer, older} = migrations_path |> expand_migrations() |> Enum.sort_by(& &1.version) |> Enum.split_with(&(&1.version > barrier))
+
+    of_their_day =
+      for mig <- older do
+        Ecto.Migrator.run(repo, migrations_path, :up, to: mig.version, log: log)
+        {mig, exercise_down(repo, migrations_path, mig, [to: mig.version], log)}
+      end
 
     # Bring the scratch DB fully up first.
     Ecto.Migrator.run(repo, migrations_path, :up, all: true, log: log)
 
-    {checked, violations} =
-      expands
-      # Exercise in reverse version order so stepping down peels the newest first.
-      |> Enum.sort_by(& &1.version, :desc)
-      |> Enum.reduce({[], []}, fn mig, {checked_acc, viol_acc} ->
-        case exercise_down(repo, migrations_path, mig, log) do
-          :ok -> {[mig.version | checked_acc], viol_acc}
-          {:violation, msg} -> {checked_acc, [msg | viol_acc]}
-        end
-      end)
+    # Exercise in reverse version order so stepping down peels the newest first.
+    results = of_their_day ++ for mig <- Enum.reverse(newer), do: {mig, exercise_down(repo, migrations_path, mig, [all: true], log)}
 
-    case Enum.reverse(violations) do
-      [] -> {:ok, Enum.sort(checked)}
-      v -> {:error, v}
+    case for({_mig, {:violation, message}} <- results, do: message) do
+      [] -> {:ok, results |> Enum.map(fn {mig, :ok} -> mig.version end) |> Enum.sort()}
+      violations -> {:error, violations}
     end
+  end
+
+  # The newest `:contract` migration without a `down/0`; 0 when every migration has one.
+  defp no_way_back(migrations_path) do
+    for(
+      file <- migration_files(migrations_path),
+      %{phase: :contract, version: version} <- [load_migration(file)],
+      not (File.read!(file) =~ ~r/^\s*def (?:down|change)\b/m),
+      do: version
+    )
+    |> Enum.max(fn -> 0 end)
   end
 
   @doc """
@@ -146,13 +160,13 @@ defmodule Samen.Migration.DownCheck do
   # by one would peel the newest applied migration, which may not be the expand under
   # test (e.g. a later scope-mount migration). Rolling `to:` version-1 guarantees this
   # expand's down/0 runs, regardless of what sits above it.
-  defp exercise_down(repo, migrations_path, %{version: version, name: module}, log) do
+  defp exercise_down(repo, migrations_path, %{version: version, name: module}, up, log) do
     try do
       rolled = Ecto.Migrator.run(repo, migrations_path, :down, to: version - 1, log: log)
 
       if version in rolled do
-        # Re-apply the whole stack to restore state for the next (older) expand's turn.
-        case Ecto.Migrator.run(repo, migrations_path, :up, all: true, log: log) do
+        # Re-apply the stack to restore state for the next expand's turn.
+        case Ecto.Migrator.run(repo, migrations_path, :up, up ++ [log: log]) do
           reapplied when is_list(reapplied) ->
             if version in reapplied do
               :ok

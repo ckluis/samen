@@ -1,0 +1,18 @@
+# SABOTAGE: reads go on being answered after one that was not in the record
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/load_once_test.exs
+# MUST_FAIL: are those of the same name and acting person, in the same order, up to the first that differs
+diff --git a/samen_web/lib/samen/web/load_once.ex b/samen_web/lib/samen/web/load_once.ex
+index 50c742b13..502dd599a 100644
+--- a/samen_web/lib/samen/web/load_once.ex
++++ b/samen_web/lib/samen/web/load_once.ex
+@@ -82,7 +82,6 @@ defmodule Samen.Web.LoadOnce do
+         value
+ 
+       {:answer, _another} ->
+-        Process.put(__MODULE__, {:answer, []})
+         fun.()
+ 
+       :failed ->

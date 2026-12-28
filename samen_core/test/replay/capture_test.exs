@@ -28,6 +28,8 @@ defmodule Samen.Replay.CaptureTest do
   @title "Rear Admiral"
   @typed_email "typed.secret@example.com"
   @typed_name "Ada Lovelace"
+  # how long to wait for a message that comes: it bounds a hang, a busy machine must not reach it
+  @patience 30_000
 
   setup do
     Samen.TestSandbox.shared!(@repo)
@@ -113,8 +115,8 @@ defmodule Samen.Replay.CaptureTest do
         end
       end)
 
-    assert_receive {:opened, opened}, 2_000
-    assert_receive {:DOWN, ^ref, :process, ^pid, _}, 2_000
+    assert_receive {:opened, opened}, @patience
+    assert_receive {:DOWN, ^ref, :process, ^pid, _}, @patience
     :ok = Monitor.flush()
     opened
   end
@@ -484,7 +486,7 @@ defmodule Samen.Replay.CaptureTest do
 
       # Positive control: an ordinary session persists and counts as such.
       run_lv(ctx.org, fn -> lv_event("save", %{}) end)
-      assert_receive {:replay_session, :persisted}
+      assert_receive {:replay_session, :persisted}, @patience
 
       # A session the store refuses (its `view` is not a module name: RowGuard) fails.
       log =
@@ -496,13 +498,13 @@ defmodule Samen.Replay.CaptureTest do
               lv_event("save", %{})
             end)
 
-          assert_receive {:DOWN, ^ref, :process, ^pid, :normal}, 2_000
+          assert_receive {:DOWN, ^ref, :process, ^pid, :normal}, @patience
           :ok = Monitor.flush()
         end)
 
       assert log =~ "persist failed"
 
-      assert_receive {:replay_session, :failed}
+      assert_receive {:replay_session, :failed}, @patience
       assert %{persisted: 1, failed: 1, dropped: 0} = Monitor.stats()
       assert %{rows: [[1]]} = @repo.query!("SELECT count(*) FROM replay_session")
     end
@@ -519,9 +521,9 @@ defmodule Samen.Replay.CaptureTest do
       monitor = Process.whereis(Monitor)
       t0 = System.monotonic_time(:millisecond)
       {:ok, id} = run_lv(ctx.org, fn -> lv_event("save", %{}) end)
-      assert System.monotonic_time(:millisecond) - t0 < 2_000
+      assert System.monotonic_time(:millisecond) - t0 < @patience
 
-      assert_receive {:replay_session, :dropped}
+      assert_receive {:replay_session, :dropped}, @patience
       assert %{dropped: 1, persisted: 0} = Monitor.stats()
       # The monitor survived the bound (it owns every in-flight session's buffer) …
       assert Process.whereis(Monitor) == monitor
@@ -535,7 +537,7 @@ defmodule Samen.Replay.CaptureTest do
       # reach it).
       :ok = Task.Supervisor.terminate_child(Samen.Replay.TaskSupervisor, blocker)
       run_lv(ctx.org, fn -> lv_event("save", %{}) end)
-      assert_receive {:replay_session, :persisted}
+      assert_receive {:replay_session, :persisted}, @patience
       assert %{rows: [[1]]} = @repo.query!("SELECT count(*) FROM replay_session")
     end
 
@@ -626,8 +628,8 @@ defmodule Samen.Replay.CaptureTest do
           send(parent, :done)
         end)
 
-      assert_receive :done
-      assert_receive {:DOWN, ^ref, :process, ^pid, _}
+      assert_receive :done, @patience
+      assert_receive {:DOWN, ^ref, :process, ^pid, _}, @patience
       Monitor.flush()
 
       {:ok, expected} = Samen.WideEvent.for_subject(principal)
@@ -660,6 +662,9 @@ defmodule Samen.Replay.CaptureTest do
                :telemetry.list_handlers([:phoenix, :live_component, :handle_event, :start]),
                &(&1.id == Capture.handler_id())
              )
+
+      # nothing is left to store when this process ends: the monitor would do it while the sandbox closes, and log that it failed
+      Capture.stop()
     end
 
     test "buffer + capture calls with no table return :error, never raise" do

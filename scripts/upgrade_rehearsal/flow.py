@@ -1,6 +1,8 @@
 """The second leg: an app of 2026-12-23, the day before the framework's suites and the steps of a workflow. It has people with
 passwords, sessions, an API key, and flat workflows that ran. It goes through D30 to D70 with nobody signed out and the site never
-down, back to the old code, and forward again. Then Billing and Support become one (D80 to D83), a day of its own with the site down."""
+down, back to the old code, and forward again. Then Billing and Support become one (D80 to D83), a day of its own with the site down. All that is the
+release 0.9.0. From there the app goes to this tree by docs/upgrade/from-v0.9.0.md: with the site up as far as it can (newest.py), and then the earlier
+engines end, on a day with the site down."""
 import json
 import os
 import re
@@ -8,7 +10,8 @@ import shutil
 import time
 
 import books
-from lib import (HERE, NO_LANE, PASSWORD, SCHEMA_STATUS, SECRET, App, Release, Visitor, Web, archive, chain_intact, check, lost, own_registry, reserve, sh)
+import newest
+from lib import (HERE, NO_LANE, PASSWORD, SCHEMA_STATUS, SECRET, App, Fail, Release, Visitor, Web, archive, chain_intact, check, lost, own_registry, reserve, sh)
 
 REV = "69778cf9cf97886beede39c26874a3ca2234fdce"
 APP, MODULE, PERSON, KEY = "loadbook", "Loadbook", "ada-c@example.test", "Bearer sk_rehearsal_c"
@@ -17,6 +20,16 @@ AUTOMATION = {"lwf": "Workflow", "lbm": "Reminder", "les": "Escalation", "lbn": 
 OURS = {"dwf": "lwf", "drm": "lbm", "des": "les", "dru": "lbn"}
 # the steps of the guide this leg does
 DONE = "A6 D28 D30 D33 D34 D40 D50 D51 D52 D53 D54 D55 D70 D80 D81 D82 D83 D85 D99".split()
+# the same for the guide from 0.9.0, and the steps this app has nothing for
+FROM_NINE = "A1 B1 D59".split() + newest.STEPS
+NOT_HERE = {"B2": "the app has a registry of its own since D85", "B3": "the app has the present names since D12 and D30", "D1": "the app calls none of what is gone"}
+
+ENGINES_END = """defmodule Loadbook.Repo.Migrations.EarlierEnginesEnd do
+  use Samen.Migration, phase: :contract
+
+  def up, do: Samen.Automation.Migration.finish_steps(repo(), Loadbook.Automation)
+end
+"""
 
 SUITES = """
 config :samen_core, :repo, Loadbook.Repo
@@ -55,6 +68,8 @@ class Leg:
         self.use()
         self.back_and_forward()
         self.one_set()
+        newest.Leg(self).run()
+        self.engines_end()
 
     def build_old(self):
         archive(REV, self.w + "/old2")
@@ -236,7 +251,45 @@ class Leg:
         books.Day("second", self.c, "second", self.phase, self.edits.sets, self.new, self.next, (self.ids["org"], PERSON), self.books).run(self.w + "/second-one-set.dump")
         self.in_use(self.next, "the release with one set")
 
+    # ── the earlier engines end: this tree again, with the migration of D59 ──
+    def engines_end(self):
+        columns = "select count(*) from information_schema.columns where column_name in ('lwf_actions', 'lwf_steps_from_digest', 'lbn_parked_state')"
+        a = App(self.w + "/newest/loadbook", APP)
+        a.write("priv/repo/migrations/20270104130000_earlier_engines_end.exs", ENGINES_END)
+        self.last = Release(self.phase("second, 1.0: release with the end of the engines", lambda: a.release(self.w + "/second-last")), APP, self.env, self.w + "/second-last-tmp")
+
+        # A1 is done by 0.9.0, which still runs on the database
+        self.phase("second, 1.0: 0.9.0 starts beside this release", self.next.start)
+        self.phase("second, 1.0: this release stops", self.newest.stop)
+        down = lambda what, fn: self.phase("second, 1.0: " + what, fn, down=True)
+        said = self.next.rpc("IO.inspect(Samen.Automation.Convert.convert())")
+        check("A1 converts what it can and names the workflow that is too long", "too_many_actions" in said and self.ids["long"] in said, said)
+        down("the app stops", self.next.stop)
+        try:
+            self.last.command("migrate", "")
+            said = "the migration ran"
+        except Fail as e:
+            said = str(e)
+        check("the migration names the workflow that is not converted, and changes nothing", "1 workflow(s) are not converted" in said and self.ids["long"] in said and self.c.sql("second", columns) == "3", said)
+        self.phase("second, 1.0: 0.9.0 starts again", self.next.start)
+        self.in_use(self.next, "0.9.0 after the refusal")
+        self.next.rpc('Ash.get!(Loadbook.Automation.Workflow, "%s", authorize?: false) |> Ash.destroy!(authorize?: false)' % self.ids["long"])
+
+        before = self.c.counts("second")
+        down("the app stops for good", self.next.stop)
+        down("backup of the database", lambda: self.c.backup("second", self.w + "/second-1.0.dump"))
+        down("the migration (D59)", lambda: self.last.command("migrate", ""))
+        down("1.0 starts", self.last.start)
+        after = self.c.counts("second")
+        before["fld_field"] -= 3   # the catalog's rows of the three columns
+        check("the columns are gone and no table lost a row", self.c.sql("second", columns) == "0" and not lost(before, after), lost(before, after))
+        self.in_use(self.last, "1.0")
+        w = Web(self.last.base).login(PERSON)
+        check("the workflows are on their page, with the steps in the editor", "flat by hand" in w.open("/automation") and "workflow.second" in w.open("/automation/edit/" + self.ids["manual"]))
+        check("the person stays erased", self.erased())
+        self.chain(self.last)
+
     def stop(self):
-        for name in ("old", "new", "next"):
+        for name in ("old", "new", "next", "newest", "last"):
             if hasattr(self, name):
                 getattr(self, name).stop()

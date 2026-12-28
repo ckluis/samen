@@ -58,7 +58,7 @@ defmodule Samen.Web.AutomationSaveTest do
       draft = Draft.from_params(draft, params)
       assert Problems.of(draft, opened, ctx.org_id) == []
       {:ok, %{id: id}} = save(ctx, draft, opened)
-      assert [%{"kind" => ^kind} = action] = stored(id).actions
+      assert [%{"config" => %{"actions" => [%{"kind" => ^kind} = action]}}] = stored(id).steps
 
       case kind do
         "webhook" -> assert action == %{"kind" => "webhook", "url" => "https://hooks.example.com/in?key=s3cret", "include" => ["company_id", "id"]}
@@ -88,10 +88,10 @@ defmodule Samen.Web.AutomationSaveTest do
   test "a stored escalation opens as a wait and a notice, and is saved as them; one typed into a step is refused where it stands", ctx do
     assert Reads.action_kinds() == Samen.Automation.Action.kinds() -- ["escalate"]
     list = [%{"kind" => "add_tag", "tag" => "late"}, %{"kind" => "escalate", "deadline_minutes" => 90}]
-    {:ok, %{steps: held}} = Samen.Automation.Steps.from_flat(%{actions: list})
+    {:ok, held} = Samen.Automation.Steps.from_actions(list)
     workflow = Workflow |> Ash.Changeset.for_create(:create, %{org_id: ctx.org_id, owner_id: ctx.scope.actor.id, name: "late", trigger_kind: :manual, resource_key: @person, actions: list}, authorize?: false) |> Ash.create!()
     # As the release before the wait and the notice stored it.
-    Samen.WebTest.Repo.query!("UPDATE wwa_workflow SET wwa_steps = $1 WHERE wwa_id = $2", [held, Ecto.UUID.dump!(workflow.id)])
+    Samen.WebTest.Repo.query!("UPDATE wwa_workflow SET wwa_steps = $1 WHERE wwa_id = $2", [[held], Ecto.UUID.dump!(workflow.id)])
 
     {draft, opened} = Draft.open(stored(workflow.id))
     assert Enum.map(draft["steps"], & &1["kind"]) == ["actions", "wait", "actions"]

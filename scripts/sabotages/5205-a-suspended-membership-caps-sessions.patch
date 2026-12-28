@@ -1,0 +1,19 @@
+# SABOTAGE: an organization a person is suspended in still caps their sessions
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/members_core_test.exs
+# MUST_FAIL: a removed and a suspended admin are told of no accepted invitation and that organisation caps no session of theirs
+diff --git a/samen_core/lib/samen/auth/session_create.ex b/samen_core/lib/samen/auth/session_create.ex
+index 360703e5a..cb6654eab 100644
+--- a/samen_core/lib/samen/auth/session_create.ex
++++ b/samen_core/lib/samen/auth/session_create.ex
+@@ -100,7 +100,7 @@ defmodule Samen.Auth.SessionCreate do
+         org_ids =
+           mods.membership
+           # an organisation the person was suspended in or removed from sets no cap for them
+-          |> Ash.Query.filter(user_id in ^user_ids and status == "active")
++          |> Ash.Query.filter(user_id in ^user_ids and (is_nil(status) or status != "removed"))
+           |> Ash.Query.select([:org_id])
+           # authz-scope: authorization-boundary read — the memberships of THIS credential's
+           # own users (user_id pin, derived one read up); org-less BY DESIGN (resolves which

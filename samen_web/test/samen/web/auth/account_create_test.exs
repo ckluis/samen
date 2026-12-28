@@ -138,7 +138,7 @@ defmodule Samen.Web.Auth.AccountCreateTest do
       refute is_nil(credential.verified_at)
 
       rows = details(credential.id)
-      assert Enum.count(rows, &(&1 == "identity.email_verified")) == 1
+      assert Enum.count(rows, &(&1 == "identity.auth.email_verified")) == 1
       assert Enum.count(rows, &(&1 == "identity.auth.account_created by=server_command")) == 1
     end
 
@@ -349,7 +349,7 @@ defmodule Samen.Web.Auth.AccountCreateTest do
       refute result.log =~ new
 
       credential = credential_for(address)
-      assert Enum.count(details(credential.id), &(&1 == "identity.password_reset by=server_command")) == 1
+      assert Enum.count(details(credential.id), &(&1 == "identity.auth.password_reset by=server_command")) == 1
     end
 
     test "a password read from standard input is applied and not printed; a weak one is refused and changes nothing" do
@@ -387,7 +387,7 @@ defmodule Samen.Web.Auth.AccountCreateTest do
       assert credential_for(address).password_hash == hash
 
       assert {:ok, _} = Samen.Identity.Reset.change_password(mods(), credential.id, "a long enough new one")
-      assert Enum.count(details(credential.id), &(&1 == "identity.password_reset")) == 1
+      assert Enum.count(details(credential.id), &(&1 == "identity.auth.password_reset")) == 1
       refute Enum.any?(details(credential.id), &(&1 =~ "password_reset by="))
     end
   end

@@ -1,8 +1,8 @@
 defmodule Samen.Web.CRMSequencesTest do
   @moduledoc """
   T85 (spec §I2 CRM sequences actually send) — the tenant-plane CRM **Sequences** surface
-  (`/crm/sequences`): the enroll flow + sequence/enrollment lists + the HONEST per-step
-  send status over the EXISTING Outreach scope (`Samen.Scopes.Outreach`, T75).
+  (`/crm/sequences`): the enroll flow, the list of the sequences, and the enrollments of the past with the
+  HONEST send status of each of their emails, over the EXISTING Outreach scope (`Samen.Scopes.Outreach`, T75).
 
   The two load-bearing asserts this file exists for:
 
@@ -23,48 +23,21 @@ defmodule Samen.Web.CRMSequencesTest do
   alias Samen.Web.CRM.SequencesLive
   alias Samen.Web.CRM.SequencesReads
   alias Samen.Web.Mount
-
-  @steps [
-    %{"delay_hours" => 0, "subject" => "Hello", "body" => "First touch"},
-    %{"delay_hours" => 24, "subject" => "Follow up", "body" => "Second touch"}
-  ]
+  alias Samen.WebTest.AutomationRuns, as: R
+  alias Samen.WebTest.EmailRuns
+  import Samen.WebTest.EmailRuns, only: [past_enrollment!: 3, past_enrollment!: 4, past_send!: 3, past_send!: 4]
+  require Ash.Query
 
   setup do
+    EmailRuns.wire!()
     %{org_id: Ash.UUID.generate()}
   end
 
   # -- seeding helpers (authorize?: false — system context) --------------------
 
-  defp create_sequence(org_id, name, steps \\ @steps) do
-    Samen.Scopes.Outreach.Sequence
-    |> Ash.Changeset.for_create(:create, %{org_id: org_id, name: name, status: :active, steps: steps},
-      authorize?: false
-    )
-    |> Ash.create!()
-  end
-
-  defp enroll!(org_id, sequence, person_id) do
-    Samen.Scopes.Outreach.Enrollment
-    |> Ash.Changeset.for_create(
-      :enroll,
-      %{org_id: org_id, sequence_id: sequence.id, person_id: person_id},
-      authorize?: false
-    )
-    |> Ash.create!()
-  end
-
-  defp queue_send!(org_id, enrollment, step_index) do
-    Samen.Scopes.Outreach.StepSend
-    |> Ash.Changeset.for_create(
-      :queue,
-      %{org_id: org_id, enrollment_id: enrollment.id, step_index: step_index},
-      authorize?: false
-    )
-    |> Ash.create!()
-  end
-
-  # The state a worker left the row in.
-  defp mark_send!(send, status, reason \\ nil), do: send |> Ecto.Changeset.change(status: status, reason: reason) |> Repo.update!()
+  defp create_sequence(org_id, name), do: EmailRuns.opened!(org_id, %{name: name})
+  defp workflow!(sequence), do: Ash.get!(Samen.WebTest.Automation.Workflow, sequence.workflow_id, authorize?: false)
+  defp runs(sequence), do: Samen.WebTest.Automation.Run |> Ash.Query.filter(workflow_id == ^sequence.workflow_id) |> Ash.Query.ensure_selected([:subject_ref]) |> Ash.read!(authorize?: false)
 
   defp tenant_scope(org_id), do: Mount.scope(build_mount(:crm, plane: :tenant), org_id)
 
@@ -76,20 +49,21 @@ defmodule Samen.Web.CRMSequencesTest do
 
   test "renders the org's sequences and enrollments", %{org_id: org_id} do
     seq = create_sequence(org_id, "Onboarding drip")
-    enrollment = enroll!(org_id, seq, Ash.UUID.generate())
+    enrollment = past_enrollment!(org_id, seq, Ash.UUID.generate())
 
     html = render(org_id, plane: :tenant)
 
     assert html =~ "Onboarding drip"
     assert html =~ "sequence-#{seq.id}"
     assert html =~ "enrollment-#{enrollment.id}"
-    assert html =~ "2 step(s)"
+    assert html =~ "3 step(s), 2 email(s)"
   end
 
   test "with NO provider wired, the honest 'no sender configured' banner shows (never a fake sent)",
        %{org_id: org_id} do
     seq = create_sequence(org_id, "Drip")
-    enroll!(org_id, seq, Ash.UUID.generate())
+    past_enrollment!(org_id, seq, Ash.UUID.generate())
+    Application.delete_env(:samen_core, :delivery_provider)
 
     refute SequencesReads.sends_configured?(org_id)
 
@@ -106,8 +80,8 @@ defmodule Samen.Web.CRMSequencesTest do
 
   test "a BLOCKED step renders 'Blocked', never 'Delivered' or 'Sent'", %{org_id: org_id} do
     seq = create_sequence(org_id, "Drip")
-    enrollment = enroll!(org_id, seq, Ash.UUID.generate())
-    org_id |> queue_send!(enrollment, 0) |> mark_send!(:blocked)
+    enrollment = past_enrollment!(org_id, seq, Ash.UUID.generate())
+    past_send!(enrollment, 0, :blocked)
 
     html = render(org_id, plane: :tenant)
 
@@ -134,8 +108,8 @@ defmodule Samen.Web.CRMSequencesTest do
 
   test "a genuinely DELIVERED step is the ONLY one that reads 'Delivered'", %{org_id: org_id} do
     seq = create_sequence(org_id, "Drip")
-    enrollment = enroll!(org_id, seq, Ash.UUID.generate())
-    org_id |> queue_send!(enrollment, 0) |> mark_send!(:delivered)
+    enrollment = past_enrollment!(org_id, seq, Ash.UUID.generate())
+    past_send!(enrollment, 0, :delivered)
 
     html = render(org_id, plane: :tenant)
     row = enrollment_row(html, enrollment.id)
@@ -151,52 +125,33 @@ defmodule Samen.Web.CRMSequencesTest do
     assert SequencesLive.step_reason(%{status: :delivered, reason: nil}) == nil
   end
 
-  # ==========================================================================
-  # An email whose fate is not known waits for a person
-  # ==========================================================================
+  test "an earlier enrollment shows where it ended and why, and offers nothing to press", %{org_id: org_id} do
+    sequence = create_sequence(org_id, "Drip")
 
-  defp undecided!(org_id) do
-    enrollment = enroll!(org_id, create_sequence(org_id, "Drip"), Ash.UUID.generate())
-    org_id |> queue_send!(enrollment, 0) |> mark_send!(:failed, :interrupted)
-    Samen.Sequences.ask(enrollment)
-  end
+    ends = [
+      {%{status: :completed}, "Completed"},
+      {%{status: :stopped}, "Stopped"},
+      {%{status: :paused, paused_reason: :replied}, "Paused (replied)"},
+      {%{status: :paused, paused_reason: :manual}, "Paused (manual)"}
+    ]
 
-  defp decide(org_id, enrollment, answer) do
-    {:noreply, socket} = SequencesLive.handle_event("answer", %{"id" => enrollment.id, "answer" => answer}, enroll_socket(org_id))
-    socket
-  end
+    rows = for {attrs, words} <- ends, do: {past_enrollment!(org_id, sequence, Ash.UUID.generate(), attrs), words}
+    [{asked, _} | _] = rows
+    past_send!(asked, 0, :failed, :interrupted)
+    html = render(org_id, plane: :tenant)
 
-  test "an email of unknown fate is shown with its reason and both answers, and an operator gets no buttons", %{org_id: org_id} do
-    enrollment = undecided!(org_id)
-    row = org_id |> render(plane: :tenant) |> enrollment_row(enrollment.id)
-    for text <- ["Needs a decision", "Not known whether it arrived", "The server stopped while it was being sent"], do: assert(row =~ text)
-    for text <- ["Go on without it", "Send it again", "gets it twice"], do: assert(row =~ text)
+    for {enrollment, words} <- rows do
+      row = enrollment_row(html, enrollment.id)
+      assert row =~ words
+      refute row =~ "phx-click"
+    end
 
-    operator = org_id |> render(plane: :operator, target_org_id: org_id) |> enrollment_row(enrollment.id)
-    assert operator =~ "Needs a decision"
-    refute operator =~ "Go on without it"
+    row = enrollment_row(html, asked.id)
+    for text <- ["Not known whether it arrived", "The server stopped while it was being sent"], do: assert(row =~ text)
+    assert html =~ "Earlier enrollments"
 
-    # control: one that a person paused asks nothing
-    paused = enroll!(org_id, create_sequence(org_id, "Other"), Ash.UUID.generate()) |> Ash.Changeset.for_update(:pause, %{}, authorize?: false) |> Ash.update!()
-    refute org_id |> render(plane: :tenant) |> enrollment_row(paused.id) =~ "Go on without it"
-  end
-
-  test "going on leaves the email and reaches the next step; sending again queues a new one", %{org_id: org_id} do
-    skipped = undecided!(org_id)
-    socket = decide(org_id, skipped, "go_on")
-    assert {:ok, _} = socket.assigns.answer_notice
-    assert %{status: :active, current_step: 1} = Repo.reload!(skipped)
-
-    repeated = undecided!(org_id)
-    assert {:ok, _} = decide(org_id, repeated, "send_again").assigns.answer_notice
-    assert %{status: :active, current_step: 0} = Repo.reload!(repeated)
-    sends = SequencesReads.step_sends_by_enrollment(build_mount(:crm, plane: :tenant), tenant_scope(org_id), [repeated.id])
-    assert [:failed, :queued] = sends[repeated.id] |> Enum.map(& &1.status) |> Enum.sort()
-
-    # a second press, and the enrollment of another organization, change nothing
-    other = undecided!(Ash.UUID.generate())
-    for one <- [repeated, other], do: assert({:error, _} = decide(org_id, one, "send_again").assigns.answer_notice)
-    assert %{status: :paused, current_step: 0} = Repo.reload!(other)
+    # an organization without any has no such list
+    refute render(Ash.UUID.generate(), plane: :tenant) =~ "Earlier enrollments"
   end
 
   # ==========================================================================
@@ -207,11 +162,11 @@ defmodule Samen.Web.CRMSequencesTest do
     org_id: org_a
   } do
     seq_a = create_sequence(org_a, "Org A drip")
-    enr_a = enroll!(org_a, seq_a, Ash.UUID.generate())
+    enr_a = past_enrollment!(org_a, seq_a, Ash.UUID.generate())
 
     org_b = Ash.UUID.generate()
     seq_b = create_sequence(org_b, "Org B drip")
-    enr_b = enroll!(org_b, seq_b, Ash.UUID.generate())
+    enr_b = past_enrollment!(org_b, seq_b, Ash.UUID.generate())
 
     mount = build_mount(:crm, plane: :tenant)
 
@@ -248,7 +203,7 @@ defmodule Samen.Web.CRMSequencesTest do
     org_id: org_id
   } do
     seq = create_sequence(org_id, "Drip")
-    enrollment = enroll!(org_id, seq, Ash.UUID.generate())
+    enrollment = past_enrollment!(org_id, seq, Ash.UUID.generate())
 
     # tenant plane…
     tenant_html = render(org_id, plane: :tenant)
@@ -267,25 +222,35 @@ defmodule Samen.Web.CRMSequencesTest do
   # ENROLL FLOW — via the EXISTING :enroll action, tenant plane only
   # ==========================================================================
 
-  test "enroll/4 enrolls a contact through the existing :enroll action", %{org_id: org_id} do
-    seq = create_sequence(org_id, "Drip")
-    mount = build_mount(:crm, plane: :tenant)
-    person_id = Ash.UUID.generate()
+  test "a contact is enrolled by a run of the workflow, and once only while it is open" do
+    %{org_id: org_id, owner: owner} = Samen.WebTest.RoleHarness.setup_accounts()
+    # a run goes on in the name of the workflow's owner, who has to be an active member
+    sequence = EmailRuns.opened!(org_id, %{name: "Drip", owner_id: Samen.WebTest.SpineAccounts.user_id(owner, org_id)})
+    contact = R.person!(org_id)
 
-    assert {:ok, enrollment} = SequencesReads.enroll(mount, tenant_scope(org_id), seq.id, person_id)
-    assert enrollment.person_id == person_id
-    assert enrollment.status in [:active, :completed]
+    assert :ok = SequencesReads.enroll_person(tenant_scope(org_id), sequence, contact.id)
+    R.drain()
+    assert [%{subject_ref: enrolled, state: :waiting}] = runs(sequence)
+    assert enrolled == "samen:person:#{contact.id}"
+    assert {:error, "this contact is enrolled already"} = SequencesReads.enroll_person(tenant_scope(org_id), sequence, contact.id)
+    R.drain()
+    assert length(runs(sequence)) == 1
+    assert Repo.aggregate(Samen.Scopes.Outreach.Enrollment, :count) == 0
   end
 
-  test "enroll refuses a sequence that belongs to ANOTHER org (the enroll action's own guard)",
-       %{org_id: org_a} do
+  test "nobody enrolls a contact in a sequence of ANOTHER org, neither by the action nor by the page", %{org_id: org_a} do
     org_b = Ash.UUID.generate()
-    seq_b = create_sequence(org_b, "Org B drip")
-    mount = build_mount(:crm, plane: :tenant)
+    sequence = create_sequence(org_b, "Org B drip")
+    contact = create_contact(org_a)
 
-    # org A tries to enroll into org B's sequence — refused by the action's same-org check.
-    assert {:error, _reason} =
-             SequencesReads.enroll(mount, tenant_scope(org_a), seq_b.id, Ash.UUID.generate())
+    assert {:error, _reason} = SequencesReads.enroll_person(tenant_scope(org_a), sequence, contact.id)
+    {:noreply, told} = SequencesLive.handle_event("enroll", %{"sequence_id" => sequence.id, "person_id" => contact.id}, enroll_socket(org_a))
+    assert told.assigns.enroll_notice == {:error, "Not enrolled: this sequence takes no contacts."}
+    R.drain()
+    assert runs(sequence) == []
+
+    # CONTROL: its own organization does
+    assert :ok = SequencesReads.enroll_person(tenant_scope(org_b), sequence, create_contact(org_b).id)
   end
 
   test "OPERATOR plane hides the enroll affordance (an operator does not author into tenant data)",
@@ -322,7 +287,8 @@ defmodule Samen.Web.CRMSequencesTest do
         enroll_socket(org_id)
       )
 
-    assert length(after_click.assigns.enrollments) == 1
+    R.drain()
+    assert length(runs(seq)) == 1
     html = render_html(SequencesLive, after_click.assigns)
     assert html =~ "sequences-enroll-notice"
     assert html =~ "Contact enrolled"
@@ -331,59 +297,37 @@ defmodule Samen.Web.CRMSequencesTest do
   defp mark_sequence!(sequence, status), do: sequence |> Ash.Changeset.for_update(:update, %{status: status}, authorize?: false) |> Ash.update!()
   defp offered(html), do: ~r/<option value="([^"]+)"/ |> Regex.scan(html) |> Enum.map(&List.last/1)
 
-  test "the form offers active sequences only, and a page still open is answered with the sentence of the refusal", %{org_id: org_id} do
-    [active, draft, archived] = for name <- ["Runs", "Being written", "Over"], do: create_sequence(org_id, name)
+  test "the form offers active sequences with a workflow only, and a page still open is answered with the sentence of the refusal", %{org_id: org_id} do
+    [active, archived, stopped] = for name <- ["Runs", "Over", "Halted"], do: create_sequence(org_id, name)
+    none = EmailRuns.sequence!(org_id, "Without one")
     open = enroll_socket(org_id)
-    assert Enum.sort(offered(render_html(SequencesLive, open.assigns))) == Enum.sort([active.id, draft.id, archived.id])
-    mark_sequence!(draft, :draft)
+    assert Enum.sort(offered(render_html(SequencesLive, open.assigns))) == Enum.sort([active.id, archived.id, stopped.id])
     mark_sequence!(archived, :archived)
+    stopped |> workflow!() |> Ash.Changeset.for_update(:update, %{status: :paused}, authorize?: false) |> Ash.update!()
 
     html = render(org_id, plane: :tenant)
-    assert offered(html) == [active.id]
-    for name <- ["Being written", "Over"], do: assert(html =~ name, "the list below the form still shows it")
+    assert Enum.sort(offered(html)) == Enum.sort([active.id, stopped.id])
+    for name <- ["Over", "Without one"], do: assert(html =~ name, "the list below the form still shows it")
+    for words <- ["only admins start it", "its workflow is stopped", "no workflow; takes no contacts"], do: assert(html =~ words)
 
     contact = create_contact(org_id)
 
     for {sequence, sentence} <- [
-          {draft, "This sequence is a draft, so it takes no contacts yet. Set it to active first."},
-          {archived, "This sequence is archived, so it takes no new contacts. Set it to active first."}
+          {archived, "Not enrolled: an admin has not opened this sequence."},
+          {stopped, "Not enrolled: the workflow of this sequence is not active."},
+          {none, "Not enrolled: this sequence takes no contacts."}
         ] do
       {:noreply, told} = SequencesLive.handle_event("enroll", %{"sequence_id" => sequence.id, "person_id" => contact.id}, open)
       assert told.assigns.enroll_notice == {:error, sentence}
     end
 
-    assert SequencesReads.enrollments(build_mount(:crm, plane: :tenant), tenant_scope(org_id)) == []
+    R.drain()
+    for sequence <- [archived, stopped], do: assert(runs(sequence) == [])
 
-    mark_sequence!(active, :archived)
+    for sequence <- [active, stopped], do: mark_sequence!(sequence, :archived)
     html = render(org_id, plane: :tenant)
     assert html =~ ~s(id="sequences-none-active")
     refute html =~ ~s(id="enroll-sequence")
-  end
-
-  test "an enrollment of an archived sequence says that it waits for that; one that ended, was answered or asks a person says so", %{org_id: org_id} do
-    sequence = create_sequence(org_id, "Drip")
-    [open, by_person, replied, ended] = for _ <- 1..4, do: enroll!(org_id, sequence, Ash.UUID.generate())
-    by_person |> Ash.Changeset.for_update(:pause, %{}, authorize?: false) |> Ash.update!()
-    replied |> Ash.Changeset.for_update(:pause, %{paused_reason: :replied}, authorize?: false) |> Ash.update!()
-    ended |> Ash.Changeset.for_update(:stop, %{}, authorize?: false) |> Ash.update!()
-    said = fn -> html = render(org_id, plane: :tenant); for(one <- [open, by_person, replied, ended], do: label(html, one)) end
-
-    assert said.() == [["Active"], ["Paused (manual)"], ["Paused (replied)"], ["Stopped"]]
-    mark_sequence!(sequence, :archived)
-    assert said.() == [["Paused (sequence archived)"], ["Paused (sequence archived)"], ["Paused (replied)"], ["Stopped"]]
-  end
-
-  defp label(html, enrollment) do
-    row = enrollment_row(html, enrollment.id)
-    for text <- ["Active", "Paused (manual)", "Paused (replied)", "Paused (sequence archived)", "Stopped"], row =~ text, do: text
-  end
-
-  test "sending again in an archived sequence is refused with a sentence; going on without the email is not", %{org_id: org_id} do
-    enrollment = undecided!(org_id)
-    Samen.Scopes.Outreach.Sequence |> Ash.get!(Repo.reload!(enrollment).sequence_id, authorize?: false) |> mark_sequence!(:archived)
-    assert decide(org_id, enrollment, "send_again").assigns.answer_notice == {:error, "This sequence is archived, so it sends no emails. Set it to active first."}
-    assert %{status: :paused, current_step: 0} = Repo.reload!(enrollment)
-    assert {:ok, _} = decide(org_id, enrollment, "go_on").assigns.answer_notice
   end
 
   test "a BLANK contact id is an error — nothing is enrolled, nothing is minted", %{org_id: org_id} do
@@ -395,7 +339,8 @@ defmodule Samen.Web.CRMSequencesTest do
 
       assert {:error, msg} = after_click.assigns.enroll_notice
       assert msg =~ "Find the contact by name first"
-      assert after_click.assigns.enrollments == []
+      R.drain()
+      assert runs(seq) == []
     end
   end
 
@@ -432,8 +377,10 @@ defmodule Samen.Web.CRMSequencesTest do
     refute html =~ ~r/<option value="#{sequence.id}" selected/
 
     socket = click(socket, "enroll", %{"sequence_id" => other.id, "person_id" => mara.id})
-    assert [%{person_id: person}] = socket.assigns.enrollments
-    assert person == mara.id
+    assert {:ok, _} = socket.assigns.enroll_notice
+    R.drain()
+    assert [%{subject_ref: enrolled}] = runs(other)
+    assert enrolled == "samen:person:#{mara.id}"
   end
 
   test "a search says when nobody has the name, when more match than it shows, and when it failed", %{org_id: org_id} do
@@ -477,7 +424,8 @@ defmodule Samen.Web.CRMSequencesTest do
 
       assert {:error, msg} = after_click.assigns.enroll_notice
       assert msg =~ "not a contact in this workspace"
-      assert after_click.assigns.enrollments == []
+      R.drain()
+      assert runs(seq) == []
     end
   end
 

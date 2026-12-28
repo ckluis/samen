@@ -1,0 +1,19 @@
+# SABOTAGE: a membership is deleted without an audit row
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/members_core_test.exs
+# MUST_FAIL: write an audit row for a changed role, a changed status and a deletion, and none for no change
+diff --git a/samen_core/lib/samen/identity/membership_write.ex b/samen_core/lib/samen/identity/membership_write.ex
+index ad87b3824..e80851483 100644
+--- a/samen_core/lib/samen/identity/membership_write.ex
++++ b/samen_core/lib/samen/identity/membership_write.ex
+@@ -104,7 +104,7 @@ defmodule Samen.Identity.MembershipWrite do
+     repo = repo(changeset)
+ 
+     cond do
+-      by_members?(changeset) ->
++      by_members?(changeset) or changeset.action_type == :destroy ->
+         {:ok, nil}
+ 
+       changeset.action_type == :destroy ->

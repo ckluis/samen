@@ -7,11 +7,12 @@ defmodule <%= module %>.Repo.Migrations.SamenKernel do
 
   This migration only calls the framework, pinned to the version it was written for. It creates what is missing, leaves what already
   matches alone, and raises (listing the differences) when a table exists but differs. Upgrading the framework adds a new delegate for
-  the new version; this file is never edited.
+  the new version; this file is never edited. A rollback of an app that lists Automation or Outreach is refused: such a database is
+  restored from a backup.
   """
   use Ecto.Migration
 
-  def up, do: Samen.Schema.up(__MODULE__, version: 10, otp_app: :<%= otp_app %>, repo: <%= module %>.Repo)
+  def up, do: Samen.Schema.up(__MODULE__, version: 14, otp_app: :<%= otp_app %>, repo: <%= module %>.Repo)
 
   def down,
     do: Samen.Schema.down(__MODULE__, version: 0, otp_app: :<%= otp_app %>, repo: <%= module %>.Repo)

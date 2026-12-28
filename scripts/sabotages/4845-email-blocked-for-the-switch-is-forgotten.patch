@@ -1,0 +1,19 @@
+# SABOTAGE: an email that was blocked, because Outreach was off or for another reason, is never sent
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_send_test.exs
+# MUST_FAIL: an email that was blocked because Outreach was off leaves once when its run is looked at again
+diff --git a/samen_core/lib/samen/automation/email_worker.ex b/samen_core/lib/samen/automation/email_worker.ex
+index 35fc5ad88..cfd953ad9 100644
+--- a/samen_core/lib/samen/automation/email_worker.ex
++++ b/samen_core/lib/samen/automation/email_worker.ex
+@@ -115,7 +115,7 @@ defmodule Samen.Automation.EmailWorker do
+ 
+   defp attempt(ref, row, run) do
+     case row.status do
+-      waits when waits in [:queued, :blocked] -> prepared(ref, run)
++      :queued -> prepared(ref, run)
+       :handed_to_provider -> with(:over <- since(ref, row), do: follow(ref, run))
+       _answered -> follow(ref, run)
+     end

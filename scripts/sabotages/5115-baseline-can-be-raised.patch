@@ -5,15 +5,15 @@
 # TEST_FILES: test/lint/text_test.exs
 # MUST_FAIL: is written, read back, and never raised
 diff --git a/samen_core/lib/samen/lint/text/baseline.ex b/samen_core/lib/samen/lint/text/baseline.ex
-index 42e0b53a6..07d3ec1af 100644
+index 04e98a33e..882ec8f2a 100644
 --- a/samen_core/lib/samen/lint/text/baseline.ex
 +++ b/samen_core/lib/samen/lint/text/baseline.ex
-@@ -89,7 +89,7 @@ defmodule Samen.Lint.Text.Baseline do
+@@ -120,7 +120,7 @@ defmodule Samen.Lint.Text.Baseline do
      counts = for({file, findings} <- scan, do: {file, length(findings)}) |> Enum.sort()
      total = counts |> Enum.map(&elem(&1, 1)) |> Enum.sum()
  
--    with {:ok, before} <- read(root), allowed = before |> Map.values() |> Enum.sum(), true <- not File.exists?(path) or total <= allowed || {:rise, allowed} do
-+    with {:ok, before} <- read(root), allowed = before |> Map.values() |> Enum.sum(), true <- not File.exists?(path) or is_integer(allowed) || {:rise, allowed} do
+-    with {:ok, before} <- read(root, check), allowed = before |> Map.values() |> Enum.sum(), true <- not File.exists?(path) or total <= allowed || {:rise, allowed} do
++    with {:ok, before} <- read(root, check), allowed = before |> Map.values() |> Enum.sum(), true <- not File.exists?(path) or is_integer(allowed) || {:rise, allowed} do
        File.mkdir_p!(Path.dirname(path))
-       File.write!(path, [@head, Enum.map(counts, fn {file, count} -> "#{file}\t#{count}\n" end), "total\t#{total}\n"])
+       File.write!(path, render(counts, check))
        {:ok, total}

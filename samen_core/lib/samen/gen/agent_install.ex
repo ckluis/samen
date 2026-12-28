@@ -131,9 +131,7 @@ defmodule Samen.Gen.AgentInstall do
 
     cond do
       Enum.any?(existing, fn {key, value} ->
-        is_list(value) and
-          ((key == Samen.Identity.ActiveMember and List.keymember?(value, :membership, 0)) or
-             (key == Samen.AI.Agent and List.keymember?(value, :approver_membership, 0)))
+        key == Samen.Identity.ActiveMember and is_list(value) and List.keymember?(value, :membership, 0)
       end) ->
         {[], []}
 

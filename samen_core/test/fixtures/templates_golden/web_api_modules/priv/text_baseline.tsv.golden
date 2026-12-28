@@ -1,0 +1,3 @@
+# Texts for people that do not pass through Gettext, per file (mix samen.verify.text). The numbers only go down:
+# after a text went through Gettext, run `mix samen.verify.text --write-baseline`.
+total	0

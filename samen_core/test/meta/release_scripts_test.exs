@@ -75,6 +75,30 @@ defmodule Samen.Meta.ReleaseScriptsTest do
       assert snapshot(copy) == before
     end
 
+    test "VENDOR the added files are counted by directory: one only the app has, and one beside files of Samen", %{repo: repo, copy: copy} do
+      write(copy, %{"samen_core/lib/yard/dock.ex" => "1", "samen_core/lib/yard/gate/in.ex" => "2", "samen_core/lib/yard/gate/out.ex" => "3", "samen_core/lib/mine.ex" => "4", "samen_core/test/yard/dock_test.exs" => "5"})
+      assert {out, 1} = vendor(repo, [copy])
+      assert length(part(out, "ADDED")) == 5
+      assert part(out, "WHERE") == ["3 in samen_core/lib/yard/", "1 in samen_core/lib/, beside files of Samen", "1 in samen_core/test/"]
+    end
+
+    test "VENDOR --to names what the copy and the release both changed, and only that", %{repo: repo, copy: copy, taken: taken} do
+      # the release changed b, c and d, dropped e and samen_web/lib/w.ex, and added n
+      git(repo, ~w(rm -q samen_core/lib/e.ex))
+      commit(repo, %{"samen_core/lib/c.ex" => "c2", "samen_core/lib/d.ex" => "d2", "samen_core/lib/n.ex" => "n1"}, "The release")
+      git(repo, ~w(tag v0.9.0))
+      # the copy changed a (the release did not), b, e and n, took c out, and has the release's own text of d
+      write(copy, %{"samen_core/lib/a.ex" => "mine", "samen_core/lib/b.ex" => "mine", "samen_core/lib/d.ex" => "d2", "samen_core/lib/e.ex" => "mine", "samen_core/lib/n.ex" => "mine"})
+      File.rm!(Path.join(copy, "samen_core/lib/c.ex"))
+      assert {out, 1} = vendor(repo, [copy, "--base", taken, "--to", "v0.9.0"])
+      assert part(out, "BOTH SIDES") == ["samen_core/lib/b.ex", "samen_core/lib/c.ex   (not in the copy)", "samen_core/lib/e.ex   (not in v0.9.0)", "samen_core/lib/n.ex"]
+      assert {without, 1} = vendor(repo, [copy, "--base", taken])
+      refute without =~ "BOTH SIDES"
+      assert part(without, "CHANGED") == part(out, "CHANGED")
+      assert {out, 2} = vendor(repo, [copy, "--to", "v9.9.9"])
+      assert out =~ "has no v9.9.9: git fetch --tags"
+    end
+
     test "VENDOR --base states the commit; a wrong path, a wrong commit and a checkout without its history are no answer", %{dir: dir, repo: repo, copy: copy} do
       assert {out, 1} = vendor(repo, [copy, "--base", "HEAD"])
       assert part(out, "REMOVED") == ["samen_web/lib/v.ex"]

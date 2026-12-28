@@ -1,0 +1,19 @@
+# SABOTAGE: the command writes a way back into the migration of a step that has none
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_test.exs
+# MUST_FAIL: a migration over a step without a way back has none, and says so
+diff --git a/samen_core/lib/samen/upgrade.ex b/samen_core/lib/samen/upgrade.ex
+index 26cee7a38..b564960ec 100644
+--- a/samen_core/lib/samen/upgrade.ex
++++ b/samen_core/lib/samen/upgrade.ex
+@@ -187,7 +187,7 @@ defmodule Samen.Upgrade do
+     about = "Version #{needed} of the tables the framework owns (`#{inspect(component)}`). Written by `mix samen.upgrade`."
+     up = "def up, do: #{inspect(component)}.up(__MODULE__, version: #{needed}#{more})"
+ 
+-    if way_back?(component, have, needed) do
++    if way_back?(component, have, needed) or have >= 0 do
+       """
+       defmodule #{module}.Repo.Migrations.#{Macro.camelize(name)} do
+         @moduledoc "#{about}"

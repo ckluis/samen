@@ -183,6 +183,18 @@ defmodule Samen.Scopes.Identity.Blueprint do
             description: "When the onboarding wizard was completed. Samen.Web.Onboarding.complete! sets it as an admin write; the wizard is offered only while it is empty. Not an input of the generic create or update."
           )
 
+          attribute(:language, :string,
+            public?: true,
+            allow_nil?: true,
+            description: "Default language of the organization, one the app offers, such as nl or pt_BR; empty means the default of the app. It counts for a member who chose none, and for mail to people who are no user."
+          )
+
+          attribute(:time_zone, :string,
+            public?: true,
+            allow_nil?: true,
+            description: "Default time zone of the organization, such as Europe/Amsterdam; empty means the default of the app. It counts for a member who chose none, for mail to people who are no user, and for the days of a report."
+          )
+
           # The org anchor is org-LESS: it IS the tenant boundary, so its own
           # `org_id` is meaningless. Declare it nullable here so `CoreAttributes`
           # does not inject a NOT-NULL `org_id` the anchor can never satisfy. The
@@ -224,8 +236,10 @@ defmodule Samen.Scopes.Identity.Blueprint do
           # `force_change_attribute` it; billing/operator paths set it the same way.
           update :update do
             primary?(true)
-            accept([:name, :slug, :max_concurrent_sessions])
+            accept([:name, :slug, :max_concurrent_sessions, :language, :time_zone])
             change(Samen.Identity.SlugFree)
+            validate(Samen.Identity.OfferedLanguage)
+            validate({Samen.Identity.KnownTimeZone, attribute: :time_zone})
             # the admin+ SimpleCheck cannot be folded into an atomic UPDATE ... WHERE
             require_atomic?(false)
           end
@@ -400,6 +414,18 @@ defmodule Samen.Scopes.Identity.Blueprint do
             description: "Account status as text, active by default; no fixed list of values is enforced. An actor's write cannot change their own status; changing another user's needs an admin role that strictly out-ranks that user's role in the organization."
           )
 
+          attribute(:language, :string,
+            public?: true,
+            allow_nil?: true,
+            description: "Language the person chose for their pages and mail in this organization, one the app offers, such as nl or pt_BR; empty means the default of the organization, then of the app."
+          )
+
+          attribute(:time_zone, :string,
+            public?: true,
+            allow_nil?: true,
+            description: "Time zone the person chose for the times on their pages and in their mail in this organization, such as Europe/Amsterdam; empty means the default of the organization, then of the app."
+          )
+
           # ADR-035 §3.1 — additive, nullable FK to the org-less Credential (THE
           # authentication principal; one human, N orgs, N per-org Users). Nullable
           # so existing User rows created before the identity spine mounted (or by
@@ -437,7 +463,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
           update :update do
             primary?(true)
             require_atomic?(false)
-            accept([:handle, :status, :full_name, :emails])
+            accept([:handle, :status, :full_name, :emails, :language, :time_zone])
           end
 
           # Bounded-by-default API read the JSON:API routes bind to (WS-A design §1.1,
@@ -459,6 +485,11 @@ defmodule Samen.Scopes.Identity.Blueprint do
 
             run({Samen.Reveal.GrantProbe, label: :emails})
           end
+        end
+
+        validations do
+          validate(Samen.Identity.OfferedLanguage, on: [:create, :update])
+          validate({Samen.Identity.KnownTimeZone, attribute: :time_zone}, on: [:create, :update])
         end
 
         policies do
@@ -585,10 +616,16 @@ defmodule Samen.Scopes.Identity.Blueprint do
         changes do
           change({Samen.Policy.SameOrgFk, relationships: [:user]})
           change(Samen.Identity.OneMembership, on: [:create])
+          change(Samen.Identity.MembershipWrite, on: [:update, :destroy])
         end
 
         actions do
-          defaults([:read, :destroy, create: :*])
+          defaults([:read, create: :*])
+
+          destroy :destroy do
+            primary?(true)
+            require_atomic?(false)
+          end
 
           # A membership UPDATE changes its `role` and `status` only (still under `ManageRole`, below). The default
           # `update: :*` also accepted `org_id` and `user_id`, so an admin could move a lower-ranked membership into

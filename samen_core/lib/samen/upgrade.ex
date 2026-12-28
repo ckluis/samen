@@ -184,17 +184,33 @@ defmodule Samen.Upgrade do
 
   defp migration(%{component: component, needed: needed, have: have}, module, app, name) do
     more = if component == Samen.Schema, do: ", otp_app: :#{app}, repo: #{module}.Repo", else: ""
+    about = "Version #{needed} of the tables the framework owns (`#{inspect(component)}`). Written by `mix samen.upgrade`."
+    up = "def up, do: #{inspect(component)}.up(__MODULE__, version: #{needed}#{more})"
 
-    """
-    defmodule #{module}.Repo.Migrations.#{Macro.camelize(name)} do
-      @moduledoc "Version #{needed} of the tables the framework owns (`#{inspect(component)}`). Written by `mix samen.upgrade`."
-      use Ecto.Migration
+    if way_back?(component, have, needed) do
+      """
+      defmodule #{module}.Repo.Migrations.#{Macro.camelize(name)} do
+        @moduledoc "#{about}"
+        use Ecto.Migration
 
-      def up, do: #{inspect(component)}.up(__MODULE__, version: #{needed}#{more})
-      def down, do: #{inspect(component)}.down(__MODULE__, version: #{have}#{more})
+        #{up}
+        def down, do: #{inspect(component)}.down(__MODULE__, version: #{have}#{more})
+      end
+      """
+    else
+      """
+      defmodule #{module}.Repo.Migrations.#{Macro.camelize(name)} do
+        @moduledoc "#{about} It has no way back but a restore."
+        use Samen.Migration, phase: :contract
+
+        #{up}
+      end
+      """
     end
-    """
   end
+
+  # whether every step the migration does can be undone
+  defp way_back?(component, have, needed), do: component.steps() |> Enum.slice(have, needed - have) |> Enum.all?(& &1.meta().reversible)
 
   @doc "Write the migrations of `missing/1`. Refuses while a name stands in the way, and in an app with changes that are not committed."
   @spec write!([map()], Path.t()) :: :ok

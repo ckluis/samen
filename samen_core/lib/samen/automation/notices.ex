@@ -13,6 +13,8 @@ defmodule Samen.Automation.Notices do
   # cannot be asked for a list, and the workflow's owner is told instead: of a decision only when they can take it. A notice never
   # fails what it is about: one that could not be sent is reported by name.
 
+  use Gettext, backend: Samen.Gettext
+
   require Ash.Query
 
   alias Samen.Automation
@@ -21,12 +23,6 @@ defmodule Samen.Automation.Notices do
   alias Samen.Scope.Role
 
   @most_told 500
-
-  @copy %{
-    "workflow_rate_tripped" => "A workflow was stopped because it started too many runs in a minute. An admin can start it again.",
-    "workflow_owner_left" => "Runs of a workflow are held because its owner is no longer an active member. An admin can take it over.",
-    "workflow_decision" => "A workflow waits for a decision that you can take."
-  }
 
   @doc "Tell the admins of the workflow's organisation. `event` is `workflow_rate_tripped` or `workflow_owner_left`."
   @spec tell_admins(struct(), String.t()) :: :ok
@@ -104,6 +100,10 @@ defmodule Samen.Automation.Notices do
     {:error, :unavailable}
   end
 
+  defp words("workflow_rate_tripped"), do: gettext("A workflow was stopped because it started too many runs in a minute. An admin can start it again.")
+  defp words("workflow_owner_left"), do: gettext("Runs of a workflow are held because its owner is no longer an active member. An admin can take it over.")
+  defp words("workflow_decision"), do: gettext("A workflow waits for a decision that you can take.")
+
   defp tell(people, org_id, workflow_id, event, metadata) do
     for person <- people do
       result =
@@ -113,7 +113,7 @@ defmodule Samen.Automation.Notices do
             recipient_id: person,
             event_type: event,
             channel: :in_app,
-            rendered_body: Map.fetch!(@copy, event),
+            rendered_body: fn -> words(event) end,
             subject_ref: "samen:workflow:#{workflow_id}",
             metadata: Map.put(metadata, "workflow_id", to_string(workflow_id))
           },

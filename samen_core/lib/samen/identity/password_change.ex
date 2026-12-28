@@ -17,6 +17,8 @@ defmodule Samen.Identity.PasswordChange do
   through the emailed reset link, which proves the mailbox.
   """
 
+  use Gettext, backend: Samen.Gettext
+
   alias Samen.Auth.Hasher
   alias Samen.Auth.PasswordPolicy
   alias Samen.Auth.SessionRevoke
@@ -57,7 +59,7 @@ defmodule Samen.Identity.PasswordChange do
         mods.user,
         credential_id,
         "password_changed",
-        "Your password was changed and every other session was signed out. If this wasn't you, reset your password from the sign-in page."
+        fn -> gettext("Your password was changed and every other session was signed out. If this wasn't you, reset your password from the sign-in page.") end
       )
 
       {:ok, proof}

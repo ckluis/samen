@@ -15,16 +15,17 @@ defmodule Samen.Languages.Backend do
       language, in its own files and keeps the framework as it is:
 
           defmodule MyApp.SamenWords do
-            use Gettext.Backend, otp_app: :my_app, priv: "priv/gettext/samen"
+            use Gettext.Backend, otp_app: :my_app, priv: "priv/samen_gettext"
           end
 
           config :samen_core, Samen.Languages, words: MyApp.SamenWords
 
-          # priv/gettext/samen/en/LC_MESSAGES/default.po
+          # priv/samen_gettext/en/LC_MESSAGES/default.po
           msgid "Contacts"
           msgstr "People"
 
-  A text without a translation is in English.
+  The directory stands beside `priv/gettext`, not in it: Gettext takes every directory in there for a language. `mix samen.text.language` writes the
+  files of a language for both (`Samen.Languages.Files`). A text without a translation is in English.
   """
 
   defmacro __using__(opts) do

@@ -13,14 +13,12 @@ defmodule Samen.Suites.Plan do
   # the framework's own workers of a suite; the workers of its scans are found from its resources
   @workers %{
     marketing: [Samen.Marketing.CampaignWorker, Samen.Scopes.Marketing.SendWorker],
-    outreach: [Samen.Sequences.SendWorker],
     automation: [
       Samen.Automation.AskWorker,
       Samen.Automation.DispatchWorker,
       Samen.Automation.EmailWorker,
       Samen.Automation.EventWorker,
       Samen.Automation.RunRecoveryWorker,
-      Samen.Automation.RunWorker,
       Samen.Automation.StepWorker
     ],
     support: [Samen.Scopes.Support.SlaBreachWorker]

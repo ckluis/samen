@@ -15,8 +15,13 @@ defmodule Samen.Web.AutomationDraftTest do
   defp out(key, to, more \\ %{}), do: Map.merge(%{"key" => key, "label" => nil, "to" => to}, more)
   defp step(key, kind, config, outcomes, title \\ nil), do: %{"key" => key, "kind" => kind, "title" => title, "config" => config, "outcomes" => outcomes}
   defp actions(key, actions, to \\ "end"), do: step(key, "actions", %{"actions" => actions}, [out("ok", to), out("failed", "end_failed")])
-  defp workflow(attrs), do: struct!(%Workflow{name: "wf", status: :active, trigger_kind: :manual, conditions: [], actions: []}, attrs)
-  defp stepped(steps, attrs \\ %{}), do: attrs |> Map.new() |> Map.merge(%{steps: steps, actions: Steps.mirror(steps)}) |> workflow()
+  defp stepped(steps, attrs \\ %{}), do: struct!(%Workflow{name: "wf", status: :active, trigger_kind: :manual, conditions: [], steps: steps}, attrs)
+
+  # A workflow whose one step does these actions.
+  defp listed(actions, attrs \\ %{}) do
+    {:ok, step} = Steps.from_actions(actions)
+    stepped([step], attrs)
+  end
 
   @webhook %{"kind" => "webhook", "url" => "https://hooks.example.com/in?key=s3cret", "include" => ["id"], "retries" => 3}
 
@@ -55,18 +60,29 @@ defmodule Samen.Web.AutomationDraftTest do
 
   describe "a workflow that is opened and saved without a change" do
     test "writes nothing, and its steps are what is stored; one changed field is written alone" do
-      for workflow <- [everything(), workflow(%{actions: [@webhook]}), workflow(%{actions: []}), workflow(%{actions: List.duplicate(@webhook, 12)}), workflow(%{trigger_kind: :schedule, schedule_cron: "0 3 * * *"})] do
+      for workflow <- [everything(), listed([@webhook]), listed([]), listed(List.duplicate(@webhook, 10)), listed([], %{trigger_kind: :schedule, schedule_cron: "0 3 * * *"})] do
         {draft, opened} = Draft.open(workflow)
-        {:ok, stored} = Steps.of_workflow(workflow)
-        assert Draft.built(draft, opened)["steps"] == stored
+        assert Draft.built(draft, opened)["steps"] == workflow.steps
         assert Draft.attrs(draft, opened) == %{}
         assert draft |> Draft.from_params(posted(draft)) |> Draft.attrs(opened) == %{}
         assert draft |> edit(["name"], " new name ") |> Draft.attrs(opened) == %{name: "new name"}
       end
     end
 
-    test "a list of actions with a changed action is written as steps, with everything else as it was" do
-      {draft, opened} = Draft.open(workflow(%{actions: [@webhook, %{"kind" => "add_tag", "tag" => "late"}]}))
+    test "a schedule without a time zone shows UTC, which is how it is read, and writes a zone only when one is chosen" do
+      {draft, opened} = Draft.open(listed([], %{trigger_kind: :schedule, schedule_cron: "0 3 * * *", schedule_time_zone: nil}))
+      assert draft["schedule_time_zone"] == "Etc/UTC"
+      assert Draft.attrs(draft, opened) == %{}
+      assert draft |> edit(["schedule_time_zone"], "Europe/Amsterdam") |> Draft.attrs(opened) == %{schedule_time_zone: "Europe/Amsterdam"}
+
+      # one that has a zone shows it, and a workflow that starts otherwise has none
+      assert {%{"schedule_time_zone" => "Asia/Tokyo"}, _} = Draft.open(listed([], %{trigger_kind: :schedule, schedule_cron: "0 3 * * *", schedule_time_zone: "Asia/Tokyo"}))
+      assert {%{"schedule_time_zone" => none}, _} = Draft.open(listed([@webhook]))
+      assert none in [nil, ""]
+    end
+
+    test "one with a changed action is written with everything else as it was" do
+      {draft, opened} = Draft.open(listed([@webhook, %{"kind" => "add_tag", "tag" => "late"}]))
       assert %{steps: [step]} = attrs = draft |> edit(["steps", "0", "actions", "1", "tag"], "early") |> Draft.attrs(opened)
       assert map_size(attrs) == 1
       assert step == actions("s1", [@webhook, %{"kind" => "add_tag", "tag" => "early"}])
@@ -88,18 +104,6 @@ defmodule Samen.Web.AutomationDraftTest do
         {draft, opened} = Draft.open(stepped(steps))
         assert draft |> Draft.from_params(posted(draft)) |> Draft.built(opened) |> Map.fetch!("steps") == steps
       end
-    end
-
-    test "one whose list of actions was changed by another release is told apart, and a save leaves one version" do
-      steps = [actions("a", [], "b"), actions("b", [])]
-      {draft, opened} = Draft.open(workflow(%{steps: steps, actions: [Steps.mirror_of_steps(), %{"kind" => "notify"}]}))
-      assert opened.state == :two_versions
-      assert Draft.attrs(draft, opened) == %{actions: [Steps.mirror_of_steps()]}
-      assert %{steps: [%{"title" => "x"}, _b]} = attrs = draft |> edit(["steps", "0", "title"], "x") |> Draft.attrs(opened)
-      refute is_map_key(attrs, :actions)
-
-      {_draft, unreadable} = Draft.open(workflow(%{actions: ["no action"]}))
-      assert unreadable.state == :invalid_actions
     end
   end
 
@@ -163,7 +167,7 @@ defmodule Samen.Web.AutomationDraftTest do
     end
 
     test "of a kind of the app is changed line by line, and the lines that are not typed stay" do
-      {draft, opened} = Draft.open(workflow(%{actions: [%{"kind" => "page_someone", "level" => "high", "token" => 5}]}))
+      {draft, opened} = Draft.open(listed([%{"kind" => "page_someone", "level" => "high", "token" => 5}]))
       [step] = draft |> edit(["steps", "0", "actions", "0", "settings"], "level=low") |> Draft.attrs(opened) |> Map.fetch!(:steps)
       assert step["config"]["actions"] == [%{"kind" => "page_someone", "level" => "low", "token" => 5}]
     end
@@ -189,7 +193,7 @@ defmodule Samen.Web.AutomationDraftTest do
     end
 
     test "with an action of another kind keeps what was typed for a setting both have, and no default of the kind before" do
-      {draft, _} = Draft.open(workflow(%{actions: [%{"kind" => "notify"}]}))
+      {draft, _} = Draft.open(listed([%{"kind" => "notify"}]))
       row = fn draft -> hd(hd(draft["steps"])["actions"]) end
       kind = ["steps", "0", "actions", "0", "kind"]
       assert %{"kind" => "send_email", "template_key" => "", "to" => "owner"} = draft |> edit(kind, "send_email") |> row.()

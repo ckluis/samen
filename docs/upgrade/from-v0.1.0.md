@@ -2,7 +2,7 @@
 
 <!-- upgrade: 0.1.0 to 0.9.0 -->
 
-This guide takes an app built on samen `v0.1.0` to Samen 0.9.0, the tag `v0.9.0`. It consolidates every upgrade note in `CHANGELOG.md`
+This guide takes an app built on samen `v0.1.0` to Samen 0.9.0, the tag `v0.9.0`; [from-v0.9.0.md](from-v0.9.0.md) goes on from there. It consolidates every upgrade note in `CHANGELOG.md`
 between the two, plus what an upgrade of a generated app showed in practice (the last section says what was run), in the order
 you should do the work. Read [README.md](README.md) first for how upgrading works today. To hand the work to an AI coding
 agent, give it the prompt in [prompts/from-v0.1.0.md](prompts/from-v0.1.0.md); it tells the agent to read this guide in full.
@@ -110,6 +110,9 @@ Standing rules for whoever performs an upgrade, a person or an agent:
 - Production secrets and environment variables (`SECRET_KEY_BASE`, `SAMEN_KMS_KEY_DIR`, the database URLs) are set by the person who
   operates the deployment.
 - The order "copy the key directory before deploying" is part of step A9.
+- `bin/<app> rpc` and `bin/<app> remote` reach a running release that has a node name. A release has one unless `rel/env.sh.eex` or the environment says `RELEASE_DISTRIBUTION=none`. For the lines of this guide that run in the
+  new release, build it with `export RELEASE_DISTRIBUTION=name` and `export RELEASE_NODE="<app>@127.0.0.1"` in `rel/env.sh.eex`, as a generated `--deploy` app has them, and keep the ports of Erlang's distribution closed to the
+  outside. Step A9 says what to do with a running release that has no name.
 - A production start that a boot check refuses is resolved by the operator step the message names; the refusal is the check doing
   its work.
 
@@ -149,11 +152,92 @@ version requirement. (CHANGELOG: "Host action required (existing hosts and gener
 A generated app depends on samen by path (`{:samen_core, path: "../samen_core"}` and `{:samen_web, path: "../samen_web"}`).
 Take the checkout those paths point at to the release (`git fetch --tags`, then `git checkout v0.9.0`), or make a second checkout and change the paths,
 then run `mix deps.get`. An app that takes samen by its git tag instead of a path does that at the end, in step D86.
+An app whose own repository holds a copy of Samen that it changed goes by the part "An app that holds a changed copy of Samen" below.
 
 Find it: `rg -n 'samen_core|samen_web' mix.exs`
 
 Why: this is the upgrade; nothing else changes the framework code your app runs. If skipped: you are still on the old framework
 and no later step applies. (Observed in the upgrade test: `mix deps.get` alone moved the pins; no `mix deps.update` was needed.)
+
+#### An app that holds a changed copy of Samen
+
+For an app whose repository has `samen_core` and `samen_web` in it, with changes or files of the app in them. A checkout of the release would
+replace them. Ask first what is yours, in a checkout of Samen 1.0.0 or later with its whole history and its tags (the script of 0.9.0 does not know `--to`):
+
+    scripts/vendor_report <the directory of your app that holds samen_core> --to v0.9.0
+
+It writes nothing, and names the commit of Samen the copy came from ("is closest to …"). Then read three of its lists. WHERE counts the files Samen
+never had, by directory. CHANGED has the files of Samen with a text of yours. BOTH SIDES has those that the release changed as well.
+
+There are two ways, and an app may take the first now and the second later.
+
+| | Merge the release into the copy | Move your code into the app, and take the release as it is |
+|---|---|---|
+| Choose it when | CHANGED is long, or the upgrade cannot wait for a move | your code is in directories and files of its own, and for each file in CHANGED you know which of the three answers of step D86 it gets |
+| The work | each file in BOTH SIDES that does not join by itself, now and at every later release | the move, once; a later release is another tag |
+| Afterwards | the app stays on the path. You keep the tests of `samen_core` and `samen_web` green, too | the app can take the tag (steps D86 and D87) |
+
+**Merge the release into the copy.** The repository of the app and that of Samen usually share no commit, so git has to be told where the copy came from. In
+a clone of the app with its whole history, on a clean tree:
+
+    git remote add samen https://github.com/ckluis/samen.git
+    git fetch --no-tags samen tag v0.9.0
+    git switch -c samen-0.9.0
+    git merge-base HEAD v0.9.0
+
+If the last line prints a commit, the two share a history: go on with the merge. If it prints nothing, name the commit of the report as the parent of the app's first
+commit, on this clone only. `git rev-list --max-parents=0 HEAD` prints the first commit; of several, take any one:
+
+    git replace --graft <first commit of the app> <the commit the report names>
+    git merge-base HEAD v0.9.0          # prints the commit the report names
+
+Then merge. With the copy in a directory of the app, such as `vendor/samen`, add `-X subtree=vendor/samen`:
+
+    git merge --no-commit v0.9.0
+
+1. Settle what git could not join, one file at a time: keep what the app needs, on the text of the release. A change that the release has made in its own way goes. Do not take one side for
+   all of them.
+2. `samen_core/priv/abbrev_registry.json` and the lock files: take those of the release (`git checkout --theirs <file>`). Your abbrevs go into a file of the app in step A4, which then reads the registry as it was before the
+   merge: `git show main:samen_core/priv/abbrev_registry.json > /tmp/registry-before.json`, with the name of the branch you came from.
+3. A copy that has only some of the directories of Samen gets new files of the others. `git status -s` shows them: remove them.
+4. Commit the merge, and take the mark off: `git replace -d <first commit of the app>`. The merge commit now joins the two histories, so the next release merges without it. Your repository has the history of Samen from here on.
+5. `mix deps.get`, and go on with step A4. Run the tests of `samen_core` and `samen_web` in the copy as well: they are the check of your changes there.
+
+**Move your code into the app.** What an app adds to Samen it can have in its own tree. A module there is named `<App>.…`, never `Samen.…`.
+
+| In the copy | In the app | Where it is described |
+|---|---|---|
+| a scope or suite: a mount macro and a blueprint | the same files as `<App>.Scopes.…` below `lib/<app>/scopes/`, used by a domain of the app. The blueprint does not say `framework: true` | [scope-authoring.md](../guides/scope-authoring.md), "A scope of one app" |
+| a domain with its resources | a domain of the app, in `config :<app>, :ash_domains` and in `config :samen_core, :host_domains`. `mix samen.gen.scope` and `mix samen.gen.resource` write new ones | [generators.md](../guides/generators.md) |
+| migrations, tests | `priv/repo/migrations` and `test` of the app. `Samen.RedPath`, `Samen.MaskingCase`, `Samen.Factory` and `Samen.TestSandbox` come with `samen_core` | [scope-authoring.md](../guides/scope-authoring.md), sections 8 and 9 |
+| rows in the registry of abbrevs | the registry of the app | step D85 |
+| a field on a resource of the framework | a field of the operator's own, `x_…` | step D32 |
+| tables a suite of the framework has now | the suite, with the map of names: the tables, the abbrevs and the rows stay | steps D81 and D90 to D92, and [ADR-058](../adr/ADR-058-framework-suites-and-names.md) |
+| a page, or a route macro in `Samen.Web.Router` | a LiveView on the parts of `Samen.UI`, in a `live_session` of the app's router; a macro in a module of the app when several routers use it | [cookbook.md](../guides/cookbook.md), recipes 7 and 10; steps D2, D3 and D97 |
+| an entry in the menu | the label `host_nav_extra` of the mounts: one group, on every page that has the menu | `Samen.UI.Nav.host_nav_extra/1` |
+| texts on a page of the app | a Gettext backend of the app, and `mix samen.verify.text` in its gate | [gate-failures.md](../guides/gate-failures.md) |
+| another word in a text of the framework | the app's own backend, as `words:` of `config :samen_core, Samen.Languages` | `Samen.Languages.Backend` |
+| an action for workflows, a tool or an agent | a module with the behaviour `Samen.Automation.Action`, listed as `extra:` of `config :samen_core, Samen.Automation.Action`; `mix samen.gen.agent` | the documentation of the behaviour, [generators.md](../guides/generators.md), step D97 |
+| a kind of personal data | a `vault` in the resource that has it | [vault-class-extension.md](../guides/vault-class-extension.md) |
+| an adapter for mail, mailboxes or enrichment | a module of the app with the behaviour, named in the config | [byo-esp.md](../guides/byo-esp.md), [mailbox-seam.md](../guides/mailbox-seam.md), [enrichment-seam.md](../guides/enrichment-seam.md) |
+| a check of the gate | a mix task of the app that ends with `Samen.Verifier.halt_if_violations/2`, in its `ci.sh` | [gate-failures.md](../guides/gate-failures.md) |
+
+1. Move first, with the app still on its copy, and upgrade after. A test that goes red then says which of the two did it. Take one directory of WHERE at a time, and run your tests after each.
+2. Files of Samen that you changed get one of the three answers of step D86, "Settle the list".
+3. A resource that a mount macro makes has the name of your domain (`<App>.Yard.Dock`), so moving the macro changes nothing in the database. A resource that is itself named `Samen.…` gets
+   another module name. Its table and its abbrev stay. Do these with step A4, when the release has taken the place of the copy:
+   - leave its old name out of `--owner` in step D85, and reserve the abbrev for the new one: `mix samen.abbrev.reserve --owner <App>.Yard.Dock --abbrev <its abbrev> --carried-over`;
+   - write the new name in the old migrations that call `catalog_sync` for it, so that a fresh database can be built;
+   - add a migration that renames it in the catalog:
+
+         execute("UPDATE tam_table SET tam_resource = 'MyApp.Yard.Dock' WHERE tam_resource = 'Samen.Yard.Dock'")
+
+     The name of a resource also stands in rows of the search index, of workflows, of embeddings and of approvals, when it is used there. Section 5 of [ADR-058](../adr/ADR-058-framework-suites-and-names.md) says which columns: rename it in
+     the same migration.
+4. When the report lists nothing under ADDED, CHANGED and REMOVED, take the checkout to the release as above, or do step D86.
+
+**Check.** After a merge, `scripts/vendor_report <the directory> --base v0.9.0`, from the same checkout, lists what is still yours. After a move it ends with
+"the copy can become the tag". In both, step A4 finds a row for each table of yours.
 
 ### A4. Give your app its own abbrev registry
 
@@ -326,6 +410,10 @@ applies to an app whose keystore is `Samen.Kms.FileBacked`, which is every app t
 Take the first copy while the release is running: a stopped container or service may no longer hold the directory. The copies have
 fixed names below, and every command after step 3 uses `keys-final`. `<source>` is the directory the running release uses. Each copy
 goes into a path that does not exist yet, so a copy never writes over an earlier one.
+
+A release that runs with `RELEASE_DISTRIBUTION=none` does not answer `rpc`. Do not restart it to give it a name: a restart may lose the directory. Run the same expression with `eval`, which starts a second, short-lived Erlang beside
+it: `bin/<app> eval 'Application.load(:samen_core); IO.puts(Samen.Kms.FileBacked.key_dir())'`, and the `File.cp_r!` lines alike. It has to run where the release runs, as its user and with its environment: in a
+container with `docker exec`. Check that `master.key` and `subjects/` are in the directory it prints. A service with a private temp directory shows them only from inside: copy them from the host's path to that directory.
 
 1. **Find the directory, with the release running.** `bin/<app> rpc 'IO.puts(Samen.Kms.FileBacked.key_dir())'`. Check that
    `master.key` is there and is 32 bytes. A service with a private temp directory (for example a systemd unit with `PrivateTmp=`) has
@@ -1188,7 +1276,7 @@ If skipped: a call to `:open_account` that carries no operator id is refused wit
 
 **Operator part.** The agent adds the routes and the config; the person gives each user a sign-in on the deployment, after the new release has started: a dry run, then the same line with `--apply`.
 
-<!-- applies: `:samen_web` in mix.exs -->
+<!-- applies: `:samen_web` in mix.exs and no `samen_auth_routes` in lib or `account_connect` in lib -->
 
 **When this applies.** Your router has no `samen_auth_routes` (`rg -n 'samen_auth_routes' lib`), as an app generated at v0.1.0. Do it before step B13.
 
@@ -1829,8 +1917,8 @@ actions, and "Fixed: an admin's direct `Analytics.ProductEvent :append` ..."; "H
 <!-- applies: `ActiveMember|approver_membership|Samen\.AI\.Agent|Samen\.(Scopes\.)?Automation\b` in config lib -->
 
 Say where your memberships are: `config :samen_core, Samen.Identity.ActiveMember, membership: <App>.Operator.Membership` (a resource
-module, or `{Module, :function}` of arity 2). This release also reads the earlier spelling, `Samen.AI.Agent, approver_membership:`;
-the next one does not. A workflow and an agent run now act with the role their owner holds now. An owner who is a
+module, or `{Module, :function}` of arity 2). 0.9.0 also reads the earlier spelling, `Samen.AI.Agent, approver_membership:`;
+1.0.0 does not. A workflow and an agent run now act with the role their owner holds now. An owner who is a
 viewer cannot make member-only writes, and an owner with no active membership in the org stops the run with `owner_unavailable`.
 People who start agent runs need an active membership. Do F5.
 
@@ -1949,7 +2037,7 @@ forbidden errors on writes.
   transaction. `Samen.Vault.materialize/2` is removed: resolve through `Samen.Api.PiiResolution`.
 - `Samen.Webhook.deliver/4` with `:multi` returns `{:ok, count, multi}`: run the returned multi. Without `:endpoints` it reads the
   org's unarchived endpoints from `:webhook_endpoint_module`; with neither configured it returns `{:error, :not_configured}`.
-- `Samen.QueryBudget.over_threshold?/2` raises on an unreadable ledger. `Samen.Marketing.Consent.state/3` is deprecated: use
+- `Samen.QueryBudget.over_threshold?/2` raises on an unreadable ledger. `Samen.Marketing.Consent.state/3` is deprecated and gone in 1.0.0: use
   `state_result/3`.
 - Erasure checks blind-index coverage before it destroys a key (an unregistered `_bidx` column returns
   `{:error, {:blind_index_uncovered, ...}}`); `Samen.Erasure.pending/1` lists unfinished erasures; a subject export never decrypts
@@ -2151,7 +2239,7 @@ parameter answers 200.
 
 **Operator part.** The person lists the keys that MCP clients use on the running deployment, gives each one scopes that cover what its client reads (a re-mint, as in F3), and tells the owners of those clients the new tool names; the agent changes the mount and the config.
 
-<!-- applies: `samen_mcp_route|McpPlug|AshJsonApi\.Router` in lib -->
+<!-- applies: `samen_mcp_route|McpPlug|AI\.Mcp\.Endpoint` in lib -->
 
 This applies to an app that mounts `samen_mcp_route` or `Samen.Web.AI.McpPlug`. An app that mounts neither may add the line of sub-step 1.
 A new app generated with `--api` has the mount and the `id` of sub-step 2. An app generated earlier with `--api` has neither: to serve MCP, put the line
@@ -3254,7 +3342,7 @@ page with workflows fails until they are there. Workflows run as before.
 
        mix samen.automation.convert
 
-   It counts the workflows that will convert to steps in a later release, and lists by id those that will not (more than 10 actions) and
+   It counts the workflows that step D54 converts, and lists by id those that will not (more than 10 actions) and
    the actions of a kind the app does not register. It changes nothing. Their authors shorten or split the listed ones. On a release
    without Mix, call `Samen.Automation.Convert.dry_run()` in the running app.
 
@@ -3630,7 +3718,8 @@ scope (D57) as well; without it the sequences go on as they are, and only steps 
    longest-standing active owner of the organization. One that stays as it is has its reason there; the command can be run again. The workflow of a sequence is open to members, as the
    sequence was. Enrollments are not converted.
 5. The last line counts the enrollments that are open. The sequence finishes them, and those contacts can be enrolled in the workflow when it has. Run the command again from
-   time to time until it says 0: a later release removes the sequence engine and will not start its migration before.
+   time to time until it says 0: 1.0.0 has no engine for enrollments, and its migration does not start
+   before (steps A1 and D59 of [from-v0.9.0.md](from-v0.9.0.md)).
 
 A way back: leave the columns in place, and pause every workflow that sends emails before the earlier release starts (`/automation`). Their runs are held; the earlier release
 sends nothing for them. Start the workflows again when the new release is back, and each run goes on where it stood. Without the pause nothing is sent either, but the earlier release logs an error for
@@ -4114,7 +4203,8 @@ An app takes Samen by the tag of a release. `mix.lock` records the commit, and t
    It compares every file with the texts Samen ever had, names the release your copy is closest to, and writes nothing.
 2. Settle the list. **Until it is empty the app stays on the path**, with D85 done.
 
-   - *Added:* move the file into the app, under a namespace of the app's own (`<App>.…`, never `Samen.…`): a later release may define a module of that name.
+   - *Added:* move the file into the app, under a namespace of the app's own (`<App>.…`, never `Samen.…`): a later release may define a module of that name. Step A3, "An app that holds a changed copy of
+     Samen", has a table of what goes where.
    - *Changed:* take them one by one. A newer Samen does it already: drop yours. It belongs into Samen: propose it there, and wait for the release that has it. Only your app needs it: use the
      option, callback or config key that is there for it, or ask for one.
    - *Removed:* the tag brings the file back. Make sure the app does without your change.
@@ -4518,7 +4608,7 @@ organization, whichever record holds it. The table keeps no address: a row holds
    Without it a bounce stops only the record, as before. The adapters for Postmark, Resend and Amazon SES do it.
 4. A form of yours that asks for a new permission, and has it confirmed from that address, calls `Samen.Delivery.StoppedAddress.opted_in(MyApp.Repo, org_id, address)`. An import, an edit
    or a new record does not lift it.
-5. **On the deployment, the person** migrates, starts the new release, and runs once in the running app:
+5. **On the deployment, the person** migrates, starts the new release, and runs once in the running app (`rpc` needs a release with a node name, see the rules at the top of this guide):
 
        bin/my_app rpc 'IO.inspect(Samen.Delivery.StoppedAddress.backfill())'
 
@@ -4997,7 +5087,7 @@ D58 (escalations) comes from the build, not from the upgrade test: `samen_core/t
 
 D60 (unsubscribing, senders, one way to send) comes from the build, not from the upgrade test: `samen_core/test/marketing/`, `samen_core/test/delivery/senders_test.exs`, `samen_web/test/samen/web/unsubscribe_page_test.exs`, and the route test of driftwood and pawchart. The requests to Postmark, Resend and SES are checked up to the transport; no email left through a real provider, and no upgraded app was run through it.
 
-D61 (the emails of a sequence) comes from the build, not from the upgrade test: `samen_core/test/crm/sequence_claim_test.exs`, `samen_core/test/crm/sequence_migration_test.exs` and `samen_web/test/samen/web/crm_sequences_test.exs`. The way back was tried with the code of the release before the claim: it sends nothing for an email in the state `:handed_to_provider`. No email left through a real provider, and no upgraded app was run through it.
+D61 (the emails of a sequence) comes from the build, not from the upgrade test: `samen_core/test/crm/sequence_send_test.exs`, `samen_core/test/crm/sequence_migration_test.exs` and `samen_web/test/samen/web/crm_sequences_test.exs`. The way back was tried with the code of the release before the claim: it sends nothing for an email in the state `:handed_to_provider`. No email left through a real provider, and no upgraded app was run through it.
 
 D62 (sequences become workflows) comes from the build as well: `samen_core/test/automation/emails_test.exs`, `samen_core/test/crm/sequence_migration_test.exs` and `samen_web/test/samen/web/sequence_workflow_test.exs`. The way back was tried with the code of the release before, on one database: it sent nothing and moved no run, and after a pause and a new start every run finished with each email once. Two releases on one database were tried by killing their processes at random while enrollments and runs were sending; after more than 50 kills in 150 seconds no contact had got an email twice, every enrollment had ended or was paused for a person, and every run had ended or was asking a person about an email whose fate nobody knows. The older of the two was a build with the claim of D61; the worker of the release before that claim can repeat an email by itself when it is killed.
 
@@ -5018,6 +5108,9 @@ D81 to D83 (Billing and Support once): driftwood and pawchart did D81 and D82, a
 build: `samen_core/test/schema/`.
 
 D85 (the app's own registry) is what demo, driftwood and pawchart did, and the rehearsal does it for both of its apps.
+
+A3 (an app that holds a changed copy of Samen): the merge was tried on two small repositories, one with the copy at its top and one with the copy in a directory, each taken on to a second release. A mount macro and its blueprint
+were moved into a freshly generated app, whose gate passes with them, and a resource was given another module name there. No app with such a copy was upgraded from end to end.
 
 D86 and D87 (Samen by its git tag, and the image) come from the build: `samen_core/priv/gen_app_tag_probe.exs` tags the packages in a repository of its own, generates an app on that tag
 outside this tree, compiles it and builds a release from the lines of its `Dockerfile`. No container was built, and no app of before was moved from a path to a tag.

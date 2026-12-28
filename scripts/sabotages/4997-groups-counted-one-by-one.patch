@@ -4,7 +4,7 @@
 # APP: samen_web
 # TEST_FILES: test/samen/web/grouped_reads_cost_test.exs
 # MUST_FAIL: a calendar counts its days in one statement and reads the days that have something
-# MUST_FAIL: a chart reads its total and its slices in two statements, in the values of a sum of each
+# MUST_FAIL: a chart reads its total and its slices in one statement, in the values of a sum of each
 diff --git a/samen_web/lib/samen/web/reads.ex b/samen_web/lib/samen/web/reads.ex
 index d877935e6..2620e8777 100644
 --- a/samen_web/lib/samen/web/reads.ex

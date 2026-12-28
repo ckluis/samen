@@ -1,0 +1,8 @@
+defmodule Acme.SamenWords do
+  @moduledoc """
+  This app's translations of the framework's texts, and its own words for them, in `priv/samen_gettext`. The framework asks here first
+  (`words:` in `config :samen_core, Samen.Languages`). To say "People" where the framework says "Contacts", write
+  `priv/samen_gettext/en/LC_MESSAGES/default.po` with that one entry: `msgid "Contacts"`, `msgstr "People"`.
+  """
+  use Gettext.Backend, otp_app: :acme, priv: "priv/samen_gettext"
+end

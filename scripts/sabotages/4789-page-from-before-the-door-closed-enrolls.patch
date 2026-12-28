@@ -5,15 +5,15 @@
 # TEST_FILES: test/crm/sequence_door_test.exs
 # MUST_FAIL: a page that was open when an admin closed the door enrolls nobody
 diff --git a/samen_core/lib/samen/sequences/door.ex b/samen_core/lib/samen/sequences/door.ex
-index bb8f8650b..0427747a2 100644
+index 84bc67faa..7ccf40c4a 100644
 --- a/samen_core/lib/samen/sequences/door.ex
 +++ b/samen_core/lib/samen/sequences/door.ex
-@@ -45,7 +45,7 @@ defmodule Samen.Sequences.Door do
+@@ -43,7 +43,7 @@ defmodule Samen.Sequences.Door do
  
    defp enroll(sequence, person_id, actor) do
      # as it is stored now: a page that is still open may hold the row from before an admin closed the door
 -    %{org_id: org_id} = sequence = Ash.load!(sequence, [:org_id, :status, :workflow_id], reuse_values?: false, authorize?: false)
 +    %{org_id: org_id} = sequence = Ash.load!(sequence, [:org_id, :status, :workflow_id], reuse_values?: true, authorize?: false)
-     mount = Mount.of(sequence.__struct__)
  
      with :ok <- if(sequence.workflow_id, do: :ok, else: {:error, :no_workflow}),
+          :ok <- if(sequence.status == :active, do: :ok, else: {:error, :closed}),

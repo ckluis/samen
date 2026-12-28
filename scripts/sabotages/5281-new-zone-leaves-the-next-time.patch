@@ -1,0 +1,19 @@
+# SABOTAGE: A new zone of a schedule does not move its next time
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/timers_test.exs
+# MUST_FAIL: the times are on its clock, and a new zone moves the next one
+diff --git a/samen_core/lib/samen/automation/schedule_arm.ex b/samen_core/lib/samen/automation/schedule_arm.ex
+index e056c7b1a..2828dded2 100644
+--- a/samen_core/lib/samen/automation/schedule_arm.ex
++++ b/samen_core/lib/samen/automation/schedule_arm.ex
+@@ -62,7 +62,7 @@ defmodule Samen.Automation.ScheduleArm do
+     do: Ash.Changeset.get_attribute(changeset, :trigger_kind) == :schedule and (changeset.action.type == :create or Ash.Changeset.changing_attribute?(changeset, :trigger_kind))
+ 
+   defp rearm?(changeset) do
+-    changed? = Enum.any?([:schedule_cron, :schedule_time_zone, :trigger_kind], &Ash.Changeset.changing_attribute?(changeset, &1))
++    changed? = Enum.any?([:schedule_cron, :trigger_kind], &Ash.Changeset.changing_attribute?(changeset, &1))
+     next = Ash.Changeset.get_attribute(changeset, :next_fire_at)
+     changed? or is_nil(next) or (activated?(changeset) and DateTime.compare(next, DateTime.utc_now()) == :lt)
+   end

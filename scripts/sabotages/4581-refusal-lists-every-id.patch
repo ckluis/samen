@@ -1,0 +1,19 @@
+# SABOTAGE: the refusal of the step lists every id, thousands in a large database
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v11_test.exs
+# MUST_FAIL: every kind of open work is named at once, and no more than twenty ids of one
+diff --git a/samen_core/lib/samen/schema/earlier_engines.ex b/samen_core/lib/samen/schema/earlier_engines.ex
+index e3725a7d9..ab77941ed 100644
+--- a/samen_core/lib/samen/schema/earlier_engines.ex
++++ b/samen_core/lib/samen/schema/earlier_engines.ex
+@@ -14,7 +14,7 @@ defmodule Samen.Schema.EarlierEngines do
+   @type prefixes :: %{atom() => String.t()}
+ 
+   # ids in a sentence; the count says how many there are
+-  @named 20
++  @named 2_000
+   @batch 500
+   @unfinished ~w(available scheduled executing retryable suspended)
+ 

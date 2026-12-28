@@ -1,0 +1,19 @@
+# SABOTAGE: the way back drops a table it did not make
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/kernel_v13_test.exs
+# MUST_FAIL: a table that is there already is taken over when it is the same, stays on the way back, and is refused when it differs
+diff --git a/samen_core/lib/samen/schema/v13.ex b/samen_core/lib/samen/schema/v13.ex
+index 741b3164f..94759b15a 100644
+--- a/samen_core/lib/samen/schema/v13.ex
++++ b/samen_core/lib/samen/schema/v13.ex
+@@ -41,7 +41,7 @@ defmodule Samen.Schema.V13 do
+ 
+   @impl true
+   def down(%Ctx{} = ctx) do
+-    if ctx.groups[@group] == "created", do: Ecto.Migration.execute("DROP TABLE pii_lookup")
++    Ecto.Migration.execute("DROP TABLE pii_lookup")
+     Ecto.Migration.execute(Version.forget_groups_sql(ctx.component, [@group]))
+     :ok
+   end

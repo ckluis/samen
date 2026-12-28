@@ -93,6 +93,19 @@ defmodule Samen.LanguagesTest do
     end
   end
 
+  test "a text to somebody else is worded in their language, and the process keeps its own, also when wording it fails" do
+    config(default: "en", offered: ["en", "nl", "en_XA"])
+    Languages.put("nl")
+    assert Languages.with_language("en_XA", &Languages.current/0) == "en_XA"
+    assert Languages.with_language("fr", &Languages.current/0) == "en"
+    assert_raise RuntimeError, fn -> Languages.with_language("en_XA", fn -> raise "no words" end) end
+    assert Languages.current() == "nl"
+  end
+
+  test "a language is listed by its own name, with the region when it has one, and by its code when the name is not known" do
+    assert Enum.map(["en", "nl", "pt_BR", "eo", "en_XA"], &Languages.name/1) == ["English", "Nederlands", "Português (BR)", "eo", "[English]"]
+  end
+
   describe "validate!/2" do
     test "a right configuration passes" do
       assert Languages.validate!([], :prod) == :ok

@@ -1,7 +1,7 @@
 defmodule Samen.Web.Automation.EditorLive do
   @moduledoc """
   The one editor of a workflow - `/automation/new` and `/automation/edit/:id` (ADR-061 §6): its trigger, its conditions, and a column of
-  step cards, each with what it does and where it goes next. A workflow that is stored as a list of actions opens as the one step it is.
+  step cards, each with what it does and where it goes next.
 
   ## One form, saved when the person says so
 
@@ -34,6 +34,7 @@ defmodule Samen.Web.Automation.EditorLive do
   The stored address of a webhook, the stored settings of a kind the app registered, and the name of a field a workflow may not use.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.Automation.EditorCard, only: [conditions: 1, field: 1, here: 1, step: 1]
@@ -44,8 +45,9 @@ defmodule Samen.Web.Automation.EditorLive do
   alias Phoenix.LiveView.JS
   alias Samen.Sequences.Door
   alias Samen.Catalog.Meaning
+  alias Samen.TimeZones
   alias Samen.Web.Automation.{Draft, EditorCard, Problems, Reads}
-  alias Samen.Web.{CurrentOrg, Mount, OperatorFields, TenantActor}
+  alias Samen.Web.{CurrentOrg, LoadOnce, Mount, OperatorFields, TenantActor}
   alias Samen.Web.Reads.Guard
   require TenantActor
 
@@ -57,13 +59,13 @@ defmodule Samen.Web.Automation.EditorLive do
   def mount(params, session, socket) do
     socket = assign_mount(socket, session)
     org_id = CurrentOrg.resolve(socket.assigns[:samen_mount], params, session)
-    {:ok, load(socket, org_id, params["id"])}
+    {:ok, LoadOnce.mounted(socket, session, {org_id, params["id"]}, &load(&1, org_id, params["id"]))}
   end
 
   @impl true
   def handle_params(params, uri, socket) do
     org_id = CurrentOrg.reresolve(socket, params)
-    {:noreply, socket |> assign(return_to: return_path(uri)) |> load(org_id, params["id"])}
+    {:noreply, socket |> assign(return_to: return_path(uri)) |> LoadOnce.params({org_id, params["id"]}, &load(&1, org_id, params["id"]))}
   end
 
   @doc false
@@ -336,7 +338,6 @@ defmodule Samen.Web.Automation.EditorLive do
           </div>
 
           <div class="wrap wf-editor">
-            <p :if={note(@opened.state)} class="card wf-note" id="workflow-note">{note(@opened.state)}</p>
             <p :if={runs(@open_runs)} class="card wf-note" id="workflow-open-runs">{runs(@open_runs)}</p>
 
             <div :if={@door in [{:ok, :open}, {:ok, :closed}]} class="card wf-note" id="workflow-door">
@@ -375,7 +376,17 @@ defmodule Samen.Web.Automation.EditorLive do
                     name="w[schedule_cron]"
                     label="Times"
                     value={@draft["schedule_cron"]}
-                    hint="Five fields: minute, hour, day of the month, month, day of the week. 0 9 * * 1 is every Monday at 9:00 UTC."
+                    hint="Five fields: minute, hour, day of the month, month, day of the week. 0 9 * * 1 is every Monday at 9:00."
+                  />
+                  <.field
+                    :if={@draft["trigger_kind"] == "schedule"}
+                    id="workflow-time-zone"
+                    name="w[schedule_time_zone]"
+                    label={gettext("Time zone of these times")}
+                    type="select"
+                    options={time_zones(@draft["schedule_time_zone"])}
+                    value={@draft["schedule_time_zone"]}
+                    hint={gettext("The workflow keeps this time zone when that of the workspace changes.")}
                   />
                 </div>
               </section>
@@ -486,7 +497,7 @@ defmodule Samen.Web.Automation.EditorLive do
     """
   end
 
-  @fields %{"name" => "the name", "trigger_kind" => "when it starts", "resource_key" => "the kind of record", "event" => "what starts it", "schedule_cron" => "the times", "conditions" => "the conditions"}
+  @fields %{"name" => "the name", "trigger_kind" => "when it starts", "resource_key" => "the kind of record", "event" => "what starts it", "schedule_cron" => "the times", "schedule_time_zone" => "the time zone of the times", "conditions" => "the conditions"}
 
   defp change({:step, what, step}), do: "the step \"#{step["title"] || Meaning.humanize(step["kind"])}\" was #{what}"
   defp change(:order), do: "the order of the steps"
@@ -495,16 +506,16 @@ defmodule Samen.Web.Automation.EditorLive do
   defp at({where, said}, where), do: said
   defp at(_elsewhere, _where), do: nil
 
+  # A new schedule gets the default of the workspace when it is saved, and one that names a zone the database dropped keeps it.
+  defp time_zones(""), do: [{gettext("The workspace's time zone"), ""} | time_zones(nil)]
+  defp time_zones(chosen), do: for(zone <- Enum.uniq(TimeZones.names() ++ List.wrap(chosen)), do: {if(TimeZones.known?(zone), do: TimeZones.label(zone), else: zone), zone})
+
   defp triggers, do: @triggers
   defp happens, do: @happens
 
   defp title(nil, _workflow), do: "New workflow"
   defp title(_id, %{name: name}), do: name
   defp title(_id, _none), do: "Workflow"
-
-  defp note(:two_versions), do: "The actions of this workflow were changed by an earlier release after its steps were stored. This page shows the steps. When you save, the steps count and the other list is replaced."
-  defp note(:invalid_actions), do: "The stored actions of this workflow cannot be read. When you save steps here, they replace them."
-  defp note(_ok), do: nil
 
   defp runs({:ok, 0}), do: nil
   defp runs({:ok, 1}), do: "One run of this workflow is under way. It finishes as the workflow was when it began; a save changes the runs that begin after it."

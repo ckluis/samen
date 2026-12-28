@@ -5,15 +5,15 @@
 # TEST_FILES: test/automation/engine_steps_test.exs
 # MUST_FAIL: a webhook of a later step is sent once, to the address of the workflow
 diff --git a/samen_core/lib/samen/automation/definition.ex b/samen_core/lib/samen/automation/definition.ex
-index 27e2fee9..408bdadd 100644
+index 4a17ff66a..a7687258e 100644
 --- a/samen_core/lib/samen/automation/definition.ex
 +++ b/samen_core/lib/samen/automation/definition.ex
-@@ -124,7 +124,7 @@ defmodule Samen.Automation.Definition do
-         {:error, _reason} -> nil
-       end
- 
--    wf |> flat() |> Map.delete("actions") |> Map.merge(%{"v" => 2, "event" => normalize(field(wf, :event, nil))}) |> Map.merge(steps |> named() |> Steps.pinned())
-+    wf |> flat() |> Map.delete("actions") |> Map.merge(%{"v" => 2, "event" => normalize(field(wf, :event, nil))}) |> Map.merge(if(is_nil(wf), do: named(steps), else: steps) |> Steps.pinned())
-   end
- 
-   defp named(steps) when is_list(steps), do: Enum.map(steps, &named/1)
+@@ -113,7 +113,7 @@ defmodule Samen.Automation.Definition do
+     %{
+       "v" => 2,
+       "event" => normalize(field(wf, :event, nil)),
+-      "steps" => wf |> field(:steps, nil) |> normalize() |> named(),
++      "steps" => wf |> field(:steps, nil) |> normalize() |> then(&if(&1 == :never, do: named(&1), else: &1)),
+       "conditions" => normalize(field(wf, :conditions, [])),
+       "resource_key" => normalize(field(wf, :resource_key, nil))
+     }

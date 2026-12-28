@@ -24,7 +24,6 @@ defmodule Samen.Mailbox.Config do
   | `:person_resource`           | host CRM `Person` module (🔒 emails) — nil disables matching |
   | `:company_resource`          | host CRM `Company` module — nil disables company anchoring   |
   | `:max_messages_per_sync`     | runaway bound per sync run (default 200)                     |
-  | `:max_match_candidates`      | bound on the CRM candidate read per match (default 500)      |
   | `:max_body_bytes`            | oversized-body cap (default 256 KiB)                         |
   | `:max_subject_bytes`         | oversized-subject cap (default 4 KiB)                        |
 
@@ -48,7 +47,6 @@ defmodule Samen.Mailbox.Config do
     :company_resource,
     provider_config: %{},
     max_messages_per_sync: 200,
-    max_match_candidates: 500,
     max_body_bytes: 262_144,
     max_subject_bytes: 4_096
   ]

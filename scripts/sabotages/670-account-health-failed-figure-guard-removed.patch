@@ -8,21 +8,21 @@
 # MUST_FAIL: a failed MRR or active-subs read alone is honest absence, never a real-looking
 # MUST_FAIL: a failed support figure alone is honest absence
 diff --git a/samen_web/lib/samen/web/account_health.ex b/samen_web/lib/samen/web/account_health.ex
-index e800161b..37b3c01c 100644
+index 017c40d40..28181e362 100644
 --- a/samen_web/lib/samen/web/account_health.ex
 +++ b/samen_web/lib/samen/web/account_health.ex
 @@ -564,7 +564,7 @@ defmodule Samen.Web.AccountHealth do
-     Ash.count!(Mount.resource(billing_mount, Customer), scope: scope)
+     Ash.exists?(Mount.resource(billing_mount, Customer), scope: scope)
  
-     {metrics, failed} = Samen.Web.Billing.Reads.metrics_status(billing_mount, scope)
+     {metrics, failed} = Samen.Web.Billing.Reads.metrics_status(billing_mount, scope, only: [:mrr_cents, :active_subs])
 -    if Enum.any?(failed, &(&1 in [:mrr_cents, :active_subs])), do: raise("billing metrics unavailable")
 +    _ = failed
  
-     now = DateTime.utc_now()
-     sub_query = Ash.Query.new(Mount.resource(billing_mount, Subscription))
-@@ -772,8 +772,7 @@ defmodule Samen.Web.AccountHealth do
+     # one statement: every subscription of the book, counted by status
+     by_status = count_by_status(Mount.resource(billing_mount, Subscription), scope)
+@@ -698,8 +698,7 @@ defmodule Samen.Web.AccountHealth do
  
-     {metrics, failed} = Samen.Web.Support.Reads.metrics_status(support_mount, scope)
+     {metrics, failed} = Samen.Web.Support.Reads.metrics_status(support_mount, scope, only: [:open_tickets, :breaching_sla, :solved_this_week])
  
 -    if Enum.any?(failed, &(&1 in [:open_tickets, :breaching_sla, :solved_this_week])),
 -      do: raise("support metrics unavailable")

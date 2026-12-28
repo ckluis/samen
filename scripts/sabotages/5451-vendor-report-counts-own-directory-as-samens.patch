@@ -1,0 +1,19 @@
+# SABOTAGE: The report does not tell a directory of the app from one of Samen
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/release_scripts_test.exs
+# MUST_FAIL: VENDOR the added files are counted by directory: one only the app has, and one beside files of Samen
+diff --git a/scripts/vendor_report.py b/scripts/vendor_report.py
+index ca519949a..bf11da144 100644
+--- a/scripts/vendor_report.py
++++ b/scripts/vendor_report.py
+@@ -134,7 +134,7 @@ def where(added, texts):
+     out = {}
+     for p in added:
+         dirs = [p[:i] for i, c in enumerate(p) if c == "/"]
+-        d = next((d for d in dirs if d not in known), dirs[-1])
++        d = dirs[-1]
+         out[d] = out.get(d, 0) + 1
+     return sorted(((d, n, d in known) for d, n in out.items()), key=lambda x: (-x[1], x[0]))
+ 

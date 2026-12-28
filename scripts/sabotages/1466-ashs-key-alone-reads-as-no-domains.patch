@@ -1,0 +1,19 @@
+# SABOTAGE: an app that lists its domains under Ash's own key gets an empty registry and no word about it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/host_domains_test.exs
+# MUST_FAIL: a host that sets only Ash's :ash_domains is refused with the key to use, never silently empty
+diff --git a/samen_core/lib/samen/host_domains.ex b/samen_core/lib/samen/host_domains.ex
+index 3cfea0d38..f91d52c71 100644
+--- a/samen_core/lib/samen/host_domains.ex
++++ b/samen_core/lib/samen/host_domains.ex
+@@ -25,7 +25,7 @@ defmodule Samen.HostDomains do
+   end
+ 
+   defp unset! do
+-    if Application.get_env(:samen_core, :ash_domains, []) == [] do
++    if is_list(Application.get_env(:samen_core, :ash_domains, [])) do
+       []
+     else
+       raise ArgumentError,

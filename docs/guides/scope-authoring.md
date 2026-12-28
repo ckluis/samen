@@ -34,6 +34,13 @@ in the host:
 The **host** adds: a domain module that `use`s the scope, a copied migration, two config
 lines, and the policy-matrix + red-path tests.
 
+### A scope of one app
+
+A scope does not have to be in `samen_core`. One that only your app needs has the same files in the app, as `MyApp.Scopes.Yard` in
+`lib/my_app/scopes/yard.ex` and `MyApp.Scopes.Yard.Blueprint` below it, and a domain of the app `use`s it. Everything on this page holds for it, with
+three differences: its blueprint does not say `framework: true`, its abbrevs come from the registry of the app (`mix samen.abbrev.reserve --owner MyApp.Yard.Dock --propose`),
+and its tests are the app's. A scope that is used once needs no macro: write the resources into the domain, as `mix samen.gen.resource` does.
+
 Do **not** ship a scope as pre-compiled resources with `otp_app: :samen_core` — see
 ADR-004 §2 (Option A rejected): the host must own `otp_app`/`repo`/`domain` or the
 resources won't be in the host's catalog and the verifiers won't see them.

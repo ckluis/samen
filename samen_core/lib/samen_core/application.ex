@@ -53,6 +53,7 @@ defmodule SamenCore.Application do
     _ = Samen.AI.Mcp.RateLimit.validate!()
     _ = Samen.Marketing.Campaigns.config!()
     :ok = Samen.Languages.validate!()
+    :ok = Samen.TimeZones.validate!()
     mcp_children = [Samen.AI.Mcp.RateLimit]
 
     children =

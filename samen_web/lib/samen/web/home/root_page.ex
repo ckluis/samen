@@ -52,7 +52,7 @@ defmodule Samen.Web.Home.RootPage do
 
     """
     <!DOCTYPE html>
-    <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <html lang="#{Samen.Web.Language.tag()}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <title>#{name}</title>
     <style>body{font-family:system-ui;max-width:420px;margin:12vh auto;padding:0 20px;text-align:center}
     h1{margin:0 0 28px;font-size:32px}

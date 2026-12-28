@@ -1,0 +1,19 @@
+# SABOTAGE: a person writes the emails of a sequence, which nothing sends
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/outreach_catalog_behaviour_test.exs
+# MUST_FAIL: what came before workflows is a record of the past
+diff --git a/samen_core/lib/samen/scopes/outreach/blueprint.ex b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+index 5366e4a19..adf16cb16 100644
+--- a/samen_core/lib/samen/scopes/outreach/blueprint.ex
++++ b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+@@ -66,7 +66,7 @@ defmodule Samen.Scopes.Outreach.Blueprint do
+             description: "Whether members may enroll contacts: they may while it is active, and not while it is draft, the default, or archived."
+           )
+ 
+-          attribute(:steps, {:array, :map}, public?: true, writable?: false, default: [],
++          attribute(:steps, {:array, :map}, public?: true, default: [],
+             description: "The emails of a sequence from before its workflow, for its enrollments: each with subject, body and delay_hours. Empty for every other one."
+           )
+ 

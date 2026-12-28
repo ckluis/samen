@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""scripts/vendor_report - what an app added to, changed in or took out of its own copy of Samen (upgrade step D86).
+"""scripts/vendor_report - what an app added to, changed in or took out of its own copy of Samen (upgrade steps A3 and D86).
 
-  vendor_report <copy> [--base REV]
+  vendor_report <copy> [--base REV] [--to REV]
 
 <copy> is the directory of the app that holds samen_core. Run it from a checkout of Samen with its history: every file is
 compared with the texts that file ever had there, so the release the copy was made from need not be known. It is found, as
@@ -11,6 +11,8 @@ the commit the copy differs least from, and named; --base states another one.
   CHANGED        no version of Samen has this text
   OTHER VERSION  the text of Samen, from another commit than the copy as a whole: nothing of the app's own
   REMOVED        in Samen at that commit, and not in the copy
+  WHERE          the directories the added files are in, the fullest first
+  BOTH SIDES     with --to, the release to take: what the copy and Samen both changed since that commit, so what a merge has to join
 
 Exit 0: the copy is Samen's own text. 1: something is ADDED, CHANGED or REMOVED. 2: no answer (a wrong path, a checkout
 without its history). Nothing is written. Python 3.9 stdlib only.
@@ -126,7 +128,30 @@ def ignored(paths):
     return {x for x in p.stdout.decode("utf-8", "surrogateescape").split("\0") if x}
 
 
-def report(copy_dir, base):
+def where(added, texts):
+    """[(directory, files, whether Samen has it)] of the added files, the fullest first: the topmost directory Samen never had, else the one beside its files."""
+    known = {p[:i] for p in texts for i, c in enumerate(p) if c == "/"}
+    out = {}
+    for p in added:
+        dirs = [p[:i] for i, c in enumerate(p) if c == "/"]
+        d = next((d for d in dirs if d not in known), dirs[-1])
+        out[d] = out.get(d, 0) + 1
+    return sorted(((d, n, d in known) for d, n in out.items()), key=lambda x: (-x[1], x[0]))
+
+
+def both_sides(copy, then, release):
+    """The files that differ from `then` in the copy and in the release, and are not the same in both."""
+    return sorted(p for p in set(copy) | set(then) | set(release) if copy.get(p) != then.get(p) != release.get(p) != copy.get(p))
+
+
+def commit_of(rev):
+    try:
+        return git("rev-parse", "--verify", "--quiet", rev + "^{commit}").strip()
+    except Refused:
+        raise Refused("this checkout of Samen has no %s: git fetch --tags" % rev)
+
+
+def report(copy_dir, base, to=None):
     if not os.path.isfile(os.path.join(copy_dir, "samen_core", "mix.exs")):
         raise Refused("%s holds no samen_core/mix.exs: name the directory that holds samen_core" % copy_dir)
     if git("rev-parse", "--is-shallow-repository").strip() == "true":
@@ -137,8 +162,9 @@ def report(copy_dir, base):
     tops = {p.split("/")[0] for p in copy if "/" in p} & {p.split("/")[0] for p in texts if "/" in p}
     beside = sorted({p.split("/")[0] for p in copy} - tops)
     copy = {p: b for p, b in copy.items() if p.split("/")[0] in tops}
-    rev = git("rev-parse", "--verify", "--quiet", base + "^{commit}").strip() if base else closest(copy, tops)
+    rev = commit_of(base) if base else closest(copy, tops)
     then = {p: b for p, b in tree(rev).items() if p.split("/")[0] in tops}
+    release = {p: b for p, b in tree(commit_of(to)).items() if p.split("/")[0] in tops} if to else None
     unknown = [p for p in copy if p not in texts]
     build = ignored(unknown)
     added = sorted(p for p in unknown if p not in build)
@@ -159,13 +185,22 @@ def report(copy_dir, base):
             print("\n%s (%d): %s" % (title, len(paths), what))
             for p in paths:
                 print("  %s%s" % (p, "   (rows of the app: step D85 took them into the app's own file)" if p == REGISTRY and title == "CHANGED" else ""))
+            if title == "ADDED":
+                print("\nWHERE (%d): the added files by directory" % len(where(added, texts)))
+                for d, n, has in where(added, texts):
+                    print("  %d in %s/%s" % (n, d, ", beside files of Samen" if has else ""))
+    if release is not None:
+        both = both_sides(copy, then, release)
+        print("\nBOTH SIDES (%d): changed in the copy, and in Samen between %s and %s; a merge has to join each" % (len(both), rev[:12], to))
+        for p in both:
+            print("  %s%s" % (p, "" if p in copy and p in release else "   (not in the copy)" if p in release else "   (not in %s)" % to))
     left = len(added) + len(changed) + len(removed)
     print("\nVENDOR REPORT: " + ("%d file(s) to decide" % left if left else "nothing of the app's own: the copy can become the tag"))
     return 1 if left else 0
 
 
 def main(argv):
-    base, args = None, []
+    base, to, args = None, None, []
     it = iter(argv)
     for a in it:
         if a in ("-h", "--help"):
@@ -175,13 +210,17 @@ def main(argv):
             base = next(it, None)
             if not base:
                 raise Refused("--base needs a commit or a tag of Samen")
+        elif a == "--to":
+            to = next(it, None)
+            if not to:
+                raise Refused("--to needs the tag of a release of Samen")
         elif a.startswith("-"):
             raise Refused("unknown option %s" % a)
         else:
             args.append(a)
     if len(args) != 1:
-        raise Refused("usage: scripts/vendor_report <copy> [--base REV]")
-    return report(args[0].rstrip("/") or "/", base)
+        raise Refused("usage: scripts/vendor_report <copy> [--base REV] [--to REV]")
+    return report(args[0].rstrip("/") or "/", base, to)
 
 
 if __name__ == "__main__":

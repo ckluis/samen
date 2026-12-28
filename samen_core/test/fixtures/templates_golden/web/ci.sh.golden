@@ -155,6 +155,18 @@ echo "--- step 13f/18: mix samen.verify.routes (no open route without a reason)"
 mix samen.verify.routes
 echo "    PASSED"
 
+# 13h. A text for people passes through Gettext (`{gettext("Save")}`), so the app can say it in another language. The texts that do not are counted
+#     per file in priv/text_baseline.tsv, which has none in a new app and only goes down.
+echo "--- step 13h/18: mix samen.verify.text (texts pass through Gettext)"
+mix samen.verify.text
+echo "    PASSED"
+
+# 13i. A date or a time for people is written by Samen.Format, in the reader's language and time zone. The ones written by hand are counted per file in
+#     priv/dates_baseline.tsv, which has none in a new app and only goes down.
+echo "--- step 13i/18: mix samen.verify.dates (dates pass through Samen.Format)"
+mix samen.verify.dates
+echo "    PASSED"
+
 # 13g. A page, a job or a tool about a suite of the framework asks whether the suite is in use (`config :samen_core, Samen.Suites`).
 echo "--- step 13g/18: mix samen.verify.suite_gates (what is about a suite follows its switch)"
 mix samen.verify.suite_gates

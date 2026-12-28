@@ -1,0 +1,19 @@
+# SABOTAGE: A page takes the language the person chose in another organization
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/language_test.exs
+# MUST_FAIL: a person in two organizations has a language in each, and mail to the person takes the one that was chosen
+diff --git a/samen_core/lib/samen/identity/reader.ex b/samen_core/lib/samen/identity/reader.ex
+index 82cc4a014..78215dd8d 100644
+--- a/samen_core/lib/samen/identity/reader.ex
++++ b/samen_core/lib/samen/identity/reader.ex
+@@ -105,7 +105,7 @@ defmodule Samen.Identity.Reader do
+   defp person(user, {:user, id}), do: Ash.Query.filter(user, id == ^id)
+ 
+   defp in_org(query, nil), do: query
+-  defp in_org(query, org_id), do: Ash.Query.filter(query, org_id == ^org_id)
++  defp in_org(query, _org_id), do: query
+ 
+   # in the order of `ids`
+   defp orgs(mods, ids) do

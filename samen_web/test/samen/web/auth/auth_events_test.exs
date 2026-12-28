@@ -370,7 +370,7 @@ defmodule Samen.Web.Auth.AuthEventsTest do
       # the notice — the ADR's "org admins (accepted)" recipient, non-vacuously.
       assert_notified!(owner.user.id, "auth.invite_accepted")
       assert_notified!(second_admin.id, "auth.invite_accepted")
-      assert_audited!(member_invitation.id, "identity.invite_accepted")
+      assert_audited!(member_invitation.id, "identity.auth.invite_accepted")
     end
 
     test "only the organisation's owners and admins are notified: a plain member and another organisation's owner are not" do
@@ -406,7 +406,7 @@ defmodule Samen.Web.Auth.AuthEventsTest do
       assert {:error, :revoked} = Invite.accept(invite_mods(), raw_token)
 
       rows = AuditEvent.for_subject(Repo, invitation.id)
-      refute Enum.any?(rows, &(&1.detail == "identity.invite_accepted"))
+      refute Enum.any?(rows, &(&1.detail == "identity.auth.invite_accepted"))
     end
   end
 
@@ -612,7 +612,7 @@ defmodule Samen.Web.Auth.AuthEventsTest do
       assert to =~ "verified=1"
 
       assert_notified!(user.id, "auth.email_verified")
-      assert_audited!(result.credential.id, "identity.email_verified")
+      assert_audited!(result.credential.id, "identity.auth.email_verified")
     end
   end
 
@@ -641,7 +641,7 @@ defmodule Samen.Web.Auth.AuthEventsTest do
       refute location =~ "passphrase"
 
       assert_notified!(user.id, "auth.password_reset")
-      assert_audited!(result.credential.id, "identity.password_reset")
+      assert_audited!(result.credential.id, "identity.auth.password_reset")
     end
   end
 

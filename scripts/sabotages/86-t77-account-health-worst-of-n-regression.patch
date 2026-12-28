@@ -1,6 +1,6 @@
 # SABOTAGE: T77 fix round 1, MED-2 (spec §I4 "unfair advantage") — REGENERATED T160
-# (context shifted: `billing_snapshot/2` now derives `subscription_status` from a DB-
-# aggregate tier cascade, `worst_status_via_db/2`, instead of an in-memory
+# (context shifted: `billing_snapshot/2` now derives `subscription_status` from the
+# statuses of the whole book, `worst_status/1`, instead of an in-memory
 # `Enum.min_by` over a 200-row-bounded `Billing.Reads.subscriptions/2` read — T160 P4).
 # Reverts `subscription_status` from the WORST status across EVERY subscription this org
 # holds back to the PRE-fix-round-1 "primary" selection: prefer the FIRST active/trialing
@@ -22,18 +22,19 @@
 # MUST_FAIL: T160 P3: PORTFOLIO FLOOR fixed — one historical cancelled subscription among many healthy ones no longer pins billing to 0.0
 # MUST_FAIL: T160 P4: portfolio worst-status/past-due are TRUE DB aggregates, not a 200-row-bounded approximation
 diff --git a/samen_web/lib/samen/web/account_health.ex b/samen_web/lib/samen/web/account_health.ex
+index 017c40d40..9b56b50a7 100644
 --- a/samen_web/lib/samen/web/account_health.ex
 +++ b/samen_web/lib/samen/web/account_health.ex
-@@ -569,7 +569,11 @@
+@@ -574,7 +574,11 @@ defmodule Samen.Web.AccountHealth do
        active_subs: metrics.active_subs,
        # TRUE worst-of-N across EVERY subscription this org holds (fix round 1, MED-2)
        # — the honest "worst status in book" DISPLAY text, cancelled included.
--      subscription_status: worst_status_via_db(sub_query, scope),
+-      subscription_status: worst_status(by_status),
 +      subscription_status:
 +        (fn ->
-+           subs = sub_query |> Ash.Query.ensure_selected([:status]) |> Ash.Query.limit(200) |> Ash.read!(scope: scope)
++           subs = Mount.resource(billing_mount, Subscription) |> Ash.Query.ensure_selected([:status]) |> Ash.Query.limit(200) |> Ash.read!(scope: scope)
 +           (Enum.find(subs, &(&1.status in [:active, :trialing])) || List.last(subs)) |> then(&(&1 && &1.status))
 +         end).(),
        # T160 P3 — the worst status among the LIVE (non-cancelled) subset, which is what
        # actually DRIVES the billing factor's value (see `billing_factor/1`'s doc).
-       scoring_status: live_worst_status_via_db(sub_query, scope),
+       scoring_status: by_status |> Map.drop(@severity_tiers[:cancelled]) |> worst_status(),

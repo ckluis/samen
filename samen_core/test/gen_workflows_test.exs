@@ -66,17 +66,9 @@ defmodule Samen.Gen.WorkflowsTest do
     assert migration == Path.wildcard(Path.join(ctx.app, "priv/repo/migrations/*.exs")) |> Enum.max()
     version = Samen.Schema.latest_version()
     assert File.read!(migration) =~ "Samen.Schema.up(__MODULE__, version: #{version}, otp_app: :acme, repo: Acme.Repo)"
-    # the migration of the framework's tables in a new app is at that version already
-    assert File.read!(migration) =~ "Samen.Schema.down(__MODULE__, version: #{version}, otp_app: :acme, repo: Acme.Repo)"
-  end
-
-  test "the way back of the migration ends at the version the app had", ctx do
-    app!(ctx.app, "web_api")
-    [kernel] = Path.wildcard(Path.join(ctx.app, "priv/repo/migrations/*_samen_kernel.exs"))
-    File.write!(kernel, kernel |> File.read!() |> String.replace("up(__MODULE__, version: #{Samen.Schema.latest_version()}", "up(__MODULE__, version: 3"))
-    add!(ctx)
-    assert [migration] = Path.wildcard(Path.join(ctx.app, "priv/repo/migrations/*_add_automation.exs"))
-    assert File.read!(migration) =~ "Samen.Schema.down(__MODULE__, version: 3,"
+    # the newest version has no way back, so the migration has none and says so
+    assert File.read!(migration) =~ "use Samen.Migration, phase: :contract"
+    refute File.read!(migration) =~ "def down"
   end
 
   test "the pages are behind the app's sign-in gate", ctx do

@@ -4,7 +4,7 @@ defmodule Samen.Marketing.Consent do
   — the source of truth for whether a subscriber may be contacted.
 
   The mutable `consent_at` column on `Subscriber` is a convenience cache that can drift;
-  this ledger cannot (it is append-only, one row per transition). `state/3` folds a
+  this ledger cannot (it is append-only, one row per transition). `state_result/3` folds a
   subscriber's rows **latest-event-wins** into a bounded verdict:
 
     * `:granted`  — the most recent event is `:granted`
@@ -24,7 +24,8 @@ defmodule Samen.Marketing.Consent do
   require Ash.Query
 
   @doc """
-  `state/3` as a TAGGED result: `{:ok, :granted | :withdrawn | :none}`, or `{:error, :unavailable}` when the ledger
+  The consent state of `subscriber_id` in `org_id`, read from `event_resource` (the host's `Marketing.ConsentEvent`), latest event
+  first: `{:ok, :granted | :withdrawn | :none}`, or `{:error, :unavailable}` when the ledger
   could not be read (reported by name and exception module only). A caller that GATES a send on consent must use
   this: `:none` is the honest "no consent event on file", and an unreadable ledger is not that — treating it as
   `:none` lets a send through to a subscriber whose withdrawal could not be read.
@@ -47,25 +48,5 @@ defmodule Samen.Marketing.Consent do
     e ->
       Samen.Observability.Failure.report(:marketing_consent_state, org_id, e)
       {:error, :unavailable}
-  end
-
-  @doc """
-  Derive the current consent state for `subscriber_id` in `org_id` from the mounted
-  `event_resource` (the host's `Marketing.ConsentEvent`). Latest-event-wins.
-
-  Reads with `authorize?: false` (a framework-internal derivation, like the ledger's
-  own emit) but is explicitly bounded to `org_id` + `subscriber_id`, so it never
-  crosses an org boundary. Returns `:granted | :withdrawn | :none`. LEGACY SHAPE: an unreadable ledger reads `:none`
-  (and is reported) — it never fabricates `:granted`, but `:none` is NOT a refusal for a gate that proceeds on
-  anything but `:withdrawn`; such a gate uses `state_result/3`.
-  """
-  @deprecated "use state_result/3: state/3 reads an unreadable ledger as :none, which is not a refusal"
-  @spec state(module(), String.t() | binary(), String.t() | binary()) ::
-          :granted | :withdrawn | :none
-  def state(event_resource, org_id, subscriber_id) do
-    case state_result(event_resource, org_id, subscriber_id) do
-      {:ok, state} -> state
-      {:error, :unavailable} -> :none
-    end
   end
 end

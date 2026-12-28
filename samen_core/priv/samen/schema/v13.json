@@ -1,0 +1,70 @@
+{
+  "tables": {
+    "pii_lookup": {
+      "columns": {
+        "field": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "text"
+        },
+        "fingerprints": {
+          "default": null,
+          "max_length": null,
+          "null": true,
+          "precision": null,
+          "type": "ARRAY"
+        },
+        "org_id": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        },
+        "subject_id": {
+          "default": null,
+          "max_length": null,
+          "null": false,
+          "precision": null,
+          "type": "uuid"
+        },
+        "updated_at": {
+          "default": "now()",
+          "max_length": null,
+          "null": false,
+          "precision": 6,
+          "type": "timestamp with time zone"
+        }
+      },
+      "constraints": {
+        "pii_lookup_pkey": {
+          "definition": "PRIMARY KEY (subject_id, field)",
+          "type": "p"
+        }
+      },
+      "grants": [
+        "DELETE",
+        "INSERT",
+        "REFERENCES",
+        "SELECT",
+        "TRIGGER",
+        "TRUNCATE",
+        "UPDATE"
+      ],
+      "indexes": {
+        "pii_lookup_fingerprints_index": "CREATE INDEX pii_lookup_fingerprints_index ON pii_lookup USING gin (fingerprints)",
+        "pii_lookup_org_index": "CREATE INDEX pii_lookup_org_index ON pii_lookup USING btree (org_id, field) WHERE (fingerprints IS NOT NULL)",
+        "pii_lookup_pkey": "CREATE UNIQUE INDEX pii_lookup_pkey ON pii_lookup USING btree (subject_id, field)"
+      },
+      "persistence": "permanent",
+      "rls": {
+        "enabled": false,
+        "forced": false,
+        "policies": {}
+      },
+      "triggers": {}
+    }
+  }
+}

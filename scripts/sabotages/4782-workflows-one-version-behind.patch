@@ -1,0 +1,19 @@
+# SABOTAGE: the generator writes a migration that ends before the newest version of the schema
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/gen_workflows_test.exs
+# MUST_FAIL: an app made without them has neither the domain nor the route, and one command adds both
+diff --git a/samen_core/lib/samen/gen/workflows.ex b/samen_core/lib/samen/gen/workflows.ex
+index 469ba3b68..7f75dc144 100644
+--- a/samen_core/lib/samen/gen/workflows.ex
++++ b/samen_core/lib/samen/gen/workflows.ex
+@@ -115,7 +115,7 @@ defmodule Samen.Gen.Workflows do
+     unless Enum.any?(sources, &(&1 =~ ~r/Samen\.Schema\.up\(\s*__MODULE__,\s*version:\s*\d+/)),
+       do: refuse!("no migration of the app calls `Samen.Schema.up`, so the framework's tables are not there. The upgrade guide says how they come, in steps C2 and D33")
+ 
+-    %{"up" => to_string(Samen.Schema.latest_version())}
++    %{"up" => to_string(Samen.Schema.latest_version() - 1)}
+   end
+ 
+   defp parses!(rel, source) do

@@ -249,6 +249,10 @@ defmodule Samen.Suite.Names do
     Enum.filter(Samen.HostDomains.registry(), &suite?/1)
   end
 
+  @doc "Whether this app runs `suite`."
+  @spec runs?(module()) :: boolean()
+  def runs?(suite), do: suite in suites()
+
   @doc "The current name of a resource, given its current or its former name (with or without `Elixir.`)."
   @spec current_name(String.t()) :: String.t()
   def current_name(name) when is_binary(name) do

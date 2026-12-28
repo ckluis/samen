@@ -1,0 +1,17 @@
+# SABOTAGE: the database takes two emails for one move of a run
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_migration_test.exs
+# MUST_FAIL: hold one email for each move of a run, and stay while one is stored
+diff --git a/samen_core/lib/samen/sequences/migration.ex b/samen_core/lib/samen/sequences/migration.ex
+index 81961e5b4..68d855dc0 100644
+--- a/samen_core/lib/samen/sequences/migration.ex
++++ b/samen_core/lib/samen/sequences/migration.ex
+@@ -116,7 +116,7 @@ defmodule Samen.Sequences.Migration do
+   defp prefix(resource), do: resource |> column(:id) |> to_string() |> String.replace_suffix("_id", "")
+ 
+   defp run_index(step_send),
+-    do: unique_index(table_of(step_send), [column(step_send, :run_id), column(step_send, :visit)], name: "#{table_of(step_send)}_run_index")
++    do: index(table_of(step_send), [column(step_send, :run_id), column(step_send, :visit)], name: "#{table_of(step_send)}_run_index")
+ 
+   defp workflow_index(sequence), do: unique_index(table_of(sequence), [column(sequence, :workflow_id)], name: "#{table_of(sequence)}_workflow_index")
+ 

@@ -1,0 +1,19 @@
+# SABOTAGE: an app that has neither workflows nor sequences cannot roll back the step that removes their columns
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v11_test.exs
+# MUST_FAIL: an app that lists neither suite has nothing to bring back: the rollback goes through
+diff --git a/samen_core/lib/samen/schema/v11.ex b/samen_core/lib/samen/schema/v11.ex
+index 07e430b4c..d7e4db52c 100644
+--- a/samen_core/lib/samen/schema/v11.ex
++++ b/samen_core/lib/samen/schema/v11.ex
+@@ -29,7 +29,7 @@ defmodule Samen.Schema.V11 do
+     %{
+       phase: :contract,
+       # in an app without these suites the step does nothing, so there is nothing to bring back
+-      reversible: not needed?(),
++      reversible: false,
+       notes: ["removes the columns only 0.9.0 reads", "refuses while the database holds work only 0.9.0 can finish"]
+     }
+   end

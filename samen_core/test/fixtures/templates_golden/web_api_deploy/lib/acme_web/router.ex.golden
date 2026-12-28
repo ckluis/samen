@@ -71,6 +71,8 @@ defmodule AcmeWeb.Router do
     plug(:fetch_session)
     # ARCH-11 — secure browser headers + a conservative CSP (`frame-ancestors 'self'`), inherited from the framework.
     plug(Samen.Web.SecureHeaders)
+    # The page is in the language of who reads it, once the app offers more than one (`config :samen_core, Samen.Languages`).
+    plug(Samen.Web.Language)
     plug(:put_root_layout, html: {AcmeWeb.Layouts, :root})
     plug(:protect_from_forgery)
   end

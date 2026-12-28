@@ -38,7 +38,7 @@ defmodule Samen.Web.Settings.Profile do
   @doc """
   Run a governed self-edit of `user_id`'s profile for `scope`. `attrs` is the
   already-shaped attribute map (`:handle`, `:full_name` as `%{first:, last:}`,
-  `:emails` as `[%{address:}]`) — only the KEYS present are updated.
+  `:emails` as `[%{address:}]`, `:language`, `:time_zone`) — only the KEYS present are updated.
 
   Returns `{:ok, user}` on success, or `{:error, reason}` (`:forbidden` unless the scope's actor IS
   `user_id`; `:not_found` if the user
@@ -162,10 +162,10 @@ defmodule Samen.Web.Settings.Profile do
   def display_name(%{full_name: full_name}), do: name_text(full_name)
   def display_name(_), do: nil
 
-  # Keep ONLY the three editable profile attributes — a profile self-edit can never
+  # Keep ONLY the editable profile attributes — a profile self-edit can never
   # set org_id/id/status or any other column (deny-by-default; the same posture as the
   # CSV import mapping allowlist).
-  @editable [:handle, :full_name, :emails]
+  @editable [:handle, :full_name, :emails, :language, :time_zone]
   defp sanitize(attrs) do
     attrs
     |> Map.new(fn {k, v} -> {atomize(k), v} end)
@@ -176,5 +176,7 @@ defmodule Samen.Web.Settings.Profile do
   defp atomize("handle"), do: :handle
   defp atomize("full_name"), do: :full_name
   defp atomize("emails"), do: :emails
+  defp atomize("language"), do: :language
+  defp atomize("time_zone"), do: :time_zone
   defp atomize(other) when is_binary(other), do: :__ignored__
 end

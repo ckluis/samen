@@ -1,0 +1,19 @@
+# SABOTAGE: a contact is still found by an address that was cleared
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/pii_lookup_test.exs
+# MUST_FAIL: by what it has now: changed, cleared, set again, or untouched by another change
+diff --git a/samen_core/lib/samen/pii/lookup.ex b/samen_core/lib/samen/pii/lookup.ex
+index 729d37a01..7576551fe 100644
+--- a/samen_core/lib/samen/pii/lookup.ex
++++ b/samen_core/lib/samen/pii/lookup.ex
+@@ -170,7 +170,7 @@ defmodule Samen.Pii.Lookup do
+       made =
+         case Map.get(values, name, if(type == :create, do: :cleared)) do
+           nil -> :keep
+-          :cleared -> {:ok, []}
++          :cleared -> if(type == :create, do: {:ok, []}, else: :keep)
+           {:plaintext, plaintext} when is_binary(org_id) -> fingerprints(by, org_id, Value.all(by, plaintext))
+           _not_now -> {:ok, :read_again}
+         end

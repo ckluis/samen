@@ -5,7 +5,7 @@ defmodule Demo.MarketingConsentLedgerTest do
 
   Trio:
     * GREEN — a consent transition on Subscriber appends ONE bounded `ConsentEvent` row
-      (granted/withdrawn + source + purpose + subject_hash); `Samen.Marketing.Consent.state/3`
+      (granted/withdrawn + source + purpose + subject_hash); `Samen.Marketing.Consent.state_result/3`
       derives the current state latest-event-wins (the SOURCE OF TRUTH, not the mutable
       `consent_at` cache).
     * RED (immutability) — the ledger exposes NO update/destroy action; a consent event is
@@ -122,9 +122,6 @@ defmodule Demo.MarketingConsentLedgerTest do
     log =
       ExUnit.CaptureLog.capture_log(fn ->
         assert {:error, :unavailable} = Consent.state_result(@event_resource, org.id, sub.id)
-        # the legacy shape keeps its documented fallback (and reports it)
-        # (apply/3: the deprecated call is the thing under test)
-        assert apply(Consent, :state, [@event_resource, org.id, sub.id]) == :none
       end)
 
     Demo.Repo.query!(~s(ALTER TABLE "#{table}_outage" RENAME TO "#{table}"))

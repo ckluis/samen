@@ -78,9 +78,9 @@ defmodule Samen.Web.Automation.Reads do
         :resource_key,
         :event,
         :schedule_cron,
+        :schedule_time_zone,
         :next_fire_at,
         :conditions,
-        :actions,
         :steps,
         :owner_id,
         :disabled_by_operator_at,
@@ -134,9 +134,8 @@ defmodule Samen.Web.Automation.Reads do
   end
 
   @doc """
-  Author a NEW workflow through the sanctioned `:create` action. `conditions`/`actions` default
-  to `[]` — a brand-new workflow starts as a bare trigger shell; conditions/actions
-  are added via `update_workflow/4` once the row exists (mirrors the flags targeting-
+  Author a NEW workflow through the sanctioned `:create` action. Without steps it has one
+  step that does nothing; conditions and steps are added via `update_workflow/4` once the row exists (mirrors the flags targeting-
   rule editor's add-after-create shape). `org_id` defaults to the acting scope's org.
   `{:ok, workflow}` or `{:error, message}` (friendly, surfaces the NonPiiPredicates
   refusal verbatim when the caller forges a non-eligible key). The acting person owns it unless `attrs` names

@@ -275,6 +275,8 @@ defmodule Samen.Scopes.Crm.Blueprint do
         # contributed by the Core.Person fragment's pii do block (folded in via base:).
         pii do
           reveal(:reveal_person)
+          # the mailbox sync finds the person an email belongs to by it (`Samen.Mailbox.Match`)
+          lookup(:emails, by: :address)
         end
 
         attributes do

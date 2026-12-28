@@ -1,14 +1,9 @@
-# SABOTAGE: T75 fix round MED-1 — drops the `subject_key == "crm.person"`
-# conjunct from `Samen.Sequences.MailboxReplyCheck.replied_since?/3`'s filter.
-# Also UNPINNED before this fix round. Without it, an inbound message anchored
-# to a DIFFERENT object (e.g. `"crm.company"`) whose `subject_id` merely
-# happens to equal a contact's `person_id` would incorrectly pause that
-# contact's sequence — a reply that was never actually from them.
+# SABOTAGE: a message about another record whose id equals the id of the contact counts as their reply
 # APP: samen_core
 # TEST_FILES: test/crm/sequence_send_test.exs
-# MUST_FAIL: an INBOUND message under a DIFFERENT subject_key does NOT pause the sequence (subject_key conjunct pinned)
+# MUST_FAIL: an INBOUND message under a DIFFERENT subject_key does not count
 diff --git a/samen_core/lib/samen/sequences/mailbox_reply_check.ex b/samen_core/lib/samen/sequences/mailbox_reply_check.ex
-index 9d5eeec8..33d5b557 100644
+index 6e15351e1..20982b596 100644
 --- a/samen_core/lib/samen/sequences/mailbox_reply_check.ex
 +++ b/samen_core/lib/samen/sequences/mailbox_reply_check.ex
 @@ -60,7 +60,7 @@ defmodule Samen.Sequences.MailboxReplyCheck do

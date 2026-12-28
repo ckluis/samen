@@ -21,6 +21,7 @@ defmodule Samen.Web.Settings.InvitationsLive do
 
   alias Samen.Delivery.MailDeclaredNone
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Mount
   alias Samen.Web.Settings.Invitations
   alias Samen.Web.Settings.Reads
@@ -39,7 +40,7 @@ defmodule Samen.Web.Settings.InvitationsLive do
     {:ok,
      socket
      |> assign(return_to: nil, invite_error: nil, invite_notice: nil, samen_session: session)
-     |> load(org_id, user_id)}
+     |> LoadOnce.mounted(session, {org_id, user_id}, &load(&1, org_id, user_id))}
   end
 
   @impl true
@@ -50,7 +51,7 @@ defmodule Samen.Web.Settings.InvitationsLive do
     {:noreply,
      socket
      |> assign(return_to: return_path(uri))
-     |> load(org_id, user_id)}
+     |> LoadOnce.params({org_id, user_id}, &load(&1, org_id, user_id))}
   end
 
   @doc false

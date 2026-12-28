@@ -139,6 +139,7 @@ defmodule Demo.PrimitivesScope.Smoke do
       channel: :email,
       event_type: "invoice.created",
       status: :sent,
+      # text: sample data
       rendered_body: "Dear Alice, your invoice #1234 is ready.",
       sent_at: DateTime.utc_now(),
       org_id: org_id

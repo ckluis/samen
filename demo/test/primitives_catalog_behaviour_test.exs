@@ -150,9 +150,9 @@ defmodule Demo.PrimitivesCatalogBehaviourTest do
     assert {:ok, _} = create(NotificationPreference, %{attrs | event_type: "invoice.paid"}, own)
   end
 
-  test "Digest settings: the cadence, the 08:00 local send hour, the fixed-offset zone list and unknown zones as UTC" do
+  test "Digest settings: the cadence, the 08:00 local send hour, the zone with its summer time, and a name that is no zone as the default" do
     assert described("npr_notification_preference", "digest_cadence") =~ "daily by default, and a recipient with no such row is treated as daily"
-    assert described("npr_notification_preference", "digest_timezone") =~ "converts only a short built-in list of zones, at a fixed offset, and treats any other name as UTC"
+    assert described("npr_notification_preference", "digest_timezone") =~ "Etc/UTC, the default, means the time zone the person chose, then the default of the organization"
     assert described("npr_notification_preference", "digest_last_sent_at") =~ "once a day or a week has passed since it and the recipient's local hour has reached 08:00"
 
     due = &Samen.Notifications.Digest.due?/4
@@ -162,17 +162,18 @@ defmodule Demo.PrimitivesCatalogBehaviourTest do
     assert due.(:daily, "Etc/UTC", nil, eight)
     refute due.(:daily, "Etc/UTC", nil, ~U[2026-06-10 07:00:00Z])
 
-    # period gate: a day for daily, seven days for weekly, off never
-    refute due.(:daily, "Etc/UTC", DateTime.add(eight, -23 * 3600, :second), eight)
+    # period gate: another day for daily, seven days for weekly, off never
+    refute due.(:daily, "Etc/UTC", DateTime.add(eight, -7 * 3600, :second), eight)
+    assert due.(:daily, "Etc/UTC", DateTime.add(eight, -23 * 3600, :second), eight)
     assert due.(:daily, "Etc/UTC", DateTime.add(eight, -86_400, :second), eight)
     refute due.(:weekly, "Etc/UTC", DateTime.add(eight, -6 * 86_400, :second), eight)
     assert due.(:weekly, "Etc/UTC", DateTime.add(eight, -7 * 86_400, :second), eight)
     refute due.(:off, "Etc/UTC", nil, eight)
 
-    # zones: a listed zone shifts by a fixed offset (New York is UTC-5 here, in any season); an unknown name is UTC
-    assert due.(:daily, "America/New_York", nil, ~U[2026-07-10 13:00:00Z])
-    refute due.(:daily, "America/New_York", nil, ~U[2026-07-10 12:00:00Z])
-    assert Samen.Notifications.Digest.offset_minutes("Mars/Base") == 0
+    # zones: 8:00 in New York is 12:00 UTC in summer and 13:00 UTC in winter; a name that is no zone is the default
+    assert due.(:daily, "America/New_York", nil, ~U[2026-07-10 12:00:00Z])
+    refute due.(:daily, "America/New_York", nil, ~U[2026-07-10 11:00:00Z])
+    refute due.(:daily, "America/New_York", nil, ~U[2026-01-10 12:00:00Z])
     assert due.(:daily, "Mars/Base", nil, eight)
   end
 
@@ -515,7 +516,7 @@ defmodule Demo.PrimitivesCatalogBehaviourTest do
     assert rule_text =~ "A create or update with a malformed rule is refused; one expansion lists at most 366 occurrences"
     assert rule_text =~ "freq (daily, weekly, monthly or yearly), interval (1 by default), and optional count and until"
     assert described("dce_event", "starts_at") =~ "A recurring event repeats at this same UTC time of day"
-    assert described("dce_event", "timezone") =~ "stored times are UTC and recurrence expansion never reads it"
+    assert described("dce_event", "timezone") =~ "A repeating event stays at the same local time in it"
 
     org_id = org()
     member = actor(org_id, :member)

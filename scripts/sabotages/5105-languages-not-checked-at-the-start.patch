@@ -5,7 +5,7 @@
 # TEST_FILES: test/languages_test.exs
 # MUST_FAIL: samen_core does not start with a wrong configuration
 diff --git a/samen_core/lib/samen_core/application.ex b/samen_core/lib/samen_core/application.ex
-index 90ee3b01c..0eb458e21 100644
+index 95e02d408..f4042c656 100644
 --- a/samen_core/lib/samen_core/application.ex
 +++ b/samen_core/lib/samen_core/application.ex
 @@ -52,7 +52,6 @@ defmodule SamenCore.Application do
@@ -13,6 +13,6 @@ index 90ee3b01c..0eb458e21 100644
      _ = Samen.AI.Mcp.RateLimit.validate!()
      _ = Samen.Marketing.Campaigns.config!()
 -    :ok = Samen.Languages.validate!()
+     :ok = Samen.TimeZones.validate!()
      mcp_children = [Samen.AI.Mcp.RateLimit]
  
-     children =

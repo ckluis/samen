@@ -1,0 +1,19 @@
+# SABOTAGE: The way back drops a column the app had made itself
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v12_test.exs
+# MUST_FAIL: a column that is there already is taken as it is, and the way back leaves it with what it holds
+diff --git a/samen_core/lib/samen/schema/v12.ex b/samen_core/lib/samen/schema/v12.ex
+index 1a694e056..fb043e11f 100644
+--- a/samen_core/lib/samen/schema/v12.ex
++++ b/samen_core/lib/samen/schema/v12.ex
+@@ -75,7 +75,7 @@ defmodule Samen.Schema.V12 do
+ 
+   @impl true
+   def down(%Ctx{} = ctx) do
+-    for {group, role} <- @groups, ctx.groups[Atom.to_string(group)] == "created", MapSet.member?(ctx.existing, table(role)) do
++    for {group, role} <- @groups, ctx.groups[Atom.to_string(group)] != nil, MapSet.member?(ctx.existing, table(role)) do
+       Samen.Migration.__catalog_sync_down__(resource(role), only: [:language])
+       Ecto.Migration.execute("ALTER TABLE #{table(role)} DROP COLUMN #{column(role)}")
+     end

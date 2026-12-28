@@ -1,6 +1,6 @@
 defmodule SamenCore.Support.UnreadableSend do
   @moduledoc """
-  Test fixture: a send resource (`provider_message_id`, `org_id`, `subscriber_id`, `enrollment_id`) whose table does not
+  Test fixture: a send resource (`provider_message_id`, `org_id`, `subscriber_id`, `enrollment_id`, `person_id`) whose table does not
   exist, so every read is a REAL database error (`undefined_table`). It lets a test prove that a receipt lookup answers
   an unreadable send store with `{:error, :unavailable}` instead of `:not_found` ("no such send").
 
@@ -19,6 +19,7 @@ defmodule SamenCore.Support.UnreadableSend do
     attribute :org_id, :uuid, public?: true
     attribute :subscriber_id, :uuid, public?: true
     attribute :enrollment_id, :uuid, public?: true
+    attribute :person_id, :uuid, public?: true
   end
 
   actions do

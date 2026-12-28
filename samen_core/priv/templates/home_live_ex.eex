@@ -12,6 +12,7 @@ defmodule <%= module %>Web.HomeLive do
   (`Samen.UI.account_footer/1`), resolved through the same seams as every framework page (`:authn`, `:identity_namespace`).
   """
   use Phoenix.LiveView
+  use Gettext, backend: <%= module %>.Gettext
   import Samen.UI
 
   @impl Phoenix.LiveView
@@ -37,10 +38,10 @@ defmodule <%= module %>Web.HomeLive do
     ~H"""
     <.app_shell>
       <:sidebar>
-        <.sidebar title="<%= module %>" subtitle="Samen vertical">
+        <.sidebar title="<%= module %>" subtitle={gettext("Samen vertical")}>
           <.module_nav mount={@samen_mount} org_id={@org_q} active={nil}>
             <:extra>
-              <.nav_group label="Product">
+              <.nav_group label={gettext("Product")}>
 <%= menu_nav_items %>
               </.nav_group>
             </:extra>
@@ -51,13 +52,10 @@ defmodule <%= module %>Web.HomeLive do
           </:footer>
         </.sidebar>
       </:sidebar>
-      <.topbar title="<%= module %>" crumbs={["Home", "Menu"]} />
+      <.topbar title="<%= module %>" crumbs={[gettext("Home"), gettext("Menu")]} />
       <div class="card" style="padding:18px 20px">
         <p style="margin:0">
-          A Samen vertical scaffolded by <code>mix samen.gen.app --modules</code>. The
-          framework end-user surfaces in the sidebar <strong>Product</strong> group are
-          mounted from <code>samen_web</code> at ≈0 authored LOC and inherit the shared
-          Samen shell + masking by construction.
+          {gettext("The pages under Product in the sidebar come from the framework, with its look and its masking. They are mounted in the router of this app.")}
         </p>
       </div>
     </.app_shell>

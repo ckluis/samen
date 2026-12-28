@@ -112,15 +112,13 @@ defmodule Samen.Crm.SequenceDoorTest do
     assert Door.state(by_itself) == {:ok, :none}
   end
 
-  test "nobody enrolls in the sequence itself any more, and nobody writes the workflow of a sequence", ctx do
+  test "nobody writes the workflow of a sequence, and one that names none enrolls nobody", ctx do
     opened!(ctx)
-    old = create!(Sequence, %{org_id: ctx.org, name: "Old", status: :active, steps: [%{"delay_hours" => 1, "subject" => "S", "body" => "B"}]})
-    enroll = fn sequence -> Enrollment |> Ash.Changeset.for_create(:enroll, %{org_id: ctx.org, sequence_id: sequence.id, person_id: ctx.contact.id}, scope: scope(ctx, :member)) |> Ash.create() end
-    assert {:error, %Ash.Error.Invalid{}} = enroll.(door(ctx))
-    assert {:ok, %{status: :active}} = enroll.(old)
-
+    old = create!(Sequence, %{org_id: ctx.org, name: "Old", status: :active})
     assert {:error, %Ash.Error.Invalid{}} = old |> Ash.Changeset.for_update(:update, %{workflow_id: ctx.workflow.id}, scope: scope(ctx, :owner)) |> Ash.update()
     assert {:error, %Ash.Error.Forbidden{}} = old |> Ash.Changeset.for_update(:hand_over, %{workflow_id: ctx.workflow.id}, scope: scope(ctx, :owner)) |> Ash.update()
     assert said(old |> Ash.Changeset.for_update(:enroll_person, %{person_id: ctx.contact.id}, scope: scope(ctx, :member)) |> Ash.update()) == "no workflow sends the emails of this sequence"
+    # CONTROL
+    assert {:ok, _} = enroll(ctx)
   end
 end

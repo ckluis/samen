@@ -91,7 +91,7 @@ defmodule Samen.Marketing.Unsubscribe do
   @doc "Record that the person of `claims`, from `verify/2` for the same `domain`, wants no more of these emails."
   @spec confirm(module(), claims()) :: :ok | {:error, :unavailable}
   def confirm(domain, claims) do
-    # An email of a sequence: its enrollment ends with it.
+    # An email of a sequence: the contact goes on the suppression list.
     case Samen.Sequences.Mount.fetch(domain) do
       {:ok, mount} -> Samen.Sequences.Contact.unsubscribe(mount, claims)
       {:error, :unknown_mount} -> from_marketing(domain, claims)

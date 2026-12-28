@@ -16,6 +16,7 @@ defmodule Acme.Plans do
   @plans [
     %{
       key: "starter",
+      # text: the name of a plan is the same in every language
       label: "Starter",
       description: "For a small team.",
       amount: 1900,
@@ -26,6 +27,7 @@ defmodule Acme.Plans do
     },
     %{
       key: "team",
+      # text: a name, as above
       label: "Team",
       description: "For a team that connects its own tools.",
       amount: 4900,

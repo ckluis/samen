@@ -1,0 +1,19 @@
+# SABOTAGE: How many different values there are counts a value once for each row.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_grouped_test.exs
+# MUST_FAIL: a value that two rows of one query have counts once
+diff --git a/samen_web/lib/samen/web/reads/grouped.ex b/samen_web/lib/samen/web/reads/grouped.ex
+index a43d43582..a1d86a2eb 100644
+--- a/samen_web/lib/samen/web/reads/grouped.ex
++++ b/samen_web/lib/samen/web/reads/grouped.ex
+@@ -91,7 +91,7 @@ defmodule Samen.Web.Reads.Grouped do
+ 
+     [{repo, first} | rest] = parts
+     all = Enum.reduce(rest, first, fn {_repo, part}, acc -> union(acc, ^part) end)
+-    distinct = from(r in subquery(all), distinct: true, select: %{value: r.value})
++    distinct = from(r in subquery(all), distinct: false, select: %{value: r.value})
+     repo.one!(from(r in subquery(distinct), select: count()))
+   end
+ 

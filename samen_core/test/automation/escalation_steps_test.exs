@@ -1,16 +1,16 @@
 defmodule Samen.Automation.EscalationStepsTest do
   @moduledoc """
-  A tenant's escalation as a wait and a notice (ADR-061 D37): what the steps are, what a run of them does, and how a stored
-  workflow gets them while the release before still reads its list of actions. Every refusal has a control beside it.
+  A tenant's escalation as a wait and a notice (ADR-061 D37): what the steps are, what a run of them does, and how a save
+  makes them of a list of actions. Every refusal has a control beside it.
   """
   use ExUnit.Case, async: false
 
   require Ash.Query
 
-  alias Samen.Automation.{Action, Convert, Steps}
+  alias Samen.Automation.{Action, Steps}
   alias Samen.Automation.Steps.{Unfold, Validate}
   alias Samen.Jobs.Triggers
-  alias SamenCore.Support.{AgentMembershipFixture, AutomationCorpus, AutomationDrain, AutomationFixture, AutomationReleaseBefore}
+  alias SamenCore.Support.{AgentMembershipFixture, AutomationCorpus, AutomationDrain, AutomationFixture}
   alias SamenCore.Support.AutomationCorpus.Trace
   alias SamenCore.Support.AutomationFixture.{Escalation, Run, Target, Workflow}
   alias SamenCore.TestRepo
@@ -28,7 +28,7 @@ defmodule Samen.Automation.EscalationStepsTest do
   defp probe(name), do: %{"kind" => "corpus_probe", "name" => name}
   defp escalate(more \\ %{}), do: Map.merge(%{"kind" => "escalate", "deadline_minutes" => 60}, more)
   defp notice(recipient \\ "org"), do: %{"kind" => "notify", "recipient" => recipient, "event_type" => "escalation_step"}
-  defp unfold(actions), do: with({:ok, %{steps: steps}} <- Steps.from_flat(%{actions: actions}), do: Unfold.steps(steps))
+  defp unfold(actions), do: with({:ok, step} <- Steps.from_actions(actions), do: Unfold.steps([step]))
 
   # Each step as its key, what it does and where it leads.
   defp shown({:ok, steps}), do: Enum.map(steps, &{&1["key"], &1["config"]["minutes"] || &1["config"]["actions"], Map.new(&1["outcomes"], fn way -> {way["key"], way["to"]} end)})
@@ -36,13 +36,6 @@ defmodule Samen.Automation.EscalationStepsTest do
   defp create!(ctx, attrs) do
     base = %{org_id: ctx.org, owner_id: ctx.owner, name: "Follow up", status: :active, trigger_kind: :resource_event, event: :created, resource_key: @target_key}
     Workflow |> Ash.Changeset.for_create(:create, Map.merge(base, attrs), authorize?: false) |> Ash.create!() |> reload()
-  end
-
-  # As the release before stored it.
-  defp from_before!(ctx, actions) do
-    workflow = create!(ctx, %{})
-    TestRepo.query!("UPDATE awf_workflow SET awf_actions = $1, awf_steps = NULL, awf_steps_from_digest = NULL WHERE awf_id = $2", [actions, Ecto.UUID.dump!(workflow.id)])
-    reload(workflow)
   end
 
   defp reload(%resource{id: id}), do: resource |> Ash.Query.filter(id == ^id) |> Ash.Query.ensure_selected([:org_id]) |> Ash.read_one!(authorize?: false)
@@ -109,7 +102,7 @@ defmodule Samen.Automation.EscalationStepsTest do
     end
 
     test "take the place of the last step of a workflow; one that goes on beside its escalation keeps it" do
-      {:ok, %{steps: [last]}} = Steps.from_flat(%{actions: [probe("b"), escalate()]})
+      {:ok, last} = Steps.from_actions([probe("b"), escalate()])
       first = %{"key" => "wait_1", "kind" => "wait", "title" => nil, "config" => %{"mode" => "for", "minutes" => 5}, "outcomes" => [%{"key" => "done", "label" => nil, "to" => "s1"}]}
       assert {:ok, steps} = Unfold.steps([first, last])
       assert Enum.map(steps, & &1["key"]) == ["wait_1", "s1", "wait_2", "notice_1"]
@@ -166,21 +159,24 @@ defmodule Samen.Automation.EscalationStepsTest do
   end
 
   describe "a save" do
-    test "of a list keeps the escalation for the release before and stores its steps; a new list gets new ones", ctx do
+    test "of a list stores the steps of its escalation; the same list again changes nothing, and another list is refused", ctx do
       list = [probe("a"), escalate()]
       workflow = create!(ctx, %{actions: list})
       assert {:ok, workflow.steps} == unfold(list)
-      assert Steps.of_workflow(workflow) == {:ok, workflow.steps}
-      assert AutomationReleaseBefore.reads(workflow, ["corpus_probe"]) == {:runs, list, []}
+      assert {:ok, same} = workflow |> Ash.Changeset.for_update(:update, %{actions: list}, authorize?: false) |> Ash.update()
+      assert reload(same).steps == workflow.steps
 
       workflow = workflow |> Ash.Changeset.for_update(:update, %{conditions: [%{"attribute" => "priority", "op" => "eq", "values" => ["high"]}]}, authorize?: false) |> Ash.update!() |> reload()
       assert {:ok, workflow.steps} == unfold(list)
-      workflow = workflow |> Ash.Changeset.for_update(:update, %{actions: [probe("b")]}, authorize?: false) |> Ash.update!() |> reload()
-      assert {:ok, workflow.steps} == unfold([probe("b")])
+      # It has several steps now, so another list is no answer to the question which of them it replaces.
+      assert {:error, error} = workflow |> Ash.Changeset.for_update(:update, %{actions: [probe("b")]}, authorize?: false) |> Ash.update()
+      assert Exception.message(error) =~ "several steps"
+      assert reload(workflow).steps == workflow.steps
     end
 
     test "of steps refuses an escalation; its wait and its notice are accepted, and authors are not offered the kind", ctx do
-      {:ok, %{steps: held}} = Steps.from_flat(%{actions: [escalate()]})
+      {:ok, step} = Steps.from_actions([escalate()])
+      held = [step]
       assert Validate.check(held, @target_key) == {:error, [%{step: 1, reason: :escalation_in_steps}]}
       assert_raise Ash.Error.Invalid, ~r/escalation_in_steps/, fn -> create!(ctx, %{steps: held}) end
       {:ok, steps} = Unfold.steps(held)
@@ -197,39 +193,13 @@ defmodule Samen.Automation.EscalationStepsTest do
     end
   end
 
-  describe "a stored workflow" do
-    test "opens an escalation as before until it is converted; then its runs wait, and the release before still reads its list", ctx do
-      list = [probe("a"), escalate()]
-      %{id: id} = workflow = from_before!(ctx, list)
-      fire!(ctx)
-      assert [%{state: :open}] = rows(Escalation, ctx)
-
-      assert {:ok, %{converts: 1, current: 0, escalations: [%{id: ^id, reason: reason}]}} = Convert.dry_run()
-      assert reason =~ "becomes a wait and a notice" and reason =~ "is skipped"
-      assert {:ok, %{converted: 1, failed: []}} = Convert.convert()
-      assert {:ok, %{current: 1, escalations: []}} = Convert.dry_run()
-      assert {:ok, %{converted: 0}} = Convert.convert()
-
-      fire!(ctx)
-      assert [_the_one_from_before] = rows(Escalation, ctx)
-      assert [:waiting] = for(%{state: :waiting} = run <- rows(Run, ctx), do: run.state)
-      assert AutomationReleaseBefore.reads(reload(workflow), ["corpus_probe"]) == {:runs, list, []}
-      assert {:ok, %{pauses: [], parks: 1}} = Convert.back_dry_run()
-    end
-
-    test "whose steps go on beside the escalation keeps it and is listed; one with nothing else is told apart", ctx do
-      {:ok, [first]} = unfold([probe("a")])
-      steps = [put_in(first, ["outcomes", Access.at(0), "to"], "s2"), %{first | "key" => "s2"}]
-      beside = create!(ctx, %{steps: steps})
-      held = put_in(steps, [Access.at(0), "config", "actions"], [escalate()])
-      TestRepo.query!("UPDATE awf_workflow SET awf_steps = $1 WHERE awf_id = $2", [held, Ecto.UUID.dump!(beside.id)])
-      alone = from_before!(ctx, [escalate()])
-
-      assert {:ok, %{converted: 1, report: %{escalations: rows}}} = Convert.convert()
-      reasons = Map.new(rows, &{&1.id, &1.reason})
-      assert reasons[beside.id] =~ "stays; an admin replaces it"
-      assert reasons[alone.id] == "its escalation becomes a wait and a notice"
-      assert reload(beside).steps == held
-    end
+  test "a stored step that goes on beside its escalation opens it, as it did when it was saved", ctx do
+    {:ok, [first]} = unfold([probe("a")])
+    workflow = create!(ctx, %{steps: [put_in(first, ["outcomes", Access.at(0), "to"], "s2"), %{first | "key" => "s2"}]})
+    held = put_in(workflow.steps, [Access.at(0), "config", "actions"], [escalate()])
+    TestRepo.query!("UPDATE awf_workflow SET awf_steps = $1 WHERE awf_id = $2", [held, Ecto.UUID.dump!(workflow.id)])
+    fire!(ctx)
+    assert [%{state: :open}] = rows(Escalation, ctx)
+    assert ran() == ["a"]
   end
 end

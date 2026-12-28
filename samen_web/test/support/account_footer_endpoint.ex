@@ -1,12 +1,14 @@
-# The generated app's `/menu` page (`<App>Web.HomeLive`), from the generator's own template for the module `Samen.WebTest`
-# (-> `Samen.WebTestWeb.HomeLive`), compiled here, ahead of the router that routes it.
-Code.compile_string(
-  Samen.Gen.App.render(Samen.Gen.Templates.home_live_ex(), %{
-    "module" => "Samen.WebTest",
-    "otp_app" => "samen_web_security_test_host",
-    "menu_nav_items" => ~s(                <.nav_item label="Files" href={"/files?org=\#{@org_q}"} />)
-  })
-)
+# The generated app's `/menu` page (`<App>Web.HomeLive`) and the module with its texts (`<App>.Gettext`), from the generator's own templates for
+# the module `Samen.WebTest` (-> `Samen.WebTestWeb.HomeLive`), compiled here, ahead of the router that routes the page.
+for template <- [Samen.Gen.Templates.gettext_ex(), Samen.Gen.Templates.home_live_ex()] do
+  Code.compile_string(
+    Samen.Gen.App.render(template, %{
+      "module" => "Samen.WebTest",
+      "otp_app" => "samen_web_security_test_host",
+      "menu_nav_items" => ~s(                <.nav_item label="Files" href={"/files?org=\#{@org_q}"} />)
+    })
+  )
+end
 
 defmodule Samen.WebTest.AccountFooterRouter do
   @moduledoc """

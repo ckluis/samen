@@ -30,7 +30,13 @@ defmodule Samen.Schema.Step do
   @callback pending_groups(repo :: module(), component :: String.t()) :: [{atom(), [String.t()]}]
 
   @doc "What the step would do with a group, for the dry run."
-  @callback plan(Samen.Schema.Ctx.t(), group :: atom()) :: Samen.Schema.Adopt.plan()
+  @callback plan(Samen.Schema.Ctx.t(), group :: atom()) :: Samen.Schema.Adopt.plan() | contract()
 
-  @optional_callbacks needed?: 0, pending_groups: 2, plan: 2
+  @typedoc "What a step that removes something would do with a group: the changes, or the work that has to be finished first."
+  @type contract :: {:contract, [String.t()]} | {:open_work, [String.t()]}
+
+  @doc "The columns of a group that a later step removes, by role, as `{table, column}`. A database that lacks one has the group's shape too."
+  @callback removed_later(group :: atom()) :: [{String.t(), String.t()}]
+
+  @optional_callbacks needed?: 0, pending_groups: 2, plan: 2, removed_later: 1
 end

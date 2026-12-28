@@ -1,0 +1,19 @@
+# SABOTAGE: A date in a title a person reads passes the check
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/lint/dates_test.exs
+# MUST_FAIL: in a template the line is the file's, and an attribute that a program reads passes
+diff --git a/samen_core/lib/samen/lint/dates.ex b/samen_core/lib/samen/lint/dates.ex
+index df2246a9f..800af166a 100644
+--- a/samen_core/lib/samen/lint/dates.ex
++++ b/samen_core/lib/samen/lint/dates.ex
+@@ -89,7 +89,7 @@ defmodule Samen.Lint.Dates do
+   # Does the call stand in the value of an attribute, and in none that is shown?
+   defp for_a_program?(before) do
+     case Regex.run(~r/.*[\s<]([\w:-]+)=\{(.*)$/, before) do
+-      [_, name, rest] -> name not in @shown and open?(rest, 0)
++      [_, name, rest] -> open?(rest, 0)
+       nil -> false
+     end
+   end

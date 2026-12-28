@@ -1,0 +1,20 @@
+# SABOTAGE: the step removes the columns although it found open work
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v11_test.exs
+# MUST_FAIL: is refused while a run is parked for an earlier release
+# MUST_FAIL: is refused while a workflow is not converted, or was saved by an earlier release after it was
+diff --git a/samen_core/lib/samen/schema/v11.ex b/samen_core/lib/samen/schema/v11.ex
+index b6be52fb2..084d6d3bf 100644
+--- a/samen_core/lib/samen/schema/v11.ex
++++ b/samen_core/lib/samen/schema/v11.ex
+@@ -58,7 +58,7 @@ defmodule Samen.Schema.V11 do
+ 
+     case for({group, _suite} <- groups, {:open_work, open} <- [plan(ctx, group)], line <- open, do: line) do
+       [] -> :ok
+-      open -> raise OpenWork, work: open
++      open -> if(open == [], do: raise(OpenWork, work: open))
+     end
+ 
+     Ecto.Migration.execute("SET LOCAL lock_timeout = '5s'")

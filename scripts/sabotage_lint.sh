@@ -12,6 +12,11 @@
 # It refuses a patch that empties or deletes a file, or deletes a whole module (one that is moved or renamed stays): every test of the
 # module fails then, so the flip of the named one says nothing about the guarantee.
 #
+# It refuses a patch that deletes more than 80 lines (MAX_DELETED): a sabotage is a small change to one guarantee. Measured 2026-12-26 over
+# the 4,052 patches: the median deletes 1 line, 99 of 100 at most 9, the largest four 40, 42, 46 and 75. A line that is changed counts as deleted.
+#
+# It refuses two patches with one number: `--range N-N` would replay both, and `sabotage reanchor N` could not tell which one is meant.
+#
 # It also validates the BUILD_REFUSED.tsv ledger (scripts/sabotages/BUILD_REFUSED.tsv): an entry naming a patch that
 # does not exist, an empty required substring or reason, a malformed row or a patch listed twice fails here, at the
 # start of every replay.
@@ -22,6 +27,7 @@ set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SABOTAGE_DIR="$REPO_ROOT/scripts/sabotages"
+MAX_DELETED=80
 
 meta() { # meta <patch> <key> -> values, one per line
   sed -n "s/^# $2: //p" "$1"
@@ -30,25 +36,36 @@ meta() { # meta <patch> <key> -> values, one per line
 # ONE awk pass over every patch (a process per header per patch, 2,187 patches, was 18 s of the 60 s a guard test may take)
 total=0
 for patch in "$SABOTAGE_DIR"/*.patch; do [[ -e "$patch" ]] && total=$((total + 1)); done
-lint_out="$(find "$SABOTAGE_DIR" -maxdepth 1 -name '*.patch' -print0 | LC_ALL=C sort -z | xargs -0 awk '
-  FNR == 1 { if (name != "") report(); n = FILENAME; sub(/.*\//, "", n); name = n; app = tf = mf = gone = 0; empties = "" }
+lint_out="$(find "$SABOTAGE_DIR" -maxdepth 1 -name '*.patch' -print0 | LC_ALL=C sort -z | xargs -0 awk -v max="$MAX_DELETED" '
+  FNR == 1 { if (name != "") report(); n = FILENAME; sub(/.*\//, "", n); name = n; app = tf = mf = gone = cut = 0; empties = "" }
   /^# APP: ./ { app = 1 }
   /^# TEST_FILES: ./ { tf = 1 }
   /^# MUST_FAIL: ./ { mf = 1 }
   /^diff --git / { file = $NF; sub(/^b\//, "", file) }
   /^deleted file mode / || /^@@ -[0-9,]+ \+0,0 @@/ { empties = file }
+  /^-/ && !/^--- (a\/|\/dev\/null)/ { cut++ }
   /^-[ \t]*defmodule / { gone++ }
   /^\+[ \t]*defmodule / { gone-- }
   function report(   m) { m = ""; if (!app) m = m " APP"; if (!tf) m = m " TEST_FILES"; if (!mf) m = m " MUST_FAIL"
     if (m != "") printf "SABOTAGE LINT: %s — missing header(s):%s\n", name, m
     if (empties != "") printf "SABOTAGE LINT: %s — leaves %s empty: a sabotage changes what the code does, it does not take the file away\n", name, empties
-    else if (gone > 0) printf "SABOTAGE LINT: %s — deletes a whole module: every test of it fails, so the named one proves nothing\n", name }
+    else if (gone > 0) printf "SABOTAGE LINT: %s — deletes a whole module: every test of it fails, so the named one proves nothing\n", name
+    else if (cut > max) printf "SABOTAGE LINT: %s — deletes %d lines, more than the %d a sabotage may: change the one thing that holds the guarantee\n", name, cut, max }
   END { if (name != "") report() }
 ')"
 bad=0
 if [[ -n "$lint_out" ]]; then
   printf '%s\n' "$lint_out"
   bad=$(printf '%s\n' "$lint_out" | wc -l | tr -d ' ')
+fi
+
+# One number, one patch (a leading zero makes no other number). Read from the names in one list: xargs may split the pass above.
+taken="$(ls "$SABOTAGE_DIR" | sed -n 's/^0*\([0-9][0-9]*\)-.*\.patch$/\1 &/p' | sort -n | awk '
+  $1 == n { printf "SABOTAGE LINT: %s — its number %s is taken by %s; give it a free one (git mv keeps its content)\n", $2, $1, first; next }
+  { n = $1; first = $2 }')"
+if [[ -n "$taken" ]]; then
+  printf '%s\n' "$taken"
+  bad=$((bad + $(printf '%s\n' "$taken" | wc -l)))
 fi
 
 # The ledger: `patch<TAB>required substring<TAB>reason`; `#` comments and blank lines are skipped.

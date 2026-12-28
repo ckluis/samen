@@ -1,0 +1,19 @@
+# SABOTAGE: a save that gives the same list of actions again is refused for a workflow with an escalation
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/escalation_steps_test.exs
+# MUST_FAIL: of a list stores the steps of its escalation; the same list again changes nothing, and another list is refused
+diff --git a/samen_core/lib/samen/automation/steps/save.ex b/samen_core/lib/samen/automation/steps/save.ex
+index a763adc09..ae44a0b2c 100644
+--- a/samen_core/lib/samen/automation/steps/save.ex
++++ b/samen_core/lib/samen/automation/steps/save.ex
+@@ -41,7 +41,7 @@ defmodule Samen.Automation.Steps.Save do
+   defp steps(actions, stored) do
+     with {:ok, step} <- Steps.from_actions(actions), :ok <- Steps.Validate.shape([step]) do
+       cond do
+-        Steps.Unfold.of_list?(stored, actions) -> {:ok, stored}
++        stored != [] and Steps.Unfold.of_list?(actions, stored) -> {:ok, stored}
+         match?([%{"kind" => "actions"}], stored) -> {:ok, stored |> hd() |> Map.merge(Map.take(step, ["config", "outcomes"])) |> unfolded()}
+         stored in [nil, []] -> {:ok, unfolded(step)}
+         true -> {:error, @several}

@@ -1,0 +1,19 @@
+# SABOTAGE: The generic update to removed revokes the keys of the membership, as a removal does.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/members_core_test.exs
+# MUST_FAIL: revoke the keys of a person who is removed, for good, and not of one who is suspended
+diff --git a/samen_core/lib/samen/identity/membership_write.ex b/samen_core/lib/samen/identity/membership_write.ex
+index ad87b3824..246a4e07e 100644
+--- a/samen_core/lib/samen/identity/membership_write.ex
++++ b/samen_core/lib/samen/identity/membership_write.ex
+@@ -78,7 +78,7 @@ defmodule Samen.Identity.MembershipWrite do
+ 
+   defp revoke_keys(changeset, stored) do
+     key = beside(changeset, :ApiKey)
+-    removed? = changeset.action_type == :update and Ash.Changeset.get_attribute(changeset, :status) == Members.removed() and stored.status != Members.removed()
++    removed? = changeset.action_type == :update and Ash.Changeset.get_attribute(changeset, :status) == Members.removed() and stored.status == Members.removed()
+ 
+     if removed? and not by_members?(changeset) and Code.ensure_loaded?(key) do
+       key

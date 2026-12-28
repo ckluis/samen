@@ -178,6 +178,31 @@ defmodule Samen.Vault.WriteGuardTest do
     end
   end
 
+  describe "S1: a bulk create" do
+    test "checks its rows after the write, whether or not it returns them" do
+      # the database gives the row another key than the one its vault values were stored under
+      @repo.query!("CREATE FUNCTION wg_rekey() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.pat_id := gen_random_uuid(); RETURN NEW; END $$", [])
+      @repo.query!("CREATE TRIGGER wg_rekey BEFORE INSERT ON pat_patient FOR EACH ROW WHEN (NEW.pat_job_title = 'rekeyed') EXECUTE FUNCTION wg_rekey()", [])
+      org = Ash.UUID.generate()
+
+      for returned? <- [false, true] do
+        bulk = fn title ->
+          Ash.bulk_create([%{org_id: org, job_title: title, mrn: "MRN-BULK"}], Patient, :create, return_records?: returned?, return_errors?: true, authorize?: false)
+        end
+
+        before = {vault_rows(), patient_rows()}
+        assert %{status: :error, errors: [error]} = bulk.("rekeyed")
+        assert Exception.message(error) =~ "vault subject does not match the written row"
+        assert {vault_rows(), patient_rows()} == before
+
+        # CONTROL: a row that keeps its key
+        assert %{status: :success} = bulk.("kept #{returned?}")
+        row = Patient |> Ash.Query.filter(job_title == ^"kept #{returned?}") |> Ash.read_one!()
+        assert {:ok, "MRN-BULK"} = Vault.reveal(reload!(row).mrn, @repo)
+      end
+    end
+  end
+
   describe "N1: a later hook that swaps a vault attribute" do
     defp with_hook(attrs, fun) do
       Patient

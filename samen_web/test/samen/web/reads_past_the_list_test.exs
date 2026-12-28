@@ -187,10 +187,9 @@ defmodule Samen.Web.ReadsPastTheListTest do
 
     test "an enrollment shows its emails and its sequence, however many there are", %{org: org, seeded: %{crm: crm}} do
       {mount, scope} = at(:crm, org)
-      sequence = EmailRuns.sequence!(org)
-      enrollment = EmailRuns.enroll!(org, sequence, crm.person)
-
-      send = seed!(Samen.Scopes.Outreach.StepSend, %{org_id: org, enrollment_id: enrollment.id, step_index: 7, status: :blocked})
+      sequence = EmailRuns.sequence!(org, "Onboarding drip")
+      enrollment = EmailRuns.past_enrollment!(org, sequence, crm.person.id)
+      send = EmailRuns.past_send!(enrollment, 7, :blocked)
 
       others = Crowd.copies!(enrollment, 1)
       Crowd.copies!(send, @many, %{enrollment_id: hd(others), step_index: {:each, Enum.to_list(100..(99 + @many))}})

@@ -32,7 +32,7 @@ defmodule Samen.Automation.TimersTest do
   describe "a saved schedule has a next time" do
     test "it is the next time of the cron expression; a workflow with another trigger has none", %{org: org} do
       wf = create!(org)
-      assert wf.next_fire_at == ScheduleArm.next_fire("0 9 * * *")
+      assert wf.next_fire_at == ScheduleArm.next_fire("0 9 * * *", nil)
       assert DateTime.compare(wf.next_fire_at, DateTime.utc_now()) == :gt
       assert {wf.next_fire_at.hour, wf.next_fire_at.minute} == {9, 0}
       assert create!(org, trigger_kind: :manual).next_fire_at == nil
@@ -79,13 +79,59 @@ defmodule Samen.Automation.TimersTest do
     end
   end
 
+  describe "the time zone of a schedule" do
+    @july ~U[2026-07-01 12:00:00Z]
+
+    test "a new schedule has one, and a workflow with another trigger gets it when it becomes a schedule", %{org: org} do
+      assert create!(org).schedule_time_zone == "Etc/UTC"
+      by_hand = create!(org, trigger_kind: :manual, schedule_cron: nil)
+      assert by_hand.schedule_time_zone == nil
+      {:ok, wf} = update(by_hand, trigger_kind: :schedule, schedule_cron: "0 9 * * *")
+      assert wf.schedule_time_zone == "Etc/UTC"
+    end
+
+    test "the times are on its clock, and a new zone moves the next one", %{org: org} do
+      wf = create!(org, schedule_time_zone: "Asia/Tokyo")
+      assert {wf.next_fire_at.hour, wf.next_fire_at.minute} == {0, 0}
+      {:ok, moved} = update(wf, schedule_time_zone: "Asia/Kolkata")
+      assert {moved.next_fire_at.hour, moved.next_fire_at.minute} == {3, 30}
+      {:ok, renamed} = update(moved, name: "renamed")
+      assert {renamed.schedule_time_zone, renamed.next_fire_at} == {"Asia/Kolkata", moved.next_fire_at}
+    end
+
+    test "the scan goes on in it", %{org: org} do
+      wf = create!(org, schedule_time_zone: "Asia/Tokyo", next_fire_at: past())
+      Oban.Testing.with_testing_mode(:manual, fn -> wf |> Ash.Changeset.for_update(:dispatch_due, %{}, authorize?: false) |> Ash.update!() end)
+      assert %{hour: 0, minute: 0} = Ash.get!(Workflow, wf.id, authorize?: false).next_fire_at
+    end
+
+    test "a workflow from before has none and stays in UTC, also after a new expression", %{org: org} do
+      wf = create!(org)
+      TestRepo.query!("UPDATE awf_workflow SET awf_schedule_time_zone = NULL WHERE awf_id = $1", [Ecto.UUID.dump!(wf.id)])
+      {:ok, moved} = update(Ash.get!(Workflow, wf.id, authorize?: false), schedule_cron: "0 10 * * *")
+      assert {moved.schedule_time_zone, moved.next_fire_at.hour} == {nil, 10}
+    end
+
+    test "a name that is no zone is refused; one the database dropped can be saved, is read as UTC and is reported", %{org: org} do
+      assert {:error, error} = create(org, schedule_time_zone: "Mars/Base")
+      assert Exception.message(error) =~ "is not a time zone"
+
+      wf = create!(org)
+      TestRepo.query!("UPDATE awf_workflow SET awf_schedule_time_zone = 'Mars/Base' WHERE awf_id = $1", [Ecto.UUID.dump!(wf.id)])
+      stored = Ash.get!(Workflow, wf.id, authorize?: false)
+      assert {:ok, %{name: "renamed"}} = update(stored, name: "renamed")
+      log = capture_log(fn -> assert ScheduleArm.next_fire("0 9 * * *", "Mars/Base", @july) == ~U[2026-07-02 09:00:00Z] end)
+      assert log =~ "schedule_time_zone"
+      assert ScheduleArm.next_fire("0 9 * * *", "Europe/Amsterdam", @july) == ~U[2026-07-02 07:00:00Z]
+    end
+  end
+
   describe "a run whose job never came back" do
     defp started!(org, seconds_ago) do
       wf = create!(org)
-      {:ok, run} = wf |> RunRecord.open!(%{"org_id" => org, "event_id" => Ash.UUID.generate()}) |> RunRecord.claim()
-      at = DateTime.utc_now() |> DateTime.add(-seconds_ago) |> DateTime.truncate(:second)
-      TestRepo.query!("UPDATE sar_run SET sar_started_at = $1 WHERE sar_id = $2", [at, Ecto.UUID.dump!(run.id)])
-      run
+      run = RunRecord.open!(wf, Samen.Automation.Definition.put_pin(%{"org_id" => org, "event_id" => Ash.UUID.generate()}, wf))
+      # A step has a lease of twice the time after which its job is given up.
+      SamenCore.Support.AutomationCorpus.started!(run, 2 * div(Samen.Jobs.rescue_after(), 1000) - seconds_ago)
     end
 
     defp state(run), do: Run |> Ash.get!(run.id, authorize?: false) |> Map.take([:state, :error_kind])

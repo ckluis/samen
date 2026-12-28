@@ -1474,6 +1474,12 @@ defmodule Samen.Web.Router do
         post("#{path}/security/password", Samen.Web.Settings.PasswordController, :update, private: %{samen_mount: mount})
       end
 
+      # The language and the time zone of the person and of the organization, chosen on the profile (`Samen.Web.Settings.LanguageForms`).
+      post("#{path}/language", Samen.Web.Settings.LanguageController, :person, assigns: %{samen_mount: mount})
+      post("#{path}/language/organization", Samen.Web.Settings.LanguageController, :organization, assigns: %{samen_mount: mount})
+      post("#{path}/time-zone", Samen.Web.Settings.LanguageController, :person_time_zone, assigns: %{samen_mount: mount})
+      post("#{path}/time-zone/organization", Samen.Web.Settings.LanguageController, :organization_time_zone, assigns: %{samen_mount: mount})
+
       # ADR-035 §4.3/§5 A4 — Settings/Security's session revoke controls. A
       # LiveView cannot set a cookie mid-mount, so these two POSTs go through
       # `Samen.Web.Auth.SessionController` (the SessionController precedent).
@@ -1677,9 +1683,11 @@ defmodule Samen.Web.Router do
             })
         )
 
+      # Nobody is signed in here, so the language of the browser travels in the session of the page (`Samen.Web.Language`).
       live_session session_name,
         layout: {Samen.Web.Layouts, :app},
-        session: %{"samen_mount" => Samen.Web.Mount.to_session(mount)} do
+        on_mount: [{Samen.Web.Language, :page}],
+        session: {Samen.Web.Language, :page_session, [%{"samen_mount" => Samen.Web.Mount.to_session(mount)}]} do
         live(signup_path, Samen.Web.Auth.RegistrationLive)
         live("#{verify_path}/code", Samen.Web.Auth.ConfirmCodeLive)
         live("#{verify_path}/:token", Samen.Web.Auth.ConfirmLive)

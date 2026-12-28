@@ -1,0 +1,19 @@
+# SABOTAGE: that the provider accepted an email is not kept when the answer comes late
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/emails_test.exs
+# MUST_FAIL: keeps an answer that comes too late, and the person's question stays
+diff --git a/samen_core/lib/samen/automation/email_worker.ex b/samen_core/lib/samen/automation/email_worker.ex
+index 35fc5ad88..817b73783 100644
+--- a/samen_core/lib/samen/automation/email_worker.ex
++++ b/samen_core/lib/samen/automation/email_worker.ex
+@@ -207,7 +207,7 @@ defmodule Samen.Automation.EmailWorker do
+         case ref.repo.one(from(s in ref.rows, where: s.id == ^ref.id, lock: "FOR UPDATE")) do
+           %{status: :handed_to_provider} -> Sending.written(ref, answer)
+           # The answer came after the email had ended as interrupted. That it was accepted is still worth knowing.
+-          %{} -> if match?({:ok, _receipt}, answer), do: Sending.written(ref, answer), else: :late
++          %{} -> if match?({:never, _receipt}, answer), do: Sending.written(ref, answer), else: :late
+         end
+       end)
+ 

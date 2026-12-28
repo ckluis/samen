@@ -1,0 +1,17 @@
+# SABOTAGE: a bounce of an email of a run names the id of the email in place of the contact, so the contact goes on getting emails
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_send_test.exs
+# MUST_FAIL: of an email of a run puts its contact on the list, and the next email of the run is refused
+diff --git a/samen_core/lib/samen/sequences/receipt_lookup.ex b/samen_core/lib/samen/sequences/receipt_lookup.ex
+index fe69dbc1f..0a76dda07 100644
+--- a/samen_core/lib/samen/sequences/receipt_lookup.ex
++++ b/samen_core/lib/samen/sequences/receipt_lookup.ex
+@@ -50,7 +50,7 @@ defmodule Samen.Sequences.ReceiptLookup do
+   defp lookup(step_send_module, enrollment_module, provider_message_id) do
+     with {:ok, send_row} <- fetch_send(step_send_module, provider_message_id),
+          {:ok, person_id} <- recipient(enrollment_module, send_row) do
+-      {:ok, %{send_id: send_row.id, org_id: send_row.org_id, subscriber_id: person_id}}
++      {:ok, %{send_id: send_row.id, org_id: send_row.org_id, subscriber_id: send_row.id}}
+     else
+       # a send or an enrollment that is genuinely absent is an unmatched event
+       {:error, :not_found} ->

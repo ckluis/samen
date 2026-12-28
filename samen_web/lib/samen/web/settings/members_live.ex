@@ -20,6 +20,7 @@ defmodule Samen.Web.Settings.MembersLive do
   alias Samen.Identity.Members, as: Core
   alias Samen.Scope.Role
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Mount
   alias Samen.Web.Operator.Live, as: Render
   alias Samen.Web.Reads.Guard
@@ -35,17 +36,19 @@ defmodule Samen.Web.Settings.MembersLive do
     mount = socket.assigns[:samen_mount]
     org_id = CurrentOrg.resolve(mount, params, session)
 
-    {:ok, load(assign(socket, notice: nil, cursor: nil, confirm_id: nil), org_id, Reads.current_user_id(mount, params, session))}
+    user_id = Reads.current_user_id(mount, params, session)
+    {:ok, socket |> assign(notice: nil, cursor: nil, confirm_id: nil) |> LoadOnce.mounted(session, {org_id, user_id, nil, nil}, &load(&1, org_id, user_id))}
   end
 
   @impl true
   def handle_params(params, _uri, socket) do
     org_id = CurrentOrg.reresolve(socket, params)
+    user_id = Reads.reresolve_user(socket, params, org_id)
 
     {:noreply,
      socket
      |> assign(notice: Members.message(Samen.Web.Outcome.code(socket, :members, org_id, params)), cursor: params["after"], confirm_id: params["confirm"])
-     |> load(org_id, Reads.reresolve_user(socket, params, org_id))}
+     |> LoadOnce.params({org_id, user_id, params["after"], params["confirm"]}, &load(&1, org_id, user_id))}
   end
 
   @doc false

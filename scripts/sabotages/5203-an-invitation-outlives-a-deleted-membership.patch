@@ -1,0 +1,19 @@
+# SABOTAGE: the open invitation of a person whose membership is deleted stays open
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/members_core_test.exs
+# MUST_FAIL: withdraw the open invitation of a person who is deleted or removed, and not of one who is suspended
+diff --git a/samen_core/lib/samen/identity/membership_write.ex b/samen_core/lib/samen/identity/membership_write.ex
+index ad87b3824..a1eebb246 100644
+--- a/samen_core/lib/samen/identity/membership_write.ex
++++ b/samen_core/lib/samen/identity/membership_write.ex
+@@ -126,7 +126,7 @@ defmodule Samen.Identity.MembershipWrite do
+   # Before the rows are locked: an accepted invitation takes its row first and the membership after it.
+   defp withdraw(changeset, seen) do
+     [user, invitation] = for name <- [:User, :Invitation], do: beside(changeset, name)
+-    removed? = changeset.action_type == :destroy or Ash.Changeset.get_attribute(changeset, :status) == Members.removed()
++    removed? = changeset.action_type == :update and Ash.Changeset.get_attribute(changeset, :status) == Members.removed()
+ 
+     if removed? and not by_members?(changeset) and Enum.all?([user, invitation], &Code.ensure_loaded?/1) do
+       mods = %{user: user, invitation: invitation, repo: repo(changeset)}

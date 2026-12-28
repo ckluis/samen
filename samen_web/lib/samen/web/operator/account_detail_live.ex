@@ -31,6 +31,7 @@ defmodule Samen.Web.Operator.AccountDetailLive do
   import Samen.UI
   import Samen.Web.Operator.Live
 
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Operator
   alias Samen.Web.Operator.Accounts
   alias Samen.Web.Operator.HealthScore
@@ -39,12 +40,14 @@ defmodule Samen.Web.Operator.AccountDetailLive do
   @impl true
   def mount(params, session, socket) do
     socket = assign_mount(socket, session)
-    {:ok, load(socket, Map.get(params, "id"))}
+    account_id = Map.get(params, "id")
+    {:ok, LoadOnce.mounted(socket, session, account_id, &load(&1, account_id))}
   end
 
   @impl true
   def handle_params(params, _uri, socket) do
-    {:noreply, load(socket, Map.get(params, "id") || socket.assigns[:account_id])}
+    account_id = Map.get(params, "id") || socket.assigns[:account_id]
+    {:noreply, LoadOnce.params(socket, account_id, &load(&1, account_id))}
   end
 
   @doc false

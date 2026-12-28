@@ -1,0 +1,19 @@
+# SABOTAGE: A mail about the account does not follow the person it goes to
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/languages_of_mails_test.exs
+# MUST_FAIL: a lifecycle mail is in the language of the person it goes to, and in the organization's default for a customer
+diff --git a/samen_core/lib/samen/delivery/lifecycle/email_worker.ex b/samen_core/lib/samen/delivery/lifecycle/email_worker.ex
+index 30a2a5df4..9db0c35f6 100644
+--- a/samen_core/lib/samen/delivery/lifecycle/email_worker.ex
++++ b/samen_core/lib/samen/delivery/lifecycle/email_worker.ex
+@@ -303,7 +303,7 @@ defmodule Samen.Delivery.Lifecycle.EmailWorker do
+   #
+   # It is in the language of who receives it: a person of the organization, else the organization's default.
+   defp content(event, message) do
+-    language = Samen.Identity.Language.of_recipient(message.org_id, message.to_subscriber_id)
++    language = Samen.Identity.Language.of_recipient(message.org_id)
+     {subject, text_body, html_body} = Rendering.lifecycle_content(event, language)
+     %{subject: subject, text_body: text_body, html_body: html_body}
+   end

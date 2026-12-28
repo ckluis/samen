@@ -135,11 +135,15 @@ Pure — no creds, no network — and therefore exempt from the `configured?/1` 
 1. **Bounds and sanitizes** every field (byte caps; `Samen.Support.Inbound.Sanitize.plain_text/1`,
    the T111/T59 stored-XSS lineage) before the write.
 2. **Matches the counterparty** (sender for inbound, first recipient for outbound) to a CRM
-   `Person` by that person's **vaulted** `emails` — read org-scoped and bounded, resolved through
-   `Samen.Api.PiiResolution` on the tenant plane, compared normalized (trim + NFC + downcase). No
-   plaintext email column exists to query, and `Samen.Mailbox.Match` never touches the vault
-   directly. An unmatched message is recorded, anchored to nothing — never attached to an
-   arbitrary record.
+   `Person` by that person's **vaulted** `emails`, through a keyed fingerprint of each address
+   (`Samen.Pii.Lookup`; the address compared normalized: trim + NFC + downcase), within the organization
+   of the connection. No address is decrypted for it and no plaintext email column exists. An
+   unmatched message is recorded, anchored to nothing — never attached to an arbitrary record. An
+   address that two or more contacts have names none of them; the message still goes to the company
+   when its domain does, and the sync counts it in `ambiguous:`. While a contact of the organization
+   has no fingerprint yet (it was written before the release that makes them), a sync or a send
+   answers `{:error, {:match_unavailable, :addresses_not_ready}}` before it asks the provider:
+   `Samen.Pii.Lookup.backfill/0` makes them, and `Samen.Mailbox.match_again/1` then looks once more at the stored messages that are on no record.
 3. **Anchors** the message with the generic `(subject_key, subject_id)` object-ref
    (`"crm.person"` / `"crm.company"`, the ADR-041 §6.1 shape) plus a secondary `company_id`, so a
    person-anchored message also lands on that person's company timeline.

@@ -1,0 +1,19 @@
+# SABOTAGE: The backfill writes the fingerprints of a record only while the vault still holds its value.
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/pii_lookup_test.exs
+# MUST_FAIL: is found by nothing afterwards, and the organization is ready
+diff --git a/samen_core/lib/samen/pii/lookup/backfill.ex b/samen_core/lib/samen/pii/lookup/backfill.ex
+index bb81efdb7..62d767ebb 100644
+--- a/samen_core/lib/samen/pii/lookup/backfill.ex
++++ b/samen_core/lib/samen/pii/lookup/backfill.ex
+@@ -48,7 +48,7 @@ defmodule Samen.Pii.Lookup.Backfill do
+       repo.transaction(fn ->
+         # before the records: an erasure takes the vault's rows first too
+         tokens = for {_id, token} <- seen, is_binary(token), do: token
+-        live = MapSet.new(repo.all(from(v in VaultRow, where: v.token in ^tokens and v.state == "active", order_by: v.token, lock: "FOR SHARE", select: v.token)))
++        live = MapSet.new(repo.all(from(v in VaultRow, where: v.token in ^tokens, order_by: v.token, lock: "FOR SHARE", select: v.token)))
+         now = repo.all(from(r in resource, where: r.id in ^ids, order_by: r.id, lock: "FOR NO KEY UPDATE", select: {r.id, field(r, ^name)}))
+         rows = for {id, value} <- now, token(value) == seen[id], do: Lookup.row(id, name, org_id, if(seen[id] in live, do: read[id] |> elem(1), else: []))
+         Lookup.put(repo, rows)

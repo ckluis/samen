@@ -108,6 +108,7 @@ gen_probe_restore() {
 # Snapshots the registry, installs the interrupt trap, runs `mix run <probe>` from
 # samen_core, verifies and cleans up on every path, then reports PASSED/FAILED like the
 # other ci.sh steps.
+GEN_PROBE_BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/gen_probe_bin"
 run_gen_probe() {
   local probe_rel="$1"
   local label="$2"
@@ -156,6 +157,10 @@ run_gen_probe() {
     return 1
   fi
 
+  # the probe's `mix deps.get` is asked again when Hex could not be reached, and only then (scripts/gen_probe_bin/mix)
+  local -x GEN_PROBE_REAL_MIX
+  GEN_PROBE_REAL_MIX="$(command -v mix)"
+  local -x PATH="$GEN_PROBE_BIN:$PATH"
   local -x TMPDIR="$GEN_PROBE_TMP"
 
   echo ""

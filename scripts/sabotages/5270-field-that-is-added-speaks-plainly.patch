@@ -1,0 +1,19 @@
+# SABOTAGE: A field that is added to a screen has its label outside Gettext
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/gen_app_texts_test.exs
+# MUST_FAIL: a field that is added speaks as its screen does: through Gettext, or plainly on a screen of an older scaffold
+diff --git a/samen_core/lib/samen/gen/field_edit.ex b/samen_core/lib/samen/gen/field_edit.ex
+index 12742a804..324b425a0 100644
+--- a/samen_core/lib/samen/gen/field_edit.ex
++++ b/samen_core/lib/samen/gen/field_edit.ex
+@@ -255,7 +255,7 @@ defmodule Samen.Gen.FieldEdit do
+ 
+   defp attribute(source, text), do: if(gettext?(source), do: "{#{word(source, text)}}", else: literal(text))
+   defp word(source, text), do: if(gettext?(source), do: "gettext(#{literal(text)})", else: literal(text))
+-  defp gettext?(source), do: source =~ ~r/^\s*use Gettext, backend: /m
++  defp gettext?(source), do: source =~ ~r/never^\s*use Gettext, backend: /m
+ 
+   # --- lines --------------------------------------------------------------------------------------------------------
+ 

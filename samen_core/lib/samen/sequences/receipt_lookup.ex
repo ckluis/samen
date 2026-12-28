@@ -1,25 +1,10 @@
 defmodule Samen.Sequences.ReceiptLookup do
   @moduledoc """
-  The `Samen.Delivery.Deliverability` `:receipt_lookup` implementation for
-  sequence sends (T75 fix round MED-3) — the SAME registration seam
-  `Samen.Delivery.MarketingReceiptLookup` uses, mirrored exactly, so a bounce/
-  complaint on a sequence step writes the SAME `Samen.Delivery.Suppression`
-  (`dlv_suppression`) row every other send family gets. NO second suppression
-  store is invented.
+  The `Samen.Delivery.Deliverability` `:receipt_lookup` for the emails to contacts, as `Samen.Delivery.MarketingReceiptLookup` is for
+  campaigns: a bounce or a complaint about one of them puts the contact on the suppression list every email reads
+  (`Samen.Delivery.Suppression`).
 
-  ## The gap this closes
-
-  `StepSend` carries no `subscriber_id` (unlike `Marketing.Send`) — the actual
-  recipient identity lives one hop away, on `Enrollment.person_id`. Before this
-  module existed, a hard bounce/complaint on a sequence step's
-  `provider_message_id` had NO registered lookup anywhere (only
-  `MarketingReceiptLookup` was ever wired), so `Samen.Delivery.Deliverability`
-  never matched it, no `dlv_suppression` row was ever written for a bounced
-  sequence recipient, and — because sequences send exclusively through the
-  SAME `Samen.Delivery.Chokepoint.suppressed?/2` net (never a parallel
-  suppression list) — a bounced/complained address kept receiving further
-  sequence steps forever. Only a MANUALLY-suppressed `person_id` was ever
-  protected.
+  The recipient is the contact the email's row names (`person_id`). An email of an enrollment names none; there it is the enrollment's.
 
   ## Usage
 
@@ -51,13 +36,8 @@ defmodule Samen.Sequences.ReceiptLookup do
 
   require Ash.Query
 
-  alias Samen.Sequences
-
   @doc """
-  Build a receipt-lookup function backed by `step_send_module` (carrying
-  `provider_message_id`/`org_id`/`enrollment_id`) and `enrollment_module`
-  (carrying `person_id` — the actual recipient identity `Suppression.suppress/2`
-  keys on).
+  Build a receipt-lookup function backed by `step_send_module` and, for the emails of enrollments, `enrollment_module`.
   """
   @spec build(module(), module()) :: (String.t() -> {:ok, map()} | :not_found | {:error, :unavailable})
   def build(step_send_module, enrollment_module)
@@ -69,15 +49,15 @@ defmodule Samen.Sequences.ReceiptLookup do
 
   defp lookup(step_send_module, enrollment_module, provider_message_id) do
     with {:ok, send_row} <- fetch_send(step_send_module, provider_message_id),
-         {:ok, enrollment} <- Sequences.fetch_by_id(enrollment_module, send_row.enrollment_id) do
-      {:ok, %{send_id: send_row.id, org_id: send_row.org_id, subscriber_id: enrollment.person_id}}
+         {:ok, person_id} <- recipient(enrollment_module, send_row) do
+      {:ok, %{send_id: send_row.id, org_id: send_row.org_id, subscriber_id: person_id}}
     else
-      # a send/enrollment that is genuinely absent (or an enrollment with no id) is an unmatched event
-      {:error, reason} when reason in [:not_found, :missing_id] ->
+      # a send or an enrollment that is genuinely absent is an unmatched event
+      {:error, :not_found} ->
         :not_found
 
       # Any other failure is a READ that failed, not "no such send": the bounce would match nothing and the recipient
-      # would keep receiving steps. Reported, and its own answer (Deliverability retries it, then the DLQ).
+      # would keep getting emails. Reported, and its own answer (Deliverability retries it, then the DLQ).
       {:error, reason} ->
         Samen.Observability.Failure.report(:sequence_receipt_lookup, nil, reason)
         {:error, :unavailable}
@@ -88,6 +68,20 @@ defmodule Samen.Sequences.ReceiptLookup do
     e ->
       Samen.Observability.Failure.report(:sequence_receipt_lookup, nil, e)
       {:error, :unavailable}
+  end
+
+  defp recipient(_enrollment_module, %{person_id: person_id}) when not is_nil(person_id), do: {:ok, person_id}
+
+  defp recipient(enrollment_module, %{enrollment_id: id, org_id: org_id}) do
+    enrollment_module
+    |> Ash.Query.filter(id == ^id and org_id == ^org_id)
+    # authz-scope: webhook-ingest receipt lookup; the enrollment of the matched send row, in that row's organization
+    |> Ash.read_one(authorize?: false)
+    |> case do
+      {:ok, nil} -> {:error, :not_found}
+      {:ok, enrollment} -> {:ok, enrollment.person_id}
+      {:error, reason} -> {:error, reason}
+    end
   end
 
   defp fetch_send(step_send_module, provider_message_id) do

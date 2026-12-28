@@ -1,0 +1,19 @@
+# SABOTAGE: the catalog goes on naming the columns that are gone
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v11_test.exs
+# MUST_FAIL: loses the columns only 0.9.0 reads, with their catalog rows, and keeps every other column and its rows
+diff --git a/samen_core/lib/samen/schema/earlier_engines.ex b/samen_core/lib/samen/schema/earlier_engines.ex
+index e3725a7d9..c244e8dfc 100644
+--- a/samen_core/lib/samen/schema/earlier_engines.ex
++++ b/samen_core/lib/samen/schema/earlier_engines.ex
+@@ -28,7 +28,7 @@ defmodule Samen.Schema.EarlierEngines do
+   @spec drop_sql(prefixes()) :: [String.t()]
+   def drop_sql(prefixes) do
+     for {table, column} <- columns(prefixes),
+-        sql <- ["ALTER TABLE #{table} DROP COLUMN IF EXISTS #{column}", "DELETE FROM fld_field WHERE fld_table_name = '#{table}' AND fld_column_name = '#{column}'"],
++        sql <- ["ALTER TABLE #{table} DROP COLUMN IF EXISTS #{column}"],
+         do: sql
+   end
+ 

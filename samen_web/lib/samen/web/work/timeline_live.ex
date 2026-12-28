@@ -46,6 +46,7 @@ defmodule Samen.Web.Work.TimelineLive do
 
   alias Samen.Web.Board
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Work.Reads
   alias Samen.Web.TenantActor
   require TenantActor
@@ -60,14 +61,14 @@ defmodule Samen.Web.Work.TimelineLive do
     socket = assign_mount(socket, session)
     org_id = CurrentOrg.resolve(socket.assigns[:samen_mount], params, session)
     from = parse_from(Map.get(params, "from"), default_from())
-    {:ok, load(assign(socket, org_id: org_id, from: from), org_id)}
+    {:ok, socket |> assign(org_id: org_id, from: from) |> LoadOnce.mounted(session, {org_id, from}, &load(&1, org_id))}
   end
 
   @impl true
   def handle_params(params, uri, socket) do
     org_id = Samen.Web.CurrentOrg.reresolve(socket, params)
     from = parse_from(Map.get(params, "from"), socket.assigns[:from] || default_from())
-    {:noreply, load(assign(socket, org_id: org_id, from: from, return_to: return_path(uri)), org_id)}
+    {:noreply, socket |> assign(org_id: org_id, from: from, return_to: return_path(uri)) |> LoadOnce.params({org_id, from}, &load(&1, org_id))}
   end
 
   @doc false

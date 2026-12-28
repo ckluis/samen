@@ -86,6 +86,31 @@ defmodule SamenSes.TransportTest do
     assert simple == %{"Subject" => %{"Data" => "News"}, "Body" => %{"Text" => %{"Data" => "Hello"}}}
   end
 
+  test "an empty HTML part and an empty list of headers are left out" do
+    for none <- [%{html_body: nil, headers: []}, %{html_body: ""}] do
+      assert %{"Content" => %{"Simple" => simple}} = sent(Map.merge(%{subject: "News", text_body: "Hello"}, none))
+      assert simple == %{"Subject" => %{"Data" => "News"}, "Body" => %{"Text" => %{"Data" => "Hello"}}}
+    end
+  end
+
+  test "HTML does not stand in for a text that is missing" do
+    message = %Message{send_id: "s1", org_id: "o1", to_subscriber_id: "sub1", template_id: "t1"}
+
+    config = %{
+      access_key_id: "k",
+      secret_access_key: "s",
+      region: "eu-west-1",
+      from: "news@acme.example",
+      resolve_recipient: fn _id -> {:ok, "p@example.test"} end,
+      transport: fn _request -> {:error, :closed} end
+    }
+
+    html = %{subject: "News", html_body: "<p>Hello</p>"}
+    assert Provider.deliver(message, Map.merge(config, html)) == {:error, :no_content}
+    # CONTROL: with a text it goes as far as the provider
+    refute Provider.deliver(message, Map.merge(config, Map.put(html, :text_body, "Hello"))) == {:error, :no_content}
+  end
+
   test "a sender's name beyond ASCII is sent as encoded words that give the name back" do
     for name <- [~s(Bäckerei "Süd"), String.duplicate("ü", 60)] do
       from = ~s("#{String.replace(name, ~S("), ~S(\"))}" <news@acme.example>)

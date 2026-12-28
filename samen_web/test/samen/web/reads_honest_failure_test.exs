@@ -485,13 +485,13 @@ defmodule Samen.Web.ReadsHonestFailureTest do
   end
 
   describe "CRM sequences" do
-    test "failed reads → error states, not 'No sequences yet.' / 'No enrollments yet.'; retry recovers" do
+    test "failed reads → error states, not 'No sequences yet.', and not a page without earlier enrollments; retry recovers" do
       org_id = Ash.UUID.generate()
       mount = build_mount(:crm)
 
       positive = html(SequencesLive, socket_for(SequencesLive, mount, [org_id]))
       assert positive =~ "No sequences yet."
-      assert positive =~ "No enrollments yet."
+      refute positive =~ "Earlier enrollments"
 
       inject_read_faults([:crm_sequences, :crm_enrollments])
       socket = failing(fn -> socket_for(SequencesLive, mount, [org_id]) end)
@@ -499,7 +499,7 @@ defmodule Samen.Web.ReadsHonestFailureTest do
 
       assert_error_state(rendered)
       refute rendered =~ "No sequences yet."
-      refute rendered =~ "No enrollments yet."
+      assert rendered =~ "Earlier enrollments"
       refute rendered =~ "No sequences exist yet"
 
       clear_read_faults()

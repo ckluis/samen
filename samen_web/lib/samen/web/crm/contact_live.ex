@@ -35,6 +35,7 @@ defmodule Samen.Web.CRM.ContactLive do
   input for each one the organisation's people may write. A vaulted one is masked like the name.
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
 
@@ -51,6 +52,7 @@ defmodule Samen.Web.CRM.ContactLive do
   import Samen.Web.ObjectRef.FieldValue, only: [opaque: 1]
 
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Mount
   alias Samen.Web.OperatorFields
   alias Samen.Web.ObjectRef.FieldValue
@@ -69,11 +71,9 @@ defmodule Samen.Web.CRM.ContactLive do
     contact_id = Map.get(params, "id")
 
     {:ok,
-     load(
-       assign(socket, org_id: org_id, contact_id: contact_id, active_tab: "overview", return_to: nil),
-       org_id,
-       contact_id
-     )}
+     socket
+     |> assign(org_id: org_id, contact_id: contact_id, active_tab: "overview", return_to: nil)
+     |> LoadOnce.mounted(session, {org_id, contact_id}, &load(&1, org_id, contact_id))}
   end
 
   @impl true
@@ -83,11 +83,9 @@ defmodule Samen.Web.CRM.ContactLive do
     tab = Map.get(params, "tab") || "overview"
 
     {:noreply,
-     load(
-       assign(socket, org_id: org_id, contact_id: contact_id, active_tab: tab, return_to: return_path(uri)),
-       org_id,
-       contact_id
-     )}
+     socket
+     |> assign(org_id: org_id, contact_id: contact_id, active_tab: tab, return_to: return_path(uri))
+     |> LoadOnce.params({org_id, contact_id}, &load(&1, org_id, contact_id))}
   end
 
   @impl true
@@ -235,6 +233,7 @@ defmodule Samen.Web.CRM.ContactLive do
       company_name: nil,
       activities: [],
       mail: [],
+      same_address: [],
       deals: [],
       active_tab: tab,
       show_edit: false,
@@ -277,6 +276,7 @@ defmodule Samen.Web.CRM.ContactLive do
       company_name: nil,
       activities: [],
       mail: [],
+      same_address: [],
       deals: [],
       active_tab: Map.get(socket.assigns, :active_tab, "overview"),
       show_edit: false,
@@ -325,6 +325,9 @@ defmodule Samen.Web.CRM.ContactLive do
         {[], [], [], nil, []}
       end
 
+    # a failed read says nothing here and is reported
+    same_address = if contact, do: Guard.value(Reads.contacts_with_same_address_result(mount, scope, contact_id), []), else: []
+
     tab = Map.get(socket.assigns, :active_tab, "overview")
 
     socket
@@ -339,6 +342,7 @@ defmodule Samen.Web.CRM.ContactLive do
       company_name: company_name,
       activities: activities,
       mail: mail,
+      same_address: same_address,
       deals: deals,
       active_tab: tab,
       edit_form: contact && edit_form(contact, scope),
@@ -508,6 +512,12 @@ defmodule Samen.Web.CRM.ContactLive do
                 <div :if={:activity not in @section_errors} class="wrap" id="activity-pane">
                   <p :if={:mail_closed in @section_errors} id="mail-needs-member" class="lane" style="margin:0 0 8px">
                     Emails of a connected mailbox are not shown: reading them needs at least the member role.
+                  </p>
+                  <p :if={@same_address != []} id="same-address" class="lane" style="margin:0 0 8px">
+                    {gettext("Another contact has the same email address, so the emails from it are shown with neither:")}
+                    <span :for={other <- @same_address} class="same-address-contact">
+                      <.link navigate={"#{Samen.Web.Mount.label(@samen_mount, :crm_path, "/crm")}/contacts/#{other.id}?org=#{@org_id}"}>{other.display_name}</.link>
+                    </span>
                   </p>
                   <div class="card" style="padding:8px 4px 12px">
                     <.timeline

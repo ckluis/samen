@@ -5,16 +5,16 @@
 # TEST_FILES: test/samen/web/tenant_role_crm_work_test.exs
 # MUST_FAIL: a VIEWER cannot enroll a contact into a sequence
 diff --git a/samen_web/lib/samen/web/crm/sequences_live.ex b/samen_web/lib/samen/web/crm/sequences_live.ex
-index 0a21fb96..449d83f9 100644
+index f1c357127..8f97f9fed 100644
 --- a/samen_web/lib/samen/web/crm/sequences_live.ex
 +++ b/samen_web/lib/samen/web/crm/sequences_live.ex
-@@ -210,7 +210,8 @@ defmodule Samen.Web.CRM.SequencesLive do
+@@ -187,7 +187,8 @@ defmodule Samen.Web.CRM.SequencesLive do
    def handle_event(event, _params, socket) when event in ["find_contact", "find_further"], do: {:noreply, socket}
  
    def handle_event("enroll", %{"sequence_id" => sequence_id, "person_id" => person_id}, socket) do
--    %{samen_mount: mount, org_id: org_id, acting_scope: scope} = socket.assigns
-+    %{samen_mount: mount, org_id: org_id, acting_scope: _} = socket.assigns
-+    scope = Samen.Web.Mount.scope(mount, org_id)
+-    %{samen_mount: mount, acting_scope: scope} = socket.assigns
++    %{samen_mount: mount} = socket.assigns
++    scope = Samen.Web.Mount.scope(mount, socket.assigns.org_id)
  
      person_id = normalize_person_id(person_id)
  

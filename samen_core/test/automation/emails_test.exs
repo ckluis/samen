@@ -9,13 +9,15 @@ defmodule Samen.Automation.EmailsTest do
   import ExUnit.CaptureLog
   import SamenCore.Support.EmailRunFixture
 
-  alias Samen.Automation.{Decide, EmailWorker, Emails, Runs, Steps}
+  alias Samen.Automation.{Decide, EmailWorker, Emails, Runs}
   alias Samen.Automation.Steps.Validate
   alias Samen.Delivery.Suppression
-  alias Samen.Sequences.Contact
-  alias SamenCore.Support.{AgentMembershipFixture, AutomationDrain, OutreachFixture}
+  alias Samen.Jobs.Triggers
+  alias Samen.Sequences.{Contact, Sending}
+  alias SamenCore.Support.{AgentMembershipFixture, AutomationDrain, AutomationFixture, OutreachFixture}
   alias SamenCore.Support.AnsweringMailProvider, as: Provider
-  alias SamenCore.Support.OutreachFixture.{Enrollment, Sequence, StepSend}
+  alias SamenCore.Support.AutomationFixture.Run
+  alias SamenCore.Support.OutreachFixture.StepSend
   alias SamenCore.TestRepo, as: Repo
 
   setup do
@@ -236,6 +238,97 @@ defmodule Samen.Automation.EmailsTest do
     end
   end
 
+  describe "an answer that comes after a person decided" do
+    # The provider takes its time: the email is given up, and `meanwhile` happens, before it answers.
+    defp slow!(ctx, meanwhile) do
+      Provider.answer(fn _address, _n ->
+        meanwhile.()
+        :ok
+      end)
+
+      assert perform(ctx.run) == :ok
+      Provider.answer(fn _address, _n -> :ok end)
+    end
+
+    test "is not taken for the answer about the next email", ctx do
+      ctx = queued!(ctx)
+      member = Ash.UUID.generate()
+      AgentMembershipFixture.register(member, ctx.org, :member)
+
+      slow!(ctx, fn ->
+        taken_ago!(ctx.run, 601)
+        :ok = perform(ctx.run)
+        asked = now(ctx)
+        {:ok, :decided} = Decide.decide(Samen.Scope.new(%{id: member, org_id: ctx.org, role: :member}), asked.id, asked.step_seq, "go_on")
+        Oban.drain_queue(queue: :automation)
+        due!(ctx.run)
+        for %{resource: Run, scheduler: scheduler} <- Triggers.scans([AutomationFixture]), do: :ok = scheduler.perform(%Oban.Job{args: %{}})
+        Oban.drain_queue(queue: :automation_timers)
+        assert %{current_step: "two", state: :waiting} = now(ctx)
+      end)
+
+      # the first is known to have arrived, and the second has not left
+      assert [{1, :delivered, nil}, {visit, :queued, nil}] = states(ctx.run)
+      assert %{current_step: "two", step_seq: ^visit} = now(ctx)
+      assert length(sent()) == 1
+      assert perform(ctx.run) == :ok
+      assert Enum.map(sent(), &elem(&1, 1)) == ["one", "two"]
+    end
+
+    test "is stored for a run that was cancelled, which stays cancelled", ctx do
+      ctx = queued!(ctx)
+      slow!(ctx, fn -> {:ok, %{state: :cancelled}} = Runs.cancel(scope(ctx, :admin), ctx.run.id) end)
+      assert states(ctx.run) == [{1, :delivered, nil}]
+      assert %{state: :cancelled} = now(ctx)
+    end
+  end
+
+  # Runs `fun` again when the clock went on to the next second in between, so a test can stand exactly on a limit.
+  defp in_one_second(fun) do
+    second = System.system_time(:second)
+    result = fun.()
+    if System.system_time(:second) == second, do: result, else: in_one_second(fun)
+  end
+
+  test "the ten minutes and the quarter of an hour are over a second after the limit, not on it", ctx do
+    ctx = queued!(ctx)
+    Provider.answer(fn _address, _n -> exit(:killed) end)
+    catch_exit(perform(ctx.run))
+    limit = Samen.Marketing.Campaigns.interrupted_after()
+
+    snoozed =
+      in_one_second(fn ->
+        [row] = rows(ctx.run)
+        Repo.update_all(from(s in StepSend, where: s.id == ^row.id), set: [status: :handed_to_provider, reason: nil])
+        taken_ago!(ctx.run, limit)
+        perform(ctx.run)
+      end)
+
+    assert snoozed == {:snooze, 1}
+    taken_ago!(ctx.run, limit + 1)
+    assert perform(ctx.run) == :ok
+    assert [{1, :failed, :interrupted}] = states(ctx.run)
+
+    # ten that failed at the provider, the last one as long ago as the pause lasts
+    [row] = rows(ctx.run)
+    org = Ash.UUID.generate()
+    ref = %{repo: Repo, rows: from(s in StepSend, where: s.org_id == ^org)}
+    template = Map.take(row, [:run_id, :person_id, :step_index, :inserted_at, :updated_at])
+    pause = Sending.pause_seconds()
+
+    works = fn seconds ->
+      in_one_second(fn ->
+        Repo.delete_all(ref.rows)
+        at = DateTime.utc_now() |> DateTime.add(-seconds) |> DateTime.truncate(:second)
+        for n <- 0..9, do: Repo.insert!(struct(StepSend, Map.merge(template, %{id: Ash.UUID.generate(), org_id: org, visit: 100 + n, status: :failed, reason: :provider_error, taken_at: DateTime.add(at, -n)})))
+        Sending.provider_works(ref)
+      end)
+    end
+
+    assert works.(pause) == :ok
+    assert works.(pause - 1) == {:stop, :provider_failing}
+  end
+
   describe "a worker that dies" do
     # After each commit of the way: the claim is the test above.
     test "after the answer was stored leaves the move to the next attempt, and sends nothing again", ctx do
@@ -273,7 +366,38 @@ defmodule Samen.Automation.EmailsTest do
     end
   end
 
+  describe "with other emails in the organization" do
+    test "a lost job is replaced for the run that lost it", ctx do
+      ctx = queued!(ctx)
+      # another email at the same move of its run
+      other = queued!(ctx, two_emails(), contact!(ctx, "bea@example.test"))
+      assert Enum.map(rows(other.run), & &1.visit) == Enum.map(rows(ctx.run), & &1.visit)
+      args = %{"org_id" => ctx.org, "run_id" => ctx.run.id, "seq" => 1}
+      assert EmailWorker.again(ctx.run.definition, args) == :ok
+      [%{id: id}] = rows(ctx.run)
+      assert [%{args: %{"send_id" => ^id}}] = Repo.all(from(j in Oban.Job, where: j.worker == "Samen.Automation.EmailWorker"))
+    end
+
+    test "the reason of one that cannot go is on that one", ctx do
+      ctx = queued!(ctx)
+      other = queued!(ctx, two_emails(), contact!(ctx, "bea@example.test"))
+      put(:delivery_provider, nil)
+      assert perform(ctx.run) == {:snooze, 300}
+      assert states(ctx.run) == [{1, :blocked, :mail_not_configured}]
+      assert states(other.run) == [{1, :queued, nil}]
+    end
+  end
+
   describe "an email that cannot go now" do
+    test "does not go when its run is gone", ctx do
+      ctx = queued!(ctx)
+      [row] = rows(ctx.run)
+      Repo.query!("DELETE FROM sar_run WHERE sar_id = $1", [Ecto.UUID.dump!(ctx.run.id)])
+      assert EmailWorker.perform(%Oban.Job{args: %{"mount" => "#{OutreachFixture}", "send_id" => row.id, "org_id" => ctx.org}}) == :ok
+      assert Repo.get!(StepSend, row.id).status == :skipped
+      assert sent() == []
+    end
+
     test "says why, and goes when it can", ctx do
       ctx = queued!(ctx)
       put(Samen.Marketing.Unsubscribe, [])
@@ -295,6 +419,10 @@ defmodule Samen.Automation.EmailsTest do
       Provider.answer(fn _address, _n -> {:error, :down} end)
       for _ <- 1..10, do: assert(perform(queued!(ctx).run) == :ok)
       Provider.answer(fn _address, _n -> :ok end)
+      # an email the provider has now says nothing yet
+      being_sent = queued!(ctx)
+      [row] = rows(being_sent.run)
+      Repo.update_all(from(s in StepSend, where: s.id == ^row.id), set: [status: :handed_to_provider, taken_at: DateTime.utc_now() |> DateTime.add(5) |> DateTime.truncate(:second)])
       waits = queued!(ctx)
       assert perform(waits.run) == {:snooze, 900}
       assert states(waits.run) == [{1, :queued, nil}]
@@ -343,72 +471,24 @@ defmodule Samen.Automation.EmailsTest do
     end
   end
 
-  describe "a contact who is enrolled in the sequence the workflow was made of" do
-    defp door!(ctx, workflow) do
-      sequence = create!(Sequence, %{org_id: ctx.org, name: "Welcome", status: :active, steps: [%{"delay_hours" => 0, "subject" => "one", "body" => "Text"}]})
-      enroll = fn contact -> create!(Enrollment, :enroll, %{org_id: ctx.org, sequence_id: sequence.id, person_id: contact.id}) end
-      {enroll, fn -> Samen.Sequences.Door.hand_over(sequence, workflow.id) end}
-    end
+  test "the jobs of a workflow that sends emails have a queue of their own, so its emails hold up no other workflow", ctx do
+    ctx = queued!(ctx)
+    assert %{"v" => 2, "steps" => [%{"key" => "one"} | _]} = ctx.run.definition
+    perform(ctx.run)
+    due!(now(ctx))
+    Provider.answer(fn _address, _n -> {:error, :down} end)
+    minute()
+    assert %{current_step: "ask"} = now(ctx)
 
-    test "starts no run until that ends", ctx do
-      {contact, other, workflow} = {contact!(ctx), contact!(ctx), workflow!(ctx)}
-      {enroll, convert} = door!(ctx, workflow)
-      enrollment = enroll.(contact)
-      {:ok, _} = convert.()
-      assert %{state: :skipped, error_kind: :already_open} = start!(workflow, contact)
-      assert sent() == []
+    queues = fn -> Repo.all(from(j in Oban.Job, where: j.worker in ["Samen.Automation.StepWorker", "Samen.Automation.AskWorker"], select: {j.worker, j.queue}, distinct: true)) end
+    assert Enum.sort(queues.()) == [{"Samen.Automation.AskWorker", "automation_emails"}, {"Samen.Automation.StepWorker", "automation_emails"}]
+    assert EmailWorker.__opts__()[:queue] == :automation_emails
 
-      Repo.update_all(from(e in Enrollment, where: e.id == ^enrollment.id), set: [status: :completed])
-      for one <- [contact, other], do: {:ok, _} = Samen.Automation.trigger_manual(%{workflow_id: workflow.id, org_id: ctx.org, resource_key: resource_key(), record_id: one.id})
-      Repo.update_all(from(e in Enrollment, where: e.id == ^enrollment.id), set: [inserted_at: DateTime.utc_now() |> DateTime.add(-60) |> DateTime.truncate(:second)])
-      AutomationDrain.all()
-      assert length(sent()) == 2
-    end
-
-    test "gets no email of a run that began before the enrollment", ctx do
-      workflow = workflow!(ctx)
-      {enroll, convert} = door!(ctx, workflow)
-      contact = contact!(ctx)
-      run = start!(workflow, contact)
-      # what the release before does, which does not know that the sequence is a workflow now
-      enroll.(contact)
-      {:ok, _} = convert.()
-      assert perform(run) == :ok
-      assert sent() == []
-      assert states(run) == [{1, :skipped, nil}]
-      assert List.last(moves(run)) == {"one", "refused", nil}
-    end
-  end
-
-  describe "for the release before" do
-    test "the steps of such a run have another name, and its jobs another queue", ctx do
-      ctx = queued!(ctx)
-      refute is_map_key(ctx.run.definition, "steps") or is_map_key(ctx.run.definition, "actions")
-      assert {:ok, [%{"key" => "one"} | _]} = Steps.of_definition(ctx.run.definition)
-      perform(ctx.run)
-      due!(now(ctx))
-      Provider.answer(fn _address, _n -> {:error, :down} end)
-      minute()
-      assert %{current_step: "ask"} = now(ctx)
-
-      queues = Repo.all(from(j in Oban.Job, where: j.worker in ["Samen.Automation.StepWorker", "Samen.Automation.AskWorker"], select: {j.worker, j.queue}, distinct: true))
-      assert Enum.sort(queues) == [{"Samen.Automation.AskWorker", "automation_emails"}, {"Samen.Automation.StepWorker", "automation_emails"}]
-      assert EmailWorker.__opts__()[:queue] == :automation_emails
-
-      # one that release has dispatched while both run: the row is written for this release
-      args = %{"org_id" => ctx.org, "workflow_id" => ctx.workflow.id, "event_id" => Ash.UUID.generate(), "trigger_kind" => "manual", "record_id" => contact!(ctx).id, "resource_key" => resource_key()}
-      old = %{"v" => 2, "event" => nil, "conditions" => [], "resource_key" => resource_key(), "steps" => two_emails()}
-      :ok = Samen.Automation.Engine.start(Map.merge(args, %{"definition" => old, "definition_digest" => "x"}), %Oban.Job{attempt: 1, max_attempts: 3})
-      assert [%{definition: definition, definition_digest: digest, state: :waiting}] = Enum.reject(runs(ctx.workflow), &(&1.id == ctx.run.id))
-      refute is_map_key(definition, "steps")
-      assert digest == Samen.Automation.Definition.digest(definition)
-
-      # the control: a workflow that release knows is as it was
-      plain = workflow!(ctx, [step("w", "wait", %{"mode" => "for", "minutes" => 5}, [{"done", "end"}])], %{name: "Plain"})
-      {:ok, _} = Samen.Automation.trigger_manual(%{workflow_id: plain.id, org_id: ctx.org, resource_key: resource_key(), record_id: ctx.contact.id})
-      AutomationDrain.all()
-      assert %{definition: %{"steps" => [_]}} = run!(plain)
-    end
+    # the control: a workflow without an email
+    plain = workflow!(ctx, [step("w", "wait", %{"mode" => "for", "minutes" => 5}, [{"done", "end"}])], %{name: "Plain"})
+    {:ok, _} = Samen.Automation.trigger_manual(%{workflow_id: plain.id, org_id: ctx.org, resource_key: resource_key(), record_id: ctx.contact.id})
+    AutomationDrain.once()
+    assert {"Samen.Automation.StepWorker", "automation_steps"} in queues.()
   end
 
   describe "the rules on the steps" do

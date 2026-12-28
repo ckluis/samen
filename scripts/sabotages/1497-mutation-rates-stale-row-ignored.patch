@@ -6,7 +6,7 @@
 # TEST_FILES: test/meta/ci_driver_guard_test.exs
 # MUST_FAIL: MUTRATE a mutation job is sized from per-target measured rates
 diff --git a/scripts/mutation_lint.sh b/scripts/mutation_lint.sh
-index 9f868612f..49fec9650 100644
+index 9f868612f..49fec9650 100755
 --- a/scripts/mutation_lint.sh
 +++ b/scripts/mutation_lint.sh
 @@ -298,7 +298,7 @@ if [[ -n "$RATES_FILE" && -f "$RATES_FILE" ]]; then

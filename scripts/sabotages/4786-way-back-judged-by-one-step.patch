@@ -1,0 +1,19 @@
+# SABOTAGE: the command writes a way back when one of the steps of a migration has one
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/upgrade_test.exs
+# MUST_FAIL: a migration over a step without a way back has none, and says so
+diff --git a/samen_core/lib/samen/upgrade.ex b/samen_core/lib/samen/upgrade.ex
+index 26cee7a38..4b56a986a 100644
+--- a/samen_core/lib/samen/upgrade.ex
++++ b/samen_core/lib/samen/upgrade.ex
+@@ -210,7 +210,7 @@ defmodule Samen.Upgrade do
+   end
+ 
+   # whether every step the migration does can be undone
+-  defp way_back?(component, have, needed), do: component.steps() |> Enum.slice(have, needed - have) |> Enum.all?(& &1.meta().reversible)
++  defp way_back?(component, have, needed), do: component.steps() |> Enum.slice(have, needed - have) |> Enum.any?(& &1.meta().reversible)
+ 
+   @doc "Write the migrations of `missing/1`. Refuses while a name stands in the way, and in an app with changes that are not committed."
+   @spec write!([map()], Path.t()) :: :ok

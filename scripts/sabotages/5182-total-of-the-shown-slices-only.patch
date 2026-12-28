@@ -1,0 +1,19 @@
+# SABOTAGE: the total of a chart is the count of its first slice, not of all rows
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/reads_grouped_test.exs
+# MUST_FAIL: the share of each group and the total of all of them
+diff --git a/samen_web/lib/samen/web/reads/grouped.ex b/samen_web/lib/samen/web/reads/grouped.ex
+index 468b04077..97baff7b1 100644
+--- a/samen_web/lib/samen/web/reads/grouped.ex
++++ b/samen_web/lib/samen/web/reads/grouped.ex
+@@ -117,7 +117,7 @@ defmodule Samen.Web.Reads.Grouped do
+   end
+ 
+   # the measure over every group, also those a limit leaves out: a window is computed after the groups and before the limit
+-  defp total(_resource, :count), do: dynamic([r], type(over(sum(count())), :integer))
++  defp total(_resource, :count), do: dynamic([r], type(count(), :integer))
+   defp total(_resource, {:money, field}) do
+     dynamic([r], type(fragment("ARRAY[(sum(sum((?).amount)) OVER ())::text, min(min((?).currency_code)) OVER (), max(max((?).currency_code)) OVER ()]", field(r, ^field), field(r, ^field), field(r, ^field)), {:array, :string}))
+   end

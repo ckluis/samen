@@ -1,7 +1,7 @@
 defmodule Samen.Automation.Engine do
   @moduledoc false
   # The one engine that executes workflow runs (ADR-039 §3.3, §4.4-§4.6; ADR-061 §5). `Samen.Automation.StepWorker` calls it
-  # for every run this release starts, `Samen.Automation.RunWorker` for the jobs an earlier release left in the queue.
+  # for every run.
   #
   # `start/2` takes the dispatch of an event:
   #
@@ -69,7 +69,7 @@ defmodule Samen.Automation.Engine do
   def start(args, job) do
     case Automation.workflow_module() do
       nil -> :ok
-      workflow_mod -> run(workflow_mod, Definition.taken_over(args), job)
+      workflow_mod -> run(workflow_mod, args, job)
     end
   end
 
@@ -325,7 +325,7 @@ defmodule Samen.Automation.Engine do
         # No workflow context to attribute a Run row to (missing id / already
         # deleted) — not in the ADR-039 §8.1 bounded reason set, so this stays
         # a log line only, exactly as before T42.
-        Logger.debug("[Automation.RunWorker] workflow #{args["workflow_id"]} skipped: #{reason}")
+        Logger.debug("[Automation.Engine] workflow #{args["workflow_id"]} skipped: #{reason}")
         :ok
 
       {:error, reason} ->
@@ -373,7 +373,7 @@ defmodule Samen.Automation.Engine do
   # `wf` is the LIVE row (kill-switch, owner, org — ADR-039 §8.4/§4.5); `definition`
   # is the PINNED rule (conditions + actions + resource_key — T162). Keeping them as
   # two separate arguments is deliberate: it is what stops a later edit here from
-  # quietly reading `wf.actions` again.
+  # quietly reading `wf.steps` again.
   defp execute(wf, definition, args, run_row) do
     with :ok <- kill_switch(wf),
          :ok <- followable(definition, run_row),
@@ -397,13 +397,12 @@ defmodule Samen.Automation.Engine do
       # `error_kind` set to `:action_failed` defensively.
       {:skip, reason} ->
         RunRecord.skip!(run_row, reason)
-        Logger.debug("[Automation.RunWorker] workflow #{args["workflow_id"]} skipped: #{reason}")
+        Logger.debug("[Automation.Engine] workflow #{args["workflow_id"]} skipped: #{reason}")
         :ok
     end
   end
 
-  # The first move of a run. The pinned definition the row holds may be a list of actions; the run follows its step form,
-  # and the row keeps what was pinned.
+  # The first move of a run.
   defp enter(nil, definition, _wf, _args), do: walk(definition, nil, Advance.start(), 0)
 
   defp enter(run_row, definition, wf, args) do
@@ -422,21 +421,9 @@ defmodule Samen.Automation.Engine do
   # A workflow whose runs can wait has one open run for each record, and not without limit.
   defp one_of_its_record(definition, wf, args) do
     if Steps.can_wait?(definition["steps"]) do
-      with :ok <- Runs.room(wf.id, wf.org_id), :ok <- not_enrolled(definition, wf, args), do: {:ok, Runs.open_key(wf.id, args["record_id"])}
+      with :ok <- Runs.room(wf.id, wf.org_id), do: {:ok, Runs.open_key(wf.id, args["record_id"])}
     else
       {:ok, nil}
-    end
-  end
-
-  # The person may still be in the sequence the workflow was made of. They get its emails to the end, and not these as well.
-  defp not_enrolled(definition, wf, args) do
-    with true <- Steps.sends_email?(definition["steps"]),
-         %{} = mount <- Emails.mount_of(Definition.resource_key(definition)),
-         {:ok, true} <- Emails.enrolled?(mount, wf.org_id, wf.id, args["record_id"]) do
-      {:skip, :already_open}
-    else
-      {:error, :unavailable} = error -> error
-      _not_enrolled -> :ok
     end
   end
 
@@ -534,7 +521,7 @@ defmodule Samen.Automation.Engine do
 
   defp wait_at(%{"config" => config}, definition, args), do: wait(config, definition, args)
 
-  # A reply is no event of the record. The column has no name for it, so a release that does not know this wait reads the run and no more.
+  # A reply is no event of the record, so the column has no name for it.
   defp wait(%{"event" => "replied"} = config, definition, args) do
     with {:ok, waits} <- wait(%{config | "event" => "updated"}, definition, args), do: {:ok, %{waits | wait_event: nil}}
   end
@@ -911,11 +898,11 @@ defmodule Samen.Automation.Engine do
       chain: List.wrap(args["chain"] || [])
     }
 
-    # T162: the PINNED actions, never `wf.actions` — `wf` is the row as it looks
+    # T162: the PINNED actions, never those of `wf` — `wf` is the row as it looks
     # NOW, which is exactly what must not decide what an already-triggered run does.
     case Compile.run(actions, ctx) do
       {:ok, outcomes} ->
-        Logger.debug("[Automation.RunWorker] workflow #{wf.id} fired: #{inspect(outcomes)}")
+        Logger.debug("[Automation.Engine] workflow #{wf.id} fired: #{inspect(outcomes)}")
         {"ok", outcomes, nil}
 
       {:error, reason} ->
@@ -925,7 +912,7 @@ defmodule Samen.Automation.Engine do
         # answer a non-atom kind (a tuple or string carrying a value), which must neither be interpolated (it raises, and
         # Oban retries the job, re-running the actions) nor printed.
         bounded = RunRecord.safe_error_kind(error_kind || :action_failed)
-        Logger.warning("[Automation.RunWorker] workflow #{wf.id} action(s) failed: error_kind=#{bounded}")
+        Logger.warning("[Automation.Engine] workflow #{wf.id} action(s) failed: error_kind=#{bounded}")
         {"failed", outcomes, error_kind}
     end
   end

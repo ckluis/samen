@@ -36,6 +36,26 @@ defmodule Samen.Schema.Irreversible do
   end
 end
 
+defmodule Samen.Schema.OpenWork do
+  @moduledoc """
+  Raised by a step that removes what an earlier release runs, while the database still holds work for it (`Samen.Schema.V11`). `work` is the
+  list of sentences that say what is open and what to do with it. Nothing was changed.
+  """
+  defexception [:message, :work]
+
+  @impl true
+  def exception(opts) do
+    work = Keyword.fetch!(opts, :work)
+
+    %__MODULE__{
+      work: work,
+      message:
+        "Samen.Schema: this database holds work that only release 0.9.0 can finish (nothing was changed or stamped). Start 0.9.0 again, do the " <>
+          "following there, then run the migration again (docs/upgrade/from-v0.9.0.md step D59):\n" <> Enum.map_join(work, "\n", &("  - " <> &1))
+    }
+  end
+end
+
 defmodule Samen.Schema.RollbackRefused do
   @moduledoc """
   Raised when rolling the kernel schema back would destroy rows without run-time consent (ADR-055 §5): a created group

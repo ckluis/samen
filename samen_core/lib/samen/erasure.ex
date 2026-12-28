@@ -699,7 +699,8 @@ defmodule Samen.Erasure do
       # clone still references survives, T130). Fail-soft: a file whose blob cannot be
       # reached is recorded, never rolls back the subject's vault erasure.
       |> Ecto.Multi.run(:file_blobs, fn repo, _changes ->
-        {:ok, Samen.Files.Erasure.erase_subject(subject_id, repo, file_opts)}
+        # `{:error, {:files_unreadable, _}}` rolls the transaction back: the marker survives, the retry resumes
+        Samen.Files.Erasure.erase_subject(subject_id, repo, file_opts)
       end)
       # STEP 3d — blind-index erasure arm (ADR-046 §4.1 D1; amends ADR-035 §4.1). The
       # recomputable `email_bidx` HMAC lives OUTSIDE the per-subject-DEK envelope (it is

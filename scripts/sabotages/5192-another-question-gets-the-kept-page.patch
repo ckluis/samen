@@ -1,0 +1,17 @@
+# SABOTAGE: the page of another record gets what was read for this one
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/load_once_test.exs
+# MUST_FAIL: reads for itself in another browser, for another question and on another plane
+diff --git a/samen_web/lib/samen/web/load_once.ex b/samen_web/lib/samen/web/load_once.ex
+index 50c742b13..202e9d7c2 100644
+--- a/samen_web/lib/samen/web/load_once.ex
++++ b/samen_web/lib/samen/web/load_once.ex
+@@ -106,5 +106,5 @@ defmodule Samen.Web.LoadOnce do
+ 
+   # the session has the sign-in and the mount of the page (its plane); the browser's token in it tells two browsers of one person apart
+   defp key(socket, session, asked),
+-    do: :crypto.hash(:sha256, :erlang.term_to_binary({socket.view, socket.assigns[:samen_mount], session, asked}, [:deterministic]))
++    do: :crypto.hash(:sha256, :erlang.term_to_binary({socket.view, socket.assigns[:samen_mount], session, asked == nil}, [:deterministic]))
+ end

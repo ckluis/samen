@@ -7,10 +7,10 @@
 # MUST_FAIL: is refused on create and nothing is written
 # MUST_FAIL: is refused on update, and the row keeps its own token
 diff --git a/samen_core/lib/samen/vault/change.ex b/samen_core/lib/samen/vault/change.ex
-index 889b50a6..7cf5bff7 100644
+index 6648b7c38..1e763682d 100644
 --- a/samen_core/lib/samen/vault/change.ex
 +++ b/samen_core/lib/samen/vault/change.ex
-@@ -145,7 +145,7 @@ defmodule Samen.Vault.Change do
+@@ -163,7 +163,7 @@ defmodule Samen.Vault.Change do
          bound? and to_string(Map.get(result, pk)) != subject_id ->
            refuse_written(repo, invalid_vault(:vault, "vault subject does not match the written row (an upsert onto an existing record?)"))
  
@@ -18,4 +18,4 @@ index 889b50a6..7cf5bff7 100644
 +        swapped = Enum.find(fields, &(vault_view(cs, &1.name) != vault_view(cs, &1.name))) ->
            refuse_written(repo, invalid_vault(swapped.name, "the vault value was changed after Samen.Vault.Change approved it"))
  
-         true ->
+         Samen.Pii.Lookup.write(cs.resource, result, looked_up) != :ok ->

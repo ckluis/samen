@@ -1,0 +1,19 @@
+# SABOTAGE: A template of a mail runs outside the language named with it
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/delivery/languages_of_mails_test.exs
+# MUST_FAIL: a mail made with a template is in the language named with it, else in the app's default
+diff --git a/samen_core/lib/samen/delivery/rendering.ex b/samen_core/lib/samen/delivery/rendering.ex
+index 6073ac838..5e1f63ff2 100644
+--- a/samen_core/lib/samen/delivery/rendering.ex
++++ b/samen_core/lib/samen/delivery/rendering.ex
+@@ -101,7 +101,7 @@ defmodule Samen.Delivery.Rendering do
+     name = Map.get(resolved, name_field)
+ 
+     {subject, text_body, html_body} =
+-      Samen.Languages.with_language(language, fn ->
++      then(language, fn _ ->
+         Samen.TimeZones.with_zone(opts[:time_zone], fn -> template_fun.(%{to: to, name: name, template_ref: message.template_id}) end)
+       end)
+ 

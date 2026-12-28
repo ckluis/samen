@@ -1,0 +1,19 @@
+# SABOTAGE: a resource may say that it is found by a field it does not have
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/pii_red_path_test.exs
+# MUST_FAIL: red path: a lookup of a field that is no pii_attribute fails compile, and one of a pii_attribute compiles
+diff --git a/samen_core/lib/samen/transformers/materialize_pii.ex b/samen_core/lib/samen/transformers/materialize_pii.ex
+index e54812a1b..0854e81ec 100644
+--- a/samen_core/lib/samen/transformers/materialize_pii.ex
++++ b/samen_core/lib/samen/transformers/materialize_pii.ex
+@@ -118,7 +118,7 @@ defmodule Samen.Transformers.MaterializePii do
+   defp verify_lookups(dsl_state, pii_attrs) do
+     names = Enum.map(pii_attrs, & &1.name)
+ 
+-    case Enum.find(Samen.Pii.Info.lookups(dsl_state), &(&1.name not in names)) do
++    case Enum.find(Samen.Pii.Info.lookups(dsl_state), &(&1.name not in names and false)) do
+       nil ->
+         :ok
+ 

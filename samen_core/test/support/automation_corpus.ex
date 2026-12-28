@@ -95,7 +95,7 @@ defmodule SamenCore.Support.AutomationCorpus do
   require Ash.Query
   require Ecto.Query
 
-  alias Samen.Automation.{Definition, RunRecord, RunWorker, StepWorker}
+  alias Samen.Automation.{Advance, Definition, RunRecord, Steps, StepWorker}
   alias Samen.Automation.Actions.{SendEmail, Webhook, WebhookHttpAdapter}
   alias SamenCore.Support.AgentMembershipFixture
   alias SamenCore.Support.AutomationCorpus.{Probe, Trace}
@@ -125,16 +125,16 @@ defmodule SamenCore.Support.AutomationCorpus do
     audit: []
   }
 
-  @type engine :: (workflow :: struct(), args :: map(), attempt :: pos_integer() -> term())
+  @type engine :: (workflow :: map(), args :: map(), attempt :: pos_integer() -> term())
 
   @doc "The engine, on the job this release starts a run with, performed in this process."
-  @spec step_worker(struct(), map(), pos_integer()) :: term()
+  @spec step_worker(map(), map(), pos_integer()) :: term()
   def step_worker(_workflow, args, attempt), do: StepWorker.perform(%Oban.Job{args: args, attempt: attempt, max_attempts: 3})
 
-  @doc "The same engine, on a job the release before left in the queue: its worker, its queue and its pinned list of actions."
-  @spec queued_before(struct(), map(), pos_integer()) :: term()
-  def queued_before(workflow, args, attempt),
-    do: RunWorker.perform(%Oban.Job{args: AutomationReleaseBefore.put_pin(args, workflow), attempt: attempt, max_attempts: 3})
+  @doc "The same engine, on a job that an earlier release pinned: the definition is its list of actions."
+  @spec pinned_before(map(), map(), pos_integer()) :: term()
+  def pinned_before(workflow, args, attempt),
+    do: StepWorker.perform(%Oban.Job{args: AutomationReleaseBefore.put_pin(args, workflow), attempt: attempt, max_attempts: 3})
 
   @doc "The recorded cases. `expect` is complete: a part a case does not mention is recorded as untouched."
   @spec cases() :: [map()]
@@ -184,6 +184,14 @@ defmodule SamenCore.Support.AutomationCorpus do
     :ok
   end
 
+  @doc "What an attempt that was cut off leaves: the recorded `run` is at its first step, with a lease of `seconds`."
+  @spec started!(struct(), integer()) :: struct()
+  def started!(run, seconds \\ 60) do
+    lease = DateTime.utc_now() |> DateTime.add(seconds) |> DateTime.truncate(:second)
+    {:ok, running} = Advance.take(run, 0, Advance.start(), :engine, next_job: fn _ -> nil end, waits: %{lease_until: lease})
+    running
+  end
+
   @doc "Run `corpus_case` on `engine` and answer what it did, in the shape of the case's `expect`."
   @spec observe(map(), engine()) :: map()
   def observe(corpus_case, engine) do
@@ -199,8 +207,8 @@ defmodule SamenCore.Support.AutomationCorpus do
       ExUnit.CaptureLog.with_log([level: :warning, formatter: formatter], fn ->
         for {delivery, i} <- Enum.with_index(corpus_case.deliveries, 1) do
           args = args(workflow, delivery, i)
-          if delivery[:started], do: {:ok, _} = RunRecord.claim(RunRecord.open!(workflow, args))
-          engine.(workflow, args, delivery[:attempt] || 1)
+          if delivery[:started], do: started!(RunRecord.open!(workflow, args))
+          engine.(Map.put(corpus_case, :resource_key, workflow.resource_key), args, delivery[:attempt] || 1)
         end
       end)
 
@@ -258,11 +266,12 @@ defmodule SamenCore.Support.AutomationCorpus do
 
     if killed, do: workflow |> Ash.Changeset.for_update(:operator_kill, %{}, authorize?: false) |> Ash.update!()
 
-    TestRepo.query!("UPDATE awf_workflow SET awf_actions = $1 WHERE awf_id = $2", [corpus_case.actions, Ecto.UUID.dump!(@workflow)])
+    {:ok, step} = Steps.from_actions(corpus_case.actions)
+    TestRepo.query!("UPDATE awf_workflow SET awf_steps = $1 WHERE awf_id = $2", [[step], Ecto.UUID.dump!(@workflow)])
 
     Workflow
     |> Ash.Query.filter(id == ^@workflow)
-    |> Ash.Query.ensure_selected([:org_id, :actions, :conditions, :resource_key])
+    |> Ash.Query.ensure_selected([:org_id, :steps, :conditions, :resource_key])
     |> Ash.read_one!(authorize?: false)
   end
 
@@ -683,7 +692,7 @@ defmodule SamenCore.Support.AutomationCorpus.Cases do
   defp stopped(index, kind, error_kind), do: %{"index" => index, "kind" => kind, "status" => "failed", "error_kind" => error_kind}
   defp not_undone(index), do: %{"index" => index, "kind" => "corpus_probe", "status" => "compensation_failed", "error_kind" => "write_failed"}
 
-  defp failed_line(error_kind), do: "warning [Automation.RunWorker] workflow #{@workflow} action(s) failed: error_kind=#{error_kind}"
+  defp failed_line(error_kind), do: "warning [Automation.Engine] workflow #{@workflow} action(s) failed: error_kind=#{error_kind}"
 
   defp posted(delivery_id) do
     %{

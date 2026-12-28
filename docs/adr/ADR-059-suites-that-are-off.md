@@ -78,7 +78,6 @@ Jobs are not kept waiting instead. Oban would wake them again and again, and on 
 |---|---|---|
 | A campaign that is being sent | its job ends, the recipients not reached stay queued | a person presses Continue; nobody gets the email twice |
 | A single email of Marketing | its row ends as failed with the reason `suite_off`: nothing would look for it later | it is sent again by hand |
-| An email of a sequence | its job ends and the row waits | the scan finds the contact, and the email leaves once |
 | A message or a chat for Support that comes in | no ticket and no answer; the mail provider keeps its copy | nothing is made up for it |
 | A drafted answer of the AI that waits for approval | approving sends nothing and the request stays; it can be rejected | it can be approved |
 | A survey link of Support in somebody's mailbox | the page says that the link is not valid; the link is not used up | it works |

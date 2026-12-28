@@ -34,9 +34,9 @@ defmodule Samen.Automation.Runs do
     end
   end
 
-  @doc "How many runs of a workflow are open, those parked for an earlier release included."
+  @doc "How many runs of a workflow are open."
   @spec count_open(term()) :: {:ok, non_neg_integer()} | {:error, :unavailable}
-  def count_open(workflow_id), do: count(&Ash.Query.filter(&1, workflow_id == ^workflow_id and (state in ^@open or parked_state in [:running, :waiting])))
+  def count_open(workflow_id), do: count(&Ash.Query.filter(&1, workflow_id == ^workflow_id and state in ^@open))
 
   defp count(narrow) do
     case Automation.run_module() do

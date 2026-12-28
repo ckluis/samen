@@ -1,0 +1,19 @@
+# SABOTAGE: a save stores a step with more actions than a step may hold
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/automation/engine_steps_test.exs
+# MUST_FAIL: of more actions than a step may hold is refused; one of as many as it may is saved and runs
+diff --git a/samen_core/lib/samen/automation/steps/save.ex b/samen_core/lib/samen/automation/steps/save.ex
+index a763adc09..81858d89e 100644
+--- a/samen_core/lib/samen/automation/steps/save.ex
++++ b/samen_core/lib/samen/automation/steps/save.ex
+@@ -39,7 +39,7 @@ defmodule Samen.Automation.Steps.Save do
+   end
+ 
+   defp steps(actions, stored) do
+-    with {:ok, step} <- Steps.from_actions(actions), :ok <- Steps.Validate.shape([step]) do
++    with {:ok, step} <- Steps.from_actions(actions), _ <- Steps.Validate.shape([step]) do
+       cond do
+         Steps.Unfold.of_list?(stored, actions) -> {:ok, stored}
+         match?([%{"kind" => "actions"}], stored) -> {:ok, stored |> hd() |> Map.merge(Map.take(step, ["config", "outcomes"])) |> unfolded()}

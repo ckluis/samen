@@ -25,6 +25,7 @@ defmodule Samen.Web.CRM.CompanyLive do
   vaulted field is resolved on the acting plane by the read (tenant clear, operator `••••`).
   """
   use Phoenix.LiveView
+  use Gettext, backend: Samen.Web.Gettext
 
   import Samen.UI
   import Samen.Web.CRM.Live,
@@ -32,6 +33,7 @@ defmodule Samen.Web.CRM.CompanyLive do
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Mount
   alias Samen.Web.ObjectRef.FieldValue
   alias Samen.Web.OperatorFields
@@ -51,11 +53,9 @@ defmodule Samen.Web.CRM.CompanyLive do
     company_id = Map.get(params, "id")
 
     {:ok,
-     load(
-       assign(socket, org_id: org_id, company_id: company_id, active_tab: "overview", return_to: nil),
-       org_id,
-       company_id
-     )}
+     socket
+     |> assign(org_id: org_id, company_id: company_id, active_tab: "overview", return_to: nil)
+     |> LoadOnce.mounted(session, {org_id, company_id}, &load(&1, org_id, company_id))}
   end
 
   @impl true
@@ -65,11 +65,9 @@ defmodule Samen.Web.CRM.CompanyLive do
     tab = Map.get(params, "tab") || "overview"
 
     {:noreply,
-     load(
-       assign(socket, org_id: org_id, company_id: company_id, active_tab: tab, return_to: return_path(uri)),
-       org_id,
-       company_id
-     )}
+     socket
+     |> assign(org_id: org_id, company_id: company_id, active_tab: tab, return_to: return_path(uri))
+     |> LoadOnce.params({org_id, company_id}, &load(&1, org_id, company_id))}
   end
 
   # Every other event is refused while nobody is acting (a denial or a failed membership lookup): nothing is
@@ -321,13 +319,13 @@ defmodule Samen.Web.CRM.CompanyLive do
     # (`link_status: :unlinked`) when no confident link exists — never a book-wide
     # number rendered under this company's name (the T77 defect this closes). `nil`
     # when no company is loaded.
-    account_health = company && AccountHealth.snapshot_for_company(mount, scope, company)
+    account_health = company && LoadOnce.read(:company_health, scope, fn -> AccountHealth.snapshot_for_company(mount, scope, company) end)
 
     # T77 (spec §I4) — the org-wide PORTFOLIO totals (across this org's ENTIRE own
     # customer/support book) — kept as a CLEARLY SEPARATED secondary view (see
     # `Samen.Web.AccountHealth`'s moduledoc "T160" section): the per-company panel
     # above is now the default/primary view T160 delivers.
-    portfolio_health = AccountHealth.snapshot(mount, scope)
+    portfolio_health = LoadOnce.read(:portfolio_health, scope, fn -> AccountHealth.snapshot(mount, scope) end)
 
     socket
     |> ensure_return_to()
@@ -773,6 +771,8 @@ defmodule Samen.Web.CRM.CompanyLive do
   defp account_mrr_value(%{mrr_cents: cents}) when is_integer(cents), do: dollars(cents)
   defp account_mrr_value(_), do: "—"
 
+  defp account_mrr_sub(%{link_problem: :shared_domain}), do: gettext("more than one billing customer has this domain")
+  defp account_mrr_sub(%{link_problem: :not_ready}), do: gettext("the billing customers cannot be found by domain yet")
   defp account_mrr_sub(%{link_status: :unlinked}), do: "not linked to a billing account yet"
   defp account_mrr_sub(%{billing_available?: false}), do: "billing not configured for this app"
   defp account_mrr_sub(%{subscription_status: nil}), do: "no subscription on file for this account"
@@ -816,6 +816,14 @@ defmodule Samen.Web.CRM.CompanyLive do
     "linked by a confident, fail-closed domain match against this org's billing customers (no anchor set yet) — " <>
       "MRR/health reflect THIS company's own billing customer only. Support tickets remain portfolio-only " <>
       "(see below)."
+  end
+
+  defp account_health_disclosure(%{link_problem: :shared_domain}) do
+    gettext("More than one billing customer has an email address of this company's domain, so none of them is chosen. Set an anchor below to name the right one.")
+  end
+
+  defp account_health_disclosure(%{link_problem: :not_ready}) do
+    gettext("The billing customers of this workspace cannot be found by their domain yet; that is prepared once after an upgrade. An anchor set below links the company now.")
   end
 
   defp account_health_disclosure(%{link_status: :unlinked}) do

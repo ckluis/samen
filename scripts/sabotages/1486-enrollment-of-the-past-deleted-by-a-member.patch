@@ -1,0 +1,19 @@
+# SABOTAGE: a member deletes an enrollment of the past
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_send_test.exs
+# MUST_FAIL: enrollments are history: no action makes or changes one, and only an admin removes it
+diff --git a/samen_core/lib/samen/scopes/outreach/blueprint.ex b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+index 5366e4a19..830036bd8 100644
+--- a/samen_core/lib/samen/scopes/outreach/blueprint.ex
++++ b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+@@ -212,7 +212,7 @@ defmodule Samen.Scopes.Outreach.Blueprint do
+ 
+           policy action_type(:destroy) do
+             forbid_unless(Samen.Policy.OrgScope)
+-            forbid_unless({Samen.Policy.RoleAtLeast, role: :admin})
++            forbid_unless({Samen.Policy.RoleAtLeast, role: :member})
+             authorize_if(always())
+           end
+         end

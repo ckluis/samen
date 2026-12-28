@@ -138,7 +138,12 @@ samen_core/lib/samen/schema/v03.ex	samen_core	test/schema/suites_v03_test.exs te
 samen_core/lib/samen/schema/v06.ex	samen_core	test/schema/suites_v06_test.exs test/schema/record_suites_move_test.exs
 samen_core/lib/samen/schema/v07.ex	samen_core	test/schema/suites_v07_test.exs test/schema/sales_suites_move_test.exs
 samen_core/lib/samen/schema/v08.ex	samen_core	test/schema/suites_v08_test.exs test/schema/workflow_suites_move_test.exs
+samen_core/lib/samen/schema/v11.ex	samen_core	test/schema/suites_v11_test.exs
+samen_core/lib/samen/schema/earlier_engines.ex	samen_core	test/schema/suites_v11_test.exs
 samen_core/lib/samen/schema/v10.ex	samen_core	test/schema/suites_v10_test.exs
+samen_core/lib/samen/schema/v12.ex	samen_core	test/schema/suites_v12_test.exs
+samen_core/lib/samen/schema/v13.ex	samen_core	test/schema/kernel_v13_test.exs
+samen_core/lib/samen/schema/v14.ex	samen_core	test/schema/suites_v14_test.exs
 samen_core/lib/samen/operator_fields.ex	samen_core	test/operator_fields/declaration_test.exs test/operator_fields/fields_test.exs test/operator_fields/schema_test.exs test/operator_fields/writers_test.exs
 samen_core/lib/samen/transformers/operator_fields.ex	samen_core	test/operator_fields/declaration_test.exs test/operator_fields/fields_test.exs test/operator_fields/schema_test.exs test/operator_fields/writers_test.exs
 samen_core/lib/samen/transformers/operator_fields_accept.ex	samen_core	test/operator_fields/declaration_test.exs test/operator_fields/fields_test.exs test/operator_fields/schema_test.exs test/operator_fields/writers_test.exs
@@ -189,11 +194,10 @@ samen_core/lib/samen/custom_fields/erasure.ex	samen_core	test/custom_fields_eras
 samen_core/lib/samen/custom_objects/erasure.ex	samen_core	test/custom_objects_erasure_test.exs
 samen_core/lib/samen/transformers/soft_destroy.ex	samen_core	test/soft_delete_test.exs
 samen_core/lib/samen/versioning/select_for_version.ex	samen_core	test/versioned_change_log_test.exs
-# --- claims of sending: an email of a sequence leaves at most once, and a notice reaches the people who may act on it --
-samen_core/lib/samen/sequences.ex	samen_core	test/crm/sequence_claim_test.exs test/crm/sequence_send_test.exs test/outreach_catalog_behaviour_test.exs
-samen_core/lib/samen/sequences/send_worker.ex	samen_core	test/crm/sequence_claim_test.exs test/crm/sequence_send_test.exs test/outreach_catalog_behaviour_test.exs
-samen_core/lib/samen/sequences/contact.ex	samen_core	test/crm/sequence_claim_test.exs
-samen_core/lib/samen/sequences/answer.ex	samen_core	test/crm/sequence_claim_test.exs test/outreach_catalog_behaviour_test.exs
+# --- claims of sending: an email of a workflow leaves at most once, and a notice reaches the people who may act on it --
+samen_core/lib/samen/automation/email_worker.ex	samen_core	test/automation/emails_test.exs test/crm/sequence_send_test.exs
+samen_core/lib/samen/sequences/sending.ex	samen_core	test/automation/emails_test.exs test/crm/sequence_send_test.exs
+samen_core/lib/samen/sequences/contact.ex	samen_core	test/crm/sequence_send_test.exs test/delivery/stopped_address_test.exs
 samen_core/lib/samen/scopes/marketing/sends.ex	samen_core	test/suite_read_rights_test.exs test/send_pin_hook_order_test.exs
 samen_core/lib/samen/automation/notices.ex	samen_core	test/automation/decide_test.exs
 samen_core/lib/samen/scopes/support/sla_deadline.ex	demo	test/support_catalog_behaviour_test.exs
@@ -206,3 +210,14 @@ samen_core/lib/samen/clear_names.ex	samen_core	test/clear_names_test.exs
 samen_core/lib/samen/kms/wrapper.ex	samen_core	test/kms_wrapper_test.exs test/kms_rotation_test.exs
 samen_core/lib/samen/kms/wrapper/together.ex	samen_core	test/kms_wrapper_test.exs
 samen_core/lib/samen/ai/cost.ex	samen_core	test/ai/cost_test.exs test/ai/model_call_cost_test.exs
+# --- a table is taken over as it is or refused, and what a rollback may drop --
+samen_core/lib/samen/schema/adopt.ex	samen_core	test/schema/adoption_test.exs test/schema/variants_test.exs test/schema/grants_test.exs test/schema/suite_move_test.exs
+samen_core/lib/samen/schema/rollback.ex	samen_core	test/schema/rollback_test.exs
+# --- a suite that is off: what is refused, what is not scanned, and what the plan and the list of calls say of it --
+samen_core/lib/samen/suites.ex	samen_core	test/suites/suites_test.exs
+samen_core/lib/samen/suites/plan.ex	samen_core	test/suites/plan_test.exs
+samen_core/lib/samen/suites/no_rows_while_off.ex	samen_core	test/suites/scans_while_off_test.exs
+samen_core/lib/samen/suites/unauthorized_calls.ex	samen_core	test/suites/unauthorized_calls_test.exs
+# --- one move of a run of a workflow, and the groups and totals of a page --
+samen_core/lib/samen/automation/run_move.ex	samen_core	test/automation/advance_test.exs
+samen_web/lib/samen/web/reads/grouped.ex	samen_web	test/samen/web/reads_grouped_test.exs

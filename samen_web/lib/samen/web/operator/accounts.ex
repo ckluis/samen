@@ -8,7 +8,7 @@ defmodule Samen.Web.Operator.Accounts do
   ## What a new account is
 
   An `Identity.Org` filed under the operator's organisation (`:open_account`: operator write role, a plan the host
-  offers, a free slug; the `identity.account_opened` audit row is written in the transaction that writes the org, with
+  offers, a free slug; the `identity.auth.account_opened` audit row is written in the transaction that writes the org, with
   the signed-in operator person as actor), and, when an owner address is given, an invitation to be its OWNER. Everything
   that can refuse the request before a row exists (the shape of the values, the role, the operator person, the plan, the
   mail posture, the address, the inviter's limit) is checked first, so a refusal creates nothing.

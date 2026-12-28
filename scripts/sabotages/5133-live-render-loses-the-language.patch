@@ -1,0 +1,19 @@
+# SABOTAGE: The live render of a sign-in page falls back to the default
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/language_test.exs
+# MUST_FAIL: the page is in what the browser asks for, in the first render and in the live one
+diff --git a/samen_web/lib/samen/web/language.ex b/samen_web/lib/samen/web/language.ex
+index 6c9b3ba2e..31e25d5aa 100644
+--- a/samen_web/lib/samen/web/language.ex
++++ b/samen_web/lib/samen/web/language.ex
+@@ -88,7 +88,7 @@ defmodule Samen.Web.Language do
+   @doc "The hook that goes with `page_session/2`."
+   @spec on_mount(:page, map(), map(), Phoenix.LiveView.Socket.t()) :: {:cont, Phoenix.LiveView.Socket.t()}
+   def on_mount(:page, _params, session, socket) do
+-    put(fn -> %{language: session[@page_key], time_zone: nil} end)
++    put(fn -> %{language: session[@page_key] && nil, time_zone: nil} end)
+     {:cont, socket}
+   end
+ 

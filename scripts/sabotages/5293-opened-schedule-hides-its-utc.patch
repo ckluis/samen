@@ -1,0 +1,19 @@
+# SABOTAGE: The editor does not say that a schedule without a zone is in UTC
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_draft_test.exs
+# MUST_FAIL: a schedule without a time zone shows UTC, which is how it is read, and writes a zone only when one is chosen
+diff --git a/samen_web/lib/samen/web/automation/draft.ex b/samen_web/lib/samen/web/automation/draft.ex
+index 5558fcc8a..809e8734c 100644
+--- a/samen_web/lib/samen/web/automation/draft.ex
++++ b/samen_web/lib/samen/web/automation/draft.ex
+@@ -62,7 +62,7 @@ defmodule Samen.Web.Automation.Draft do
+   defp stored(workflow, "trigger_kind"), do: to_string(workflow.trigger_kind)
+   defp stored(workflow, "event"), do: workflow.event && to_string(workflow.event)
+   # a schedule without a zone is read in UTC, and the form says so
+-  defp stored(%{trigger_kind: :schedule, schedule_time_zone: nil}, "schedule_time_zone"), do: "Etc/UTC"
++  defp stored(%{trigger_kind: :schedule, schedule_time_zone: nil}, "schedule_time_zone"), do: nil
+   defp stored(workflow, name), do: Map.get(workflow, @attributes[name])
+ 
+   defp draft_of(%{fields: fields, steps: steps}) do

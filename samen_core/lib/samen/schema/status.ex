@@ -17,8 +17,9 @@ defmodule Samen.Schema.Status do
 
     * **create** it (the tables are absent),
     * **adopt** it (they match the framework definition),
-    * **converge** it (a known historical shape: the report lists the changes the converge makes), or
-    * **refuse** it (they differ and are not a known shape: the report lists the differences),
+    * **converge** it (a known historical shape: the report lists the changes the converge makes),
+    * **contract** it (the step removes columns that only an earlier release reads: the report lists them), or
+    * **refuse** it (they differ and are not a known shape, or hold work an earlier release has to finish: the report lists it),
 
   plus the grant report (who owns each adopted table, who else holds privileges on it, and whether the app role is the
   owner or a superuser, which the append-only REVOKE cannot bind). It changes nothing: it reads the catalog only.
@@ -31,7 +32,7 @@ defmodule Samen.Schema.Status do
   alias Samen.Suite.Names
 
   @guide "docs/upgrade/from-v0.1.0.md step C11"
-  @suites_guide "docs/upgrade/from-v0.1.0.md step D33, step D34, step D82, step D90, step D91, step D92, step D98 and step D99"
+  @suites_guide "docs/upgrade/from-v0.1.0.md step D33, step D34, step D82, step D90, step D91, step D92, step D98 and step D99, and docs/upgrade/from-v0.9.0.md step D59, step D100, step D101 and step D102"
 
   @type refusal ::
           {:not_installed | :behind, %{component: String.t(), have: non_neg_integer(), need: pos_integer()}}
@@ -201,7 +202,7 @@ defmodule Samen.Schema.Status do
       nil
   end
 
-  @type group_report :: %{group: atom(), tables: [String.t()], action: :create | :adopt | :converge | :refuse, line: String.t(), details: [String.t()]}
+  @type group_report :: %{group: atom(), tables: [String.t()], action: :create | :adopt | :converge | :contract | :refuse, line: String.t(), details: [String.t()]}
 
   @type dry_run :: %{
           component: String.t(),
@@ -295,6 +296,15 @@ defmodule Samen.Schema.Status do
        line: "#{label(group, tables)}: differs from the framework definition and is not a known variant -> will refuse",
        details: Enum.map(differences, &Diff.format/1)
      }, []}
+  end
+
+  defp group_report(group, tables, {:contract, changes}) do
+    {%{group: group, tables: tables, action: :contract, line: "#{label(group, tables)}: will remove what only an earlier release reads", details: changes}, []}
+  end
+
+  defp group_report(group, tables, {:open_work, work}) do
+    line = "#{label(group, tables)}: holds work that only release 0.9.0 can finish (docs/upgrade/from-v0.9.0.md step D59) -> will refuse"
+    {%{group: group, tables: tables, action: :refuse, line: line, details: work}, []}
   end
 
   defp label(group, tables), do: "#{group} (#{Enum.join(tables, ", ")})"

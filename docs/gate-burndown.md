@@ -42,7 +42,7 @@ recorded as such (G27/A6 was closed in Gate-6; the full ADR-025 partition stays 
 tripwire-enforced). No P0/P1 findings.
 
 **Tree state:** HEAD = `a178134` (F6); the uncommitted set is the F7 delta — the four Cockpit-v2
-surfaces + the five tail units + the four new sabotage patches (25–28) + ADR-034 + the ADR-025/
+surfaces + the five tail units + the four new sabotage patches (26–28 and 5340) + ADR-034 + the ADR-025/
 moduledoc corrections + this gate + the roadmap re-rank + the README/index count refresh — awaiting
 the commit that follows this gate.
 
@@ -76,7 +76,7 @@ in `demo/test/webhook_payload_allowlist_test.exs`.
 | Unit | Delivery | Covering test(s) | Sabotage bind |
 |---|---|---|---|
 | **G8 — Dunning surface** | `Samen.Web.Billing.Dunning` (bounded per-customer fold over `Reads`) + `DunningLive` at `/billing/dunning` | `dunning_masking_test.exs` (5): non-vacuity + tenant-clear (green) + operator-`••••` DOM-scan (red) + both-planes anti-tautology + `assert_leak_detected!` refutability twin | reuses the `PiiResolution` seam already bound by `24-f4-impersonation-plane-bypass` + `10-e4-search-projection-plane-bypass` (no redundant patch; refutability proven in-test) |
-| **G11 — Lifecycle emails, BYO-ESP-wired** | `Samen.Delivery.Lifecycle` enqueue seam + `Lifecycle.EmailWorker` (transactional sibling of the marketing `SendWorker`, through the fail-honest `Delivery.Adapter` boundary; NO first-party ESP) | `delivery_lifecycle_test.exs` (23): event enum, `decide/3` fail-honest incl. anti-tautology + test-env sink, `perform/1` GREEN (LocalSink/{:ok}) + RED-D1 (unconfigured→blocked, never sent) + RED-D2 (adapter error→failed), discard on malformed, token-only args | **`25-f7-lifecycle-delivery-fail-honest.patch`** — flips the lifecycle D1 seam (fake `:deliver` for a nil adapter in non-test env) → 4 named RED tests fail |
+| **G11 — Lifecycle emails, BYO-ESP-wired** | `Samen.Delivery.Lifecycle` enqueue seam + `Lifecycle.EmailWorker` (transactional sibling of the marketing `SendWorker`, through the fail-honest `Delivery.Adapter` boundary; NO first-party ESP) | `delivery_lifecycle_test.exs` (23): event enum, `decide/3` fail-honest incl. anti-tautology + test-env sink, `perform/1` GREEN (LocalSink/{:ok}) + RED-D1 (unconfigured→blocked, never sent) + RED-D2 (adapter error→failed), discard on malformed, token-only args | **`5340-f7-lifecycle-delivery-fail-honest.patch`** — flips the lifecycle D1 seam (fake `:deliver` for a nil adapter in non-test env) → 4 named RED tests fail |
 | **G13 — Plan / entitlement editor** | governed CRUD in `Billing.Reads` (admin-gated via `write_scope/2`) + a fail-closed feature-key allowlist + `PlansLive` editor (create/edit plan+features, grant/revoke entitlement) | `billing_plan_editor_test.exs` (13): admin create/update GREEN + member REFUSED RED (each with anti-tautology admin control); unknown feature-key refused on create+update; entitlement grant→revoke + out-of-set feature refused; mounted-surface affordance + operator-plane no-write | **`26-f7-plan-editor-admin-gate-bypass.patch`** — flips the feature-key allowlist (allow-all) → 2 named RED tests fail (the admin gate itself is pure kernel `RoleAtLeast`, governed-by-construction) |
 | **G17b — pae-recency → health `:activity` factor** | wired `__activity_days__` from the pae ProductEvent recency signal via the framework `Analytics.product_event_resource/0` config seam (DISTINCT-ON, bounded, token-blind, graceful nil) | `operator_activity_recency_test.exs` (6): fresh event→known healthy factor; old event→dormant band; no-event NEGATIVE control (`:unknown`); unwired-resource degrades to `:unknown`; renormalization invariant holds; no-PII (bounded integer) | — (fidelity wire-up; no new fail-closed seam) |
 
@@ -96,11 +96,11 @@ in `demo/test/webhook_payload_allowlist_test.exs`.
 
 `SAMEN_SABOTAGE=1 ./ci.sh` ran `scripts/sabotage.sh`: all **28** committed sabotages
 (`scripts/sabotages/01..28`) applied → their NAMED tests FAILED → reverted byte-exact (SHA-256
-verified, zero residue). F7 added four (25–28), each a genuinely NEW refutable fail-closed seam:
+verified, zero residue). F7 added four (26–28 and 5340), each a genuinely NEW refutable fail-closed seam:
 
 | Patch | App | Seam reopened | Named must-fail |
 |---|---|---|---|
-| `25-f7-lifecycle-delivery-fail-honest` | samen_core | lifecycle D1 (unconfigured adapter faked to `:deliver`) | 4 lifecycle RED tests (blocked-not-sent, no-deliver-branch, sink-never-fallback, integration) |
+| `5340-f7-lifecycle-delivery-fail-honest` | samen_core | lifecycle D1 (unconfigured adapter faked to `:deliver`) | 4 lifecycle RED tests (blocked-not-sent, no-deliver-branch, sink-never-fallback, integration) |
 | `26-f7-plan-editor-admin-gate-bypass` | samen_web | feature-key allowlist (allow-all) | 2 RED tests (unknown feature-key refused on create / on update) |
 | `27-f7-nonpii-type-selfclassify-bypass` | samen_core | type `:non_pii` clearance guard dropped | 2 RED tests (ungoverned→`:pii`; self-review→`:pii`) |
 | `28-f7-abbrev-flatten-conflict-tripwire` | samen_core | flatten-conflict detection weakened (`>1`→`>2`) | 2 RED tests (cross-host reuse RAISES; conflict reported) |
@@ -116,7 +116,7 @@ seam; G27/A6 was already bound at Gate-6.
 
 1. **Lifecycle vs marketing delivery share the fail-honest boundary — SAFE.** Both realize
    `Samen.Delivery.Adapter` with the D1 invariant (`:delivered/:sent` ⟺ a *configured* adapter
-   returned `{:ok}`); the lifecycle worker is its OWN module (not shared code), so patch 25 flips the
+   returned `{:ok}`); the lifecycle worker is its OWN module (not shared code), so patch 5340 flips the
    lifecycle D1 seam independently of the marketing send-worker's existing coverage. A nil marketing
    adapter never rescues the lifecycle path (LocalSink is never a prod fallback) — proven by the
    "nil does not rescue nil" test.

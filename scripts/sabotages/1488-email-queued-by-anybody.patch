@@ -1,0 +1,17 @@
+# SABOTAGE: a person queues an email in the name of a run
+# APP: samen_core
+# TEST_FILES: test/crm/sequence_send_test.exs
+# MUST_FAIL: a tenant actor of ANY role cannot queue an email; the engine can
+diff --git a/samen_core/lib/samen/scopes/outreach/blueprint.ex b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+index 5366e4a19..211770931 100644
+--- a/samen_core/lib/samen/scopes/outreach/blueprint.ex
++++ b/samen_core/lib/samen/scopes/outreach/blueprint.ex
+@@ -329,7 +329,7 @@ defmodule Samen.Scopes.Outreach.Blueprint do
+         policies do
+           # Internal-only: `Samen.Automation.EmailWorker` runs it as an `authorize?: false` call. No actor may queue an email.
+           policy action(:queue_of_run) do
+-            forbid_if(always())
++            authorize_if(always())
+           end
+ 
+           policy action_type(:read) do

@@ -1,0 +1,19 @@
+# SABOTAGE: the way back of an expand from before a migration that has none is not looked at
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/migration_expand_contract_test.exs
+# MUST_FAIL: RED PATH: an expand from before such a contract whose down/0 is broken is flagged, and so is one from after it
+diff --git a/samen_core/lib/samen/migration/down_check.ex b/samen_core/lib/samen/migration/down_check.ex
+index 5e961fb47..170c12861 100644
+--- a/samen_core/lib/samen/migration/down_check.ex
++++ b/samen_core/lib/samen/migration/down_check.ex
+@@ -99,7 +99,7 @@ defmodule Samen.Migration.DownCheck do
+     Ecto.Migrator.run(repo, migrations_path, :up, all: true, log: log)
+ 
+     # Exercise in reverse version order so stepping down peels the newest first.
+-    results = of_their_day ++ for mig <- Enum.reverse(newer), do: {mig, exercise_down(repo, migrations_path, mig, [all: true], log)}
++    results = Enum.take(of_their_day, 0) ++ for mig <- Enum.reverse(newer), do: {mig, exercise_down(repo, migrations_path, mig, [all: true], log)}
+ 
+     case for({_mig, {:violation, message}} <- results, do: message) do
+       [] -> {:ok, results |> Enum.map(fn {mig, :ok} -> mig.version end) |> Enum.sort()}

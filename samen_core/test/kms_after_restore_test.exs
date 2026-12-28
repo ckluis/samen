@@ -93,12 +93,7 @@ defmodule Samen.KmsAfterRestoreTest do
 
   # ---- databases ------------------------------------------------------------------------------------------------
 
-  defp copy_db!(config, from, to) do
-    :ok = Samen.TestDb.drop!(Keyword.put(config, :database, to))
-    {:ok, admin} = Postgrex.start_link(Keyword.put(config, :database, "postgres"))
-    Postgrex.query!(admin, ~s(CREATE DATABASE "#{to}" TEMPLATE "#{from}"), [], timeout: 60_000)
-    GenServer.stop(admin)
-  end
+  defp copy_db!(config, from, to), do: Samen.TestDb.copy!(Keyword.put(config, :database, to), from)
 
   defp start_repo!(repo, config, db) do
     Application.put_env(:samen_core, repo, Keyword.merge(config, database: db, pool_size: 3, log: false))

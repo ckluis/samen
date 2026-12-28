@@ -291,7 +291,7 @@ defmodule Samen.Web.Auth.ResetTest do
       assert {:ok, _} = Reset.consume(raw_token, "a brand new strong password", reset_mods())
 
       rows = AuditEvent.for_subject(Repo, result.credential.id)
-      assert Enum.any?(rows, &(&1.detail =~ "identity.password_reset" and not (&1.detail =~ "requested")))
+      assert Enum.any?(rows, &(&1.detail =~ "identity.auth.password_reset" and not (&1.detail =~ "requested")))
     end
   end
 

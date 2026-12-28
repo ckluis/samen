@@ -42,6 +42,7 @@ defmodule Samen.Web.Notifications.PreferencesLive do
   import Samen.Web.CurrentOrg, only: [acting_as_banner: 1, no_org_card: 1, return_path: 1]
 
   alias Samen.Web.CurrentOrg
+  alias Samen.Web.LoadOnce
   alias Samen.Web.Mount
   alias Samen.Web.Notifications.Reads
   alias Samen.Web.TenantActor
@@ -70,16 +71,18 @@ defmodule Samen.Web.Notifications.PreferencesLive do
     socket = assign_mount(socket, session)
     org_id = CurrentOrg.resolve(socket.assigns[:samen_mount], params, session)
     ref = Samen.Web.Settings.Reads.principal_ref(socket.assigns[:samen_mount], params, session)
-    socket = socket |> assign(org_id: org_id, principal_ref: ref) |> assign_actor(org_id)
-    {:ok, load(socket, org_id, recipient_id(socket, params))}
+    {:ok, socket |> assign(org_id: org_id, principal_ref: ref) |> LoadOnce.mounted(session, {org_id, params["recipient"]}, &load_for(&1, org_id, params))}
   end
 
   @impl true
   def handle_params(params, uri, socket) do
     org_id = Samen.Web.CurrentOrg.reresolve(socket, params)
-    socket = socket |> assign(org_id: org_id, return_to: return_path(uri)) |> assign_actor(org_id)
+    {:noreply, socket |> assign(org_id: org_id, return_to: return_path(uri)) |> LoadOnce.params({org_id, params["recipient"]}, &load_for(&1, org_id, params))}
+  end
 
-    {:noreply, load(socket, org_id, recipient_id(socket, params))}
+  defp load_for(socket, org_id, params) do
+    socket = assign_actor(socket, org_id)
+    load(socket, org_id, recipient_id(socket, params))
   end
 
   # The user is PER ORG: re-derive the acting user + role from the principal `mount/3` resolved.

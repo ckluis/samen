@@ -5,15 +5,15 @@
 # TEST_FILES: test/schema/suites_v10_test.exs
 # MUST_FAIL: stay wide on the way back, and the steps before take them as they are when they run again
 diff --git a/samen_core/lib/samen/schema/adopt.ex b/samen_core/lib/samen/schema/adopt.ex
-index b2e6203fc..4d117abe2 100644
+index 92b412a01..8e55c2ac2 100644
 --- a/samen_core/lib/samen/schema/adopt.ex
 +++ b/samen_core/lib/samen/schema/adopt.ex
-@@ -124,7 +124,7 @@ defmodule Samen.Schema.Adopt do
+@@ -125,7 +125,7 @@ defmodule Samen.Schema.Adopt do
    defp expected(ctx, tables), do: Map.take(ctx.snapshot || Snapshot.load!(ctx.version, ctx.component), tables)
  
    defp found_differences(ctx, tables, expected, actual) do
--    Enum.reject(Diff.compare(expected, actual), &(declared?(ctx, &1) or wider?(&1))) ++ effective_rule(ctx, expected) ++ rewrite_rules(ctx, tables)
-+    Enum.reject(Diff.compare(expected, actual), &(declared?(ctx, &1) or (false and wider?(&1)))) ++ effective_rule(ctx, expected) ++ rewrite_rules(ctx, tables)
+-    Enum.reject(Diff.compare(expected, actual), &(declared?(ctx, &1) or wider?(&1) or later_index?(&1))) ++ effective_rule(ctx, expected) ++ rewrite_rules(ctx, tables)
++    Enum.reject(Diff.compare(expected, actual), &(declared?(ctx, &1) or (false and wider?(&1)) or later_index?(&1))) ++ effective_rule(ctx, expected) ++ rewrite_rules(ctx, tables)
    end
  
    # what the app declared as its own on a suite's table (`Samen.Schema.SuiteMove`): something the framework does not know and

@@ -1,0 +1,17 @@
+# SABOTAGE: An app with one language reads what is stored all the same
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/language_test.exs
+# MUST_FAIL: with one language nothing is read; a read that fails is reported by name and gives the app's default
+diff --git a/samen_core/lib/samen/identity/language.ex b/samen_core/lib/samen/identity/language.ex
+index 8160b42fb..ff5daa7f3 100644
+--- a/samen_core/lib/samen/identity/language.ex
++++ b/samen_core/lib/samen/identity/language.ex
+@@ -24,5 +24,5 @@ defmodule Samen.Identity.Language do
+   @spec of_organization(mods(), String.t() | nil) :: Languages.language()
+   def of_organization(mods, org_id), do: choose(fn -> Reader.of_organization(mods, org_id) end)
+ 
+-  defp choose(reader), do: if(Languages.choice?(), do: reader.().language, else: Languages.default())
++  defp choose(reader), do: if(is_function(reader, 0), do: reader.().language, else: Languages.default())
+ end

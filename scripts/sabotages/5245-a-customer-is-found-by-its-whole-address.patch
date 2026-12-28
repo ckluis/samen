@@ -1,0 +1,19 @@
+# SABOTAGE: a billing customer is kept under its whole address, so no company finds it by its domain
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/crm_account_health_test.exs
+# MUST_FAIL: T160 DOMAIN FALLBACK: no anchor set, but a SINGLE confident domain match resolves that customer
+diff --git a/samen_core/lib/samen/pii/lookup/value.ex b/samen_core/lib/samen/pii/lookup/value.ex
+index 5f2b69800..4006c423b 100644
+--- a/samen_core/lib/samen/pii/lookup/value.ex
++++ b/samen_core/lib/samen/pii/lookup/value.ex
+@@ -18,7 +18,7 @@ defmodule Samen.Pii.Lookup.Value do
+   defp addresses(value), do: MailRecipient.addresses(value)
+ 
+   defp from_address(:address, address), do: normalized(address)
+-  defp from_address(:domain, address), do: address |> Match.domain() |> List.wrap()
++  defp from_address(:domain, address), do: normalized(address)
+ 
+   defp normalized(value) do
+     case Match.normalize(value) do

@@ -6,7 +6,7 @@ import sys
 
 import first
 import flow
-from lib import NO_LANE, Clock, Cluster, sh, working_tree
+from lib import NO_LANE, Clock, Cluster, archive, nine, sh
 
 LEGS = {"first": first.Leg, "second": flow.Leg}
 
@@ -20,7 +20,7 @@ def main(names, work):
     try:
         for name in names or LEGS:
             tree = "%s/new-%s" % (work, name)
-            working_tree(tree)
+            archive(nine(), tree)
             sh("mix deps.get", cwd=tree + "/samen_core", env=NO_LANE)
             leg = LEGS[name](work, cluster, tree, clock)
             try:

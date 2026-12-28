@@ -27,6 +27,15 @@ defmodule Samen.Mailbox.Sync do
 
   While the Mailbox suite is off (`Samen.Suites`) every operation answers `{:error, :suite_off}`, before the provider is called.
 
+  ## An address that cannot be matched yet, or is not one person's
+
+  After an upgrade the contacts are found by their address once `Samen.Pii.Lookup.backfill/0` ran. Until then `sync/2` and `send/3`
+  answer `{:error, {:match_unavailable, :addresses_not_ready}}` before the provider is called: no message is read or sent, the cursor stays,
+  and the next sync after it goes on where this one was.
+
+  An address that two contacts have is matched to neither. The message is recorded (on the company, when its domain names one), and `sync/2`
+  counts it in `:ambiguous`.
+
   ## PII
 
   `subject` and `body` are persisted vault-routed (`:pii_body`); the counterparty
@@ -87,12 +96,12 @@ defmodule Samen.Mailbox.Sync do
   When the provider answers that the mailbox cannot be reached (`:auth_failed`, `:unreachable` or `:not_configured`), the connection gets the
   status `:error` and that reason in `last_error`; the next sync that reaches it sets `:connected` again. The caller gets the error either way.
 
-  Returns `{:ok, %{synced: n, skipped: n, failed: n, cursor: cursor, messages: [record]}}`.
+  Returns `{:ok, %{synced: n, skipped: n, failed: n, ambiguous: n, cursor: cursor, messages: [record]}}`.
   `:skipped` counts messages already recorded (deduped on the provider's own
   `external_id`) — a re-sync is idempotent, so a mailbox that is fetched twice does
   not double-post a conversation onto a timeline. `:failed` counts messages whose
   WRITE failed (no duplication risk; counted honestly rather than folded into
-  `:skipped`).
+  `:skipped`). `:ambiguous` counts the synced messages whose address more than one contact has.
 
   **Fail-closed dedupe.** If the duplicate LOOKUP itself fails, the batch ABORTS with
   `{:error, {:dedupe_unavailable, reason}}` and the cursor is NOT advanced — the next
@@ -108,16 +117,20 @@ defmodule Samen.Mailbox.Sync do
   @spec sync(struct(), Config.t()) :: {:ok, map()} | {:error, term()}
   def sync(connection, %Config{} = config) do
     with :ok <- ensure_configured(config),
+         :ok <- ensure_matchable(config),
          {:ok, %{messages: messages} = page} <- fetch(connection, config) do
       messages
       |> Enum.take(config.max_messages_per_sync)
-      |> Enum.reduce_while({[], 0, 0}, fn message, {acc, skipped, failed} ->
+      |> Enum.reduce_while({[], 0, 0, 0}, fn message, {acc, skipped, failed, ambiguous} ->
         case record(message, connection, config) do
-          {:ok, record} ->
-            {:cont, {[record | acc], skipped, failed}}
+          {:ok, record, :ambiguous} ->
+            {:cont, {[record | acc], skipped, failed, ambiguous + 1}}
+
+          {:ok, record, _match} ->
+            {:cont, {[record | acc], skipped, failed, ambiguous}}
 
           :duplicate ->
-            {:cont, {acc, skipped + 1, failed}}
+            {:cont, {acc, skipped + 1, failed, ambiguous}}
 
           # FAIL-CLOSED (T74 fix round, LOW-2): the dedupe LOOKUP itself failed, so we
           # cannot know whether this message is already on a customer's timeline.
@@ -133,14 +146,14 @@ defmodule Samen.Mailbox.Sync do
 
           # A WRITE failure is not a duplication risk: count it honestly and continue.
           {:error, _reason} ->
-            {:cont, {acc, skipped, failed + 1}}
+            {:cont, {acc, skipped, failed + 1, ambiguous}}
         end
       end)
       |> case do
         {:error, reason} ->
           {:error, reason}
 
-        {recorded, skipped, failed} ->
+        {recorded, skipped, failed, ambiguous} ->
           cursor = Map.get(page, :cursor)
           {:ok, _} = touch_connection(connection, cursor, config)
 
@@ -149,6 +162,7 @@ defmodule Samen.Mailbox.Sync do
              synced: length(recorded),
              skipped: skipped,
              failed: failed,
+             ambiguous: ambiguous,
              cursor: cursor,
              messages: Enum.reverse(recorded)
            }}
@@ -163,7 +177,8 @@ defmodule Samen.Mailbox.Sync do
   receipt supplies the `external_id` used to dedupe the copy a later `fetch/3`
   returns from the Sent folder. Returns the persisted (outbound) mail record.
 
-  **An error before the provider call means nothing was sent** (`:not_configured`, a provider error).
+  **An error before the provider call means nothing was sent** (`:not_configured`, `{:match_unavailable, :addresses_not_ready}`, a provider
+  error).
   **`{:error, {:sent_but_unrecorded, reason}}` means the email WAS sent**: the provider accepted it and only
   recording it on the CRM timeline failed (`reason` is `{:dedupe_unavailable, _}`, `{:match_unavailable, _}` or
   the write error). The caller must NOT resend (the customer would get a duplicate): the copy in the provider's
@@ -185,12 +200,13 @@ defmodule Samen.Mailbox.Sync do
     }
 
     with :ok <- ensure_configured(config),
+         :ok <- ensure_matchable(config),
          {:ok, receipt} <-
            config.provider.send(message, connection.external_account_id, config.provider_config) do
       message = %Message{message | external_id: Map.get(receipt, :external_id)}
 
       case record(message, connection, config) do
-        {:ok, record} -> {:ok, record}
+        {:ok, record, _match} -> {:ok, record}
         :duplicate -> {:error, :duplicate_message}
         {:error, reason} -> {:error, {:sent_but_unrecorded, reason}}
       end
@@ -228,8 +244,19 @@ defmodule Samen.Mailbox.Sync do
 
     with {:ok, person, company} <- match(counterparty, config) do
       {subject_key, subject_id} = anchor(person, company)
-      insert_record(message, connection, config, counterparty, subject_key, subject_id, company)
+
+      with {:ok, record} <- insert_record(message, connection, config, counterparty, subject_key, subject_id, company),
+           do: {:ok, record, if(person == :ambiguous, do: :ambiguous, else: :matched)}
     end
+  end
+
+  # Asked once for a batch. Without it a message of a contact nobody looked at yet would be recorded on nothing, for good.
+  defp ensure_matchable(config) do
+    if Match.ready?(config), do: :ok, else: {:error, {:match_unavailable, :addresses_not_ready}}
+  rescue
+    e ->
+      Samen.Observability.Failure.report(:mailbox_match, config.org_id, e)
+      {:error, {:match_unavailable, :read_failed}}
   end
 
   # The CRM match reads. A failed read is `{:error, {:match_unavailable, :read_failed}}` (reported), never "no match".
@@ -294,9 +321,11 @@ defmodule Samen.Mailbox.Sync do
   # Primary anchor precedence: person ▸ company (matching ADR-041 §5.1's CRM
   # precedence). `company_id` rides alongside so a person-anchored message ALSO
   # appears on that company's timeline (zero timeline loss).
-  defp anchor(nil, nil), do: {nil, nil}
-  defp anchor(nil, company), do: {"crm.company", company.id}
-  defp anchor(person, _company), do: {"crm.person", person.id}
+  @doc false
+  @spec anchor(struct() | :ambiguous | nil, struct() | nil) :: {String.t() | nil, String.t() | nil}
+  def anchor(person, nil) when person in [nil, :ambiguous], do: {nil, nil}
+  def anchor(person, company) when person in [nil, :ambiguous], do: {"crm.company", company.id}
+  def anchor(person, _company), do: {"crm.person", person.id}
 
   defp fetch(connection, config) do
     with {:error, reason} = error when reason in [:auth_failed, :unreachable, :not_configured] <-

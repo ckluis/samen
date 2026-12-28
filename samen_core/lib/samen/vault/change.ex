@@ -49,9 +49,13 @@ defmodule Samen.Vault.Change do
     cond do
       fields == [] -> changeset
       upsert?(changeset) -> refuse_upsert(changeset)
-      true -> Ash.Changeset.before_action(changeset, fn cs -> guarded_route(cs, fields) end)
+      true -> changeset |> Ash.Changeset.after_action(&written/2) |> Ash.Changeset.before_action(fn cs -> guarded_route(cs, fields) end)
     end
   end
+
+  # `route_fields/2` adds its own after_action. A bulk action decides whether the written records come back to such hooks before any
+  # before_action runs, so there has to be one from the start.
+  defp written(_changeset, record), do: {:ok, record}
 
   # Fail closed (WP28 review S1): the guard below can only undo a write inside a transaction, and with
   # none open the vault rows (and the domain row) are already committed when it fires. So a write that
@@ -104,20 +108,34 @@ defmodule Samen.Vault.Change do
       :ok ->
         bound? = masked != [] or to_vault != []
 
-        routed =
-          case Enum.reverse(to_vault) do
-            [] ->
-              changeset
+        case Enum.reverse(to_vault) do
+          [] ->
+            looked_up(changeset, fields, masked, [], subject_id, bound?)
 
-            to_vault ->
-              changeset = ensure_subject_attr(changeset, subject_id)
-              do_vault(changeset, subject_id, to_vault, repo)
-          end
-
-        guard_written_row(routed, fields, subject_id, bound?)
+          to_vault ->
+            changeset |> ensure_subject_attr(subject_id) |> do_vault(subject_id, to_vault, repo, &looked_up(&1, fields, masked, &2, subject_id, bound?))
+        end
 
       {:error, failures} ->
         reject_unbound(changeset, failures)
+    end
+  end
+
+  # The last part of the before_action: the fingerprints a record of this resource is found by (`Samen.Pii.Lookup`), made from what goes to
+  # the vault while it is still plaintext, and written after the record.
+  defp looked_up(changeset, fields, masked, casted, subject_id, bound?) do
+    if Info.lookups(changeset.resource) == [] do
+      guard_written_row(changeset, fields, subject_id, bound?, {nil, []})
+    else
+      again = for {field, _token} <- masked, into: %{}, do: {field.name, :masked}
+      cleared = for field <- fields, match?({:ok, nil}, Ash.Changeset.fetch_change(changeset, field.name)), into: %{}, do: {field.name, :cleared}
+      set = for {field, value} <- casted, into: %{}, do: {field.name, {:plaintext, dump_plaintext(value)}}
+
+      case Samen.Pii.Lookup.prepare(changeset.resource, changeset.action_type, org_of(changeset), again |> Map.merge(cleared) |> Map.merge(set)) do
+        {:ok, written} -> guard_written_row(changeset, fields, subject_id, bound?, written)
+        # text: an outage of the key store, as the messages below
+        {:error, reason} -> Ash.Changeset.add_error(changeset, field: :vault, message: "the fingerprints a record is found by could not be made: #{inspect(reason)}")
+      end
     end
   end
 
@@ -131,10 +149,10 @@ defmodule Samen.Vault.Change do
   #     (`store_fields` uses the same repo) and the domain write both.
   #   * every vault attribute on the changeset is still exactly what this change approved (a later
   #     host before_action that swapped in an unchecked %Masked{} is refused).
-  defp guard_written_row(%Ash.Changeset{errors: [_ | _]} = changeset, _fields, _subject, _bound?),
+  defp guard_written_row(%Ash.Changeset{errors: [_ | _]} = changeset, _fields, _subject, _bound?, _looked_up),
     do: changeset
 
-  defp guard_written_row(changeset, fields, subject_id, bound?) do
+  defp guard_written_row(changeset, fields, subject_id, bound?, looked_up) do
     approved = Map.new(fields, fn field -> {field.name, vault_view(changeset, field.name)} end)
     pk = pk_attr(changeset.resource)
 
@@ -147,6 +165,9 @@ defmodule Samen.Vault.Change do
 
         swapped = Enum.find(fields, &(vault_view(cs, &1.name) != Map.fetch!(approved, &1.name))) ->
           refuse_written(repo, invalid_vault(swapped.name, "the vault value was changed after Samen.Vault.Change approved it"))
+
+        Samen.Pii.Lookup.write(cs.resource, result, looked_up) != :ok ->
+          refuse_written(repo, invalid_vault(:vault, "the value could not be read again for the fingerprints the record is found by"))
 
         true ->
           {:ok, result}
@@ -221,7 +242,7 @@ defmodule Samen.Vault.Change do
   # resolution is designed, a PII resource refuses it (fail closed). Checked at BUILD time
   # (`change/3`): inside the action Ash sets `context.private.upsert?` on EVERY create, so only
   # the build-time flag (an upsert action, or `for_create(…, upsert?: true)`) is meaningful here. A
-  # call-site `Ash.create(cs, upsert?: true)` is caught after the write by `guard_written_row/4`.
+  # call-site `Ash.create(cs, upsert?: true)` is caught after the write by `guard_written_row/5`.
   defp upsert?(changeset) do
     changeset.action_type == :create and
       (changeset.action.upsert? == true or get_in(changeset.context, [:private, :upsert?]) == true)
@@ -236,7 +257,8 @@ defmodule Samen.Vault.Change do
     )
   end
 
-  defp do_vault(changeset, subject_id, to_vault, repo) do
+  # `then` gets the changeset with the tokens and what was vaulted, unless a value was refused.
+  defp do_vault(changeset, subject_id, to_vault, repo, then) do
     # ADR-036 D3 conformance (T99): re-run each field's DECLARED logical type
     # `cast_input` (validation AND normalization) BEFORE the plaintext reaches the
     # vault. `Samen.Transformers.MaterializePii` swaps every pii_attribute's declared
@@ -255,6 +277,7 @@ defmodule Samen.Vault.Change do
         changeset
         |> apply_clears(clears)
         |> store_casted(subject_id, casted, repo)
+        |> then.(casted)
     end
   end
 
