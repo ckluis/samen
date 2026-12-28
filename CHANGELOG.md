@@ -6,7 +6,7 @@ All notable changes to Samen are recorded here. The format follows
 
 ## [Unreleased]
 
-## [0.9.0] — 2026-12-26
+## [0.9.0] — 2026-12-28
 
 The first release an app can take by its git tag. It still has what 1.0 takes out, the older engines, and the commands that convert what an app has stored. An app of `v0.1.0` therefore takes 0.9.0 first and runs on it before it takes 1.0.0. Nothing is promised yet; [docs/compatibility.md](docs/compatibility.md) says what 1.x will promise.
 

@@ -79,6 +79,7 @@ def rows():
     assert lib.lost({"a": 2, "b": 1}, {"a": 2, "b": 5, "c": 0}) == {}
     assert lib.lost({"a": 2}, {"a": 1}) == {"a": (2, 1)}, "a table that lost a row was not noticed"
     assert lib.lost({"a": 2}, {}) == {"a": (2, None)}, "a table that is gone was not noticed"
+    assert lib.lost({"oban_peers": 1, "a": 2}, {"oban_peers": 0, "a": 1}) == {"a": (2, 1)}, "the leader of the queue is not a row of the app"
 
 
 def chain():

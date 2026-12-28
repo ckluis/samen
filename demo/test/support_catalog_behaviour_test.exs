@@ -265,6 +265,28 @@ defmodule Demo.SupportCatalogBehaviourTest do
     assert_received {AskedToo, :asked}
   end
 
+  test "while Support is off and the app names no operator organisation, the breach worker marks no ticket and still ends well" do
+    late = mk!(Ticket, org(), %{subject: "Late", sla_breach_at: DateTime.add(DateTime.utc_now(:second), -60, :minute)})
+    run = fn -> SlaBreachWorker.perform(%Oban.Job{args: %{"repo" => "Demo.Repo", "ticket_abbrev" => "stk"}}) end
+    breached = fn -> (Ticket |> Ash.Query.filter(id == ^late.id) |> Ash.read_one!(authorize?: false)).breached end
+
+    assert Samen.Suites.operator_org_id(Demo.Repo) == nil
+    with_env([{Samen.Suites, off: [:support]}])
+    assert :ok = run.()
+    refute breached.()
+    # CONTROL: with Support on, the same run marks it
+    with_env([{Samen.Suites, off: []}])
+    assert :ok = run.()
+    assert breached.()
+  end
+
+  test "a deadline counts as the one of the level up to a minute from it, and the full minute is another deadline" do
+    start = ~U[2026-06-01 08:00:00Z]
+    from? = &Samen.Scopes.Support.SlaDeadline.from_level?(DateTime.add(start, 5 * 60 + &1, :second), start, 5)
+    assert Enum.map([-59, 0, 59], from?) == [true, true, true]
+    assert Enum.map([-60, 60], from?) == [false, false]
+  end
+
   test "a ticket that another scan marked in the meantime gets no second audit event" do
     a = org()
     late = mk!(Ticket, a, %{subject: "Late", sla_breach_at: DateTime.add(DateTime.utc_now(:second), -60, :minute)})

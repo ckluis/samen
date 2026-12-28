@@ -35,8 +35,9 @@ def check(what, ok, seen=""):
 
 
 def lost(before, after):
-    """The tables that hold fewer rows than before, or are gone."""
-    return {t: (n, after.get(t)) for t, n in before.items() if after.get(t, 0) < n}
+    """The tables that hold fewer rows than before, or are gone. The row of `oban_peers` does not count: it says which running release
+    leads the queue, and goes with a release that stops."""
+    return {t: (n, after.get(t)) for t, n in before.items() if t != "oban_peers" and after.get(t, 0) < n}
 
 
 def chain_intact(answer):
