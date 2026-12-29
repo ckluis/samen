@@ -160,6 +160,7 @@ defmodule Samen.Schema.SuitesV14Test do
       before = Scratch.everything()
       error = assert_raise AdoptionError, fn -> migrate([{@step, Step}]) end
       assert error.message =~ "usr_time_zone"
+      assert [%{name: "usr_time_zone", expected: %{"type" => "text", "null" => true}}] = error.differences
       assert Scratch.everything() == before
       assert report().refuses?
     end

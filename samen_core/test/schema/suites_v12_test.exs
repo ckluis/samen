@@ -125,6 +125,18 @@ defmodule Samen.Schema.SuitesV12Test do
     assert Enum.filter(columns(), &(hd(&1) in ["ido_org", "usr_user"] and Enum.at(&1, 1) =~ "language")) == @added
   end
 
+  test "nothing waits in a suite whose tables an earlier step has still to move" do
+    MovedSuites.run!([Approvals])
+    migrate([{@before, Before}])
+    assert V12.pending_groups(repo(), "samen") == []
+    MovedSuites.run!([Approvals, Identity])
+    assert V12.pending_groups(repo(), "samen") == []
+    # CONTROL: once they are moved it does
+    Scratch.reset!()
+    to_before()
+    assert [language_of_organization: _, language_of_person: _] = V12.pending_groups(repo(), "samen")
+  end
+
   test "a column that is there already is taken as it is, and the way back leaves it with what it holds" do
     to_before()
     q("ALTER TABLE usr_user ADD COLUMN usr_language TEXT")
@@ -146,6 +158,7 @@ defmodule Samen.Schema.SuitesV12Test do
       before = Scratch.everything()
       error = assert_raise AdoptionError, fn -> migrate([{@step, Step}]) end
       assert error.message =~ "usr_language"
+      assert [%{name: "usr_language", expected: %{"type" => "text", "null" => true}}] = error.differences
       assert Scratch.everything() == before
       assert report().refuses?
     end

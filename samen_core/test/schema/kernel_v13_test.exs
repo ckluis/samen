@@ -61,6 +61,11 @@ defmodule Samen.Schema.KernelV13Test do
     # CONTROL: an app without such a resource does not
     Application.put_env(:samen_core, :host_domains, [])
     assert Samen.Schema.current_version() < @version
+    Scratch.reset!()
+    Scratch.migrate(repo(), [{@before, Before}])
+    assert V13.pending_groups(repo(), "samen") == []
+    Application.put_env(:samen_core, :host_domains, [CrmScopeFixture])
+    assert [lookup_fingerprints: _] = V13.pending_groups(repo(), "samen")
   end
 
   test "what it builds equals the committed snapshot (priv/samen/schema/v13.json)" do
