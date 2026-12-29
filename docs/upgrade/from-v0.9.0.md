@@ -474,6 +474,28 @@ an entry "Feedback".
 Why: a person could not change their address, and an operator had no page to stop an account or to give money back. If skipped: the app does not start.
 (CHANGELOG: "Added: a person changes their sign-in address, and an operator suspends an account", "Added: feedback to whoever runs the app" and "Added: failed payments and usage at the payment provider are kept")
 
+### D105. The checks of the start come before the app serves
+
+<!-- applies: `Schema\.Status\.checked` in lib -->
+
+**When this applies.** `start/2` in `lib/<app>/application.ex` ends with `Samen.Schema.Status.checked`, as in every generated app.
+
+The checks of the start say whether the app can run on this database: its schema, its suites, its key store, and whether it was restored from a backup. In 1.0.0 they can be a child of the
+application, right after the repo, so that a refused start has run no job and answered no request. Add the line to the children, before Oban, the endpoint and whatever else reads the database:
+
+    <App>.Repo,
+    {Samen.Schema.Status, <App>.Repo},
+    {Oban, ...}
+
+The line at the end of `start/2` stays: it raises the refusal with its message.
+
+Find it: `rg -n '\.Repo,$|Schema.Status' lib/<app>/application.ex`
+
+**Check.** The app starts. On an empty database it stops with the message about the kernel schema, and its log has no line `Running <App>Web.Endpoint`.
+
+Why: without the line the checks run when everything else has started, as in 0.9.0. If skipped: the app starts, and a refused start stops it a moment later instead of before it serves.
+(CHANGELOG: "Changed: the checks of a start run before the app serves")
+
 ## G. Verify
 
 ### G1. The app's gate
@@ -509,3 +531,6 @@ list. `samen_core/test/backup_verification_test.exs` checks a database against i
 
 For step D104 `samen_core/test/schema/suites_v15_test.exs` runs the migration up and down on a database of its own, on tables the app made before and in an app that adopted Support, and the four apps of this
 repository took it. The rehearsal applies it to the old app with the site up and goes back and forward again. No money was given back at a real payment provider: `samen_stripe` is tested with answers written by hand.
+
+For step D105 `samen_core/test/schema/status_test.exs` shows that nothing behind the line starts when the start is refused, and the drill of a packaged release (`samen_core/priv/gen_app_key_store_probe.exs`)
+that a refused app has not listened. The three apps of this repository and the rehearsal's app have the line.

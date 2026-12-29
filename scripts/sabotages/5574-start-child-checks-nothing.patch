@@ -1,0 +1,19 @@
+# SABOTAGE: the child after the repo passes a start without its checks
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/status_test.exs
+# MUST_FAIL: a refused start starts nothing behind the checks, and raises the refusal itself
+diff --git a/samen_core/lib/samen/schema/status.ex b/samen_core/lib/samen/schema/status.ex
+index 2eab87b9c..dda23a99f 100644
+--- a/samen_core/lib/samen/schema/status.ex
++++ b/samen_core/lib/samen/schema/status.ex
+@@ -142,7 +142,7 @@ defmodule Samen.Schema.Status do
+   @doc false
+   @spec start_checks(module(), keyword()) :: :ignore
+   def start_checks(repo, opts) do
+-    :ok = checks!(repo, opts)
++    _ = opts
+     :persistent_term.put(passed(repo), true)
+     :ignore
+   end

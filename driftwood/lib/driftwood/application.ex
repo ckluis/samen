@@ -32,6 +32,8 @@ defmodule Driftwood.Application do
         Samen.Observability.child_specs(:driftwood) ++
           [
             Driftwood.Repo,
+            # The checks of the start: a database this app cannot run on is refused here, before a job runs or a request is answered.
+            {Samen.Schema.Status, Driftwood.Repo},
             # T128 + B-OBAN: install the canonical Samen queue taxonomy
             # (default_queue_config/0) AND cron (default_crontab/0) at boot — modules are
             # loaded here, unlike in config.exs. So every queue any shipped worker or

@@ -4,7 +4,7 @@ import shutil
 
 from lib import NO_LANE, SCHEMA_STATUS, App, Release, Visitor, check, lost, sh, working_tree
 
-STEPS = ["D100", "D101", "D102", "D104"]
+STEPS = ["D100", "D101", "D102", "D104", "D105"]
 LANGUAGE = "select table_name from information_schema.columns where column_name in ('loo_language', 'lou_language') order by 1"
 ACCOUNT = "select table_name from information_schema.columns where column_name in ('loo_suspended_at', 'lou_new_email', 'qar_account_org_id', 'qas_surface', 'qat_provider_invoice_ref') or column_name like '%\\_subscription\\_items' order by 1"
 ZONE = "select table_name from information_schema.columns where column_name in ('loo_time_zone', 'lou_time_zone') order by 1"
@@ -32,6 +32,10 @@ def D102(a):
 def D104(a):
     call = "Samen.Schema.%s(__MODULE__, version: %d, otp_app: :loadbook, repo: Loadbook.Repo)"
     a.migration("20270105110000", "account_actions", call % ("up", 15), call % ("down", 14))
+
+
+def D105(a):
+    a.sub("lib/loadbook/application.ex", "            Loadbook.Repo,\n", "            Loadbook.Repo,\n            {Samen.Schema.Status, Loadbook.Repo},\n")
 
 
 class Leg:

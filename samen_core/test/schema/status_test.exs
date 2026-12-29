@@ -129,6 +129,64 @@ defmodule Samen.Schema.StatusTest do
     end
   end
 
+  describe "the child of the start, before what serves" do
+    # a child that says that it started, as the endpoint and the job queues are
+    defp serves(test) do
+      %{id: :serves, start: {Agent, :start_link, [fn -> send(test, :serves) end]}}
+    end
+
+    defp start(repo_started? \\ true) do
+      Process.flag(:trap_exit, true)
+      [{Status, repo()}, serves(self())] |> Supervisor.start_link(strategy: :one_for_one) |> Status.checked(repo(), repo_started?)
+    end
+
+    test "a refused start starts nothing behind the checks, and raises the refusal itself" do
+      error = assert_raise Samen.Schema.NotReady, fn -> start() end
+      assert error.message =~ "have 0"
+      assert error.message =~ "mix ecto.migrate"
+      refute_received :serves
+    end
+
+    test "POSITIVE CONTROL: on a migrated database the child leaves no process and the rest starts" do
+      migrate()
+      assert {:ok, supervisor} = start()
+      assert_received :serves
+      assert [{:serves, _, _, _}] = Supervisor.which_children(supervisor)
+    end
+
+    test "the checks run once for a start with the child, and again for the next one without it" do
+      migrate()
+      assert {:ok, first} = [{Status, repo()}] |> Supervisor.start_link(strategy: :one_for_one)
+      repo().query!("DELETE FROM samen_schema_version")
+      # the child has answered for this start
+      assert {:ok, ^first} = Status.checked({:ok, first}, repo(), true)
+      # its answer is used up: a start without the child is checked by the pipe
+      Process.flag(:trap_exit, true)
+      assert_raise Samen.Schema.NotReady, fn -> Status.checked({:ok, first}, repo(), true) end
+      refute Process.alive?(first)
+    end
+
+    test "another child that fails is handed on as it is, and the next start is checked again" do
+      Process.flag(:trap_exit, true)
+      migrate()
+      broken = %{id: :broken, start: {__MODULE__, :broken, []}}
+      failed = Supervisor.start_link([{Status, repo()}, broken], strategy: :one_for_one)
+      assert {:error, {:shutdown, {:failed_to_start_child, :broken, :no_port}}} = failed
+      assert Status.checked(failed, repo(), true) == failed
+
+      repo().query!("DELETE FROM samen_schema_version")
+      {:ok, supervisor} = Supervisor.start_link([], strategy: :one_for_one)
+      assert_raise Samen.Schema.NotReady, fn -> Status.checked({:ok, supervisor}, repo(), true) end
+    end
+
+    test "the options of checked/4 reach the checks of the child" do
+      assert %{start: {Status, :start_checks, [Some.Repo, [env_reader: _]]}, restart: :temporary} = Status.child_spec({Some.Repo, env_reader: fn -> :prod end})
+      assert %{start: {Status, :start_checks, [Some.Repo, []]}} = Status.child_spec(Some.Repo)
+    end
+  end
+
+  def broken, do: {:error, :no_port}
+
   describe "the boot log" do
     test "a superuser app role is warned about once at boot, in the log only" do
       migrate()

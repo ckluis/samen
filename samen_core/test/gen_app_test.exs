@@ -512,6 +512,12 @@ defmodule Samen.Gen.AppTest do
         {_, template} = Enum.find(files, &(elem(&1, 0) == "lib/<%= otp_app %>/application.ex"))
         out = Gen.render(template, Gen.bindings(spec()))
         assert out =~ "Samen.Schema.Status.checked(Widgetco.Repo, Application.get_env(:widgetco, :start_repo?, true))"
+        # and it refuses before a job runs or a request is answered: the checks are the child after the repo, and come before both
+        {at, _} = :binary.match(out, "{Samen.Schema.Status, Widgetco.Repo},\n")
+        assert {repo, _} = :binary.match(out, "Widgetco.Repo,\n")
+        assert {oban, _} = :binary.match(out, "{Oban, ")
+        assert repo < at and at < oban
+        assert :binary.match(binary_part(out, 0, at), "WidgetcoWeb.Endpoint]") == :nomatch
       end
     end
 

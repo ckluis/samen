@@ -1,0 +1,19 @@
+# SABOTAGE: what the child found counts for every later start
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/status_test.exs
+# MUST_FAIL: the checks run once for a start with the child, and again for the next one without it
+diff --git a/samen_core/lib/samen/schema/status.ex b/samen_core/lib/samen/schema/status.ex
+index 2eab87b9c..feeb0cf6a 100644
+--- a/samen_core/lib/samen/schema/status.ex
++++ b/samen_core/lib/samen/schema/status.ex
+@@ -162,7 +162,7 @@ defmodule Samen.Schema.Status do
+ 
+   def checked({:ok, supervisor} = started, repo, true, opts) do
+     # what the child found holds for this start only
+-    unless :persistent_term.erase(passed(repo)), do: checks!(repo, opts)
++    unless :persistent_term.get(passed(repo), false), do: checks!(repo, opts)
+     log_append_only_limitation(repo)
+     log_recorded_lost_keys(repo)
+     log_suites_off(repo)

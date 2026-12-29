@@ -291,7 +291,7 @@ if part?.("drill") do
 
   serves = fn db, extra, what ->
     case serve.(db, extra) do
-      {:serving, _said, stop} -> stop
+      {:serving, said, stop} -> expect.(said =~ "Web.Endpoint with", "#{what}: the endpoint wrote no line when it listened", said); stop
       {state, status, said} -> halt.(1, "#{redact.(said)}\nFAIL: #{what}: the app did not serve (#{state}, exit #{status}).")
     end
   end
@@ -302,6 +302,8 @@ if part?.("drill") do
     case serve.(db, extra) do
       {:refused, status, said} when status != 0 ->
         for word <- words, do: expect.(said =~ word, "#{what}: the refusal does not say #{inspect(word)}", said)
+        # refused before anything listens: the line an endpoint writes when it does is not there
+        expect.(not (said =~ "Web.Endpoint with"), "#{what}: the app listened before it was refused", said)
 
       {:serving, _said, stop} ->
         stop.()

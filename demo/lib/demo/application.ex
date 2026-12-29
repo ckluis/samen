@@ -28,6 +28,8 @@ defmodule Demo.Application do
         Samen.Observability.child_specs(:demo) ++
           [
             Demo.Repo,
+            # The checks of the start: a database this app cannot run on is refused here, before a job runs or a request is answered.
+            {Samen.Schema.Status, Demo.Repo},
             # O6 / B-OBAN: the demo DECLARED a full Oban runtime (queues, cron, pruner)
             # and never started it. It is API-only, but "API-only" is not "job-free" —
             # demo mounts the Marketing scope (every send is an Oban job on

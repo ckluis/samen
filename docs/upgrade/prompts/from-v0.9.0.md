@@ -43,6 +43,7 @@ Rules.
   account, delete none, give no money back and send no feedback, anywhere. Serve feedback on the API (point 7) only when I say so. Write the line for usage (point 6) only when I say that usage goes to the payment provider; the meter and the prices there are mine, and so are the events of the webhook endpoint. Ask me for the number of days a failed payment leaves the features (14 without a line).
 - Modules that 1.x does not promise (guide step D103): name each place of my code that uses one, with what you would use in its place. Change it only when the promised one does the same;
   nothing breaks on 1.0.0 when it stays.
+- The checks of the start (guide step D105): one line in the children of `lib/<app>/application.ex`, after the repo and before everything that reads the database. Keep the line at the end of `start/2`.
 - Never loosen a policy, a test, a verifier, a baseline or a gate to get green. Do not add `authorize?: false` to make a call succeed, widen a role, edit
   `schema.dict.json` by hand, or add an allow-list entry. Never edit `abbrev_registry.json` by hand; use `mix samen.abbrev.extract` and
   `mix samen.abbrev.reserve`.

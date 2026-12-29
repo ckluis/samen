@@ -4018,6 +4018,7 @@ function Samen.Schema.Status.check/2
 function Samen.Schema.Status.checked/2
 function Samen.Schema.Status.checked/3
 function Samen.Schema.Status.checked/4
+function Samen.Schema.Status.child_spec/1
 function Samen.Schema.Status.describe/1
 function Samen.Schema.Status.dry_run/1
 function Samen.Schema.Status.dry_run/2
