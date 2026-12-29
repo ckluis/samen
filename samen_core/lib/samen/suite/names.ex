@@ -15,6 +15,9 @@ defmodule Samen.Suite.Names do
   # abbrevs the registry holds for the app's own modules. A default is never assumed for it: the schema step would find no table
   # under that name and create an empty one beside the app's rows.
   #
+  # A role that a later step brings to the suite (`added:` of `Samen.Suite`) may be left out: no app has rows of it yet, so it gets its
+  # declared abbrev. The entry keeps such roles apart (`added`), and what is asked about the app's former tables never sees them.
+  #
   # ## A suite the app had twice
   #
   # An app that mounted a scope for its organisations and again for its operator has two sets of tables. The second one is named too:
@@ -49,6 +52,8 @@ defmodule Samen.Suite.Names do
   @type entry :: %{
           required(:adopted_from) => module() | nil,
           required(:prefixes) => %{atom() => String.t()},
+          optional(:added) => %{atom() => String.t()},
+          optional(:added_defaults) => keyword(String.t()),
           optional(:linked) => [module()],
           optional(:merged_from) => module(),
           optional(:merged_prefixes) => %{atom() => String.t()}
@@ -60,14 +65,29 @@ defmodule Samen.Suite.Names do
   # The map: config -> entry
 
   @doc "The names `suite` compiles with (called while the suite's domain compiles, see `Samen.Suite`)."
-  @spec compile!(Macro.Env.t(), module(), keyword(String.t())) :: entry()
-  def compile!(%Macro.Env{} = env, suite, defaults) do
-    entry!(suite, defaults, Application.compile_env(env, :samen_core, suite, []))
+  @spec compile!(Macro.Env.t(), module(), keyword(String.t()), keyword(String.t())) :: entry()
+  def compile!(%Macro.Env{} = env, suite, defaults, added \\ []) do
+    entry!(suite, defaults, Application.compile_env(env, :samen_core, suite, []), added)
   end
 
-  @doc "The entry a config means for `suite`; raises `ArgumentError` with what to write when it is incomplete or wrong."
-  @spec entry!(module(), keyword(String.t()), keyword()) :: entry()
-  def entry!(suite, defaults, config) do
+  @doc """
+  The entry a config means for `suite`; raises `ArgumentError` with what to write when it is incomplete or wrong. `added` are the roles a
+  later step brought, with their declared abbrevs.
+  """
+  @spec entry!(module(), keyword(String.t()), keyword(), keyword(String.t())) :: entry()
+  def entry!(suite, defaults, config, added \\ [])
+  def entry!(suite, defaults, config, []), do: entry_of!(suite, defaults, config)
+
+  def entry!(suite, defaults, config, added) do
+    prefixes = if Keyword.keyword?(config), do: config[:prefixes] || [], else: []
+    {named, own} = if Keyword.keyword?(prefixes), do: Keyword.split(prefixes, Keyword.keys(added)), else: {[], prefixes}
+    entry = entry_of!(suite, defaults, if(named == [], do: config, else: Keyword.put(config, :prefixes, own)))
+    added = Keyword.merge(added, named)
+    well_formed!(suite, defaults ++ added, Map.to_list(entry.prefixes) ++ added)
+    Map.put(entry, :added, Map.new(added))
+  end
+
+  defp entry_of!(suite, defaults, config) do
     unless Keyword.keyword?(config) and Keyword.keys(config) -- [:adopted_from, :prefixes, :merged_from, :merged_prefixes, :json_api] == [] do
       raise ArgumentError,
             "config :samen_core, #{inspect(suite)} takes `adopted_from:`, `prefixes:` and `json_api:` only, and `merged_from:` with " <>
@@ -121,7 +141,7 @@ defmodule Samen.Suite.Names do
   # the second set is named like the first, and shares no abbrev and no module with it
   defp merge_entry!(entry, suite, defaults, config, true) do
     if config[:merged_from] == nil, do: raise(ArgumentError, "#{inspect(suite)}: `merged_prefixes:` needs `merged_from:`, the module of the second set")
-    %{adopted_from: from, prefixes: prefixes} = entry!(suite, defaults, adopted_from: config[:merged_from], prefixes: config[:merged_prefixes] || [])
+    %{adopted_from: from, prefixes: prefixes} = entry_of!(suite, defaults, adopted_from: config[:merged_from], prefixes: config[:merged_prefixes] || [])
     shared = for {_role, prefix} <- prefixes, prefix in Map.values(entry.prefixes), do: prefix
 
     if from == entry.adopted_from or shared != [] do
@@ -183,14 +203,16 @@ defmodule Samen.Suite.Names do
   @doc """
   Whether the framework resource `module` may use `abbrev`, which the registry gives to somebody else. In an app that adopts
   its tables: when the map gives this resource the abbrev and the registry's owner is the matching module under
-  `adopted_from`. In a new app: when it is the resource's reserved abbrev. `:not_a_suite` for every other module.
+  `adopted_from`. In a new app: when it is the resource's reserved abbrev, and so for a resource the map of an adopted suite does not name
+  (`entry!/4` refuses such a map unless a later step brought the resource). `:not_a_suite` for every other module.
   """
   @spec ownership(map(), map(), String.t(), module()) :: :ok | {:error, String.t()} | :not_a_suite
   def ownership(registry, reserved, abbrev, module) do
     with {suite, last} <- split(module),
          config = Application.get_env(:samen_core, suite, []),
          true <- Keyword.keyword?(config),
-         from when from != nil <- config[:adopted_from] do
+         from when from != nil <- config[:adopted_from],
+         true <- named?(config, suite, module) or reserved[abbrev] != inspect(module) do
       former = inspect(Module.concat(from, last))
       mapped? = Enum.any?(config[:prefixes] || [], fn {role, prefix} -> prefix == abbrev and resource_module(suite, role) == module end)
 
@@ -208,8 +230,8 @@ defmodule Samen.Suite.Names do
 
   @doc """
   Why the resource `module` of a suite may not use its reserved `abbrev` in an app whose `registry` gives that abbrev to another
-  module, or `nil`: the app lists the suite and did not adopt it, so both tables would be there under one abbrev. A table is never
-  renamed, so the framework's resource, which has no table yet, gets another name in the suite's config.
+  module, or `nil`: the app lists the suite and did not adopt this resource, so both tables would be there under one abbrev. A table is
+  never renamed, so the framework's resource, which has no table yet, gets another name in the suite's config.
   """
   @spec clash(map(), String.t(), module()) :: String.t() | nil
   def clash(registry, abbrev, module) do
@@ -218,7 +240,7 @@ defmodule Samen.Suite.Names do
          {suite, last} <- split(module),
          true <- suite in Samen.HostDomains.registry(),
          config = Application.get_env(:samen_core, suite, []),
-         true <- Keyword.keyword?(config) and config[:adopted_from] == nil do
+         true <- Keyword.keyword?(config) and (config[:adopted_from] == nil or not named?(config, suite, module)) do
       role = last |> Macro.underscore() |> String.replace("/", "_")
 
       "abbrev #{inspect(abbrev)} is reserved for #{inspect(module)}, and #{owner} of this app has it. The app keeps it. Give the " <>
@@ -228,6 +250,8 @@ defmodule Samen.Suite.Names do
       _ -> nil
     end
   end
+
+  defp named?(config, suite, module), do: Enum.any?(config[:prefixes] || [], fn {role, _prefix} -> resource_module(suite, role) == module end)
 
   # a framework module only: an app's own module never takes another module's abbrev through a map
   defp split(module) do
@@ -283,7 +307,8 @@ defmodule Samen.Suite.Names do
 
   @doc """
   The name `module`, a suite or a resource of one, goes by in what the app writes for later: the app's own module it was adopted from, or
-  itself. It reads the config, so the blueprint of a suite may ask while the suite compiles.
+  itself. A resource that a later step brought was never the app's. It reads the config, so the blueprint of a suite may ask while the suite
+  compiles.
   """
   @spec stored(module()) :: module()
   def stored(module) when is_atom(module) do
@@ -291,12 +316,16 @@ defmodule Samen.Suite.Names do
       case Module.split(module) do
         [_, _ | _] = parts ->
           {suite, last} = parted(parts)
-          if from = adopted_from(suite), do: Module.concat(from, last), else: module
+          if (from = adopted_from(suite)) && not added?(suite, module), do: Module.concat(from, last), else: module
 
         _ ->
           module
       end
     end
+  end
+
+  defp added?(suite, module) do
+    suite?(suite) and Enum.any?(suite.__samen_suite__()[:added] || %{}, fn {role, _prefix} -> resource_module(suite, role) == module end)
   end
 
   defp adopted_from(suite) do
@@ -354,7 +383,7 @@ defmodule Samen.Suite.Names do
 
   defp of_new_app(name) do
     found =
-      for suite <- suites(), %{adopted_from: nil, prefixes: prefixes} <- [suite.__samen_suite__()], {role, _prefix} <- prefixes,
+      for suite <- suites(), %{adopted_from: nil} = entry <- [suite.__samen_suite__()], {role, _prefix} <- all(entry),
           resource_module(suite, role) == Module.concat(suite, name),
           do: resource_module(suite, role)
 
@@ -462,6 +491,21 @@ defmodule Samen.Suite.Names do
       Version.forget_names_sql(component, [inspect(suite)])
   end
 
+  @doc """
+  The statements a step runs when it has made the tables of `roles`, which are `added:` to `suite`: one record per resource, under its name. The
+  release before reads the suite's own record only, and that one does not change.
+  """
+  @spec record_added_sql(String.t(), module(), [atom()]) :: [String.t()]
+  def record_added_sql(component, suite, roles) do
+    release = to_string(Application.spec(:samen_core, :vsn))
+    names = for role <- roles, into: %{}, do: {inspect(resource_module(suite, role)), %{"prefixes" => %{Atom.to_string(role) => suite.__samen_suite__().added[role]}}}
+    [Version.names_column_sql(), Version.record_names_sql(component, names, release)]
+  end
+
+  @doc "The reverse of `record_added_sql/3`."
+  @spec forget_added_sql(String.t(), module(), [atom()]) :: [String.t()]
+  def forget_added_sql(component, suite, roles), do: Version.forget_names_sql(component, for(role <- roles, do: inspect(resource_module(suite, role))))
+
   defp catalog_sql(_suite, %{adopted_from: nil}, _direction), do: []
 
   defp catalog_sql(suite, entry, direction) do
@@ -496,7 +540,7 @@ defmodule Samen.Suite.Names do
 
         for suite <- suites do
           compiled = suite.__samen_suite__()
-          %{suite: suite, adopted_from: compiled.adopted_from, problems: problems(suite, compiled, recorded[inspect(suite)])}
+          %{suite: suite, adopted_from: compiled.adopted_from, problems: problems(suite, compiled, recorded)}
         end
     end
   end
@@ -516,14 +560,25 @@ defmodule Samen.Suite.Names do
 
   defp problems(suite, compiled, recorded) do
     build = encode(compiled)
-    stale = for {role, prefix} <- compiled.prefixes, used = used_abbrev(suite, role), used != prefix, do: {role, prefix, used}
+    stale = for {role, prefix} <- all(compiled), used = used_abbrev(suite, role), used != prefix, do: {role, prefix, used}
 
     resources =
       for {role, prefix, used} <- Enum.sort(stale) do
         "#{inspect(suite)}: #{role} is compiled with #{inspect(used)} and its domain with #{inspect(prefix)}. Compile samen_core again."
       end
 
-    resources ++ unlisted(suite) ++ twice(suite, compiled) ++ config_problems(suite, compiled, build) ++ recorded_problems(suite, build, recorded)
+    resources ++ unlisted(suite) ++ twice(suite, compiled) ++ config_problems(suite, compiled, build) ++ recorded_problems(suite, build, recorded[inspect(suite)]) ++ added_problems(suite, compiled, recorded)
+  end
+
+  defp all(entry), do: Map.merge(entry.prefixes, Map.get(entry, :added, %{}))
+
+  # a table that is not made yet has no record; the step that makes it is then pending, and `Samen.Schema.Status` says so
+  defp added_problems(suite, compiled, recorded) do
+    for {role, prefix} <- Enum.sort(compiled[:added] || %{}),
+        was = recorded[inspect(resource_module(suite, role))]["prefixes"][Atom.to_string(role)],
+        was != nil and was != prefix do
+      "#{inspect(suite)}: #{role}: the build has #{inspect(prefix)}, the database recorded #{inspect(was)}. The recorded names are the tables that hold the rows: correct the config, then compile again."
+    end
   end
 
   defp unlisted(suite) do
@@ -540,7 +595,7 @@ defmodule Samen.Suite.Names do
   @spec prefixes(module()) :: %{atom() => String.t()}
   def prefixes(suite) do
     entry = suite.__samen_suite__()
-    entry |> Map.get(:linked, []) |> Enum.reduce(%{}, &Map.merge(&2, &1.__samen_suite__().prefixes)) |> Map.merge(entry.prefixes)
+    entry |> Map.get(:linked, []) |> Enum.reduce(%{}, &Map.merge(&2, all(&1.__samen_suite__()))) |> Map.merge(all(entry))
   end
 
   # A former module the app still lists: two resources of one table, and each scope of the app would find the one it names.
@@ -558,14 +613,20 @@ defmodule Samen.Suite.Names do
   end
 
   defp config_problems(suite, compiled, build) do
-    configured = encode(entry!(suite, compiled.defaults, Application.get_env(:samen_core, suite, [])))
+    config = entry!(suite, compiled.defaults, Application.get_env(:samen_core, suite, []), Map.get(compiled, :added_defaults, []))
+    configured = encode(config)
 
     changed =
       for difference <- differences(build, configured, "the build has", "the config says") do
         "#{inspect(suite)}: #{difference}. Compile samen_core again with this config (`mix deps.compile samen_core --force`)."
       end
 
-    changed ++ clashes(suite, compiled)
+    added =
+      for {role, prefix} <- Enum.sort(compiled[:added] || %{}), config.added[role] != prefix do
+        "#{inspect(suite)}: #{role}: the build has #{inspect(prefix)}, the config says #{inspect(config.added[role])}. Compile samen_core again with this config (`mix deps.compile samen_core --force`)."
+      end
+
+    changed ++ added ++ clashes(suite, compiled)
   rescue
     e in ArgumentError -> [Exception.message(e)]
   end
@@ -576,7 +637,7 @@ defmodule Samen.Suite.Names do
 
     if path != nil and File.exists?(path) do
       registry = Samen.AbbrevRegistry.load(path)
-      for {role, prefix} <- Enum.sort(compiled.prefixes), reason = clash(registry, prefix, resource_module(suite, role)), do: reason
+      for {role, prefix} <- Enum.sort(all(compiled)), reason = clash(registry, prefix, resource_module(suite, role)), do: reason
     else
       []
     end

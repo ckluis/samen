@@ -25,7 +25,8 @@ defmodule Samen.Billing.DunningMirror do
   ## The two-step contract (mirrors `Samen.Billing.InvoiceMirror`'s shape)
 
     1. `read_state/2` — reads the case bookkeeping for a `provider_invoice_id`:
-       does a case exist, its `status` (`:open | :recovered`), the
+       does a case exist, its `status`, the day the features end
+       (`grace_until`, which a later failure keeps), the
        `provider_subscription_id` it applies to, the `last_event_id` that
        produced the current state (the idempotency short-circuit — an exact
        replay of the event that already produced the current row is a no-op),
@@ -51,24 +52,31 @@ defmodule Samen.Billing.DunningMirror do
       precedent, mirrors `FakeMirror`/`FakeInvoiceMirror`/`FakeCheckoutMirror`).
       Proves `Samen.Billing.Dunning`'s routing/idempotency/retry-advance
       hermetically.
-    * samen ships none that stores the cases of an app: it has no table for them. An app that wants them writes its own; without
+    * `Samen.Billing.PlatformDunningMirror` keeps the cases of the operator's book, in the suite Billing. Without
       `:billing_dunning_mirror` a failed payment is kept as no case (see `Samen.Billing.WebhookDispatch`).
   """
 
   @type ref :: term()
 
+  @typedoc "`:uncollectible`: the provider gave the invoice up. It holds the features until a later invoice is paid."
+  @type status :: :open | :recovered | :void | :uncollectible
+
+  @typedoc "A case that holds the features of its subscription: `watermark` is the time of its last event."
+  @type holding :: %{provider_invoice_id: String.t(), status: :open | :uncollectible, grace_until: DateTime.t(), watermark: DateTime.t() | nil}
+
   @type state :: %{
-          exists: boolean(),
-          status: :open | :recovered | nil,
-          provider_subscription_id: String.t() | nil,
-          last_event_id: String.t() | nil,
-          watermark: DateTime.t() | nil
+          required(:exists) => boolean(),
+          required(:status) => status() | nil,
+          optional(:grace_until) => DateTime.t() | nil,
+          required(:provider_subscription_id) => String.t() | nil,
+          required(:last_event_id) => String.t() | nil,
+          required(:watermark) => DateTime.t() | nil
         }
 
   @type case_attrs :: %{
           required(:provider_invoice_id) => String.t(),
           optional(:provider_subscription_id) => String.t() | nil,
-          optional(:status) => :open | :recovered,
+          optional(:status) => status(),
           optional(:attempt_count) => integer() | nil,
           optional(:next_payment_attempt) => DateTime.t() | nil,
           optional(:grace_until) => DateTime.t() | nil,
@@ -91,4 +99,11 @@ defmodule Samen.Billing.DunningMirror do
   `{:error, term()}`.
   """
   @callback write_case(ref(), case_attrs()) :: {:ok, map()} | {:error, term()}
+
+  @doc """
+  The cases of a subscription that hold its features: each that is `:open`, and each `:uncollectible` one that names a day (`grace_until`). Without it
+  `Samen.Billing.Dunning` knows only the invoice of the event.
+  """
+  @callback holding(ref(), provider_subscription_id :: String.t()) :: {:ok, [holding()]} | {:error, term()}
+  @optional_callbacks holding: 2
 end

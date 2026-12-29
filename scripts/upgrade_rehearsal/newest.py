@@ -4,8 +4,9 @@ import shutil
 
 from lib import NO_LANE, SCHEMA_STATUS, App, Release, Visitor, check, lost, sh, working_tree
 
-STEPS = ["D100", "D101", "D102"]
+STEPS = ["D100", "D101", "D102", "D104"]
 LANGUAGE = "select table_name from information_schema.columns where column_name in ('loo_language', 'lou_language') order by 1"
+ACCOUNT = "select table_name from information_schema.columns where column_name in ('loo_suspended_at', 'lou_new_email', 'qar_account_org_id', 'qas_surface', 'qat_provider_invoice_ref') or column_name like '%\\_subscription\\_items' order by 1"
 ZONE = "select table_name from information_schema.columns where column_name in ('loo_time_zone', 'lou_time_zone') order by 1"
 
 
@@ -26,6 +27,11 @@ def D102(a):
     # the workflows of this app are in a module of its own, so it adds their column itself
     own = "Samen.Automation.Migration.%s_schedule_time_zone(%sLoadbook.Automation.Workflow)"
     a.migration("20270104110000", "time_zones", call % ("up", 14) + "\n    " + own % ("add", "__MODULE__, "), own % ("remove", "") + "\n    " + call % ("down", 13), use="Samen.Migration")
+
+
+def D104(a):
+    call = "Samen.Schema.%s(__MODULE__, version: %d, otp_app: :loadbook, repo: Loadbook.Repo)"
+    a.migration("20270105110000", "account_actions", call % ("up", 15), call % ("down", 14))
 
 
 class Leg:
@@ -56,8 +62,9 @@ class Leg:
         s.in_use(s.newest, "this release")
         s.phase("second, back: 0.9.0 starts beside this release", s.next.start)
         s.phase("second, back: this release stops", s.newest.stop)
-        s.phase("second, back: the way back of the migration", lambda: s.newest.eval("Ecto.Migrator.with_repo(Loadbook.Repo, &Ecto.Migrator.run(&1, :down, step: 3))"))
+        s.phase("second, back: the way back of the migration", lambda: s.newest.eval("Ecto.Migrator.with_repo(Loadbook.Repo, &Ecto.Migrator.run(&1, :down, step: 4))"))
         check("the columns are gone", s.c.rows("second", LANGUAGE) == [])
+        check("what an operator does with an account is gone", s.c.rows("second", ACCOUNT) == [])
         check("the time zones are gone", s.c.rows("second", ZONE) == [])
         check("the table of fingerprints is gone", s.c.rows("second", "select 1 from pg_tables where tablename = 'pii_lookup'") == [])
         s.in_use(s.next, "0.9.0 again")
@@ -86,5 +93,9 @@ class Leg:
         s.phase("second: the migration to this release, 0.9.0 running", lambda: s.newest.eval("Loadbook.Release.migrate"))
         check("the schema is where this release needs it", "RESULT: the migration would succeed" in s.newest.with_repo(SCHEMA_STATUS))
         check("a person and an organisation have a language", s.c.rows("second", LANGUAGE) == [["loo_org"], ["lou_user"]])
+        have = [table for [table] in s.c.rows("second", ACCOUNT)]
+        added = ["loo_org", "lou_user", "qar_account_note", "qas_feedback", "qat_dunning_case"]
+        check("an account can be suspended, and notes, feedback and failed payments have a table", [t for t in have if not t.endswith("_subscription")] == added, have)
+        check("a subscription has its items", len(have) == len(added) + 1, have)
         check("a schedule has a time zone, and none got one", s.c.rows("second", "select count(*) from lwf_workflow where lwf_schedule_time_zone is not null") in ([["0"]], [[0]]))
         check("a person and an organisation have a time zone", s.c.rows("second", ZONE) == [["loo_org"], ["lou_user"]])

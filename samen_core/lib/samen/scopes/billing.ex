@@ -95,7 +95,7 @@ defmodule Samen.Scopes.Billing do
 
   Each resource carries a permanent 3-letter abbrev. These are the framework's own (`priv/samen/reserved_abbrevs.json`), which a
   new app uses: `Customer` `bcu`, `Subscription` `bsb`, `Plan` `bpl`, `Price` `bpr`, `Invoice` `bin`, `Payment` `bpy`, `Usage` `bus`,
-  `Entitlement` `ben`, `SubscriptionEvent` `mov`, `UsageEvent` `bux`. A host's own mount passes `abbrevs:`, each reserved in the
+  `Entitlement` `ben`, `SubscriptionEvent` `mov`, `UsageEvent` `bux`, `DunningCase` `qat`. A host's own mount passes `abbrevs:`, each reserved in the
   registry for the host's module.
   """
 
@@ -117,10 +117,12 @@ defmodule Samen.Scopes.Billing do
       subscription_event: "mov",
       # ADR-051: the insert-only usage-capture ledger.
       usage_event: "bux"
-    ]
+    ],
+    # step 15 brings it: a mount in a domain of the app does not have it
+    added: [dunning_case: "qat"]
 
   @doc false
-  def default_abbrevs, do: Map.new(__samen_suite__().defaults)
+  def default_abbrevs, do: Map.new(__samen_suite__().defaults ++ __samen_suite__().added_defaults)
 
   defmacro __using__(opts) do
     otp_app = Keyword.fetch!(opts, :otp_app) |> Macro.expand(__CALLER__)

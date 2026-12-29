@@ -9,7 +9,7 @@ agent, give it the prompt in [prompts/from-v0.1.0.md](prompts/from-v0.1.0.md); i
 
 How to use it.
 
-- `mix samen.upgrade --from v0.1.0 --app <path to your app>`, run in `samen_core` of the new tree, lists the steps for your app, with the
+- `mix samen.upgrade --from v0.1.0 --app <path to your app>`, run in `samen_core` of a checkout of `v0.9.0`, lists the steps for your app, with the
   line of the app each is there for, and apart from them what a person does on the running deployment. It reads files only.
 - Each step says what to change, how to find the code, why, and what you see if you skip it. The CHANGELOG heading a step came
   from is in parentheses at the end. "Observed in the upgrade test" means the step comes from running the upgrade, not from a

@@ -79,6 +79,7 @@ defmodule Samen.Web.Settings.PrivacyLive do
         {gettext("Export or erase what this organisation holds about a person. Each record stands for itself: somebody who is a contact and a member has two, and each is exported and erased on its own.")}
       </p>
       <p><a href={link_to(@path <> "/erasures", org: @org_id)} id="privacy-erasures-link">{gettext("Erasures asked for so far")}</a></p>
+      <p><a href={link_to(@path <> "/data-map", org: @org_id)} id="privacy-data-map-link">{Samen.Web.Settings.DataMapLive.link_text()}</a></p>
 
       <p :if={@kinds == []} id="privacy-no-kinds" style="color:var(--muted)">{gettext("This app keeps no kind of record about people.")}</p>
 

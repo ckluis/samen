@@ -69,6 +69,7 @@ defmodule Samen.Web.Settings.Live do
         <a href={href("/settings/replays", @org_id, @user_id)} class={nav_class(@active, :replays)} id="settings-nav-replays">
           {gettext("Session replays")}
         </a>
+        <a :if={Samen.Web.Feedback.on?()} href={href("/settings/feedback", @org_id, @user_id)} class={nav_class(@active, :feedback)} id="settings-nav-feedback">{Samen.Web.Feedback.link_text()}</a>
       </nav>
 
       <:footer>

@@ -111,7 +111,7 @@ defmodule Samen.Schema.SuitesV05Test do
     test "each resource's columns are there, its reads are indexed, and every index name is as long as Postgres keeps it" do
       to_five()
 
-      for module <- Ash.Domain.Info.resources(Support) do
+      for module <- resources() do
         table = Introspect.table(repo(), Samen.Catalog.table_name(module))
         assert table["columns"] |> Map.keys() |> Enum.sort() == module |> Samen.Catalog.fields() |> Enum.map(& &1.column_name) |> Enum.sort()
         assert {:ok, spec} = Samen.Indexing.spec(module)
@@ -143,7 +143,7 @@ defmodule Samen.Schema.SuitesV05Test do
       to_five()
 
       assert Enum.sort(q("SELECT tam_table_name, tam_resource FROM tam_table WHERE tam_table_name = ANY($1)", [SuiteMove.tables(Support)])) ==
-               Enum.sort(for module <- Ash.Domain.Info.resources(Support), do: [Samen.Catalog.table_name(module), inspect(module)])
+               Enum.sort(for module <- resources(), do: [Samen.Catalog.table_name(module), inspect(module)])
 
       assert %{"support" => "created"} = Version.groups(repo(), "samen")
       assert %{"adopted_from" => nil, "prefixes" => %{"ticket" => "stk"}} = Version.names(repo(), "samen")["Samen.Scopes.Support"]
@@ -168,6 +168,9 @@ defmodule Samen.Schema.SuitesV05Test do
       assert version_row() == row
     end
   end
+
+  # a resource a later step brings has its table there
+  defp resources, do: Ash.Domain.Info.resources(Support) -- for({role, _} <- Support.__samen_suite__().added, do: Samen.Suite.Names.resource_module(Support, role))
 
   test "the step and its snapshot name every table and column by role, never by an app's abbrev" do
     registered = Samen.AbbrevRegistry.load() |> Map.drop(["org", "key", "for"]) |> Map.keys() |> MapSet.new()

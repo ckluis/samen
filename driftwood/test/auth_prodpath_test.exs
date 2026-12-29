@@ -8,7 +8,7 @@ defmodule Driftwood.AuthProdPathTest do
   (flips `Samen.Web.CurrentOrg`'s `authn_required?` to always-false); the two `prod-path RED`
   tests below MUST fail under it and pass on the restored tree (anti-tautology).
   """
-  use ExUnit.Case, async: false
+  use Driftwood.DataCase, async: false
 
   import Plug.Test
   import Plug.Conn, only: [get_session: 2, get_resp_header: 2]
@@ -70,6 +70,15 @@ defmodule Driftwood.AuthProdPathTest do
       assert CurrentOrg.resolve(mount, %{}, session) == @org_a
       # And the built actor is scoped to that org.
       assert Mount.scope(mount, @org_a).actor.org_id == @org_a
+    end
+
+    test "RED: a suspended organization gives its member no actor; CONTROL: the test above, and again when it is lifted", %{mount: mount} do
+      Ash.Seed.seed!(Samen.Scopes.Identity.Org, %{id: @org_a, name: "Suspended", suspended_at: DateTime.utc_now() |> DateTime.truncate(:second)})
+      session = %{"samen_current_user" => @user}
+      assert CurrentOrg.resolve(mount, %{}, session) == nil
+      [org] = Ash.read!(Samen.Scopes.Identity.Org, authorize?: false)
+      Ash.Seed.update!(org, %{suspended_at: nil})
+      assert CurrentOrg.resolve(mount, %{}, session) == @org_a
     end
 
     test "prod-path RED: an unauthenticated request derives NO actor", %{mount: mount} do

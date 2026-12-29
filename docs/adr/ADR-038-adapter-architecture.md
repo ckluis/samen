@@ -447,7 +447,7 @@ Binding replacement:
 | Lane | Gate | Contents | Network |
 |---|---|---|---|
 | 0 — hermetic (THE gate) | default; ci.sh / ci-fast.sh | fakes + recorded fixture cassettes + SIGNED-webhook simulator | none, ever (T105 determinism discipline) |
-| 1 — Stripe live smoke | `STRIPE_TEST_KEY` set | tagged tests / task against Stripe test mode | Stripe test API |
+| 1 — Stripe live smoke | a person with a Stripe account | by hand, `docs/runbooks/real-accounts.md` section 6; there is no task for it | Stripe test API |
 | 2 — ESP live smoke | `SAMEN_ESP_LIVE=1` + provider creds | real send to a sink address per adapter | live ESP APIs |
 | 3 — Postmark no-credential smoke | `SAMEN_POSTMARK_SMOKE=1` (no creds needed) | §7.4 | api.postmarkapp.com |
 

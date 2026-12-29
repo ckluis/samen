@@ -1,0 +1,19 @@
+# SABOTAGE: the seam of Driftwood names a suspended organization
+#
+# Flips the named test(s).
+# APP: driftwood
+# TEST_FILES: test/auth_prodpath_test.exs
+# MUST_FAIL: RED: a suspended organization gives its member no actor; CONTROL: the test above, and again when it is lifted
+diff --git a/driftwood/lib/driftwood/auth.ex b/driftwood/lib/driftwood/auth.ex
+index 762d566a6..30712e9c5 100644
+--- a/driftwood/lib/driftwood/auth.ex
++++ b/driftwood/lib/driftwood/auth.ex
+@@ -83,7 +83,7 @@ defmodule Driftwood.Auth do
+   # nobody works in a suspended organization
+   defp without_suspended(ids) do
+     {:ok, suspended} = Samen.Identity.Suspended.among(Samen.Scopes.Identity.Membership, ids)
+-    ids -- suspended
++    ids -- (suspended -- ids)
+   end
+ 
+   @operator_roles [:operator_admin, :operator_support, :operator_readonly, :operator_break_glass]

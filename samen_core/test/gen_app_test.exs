@@ -861,7 +861,7 @@ defmodule Samen.Gen.AppTest do
 
       router = files["lib/widgetco_web/api/router.ex"]
       assert router =~ "use AshJsonApi.Router,"
-      assert router =~ "domains: [Widgetco.Vertical],"
+      assert router =~ "domains: [Widgetco.Vertical, Samen.Scopes.Support],"
       assert router =~ ~s{prefix: "/api/v1"}
     end
 

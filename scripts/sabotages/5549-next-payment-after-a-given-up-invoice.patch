@@ -1,0 +1,19 @@
+# SABOTAGE: A customer who pays again stays without features because of an invoice that was given up
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/billing_dunning_test.exs
+# MUST_FAIL: after an invoice that was given up, the next one that is paid gives the features back for good
+diff --git a/samen_core/lib/samen/billing/dunning.ex b/samen_core/lib/samen/billing/dunning.ex
+index 62d978735..2784dcd3f 100644
+--- a/samen_core/lib/samen/billing/dunning.ex
++++ b/samen_core/lib/samen/billing/dunning.ex
+@@ -365,7 +365,7 @@ defmodule Samen.Billing.Dunning do
+   # This invoice never failed: nothing to do, unless an earlier one was given up. A later one that is paid ends that.
+   defp no_case(invoice_id, %{subscription_id: subscription_id}, %{kind: :invoice_paid} = event, opts) do
+     with {:ok, [_ | _] = cases} <- holding(subscription_id, opts),
+-         true <- Enum.all?(cases, &(&1.status == :uncollectible and before?(&1.watermark, event.occurred_at))),
++         true <- Enum.all?(cases, &(&1.status == :never and before?(&1.watermark, event.occurred_at))),
+          {:ok, invoice} <- fetch(:invoice, invoice_id, opts),
+          # one over nothing is paid by itself
+          true <- Map.get(invoice || %{}, :amount_paid_cents) != 0,

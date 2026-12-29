@@ -1,0 +1,19 @@
+# SABOTAGE: an app that lists Billing alone starts without version 15
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v15_test.exs
+# MUST_FAIL: an app that lists none of the suites does not need the step; one that does, does not start without it
+diff --git a/samen_core/lib/samen/schema/v15.ex b/samen_core/lib/samen/schema/v15.ex
+index 68e980adc..fd36e1590 100644
+--- a/samen_core/lib/samen/schema/v15.ex
++++ b/samen_core/lib/samen/schema/v15.ex
+@@ -134,7 +134,7 @@ defmodule Samen.Schema.V15 do
+   end
+ 
+   @impl true
+-  def needed?, do: SuiteMove.listed(@identity ++ @support ++ @billing) != []
++  def needed?, do: SuiteMove.listed(@identity ++ @support) != []
+ 
+   @impl true
+   def pending_groups(repo, component) do

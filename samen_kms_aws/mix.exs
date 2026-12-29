@@ -17,7 +17,7 @@ defmodule SamenKmsAws.MixProject do
         list_unused_filters: true
       ],
       app: :samen_kms_aws,
-      version: "0.9.0",
+      version: "1.0.0",
       elixir: ">= 1.20.4",
       elixirc_paths: if(Mix.env() == :test, do: ["lib", "test/support"], else: ["lib"]),
       start_permanent: Mix.env() == :prod,

@@ -75,9 +75,16 @@ defmodule Driftwood.Auth do
     |> Enum.find_value([], fn {_email, rec} ->
       if Map.get(rec, :user_id) == user_id, do: org_ids(rec), else: nil
     end)
+    |> without_suspended()
   end
 
   def authorized_org_ids(_), do: []
+
+  # nobody works in a suspended organization
+  defp without_suspended(ids) do
+    {:ok, suspended} = Samen.Identity.Suspended.among(Samen.Scopes.Identity.Membership, ids)
+    ids -- suspended
+  end
 
   @operator_roles [:operator_admin, :operator_support, :operator_readonly, :operator_break_glass]
 

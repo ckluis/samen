@@ -1,6 +1,6 @@
 # Runbook: the checks that need a real account
 
-Four parts of Samen talk to somebody else's service: a restored cloud database and an S3 bucket with Object Lock, AWS KMS, Fly.io, and Anthropic.
+These parts of Samen talk to somebody else's service: a restored cloud database and an S3 bucket with Object Lock, AWS KMS, Fly.io, Anthropic, and Stripe.
 **None of the steps on this page was run for this repository**, because it has none of these accounts. The code behind them is tested against a local
 Postgres or a stand-in on the same machine. The commands follow the documentation of each service. Run a section with your own account before you rely on
 that part, and keep the date and the output.
@@ -15,6 +15,7 @@ platform, never in a file of the repository.
 | [3. The master key in AWS KMS](#3-the-master-key-in-aws-kms) | an AWS account | `KMS-AWS-SMOKE: PASSED`, and an app starts on it |
 | [4. A deploy on Fly.io](#4-a-deploy-on-flyio) | a Fly.io account, a Neon project | the pages of the canary answer |
 | [5. The agent with a real model](#5-the-agent-with-a-real-model) | an Anthropic API key | two evals pass, and an approved run ends |
+| [6. Payments in Stripe's test mode](#6-payments-in-stripes-test-mode) | a Stripe account, and the `stripe` command signed in | a test card pays for a plan, and money goes back |
 
 ## 1. A restored Neon branch
 
@@ -128,3 +129,33 @@ What the evals do not cover is the run after an approval. In an app with the age
 2. The run waits, and the proposal is among the approvals. The second person approves it.
 3. The change is made once, and the run ends as completed with an answer of the model.
 4. Write down the model that answered and the date.
+
+## 6. Payments in Stripe's test mode
+
+Test mode moves no money, and a sandbox of Stripe is the same with data of its own. Use an app made with `mix samen.gen.app --billing stripe`, or yours with the
+operator's book in it. Its `README.md` ("Plans and payments") has the variables of each plan.
+
+1. In test mode make one recurring price per plan and activate the customer portal. Put the price ids, and the secret key that starts with `sk_test_`, in the
+   environment of the shell. A key that starts with `sk_live_` does not belong here.
+2. Forward the events to the app. The command prints the signing secret, which goes into `STRIPE_WEBHOOK_SECRET`:
+
+       stripe listen --forward-to localhost:4000/webhooks/stripe
+
+   An app on a server has an endpoint in Stripe instead, `https://HOST/webhooks/stripe`, with the events `checkout.session.completed`, `checkout.session.expired`,
+   `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.finalized`, `invoice.paid`,
+   `invoice.payment_failed`, `invoice.voided` and `invoice.marked_uncollectible`.
+3. `mix <app>.plans.sync`, then start the app. As the owner of an organization start a plan on `/plan`, and pay with the card 4242 4242 4242 4242. `/plan` shows the
+   plan, a feature of it answers `true` in `<App>.Plans.entitled?/2`, and "Manage payment" opens the portal.
+4. As an admin of the operator open the actions of that account (`/operator/accounts/<id>/actions`). Change its plan: Stripe has the other price on the subscription. Give a
+   part of the paid invoice back: Stripe has one refund, and the page says so.
+5. In another organization start a plan with the card 4000 0000 0000 0341, which is accepted and then fails to pay, on a price with a trial of one day or with a test clock that you
+   move past the next payment. `Samen.Scopes.Billing.DunningCase` has the invoice, and the features stay for the days of `:billing_grace_days`. Mark the invoice as uncollectible in
+   Stripe: the case closes and the features do not come back. Do it once more and void the invoice, or pay it with a good card: then nothing of it is owed.
+6. Cancel the first plan in the portal. `/plan` shows until when it runs.
+7. `stripe events resend <id>` of an event that arrived already changes nothing.
+8. Only for metered usage, which is experimental: follow "Metered usage" in [generators.md](../guides/generators.md) with a meter whose aggregation is **Last**, record some usage, let
+   `Samen.Billing.UsageReportWorker` run twice, and compare the meter in Stripe and the next invoice with your own total. The events
+   `v1.billing.meter.error_report_triggered` and `v1.billing.meter.no_meter_found` say what Stripe could not use.
+
+Write down the version of Stripe's API that the account has, the date, and each answer that differs from what the pages say. A live key comes after that, with a small amount
+of your own.

@@ -35,7 +35,7 @@ defmodule PawChart.McpParityTest do
     assert {:ok, tools} = Tools.vocabulary(@router)
 
     assert Enum.map(tools, & &1.name) ==
-             ~w(attachment_get attachment_index company_get company_index opportunity_get opportunity_index person_get person_index pipeline_get pipeline_index)
+             ~w(attachment_get attachment_index company_get company_index feedback_get feedback_index opportunity_get opportunity_index person_get person_index pipeline_get pipeline_index)
 
     assert Tools.omitted(@router) == {:ok, []}
   end
@@ -53,7 +53,7 @@ defmodule PawChart.McpParityTest do
       end
       |> List.flatten()
 
-    assert length(rows) == 2 * 2 * 5 * 10
+    assert length(rows) == 2 * 2 * 5 * 12
     assert Enum.any?(rows, & &1.listed?) and Enum.any?(rows, &(not &1.listed?))
   end
 

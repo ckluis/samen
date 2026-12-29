@@ -6,7 +6,7 @@ defmodule PawChart.ApiExternalSurfaceTest do
   use PawChart.ApiCase, async: false
   use Samen.MaskingCase
 
-  @types ~w(attachment company opportunity person pipeline)
+  @types ~w(attachment company feedback opportunity person pipeline)
   @canaries ["Zxcanaryfirst", "Zxcanarylast", "zxcanary@example.com", "+15559990001"]
 
   defp canary_person(org) do
@@ -130,6 +130,28 @@ defmodule PawChart.ApiExternalSurfaceTest do
 
       assert_leak_detected!(conn.resp_body <> hd(@canaries), hd(@canaries))
     end
+  end
+
+  test "RED: a program sends feedback about the app and a key without the scope does not; CONTROL: it is listed with the text in clear" do
+    org = mk_org()
+    {raw, _} = mk_api_key(org, scopes: %{"support.feedback" => ["read", "write"]})
+    {other, _} = mk_api_key(org, scopes: %{"crm" => ["read", "write"]})
+
+    start_supervised!(PawChartWeb.Endpoint)
+
+    send! = fn key ->
+      Plug.Test.conn(:post, "/api/v1/feedback", Jason.encode!(%{data: %{type: "feedback", attributes: %{kind: "wrong", surface: "/patients", body: "Zxcanaryfirst is missing"}}}))
+      |> Plug.Conn.put_req_header("content-type", "application/vnd.api+json")
+      |> Plug.Conn.put_req_header("accept", "application/vnd.api+json")
+      |> Plug.Conn.put_req_header("authorization", "Bearer " <> key)
+      # the app's own endpoint: its parsers read the body before the API does
+      |> PawChartWeb.Endpoint.call(PawChartWeb.Endpoint.init([]))
+    end
+
+    assert send!.(other).status == 403
+    assert send!.(raw).status == 201
+    assert api_get("/feedback", other).status == 403
+    assert [%{"body" => "Zxcanaryfirst is missing", "surface" => "/patients", "source" => "agent"}] = Enum.map(json(api_get("/feedback", raw))["data"], & &1["attributes"])
   end
 
   describe "/api/help" do

@@ -52,7 +52,7 @@ defmodule Samen.Suites.Plan do
   def off(id, repo) do
     state = Enum.find(Suites.status(), &(&1.id == id and not &1.always_on)) || raise(ArgumentError, "no suite #{inspect(id)} can be off: #{inspect(Suites.ids())}")
     domains = Enum.filter(Samen.HostDomains.registry(), &(Suites.id_of(&1) == id))
-    resources = Enum.flat_map(domains, &Ash.Domain.Info.resources/1)
+    resources = Enum.flat_map(domains, &Ash.Domain.Info.resources/1) -- Suites.for_everybody()
 
     %{
       suite: id,

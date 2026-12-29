@@ -1,0 +1,23 @@
+# SABOTAGE: T163 / ADR-051 P2, ADR-038-A — the reporter sends what was added since the
+# last report instead of the whole total. The provider bills the LAST total of a period
+# and adds nothing up: 42 reported, grows to 50, and the provider is sent 8 — 8 billed.
+#
+# Flips the grown-tally test and the growth-during-report test. The fresh-record tests
+# stay green (for a never-reported record the difference IS the whole total).
+# APP: samen_core
+# TEST_FILES: test/billing_usage_reporter_test.exs
+# MUST_FAIL: a tally that grew after it was reported sends its total, under a key of its own
+# MUST_FAIL: growth DURING a report is marked at the value SENT, and goes out with the next total
+diff --git a/samen_core/lib/samen/billing/usage_reporter.ex b/samen_core/lib/samen/billing/usage_reporter.ex
+index b1eb02765..c5a084024 100644
+--- a/samen_core/lib/samen/billing/usage_reporter.ex
++++ b/samen_core/lib/samen/billing/usage_reporter.ex
+@@ -193,7 +193,7 @@ defmodule Samen.Billing.UsageReporter do
+       usage_record_id: record.id,
+       idempotency_key: idempotency_key(record.id, record.quantity, at),
+       metric: Map.get(record, :metric),
+-      total: record.quantity,
++      total: record.quantity - (Map.get(record, :reported_quantity) || 0),
+       timestamp: at,
+       subscription_id: Map.get(record, :subscription_id),
+       customer_ref: Map.get(record, :customer_ref)

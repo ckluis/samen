@@ -1,0 +1,19 @@
+# SABOTAGE: the items the provider names for a subscription are not written
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_mirrors_test.exs
+# MUST_FAIL: the items of the subscription are kept as the provider told, and an answer without them changes nothing
+diff --git a/samen_core/lib/samen/billing/platform_mirror.ex b/samen_core/lib/samen/billing/platform_mirror.ex
+index 9d82555c9..af411ae77 100644
+--- a/samen_core/lib/samen/billing/platform_mirror.ex
++++ b/samen_core/lib/samen/billing/platform_mirror.ex
+@@ -41,7 +41,7 @@ defmodule Samen.Billing.PlatformMirror do
+   alias Samen.Webhook.Event
+ 
+   @subscription_kinds ~w(subscription_created subscription_updated subscription_deleted)
+-  @mirrored [:subscription_items, :status, :current_period_start, :current_period_end, :trial_end, :cancel_at, :cancelled_at]
++  @mirrored [:status, :current_period_start, :current_period_end, :trial_end, :cancel_at, :cancelled_at]
+ 
+   # --- checkout --------------------------------------------------------------------------------------------------
+ 

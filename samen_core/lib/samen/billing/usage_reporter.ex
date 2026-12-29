@@ -23,45 +23,40 @@ defmodule Samen.Billing.UsageReporter do
        (`UsageMirror.read_pending/2`, oldest-first). Zero pending rows is a true
        no-op: `{:ok, %{reported: 0}}` — never an error, never a wasted provider
        call.
-    3. Builds ONE batch of DELTAS (T163; ADR-051 P2). A record is pending while
-       `quantity > reported_quantity`; its batch item carries only the unreported
-       part, `quantity - reported_quantity`, because the provider's metered-usage
-       call INCREMENTS (the reference adapter posts an increment action): sending a
-       grown total again would bill the already-reported part twice. Each item's
-       idempotency key is DERIVED from the delta it carries
-       (`idempotency_key/3`: `"usage:<id>:<from>-<to>"`) — stable across retries,
-       so re-sending the SAME delta always carries the SAME key and a compliant
-       provider dedups it; and a key never names two different quantities (a
-       provider may reject a reused key with different parameters).
+    3. Builds ONE batch of TOTALS. A record is pending while `quantity >
+       reported_quantity`, and its batch item carries the whole `total` of the period so
+       far, with the time it stands for. The provider takes the LAST total of a period
+       and adds nothing up, so a total that arrives twice, a day later or after a lost
+       answer, bills the same. See "The time of a total".
     4. Calls `provider.report_usage/2` ONCE for the whole batch — never split,
        never partially dispatched.
     5. `{:ok, _}` from the provider ⇒ `UsageMirror.mark_reported/3` stamps EVERY
        record in the batch, ALL AT ONCE (the port's own all-or-nothing contract),
-       moving each `reported_quantity` to exactly the `to` value that was SENT —
+       moving each `reported_quantity` to exactly the total that was SENT —
        not to the record's current quantity, which a rebuild may have grown in the
-       meantime (that later growth is the next run's delta).
+       meantime (the next run sends the larger total).
        Marking only ever follows a provider success for the EXACT batch that was
        marked — there is no window where a row is marked reported without the
        provider having accepted it.
     6. `{:error, reason}` from the provider ⇒ NOTHING is marked. Every record in
        the batch stays pending for the next run — no partial marking, no data
-       loss (done-criterion 2). Because idempotency keys are per-record and
-       stable (step 3), a retry after a transient provider failure is always
-       safe even if the provider partially processed the failed call before
-       erroring.
+       loss (done-criterion 2). When the answer refuses what was sent (a 4xx, such as an
+       item that no longer exists), each record is sent alone under the same key: those
+       the provider takes are marked, and the first refusal is returned. A retry is
+       always safe, also when the provider took a part of the failed call: a total that
+       is there twice is the same total.
 
-  ## Why "all requests in the batch, or none marked" is safe even for a
-  ## per-record vendor call
+  ## The time of a total
 
-  A vendor adapter's `report_usage/2` may internally iterate the batch making one
-  HTTP call per record (a classic per-subscription-item metered-billing API
-  shape). If the adapter's Nth call fails, its own contract is to return
-  `{:error, _}` for
-  the WHOLE batch (never a partial-success tuple) — this module never marks
-  anything on error, so the retry re-sends the ENTIRE batch, including the
-  records the adapter already got to before failing. That is safe (not a
-  double-bill) specifically because each record's idempotency key is stable
-  (step 3): the vendor dedups the ones it already saw.
+  The last total is the one with the latest time, so `reported_at/2` gives a larger total a later one, and always within the period of the record:
+
+    * a total stands for the moment it was counted (`:counted_at` of the record), not for the moment it is sent. A slow report cannot overtake a newer one,
+      and a retry of the same total is the same event with the same key;
+    * the last six hours of a period also hold what is counted in the three days after it, in the same order. A total of a period that ended is still one of
+      that period, and never of the next;
+    * a total of a subscription that was cancelled in the period (`:closed_at`) stands before the cancellation.
+
+  Reporting usage is experimental: `docs/compatibility.md`.
   """
 
   alias Samen.Billing.UsageMirror
@@ -98,15 +93,38 @@ defmodule Samen.Billing.UsageReporter do
     end
   end
 
-  @doc """
-  The idempotency key for reporting the delta `from → to` of one `UsageRecord`:
-  derived, stable across retries, and unique per delta (ADR-051 P2).
-  """
-  @spec idempotency_key(String.t(), non_neg_integer(), pos_integer()) :: String.t()
-  def idempotency_key(usage_record_id, from, to)
-      when is_binary(usage_record_id) and is_integer(from) and is_integer(to) and from < to do
-    "usage:#{usage_record_id}:#{from}-#{to}"
+  @doc "The key of one total of a `UsageRecord` at one time: the same total at the same time has the same key, and nothing else has it."
+  @spec idempotency_key(String.t(), pos_integer(), DateTime.t()) :: String.t()
+  def idempotency_key(usage_record_id, total, %DateTime{} = at) when is_binary(usage_record_id) and is_integer(total) and total > 0,
+    do: "usage:#{usage_record_id}:#{total}@#{DateTime.to_unix(at)}"
+
+  @tail 6 * 3600
+  @after_end 72 * 3600
+  # a provider takes no event older than 35 days
+  @oldest 34 * 86_400
+
+  @doc "The time a total stands for: see the moduledoc. `now` is for the total that waited longer than a provider takes."
+  @spec reported_at(map(), DateTime.t()) :: DateTime.t()
+  def reported_at(record, now) do
+    counted = unix(Map.get(record, :counted_at) || now)
+    starts = unix(Map.get(record, :period_start)) || 0
+
+    at =
+      case unix(Map.get(record, :period_end)) do
+        nil -> counted
+        ends -> counted |> within(max(ends - @tail, starts), ends - 1, ends + @after_end) |> max(min(unix(now) - @oldest, ends - 1))
+      end
+
+    closed = unix(Map.get(record, :closed_at))
+    DateTime.from_unix!(max(if(closed, do: min(at, closed - 1), else: at), starts))
   end
+
+  # As it is until `tail`; from there on the time until `late` is put together into the time until `last`.
+  defp within(at, tail, _last, _late) when at <= tail, do: at
+  defp within(at, tail, last, late), do: min(tail + div((at - tail) * (last - tail), late - tail), last)
+
+  defp unix(%DateTime{} = at), do: DateTime.to_unix(at)
+  defp unix(nil), do: nil
 
   # ---------------------------------------------------------------------------
 
@@ -117,9 +135,9 @@ defmodule Samen.Billing.UsageReporter do
 
     case usage_mirror.read_pending(usage_mirror_ref, limit) do
       {:ok, records} ->
-        # Defensive: a record with no positive delta is not pending, whatever the
+        # Defensive: a record whose total was sent is not pending, whatever the
         # mirror returned. It is neither sent nor marked.
-        case Enum.filter(records, &(delta(&1) > 0)) do
+        case Enum.filter(records, &pending?/1) do
           [] -> {:ok, %{reported: 0}}
           pending -> report_batch(provider, provider_config, usage_mirror, usage_mirror_ref, pending)
         end
@@ -131,48 +149,56 @@ defmodule Samen.Billing.UsageReporter do
   end
 
   defp report_batch(provider, provider_config, usage_mirror, usage_mirror_ref, records) do
-    batch = Enum.map(records, &to_batch_item/1)
-
-    case provider.report_usage(batch, provider_config) do
+    case provider.report_usage(Enum.map(records, &to_batch_item/1), provider_config) do
       {:ok, _result} ->
-        # Mark each record at exactly the quantity that was SENT (its `to`).
+        # Mark each record at exactly the quantity that was SENT (its `total`).
         marks = Enum.map(records, &{&1.id, Map.get(&1, :quantity)})
-        reported_at = DateTime.utc_now()
 
-        case usage_mirror.mark_reported(usage_mirror_ref, marks, reported_at) do
+        case usage_mirror.mark_reported(usage_mirror_ref, marks, DateTime.utc_now()) do
           {:ok, count} -> {:ok, %{reported: count}}
           {:error, reason} -> {:error, reason}
         end
 
       {:error, reason} ->
-        # NOTHING marked — every record in `records` stays pending (no
-        # data-loss property, done-criterion 2).
-        {:error, reason}
+        # NOTHING of this call is marked. One total that is refused must not hold up the others for ever, so each is asked for alone; one that
+        # was taken already is the same total again.
+        if refused?(reason) and match?([_, _ | _], records),
+          do: one_by_one(records, &report_batch(provider, provider_config, usage_mirror, usage_mirror_ref, [&1])),
+          else: {:error, reason}
     end
   end
 
+  # The first refusal is the answer; an error that is no refusal ends the round.
+  defp one_by_one(records, report) do
+    Enum.reduce_while(records, {:ok, %{reported: 0}}, fn record, answer ->
+      case {report.(record), answer} do
+        {{:ok, %{reported: one}}, {:ok, %{reported: count}}} -> {:cont, {:ok, %{reported: count + one}}}
+        {{:ok, _one}, refusal} -> {:cont, refusal}
+        {{:error, reason}, _} -> if(refused?(reason), do: {:cont, first(answer, reason)}, else: {:halt, {:error, reason}})
+      end
+    end)
+  end
+
+  defp first({:error, _} = refusal, _reason), do: refusal
+  defp first(_none, reason), do: {:error, reason}
+
+  # An answer about what was sent. One about the key (401, 403), the pace (429) or a question still open (408, 409) is the same for every total.
+  defp refused?({:http_error, status}) when is_integer(status), do: status in 400..499 and status not in [401, 403, 408, 409, 429]
+  defp refused?(reason), do: reason == :missing_customer_ref
+
   defp to_batch_item(record) do
-    from = reported_quantity(record)
-    to = Map.get(record, :quantity)
+    at = reported_at(record, DateTime.utc_now())
 
     %{
       usage_record_id: record.id,
-      idempotency_key: idempotency_key(record.id, from, to),
+      idempotency_key: idempotency_key(record.id, record.quantity, at),
       metric: Map.get(record, :metric),
-      # The DELTA: the provider increments, so only the unreported part is sent.
-      quantity: to - from,
-      timestamp: Map.get(record, :period_end) || Map.get(record, :period_start),
+      total: record.quantity,
+      timestamp: at,
       subscription_id: Map.get(record, :subscription_id),
-      provider_ref: Map.get(record, :provider_ref)
+      customer_ref: Map.get(record, :customer_ref)
     }
   end
 
-  defp reported_quantity(record), do: Map.get(record, :reported_quantity) || 0
-
-  defp delta(record) do
-    case Map.get(record, :quantity) do
-      q when is_integer(q) -> q - reported_quantity(record)
-      _ -> 0
-    end
-  end
+  defp pending?(record), do: is_integer(Map.get(record, :quantity)) and record.quantity > (Map.get(record, :reported_quantity) || 0)
 end

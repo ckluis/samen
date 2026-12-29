@@ -255,7 +255,10 @@ defmodule Samen.Web.LanguageTest do
             match?({Samen.Web.Language, :page_session, _}, get_in(live_session, [:extra, :session])),
             do: page
 
-      assert Samen.Web.Auth.LoginLive in pages and Samen.Web.Auth.InviteAcceptLive in pages and length(pages) == 8
+      # the page after somebody deleted their account is the one page of the settings where nobody is signed in
+      {settings, pages} = Enum.split_with(pages, &(&1 == Samen.Web.Settings.AccountDeletedLive))
+      assert settings != []
+      assert Samen.Web.Auth.LoginLive in pages and Samen.Web.Auth.InviteAcceptLive in pages and Samen.Web.Auth.EmailChangeLive in pages and length(pages) == 9
     end
   end
 

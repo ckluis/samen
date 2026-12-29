@@ -12,6 +12,7 @@ defmodule Samen.Web.Addresses do
       get: "/reset/:token",
       get: "/verify/:token",
       get: "/invite/:token",
+      get: "/email/:token",
       get: "/support/csat/:token",
       get: "/unsubscribe/:token",
       # what a mail program calls for "unsubscribe" in one click

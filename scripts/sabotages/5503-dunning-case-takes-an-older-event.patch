@@ -1,0 +1,19 @@
+# SABOTAGE: the write of a dunning case takes an event that is older than the last one
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_mirrors_test.exs
+# MUST_FAIL: an event before the last one changes nothing, neither in the engine nor at the write
+diff --git a/samen_core/lib/samen/billing/platform_dunning_mirror.ex b/samen_core/lib/samen/billing/platform_dunning_mirror.ex
+index 9c3298ac2..fa7a837b8 100644
+--- a/samen_core/lib/samen/billing/platform_dunning_mirror.ex
++++ b/samen_core/lib/samen/billing/platform_dunning_mirror.ex
+@@ -59,7 +59,7 @@ defmodule Samen.Billing.PlatformDunningMirror do
+       else: row |> Ash.Changeset.for_update(:follow, columns(attrs), authorize?: false) |> Ash.update()
+   end
+ 
+-  defp older?(%DateTime{} = at, %DateTime{} = last), do: DateTime.compare(at, last) == :lt
++  defp older?(%DateTime{} = at, %DateTime{} = last), do: DateTime.compare(at, last) == :never
+   defp older?(_at, _last), do: false
+ 
+   # Only what the event says: a recovery names no schedule, and the last one stays to be read.

@@ -218,9 +218,10 @@ defmodule Samen.DataMap do
     end
   end
 
-  defp aggregate_only?(nil), do: false
+  @doc false
+  def aggregate_only?(nil), do: false
 
-  defp aggregate_only?(module) do
+  def aggregate_only?(module) do
     module
     |> Ash.Policy.Info.policies()
     |> Enum.flat_map(& &1.policies)

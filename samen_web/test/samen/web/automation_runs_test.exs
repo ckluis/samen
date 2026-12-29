@@ -425,4 +425,57 @@ defmodule Samen.Web.AutomationRunsTest do
 
   # The run list, opened with the session of a page that is open already.
   defp runs_socket(socket), do: RunsLive.load(%{socket | view: RunsLive}, socket.assigns.org_id)
+
+  describe "an organization that is suspended" do
+    # it waits, and then tells an admin
+    defp wait_and_tell(ctx) do
+      tell = %{"actions" => [%{"kind" => "notify", "recipient" => ctx.ids.admin}]}
+
+      [
+        %{"key" => "w", "kind" => "wait", "title" => "Wait", "config" => %{"mode" => "for", "minutes" => 5}, "outcomes" => [out("done", "t")]},
+        %{"key" => "t", "kind" => "actions", "title" => "Tell", "config" => tell, "outcomes" => [out("ok", "end"), out("failed", "end_failed")]}
+      ]
+    end
+
+    # What the operator does on the account's page.
+    defp account!(org_id, action) do
+      scope = %Samen.Scope{actor: %{id: nil, org_id: org_id, kind: :tenant, plane: :tenant}}
+
+      Samen.Scopes.Identity.Org
+      |> Ash.get!(org_id, authorize?: false)
+      |> Ash.Changeset.new()
+      |> Ash.Changeset.set_context(%{samen_operator_write: true, samen_operator_id: Ash.UUID.generate(), samen_reason: "other"})
+      |> Ash.Changeset.for_update(action, %{}, scope: scope, authorize?: false)
+      |> Ash.update!()
+    end
+
+    defp time_passes!(runs) do
+      for run <- runs, do: Samen.WebTest.Repo.query!("UPDATE war_run SET war_wake_at = now() - interval '1 minute' WHERE war_id = $1", [Ecto.UUID.dump!(run.id)])
+      for run <- runs, do: Samen.Automation.Engine.wake(now(run))
+      R.drain()
+    end
+
+    test "holds a run whose time came, and lets it go on when the suspension is lifted; the run of an owner who left stays", ctx do
+      run = ctx.org_id |> workflow!(ctx.ids.owner, wait_and_tell(ctx)) |> start!()
+      left = ctx.org_id |> workflow!(ctx.ids.member, wait_and_tell(ctx)) |> start!()
+      stopped = ctx.org_id |> workflow!(ctx.ids.owner, wait_and_tell(ctx)) |> start!()
+      Samen.WebTest.Repo.query!("UPDATE war_run SET war_held_at = now() WHERE war_id = $1", [Ecto.UUID.dump!(stopped.id)])
+      Samen.WebTest.Repo.query!("UPDATE wwa_workflow SET wwa_status = 'paused' WHERE wwa_id = $1", [Ecto.UUID.dump!(stopped.workflow_id)])
+      assert Enum.map([run, left, stopped], & &1.state) == [:waiting, :waiting, :waiting]
+
+      SpineAccounts.suspend!(ctx.member, ctx.org_id)
+      account!(ctx.org_id, :suspend)
+      time_passes!([run, left])
+      assert Enum.all?([run, left], &(now(&1).held_at && now(&1).state not in [:succeeded, :failed]))
+
+      account!(ctx.org_id, :resume)
+      R.drain()
+      assert now(run).state == :succeeded
+      assert now(left).held_at
+      assert now(stopped).held_at
+
+      # CONTROL: nothing of the organization is held up any more
+      assert start!(workflow!(ctx.org_id, ctx.ids.owner, wait_and_tell(ctx))).state == :waiting
+    end
+  end
 end

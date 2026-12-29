@@ -803,4 +803,55 @@ defmodule Samen.Web.MailboxSyncTest do
     # regardless of whether this page's messages carry ids.
     assert length(Map.fetch!(by_ext_id, nil)) == 2
   end
+
+  # ==========================================================================
+  # The owner of the mailbox deleted their account
+  # ==========================================================================
+
+  test "the mailbox of a person who deleted their account is released, and neither read nor sent from; a colleague's goes on" do
+    before = Application.fetch_env(:samen_core, :delivery_env)
+    Application.put_env(:samen_core, :delivery_env, :test)
+    on_exit(fn -> if match?({:ok, _}, before), do: Application.put_env(:samen_core, :delivery_env, elem(before, 1)), else: Application.delete_env(:samen_core, :delivery_env) end)
+    owner = Samen.WebTest.SpineAccounts.register!()
+    colleague = Samen.WebTest.SpineAccounts.accept_into!(owner, :member)
+    org_id = owner.org.id
+    cfg = config(org_id)
+    ids = for account <- [colleague, owner], do: Samen.WebTest.SpineAccounts.user_id(account, org_id)
+    [gone, kept] = for id <- ids, do: Mailbox.connect(%{user_id: id, address: "rep-#{id}@ourco.test"}, cfg) |> elem(1)
+    FakeProvider.deliver_to_inbox([inbound("someone@example.test")])
+    assert {:ok, %{synced: 1}} = Mailbox.sync(gone, cfg)
+
+    mods = Map.put(Samen.Web.Settings.DeleteAccountLive.mods(Mount.new(:settings, Samen.WebTest.Operator, Samen.WebTest.Repo)), :check_code, fn _ -> {:error, :wrong_code} end)
+    assert {:ok, _, _} = Samen.Identity.AccountDelete.run(mods, colleague.credential.id, Samen.WebTest.SpineAccounts.password())
+    before = length(asked([:fetch, :send]))
+    mail = %{to: "someone@example.test", subject: "Hello", body: "Hello"}
+    row = fn connection -> Ash.get!(cfg.connection_resource, connection.id, authorize?: false) end
+
+    # the provider does not answer: nothing is read, and the mailbox is released the next time
+    unreachable = %{cfg | provider: __MODULE__.NoRelease}
+    assert {:error, :owner_gone} = Mailbox.sync(gone, unreachable)
+    assert row.(gone).status == :connected
+
+    assert {:error, :owner_gone} = Mailbox.sync(gone, cfg)
+    assert {:error, :owner_gone} = Mailbox.send(mail, gone, cfg)
+    assert length(asked([:fetch, :send])) == before
+    assert FakeProvider.sent() == []
+    assert row.(gone).status == :disconnected
+    # released once, whatever the caller still holds
+    assert [_] = asked([:disconnect])
+    assert length(mail_rows(org_id)) == 1
+
+    # CONTROL
+    assert {:ok, _} = Mailbox.sync(kept, cfg)
+    assert {:ok, _} = Mailbox.send(mail, kept, cfg)
+    assert row.(kept).status == :connected
+  end
+
+  defmodule NoRelease do
+    @moduledoc "A provider that is set up and cannot be reached to release a mailbox."
+    defdelegate configured?(config), to: FakeProvider
+    def disconnect(_ref, _config), do: {:error, :unreachable}
+  end
+
+  defp asked(names), do: for(call <- FakeProvider.calls(), elem(call, 0) in names, do: call)
 end

@@ -29,7 +29,7 @@ defmodule SamenStripe.MixProject do
         list_unused_filters: true
       ],
       app: :samen_stripe,
-      version: "0.9.0",
+      version: "1.0.0",
       elixir: ">= 1.20.4",
       start_permanent: Mix.env() == :prod,
       deps: deps()

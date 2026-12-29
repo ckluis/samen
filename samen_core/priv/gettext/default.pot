@@ -120,3 +120,8 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "is not a time zone, such as Europe/Amsterdam"
 msgstr ""
+
+#: lib/samen/identity/email_change.ex
+#, elixir-autogen, elixir-format
+msgid "The address you sign in with was changed. If this wasn't you, contact support immediately."
+msgstr ""

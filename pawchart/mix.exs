@@ -34,7 +34,7 @@ defmodule PawChart.MixProject do
         list_unused_filters: true
       ],
       app: :pawchart,
-      version: "0.9.0",
+      version: "1.0.0",
       elixir: ">= 1.20.4",
       elixirc_paths: elixirc_paths(Mix.env()),
       consolidate_protocols: Mix.env() != :test,

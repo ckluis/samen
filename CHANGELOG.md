@@ -1,10 +1,65 @@
 # Changelog
 
 All notable changes to Samen are recorded here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); Samen aims to follow
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html) from 1.0 onward.
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); Samen follows
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html) from 1.0.0 on.
 
 ## [Unreleased]
+
+## [1.0.0] — 2026-12-29
+
+From this release on, what [docs/compatibility.md](docs/compatibility.md) lists works in every 1.x. An app runs on 0.9.0 before it takes 1.0.0, because this release no longer has the older engines or the commands that convert what an app stored for them.
+
+**What is new**
+
+- **A promise.** Documented modules and functions, route macros, config keys, Mix tasks, and the names of tables and columns stay for all of 1.x. Something that is to go warns for at least one minor release, and goes at 2.0 at the earliest. A test in each package holds the list.
+- **Languages.** A person chooses a language and an organization its default. The pages of samen, mails and notices are in the language of who reads them. One command writes the files for a new language; samen has no translations of its own yet, so your app brings them ([the guide](docs/guides/languages.md)).
+- **Time zones.** A person has one, and an organization its default. A workflow that starts every Monday at 9:00 does so in its own zone, in summer and in winter. The digest and events that repeat follow the clock of their zone too, and the pages of samen show dates and times in the zone of the reader.
+- **Email on the right contact.** The mailbox finds a contact by its address among any number of them, and says so when two contacts have the same address.
+- **Faster pages.** A page of the framework reads its data once when it opens, not twice.
+- **Backups.** A restored database can be compared with the primary, table by table.
+- **Members.** Every way to change a membership follows the same rules, writes an audit row, and looks at the role a person has now.
+- **Your own account.** A person changes the address they sign in with, and deletes their account, on the page Security. Owners and admins see what the app stores about their organization, and download the list.
+- **The operator's side of an account.** On one page an operator suspends an organization, changes its plan, gives money back and writes notes. Each of these leaves an audit row. In a suspended organization nobody gets in, its workflows, digests and marketing emails wait, and nothing is deleted.
+- **Feedback.** In an app with Support, people and programs with an API key tell whoever runs the app what is wrong or missing. The operator reads it on a page of the console, with the text masked.
+- **Failed payments.** The operator's book can keep each invoice that could not be collected. The features then stay for 14 days from the first failure, or as many as your app sets, and never less than what is paid.
+- **Usage, experimental.** The operator's book can report metered usage to the payment provider, in Stripe through meters. It is off until your app sets it, and how it is set up may still change in a minor release.
+
+**What is gone**
+
+- The list of actions as a second way to run a workflow, the engine that sent the emails of a sequence itself, and the commands that converted both. A workflow is its steps, and a sequence sends through its workflow.
+
+**What an app must do**
+
+Follow [the upgrade guide from v0.9.0](docs/upgrade/from-v0.9.0.md). `mix samen.upgrade --from v0.9.0` lists the steps for your app and `--apply` writes the migration. An app on `v0.1.0` takes 0.9.0 first.
+
+1. While 0.9.0 still runs: convert the stored workflows and sequences, and let the open enrollments end (step A1).
+2. Give the app an abbrev registry of its own, if it has none. Without it the build stops (step B2).
+3. On the day, in an app with workflows or sequences: stop the app, make a backup, migrate, start 1.0.0. That migration removes columns, and the only way back is the backup (step D59). Any other app migrates with the site up.
+4. After the start, in an app with contacts or billing customers: run `Samen.Pii.Lookup.backfill()` once. Until then the mailbox reads and sends no email for an organization that had contacts before (step D101).
+5. If your code decides itself who may work in an organization, leave the suspended ones out (step D104).
+6. In an app with Stripe: add `invoice.payment_failed`, `invoice.voided` and `invoice.marked_uncollectible` to the events of the webhook endpoint in Stripe (step D104).
+7. If your app has a usage mirror or a payment provider of its own: the mirror names `customer_ref` in place of `provider_ref`, and the provider gets `:total` in place of `:quantity` (step D104).
+
+**What was not tested with a real account**
+
+This repository has no accounts at these services. The code is tested against stand-ins on the same machine, or up to the request it builds. Try the ones you use before you rely on them.
+
+| Service | What was tested | What was not | How to try it |
+|---|---|---|---|
+| Email through Postmark | Postmark took the request with its public test token, which delivers nothing | an email in a real inbox, and a webhook from Postmark | `SAMEN_POSTMARK_SMOKE=1 mix samen.smoke.postmark`, then a sign-up on your own server ([byo-esp.md](docs/guides/byo-esp.md)) |
+| Email through Amazon SES or Resend | the request, and the reading of answers and webhooks written by hand | any call to the service | `SAMEN_ESP_LIVE=1 mix samen.smoke.ses`, or `samen.smoke.resend` |
+| Payments through Stripe | checkout, plans, invoices, refunds, unpaid invoices, reported usage and webhooks, with answers written by hand | any call to Stripe, with a test key or a live one | [real-accounts.md](docs/runbooks/real-accounts.md), section 6: Stripe's test mode in your own app, before a live key |
+| Master key in AWS KMS | the whole path, with a stand-in for Amazon | any call to AWS | [real-accounts.md](docs/runbooks/real-accounts.md), section 3 |
+| Restore on Neon | the restore and the comparison, on a local Postgres | a Neon branch | section 1 |
+| Deploy on Fly.io | the generated files and the container image, on a local machine | a deploy | section 4 |
+| Anthropic | the agent, its budgets and approvals, with answers written by hand | an answer of a real model | section 5 |
+
+Files kept in S3, email over SMTP, the audit log's copy in S3 and the export to ClickHouse are not built yet: each answers every call with an error.
+
+**Versions.** Schema version 15. Tested with Ash 3.43.0, AshPostgres 2.16.1, Spark 2.7.12, Ecto 3.15.0 and Oban 2.23.0, on Elixir 1.20.4 and OTP 29.1.1, with Postgres and pgvector.
+
+The entries that follow say it in detail, the newest first.
 
 ### Added: every page of the framework can be translated, and shows times in the reader's zone
 
@@ -16,12 +71,66 @@ All notable changes to Samen are recorded here. The format follows
 - `mix samen.verify.text --every` asks a reason for every string that looks like words, and `# text of this file: <why>` gives one for a whole file. The plain check also reads functions and variables named `…_copy` and `…_crumbs`.
 - **Upgrade:** point 6 of step D102 of `docs/upgrade/from-v0.9.0.md`, for an app with a `datetime-local` field of its own.
 
+### Added: a suite without a page is marked experimental
+
+- `Samen.Suites.experimental?/1` and `mix samen.suites` name the suites that no page of the framework shows: Docs, Locations and SalesOps. Their tables are kept by every upgrade; the names of their actions and API
+  types may change in a minor release (`docs/compatibility.md`).
+
+### Added: failed payments and usage at the payment provider are kept
+
+- `Samen.Billing.PlatformDunningMirror` keeps an invoice of the operator's book that could not be collected, with the provider's own schedule, in the new `Samen.Scopes.Billing.DunningCase`. An app made with
+  `--billing stripe` has it in its config.
+- A failed payment leaves the features for 14 days from the first failure (`config :samen_core, :billing_grace_days`; 0 is at once), and never less than what is paid. They end sooner when the provider says that the
+  subscription is unpaid or cancelled. They come back when no invoice of the subscription is owed.
+- An invoice that is voided or given up at the provider closes its case; one that is given up does not give the features back. Stripe has to send `invoice.payment_failed`, `invoice.voided` and
+  `invoice.marked_uncollectible`: add them to the webhook endpoint.
+- A subscription has `subscription_items`: the provider's reference of each item with its price and the metric it counts. `samen_stripe` reads the metric from the metadata `samen_metric` of the price.
+- `Samen.Billing.PlatformUsageMirror` reports the usage of the operator's book, as the total of the billing period so far. `samen_stripe` sends it as meter events, for a meter that takes the last value. Reporting usage is
+  experimental and was not tried against a real Stripe account.
+- **Changed:** `c:Samen.Billing.Provider.report_usage/2` gets a `:total` and a `:customer_ref` where it got the difference and the reference of an item, a `Samen.Billing.UsageMirror` names the `customer_ref`, and
+  `Samen.Billing.UsageReporter.idempotency_key/3` takes the total and its time. `samen_stripe` no longer sends usage records, which Stripe has taken out of its API.
+- An app with a Billing of its own adds a column to its table of subscriptions.
+- **Upgrade:** step D104 of `docs/upgrade/from-v0.9.0.md`.
+
+### Added: feedback to whoever runs the app
+
+- In an app that lists `Samen.Scopes.Support` a member writes on `/settings/feedback` what is wrong or missing in the app, or an idea. Everybody reads their own, an owner or admin all of the organization's. A
+  link can say what it is about: `/settings/feedback?about=/deals`. A program with an API key sends it with `POST /api/v1/feedback` and lists with `GET` what its person may
+  read; the row says that a program wrote it. Of the page only the route is kept.
+- The operator reads what every organization in their scope wrote on `/operator/feedback`, with the text masked, and marks it as seen or done. To read a text they ask the organization, like for any other record.
+- It goes on while the suite Support is switched off; it is the one resource that does. One person writes at most 20 in an hour.
+- An app made with an API serves `/api/v1/feedback`. Another one that lists Support says `json_api: true` in `config :samen_core, Samen.Scopes.Support` and adds the domain to the router of its API. A key needs the
+  scope `support.feedback`. The OpenAPI document of an app names an attribute that a create action asks for with `require_attributes`.
+- `Samen.Policy.AuthorOnly` lets a person read what they wrote.
+- **Upgrade:** step D104 of `docs/upgrade/from-v0.9.0.md`.
+
+### Added: an organization sees what the app stores about it
+
+- Privacy in the settings links to "What this app stores", for the owners and admins of an organization: every kind of record with its fields, the personal ones first, each with the description of the catalog.
+  The list can be downloaded as CSV. It is made from the code (`Samen.DataMap.Organization`), reads no row and shows no stored value.
+
+### Added: a person changes their sign-in address, and an operator suspends an account
+
+- On the page Security a person asks for another sign-in address with their password or second factor. The new address gets a link that is good for one day, the old one a notice, and nothing changes before the
+  link's button is pressed; then the old one gets a second notice. An address that has an account already gets a mail without a link, and the page answers the same.
+- A person deletes their own account there. It is erased the way `Samen.Dsar` erases a person, in every organization they belong to. The only owner of an organization that has other members removes them first, or asks the operator of the app.
+  The only member of the organization that runs the app adds somebody first, and the only member of one that pays ends the subscription on the page `/plan` first. In an app without that page they go, and the
+  operator's page of the account says that its subscription runs on. The mailbox a person connected is released.
+- The operator console has a page of actions for each account: suspend it and lift that, change its plan, give money back for a paid invoice, and write notes. Each asks for a reason, but a note, needs the
+  operator's write role and is a row of the audit trail. The plan and money back need an admin of the operator (`:operator_admin`).
+- In a suspended organization nobody is an active member: no page, no API key and no workflow, and marketing emails, digests and notification mails wait until the suspension is lifted. Workflows that were held then go on. Nothing is deleted. `Samen.Identity.Suspended` names the suspended ones.
+- A plan with a subscription changes at the payment provider, and money goes back there: `Samen.Billing.Provider` has the optional `refund_invoice/3`, and `samen_stripe` does it. Without a provider the page says so.
+  A refund whose answer was lost stays open on the page and in the audit trail, and asking again for the same amount never gives the money back twice.
+- `use Samen.Suite` takes `added:`, for a resource that a later step brings to a suite apps have. `Samen.Scopes.Support` has the first, `AccountNote`; the map of an app that adopted the suite may leave it out.
+- Version 15 of the schema adds the columns and the table.
+- **Upgrade:** step D104 of `docs/upgrade/from-v0.9.0.md`.
+
 ### Added: a check of a restored database, and what 1.x promises
 
 - `Samen.Backup.Restore.RestoredDatabase` checks a database that is restored already, such as a Neon branch at a point in time, against the primary: every table, by its number of rows and a
   checksum. It reads only, and refuses the primary itself. `Samen.Backup.Verification.capture/2` makes the manifest of the primary, for all tables in one snapshot.
 - `Samen.Backup.Verification.verify/1` answers `{:error, :no_expected_manifest}` when it gets no table to compare. `Samen.Backup.Restore.LocalPgDump` reads in UTC, as `capture/2` does.
-- `docs/runbooks/real-accounts.md` has the commands of the checks that need an account at Neon, AWS, Fly.io or Anthropic, and what counts as done. None was run for this repository.
+- `docs/runbooks/real-accounts.md` has the commands of the checks that need an account at Neon, AWS, Fly.io, Anthropic or Stripe, and what counts as done. None was run for this repository.
 - The list of what 1.x promises has the options of the route macros, the names of the audit trail (`Samen.AuditChain.Events`), the addresses that mails and other services hold, the functions of `Samen.UI`, the config key of each part's repo, and every function a generated app calls. It has no page or controller, nothing that is not built yet, and not the machinery behind the Mix
   tasks, the build and the key store, which `docs/compatibility.md` names. That page also says that environment variables, the telemetry events of the alert page and the exit status of a task are promised.
 - **Upgrade:** step D103 of `docs/upgrade/from-v0.9.0.md`, for an app whose own code names such a module or checks its backups.

@@ -1,0 +1,19 @@
+# SABOTAGE: An account whose members all left counts as one with a member
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_delete_test.exs
+# MUST_FAIL: the operator sees that an account has no members and its subscription runs on; not while somebody is there, nor after it ended
+diff --git a/samen_web/lib/samen/web/operator/accounts.ex b/samen_web/lib/samen/web/operator/accounts.ex
+index b1b007b13..2071a48a6 100644
+--- a/samen_web/lib/samen/web/operator/accounts.ex
++++ b/samen_web/lib/samen/web/operator/accounts.ex
+@@ -257,7 +257,7 @@ defmodule Samen.Web.Operator.Accounts do
+     removed = Samen.Identity.Members.removed()
+ 
+     not (Mount.resource(mount, Membership)
+-         |> Ash.Query.filter(org_id == ^org_id and (is_nil(status) or status != ^removed))
++         |> Ash.Query.filter(org_id == ^org_id and (is_nil(status) or status != "" or status != ^removed))
+          # authz-scope: whether an account of the operator's own book has a member; the answer is yes or no
+          |> Ash.exists?(authorize?: false))
+   end

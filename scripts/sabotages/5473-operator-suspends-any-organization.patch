@@ -1,0 +1,19 @@
+# SABOTAGE: an operator can suspend an organization that is no account of theirs
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_actions_test.exs
+# MUST_FAIL: the operator's own organization is never suspended
+diff --git a/samen_core/lib/samen/policy/account_of_operator.ex b/samen_core/lib/samen/policy/account_of_operator.ex
+index ec0b1c990..924662a2d 100644
+--- a/samen_core/lib/samen/policy/account_of_operator.ex
++++ b/samen_core/lib/samen/policy/account_of_operator.ex
+@@ -12,7 +12,7 @@ defmodule Samen.Policy.AccountOfOperator do
+ 
+   @impl true
+   def match?(%{org_id: operator}, %{changeset: %Ash.Changeset{data: %{id: id, org_id: filed}}}, _opts) when is_binary(operator) and is_binary(id),
+-    do: {:ok, id != operator and filed in [nil, operator]}
++    do: {:ok, is_binary(id) and filed in [nil, operator]}
+ 
+   def match?(_actor, _context, _opts), do: {:ok, false}
+ end

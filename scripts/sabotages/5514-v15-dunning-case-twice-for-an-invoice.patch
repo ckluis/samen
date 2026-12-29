@@ -1,0 +1,19 @@
+# SABOTAGE: an invoice can have two dunning cases
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v15_test.exs
+# MUST_FAIL: an app that has Billing gets the items of a subscription and the table of the dunning cases; the way back takes both
+diff --git a/samen_core/lib/samen/schema/v15.ex b/samen_core/lib/samen/schema/v15.ex
+index 68e980adc..40ebf3152 100644
+--- a/samen_core/lib/samen/schema/v15.ex
++++ b/samen_core/lib/samen/schema/v15.ex
+@@ -101,7 +101,7 @@ defmodule Samen.Schema.V15 do
+     ],
+     dunning_case_of_provider: [
+       {:dunning_case, ~w(org_id id), "org_id_idx", []},
+-      {:dunning_case, ~w(org_id provider_invoice_ref), "unique_invoice_index", [unique: true]}
++      {:dunning_case, ~w(org_id provider_invoice_ref), "unique_invoice_index", []}
+     ]
+   ]
+ 

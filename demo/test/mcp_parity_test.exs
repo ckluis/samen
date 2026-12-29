@@ -43,7 +43,7 @@ defmodule Demo.McpParityTest do
     user = mk_user(org.id, "parity-user")
     mbr = mk_membership(org.id, user.id, :member)
     contact = mk_contact(org.id, %{display_name: "Row"})
-    %{"contact" => contact.id, "org" => org.id, "user" => user.id, "membership" => mbr.id}
+    %{"contact" => contact.id, "org" => org.id, "user" => user.id, "membership" => mbr.id, "feedback" => mk_feedback(org.id).id}
   end
 
   test "(c) a tool is listed iff help lists the route iff a real request is not refused iff the call is not refused" do
@@ -52,7 +52,7 @@ defmodule Demo.McpParityTest do
     sets = fn family, type -> [%{"all" => ["read"]}, %{family => ["read"]}, %{"#{family}.#{type}" => ["read"]}, %{}] end
 
     rows =
-      for role <- @roles, plane <- @planes, scopes <- sets.("crm", "contact") ++ sets.("identity", "org") do
+      for role <- @roles, plane <- @planes, scopes <- sets.("crm", "contact") ++ sets.("identity", "org") ++ sets.("support_scope", "feedback") do
         {raw, _} = mk_api_key(org.id, minter_role: role, plane: plane, scopes: scopes)
         actor = actor(raw)
         report = Parity.report(@router, actor, driver(raw, actor, ids))
@@ -64,7 +64,7 @@ defmodule Demo.McpParityTest do
       end
 
     all = List.flatten(rows)
-    assert length(all) == length(@roles) * length(@planes) * 8 * 8
+    assert length(all) == length(@roles) * length(@planes) * 12 * 10
     # not vacuous: the matrix saw a listed tool and an unlisted one, and the real request agreed with each
     assert Enum.any?(all, &(&1.listed? and &1.request == :allowed and &1.call == :allowed))
     assert Enum.any?(all, &(not &1.listed? and &1.request == :refused and &1.call == :refused))

@@ -1,0 +1,19 @@
+# SABOTAGE: A cancelled or unpaid subscription keeps its features for all the days
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/billing_dunning_test.exs
+# MUST_FAIL: sooner when the provider says that the subscription stopped, by the failure or by an event of the subscription
+diff --git a/samen_core/lib/samen/billing/dunning.ex b/samen_core/lib/samen/billing/dunning.ex
+index 62d978735..4920e5582 100644
+--- a/samen_core/lib/samen/billing/dunning.ex
++++ b/samen_core/lib/samen/billing/dunning.ex
+@@ -266,7 +266,7 @@ defmodule Samen.Billing.Dunning do
+   # the owed invoices of a subscription
+ 
+   # The provider tried long enough and stopped: what is not paid is not kept any longer.
+-  defp stopped?(%{status: status}), do: status in [:cancelled, :unpaid, :inactive]
++  defp stopped?(%{status: status}), do: status in [:never]
+   defp stopped?(_unknown), do: false
+ 
+   defp ends([], _subscription), do: nil

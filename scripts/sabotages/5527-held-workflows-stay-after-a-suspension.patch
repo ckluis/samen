@@ -1,0 +1,18 @@
+# SABOTAGE: The runs a suspension held stay held when it is lifted
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/automation_runs_test.exs
+# MUST_FAIL: holds a run whose time came, and lets it go on when the suspension is lifted; the run of an owner who left stays
+diff --git a/samen_core/lib/samen/scopes/identity/blueprint.ex b/samen_core/lib/samen/scopes/identity/blueprint.ex
+index d37d81424..7434d9a98 100644
+--- a/samen_core/lib/samen/scopes/identity/blueprint.ex
++++ b/samen_core/lib/samen/scopes/identity/blueprint.ex
+@@ -263,7 +263,6 @@ defmodule Samen.Scopes.Identity.Blueprint do
+             require_atomic?(false)
+             change(set_attribute(:suspended_at, nil))
+             change({Samen.Identity.AuditAccountWrite, event: "account_resumed"})
+-            change(Samen.Automation.ReleaseResumed)
+           end
+ 
+           # The plan of an account nothing is sold to: a name (`Samen.Billing.PlatformWrites` changes one that is paid for).

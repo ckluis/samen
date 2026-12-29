@@ -65,6 +65,7 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
     {Samen.Scopes.Billing, Samen.Scopes.Billing.Subscription, {:excluded, :mirror}},
     {Samen.Scopes.Billing, Samen.Scopes.Billing.Invoice, {:excluded, :mirror}},
     {Samen.Scopes.Billing, Samen.Scopes.Billing.Payment, {:excluded, :mirror}},
+    {Samen.Scopes.Billing, Samen.Scopes.Billing.DunningCase, {:excluded, :mirror}},
     {Samen.Scopes.Billing, Samen.Scopes.Billing.Usage, {:excluded, :ledger}},
     {Samen.Scopes.Billing, Samen.Scopes.Billing.Entitlement, {:excluded, :mirror_derived}},
     {Samen.Scopes.Billing, Samen.Scopes.Billing.SubscriptionEvent, {:excluded, :ledger}},
@@ -125,6 +126,9 @@ defmodule Demo.E6CatalogAdoptionProbeTest do
     {Samen.Scopes.Support, Samen.Scopes.Support.Sla, :archivable},
     {Samen.Scopes.Support, Samen.Scopes.Support.Macro, :archivable},
     {Samen.Scopes.Support, Samen.Scopes.Support.Csat, {:excluded, :ledger}},
+    # what an operator wrote about an account, and what a member told the people who run the app: written once and kept
+    {Samen.Scopes.Support, Samen.Scopes.Support.AccountNote, {:excluded, :ledger}},
+    {Samen.Scopes.Support, Samen.Scopes.Support.Feedback, {:excluded, :ledger}},
     # T79 (spec §I6): a single-use, expiring, hashed-at-rest secret — the SAME
     # posture as `Identity.AuthToken`/`Identity.Session` above (`:auth` class),
     # not a soft-deletable roster item. Reachable only through

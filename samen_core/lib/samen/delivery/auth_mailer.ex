@@ -55,7 +55,7 @@ defmodule Samen.Delivery.AuthMailer do
   alias Samen.Delivery.Rendering
   alias Samen.Identity.MailRecipient
 
-  @contexts [:email_verify, :password_reset, :invite, :account_exists]
+  @contexts [:email_verify, :password_reset, :invite, :account_exists, :email_change, :email_change_notice, :email_changed_notice]
 
   @doc "The bounded set of auth-token email contexts this mailer accepts."
   @spec contexts() :: [atom()]
@@ -147,7 +147,8 @@ defmodule Samen.Delivery.AuthMailer do
       org-less at the Credential level, so `nil` is valid and expected there)
     * `:credential_id` — the Credential the token belongs to (REQUIRED for
       `:email_verify`/`:password_reset`/`:account_exists`; the `:account_exists` notice carries no token — it is
-      the mail an address gets when someone signs up with it again, with a sign-in link and a reset link)
+      the mail an address gets when someone signs up with it again, with a sign-in link and a reset link. `:email_change`
+      goes to the new address the person asked for, `:email_change_notice`, without a token, to the current one, and `:email_changed_notice` to the one that was replaced)
     * `:invitation_id` — the `Identity.Invitation` the token belongs to
       (REQUIRED for `:invite` — an invite has no Credential yet; the
       recipient is resolved from the invitation row at real-send time, the
@@ -162,6 +163,8 @@ defmodule Samen.Delivery.AuthMailer do
     * `:mods` — the identity modules the recipient is resolved through (`:credential`, `:user`, `:invitation`,
       `:repo`; see `Samen.Identity.MailRecipient`). Without them a provider that asks for the address gets
       `{:error, :recipient_unresolved}`.
+    * `:to` — a function without arguments that answers `{:ok, address}`, for a mail to an address that is about to be
+      replaced. It takes the place of the resolver and lives in the memory of the send, like the token.
     * `:base_url` — optional link prefix (falls back to
       `config :samen_core, Samen.Delivery.AuthMailer, base_url:`, then a
       site-relative path).
@@ -242,7 +245,8 @@ defmodule Samen.Delivery.AuthMailer do
   # envelope, no crash). The resolver replaces any a host put in its provider config.
   defp content(context, opts) do
     mods = Keyword.get(opts, :mods)
-    Map.put(rendered(context, opts), :resolve_recipient, fn %Message{} = m -> MailRecipient.resolve(m, mods) end)
+    to = Keyword.get(opts, :to)
+    Map.put(rendered(context, opts), :resolve_recipient, fn %Message{} = m -> if to, do: to.(), else: MailRecipient.resolve(m, mods) end)
   end
 
   defp rendered(:account_exists, opts) do
@@ -251,6 +255,19 @@ defmodule Samen.Delivery.AuthMailer do
     {sign_in, _reset} = Rendering.account_exists_links(link_opts)
 
     %{subject: subject, text_body: text_body, html_body: html_body, action_link: sign_in}
+  end
+
+  defp rendered(:email_change_notice, opts) do
+    link_opts = [base_url: base_url(opts)]
+    {subject, text_body, html_body} = Rendering.email_change_notice_content(language(:email_change_notice, opts), link_opts)
+    {_sign_in, reset} = Rendering.account_exists_links(link_opts)
+
+    %{subject: subject, text_body: text_body, html_body: html_body, action_link: reset}
+  end
+
+  defp rendered(:email_changed_notice, opts) do
+    {subject, text_body, html_body} = Rendering.email_changed_notice_content(language(:email_changed_notice, opts))
+    %{subject: subject, text_body: text_body, html_body: html_body}
   end
 
   defp rendered(context, opts) do

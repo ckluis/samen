@@ -27,6 +27,12 @@ defmodule Samen.Mailbox.Sync do
 
   While the Mailbox suite is off (`Samen.Suites`) every operation answers `{:error, :suite_off}`, before the provider is called.
 
+  ## The mailbox of a person who is gone
+
+  When the erasure of the person who connected the mailbox was asked for (they deleted their account, or the organization asked), `sync/2` and `send/3` answer
+  `{:error, :owner_gone}`: no message is read or sent. The mailbox is released at the provider and the row says `:disconnected`; when the
+  provider cannot be reached for that, it is reported and the next call tries again. The messages on the timelines stay.
+
   ## An address that cannot be matched yet, or is not one person's
 
   After an upgrade the contacts are found by their address once `Samen.Pii.Lookup.backfill/0` ran. Until then `sync/2` and `send/3`
@@ -47,7 +53,9 @@ defmodule Samen.Mailbox.Sync do
 
   require Ash.Query
 
+  alias Samen.Erasure.Requests
   alias Samen.Mailbox.{Account, Config, Match, Message}
+  alias Samen.Observability.Failure
   alias Samen.Support.Inbound.Sanitize
 
   @doc """
@@ -117,6 +125,7 @@ defmodule Samen.Mailbox.Sync do
   @spec sync(struct(), Config.t()) :: {:ok, map()} | {:error, term()}
   def sync(connection, %Config{} = config) do
     with :ok <- ensure_configured(config),
+         :ok <- ensure_owner(connection, config),
          :ok <- ensure_matchable(config),
          {:ok, %{messages: messages} = page} <- fetch(connection, config) do
       messages
@@ -177,7 +186,7 @@ defmodule Samen.Mailbox.Sync do
   receipt supplies the `external_id` used to dedupe the copy a later `fetch/3`
   returns from the Sent folder. Returns the persisted (outbound) mail record.
 
-  **An error before the provider call means nothing was sent** (`:not_configured`, `{:match_unavailable, :addresses_not_ready}`, a provider
+  **An error before the provider call means nothing was sent** (`:not_configured`, `:owner_gone`, `{:match_unavailable, :addresses_not_ready}`, a provider
   error).
   **`{:error, {:sent_but_unrecorded, reason}}` means the email WAS sent**: the provider accepted it and only
   recording it on the CRM timeline failed (`reason` is `{:dedupe_unavailable, _}`, `{:match_unavailable, _}` or
@@ -200,6 +209,7 @@ defmodule Samen.Mailbox.Sync do
     }
 
     with :ok <- ensure_configured(config),
+         :ok <- ensure_owner(connection, config),
          :ok <- ensure_matchable(config),
          {:ok, receipt} <-
            config.provider.send(message, connection.external_account_id, config.provider_config) do
@@ -248,6 +258,32 @@ defmodule Samen.Mailbox.Sync do
       with {:ok, record} <- insert_record(message, connection, config, counterparty, subject_key, subject_id, company),
            do: {:ok, record, if(person == :ambiguous, do: :ambiguous, else: :matched)}
     end
+  end
+
+  # Whether the person is gone cannot be guessed, so a failed read stops the call. The caller may hold an older copy of the connection: the row says
+  # whether it was released since.
+  defp ensure_owner(connection, config) do
+    owner = owner(connection, config)
+
+    if owner && Requests.gone?(to_string(owner), to_string(config.org_id), config.repo) do
+      row = Ash.get!(config.connection_resource, connection.id, authorize?: false)
+      if row.status != :disconnected, do: release(row, config)
+      {:error, :owner_gone}
+    else
+      :ok
+    end
+  rescue
+    e ->
+      Failure.report(:mailbox_owner, config.org_id, e)
+      {:error, :owner_unreadable}
+  end
+
+  defp owner(%{user_id: id}, _config) when is_binary(id), do: id
+  defp owner(%_{id: id}, config), do: Ash.get!(config.connection_resource, id, authorize?: false).user_id
+  defp owner(_no_row, _config), do: nil
+
+  defp release(row, config) do
+    with {:error, reason} <- disconnect(row, config), do: Failure.report_write(:mailbox_release, config.org_id, reason)
   end
 
   # Asked once for a batch. Without it a message of a contact nobody looked at yet would be recorded on nothing, for good.

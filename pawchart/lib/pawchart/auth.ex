@@ -90,7 +90,14 @@ defmodule PawChart.Auth do
     |> Enum.map(& &1.org_id)
     |> Enum.filter(&is_binary/1)
     |> Enum.uniq()
+    |> without_suspended()
   end
 
   def authorized_org_ids(_user_id), do: []
+
+  # nobody is an active member of a suspended organization
+  defp without_suspended(ids) do
+    {:ok, suspended} = Samen.Identity.Suspended.among(Samen.Scopes.Identity.Membership, ids)
+    ids -- suspended
+  end
 end

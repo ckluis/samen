@@ -67,7 +67,9 @@ defmodule Samen.Billing.Reconciler do
           mirror: module(),
           mirror_ref: term(),
           provider: module(),
-          provider_config: map()
+          provider_config: map(),
+          dunning_mirror: module(),
+          dunning_mirror_ref: term()
         ]
 
   @type outcome ::
@@ -84,7 +86,8 @@ defmodule Samen.Billing.Reconciler do
   `opts` (required): `:mirror` (a `Samen.Billing.Mirror` impl), `:mirror_ref` (its
   opaque handle), `:provider` (a `Samen.Billing.Provider` impl), `:provider_config`
   (the provider's config map — carries creds and, in hermetic tests, the injected
-  transport that serves cassettes).
+  transport that serves cassettes). Optional: `:dunning_mirror` and `:dunning_mirror_ref`
+  (a `Samen.Billing.DunningMirror`), so an owed invoice is counted (`Samen.Billing.Dunning.hold/4`).
   """
   @spec reconcile(ProviderEvent.t(), opts()) :: outcome()
   def reconcile(%ProviderEvent{kind: kind} = event, opts) do
@@ -116,7 +119,8 @@ defmodule Samen.Billing.Reconciler do
             mirror: mirror,
             ref: ref,
             provider: provider,
-            provider_config: provider_config
+            provider_config: provider_config,
+            opts: opts
           })
         else
           {:short, outcome} -> outcome
@@ -146,7 +150,8 @@ defmodule Samen.Billing.Reconciler do
          mirror: mirror,
          ref: ref,
          provider: provider,
-         provider_config: provider_config
+         provider_config: provider_config,
+         opts: opts
        }) do
     # Fetch the AUTHORITATIVE object (§3.4(1)) — never trust the event payload for state.
     case provider.fetch_object(:subscription, sub_id, provider_config) do
@@ -157,11 +162,10 @@ defmodule Samen.Billing.Reconciler do
           |> Map.put(:provider_event_at, event.occurred_at)
           |> Map.put(:last_event_id, event.event_id)
 
-        action = entitlement_action(event.kind, snapshot)
-
-        case mirror.write_snapshot(ref, snapshot, action) do
-          {:ok, applied} -> {:ok, :applied, applied}
-          {:error, reason} -> {:error, reason}
+        # an invoice that is owed holds the features, whatever this event says
+        with {:ok, action} <- event.kind |> entitlement_action(snapshot) |> Samen.Billing.Dunning.hold(sub_id, stopping(event.kind, snapshot), opts),
+             {:ok, applied} <- mirror.write_snapshot(ref, snapshot, action) do
+          {:ok, :applied, applied}
         end
 
       {:error, reason} ->
@@ -169,6 +173,9 @@ defmodule Samen.Billing.Reconciler do
         {:error, {:fetch_failed, reason}}
     end
   end
+
+  defp stopping(:subscription_deleted, snapshot), do: Map.put(snapshot, :status, :cancelled)
+  defp stopping(_kind, snapshot), do: snapshot
 
   # Derive the entitlement transition from the terminal subscription state.
   defp entitlement_action(kind, snapshot) do

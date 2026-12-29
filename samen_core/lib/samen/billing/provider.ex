@@ -84,6 +84,22 @@ defmodule Samen.Billing.Provider do
             ) :: {:ok, map()} | {:error, term()}
 
   @doc """
+  Give back what was paid for an invoice: `refund` holds `:amount_cents` (`nil` for all of it) and `:idempotency_key`. Optional: an adapter without it cannot
+  give money back, and `Samen.Billing.PlatformWrites.refund/6` answers `{:error, :not_implemented}` for it.
+
+  Money goes back once for a key, however much later the key is used again: an adapter whose provider forgets its keys looks first whether the refund exists.
+  The answer holds `:provider_refund_id`, `:amount_cents` and `:status`: `"succeeded"`, `"failed"`, `"canceled"`, or another word while the money is under
+  way. `{:error, {:not_asked, reason}}` says that this call ended before the provider was asked for the refund.
+  """
+  @callback refund_invoice(
+              provider_invoice_id :: String.t(),
+              refund :: %{amount_cents: pos_integer() | nil, idempotency_key: String.t()},
+              config :: map()
+            ) :: {:ok, map()} | {:error, term()}
+
+  @optional_callbacks refund_invoice: 3
+
+  @doc """
   Convergence primitive (ADR-038 §3.4): authoritative re-fetch of a provider
   object, normalized to samen field names. The core `Samen.Billing.Reconciler`
   (T21) calls this on every verified webhook event and upserts the mirror from the
@@ -96,10 +112,9 @@ defmodule Samen.Billing.Provider do
             ) :: {:ok, normalized :: map()} | {:error, :not_found | term()}
 
   @doc """
-  B8 — metered usage reporting. Each record in `batch` carries the tally's unreported
-  DELTA as `quantity` (T163; ADR-051 P2: the call increments, so a grown tally is never
-  re-sent whole) and an idempotency key derived from that delta
-  (`UsageReporter.idempotency_key/3`), so a retried batch is a safe no-op provider-side.
+  B8 — metered usage reporting. Each item of `batch` holds the `:total` of a `:metric` in one billing period so far, the `:customer_ref` it is of, the
+  `:timestamp` it stands for and an `:idempotency_key`. The provider must bill the LAST total of the period and never add two up, so an item that is sent
+  again changes nothing (`Samen.Billing.UsageReporter`). An item without a customer is `{:error, :missing_customer_ref}`. Experimental: `docs/compatibility.md`.
   """
   @callback report_usage(batch :: [map()], config :: map()) ::
               {:ok, %{reported: non_neg_integer()}} | {:error, term()}

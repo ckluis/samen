@@ -1,0 +1,18 @@
+# SABOTAGE: a person writes a 21st feedback in one hour
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/feedback_test.exs
+# MUST_FAIL: one person writes 20 in an hour; another person goes on
+diff --git a/samen_core/lib/samen/scopes/support/write_feedback.ex b/samen_core/lib/samen/scopes/support/write_feedback.ex
+index e46328b8c..9b332ac5f 100644
+--- a/samen_core/lib/samen/scopes/support/write_feedback.ex
++++ b/samen_core/lib/samen/scopes/support/write_feedback.ex
+@@ -61,6 +61,6 @@ defmodule Samen.Scopes.Support.WriteFeedback do
+       |> Ash.count!(authorize?: false)
+ 
+     # text: the answer of the API; the page has a sentence of its own
+-    if written < @an_hour, do: changeset, else: Ash.Changeset.add_error(changeset, field: :author_id, message: "too many in one hour")
++    if written <= @an_hour, do: changeset, else: Ash.Changeset.add_error(changeset, field: :author_id, message: "too many in one hour")
+   end
+ end

@@ -80,10 +80,11 @@ defmodule Samen.AccountCreateReachTest do
     "account_connect" =>
       ~w(samen_core/lib/samen/identity/account_command.ex samen_core/priv/templates/account_connect_task_ex.eex samen_core/lib/samen/gen/templates.ex
          samen_core/priv/templates/release_ex.eex samen_core/priv/templates/deploy_runbook.eex),
-    # a removal of a member and a change of one's own password hold the lock a join and a proof take, and write no join
+    # a removal of a member, a change of one's own password and one of one's own address hold the lock a join and a proof take, and write no join
     "lock_claim" =>
       ~w(samen_core/lib/samen/identity/confirm.ex samen_core/lib/samen/identity/invite.ex samen_core/lib/samen/identity/account_create.ex
-         samen_core/lib/samen/identity/account_connect.ex samen_core/lib/samen/identity/members.ex samen_core/lib/samen/identity/reauth.ex),
+         samen_core/lib/samen/identity/account_connect.ex samen_core/lib/samen/identity/members.ex samen_core/lib/samen/identity/reauth.ex
+         samen_core/lib/samen/identity/email_change.ex),
     "create_records" => ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_create.ex),
     "create_credential" => ~w(samen_core/lib/samen/identity/register.ex samen_core/lib/samen/identity/account_connect.ex),
     "existing_credential_id" =>

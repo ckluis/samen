@@ -1,0 +1,18 @@
+# SABOTAGE: A program writes more than 20 feedbacks in an hour
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/feedback_api_test.exs
+# MUST_FAIL: the limits of the page hold
+diff --git a/samen_core/lib/samen/scopes/support/write_feedback.ex b/samen_core/lib/samen/scopes/support/write_feedback.ex
+index be2e7736c..599b3e112 100644
+--- a/samen_core/lib/samen/scopes/support/write_feedback.ex
++++ b/samen_core/lib/samen/scopes/support/write_feedback.ex
+@@ -76,6 +76,6 @@ defmodule Samen.Scopes.Support.WriteFeedback do
+       |> Ash.count!(authorize?: false)
+ 
+     # text: the answer of the API; the page has a sentence of its own
+-    if written < @an_hour, do: changeset, else: Ash.Changeset.add_error(changeset, field: :author_id, message: "too many in one hour")
++    if written < @an_hour or Ash.Changeset.get_attribute(changeset, :source) == :agent, do: changeset, else: Ash.Changeset.add_error(changeset, field: :author_id, message: "too many in one hour")
+   end
+ end

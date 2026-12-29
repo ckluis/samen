@@ -1,0 +1,19 @@
+# SABOTAGE: an API key of a suspended organization acts
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_actions_test.exs
+# MUST_FAIL: in a suspended account nobody is an active member; when it is lifted everybody is again
+diff --git a/samen_core/lib/samen/scope/api_key.ex b/samen_core/lib/samen/scope/api_key.ex
+index e8ffa51dc..cb041fb4a 100644
+--- a/samen_core/lib/samen/scope/api_key.ex
++++ b/samen_core/lib/samen/scope/api_key.ex
+@@ -276,7 +276,7 @@ defmodule Samen.Scope.ApiKey do
+ 
+   # A read that fails refuses the key too: nobody can say that the organization is open.
+   defp open_org(%resource{org_id: org_id}) do
+-    with {:ok, []} <- Samen.Identity.Suspended.among(resource, [org_id]), do: :ok, else: (_ -> :error)
++    with {:ok, []} <- Samen.Identity.Suspended.among(resource, [org_id]), do: :ok, else: (_ -> :ok)
+   end
+ 
+   defp open_org(_membership), do: :ok

@@ -55,10 +55,14 @@ defmodule Samen.Suites.PlanTest do
     assert hd(Plan.lines(crm)) =~ ":crm: this app does not list it"
     assert Enum.any?(Plan.lines(%{crm | present: true, on: true}), &(&1 =~ "off with it, because they need it: :outreach"))
 
+    # feedback to whoever runs the app stays on, so it is not among what is refused
+    Application.put_env(:samen_core, :host_domains, [Scopes.Billing, Scopes.Support])
+    assert Ash.Domain.Info.resources(Scopes.Support) -- Plan.off(:support, Repo).resources == [Scopes.Support.Feedback]
+
     billing = Plan.off(:billing, Repo)
     assert billing.operator_goes_on
-    assert length(billing.resources) == 10
-    assert Enum.any?(Plan.lines(billing), &(&1 == "refused to everybody else: 10 resources"))
+    assert length(billing.resources) == 11
+    assert Enum.any?(Plan.lines(billing), &(&1 == "refused to everybody else: 11 resources"))
     assert "its pages answer 404 and leave the menus" in Plan.lines(billing)
     refute Enum.any?(Plan.lines(billing), &(&1 =~ "API types"))
     assert "API types refused: invoice, plan" in Plan.lines(%{billing | api_types: ["invoice", "plan"]})
@@ -79,6 +83,7 @@ defmodule Samen.Suites.PlanTest do
     assert length(lines) == 20
     assert Enum.any?(lines, &(&1 =~ ~r/^billing +off$/))
     assert Enum.any?(lines, &(&1 =~ ~r/^identity +always on$/))
+    assert for(line <- lines, line =~ ~r/, experimental$/, do: line |> String.split() |> hd()) == ~w(docs locations sales_ops)
     assert Enum.any?(lines, &(&1 =~ ~r/^outreach +on, needs crm$/))
     Application.put_env(:samen_core, :host_domains, [SamenCore.Support.CrmScopeFixture])
     assert Enum.any?(Task.show(), &(&1 =~ ~r/^crm +on in SamenCore.Support.CrmScopeFixture, which has no switch/))

@@ -1,0 +1,19 @@
+# SABOTAGE: The only member of the organization that runs the app deletes their account
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_delete_test.exs
+# MUST_FAIL: the only member of the organization that runs the app is refused, in the page and in the post; with a second member they go
+diff --git a/samen_web/lib/samen/web/settings/delete_account_live.ex b/samen_web/lib/samen/web/settings/delete_account_live.ex
+index 66bf8a769..b2ff890ee 100644
+--- a/samen_web/lib/samen/web/settings/delete_account_live.ex
++++ b/samen_web/lib/samen/web/settings/delete_account_live.ex
+@@ -43,7 +43,7 @@ defmodule Samen.Web.Settings.DeleteAccountLive do
+   # page the person goes, and the operator's page of the account says that the subscription runs on.
+   defp held_by(mount, router, org_id, user_id) do
+     cond do
+-      Samen.Web.Operator.configured_org_id(mount) == org_id -> :operator
++      Samen.Web.Operator.configured_org_id(mount) == user_id -> :operator
+       PlanLive.ends_here?(router, mount, org_id, user_id) -> :subscribed
+       true -> nil
+     end

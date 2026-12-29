@@ -1,0 +1,19 @@
+# SABOTAGE: usage is reported to the first item of the subscription, whatever it counts
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_mirrors_test.exs
+# MUST_FAIL: a metric that no item counts is not reported and is named in the log; the others go
+diff --git a/samen_core/lib/samen/billing/platform_usage_mirror.ex b/samen_core/lib/samen/billing/platform_usage_mirror.ex
+index ce4fe9a2e..65a386e45 100644
+--- a/samen_core/lib/samen/billing/platform_usage_mirror.ex
++++ b/samen_core/lib/samen/billing/platform_usage_mirror.ex
+@@ -63,7 +63,7 @@ defmodule Samen.Billing.PlatformUsageMirror do
+     end
+   end
+ 
+-  defp counts?(%{subscription_items: %{} = items}, metric), do: Enum.any?(items, fn {_ref, item} -> is_map(item) and item["metric"] == to_string(metric) end)
++  defp counts?(%{subscription_items: %{} = items}, metric), do: Enum.any?(items, fn {_ref, item} -> is_map(item) and is_atom(metric) end)
+   defp counts?(_subscription, _metric), do: false
+ 
+   # The period that runs, or the one before it, which ends where that begins and is as long but for the length of a month.

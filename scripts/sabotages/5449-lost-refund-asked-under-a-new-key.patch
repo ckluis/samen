@@ -1,0 +1,19 @@
+# SABOTAGE: A refund whose answer was lost is asked again under a new key from another page
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_actions_test.exs
+# MUST_FAIL: a question whose answer was lost is asked again as the same one, from any page, until the outcome is known
+diff --git a/samen_core/lib/samen/billing/platform_writes.ex b/samen_core/lib/samen/billing/platform_writes.ex
+index 2f932b24c..d204b24b1 100644
+--- a/samen_core/lib/samen/billing/platform_writes.ex
++++ b/samen_core/lib/samen/billing/platform_writes.ex
+@@ -108,7 +108,7 @@ defmodule Samen.Billing.PlatformWrites do
+       questions = questions(platform, tenant, asked.invoice)
+       same = Enum.filter(questions, &(&1.cents == asked.cents))
+ 
+-      case {Enum.find(same, &(asked.form in &1.forms)) || Enum.find(same, & &1.open?), Enum.any?(questions, & &1.open?)} do
++      case {Enum.find(same, &(asked.form in &1.forms)) || Enum.find(same, &(&1.open? and &1.forms == [])), Enum.any?(questions, & &1.open?)} do
+         {nil, true} -> {:error, :unanswered}
+         {nil, false} -> {Ecto.UUID.generate(), false}
+         {%{key: key, open?: open?}, _} -> {key, open?}

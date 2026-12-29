@@ -1,0 +1,19 @@
+# SABOTAGE: A payment closes its case only in an app that keeps invoices
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_mirrors_test.exs
+# MUST_FAIL: the payment closes the case and the features have no end again, also in an app that keeps no invoices
+diff --git a/samen_core/lib/samen/billing/webhook_dispatch.ex b/samen_core/lib/samen/billing/webhook_dispatch.ex
+index 0cc6058eb..22d294364 100644
+--- a/samen_core/lib/samen/billing/webhook_dispatch.ex
++++ b/samen_core/lib/samen/billing/webhook_dispatch.ex
+@@ -181,7 +181,7 @@ defmodule Samen.Billing.WebhookDispatch do
+   defp dispatch_invoice(provider_event) do
+     # T24/B7: a payment, and an invoice that is voided or given up, also closes the failed-payment case of its invoice, when there is one. It does not hang on the invoices being kept, and
+     # one that could not be closed is tried again with the event.
+-    with :ok <- keep_invoice(provider_event), do: dispatch_dunning_recovery(provider_event)
++    with :ok <- keep_invoice(provider_event), do: if(billing_invoice_mirror() == :not_configured, do: :ok, else: dispatch_dunning_recovery(provider_event))
+   end
+ 
+   defp keep_invoice(provider_event) do

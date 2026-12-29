@@ -237,10 +237,12 @@ defmodule Samen.Api.OpenApi do
       else: value(field.type, field.constraints)
   end
 
-  defp required_input?(attribute, %{type: :create} = action),
+  defp required_input?(attribute, action), do: attribute.name in (Map.get(action, :require_attributes) || []) or never_empty?(attribute, action)
+
+  defp never_empty?(attribute, %{type: :create} = action),
     do: not attribute.allow_nil? and is_nil(attribute.default) and attribute.name not in (action.allow_nil_input || [])
 
-  defp required_input?(attribute, action), do: attribute.name in (Map.get(action, :require_attributes) || [])
+  defp never_empty?(_attribute, _action), do: false
 
   # --- responses -------------------------------------------------------------------------------------------------
 

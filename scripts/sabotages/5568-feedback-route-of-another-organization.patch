@@ -1,0 +1,19 @@
+# SABOTAGE: A key reads the feedback of every organization
+#
+# Flips the named test(s).
+# APP: demo
+# TEST_FILES: test/feedback_api_test.exs
+# MUST_FAIL: a member's key lists what its person wrote, an admin's all
+diff --git a/samen_core/lib/samen/scopes/support/blueprint.ex b/samen_core/lib/samen/scopes/support/blueprint.ex
+index a3d1c2c05..4164f46db 100644
+--- a/samen_core/lib/samen/scopes/support/blueprint.ex
++++ b/samen_core/lib/samen/scopes/support/blueprint.ex
+@@ -1446,7 +1446,7 @@ defmodule Samen.Scopes.Support.Blueprint do
+ 
+         policies do
+           policy action_type(:read) do
+-            authorize_if(Samen.Policy.OrgScope)
++            authorize_if(always())
+           end
+ 
+           policy action_type(:read) do

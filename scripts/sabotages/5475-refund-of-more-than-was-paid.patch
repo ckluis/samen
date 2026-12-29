@@ -1,0 +1,19 @@
+# SABOTAGE: more than was paid can be refunded
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_actions_test.exs
+# MUST_FAIL: another account's invoice, more than was paid and no amount give nothing back
+diff --git a/samen_core/lib/samen/billing/platform_writes.ex b/samen_core/lib/samen/billing/platform_writes.ex
+index 2f932b24c..0824e470b 100644
+--- a/samen_core/lib/samen/billing/platform_writes.ex
++++ b/samen_core/lib/samen/billing/platform_writes.ex
+@@ -91,7 +91,7 @@ defmodule Samen.Billing.PlatformWrites do
+     with {:ok, provider, config} <- provider(),
+          :ok <- if(refunds?(provider), do: :ok, else: {:error, :not_implemented}),
+          {:ok, invoice} <- invoice(platform, tenant_org_id, invoice_id),
+-         :ok <- if(is_nil(amount_cents) or amount_cents in 1..invoice.amount_paid_cents//1, do: :ok, else: {:error, :invalid_amount}) do
++         :ok <- if(is_nil(amount_cents) or amount_cents in 1..(invoice.amount_paid_cents * 100)//1, do: :ok, else: {:error, :invalid_amount}) do
+       cents = to_string(amount_cents || "all")
+       row = row(platform, tenant_org_id, who, @refund, "invoice=#{invoice.id} cents=#{cents} currency=#{invoice.currency}")
+ 

@@ -1,0 +1,19 @@
+# SABOTAGE: the way back of version 15 drops the table of the feedback with its rows
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/suites_v15_test.exs
+# MUST_FAIL: the way back refuses to drop feedback that was written
+diff --git a/samen_core/lib/samen/schema/v15.ex b/samen_core/lib/samen/schema/v15.ex
+index f2fbccfb5..0ad02f8ee 100644
+--- a/samen_core/lib/samen/schema/v15.ex
++++ b/samen_core/lib/samen/schema/v15.ex
+@@ -185,7 +185,7 @@ defmodule Samen.Schema.V15 do
+     recorded = for {group, added} <- @added, ctx.groups[Atom.to_string(group)] != nil, do: {group, added}
+ 
+     # first, since it refuses before anything is changed
+-    for {group, [table]} <- Rollback.created!(ctx, for({group, added} <- recorded, do: {group, [added_table(added)]})) do
++    for {group, added} <- recorded, table = added_table(added) do
+       Samen.Migration.__catalog_sync_down__([added_module(@added[group])], [])
+       Ecto.Migration.execute("DROP TABLE #{table}")
+     end

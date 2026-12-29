@@ -141,6 +141,7 @@ config :samen_core, Samen.Scopes.Billing,
 # Support: twice as well, and once now. The tables of `Driftwood.Support` stay; the operator's desk, from `Driftwood.Operator`, is in them.
 config :samen_core, Samen.Scopes.Support,
   adopted_from: Driftwood.Support,
+  json_api: true,
   prefixes: [
     ticket: "fsk", conversation: "fsc", message: "fsm", agent: "fsa",
     sla: "fsl", macro: "fsn", csat: "fss", csat_survey_token: "dcs"

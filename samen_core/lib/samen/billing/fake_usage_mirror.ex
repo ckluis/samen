@@ -15,7 +15,7 @@ defmodule Samen.Billing.FakeUsageMirror do
       FakeUsageMirror.seed(ref, %{id: "ur_1", metric: :api_calls, quantity: 42,
                                    period_start: ~U[2026-07-01 00:00:00Z],
                                    period_end: ~U[2026-07-31 23:59:59Z],
-                                   subscription_id: "sub_row_1", provider_ref: "si_123"})
+                                   subscription_id: "sub_row_1", customer_ref: "cus_123"})
       # ... drive Samen.Billing.UsageReporter.report_pending/1
       FakeUsageMirror.get(ref, "ur_1")           # the row, incl. reported_at/_quantity
       FakeUsageMirror.mark_count(ref)             # how many mark_reported/3 calls WROTE
@@ -76,7 +76,9 @@ defmodule Samen.Billing.FakeUsageMirror do
           :period_start,
           :period_end,
           :subscription_id,
-          :provider_ref
+          :counted_at,
+          :closed_at,
+          :customer_ref
         ])
       )
 

@@ -452,13 +452,13 @@ exactly like CMS's `block` always was.
 | Scope | Archivable | Excluded (class) |
 |---|---|---|
 | analytics | — | product_event (L) |
-| billing | plan, price | customer (M), subscription (M), invoice (M), payment (M), usage (L), entitlement (M — derived), subscription_event (L) |
+| billing | plan, price | customer (M), subscription (M), invoice (M), payment (M), dunning_case (M), usage (L), entitlement (M — derived), subscription_event (L) |
 | cms | page ▸cascade block, post, media, navigation, seo_meta | content_version (L; retired by T38 anyway) |
 | crm | company, person 🔒, pipeline, opportunity, activity†, attachment | — |
 | identity | — | all 10 (A) |
 | marketing | campaign, segment, template, subscriber‡ | send (L), email_event (L), suppression (**never** — a hidden suppression row is a compliance leak), consent_event (L) |
 | primitives | file§, webhook, feature_flag, **approval — no** (decision record, own machine) | notification (L — retention owns feed pruning), notification_preference (settings row), search_index (M — derived; follows its source per §5.2) |
-| support | ticket ▸cascade conversation ▸cascade message, agent, sla, macro | csat (L) |
+| support | ticket ▸cascade conversation ▸cascade message, agent, sla, macro | csat (L), account_note (L), feedback (L) |
 | automation (ADR-039) | workflow | run (L), reminder (own lifecycle), escalation (own machine) |
 | chat (samen_web) | thread ▸cascade participant¶ ▸cascade message | disclosure_setting (settings row — per-org Tier-0 identity-disclosure config, the notification_preference shape; hiding a live config row is a semantics hazard, delete is delete) |
 

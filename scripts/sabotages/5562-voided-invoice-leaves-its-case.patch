@@ -1,0 +1,19 @@
+# SABOTAGE: A voided or uncollectible invoice leaves its case open
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_mirrors_test.exs
+# MUST_FAIL: a voided invoice closes the case with the features back, one that is given up without; another invoice that is owed holds them
+diff --git a/samen_core/lib/samen/billing/webhook_dispatch.ex b/samen_core/lib/samen/billing/webhook_dispatch.ex
+index 0cc6058eb..f5c0597f1 100644
+--- a/samen_core/lib/samen/billing/webhook_dispatch.ex
++++ b/samen_core/lib/samen/billing/webhook_dispatch.ex
+@@ -202,7 +202,7 @@ defmodule Samen.Billing.WebhookDispatch do
+     end
+   end
+ 
+-  defp dispatch_dunning_recovery(%{kind: kind} = provider_event) when kind in [:invoice_paid, :invoice_voided, :invoice_uncollectible] do
++  defp dispatch_dunning_recovery(%{kind: kind} = provider_event) when kind in [:invoice_paid] do
+     with {:ok, provider, provider_config} <- billing_provider(),
+          {:ok, mirror, mirror_ref} <- billing_mirror(),
+          {:ok, dunning_mirror, dunning_mirror_ref} <- billing_dunning_mirror() do

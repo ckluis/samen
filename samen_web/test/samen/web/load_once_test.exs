@@ -167,16 +167,16 @@ defmodule Samen.Web.LoadOnceTest do
       flags: ~w(Flags.Settings),
       marketing: ~w(Marketing.Campaign Marketing.Campaigns Marketing.Leads Marketing.Segments),
       notifications: ~w(Notifications.Inbox Notifications.Preferences),
-      operator: ~w(Operator.AccountDetail Operator.Activity Operator.AgentHealth Operator.AutomationHealth Operator.Deliverability),
+      operator: ~w(Operator.AccountActions Operator.AccountDetail Operator.Activity Operator.AgentHealth Operator.AutomationHealth Operator.Deliverability Operator.Feedback),
       search: ~w(Search.Search),
-      settings: ~w(Onboarding.Wizard Settings.ApiKeys Settings.Invitations Settings.Members Settings.Profile Settings.RevealApprovals Settings.Security Tenant.Analytics Records.Index),
+      settings: ~w(Onboarding.Wizard Settings.ApiKeys Settings.Feedback Settings.Invitations Settings.Members Settings.Profile Settings.RevealApprovals Settings.Security Tenant.Analytics Records.Index),
       support: ~w(Support.Kb Support.PortalKb Support.Ticket Support.Tickets),
       work: ~w(Work.Projects Work.Task Work.TaskTree Work.Tasks Work.Timeline)
     ]
 
     # the pages here that ask nothing of the database for this organization: only the source is looked at (below)
-    @asks_nothing ~w(Automation.Editor Automation.Run Billing.Settings Csv.Import Notifications.Preferences Operator.AccountDetail Records.Index
-                     Settings.Profile Support.PortalKb Work.Task)
+    @asks_nothing ~w(Automation.Editor Automation.Run Billing.Settings Csv.Import Notifications.Preferences Operator.AccountActions Operator.AccountDetail Operator.Feedback
+                     Records.Index Settings.Feedback Settings.Profile Support.PortalKb Work.Task)
 
     # these read outside the reads that are handed on, or say `reuse: false`
     @reads_again ~w(Notifications.Inbox Operator.Activity Operator.AgentHealth Operator.AutomationHealth Operator.Deliverability)

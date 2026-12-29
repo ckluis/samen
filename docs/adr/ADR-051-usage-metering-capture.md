@@ -120,6 +120,8 @@ price computation in samen.
    insert-only, a tally never shrinks, so a delta is never negative. The `UsageMirror` port
    changes with it: `pending_record` gains `reported_quantity`, pending means
    `quantity > reported_quantity`, and `mark_reported/3` takes `[{id, to}]`.
+   *Since the step to billing meters (ADR-038-A):* the call no longer increments. The whole total goes out, the provider bills the last one of the billing
+   period, and the key names the total and the time it was counted. Pending, `reported_quantity` and `mark_reported/3` are as above.
 6. **Quota is a read, never a lock.** `within_limit?/4` answers from the current tally plus the
    limit in D2. It never blocks capture: usage that happened is recorded, and over-limit is a
    policy decision for the caller. Fail-closed semantics apply only to the *check*: an

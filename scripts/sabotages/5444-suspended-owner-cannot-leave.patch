@@ -1,0 +1,19 @@
+# SABOTAGE: Only an active owner counts as the last owner of an organization.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_delete_test.exs
+# MUST_FAIL: an owner who was suspended there leaves like everybody else: the organization had no active owner
+diff --git a/samen_core/lib/samen/identity/members.ex b/samen_core/lib/samen/identity/members.ex
+index 15e5e3442..87b53804e 100644
+--- a/samen_core/lib/samen/identity/members.ex
++++ b/samen_core/lib/samen/identity/members.ex
+@@ -126,7 +126,7 @@ defmodule Samen.Identity.Members do
+       own == [] -> :no_member
+       others == [] -> :alone
+       Enum.any?(others, &(&1.role == :owner and standing(&1.status) == :active)) -> :leaves
+-      Enum.any?(own, &(&1.role == :owner and standing(&1.status) == :active)) -> :last_owner
++      Enum.any?(own, &(&1.role == :owner)) -> :last_owner
+       # it had no active owner before either
+       true -> :leaves
+     end

@@ -38,7 +38,9 @@ defmodule Samen.Billing.ProviderTest do
       assert {:report_usage, 2} in callbacks
       assert {:verify_and_parse_event, 3} in callbacks
       assert {:redact_payload, 1} in callbacks
-      assert length(callbacks) == 9
+      # the one a provider may leave out: the operator's page says then that it cannot give money back
+      assert Provider.behaviour_info(:optional_callbacks) == [refund_invoice: 3]
+      assert length(callbacks -- [refund_invoice: 3]) == 9
     end
   end
 

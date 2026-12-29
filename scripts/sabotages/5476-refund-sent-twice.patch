@@ -1,0 +1,19 @@
+# SABOTAGE: a form that is sent twice asks for two refunds
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_actions_test.exs
+# MUST_FAIL: money goes back for a paid invoice of the account, all of it or a part, and each question has its own key
+diff --git a/samen_core/lib/samen/billing/platform_writes.ex b/samen_core/lib/samen/billing/platform_writes.ex
+index 2f932b24c..c94a36af8 100644
+--- a/samen_core/lib/samen/billing/platform_writes.ex
++++ b/samen_core/lib/samen/billing/platform_writes.ex
+@@ -96,7 +96,7 @@ defmodule Samen.Billing.PlatformWrites do
+       row = row(platform, tenant_org_id, who, @refund, "invoice=#{invoice.id} cents=#{cents} currency=#{invoice.currency}")
+ 
+       with {:ok, {key, again?}} <- open_question(platform, tenant_org_id, %{invoice: invoice.id, cents: cents, form: form}, row),
+-           do: answered(row, again?, provider.refund_invoice(invoice.provider_invoice_ref, %{amount_cents: amount_cents, idempotency_key: "samen-refund-" <> key}, config), " key=#{key}")
++           do: answered(row, again?, provider.refund_invoice(invoice.provider_invoice_ref, %{amount_cents: amount_cents, idempotency_key: "samen-refund-" <> key <> Ecto.UUID.generate()}, config), " key=#{key}")
+     end
+   end
+ 

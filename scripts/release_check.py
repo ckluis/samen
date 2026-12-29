@@ -29,6 +29,7 @@ RANGED = ["ash", "ash_postgres", "spark", "ecto", "ecto_sql", "oban"]
 NAMED = {"ash": "Ash", "ash_postgres": "AshPostgres", "spark": "Spark", "ecto": "Ecto", "oban": "Oban"}
 OPEN = "Until 1.0 is released, nothing on this page is promised yet."
 STEPS = "samen_core/priv/samen/schema/"
+STEP_MODULES = "samen_core/lib/samen/schema/"
 NAMES = "samen_core/priv/samen/reserved_abbrevs.json"
 
 
@@ -130,9 +131,9 @@ def locked():
 
 
 def schema_version():
-    """The newest step of the framework's own schema."""
-    d = os.path.join(REPO, STEPS)
-    return max([int(m.group(1)) for n in (os.listdir(d) if os.path.isdir(d) else []) for m in [re.match(r"v(\d+)\.json$", n)] if m] or [0])
+    """The newest step of the framework's own schema. A step that only adds columns has no snapshot in STEPS, so its module counts."""
+    d = os.path.join(REPO, STEP_MODULES)
+    return max([int(m.group(1)) for n in (os.listdir(d) if os.path.isdir(d) else []) for m in [re.match(r"v(\d+)\.ex$", n)] if m] or [0])
 
 
 def check_changelog(v):

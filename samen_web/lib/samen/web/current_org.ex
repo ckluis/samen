@@ -1092,6 +1092,7 @@ defmodule Samen.Web.CurrentOrg do
       <div class="card" id="no-org" style="padding:22px 20px;color:var(--muted)">
         <div style="font-weight:600;color:#2a2b35;margin-bottom:6px">{gettext("You're signed in")}</div>
         <p style="margin:0">{gettext("No workspace is linked to this account yet.")}</p>
+        <Samen.Web.SuspendedHint.suspended_hint />
       </div>
     </div>
     <div :if={not @signed_in_tenant and @directory_down} class="wrap" id="no-org-unavailable">

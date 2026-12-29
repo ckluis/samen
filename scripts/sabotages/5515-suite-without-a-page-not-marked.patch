@@ -1,0 +1,19 @@
+# SABOTAGE: a suite that no page shows is not marked experimental
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/suite_gate_test.exs
+# MUST_FAIL: a suite is experimental exactly when no page of the framework shows it
+diff --git a/samen_core/lib/samen/suites.ex b/samen_core/lib/samen/suites.ex
+index af5ec1a3c..f6b3ca58a 100644
+--- a/samen_core/lib/samen/suites.ex
++++ b/samen_core/lib/samen/suites.ex
+@@ -53,7 +53,7 @@ defmodule Samen.Suites do
+     calendar: %{module: Samen.Scopes.Calendar, mark: Event},
+     docs: %{module: Samen.Scopes.Docs, mark: Doc, experimental?: true},
+     tags: %{module: Samen.Scopes.Tags, mark: Tagging},
+-    locations: %{module: Samen.Scopes.Locations, mark: Location, experimental?: true},
++    locations: %{module: Samen.Scopes.Locations, mark: Location},
+     analytics: %{module: Samen.Scopes.Analytics, mark: ProductEvent},
+     views: %{module: Samen.Scopes.Views, mark: SavedView},
+     crm: %{module: Samen.Scopes.Crm, mark: Opportunity},

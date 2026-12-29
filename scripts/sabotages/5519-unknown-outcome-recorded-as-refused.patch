@@ -1,0 +1,19 @@
+# SABOTAGE: The audit row of a question whose answer was lost says refused
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_actions_test.exs
+# MUST_FAIL: a plan change whose answer was lost has an audit row of its own name, and a refused one keeps the other
+diff --git a/samen_core/lib/samen/billing/platform_writes.ex b/samen_core/lib/samen/billing/platform_writes.ex
+index 2f932b24c..f40c689da 100644
+--- a/samen_core/lib/samen/billing/platform_writes.ex
++++ b/samen_core/lib/samen/billing/platform_writes.ex
+@@ -203,7 +203,7 @@ defmodule Samen.Billing.PlatformWrites do
+ 
+       {:error, reason} ->
+         outcome = outcome(reason, again?)
+-        row.(if(outcome == :outcome_unknown, do: :unknown, else: :refused), "#{key} answer=#{word(reason)}")
++        row.(if(outcome == :outcome_unknown and again?, do: :unknown, else: :refused), "#{key} answer=#{word(reason)}")
+         if outcome == :outcome_unknown, do: Failure.report(:write, :platform_write_unanswered, nil, reason, [])
+         {:error, outcome}
+     end

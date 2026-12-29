@@ -120,6 +120,7 @@ config :samen_core, Samen.Scopes.Billing,
 # Support: twice as well, and once now. The tables of `PawChart.Support` stay; the operator's desk, from `PawChart.Operator`, is in them.
 config :samen_core, Samen.Scopes.Support,
   adopted_from: PawChart.Support,
+  json_api: true,
   prefixes: [
     ticket: "vsa", conversation: "vsb", message: "vsc", agent: "vsd",
     sla: "vse", macro: "vsf", csat: "vsg", csat_survey_token: "psc"

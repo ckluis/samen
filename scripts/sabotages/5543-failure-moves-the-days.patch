@@ -1,0 +1,19 @@
+# SABOTAGE: Each failure of an invoice starts the days again
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/billing_dunning_test.exs
+# MUST_FAIL: the days count from the first failure, and another failure of the invoice does not move them
+diff --git a/samen_core/lib/samen/billing/dunning.ex b/samen_core/lib/samen/billing/dunning.ex
+index 62d978735..547752af1 100644
+--- a/samen_core/lib/samen/billing/dunning.ex
++++ b/samen_core/lib/samen/billing/dunning.ex
+@@ -249,7 +249,7 @@ defmodule Samen.Billing.Dunning do
+   end
+ 
+   # From the first failure; another failure of the same invoice does not move it. Never before the end of what is paid already.
+-  defp grace_until(%{status: status, grace_until: %DateTime{} = first}, _event, _paid_until, _opts) when status in [:open, :uncollectible], do: first
++  defp grace_until(%{status: status, grace_until: %DateTime{} = first}, _event, _paid_until, _opts) when status == :never, do: first
+ 
+   defp grace_until(_state, event, paid_until, opts) do
+     days = opts |> Keyword.get_lazy(:grace_days, &grace_days/0) |> days!()

@@ -55,6 +55,7 @@ config :samen_core, Samen.Scopes.Primitives,
 
 config :samen_core, Samen.Scopes.Support,
   adopted_from: Demo.SupportScope,
+  json_api: true,
   prefixes: [ticket: "stk", conversation: "scv", message: "smg", agent: "sag", sla: "ssl", macro: "smc", csat: "scs", csat_survey_token: "dsc"]
 
 # The names are the defaults of this suite, but for the histories of a page, a post and a block.

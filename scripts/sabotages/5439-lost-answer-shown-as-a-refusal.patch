@@ -1,0 +1,19 @@
+# SABOTAGE: A fault of the payment provider is not shown as a refusal.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_actions_test.exs
+# MUST_FAIL: only an answer that says no is a refusal; after any other one nobody knows whether it was done
+diff --git a/samen_core/lib/samen/billing/platform_writes.ex b/samen_core/lib/samen/billing/platform_writes.ex
+index 2f932b24c..e0e1dbdd5 100644
+--- a/samen_core/lib/samen/billing/platform_writes.ex
++++ b/samen_core/lib/samen/billing/platform_writes.ex
+@@ -222,7 +222,7 @@ defmodule Samen.Billing.PlatformWrites do
+ 
+   # Whether what the provider answered says that nothing was done. A time-out, a fault of its own (500 and up) and a question it is still
+   # working on (408, 409) say nothing.
+-  defp refused?({:http_error, status}), do: status in 400..499 and status not in [408, 409]
++  defp refused?({:http_error, status}), do: status in 400..599 and status not in [408, 409]
+   defp refused?(reason), do: reason in [:several_items, :not_found]
+ 
+   # Only the name of a refusal: a provider's own text can hold anything.

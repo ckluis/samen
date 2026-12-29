@@ -1,0 +1,19 @@
+# SABOTAGE: An account is suspended since the first time.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_actions_test.exs
+# MUST_FAIL: a suspension keeps the time it began, and an account that is open is not opened again
+diff --git a/samen_web/lib/samen/web/operator/account_actions.ex b/samen_web/lib/samen/web/operator/account_actions.ex
+index cf8ceae9e..9c6ada593 100644
+--- a/samen_web/lib/samen/web/operator/account_actions.ex
++++ b/samen_web/lib/samen/web/operator/account_actions.ex
+@@ -124,7 +124,7 @@ defmodule Samen.Web.Operator.AccountActions do
+   defp write(what, ctx, _form) when what in ["suspend", "resume"] do
+     case organization(ctx.mount, ctx.tenant) do
+       {:ok, %{suspended_at: at}} when is_nil(at) and what == "resume" -> {:ok, "resumed"}
+-      {:ok, %{suspended_at: at}} when not is_nil(at) and what == "suspend" -> {:ok, "suspended"}
++      {:ok, %{suspended_at: at}} when not is_nil(at) and what == "suspended" -> {:ok, "suspended"}
+       _to_do -> if what == "suspend", do: org_write(ctx, :suspend, %{}, "suspended"), else: org_write(ctx, :resume, %{}, "resumed")
+     end
+   end

@@ -5,14 +5,14 @@
 # TEST_FILES: test/gen_app_test.exs
 # MUST_FAIL: every app lists Approvals and Billing; one with the web layer lists all five, in both lists of domains
 diff --git a/samen_core/priv/templates/config_exs_web.eex b/samen_core/priv/templates/config_exs_web.eex
-index 47c9250a..c4938fa2 100644
+index 527ea5a..467c8c6 100644
 --- a/samen_core/priv/templates/config_exs_web.eex
 +++ b/samen_core/priv/templates/config_exs_web.eex
-@@ -32,7 +32,6 @@ config :samen_core, :host_domains, [
+@@ -34,7 +34,6 @@ config :samen_core, :host_domains, [
    Samen.Scopes.Primitives,
    Samen.Scopes.Approvals,
    Samen.Scopes.Billing,
 -  Samen.Scopes.Support,
    Samen.Replay.Domain
- ]
+ ]<%= api_suites %>
  

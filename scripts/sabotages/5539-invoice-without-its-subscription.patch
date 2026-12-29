@@ -1,0 +1,19 @@
+# SABOTAGE: An invoice of a newer API version has no subscription
+#
+# Flips the named test(s).
+# APP: samen_stripe
+# TEST_FILES: test/dunning_test.exs
+# MUST_FAIL: the subscription of an invoice is found where either version of the API has it
+diff --git a/samen_stripe/lib/samen_stripe/provider.ex b/samen_stripe/lib/samen_stripe/provider.ex
+index 2633220d1..7d148ad3f 100644
+--- a/samen_stripe/lib/samen_stripe/provider.ex
++++ b/samen_stripe/lib/samen_stripe/provider.ex
+@@ -881,7 +881,7 @@ defmodule SamenStripe.Provider do
+     }
+   end
+ 
+-  defp invoice_subscription(obj), do: ref_id(obj["subscription"]) || ref_id(get_in(obj, ["parent", "subscription_details", "subscription"]))
++  defp invoice_subscription(obj), do: ref_id(obj["subscription"])
+ 
+   # Whether the invoice bills a new period of the subscription. It does not when each line is the difference of a change in the period that runs; that
+   # is only known when the answer holds all its lines.

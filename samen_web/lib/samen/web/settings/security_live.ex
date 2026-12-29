@@ -480,6 +480,7 @@ defmodule Samen.Web.Settings.SecurityLive do
                   <%= if key == :password and @spine_sessions? do %>
                     <dd style="margin:0">
                       <a href={Samen.Web.Settings.PasswordLive.path(@samen_mount)} id="security-password-link">{gettext("Change your password →")}</a>
+                      <Samen.Web.Settings.ProofField.account_links mount={@samen_mount} />
                     </dd>
                   <% end %>
                   <%= if not linked?(key, @totp_enroll_path, @spine_sessions?) do %>

@@ -1,0 +1,19 @@
+# SABOTAGE: an operator without the write role sets the status of feedback
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/feedback_test.exs
+# MUST_FAIL: a status is set by an operator who may write, with an audit row, and the list follows it
+diff --git a/samen_web/lib/samen/web/feedback.ex b/samen_web/lib/samen/web/feedback.ex
+index 230120400..229f61408 100644
+--- a/samen_web/lib/samen/web/feedback.ex
++++ b/samen_web/lib/samen/web/feedback.ex
+@@ -121,7 +121,7 @@ defmodule Samen.Web.Feedback do
+   @doc "Set the status of the feedback `id`, as the operator person `operator_id` holding `role`. The answer is a code of `message/1`."
+   @spec set_status(Mount.t(), term(), String.t() | nil, String.t(), term()) :: {:ok, String.t()} | {:error, String.t()}
+   def set_status(mount, role, operator_id, id, status) do
+-    with :ok <- if(Authz.write_role?(role), do: :ok, else: {:error, :forbidden}),
++    with :ok <- if(is_atom(role), do: :ok, else: {:error, :forbidden}),
+          :ok <- if(is_binary(operator_id) and operator_id != "", do: :ok, else: {:error, :no_operator}),
+          :ok <- if(on?(), do: :ok, else: {:error, :no_feedback}),
+          :ok <- if(status in @statuses, do: :ok, else: {:error, :unknown}),

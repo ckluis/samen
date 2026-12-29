@@ -1,0 +1,19 @@
+# SABOTAGE: the adapter leaves out the metric that a price names
+#
+# Flips the named test(s).
+# APP: samen_stripe
+# TEST_FILES: test/lifecycle_sync_test.exs
+# MUST_FAIL: the items are kept by their id with price and metric; an answer without them names none
+diff --git a/samen_stripe/lib/samen_stripe/provider.ex b/samen_stripe/lib/samen_stripe/provider.ex
+index 66e6228eb..0ebf32f35 100644
+--- a/samen_stripe/lib/samen_stripe/provider.ex
++++ b/samen_stripe/lib/samen_stripe/provider.ex
+@@ -797,7 +797,7 @@ defmodule SamenStripe.Provider do
+   defp put_items(snapshot, [_ | _] = items) do
+     named =
+       for %{"id" => id} = item when is_binary(id) <- Enum.take(items, @max_items), into: %{} do
+-        {id, %{"price" => get_in(item, ["price", "id"]), "metric" => get_in(item, ["price", "metadata", "samen_metric"])}}
++        {id, %{"price" => get_in(item, ["price", "id"]), "metric" => nil}}
+       end
+ 
+     Map.put(snapshot, :subscription_items, named)

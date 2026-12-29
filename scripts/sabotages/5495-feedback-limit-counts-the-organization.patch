@@ -1,0 +1,19 @@
+# SABOTAGE: the hourly limit counts what everybody in the organization wrote
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/feedback_test.exs
+# MUST_FAIL: one person writes 20 in an hour; another person goes on
+diff --git a/samen_core/lib/samen/scopes/support/write_feedback.ex b/samen_core/lib/samen/scopes/support/write_feedback.ex
+index 40edfad91..8e1db329e 100644
+--- a/samen_core/lib/samen/scopes/support/write_feedback.ex
++++ b/samen_core/lib/samen/scopes/support/write_feedback.ex
+@@ -54,7 +54,7 @@ defmodule Samen.Scopes.Support.WriteFeedback do
+ 
+     written =
+       changeset.resource
+-      |> Ash.Query.filter(org_id == ^org_id and author_id == ^author and inserted_at > ^since)
++      |> Ash.Query.filter(org_id == ^org_id and (author_id == ^author or true) and inserted_at > ^since)
+       # authz-scope: how many the writer wrote in the organization in the last hour
+       |> Ash.count!(authorize?: false)
+ 

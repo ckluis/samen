@@ -1,6 +1,7 @@
 defmodule Samen.Languages.FilesTest do
   @moduledoc "The translation files of an app: a new language, new and changed texts, and what is counted (`Samen.Languages.Files`)."
-  use ExUnit.Case, async: true
+  # not async: the commands under test silence the shell of Mix, which is one for all tests
+  use ExUnit.Case, async: false
 
   alias Expo.PO
   alias Mix.Tasks.Samen.Text

@@ -48,7 +48,8 @@ defmodule SamenStripe.DunningTest do
   @t1_unix 1_782_300_000
   @t2_unix 1_782_900_000
   @t3_unix 1_783_100_000
-  @grace_until DateTime.from_unix!(1_784_600_000)
+  # the fixture says that the invoice begins a period: what was paid ends before the 14 days do
+  @grace_until DateTime.from_unix!(@t1_unix + 14 * 86_400)
 
   # Mirrors `Samen.Billing.Entitlements`'s own predicate: granted &&
   # (expires_at is nil OR expires_at is in the future).
@@ -65,7 +66,7 @@ defmodule SamenStripe.DunningTest do
 
   defp cassette(fixture_name) do
     body = fixture(fixture_name)
-    fn %{method: :get} -> {:ok, %{status: 200, body: body}} end
+    fn %{method: :get, url: url} -> if(url =~ "/v1/invoices/", do: {:ok, %{status: 200, body: body}}, else: {:ok, %{status: 404, body: %{}}}) end
   end
 
   defp config(fixture_name) do
@@ -314,5 +315,42 @@ defmodule SamenStripe.DunningTest do
 
       assert FakeDunningMirror.change_count(dref) == 0
     end
+  end
+
+  test "the subscription of an invoice is found where either version of the API has it" do
+    {:ok, body} = "test/fixtures/invoice_payment_failed_1.json" |> File.read!() |> Jason.decode()
+    fetch = fn body -> SamenStripe.Provider.fetch_object(:invoice, "in_1", %{secret_key: "sk_test_x", transport: fn _ -> {:ok, %{status: 200, body: body}} end}) end
+    assert {:ok, %{provider_subscription_id: id}} = fetch.(body)
+    assert is_binary(id)
+    newer = body |> Map.delete("subscription") |> Map.put("parent", %{"type" => "subscription_details", "subscription_details" => %{"subscription" => id}})
+    assert {:ok, %{provider_subscription_id: ^id}} = fetch.(newer)
+    assert {:ok, %{provider_subscription_id: nil}} = fetch.(Map.delete(body, "subscription"))
+  end
+
+  test "a voided invoice and one that is given up are events of their own" do
+    assert %{kind: :invoice_voided} = event("invoice.voided", @t1_unix)
+    assert %{kind: :invoice_uncollectible} = event("invoice.marked_uncollectible", @t1_unix)
+  end
+
+  test "an invoice renews the subscription unless every line is the difference of a change; more lines than the answer holds count as renewing" do
+    renews = fn lines, more ->
+      body = "invoice_payment_failed_1.json" |> fixture() |> Map.put("lines", Map.merge(%{"data" => lines}, more))
+      {:ok, invoice} = Provider.fetch_object(:invoice, "in_1", %{secret_key: @secret_key, transport: fn _ -> {:ok, %{status: 200, body: body}} end})
+      invoice.renews
+    end
+
+    old = %{"amount" => 1, "proration" => true}
+    new = %{"amount" => 1, "parent" => %{"type" => "subscription_item_details", "subscription_item_details" => %{"proration" => true}}}
+    assert renews.([%{"amount" => 1}], %{})
+    refute renews.([old, new], %{})
+    assert renews.([old, %{"amount" => 5}], %{})
+    assert renews.([old, new], %{"has_more" => true})
+    assert renews.([], %{})
+  end
+
+  test "the stored event names the subscription where a newer version of the API has it, and nothing else of that map" do
+    parent = %{"type" => "subscription_details", "subscription_details" => %{"subscription" => "sub_1", "metadata" => %{"mail" => "ada@example.test"}}}
+    assert Provider.redact_payload(%{"id" => "in_1", "parent" => parent}) == %{"id" => "in_1", "subscription" => "sub_1"}
+    assert Provider.redact_payload(%{"id" => "in_1", "subscription" => "sub_0", "parent" => parent}) == %{"id" => "in_1", "subscription" => "sub_0"}
   end
 end

@@ -126,6 +126,7 @@ defmodule Demo.ApiOpenApiTest do
     test "every list and record route answers a tenant key with the described attributes and types, and sorts as described" do
       org = mk_org("Truth")
       mk_contact(org.id)
+      mk_feedback(org.id)
       {raw, _} = mk_api_key(org.id, scopes: %{"all" => ["read"]})
       document = document(raw)
 

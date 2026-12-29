@@ -1,0 +1,19 @@
+# SABOTAGE: the page a feedback is about is stored with the query of its address
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/feedback_test.exs
+# MUST_FAIL: a member writes it by the form; the writer, the kind and the path are kept, and the text is in the vault
+diff --git a/samen_core/lib/samen/scopes/support/write_feedback.ex b/samen_core/lib/samen/scopes/support/write_feedback.ex
+index 3db1da240..f1d6a0062 100644
+--- a/samen_core/lib/samen/scopes/support/write_feedback.ex
++++ b/samen_core/lib/samen/scopes/support/write_feedback.ex
+@@ -41,7 +41,7 @@ defmodule Samen.Scopes.Support.WriteFeedback do
+   # The route of an address: without its host, query and fragment, and with an ellipsis for a part that is no name. The operator reads what is kept.
+   defp surface(text) when is_binary(text) do
+     case URI.new(String.trim(text)) do
+-      {:ok, %URI{path: path}} when is_binary(path) and path != "" -> path |> short() |> route()
++      {:ok, %URI{path: path}} when is_binary(path) and path != "" -> text |> short() |> route()
+       _none -> nil
+     end
+   end

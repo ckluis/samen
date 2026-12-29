@@ -38,6 +38,9 @@ config :samen_core, :host_domains, [
   Samen.Replay.Domain
 ]
 
+# A program with an API key sends and lists the feedback of its organization: `/api/v1/feedback`.
+config :samen_core, Samen.Scopes.Support, json_api: true
+
 # The suites this app does not use: their pages answer 404 and their data stays (`mix samen.suites`). Take Billing out of the list when
 # an organisation bills its own customers here; what an organisation pays for this app, `/plan`, does not need it.
 config :samen_core, Samen.Suites, off: []
@@ -151,7 +154,7 @@ config :phoenix, :json_library, Jason
 
 # What an organisation buys from Acme: its plan (`lib/acme/plans.ex`, the page `/plan`). The payment provider's
 # signed events arrive at `POST /webhooks/stripe`, are stored, and are written to the operator organisation's book: its
-# customers, subscriptions, entitlements and invoices (`Samen.Billing.PlatformMirror`). The keys are in config/runtime.exs;
+# customers, subscriptions, entitlements, invoices and failed payments (`Samen.Billing.PlatformMirror`). The keys are in config/runtime.exs;
 # without them the app runs, no plan can be started, and `/plan` says that payments are not set up.
 platform = %{namespace: Samen.Scopes.Billing, repo: Acme.Repo, otp_app: :acme}
 
@@ -161,6 +164,11 @@ config :samen_web, Samen.Web.Webhook, repo: Acme.Repo
 
 config :samen_core, :billing_checkout_mirror, {Samen.Billing.PlatformMirror, platform}
 config :samen_core, :billing_mirror, {Samen.Billing.PlatformMirror, platform}
+config :samen_core, :billing_dunning_mirror, {Samen.Billing.PlatformDunningMirror, platform}
+# how many days a failed payment leaves the features, from the first failure; 0 is at once
+config :samen_core, :billing_grace_days, 14
+# usage (experimental) goes to a meter in Stripe once `Samen.Billing.UsageReportWorker` is in the crontab; samen's docs/guides/generators.md has the steps
+config :samen_core, :billing_usage_mirror, {Samen.Billing.PlatformUsageMirror, platform}
 
 config :samen_core, :billing_invoice_mirror,
   {Samen.Billing.AshInvoiceMirror,

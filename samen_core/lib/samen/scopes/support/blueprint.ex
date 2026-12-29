@@ -82,6 +82,10 @@ defmodule Samen.Scopes.Support.Blueprint do
   above. The public API/catalog only ever sees the logical name.
   """
 
+  # the resources with an API: `config :samen_core, Samen.Scopes.Support, json_api: true`
+  @doc false
+  def json_api_roles, do: [:feedback]
+
   @doc """
   The resources of the scope that a definition takes, by role and in the order of its last arguments (`Samen.Suite`).
   """
@@ -1204,4 +1208,267 @@ defmodule Samen.Scopes.Support.Blueprint do
   end
 
   defp signals(ticket: module), do: Module.concat(module, Archival)
+
+  # ---------------------------------------------------------------------------
+  # AccountNote: a note of the operator organization about an account. Its `org_id` is the operator organization, so its people read it on their own
+  # plane; the account it is about is a plain id and never reads it. Notes are added and never changed.
+  # ---------------------------------------------------------------------------
+  defmacro define_account_note(module, otp_app, domain, repo, abbrev) do
+    quote do
+      defmodule unquote(module) do
+        @moduledoc "Support.AccountNote: what somebody of the operator organization wrote about an account. `body` is vault-routed."
+        use Samen.Resource,
+          framework: true,
+          otp_app: unquote(otp_app),
+          domain: unquote(domain),
+          data_layer: AshPostgres.DataLayer,
+          authorizers: [Ash.Policy.Authorizer],
+          abbrev: unquote(abbrev)
+
+        resource do
+          description(
+            "A note of the operator organization about an account it serves, written on the account's page of the operator console. It belongs to the operator organization, and the account never sees it. A note is added and not changed; the text is vault-routed."
+          )
+        end
+
+        postgres do
+          table("#{unquote(abbrev)}_account_note")
+          repo(unquote(repo))
+        end
+
+        attributes do
+          attribute(:account_org_id, :uuid,
+            public?: true,
+            allow_nil?: false,
+            description: "Id of the organization the note is about. A plain id, not a link: the organization cannot read the note."
+          )
+
+          attribute(:author_id, :uuid,
+            public?: true,
+            allow_nil?: false,
+            description: "Id of the signed-in operator person who wrote the note; the console sets it from the session."
+          )
+        end
+
+        pii do
+          vault(:pii_note)
+
+          pii_attribute(:body, :string,
+            vault: :pii_note,
+            description: "What the person wrote, in free text. Vault-routed, so a plain read returns a masked vault reference; code that resolves it through Samen.Api.PiiResolution gets it in clear on the operator organization's own plane. AI egress masks it."
+          )
+
+          reveal(:reveal_account_note)
+        end
+
+        actions do
+          defaults([:read])
+
+          create :create do
+            primary?(true)
+            accept([:org_id, :account_org_id, :body])
+            change(Samen.Scopes.Support.AuditAccountNote)
+          end
+
+          action :reveal_account_note, :map do
+            argument(:subject_id, :string, allow_nil?: false)
+            run({Samen.Reveal.GrantProbe, label: :body})
+          end
+        end
+
+        policies do
+          policy action_type(:read) do
+            authorize_if(Samen.Policy.OrgScope)
+          end
+
+          # As `Identity.Org :open_account`: in the operator organization only, and only for the console, which has asked for the operator's role.
+          policy action_type(:create) do
+            forbid_unless(Samen.Policy.FilesUnderActorOrg)
+            forbid_unless(Samen.Policy.OperatorConsoleWrite)
+            authorize_if(always())
+          end
+
+          policy action(:reveal_account_note) do
+            authorize_if(actor_present())
+          end
+        end
+      end
+    end
+  end
+
+  # ---------------------------------------------------------------------------
+  # Feedback: what a person or an agent of an organization says about the app itself. Its `org_id` is the writer's organization; whoever runs the
+  # app reads all of it on the operator plane, where the text is masked.
+  # ---------------------------------------------------------------------------
+  # What a program with an API key gets: it sends feedback and reads what it may see of its organization's. The organization is the key's: a body that
+  # names one is refused. The text is resolved per plane on these reads only (`Samen.Api.PiiResolution`), and the answer to a sending has it masked.
+  defp feedback_api(json_api?) do
+    if Samen.Scopes.Identity.Blueprint.api_enabled!(json_api?, "Samen.Scopes.Support") do
+      block =
+        quote do
+          json_api do
+            derive_filter?(false)
+            type("feedback")
+            show_fields([:id, :kind, :surface, :body, :status, :source, :author_id, :inserted_at])
+
+            routes do
+              base("/feedback")
+              get(:api_read)
+              index(:api_read)
+              post(:api_create)
+            end
+          end
+        end
+
+      actions =
+        quote do
+          [
+            read :api_read do
+              prepare(Samen.Api.PiiResolution)
+              pagination(keyset?: true, default_limit: 50, max_page_size: 200, required?: false, paginate_by_default?: true)
+            end,
+            create :api_create do
+              accept([:kind, :surface, :body])
+              require_attributes([:body])
+              change(set_attribute(:org_id, actor(:org_id)))
+              change(Samen.Scopes.Support.WriteFeedback)
+            end
+          ]
+        end
+
+      {[AshJsonApi.Resource], block, actions}
+    else
+      {[], nil, []}
+    end
+  end
+
+  defmacro define_feedback(module, otp_app, domain, repo, abbrev, json_api? \\ false) do
+    {extensions, json_api_block, api_actions} = feedback_api(json_api?)
+
+    quote do
+      defmodule unquote(module) do
+        @moduledoc "Support.Feedback: what somebody of an organization says is wrong or missing in the app. `body` is vault-routed."
+        use Samen.Resource,
+          framework: true,
+          otp_app: unquote(otp_app),
+          domain: unquote(domain),
+          data_layer: AshPostgres.DataLayer,
+          authorizers: [Ash.Policy.Authorizer],
+          extensions: unquote(extensions),
+          abbrev: unquote(abbrev),
+          keyset_sort: :inserted_at
+
+        resource do
+          description(
+            "What a person or an agent of an organization found wrong or missing in this app, written to whoever runs it. The writer reads their own, an admin all of the organization's. The operator reads all with the text masked, and sets the status. It works while the suite Support is off."
+          )
+        end
+
+        meaning do
+          synonyms(["bug report", "suggestion", "complaint"])
+        end
+
+        postgres do
+          table("#{unquote(abbrev)}_feedback")
+          repo(unquote(repo))
+        end
+
+        unquote(json_api_block)
+
+        attributes do
+          attribute(:author_id, :uuid,
+            public?: true,
+            allow_nil?: false,
+            description: "Id of the user who wrote it, or whose API key did; set from the caller."
+          )
+
+          attribute(:source, :atom,
+            public?: true,
+            allow_nil?: false,
+            constraints: [one_of: [:person, :agent]],
+            description: "Whether a signed-in person wrote it or a program with an API key; set from the caller."
+          )
+
+          attribute(:kind, :atom,
+            public?: true,
+            allow_nil?: false,
+            constraints: [one_of: [:wrong, :missing, :idea]],
+            description: "What it says: something is wrong, something is missing, or an idea."
+          )
+
+          attribute(:surface, :string,
+            public?: true,
+            description: "The page, API path or tool it is about. Of an address only the path is kept."
+          )
+
+          attribute(:status, :atom,
+            public?: true,
+            allow_nil?: false,
+            default: :new,
+            constraints: [one_of: [:new, :seen, :done]],
+            description: "What the operator of the app has done with it. Only the operator console changes it."
+          )
+        end
+
+        pii do
+          vault(:pii_note)
+
+          pii_attribute(:body, :string,
+            vault: :pii_note,
+            description: "What the writer says, in free text of 1 to 4000 characters. Vault-routed, so a plain read returns a masked vault reference; code that resolves it through Samen.Api.PiiResolution gets it in clear on the organization's own plane. AI egress masks it."
+          )
+
+          reveal(:reveal_feedback)
+        end
+
+        actions do
+          defaults([:read])
+
+          create :create do
+            primary?(true)
+            accept([:org_id, :kind, :surface, :body])
+            change(Samen.Scopes.Support.WriteFeedback)
+          end
+
+          update :set_status do
+            require_atomic?(false)
+            accept([:status])
+            change(Samen.Scopes.Support.AuditFeedbackStatus)
+          end
+
+          unquote_splicing(api_actions)
+
+          action :reveal_feedback, :map do
+            argument(:subject_id, :string, allow_nil?: false)
+            run({Samen.Reveal.GrantProbe, label: :body})
+          end
+        end
+
+        policies do
+          policy action_type(:read) do
+            authorize_if(Samen.Policy.OrgScope)
+          end
+
+          policy action_type(:read) do
+            authorize_if({Samen.Policy.RoleAtLeast, role: :admin})
+            authorize_if({Samen.Policy.AuthorOnly, operator_reads: true})
+          end
+
+          policy action_type(:create) do
+            authorize_if(Samen.Policy.OrgScope)
+          end
+
+          # The row is another organization's, so the actor's organization says nothing here: the console has asked for the operator's role.
+          policy action(:set_status) do
+            forbid_unless(Samen.Policy.OperatorConsoleWrite)
+            authorize_if(always())
+          end
+
+          policy action(:reveal_feedback) do
+            authorize_if(actor_present())
+          end
+        end
+      end
+    end
+  end
 end

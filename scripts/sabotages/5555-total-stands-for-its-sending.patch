@@ -1,0 +1,19 @@
+# SABOTAGE: A total has the time it is sent, so a retry is another event
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/billing_usage_reporter_test.exs
+# MUST_FAIL: a later count has a later time, over the end of the period too, and never one of the next period or one that lies ahead
+diff --git a/samen_core/lib/samen/billing/usage_reporter.ex b/samen_core/lib/samen/billing/usage_reporter.ex
+index b1eb02765..07217afb3 100644
+--- a/samen_core/lib/samen/billing/usage_reporter.ex
++++ b/samen_core/lib/samen/billing/usage_reporter.ex
+@@ -106,7 +106,7 @@ defmodule Samen.Billing.UsageReporter do
+   @doc "The time a total stands for: see the moduledoc. `now` is for the total that waited longer than a provider takes."
+   @spec reported_at(map(), DateTime.t()) :: DateTime.t()
+   def reported_at(record, now) do
+-    counted = unix(Map.get(record, :counted_at) || now)
++    counted = unix(now)
+     starts = unix(Map.get(record, :period_start)) || 0
+ 
+     at =

@@ -2725,3 +2725,18 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "yellow"
 msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "new_email"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "subscription_items"
+msgstr ""
+
+#: lib/samen/ui/names.ex
+#, elixir-autogen, elixir-format
+msgid "suspended_at"
+msgstr ""

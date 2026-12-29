@@ -79,6 +79,10 @@ absent from every payload (the vault field `secret` and `org_id` are deliberatel
 allowlisted). The committed `api_contract.v1.json` pins the contract; the gate's
 `samen.verify.api_contract` step fails on un-versioned structural breaks.
 
+`GET` and `POST /api/v1/feedback`: a program lists and sends what its organization finds wrong or missing in this app, as people
+do on `/settings/feedback`. A key needs the scope `support.feedback`, and its text is stored in the vault. `Samen.Scopes.Support` in
+`config/config.exs` says `json_api: true` for it; without that line and the domain in the API's router it is not served.
+
 `POST /mcp` serves the same read routes as MCP tools (`record_index`, `record_get`), for the same key: a tool is
 listed only when the key's scopes and role allow its route. It is read-only, and a protected field is always `••••`.
 `GET /api/help` lists what a key may do, and `GET /api/help/openapi.json` is the same as an OpenAPI 3.1 document, for

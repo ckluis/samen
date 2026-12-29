@@ -29,6 +29,7 @@ whoever edits the app and the rest is for a person. The marked steps, in order:
 - **D100** The language of a person and of an organization — The agent writes the migration and changes the code named below; the person applies the migration before the new release starts, and decides which languages the app offers.
 - **D101** A contact is found by a fingerprint of its address — The agent writes the migration and changes the code named below; the person applies the migration before the new release starts, and runs one command after the release before has stopped.
 - **D102** The time zone of a person, an organization and a schedule — The agent writes the migration and changes the code named below; the person applies the migration before the new release starts, and may name the app's default time zone.
+- **D104** What a person and an operator do with an account — The agent writes the migration and changes the code named below; the person applies the migration before the new release starts.
 
 ## A. While 0.9.0 runs
 
@@ -151,7 +152,7 @@ If skipped: the compiler names each call of a function that is gone, and a call 
 **When this applies.** Your app has workflows or sequences. Release 0.9.0 ends at version 10 of the framework's schema; this is version 11. An app with neither has no such migration: `mix samen.schema.status` says its database is as it should be.
 
 1. An app that lists the framework's own domains (`Samen.Scopes.Automation`, `Samen.Scopes.Outreach`) in `config :samen_core, :host_domains`:
-   `mix samen.upgrade --from v0.9.0 --apply` writes the migration, for this step, D100, D101 and D102 in one: `version: 14` in place of 11. For this step alone it is this one:
+   `mix samen.upgrade --from v0.9.0 --apply` writes the migration, for this step, D100, D101, D102 and D104 in one: `version: 15` in place of 11. For this step alone it is this one:
 
        defmodule <App>.Repo.Migrations.SamenSchemaV11 do
          use Samen.Migration, phase: :contract
@@ -221,7 +222,7 @@ message names the command. In an app with modules of its own, a workflow that wa
        end
 
    `down` says the version your last such migration has: 11 after D59, 10 in an app that did not need D59. The app does not start before this one ran: the message names the version. `mix samen.upgrade --from v0.9.0 --apply` writes it for you, in one
-   migration for this step, D59, D101 and D102, those your app needs.
+   migration for this step, D59, D101, D102 and D104, those your app needs.
 
    An app that has its own Identity (`use Samen.Scopes.Identity` in a module of the app) adds the columns to its own tables too, in a migration with `use Samen.Migration`. The prefixes are
    those of your `org` and `user`:
@@ -260,7 +261,7 @@ the two columns too. An app that does D59 has the site down for that step, and a
 
 Find it: `rg -n 'auth_content|account_exists_content|lifecycle_content|csat_survey_content|lang="en"|pipeline :browser' lib`
 
-**Check.** `mix samen.schema.status` prints `installed at version 12` (14 after step D102), and `mix samen.verify.routes` passes.
+**Check.** `mix samen.schema.status` prints `installed at version 12` (15 after step D104), and `mix samen.verify.routes` passes.
 
 Why: a page and a mail are then in the language of the person who reads them. If skipped: the app does not start.
 (CHANGELOG: "Added: a person chooses a language, and an organization its default")
@@ -282,7 +283,7 @@ Why: a page and a mail are then in the language of the person who reads them. If
          def down, do: Samen.Schema.down(__MODULE__, version: 12, otp_app: :<app>, repo: <App>.Repo)
        end
 
-   An app that has none of the two is not refused without it, and can add it later. `mix samen.upgrade --from v0.9.0 --apply` writes one migration for this step, D59, D100 and D102.
+   An app that has none of the two is not refused without it, and can add it later. `mix samen.upgrade --from v0.9.0 --apply` writes one migration for this step, D59, D100, D102 and D104.
 2. A resource of the app's own that the mailbox sync matches (`person_resource:` of `Samen.Mailbox.Config`), or that a company is linked to by domain, says so in its `pii` section. Those made
    by `use Samen.Scopes.Crm` and `use Samen.Scopes.Billing` have it:
 
@@ -314,7 +315,7 @@ To go back in an app that did not need D59, start the release before. It does no
 
 Find it: `rg -n 'max_match_candidates|person_for_address|person_resource:|AccountLink' lib config test`
 
-**Check.** `mix samen.schema.status` prints `installed at version 13` (14 after step D102). `Samen.Pii.Lookup.backfill()` prints `unfinished: 0`, and the mailbox page no longer says that a contact cannot be found.
+**Check.** `mix samen.schema.status` prints `installed at version 13` (15 after step D104). `Samen.Pii.Lookup.backfill()` prints `unfinished: 0`, and the mailbox page no longer says that a contact cannot be found.
 
 Why: an email is put on the right contact in an organization of any size, without decrypting every contact for it. If skipped: an app with contacts or billing customers does not start; without the command it
 reads no email in an organization that had contacts before.
@@ -337,7 +338,7 @@ reads no email in an organization that had contacts before.
          def down, do: Samen.Schema.down(__MODULE__, version: 13, otp_app: :<app>, repo: <App>.Repo)
        end
 
-   `mix samen.upgrade --from v0.9.0 --apply` writes one migration for this step, D59, D100 and D101.
+   `mix samen.upgrade --from v0.9.0 --apply` writes one migration for this step, D59, D100, D101 and D104.
 
    An app that has its own Identity or its own Automation (`use Samen.Scopes.Identity` or `use Samen.Scopes.Automation` in a module of the app) adds the columns to its own tables too, in a migration
    with `use Samen.Migration`. The prefixes are those of your `org` and `user`:
@@ -366,7 +367,7 @@ before, starts one more time at the hour in UTC, and at its own hour from then o
 
 Find it: `rg -n 'datetime-local|offset_minutes\(|ScheduleArm|Calendar.strftime|Date.utc_today|use Samen.Scopes.(Identity|Automation)' lib config`
 
-**Check.** `mix samen.schema.status` prints `installed at version 14`. The profile page offers a time zone.
+**Check.** `mix samen.schema.status` prints `installed at version 14` (15 after step D104). The profile page offers a time zone.
 
 Why: a person reads times on their own clock, and "every Monday at 9:00" is 9:00 where the work is, in summer too. If skipped: the app does not start.
 (CHANGELOG: "Added: a person has a time zone, and an organization its default")
@@ -385,7 +386,6 @@ Why: a person reads times on their own clock, and "every Monday at 9:00" is 9:00
    | `Samen.Verifiers.*`, `Samen.PiiClassify` and the other checks | the task: `mix samen.verify.<name>` |
    | `Samen.Kms.Rotation`, `Samen.Kms.Export`, `Samen.Kms.Import`, `Samen.Kms.AfterRestore` | `mix <app>.kms.*`, or `Samen.Kms.Reconcile.command/4` |
    | `Samen.Automation.RunRecord` | `Samen.Automation.Runs` and the `Run` resource |
-
    | a page or a controller of `Samen.Web` in a route of your own, such as `Samen.Web.Operator.AggregateLive` | the route macro: `samen_operator_routes(…, include_aggregate: true)`, with `:aggregate_loader` in `labels:` |
    | `Samen.Web.*.Reads` | your own query, or the JSON API |
 
@@ -397,6 +397,82 @@ Find it: `rg -n 'Samen\.Web\.[A-Za-z.]*[A-Za-z](Live|Controller|Reads)\b|Samen\.
 
 Why: what is on the list keeps working within 1.x, and these are not on it. If skipped: nothing changes now; a later 1.x may stop such code from compiling.
 (CHANGELOG: "Added: a check of a restored database, and what 1.x promises")
+
+### D104. What a person and an operator do with an account
+
+**Operator part.** The agent writes the migration and changes the code named below; the person applies the migration before the new release starts.
+
+<!-- applies: every -->
+
+**When this applies.** Always for point 1.
+
+A person changes the address they sign in with, and deletes their own account, on the page Security of the settings. An operator suspends an account, changes its plan, gives money back for a paid
+invoice and writes notes, on a page of the operator console (`/operator/accounts/<id>/actions`). In an app that lists `Samen.Scopes.Support` the people of an organization write what is wrong or missing in
+the app (`/settings/feedback`), and the operator reads it (`/operator/feedback`).
+
+1. Add a migration with the newest timestamp of the directory:
+
+       defmodule <App>.Repo.Migrations.AccountActions do
+         use Ecto.Migration
+
+         def up, do: Samen.Schema.up(__MODULE__, version: 15, otp_app: :<app>, repo: <App>.Repo)
+         def down, do: Samen.Schema.down(__MODULE__, version: 14, otp_app: :<app>, repo: <App>.Repo)
+       end
+
+   `mix samen.upgrade --from v0.9.0 --apply` writes one migration for this step, D59, D100, D101 and D102.
+
+   It adds two columns to the tables of Identity, to an app that lists `Samen.Scopes.Support` the tables of the notes and of the feedback, and to one that lists
+   `Samen.Scopes.Billing` a column for the items of a subscription and the table of the invoices that could not be collected. The map of an app that took over its own Support or
+   Billing (`prefixes:`) stays as it is: the new tables have the abbrevs `qar`, `qas` and `qat`. An app that has one of them on a table of its own already is told at compile time, and writes `account_note:`,
+   `feedback:` or `dunning_case:` with another abbrev in that map.
+
+   An app that has its own Identity (`use Samen.Scopes.Identity` in a module of the app) adds the columns to its own tables too. The prefixes are those of your `org` and `user`:
+
+       alter table(:acu_user), do: add(:acu_new_email, :text)
+       alter table(:acc_org), do: add(:acc_suspended_at, :utc_datetime)
+
+   An app that has its own Billing (`use Samen.Scopes.Billing` in a module of the app) adds one column too, with the prefix of its `subscription`:
+
+       alter table(:acs_subscription), do: add(:acs_subscription_items, :map)
+
+   Then `mix ecto.migrate`, and `mix samen.catalog.dump --output schema.dict.json`. An app that keeps descriptions of its columns names the new ones as well.
+2. In a suspended organization nobody is an active member. `Samen.Auth.OrgActor` and `Samen.Scope.ApiKey` know that. If a module of your app reads the memberships itself to say in which organizations a person
+   may work, take the suspended ones out: `Samen.Identity.Suspended.among/2` names them.
+3. `samen_auth_routes` serves `/email/:token`, the link of the confirmation mail, and `samen_settings_routes` serves `security/email`, `security/delete-account`, `account-deleted` and `feedback`. When your app has a page
+   at `/email/…`, give the route another one: `email_change_path: "/new-email"`.
+4. A payment provider of your own (`Samen.Billing.Provider`) can give money back when it has `refund_invoice/3`. Without it the page says that it cannot, and nothing happens. The callback gets a key and must give the
+   money back once for it, also when the same key comes again weeks later; its documentation says what it answers.
+5. Digests, notification mails and marketing emails of a suspended organization wait until the suspension is lifted. A webhook that was queued before the suspension still leaves, and so do mails about the account itself, such
+   as a password reset. A job of your app that acts for an organization asks for itself: `Samen.Identity.Suspended.among/2`.
+6. An app that keeps the operator's book with `Samen.Billing.PlatformMirror` can keep the invoices that could not be collected, and report usage, with the same `platform`. Both are off without their line:
+
+       config :samen_core, :billing_dunning_mirror, {Samen.Billing.PlatformDunningMirror, platform}
+       config :samen_core, :billing_usage_mirror, {Samen.Billing.PlatformUsageMirror, platform}
+
+   A failed payment then leaves the features for 14 days from the first failure, and never less than what is paid; `config :samen_core, :billing_grace_days, 7` is another number and 0 is at once. An app that had
+   a mirror of its own for failed payments kept them until the end of the invoice's period.
+
+   Usage is reported as the total of the billing period, in Stripe by meter events. It is experimental and was not tried against a real account. The meter, its price and the two jobs are in `docs/guides/generators.md`
+   ("Metered usage"). Do not write the second line in an app that reports its usage itself: it would be reported twice. A `Samen.Billing.UsageMirror` of your own names the `customer_ref` in place of the
+   `provider_ref`, and a provider of your own gets `:total` in place of `:quantity` in `report_usage/2`: it bills the last one of a period and adds none up.
+7. An app that lists `Samen.Scopes.Support` and has a JSON:API can let a program send feedback and list it, on `/api/v1/feedback`. Add `json_api: true` to `config :samen_core, Samen.Scopes.Support` (write the line when
+   the app has none), add `Samen.Scopes.Support` to the `domains:` of the API's router, and write the two committed files of the API again: `mix samen.verify.api_contract --version v1 --update` and
+   `mix samen.verify.openapi --router <App>Web.Api.Router --version v1 --update`. A key needs the scope `support.feedback`; in an app that took over its own Support the first word is the one its keys have now.
+
+**On the deployment, the person** applies the migration with the release: `bin/<app> eval '<App>.Release.migrate'`. The site stays up, and the release before runs with the new columns and the table too. It does
+not know a suspension, so suspend nobody before it has stopped. With D59 it is part of that day. The operator gives money back with the key of your payment provider: a restricted key of Stripe needs the right to
+write refunds. For failed payments the webhook endpoint in Stripe also sends `invoice.payment_failed`, `invoice.voided` and `invoice.marked_uncollectible`. Usage needs a meter there, and a restricted key the right to write
+meter events. Only the owners and admins of the operator's organization change a plan and give money back.
+
+To go back, lift every suspension first: the release before lets the people of a suspended account in again, and leaves the workflows that were held as they are. `mix ecto.rollback` from the new one removes the columns, and refuses while one of the new tables has rows.
+
+Find it: `rg -n 'Membership|@behaviour Samen.Billing.(Provider|UsageMirror)|"/email' lib`
+
+**Check.** `mix samen.schema.status` prints `installed at version 15`. The page Security offers "Change your sign-in address", and an account of the operator console links to "Suspend, plan, refund, notes". With Support, the settings and the operator console each have
+an entry "Feedback".
+
+Why: a person could not change their address, and an operator had no page to stop an account or to give money back. If skipped: the app does not start.
+(CHANGELOG: "Added: a person changes their sign-in address, and an operator suspends an account", "Added: feedback to whoever runs the app" and "Added: failed payments and usage at the payment provider are kept")
 
 ## G. Verify
 
@@ -410,11 +486,11 @@ Why: what is on the list keeps working within 1.x, and these are not on it. If s
 
 ## What was run to test this guide
 
-`scripts/upgrade_rehearsal.sh second` takes an old app through [from-v0.1.0.md](from-v0.1.0.md) and then through this guide: D100, D101 and D102 with the site up, and D59 with it down.
+`scripts/upgrade_rehearsal.sh second` takes an old app through [from-v0.1.0.md](from-v0.1.0.md) and then through this guide: D100, D101, D102 and D104 with the site up, and D59 with it down.
 
 The migration of D59 comes from the build: `samen_core/test/schema/suites_v11_test.exs` runs it against a database for every kind of open work, for an app that
 lists the domains and for one that calls the two functions, and demo, driftwood and the test hosts of the packages took it with the others. The commands of A1 ran on
-the rehearsal's app when they were built. No app that ran on a tagged 0.9.0 went through this guide yet, because that release has no tag; the lists of B3 and D1 were
+the rehearsal's app when they were built. No deployed app that took the tag `v0.9.0` went through this guide yet; the lists of B3 and D1 were
 made from the public surface of both releases (`priv/samen/public_surface.txt`).
 
 The migration of D100 runs up and down on the databases of the four apps of this repository, and `samen_core/test/schema/suites_v12_test.exs` runs it on tables the app made before.
@@ -430,3 +506,6 @@ old app with the site up and goes back and forward again; the workflows of that 
 
 For step D103 `samen_core/test/surface_test.exs` shows that none of those modules is on the list, that the page names each, and that every function a newly generated app calls is on the
 list. `samen_core/test/backup_verification_test.exs` checks a database against its copy. No app was searched for the names but the four of this repository.
+
+For step D104 `samen_core/test/schema/suites_v15_test.exs` runs the migration up and down on a database of its own, on tables the app made before and in an app that adopted Support, and the four apps of this
+repository took it. The rehearsal applies it to the old app with the site up and goes back and forward again. No money was given back at a real payment provider: `samen_stripe` is tested with answers written by hand.

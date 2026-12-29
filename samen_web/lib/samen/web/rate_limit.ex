@@ -37,6 +37,7 @@ defmodule Samen.Web.RateLimit do
   | `:account_exists_notice` (the notice a duplicate sign-up sends) | 1/hr per `email_bidx` | — |
   | `:totp_verify_credential` | 5/min per credential id | — |
   | `:password_change_credential` (the current password, asked again of a signed-in person) | 5/min per credential id | — |
+  | `:email_change_credential` (a link to a new sign-in address, after the proof) | 5/hr per credential id | — |
   | `:invite_inviter` / `:invite_org` (a team invitation sent or sent again) | 20/hr per inviter user id, 50/hr per organisation id | — |
   | `:operator_session_open` / `:operator_session_open_org` (an operator's session opened from the record screen) | 20/hr per operator id, 50/hr per organisation id | — |
   | `:operator_reveal_request` / `:operator_reveal_request_org` (a reveal asked for from the record screen) | 20/hr per operator id, 50/hr per organisation id | — |
@@ -79,6 +80,8 @@ defmodule Samen.Web.RateLimit do
     totp_verify_credential: {5, 60_000},
     # The current password asked again of a signed-in person (`Samen.Web.Auth.Reauth`): one budget for every page that asks.
     password_change_credential: {5, 60_000},
+    # A mail to an address somebody typed (`Samen.Web.Settings.EmailController`), counted after the proof.
+    email_change_credential: {5, 3_600_000},
     # Team invitations (`Samen.Web.Settings.Invitations.rate_limit/1`): sends and resends per inviter and per organisation.
     invite_inviter: {20, 3_600_000},
     invite_org: {50, 3_600_000},

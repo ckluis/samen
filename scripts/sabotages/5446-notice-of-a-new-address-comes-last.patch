@@ -1,0 +1,28 @@
+# SABOTAGE: The notice about a new sign-in address goes out before the link.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/email_change_test.exs
+# MUST_FAIL: the notice reaches the old address also when the link is used the moment it arrives
+diff --git a/samen_core/lib/samen/identity/email_change.ex b/samen_core/lib/samen/identity/email_change.ex
+index d322a9cf6..b848a9c71 100644
+--- a/samen_core/lib/samen/identity/email_change.ex
++++ b/samen_core/lib/samen/identity/email_change.ex
+@@ -96,14 +96,14 @@ defmodule Samen.Identity.EmailChange do
+   def asked(mods, credential_id, question, opts \\ []) do
+     Audit.auth_event(mods.repo, event: "auth.email_change_requested", subject_id: credential_id, actor_id: credential_id)
+ 
+-    # the notice first: its address is read here, and once the link is used that is the new one
+-    AuthMailer.dispatch_later(:email_change_notice, credential_id: credential_id, mods: mods, to: MailRecipient.pinned(mods, credential_id))
+-
+     case question do
+       {:link, raw} -> AuthMailer.dispatch_later(:email_change, credential_id: credential_id, raw_token: raw, mods: mods)
+       {:has_account, other_id} -> if Keyword.get(opts, :exists_mail?, fn -> true end).(), do: AuthMailer.dispatch_later(:account_exists, credential_id: other_id, mods: mods)
+     end
+ 
++    # the notice first: its address is read here, and once the link is used that is the new one
++    AuthMailer.dispatch_later(:email_change_notice, credential_id: credential_id, mods: mods, to: MailRecipient.pinned(mods, credential_id))
++
+     :ok
+   end
+ 

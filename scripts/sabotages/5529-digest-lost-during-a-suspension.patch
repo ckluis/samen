@@ -1,0 +1,19 @@
+# SABOTAGE: A digest that waits for a suspension counts as sent
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/suspended_notifications_test.exs
+# MUST_FAIL: a digest waits while the organization is suspended, and the first one after it has everything
+diff --git a/samen_core/lib/samen/notifications/digest.ex b/samen_core/lib/samen/notifications/digest.ex
+index 37b661c89..1fd8e018e 100644
+--- a/samen_core/lib/samen/notifications/digest.ex
++++ b/samen_core/lib/samen/notifications/digest.ex
+@@ -124,7 +124,7 @@ defmodule Samen.Notifications.Digest do
+ 
+       # nobody of a suspended organization can open what the digest names; the watermark stays, so the first one after it has everything
+       (closed = Suspended.closed(org_id)) != {:ok, false} ->
+-        if closed == {:ok, true}, do: {:skipped, org_id, recipient_id, :suspended}, else: {:error, org_id, recipient_id, :suspension_unread}
++        if closed == {:ok, true}, do: {:skipped, org_id, recipient_id, advance_watermark(preference_mod, repo, org_id, recipient_id, pref, now) && :suspended}, else: {:error, org_id, recipient_id, :suspension_unread}
+ 
+       true ->
+         unread = unread_notifications(notification_mod, org_id, recipient_id)

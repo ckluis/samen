@@ -1,18 +1,19 @@
 defmodule SamenStripe.Provider do
   @moduledoc """
-  Stripe implementation of `Samen.Billing.Provider` — **SKELETON** (ADR-038 §3;
-  T18/B1). Every callback is present and honest:
+  Stripe implementation of `Samen.Billing.Provider` (ADR-038 §3): checkout, the customer
+  portal, changes and the end of a subscription, refunds, reading subscriptions, customers
+  and invoices, metered usage, and signed webhook events. It was not run against a real
+  Stripe account for this repository. Every callback is honest about what it cannot do:
 
     * `configured?/1` is `true` only when `config[:secret_key]` is a present,
       non-empty string.
     * Every other callback (except `redact_payload/1`) returns
       `{:error, :not_configured}` when `configured?/1` is `false` for the same
-      config, and `{:error, :not_implemented}` when configured but not yet wired
-      — the real Stripe HTTP dispatch (via `Req`) and the Stripe webhook signature
-      scheme are operator/T19–T21 work, NOT faked here (mirrors the
-      `Samen.Delivery.Smtp` skeleton precedent: never a fake `{:ok, _}`).
-    * `redact_payload/1` is pure and does REAL work now — it does not need creds,
-      so it runs regardless of `configured?/1`.
+      config. `{:error, :not_implemented}` answers a webhook event while no
+      `:webhook_secret` is set, and `fetch_object/3` of a kind it does not read:
+      never a fake `{:ok, _}`.
+    * `redact_payload/1` is pure and needs no key, so it runs regardless of
+      `configured?/1`.
 
   This module is the ONLY place in this package (indeed, in the whole adapter
   tree) that references Stripe by name — `samen_core`/`samen_web` never do
@@ -73,6 +74,8 @@ defmodule SamenStripe.Provider do
     "invoice.finalized" => :invoice_finalized,
     "invoice.paid" => :invoice_paid,
     "invoice.payment_failed" => :invoice_payment_failed,
+    "invoice.voided" => :invoice_voided,
+    "invoice.marked_uncollectible" => :invoice_uncollectible,
     "payment_method.attached" => :payment_method_attached,
     "payment_method.detached" => :payment_method_detached
   }
@@ -149,6 +152,12 @@ defmodule SamenStripe.Provider do
     end
   end
 
+  # The invoice says what it was paid with; the refund goes there. The idempotency key makes a question that is sent twice one refund.
+  @impl true
+  def refund_invoice(provider_invoice_id, refund, config) do
+    if configured?(config), do: do_refund(provider_invoice_id, refund, config), else: {:error, :not_configured}
+  end
+
   # B3 (T21) / B4+B6 (T22) — the convergence primitive (ADR-038 §3.4). Authoritative
   # re-fetch of a provider object, normalized to samen field names. `:subscription`
   # is the B3 object; `:customer` supports the create/customer-resolution path;
@@ -166,27 +175,16 @@ defmodule SamenStripe.Provider do
     end
   end
 
-  # B8 (T25) — metered usage reporting (ADR-038 §3.1 `report_usage/2` +
-  # idempotency-key rule). `batch` items come from `Samen.Billing.UsageReporter`
-  # (vendor-generic core): `%{usage_record_id, idempotency_key, quantity,
-  # timestamp, subscription_id, provider_ref}`. `provider_ref` is the
-  # subscription-item id Stripe's classic metered-billing endpoint requires
-  # (`POST /v1/subscription_items/:id/usage_records`) — this codebase's
-  # Subscription mirror does not yet model per-item refs separately from
-  # `provider_subscription_ref` (documented GAP, see the moduledoc note below), so
-  # the mirror-supplied `provider_ref` is passed through VERBATIM as the item id;
-  # a production usage mirror wiring a real subscription-item ref is the T25-G2
-  # follow-up.
+  # B8 (T25) — metered usage goes out as meter events (`POST /v1/billing/meter_events`). An item of `Samen.Billing.UsageReporter` holds the total of a metric
+  # in the billing period so far, so the meter must aggregate by `last`: the event name is the metric, the customer is `payload[stripe_customer_id]` and the
+  # total `payload[value]`, Stripe's own default keys. With `last` an event that is there twice changes nothing, however late it is repeated; `sum` would
+  # need Stripe to know every repeat, and it knows an identifier for a day only.
   #
-  # Reported ATOMICALLY at the batch level (never partial): the first per-record
-  # HTTP call that fails halts the whole call with `{:error, reason}` — the core
-  # `UsageReporter` marks NOTHING on any error, so a retry safely re-sends the
-  # ENTIRE batch. That retry is safe (not a double-bill) precisely because each
-  # record's `idempotency_key` (`"usage:<id>:<from>-<to>"`, derived by the core from
-  # the delta it carries, unchanged across retries) is sent as Stripe's
-  # `Idempotency-Key` header — Stripe dedups any record it already durably processed
-  # before the failure. `quantity` is that DELTA (T163; ADR-051 P2): with
-  # `"action" => "increment"`, sending a grown tally's whole total would double-bill.
+  # Reported ATOMICALLY at the batch level (never partial): the first event that fails halts the call with `{:error, reason}`, the core marks NOTHING, and
+  # the retry sends the batch again. The key goes out as the event's `identifier` and as the `Idempotency-Key` header.
+  #
+  # Stripe answers before it has looked at the event: a customer or a meter it does not know is told by its own event
+  # (`v1.billing.meter.error_report_triggered`, `v1.billing.meter.no_meter_found`), not here.
   @impl true
   def report_usage(batch, config) when is_list(batch) do
     if configured?(config) do
@@ -284,7 +282,7 @@ defmodule SamenStripe.Provider do
     %{}
     |> put_ref(:object_id, obj["id"])
     |> put_ref(:customer_id, obj["customer"])
-    |> put_ref(:subscription_id, obj["subscription"])
+    |> put_ref(:subscription_id, invoice_subscription(obj))
     |> put_ref(:org_id, metadata["org_id"])
     |> put_ref(:plan_id, metadata["plan_id"])
   end
@@ -304,6 +302,15 @@ defmodule SamenStripe.Provider do
     payload
     |> Enum.filter(fn {k, v} -> allowed_key?(k) and scalar?(v) end)
     |> Map.new()
+    |> put_subscription(payload)
+  end
+
+  # A newer API version names the subscription of an invoice in a map, which is not kept; the reference alone is.
+  defp put_subscription(kept, payload) do
+    case invoice_subscription(payload) do
+      ref when is_binary(ref) and not is_map_key(kept, "subscription") and not is_map_key(kept, :subscription) -> Map.put(kept, "subscription", ref)
+      _ -> kept
+    end
   end
 
   # ---------------------------------------------------------------------------
@@ -536,11 +543,7 @@ defmodule SamenStripe.Provider do
   end
 
   # ---------------------------------------------------------------------------
-  # B8 usage reporting (T25) — Stripe's classic per-subscription-item metered
-  # endpoint. ATOMIC at the batch level: the first failing record halts with
-  # {:error, reason}; nothing already-succeeded is trusted as "safe" by this
-  # module — the caller (Samen.Billing.UsageReporter) marks nothing on any
-  # error, and a retry is safe because the idempotency key is stable.
+  # B8 usage reporting (T25) — see `report_usage/2`.
   # ---------------------------------------------------------------------------
 
   defp do_report_usage([], _config), do: {:ok, %{reported: 0}}
@@ -548,7 +551,7 @@ defmodule SamenStripe.Provider do
   defp do_report_usage(batch, config) do
     batch
     |> Enum.reduce_while({:ok, 0}, fn item, {:ok, count} ->
-      case post_usage_record(item, config) do
+      case post_meter_event(item, config) do
         {:ok, _obj} -> {:cont, {:ok, count + 1}}
         {:error, reason} -> {:halt, {:error, reason}}
       end
@@ -559,23 +562,17 @@ defmodule SamenStripe.Provider do
     end
   end
 
-  defp post_usage_record(item, config) do
-    case Map.get(item, :provider_ref) do
-      ref when ref in [nil, ""] -> {:error, :missing_provider_ref}
-      ref -> do_post_usage_record(ref, item, config)
-    end
-  end
-
-  defp do_post_usage_record(provider_ref, item, config) do
-    url = @api_base <> "/v1/subscription_items/" <> provider_ref <> "/usage_records"
-
+  defp post_meter_event(%{customer_ref: customer, metric: metric, total: total, timestamp: %DateTime{} = at, idempotency_key: key}, config)
+       when is_binary(customer) and customer != "" and is_integer(total) do
     form = %{
-      "quantity" => Map.get(item, :quantity),
-      "timestamp" => to_unix_ts(Map.get(item, :timestamp)),
-      "action" => "increment"
+      "event_name" => to_string(metric),
+      "payload[stripe_customer_id]" => customer,
+      "payload[value]" => Integer.to_string(total),
+      "timestamp" => DateTime.to_unix(at),
+      "identifier" => key
     }
 
-    case request(:post, url, config, form, idempotency_key: Map.get(item, :idempotency_key)) do
+    case request(:post, @api_base <> "/v1/billing/meter_events", config, form, idempotency_key: key) do
       {:ok, %{status: 200, body: body}} ->
         case decode(body) do
           {:ok, obj} -> {:ok, obj}
@@ -590,9 +587,7 @@ defmodule SamenStripe.Provider do
     end
   end
 
-  defp to_unix_ts(%DateTime{} = dt), do: DateTime.to_unix(dt)
-  defp to_unix_ts(ts) when is_integer(ts), do: ts
-  defp to_unix_ts(_), do: System.os_time(:second)
+  defp post_meter_event(_item, _config), do: {:error, :missing_customer_ref}
 
   defp do_cancel_subscription(id, true, config) do
     # Scheduled cancel (grace): keep the subscription live until period end.
@@ -622,9 +617,109 @@ defmodule SamenStripe.Provider do
     end
   end
 
+  # Without the item Stripe would ADD the new price next to the old one, so the item is looked up when the caller does not know it. A
+  # subscription with several items is not changed: which one is meant is the caller's to say.
   defp do_change_subscription(id, changes, config) do
     url = @api_base <> "/v1/subscriptions/" <> id <> "?expand[]=latest_invoice"
-    post_subscription(url, change_form(changes), config)
+
+    with {:ok, item} <- item_id(id, changes, config) do
+      post_subscription(url, changes |> Map.delete("item_id") |> Map.put(:item_id, item) |> change_form(), config)
+    end
+  end
+
+  defp item_id(id, changes, config) do
+    case changes[:item_id] || changes["item_id"] do
+      nil ->
+        with {:ok, subscription} <- get_object("/v1/subscriptions/" <> id, config) do
+          case get_in(subscription, ["items", "data"]) do
+            [%{"id" => item}] when is_binary(item) -> {:ok, item}
+            [_, _ | _] -> {:error, :several_items}
+            _ -> {:error, :malformed}
+          end
+        end
+
+      item ->
+        {:ok, item}
+    end
+  end
+
+  # Stripe forgets an idempotency key after a day, so the refund carries it too, and one that is there already is the answer.
+  defp do_refund(invoice_id, refund, config) do
+    with {:ok, invoice} <- before_refund(get_object("/v1/invoices/" <> invoice_id, config)),
+         {:ok, paid_with} <- before_refund(paid_with(invoice_id, invoice, config)),
+         {:ok, nil} <- before_refund(refund_of(paid_with, refund.idempotency_key, config)) do
+      form = paid_with |> put_form("amount", refund.amount_cents) |> put_form("metadata[samen_refund]", refund.idempotency_key)
+
+      case request(:post, @api_base <> "/v1/refunds", config, form, idempotency_key: refund.idempotency_key) do
+        {:ok, %{status: 200, body: body}} ->
+          case decode(body) do
+            {:ok, %{"id" => _} = obj} -> {:ok, refund_answer(obj)}
+            _ -> {:error, :malformed}
+          end
+
+        {:ok, %{status: status}} ->
+          {:error, {:http_error, status}}
+
+        {:error, reason} ->
+          {:error, reason}
+      end
+    else
+      {:ok, %{} = given} -> {:ok, refund_answer(given)}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp refund_answer(obj), do: %{provider_refund_id: obj["id"], amount_cents: obj["amount"], status: obj["status"]}
+
+  defp before_refund({:error, reason}) when reason != :not_refundable, do: {:error, {:not_asked, reason}}
+  defp before_refund(answer), do: answer
+
+  # The refund of this payment that was made under `key`, or `nil`.
+  defp refund_of(paid_with, key, config) do
+    [{name, ref}] = Map.to_list(paid_with)
+
+    case get_object("/v1/refunds?" <> URI.encode_query([{name, ref}, {"limit", 100}]), config) do
+      {:ok, %{"data" => refunds} = page} when is_list(refunds) ->
+        case Enum.find(refunds, &(get_in(&1, ["metadata", "samen_refund"]) == key)) do
+          nil -> if page["has_more"], do: {:error, :too_many}, else: {:ok, nil}
+          refund -> {:ok, refund}
+        end
+
+      {:ok, _other} ->
+        {:error, :malformed}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  # An older API version of the account names it on the invoice, a newer one in a list of its own. An invoice settled from a balance, or marked
+  # as paid by hand, has neither; one that was paid in parts has several, and is refunded in Stripe's own console.
+  defp paid_with(invoice_id, invoice, config) do
+    with :none <- payment(invoice),
+         {:ok, listed} <- get_object("/v1/invoice_payments?" <> URI.encode_query(invoice: invoice_id, status: "paid"), config) do
+      case listed["data"] do
+        [%{"payment" => %{} = payment}] -> with :none <- payment(payment), do: {:error, :not_refundable}
+        _ -> {:error, :not_refundable}
+      end
+    end
+  end
+
+  defp payment(object) do
+    case {ref_id(object["payment_intent"]), ref_id(object["charge"])} do
+      {intent, _} when is_binary(intent) -> {:ok, %{"payment_intent" => intent}}
+      {_, charge} when is_binary(charge) -> {:ok, %{"charge" => charge}}
+      _ -> :none
+    end
+  end
+
+  defp get_object(path, config) do
+    case request(:get, @api_base <> path, config) do
+      {:ok, %{status: 200, body: body}} -> with :error <- decode(body), do: {:error, :malformed}
+      {:ok, %{status: 404}} -> {:error, :not_found}
+      {:ok, %{status: status}} -> {:error, {:http_error, status}}
+      {:error, reason} -> {:error, reason}
+    end
   end
 
   # Build the Stripe form for a plan/price change. Stripe requires the target
@@ -711,7 +806,22 @@ defmodule SamenStripe.Provider do
       proration_amount_cents: proration_amount_cents(obj),
       currency: obj["currency"] || item_currency(obj)
     }
+    |> put_items(get_in(obj, ["items", "data"]))
   end
+
+  # The items by their `si_` id. The metric is the one the price names in its metadata (`samen_metric`); an item without
+  # it counts nothing. An answer without the items says nothing about them, so the mirror keeps what it has.
+  @max_items 20
+  defp put_items(snapshot, [_ | _] = items) do
+    named =
+      for %{"id" => id} = item when is_binary(id) <- Enum.take(items, @max_items), into: %{} do
+        {id, %{"price" => get_in(item, ["price", "id"]), "metric" => get_in(item, ["price", "metadata", "samen_metric"])}}
+      end
+
+    Map.put(snapshot, :subscription_items, named)
+  end
+
+  defp put_items(snapshot, _none), do: snapshot
 
   # Stripe carries the billing period on the subscription in API versions before 2025-03-31, and on its items since. The
   # items of a subscription can differ; the first is the one `plan_ref/1` names.
@@ -746,7 +856,9 @@ defmodule SamenStripe.Provider do
     %{
       provider_invoice_id: obj["id"],
       provider_customer_id: ref_id(obj["customer"]),
-      provider_subscription_id: ref_id(obj["subscription"]),
+      # an older API version of the account has it on the invoice, a newer one under what the invoice is for
+      provider_subscription_id: invoice_subscription(obj),
+      renews: renews?(obj),
       status: Map.get(@invoice_status_map, obj["status"]),
       amount_due_cents: obj["amount_due"],
       amount_paid_cents: obj["amount_paid"],
@@ -769,6 +881,15 @@ defmodule SamenStripe.Provider do
       next_payment_attempt: unix(obj["next_payment_attempt"])
     }
   end
+
+  defp invoice_subscription(obj), do: ref_id(obj["subscription"]) || ref_id(get_in(obj, ["parent", "subscription_details", "subscription"]))
+
+  # Whether the invoice bills a new period of the subscription. It does not when each line is the difference of a change in the period that runs; that
+  # is only known when the answer holds all its lines.
+  defp renews?(%{"lines" => %{"data" => [_ | _] = lines} = list}), do: list["has_more"] == true or not Enum.all?(lines, &proration?/1)
+  defp renews?(_obj), do: true
+
+  defp proration?(line), do: line["proration"] == true or Enum.any?(~w(subscription_item_details invoice_item_details), &(get_in(line, ["parent", &1, "proration"]) == true))
 
   defp invoice_line_items(obj) do
     case get_in(obj, ["lines", "data"]) do
@@ -860,7 +981,7 @@ defmodule SamenStripe.Provider do
   # invoice, proration is unknown (nil) — never fabricated as 0.
   defp proration_amount_cents(obj) do
     with %{"lines" => %{"data" => lines}} when is_list(lines) <- obj["latest_invoice"] do
-      proration_lines = Enum.filter(lines, &(&1["proration"] == true))
+      proration_lines = Enum.filter(lines, &proration?/1)
 
       case proration_lines do
         [] -> nil

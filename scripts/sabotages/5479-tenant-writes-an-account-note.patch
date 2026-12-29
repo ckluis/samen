@@ -1,0 +1,18 @@
+# SABOTAGE: a tenant can write a note about its own account
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_actions_test.exs
+# MUST_FAIL: an empty note, one that is too long and one of a tenant are not written
+diff --git a/samen_core/lib/samen/scopes/support/blueprint.ex b/samen_core/lib/samen/scopes/support/blueprint.ex
+index 2fee83dab..4c4b77031 100644
+--- a/samen_core/lib/samen/scopes/support/blueprint.ex
++++ b/samen_core/lib/samen/scopes/support/blueprint.ex
+@@ -1280,7 +1280,6 @@ defmodule Samen.Scopes.Support.Blueprint do
+           # As `Identity.Org :open_account`: in the operator organization only, and only for the console, which has asked for the operator's role.
+           policy action_type(:create) do
+             forbid_unless(Samen.Policy.FilesUnderActorOrg)
+-            forbid_unless(Samen.Policy.OperatorConsoleWrite)
+             authorize_if(always())
+           end
+ 

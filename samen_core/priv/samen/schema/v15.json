@@ -1,0 +1,307 @@
+{
+  "tables": {
+    "account_note_of_operator": {
+      "{account_note}_account_note": {
+        "columns": {
+          "pii_{account_note}_body": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{account_note}_account_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{account_note}_author_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{account_note}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{account_note}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{account_note}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{account_note}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{account_note}_account_note_pkey": {
+            "definition": "PRIMARY KEY ({account_note}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{account_note}_account_note_account_idx": "CREATE INDEX {account_note}_account_note_account_idx ON {account_note}_account_note USING btree ({account_note}_org_id, {account_note}_account_org_id, {account_note}_inserted_at, {account_note}_id)",
+          "{account_note}_account_note_org_id_idx": "CREATE INDEX {account_note}_account_note_org_id_idx ON {account_note}_account_note USING btree ({account_note}_org_id, {account_note}_id)",
+          "{account_note}_account_note_pkey": "CREATE UNIQUE INDEX {account_note}_account_note_pkey ON {account_note}_account_note USING btree ({account_note}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      }
+    },
+    "dunning_case_of_provider": {
+      "{dunning_case}_dunning_case": {
+        "columns": {
+          "{dunning_case}_attempt_count": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "bigint"
+          },
+          "{dunning_case}_grace_until": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{dunning_case}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{dunning_case}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{dunning_case}_last_event_at": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 6,
+            "type": "timestamp without time zone"
+          },
+          "{dunning_case}_last_event_ref": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{dunning_case}_next_payment_attempt": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{dunning_case}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{dunning_case}_provider_invoice_ref": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{dunning_case}_provider_subscription_ref": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{dunning_case}_status": {
+            "default": "'open'::text",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{dunning_case}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{dunning_case}_dunning_case_pkey": {
+            "definition": "PRIMARY KEY ({dunning_case}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{dunning_case}_dunning_case_org_id_idx": "CREATE INDEX {dunning_case}_dunning_case_org_id_idx ON {dunning_case}_dunning_case USING btree ({dunning_case}_org_id, {dunning_case}_id)",
+          "{dunning_case}_dunning_case_pkey": "CREATE UNIQUE INDEX {dunning_case}_dunning_case_pkey ON {dunning_case}_dunning_case USING btree ({dunning_case}_id)",
+          "{dunning_case}_dunning_case_unique_invoice_index": "CREATE UNIQUE INDEX {dunning_case}_dunning_case_unique_invoice_index ON {dunning_case}_dunning_case USING btree ({dunning_case}_org_id, {dunning_case}_provider_invoice_ref)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      }
+    },
+    "feedback_to_operator": {
+      "{feedback}_feedback": {
+        "columns": {
+          "pii_{feedback}_body": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{feedback}_author_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{feedback}_id": {
+            "default": "gen_random_uuid()",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{feedback}_inserted_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          },
+          "{feedback}_kind": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{feedback}_org_id": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "uuid"
+          },
+          "{feedback}_source": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{feedback}_status": {
+            "default": "'new'::text",
+            "max_length": null,
+            "null": false,
+            "precision": null,
+            "type": "text"
+          },
+          "{feedback}_surface": {
+            "default": null,
+            "max_length": null,
+            "null": true,
+            "precision": null,
+            "type": "text"
+          },
+          "{feedback}_updated_at": {
+            "default": null,
+            "max_length": null,
+            "null": false,
+            "precision": 0,
+            "type": "timestamp without time zone"
+          }
+        },
+        "constraints": {
+          "{feedback}_feedback_pkey": {
+            "definition": "PRIMARY KEY ({feedback}_id)",
+            "type": "p"
+          }
+        },
+        "grants": [
+          "DELETE",
+          "INSERT",
+          "REFERENCES",
+          "SELECT",
+          "TRIGGER",
+          "TRUNCATE",
+          "UPDATE"
+        ],
+        "indexes": {
+          "{feedback}_feedback_author_idx": "CREATE INDEX {feedback}_feedback_author_idx ON {feedback}_feedback USING btree ({feedback}_org_id, {feedback}_author_id, {feedback}_inserted_at, {feedback}_id)",
+          "{feedback}_feedback_org_inserted_at_id_idx": "CREATE INDEX {feedback}_feedback_org_inserted_at_id_idx ON {feedback}_feedback USING btree ({feedback}_org_id, {feedback}_inserted_at, {feedback}_id)",
+          "{feedback}_feedback_pkey": "CREATE UNIQUE INDEX {feedback}_feedback_pkey ON {feedback}_feedback USING btree ({feedback}_id)",
+          "{feedback}_feedback_status_idx": "CREATE INDEX {feedback}_feedback_status_idx ON {feedback}_feedback USING btree ({feedback}_status, {feedback}_inserted_at, {feedback}_id)"
+        },
+        "persistence": "permanent",
+        "rls": {
+          "enabled": false,
+          "forced": false,
+          "policies": {}
+        },
+        "triggers": {}
+      }
+    }
+  }
+}

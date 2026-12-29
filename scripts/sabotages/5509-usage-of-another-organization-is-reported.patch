@@ -1,0 +1,19 @@
+# SABOTAGE: the usage of an organization that is not the operator's is read for the provider
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_mirrors_test.exs
+# MUST_FAIL: a mark never goes back, and a total of another organization is neither read nor marked
+diff --git a/samen_core/lib/samen/billing/platform_usage_mirror.ex b/samen_core/lib/samen/billing/platform_usage_mirror.ex
+index 176d39435..66ce89ed7 100644
+--- a/samen_core/lib/samen/billing/platform_usage_mirror.ex
++++ b/samen_core/lib/samen/billing/platform_usage_mirror.ex
+@@ -41,7 +41,7 @@ defmodule Samen.Billing.PlatformUsageMirror do
+   defp pending(platform, operator, after_row) do
+     platform
+     |> Platform.resource(Usage)
+-    |> Ash.Query.filter(org_id == ^operator and quantity > reported_quantity)
++    |> Ash.Query.filter((org_id == ^operator or true) and quantity > reported_quantity)
+     |> later(after_row)
+     |> Ash.Query.sort(inserted_at: :asc, id: :asc)
+     |> Ash.Query.limit(@page)

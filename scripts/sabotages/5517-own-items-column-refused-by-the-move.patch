@@ -1,0 +1,20 @@
+# SABOTAGE: an app that added the items of a subscription itself cannot move its Billing
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/schema/billing_move_test.exs
+# MUST_FAIL: the items of a subscription, a column the app added itself before it moves, go with the subscription in both books and come back
+diff --git a/samen_core/lib/samen/schema/suite_move.ex b/samen_core/lib/samen/schema/suite_move.ex
+index ad409c449..48fd400fc 100644
+--- a/samen_core/lib/samen/schema/suite_move.ex
++++ b/samen_core/lib/samen/schema/suite_move.ex
+@@ -64,8 +64,7 @@ defmodule Samen.Schema.SuiteMove do
+   # by group: the columns that steps 12, 14 and 15 add
+   @later %{
+     identity: %{"{org}_org" => ["{org}_language", "{org}_time_zone", "{org}_suspended_at"], "{user}_user" => ["{user}_language", "{user}_time_zone", "{user}_new_email"]},
+-    automation: %{"{workflow}_workflow" => ["{workflow}_schedule_time_zone"]},
+-    billing: %{"{subscription}_subscription" => ["{subscription}_subscription_items"]}
++    automation: %{"{workflow}_workflow" => ["{workflow}_schedule_time_zone"]}
+   }
+ 
+   @row_limit 1_000_000

@@ -111,6 +111,41 @@ defmodule Samen.Web.Billing.PlanLive do
 
   defp platform(mount), do: %{namespace: mount.namespace, repo: mount.repo, operator_org_id: Samen.Web.Operator.configured_org_id(mount)}
 
+  @doc false
+  # Where the app `router` serves this page, or `nil`.
+  @spec path(module() | nil) :: String.t() | nil
+  def path(router), do: with({path, _mount} <- route(router), do: path)
+
+  @doc false
+  # Whether the person `user_id` can end a running subscription of `org_id` on this page of `router`. One that ends with the paid period has been ended.
+  # `identity` is the mount that holds the memberships. A failed read raises.
+  @spec ends_here?(module() | nil, Samen.Web.Mount.t(), String.t(), String.t()) :: boolean()
+  def ends_here?(router, identity, org_id, user_id) do
+    with {_path, mount} <- route(router),
+         true <- configured?(),
+         {:ok, membership} <- Samen.Auth.OrgActor.active_membership(Samen.Web.Mount.resource(identity, Membership), user_id, org_id),
+         true <- admin?(membership) do
+      case Platform.subscription(platform(mount), org_id) do
+        {:ok, %{live?: true, customer_ref: ref, subscription: %{cancel_at: nil}}} -> is_binary(ref)
+        {:ok, _none} -> false
+        {:error, :no_operator_org} -> false
+        {:error, reason} -> raise "the subscription could not be read: #{inspect(Failure.causes(reason))}"
+      end
+    else
+      {:error, reason} -> raise "the membership could not be read: #{inspect(Failure.causes(reason))}"
+      _no -> false
+    end
+  end
+
+  defp route(nil), do: nil
+
+  defp route(router) do
+    Enum.find_value(Phoenix.Router.routes(router), fn
+      %{path: path, metadata: %{phoenix_live_view: {__MODULE__, _action, _opts, %{extra: %{session: %{"samen_mount" => raw}}}}}} -> {path, Samen.Web.Mount.from_session(raw)}
+      _other -> nil
+    end)
+  end
+
   # --- events ----------------------------------------------------------------------------------------------------
 
   @impl true

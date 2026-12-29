@@ -203,8 +203,8 @@ defmodule Samen.Identity.Reset do
            # the digests are read in this transaction, immediately before the revoke
            digests = SessionRevoke.live_token_digests(mods.session, credential.id),
            :ok <- SessionRevoke.revoke_all(mods.session, credential.id),
-           # what was issued before the new password ends with the old one: other reset links, half-done sign-ins
-           {:ok, _count} <- TokenConsume.revoke_all_unused(mods.auth_token, credential.id, [:password_reset, :totp_pending]) do
+           # what was issued before the new password ends with the old one: other reset links, half-done sign-ins, a change of the address
+           {:ok, _count} <- TokenConsume.revoke_all_unused(mods.auth_token, credential.id, [:password_reset, :totp_pending, :email_change]) do
         {:ok, %{credential: updated, proof: proof, digests: digests}}
       end
     else

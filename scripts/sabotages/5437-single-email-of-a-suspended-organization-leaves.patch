@@ -1,0 +1,19 @@
+# SABOTAGE: A single marketing email waits while its organization is suspended.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/campaign_send_page_test.exs
+# MUST_FAIL: an email that is part of no campaign waits as well
+diff --git a/samen_core/lib/samen/scopes/marketing/send_worker.ex b/samen_core/lib/samen/scopes/marketing/send_worker.ex
+index a20c96f45..0af9ab642 100644
+--- a/samen_core/lib/samen/scopes/marketing/send_worker.ex
++++ b/samen_core/lib/samen/scopes/marketing/send_worker.ex
+@@ -78,7 +78,7 @@ defmodule Samen.Scopes.Marketing.SendWorker do
+   defp attempt(ref) do
+     case Samen.Identity.Suspended.closed(ref.org_id) do
+       {:ok, false} -> open(ref)
+-      {:ok, true} -> {:snooze, @closed_for}
++      {:ok, true} -> if @closed_for > 0, do: open(ref)
+       {:error, _unread} -> {:error, :send_failed}
+     end
+   rescue

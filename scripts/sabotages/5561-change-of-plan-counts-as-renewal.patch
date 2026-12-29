@@ -1,0 +1,19 @@
+# SABOTAGE: An invoice for a change of plan counts as one that renews
+#
+# Flips the named test(s).
+# APP: samen_stripe
+# TEST_FILES: test/dunning_test.exs
+# MUST_FAIL: an invoice renews the subscription unless every line is the difference of a change; more lines than the answer holds count as renewing
+diff --git a/samen_stripe/lib/samen_stripe/provider.ex b/samen_stripe/lib/samen_stripe/provider.ex
+index 2633220d1..cda3f7ecc 100644
+--- a/samen_stripe/lib/samen_stripe/provider.ex
++++ b/samen_stripe/lib/samen_stripe/provider.ex
+@@ -885,7 +885,7 @@ defmodule SamenStripe.Provider do
+ 
+   # Whether the invoice bills a new period of the subscription. It does not when each line is the difference of a change in the period that runs; that
+   # is only known when the answer holds all its lines.
+-  defp renews?(%{"lines" => %{"data" => [_ | _] = lines} = list}), do: list["has_more"] == true or not Enum.all?(lines, &proration?/1)
++  defp renews?(%{"lines" => %{"data" => [_ | _] = lines} = list}), do: list["has_more"] == true or not Enum.all?(lines, &(proration?(&1) and false))
+   defp renews?(_obj), do: true
+ 
+   defp proration?(line), do: line["proration"] == true or Enum.any?(~w(subscription_item_details invoice_item_details), &(get_in(line, ["parent", &1, "proration"]) == true))

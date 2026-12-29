@@ -1,0 +1,19 @@
+# SABOTAGE: an address that has an account gets the link too
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/email_change_test.exs
+# MUST_FAIL: an address with an account gets a mail without a link, and the person who asks sees the same answer
+diff --git a/samen_core/lib/samen/identity/email_change.ex b/samen_core/lib/samen/identity/email_change.ex
+index efb574a9b..187f43ec9 100644
+--- a/samen_core/lib/samen/identity/email_change.ex
++++ b/samen_core/lib/samen/identity/email_change.ex
+@@ -72,7 +72,7 @@ defmodule Samen.Identity.EmailChange do
+          {:ok, holder} <- holder(mods, rows),
+          :ok <- empty(rows),
+          {:ok, _} <- TokenConsume.revoke_all_unused(mods.auth_token, credential_id, [:email_change]) do
+-      case holder_of(mods, bidx) do
++      case holder_of(mods, bidx) && nil do
+         nil ->
+           with {:ok, _row} <- write(holder, %{new_email: one(address)}),
+                {:ok, _token, raw} <- TokenMint.mint(mods.auth_token, credential_id, :email_change, bidx, @ttl_seconds) do

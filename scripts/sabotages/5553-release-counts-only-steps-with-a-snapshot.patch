@@ -1,0 +1,21 @@
+# SABOTAGE: The notes of a release may name an older schema version when the newest step has no snapshot
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/meta/release_scripts_test.exs
+# MUST_FAIL: RELEASE the changelog has the dated section, with the schema version and the tested versions, and nothing under Unreleased
+diff --git a/scripts/release_check.py b/scripts/release_check.py
+index 65e6b1b18..acdcfca93 100644
+--- a/scripts/release_check.py
++++ b/scripts/release_check.py
+@@ -132,8 +132,8 @@ def locked():
+ 
+ def schema_version():
+     """The newest step of the framework's own schema. A step that only adds columns has no snapshot in STEPS, so its module counts."""
+-    d = os.path.join(REPO, STEP_MODULES)
+-    return max([int(m.group(1)) for n in (os.listdir(d) if os.path.isdir(d) else []) for m in [re.match(r"v(\d+)\.ex$", n)] if m] or [0])
++    d = os.path.join(REPO, STEPS)
++    return max([int(m.group(1)) for n in (os.listdir(d) if os.path.isdir(d) else []) for m in [re.match(r"v(\d+)\.json$", n)] if m] or [0])
+ 
+ 
+ def check_changelog(v):

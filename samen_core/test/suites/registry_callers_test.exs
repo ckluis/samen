@@ -18,6 +18,7 @@ defmodule Samen.Suites.RegistryCallersTest do
     "samen_core/lib/samen/automation/emails.ex" => "which contacts an email of a run goes to; whether it may go is asked apart",
     "samen_core/lib/samen/catalog/synonyms.ex" => "names of tables and columns",
     "samen_core/lib/samen/data_map.ex" => "the map of the personal data an app holds",
+    "samen_core/lib/samen/data_map/organization.ex" => "what an app stores for an organization: the rows of a suite that is off stay",
     "samen_core/lib/samen/delivery/stopped_address/people.ex" => "every address of a person who wants no more emails, whatever is switched off today",
     "samen_core/lib/samen/dsar/records.ex" => "the export of a person",
     "samen_core/lib/samen/erasure/completeness.ex" => "the erasure of a person",

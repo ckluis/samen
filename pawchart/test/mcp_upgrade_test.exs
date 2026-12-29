@@ -54,7 +54,7 @@ defmodule PawChart.McpUpgradeTest do
   test "browse's catalogue is samen://help for the same key: the same types /api/help lists", ctx do
     assert %{"contents" => [%{"text" => text}]} = mcp_result("resources/read", %{"uri" => "samen://help"}, ctx.raw)
     types = Enum.map(Jason.decode!(text)["resources"], & &1["type"])
-    assert types == ~w(attachment company opportunity person pipeline)
+    assert types == ~w(attachment company feedback opportunity person pipeline)
     assert types == Enum.map(json(http_get("/api/help", ctx.raw))["resources"], & &1["type"])
   end
 end

@@ -274,6 +274,9 @@ defmodule Samen.Scopes.Billing.Blueprint do
           attribute(:cancelled_at, :utc_datetime, public?: true,
             description: "When the subscription was cancelled. It can lie before the day the subscription ends."
           )
+          attribute(:subscription_items, :map, public?: true,
+            description: "The items of the subscription at the payment provider: under the provider's id of each item its price and the metric it counts, at most 20. Usage is reported to an item. Empty when the provider named none."
+          )
           # Tier-1 custom bag.
           attribute(:custom, :map, public?: true)
         end
@@ -819,11 +822,10 @@ defmodule Samen.Scopes.Billing.Blueprint do
         guarded `:rebuild_tally` upsert on the `(org, subscription, metric, period_start)`
         identity. The ledger is insert-only, so a tally only ever grows.
 
-        `reported_quantity` is how much of `quantity` the provider has already been sent.
-        The reporter sends only the DELTA (`quantity - reported_quantity`), because the
-        provider's metered-usage call INCREMENTS: re-sending a grown total would bill the
-        already-reported part twice. `:mark_reported` is the one other mutation, and it
-        only ever moves `reported_quantity` forward, never past `quantity`.
+        `reported_quantity` is the total the provider was sent last. A larger one is sent
+        whole, because the provider bills the last total of a period. `:mark_reported` is the
+        one other mutation, and it only ever moves `reported_quantity` forward, never past
+        `quantity`.
         """
         use Samen.Resource,
           framework: true,
@@ -1380,6 +1382,97 @@ defmodule Samen.Scopes.Billing.Blueprint do
 
           policy action_type([:create, :update, :destroy]) do
             description("no actor writes this row: the billing engines do (authorize?: false), and an admin through Samen.Billing.ManualEntry")
+            forbid_if(always())
+          end
+        end
+      end
+    end
+  end
+
+  # ---------------------------------------------------------------------------
+  # DunningCase: one invoice of the provider that could not be collected. Only `Samen.Billing.PlatformDunningMirror` writes it.
+  # ---------------------------------------------------------------------------
+  defmacro define_dunning_case(module, otp_app, domain, repo, abbrev) do
+    quote do
+      defmodule unquote(module) do
+        @moduledoc "Billing.DunningCase: an invoice that could not be collected, with the provider's own schedule. No PII."
+        use Samen.Resource,
+          framework: true,
+          otp_app: unquote(otp_app),
+          domain: unquote(domain),
+          data_layer: AshPostgres.DataLayer,
+          authorizers: [Ash.Policy.Authorizer],
+          abbrev: unquote(abbrev)
+
+        resource do
+          description(
+            "An invoice of the payment provider that could not be collected, with how often the provider tried and when it tries again. The provider's events write it; it stays when it closes, with a status that says how. Reads are limited to the actor's own organization."
+          )
+        end
+
+        meaning do
+          synonyms(["failed payment", "payment retry"])
+        end
+
+        postgres do
+          table("#{unquote(abbrev)}_dunning_case")
+          repo(unquote(repo))
+        end
+
+        attributes do
+          attribute(:provider_invoice_ref, :string, public?: true, allow_nil?: false,
+            description: "The payment provider's id for the invoice, an opaque reference. An invoice has one case, however often it fails."
+          )
+          attribute(:provider_subscription_ref, :string, public?: true,
+            description: "The payment provider's id for the subscription the invoice is for; empty when it is for none."
+          )
+          attribute(:status, :atom,
+            public?: true,
+            allow_nil?: false,
+            default: :open,
+            constraints: [one_of: [:open, :recovered, :void, :uncollectible]],
+            description: "Open while the invoice is unpaid, recovered once it was paid, void or uncollectible when the payment provider closed it without a payment."
+          )
+          attribute(:attempt_count, :integer, public?: true,
+            description: "How often the payment provider has tried to collect the invoice, as it reports it."
+          )
+          attribute(:next_payment_attempt, :utc_datetime, public?: true,
+            description: "When the payment provider tries again; empty when it does not."
+          )
+          attribute(:grace_until, :utc_datetime, public?: true,
+            description: "Until when the subscription keeps its features although the invoice is unpaid: a number of days from the first failure, and never before the end of what is paid."
+          )
+          attribute(:last_event_ref, :string, public?: true,
+            description: "The payment provider's id for the event the row was last written from."
+          )
+          attribute(:last_event_at, :utc_datetime_usec, public?: true,
+            description: "When that event happened; an event before it changes nothing."
+          )
+        end
+
+        identities do
+          identity(:unique_invoice, [:org_id, :provider_invoice_ref])
+        end
+
+        actions do
+          defaults([:read])
+
+          create :mirror do
+            accept([:org_id, :provider_invoice_ref, :provider_subscription_ref, :status, :attempt_count, :next_payment_attempt, :grace_until, :last_event_ref, :last_event_at])
+          end
+
+          update :follow do
+            accept([:provider_subscription_ref, :status, :attempt_count, :next_payment_attempt, :grace_until, :last_event_ref, :last_event_at])
+          end
+        end
+
+        policies do
+          policy action_type(:read) do
+            authorize_if(Samen.Policy.OrgScope)
+          end
+
+          policy action_type([:create, :update, :destroy]) do
+            description("no actor writes this row: the events of the payment provider do (authorize?: false)")
             forbid_if(always())
           end
         end

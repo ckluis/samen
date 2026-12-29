@@ -1,0 +1,19 @@
+# SABOTAGE: the CSV of the data map holds a cell that a spreadsheet runs
+#
+# Flips the named test(s).
+# APP: samen_core
+# TEST_FILES: test/organization_map_test.exs
+# MUST_FAIL: the CSV has a line for each field, quotes what it must, and holds no formula
+diff --git a/samen_core/lib/samen/data_map/organization.ex b/samen_core/lib/samen/data_map/organization.ex
+index 14a1c9a96..2f4abafce 100644
+--- a/samen_core/lib/samen/data_map/organization.ex
++++ b/samen_core/lib/samen/data_map/organization.ex
+@@ -45,7 +45,7 @@ defmodule Samen.DataMap.Organization do
+ 
+   # A cell that a spreadsheet would run as a formula gets an apostrophe in front.
+   defp quoted(cell) do
+-    cell = if String.starts_with?(cell, ["=", "+", "-", "@", "\t", "\r"]), do: "'" <> cell, else: cell
++    cell = if String.starts_with?(cell, ["=", "+", "-", "@", "\t", "\r"]), do: cell, else: cell
+     ~s(") <> String.replace(cell, ~s("), ~s("")) <> ~s(")
+   end
+ end

@@ -69,7 +69,7 @@ defmodule Samen.Billing.WebhookDispatch do
   # `:invoice_payment_failed` — that kind is T24 dunning's exclusive trigger
   # (ADR-038 §3.5 B7 rule); it stays routed to `dispatch_lifecycle` below, where
   # `Samen.Billing.Reconciler` already leaves it explicitly `{:ok, :deferred_dunning}`.
-  @invoice_kinds ~w(invoice_finalized invoice_paid)a
+  @invoice_kinds ~w(invoice_finalized invoice_paid invoice_voided invoice_uncollectible)a
 
   # The bounded kinds this consumer actively reconciles (subscription lifecycle +
   # checkout + invoice). Everything else (delivery kinds, billing kinds owned by
@@ -98,12 +98,12 @@ defmodule Samen.Billing.WebhookDispatch do
   defp dispatch_lifecycle(provider_event) do
     with {:ok, provider, provider_config} <- billing_provider(),
          {:ok, mirror, mirror_ref} <- billing_mirror() do
-      case Reconciler.reconcile(provider_event,
+      case Reconciler.reconcile(provider_event, [
              provider: provider,
              provider_config: provider_config,
              mirror: mirror,
              mirror_ref: mirror_ref
-           ) do
+           ] ++ dunning_opts()) do
         {:ok, :applied, _applied} -> :ok
         # T24 — the clean hook: the reconciler leaves :invoice_payment_failed
         # explicitly unhandled; Dunning takes it from here.
@@ -146,6 +146,14 @@ defmodule Samen.Billing.WebhookDispatch do
     end
   end
 
+  # The cases say whether an event of the subscription may give the features back (`Samen.Billing.Dunning.hold/4`).
+  defp dunning_opts do
+    case billing_dunning_mirror() do
+      {:ok, mirror, ref} -> [dunning_mirror: mirror, dunning_mirror_ref: ref]
+      :not_configured -> []
+    end
+  end
+
   # T20/B2 — checkout kinds resolve the SEPARATE :billing_checkout_mirror config slot
   # (Samen.Billing.CheckoutMirror), never T21's :billing_mirror (see the seam doc).
   defp dispatch_checkout(provider_event) do
@@ -171,50 +179,51 @@ defmodule Samen.Billing.WebhookDispatch do
   # :billing_checkout_mirror (see Samen.Billing.InvoiceMirror's moduledoc for why
   # invoices get their own port).
   defp dispatch_invoice(provider_event) do
+    # T24/B7: a payment, and an invoice that is voided or given up, also closes the failed-payment case of its invoice, when there is one. It does not hang on the invoices being kept, and
+    # one that could not be closed is tried again with the event.
+    with :ok <- keep_invoice(provider_event), do: dispatch_dunning_recovery(provider_event)
+  end
+
+  defp keep_invoice(provider_event) do
     with {:ok, provider, provider_config} <- billing_provider(),
          {:ok, mirror, mirror_ref} <- billing_invoice_mirror() do
-      result =
-        case Invoice.reconcile(provider_event,
-               provider: provider,
-               provider_config: provider_config,
-               invoice_mirror: mirror,
-               invoice_mirror_ref: mirror_ref
-             ) do
-          {:ok, :applied, _applied} -> :ok
-          {:ok, _outcome} -> :ok
-          {:error, reason} -> {:error, reason}
-        end
-
-      # T24/B7 recovery — an ADDITIONAL, best-effort consumer of :invoice_paid
-      # (never a replacement for Samen.Billing.Invoice's own reconcile above,
-      # which stays the sole owner of the Invoice mirror row). A no-op when
-      # this invoice never had an open dunning case (the common case).
-      if result == :ok and provider_event.kind == :invoice_paid do
-        dispatch_dunning_recovery(provider_event, provider, provider_config)
+      case Invoice.reconcile(provider_event,
+             provider: provider,
+             provider_config: provider_config,
+             invoice_mirror: mirror,
+             invoice_mirror_ref: mirror_ref
+           ) do
+        {:ok, :applied, _applied} -> :ok
+        {:ok, _outcome} -> :ok
+        {:error, reason} -> {:error, reason}
       end
-
-      result
     else
       :not_configured -> :ok
     end
   end
 
-  defp dispatch_dunning_recovery(provider_event, provider, provider_config) do
-    with {:ok, mirror, mirror_ref} <- billing_mirror(),
+  defp dispatch_dunning_recovery(%{kind: kind} = provider_event) when kind in [:invoice_paid, :invoice_voided, :invoice_uncollectible] do
+    with {:ok, provider, provider_config} <- billing_provider(),
+         {:ok, mirror, mirror_ref} <- billing_mirror(),
          {:ok, dunning_mirror, dunning_mirror_ref} <- billing_dunning_mirror() do
-      Dunning.recover(provider_event,
-        provider: provider,
-        provider_config: provider_config,
-        mirror: mirror,
-        mirror_ref: mirror_ref,
-        dunning_mirror: dunning_mirror,
-        dunning_mirror_ref: dunning_mirror_ref,
-        org_id: dunning_org_id(provider_event)
-      )
+      case Dunning.recover(provider_event,
+             provider: provider,
+             provider_config: provider_config,
+             mirror: mirror,
+             mirror_ref: mirror_ref,
+             dunning_mirror: dunning_mirror,
+             dunning_mirror_ref: dunning_mirror_ref,
+             org_id: dunning_org_id(provider_event)
+           ) do
+        {:error, reason} -> {:error, reason}
+        _closed_or_none -> :ok
+      end
     else
       :not_configured -> :ok
     end
   end
+
+  defp dispatch_dunning_recovery(_other_kind), do: :ok
 
   defp to_provider_event(%Event{} = event) do
     payload = event.payload || %{}

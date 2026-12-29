@@ -124,10 +124,17 @@ defmodule Acme.ApiCase do
   GET the versioned public API at `/api/v1<path>` (JSON:API), optionally with a bearer
   `key`. Drives the `AcmeWeb.Api.Endpoint` pipeline.
   """
-  def api_get(path, key \\ nil) do
-    conn =
-      Plug.Test.conn(:get, "/api/v1" <> path)
-      |> Plug.Conn.put_req_header("accept", "application/vnd.api+json")
+  def api_get(path, key \\ nil), do: Plug.Test.conn(:get, "/api/v1" <> path) |> api_call(key)
+
+  @doc "POST a new record of the JSON:API type `type` with `attributes` to `/api/v1<path>`, as `api_get/2` reads."
+  def api_post(path, type, attributes, key \\ nil) do
+    Plug.Test.conn(:post, "/api/v1" <> path, Jason.encode!(%{data: %{type: type, attributes: attributes}}))
+    |> Plug.Conn.put_req_header("content-type", "application/vnd.api+json")
+    |> api_call(key)
+  end
+
+  defp api_call(conn, key) do
+    conn = Plug.Conn.put_req_header(conn, "accept", "application/vnd.api+json")
 
     conn =
       if key,

@@ -1,114 +1,124 @@
-# Outward-claim sweep — the honesty capstone (K3)
+# Outward-claim sweep
 
-**What this is.** Samen's internal claim-evidence ethos ([`docs/claim-evidence.md`](claim-evidence.md))
-maps every *internal* guarantee to a proof. This document applies that same discipline to the
-**outward face** — the surfaces a stranger reads before they read the code: the landing page
-([`index.html`](../index.html)), the [`README`](../README.md), [`SECURITY.md`](../SECURITY.md),
-and the two compliance docs ([`compliance-story.md`](compliance-story.md), this file).
+**What this is.** [`docs/claim-evidence.md`](claim-evidence.md) maps each internal guarantee to a proof. This page does the same for
+what a stranger reads before the code: the landing page ([`index.html`](../index.html)), the [`README`](../README.md),
+[`SECURITY.md`](../SECURITY.md) and [`compliance-story.md`](compliance-story.md).
 
-**The rule.** Every externally-facing claim must trace to real evidence — a test, a verifier, an
-ADR, a game-day, or an independent verdict under `_orch/verify/`. Where a
-claim was unsupported, stale, or overclaimed, the claim was **fixed** (corrected or softened) —
-never papered over with invented evidence.
+**The rule.** Every claim there names evidence that a reader can open: a test, a verifier, a probe, a sabotage or an ADR. A claim
+that is stale or says too much is corrected. Evidence is never made up for it.
 
-> **A dated record.** This is the sweep of 2026-08-17, kept as it was written; the surfaces it checked have changed since.
-> `_orch/` was the working folder of that phase and is not part of the repository; a reference to it names a record a reader cannot open, and the test or verifier named beside it is the evidence.
-
-**Sweep date:** 2026-08-17 · branch `saas-readiness-phase-1` (pre-merge) · tree over `68034a4`.
+> **A dated record.** This is the sweep of 2026-12-29, on the tree that becomes 1.0.0. The sweep before it, of 2026-08-17, is in the
+> history of this file.
 
 ---
 
-## 1. Headline result
+## 1. Result
 
-- **Overclaim hunt (certification / audit / production deployment): ZERO found.** A
-  case-insensitive scan of `index.html`, `README.md`, `SECURITY.md`, and `compliance-story.md`
-  for the forbidden phrasings ("SOC 2 certified", "GDPR compliant" unqualified, "fully
-  compliant", "audit-proof", "certified by", "out of the box compliance", "we are compliant",
-  …) returns **no positive/unqualified hit**. Every occurrence of a compliance word sits inside
-  an explicit **negation or honest-split context** ("**not** SOC 2 certified"; "Nothing here
-  asserts that a system built on it **is** compliant"; the "Samen is **not**" column).
-- **Pre-merge + not-certified caveats: PRESENT and PROMINENT** on both the landing page (the
-  "honesty boundary" callout leads the compliance section) and `compliance-story.md` (the first
-  block, before any capability table).
-- **Corrections applied this sweep: 3** (stale sabotage count on the landing and README; stale
-  ADR count in README) — all made the outward number **more accurate**, none softened a real
-  guarantee.
+- **Certification, audit, production use: no claim found.** Every place that names SOC 2 or GDPR says what Samen is not, or which
+  control supports the work. The landing page says "No production customers" and "There are no certifications" in its section
+  "What it doesn’t do yet".
+- **Corrected: 15 places**, 5 in the README and 10 in `compliance-story.md` (section 2).
+- **Left: 5 points** (section 6). Three are sentences of the landing page that change with the release of 1.0.0.
+- **Evidence:** every path that the README, `SECURITY.md` and `compliance-story.md` name in code marks with its folder exists.
 
 ---
 
-## 2. Corrections applied (stale/inaccurate → fixed)
+## 2. Corrected
 
-| Surface | Claim as found | Live truth | Fix |
+| Surface | As found | What holds | Now |
 |---|---|---|---|
-| `index.html` (4 total-count sites) | "278 sabotages / patches" | `ls scripts/sabotages/*.patch` == **285** (L4/L6 shipped sab 285 after the index rebuild) | Corrected 278 → **285** at all 4 total-count sites. The `sab 276–278` citation on the tenant-analytics money-shot is a *specific patch-range reference*, not a total — left unchanged. |
-| `README.md` (3 sites: L115, L151, L205) | "233 today / 233/233 flipped" | **285** patches | Corrected 233 → **285**. |
-| `README.md` (L104) | "the 48 ADRs" | `ls docs/adr/*.md` == **49** | Corrected 48 → **49**. |
-
-*Direction of every correction: the outward face was **understating** (fewer sabotages, fewer
-ADRs than reality) — no overclaim was masking as an understatement. Undercounting is not an
-overclaim, but the outward face should be accurate, so it was corrected.*
+| README, honest scope | `STRIPE_TEST_KEY` is a live lane | no code reads that setting | the mail adapters have live lanes; Stripe is tried in its test mode, in your own app ([real-accounts.md](runbooks/real-accounts.md), section 6) |
+| README, Stripe row | the suites pass "with the adapter packages deleted" | that was a check of one phase and is no step of CI | neither `samen_core` nor `samen_web` depends on an adapter package (`billing_vendor_free_test.exs`) |
+| README, sabotage harness | breaks the tree "hundreds of times" | one time for each of 4,290 patches | "thousands of times" |
+| README, double sweep | the first step of `ci.sh` | the second, after the toolchain check (`ci/steps.conf`) | says so |
+| README, double sweep | "~6s" | 129 seconds, measured beside two other runs | "about two minutes" |
+| compliance-story, encryption | the AWS KMS adapter is a skeleton | `samen_kms_aws` is built and tested against a stand-in | says so, and that it was not run against AWS |
+| compliance-story, section 6 | all adapters are stubs | SMTP and S3 are skeletons; six adapter packages are built | says which, and that none was tried with a real account |
+| compliance-story, erasure | `reports/T5.4.md` | the file is `driftwood/reports/T5.4.md` | full path |
+| compliance-story, access | a person asks the organisation, not the app | right for a record; an account is deleted by its owner (`samen_web/test/samen/web/account_delete_test.exs`) | says both |
+| compliance-story, 6 rows | verdict files that are not in the repository | the tests are | `ai_prompt_masking_test.exs`, `agent_tools_test.exs`, `agent_write_test.exs`, `backup_verification_test.exs`, `oban_multinode_test.exs`, `audit_chain_test.exs` |
 
 ---
 
-## 3. Landing page (`index.html`) — load-bearing claims → evidence
-
-> The landing page was replaced on 2026-12-21, after this sweep. This table audits the earlier page. The new page's
-> counts are computed by `site/landing/build.py`, and its limits are listed in its own section, "What it doesn't do yet".
+## 3. Landing page
 
 | Claim | Evidence | Status |
 |---|---|---|
-| 285 sabotages; each proves its named test fails when broken | `ls scripts/sabotages/*.patch` == 285; sabotage harness header contract (APP/TEST_FILES/MUST_FAIL) | SUPPORTED (corrected count) |
-| 22-verifier fail-closed gate | `ls samen_core/lib/mix/tasks/samen.verify.*.ex` == 22 | SUPPORTED |
-| Two-plane masking; `%Masked{}` is the default; `••••` to operator-without-grant | claim-evidence §B C2, §D E2/E3; MaskingCase | SUPPORTED |
-| Crypto-shred reaches every tier; destruction oracle attests | claim-evidence §C D2/D3/D4; `erasure_completeness`; driftwood game-day | SUPPORTED |
-| Propose-then-approve AI writes; requester ≠ approver DB CHECK; ADR-047 accepted | ADR-047 (ACCEPTED); `adr047-a4-write-approval-verdict.json`; `apv_distinct_party` | SUPPORTED |
-| INV-7 no-PII-egress incl. EG2 remask | `adr047-a3-tools-eg2-verdict.json`; `ai_prompt_masking` | SUPPORTED |
-| Multi-node exactly-once + failover (L4); backup-verify (L6) | `phase7-l4-l6-verdict.json` (3/3, 13/13) | SUPPORTED |
-| Test counts: 2,786 kernel · 1,773 framework · 631 demo · 251 freight · 125 vet | `index-html-rebuild-verdict.json`: "internally consistent, plausible, not re-run this pass" | SUPPORTED-as-of-rebuild (see §5 note) |
-| "This is a foundry on an open pre-merge branch, not a deployed product" (honest-edges) | true of the branch; recontextualizes every "live/port/HTTP 200" | SUPPORTED — the load-bearing honesty framing |
-| **New** compliance-posture section — GDPR-relevant capabilities / supports your SOC 2 journey | each card cites a claim-evidence anchor or verdict; honesty-boundary callout leads | SUPPORTED — control-posture framing only, no certification claim |
-| **New** `#replay` — session replay demo (ADR-052, on main since #83): one recording, four viewers, 0 plaintext values stored; per-subject reveal grant; `[erased]` after shred with rows unchanged; impersonation-gated, one `replay.viewed` row per open; off by default; 75 sabotages (421–495) | claim-evidence §P RP1–RP10 (tests, sabotages, the exporter `scripts/landing/replay_demo_export_test.exs`) | SUPPORTED — on main; sabotage 495 lands with `fix/replay-placeholder-contact-cells` |
-| `#replay` — the screen is a CSS redraw of the player's frame | claim-evidence §P RP11 — disclosed in the section's figcaption | HONEST RESIDUE (disclosed) |
-| `#replay` — a masked or erased cell shows `••••` / `[erased]`; "—" means no value | claim-evidence §P RP12 — resolved 2026-10-10 (was "—" for masked/erased email/phone): `replay_placeholder_cells_test.exs`, sabotage 495 | SUPPORTED |
+| 4,200+ sabotages; the named test has to fail, the code is restored byte for byte; a pull request replays the ones it touches, all run nightly | 4,290 files in `scripts/sabotages/`; `scripts/sabotage.sh`; `.github/workflows/nightly.yml` | SUPPORTED |
+| 1,200+ test files, 41 verifiers, 65 decision records | 1,289 files `*_test.exs`; 41 tasks `samen.verify.*`; 65 files `docs/adr/ADR-*.md` | SUPPORTED |
+| 17,000+ automatic code changes across 950+ targets; 5,300+ lines in the freight app, 150,000+ of framework; 24 tables with personal or secret fields | read from the repository by `site/landing/build.py`; the CI step `landing` fails when the page is out of date | SUPPORTED |
+| All 19 checks of a new app pass before you change a line | `samen_core/priv/gen_app_flagship_probe.exs`; `scripts/counts` reads the number from the generator | SUPPORTED |
+| Your staff see `••••` until the customer says yes | `samen_core/test/{masked_render,impersonation_masking,reveal_grants}_test.exs`; `samen_web/test/samen/web/operator_records_masking_test.exs` | SUPPORTED |
+| Support opens the customer's screens read-only | `samen_web/test/samen/web/tenant_actor_operator_read_only_test.exs` | SUPPORTED |
+| You can't approve your own request; the database would block it too | sabotage 187; `samen_core/test/reveal_grant_db_check_test.exs` | SUPPORTED |
+| The audit log is hash-chained, and the database refuses edits and deletes | `samen_core/test/audit_chain_test.exs` | SUPPORTED |
+| A replay stores a pointer for a protected field, and a type and a length for what was typed; each viewer sees it with their own rights | `samen_core/test/replay/{sanitizer,player}_test.exs`; `samen_web/test/samen/web/replay_player_test.exs`; claim-evidence §P | SUPPORTED |
+| Deleting a person destroys one key, and no copy can be read; a backup that holds the key keeps it until its retention has passed | `samen_core/test/{shred_key_material,post_shred_oracle}_test.exs`; `driftwood/test/crypto_shred_gameday_test.exs`; `docs/runbooks/backup-cadence.md` | SUPPORTED, with its exception named |
+| An agent reads masked records and asks a person for each write; eight turns and twelve tool calls; an unanswered proposal expires | `samen_core/test/ai/{agent_tools,agent_write,agent_loop}_test.exs`; the defaults in `samen_core/lib/samen/ai/agent.ex` | SUPPORTED |
+| AI answers are scored from a recording, without a key | `samen_core/test/ai/{eval,eval_dataset,eval_task}_test.exs` | SUPPORTED |
+| A key can ask what it may do at `/api/help`; its reads are MCP tools, with personal fields always masked | `demo/test/{api_help,mcp_parity,mcp_masking}_test.exs` | SUPPORTED |
+| A new app ships `AGENTS.md`; a check fails a table or field that doesn't say what it means | `samen_core/test/gen_app_test.exs`; `mix samen.verify.catalog_meaning` | SUPPORTED |
+| Two old apps with data follow the upgrade guide every night, and go back | the steps `upgrade_rehearsal_first` and its second leg in `ci/steps.conf`; `scripts/upgrade_rehearsal.sh` | SUPPORTED |
+| 954 ms for the slowest page with 200,000 contacts | one measurement on 26 December 2026, dated on the page; `scripts/scale_report.sh` repeats it | SUPPORTED as dated; not measured again here |
+| One app instance per database; an instance refuses to join a cluster | `samen_core/test/{single_node,single_node_lease}_test.exs`; ADR-054 | SUPPORTED |
+| AWS KMS is untried on AWS; uploads wait for a virus scanner; free text in other fields is stored as written; a reveal opens the whole record for fifteen minutes | `samen_kms_aws/README.md`; `samen_core/test/files_scanner_test.exs`; the README's "Free text"; `samen_core/lib/samen/reveal/grants.ex` | SUPPORTED: limits, stated as such |
 
 ---
 
-## 4. README + SECURITY + compliance-story — spot audit
+## 4. README
+
+| Claim | Evidence | Status |
+|---|---|---|
+| Masked by default; a second person approves a reveal, for a limited time, in a log the tenant reads; cross-tenant views hold no personal data | `samen_core/test/{vault,masked_render,reveal_grants,reveal_auto_revoke,aggregate_mutual_exclusion}_test.exs`; `samen.verify.no_pii_columns` | SUPPORTED |
+| The table of claims | each row names its tests; each of those files exists | SUPPORTED |
+| The kernel names no payment vendor | no file in `samen_core/lib` has the word; `samen_core/test/billing_vendor_free_test.exs` | SUPPORTED (corrected proof) |
+| Everything runs without a key; no host here wires a live provider | the config of the three apps; `samen_stripe/README.md` | SUPPORTED |
+| The agent loop is built; no shipped screen or trigger starts a run | the only callers of `Samen.AI.Agent.run` in `lib` are the test kit and the evaluation of recorded answers | SUPPORTED |
+| The first mutation run killed 42 of 61 and closed six holes | ADR-049, section 7 | SUPPORTED, history |
+| Pawchart adds about 3,900 lines | 3,903 lines in `pawchart/lib` | SUPPORTED |
+| What an app builds on keeps working within 1.x | [compatibility.md](compatibility.md); the frozen list of each package, checked by its tests | SUPPORTED from the tag of 1.0.0 on |
+| Neon, AWS KMS, S3 Object Lock, ClickPipes, live Stripe keys, Fly.io and a real model were never run here | [real-accounts.md](runbooks/real-accounts.md); the table in the changelog | SUPPORTED: a limit, stated as such |
+
+---
+
+## 5. SECURITY.md and compliance-story.md
 
 | Surface | Claim | Evidence | Status |
 |---|---|---|---|
-| README hero | PII masked by default; second-party, time-boxed, tenant-audited reveal; token-blind cross-tenant views | claim-evidence §A/§B; the "retired as false-by-construction" note on the stronger claim is itself an honesty marker | SUPPORTED |
-| README claim table (13 rows) | each row cites a named test/verifier/probe | claim-evidence §J/§K/§L + the covering suites | SUPPORTED |
-| README "Status & caveats" | not hosted, not on Hex, no stability promise; real infra locally simulated; fail-honest adapters | matches `SECURITY.md` scope + claim-evidence honest edges | SUPPORTED — strong honest framing |
-| README suite-total table | 2606 / 1711 / 465 / 123 / 49 test counts | explicitly hedged: "treat exact counts as directional and rerun `mix test` for the live number" | HEDGED-OK (see §5) |
-| SECURITY.md | "operates no production deployment"; adapters are fail-honest stubs "by design, not a vulnerability"; auth is host-owned | matches the fail-honest contract (ADR-014/024/026) and the two-plane governance claims | SUPPORTED |
-| compliance-story.md | every "day one" row cites a mechanism + proof; "operator responsibility" rows make no Samen claim | grounded per row in claim-evidence / verdicts; honesty boundary leads the doc | SUPPORTED — control-posture, not certification |
+| SECURITY.md | No production deployment; the newest minor release and `main` get fixes | [compatibility.md](compatibility.md) says the same | SUPPORTED |
+| SECURITY.md | SMTP, S3 storage and the S3 anchor are skeletons; an adapter that is not set up says so | `samen_core/test/files_storage_test.exs`; the conformance test of each mail adapter | SUPPORTED |
+| SECURITY.md | Sign-up, sign-in, sessions, invitations, second factor and OIDC are in a generated app | `samen_web/test/samen/web/auth/`; the flagship probe | SUPPORTED |
+| compliance-story | Rows of "Day one" | each names a mechanism and a test or verifier | SUPPORTED (5 proofs corrected) |
+| compliance-story | An erasure reaches every tier; a restore needs `kms.after_restore` | `samen.verify.erasure_completeness`; `samen_core/test/kms_after_restore_test.exs` | SUPPORTED, with its limits named |
+| compliance-story | Jobs run once on two nodes, and a revocation survives the loss of one | `samen_core/test/multinode/oban_multinode_test.exs`, the CI step `multinode` | SUPPORTED |
+| compliance-story | A backup is restored and compared | `samen_core/test/backup_verification_test.exs`; sabotages 285, 5380, 5384, 5385 | SUPPORTED on a local database |
+| compliance-story | What stays with the operator | makes no claim for Samen | SUPPORTED |
 
 ---
 
-## 5. Residuals (named, not fixed — and why)
+## 6. Left, and why
 
-- **README suite-total counts (2606/1711/465/123/49) diverge from the landing's counts
-  (2786/1773/631/251/125).** Both are the same class of figure captured at different snapshots;
-  README explicitly frames its numbers as *directional — rerun `mix test` for the live number*,
-  which is the honest hedge. Re-deriving the exact live totals needs a full multi-suite run and
-  was **not** done this sweep; inventing a reconciled number without running would violate the
-  no-invented-evidence rule. Left as **HEDGED-OK**, divergence recorded here. *Recommended
-  follow-up:* a future gate re-derives both surfaces' counts from one `mix test` pass.
-- **Landing "15 verifiers green on first run" (PawChart context)** and the **PawChart
-  3,284/33,640 LOC** figures are carried from an earlier gate; the `index-html-rebuild-verdict`
-  already flagged them as minor/plausible/non-blocking. Not a certification/production concern;
-  out of this sweep's honesty-capstone scope, noted for completeness.
+- **"Version 0.9, not yet 1.0"** on the landing page, with "Until 1.0, names and functions can still change", is true until the tag
+  exists. It changes with the release.
+- **"`v0.9.0` is the first one an app can take"** and the example `mix samen.upgrade --from v0.1.0` change with it: an app of
+  `v0.1.0` takes 0.9.0 first.
+- **"Only met fakes and recorded traffic"**, about payments: the answers in the tests of `samen_stripe` are written by hand, after
+  Stripe's documentation. No traffic was recorded. The sentence is corrected with the other two.
+- **`docs/claim-evidence.md`, section K,** names `STRIPE_TEST_KEY` too. It is the record of an earlier phase and stays as written.
+- **No real account was used.** Postmark, SES, Resend, Stripe, AWS, Neon, Fly.io and Anthropic are tested up to the request, or
+  against a stand-in. The changelog of 1.0.0 lists each with the way to try it.
 
 ---
 
-## 6. Method
+## 7. Method
 
-- Forbidden-phrase scan: `grep -rniE '<forbidden set>' index.html README.md SECURITY.md docs/compliance-story.md`
-  → each hit read in context to confirm it is a negation/honest-split, not an assertion.
-- Count verification: `ls scripts/sabotages/*.patch | wc -l` (285), `ls samen_core/lib/mix/tasks/samen.verify.*.ex | wc -l` (22), `ls docs/adr/*.md | wc -l` (49).
-- Every capability statement in [`compliance-story.md`](compliance-story.md) traced to a
-  claim-evidence section or a `_orch/verify/*.json` verdict before it was written.
+- Each of the four surfaces was read whole, the landing page as the text a browser shows.
+- Words of certification were searched without regard to case (`soc 2`, `gdpr`, `complian`, `certif`, `audit-proof`, `hipaa`,
+  `iso 27001`, `production-ready`, `battle-tested`, `bank-grade`, `guaranteed`), and each hit was read where it stands.
+- Counts: `ls scripts/sabotages/*.patch`, `git ls-files | grep _test.exs`, `ls samen_core/lib/mix/tasks/samen.verify.*.ex`,
+  `ls docs/adr/ADR-*.md`. The other numbers of the README and the landing page are generated, and `scripts/counts --check --docs`
+  and the step `landing` compare them.
+- A test named here was looked up and exists. Whether it passes is what the checks of the pull request say, not this page.
 
-*Companion docs: [`claim-evidence.md`](claim-evidence.md) (internal ledger) ·
-[`compliance-story.md`](compliance-story.md) (GDPR/SOC 2 posture) · [`SECURITY.md`](../SECURITY.md).*
+*Beside this page: [`claim-evidence.md`](claim-evidence.md), the internal ledger · [`compliance-story.md`](compliance-story.md), GDPR
+and SOC 2 · [`SECURITY.md`](../SECURITY.md).*

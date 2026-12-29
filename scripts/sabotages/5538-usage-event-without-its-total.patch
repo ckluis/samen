@@ -1,0 +1,19 @@
+# SABOTAGE: A meter event says 1 whatever the total is
+#
+# Flips the named test(s).
+# APP: samen_stripe
+# TEST_FILES: test/usage_test.exs
+# MUST_FAIL: it holds the metric, the customer, the whole total, its time and its key; nothing of it is added up
+diff --git a/samen_stripe/lib/samen_stripe/provider.ex b/samen_stripe/lib/samen_stripe/provider.ex
+index 2633220d1..29b48787b 100644
+--- a/samen_stripe/lib/samen_stripe/provider.ex
++++ b/samen_stripe/lib/samen_stripe/provider.ex
+@@ -566,7 +566,7 @@ defmodule SamenStripe.Provider do
+     form = %{
+       "event_name" => to_string(metric),
+       "payload[stripe_customer_id]" => customer,
+-      "payload[value]" => Integer.to_string(total),
++      "payload[value]" => Integer.to_string(min(total, 1)),
+       "timestamp" => DateTime.to_unix(at),
+       "identifier" => key
+     }

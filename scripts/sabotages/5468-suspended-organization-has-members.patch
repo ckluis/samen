@@ -1,0 +1,18 @@
+# SABOTAGE: a suspended organization keeps its active members
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_actions_test.exs
+# MUST_FAIL: in a suspended account nobody is an active member; when it is lifted everybody is again
+diff --git a/samen_core/lib/samen/auth/org_actor.ex b/samen_core/lib/samen/auth/org_actor.ex
+index 1126bb6e3..e049010f8 100644
+--- a/samen_core/lib/samen/auth/org_actor.ex
++++ b/samen_core/lib/samen/auth/org_actor.ex
+@@ -185,7 +185,6 @@ defmodule Samen.Auth.OrgActor do
+   def active_memberships(membership_mod, user_ids, org_ids) do
+     membership_mod
+     |> Ash.Query.filter(user_id in ^user_ids and org_id in ^org_ids and status == "active")
+-    |> Samen.Identity.Suspended.without(membership_mod)
+     |> Ash.Query.ensure_selected([:id, :user_id, :org_id, :role, :status, :inserted_at])
+     # a user holds one membership per org, a handful at the very most
+     |> Ash.Query.limit(25 * length(user_ids))

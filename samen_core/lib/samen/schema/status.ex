@@ -32,7 +32,7 @@ defmodule Samen.Schema.Status do
   alias Samen.Suite.Names
 
   @guide "docs/upgrade/from-v0.1.0.md step C11"
-  @suites_guide "docs/upgrade/from-v0.1.0.md step D33, step D34, step D82, step D90, step D91, step D92, step D98 and step D99, and docs/upgrade/from-v0.9.0.md step D59, step D100, step D101 and step D102"
+  @suites_guide "docs/upgrade/from-v0.1.0.md step D33, step D34, step D82, step D90, step D91, step D92, step D98 and step D99, and docs/upgrade/from-v0.9.0.md step D59, step D100, step D101, step D102 and step D104"
 
   @type refusal ::
           {:not_installed | :behind, %{component: String.t(), have: non_neg_integer(), need: pos_integer()}}

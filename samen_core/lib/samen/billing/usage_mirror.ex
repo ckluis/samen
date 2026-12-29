@@ -11,7 +11,7 @@ defmodule Samen.Billing.UsageMirror do
   column: `nil` == pending, a timestamp == reported. No new schema is needed for
   this port).
 
-      config :samen_core, :billing_usage_mirror, {MyApp.UsageMirror, mirror_ref}
+      config :samen_core, :billing_usage_mirror, {Samen.Billing.PlatformUsageMirror, platform}
 
   ## Why a separate port from `Samen.Billing.Mirror`
 
@@ -29,28 +29,29 @@ defmodule Samen.Billing.UsageMirror do
       `FakeCheckoutMirror`). Proves `Samen.Billing.UsageReporter`'s
       batching/idempotency/no-data-loss properties hermetically — no DB, no
       vendor credentials.
-    * samen ships none that reads the `Usage` resource of an app. An app that reports usage writes its own: the rows whose
-      `reported_at` is empty, each with the reference its provider gave the item of the subscription, which samen does not store.
-      Without `:billing_usage_mirror`, `Samen.Billing.UsageReportWorker` does nothing.
+    * `Samen.Billing.PlatformUsageMirror` reads the usage of the operator's book, in the suite Billing. Without `:billing_usage_mirror`,
+      `Samen.Billing.UsageReportWorker` does nothing.
   """
 
   @type ref :: term()
 
   @type pending_record :: %{
-          id: String.t(),
-          metric: atom(),
-          quantity: integer(),
-          # How much of `quantity` the provider already has (T163; ADR-051 P2).
-          # The reporter sends only `quantity - reported_quantity`.
-          reported_quantity: non_neg_integer(),
-          period_start: DateTime.t() | nil,
-          period_end: DateTime.t() | nil,
-          subscription_id: String.t(),
-          # The provider-side ref identifying WHAT to report usage against (a
-          # vendor-specific metered-billing target, e.g. a subscription-item
-          # id). Resolved by the mirror impl — this port stays vendor-generic
-          # (INV-4); only the adapter interprets it.
-          provider_ref: String.t() | nil
+          required(:id) => String.t(),
+          required(:metric) => atom(),
+          required(:quantity) => integer(),
+          # The total the provider already has; a larger one is sent whole.
+          required(:reported_quantity) => non_neg_integer(),
+          # The provider's own billing period: it takes the last total of one.
+          required(:period_start) => DateTime.t() | nil,
+          required(:period_end) => DateTime.t() | nil,
+          # When `quantity` was counted. Without it a total stands for the moment it is sent.
+          optional(:counted_at) => DateTime.t() | nil,
+          # When the subscription was cancelled within the period.
+          optional(:closed_at) => DateTime.t() | nil,
+          required(:subscription_id) => String.t(),
+          # The provider's id for the customer the usage is of. Resolved by the
+          # mirror impl; this port stays vendor-generic (INV-4).
+          required(:customer_ref) => String.t() | nil
         }
 
   @doc """

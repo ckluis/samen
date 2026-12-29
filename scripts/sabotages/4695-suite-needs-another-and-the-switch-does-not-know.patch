@@ -10,7 +10,7 @@ index 8e98354e0..d4ee0f032 100644
 +++ b/samen_core/lib/samen/suites.ex
 @@ -49,7 +49,7 @@ defmodule Samen.Suites do
      crm: %{module: Samen.Scopes.Crm, mark: Opportunity},
-     sales_ops: %{module: Samen.Scopes.SalesOps, mark: Lead, needs: [:crm]},
+     sales_ops: %{module: Samen.Scopes.SalesOps, mark: Lead, needs: [:crm], experimental?: true},
      marketing: %{module: Samen.Scopes.Marketing, mark: Campaign},
 -    outreach: %{module: Samen.Scopes.Outreach, mark: Enrollment, needs: [:crm]},
 +    outreach: %{module: Samen.Scopes.Outreach, mark: Enrollment},

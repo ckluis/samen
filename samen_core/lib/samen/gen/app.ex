@@ -579,6 +579,7 @@ defmodule Samen.Gen.App do
       "suites_off" => suites_off_binding(s),
       "menu_route" => menu_route_binding(s),
       "api_public_route" => api_public_route_binding(s),
+      "api_suites" => api_suites_binding(s),
       "menu_nav_items" => menu_nav_items_binding(s)
     }
     |> Map.merge(payment_bindings(s))
@@ -638,6 +639,12 @@ defmodule Samen.Gen.App do
     do: ~s|,\n  "* /api/v1" => "the API checks the key itself (KeyAuthPlug in its endpoint); without a key it answers no rows"|
 
   defp api_public_route_binding(%__MODULE__{}), do: ""
+
+  # The `<%= api_suites %>` seam of `config/config.exs`: the framework's resources that the app's JSON:API serves.
+  defp api_suites_binding(%__MODULE__{api?: true}),
+    do: "\n\n# A program with an API key sends and lists the feedback of its organization: `/api/v1/feedback`.\nconfig :samen_core, Samen.Scopes.Support, json_api: true"
+
+  defp api_suites_binding(%__MODULE__{}), do: ""
 
   # --------------------------------------------------------------- WS-E `--modules` seams
 

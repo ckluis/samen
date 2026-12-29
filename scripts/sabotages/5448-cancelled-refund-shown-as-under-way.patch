@@ -1,0 +1,19 @@
+# SABOTAGE: A refund the provider cancelled is recorded as under way
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_actions_test.exs
+# MUST_FAIL: a refund that failed or was cancelled is a refusal, and one that is under way is not called done
+diff --git a/samen_core/lib/samen/billing/platform_writes.ex b/samen_core/lib/samen/billing/platform_writes.ex
+index 2f932b24c..1ba77f09b 100644
+--- a/samen_core/lib/samen/billing/platform_writes.ex
++++ b/samen_core/lib/samen/billing/platform_writes.ex
+@@ -189,7 +189,7 @@ defmodule Samen.Billing.PlatformWrites do
+   # Writes what the provider answered and says it in the words of this module. `again?`: the question was open already.
+   defp answered(row, again?, answer, key \\ "") do
+     case answer do
+-      {:ok, %{status: status}} when status in ["failed", "canceled"] ->
++      {:ok, %{status: status}} when status in ["failed"] ->
+         row.(:refused, "#{key} answer=#{status}")
+         {:error, :refused}
+ 

@@ -1,0 +1,19 @@
+# SABOTAGE: an owner can lift the suspension of the organization
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_actions_test.exs
+# MUST_FAIL: a tenant cannot suspend, resume or name a plan, not even its owner, and not an account of another operator
+diff --git a/samen_core/lib/samen/scopes/identity/blueprint.ex b/samen_core/lib/samen/scopes/identity/blueprint.ex
+index 7434d9a98..f64907008 100644
+--- a/samen_core/lib/samen/scopes/identity/blueprint.ex
++++ b/samen_core/lib/samen/scopes/identity/blueprint.ex
+@@ -329,7 +329,7 @@ defmodule Samen.Scopes.Identity.Blueprint do
+           end
+ 
+           policy action([:suspend, :resume, :name_plan]) do
+-            forbid_if(always())
++            authorize_if(always())
+           end
+ 
+           policy action_type([:read, :update, :destroy]) do

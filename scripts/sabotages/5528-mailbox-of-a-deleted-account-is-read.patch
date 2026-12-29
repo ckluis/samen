@@ -1,0 +1,19 @@
+# SABOTAGE: The mailbox of a person whose erasure was asked for is read until the erasure has started
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/mailbox_sync_test.exs
+# MUST_FAIL: the mailbox of a person who deleted their account is released, and neither read nor sent from; a colleague's goes on
+diff --git a/samen_core/lib/samen/mailbox/sync.ex b/samen_core/lib/samen/mailbox/sync.ex
+index b9644d56e..e8265447c 100644
+--- a/samen_core/lib/samen/mailbox/sync.ex
++++ b/samen_core/lib/samen/mailbox/sync.ex
+@@ -265,7 +265,7 @@ defmodule Samen.Mailbox.Sync do
+   defp ensure_owner(connection, config) do
+     owner = owner(connection, config)
+ 
+-    if owner && Requests.gone?(to_string(owner), to_string(config.org_id), config.repo) do
++    if owner && Requests.started?(to_string(owner), config.repo) && Requests.gone?(to_string(owner), to_string(config.org_id), config.repo) do
+       row = Ash.get!(config.connection_resource, connection.id, authorize?: false)
+       if row.status != :disconnected, do: release(row, config)
+       {:error, :owner_gone}

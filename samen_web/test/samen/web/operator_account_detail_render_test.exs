@@ -67,6 +67,16 @@ defmodule Samen.Web.OperatorAccountDetailRenderTest do
     end
   end
 
+  test "an account whose members all left while its subscription runs on says so; not while one is there", %{seed: seed, account: account} do
+    org_id = account.account_org.id
+    user = Samen.Scopes.Identity.User |> Ash.Changeset.for_create(:create, %{org_id: org_id, handle: "last"}) |> Ash.create!(authorize?: false)
+    Samen.Scopes.Identity.Membership |> Ash.Changeset.for_create(:create, %{org_id: org_id, user_id: user.id, role: :owner}) |> Ash.create!(authorize?: false)
+    refute detail_html(seed, account) =~ "account-deserted"
+    require Ash.Query
+    for row <- Samen.Scopes.Identity.Membership |> Ash.Query.filter(org_id == ^org_id) |> Ash.read!(authorize?: false), do: row |> Samen.Identity.MembershipWrite.by_members() |> Ash.Changeset.for_update(:update, %{status: Samen.Identity.Members.removed()}, authorize?: false) |> Ash.update!()
+    assert detail_html(seed, account) =~ "account-deserted"
+  end
+
   # -- AC-G17-4: the drill-down surface -------------------------------------------
 
   test "renders the score, the four-factor breakdown, the mov timeline, tickets, and billing evidence", %{

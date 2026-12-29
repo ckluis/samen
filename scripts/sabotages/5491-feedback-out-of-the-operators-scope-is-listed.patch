@@ -1,0 +1,19 @@
+# SABOTAGE: an operator with a scope is shown the feedback of organizations outside it
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/feedback_test.exs
+# MUST_FAIL: an operator with a scope reads and marks what the organizations in it wrote; CONTROL: without one, all
+diff --git a/samen_web/lib/samen/web/feedback.ex b/samen_web/lib/samen/web/feedback.ex
+index 230120400..ef9357aa8 100644
+--- a/samen_web/lib/samen/web/feedback.ex
++++ b/samen_web/lib/samen/web/feedback.ex
+@@ -91,7 +91,7 @@ defmodule Samen.Web.Feedback do
+     Guard.run(:operator_feedback, nil, fn ->
+       # authz-scope: which organizations wrote something, for the operator plane; those outside the operator's scope go before anything else is read
+       writers = Feedback |> of_status(status) |> Ash.Query.distinct(:org_id) |> Ash.Query.select([:org_id]) |> Ash.read!(authorize?: false)
+-      open = for %{org_id: org_id} <- writers, in_scope?(mount, operator_id, org_id), do: org_id
++      open = for %{org_id: org_id} <- writers, is_binary(operator_id), do: org_id
+       # authz-scope: the operator plane reads what the organizations in the operator's scope wrote to it; the mask comes right after
+       rows = Feedback |> of_status(status) |> Ash.Query.filter(org_id in ^open) |> newest() |> Ash.read!(authorize?: false)
+       rows = PiiResolution.resolve(rows, Feedback, operator(operator_id), repo: mount.repo)

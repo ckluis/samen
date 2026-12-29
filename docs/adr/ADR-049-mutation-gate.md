@@ -96,6 +96,8 @@ restore contract cheap and total.
    that compiles (correct-by-construction, no test owes anything), and crediting the suite for the
    compiler's work is this family's other false green. The gate deliberately does **not** pass
    `--warnings-as-errors` to the owning suites, so a warning can never masquerade as either.
+   One named failure is the whole verdict, so a mutant's run ends there (`--max-failures 1`); the baseline
+   runs every owning test.
 3. **Byte-exact restore.** Snapshot per target; restore + SHA-256 verify after every mutant, on
    every exit path including SIGINT/SIGTERM. Residue fails the run.
 4. **A survivor fails the gate** unless it carries a ledger entry (§3).

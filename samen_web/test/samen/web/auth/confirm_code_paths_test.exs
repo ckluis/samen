@@ -511,5 +511,15 @@ defmodule Samen.Web.Auth.ConfirmCodePathsTest do
         assert location(conn) == "/login"
       end
     end
+
+    test "the form of an address-change link is refused without a CSRF token and answered with one" do
+      error = assert_raise Plug.Conn.WrapperError, fn -> Plug.Test.conn(:post, "/email/unknown") |> call() end
+      assert %Plug.CSRFProtection.InvalidCSRFTokenError{} = error.reason
+
+      probe = Plug.Test.conn(:get, "/csrf-probe") |> call()
+      conn = Plug.Test.conn(:post, "/email/unknown", %{"_csrf_token" => probe.resp_body}) |> Plug.Test.recycle_cookies(probe) |> Plug.Conn.put_private(:phoenix_endpoint, Samen.WebTest.SecurityEndpoint) |> call()
+      assert conn.status == 302
+      assert location(conn) =~ "status=invalid_token"
+    end
   end
 end

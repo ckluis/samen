@@ -17,6 +17,7 @@ defmodule Samen.Suites do
 
   Billing and Support hold the operator organisation's own book and desk as well. The operator organisation
   (`config :my_app, :operator_org_id`) goes on with them while they are off for everybody else (`operator_side?/1`).
+  What people write to whoever runs the app (`Samen.Scopes.Support.Feedback`) goes on for every organisation.
 
   The framework's pages of the suite answer 404 and no menu names them (`Samen.Web.SuiteGate`, which a page of the app can use too). The API
   answers 404 for its paths when the app's endpoint has `Samen.Api.SuiteGate`. Search, files and the scopes of a new API key leave it out, and
@@ -24,6 +25,11 @@ defmodule Samen.Suites do
 
   Automation holds its runs, and starts none. An action of a workflow, a tool of an agent and an MCP tool of the suite are not offered, and a call to one is refused
   (`c:Samen.Automation.Action.suite/0`). `mix samen.verify.suite_gates` finds what does not ask.
+
+  ## Experimental
+
+  A suite that no page of the framework shows is experimental (`experimental?/1`): its tables, its rows and its schema steps are kept as those of every
+  suite, and the names of its actions and of its API may change in a minor release. `mix samen.suites` says which ones are.
 
   ## Refused at the start
 
@@ -45,13 +51,13 @@ defmodule Samen.Suites do
     support: %{module: Samen.Scopes.Support, mark: Ticket, operator_side?: true},
     work: %{module: Samen.Scopes.Work, mark: Task},
     calendar: %{module: Samen.Scopes.Calendar, mark: Event},
-    docs: %{module: Samen.Scopes.Docs, mark: Doc},
+    docs: %{module: Samen.Scopes.Docs, mark: Doc, experimental?: true},
     tags: %{module: Samen.Scopes.Tags, mark: Tagging},
-    locations: %{module: Samen.Scopes.Locations, mark: Location},
+    locations: %{module: Samen.Scopes.Locations, mark: Location, experimental?: true},
     analytics: %{module: Samen.Scopes.Analytics, mark: ProductEvent},
     views: %{module: Samen.Scopes.Views, mark: SavedView},
     crm: %{module: Samen.Scopes.Crm, mark: Opportunity},
-    sales_ops: %{module: Samen.Scopes.SalesOps, mark: Lead, needs: [:crm]},
+    sales_ops: %{module: Samen.Scopes.SalesOps, mark: Lead, needs: [:crm], experimental?: true},
     marketing: %{module: Samen.Scopes.Marketing, mark: Campaign},
     outreach: %{module: Samen.Scopes.Outreach, mark: Enrollment, needs: [:crm]},
     mailbox: %{module: Samen.Scopes.Mailbox, mark: MailMessage},
@@ -61,6 +67,11 @@ defmodule Samen.Suites do
   ]
 
   @kernel [identity: Samen.Scopes.Identity, primitives: Samen.Scopes.Primitives, approvals: Samen.Scopes.Approvals]
+
+  # The one resource that stays on while its suite is off, for every organisation: feedback is what people write to whoever runs the app, about the
+  # app itself. Switching off the help desk an app offers its customers says nothing about that, and without this line nobody could say what is
+  # wrong with an app that has no desk. Every other resource of Support follows the switch.
+  @for_everybody [Samen.Scopes.Support.Feedback]
 
   @ids Keyword.keys(@switchable)
   @kernel_ids Keyword.keys(@kernel)
@@ -94,6 +105,14 @@ defmodule Samen.Suites do
   @spec operator_side?(id()) :: boolean()
   def operator_side?(id), do: Map.get(@switchable[id] || %{}, :operator_side?, false)
 
+  @doc "Whether the suite is experimental: no page of the framework shows it, and its actions and API may change in a minor release."
+  @spec experimental?(id()) :: boolean()
+  def experimental?(id), do: Map.get(@switchable[id] || %{}, :experimental?, false)
+
+  @doc false
+  # The resources that stay on while their suite is off (`@for_everybody`).
+  def for_everybody, do: @for_everybody
+
   @doc """
   The id of the suite that `module` is, or whose resource it is; `nil` for everything else, an app's own mount of a scope included.
   """
@@ -122,6 +141,7 @@ defmodule Samen.Suites do
   def on?(id_or_module) do
     case off() do
       [] -> true
+      _off when id_or_module in @for_everybody -> true
       off -> (if(id_or_module in @ids or id_or_module in @kernel_ids, do: id_or_module, else: id_of(id_or_module))) not in off
     end
   end
@@ -263,7 +283,7 @@ defmodule Samen.Suites do
   @doc false
   # The names a stored row can carry for the resources that are not in use for the organisation (`Samen.Suite.Names`).
   def off_names(org_id, repo) do
-    for domain <- HostDomains.registry(), not on_for?(domain, %{org_id: org_id}, repo), resource <- Ash.Domain.Info.resources(domain),
+    for domain <- HostDomains.registry(), not on_for?(domain, %{org_id: org_id}, repo), resource <- Ash.Domain.Info.resources(domain), not on?(resource),
         name <- Samen.Suite.Names.names_of(resource),
         do: name
   end

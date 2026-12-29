@@ -1,0 +1,19 @@
+# SABOTAGE: The id of a plan on sale does not become the name of a plan.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_actions_test.exs
+# MUST_FAIL: the name of a plan is one short line, and never the id of a plan on sale
+diff --git a/samen_web/lib/samen/web/operator/account_actions.ex b/samen_web/lib/samen/web/operator/account_actions.ex
+index cf8ceae9e..ff7c9855c 100644
+--- a/samen_web/lib/samen/web/operator/account_actions.ex
++++ b/samen_web/lib/samen/web/operator/account_actions.ex
+@@ -169,7 +169,7 @@ defmodule Samen.Web.Operator.AccountActions do
+     name = String.trim(plan)
+ 
+     cond do
+-      match?({:ok, _}, Ecto.UUID.cast(name)) -> {:error, :no_subscription}
++      Ecto.UUID.cast(name) == {:ok, plan <> name} -> {:error, :no_subscription}
+       not Regex.match?(~r/\A[^[:cntrl:]]{1,60}\z/u, name) -> {:error, :invalid_plan}
+       true -> org_write(ctx, :name_plan, %{plan: name}, "plan_named")
+     end

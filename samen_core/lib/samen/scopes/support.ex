@@ -12,7 +12,9 @@ defmodule Samen.Scopes.Support do
 
       config :samen_core, :host_domains, [MyApp.Crm, Samen.Scopes.Support]
 
-  and step 5 of the framework schema (`Samen.Schema.V05`) has moved its tables.
+  and step 5 of the framework schema (`Samen.Schema.V05`) has moved its tables. Step 15 (`Samen.Schema.V15`) adds two:
+  `Samen.Scopes.Support.AccountNote`, what the operator organisation writes down about an account it serves (`Samen.Web.Operator.AccountActions`), and
+  `Samen.Scopes.Support.Feedback`, what people of an organisation say about the app (`Samen.Web.Feedback`). Both go on while Support is switched off.
 
   ## Whose rows
 
@@ -113,10 +115,12 @@ defmodule Samen.Scopes.Support do
       csat: "scs",
       # the single-use link of the survey that a resolved ticket sends
       csat_survey_token: "dsc"
-    ]
+    ],
+    # step 15 brings them: a mount in a domain of the app does not have them
+    added: [account_note: "qar", feedback: "qas"]
 
   @doc false
-  def default_abbrevs, do: Map.new(__samen_suite__().defaults)
+  def default_abbrevs, do: Map.new(__samen_suite__().defaults ++ __samen_suite__().added_defaults)
 
   defmacro __using__(opts) do
     otp_app = Keyword.fetch!(opts, :otp_app) |> Macro.expand(__CALLER__)

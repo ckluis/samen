@@ -1,0 +1,19 @@
+# SABOTAGE: The audit row of a refund has the amount the provider answered.
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/web/account_actions_test.exs
+# MUST_FAIL: the audit row of a refund says what the provider gave back
+diff --git a/samen_core/lib/samen/billing/platform_writes.ex b/samen_core/lib/samen/billing/platform_writes.ex
+index 2f932b24c..1074f8476 100644
+--- a/samen_core/lib/samen/billing/platform_writes.ex
++++ b/samen_core/lib/samen/billing/platform_writes.ex
+@@ -210,7 +210,7 @@ defmodule Samen.Billing.PlatformWrites do
+   end
+ 
+   # What the provider says that it gave back: of an invoice that was refunded in part before, less than was paid.
+-  defp cents(name, %{amount_cents: cents}) when is_integer(cents), do: " #{name}=#{cents}"
++  defp cents(name, %{amount_cents: cents}) when is_nil(cents), do: " #{name}=#{cents}"
+   defp cents(_name, _answer), do: ""
+ 
+   # What an error says about the question. One that ended before the provider was asked says nothing about an earlier time it was asked, and

@@ -1,0 +1,19 @@
+# SABOTAGE: A failure that arrives after the payment opens a case and ends the features
+#
+# Flips the named test(s).
+# APP: samen_web
+# TEST_FILES: test/samen/billing/platform_mirrors_test.exs
+# MUST_FAIL: a failure that arrives after the payment opens nothing; CONTROL: of an unpaid invoice it does
+diff --git a/samen_core/lib/samen/billing/dunning.ex b/samen_core/lib/samen/billing/dunning.ex
+index 62d978735..ce9f3b90e 100644
+--- a/samen_core/lib/samen/billing/dunning.ex
++++ b/samen_core/lib/samen/billing/dunning.ex
+@@ -236,7 +236,7 @@ defmodule Samen.Billing.Dunning do
+   end
+ 
+   # The invoice was paid or voided since: that event can arrive before the failure, when there is no case to compare with.
+-  defp settled(%{status: :paid}), do: {:settled, :recovered}
++  defp settled(%{status: :never}), do: {:settled, :recovered}
+   defp settled(%{status: :void}), do: {:settled, :void}
+   defp settled(_snapshot), do: :owed
+ 

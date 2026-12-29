@@ -728,6 +728,10 @@ defmodule Samen.Web.Operator.Reads do
     end
   end
 
+  @doc "The one account row `account_org_id` of the console, as `account_detail_result/5` finds it, or `nil`."
+  @spec account_org(Mount.t(), String.t(), String.t()) :: {:ok, struct() | nil} | {:error, term()}
+  def account_org(mount, operator_org_id, account_org_id), do: Guard.run(:operator_account_org, nil, fn -> find_account_org(mount, operator_org_id, account_org_id) end)
+
   # The ONE account Org row — the same trusted non-PII grouping read as
   # `account_orgs/3` (see the moduledoc), narrowed to one id, `limit(1)`.
   defp find_account_org(mount, operator_org_id, account_org_id) do

@@ -70,6 +70,15 @@ defmodule Demo.ApiCase do
     mbr
   end
 
+  @doc "What a person of the organization finds wrong in the app, as the page and the API write it."
+  def mk_feedback(org_id, text \\ "The list is empty") do
+    user = mk_user(org_id, "writer-#{System.unique_integer([:positive])}")
+
+    Samen.Scopes.Support.Feedback
+    |> Ash.Changeset.for_create(:create, %{org_id: org_id, kind: :wrong, body: text}, actor: %{id: user.id, org_id: org_id, role: :member, plane: :tenant})
+    |> Ash.create!()
+  end
+
   @doc """
   Mint an api_key and return `{raw_key, key_row}`. `plane` is `:tenant | :operator`.
   Creates a backing user + membership in `org_id` so the auth resolver can load the

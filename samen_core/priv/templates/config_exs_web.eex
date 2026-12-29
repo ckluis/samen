@@ -36,7 +36,7 @@ config :samen_core, :host_domains, [
   Samen.Scopes.Billing,
   Samen.Scopes.Support,
   Samen.Replay.Domain
-]
+]<%= api_suites %>
 
 # The suites this app does not use: their pages answer 404 and their data stays (`mix samen.suites`). Take Billing out of the list when
 # an organisation bills its own customers here; what an organisation pays for this app, `/plan`, does not need it.

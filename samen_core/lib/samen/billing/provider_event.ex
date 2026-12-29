@@ -23,6 +23,8 @@ defmodule Samen.Billing.ProviderEvent do
           | :invoice_finalized
           | :invoice_paid
           | :invoice_payment_failed
+          | :invoice_voided
+          | :invoice_uncollectible
           | :payment_method_attached
           | :payment_method_detached
           | :unhandled
